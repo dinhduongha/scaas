@@ -52,7 +52,7 @@ struct Pass {
     d: D,
     /// the note's leaf
     at: u64,
-    payee: ZetherAnonPayee,
+    payee: AnonPayee,
     payee_ua: W,
 }
 
@@ -85,6 +85,14 @@ impl Pass {
         &self.d.r.s
     }
 
+    /// Where the note is now, as the list shows it; its root once it is gone.
+    async fn live_at(&self) -> u64 {
+        let r = self.d.scan_of(&self.d.r.ua);
+        let l = self.d.r.api().zether_anon_notes(r).await.unwrap().notes;
+        let n = l.iter().find(|n| n.root == self.at);
+        n.and_then(|n| n.position).unwrap_or(self.at)
+    }
+
     async fn prepare(&self, a: Ask) -> Result<Arc<Prepared>, SdkError> {
         self.prepare_of(a, |_| ()).await
     }
@@ -110,6 +118,7 @@ impl Pass {
         let mut r = ZetherAnonWithdraw {
             scan: self.d.scan_of(&self.d.r.ua),
             note: ZetherAnonNoteRef::Root { root: self.at },
+            position: self.live_at().await,
             leg: ZetherAnonLeg::Public,
             recipient: hex(&[0x77; 32]),
             amount: a.w.to_string(),
@@ -133,6 +142,7 @@ impl Pass {
         api.zether_anon_withdraw_hidden(ZetherAnonWithdrawHidden {
             scan: r.scan,
             note: r.note,
+            position: r.position,
             recipient,
             y_rcpt,
             amount: r.amount,
@@ -624,11 +634,15 @@ async fn withdraw_lands_on_each_leg() {
 #[tokio::test(flavor = "multi_thread")]
 async fn full_withdraw_of_a_hidden_deposit_is_warned_of() {
     let s = Pass::new("lineage_bundle", &[2]).await;
+    let l = s.d.r.api().zether_anon_scan(s.d.zether_scan()).await;
+    let l = l.unwrap().notes;
+    let at = l.iter().find(|n| n.root == 0).and_then(|n| n.position);
     for (w, warned) in [(498, true), (497, false)] {
         let p = s
             .prepare_of(ask(false, w), |r| {
                 r.scan = s.d.zether_scan();
                 r.note = ZetherAnonNoteRef::Root { root: 0 };
+                r.position = at.unwrap();
             })
             .await
             .unwrap();
@@ -666,6 +680,13 @@ async fn withdraw_refused_before_a_proof() {
     let r = s.prepare(a).await;
     s.nothing(r, "Argument", &before, "a payee without CREATOR")
         .await;
+    state::fill(s.sdk(), &s.d.r.store, Some(10_000)).await;
+    for hidden in [false, true] {
+        let r = s.prepare(ask(hidden, 30)).await;
+        s.nothing(r, "StateFull", &before, "no room for its row")
+            .await;
+    }
+    state::fill(s.sdk(), &s.d.r.store, None).await;
     // the set is the chain profile's where it has one
     let own = |c: &mut crate::ChainProfile| {
         c.zether_pool = Some(crate::config::ZetherPoolRelease {
@@ -1036,6 +1057,7 @@ async fn hidden_withdraw_credits_its_recipient() {
     let of = |recipient: String, auditor| ZetherAnonWithdrawHidden {
         scan: s.d.scan_of(&s.d.r.ua),
         note: ZetherAnonNoteRef::Root { root: s.at },
+        position: s.at,
         recipient,
         y_rcpt: y_rcpt.clone(),
         amount: "30".into(),
@@ -1110,6 +1132,7 @@ async fn hidden_withdraw_shows_the_auditor_copy() {
         let r = ZetherAnonWithdrawHidden {
             scan: s.d.scan_of(&s.d.r.ua),
             note: ZetherAnonNoteRef::Root { root: s.at },
+            position: s.at,
             recipient: recipient.clone(),
             y_rcpt: y_rcpt.clone(),
             amount: "30".into(),
@@ -1623,4 +1646,23 @@ async fn entry_above_the_block_refused_before_the_scan() {
         assert_eq!(seen() == before, want != "Ok", "{limit}: tried or proved");
         assert!(state::rows(s.sdk()).await.unwrap().is_empty());
     }
+}
+
+/// ZAP-0060: the same call again once its payment landed and a scan moved the note on is refused by the position it names, on both
+/// forms, not paid a second time from the change; the note as the list shows it now pays.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_same_withdraw_again_is_no_second_payment() {
+    let s = Pass::new("lineage_bundle", &[2]).await;
+    let p = s.prepare(ask(false, 30)).await.unwrap();
+    s.send(s.sdk(), &p).await;
+    s.land(&p);
+    s.scan(s.sdk()).await;
+    assert_ne!(s.live_at().await, s.at);
+    let before = s.now().await;
+    for hidden in [false, true] {
+        let r = s.prepare_of(ask(hidden, 30), |r| r.position = s.at).await;
+        s.nothing(r, "Argument", &before, "the position it names")
+            .await;
+    }
+    s.prepare(ask(false, 30)).await.unwrap();
 }

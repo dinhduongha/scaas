@@ -18,6 +18,30 @@ pub mod soroban;
 pub mod sui;
 pub mod ton;
 
+/// A test's endpoint: `answer(path and query, JSON body)` gives the status and the JSON answer.
+#[cfg(test)]
+pub(crate) async fn stub(
+    answer: impl Fn(&str, serde_json::Value) -> (u16, serde_json::Value) + Send + Sync + 'static,
+) -> String {
+    let answer = Arc::new(answer);
+    let app = axum::Router::new().fallback(move |uri: axum::http::Uri, body: String| {
+        let (code, v) = answer(
+            uri.path_and_query().map_or("", |p| p.as_str()),
+            serde_json::from_str(&body).unwrap_or_default(),
+        );
+        async move {
+            (
+                axum::http::StatusCode::from_u16(code).unwrap(),
+                axum::Json(v),
+            )
+        }
+    });
+    let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", l.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(l, app).await.unwrap() });
+    url
+}
+
 /// scaas-rpc T24.10 (spec §5.3, owner 2026-11-18): a family's API key per endpoint, named by env var only. `params.<param>` is a
 /// string (endpoint 0's key) or a list of env var names, one per `rpc_urls` entry (`""`: none). A later endpoint gets no key
 /// unless one is configured for it. A named variable that is unset is an error when `required`, else no key (TON's, as before).

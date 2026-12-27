@@ -82,7 +82,7 @@ impl Pool {
     /// `amount` of the note `d`, by the first gateway at `fee`.
     fn ask(&self, hidden: bool, d: &Deposit, amount: &str, fee: &str) -> Value {
         let scan: Value = serde_json::from_str(&scan_req(&self.w, &self.token)).unwrap();
-        let mut r = json!({"scan": scan, "note": {"Root": {"root": d.at}}, "recipient": hex(&[0x77; 32]), "amount": amount,
+        let mut r = json!({"scan": scan, "note": {"Root": {"root": d.at}}, "position": d.at, "recipient": hex(&[0x77; 32]), "amount": amount,
             "relayers": [{"gateway": 0, "relayer": payee(0), "fee": fee}], "valid_blocks": 128});
         if hidden {
             let k = wallet().zether_key(60, 0, USE_CONF).unwrap();

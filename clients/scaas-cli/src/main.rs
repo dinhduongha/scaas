@@ -23,9 +23,7 @@ mod config;
 mod flex;
 
 use scaas_sdk::account::{RegistryWrite, UnsignedRegistration};
-use scaas_sdk::confidential::pool_receive::{
-    ZetherAnonReceive, ZetherAnonReceiveRequest, ZetherAnonReceiveTerm,
-};
+use scaas_sdk::confidential::receive::{AnonReceive, AnonReceiveRequest, AnonReceiveTerm};
 use scaas_sdk::op::{
     ConfirmPayerLink, InFlight, OpState, Prepared, ReviewField, SubmitPath, SubmitQuote,
 };
@@ -193,7 +191,7 @@ impl IntoOp for scaas_sdk::wallet::NativeQuote {
 }
 
 /// The holder's own transaction, or the router's operation: each goes the way its kind goes everywhere else.
-impl IntoOp for scaas_sdk::admin::zether_anon::ZetherAnonExclusion {
+impl IntoOp for scaas_sdk::admin::exclusion::AnonExclusion {
     fn into_op(self) -> Out {
         match self {
             Self::Direct { review, quote } => Out::Native(review, quote),
@@ -1060,8 +1058,8 @@ async fn register(
 /// A receive planned (`confidential zether-anon-publish-kem`, `-request`, `-publish-request`, `-receive-next`), with the request
 /// its later steps are planned from.
 pub struct Receive {
-    pub plan: Arc<ZetherAnonReceive>,
-    pub req: ZetherAnonReceiveRequest,
+    pub plan: Arc<AnonReceive>,
+    pub req: AnonReceiveRequest,
     /// an owed step: its call signed and sent something before
     pub owed: bool,
 }
@@ -1077,14 +1075,14 @@ impl Receive {
 }
 
 /// What the user confirms of a planned receive: its steps, its terms, the rows of the write its first step sends.
-pub fn plan_shown(p: &ZetherAnonReceive) -> Value {
+pub fn plan_shown(p: &AnonReceive) -> Value {
     json!({"call": p.call(), "group": p.group(), "steps": p.steps(), "terms": p.terms(), "review": review(&p.review())})
 }
 
 /// ZAP-0077's payment notice among `terms`: what payers by UA use, and a signed request that did not land.
-fn notice(terms: &[ZetherAnonReceiveTerm]) -> Option<Value> {
+fn notice(terms: &[AnonReceiveTerm]) -> Option<Value> {
     terms.iter().find_map(|t| match t {
-        ZetherAnonReceiveTerm::Notice(n) => {
+        AnonReceiveTerm::Notice(n) => {
             let by_ua = match n.published {
                 Some(v) => format!("payers by UA use the request published under version {v}"),
                 None => "payment by UA is unavailable: no request is published".into(),

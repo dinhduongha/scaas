@@ -389,7 +389,7 @@ TASKS["3"] = [
         "lease-held-over-the-signer",
         [(_S, "        let sign = || {", "        let _lease = self.secret.lease();\n        let sign = || {")],
         _SIGN,
-        "timeout",
+        "the signer runs under a lease",
     ),
     (
         "proof-of-another-debit-signed",

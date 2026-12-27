@@ -166,6 +166,9 @@ pub struct NamespaceCfg {
     pub allow_call: bool,
     #[serde(default = "default_max_live_jobs")]
     pub max_live_jobs: u32,
+    /// Proof work on the namespace's unsigned pool jobs, a minute (NODE-JOB-0030).
+    #[serde(default = "default_pool_work_per_minute")]
+    pub pool_work_per_minute: u32,
 }
 
 /// `[mesh]`: P1 chỉ đọc danh sách bootstrap; các tham số bus (bind, cert…) đến cùng S5.
@@ -404,6 +407,9 @@ pub struct ChainCfg {
     pub gossip: bool,
     #[serde(default = "default_exclusive_ms")]
     pub exclusive_ms: u64,
+    /// How far ahead a pool job's deadline may lie (NODE-JOB-0030).
+    #[serde(default = "default_pool_max_valid_for_secs")]
+    pub pool_max_valid_for_secs: u32,
     /// The top-level `[pqz_verifier]`, set by [`Config::load`] (never read from a `[[chains]]` table).
     #[serde(skip)]
     pub pqz_verifier: PqzVerifierCfg,
@@ -549,6 +555,7 @@ impl Default for ChainCfg {
             profile: private(),
             gossip: false,
             exclusive_ms: default_exclusive_ms(),
+            pool_max_valid_for_secs: default_pool_max_valid_for_secs(),
             pqz_verifier: PqzVerifierCfg::default(),
             rpc_timeout_ms: default_rpc_timeout_ms(),
             rpc_simulate_timeout_ms: default_rpc_simulate_timeout_ms(),
@@ -645,6 +652,12 @@ fn default_max_established() -> u32 {
 }
 fn default_exclusive_ms() -> u64 {
     7000
+}
+fn default_pool_max_valid_for_secs() -> u32 {
+    2_592_000
+}
+fn default_pool_work_per_minute() -> u32 {
+    6
 }
 fn private() -> String {
     "private".into()
@@ -1114,6 +1127,7 @@ impl Config {
                 state: "active".into(),
                 allow_call: n.allow_call,
                 max_live_jobs: n.max_live_jobs.into(),
+                pool_work_per_minute: n.pool_work_per_minute.into(),
                 chains,
             });
         }
@@ -1751,6 +1765,7 @@ impl ChainCfg {
             dex: self.dex.map(|a| format!("{a:#x}")),
             gossip: self.gossip,
             exclusive_ms: self.exclusive_ms as i64,
+            pool_max_valid_for_secs: self.pool_max_valid_for_secs.into(),
         }
     }
 
@@ -2330,12 +2345,18 @@ finality = { mode = "depth", depth = 1, quorum = 1 }
     #[test]
     fn tax_hidden_fee_ua_config() {
         let (a, b) = ("5f".repeat(32), "60".repeat(32));
-        let row = |n: &str| {
-            let r = crate::typed::rows().iter().find(|r| r.name == n);
-            r.unwrap().signature()
+        // the taxed entries of both families, from the balance and from the pool
+        let taxed = || {
+            crate::typed::rows()
+                .iter()
+                .filter(|r| r.entry.ends_with("PayWithTax") && r.name != "UAPayWithTax")
         };
-        let (own, inherits) = (row("UAPqzPayWithTax"), row("UAPqzTransferSingle"));
-        for t in [FEE_TOKEN, "default"] {
+        assert_eq!(taxed().count(), 4);
+        let inherits = crate::typed::testkit::row_of("UAPqzTransferSingle", "pqz").signature();
+        for (t, own) in [FEE_TOKEN, "default"]
+            .iter()
+            .flat_map(|t| taxed().map(move |r| (*t, r.signature())))
+        {
             let p = fee_chain(
                 "evm",
                 &format!(
@@ -3011,6 +3032,7 @@ finality = { mode = "depth", depth = 1, quorum = 1 }
             ),
             ("private", false, 7000)
         );
+        assert_eq!(c.chains[0].pool_max_valid_for_secs, 2_592_000);
     }
 
     #[test]

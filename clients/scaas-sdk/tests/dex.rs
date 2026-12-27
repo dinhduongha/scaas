@@ -177,6 +177,8 @@ async fn setup_with(gateways: usize, dead: usize, edit: impl FnOnce(&mut ChainPr
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
+        #[cfg(feature = "pqz")]
+        pqz_signers: vec![],
         gas_opt_in: vec![],
         dexes: vec![
             ListedDex {

@@ -23,16 +23,13 @@ pub const EXCLUDED: &[(&str, &str)] = &[
 ];
 
 /// Pairs without an entry point yet: `PqzRollOver` waits with the opening-token reads and the scoped key's debit (P-T16-7,
-/// decisions CLI-SDK-0030, PLANNED); the router's exclusion from the PQZ pool (CTR-GOV-0034) and that pool's hidden deposit
-/// (PQP-0020: its two calls are built, their typed row is not) wait for the PQZ anonymity design's layer L4 (PLANNED); the
-/// router's role-holder level (CTR-GOV-0038) for its plan (2026-12-24-role-holder-level, RH5). Of the auditor list (ABS-0003 to
-/// ABS-0006) `UAEnrolAuditorUA` and the PQZ consent wait for the PQZ pool's L4.
+/// decisions CLI-SDK-0030, PLANNED); the router's role-holder level (CTR-GOV-0038) for its plan
+/// (2026-12-24-role-holder-level, RH5). Of the auditor list (ABS-0003 to ABS-0006) `UAEnrolAuditorUA` and the PQZ consent wait for
+/// the PQZ list's calls.
 pub const PLANNED: &[(&str, &str)] = &[
     ("PqzRollOver", "pqz"),
     ("AuditorListConsent", "pqz"),
     ("UAEnrolAuditorUA", "gov_router"),
-    ("UAPqzPoolDepositHidden", "pqz"),
-    ("UAPqzPoolExclude", "gov_router"),
     ("UASetRoleHolderLevel", "gov_router"),
 ];
 
@@ -907,5 +904,17 @@ pub const ENTRY_POINTS: &[EntryPoint] = &[
         module: "admin",
         feature: "zether-anon",
         pairs: &[("UAZetherPoolExclude", "gov_router")],
+    },
+    EntryPoint {
+        function: "pqz_anon_deposit_hidden",
+        module: "confidential",
+        feature: "pqz",
+        pairs: &[("UAPqzPoolDepositHidden", "pqz")],
+    },
+    EntryPoint {
+        function: "pqz_anon_exclude",
+        module: "admin",
+        feature: "pqz",
+        pairs: &[("UAPqzPoolExclude", "gov_router")],
     },
 ];

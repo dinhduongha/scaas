@@ -89,7 +89,7 @@ pub(crate) enum Landed {
     PaymentKem(u8, u64),
     /// `paymentRequestCount(ua, family, token) > seq` and the request at `seq` this one ([`request_hash`]): the token's request
     /// published (ZAP-0054; append-only: another one there keeps the place, OPL §4)
-    #[cfg_attr(not(feature = "zether-anon"), allow(dead_code))]
+    #[cfg_attr(not(any(feature = "zether-anon", feature = "pqz")), allow(dead_code))]
     PaymentRequest(u8, [u8; 20], u32, [u8; 32]),
 }
 
@@ -319,7 +319,7 @@ pub(crate) fn record_call(landed: Landed, ua: &[u8; 32]) -> Bytes {
 }
 
 /// The hash of a payment request's own fields, its signature left out: two signatures of one request are one request.
-#[cfg_attr(not(feature = "zether-anon"), allow(dead_code))]
+#[cfg_attr(not(any(feature = "zether-anon", feature = "pqz")), allow(dead_code))]
 pub(crate) fn request_hash(version: u64, kem_pk_hash: &[u8; 32], k: u32, a_k: &[u8]) -> [u8; 32] {
     let head = [&version.to_be_bytes()[..], kem_pk_hash, &k.to_be_bytes()].concat();
     scaas_ua::keccak256(&[&head, a_k].concat())
@@ -467,7 +467,10 @@ pub(super) async fn pqz_pop_hash(
     let tx = TransactionRequest::default()
         .with_to(registry)
         .with_input(Bytes::from(d));
-    let out = pool.call_tx(tx).await.map_err(sim)?;
+    let out = pool
+        .call_tx(tx, alloy::eips::BlockNumberOrTag::Pending)
+        .await
+        .map_err(sim)?;
     // `(address ptr, bytes32 pqzPopHash, bool proven)`
     out.get(32..64)
         .and_then(|w| w.try_into().ok())
@@ -488,7 +491,10 @@ async fn kem_pk_hash(
     let tx = TransactionRequest::default()
         .with_to(registry)
         .with_input(Bytes::from(d));
-    let out = pool.call_tx(tx).await.map_err(sim)?;
+    let out = pool
+        .call_tx(tx, alloy::eips::BlockNumberOrTag::Pending)
+        .await
+        .map_err(sim)?;
     kem_hash_of(&out).ok_or(SdkError::Rpc(scaas_rpc::RpcError::EndpointAllFailed {
         last: None,
         failover_revert: None,
@@ -1598,12 +1604,23 @@ impl Account {
                     door: None,
                     posted: vec![],
                     pool: None,
+                    pqz_pool: None,
                     basis: None,
                     message: Value::Null,
                     extra: Value::Null,
                 };
                 state::put(&sdk, &row).await?;
                 taken.keep();
+                #[cfg(any(feature = "zether-anon", feature = "pqz"))]
+                if let Some(h) = &write.held {
+                    crate::confidential::receive::publishes_first(
+                        &sdk,
+                        &write.entry,
+                        write.ua,
+                        &h.args,
+                    )
+                    .await;
+                }
                 let (s2, op) = (sdk.clone(), row.op.clone());
                 detach(&sdk, async move { send(&s2, row).await });
                 Ok(op)

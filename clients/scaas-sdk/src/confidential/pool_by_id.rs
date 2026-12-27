@@ -3,24 +3,9 @@
 //! or none by the fixture wallet's items, which nothing but a test reads. The checkpoint in clear in place of a handle's seal.
 use super::super::pool::open_set;
 use super::*;
+use crate::Sdk;
 
-/// The names found without an index so far: whether each is an index's, or its head's.
-static FOUND: std::sync::Mutex<BTreeMap<String, bool>> = std::sync::Mutex::new(BTreeMap::new());
-
-pub(super) fn found(index: &str, head: &str) {
-    let mut all = FOUND.lock().unwrap();
-    all.extend([(index.to_owned(), true), (head.to_owned(), false)]);
-}
-
-pub(crate) fn is_index(name: &str) -> bool {
-    FOUND.lock().unwrap().get(name) == Some(&true)
-}
-
-/// Whether `name` is an entry's or a record's item.
-pub(crate) fn is_item(name: &str) -> bool {
-    let of_the_pool = name.len() == 32 && name.bytes().all(|b| b.is_ascii_hexdigit());
-    of_the_pool && !FOUND.lock().unwrap().contains_key(name)
-}
+pub(crate) use super::found::{is_index, is_item};
 
 /// The fixture words `pq_kat`.
 fn fixture() -> &'static Wallet {
@@ -49,10 +34,10 @@ pub(super) async fn edited(at: &Shelf<'_>, f: impl FnOnce(&mut Index)) -> Vec<(S
 
 /// What `at`'s index as stored holds in clear, for a hook that outlives `at`.
 pub(crate) fn reader(at: &Shelf<'_>) -> impl Fn(&[u8]) -> Vec<u8> + Send + Sync + 'static {
-    let (key, of_ua) = (at.key.clone(), at.of_ua);
+    let key = at.key.clone();
     move |stored| {
         let i: Item = serde_json::from_slice(stored).unwrap();
-        key.open_index(of_ua, &i.v).unwrap().to_vec()
+        Zether::open(&key, &i.v).unwrap().to_vec()
     }
 }
 

@@ -13,7 +13,8 @@
 # signal; its data stays, so a second run resumes from the state files. Never the live SCaaS testnet.
 # Env: FIT_DIR (default <repo>/scratchpad/ragequitfit, git-ignored: copies, states, logs), FIT_IMAGE (default
 # scaas/nethermind-pqz:2.2.0-pooll2-<set>), FIT_PLAIN_IMAGE (nethermind/nethermind:2.2.0), COPY_PORT (18546), COPY_SUBNET
-# (10.76.23), FIT_ONLY (part of a row's name).
+# (10.76.23), FIT_ONLY (part of a row's name), FIT_DRIVER (another script run over the same copies in place of the rows, with the
+# same arguments: clients/scaas-sdk/runs/2026-12-09-pqz-pool-l4-landing.py).
 set -eu
 cd "$(dirname "$0")/../.."
 EVM=$PWD ROOT=$(cd ../.. && pwd)
@@ -146,7 +147,7 @@ case $CMD in
             export DEPLOY_SALT
             say "$c at $SET: rows (full log $c-$SET.log)"
             # the rows' progress lines here, everything in the log; python's own exit code kept
-            { "$ROOT/scripts/capped" python3 -I script/onchain/ragequitfit_chain.py run --config "$c" --set "$SET" --rpc "$RPC" \
+            { "$ROOT/scripts/capped" python3 -I "${FIT_DRIVER:-script/onchain/ragequitfit_chain.py}" run --config "$c" --set "$SET" --rpc "$RPC" \
                 --state "$DIR/$c-$SET.jsonl" ${FIT_ONLY:+--only "$FIT_ONLY"} 2>&1 && echo 0 >"$DIR/rc" || echo 1 >"$DIR/rc"; } |
                 tee -a "$DIR/$c-$SET.log" | grep --line-buffered '^\[fit\]\|^FAIL\|^\[capped\]' || true
             [ "$(cat "$DIR/rc")" = 0 ] || rc=1

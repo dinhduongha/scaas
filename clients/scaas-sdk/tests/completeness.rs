@@ -27,13 +27,18 @@ fn pairs() -> BTreeSet<(String, String)> {
     out
 }
 
-/// The Rust source of `module` (its file, or every file of its directory).
+/// The Rust source of `module` (its file, or every file under its directory).
 fn source(module: &str) -> String {
     let file = root(&format!("src/{module}.rs"));
     let mut s = std::fs::read_to_string(&file).unwrap_or_default();
-    if let Ok(dir) = std::fs::read_dir(root(&format!("src/{module}"))) {
-        for e in dir {
-            s.push_str(&std::fs::read_to_string(e.unwrap().path()).unwrap_or_default());
+    let mut dirs = vec![std::path::PathBuf::from(root(&format!("src/{module}")))];
+    while let Some(d) = dirs.pop() {
+        for e in std::fs::read_dir(d).into_iter().flatten() {
+            let p = e.unwrap().path();
+            match p.is_dir() {
+                true => dirs.push(p),
+                false => s.push_str(&std::fs::read_to_string(p).unwrap_or_default()),
+            }
         }
     }
     s

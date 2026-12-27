@@ -477,8 +477,10 @@ version-based object lock like Sui, so signing two different transactions on one
 nothing: at most one lands, the other gets `SEQUENCE_NUMBER_TOO_OLD`, and the contract refuses a used digest, so nothing
 pays twice. The shared `recover_lane` + `outer_nonce = sequence` suffice (YAGNI on a journal). Residual (as on every
 sequence family): after a restart without bytes, a transaction dropped by the mempool (TTL) leaves the sequence
-unchanged and `tx_status` 404, so the runner waits until `valid_until + 30 s`, then `dead` (the payer signs again); no
-funds lost. BUILT.
+unchanged and `tx_status` 404, so the runner waits until `valid_until + 30 s` by its own clock, then `dead` (the
+payer signs again); no funds lost. BUILT. With [the families' read](../node/submit-lanes.md#expiry-family-read)
+(BUILT on branch `node-sui-epoch`, UNAUDITED) that end is
+the read's: at a state past the deadline, unspent is `dead` and spent is `consumed`.
 
 <a id="NET-APT-0026"></a>**NET-APT-0026** — **Mesh and gateway verify Aptos signatures locally before any simulation**
 ([NODE-MESH-0016](../node/mesh.md#NODE-MESH-0016)): ed25519 over `fullMessage` with the job's `public_key`; the key must be

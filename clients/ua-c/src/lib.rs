@@ -397,6 +397,20 @@ fn write_str(out: *mut c_char, out_len: *mut usize, s: &str) -> R<()> {
     )
 }
 
+/// The bytes of a string [`write_str`] has room for: none for a size query. `*out_len` is left as it is.
+#[cfg(feature = "pqz")]
+fn str_room(out: *const c_char, out_len: *const usize) -> R<usize> {
+    if out_len.is_null() {
+        return Err(argument("NULL"));
+    }
+    let cap = if out.is_null() {
+        0
+    } else {
+        unsafe { *out_len }
+    };
+    Ok(cap.saturating_sub(1)) // the NUL
+}
+
 fn kind_row(i: usize) -> R<ScaasUaKind> {
     static STRINGS: OnceLock<Vec<(CString, Option<CString>)>> = OnceLock::new();
     let c = |s: &str| CString::new(s).unwrap_or_default();
@@ -4115,6 +4129,7 @@ fn with_pqz_pool_handles<T>(
         pqz: opt(h.pqz_key)?.map(|k| &k.0),
         auditor: opt(h.auditor_key)?.map(|k| &k.0),
         payment_kem: opt(h.payment_kem_key)?.map(|k| &k.0),
+        verified: None,
     })
 }
 
@@ -4342,16 +4357,18 @@ pub extern "C" fn scaas_ua_pqz_pool_view_import(
             return Err(argument("NULL"));
         }
         #[cfg(feature = "pqz")]
-        return ua::facade::pqz_pool::pqz_pool_view_import(
-            &handle(w)?.0,
-            bytes(key, key_len)?,
-            cstr(request_json)?,
-        )
-        .map_err(Fail::from)
-        .and_then(|(v, r)| {
+        {
+            // the handle's secret stays in the wallet's arena until `lock()`: kept only where the answer fits (CLI-UAL-0005)
+            let (v, r) = ua::facade::pqz_pool::pqz_pool_view_import_within(
+                &handle(w)?.0,
+                bytes(key, key_len)?,
+                cstr(request_json)?,
+                str_room(out_json, out_len)?,
+            )?;
             write_str(out_json, out_len, &r)?;
+            let v = v.ok_or_else(|| fail(SCAAS_UA_ERR_INTERNAL))?;
             give(out, ScaasUaPqzPoolView(v))
-        });
+        }
         #[cfg(not(feature = "pqz"))]
         {
             let _ = (w, key, key_len, request_json, out_json, out_len);

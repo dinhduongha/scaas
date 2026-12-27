@@ -1014,7 +1014,10 @@ fn a_debit_is_signed_as_shown() {
         assert_eq!(key.n(), 0, "{why:?}: nothing signed");
     }
     assert_eq!(counters(&h), before, "no PQZ key use");
-    // an external signer (no store) of the UA, which locks the wallet while it signs
+    // an external signer (no store) of the UA, which locks the wallet while it signs: a `lock()` that finds a lease in flight on
+    // this thread would wait for ever, so it is told before it waits
+    #[cfg(feature = "vectors")]
+    scaas_ua::wallet::vectors_before_lock_waits(|| panic!("the signer runs under a lease"));
     let external = Asked {
         store: None,
         at: &|| alice.w.lock(),
@@ -1026,6 +1029,8 @@ fn a_debit_is_signed_as_shown() {
         Some(Refused::KeyRevoked)
     );
     assert_eq!(external.n(), 1);
+    #[cfg(feature = "vectors")]
+    scaas_ua::wallet::vectors_before_lock_waits(|| ());
 }
 
 /// A token's slot 0: `pqzVerifyMode`, `pqzOwnKey`, `pqzOpening`, with other modes and an auditor epoch set.

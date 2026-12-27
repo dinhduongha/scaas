@@ -98,7 +98,7 @@ String _encodeType(String primary) {
 /// The EIP-712 `encodeType` of a pool struct of §5 (a nested one too), of `ZetherPoolCustody`,
 /// `ZetherPoolCustodyDeposit` or one of the two payment records; `UAArgument` for another name.
 String poolTypeString(String name) {
-  if (!(name.startsWith('ZetherPool') || _records.contains(name)) || !_structs.containsKey(name)) throw _arg(name);
+  if (!(name.startsWith('ZetherPool') || _records.contains(name)) || !_structs.containsKey(name)) throw _arg('struct');
   return _encodeType(name);
 }
 

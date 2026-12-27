@@ -44,7 +44,7 @@ TASKS["ZE"] = [
     ),
     (
         "a-second-payment-on-a-fresh-nonce",
-        [(PAY, "        .await?;\n    let same = ", "        .await\n        .ok();\n    let same = ")],
+        [(f"{SDK}/src/op/rebuild.rs", "        .await?;\n    Ok(\n", "        .await\n        .ok();\n    Ok(\n")],
         lib("ztax_one_payment_once"),
         "FAILED",
     ),

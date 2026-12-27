@@ -18,7 +18,7 @@ use crate::confidential::pool_read::tests::{
 };
 use crate::confidential::pool_receive::tests::{code, R};
 use crate::confidential::words::{add, be};
-use crate::op::{OpState, SubmitPath};
+use crate::op::{state, OpState, SubmitPath};
 
 const RECIPIENT: &str = "0x1111111111111111111111111111111111111111";
 const FAR: u64 = 1 << 40;
@@ -128,9 +128,9 @@ impl D {
     }
 
     /// The payee's request at `k`, as text.
-    pub fn request(&self, h: &scaas_ua::wallet::ZetherPoolSpend, k: u32) -> ZetherAnonPayee {
+    pub fn request(&self, h: &scaas_ua::wallet::ZetherPoolSpend, k: u32) -> AnonPayee {
         let v = h.issue_request(1, k, &h.kem_pk_hash(1).unwrap()).unwrap();
-        ZetherAnonPayee::Request {
+        AnonPayee::Request {
             request: v.to_string(),
         }
     }
@@ -156,13 +156,13 @@ impl D {
         }
     }
 
-    async fn terms(&self, p: &ZetherAnonPayee) -> Result<ZetherAnonPayeeTerms, SdkError> {
+    async fn terms(&self, p: &AnonPayee) -> Result<AnonPayeeTerms, SdkError> {
         let c = self.r.api();
         c.zether_anon_payee_terms("local".into(), self.r.token.clone(), p.clone())
             .await
     }
 
-    pub async fn paying(&self, v: u64, p: ZetherAnonPayee) -> ZetherAnonDepositPublic {
+    pub async fn paying(&self, v: u64, p: AnonPayee) -> ZetherAnonDepositPublic {
         ZetherAnonDepositPublic {
             confirmed: Some(self.terms(&p).await.unwrap()),
             payee: Some(p),
@@ -416,14 +416,14 @@ async fn deposit_with_request_replaced_after_confirmation_sends_nothing() {
     ] {
         cases.push((what, q, "Argument"));
     }
-    let ZetherAnonPayee::Request { request } = good.payee.clone().unwrap() else {
+    let AnonPayee::Request { request } = good.payee.clone().unwrap() else {
         panic!()
     };
     let with = |f: &dyn Fn(&mut Value)| {
         let mut v: Value = serde_json::from_str(&request).unwrap();
         f(&mut v);
         ZetherAnonDepositPublic {
-            payee: Some(ZetherAnonPayee::Request {
+            payee: Some(AnonPayee::Request {
                 request: v.to_string(),
             }),
             ..good.clone()
@@ -448,7 +448,7 @@ async fn deposit_with_request_replaced_after_confirmation_sends_nothing() {
         (v["kemPk"], v["kemPkHash"]) = (json!(hx(&b)), json!(hx(&scaas_ua::keccak256(&b))));
     });
     let mut shown = over_q.confirmed.clone().unwrap();
-    let ZetherAnonPayee::Request { request } = over_q.payee.as_ref().unwrap() else {
+    let AnonPayee::Request { request } = over_q.payee.as_ref().unwrap() else {
         panic!()
     };
     let v: Value = serde_json::from_str(request).unwrap();
@@ -460,7 +460,7 @@ async fn deposit_with_request_replaced_after_confirmation_sends_nothing() {
     cases.push((
         "none published",
         ZetherAnonDepositPublic {
-            payee: Some(ZetherAnonPayee::Published { ua: hx(&ua) }),
+            payee: Some(AnonPayee::Published { ua: hx(&ua) }),
             ..good.clone()
         },
         "AnonRequestNone",
@@ -704,6 +704,10 @@ async fn hidden_deposit_pays_the_confirmed_door() {
         let e = api.zether_anon_deposit_hidden(q).await;
         assert_eq!(code(e), "Argument", "{what}");
     }
+    state::fill(&d.r.s, &d.r.store, Some(10_000)).await;
+    let full = api.zether_anon_deposit_hidden(good.clone()).await;
+    assert_eq!(code(full), "StateFull", "no room for its row");
+    state::fill(&d.r.s, &d.r.store, None).await;
     let p = api.zether_anon_deposit_hidden(good.clone()).await.unwrap();
     let t = &p.t.message["statement"]["transfer"];
     assert_eq!(t["beneficiaryUA"], json!(good.relayer.relayer));

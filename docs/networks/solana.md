@@ -695,12 +695,13 @@ row); LiteSVM: CU below the need ⇒ one retry at `max_cu`, then `reverted`.
 <a id="NET-SOL-0018"></a>**NET-SOL-0018** — **No disk journal on Solana: the durable nonce and the shared `recover_lane`
 suffice.** Every transaction of a lane uses the current nonce, so at most **one** transaction lands per nonce value; a
 rebuild after `Rejected` reuses the same nonce, so old and new bytes exclude each other. After a restart (bytes lost):
-`recover_lane` — transaction seen ⇒ close; nonce changed but no transaction ⇒ `queued`; nonce unchanged ⇒ wait until
-`valid_until + 30 s` ⇒ `dead` (the payer signs again). The nonce value at signing is in `outer_nonce`, so there is no local
-journal to move into the store ([NODE-LANE-0019](../node/submit-lanes.md#NODE-LANE-0019)). Residual: old bytes (which never
-expire) could land **after** the job is `dead` while chain time is still `< valid_until` (Solana's Clock can drift from
-wall time); no double pay — the re-signed request uses **the same lane**, whose PDA stops the second op, and ingest closes
-the request by event. BUILT.
+the lane first advances its nonce, at every start ([NET-SOL-0031](#NET-SOL-0031)), so a transaction signed before can land no
+more; then transaction seen ⇒ close; no transaction ⇒ `queued`. No job is `dead` by the clock alone: past its deadline one
+read of the finalised chain ends it, which also reads the op's PDA
+([the families' expiry read](../node/submit-lanes.md#expiry-family-read)). A job in flight whose payload cannot be read ends
+`consumed` with `unknown:` once its transaction was unseen for ten minutes of the chain's time. The nonce value at signing is in
+`outer_nonce`, so there is no local journal to move into the store ([NODE-LANE-0019](../node/submit-lanes.md#NODE-LANE-0019)).
+BUILT; the expiry read and the end of an unreadable job are BUILT on branch `node-generic-lane` (UNAUDITED).
 
 <a id="NET-SOL-0031"></a>**NET-SOL-0031** — **On restart the Solana adapter advances each lane's nonce once, and errors are
 classed by instruction index.** `resend_journaled` advances the lane nonce once at start-up, so old bytes can never land

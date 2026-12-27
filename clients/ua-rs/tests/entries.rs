@@ -1314,8 +1314,8 @@ fn registry_rows_equal_the_node() {
     assert_eq!(sel("storePqzPop"), "9f7be2a3");
 }
 
-/// The unsigned withdraws are the node's `PLAIN` rows of those entries on the Zether kinds, both ways, and their selectors
-/// the contract's own (`selector_audit`).
+/// The pool entries without a typed row are the node's `PLAIN` rows on the Zether and the PQZ kinds, both ways, and their
+/// selectors the contract's own (`selector_audit`).
 #[test]
 fn unsigned_rows_equal_the_node() {
     use scaas_ua::wallet::entries::unsigned_rows;
@@ -1323,14 +1323,18 @@ fn unsigned_rows_equal_the_node() {
     let head = "const PLAIN: &[(&str, &[&str], &str)] = &[";
     let i = src.find(head).unwrap();
     let rest = &src[i + head.len()..];
-    let theirs: BTreeMap<String, String> = tuples(&rest[..rest.find("\n];").unwrap()])
+    let kind = |c: &str| match c {
+        "Z" => Some("zether"),
+        "P" => Some("pqz"),
+        _ => None,
+    };
+    let theirs: BTreeMap<(&str, String), String> = tuples(&rest[..rest.find("\n];").unwrap()])
         .into_iter()
-        .filter(|t| t[1] == "Z")
-        .map(|t| (t[0].clone(), t[2].clone()))
+        .filter_map(|t| Some(((kind(&t[1])?, t[0].clone()), t[2].clone())))
         .collect();
-    let ours: BTreeMap<String, String> = unsigned_rows()
+    let ours: BTreeMap<(&str, String), String> = unsigned_rows()
         .into_iter()
-        .map(|r| (r.entry.to_string(), r.fields.to_string()))
+        .map(|r| ((r.kind, r.entry.to_string()), r.fields.to_string()))
         .collect();
     assert_eq!(ours, theirs, "both ways");
     let audit = |c: &str| {
@@ -1339,16 +1343,19 @@ fn unsigned_rows_equal_the_node() {
         ))
         .to_string()
     };
-    let (plain, regulated) = (
-        audit("NormalZetherToken"),
-        audit("NormalZetherRegulatedToken"),
-    );
-    for r in unsigned_rows() {
-        let sig = r.signature().unwrap();
-        assert!(regulated.contains(&sig), "{}: {sig}", r.entry);
-        // ZPX-0010: the taxed payment is of the regulated kinds alone
-        let taxed = r.entry == "mtxPoolPayWithTax";
-        assert_eq!(plain.contains(&sig), !taxed, "{}: {sig}", r.entry);
+    for (kind, plain, regulated) in [
+        ("zether", "NormalZetherToken", "NormalZetherRegulatedToken"),
+        #[cfg(feature = "pqz")]
+        ("pqz", "NormalPqzToken", "NormalPqzRegulatedToken"),
+    ] {
+        let (plain, regulated) = (audit(plain), audit(regulated));
+        for r in unsigned_rows().iter().filter(|r| r.kind == kind) {
+            let sig = r.signature().unwrap();
+            assert!(regulated.contains(&sig), "{kind} {}: {sig}", r.entry);
+            // ZPX-0010, PPX-0040: the taxed payment is of the regulated kinds alone
+            let taxed = r.entry == "mtxPoolPayWithTax";
+            assert_eq!(plain.contains(&sig), !taxed, "{kind} {}: {sig}", r.entry);
+        }
     }
 }
 

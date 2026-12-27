@@ -11,11 +11,9 @@ use scaas_sdk::admin::*;
 use scaas_sdk::app_core::*;
 use scaas_sdk::confidential::pool_audit::*;
 use scaas_sdk::confidential::pool_custody::*;
-use scaas_sdk::confidential::pool_dedications::*;
 use scaas_sdk::confidential::pool_deposit::*;
 use scaas_sdk::confidential::pool_notes::*;
 use scaas_sdk::confidential::pool_ragequit::*;
-use scaas_sdk::confidential::pool_receive::*;
 use scaas_sdk::confidential::pool_tax::*;
 use scaas_sdk::confidential::pool_view::*;
 use scaas_sdk::confidential::pool_withdraw::*;
@@ -346,6 +344,10 @@ pub const EXCLUDED: &[(&str, &str)] = &[
     (
         "Sdk::open_with_checkpoints",
         "feature test-fixtures: debug-build tests only (the vector-pinned suites' checkpoint opener), never a command",
+    ),
+    (
+        "Sdk::verify_at",
+        "test-only (`test-fixtures`): names a fake verifier known once the SDK is open; no program builds it",
     ),
 ];
 
@@ -987,43 +989,43 @@ calls! { cx;
     };
     "confidential zether-tax-invoice-check" "Confidential::zether_tax_invoice_check" {chain: String, invoice: IssuedInvoice} => js(sdk(cx)?.confidential().zether_tax_invoice_check(chain, invoice).await?);
     // ---- the Zether pool (ZAP-0077, ZAP-0082)
-    "confidential zether-anon-publish-kem" "Confidential::zether_anon_publish_kem" (r: ZetherAnonReceiveRequest) @op => {
+    "confidential zether-anon-publish-kem" "Confidential::zether_anon_publish_kem" (r: AnonReceiveRequest) @op => {
         let plan = sdk(cx)?.confidential().zether_anon_publish_kem(r.clone()).await?;
         Receive { plan, req: r, owed: false }
     };
-    "confidential zether-anon-request" "Confidential::zether_anon_request" (r: ZetherAnonReceiveRequest) @op => {
+    "confidential zether-anon-request" "Confidential::zether_anon_request" (r: AnonReceiveRequest) @op => {
         let plan = sdk(cx)?.confidential().zether_anon_request(r.clone()).await?;
         Receive { plan, req: r, owed: false }
     };
-    "confidential zether-anon-publish-request" "Confidential::zether_anon_publish_request" (r: ZetherAnonReceiveRequest) @op => {
+    "confidential zether-anon-publish-request" "Confidential::zether_anon_publish_request" (r: AnonReceiveRequest) @op => {
         let plan = sdk(cx)?.confidential().zether_anon_publish_request(r.clone()).await?;
         Receive { plan, req: r, owed: false }
     };
-    "confidential zether-anon-receive-quote" "Confidential::zether_anon_receive_quote" {plan: H<Arc<ZetherAnonReceive>>} => match sdk(cx)?.confidential().zether_anon_receive_quote(plan.0).await? { Some(q) => { let v = serde_json::to_value(&q).unwrap_or(Value::Null); handle(q, v) } None => named("quote", Value::Null) };
+    "confidential zether-anon-receive-quote" "Confidential::zether_anon_receive_quote" {plan: H<Arc<AnonReceive>>} => match sdk(cx)?.confidential().zether_anon_receive_quote(plan.0).await? { Some(q) => { let v = serde_json::to_value(&q).unwrap_or(Value::Null); handle(q, v) } None => named("quote", Value::Null) };
     // the terms are the plan's own, as this confirm shows them
-    "confidential zether-anon-receive-submit" "Confidential::zether_anon_receive_submit" {plan: H<Arc<ZetherAnonReceive>>, quote: Option<H<SubmitQuote>>} @sign => {
+    "confidential zether-anon-receive-submit" "Confidential::zether_anon_receive_submit" {plan: H<Arc<AnonReceive>>, quote: Option<H<SubmitQuote>>} @sign => {
         let (mut shown, quote) = (crate::plan_shown(&plan.0), quote.map(|q| q.0));
         crate::set(&mut shown, "quote", json!(quote));
         cx.confirm(shown)?;
         let terms = plan.0.terms();
         js(sdk(cx)?.confidential().zether_anon_receive_submit(plan.0, quote, terms).await?)
     };
-    "confidential zether-anon-receive-owed" "Confidential::zether_anon_receive_owed" (r: ZetherAnonReceiveRequest) => js(sdk(cx)?.confidential().zether_anon_receive_owed(r).await?);
-    "confidential zether-anon-receive-next" "Confidential::zether_anon_receive_next" {req: ZetherAnonReceiveRequest, group: String} @op => {
+    "confidential zether-anon-receive-owed" "Confidential::zether_anon_receive_owed" (r: AnonReceiveRequest) => js(sdk(cx)?.confidential().zether_anon_receive_owed(r).await?);
+    "confidential zether-anon-receive-next" "Confidential::zether_anon_receive_next" {req: AnonReceiveRequest, group: String} @op => {
         let next = sdk(cx)?.confidential().zether_anon_receive_next(req.clone(), group).await?;
         next.map(|plan| Receive { plan, req, owed: true })
     };
-    "confidential zether-anon-receive-resume" "Confidential::zether_anon_receive_resume" {req: ZetherAnonReceiveRequest, group: String} @sign => {
+    "confidential zether-anon-receive-resume" "Confidential::zether_anon_receive_resume" {req: AnonReceiveRequest, group: String} @sign => {
         let owed = sdk(cx)?.confidential().zether_anon_receive_owed(req.clone()).await?;
         cx.ask(json!({"owed": owed.iter().find(|o| o.group == group),
             "note": "the step is signed and sent on the confirmation this process holds of its call"}), "this step was not signed or sent")?;
         js(sdk(cx)?.confidential().zether_anon_receive_resume(req, group).await?)
     };
-    "zether-anon-receive group" "ZetherAnonReceive::group" {plan: H<Arc<ZetherAnonReceive>>} => named("group", plan.0.group());
-    "zether-anon-receive call" "ZetherAnonReceive::call" {plan: H<Arc<ZetherAnonReceive>>} => named("call", plan.0.call());
-    "zether-anon-receive steps" "ZetherAnonReceive::steps" {plan: H<Arc<ZetherAnonReceive>>} => named("steps", plan.0.steps());
-    "zether-anon-receive terms" "ZetherAnonReceive::terms" {plan: H<Arc<ZetherAnonReceive>>} => named("terms", plan.0.terms());
-    "zether-anon-receive review" "ZetherAnonReceive::review" {plan: H<Arc<ZetherAnonReceive>>} => named("review", review(&plan.0.review()));
+    "zether-anon-receive group" "AnonReceive::group" {plan: H<Arc<AnonReceive>>} => named("group", plan.0.group());
+    "zether-anon-receive call" "AnonReceive::call" {plan: H<Arc<AnonReceive>>} => named("call", plan.0.call());
+    "zether-anon-receive steps" "AnonReceive::steps" {plan: H<Arc<AnonReceive>>} => named("steps", plan.0.steps());
+    "zether-anon-receive terms" "AnonReceive::terms" {plan: H<Arc<AnonReceive>>} => named("terms", plan.0.terms());
+    "zether-anon-receive review" "AnonReceive::review" {plan: H<Arc<AnonReceive>>} => named("review", review(&plan.0.review()));
     // the view key (ZAP-0082, ZAP-0087): its bytes go to a new file of the owner's alone and come from a file or a descriptor
     "confidential zether-anon-view-key-terms" "Confidential::zether_anon_view_key_terms" {scope: ZetherAnonViewScope, from: Option<H<Arc<ZetherAnonViewKey>>>} =>
         js(sdk(cx)?.confidential().zether_anon_view_key_terms(scope, from.map(|f| f.0)).await?);
@@ -1070,7 +1072,7 @@ calls! { cx;
         // `not_own_seed` is this answer, where it was the question
         named("request", sdk(cx)?.confidential().zether_anon_view_request(view.0, version, k, !own).await?)
     };
-    "confidential zether-anon-view-dedications-confirm" "Confidential::zether_anon_view_dedications_confirm" {view: H<Arc<ZetherAnonViewKey>>, entries: Vec<ZetherAnonDedication>} @sign => {
+    "confidential zether-anon-view-dedications-confirm" "Confidential::zether_anon_view_dedications_confirm" {view: H<Arc<ZetherAnonViewKey>>, entries: Vec<AnonDedication>} @sign => {
         cx.ask(json!({"view": view.0.scope(), "dedications": entries.len(),
             "note": "held to the registry's versions; nothing is kept, no version's use changes"}), "nothing was confirmed")?;
         sdk(cx)?.confidential().zether_anon_view_dedications_confirm(view.0, entries).await?;
@@ -1090,7 +1092,7 @@ calls! { cx;
     "confidential zether-anon-notes" "Confidential::zether_anon_notes" (r: ZetherAnonScanRequest) => Out::Json(AspFiles::default().shown(&sdk(cx)?.confidential().zether_anon_notes(r).await?));
     "confidential zether-anon-import-opening" "Confidential::zether_anon_import_opening" {req: ZetherAnonScanRequest, opening: String} => js(sdk(cx)?.confidential().zether_anon_import_opening(req, opening).await?);
     "confidential zether-anon-published-request" "Confidential::zether_anon_published_request" {chain: String, payee: String, token: String} => named("request", sdk(cx)?.confidential().zether_anon_published_request(chain, payee, token).await?);
-    "confidential zether-anon-versions" "Confidential::zether_anon_versions" (r: ZetherAnonReceiveRequest) => js(sdk(cx)?.confidential().zether_anon_versions(r).await?);
+    "confidential zether-anon-versions" "Confidential::zether_anon_versions" (r: AnonReceiveRequest) => js(sdk(cx)?.confidential().zether_anon_versions(r).await?);
     "confidential zether-anon-audit-scan" "Confidential::zether_anon_audit_scan" (r: ZetherAnonAuditRequest) => js(sdk(cx)?.confidential().zether_anon_audit_scan(r).await?);
     "confidential zether-payment-auditors" "Confidential::zether_payment_auditors" (r: ZetherPaymentAuditors) => js(sdk(cx)?.confidential().zether_payment_auditors(r).await?);
     "confidential zether-audit-read" "Confidential::zether_audit_read" (r: ZetherAuditReadRequest) => js(sdk(cx)?.confidential().zether_audit_read(r).await?);
@@ -1104,7 +1106,7 @@ calls! { cx;
         }
         js(sdk(cx)?.confidential().zether_anon_custody_check(req, from.map(|f| f.0)).await?)
     };
-    "confidential zether-anon-payee-terms" "Confidential::zether_anon_payee_terms" {chain: String, token: String, payee: ZetherAnonPayee} => js(sdk(cx)?.confidential().zether_anon_payee_terms(chain, token, payee).await?);
+    "confidential zether-anon-payee-terms" "Confidential::zether_anon_payee_terms" {chain: String, token: String, payee: AnonPayee} => js(sdk(cx)?.confidential().zether_anon_payee_terms(chain, token, payee).await?);
     "confidential zether-anon-relayers" "Confidential::zether_anon_relayers" {chain: String, token: String} => js(sdk(cx)?.confidential().zether_anon_relayers(chain, token).await?);
     "confidential zether-anon-deposit-public" "Confidential::zether_anon_deposit_public" (r: ZetherAnonDepositPublic) @op => sdk(cx)?.confidential().zether_anon_deposit_public(r).await?;
     "confidential zether-anon-deposit-hidden" "Confidential::zether_anon_deposit_hidden" (r: ZetherAnonDepositHidden) @op => { proves(cx, &r.chain).await?; sdk(cx)?.confidential().zether_anon_deposit_hidden(r).await? };
@@ -1161,7 +1163,7 @@ calls! { cx;
         req.confirmed = given.or(Some(shown));
         js(sdk(cx)?.confidential().zether_anon_custody_attest(req, from).await?.attestation)
     };
-    "confidential zether-anon-dedications-confirm" "Confidential::zether_anon_dedications_confirm" {req: ZetherAnonReceiveRequest, entries: Vec<ZetherAnonDedication>} @sign => {
+    "confidential zether-anon-dedications-confirm" "Confidential::zether_anon_dedications_confirm" {req: AnonReceiveRequest, entries: Vec<AnonDedication>} @sign => {
         cx.confirm(json!({"chain": req.chain, "key": req.key, "dedications": entries.len(),
             "note": "each names a payment KEM version that one token alone receives under; every other version the registries list is confirmed as shared"}))?;
         js(sdk(cx)?.confidential().zether_anon_dedications_confirm(req, entries).await?)

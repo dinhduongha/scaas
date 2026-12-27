@@ -1097,7 +1097,12 @@ key gets no roots; ragequit still exits (PQP-0030). The ASP builds its
 tree of `H_5(label)` off chain; the withdraw proves membership as under `CHAIN_DERIVED` (the two-step form, PQP-0003).
 **Witness data** (Codex ALL-13; the Zether anonymity spec's ZAP-0026 rule taken over): for every root it posts, the ASP publishes
 that root's whole leaf list (positions and labels) off chain, at a location it publishes with its identity; the
-contract stores none and the list needs no signature. A wallet downloads whole lists (never a path for its own label),
+contract stores none and the list needs no signature. **The list's bytes** (2026-12-26, as the SDK reads them;
+UNAUDITED; no vector row holds the form yet: the L6 plan's Task 22 adds it): one record a leaf, `u32be(position) ‖
+label`, the label's 64 bytes as
+its `PqzPoolDigest` (PQP-0008), 68 bytes a record, with no header and in any order. A list that is empty, is no whole
+number of records, holds a label word that is not below `q`, or names a position twice is refused.
+A wallet downloads whole lists (never a path for its own label),
 parses them bounded (at most `2^32` entries and the wallet's size limit, each position `< 2^32`, a duplicate position
 refuses the list), rebuilds the tree and accepts a list only when it gives a root of `poolAspRoots()` read under
 ARCH-POS-0015; it fetches the list of every posted root on its own schedule, whatever its labels. Spendability is the
@@ -1303,7 +1308,8 @@ class and verification path are separate properties, Fable re-review R-7]:
 | Poseidon2 `C0`, `U1` | 2 | `OFFCHAIN`, single-key `mldsa65` | 17,126,296 | **349,080 over** |
 
 The listed hidden shape exceeds the budget at maximum proof length. If the chosen exit fails its applicable fit
-check, the SDK returns `AnonExitUnfit` with zero sends. A public ragequit requires a separate choice, fit check, proof
+check, the SDK returns `AnonExitUnfit` with zero sends (over only with its verdict lists: `NO_FITTING_PATH`,
+[PQP-0098](2026-11-30-pqz-anonymity-sdk.md#PQP-0098)). A public ragequit requires a separate choice, fit check, proof
 and depositor authorization. A floor under 2^24 is not yet a fit: the standard side (the verify price or the
 verdict's checks, and the depositor's authorization, PQP-0053) and the block (the payout blob, §10.1) are checked before
 the SDK admits that hidden payout (the SDK file's §10).

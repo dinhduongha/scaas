@@ -1667,6 +1667,7 @@ unsafe fn with_pqz_pool_handles<T>(
         pqz: unsafe { h.pqz_key.as_ref() }.map(|k| &k.0),
         auditor: unsafe { h.auditor_key.as_ref() }.map(|k| &k.0),
         payment_kem: unsafe { h.payment_kem_key.as_ref() }.map(|k| &k.0),
+        verified: None,
     })
 }
 /// The PQZ pool's commands (JSON `[{name, doors, keys, fields}]`): the list a wrapper's surface test reads.

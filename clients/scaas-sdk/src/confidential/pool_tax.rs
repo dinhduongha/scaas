@@ -9,9 +9,7 @@
 //! announces, what the seller's side is built from (once a payment, then its sealed record's), the scan's pages and the head's
 //! roots; the note decides nothing before all of it is read, and nothing is asked after. UNAUDITED.
 use super::pool::{hidden_id, json_bytes, spend};
-use super::pool_deposit::{
-    strip, text, At, ZetherAnonPayee, ZetherAnonPayeeTerms, ZetherAnonRelayer, NAMED_ASP,
-};
+use super::pool_deposit::{strip, text, At, ZetherAnonRelayer, NAMED_ASP};
 use super::pool_notes::{scanned_with_head, Now, Paid, ZetherAnonNoteRef, ZetherAnonScanRequest};
 use super::pool_read::{field, taxed_hash, terms, HeadRoots, Terms, HIDDEN};
 use super::pool_store::Shelf;
@@ -19,6 +17,7 @@ use super::pool_withdraw::{
     association, attempt, delivery_hash, line, offsets, word, Choice, Group, Kept, Payout,
     CHAIN_DERIVED,
 };
+use super::receive::{AnonPayee, AnonPayeeTerms};
 use super::words::W;
 use super::zether::{ZetherAuditorChoice, ZetherAuditorOf};
 use super::zether_tax::{
@@ -53,6 +52,7 @@ const LINK_COLUMN: usize = 32;
 
 /// A taxed payment from a note of the wallet's: `zether_anon_tax_review`, then `zether_anon_tax_pay`.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonTaxPay {
     /// the pool, the UA whose note it is and how it is scanned
@@ -75,9 +75,9 @@ pub struct ZetherAnonTaxPay {
     pub reference: ZetherTaxReference,
     /// under `CREATOR`: whom the change pays; none: the wallet itself
     #[serde(default)]
-    pub payee: Option<ZetherAnonPayee>,
+    pub payee: Option<AnonPayee>,
     #[serde(default)]
-    pub confirmed: Option<ZetherAnonPayeeTerms>,
+    pub confirmed: Option<AnonPayeeTerms>,
     /// one of the chain's offsets of `validUntilBlock` from the head's block (ZAP-0052)
     pub valid_blocks: u64,
     /// other accounts to ask about in the seller's read, each what the seller is asked, in one order: that read does not show which

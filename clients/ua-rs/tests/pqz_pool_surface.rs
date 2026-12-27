@@ -474,6 +474,7 @@ mod pool {
             pqz: (k == PQZ).then_some(&a.pqz),
             auditor: (k == AUDITOR).then_some(&a.auditor),
             payment_kem: (k == KEM).then_some(&a.kem),
+            verified: None,
         };
         for c in PQZ_POOL_COMMANDS
             .iter()
@@ -592,7 +593,7 @@ mod pool {
         }
         assert_eq!(
             ["custody", "verifyRequests", "verifyWire"].map(|k| list(&s, k).len()),
-            [14, 9, 17]
+            [14, 9, 18]
         );
     }
 
@@ -1068,4 +1069,26 @@ fn pool_commands_at_set_without_pool_answer_pqz_set_mismatch() {
         pqz_pool_call("poolNothing", b"{}", &none).err(),
         Some(Error::Argument)
     );
+}
+
+/// `PqzPoolToken::read` is the commands' reader: each field required, an unknown one refused.
+#[test]
+fn a_token_is_read_whole_and_with_nothing_beside_it() {
+    use scaas_ua::facade::pqz_pool::PqzPoolToken;
+    let t = serde_json::json!({"chainUid": format!("0x{}", "11".repeat(32)), "token": format!("0x{}", "22".repeat(20)),
+        "set": pqz_ffi::stmt::SET, "hashMatrix": 1, "poolPsid": format!("0x{}", "33".repeat(32))});
+    let read = PqzPoolToken::read(&t).unwrap();
+    assert_eq!((read.token, read.pool_psid), ([0x22; 20], [0x33; 32]));
+    let code = |v: &serde_json::Value| PqzPoolToken::read(v).err();
+    for k in t.as_object().unwrap().keys() {
+        let mut less = t.clone();
+        less.as_object_mut().unwrap().remove(k);
+        assert_eq!(code(&less), Some(scaas_ua::wallet::Error::Argument), "{k}");
+    }
+    let mut more = t.clone();
+    more["extra"] = 1.into();
+    assert_eq!(code(&more), Some(scaas_ua::wallet::Error::Argument));
+    let mut other = t;
+    other["set"] = "n1-kmax1".into();
+    assert_eq!(code(&other), Some(scaas_ua::wallet::Error::PqzSetMismatch));
 }

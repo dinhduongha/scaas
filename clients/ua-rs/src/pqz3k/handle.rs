@@ -150,6 +150,8 @@ pub enum Refused {
 
 /// [`Refused::Input`]'s text when the holder check did not run (a fault of this process, not of the credit; retry).
 pub const NOT_CHECKED: &str = "the check did not run (a local fault): retry";
+/// Its text when this build's set has no pool key: a fault of the build, no word of the credit either.
+pub const NO_SINK_KEY: &str = "no pool of this build's set";
 
 /// How the wallet read the state a check used (ARCH-POS-0015).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -936,7 +938,7 @@ impl PqzKeyHandle {
             crate::facade::pqz_pool::tree::sink_key_of(&self.chain_uid)
                 .ok()
                 .and_then(|k| k.into_boxed_slice().try_into().ok())
-                .ok_or(Refused::Input("no pool of this build's set"))?;
+                .ok_or(Refused::Input(NO_SINK_KEY))?;
         let u = lanes::<PK_BYTES>(blob.pu, "P(u)")?;
         let (v_t, v_a) = (
             lanes::<128>(blob.pvt, "P(v_t)")?,

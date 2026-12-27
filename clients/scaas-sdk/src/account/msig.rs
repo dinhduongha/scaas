@@ -671,7 +671,7 @@ pub(crate) enum Check<'a> {
     /// an entry's struct by its [`Expect`], through `scaas-ua`'s generic calls (they refuse every pool struct)
     Entry(&'a TypedData, &'a Expect),
     /// an exclusion from a pool, whose checks its family's `check_exclude` has already made
-    #[cfg(all(feature = "zether-anon", feature = "admin"))]
+    #[cfg(all(feature = "admin", any(feature = "zether-anon", feature = "pqz")))]
     Exclusion(Box<scaas_ua::wallet::CheckedExclusion>),
     /// a public deposit of the `msig` into a Zether pool, over its building member's attestation, checked at a final block
     #[cfg(feature = "zether-anon")]
@@ -700,9 +700,8 @@ impl<'a> Check<'a> {
             let c = crate::confidential::pool_ragequit::Cosign::of(sdk, p)?;
             return Ok(Check::PoolRagequit(&p.t.td, Box::new(c)));
         }
-        #[cfg(all(feature = "zether-anon", feature = "admin"))]
-        if p.t.name == crate::admin::zether_anon::EXCLUDE {
-            let x = crate::admin::zether_anon::checked(sdk, p)?;
+        #[cfg(all(feature = "admin", any(feature = "zether-anon", feature = "pqz")))]
+        if let Some(x) = crate::admin::exclusion::checked(sdk, p)? {
             return Ok(Check::Exclusion(Box::new(x)));
         }
         let _ = sdk;
@@ -712,7 +711,7 @@ impl<'a> Check<'a> {
     fn td(&self) -> &TypedData {
         match self {
             Check::Entry(td, _) => td,
-            #[cfg(all(feature = "zether-anon", feature = "admin"))]
+            #[cfg(all(feature = "admin", any(feature = "zether-anon", feature = "pqz")))]
             Check::Exclusion(x) => x.typed_data(),
             #[cfg(feature = "zether-anon")]
             Check::PoolDeposit(td, _) | Check::PoolRagequit(td, _) => td,
@@ -796,7 +795,7 @@ async fn slot_sig(
             Check::Entry(td, expect) => {
                 sign_scaas_member(first, &current, &inner, d, slot, td, expect, own)?
             }
-            #[cfg(all(feature = "zether-anon", feature = "admin"))]
+            #[cfg(all(feature = "admin", any(feature = "zether-anon", feature = "pqz")))]
             Check::Exclusion(x) => x.sign_slot(first, &current, &inner, d, slot)?,
             #[cfg(feature = "zether-anon")]
             Check::PoolDeposit(_, c) => c.sign_slot(first, &current, &inner, d, slot)?,
@@ -946,7 +945,7 @@ pub(crate) async fn sign_typed(
 async fn check_first(sdk: &Sdk, slots: &[MsigSlot], check: &Check<'_>) -> Result<(), SdkError> {
     let (td, expect) = match check {
         Check::Entry(td, expect) => (*td, *expect),
-        #[cfg(all(feature = "zether-anon", feature = "admin"))]
+        #[cfg(all(feature = "admin", any(feature = "zether-anon", feature = "pqz")))]
         Check::Exclusion(_) => return Ok(()),
         #[cfg(feature = "zether-anon")]
         Check::PoolDeposit(..) | Check::PoolRagequit(..) => return Ok(()),
@@ -997,10 +996,8 @@ impl crate::op::Op {
                 let check = Check::of(&sdk, &prepared).await?;
                 check_first(&sdk, &slots, &check).await?;
                 // a path gone stale since the prepare: a signature of it could only be thrown away
-                #[cfg(all(feature = "zether-anon", feature = "admin"))]
-                if matches!(check, Check::Exclusion(_)) {
-                    crate::admin::zether_anon::fresh(&sdk, &prepared).await?;
-                }
+                #[cfg(all(feature = "admin", any(feature = "zether-anon", feature = "pqz")))]
+                crate::admin::exclusion::fresh(&sdk, &prepared).await?;
                 let ua = id32(&ua)?;
                 let chain = prepared.chain();
                 let (views, line) = views(&sdk, &chain, &[ua]).await?;

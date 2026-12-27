@@ -36,6 +36,9 @@ pub fn decode(bytes: &[u8], cap: usize) -> Result<Value, FailureKind> {
     serde_json::from_slice(bytes).map_err(|_| FailureKind::AnswerMalformed)
 }
 
+/// The longest answer header [`Http::post_named`] hands out.
+pub const HEADER_MAX: usize = 64;
+
 /// One HTTP client of the crate: no redirects, a timeout per request.
 #[derive(Clone)]
 pub struct Http {
@@ -213,7 +216,7 @@ impl Http {
         cap: usize,
         deadline: Option<Instant>,
     ) -> Result<(u16, Value), EndpointFailure> {
-        let (status, b) = self
+        let (status, b, _) = self
             .send_any(
                 list,
                 i,
@@ -274,17 +277,49 @@ impl Http {
         deadline: Option<Instant>,
         header: Option<(&str, &str)>,
     ) -> Result<(u16, Vec<u8>), EndpointFailure> {
-        self.send_any(
-            list,
-            i,
-            method,
-            Some(path),
-            body,
-            cap,
-            deadline,
-            (ctype, false, header),
-        )
-        .await
+        let (status, b, _) = self
+            .send_any(
+                list,
+                i,
+                method,
+                Some(path),
+                body,
+                cap,
+                deadline,
+                (ctype, false, header),
+            )
+            .await?;
+        Ok((status, b))
+    }
+
+    /// [`Http::raw`] of a POST with the answer's headers `names`, in their order: `None` for one that is absent, no text, sent more
+    /// than once or longer than [`HEADER_MAX`] bytes. A browser shows a page only the headers the endpoint exposes.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn post_named<const N: usize>(
+        &self,
+        list: &NodeList,
+        i: usize,
+        path: &str,
+        body: Vec<u8>,
+        ctype: &str,
+        cap: usize,
+        names: [&str; N],
+    ) -> Result<(u16, Vec<u8>, [Option<String>; N]), EndpointFailure> {
+        let post = reqwest::Method::POST;
+        let opts = (ctype, false, None);
+        let (status, b, headers) = self
+            .send_any(list, i, post, Some(path), Some(body), cap, None, opts)
+            .await?;
+        if status >= 500 {
+            return Err(self.fail(list, i, FailureKind::Http, &format!("HTTP {status}")));
+        }
+        let named = names.map(|name| {
+            let mut all = headers.get_all(name).iter();
+            let v = all.next().filter(|v| v.len() <= HEADER_MAX)?;
+            let v = v.to_str().ok()?.to_string();
+            all.next().is_none().then_some(v)
+        });
+        Ok((status, b, named))
     }
 
     /// GET `path` of endpoint `i` (`None`: its own URL) whose 2xx body must be exactly `len` bytes (CLI-RPC-0013): no `Range`; an announced length other
@@ -364,7 +399,7 @@ impl Http {
         cap: usize,
         deadline: Option<Instant>,
     ) -> Result<Vec<u8>, EndpointFailure> {
-        let (status, b) = self
+        let (status, b, _) = self
             .send_any(
                 list,
                 i,
@@ -471,7 +506,7 @@ impl Http {
         cap: usize,
         deadline: Option<Instant>,
         (ctype, scan, header): (&str, bool, Option<(&str, &str)>),
-    ) -> Result<(u16, Vec<u8>), EndpointFailure> {
+    ) -> Result<(u16, Vec<u8>, reqwest::header::HeaderMap), EndpointFailure> {
         let (_, req) = self.build(list, i, method, path, body, deadline, ctype, header)?;
         let net = |err: reqwest::Error| {
             let kind = if err.is_timeout() {
@@ -483,6 +518,7 @@ impl Http {
         };
         let r = req.send().await.map_err(net)?;
         let status = r.status().as_u16();
+        let headers = r.headers().clone();
         if (300..400).contains(&status) {
             return Err(self.fail(list, i, FailureKind::Http, &format!("HTTP {status}")));
         }
@@ -505,7 +541,7 @@ impl Http {
         if let Err(k) = if scan { depth(&buf) } else { Ok(()) } {
             return Err(self.fail(list, i, k, "the answer's nesting"));
         }
-        Ok((status, buf))
+        Ok((status, buf, headers))
     }
 
     /// wasm32: the fetch backend (spec §12); the timeout an abort signal (`RequestBuilder::timeout`). The browser follows a
@@ -523,7 +559,7 @@ impl Http {
         cap: usize,
         deadline: Option<Instant>,
         (ctype, scan, header): (&str, bool, Option<(&str, &str)>),
-    ) -> Result<(u16, Vec<u8>), EndpointFailure> {
+    ) -> Result<(u16, Vec<u8>, reqwest::header::HeaderMap), EndpointFailure> {
         let (url, req) = self.build(list, i, method, path, body, deadline, ctype, header)?;
         let net = |err: reqwest::Error| {
             let kind = if err.is_timeout() {
@@ -538,6 +574,7 @@ impl Http {
             return Err(self.fail(list, i, FailureKind::Http, "redirected"));
         }
         let status = r.status().as_u16();
+        let headers = r.headers().clone();
         if r.content_length().is_some_and(|n| n > cap as u64) {
             return Err(self.fail(
                 list,
@@ -557,7 +594,7 @@ impl Http {
         if let Err(k) = if scan { depth(&buf) } else { Ok(()) } {
             return Err(self.fail(list, i, k, "the answer's nesting"));
         }
-        Ok((status, buf))
+        Ok((status, buf, headers))
     }
 }
 

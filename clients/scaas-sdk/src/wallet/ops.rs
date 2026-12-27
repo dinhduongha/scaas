@@ -273,7 +273,10 @@ pub(crate) async fn kind_of(
     let tx = alloy::rpc::types::TransactionRequest::default()
         .with_to(Address::from(contract))
         .with_input(Bytes::from(super::tokens::selector("eip712Domain()")));
-    let b = pool.call_tx(tx).await.map_err(sim)?;
+    let b = pool
+        .call_tx(tx, alloy::eips::BlockNumberOrTag::Pending)
+        .await
+        .map_err(sim)?;
     let domain = abi_string(&b, 1)?;
     let id = U256::from_be_slice(word(&b, 3)?);
     if id != U256::from(chain_id)
