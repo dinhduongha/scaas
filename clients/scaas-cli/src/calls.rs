@@ -349,6 +349,19 @@ pub const EXCLUDED: &[(&str, &str)] = &[
         "Sdk::verify_at",
         "test-only (`test-fixtures`): names a fake verifier known once the SDK is open; no program builds it",
     ),
+    // the PQZ pool's three inputs that hold a proof (§28.9 "Two fixed limits"; `tests/cli.rs` computes each)
+    (
+        "Confidential::pqz_anon_request_auth",
+        "the submitter's handoff with its proof is above one argument's limit (question 3 of §28.12)",
+    ),
+    (
+        "Confidential::pqz_anon_ragequit_sign",
+        "the owner's handoff with its proof is above one argument's limit (question 3 of §28.12)",
+    ),
+    (
+        "Confidential::pqz_anon_audit_import",
+        "an export with one link's proof is above one argument's limit (question 3 of §28.12)",
+    ),
 ];
 
 /// The taxed Zether commands' record inputs: each also has a file form, `--<name>-file <file>` (`-`: stdin), and an inline value

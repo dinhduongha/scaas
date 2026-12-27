@@ -358,11 +358,10 @@ fn every_answer_that_holds_a_salt_has_a_sink() {
 
 /// The PQZ pool's public calls awaiting their command, until its own L6 (PQP-0116): left out of the missing-row check alone,
 /// each by its name; one bound since, or naming no call, fails.
-const PQZ_POOL_UNTIL_L6: [&str; 46] = [
+const PQZ_POOL_UNTIL_L6: [&str; 43] = [
     "Admin::pqz_anon_exclude",
     "Admin::pqz_anon_post_asp_root",
     "Confidential::pqz_anon_audit_export",
-    "Confidential::pqz_anon_audit_import",
     "Confidential::pqz_anon_audit_scan",
     "Confidential::pqz_anon_availability",
     "Confidential::pqz_anon_dedications_confirm",
@@ -377,7 +376,6 @@ const PQZ_POOL_UNTIL_L6: [&str; 46] = [
     "Confidential::pqz_anon_published_request",
     "Confidential::pqz_anon_ragequit",
     "Confidential::pqz_anon_ragequit_prove",
-    "Confidential::pqz_anon_ragequit_sign",
     "Confidential::pqz_anon_receive_next",
     "Confidential::pqz_anon_receive_owed",
     "Confidential::pqz_anon_receive_quote",
@@ -385,7 +383,6 @@ const PQZ_POOL_UNTIL_L6: [&str; 46] = [
     "Confidential::pqz_anon_receive_submit",
     "Confidential::pqz_anon_replay",
     "Confidential::pqz_anon_request",
-    "Confidential::pqz_anon_request_auth",
     "Confidential::pqz_anon_scan",
     "Confidential::pqz_anon_versions",
     "Confidential::pqz_anon_view_dedications_confirm",
@@ -3131,15 +3128,17 @@ fn review_and_quote_before_submit() {
 
 /// Linux's `MAX_ARG_STRLEN`: one command-line argument, its closing zero byte in it.
 const ARG_MAX: usize = 131_072;
+/// The largest output of one command (`main.rs`'s own `OUTPUT_MAX`, §28.9).
+const OUTPUT_MAX: usize = 1 << 20;
 
-/// §23.9 "Two fixed limits" for one call: `values` the largest size of each single value its rule bounds, `command` whether it is a
-/// command, `why` its `EXCLUDED` reason. A row the limit makes names question 4 of §23.12.
+/// §23.9 and §28.9 "Two fixed limits" for one call: `values` the largest size of each single value its rule bounds, `command` whether
+/// it is a command, `why` its `EXCLUDED` reason. A row the limit makes says so, with its question (4 of §23.12, 3 of §28.12).
 fn held_to_the_limit(values: &[usize], command: bool, why: Option<&str>) -> Result<(), String> {
     let over = values.iter().any(|v| *v > ARG_MAX);
     match (over, command, why) {
         (true, true, _) => Err("a command, and a value of it cannot pass".into()),
         (true, false, None) => Err("neither a command nor a row, and a value cannot pass".into()),
-        (false, _, Some(w)) if w.contains("question 4") => {
+        (false, _, Some(w)) if w.contains("above one argument's limit") => {
             Err("excluded by the limit, and every value passes".into())
         }
         _ => Ok(()),
@@ -3170,29 +3169,7 @@ fn the_limit_decides_the_excluded_pool_calls() {
         // no list and no value of a length a rule sets above a word's
         _ => vec![],
     };
-    let c = commands();
-    let of = |k: &str| -> Vec<(String, Option<String>)> {
-        let all = c[k].as_array().unwrap().iter();
-        all.map(|x| {
-            (
-                x["sdk"].as_str().unwrap().into(),
-                x["why"].as_str().map(Into::into),
-            )
-        })
-        .collect()
-    };
-    let (listed, rows) = (of("commands"), of("excluded"));
-    let pool = pool_calls();
-    for call in &pool {
-        let command = listed.iter().any(|(s, _)| s == call);
-        let why = rows.iter().find(|(s, _)| s == call);
-        let why = why.and_then(|(_, w)| w.as_deref());
-        held_to_the_limit(&single(call), command, why).unwrap_or_else(|e| panic!("{call}: {e}"));
-        // any other row's reason is one an ordinary call has
-        let known =
-            |w: &str| (rows.iter()).any(|(s, x)| !pool.contains(s) && x.as_deref() == Some(w));
-        assert!(why.is_none_or(known), "{call}: a reason of its own");
-    }
+    each_pool_call_is_held(&pool_calls(), &single);
     // the rule's own controls: a call no argument carries, and one that passes
     let command = false;
     let row = Some("its value is above one argument's limit (question 4)");
@@ -3206,6 +3183,76 @@ fn the_limit_decides_the_excluded_pool_calls() {
         held_to_the_limit(&[ARG_MAX], false, row).is_err(),
         "a row for a value that passes"
     );
+}
+
+/// The longest proof of `relation` as it stands in a record: `0x` and two hex digits a byte, by the design set's own table, over every
+/// flag and matrix.
+fn proof_text(relation: &str) -> usize {
+    let table =
+        include_str!("../../../smartcontracts/vectors/pqz-pool/n2304-kmax4096/max-proof-len.json");
+    let table: Value = serde_json::from_str(table).unwrap();
+    let rows = table["rows"].as_array().unwrap().iter();
+    let of = rows.filter(|r| r["relation"] == relation);
+    let longest = of.map(|r| r["maxProofLen"].as_u64().unwrap()).max();
+    2 + 2 * usize::try_from(longest.unwrap()).unwrap()
+}
+
+/// The PQZ pool's twin (§28.9; the L6 plan's Task 3): a handed proof is hex in its record, so the proof alone decides for the record
+/// that holds it. An output is held to the largest one a command prints; an export has no bound of its rule and keeps `OutputTooLarge`.
+#[test]
+fn the_limits_decide_the_excluded_pqz_pool_calls() {
+    let largest = scaas_sdk::confidential::receive::AnonDedication {
+        chain_uid: format!("0x{}", "ff".repeat(32)),
+        token: format!("0x{}", "ff".repeat(20)),
+        version: u64::MAX,
+    };
+    let entry = serde_json::to_string(&largest).unwrap().len() + 1;
+    let (step_two, exit) = (proof_text("NOTE-IN"), proof_text("RAGEQUIT-PUB"));
+    let link = proof_text("LINK");
+    println!("a dedication {entry} B; a submitter's handoff {step_two} B; an exit's {exit} B; a link's evidence {link} B");
+    let single = |call: &str| match call.trim_start_matches("Confidential::pqz_anon_") {
+        "dedications_confirm"
+        | "view_dedications_confirm"
+        | "publish_kem"
+        | "request"
+        | "publish_request" => vec![entry],
+        "request_auth" => vec![step_two],
+        "ragequit_sign" => vec![exit],
+        // one link's evidence; a whole export holds one a link
+        "audit_import" => vec![link],
+        _ => vec![],
+    };
+    each_pool_call_is_held(&pqz_pool_calls(), &single);
+    // the exit's handoff as the owner's command prints it, beside its other fields
+    assert!(exit + 4_096 < OUTPUT_MAX, "{exit}");
+}
+
+/// Every call of `pool` that has its command or its row is what [`held_to_the_limit`] makes it of its `single` values.
+fn each_pool_call_is_held(pool: &BTreeSet<String>, single: &dyn Fn(&str) -> Vec<usize>) {
+    let c = commands();
+    let of = |k: &str| -> Vec<(String, Option<String>)> {
+        let all = c[k].as_array().unwrap().iter();
+        all.map(|x| {
+            (
+                x["sdk"].as_str().unwrap().into(),
+                x["why"].as_str().map(Into::into),
+            )
+        })
+        .collect()
+    };
+    let (listed, rows) = (of("commands"), of("excluded"));
+    for call in pool {
+        let command = listed.iter().any(|(s, _)| s == call);
+        let why = rows.iter().find(|(s, _)| s == call);
+        let why = why.and_then(|(_, w)| w.as_deref());
+        held_to_the_limit(&single(call), command, why).unwrap_or_else(|e| panic!("{call}: {e}"));
+        // any other row's reason is one an ordinary call has
+        let known = |w: &str| {
+            w.contains("above one argument's limit")
+                || (rows.iter()).any(|(s, x)| !pool.contains(s) && x.as_deref() == Some(w))
+        };
+        assert!(why.is_none_or(known), "{call}: a reason of its own");
+    }
 }
 
 /// The confirm a command must have, from its SDK call's name alone (not from the CLI's table): a call that signs or submits
