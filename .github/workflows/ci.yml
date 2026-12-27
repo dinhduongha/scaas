@@ -226,9 +226,11 @@
 #                          call, a panic as Internal, Swift errors as the SDK's errors)
 #   [js]:                  wasm-bindgen-cli 0.2.130 (cargo install --version =0.2.130 --locked, the crate's pin); in
 #                          clients/scaas-sdk: cargo clippy --target wasm32-unknown-unknown --no-default-features --features
-#                          <the set>,wasm -- -D warnings; in clients/scaas-sdk/bindings/js: bash run.sh (the cdylib for wasm32,
-#                          wasm-bindgen for Node, node --test: the keystore and vault rows, a JS store and authenticator, the PRF
-#                          by the copy call, the caller's array zeroed, a released handle refused)
+#                          <the set>,wasm -- -D warnings and with <the same>,zether-anon; in clients/scaas-sdk/bindings/js: bash run.sh
+#                          (the cdylib for wasm32 on the crate's declared features, wasm-bindgen for Node, node --test
+#                          test/smoke.test.mjs: the keystore and vault rows, a JS store and authenticator, the PRF by the copy
+#                          call, the caller's array zeroed, a released handle refused; then with the Zether pool, zether-anon,
+#                          for Node and the browser package pkg/web: the same and test/pool.test.mjs, the view key's custody)
 #   [java]:                uniffi-bindgen-java 0.4.2 (cargo install --version =0.4.2 --locked); SCAAS_GEN=java
 #                          clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gen.sh --check (with bindings/java/fix_generated.py);
 #                          JDK 25 (Java's FFM API); in clients/scaas-sdk/bindings/java: python3 -I test_fix_generated.py, bash
@@ -2924,7 +2926,9 @@ jobs:
       - name: the SDK with feature wasm for wasm32
         if: matrix.lang == 'js'
         working-directory: clients/scaas-sdk
-        run: cargo clippy --locked --target wasm32-unknown-unknown --no-default-features --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,wasm -- -D warnings
+        run: |
+          cargo clippy --locked --target wasm32-unknown-unknown --no-default-features --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,wasm -- -D warnings
+          cargo clippy --locked --target wasm32-unknown-unknown --no-default-features --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,wasm,zether-anon -- -D warnings
       # the smoke test
       - name: dart test
         if: matrix.lang == 'dart'
