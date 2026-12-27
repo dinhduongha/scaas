@@ -68,7 +68,7 @@ fn classes(tag: &str) -> (Pool, Vec<Class>) {
         ask(&p, true, &d, 0, ("30", "5")),
     );
     let key = json!({"Ua": {"seed": p.w.seed, "kind": P256, "account": 0, "index": 0}});
-    let exit = json!({"scan": public["scan"], "key": key, "note": {"Root": {"root": d.at}}, "valid_until_block": FAR});
+    let exit = json!({"scan": public["scan"], "key": key, "note": {"Root": {"root": d.at}}, "value": "1000", "valid_until_block": FAR});
     let terms = |v: &str| json!({"depositor": hex(&other), "value": v});
     let prove = json!({"scan": public["scan"], "note": {"Root": {"root": given.at}}, "confirmed": terms("1000"), "valid_until_block": FAR});
     let into = json!({"seed": p.w.seed, "account": 0, "chain": "local", "token": p.token, "amount": "100", "valid_until_block": FAR,
@@ -90,7 +90,10 @@ fn classes(tag: &str) -> (Pool, Vec<Class>) {
         class(
             "ragequit",
             exit.clone(),
-            vec![("Argument", with(&exit, "note", absent()))],
+            vec![
+                ("Argument", with(&exit, "note", absent())),
+                ("Argument", with(&exit, "value", json!("999"))),
+            ],
         ),
         class(
             "ragequit-prove",

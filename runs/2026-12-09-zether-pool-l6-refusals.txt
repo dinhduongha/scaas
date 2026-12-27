@@ -60,6 +60,7 @@ self-relay | SignedGasAboveCap | - | no pool operation a self-relay carries is s
 
 ## Exits
 z-ragequit, z-ragequit-prove | Argument (no such note; other terms) | 1 | preview::every_outcome_of_a_preview_asks_the_same, exit::a_cooperative_exit_takes_two_processes | the live note, its terms
+z-ragequit | Argument (another value than the note's, or none given) | 1 | exit::an_exit_is_asked_and_sent_once, preview::every_outcome_of_a_preview_asks_the_same | the note's value
 z-ragequit-sign | HandoffMismatch | 1 | exit::a_cooperative_exit_takes_two_processes | the handoff as made
 every call that proves | PoolTranscript | 1 | exit::an_exit_is_asked_and_sent_once, read::the_other_reads_answer_by_name | the release's reference string
 z-resend-opening | Argument | 1 | exit::a_resend_asks_first | deposit::a_public_deposit_pays_the_confirmed_terms, an opening kept

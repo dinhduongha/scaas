@@ -42,13 +42,14 @@ pub(crate) const STRUCT: &str = "ZetherPoolRagequit";
 
 // CLI-SDK-0002: until the exit lands, the note's value is its owner's and the depositor's alone
 crate::text::name_only!(
+    ZetherAnonRagequit,
     ZetherAnonRagequitTerms,
     ZetherAnonRagequitHandoff,
     ZetherAnonRagequitSign
 );
 
 /// `zether_anon_ragequit`: the label's depositor takes a note of its own back to the account the deposit came from.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonRagequit {
@@ -57,6 +58,8 @@ pub struct ZetherAnonRagequit {
     /// that UA's key: a UA's, a native EVM one or, for a hidden deposit, the Zether account's
     pub key: KeyRef,
     pub note: ZetherAnonNoteRef,
+    /// the note's value the person confirmed
+    pub value: String,
     /// the user's own native account sends it in place of a gateway, by its address (ZAP-0059 "The own account"): no gateway is
     /// asked, and `submit` takes that account's path alone
     #[serde(default)]
@@ -157,7 +160,8 @@ fn record(at: &At<'_>, now: &Now, depositor: W, label: W) -> Result<(u8, Value),
     Ok((source, v))
 }
 
-/// The proof of the live note `note` as `shown`; `ua-rs` compares the terms with what it opens and proves only then.
+/// The proof of the live note `note` under the terms the person confirmed, its depositor and `value`; `ua-rs` compares them with what it
+/// opens and proves only then.
 /// `Argument`: no such live note, one whose nullifier a scanned spend already has, other terms than the note's.
 async fn prove(
     at: &At<'_>,
@@ -165,7 +169,7 @@ async fn prove(
     (h, now): (ZetherPoolSpend, Arc<Now>),
     (label, note): (W, &ZetherAnonNoteRef),
     record: Value,
-    (depositor, value): (W, Option<u64>),
+    (depositor, value): (W, u64),
     until: u64,
 ) -> Result<ZetherAnonRagequitHandoff, SdkError> {
     let live = now.live(note)?;
@@ -174,8 +178,8 @@ async fn prove(
     let of = now.clone();
     let out = at.sdk.heavy(move || {
         let mut last = SdkError::Argument;
-        for (opening, v) in live.openings {
-            let shown = json!({"depositor": hex(&depositor), "value": value.unwrap_or(v)});
+        let shown = json!({"depositor": hex(&depositor), "value": value});
+        for (opening, _) in live.openings {
             let args = json!({"domain": domain, "creator": creator, "index": live.position, "from": from,
                 "pages": pages, "opening": opening, "record": record, "validUntilBlock": until});
             let body = json_bytes(&json!({"args": args, "shown": shown}))?;
@@ -187,6 +191,10 @@ async fn prove(
         Err(last)
     });
     let out: Value = serde_json::from_str(&out.await?).map_err(|_| SdkError::Internal)?;
+    #[cfg(test)]
+    at.sdk
+        .proofs
+        .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     let fields = out.get("fields").cloned().ok_or(SdkError::Internal)?;
     let f: ZetherAnonRagequitHandoff =
         serde_json::from_value(fields).map_err(|_| SdkError::Internal)?;
@@ -245,6 +253,8 @@ struct Exit<'a> {
     now: &'a Now,
     record: (u8, Value),
     f: ZetherAnonRagequitHandoff,
+    /// as the person confirmed it
+    value: u64,
     /// the head read, where the owner's proof came from another wallet
     handed: Option<u64>,
     own: Option<Address>,
@@ -254,7 +264,7 @@ fn exit(x: Exit<'_>) -> Result<Arc<Prepared>, SdkError> {
     let (t, reads) = x.front;
     let domain = x.at.domain();
     let fields = x.f.fields()?;
-    let shown = json!({"depositor": hex(&x.ua), "value": x.f.amount});
+    let shown = json!({"depositor": hex(&x.ua), "value": x.value});
     let body = json_bytes(
         &json!({"domain": domain, "ragequit": fields, "record": x.record.1, "shown": shown,
         "by": x.by.map(|b| b.0)}),
@@ -442,6 +452,7 @@ async fn ragequit(sdk: &Arc<Sdk>, r: ZetherAnonRagequit) -> Result<Arc<Prepared>
     if by.ua != word(&r.scan.ua)? {
         return Err(SdkError::Argument);
     }
+    let value = units(&r.value)?;
     let front = front(&at, &r.key, ENTRY, own).await?;
     // CLI-SDK-0042, before the scan opens anything: which source the note's deposit has is not known yet, so both must be above
     let (t, reads) = &front;
@@ -465,7 +476,7 @@ async fn ragequit(sdk: &Arc<Sdk>, r: ZetherAnonRagequit) -> Result<Arc<Prepared>
         (h, now.clone()),
         (label, &r.note),
         record.1.clone(),
-        (depositor, None),
+        (depositor, value),
         r.valid_until_block,
     )
     .await?;
@@ -478,6 +489,7 @@ async fn ragequit(sdk: &Arc<Sdk>, r: ZetherAnonRagequit) -> Result<Arc<Prepared>
         now: &now,
         record,
         f,
+        value,
         handed: None,
         own,
     })
@@ -512,7 +524,7 @@ async fn ragequit_prove(
         (h, Arc::new(now)),
         (label, &r.note),
         record,
-        (depositor, Some(value)),
+        (depositor, value),
         r.valid_until_block,
     )
     .await
@@ -573,6 +585,7 @@ async fn ragequit_sign(
         now: &now,
         record,
         f,
+        value,
         handed: Some(head),
         own,
     })
@@ -581,7 +594,7 @@ async fn ragequit_sign(
 impl super::Confidential {
     /// Prepares the ragequit of an own note (ZAP-0077), its whole live value to the account its deposit came from; proved and
     /// signed here once the scan is done; the reference string must be loaded (`PoolTranscript`). A change note is exited at its
-    /// own position. `Argument`: no live note by that name, several of one label, a note another deposited (its exit is
+    /// own position. `Argument`: no live note by that name, another `value` than its own (nothing proved), several of one label, a note another deposited (its exit is
     /// the cooperative one), a key that is not the UA's; `SubmitPathNone`: no gateway lists the entry and no own account was chosen,
     /// the two ways it has. With `own_account` no gateway is asked, and that account sends it: by `Op::submit_linked` on the
     /// confirmation that names it, by `submit` where the depositor is its native id.

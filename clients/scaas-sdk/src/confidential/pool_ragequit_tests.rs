@@ -42,7 +42,13 @@ impl D {
         self.later();
     }
 
-    fn exit(&self, scan: ZetherAnonScanRequest, kind: u16, root: u64) -> ZetherAnonRagequit {
+    fn exit(
+        &self,
+        scan: ZetherAnonScanRequest,
+        kind: u16,
+        root: u64,
+        value: &str,
+    ) -> ZetherAnonRagequit {
         ZetherAnonRagequit {
             own_account: None,
             key: KeyRef::Ua {
@@ -53,6 +59,7 @@ impl D {
             },
             scan,
             note: ZetherAnonNoteRef::Root { root },
+            value: value.into(),
             valid_until_block: FAR,
         }
     }
@@ -85,10 +92,15 @@ async fn change_note_exits_at_its_own_position() {
     assert_eq!(n.position, Some(2), "a change note");
     let mut traces = vec![];
     let mut p = None;
-    for root in [0, 4, 77] {
+    let crate::confidential::ZetherAnonAmount::Value { amount } =
+        note_at(&d.r.s, &r, 4).await.live_value
+    else {
+        panic!("its value");
+    };
+    for (root, value) in [(0, "500"), (4, amount.as_str()), (77, "500")] {
         forget(&d.r.c);
         forget(&d.g);
-        let q = d.exit(r.clone(), ZETHER_KIND, root);
+        let q = d.exit(r.clone(), ZETHER_KIND, root, value);
         let got = d.r.api().zether_anon_ragequit(q).await;
         assert_eq!(got.is_ok(), root != 77);
         p = p.or(got.ok());
@@ -119,7 +131,7 @@ async fn change_note_exits_at_its_own_position() {
     assert!(matches!(d.state(&op).await, OpState::InFlight { .. }));
     d.land_exit(&p);
     assert!(matches!(d.state(&op).await, OpState::Landed { .. }));
-    let again = d.exit(r, ZETHER_KIND, 0);
+    let again = d.exit(r, ZETHER_KIND, 0, "500");
     let again = d.r.api().zether_anon_ragequit(again).await;
     assert_eq!(code(again), "Argument", "ended");
 }
@@ -133,7 +145,7 @@ async fn public_deposit_exits_by_its_label() {
     let at = d.land(&p.unwrap(), None);
     let r = d.scan_of(&d.r.ua);
     let n = note_at(&d.r.s, &r, at).await;
-    let mut q = d.exit(r, 0x0101, at);
+    let mut q = d.exit(r, 0x0101, at, "1000");
     q.note = ZetherAnonNoteRef::Label { label: n.label };
     crate::op::state::fill(&d.r.s, &d.r.store, Some(10_000)).await;
     let full = d.r.api().zether_anon_ragequit(q.clone()).await;
@@ -153,6 +165,29 @@ async fn public_deposit_exits_by_its_label() {
     assert_eq!(code(r), "Argument");
 }
 
+/// The whole note leaves: at another value than the one the person confirmed nothing is proved or signed, and what is asked is what the
+/// right value asks before its proof.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_ragequit_of_another_value_proves_nothing() {
+    use std::sync::atomic::Ordering::SeqCst;
+    load_for_tests();
+    let d = D::new("lineage_bundle", "final").await;
+    let p = d.r.api().zether_anon_deposit_public(d.public(1000)).await;
+    let at = d.land(&p.unwrap(), None);
+    let r = d.scan_of(&d.r.ua);
+    let made = || (d.r.s.proofs.load(SeqCst), d.r.s.signs.load(SeqCst));
+    let before = made();
+    let ask = |value: &str| d.exit(r.clone(), 0x0101, at, value);
+    for value in ["999", "1001", "0", "", "1e3"] {
+        let r = d.r.api().zether_anon_ragequit(ask(value)).await;
+        assert_eq!(code(r), "Argument", "{value}");
+        assert_eq!(made(), before, "{value}: proved");
+    }
+    let p = d.r.api().zether_anon_ragequit(ask("1000")).await.unwrap();
+    assert_eq!(made().0, before.0 + 1, "control");
+    assert_eq!(line(&p, "value"), "1000");
+}
+
 /// Under `CREATOR` the depositor alone takes back a note it deposited for another owner, opened from what it kept at the
 /// deposit's submit (ZAP-0074's ragequit row).
 #[tokio::test(flavor = "multi_thread")]
@@ -165,7 +200,10 @@ async fn creator_revokes_an_outgoing_note() {
     d.send(&p).await;
     let at = d.land(&p, None);
     let r = d.scan_of(&d.r.ua);
-    let p = d.r.api().zether_anon_ragequit(d.exit(r, 0x0101, at)).await;
+    let p =
+        d.r.api()
+            .zether_anon_ragequit(d.exit(r, 0x0101, at, "42"))
+            .await;
     let p = p.unwrap();
     assert_eq!(*statement(&p, "amount"), json!("42"));
 }
@@ -196,7 +234,7 @@ async fn cooperative_exit_across_two_wallets() {
         valid_until_block: FAR,
     };
     // the owner's own entry is not its to make, and other terms than the note's prove nothing
-    let own = d.exit(theirs.clone(), 0x0101, at);
+    let own = d.exit(theirs.clone(), 0x0101, at, "42");
     let own = ZetherAnonRagequit {
         key: KeyRef::Ua {
             seed: theirs.seed.clone(),
@@ -338,7 +376,7 @@ async fn l1_fee_of_a_ragequit_is_quoted_locally() {
     let own = crate::op::quote::payer_address(&s, &payer).unwrap();
     let p = api.zether_anon_ragequit(ZetherAnonRagequit {
         own_account: Some(own.to_string()),
-        ..d.exit(r, ZETHER_KIND, 0)
+        ..d.exit(r, ZETHER_KIND, 0, "500")
     });
     let p = p.await.unwrap();
     let asked = serde_json::to_string(&log(&d.r.c)).unwrap();
@@ -369,7 +407,7 @@ async fn own_account_sends_a_ragequit() {
         own_account: Some(d.own(0).1),
         ..q
     };
-    let q = own(&d, d.exit(r, ZETHER_KIND, 0));
+    let q = own(&d, d.exit(r, ZETHER_KIND, 0, "500"));
     let p = d.r.api().zether_anon_ragequit(q).await.unwrap();
     d.one_path(&p, 0).await;
     d.unasked();
@@ -378,7 +416,7 @@ async fn own_account_sends_a_ragequit() {
     let api = d.r.api();
     let p = api.zether_anon_deposit_public(d.public(42)).await.unwrap();
     let at = d.land(&p, None);
-    let q = d.exit(d.scan_of(&d.r.ua), 0x0101, at);
+    let q = d.exit(d.scan_of(&d.r.ua), 0x0101, at, "42");
     let r = api.zether_anon_ragequit(q.clone()).await;
     assert_eq!(code(r), "SubmitPathNone", "no choice");
     let p = api.zether_anon_ragequit(own(&d, q.clone())).await.unwrap();
@@ -431,7 +469,7 @@ async fn own_account_sends_a_ragequit() {
     ua[12..].copy_from_slice(&unhex(&d.own(0).1.to_ascii_lowercase()).unwrap());
     let q = ZetherAnonRagequit {
         key,
-        ..own(&d, d.exit(d.scan_of(&ua), 0x0101, at))
+        ..own(&d, d.exit(d.scan_of(&ua), 0x0101, at, "43"))
     };
     let p = api.zether_anon_ragequit(q).await.unwrap();
     d.own_send(&p, 0, None).await.unwrap();
@@ -495,7 +533,7 @@ async fn received_note_events() {
         d.later();
     }
     let api = d.r.api();
-    let p = api.zether_anon_ragequit(d.exit(own.clone(), 0x0101, at));
+    let p = api.zether_anon_ragequit(d.exit(own.clone(), 0x0101, at, "42"));
     let p = p.await.unwrap();
     d.land_exit(&p);
     for want in twice(vec![(at, C::Revoked)]) {
@@ -598,7 +636,7 @@ async fn hidden_deposit_past_2_20_sends_is_found() {
     land_entry(&d, &p, &at_word(&d.r.uid));
     let got = scan(&d.r.s, &r).await.unwrap().notes;
     let n = got.iter().find(|n| n.root == root).expect("its deposit");
-    let q = d.exit(r.clone(), ZETHER_KIND, root);
+    let q = d.exit(r.clone(), ZETHER_KIND, root, "100");
     d.r.api().zether_anon_ragequit(q).await.unwrap();
     // read again by a wallet with nothing kept
     let label = at_word(&n.label);
@@ -796,7 +834,7 @@ mod group {
         // the one-wallet call is a single key's
         let q = ZetherAnonRagequit {
             key: m.signer(vec![m.slot(&d.r.seed, None)]),
-            ..d.exit(d.scan_of(&m.ua), 0x0101, own)
+            ..d.exit(d.scan_of(&m.ua), 0x0101, own, "42")
         };
         assert_eq!(code(d.r.api().zether_anon_ragequit(q).await), "Argument");
     }

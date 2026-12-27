@@ -54,7 +54,7 @@ fn entries(p: &Pool) -> Vec<(&'static str, Value, bool)> {
         ),
         (
             "ragequit",
-            json!({"scan": scan, "key": key(&p.w, 0), "note": {"Root": {"root": at()}}, "valid_until_block": FAR}),
+            json!({"scan": scan, "key": key(&p.w, 0), "note": {"Root": {"root": at()}}, "value": "100", "valid_until_block": FAR}),
             false,
         ),
         (

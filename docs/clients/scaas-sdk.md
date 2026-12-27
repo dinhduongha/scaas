@@ -850,7 +850,7 @@ paragraph states, with its PLANNED parts; UNAUDITED). The rules are the pool's o
   payout, kept at its `submit` alone;
   `zether_anon_withdraw_state` tells the operation over its attempts. A job read `dead` ends the SDK's building for that
   operation, never an attempt.
-- **Exits:** `zether_anon_ragequit`; the cooperative exit `zether_anon_ragequit_prove` and `zether_anon_ragequit_sign`, the
+- **Exits:** `zether_anon_ragequit`, at the value the person confirmed (another than the note's is `Argument`, nothing proved); the cooperative exit `zether_anon_ragequit_prove` and `zether_anon_ragequit_sign`, the
   handoff held to the chain and to a local verification before the depositor signs. An `msig`'s or a `bls12381-multi`
   group's deposit leaves by the same two: the builder's wallet proves (the payee's for a deposit that pays another), each
   signer runs `zether_anon_ragequit_sign` on the one handoff on its own device and signs the operation as any other of the

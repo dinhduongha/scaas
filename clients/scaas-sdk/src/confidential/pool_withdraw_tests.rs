@@ -1637,6 +1637,7 @@ async fn entry_above_the_block_refused_before_the_scan() {
         scan: s.d.scan_of(&s.d.r.ua),
         key: s.d.public(100).key,
         note: ZetherAnonNoteRef::Root { root: s.at },
+        value: "100".into(),
         valid_until_block: deposit.valid_until_block,
     };
     let was = s.d.r.c.lock().unwrap().block_gas_limit;
