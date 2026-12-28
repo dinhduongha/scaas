@@ -481,15 +481,17 @@ def token(M, pq, sd, sr, kind, name, sym, aud, fac, rt, bits, salt, legs=(), mod
     return x
 
 
-def fund(x, who, v, tusd=None):
-    """`v` shielded units to `who` and a public balance for the deployer (it signs the envelopes and pays their fee)."""
+def fund(x, who, v, tusd=None, by=None):
+    """`v` shielded units to `who` and a public balance for `by`, who signs the envelopes and pays their fee
+    (`E.debit_signer`: a UA, or the deployer, the default)."""
     sd, tok, C = x.sd, x.tok, x.C
+    payer = by.ua if isinstance(by, E.UA) else E.pad(sd.addr)
     if tusd:
         sd.send(tusd, E.cd("approve(address,uint256)", ["w", "w"], tok, 10**12), f"tUSD approve {x.name}")
         sd.send(tok, E.cd(E.API["wrapShield"], ["w"] * 3, tusd, v * E.SCALE, who.ua), f"{x.name} mtxWrapShield({v})")
         sd.send(
             tok,
-            E.cd("wrapToUA(address,uint256,bytes32)", ["w"] * 3, tusd, 50 * E.SCALE, E.pad(sd.addr)),
+            E.cd("wrapToUA(address,uint256,bytes32)", ["w"] * 3, tusd, 50 * E.SCALE, payer),
             f"{x.name} wrapToUA",
         )
     else:
@@ -497,6 +499,10 @@ def fund(x, who, v, tusd=None):
             tok, E.cd("mint(address,uint256,bytes32)", ["w"] * 3, sd.addr, (v + 50) * E.SCALE, x.uid), f"{x.name} mint"
         )
         sd.send(tok, E.cd(E.API["shield"], ["w", "w"], who.ua, v), f"{x.name} mtxShield({who.name}, {v})")
+        if payer != E.pad(sd.addr):
+            sd.send(
+                tok, E.cd("transferToUA(bytes32,uint256)", ["w", "w"], payer, 50 * E.SCALE), f"{x.name} transferToUA"
+            )
     C.set_next(bal=[(who, v)], total=v)
     C.commit()
 
@@ -514,8 +520,8 @@ def taxed(M, pq, sd, sr, U, aud, DEC, tusd, fac, D):
     for t, routed in ((x, True), (y, False)):
         grant(t, (32, 33, 34))
         configure(t, tax, bob, spare, routed)
-        fund(t, alice, 400, None if t is x else tusd)
         by = E.debit_signer(alice, sd)
+        fund(t, alice, 400, None if t is x else tusd, by)
         # 1. relayed for fee 0: no auditor, no fee leg, class 1 (exactly 8 %)
         s = E.Signed(t.tok, by, pq, sr, 0)
         b = t.build(alice, bob, tax, 100, 8, 1, binding=s.binding)
