@@ -47,11 +47,11 @@ TASKS["E4"] = [
         [
             (
                 _MSIG,
-                "            sign_scaas_member(first, &current, &inner, d, slot, td, expect, own)\n",
-                "            let _ = (own, expect, sign_scaas_member);\n"
-                "            let (purpose, digest) = (scaas_purpose(td)?, td.digest()?);\n"
-                "            scaas_ua::wallet::msig_slot_sig_current(\n"
-                "                first, &current, &inner, &purpose, &digest, d, None, slot,\n            )\n",
+                "                sign_scaas_member(first, &current, &inner, d, slot, td, expect, own)?\n",
+                "                let _ = (own, expect, sign_scaas_member);\n"
+                "                let (purpose, digest) = (scaas_purpose(td)?, td.digest()?);\n"
+                "                scaas_ua::wallet::msig_slot_sig_current(\n"
+                "                    first, &current, &inner, &purpose, &digest, d, None, slot,\n                )?\n",
             )
         ],
         sdk("--lib -- tax_msig_uses_checked_call"),
