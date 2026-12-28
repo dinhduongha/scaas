@@ -395,6 +395,13 @@ to do, and the rule below ends it for every entry.
   anything is signed, and for an entry built for its path (a withdraw, a taxed payment, a hidden deposit) before the
   scan opens anything and before anything is proved; a ragequit's proof binds no path and leaves the device only after
   it.
+- **What every own-account review says** (SPECIFIED; controller call 2026-12-28, from the review of the PQZ pool's
+  twin rule; owner: no, the owner may override; built for both pools by the PQZ pool's
+  [L6 plan](../plans/2026-12-09-pqz-anonymity-l6.md), Task 27). Beside the lines above: the account's other transactions
+  stand beside this one for good, and an account that sends both a deposit and the withdrawal of its note ties the two
+  through itself, so the pool hides nothing for that note. Where the wallet's own operation records hold a deposit
+  into the token's pool sent by this account (for a deposit's review, a withdrawal), the review says so and names
+  them. Those records alone are read, never a node, so a restored wallet shows the general line alone.
 - **What is built.** A withdraw, either form and either leg: `relayer = 0` and `fee = 0`, which the contract takes
   (ZAP-0020 (2)). The own account's id as `relayer` would bind nothing here, since `relayer` binds no sender; the PQZ
   pool names its own address because its contract checks the sender (PQP-0026). A taxed payment: the same, with no
@@ -418,6 +425,13 @@ to do, and the rule below ends it for every entry.
   so its review says that this gateway can tie its client to the own account's attempt. A taxed payment's retry is its
   two calls under the same payment id with the own account chosen; a hidden deposit's next attempt is a new call, as
   the status above has it.
+- **An own-account attempt while an earlier one may still land** (SPECIFIED; the same call and task). Its review says:
+  that attempt's relayer can land it first and take its fee; the account's transaction then fails on the spent
+  nullifier, costs its gas and still shows the account beside the call; and the block after which that attempt can no
+  longer land, since waiting for it at a final block avoids both. It says too, waiting or not, that a gateway given
+  any attempt of this operation knows its nullifier and so ties its client to the account. Tests and mutants: (5) and
+  (10) of the PQZ pool's ["The own account"](2026-11-30-pqz-anonymity-sdk.md#own-account), which run for this pool
+  too.
 - **`resend`** of an own-account attempt is the same bytes from the same or another own account. Another own account
   sends on the confirmation that names it (`Op::resend_linked`). The account that already sent a withdraw built for a
   gateway is asked nothing a second time: the link was confirmed for that account at its first send
@@ -428,9 +442,17 @@ to do, and the rule below ends it for every entry.
   account is never posted to a gateway (`Argument`, as every entry built for no gateway): a gateway's attempt is a
   rebuild. The three fee-0 entries keep CLI-SDK-0009's `resend` to a gateway that lists them. A withdraw built for a
   gateway and sent by the own account stays as built; its review says that the fee still goes to that relayer.
+- **A ragequit or an ASP root given to a gateway, resent by the own account** (SPECIFIED; controller call 2026-12-28;
+  owner: no, the owner may override; the PQZ pool's L6 plan, Task 27, one form for both pools). It goes through the
+  linked resend on the confirmation that names the account (none where the entry's signer is that account's native
+  id, as above), a new choice and never a fallback; as built at `2977dd645` it is `Argument`
+  (`pool_door::resent_by`: a fee-0 entry with no payer). The review of that resend, and of a withdraw
+  built for a gateway that the own account sends, says that the gateway may still land the entry first: the account's
+  transaction then fails, costs its gas and still shows the account beside the call. A hidden deposit built for a
+  gateway stays `Argument`: its bytes pay that gateway.
 - **Gas.** [CLI-SDK-0042](../../decisions/CLI-SDK-0042.md) holds as on the gateway path, on the row of the entry's
   shape at a fee of 0, before the scan opens anything; a taxed payment keeps ZPX-0014. Without a row the proof is made
-  and the own account's quote decides as for every self-relay (CLI-SDK-0009): the two caps with the margin,
+  and the own account's quote decides as for every self-relay: the two caps as CLI-SDK-0009 holds them,
   `FeeAboveCap` on the native cost, `PayerDelegated`, and with no figure from any source `GasUnquoted`, zero sends
   ("Quotes" in ZAP-0077).
 - **The quote and the submit agree.** For every pool entry and every path they give one answer: what the quote prices
@@ -499,8 +521,22 @@ proved ahead and held unsent** (the part of controller call 306 that stands, rep
 2026-12-14, Z-R11, Z-R12): a proved attempt is a Ready row, which `resume` sends
 ([the lifecycle's §5](2026-12-08-confidential-op-lifecycle.md)), and the roots read now may be gone when the job
 ends. The wait is for an admitted job only: an intake refusal (`POOL_ROOT_STALE` among them) queues nothing and
-leaves no job ([NODE-GW-0003](../../node/gateway.md#NODE-GW-0003)), so the next attempt goes to the same relayer at
-once (round-2 review Z-6).
+leaves no job ([NODE-GW-0003](../../node/gateway.md#NODE-GW-0003)). **But the relayer was given the attempt, and
+holds it while it can still land, whatever it answered** (controller call 2026-12-28, correcting "so the next
+attempt goes to the same relayer at once" of round-2 review Z-6; owner: no, the owner may override; BUILT,
+`pool_withdraw.rs` `Group::free`, UNAUDITED; one rule with the PQZ pool, PQP-0093). A refusal is the gateway's
+word: it has the bytes, and any account can send them while both of the proof's roots are in the head's windows
+and the attempt's last block has not passed. So after an intake refusal the same relayer is taken again at once
+only where that proof can no longer land: a root of it has left the window, the stale-root case above, which is
+then a re-proof for the same relayer. With both roots still held the refusal is the relayer's own (ZAP-0059): the
+next attempt goes to the next relayer of the list, and that relayer is free again when the refused attempt has
+expired at its last block or a root of it has left the window; with no other, `NoFreeRelayer`. What a second
+attempt would give the relayer that refused: no new link, since the nullifier is the one it has, but a second
+landable proof and, where the fee moved, the choice between two fees; and its refusals would decide how often the
+wallet proves for it. A stated limit: an association root that left the window can be posted again
+([NODE-JOB-0031](../../node/job-api.md#NODE-JOB-0031)), so a freed relayer may hold two attempts that can land; one
+nullifier, at most one does. The hidden withdraw and the taxed payment take the same rule by the same code (the
+taxed payment's attempt also holds its relayer after a revert, while it may still land, OPL-0010).
 **A job read `dead` ends the SDK's work on that attempt** (controller call 308, replacing call 307's build after a
 `dead` job, call 306's reading of one and the rule of the Codex full read's B-23; fix re-read 4 of 2026-12-14, Z-R20
 to Z-R22; the mechanism's review did not converge in four rounds, so it is removed). Whatever the job's error
