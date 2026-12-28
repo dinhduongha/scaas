@@ -434,6 +434,24 @@ contract PqzPoolLinkTest is PqzPoolLinkBase {
         assertFalse(_linked(t, w.nullifier), "the record stays");
     }
 
+    /// PFS-0030: a link proved again for a reader carries a last block of 0, which no block takes: `PoolExpired()` on a link
+    /// that has not landed, its record as it was. The control: the same link proved for the current block lands.
+    function test_link_lastBlockZero_isExpired() public {
+        address t = _lt();
+        PqzPoolWithdraw memory w = _wl(t, 234);
+        _withdraw(t, w);
+        Lk memory k = _lk(236);
+        PqzPoolLinkOpen memory o = _lo(t, w.nullifier, k.k);
+        o.validUntilBlock = 0;
+        IPqzToken.PqzSignedVerdict memory v = _proveL(t, o, k.k);
+        vm.expectRevert(IPqzPool.PoolExpired.selector);
+        IPqzPool(t).mtxPoolLink(o, k.k, P, v);
+        assertFalse(_linked(t, w.nullifier), "the record stays");
+        o.validUntilBlock = uint64(block.number);
+        _link(t, o, k.k);
+        assertTrue(_linked(t, w.nullifier), "the control lands");
+    }
+
     /// The link keeps its ciphertext in state: the SSTORE2 bytes are `u ‖ v` as received (13,340 bytes at the design set),
     /// the key version the record's epoch auditor's (1 after a rotation), `linked`.
     function test_link_storesCiphertext_andKeyVersion() public {
