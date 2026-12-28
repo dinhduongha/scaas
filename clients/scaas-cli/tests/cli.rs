@@ -5244,7 +5244,8 @@ fn invoice_goes_to_an_owner_only_file() {
         assert!(out(&o).contains(key), "{what}: {}", out(&o));
     }
     // the match's answer holds no salt: printed as every other
-    let (_, _, credit, other) = salted_records(&w).swap_remove(2);
+    let credit = salted_records(&w).into_iter().find(|r| r.1 == "credit");
+    let (_, _, credit, other) = credit.unwrap();
     let f = w.file("credit", &credit.to_string(), 0o600);
     let mut a = taxed("zether-tax-match", &["--credit-file", &f]);
     a.extend(other.iter().map(String::as_str));
