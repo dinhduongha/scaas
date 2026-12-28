@@ -1632,10 +1632,10 @@ async fn send_once(sdk: &Sdk, row: &mut Row) -> Result<(InFlight, Option<String>
             let read = |at| async move { of.tx_by_hash_at(&at, id).await };
             use scaas_rpc::pool::BlockChoice;
             use scaas_rpc::Purpose;
-            let read = pool
-                .read_at_block(BlockChoice::Latest, Purpose::Plain, read)
-                .await?;
-            known = read.value.is_some();
+            // a chain whose pinned reads are not trusted answers by the sticky read: refused there, nothing would ever be sent
+            known = crate::line::read_one(&pool, BlockChoice::Latest, Purpose::Plain, read)
+                .await?
+                .is_some();
         }
         // a relayed operation's signed calldata simulated from the payer (ruling 1, after the write ahead: ruling A): a revert,
         // a failed simulation or more gas than the confirmed quote sends nothing

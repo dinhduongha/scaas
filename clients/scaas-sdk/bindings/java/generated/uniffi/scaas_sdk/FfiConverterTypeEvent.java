@@ -34,7 +34,7 @@ public enum FfiConverterTypeEvent implements FfiConverterRustBuffer<Event> {
         case 11 -> new Event.ZetherAnonNoteChanged(FfiConverterString.INSTANCE.read(buf),
           FfiConverterString.INSTANCE.read(buf),
           FfiConverterString.INSTANCE.read(buf),
-          FfiConverterLong.INSTANCE.read(buf),
+          FfiConverterTypeZetherAnonNoteRef.INSTANCE.read(buf),
           FfiConverterTypeZetherAnonNoteChange.INSTANCE.read(buf)
           );
         case 12 -> new Event.PqzAnonNoteChanged(FfiConverterString.INSTANCE.read(buf),
@@ -91,12 +91,12 @@ public enum FfiConverterTypeEvent implements FfiConverterRustBuffer<Event> {
             + FfiConverterString.INSTANCE.allocationSize(account)
             + FfiConverterString.INSTANCE.allocationSize(chain)
             + FfiConverterSequenceTypeHistoryItem.INSTANCE.allocationSize(items));
-          case Event.ZetherAnonNoteChanged(var account, var chain, var token, var root, var change) ->
+          case Event.ZetherAnonNoteChanged(var account, var chain, var token, var note, var change) ->
             (4L
             + FfiConverterString.INSTANCE.allocationSize(account)
             + FfiConverterString.INSTANCE.allocationSize(chain)
             + FfiConverterString.INSTANCE.allocationSize(token)
-            + FfiConverterLong.INSTANCE.allocationSize(root)
+            + FfiConverterTypeZetherAnonNoteRef.INSTANCE.allocationSize(note)
             + FfiConverterTypeZetherAnonNoteChange.INSTANCE.allocationSize(change));
           case Event.PqzAnonNoteChanged(var account, var chain, var token, var note, var change) ->
             (4L
@@ -166,12 +166,12 @@ public enum FfiConverterTypeEvent implements FfiConverterRustBuffer<Event> {
           FfiConverterString.INSTANCE.write(chain, buf);
           FfiConverterSequenceTypeHistoryItem.INSTANCE.write(items, buf);
         }
-        case Event.ZetherAnonNoteChanged(var account, var chain, var token, var root, var change) -> {
+        case Event.ZetherAnonNoteChanged(var account, var chain, var token, var note, var change) -> {
           buf.putInt(11);
           FfiConverterString.INSTANCE.write(account, buf);
           FfiConverterString.INSTANCE.write(chain, buf);
           FfiConverterString.INSTANCE.write(token, buf);
-          FfiConverterLong.INSTANCE.write(root, buf);
+          FfiConverterTypeZetherAnonNoteRef.INSTANCE.write(note, buf);
           FfiConverterTypeZetherAnonNoteChange.INSTANCE.write(change, buf);
         }
         case Event.PqzAnonNoteChanged(var account, var chain, var token, var note, var change) -> {

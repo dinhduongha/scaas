@@ -436,6 +436,8 @@ impl Taxed<'_> {
             credits: 0,
             materialised: false,
             verdicts: fit.verdicts(),
+            // its fee is step A's, paid from the pool
+            public_fee: false,
         }
     }
 

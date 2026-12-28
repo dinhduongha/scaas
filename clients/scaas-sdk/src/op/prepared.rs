@@ -676,7 +676,7 @@ impl Prepared {
     }
 
     /// The field `name` shown as `value` instead: what the holder confirmed was another operation.
-    #[cfg(all(test, feature = "zether-anon"))]
+    #[cfg(all(test, feature = "zether-anon", feature = "admin"))]
     #[allow(clippy::unwrap_used)]
     pub(crate) fn show(&self, name: &str, value: &str) {
         let mut review = self.review.lock().unwrap();

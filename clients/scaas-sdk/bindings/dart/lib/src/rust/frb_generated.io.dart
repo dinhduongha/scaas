@@ -1640,6 +1640,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  ZetherAnonNoteRef dco_decode_box_autoadd_zether_anon_note_ref(dynamic raw);
+
+  @protected
   ZetherAnonRagequit dco_decode_box_autoadd_zether_anon_ragequit(dynamic raw);
 
   @protected
@@ -5137,6 +5140,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   ZetherAnonGroupDeposit sse_decode_box_autoadd_zether_anon_group_deposit(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonNoteRef sse_decode_box_autoadd_zether_anon_note_ref(
     SseDeserializer deserializer,
   );
 
@@ -9551,6 +9559,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   void sse_encode_box_autoadd_zether_anon_group_deposit(
     ZetherAnonGroupDeposit self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_zether_anon_note_ref(
+    ZetherAnonNoteRef self,
     SseSerializer serializer,
   );
 

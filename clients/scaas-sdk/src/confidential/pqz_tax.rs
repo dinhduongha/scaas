@@ -694,6 +694,7 @@ async fn before_proof(
             u64::from(v.as_array().is_some_and(|a| !a.is_empty()))
         }) != 0,
         verdicts: 0,
+        public_fee: r.envelope.fee.bytes().any(|b| b != b'0'),
     };
     reads.tax_fits(sdk, &chain_profile, &form)?;
     state::room(sdk, state::row_room(CALLDATA)).await?;

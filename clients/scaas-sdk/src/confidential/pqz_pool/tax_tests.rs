@@ -66,6 +66,7 @@ const FULL: TaxForm = TaxForm {
     proof_store: 0,
     auditor_word: false,
     signer: 0,
+    public_fee: false,
     credits: 0,
     materialised: false,
     verdicts: 1,

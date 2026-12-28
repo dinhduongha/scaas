@@ -7,6 +7,7 @@ import '../api.dart';
 import '../frb_generated.dart';
 import '../lib.dart';
 import '../third_party/scaas_sdk/confidential.dart';
+import '../third_party/scaas_sdk/confidential/pool_notes.dart';
 import '../third_party/scaas_sdk/config.dart';
 import '../third_party/scaas_sdk/error.dart';
 import '../third_party/scaas_sdk/events.dart';

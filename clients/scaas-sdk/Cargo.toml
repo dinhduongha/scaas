@@ -142,7 +142,7 @@ base64 = "0.23"
 uniffi = { version = "=0.31.2", optional = true }
 # T9: the EVM reads of `account` (the restore scan); T10: the operations of `wallet` (logs, blocks, `U256`); the version and
 # features scaas-rpc takes
-alloy = { version = "~2.6", default-features = false, features = [
+alloy = { version = "~2.8", default-features = false, features = [
   "std",
   "rpc-types",
   "network",

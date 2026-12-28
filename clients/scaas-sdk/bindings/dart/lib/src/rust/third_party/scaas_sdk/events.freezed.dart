@@ -165,7 +165,7 @@ return profileKeychainStale(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String seed)?  seedUnlocked,TResult Function( String seed)?  seedLocked,TResult Function( BigInt rev)?  keystoreChanged,TResult Function( String seed)?  keystoreMismatch,TResult Function()?  keystoreRollback,TResult Function( int count)?  hiddenOpsAbandoned,TResult Function( BigInt missed)?  lagged,TResult Function( String op,  OpState state)?  opState,TResult Function( String account,  String chain,  String token)?  balanceChanged,TResult Function( String account,  String chain,  List<HistoryItem> items)?  historyAdded,TResult Function( String account,  String chain,  String token,  BigInt root,  ZetherAnonNoteChange change)?  zetherAnonNoteChanged,TResult Function( String account,  String chain,  String token,  PqzAnonNoteId note,  PqzAnonNoteChange change)?  pqzAnonNoteChanged,TResult Function( BigInt rev)?  stateChanged,TResult Function()?  profileIndexMismatch,TResult Function()?  profileRollback,TResult Function()?  profileDamaged,TResult Function()?  profileKeychainStale,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String seed)?  seedUnlocked,TResult Function( String seed)?  seedLocked,TResult Function( BigInt rev)?  keystoreChanged,TResult Function( String seed)?  keystoreMismatch,TResult Function()?  keystoreRollback,TResult Function( int count)?  hiddenOpsAbandoned,TResult Function( BigInt missed)?  lagged,TResult Function( String op,  OpState state)?  opState,TResult Function( String account,  String chain,  String token)?  balanceChanged,TResult Function( String account,  String chain,  List<HistoryItem> items)?  historyAdded,TResult Function( String account,  String chain,  String token,  ZetherAnonNoteRef note,  ZetherAnonNoteChange change)?  zetherAnonNoteChanged,TResult Function( String account,  String chain,  String token,  PqzAnonNoteId note,  PqzAnonNoteChange change)?  pqzAnonNoteChanged,TResult Function( BigInt rev)?  stateChanged,TResult Function()?  profileIndexMismatch,TResult Function()?  profileRollback,TResult Function()?  profileDamaged,TResult Function()?  profileKeychainStale,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case Event_SeedUnlocked() when seedUnlocked != null:
 return seedUnlocked(_that.seed);case Event_SeedLocked() when seedLocked != null:
@@ -178,7 +178,7 @@ return lagged(_that.missed);case Event_OpState() when opState != null:
 return opState(_that.op,_that.state);case Event_BalanceChanged() when balanceChanged != null:
 return balanceChanged(_that.account,_that.chain,_that.token);case Event_HistoryAdded() when historyAdded != null:
 return historyAdded(_that.account,_that.chain,_that.items);case Event_ZetherAnonNoteChanged() when zetherAnonNoteChanged != null:
-return zetherAnonNoteChanged(_that.account,_that.chain,_that.token,_that.root,_that.change);case Event_PqzAnonNoteChanged() when pqzAnonNoteChanged != null:
+return zetherAnonNoteChanged(_that.account,_that.chain,_that.token,_that.note,_that.change);case Event_PqzAnonNoteChanged() when pqzAnonNoteChanged != null:
 return pqzAnonNoteChanged(_that.account,_that.chain,_that.token,_that.note,_that.change);case Event_StateChanged() when stateChanged != null:
 return stateChanged(_that.rev);case Event_ProfileIndexMismatch() when profileIndexMismatch != null:
 return profileIndexMismatch();case Event_ProfileRollback() when profileRollback != null:
@@ -202,7 +202,7 @@ return profileKeychainStale();case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String seed)  seedUnlocked,required TResult Function( String seed)  seedLocked,required TResult Function( BigInt rev)  keystoreChanged,required TResult Function( String seed)  keystoreMismatch,required TResult Function()  keystoreRollback,required TResult Function( int count)  hiddenOpsAbandoned,required TResult Function( BigInt missed)  lagged,required TResult Function( String op,  OpState state)  opState,required TResult Function( String account,  String chain,  String token)  balanceChanged,required TResult Function( String account,  String chain,  List<HistoryItem> items)  historyAdded,required TResult Function( String account,  String chain,  String token,  BigInt root,  ZetherAnonNoteChange change)  zetherAnonNoteChanged,required TResult Function( String account,  String chain,  String token,  PqzAnonNoteId note,  PqzAnonNoteChange change)  pqzAnonNoteChanged,required TResult Function( BigInt rev)  stateChanged,required TResult Function()  profileIndexMismatch,required TResult Function()  profileRollback,required TResult Function()  profileDamaged,required TResult Function()  profileKeychainStale,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String seed)  seedUnlocked,required TResult Function( String seed)  seedLocked,required TResult Function( BigInt rev)  keystoreChanged,required TResult Function( String seed)  keystoreMismatch,required TResult Function()  keystoreRollback,required TResult Function( int count)  hiddenOpsAbandoned,required TResult Function( BigInt missed)  lagged,required TResult Function( String op,  OpState state)  opState,required TResult Function( String account,  String chain,  String token)  balanceChanged,required TResult Function( String account,  String chain,  List<HistoryItem> items)  historyAdded,required TResult Function( String account,  String chain,  String token,  ZetherAnonNoteRef note,  ZetherAnonNoteChange change)  zetherAnonNoteChanged,required TResult Function( String account,  String chain,  String token,  PqzAnonNoteId note,  PqzAnonNoteChange change)  pqzAnonNoteChanged,required TResult Function( BigInt rev)  stateChanged,required TResult Function()  profileIndexMismatch,required TResult Function()  profileRollback,required TResult Function()  profileDamaged,required TResult Function()  profileKeychainStale,}) {final _that = this;
 switch (_that) {
 case Event_SeedUnlocked():
 return seedUnlocked(_that.seed);case Event_SeedLocked():
@@ -215,7 +215,7 @@ return lagged(_that.missed);case Event_OpState():
 return opState(_that.op,_that.state);case Event_BalanceChanged():
 return balanceChanged(_that.account,_that.chain,_that.token);case Event_HistoryAdded():
 return historyAdded(_that.account,_that.chain,_that.items);case Event_ZetherAnonNoteChanged():
-return zetherAnonNoteChanged(_that.account,_that.chain,_that.token,_that.root,_that.change);case Event_PqzAnonNoteChanged():
+return zetherAnonNoteChanged(_that.account,_that.chain,_that.token,_that.note,_that.change);case Event_PqzAnonNoteChanged():
 return pqzAnonNoteChanged(_that.account,_that.chain,_that.token,_that.note,_that.change);case Event_StateChanged():
 return stateChanged(_that.rev);case Event_ProfileIndexMismatch():
 return profileIndexMismatch();case Event_ProfileRollback():
@@ -235,7 +235,7 @@ return profileKeychainStale();}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String seed)?  seedUnlocked,TResult? Function( String seed)?  seedLocked,TResult? Function( BigInt rev)?  keystoreChanged,TResult? Function( String seed)?  keystoreMismatch,TResult? Function()?  keystoreRollback,TResult? Function( int count)?  hiddenOpsAbandoned,TResult? Function( BigInt missed)?  lagged,TResult? Function( String op,  OpState state)?  opState,TResult? Function( String account,  String chain,  String token)?  balanceChanged,TResult? Function( String account,  String chain,  List<HistoryItem> items)?  historyAdded,TResult? Function( String account,  String chain,  String token,  BigInt root,  ZetherAnonNoteChange change)?  zetherAnonNoteChanged,TResult? Function( String account,  String chain,  String token,  PqzAnonNoteId note,  PqzAnonNoteChange change)?  pqzAnonNoteChanged,TResult? Function( BigInt rev)?  stateChanged,TResult? Function()?  profileIndexMismatch,TResult? Function()?  profileRollback,TResult? Function()?  profileDamaged,TResult? Function()?  profileKeychainStale,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String seed)?  seedUnlocked,TResult? Function( String seed)?  seedLocked,TResult? Function( BigInt rev)?  keystoreChanged,TResult? Function( String seed)?  keystoreMismatch,TResult? Function()?  keystoreRollback,TResult? Function( int count)?  hiddenOpsAbandoned,TResult? Function( BigInt missed)?  lagged,TResult? Function( String op,  OpState state)?  opState,TResult? Function( String account,  String chain,  String token)?  balanceChanged,TResult? Function( String account,  String chain,  List<HistoryItem> items)?  historyAdded,TResult? Function( String account,  String chain,  String token,  ZetherAnonNoteRef note,  ZetherAnonNoteChange change)?  zetherAnonNoteChanged,TResult? Function( String account,  String chain,  String token,  PqzAnonNoteId note,  PqzAnonNoteChange change)?  pqzAnonNoteChanged,TResult? Function( BigInt rev)?  stateChanged,TResult? Function()?  profileIndexMismatch,TResult? Function()?  profileRollback,TResult? Function()?  profileDamaged,TResult? Function()?  profileKeychainStale,}) {final _that = this;
 switch (_that) {
 case Event_SeedUnlocked() when seedUnlocked != null:
 return seedUnlocked(_that.seed);case Event_SeedLocked() when seedLocked != null:
@@ -248,7 +248,7 @@ return lagged(_that.missed);case Event_OpState() when opState != null:
 return opState(_that.op,_that.state);case Event_BalanceChanged() when balanceChanged != null:
 return balanceChanged(_that.account,_that.chain,_that.token);case Event_HistoryAdded() when historyAdded != null:
 return historyAdded(_that.account,_that.chain,_that.items);case Event_ZetherAnonNoteChanged() when zetherAnonNoteChanged != null:
-return zetherAnonNoteChanged(_that.account,_that.chain,_that.token,_that.root,_that.change);case Event_PqzAnonNoteChanged() when pqzAnonNoteChanged != null:
+return zetherAnonNoteChanged(_that.account,_that.chain,_that.token,_that.note,_that.change);case Event_PqzAnonNoteChanged() when pqzAnonNoteChanged != null:
 return pqzAnonNoteChanged(_that.account,_that.chain,_that.token,_that.note,_that.change);case Event_StateChanged() when stateChanged != null:
 return stateChanged(_that.rev);case Event_ProfileIndexMismatch() when profileIndexMismatch != null:
 return profileIndexMismatch();case Event_ProfileRollback() when profileRollback != null:
@@ -935,13 +935,13 @@ as List<HistoryItem>,
 
 
 class Event_ZetherAnonNoteChanged extends Event {
-  const Event_ZetherAnonNoteChanged({required this.account, required this.chain, required this.token, required this.root, required this.change}): super._();
+  const Event_ZetherAnonNoteChanged({required this.account, required this.chain, required this.token, required this.note, required this.change}): super._();
   
 
  final  String account;
  final  String chain;
  final  String token;
- final  BigInt root;
+ final  ZetherAnonNoteRef note;
  final  ZetherAnonNoteChange change;
 
 /// Create a copy of Event
@@ -954,18 +954,18 @@ $Event_ZetherAnonNoteChangedCopyWith<Event_ZetherAnonNoteChanged> get copyWith =
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_ZetherAnonNoteChanged&&(identical(other.account, account) || other.account == account)&&(identical(other.chain, chain) || other.chain == chain)&&(identical(other.token, token) || other.token == token)&&(identical(other.root, root) || other.root == root)&&(identical(other.change, change) || other.change == change));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_ZetherAnonNoteChanged&&(identical(other.account, account) || other.account == account)&&(identical(other.chain, chain) || other.chain == chain)&&(identical(other.token, token) || other.token == token)&&(identical(other.note, note) || other.note == note)&&(identical(other.change, change) || other.change == change));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,account,chain,token,root,change);
+    return Object.hash(runtimeType,account,chain,token,note,change);
 }
 
 @override
 String toString() {
-    return 'Event.zetherAnonNoteChanged(account: $account, chain: $chain, token: $token, root: $root, change: $change)';
+    return 'Event.zetherAnonNoteChanged(account: $account, chain: $chain, token: $token, note: $note, change: $change)';
 }
 
 
@@ -976,11 +976,11 @@ abstract mixin class $Event_ZetherAnonNoteChangedCopyWith<$Res> implements $Even
   factory $Event_ZetherAnonNoteChangedCopyWith(Event_ZetherAnonNoteChanged value, $Res Function(Event_ZetherAnonNoteChanged) _then) = _$Event_ZetherAnonNoteChangedCopyWithImpl;
 @useResult
 $Res call({
- String account, String chain, String token, BigInt root, ZetherAnonNoteChange change
+ String account, String chain, String token, ZetherAnonNoteRef note, ZetherAnonNoteChange change
 });
 
 
-
+$ZetherAnonNoteRefCopyWith<$Res> get note;
 
 }
 /// @nodoc
@@ -993,18 +993,27 @@ class _$Event_ZetherAnonNoteChangedCopyWithImpl<$Res>
 
 /// Create a copy of Event
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? account = null,Object? chain = null,Object? token = null,Object? root = null,Object? change = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? account = null,Object? chain = null,Object? token = null,Object? note = null,Object? change = null,}) {
   return _then(Event_ZetherAnonNoteChanged(
 account: null == account ? _self.account : account // ignore: cast_nullable_to_non_nullable
 as String,chain: null == chain ? _self.chain : chain // ignore: cast_nullable_to_non_nullable
 as String,token: null == token ? _self.token : token // ignore: cast_nullable_to_non_nullable
-as String,root: null == root ? _self.root : root // ignore: cast_nullable_to_non_nullable
-as BigInt,change: null == change ? _self.change : change // ignore: cast_nullable_to_non_nullable
+as String,note: null == note ? _self.note : note // ignore: cast_nullable_to_non_nullable
+as ZetherAnonNoteRef,change: null == change ? _self.change : change // ignore: cast_nullable_to_non_nullable
 as ZetherAnonNoteChange,
   ));
 }
 
-
+/// Create a copy of Event
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$ZetherAnonNoteRefCopyWith<$Res> get note {
+  
+  return $ZetherAnonNoteRefCopyWith<$Res>(_self.note, (value) {
+    return _then(_self.copyWith(note: value));
+  });
+}
 }
 
 /// @nodoc

@@ -212,6 +212,32 @@ pub(crate) fn variant_gas(
     })
 }
 
+/// The execution gas `(regular, regular + state)` of the row `(entry, kind)` without a variant and its source, with its `fee_extra`
+/// where the envelope's `fee` is above 0 and its `ua_extra` where the debited holder is a `derived` UA, as [`lookup_in`] adds them
+/// (whole, to both). `None`: no such row, or one that counts something, which its caller has no count for.
+#[cfg(feature = "pqz")]
+pub(crate) fn plain_gas(
+    chain: &GasRows,
+    opt_in: &[String],
+    tables: &[GasTable],
+    (entry, kind): (&str, &str),
+    fee: bool,
+    derived: bool,
+) -> Option<((u64, u64), GasFrom)> {
+    part(chain, opt_in, tables, |r| {
+        let counts = |b: &&crate::GasBase| b.per_item.is_some() || b.per_item_also.is_some();
+        let b = r
+            .base
+            .iter()
+            .find(|b| b.key() == (entry, kind, true) && b.variant.is_none())
+            .filter(|b| !counts(b))?;
+        let fee = b.fee_extra.filter(|_| fee).unwrap_or(0);
+        let more = fee.saturating_add(b.ua_extra.filter(|_| derived).unwrap_or(0));
+        let of = |g: u64| g.saturating_add(more);
+        Some((of(b.regular.unwrap_or(b.gas)), of(b.gas)))
+    })
+}
+
 /// The transaction row at Ethereum's figures (21,000; EIP-7976's 64 gas a byte), for the crate's tests: data a test owns.
 #[cfg(test)]
 pub(crate) fn tx_row() -> crate::GasBase {
