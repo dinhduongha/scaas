@@ -271,7 +271,7 @@ async fn a_kind_that_reverts_fails_over() {
     }
 }
 
-/// `abi::ERRORS` is the interfaces' own list, from their sources.
+/// `abi::ERRORS` is the interfaces' own list and the pool's, from their sources: every file of the pool, so that a new error is seen.
 #[test]
 fn errors_are_the_contracts() {
     let files = [
@@ -280,8 +280,16 @@ fn errors_are_the_contracts() {
         "ua/IUARegistry",
         "ua/UAKinds",
     ];
-    let src =
-        files.map(|f| std::fs::read_to_string(format!("{DIR}../../evm/src/{f}.sol")).unwrap());
+    let src = format!("{DIR}../../evm/src");
+    let pool = std::fs::read_dir(format!("{src}/pqz/pool")).unwrap();
+    let pool = pool.map(|f| f.unwrap().path());
+    let files = files.map(|f| format!("{src}/{f}.sol").into());
+    let src: Vec<String> = files
+        .into_iter()
+        .chain(pool)
+        .map(|f| std::fs::read_to_string(f).unwrap())
+        .collect();
+    assert!(src.len() > 4 + 12);
     let mut theirs: HashSet<String> = src
         .iter()
         .flat_map(|s| s.lines())
@@ -295,7 +303,15 @@ fn errors_are_the_contracts() {
             )
         })
         .collect();
-    assert!(theirs.remove("UAVerifyGas()"));
+    // no word of a call gives these: the gas; a hash the node did not answer; a length and a relation the code itself fixes
+    for not_the_calls in [
+        "UAVerifyGas()",
+        "PoolMerkleHashFailed()",
+        "PoolSpongeLength(uint256)",
+        "UnknownRelation(uint8)",
+    ] {
+        assert!(theirs.remove(not_the_calls), "{not_the_calls}");
+    }
     theirs.extend(["Error(string)", "Panic(uint256)"].map(String::from));
     let ours: HashSet<String> = ERRORS.split_whitespace().map(String::from).collect();
     assert!(ours.len() > 100);
@@ -686,6 +702,31 @@ async fn taxed_leg_by_its_owner() {
         for (leg, owner) in LEGS.into_iter().enumerate() {
             let q = disclosure(&st, b"proof", leg as u64, kind, 2, owner);
             assert_eq!(l.ask(&q).await, Ok(()), "{opening} {aud} leg {leg}");
+            let other = LEGS[(leg + 1) % 3];
+            assert_eq!(l.ask(&by(q, other)).await, MISMATCH);
+        }
+    }
+}
+
+/// A pool payout whose fee leg shares the group (`feeShared`): it stands in the main blob after the other two, and `other` is zero.
+#[tokio::test]
+async fn shared_fee_leg_by_its_owner() {
+    let st = disclosed("DISCLOSE-RECEIVER");
+    for aud in [false, true] {
+        let (mut r, main, _) = tax_entry(false, true, aud);
+        (r.pool, r.feeShared, r.other) = (true, true, Address::ZERO);
+        // the tax account's leg again, to the fee payee
+        let tax = main.windows(32).position(|w| w == LEGS[1].as_slice());
+        let end = tax.unwrap() + 32;
+        let payee = main.windows(32).position(|w| w == LEGS[0].as_slice());
+        let leg = end - 32 - payee.unwrap();
+        let mut fee = main[end - leg..end].to_vec();
+        fee[leg - 32..].copy_from_slice(LEGS[2].as_slice());
+        let main = [&main[..end], &fee, &main[end..]].concat();
+        let l = over(disclosing(&st, (r, main, vec![]), C));
+        for (leg, owner) in LEGS.into_iter().enumerate() {
+            let q = disclosure(&st, b"proof", leg as u64, 1, 2, owner);
+            assert_eq!(l.ask(&q).await, Ok(()), "{aud} leg {leg}");
             let other = LEGS[(leg + 1) % 3];
             assert_eq!(l.ask(&by(q, other)).await, MISMATCH);
         }

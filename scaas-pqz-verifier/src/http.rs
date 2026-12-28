@@ -120,9 +120,14 @@ impl App {
     }
 }
 
-/// Containers nested in `b`, the outer object included, outside strings; false once over `max` below it.
-pub(crate) fn depth_ok(b: &[u8], max: usize) -> bool {
-    let (mut depth, mut in_str, mut esc) = (0usize, false, false);
+/// The most values of a JSON body, by the commas outside its strings; the largest request in a store's row has under
+/// 2,000, most of them its two `UASig`s of 16 slots of 16 (`largest_requests_are_within_every_bound`).
+const MAX_VALUES: usize = 4_096;
+
+/// The shape of the JSON `b` on its raw bytes, before anything is built of it: the containers nested over `max` below `outer`, and its
+/// values, whose tree would take many times their bytes.
+pub(crate) fn shape(b: &[u8], max: usize, outer: &str) -> Result<(), Refusal> {
+    let (mut depth, mut values, mut in_str, mut esc) = (0usize, 0usize, false, false);
     for &c in b {
         if in_str {
             match (esc, c) {
@@ -138,14 +143,21 @@ pub(crate) fn depth_ok(b: &[u8], max: usize) -> bool {
             b'{' | b'[' => {
                 depth += 1;
                 if depth > max + 1 {
-                    return false;
+                    let what = format!("nested over {max} below {outer}");
+                    return Err(refuse("JSON_TOO_DEEP", what));
                 }
             }
             b'}' | b']' => depth = depth.saturating_sub(1),
+            b',' => {
+                values += 1;
+                if values > MAX_VALUES {
+                    return Err(refuse("BAD_REQUEST", format!("over {MAX_VALUES} values")));
+                }
+            }
             _ => {}
         }
     }
-    true
+    Ok(())
 }
 
 /// Named fields only (VS-0003): serde reads a struct from an array of its fields too, and an optional field from `null`. The
@@ -232,12 +244,7 @@ impl<'de> serde::de::Visitor<'de> for Once {
 
 /// [`decode`]'s steps on a body already read: the depth, each name once, the named fields, the request.
 pub(crate) fn decode_bytes<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Result<T, Refusal> {
-    if !depth_ok(bytes, MAX_DEPTH) {
-        return Err(refuse(
-            "JSON_TOO_DEEP",
-            format!("nested over {MAX_DEPTH} below the request object"),
-        ));
-    }
+    shape(bytes, MAX_DEPTH, "the request object")?;
     let bad = |e: serde_json::Error| refuse("BAD_REQUEST", e.to_string());
     serde_json::from_slice::<Once>(bytes).map_err(bad)?;
     if !named(&serde_json::from_slice(bytes).map_err(bad)?) {

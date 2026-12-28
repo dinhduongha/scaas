@@ -249,7 +249,7 @@ async fn pool_entries_land_with_their_verdicts() {
     )
     .await;
 
-    // the rest is asked by the relayer each names, the deployer
+    // the rest is asked by the relayer each names, the deployer, but for the step A's link
     let bob = keys["bob"].ua;
     let spend = |root: Value, nf: u64, rest: Value| {
         let common = json!({"root": root, "aspRoot": no_digest(), "nullifier": digest(nf), "changeLeaf": digest(nf + 100),
@@ -280,7 +280,9 @@ async fn pool_entries_land_with_their_verdicts() {
         json!({"cw": digest(5_300), "wMemo": hx([1; 8]), "feeB": "0"}),
     );
     land(&s, &t4, "mtxPoolWithdrawStepA", a, native, &by).await;
-    land(&s, &t4, "mtxPoolLink", link(5_000), native, &by).await;
+    // the step's recipient asks: the nullifier's record names none, its step A's does
+    let his = Who::Falcon(&keys["bob"]);
+    land(&s, &t4, "mtxPoolLink", link(5_000), bob, &his).await;
     let b = with(
         &head,
         json!({"nullifier": digest(5_000), "recipientKeyVersion": "0", "openingsHash": B256::ZERO, "relayer": me,

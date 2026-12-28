@@ -223,10 +223,14 @@ the results still owed to one. Losing it loses the claims: a key the chain does 
 | `request_max_secs`, `valid_max_secs` | how far ahead `expiresAt` and `verdictValidUntil` may lie |
 | `sync_wait_ms` | how long an answer waits before it says pending |
 | `result_keep_secs` | how long a final record and its rows are kept past the request's own ends |
-| `key_claims_max`, `list_max`, `poll_ms` | keys held, rows read of one listing, the pause between two passes of a store |
+| `key_claims_max`, `list_max`, `poll_ms` | keys held, rows processed in one pass over a store, the pause between two passes of a store |
 
 **Quota:** a deployment's own bound on what it does for a subject is a hook, `Quota` of the library (`Service::with_quota`), asked
 once per record after the request's authentication; none by default, and the binary sets none.
+
+**Rows of a mailbox pass neither `rate_per_minute` nor `queue`:** a store does not say who left a row. What bounds them is the two
+expiry windows, one row at a time for each store, `list_max` rows a pass, and the quota. Without a quota one key that signs its
+requests can open a record a row, each kept at least `result_keep_secs`: set one where a store takes rows from anyone.
 
 ### Operator rules of the lean routes
 

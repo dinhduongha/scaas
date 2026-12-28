@@ -405,6 +405,29 @@ async fn refuses_token_config_mismatch() {
     assert_signed(&verdict(&s, &req).await, keccak256(&st), keccak256(&proof));
 }
 
+/// An entry the configuration leaves out is refused by its name before any read; one of no service is still `UNKNOWN_ENTRY`.
+#[tokio::test]
+async fn entry_the_configuration_leaves_out_is_not_served() {
+    let (st, proof) = vector("TRANSFER", None);
+    let without = |entry: &str| {
+        let text = CONFIG.replace(&format!("\"{entry}\", "), "");
+        assert_ne!(text, *CONFIG);
+        let cfg = Config::parse(&text).unwrap();
+        let fake = Arc::new(Fake(Mutex::new(world(&st, &[A, B, AUD]))));
+        let svc = Service::new(fake.clone(), real_op(), signer(), &cfg).unwrap();
+        let app = http::router(Arc::new(svc), &cfg);
+        Svc { app, fake }
+    };
+    let mut req = request(single(A, 0, B), &st, &proof);
+    let s = without("mtxConfidentialTransferSingle");
+    assert_refused(&verdict(&s, &req).await, "OP_NOT_SERVED");
+    assert!(s.world().seen.is_empty() && s.world().heads == 0);
+    let s = without("mtxConfidentialTransferSingleCompact");
+    assert_signed(&verdict(&s, &req).await, keccak256(&st), keccak256(&proof));
+    req["op"]["entry"] = json!("approve");
+    assert_refused(&verdict(&s, &req).await, "UNKNOWN_ENTRY");
+}
+
 /// The three-key model (K3-0003, CTR-PQZ-0030 per scope): an `OFFCHAIN` token's key is a scoped record, and its stored `R_REG`
 /// proves over `uaMessage(0x0142, PURPOSE_PQZ_SCOPED_KEY, pqzScopedKeyDigest(ua, keyClass, chainUid, scope, version, keyHash))`:
 /// the register row's real proof verifies under class 2 (scope 0); the same record read as class 3 (scope the token), at

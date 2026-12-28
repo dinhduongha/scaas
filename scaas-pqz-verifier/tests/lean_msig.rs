@@ -342,6 +342,44 @@ async fn msig_row_read_by_two_members_row_stays_both_parts_published() {
     }
 }
 
+/// A row of the `msig` stays for its other members, so the rows this member has answered hold no place of the listing either.
+#[tokio::test]
+async fn list_max_answered_rows_of_the_msig_then_a_valid_one_answered() {
+    let q = payment(B).0;
+    let store = Memory::with_credentials(StoreLimits {
+        request_json: row_limit(Encoding::Json, SIG_MAX_LEAST),
+        request_abi: row_limit(Encoding::Abi, SIG_MAX_LEAST),
+        request_max_secs: 600,
+        clock: Arc::new(|| NOW),
+    });
+    let early = json!((NOW + 60).to_string());
+    let junk = |salt: u8| json!({"v": 1, "verifier": MSIG, "expiresAt": early, "request": salt});
+    let row = json!({"v": 1, "verifier": MSIG, "expiresAt": q["expiresAt"], "request": q});
+    for r in [junk(0), junk(1), row] {
+        let r = r.to_string();
+        let put = store.put_request(r.as_bytes(), Encoding::Json);
+        put.await.unwrap();
+    }
+    let ua = member(1).ua();
+    let config = config(1, "").replace("list_max = 100", "list_max = 2");
+    let dir = Arc::new(Dir::new());
+    // the second signer is the first started again: what it has answered stands in its records
+    for _ in 0..2 {
+        let at = Arc::new(store.signer(ua.0));
+        let name = "shared".to_string();
+        let l = Lean::at(&dir, payment(B).1, all_valid(), &config, member(1), |s| {
+            s.with_stores(vec![Store { name, at }])
+        });
+        l.svc.pass(&l.svc.stores()[0]).await.unwrap();
+        l.svc.pass(&l.svc.stores()[0]).await.unwrap();
+        l.svc.publish().await.unwrap();
+        assert_eq!(listed(&store, &MSIG.0, 9).await.unwrap().len(), 3);
+    }
+    let id = decoded(&q).unwrap().id;
+    let found = results(&store, &ua.0, &id.0, 9).await.unwrap();
+    assert!(matches!(found[..], [ref r] if matches!(r.outcome, PqzOutcome::Part { .. })));
+}
+
 // ------------------------------------------------------------------ the configuration
 
 #[test]

@@ -46,8 +46,8 @@ TASKS["12"] = [
     ),
     _m(
         "msig-row-deleted",
-        "            if verifier != self.ua {\n                continue;\n            }\n",
-        "",
+        "            if verifier != self.ua {\n",
+        "            if false {\n",
         "msig_row_read_by_two_members_row_stays_both_parts_published",
         f"{SVC}/src/mailbox.rs",
     ),

@@ -24,11 +24,10 @@ pub struct Record {
     pub result: Option<Vec<u8>>,
 }
 
-/// A final result a destination does not hold yet.
+/// A final result its destination does not hold yet.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Delivery {
     pub id: B256,
-    pub destination: String,
     pub until: u64,
     pub encoding: Encoding,
     pub result: Vec<u8>,
@@ -65,8 +64,8 @@ pub trait RecordStore: Send + Sync {
 
     /// A place the record's result goes to, named by the configuration; one already added stays as it is.
     async fn add_destination(&self, id: &B256, destination: &str) -> anyhow::Result<()>;
-    /// The final results still to be delivered.
-    async fn outstanding(&self) -> anyhow::Result<Vec<Delivery>>;
+    /// The final results still owed to `destination`, at most `max` of them, those whose `until` is first before the others.
+    async fn outstanding(&self, destination: &str, max: u32) -> anyhow::Result<Vec<Delivery>>;
     async fn delivered(&self, id: &B256, destination: &str) -> anyhow::Result<()>;
 
     /// Marks the row `row` of `store` processed until `end`; `false`: it was marked before.
@@ -227,18 +226,19 @@ impl RecordStore for Sqlite {
         Ok(())
     }
 
-    async fn outstanding(&self) -> anyhow::Result<Vec<Delivery>> {
+    async fn outstanding(&self, destination: &str, max: u32) -> anyhow::Result<Vec<Delivery>> {
         sqlx::query(
-            "SELECT d.id, d.name, r.until, r.encoding, r.result FROM destinations d JOIN records r ON r.id = d.id
-             WHERE d.delivered = 0 AND r.result IS NOT NULL",
+            "SELECT d.id, r.until, r.encoding, r.result FROM destinations d JOIN records r ON r.id = d.id
+             WHERE d.name = ? AND d.delivered = 0 AND r.result IS NOT NULL ORDER BY r.until, d.id LIMIT ?",
         )
+        .bind(destination)
+        .bind(max)
         .fetch_all(&self.0)
         .await?
         .iter()
         .map(|r| {
             Ok(Delivery {
                 id: hash(r, "id")?,
-                destination: r.try_get("name")?,
                 until: time(r, "until")?,
                 encoding: encoding(r)?,
                 result: r.try_get("result")?,

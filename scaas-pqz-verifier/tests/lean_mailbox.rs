@@ -39,6 +39,8 @@ struct Shop {
     silent: AtomicBool,
     /// the next result is kept and its answer lost
     lost: AtomicBool,
+    /// every result is answered with this
+    refuses: Mutex<Option<FailureKind>>,
 }
 
 impl Shop {
@@ -57,6 +59,7 @@ impl Shop {
             slow: Mutex::default(),
             silent: AtomicBool::new(false),
             lost: AtomicBool::new(false),
+            refuses: Mutex::default(),
         })
     }
     async fn answers(&self) {
@@ -120,6 +123,9 @@ impl Mailbox for Shop {
         self.put.lock().unwrap().push(row.to_vec());
         Box::pin(async move {
             self.answers().await;
+            if let Some(e) = *self.refuses.lock().unwrap() {
+                return Err(e);
+            }
             self.at.put_result(row, e).await?;
             match self.lost.swap(false, SeqCst) {
                 true => Err(FailureKind::Transport),
@@ -393,6 +399,37 @@ async fn row_left_for_the_next_pass_when_no_node_answers() {
     assert!(p.a.holds(&q).await);
 }
 
+/// Rows that no node answers hold no place of the listing: a pass goes on past them, and takes each again in its turn. They need no
+/// signature, so anyone leaves them.
+#[tokio::test]
+async fn list_max_rows_put_off_then_a_valid_one_behind_them_answered() {
+    let (st, proof) = tax_vector("S0F1A1");
+    let (q, mut w) = payment();
+    let tax = X::proofSystemIdTaxCall::SELECTOR;
+    w.reverts.insert(tax, vec![0]);
+    w.revert_data = hex!("baadf00d").into();
+    let p = Post::with(w, &CONFIG.replace("list_max = 100", "list_max = 2"));
+    for salt in 0..3 {
+        let mut off = asking_op(&tax_op(&st, false), &st, &proof);
+        off["expiresAt"] = json!((NOW + 60).to_string());
+        off["op"]["binding"] = json!(B256::repeat_byte(salt));
+        p.a.leave(&text(&row(&off))).await;
+    }
+    p.a.leave(&text(&row(&q))).await;
+    p.pass(0).await;
+    assert_eq!((p.a.rows().await, p.proofs()), (4, 0));
+    p.pass(0).await;
+    p.publish().await;
+    assert!(p.a.holds(&q).await);
+    assert_eq!(p.a.rows().await, 3, "the rows put off are still there");
+    // each has its turn again: once the node answers, all three end, two a pass
+    p.l.world().reverts.clear();
+    p.pass(0).await;
+    assert_eq!(p.a.rows().await, 1);
+    p.pass(0).await;
+    assert_eq!(p.a.rows().await, 0);
+}
+
 /// VS-0080's `tax_request_auth_both_transports`, its mailbox half: an `msig` buyer whose member is an `msig`.
 #[tokio::test]
 async fn tax_request_through_a_mailbox_row() {
@@ -476,6 +513,63 @@ async fn repeat_through_a_second_store_published_after_the_restart() {
 }
 
 /// A record a direct request created goes to no store of itself.
+/// A store that refuses a result for good is no longer owed it; one that does not answer, or takes this signer's results only later, is.
+#[tokio::test]
+async fn result_refused_for_good_ends_its_destination() {
+    use FailureKind::*;
+    for (refusal, final_) in [
+        (RowExpiry, true),
+        (AnswerTooLarge, true),
+        (AnswerTooDeep, true),
+        (AnswerMalformed, true),
+        (Transport, false),
+        (Timeout, false),
+        (NoCredential, false),
+        (Http, false),
+    ] {
+        let (q, w) = payment();
+        let p = Post::new(w);
+        p.a.leave(&text(&row(&q))).await;
+        p.pass(0).await;
+        *p.a.refuses.lock().unwrap() = Some(refusal);
+        p.publish().await;
+        *p.a.refuses.lock().unwrap() = None;
+        p.publish().await;
+        let puts = if final_ { 1 } else { 2 };
+        assert_eq!(p.a.put().len(), puts, "{refusal:?}");
+        assert_eq!(p.a.holds(&q).await, !final_, "{refusal:?}");
+    }
+}
+
+/// What one pass reads of the results owed is bounded, for each store its own, and those that end first go first; a store that is
+/// down holds none of another's back.
+#[tokio::test]
+async fn results_owed_leave_in_their_order_a_bounded_number_a_pass() {
+    let p = Post::new(payment().1);
+    let store = Sqlite::open(&p.l.dir.0.join("records.sqlite"));
+    let n: u64 = 70;
+    for i in 0..n {
+        let id = B256::from(U256::from(i));
+        let until = NOW + 600 * (n - i);
+        store.create(&id, Encoding::Json, until).await.unwrap();
+        store.finalise(&id, b"{}").await.unwrap();
+        for s in ["a", "b"] {
+            store.add_destination(&id, s).await.unwrap();
+        }
+    }
+    *p.a.refuses.lock().unwrap() = Some(FailureKind::Transport);
+    p.publish().await;
+    let ids = |s: &Shop| -> Vec<u64> {
+        let v = |b: &Vec<u8>| serde_json::from_slice::<Value>(b).unwrap();
+        let id = |v: Value| U256::from_be_bytes(word(&v["requestId"]).0).to::<u64>();
+        s.put().iter().map(|b| id(v(b))).collect()
+    };
+    let last_first = |of: std::ops::Range<u64>| of.rev().collect::<Vec<_>>();
+    assert_eq!(ids(&p.b), last_first(n - 64..n));
+    p.publish().await;
+    assert_eq!(ids(&p.b), last_first(0..n));
+}
+
 #[tokio::test]
 async fn direct_answer_is_no_destination() {
     let (q, w) = payment();

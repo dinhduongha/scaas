@@ -42,8 +42,8 @@ TASKS["11"] = [
     ),
     _m(
         "pass-lists-twice",
-        "        let now = (self.clock)();\n        for row in rows {\n",
-        "        let now = (self.clock)();\n        let _ = listed(&*store.at, &self.ua.0, self.list_max).await;\n        for row in rows {\n",
+        "        for mut row in turn {\n",
+        "        let _ = listed(&*store.at, &self.ua.0, self.list_max).await;\n        for mut row in turn {\n",
         "one_pass_lists_once",
     ),
     _m(
@@ -87,8 +87,8 @@ TASKS["11"] = [
     ),
     _m(
         "delivery-not-marked",
-        "                Ok(()) => self.records.delivered(&d.id, &s.name).await?,\n",
         "                Ok(()) => {}\n",
+        "                Ok(()) => continue,\n",
         "single_verifiers_row_processed_published_deleted",
     ),
 ]

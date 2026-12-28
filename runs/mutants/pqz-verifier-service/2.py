@@ -2,13 +2,7 @@
 """Task 2: the lean request's wire, both encodings, strict and bounded (VS-0001, VS-0005, VS-0007)."""
 
 _P = f"{SVC}/src/lean.rs"
-_DEPTH = """    if !depth_ok(body, depth) {
-        return Err(refuse(
-            "JSON_TOO_DEEP",
-            format!("nested over {depth} below the outer object"),
-        ));
-    }
-"""
+_DEPTH = '    shape(body, depth, "the outer object")?;\n'
 _PARSE = "    let Tree(v) = serde_json::from_slice(body).map_err(|e| bad(e.to_string()))?;\n"
 _LIMIT = """    if body.len() > limit {
         return Err(too_large(limit));

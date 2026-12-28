@@ -213,6 +213,12 @@ pub fn asking_op(op: &Value, st: &[u8], proof: &[u8]) -> Value {
     let mut q = common::request(op["entry"].as_str().unwrap());
     let form = q["op"].take();
     q["op"] = in_form(op, &form);
+    // clientkeys' rows fill a nullifier with words over `q`, which are none
+    for a in q["op"]["args"].as_object_mut().unwrap().values_mut() {
+        if a.get("nullifier").is_some() {
+            a["nullifier"] = json!({"w0": "61", "w1": "62"});
+        }
+    }
     q["chainId"] = json!(CHAIN_ID);
     q["token"] = json!(TOKEN);
     q["verifier"] = json!(signer().address().into_word());

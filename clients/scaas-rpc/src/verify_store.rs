@@ -248,7 +248,6 @@ mod dir {
     use std::fs::{self, File};
     use std::io::{ErrorKind, Read, Write};
     use std::path::{Path, PathBuf};
-    use std::sync::atomic::{AtomicU64, Ordering};
     use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
     /// How long a file a process was writing when it stopped is kept.
@@ -352,12 +351,13 @@ mod dir {
             until: u64,
             row: &[u8],
         ) -> Result<(), FailureKind> {
-            static MADE: AtomicU64 = AtomicU64::new(0);
             let until = at(until)?;
             self.live(dir)?;
-            let n = MADE.fetch_add(1, Ordering::Relaxed);
-            let part = dir.join(format!("{PART}{}.{n}", std::process::id()));
-            let written = File::create(&part).and_then(|mut f| {
+            // a name nobody else takes, and never a file that stands: it may be a second link of a published row
+            let mut n = [0; 32];
+            getrandom::getrandom(&mut n).map_err(|_| FailureKind::Transport)?;
+            let part = dir.join(format!("{PART}{}", hex(&n)));
+            let written = File::create_new(&part).and_then(|mut f| {
                 f.write_all(row)?;
                 f.set_modified(until)?;
                 f.sync_all()?;

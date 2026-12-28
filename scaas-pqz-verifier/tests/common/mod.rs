@@ -18,27 +18,11 @@ pub fn wire_rows() -> Vec<Value> {
     f["verifyWire"].as_array().unwrap().clone()
 }
 
-/// The request of the row `name`. The rows' filler puts more than VS-0005's 8 B where an `msig`'s version tag stands
-/// (the ids and bytes of the rows as written: `request_ids_of_verify_wire_rows`): cut here, so the service reads them.
+/// The request of the row `name`.
 pub fn request(name: &str) -> Value {
-    fn cut(tag: &mut Value) {
-        let t = tag.as_str().unwrap();
-        *tag = t[..t.len().min(18)].into();
-    }
     let mut rows = wire_rows().into_iter();
     let row = rows.find(|r| r["name"] == name).unwrap();
-    let mut q = row["request"].clone();
-    let auth = &mut q[row["auth"].as_str().unwrap()];
-    let slots = auth["members"].as_array_mut().unwrap();
-    let inner = |s: &Value| !s["members"].as_array().unwrap().is_empty();
-    slots
-        .iter_mut()
-        .filter(|s| inner(s))
-        .for_each(|s| cut(&mut s["sig"]));
-    if !slots.is_empty() {
-        cut(&mut auth["signature"]);
-    }
-    q
+    row["request"].clone()
 }
 
 pub fn json(v: &Value) -> Result<Request, &'static str> {

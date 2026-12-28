@@ -59,6 +59,68 @@ fn json_depth_5_accepted_6_refused_before_materialising() {
     assert!(!read(&row(&seven.to_string())), "a row: 7");
 }
 
+/// A body of many small values is refused by their number, before a tree many times its size is built of it.
+#[test]
+fn too_many_values_refused_before_materialising() {
+    let of = |n: usize| {
+        let mut t = largest(256, 100).to_string();
+        t.truncate(t.len() - 1);
+        let own = t.bytes().filter(|b| *b == b',').count();
+        // unknown fields and no end: whatever parses it says something else
+        t + &",\"x\":0".repeat(n - own)
+    };
+    let detail = |t: &str| {
+        read(t.as_bytes(), Encoding::Json, SIG_MAX)
+            .unwrap_err()
+            .detail
+    };
+    assert!(!detail(&of(4_096)).contains("values"));
+    assert_eq!(detail(&of(4_097)), "over 4096 values");
+    // a comma in a string separates nothing
+    let text = format!("{{\"v\":\"{}\"", ",".repeat(5_000));
+    assert!(!detail(&text).contains("values"));
+}
+
+/// The largest requests there are pass every bound, in both encodings and in a store's row: a payment of eight legs and both taxed
+/// payments, by an `msig` of 16 members of 16, the statement, the proof and each signature of the most bytes.
+#[test]
+fn largest_requests_are_within_every_bound() {
+    use pqz_ffi::stmt;
+    let auth = largest(256, SIG_MAX)["requestSig"].take();
+    let form = &vectors("pqz-pool/n2304-kmax4096/typed-signer.json")["verifyStoreRows"][0];
+    let mut form = form["row"]["signedForm"].clone();
+    form["auth"] = auth.clone();
+    for (entry, field) in [
+        ("mtxConfidentialTransfer", "pqzAuth"),
+        ("mtxConfidentialPayWithTax", "pqzAuth"),
+        ("mtxPoolPayWithTax", "requestSig"),
+    ] {
+        let mut q = request(entry);
+        if entry == "mtxConfidentialTransfer" {
+            let args = &mut q["op"]["args"];
+            let (leg, u) = (args["legs"][0].take(), args["u"][0].take());
+            args["legs"] = vec![leg; 8].into();
+            args["u"] = vec![u; 8].into();
+        }
+        q["statement"] = x("5a", stmt::multi_len(8, true));
+        q["proof"] = x("5a", stmt::MAX_PROOF_PQZL.max(stmt::MAX_PROOF_PQZH));
+        q[field] = auth.clone();
+        let r = json(&q).expect(entry);
+        assert_eq!(abi(&r.abi()).expect(entry).id, r.id);
+        let mut row =
+            j!({"v": 1, "verifier": q["verifier"], "expiresAt": q["expiresAt"], "request": q});
+        // only a debit has a signed form
+        if field == "pqzAuth" {
+            row["signedForm"] = form.clone();
+        }
+        let row = row.to_string();
+        let commas = row.bytes().filter(|b| *b == b',').count();
+        assert!((600..2_000).contains(&commas), "{entry}: {commas}");
+        let read = read_row(row.as_bytes(), Encoding::Json, SIG_MAX);
+        assert_eq!(read.expect(entry).id, r.id);
+    }
+}
+
 #[test]
 fn body_one_byte_over_limit_refused_before_parsing() {
     let t = request(NOTE_IN).to_string();

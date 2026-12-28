@@ -369,6 +369,46 @@ fn codes() -> Vec<&'static str> {
     v
 }
 
+/// Every code a source of the crate refuses with has its row, the old route's or the lean ones': `http.rs` gives a code of no arm 422,
+/// so a missing row shows nowhere else.
+#[test]
+fn every_code_of_the_sources_has_a_row() {
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/src");
+    let mut rows = codes();
+    rows.extend(crate::lean::CODES.iter().map(|c| c.0));
+    // it stops the start: no door writes it
+    rows.push("VERIFIER_NOT_USABLE");
+    let missing = |code: &str| -> Vec<String> {
+        let code = code.split("#[cfg(test)]\nmod tests {").next().unwrap();
+        let calls = ["refuse(", "refusal(", "by_request("].into_iter();
+        let quoted = calls.flat_map(|c| code.split(c).skip(1)).filter_map(|p| {
+            let (code, _) = p.trim_start().strip_prefix('"')?.split_once('"')?;
+            Some(code)
+        });
+        // `chain_refusal("eth_getCode", ..)` names a read, not a code
+        let is_code = |c: &&str| c.chars().all(|c| c.is_ascii_uppercase() || c == '_');
+        let no_row = |c: &&str| !rows.contains(c);
+        quoted
+            .filter(is_code)
+            .filter(no_row)
+            .map(String::from)
+            .collect()
+    };
+    let mut files = 0;
+    for f in std::fs::read_dir(dir).unwrap() {
+        let path = f.unwrap().path();
+        // this file, which is a test
+        if path.ends_with("wire.rs") {
+            continue;
+        }
+        files += 1;
+        let code = std::fs::read_to_string(&path).unwrap();
+        assert_eq!(missing(&code), Vec::<String>::new(), "{path:?}");
+    }
+    assert!(files > 8);
+    assert_eq!(missing("Err(refuse(\n    \"NO_ROW\", x))"), ["NO_ROW"]);
+}
+
 fn keys(body: &str) -> Vec<String> {
     let v: Value = serde_json::from_str(body).unwrap();
     assert!(v["detail"].is_string());
@@ -890,7 +930,7 @@ const SECTIONS: [(&str, usize); 4] = [
     ("requests", 18),
     ("requestRefusals", 9),
     ("answers", 3),
-    ("errorBodies", 35),
+    ("errorBodies", 36),
 ];
 
 /// The lean part's sections, as [`SECTIONS`].

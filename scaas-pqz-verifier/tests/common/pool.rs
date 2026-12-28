@@ -10,7 +10,7 @@ use pqz_ffi::stmt::pool::{
 };
 use pqz_ffi::stmt::{self, Form};
 
-use crate::lean::blank;
+use crate::lean::{asking, blank, by};
 use crate::world::*;
 
 pub const HIDDEN: &str = "mtxPoolDepositHidden";
@@ -99,4 +99,142 @@ pub fn pool_world(st: &[u8]) -> World {
         pool_tax_psid: Some(pool_ids(17)[0]),
         ..world(st, &[])
     }
+}
+
+// ------------------------------------------------------------------ a request that gets its verdict
+
+pub const DEPOSITOR: B256 = A;
+pub const RECIPIENT: B256 = B;
+/// The auditor of the epoch before the token's.
+pub const PAST: B256 = B256::repeat_byte(0xaf);
+pub const RELAYER: Address = address!("00000000000000000000000000000000000e1a7e");
+pub const EPOCH_NOW: u32 = 4;
+
+/// A key of nobody else's: `PK` bytes of `n`.
+pub fn pk(n: u8) -> Vec<u8> {
+    vec![n; PK]
+}
+
+pub fn sink() -> Vec<u8> {
+    pqz_ffi::pool::sink_key(&CHAIN_UID.0).unwrap()
+}
+
+/// `ua`'s key at `version`, which becomes its current one.
+pub fn hold(w: &mut World, ua: B256, version: u64, pk: &[u8]) {
+    w.keys.insert((ua, version), key(pk, &[pk[0]; 8]));
+    w.current.insert(ua, version);
+}
+
+/// The object of `q`'s operation that holds its named fields.
+pub fn args(q: &mut Value) -> &mut Value {
+    let args = q["op"]["args"].as_object_mut().unwrap();
+    let mut k = ["n", "w", "b", "r", "l", "t"].into_iter();
+    let k = k.find(|k| args.contains_key(*k)).unwrap();
+    &mut args[k]
+}
+
+pub fn nf(q: &Value) -> B256 {
+    let mut q = q.clone();
+    let n = &args(&mut q)["nullifier"];
+    let w = ["w0", "w1"].map(|w| n[w].as_str().unwrap().parse().unwrap());
+    nf_key(&PqzPoolDigest { w0: w[0], w1: w[1] })
+}
+
+/// A request of `entry` that gets its verdict, on the chain where it does: the depositor's at version 5, the recipient's at 6, the
+/// auditor's at 7, one key each; the auditor's copy where the relation has one; the records of the step before.
+pub fn case(entry: &str) -> (Value, World) {
+    let relation = |name| RELATIONS.iter().find(|r| r.0 == name).unwrap().1;
+    let (mine, his, aud, fee, tax) = (pk(1), pk(2), pk(3), pk(4), pk(5));
+    let audited = |n: PoolName, keys: &[(&str, &[u8])]| statement(n, AUDITED, keys);
+    let st = match entry {
+        HIDDEN => {
+            let mut st = hidden(true);
+            for (i, k) in [&mine, &sink(), &aud].into_iter().enumerate() {
+                st[640 + i * PK..][..PK].copy_from_slice(k);
+            }
+            st[32 * stmt::H_FROM..][..32].copy_from_slice(&DEPOSITOR[..]);
+            st
+        }
+        COMPLETE => statement(PoolName::NoteIn, NONE, &[("pk_pool", &sink())]),
+        WITHDRAW | STEP_A => statement(relation(entry), Flags { l: true, ..NONE }, &[]),
+        WITHDRAW_HIDDEN => audited(PoolName::WithdrawHidden, &[("pk_R", &his), ("pk_a", &aud)]),
+        STEP_B => audited(PoolName::NoteOut, &[("pk_R", &his), ("pk_a", &aud)]),
+        RAGEQUIT => audited(PoolName::RagequitHid, &[("pk_D", &mine), ("pk_a", &aud)]),
+        LINK => statement(PoolName::Link, NONE, &[("pk_a", &aud)]),
+        PAY_TAX => audited(
+            PoolName::NoteOutTaxFee,
+            &[
+                ("pk_payee", &his),
+                ("pk_tax", &tax),
+                ("pk_fee", &fee),
+                ("pk_a", &aud),
+            ],
+        ),
+        _ => unreachable!(),
+    };
+    let mut q = asking(entry, &st, b"proof");
+    let a = args(&mut q);
+    for (f, v) in [
+        ("depositor", json!(DEPOSITOR)),
+        ("fromUA", json!(DEPOSITOR)),
+        ("recipient", json!(RECIPIENT)),
+        ("relayer", json!(RELAYER)),
+        ("keyVersion", json!("5")),
+        ("recipientKeyVersion", json!("6")),
+        ("payeeKeyVersion", json!("6")),
+        ("feePayee", json!(C)),
+        ("feeKeyVersion", json!("8")),
+        ("taxAccount", json!(D)),
+        ("taxKeyVersion", json!("9")),
+        ("depositNo", json!("17")),
+    ] {
+        if a.get(f).is_some() {
+            a[f] = v;
+        }
+    }
+    let mut w = pool_world(&st);
+    for (ua, v, k) in [
+        (DEPOSITOR, 5, mine),
+        (RECIPIENT, 6, his),
+        (AUD, 7, aud),
+        (C, 8, fee),
+        (D, 9, tax),
+    ] {
+        hold(&mut w, ua, v, &k);
+    }
+    (w.audits, w.auditor_epoch) = (2, EPOCH_NOW);
+    let deposit = PqzPoolDepositRecord {
+        depositor: DEPOSITOR,
+        ..Default::default()
+    };
+    w.deposits.insert(17, deposit);
+    if [STEP_B, PAY_TAX, LINK].contains(&entry) {
+        let k = nf(&q);
+        let step = PqzPoolStepARecord {
+            recipient: RECIPIENT,
+            auditorEpoch: EPOCH_NOW,
+            ..Default::default()
+        };
+        if entry == LINK {
+            // of a withdraw in one step
+            let spend = PqzPoolNullifierRecord {
+                kind: 1,
+                recipient: RECIPIENT,
+                ..Default::default()
+            };
+            let link = PqzPoolLinkRecord {
+                auditorEpoch: EPOCH_NOW,
+                ..Default::default()
+            };
+            w.spends.insert(k, spend);
+            w.links.insert(k, link);
+        } else {
+            w.steps.insert(k, step);
+        }
+    }
+    let subject = match entry {
+        HIDDEN | COMPLETE | RAGEQUIT => DEPOSITOR,
+        _ => RECIPIENT,
+    };
+    (by(q, subject), w)
 }

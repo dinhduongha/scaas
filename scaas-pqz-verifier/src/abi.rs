@@ -708,8 +708,9 @@ pub fn tax_statement_call(
     .concat()
 }
 
-/// The errors the token's and the registry's interfaces declare (`IPqzToken`, `IPqzTaxedPayment`, `IUARegistry`, `UAKinds`), and
-/// the language's own two. `UAVerifyGas` is not one of them: it speaks of the call's gas, never of a word of the call.
+/// The errors the token's and the registry's interfaces declare (`IPqzToken`, `IPqzTaxedPayment`, `IUARegistry`, `UAKinds`), the
+/// pool's, and the language's own two. `UAVerifyGas` is not one of them: it speaks of the call's gas, never of a word of the call; nor are
+/// the pool's three that speak of a hash the node did not answer, a length and a relation its own code fixes.
 pub const ERRORS: &str = "Error(string) Panic(uint256) \
     BadInit() PublicWrapNeedsPool() PublicWrapNeedsKeyKind(uint16) PublicWrapNeedsPqzl() \
     UnderlyingConfidential(address) PublishEnvVerifierNoPrecompile() PublishPrecompileUnread() \
@@ -738,7 +739,15 @@ pub const ERRORS: &str = "Error(string) Panic(uint256) \
     UAKemScheme(uint8) UAKemCheck() UAPqzPopHash(bytes32) UAPqzKeySet(bytes32) UAPqzKeyVersion(bytes32,uint64) \
     UAPqzOpenKem(address) UAPqzRecordExpired(bytes32) ChainUidMismatch(bytes32,bytes32) UAMsigExpired(bytes32) \
     UAMsigVersion(bytes32,uint64) UAMsigSlots(uint256) UAMsigSlotChanged(uint16) UAMsigThreshold(bytes32) \
-    UAKindUnknown(uint16) UAKindNotDerived(uint16)";
+    UAKindUnknown(uint16) UAKindNotDerived(uint16) \
+    PoolUnsupportedOnThisChain() PoolSinkKeyMismatch() PoolDisabled() PoolTokenMismatch() PoolExpired() \
+    PoolSinkRequired() PoolSinkReserved() TreeFull() PoolDepositsFull() DeliveryMalformed() \
+    PoolNotAdmitted(bytes32) PoolCreditUnknown(uint64) PoolCreditConsumed(uint64) PoolDenomination(uint64) \
+    PoolFieldForMode() PoolNotRelayer() PoolFeeTooHigh() PoolFeeRecipient() PoolAmountRange() UnknownRoot() \
+    UnknownAspRoot() NullifierSpent() PoolWithdrawForm(uint8) PoolStepAUnknown() PoolStepAConsumed() \
+    PoolRecipientRefused(bytes32) PoolLinkUnknown() PoolLinkDone() PoolLinkPending() PoolPayoutKind() \
+    PoolNotDepositor() PoolLeafUnknown() PoolAlreadyExcluded() PoolPathMismatch() PoolUnsupportedSet() \
+    PoolNotCanonical()";
 
 /// Whether a view that reverted with `data` refused its own arguments: without data, or by an error of [`ERRORS`].
 pub fn known_revert(data: &[u8]) -> bool {

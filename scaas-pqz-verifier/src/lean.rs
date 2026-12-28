@@ -21,7 +21,7 @@ use crate::abi::{
     PqzPoolTaxOutput, PqzPoolWithdraw, PqzPoolWithdrawHidden, PqzPoolWithdrawStepA,
     PqzPoolWithdrawStepB, PqzTransferArgs, PqzVerdict, UASig, Unwrap,
 };
-use crate::http::{depth_ok, named};
+use crate::http::{named, shape};
 use crate::{refuse, statement_lengths, DisclosureArgs, NamedAuditor, Plan, Pool, Refusal};
 
 pub use scaas_rpc::verify::Encoding;
@@ -169,15 +169,10 @@ fn bounded(s: &UASig, sig_max: usize) -> bool {
 
 // ------------------------------------------------------------------ JSON
 
-/// A JSON body as a tree: its nesting bounded on the raw bytes before anything is built, a key given twice refused (serde_json's own
-/// tree keeps the last), named fields only.
+/// A JSON body as a tree: its nesting and its values bounded on the raw bytes before anything is built, a key given twice refused
+/// (serde_json's own tree keeps the last), named fields only.
 fn tree(body: &[u8], depth: usize) -> Result<Value, Refusal> {
-    if !depth_ok(body, depth) {
-        return Err(refuse(
-            "JSON_TOO_DEEP",
-            format!("nested over {depth} below the outer object"),
-        ));
-    }
+    shape(body, depth, "the outer object")?;
     let Tree(v) = serde_json::from_slice(body).map_err(|e| bad(e.to_string()))?;
     if !named(&v) {
         return Err(bad("named fields only: a struct as an array, or a null"));

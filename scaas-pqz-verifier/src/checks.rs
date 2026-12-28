@@ -95,6 +95,14 @@ impl Service {
             let what = format!("{} B, over {max} B", r.proof.len());
             return Err(refuse("PROOF_TOO_LARGE", what));
         }
+        // PQP-0008: a lane of `q` or more is in no nullifier, and the token's records refuse it (`PoolNotCanonical`)
+        let lanes = |n: &PqzPoolDigest| [n.w0, n.w1].map(U256::into_limbs).concat();
+        if plan
+            .nullifier()
+            .is_some_and(|n| lanes(n).iter().any(|l| *l >= stmt::Q))
+        {
+            return Err(refuse("BAD_REQUEST", "nullifier: a lane not below q"));
+        }
         let now = (self.clock)();
         let ahead = |t: u64, max: u64| now < t && t <= now.saturating_add(max);
         if !r.expires_at.is_multiple_of(EXPIRY_STEP) || !ahead(r.expires_at, self.request_max_secs)
@@ -293,8 +301,14 @@ impl Service {
                 let c = IPqzPool::poolNullifierCall {
                     nf: l.nullifier.clone(),
                 };
-                let record = self.read(at, t.at, c).await.map_err(named)?;
-                [l.relayer.into_word(), record.recipient]
+                let record = self.read(at, t.at, c).await.map_err(&named)?;
+                // the recipient of a withdraw in two steps is on its step A's record (`checkLink`)
+                let recipient = if record.kind == 3 {
+                    step_a(&l.nullifier).await.map_err(named)?.recipient
+                } else {
+                    record.recipient
+                };
+                [l.relayer.into_word(), recipient]
             }
         };
         let mut parties = parties.into_iter().filter(|p| !p.is_zero());

@@ -345,6 +345,29 @@ async fn a_directory_is_shared() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// A file under any name a write could take, a published row's second link among them, is never written to: two processes of one
+/// number in two containers, or one stopped between its link and its cleaning up.
+#[tokio::test]
+async fn a_write_touches_no_file_that_stands() {
+    let now = Arc::new(AtomicU64::new(NOW));
+    let dir = fresh_dir();
+    let a = Dir::open(&dir, limits(&now)).unwrap();
+    let first = result_json(VERIFIER, ID, NOW + 60, "first");
+    a.put_result(&first, Encoding::Json).await.unwrap();
+    let results = dir.join("results");
+    let row = std::fs::read_dir(&results).unwrap().next().unwrap();
+    let row = row.unwrap().path();
+    for n in 0..1_000 {
+        let part = format!("part.{}.{n}", std::process::id());
+        std::fs::hard_link(&row, results.join(part)).unwrap();
+    }
+    let second = result_json(VERIFIER, OTHER, NOW + 60, "second");
+    a.put_result(&second, Encoding::Json).await.unwrap();
+    assert_eq!(raw(&a, &VERIFIER, &ID).await, first);
+    assert_eq!(raw(&a, &VERIFIER, &OTHER).await, second);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 // ------------------------------------------------------------------ credentials
 
 fn with_credentials() -> (Memory, Memory, Memory) {

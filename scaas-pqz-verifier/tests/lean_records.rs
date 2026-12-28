@@ -118,11 +118,8 @@ async fn survives_a_reopen() {
         (Encoding::Abi, Some(&b"result"[..]))
     );
     assert!(b.marked("box", "row").await.unwrap());
-    let l = b.outstanding().await.unwrap();
-    assert_eq!(
-        (l.len(), &*l[0].destination, &l[0].result[..]),
-        (1, "box", &b"result"[..])
-    );
+    let l = b.outstanding("box", 9).await.unwrap();
+    assert_eq!((l.len(), &l[0].result[..]), (1, &b"result"[..]));
 }
 
 /// VS-0031, VS-0034: a destination is durable once added, given only when the record is final, and once.
@@ -132,14 +129,14 @@ async fn destination_outstanding_until_delivered() {
     let (a, b) = (d.open(), d.open());
     a.create(&ID, Encoding::Json, NOW).await.unwrap();
     a.add_destination(&ID, "one").await.unwrap();
-    assert!(b.outstanding().await.unwrap().is_empty(), "still pending");
+    let owed = async |to: &str| a.outstanding(to, 9).await.unwrap().len();
+    assert_eq!(owed("one").await, 0, "still pending");
     a.finalise(&ID, b"r").await.unwrap();
     b.add_destination(&ID, "two").await.unwrap(); // a repeat from another store, after the end
-    assert_eq!(a.outstanding().await.unwrap().len(), 2);
+    assert_eq!((owed("one").await, owed("two").await), (1, 1));
     b.delivered(&ID, "one").await.unwrap();
     a.add_destination(&ID, "one").await.unwrap();
-    let l = a.outstanding().await.unwrap();
-    assert_eq!((l.len(), &*l[0].destination), (1, "two"));
+    assert_eq!((owed("one").await, owed("two").await), (0, 1));
 }
 
 /// `until` is `max(verdictValidUntil, expiresAt)`, whichever is later; the caller gives it.
@@ -154,7 +151,7 @@ async fn retention_ends_then_unknown() {
     assert!(a.get(&ID).await.unwrap().is_some());
     b.expire(NOW + KEEP, KEEP).await.unwrap();
     assert_eq!(a.get(&ID).await.unwrap(), None);
-    assert!(a.outstanding().await.unwrap().is_empty());
+    assert!(a.outstanding("box", 9).await.unwrap().is_empty());
     // a clock before the retention's length deletes nothing
     a.create(&ID, Encoding::Json, 1).await.unwrap();
     a.finalise(&ID, b"r").await.unwrap();

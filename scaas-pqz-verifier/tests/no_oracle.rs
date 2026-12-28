@@ -7,13 +7,25 @@
 mod common;
 #[path = "common/lean.rs"]
 mod lean;
+#[cfg(not(feature = "set-n2816-kmax65536"))] // no pool at this set
+#[path = "common/pool.rs"]
+mod pool;
 #[path = "common/world.rs"]
 mod world;
 
 use lean::*;
 use pqz_ffi::INVALID;
+use scaas_pqz_verifier::lean::{row_limit, Encoding, SIG_MAX_LEAST};
+use scaas_pqz_verifier::mailbox::Store;
+use scaas_rpc::verify::VerifyStore;
+use scaas_rpc::verify_store::{self, StoreLimits};
 use serde_json::{json, Value};
 use world::*;
+
+#[cfg(not(feature = "set-n2816-kmax65536"))]
+use pool::POOL as SERVED;
+#[cfg(feature = "set-n2816-kmax65536")]
+use world::CONFIG as SERVED;
 
 // ------------------------------------------------------------------ the sources
 
@@ -33,20 +45,39 @@ fn code_of(text: &str) -> String {
     code.lines().map(line).collect::<Vec<_>>().join("\n")
 }
 
-/// The paths into `krate` that `code` names, `use` groups opened one level: `stmt`, `pool::rows`, `selftest::selftest`.
+/// The items of the `use` group that `rest` stands in, to its own closing brace.
+fn items(rest: &str) -> Vec<&str> {
+    let (mut depth, mut from, mut found) = (0, 0, vec![]);
+    for (i, c) in rest.char_indices() {
+        match (c, depth) {
+            ('{', _) => depth += 1,
+            ('}' | ',', 0) => {
+                found.push(rest[from..i].trim());
+                from = i + 1;
+                if c == '}' {
+                    break;
+                }
+            }
+            ('}', _) => depth -= 1,
+            _ => {}
+        }
+    }
+    found.retain(|i| !i.is_empty());
+    found
+}
+
+/// The paths into `krate` that `code` names, `use` groups opened one level: `stmt`, `pool::rows`, `selftest::selftest`; `as` where it
+/// gives the crate another name, under which no path of it would be seen.
 fn paths(code: &str, krate: &str) -> Vec<String> {
     let flat: String = code.split_whitespace().collect::<Vec<_>>().join(" ");
-    let mut found = vec![];
+    let renamed = flat.contains(&format!("{krate} as "));
+    let mut found: Vec<_> = renamed.then(|| "as".to_string()).into_iter().collect();
     for (at, _) in flat.match_indices(&format!("{krate}::")) {
         let rest = &flat[at + krate.len() + 2..];
         if let Some(group) = rest.strip_prefix('{') {
-            let items = group.split_once('}').unwrap().0;
             // `stmt::{self, Form}` in a group is told by its first name
-            found.extend(
-                items
-                    .split(',')
-                    .map(|i| i.trim().split("::").next().unwrap().to_string()),
-            );
+            let first = |i: &str| i.split("::").next().unwrap().to_string();
+            found.extend(items(group).into_iter().map(first));
             continue;
         }
         let end = rest.find(|c: char| !(c.is_alphanumeric() || "_:".contains(c)));
@@ -125,6 +156,11 @@ fn only_verify_functions_are_called() {
     for (code, path) in [
         ("let m = pqz_ffi::opening::open(&ct, &sk);", "opening::open"),
         ("use pqz_ffi::{stmt, memo::open_memo};", "memo"),
+        ("use pqz_ffi::{stmt::{self, Form}, opening};", "opening"),
+        ("use pqz_ffi as core;", "as"),
+        ("use {pqz_offchain as x, std::fs};", "as"),
+        ("extern crate scaas_ua as ua;", "as"),
+        ("use pqz_ffi::{self as core, stmt};", "self as core"),
         ("pqz_offchain::other(x)", "other"),
         ("scaas_ua::kem::decapsulate(&dk, &ct)", "kem::decapsulate"),
     ] {
@@ -241,9 +277,9 @@ async fn seen(w: World, q: &Value, pqz: Pqz) -> Seen {
         at.lock().unwrap().push((i[0], i.len()));
         pqz(i)
     });
-    let l = Lean::new(w, recording, &CONFIG);
+    let l = Lean::new(w, recording, &SERVED);
     let s = Svc {
-        app: http::router(l.svc.clone(), &Config::parse(&CONFIG).unwrap()),
+        app: http::router(l.svc.clone(), &Config::parse(&SERVED).unwrap()),
         fake: l.fake.clone(),
     };
     let ((status, v), log) = logged(post(&s, "/v1/pqz-verify", q.to_string())).await;
@@ -321,7 +357,61 @@ fn guesses() -> Vec<(&'static str, [(Value, World); 2])> {
         ("a disclosure", [disclosing_leg(5), disclosing_leg(6)]),
         ("a transfer", [paying(false), paying(true)]),
         ("another statement", [refused(false), refused(true)]),
+        #[cfg(not(feature = "set-n2816-kmax65536"))]
+        ("a payout of the pool", [false, true].map(payout)),
     ]
+}
+
+/// Step B of a withdraw, asked by its recipient: the recipient's and the auditor's ciphertexts, the auditor's another in the second.
+#[cfg(not(feature = "set-n2816-kmax65536"))]
+fn payout(other: bool) -> (Value, World) {
+    pqz_ffi::pool::init().unwrap();
+    let (mut q, mut w) = pool::case(pool::STEP_B);
+    let at = pool::offset(&w.statement, stmt::pool::OP_POOL_NOTE_OUT, "v_a");
+    w.statement[at] ^= u8::from(other);
+    q["statement"] = json!(hx(&w.statement));
+    q["proof"] = json!(hx(&[0x5a; 4_096]));
+    (by(q, pool::RECIPIENT), w)
+}
+
+/// The row a mailbox gets for each of a pair is the same but for the request's id.
+#[tokio::test]
+async fn result_row_of_a_refusal_is_the_same() {
+    for (name, pair) in guesses() {
+        // a disclosure goes through no store
+        if name == "a disclosure" {
+            continue;
+        }
+        let mut both = vec![];
+        for (q, w) in pair {
+            let dir = Arc::new(Dir::new());
+            let limits = StoreLimits {
+                request_json: row_limit(Encoding::Json, SIG_MAX_LEAST),
+                request_abi: row_limit(Encoding::Abi, SIG_MAX_LEAST),
+                request_max_secs: 600,
+                clock: Arc::new(|| NOW),
+            };
+            let store = verify_store::Dir::open(&dir.0, limits).unwrap();
+            let row = json!({"v": 1, "verifier": q["verifier"], "expiresAt": q["expiresAt"], "request": q});
+            let row = row.to_string();
+            let put = store.put_request(row.as_bytes(), Encoding::Json);
+            put.await.unwrap();
+            let (at, name) = (Arc::new(store), "box".to_string());
+            let l = Lean::at(&dir, w, real_op(), &SERVED, signer(), |s| {
+                s.with_stores(vec![Store { name, at }])
+            });
+            l.svc.pass(&l.svc.stores()[0]).await.unwrap();
+            l.svc.publish().await.unwrap();
+            let id = decoded(&q).unwrap().id;
+            let rows = std::fs::read_dir(dir.0.join("results")).unwrap();
+            let rows: Vec<_> = rows.map(|f| f.unwrap().path()).collect();
+            let [row] = &rows[..] else { panic!("{rows:?}") };
+            let text = std::fs::read_to_string(row).unwrap();
+            assert!(text.contains("\"refusal\"") && text.contains(&id.to_string()));
+            both.push(text.replace(&id.to_string(), "(id)"));
+        }
+        assert_eq!(both[0], both[1], "{name}");
+    }
 }
 
 /// The keys' own proofs pass and no proof of an operation does, by the real verifier.

@@ -54,7 +54,7 @@
   ],
   "counts": {
     "answers": 3,
-    "errorBodies": 35,
+    "errorBodies": 36,
     "requestRefusals": 9,
     "requests": 18
   },
@@ -206,6 +206,14 @@
     },
     {
       "error": "NOT_THIS_VERIFIER",
+      "keys": [
+        "detail",
+        "error"
+      ],
+      "status": 422
+    },
+    {
+      "error": "OP_NOT_SERVED",
       "keys": [
         "detail",
         "error"

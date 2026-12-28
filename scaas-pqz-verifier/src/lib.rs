@@ -1230,6 +1230,23 @@ impl Plan {
             || !matches!(self, Plan::Pool(_) | Plan::Disclose(_))
     }
 
+    /// The nullifier a pool entry names.
+    fn nullifier(&self) -> Option<&PqzPoolDigest> {
+        match self {
+            Plan::Pool(p) => match p {
+                Pool::Hidden(_) | Pool::NoteIn(_) => None,
+                Pool::Withdraw((w,)) => Some(&w.nullifier),
+                Pool::StepA((w,)) => Some(&w.nullifier),
+                Pool::WithdrawHidden((w, _)) => Some(&w.nullifier),
+                Pool::StepB((b, _)) => Some(&b.nullifier),
+                Pool::Ragequit((r, _)) => Some(&r.nullifier),
+                Pool::Link((l, _)) => Some(&l.nullifier),
+                Pool::PayWithTax((b, _)) => Some(&b.nullifier),
+            },
+            _ => None,
+        }
+    }
+
     /// The one signature of a request of this entry (VS-0003): 0 `pqzAuth`, 1 `poolAuth`, 2 `requestSig`.
     fn auth(&self) -> usize {
         match self {
@@ -1379,6 +1396,7 @@ pub struct Service {
     sig_max: usize,
     list_max: usize,
     stores: Vec<mailbox::Store>,
+    passed: mailbox::PassedRows,
     answers: Mutex<checks::Answers>,
 }
 
@@ -1669,6 +1687,7 @@ impl Service {
             sig_max: cfg.sig_max as usize,
             list_max: cfg.list_max as usize,
             stores: Vec::new(),
+            passed: Default::default(),
             quota: None,
             answers: Mutex::new(checks::Answers::new(CACHE_MAX)),
         })
@@ -1820,6 +1839,9 @@ impl Service {
             ));
         }
         let (plan, binding) = Plan::of(&req.op)?;
+        if !self.entries.contains(&req.op.entry) {
+            return Err(refuse("OP_NOT_SERVED", req.op.entry));
+        }
         let st = &req.statement[..];
         // the set from the statement itself: one of its lengths for the entry, then word 32 one of the set's ids for the entry
         // (the tax ids for the taxed payment and for no other, VS-0003)
@@ -2111,8 +2133,9 @@ impl Service {
     }
 
     /// The key owner of a disclosure of a taxed entry, by its record and PTX-0034's offsets, never by a blob's length: leg 0 the
-    /// payee and leg 1 the tax account in the main blob, leg 2 the fee payee in the fee blob (the code of `other`), only with
-    /// `feeLeg`; for kind 2 the auditor of the landing, only with `auditorOn` (`auditorUAOf` alone answers for an entry that
+    /// payee and leg 1 the tax account in the main blob, leg 2 the fee payee in the fee blob (the code of `other`), or after
+    /// the other two with `feeShared`, only with `feeLeg`; for kind 2 the auditor of the landing, only with `auditorOn`
+    /// (`auditorUAOf` alone answers for an entry that
     /// opted out too). `UNKNOWN_ENTRY` for a leg or an auditor the record lacks.
     async fn taxed_owner(
         &self,
@@ -2136,7 +2159,9 @@ impl Service {
         }
         let (pkp, vp) = packed();
         let leg = vp * (1 + usize::from(r.auditorOn)) + 32; // `P(v) ‖ [P(v_a)] ‖ UA`
-        let (blob, end) = if j == 2 {
+
+        // a fee leg that shares the group (PPX-0063) is in the main blob, and `other` is zero
+        let (blob, end) = if j == 2 && !r.feeShared {
             let code = self.code(at, r.other).await?;
             (code.get(1..).unwrap_or_default().to_vec(), pkp + leg)
         } else {

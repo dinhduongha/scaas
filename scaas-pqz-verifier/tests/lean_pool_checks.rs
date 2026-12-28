@@ -14,143 +14,9 @@ mod world;
 
 use lean::*;
 use pool::*;
-use pqz_ffi::stmt::pool::{Flags, PoolName};
+use pqz_ffi::stmt::pool::PoolName;
 use pqz_ffi::{stmt, INVALID};
 use world::*;
-
-const DEPOSITOR: B256 = A;
-const RECIPIENT: B256 = B;
-/// The auditor of the epoch before the token's.
-const PAST: B256 = B256::repeat_byte(0xaf);
-const RELAYER: Address = address!("00000000000000000000000000000000000e1a7e");
-const EPOCH_NOW: u32 = 4;
-
-/// A key of nobody else's: `PK` bytes of `n`.
-fn pk(n: u8) -> Vec<u8> {
-    vec![n; PK]
-}
-
-fn sink() -> Vec<u8> {
-    pqz_ffi::pool::sink_key(&CHAIN_UID.0).unwrap()
-}
-
-/// `ua`'s key at `version`, which becomes its current one.
-fn hold(w: &mut World, ua: B256, version: u64, pk: &[u8]) {
-    w.keys.insert((ua, version), key(pk, &[pk[0]; 8]));
-    w.current.insert(ua, version);
-}
-
-/// The object of `q`'s operation that holds its named fields.
-fn args(q: &mut Value) -> &mut Value {
-    let args = q["op"]["args"].as_object_mut().unwrap();
-    let mut k = ["n", "w", "b", "r", "l", "t"].into_iter();
-    let k = k.find(|k| args.contains_key(*k)).unwrap();
-    &mut args[k]
-}
-
-fn nf(q: &Value) -> B256 {
-    let mut q = q.clone();
-    let n = &args(&mut q)["nullifier"];
-    let w = ["w0", "w1"].map(|w| n[w].as_str().unwrap().parse().unwrap());
-    nf_key(&PqzPoolDigest { w0: w[0], w1: w[1] })
-}
-
-/// A request of `entry` that gets its verdict, on the chain where it does: the depositor's at version 5, the recipient's at 6, the
-/// auditor's at 7, one key each; the auditor's copy where the relation has one; the records of the step before.
-fn case(entry: &str) -> (Value, World) {
-    let relation = |name| RELATIONS.iter().find(|r| r.0 == name).unwrap().1;
-    let (mine, his, aud, fee, tax) = (pk(1), pk(2), pk(3), pk(4), pk(5));
-    let audited = |n: PoolName, keys: &[(&str, &[u8])]| statement(n, AUDITED, keys);
-    let st = match entry {
-        HIDDEN => {
-            let mut st = hidden(true);
-            for (i, k) in [&mine, &sink(), &aud].into_iter().enumerate() {
-                st[640 + i * PK..][..PK].copy_from_slice(k);
-            }
-            st[32 * stmt::H_FROM..][..32].copy_from_slice(&DEPOSITOR[..]);
-            st
-        }
-        COMPLETE => statement(PoolName::NoteIn, NONE, &[("pk_pool", &sink())]),
-        WITHDRAW | STEP_A => statement(relation(entry), Flags { l: true, ..NONE }, &[]),
-        WITHDRAW_HIDDEN => audited(PoolName::WithdrawHidden, &[("pk_R", &his), ("pk_a", &aud)]),
-        STEP_B => audited(PoolName::NoteOut, &[("pk_R", &his), ("pk_a", &aud)]),
-        RAGEQUIT => audited(PoolName::RagequitHid, &[("pk_D", &mine), ("pk_a", &aud)]),
-        LINK => statement(PoolName::Link, NONE, &[("pk_a", &aud)]),
-        PAY_TAX => audited(
-            PoolName::NoteOutTaxFee,
-            &[
-                ("pk_payee", &his),
-                ("pk_tax", &tax),
-                ("pk_fee", &fee),
-                ("pk_a", &aud),
-            ],
-        ),
-        _ => unreachable!(),
-    };
-    let mut q = asking(entry, &st, b"proof");
-    let a = args(&mut q);
-    for (f, v) in [
-        ("depositor", json!(DEPOSITOR)),
-        ("fromUA", json!(DEPOSITOR)),
-        ("recipient", json!(RECIPIENT)),
-        ("relayer", json!(RELAYER)),
-        ("keyVersion", json!("5")),
-        ("recipientKeyVersion", json!("6")),
-        ("payeeKeyVersion", json!("6")),
-        ("feePayee", json!(C)),
-        ("feeKeyVersion", json!("8")),
-        ("taxAccount", json!(D)),
-        ("taxKeyVersion", json!("9")),
-        ("depositNo", json!("17")),
-    ] {
-        if a.get(f).is_some() {
-            a[f] = v;
-        }
-    }
-    let mut w = pool_world(&st);
-    for (ua, v, k) in [
-        (DEPOSITOR, 5, mine),
-        (RECIPIENT, 6, his),
-        (AUD, 7, aud),
-        (C, 8, fee),
-        (D, 9, tax),
-    ] {
-        hold(&mut w, ua, v, &k);
-    }
-    (w.audits, w.auditor_epoch) = (2, EPOCH_NOW);
-    let deposit = PqzPoolDepositRecord {
-        depositor: DEPOSITOR,
-        ..Default::default()
-    };
-    w.deposits.insert(17, deposit);
-    if [STEP_B, PAY_TAX, LINK].contains(&entry) {
-        let k = nf(&q);
-        let step = PqzPoolStepARecord {
-            recipient: RECIPIENT,
-            auditorEpoch: EPOCH_NOW,
-            ..Default::default()
-        };
-        if entry == LINK {
-            let spend = PqzPoolNullifierRecord {
-                recipient: RECIPIENT,
-                ..Default::default()
-            };
-            let link = PqzPoolLinkRecord {
-                auditorEpoch: EPOCH_NOW,
-                ..Default::default()
-            };
-            w.spends.insert(k, spend);
-            w.links.insert(k, link);
-        } else {
-            w.steps.insert(k, step);
-        }
-    }
-    let subject = match entry {
-        HIDDEN | COMPLETE | RAGEQUIT => DEPOSITOR,
-        _ => RECIPIENT,
-    };
-    (by(q, subject), w)
-}
 
 const ALL: [&str; 9] = [
     HIDDEN,
@@ -320,6 +186,63 @@ async fn step_b_and_link_by_the_recorded_recipient_accepted() {
     for entry in LATER {
         by_the_recorded_recipient(entry).await;
     }
+}
+
+/// A step A's record names its recipient; its nullifier's record names none, as the token writes them (`spendStepA`, `checkLink`).
+#[tokio::test]
+async fn link_of_a_step_a_by_the_step_a_recipient_accepted() {
+    let two_steps = |w: &mut World, k: B256, kind: u8| {
+        let spend = PqzPoolNullifierRecord {
+            kind,
+            ..Default::default()
+        };
+        let step = PqzPoolStepARecord {
+            recipient: RECIPIENT,
+            ..Default::default()
+        };
+        w.spends.insert(k, spend);
+        w.steps.insert(k, step);
+    };
+    let (q, mut w) = case(LINK);
+    two_steps(&mut w, nf(&q), 3);
+    assert!(answer(w, &q).await.is_ok());
+    let not_a_step_a = |q: &mut Value, w: &mut World| two_steps(w, nf(q), 1);
+    changed(LINK, not_a_step_a, "SUBJECT_MISMATCH").await;
+    let by_another = |q: &mut Value, w: &mut World| {
+        two_steps(w, nf(q), 3);
+        *q = by(q.clone(), DEPOSITOR);
+    };
+    changed(LINK, by_another, "SUBJECT_MISMATCH").await;
+}
+
+/// PQP-0008: a nullifier's word with a lane of `q` or more is none, and no node is asked about it.
+#[tokio::test]
+async fn nullifier_over_q_refused_before_any_read() {
+    let with = |entry: &str, w: &str, lane: usize, v: u64| {
+        let (mut q, world) = case(entry);
+        let word = U256::from(v) << (64 * lane);
+        args(&mut q)["nullifier"][w] = json!(word.to_string());
+        (q, world)
+    };
+    let mut carrying = 0;
+    for entry in ALL {
+        if args(&mut case(entry).0).get("nullifier").is_none() {
+            continue;
+        }
+        carrying += 1;
+        for w in ["w0", "w1"] {
+            for lane in 0..4 {
+                let (q, world) = with(entry, w, lane, stmt::Q);
+                let l = Lean::new(world, all_valid(), &POOL);
+                assert_eq!(l.ask(&q).await, Err("BAD_REQUEST"), "{entry} {w} {lane}");
+                assert_eq!(l.asked(), 0);
+                let (q, _) = with(entry, w, lane, stmt::Q - 1);
+                let admitted = l.svc.admit(&decoded(&q).unwrap());
+                assert!(admitted.is_ok(), "{entry} {w} {lane}: control");
+            }
+        }
+    }
+    assert_eq!(carrying, 7);
 }
 
 #[tokio::test]
