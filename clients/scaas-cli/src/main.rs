@@ -26,7 +26,7 @@ use scaas_sdk::account::{RegistryWrite, UnsignedRegistration};
 use scaas_sdk::confidential::receive::{
     AnonReceive, AnonReceiveRequest, AnonReceiveStep, AnonReceiveTerm, AnonReceived,
 };
-use scaas_sdk::confidential::{Confidential, PqzAnonStepTwo};
+use scaas_sdk::confidential::{Confidential, PqzAnonOwed, PqzAnonStepTwo};
 use scaas_sdk::op::{
     ConfirmPayerLink, InFlight, OpState, Prepared, ReviewField, SubmitPath, SubmitQuote,
 };
@@ -150,6 +150,19 @@ pub struct Withdraw {
     pub of: Option<String>,
 }
 
+/// A PQZ spend goes by a relayer alone: its own account is no sender here, and a statement that its link was accepted is no input.
+pub fn by_relayer(ok: bool) -> Result<(), Fail> {
+    ok.then_some(())
+        .ok_or_else(|| Fail::cli("Argument", "`by`: this command sends by a relayer alone"))
+}
+
+/// A withdraw over all its attempts as the SDK states it, whether a job of it read `dead`, and what the way on is then.
+pub struct WithdrawState {
+    pub state: Value,
+    pub dead: bool,
+    pub next: &'static str,
+}
+
 impl IntoOp for Withdraw {
     fn into_op(self) -> Out {
         Out::Withdraw(self)
@@ -178,6 +191,21 @@ impl IntoOp for PqzAnonStepTwo {
             PqzAnonStepTwo::Waits { op } => json!({"Waits": {"op": op}}),
         };
         named("step_two", state)
+    }
+}
+
+/// Where what a spend owes stands: the SDK's state, no error, with the exits it lists and none taken; or the transaction to ask for.
+impl IntoOp for PqzAnonOwed {
+    fn into_op(self) -> Out {
+        let state = match self {
+            PqzAnonOwed::Ready { prepared } => return Out::Prepared(prepared),
+            PqzAnonOwed::Landed => json!("Landed"),
+            PqzAnonOwed::Waits => json!("Waits"),
+            PqzAnonOwed::FeeBelowEveryQuote { exits } => {
+                json!({"FeeBelowEveryQuote": {"exits": exits}})
+            }
+        };
+        named("owed", state)
     }
 }
 
@@ -586,12 +614,8 @@ impl Cx {
         // an earlier attempt may still land: a no ends this one alone
         let asked = self.ask(shown, "this next attempt was not signed or sent");
         if asked.is_err() {
-            let of = self
-                .sdk()?
-                .confidential()
-                .zether_anon_withdraw_state(op)
-                .await?;
-            print_out(&self.g, &json!({ "withdraw": of }))?;
+            let of = self.withdraw_state(op).await?;
+            print_out(&self.g, &json!({ "withdraw": of.state }))?;
         }
         asked
     }
@@ -631,6 +655,29 @@ impl Cx {
             }
         }
         self.confirm_link(own, what)
+    }
+
+    /// The withdraw `op` is an attempt of, over all its attempts, of whichever pool it is.
+    pub async fn withdraw_state(&self, op: String) -> Result<WithdrawState, Fail> {
+        let c = self.sdk()?.confidential();
+        // `Argument`: no withdraw of that pool
+        match c.pqz_anon_withdraw_state(op.clone()).await {
+            Err(SdkError::Argument) => {}
+            s => {
+                let s = s?;
+                return Ok(WithdrawState {
+                    dead: s.dead,
+                    state: json!(s),
+                    next: "a new withdraw: `confidential pqz-anon-withdraw`",
+                });
+            }
+        }
+        let s = c.zether_anon_withdraw_state(op).await?;
+        Ok(WithdrawState {
+            dead: s.dead,
+            state: json!(s),
+            next: "a new withdraw: `confidential zether-anon-withdraw` or `-withdraw-hidden`",
+        })
     }
 
     /// The address of the account `--path` names as the sender, for a request that carries the choice (ZAP-0059 "The own account").
@@ -1364,17 +1411,9 @@ pub async fn revise(
     {
         Ok(p) => Ok(Withdraw { p, of: Some(op) }),
         Err(e) => {
-            if let Ok(s) = cx
-                .sdk()?
-                .confidential()
-                .zether_anon_withdraw_state(op)
-                .await
-            {
+            if let Ok(s) = cx.withdraw_state(op).await {
                 if s.dead {
-                    print_out(
-                        &cx.g,
-                        &json!({"withdraw": s, "next": "a new withdraw: `confidential zether-anon-withdraw` or `-withdraw-hidden`"}),
-                    )?;
+                    print_out(&cx.g, &json!({"withdraw": s.state, "next": s.next}))?;
                 }
             }
             Err(e.into())

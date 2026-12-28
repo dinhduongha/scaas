@@ -358,7 +358,7 @@ fn every_answer_that_holds_a_salt_has_a_sink() {
 
 /// The PQZ pool's public calls awaiting their command, until its own L6 (PQP-0116): left out of the missing-row check alone,
 /// each by its name; one bound since, or naming no call, fails.
-const PQZ_POOL_UNTIL_L6: [&str; 12] = [
+const PQZ_POOL_UNTIL_L6: [&str; 7] = [
     "Admin::pqz_anon_exclude",
     "Admin::pqz_anon_post_asp_root",
     "Confidential::pqz_anon_audit_export",
@@ -366,11 +366,6 @@ const PQZ_POOL_UNTIL_L6: [&str; 12] = [
     "Confidential::pqz_anon_ragequit",
     "Confidential::pqz_anon_ragequit_prove",
     "Confidential::pqz_anon_replay",
-    "Confidential::pqz_anon_withdraw",
-    "Confidential::pqz_anon_withdraw_next",
-    "Confidential::pqz_anon_withdraw_owed",
-    "Confidential::pqz_anon_withdraw_relayers",
-    "Confidential::pqz_anon_withdraw_state",
 ];
 
 #[test]
@@ -4729,7 +4724,7 @@ fn amount_flags_name_the_process_list() {
             "zether_tax_invoice" => vec!["amount", "pay_no", "tax_amount"],
             // the amounts the pool hides; a withdraw's own amount is public
             "zether_anon_deposit_hidden" | "pqz_anon_deposit_hidden" => vec!["amount"],
-            "zether_anon_withdraw_hidden" => vec!["amount", "change"],
+            "zether_anon_withdraw_hidden" | "pqz_anon_withdraw" => vec!["amount", "change"],
             "zether_anon_withdraw" => vec!["change"],
             _ if sdk == "Op::revise" => vec!["change", "payout"],
             _ => vec![],
@@ -4756,7 +4751,7 @@ fn amount_flags_name_the_process_list() {
             noted += 1;
         }
     }
-    assert_eq!(noted, 17);
+    assert_eq!(noted, 19);
 }
 
 #[cfg(feature = "dev-chain-profiles")]
@@ -4793,6 +4788,9 @@ mod pqz_receive_tests;
 #[cfg(feature = "dev-chain-profiles")]
 #[path = "common/pqz_view_key_tests.rs"]
 mod pqz_view_key_tests;
+#[cfg(feature = "dev-chain-profiles")]
+#[path = "common/pqz_withdraw_tests.rs"]
+mod pqz_withdraw_tests;
 #[cfg(feature = "dev-chain-profiles")]
 #[path = "common/pqz_world.rs"]
 mod pqz_world;

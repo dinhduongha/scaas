@@ -1,0 +1,421 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! The PQZ pool's withdraws through the binary (PQP-0092, PQP-0093, PQP-0116; PQZ pool L6 Task 7): each attempt is shown and asked, a
+//! later one with the earlier ones beside it; a revision is the user's own figures; what a spend owes is one transaction a command, and
+//! its states are answers. A relayer sends each. UNAUDITED.
+use super::deposit_tests::{by_request, prepared, row};
+use super::fake_chain::{fake, serve, uid, Fake, Gw, CHAIN_ID};
+use super::pqz_deposit_tests::asked;
+use super::pqz_read_tests::{cmd, line, scan_req};
+use super::pqz_view_key_tests::kems;
+use super::pqz_world::{self as pqz, Served};
+use super::read_tests::{native, only};
+use super::registration_tests::typed;
+use super::registry_world::*;
+use super::withdraw_tests::{found, op_of, payee, quote, review, submit};
+use super::zether_world::hex;
+use super::*;
+use serde_json::json;
+use std::sync::{Arc, Mutex, OnceLock};
+
+/// The account a gateway's fees are paid to.
+const TREASURY: &str = "0xfefefefefefefefefefefefefefefefefefefefe";
+
+/// A pool in which the seed's ML-DSA-65 UA has one note of 100, over gateways with a lane each.
+pub struct Ops {
+    pub w: World,
+    pub s: Arc<Mutex<Served>>,
+    pub g: Vec<Fake>,
+    pub note: Value,
+}
+
+fn lane(i: usize) -> String {
+    format!("0x{}", &payee(i)[26..])
+}
+
+impl Ops {
+    pub fn new(tag: &str, creator: bool, fees: &[Value]) -> Ops {
+        Ops::on(tag, fees, |_, s| s.creator = creator)
+    }
+
+    /// `edit`: the pool before the note is in it.
+    pub fn on(tag: &str, fees: &[Value], edit: impl FnOnce(&World, &mut Served)) -> Ops {
+        static RT: OnceLock<tokio::runtime::Runtime> = OnceLock::new();
+        let rt = RT.get_or_init(|| tokio::runtime::Runtime::new().unwrap());
+        let g: Vec<Fake> = fees.iter().map(|_| fake()).collect();
+        let url = |g: &Fake| json!({"url": rt.block_on(serve(g.clone()))});
+        let urls: Vec<Value> = g.iter().map(url).collect();
+        let mut w = World::with(tag, |p| {
+            p["gas_opt_in"] = json!(["reference"]);
+            p["gateways"] = json!(urls);
+        });
+        let r = registry(&w);
+        receiver_of(&w, &r, 2, &[1], None);
+        w.base.extend(["--path", "Gateway"].map(String::from));
+        let s = pqz::pool(&w, TOKEN);
+        let no = {
+            let mut s = s.lock().unwrap();
+            s.kems = kems(&[1]);
+            edit(&w, &mut s);
+            pqz::deposited(&mut s, 100, None).0
+        };
+        let mut o = Ops {
+            w,
+            s,
+            g,
+            note: Value::Null,
+        };
+        for (i, f) in fees.iter().enumerate() {
+            o.takes(i, f.clone());
+        }
+        o.note = line(&o.scan(), no);
+        assert_eq!(o.note["state"], "Spendable");
+        o
+    }
+
+    /// The gateway `i` takes a withdraw at the fees `f` and holds its job; none of them lands by itself.
+    pub fn takes(&self, i: usize, f: Value) {
+        let pool = json!({"token": TOKEN, "design": "pqz", "relayers": [lane(i)], "fee_min": f, "release_margin_blocks": 8,
+            "fee0_entries": []});
+        let mut g = self.g[i].lock().unwrap();
+        g.gw = Gw::Queue;
+        g.gw_info = json!({"api": 1, "chains": [{"chain": CHAIN_ID, "chain_key": format!("evm:{CHAIN_ID}"), "chain_uid": uid(),
+            "family": "evm", "routes": ["ops"], "fee_recipient": TREASURY, "pool_tokens": [pool]}]});
+    }
+
+    pub fn req(&self) -> Value {
+        serde_json::from_str(&scan_req(&self.w, MLDSA65)).unwrap()
+    }
+
+    pub fn scan(&self) -> Value {
+        only(&cmd(&self.w, "scan", &["--req", &self.req().to_string()]))
+    }
+
+    pub fn relayers(&self, hidden: bool) -> Value {
+        let r = json!({"req": self.req(), "hidden": hidden});
+        only(&asked(&self.w, "withdraw-relayers", &r, ""))
+    }
+
+    /// `amount` of the note to an account, `by` its sender.
+    pub fn ask(&self, amount: &str, by: &Value) -> Value {
+        json!({"scan": self.req(), "note": self.note["id"], "position": self.note["position"], "amount": amount, "by": by,
+            "payout": {"Public": {"recipient": hex(&[0x77; 32])}}, "valid_blocks": 100})
+    }
+
+    /// The first gateway at `fee`.
+    pub fn by(&self, fee: &str) -> Value {
+        json!({"Relayer": {"relayer": {"relayer": lane(0), "fee_recipient": word(TREASURY), "fee": fee}}})
+    }
+
+    /// The same, `change` of it paid to another owner.
+    pub fn paying(&self, amount: &str, fee: &str, change: &str) -> Value {
+        let to = by_request(&pqz::request(&self.s.lock().unwrap(), P256, 3));
+        let t = json!({"chain": "local", "token": TOKEN, "payee": to});
+        let mut r = self.ask(amount, &self.by(fee));
+        r["confirmed"] = only(&asked(&self.w, "payee-terms", &t, ""));
+        (r["payee"], r["change"]) = (to, json!(change));
+        r
+    }
+
+    pub fn withdraw(&self, r: &Value, answers: &str) -> Output {
+        asked(&self.w, "withdraw", r, answers)
+    }
+
+    /// `lines` in a session that opened the pool.
+    pub fn session(&self, lines: &[Value], answers: &str) -> Output {
+        let req = self.req().to_string();
+        let open = [json!(["confidential", "pqz-anon-scan", "--req", req])];
+        typed(&self.w, &[&open[..], lines].concat(), answers)
+    }
+
+    /// The attempt `line` prepares, quoted by its gateway and submitted.
+    pub fn attempt(&self, line: Value, answers: &str) -> Output {
+        let more = [quote("Gateway"), submit("submit")];
+        self.session(&prepared(line, &more), answers)
+    }
+
+    pub fn state(&self, op: &str) -> Value {
+        let call = json!(["confidential", "pqz-anon-withdraw-state", "--op", op]);
+        let o = self.session(&[call], "");
+        assert_eq!(code(&o), "Ok", "{}", err(&o));
+        lines(&o).pop().unwrap()
+    }
+
+    pub fn posts(&self) -> Vec<usize> {
+        let n = |g: &Fake| g.lock().unwrap().bodies.len();
+        self.g.iter().map(n).collect()
+    }
+
+    /// The user's own account as the sender, and its address.
+    pub fn own(&self) -> (String, String) {
+        let path = json!({"SelfRelay": {"payer": {"Native": {"seed": self.w.seed, "network": "evm", "index": 0}}}});
+        (path.to_string(), format!("0x{}", &hex(&native(0))[26..]))
+    }
+
+    pub fn sent(&self) -> usize {
+        self.w.chain.lock().unwrap().sent.len()
+    }
+
+    /// The transaction the gateway `i` was sent last is on the chain, final and scanned.
+    pub fn lands(&self, i: usize) -> Value {
+        let body = self.g[i].lock().unwrap().bodies.last().unwrap().clone();
+        let v: Value = serde_json::from_str(&body).unwrap();
+        let of = |k: &str| found(&v, k).unwrap();
+        let entry = of("entry").as_str().unwrap();
+        pqz::spends(&self.w, &mut self.s.lock().unwrap(), entry, of("args"));
+        pqz::later(&self.w);
+        self.scan()
+    }
+
+    /// What the spend `nf` owes, sent `by`.
+    pub fn owed(&self, nf: &Value, by: Value, answers: &str) -> Output {
+        let r = json!({"req": self.req(), "nullifier": nf, "by": by, "valid_blocks": 300});
+        asked(&self.w, "withdraw-owed", &r, answers)
+    }
+}
+
+fn word(a: &str) -> String {
+    format!("0x{}{}", "00".repeat(12), &a[2..])
+}
+
+pub fn next(op: &str) -> Value {
+    json!(["confidential", "pqz-anon-withdraw-next", "--op", op])
+}
+
+fn revise(op: &str, with: [&str; 2]) -> Value {
+    json!(["op", "revise", "--op", op, with[0], with[1]])
+}
+
+fn fee(f: u64) -> Value {
+    json!({"fee": f.to_string()})
+}
+
+/// The gateways with their fee; the review the SDK's, nothing posted at a no, one post at a yes. The next gateway's attempt shows its own
+/// fee and the earlier one's, and asks again: a no posts nothing, names that attempt alone and prints the earlier one as it stands; a yes
+/// adds it to the operation, and `--yes` answers it as every confirm but a seed's.
+#[test]
+fn each_attempt_of_a_pqz_withdraw_is_asked() {
+    let mut p = Ops::new("pqz-wd-asked", true, &[fee(2), fee(5), fee(6)]);
+    let all = p.relayers(false);
+    let fees: Vec<&Value> = all.as_array().unwrap().iter().map(|r| &r["fee"]).collect();
+    assert_eq!(fees, ["2", "5", "6"]);
+    let r = p.ask("30", &json!({"Relayer": {"relayer": all[0]}}));
+    let o = p.withdraw(&r, "n\n");
+    assert_eq!(code(&o), "NotConfirmed", "{}", err(&o));
+    let shown = review(&o);
+    for (n, v) in [
+        ("fee", "2"),
+        ("request.amount", "30"),
+        ("transactions", "1"),
+        ("change", "68"),
+    ] {
+        assert_eq!(row(&shown, n), v, "{n}");
+    }
+    assert_eq!(row(&shown, "feeRecipient"), word(TREASURY));
+    assert_eq!(p.posts(), [0, 0, 0], "posted without a yes");
+    let op = op_of(&p.withdraw(&r, "y\n"));
+    assert_eq!(p.posts(), [1, 0, 0]);
+    let o = p.attempt(next(&op), "n\n");
+    assert_eq!(code(&o), "NotConfirmed", "{}", err(&o));
+    let shown = review(&o);
+    assert_eq!(row(&shown, "fee"), "5", "the new fee");
+    assert_eq!(row(&shown, "live.0.fee"), "2");
+    let e = err(&o);
+    assert!(e.contains("this next attempt"), "{e}");
+    assert!(!e.contains("nothing was signed or sent"), "{e}");
+    let earlier = lines(&o).pop().unwrap()["withdraw"].clone();
+    let first = (&earlier["attempts"][0]["op"], &earlier["dead"]);
+    assert_eq!(first, (&json!(op), &json!(false)));
+    assert_eq!(p.posts(), [1, 0, 0], "posted without a yes");
+    op_of(&p.attempt(next(&op), "y\n"));
+    assert_eq!(p.posts(), [1, 1, 0]);
+    let st = p.state(&op);
+    assert_eq!(
+        st["attempts"].as_array().unwrap().len(),
+        2,
+        "one operation: {st}"
+    );
+    p.w.base.insert(0, "--yes".into());
+    op_of(&p.attempt(next(&op), ""));
+    assert_eq!(p.posts(), [1, 1, 1]);
+    let o = p.attempt(next(&op), "");
+    assert_eq!(code(&o), "NoFreeRelayer", "{}", err(&o));
+}
+
+/// The user's own account is no sender of these commands: named as one, with the statement that its link was accepted and without it, it
+/// is `Argument` before anything is read, asked or proved.
+#[test]
+fn a_pqz_spend_goes_by_a_relayer_alone() {
+    let p = Ops::new("pqz-wd-own", true, &[json!({"fee": "2"})]);
+    let (_, payer) = p.own();
+    let before = p.w.asked();
+    let no = |o: Output, what: &str| {
+        assert_eq!(
+            (code(&o), out(&o)),
+            ("Argument".into(), String::new()),
+            "{what}: {}",
+            err(&o)
+        );
+        assert!(
+            err(&o).contains("by a relayer alone"),
+            "{what}: {}",
+            err(&o)
+        );
+    };
+    for linked in [false, true] {
+        let own = json!({"Own": {"account": payer, "linked": linked}});
+        no(p.withdraw(&p.ask("30", &own), "y\ny\n"), "withdraw");
+        no(
+            asked(
+                &p.w,
+                "withdraw-next",
+                &json!({"op": "0x00", "by": own}),
+                "y\ny\n",
+            ),
+            "next",
+        );
+        let to = word(TREASURY);
+        for by in [
+            json!({"Own": {"account": payer, "linked": linked, "fee_recipient": to}}),
+            json!({"Anyone": {"linked": linked, "fee_recipient": to}}),
+        ] {
+            no(p.owed(&json!(hex(&[7; 64])), by, "y\ny\n"), "owed");
+        }
+    }
+    assert_eq!((p.w.asked(), p.sent()), (before, 0));
+}
+
+/// The chosen change (PQP-0093): passed as the user named it, so a gateway whose fee does not leave it is `Argument` with nothing sent
+/// or proposed. `op revise` takes the user's other change or payout for the same operation, shows both outputs, the fee and the earlier
+/// attempt, and asks. Once a job of it read `dead`, `op revise` is refused by name with the pool's own withdraw command as the way on.
+#[test]
+fn a_chosen_pqz_change_is_the_users_to_revise() {
+    for (with, outputs) in [
+        (["--change", "4"], ("91", "4")),
+        (["--payout", "88"], ("88", "7")),
+    ] {
+        let p = Ops::new("pqz-wd-change", true, &[fee(2), fee(5)]);
+        let o = p.withdraw(&p.paying("91", "2", "4"), "y\n");
+        assert_eq!(code(&o), "Argument", "91 + 2 leaves 7");
+        let o = p.withdraw(&p.paying("91", "2", "7"), "y\n");
+        let op = op_of(&o);
+        assert_eq!(p.posts(), [1, 0]);
+        let o1 = p.attempt(next(&op), "y\n");
+        assert_eq!(code(&o1), "Argument", "{}", err(&o1));
+        assert!(!out(&o1).contains("\"review\""), "another change proposed");
+        let o1 = p.attempt(revise(&op, with), "n\n");
+        assert_eq!(code(&o1), "NotConfirmed", "{}", err(&o1));
+        let shown = review(&o1);
+        for (n, v) in [
+            ("request.amount", outputs.0),
+            ("change", outputs.1),
+            ("fee", "5"),
+            ("live.0.change", "7"),
+        ] {
+            assert_eq!(row(&shown, n), v, "{n}");
+        }
+        let earlier = lines(&o1).pop().unwrap()["withdraw"].clone();
+        assert_eq!(earlier["attempts"][0]["op"], json!(op));
+        assert_eq!(p.posts(), [1, 0]);
+        if with[0] == "--payout" {
+            let mut all = lines(&o).into_iter();
+            let id = all.find(|l| l["prepared"].is_string()).unwrap()["prepared"].clone();
+            let job = json!({"intent_id": id, "state": "dead", "reason": "POOL_REPROVE"});
+            p.g[0].lock().unwrap().intent = Some((200, job));
+            let o = p.attempt(revise(&op, with), "y\n");
+            assert_eq!(code(&o), "Argument", "{}", err(&o));
+            let last = lines(&o).pop().unwrap();
+            assert_eq!(last["withdraw"]["dead"], true);
+            assert_eq!(
+                last["next"],
+                "a new withdraw: `confidential pqz-anon-withdraw`"
+            );
+            assert_eq!(p.posts(), [1, 0]);
+            continue;
+        }
+        op_of(&p.attempt(revise(&op, with), "y\n"));
+        assert_eq!(p.posts(), [1, 1]);
+        let st = p.state(&op);
+        let of = |i: usize| {
+            (
+                st["attempts"][i]["amount"].as_str(),
+                st["attempts"][i]["change"].as_str(),
+            )
+        };
+        assert_eq!(
+            (of(0), of(1)),
+            ((Some("91"), Some("7")), (Some("91"), Some("4")))
+        );
+    }
+}
+
+/// A hidden payout in two transactions on a token with the auditor link: every fee and the three transactions are in its review. What it
+/// owes is prepared one a command, the link then step B, each asked by itself, none sent at a no; the fee fixed below every quote is that
+/// state with the SDK's exits and none taken. The three rows are one operation's, and `Landed` ends it.
+#[test]
+fn what_a_pqz_spend_owes_is_one_transaction_a_command() {
+    let fees = json!({"feeA": "2", "feeB": "3", "feeL": "1"});
+    let p = Ops::on("pqz-wd-owed", std::slice::from_ref(&fees), |w, s| {
+        pqz::audited(w, s, ua(ED25519));
+        // step B is made to the recipient's key as the last scan holds it
+        pqz::holds(w, s, P256, 1000);
+    });
+    let all = p.relayers(true);
+    let mut r = p.ask("30", &json!({"Relayer": {"relayer": all[0]}}));
+    let to = pqz::payout_request(&p.s.lock().unwrap(), P256, 3).to_string();
+    r["payout"] = json!({"Hidden": {"request": to}});
+    let o = p.withdraw(&r, "y\n");
+    let op = op_of(&o);
+    let shown = review(&o);
+    for (n, v) in [
+        ("fee", "2"),
+        ("feeB", "3"),
+        ("feeL", "1"),
+        ("transactions", "3"),
+        ("change", "64"),
+    ] {
+        assert_eq!(row(&shown, n), v, "{n}");
+    }
+    let got = p.lands(0);
+    let own = got["notes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find_map(|n| n["spends"].get(0));
+    let nf = own.unwrap_or_else(|| panic!("no spend: {got}"))["nullifier"].clone();
+    // every gateway asks more than the link's fixed fee
+    p.takes(0, json!({"feeA": "2", "feeB": "9", "feeL": "9"}));
+    let v = only(&p.owed(&nf, json!("Relayer"), "y\n"));
+    let exits = v["owed"]["FeeBelowEveryQuote"]["exits"].as_array().unwrap();
+    assert!(exits.contains(&json!("Wait")) && exits.len() > 1, "{v}");
+    assert_eq!((p.posts(), p.sent()), (vec![1], 0), "an exit taken unasked");
+    p.takes(0, fees);
+    for (entry, posts) in [("mtxPoolLink", 1), ("mtxPoolWithdrawStepB", 2)] {
+        let o = p.owed(&nf, json!("Relayer"), "n\n");
+        assert_eq!(code(&o), "NotConfirmed", "{entry}: {} {}", out(&o), err(&o));
+        assert_eq!(lines(&o).pop().unwrap()["entry"], entry);
+        assert_eq!(p.posts(), [posts], "{entry} posted without a yes");
+        op_of(&p.owed(&nf, json!("Relayer"), "y\n"));
+        assert_eq!(p.posts(), [posts + 1]);
+        p.lands(0);
+    }
+    let v = only(&p.owed(&nf, json!("Relayer"), "y\n"));
+    assert_eq!(v, json!({"owed": "Landed"}));
+    assert_eq!(p.posts(), [3]);
+    let st = p.state(&op);
+    let entries: Vec<&Value> = st["attempts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|a| &a["entry"])
+        .collect();
+    // by what each is, not by when it landed
+    assert_eq!(
+        entries,
+        [
+            "mtxPoolWithdrawStepA",
+            "mtxPoolWithdrawStepB",
+            "mtxPoolLink"
+        ],
+        "{st}"
+    );
+}
