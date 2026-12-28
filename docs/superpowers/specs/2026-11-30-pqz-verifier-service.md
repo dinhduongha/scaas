@@ -1,7 +1,11 @@
 # Spec: the PQZ verifier as a service (lean)
 
-2026-12-01. Status of every section: **SPECIFIED** (nothing built beyond today's `scaas-pqz-verifier`). Everything
-cryptographic is **UNAUDITED**. It specifies [CTR-PQZ-0081](../../decisions/CTR-PQZ-0081.md) for the off-chain verifier of
+2026-12-01. Status (2026-12-28): **BUILT, UNAUDITED** on branch `verifier-lean` for every rule that carries no tag of
+its own: the lean routes, the nine checks, the record store and the key claims, the mailbox, an `msig` member's part
+and the pool entries (the plan's Tasks 0 to 16, 18, 19 and 21; the tests by file: VS-0080). **SPECIFIED:** the old
+route's authenticated form (VS-0020; the plan's Task 17), VS-0027 beyond the kept proof of a pool link, and what a line
+below marks so. The round's review and its CI matrix (the plan's Task 20) have not run. Everything cryptographic is
+**UNAUDITED**. It specifies [CTR-PQZ-0081](../../decisions/CTR-PQZ-0081.md) for the off-chain verifier of
 `OFFCHAIN` PQZ tokens ([CTR-PQZ-0028](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0028),
 [CTR-PQZ-0029](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0029), [CTR-PQZ-0030](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0030),
 [CTR-PQZ-0036](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0036)). **Scope: EVM**, the only family with `OFFCHAIN` PQZ tokens;
@@ -129,12 +133,12 @@ authentication field, the subject, the statement view and the op byte:
 | `mtxPoolWithdrawHidden` | 10 | `poolNoteOut` | `requestSig` | the same | `poolWithdrawHiddenStatement(w, out)` | `poolPsid()` |
 | `mtxPoolWithdrawStepB` | 11 | `poolNoteOut` | `requestSig` | `relayer`, or the recipient of `poolStepA(nf)` at the pinned block | `poolStepBStatement(b, out)` | `poolPsid()` |
 | `mtxPoolRagequit` | 12 | `poolRagequit` | `poolAuth` | `r.depositor` | `poolRagequitStatement(r, out)` | `poolPsid()` |
-| `mtxPoolLink` | 14 | `poolNoteOut` | `requestSig` | `relayer`, or the recipient of the nullifier record at the pinned block | `poolLinkStatement(l, link)` | `poolPsid()` |
+| `mtxPoolLink` | 14 | `poolNoteOut` | `requestSig` | `relayer`, or the recipient the link pays at the pinned block: of a step A `poolStepA(nf).recipient`, of any other spend `poolNullifier(nf).recipient` (the token leaves a step A's `poolNullifier(nf).recipient` zero and its link check reads the step-A record) | `poolLinkStatement(l, link)` | `poolPsid()` |
 | `mtxPoolPayWithTax` (the Change of 2026-12-22, below) | 17 | `poolNoteOut` | `requestSig` | `relayer`, or the recipient of `poolStepA(nf)` at the pinned block | `poolPayWithTaxStatement(b, out)` | `poolTaxPsid()` |
 | `verifyTransferAmount` | 4 (`kind` 0), 5 (`kind` 1, 2) | `disclose` | `requestSig` | the owner of the disclosed kind (below) | `disclosureStatement` | `proofSystemId()` |
 
-**Change (owner 2026-12-22; SPECIFIED, nothing built in the service; the row stands in the table since 2026-12-27, the
-token's entry and views are built).** The map gains the row of the taxed pool payout: entry `mtxPoolPayWithTax`, op
+**Change (owner 2026-12-22; BUILT, UNAUDITED: the plan's Tasks 13 and 14, `lean_pool_map.rs`, `lean_pool_checks.rs`;
+the row stands in the table since 2026-12-27).** The map gains the row of the taxed pool payout: entry `mtxPoolPayWithTax`, op
 byte 17, class `poolNoteOut`, `requestSig`, subject `relayer` or the recipient of `poolStepA(nf)` at the pinned block,
 view `poolPayWithTaxStatement(b, out)`, `proofSystemId` `poolTaxPsid()`; VS-0018 step 7 runs on every key the
 statement names (the payee's, the tax account's, the fee payee's, the auditor's). A disclosure of a leg of such an
@@ -175,7 +179,8 @@ verifier for any `verdictValidUntil`; harmless by VS-0064.
 
 **Change (2026-12-22; the taxed confidential payment,
 [PTX-0030](2026-12-22-pqz-taxed-payment.md#PTX-0030) to [PTX-0033](2026-12-22-pqz-taxed-payment.md#PTX-0033);
-SPECIFIED, nothing built, UNAUDITED): the admission of `mtxConfidentialPayWithTax`, complete.** The row above, and
+BUILT, UNAUDITED: the `tax_*` tests of `lean_subject.rs`, `lean_checks.rs`, `lean_admission.rs` and
+`lean_mailbox.rs`): the admission of `mtxConfidentialPayWithTax`, complete.** The row above, and
 for this entry alone:
 
 - **Authentication.** The field is the buyer's `pqzAuth`, the subject statement word 160 (`fromUA`). The check is
@@ -240,8 +245,7 @@ for this entry alone:
   relayer it names and by no one else (`MetaTxUnauthorizedRelayer`), on this entry as on every built debit.
 
 **Change (2026-12-25; auditor by sender, [ABS-0010](2026-12-24-auditor-by-sender.md#ABS-0010) and
-[ABS-0012](2026-12-24-auditor-by-sender.md#ABS-0012); SPECIFIED on the routes of this spec, which are not served, so
-nothing is migrated; UNAUDITED): a payment names its auditor in three fields of `op`.** The signed payment carries
+[ABS-0012](2026-12-24-auditor-by-sender.md#ABS-0012); BUILT on the lean routes and the kept route, UNAUDITED): a payment names its auditor in three fields of `op`.** The signed payment carries
 `auditorUA`, `auditorKeyVersion` and `auditorCheck` since ABS-0010, and ABS-0012 asks them of the verifier service as
 named inputs; the request of VS-0001 had no field for them. For the entries of op 1, op 7 and op 16
 (`mtxConfidentialTransferSingle[Compact]`, `mtxConfidentialTransfer[Compact]`, `mtxConfidentialPayWithTax`), and for no
@@ -274,7 +278,8 @@ other entry:
   entry's auditor, `auditorUAOf(entryRef)`).
 - **The code.** The kept route `POST /v1/pqz-verdict` of the reference service takes the same three names in `op` and
   applies the statement and key rules above (BUILT, UNAUDITED; its README). The request of VS-0001 and VS-0007, the
-  digests the service builds for `pqzAuth` and both transports of this spec: SPECIFIED.
+  digests the service builds for `pqzAuth` and both transports of this spec: BUILT, UNAUDITED (`lean_wire.rs`,
+  `lean_ids.rs`, `src/auth.rs`'s unit tests, `lean_subject.rs`, `lean_checks.rs`).
 
 <a id="VS-0004"></a>**VS-0004 — The two expiries.** `now < expiresAt ≤ now + request_max_secs` (default 600) and `expiresAt` a
 multiple of 60, else `REQUEST_EXPIRED`; `now < verdictValidUntil ≤ now + valid_max_secs` (configuration, 60 to 3,600 s), else
@@ -344,7 +349,7 @@ never as bytes, and a store keeps its content type with it. Every signed digest 
 encoding.
 
 <a id="vs-payment-auditor"></a>**Change (2026-12-26, controller call; owner: no, the owner may override; the lean routes
-SPECIFIED, the kept route's JSON BUILT, UNAUDITED): a payment's auditor is in its `<Args>`, so in `requestId`.** A
+BUILT as the kept route's JSON, UNAUDITED): a payment's auditor is in its `<Args>`, so in `requestId`.** A
 payment (op 1, op 7, op 16: `mtxConfidentialTransferSingle[Compact]`, `mtxConfidentialTransfer[Compact]`,
 `mtxConfidentialPayWithTax`) names `auditorUA`, `auditorKeyVersion` and `auditorCheck`
 ([ABS-0010](2026-12-24-auditor-by-sender.md#ABS-0010), [ABS-0015](2026-12-24-auditor-by-sender.md#ABS-0015)), and its
@@ -423,7 +428,9 @@ signer's key-ownership claims (step 7): every key that passes, proven or not, is
 atomically, claim-or-compare, before the signer signs, and kept as long as the signer serves the registry generation,
 independently of any record's retention. The claim store's capacity is operator configuration (`key_claims_max`); at
 capacity a request naming a new key is refused `KEY_RECORD_FULL` (a key already claimed still passes); nothing is evicted and
-a restart frees nothing: the operator grows the store. **A repeat** of a `requestId` passes its own steps 1 to 4, then is answered
+a restart frees nothing: the operator grows the store. A claim holds no key bytes; the keys and proofs a signer keeps
+beside its records and claims, under bounds of their own, are VS-0027's, and no claim or record is ever dropped to make
+room for one. **A repeat** of a `requestId` passes its own steps 1 to 4, then is answered
 from the record, checking nothing again. A refusal before the record exists is answered on the direct transport and kept
 nowhere.
 
@@ -446,9 +453,8 @@ Task 1 (the file) and Task 16 (its lean rows); until then only the opt-in anvil 
 
 - **Kind.** A verifier UA's default kind is `mldsa65`. The service signs the verdict's `UASig` under
   `PURPOSE_PQZ_VERDICT` through `ua-rs`, which signs every SCaaS kind; the service holds no signing code of its own
-  for it. The `UASig` is VS-0010's: empty `keyData`, the ML-DSA signature, no `members`. **SPECIFIED** (not built
-  here: the service answers for its own UA only): an `msig` member's part follows the same rule for the member's own
-  key, with the lean service plan's member tasks.
+  for it. The `UASig` is VS-0010's: empty `keyData`, the ML-DSA signature, no `members`. **BUILT**, UNAUDITED (the lean
+  service plan's Task 12, `lean_msig.rs`): an `msig` member's part follows the same rule for the member's own key.
 - **What the contract accepts** (`PqzCore`, the verifier's shape; no contract change here). The verifier kinds are
   the contract's, [CTR-PQZ-0028](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0028)'s table; `mldsa65` is one of
   them as built, and the default. The owner's ruling of 2026-12-16 widens the contract's list (`fndsa512`,
@@ -558,7 +564,9 @@ or later), `request_max_secs`, `valid_max_secs`, `sig_max`, `list_max`, `key_cla
 `result_keep_secs`, the quota hook, today's `BODY_TIMEOUT`, per-address rate, queue and concurrency, `rpc_urls` and
 `rpc_policy`, the `msig` this signer is a member of, the signing key by reference (a keystore path and the name of its
 password variable, or an HSM handle; the key's kind and its other sources: VS-0014), the record store and the mailbox
-adapters with the names (never the values) of their credentials, and `poll_ms`. A request outside it is refused at
+adapters with the names (never the values) of their credentials, `poll_ms`, and what the signer keeps (VS-0027:
+`keep_signing_keys`, `keep_pqz_keys`, `keep_kem_keys`, `keep_proofs`, `keep_keys_bytes`, `keep_proofs_bytes`, each
+with a default). A request outside it is refused at
 step 2 or 3. Nothing in it is a secret. **`poll_ms`** (controller call 2026-12-27; owner: no, the owner may override)
 is the pause between two passes of a signer over one store, default 2,000: a pass lists the store's request rows once
 and processes them (VS-0036), and the next pass of that store starts `poll_ms` after the last one ended. Each store
@@ -578,6 +586,7 @@ own at the same pause, with or without a mailbox.
 | `POST /v1/pqz-verdict` | the route BUILT, its authenticated form SPECIFIED; kept (owner R11-2): today's body `{token, chainId, op, statement, proof, pqzVerifierEpoch}` (JSON; `v` absent and taken as 1, and today's spellings of integers, JSON numbers (`p`, `keyVersion`) and `0x` hex quantities (`validUntilBlock` as today's `U256`), taken as their typed values at this route, so its `requestId` equals that of the same request on `/v1/pqz-verify`) plus `verifier`, `verdictValidUntil`, `expiresAt`, `subject` and the entry's authentication field as named fields, and for `verifyTransferAmount` `op.args.subjectRole` and `op.args.senderCounter` (VS-0003, VS-0007; `senderCounter` required for role 1, 0 or absent for roles 2 and 3), all required (else `BAD_REQUEST`, before any RPC; nothing filled from chain, the sender's counter included); steps 1 to 9 and the record as above; it waits for the final record and answers `{pqzVerdict, pqzVerdictSig}` in today's serialization (the built `Signed` object: its field names and scalar forms, `validUntil` a JSON number) or the error body, always in JSON whatever the record's encoding (owner 2026-12-01: the record holds named fields, JSON or ABI is presentation only, and the signature is over typed fields); a single signer only (an `msig` member, whose outcome is a part, answers `OP_NOT_SERVED`). Its callers move to `/v1/pqz-verify` in the build round |
 | `POST /v1/pqz-verdict/probe` | BUILT, unchanged |
 | `GET /v1/keys` | optional (owner 2026-12-01): the keys this service can sign with |
+| `GET /v1/pqz-link-proof/{token}/{linkKey}/{proofHash}` | → `200` the kept proof of a pool link; `404 UNKNOWN_LINK_PROOF` for none (VS-0027) |
 
 A result is answered in its record's encoding (VS-0011). On `/v1/pqz-verify` a final record is `200`, its outcome
 inside. A refusal before a record exists, and on the old route also a final `refused` record, is the error body
@@ -613,43 +622,156 @@ checks it (D-V3).
 
 <a id="VS-0026"></a>**VS-0026 — Outside this spec.** Client side: anonymity spec [PQP-0097](2026-11-30-pqz-anonymity-sdk.md#PQP-0097).
 
-<a id="VS-0027"></a>**VS-0027 — The link proof store, an option of a signer** (owner 2026-12-27; SPECIFIED, nothing
-built). The proof of a pool link is calldata only, and a proof, and only a proof, may live outside state
-([ARCH-POS-0049](../../decisions/ARCH-POS-0049.md)). A setting `link_keep`, off by default, lets a signer keep it.
-Whether an operator turns it on, what it keeps and whether it loses it is the operator's own matter: the option
-promises nothing, and nothing in a client or a contract relies on it.
+<a id="VS-0027"></a>**VS-0027 — What a signer keeps: public keys and checked proofs** (owner 2026-12-28, which reverses
+"`link_keep`, off by default" of 2026-12-27; SPECIFIED. Of it BUILT, UNAUDITED: the kept proof of a pool link and its
+route, as an option that is off by default under the settings `link_keep`, `link_keep_bytes` and `link_keep_secs`, the
+plan's Task 21, `0b8f6e2a3`, `lean_link_store.rs`; the rule below is the plan's Tasks 22 to 25).
 
-- **Kept, public data only:** for each request of entry `mtxPoolLink` the signer answered valid (its record final
-  `ok`; a member: its part), one item: `chainId`, `token`, the call's named arguments and the proof. No
-  authentication, subject, address or time.
-- **Served by** the link's state key and the hash of its proof: `GET
-  /v1/pqz-link-proof/{token}/{linkKey}/{proofHash}`, `linkKey` the state key of the link's record as the token
-  computes it from the nullifier, `proofHash` the verdict's, which the link's record holds once it landed
-  ([PFS-0031](2026-12-27-payment-from-state.md#PFS-0031)). `200` the item, `abi.encode` of one typed struct (VS-0007's
-  rules); `404 UNKNOWN_LINK_PROOF` for none: the option off, the item never kept, dropped or lost. None is a normal
-  answer. No authentication (VS-0021); the route is rate limited as the other routes (VS-0024), reads no chain, checks
-  no proof and signs nothing.
-- **Bounds, as settings:** an item is at most what step 3 admitted for the request; `link_keep_bytes` bounds all items
-  together (no default: the option does not start without it) and `link_keep_secs` an item's age (0: no end). An item
-  that does not fit is not kept and the verdict is answered as always. A full store keeps no new item until an old one
-  ends: with `link_keep_secs` 0 whoever fills it first holds it, which "no promise" covers.
-- **Stated** where the operator publishes its endpoints (VS-0065): on or off, nothing more. No backup, no warning, no
-  guarantee.
-- **No key, no decryption** (VS-0060, VS-0062): the reader verifies an item against words of current state before it
-  uses its own key, so a wrong item, another link's or none costs availability only (CTR-PQZ-0081). **VS-0023 is
-  unchanged** for every record, result and row; the item is a copy held apart. - *Build tests (with VS-0080's):* an
-  `ok` link record leaves one item, fetched by its key with the request's arguments and proof byte for byte; a
-  `refused` one, another entry's, and any with the option off leave none, and the route answers `404`; two valid
-  requests of one link with different proofs are both kept, each under its hash; a full store keeps no new item and
-  changes no verdict; an item past `link_keep_secs` is gone; a fetch makes no RPC call, no proof check and no
-  signature (counted) and is `RATE_LIMITED` above the rate.
+**The rule** (owner 2026-12-28). By default a signer keeps, durably or as a cache, for the UAs it serves:
+
+1. the UA and its public signing key;
+2. the UA's public PQZ encryption key;
+3. the proofs it checked;
+4. the UA's public KEM key.
+
+The operator may switch each of the four off. A signer may lose or drop anything it keeps, and nothing in a contract or
+in a client relies on any of it (owner 2026-12-27, which stands): what is kept, and whether it is lost, is the
+operator's own matter, and none is a normal answer wherever an item is asked for. A proof, and only a proof, may live
+outside state ([ARCH-POS-0049](../../decisions/ARCH-POS-0049.md)); a key that is kept here is a copy of what state
+holds.
+
+**How the rule is carried out: controller calls** (2026-12-28; owner: no, the owner may override each).
+
+- **Public data only.** A kept key is a public key; no secret key, seed, opening or password is kept, read or asked for.
+  Nothing kept is decrypted and nothing kept opens a ciphertext ([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md),
+  VS-0060, VS-0062). A kept proof is the proof of a request whose arguments go on chain whole.
+- **A UA the signer serves** is a UA that a request whose record became final `ok` (a member: its part) names openly:
+  the request's `subject`, and every UA whose PQZ key step 7 checked for it, which are the UAs the statement's header
+  names and the UAs the token's own records name at the pinned block. A UA is never guessed. A pool request does not
+  name its recipient: no envelope, ciphertext, payment reference or KEM version of a request is read to find a UA, and a
+  pool request serves a UA only where its own `subject` field, or a record of the token that step 4 or step 7 reads at
+  the pinned block, names it.
+- **No kept item joins a request and a UA.** A kept key holds no `requestId`, no entry, no proof hash and nothing else
+  of the request that named its UA; a kept proof holds no subject and no UA beyond those its call's arguments spell.
+  Keys and proofs are counted and dropped in two orders of their own, so the place of an item of one tells nothing of an
+  item of the other. The operator sees a whole request while it serves it (VS-0062); this point is about what stays at
+  rest.
+- **What is kept never decides.** Which version of a key is current, whether a key is proven, whose it is, a token's
+  scope, the subject's authentication and the statement are read from the chain at the pinned block as before (VS-0018).
+  The store only supplies the fact that bytes in hand were checked once, and those bytes are named by a hash computed
+  from the bytes in hand, never from the item. A fault of the store, a missing item, a dropped item or a wrong item
+  changes no verdict and delays none.
+
+| Kept | The item | Its key | Where its bytes come from | What a hit spares |
+|---|---|---|---|---|
+| signing key (1) | the UA's kind and the key the registry stores for it | `(UA, registry, keccak256(key))` | `kindOf(ua)` and `keyOf(ua)`, read for keeping (below); a kind that stores no key (`keyOf` empty) has no item | nothing: the subject's authentication is the registry's own `requireAuthorized` on every request (step 4), which no kept key replaces |
+| PQZ encryption key (2) | the key's bytes (`PK_BYTES`) and the fact that it passed CTR-PQZ-0030 | `(UA, scope, version, pqzKeyHash)`; the scope is the token, zero for the shared record, or the registry for the registry's own key | the bytes step 7 already holds, from the statement or from its own read at the pinned block; no read is added | the reads and the check named below |
+| checked proof (3) | chain id, token, entry, the call's named arguments, the proof | `(token, the state key of the record that names the proof's hash or zero, proofHash)` | the request | no read and no check (the answer cache of a proof check is VS-0011's and is not this store) |
+| KEM key (4) | scheme and key of one stored version | `(UA, registry, family or none, version, the record's hash)` | `kemKeyOf(ua)`, and `paymentKemLatest` with `paymentKemAt` for the PQZ pool's family, read for keeping (below) | nothing: a KEM key takes no part in a proof or in its check |
+
+- **The KEM key speeds up no check.** A payer seals the delivery record of a payment to the payee's KEM key, and a
+  reader of state opens it with the matching secret key, which a verifier never holds. No statement names a KEM key and
+  no step of VS-0018 reads one for a verdict, so keeping it makes no request faster. The kept records are the registry's
+  KEM record of the highest stored version and, where the release lists the PQZ pool's payment family
+  (`paymentKemFamilies`, family 2), the payment record of that family published last; the Zether pool's family is not
+  this service's. The hash in the key is the word the registry's own rule gives: `kemRecordHash(ua, version, kem)` for
+  the registry's record, `kemPkHash` of `paymentKemAt` for a payment record.
+- **Older versions stay.** An item is never overwritten: another version of a UA's key, or another key at the same
+  version in another scope, is another item beside the first.
+- **What a hit of a kept PQZ key spares.** A hit is an item under exactly the `(UA, scope, version, pqzKeyHash)` of the
+  key in hand. What it records is a fact about bytes: a valid proof of possession of exactly this key, for this UA,
+  scope and version, was seen. A stored version's key never changes (the registry's records are write-once by version),
+  and what state alone decides is still read. Under `rpc_policy` `failover` a hit spares, for that key: the read of the
+  version's record (`pqzScopedKeyAt`, `pqzKeyAt`), the read of its pointer's code, the read of its proof of possession
+  (`pqzScopedPopOf`, `pqzPopOf`), the reads that build the proof's message (`pqzKeySigOf`, `kindOf`, `registrationOf`,
+  the digest views, `uaMessage`) and the R_REG check itself. **Never spared, under either policy:**
+  `keyOwner(pqzKeyHash)` at the pinned block with its refusal `KEY_OWNED_ELSEWHERE`; the claim-or-compare of VS-0011;
+  the reads that say which key the statement must name (the token's statement view of step 6, the current version and
+  the pointer's code where the service itself fetches a key the statement does not carry, the auditor's epoch); the
+  token and its scope (step 3); the subject and its authentication (step 4). **Under `strict_majority` a hit spares no
+  read on the lean routes:** every node's reads are compared whole, so a hit in the middle of them would leave some out;
+  only the R_REG check itself is spared. This is what the built `check_key` does from memory; the kept item makes it
+  last across a restart and replaces the clearing of the whole memory at its bound. An item is kept for a key that
+  passed and, on the lean routes, was claimed (VS-0011); dropping an item drops no claim and costs the spared reads and
+  one check on the next request. With `keep_pqz_keys` off the fact is held in memory alone, as built.
+- **Reads made only to keep** (the signing key and the KEM key; nothing else needs one). Once a record is final `ok`,
+  for each UA the request served that holds no item of that kind, the signer reads the views of the table at the
+  request's pinned block, named by its hash, under the configured `rpc_policy` and never mixing nodes within one UA's
+  reads; under `strict_majority` an item is kept only where a strict majority gave the same bytes. No answer, fetch,
+  result row or other request waits for such a read; one that fails keeps nothing and is not repeated for that request.
+  A UA that holds an item of a kind is not read again for it: an item says "the registry held this for the UA at a block
+  this signer pinned", never "this is its current key".
+- **Proofs: which, and by which key.** One item for each request whose record became final `ok` and whose entry is not
+  the disclosure: the chain id, the token, the entry, the call's named arguments and the proof. No authentication field,
+  subject, `requestId`, verdict, network address or time is in it. **The disclosure (`verifyTransferAmount`) is never
+  kept:** its request holds a plain amount and never lands (VS-0030, VS-0062).
+
+| Entry | The word of state that names the proof's hash | Kept under | Served |
+|---|---|---|---|
+| `mtxPoolLink` | `proofHash` of the link's record, which an `OFFCHAIN` token writes when the link lands ([PFS-0031](2026-12-27-payment-from-state.md#PFS-0031)) | `(token, linkKey, proofHash)`, `linkKey` the state key of the link's record as the token computes it from the nullifier | by the route below |
+| every other entry of VS-0003 but the disclosure | none: no contract keeps a word of the proof; its hash stands only in the landed call (the proof itself, the verdict, `PqzAuth.proofHash`), which is calldata | `(token, zero, proofHash)` | by no route: nobody can name such an item from state, and whoever holds the calldata holds the proof |
+
+- **The route of a kept link proof stays as built:** `GET /v1/pqz-link-proof/{token}/{linkKey}/{proofHash}`. `200` the
+  item, `abi.encode` of `PqzPoolLinkProofWire(uint256 chainId,address token,PqzPoolLinkOpen l,PqzPoolLink link,bytes
+  proof)`, the arguments of `mtxPoolLink` by their names (VS-0007's rules); `404 UNKNOWN_LINK_PROOF` for none:
+  `keep_proofs` off, the item never kept, dropped or lost. None is a normal answer. No authentication (VS-0021); the
+  route is rate limited as the other routes (VS-0024), reads no chain, checks no proof and signs nothing. The form of an
+  item that no route serves is no wire and is pinned nowhere.
+- **No route serves a kept key.** A key's bytes prove nothing to a reader until it has read state itself: which version
+  is current, and the hash or the owner the registry gives for the bytes; with those reads made, the bytes come from the
+  same node. No reader of such a route is named in any spec. And asking a verifier for a recipient's key right before a
+  pool payment would tell the verifier, and whoever sees its traffic, who is about to be paid, which the pool hides.
+  Kept keys are for the signer's own check (the PQZ key) and the operator's own copy (the signing key, the KEM key).
+- **Settings, each with a default, none required:** `keep_signing_keys`, `keep_pqz_keys`, `keep_kem_keys` and
+  `keep_proofs`, each on by default; `keep_keys_bytes`, default 268,435,456 (256 MiB), the most bytes of all kept keys
+  together; `keep_proofs_bytes`, default 4,294,967,296 (4 GiB), the most bytes of all kept proofs together. A service
+  that named none of them starts and keeps. The settings `link_keep`, `link_keep_bytes` and `link_keep_secs` are gone,
+  and a configuration that names one does not start, as for any unknown name (nothing is live with value, so nothing is
+  migrated). There is no age bound any more: an item holds no time, and the oldest item leaves when room is needed.
+- **The defaults, by arithmetic** (no measurement). A proof is at most `MAX_PROOF_PQZL` = 98,304 B for a debit's lattice
+  proof at every set, and `MAX_PROOF_PQZH` = 327,680 B for the other proof system and for a pool proof at the three sets
+  that have a pool. An item's arguments are taken as at most 99,456 B, the longest debit statement (a split transfer); a
+  pool call's arguments are bounded by VS-0005's body bound and are not computed here. So an item is taken as at most
+  327,680 + 99,456 + 4,096 = 431,232 B, and one with a lattice proof as 98,304 + 99,456 + 4,096 = 201,856 B. 4 GiB holds
+  at least 9,959 of the first and 21,277 of the second. For keys: a PQZ key is 16,384 B (`PK_BYTES`), a KEM record 1,601
+  B, a signing key taken as 2,592 B (an ML-DSA-87 key); a UA with one PQZ key, two KEM records and a signing key is
+  16,384 + 2 · 1,601 + 2,592 = 22,178 B, and 256 MiB holds 12,103 such UAs. A UA with keys in several scopes or versions
+  takes one PQZ item more for each.
+- **Bounds.** The kept items stand in the record store's file (VS-0011), in tables of their own, and each bound counts
+  its items' own bytes. They never crowd out a record, a key claim, a result row or an outstanding destination: none of
+  those is counted in either bound, and none is ever dropped, refused or delayed for a kept item. **A full store drops
+  its oldest items**, in the order they were kept, until the new one fits; an item larger than its whole bound is not
+  kept. Two endpoints of one signer count the room in the statement that inserts, so they never both take the last of
+  it.
+- **Stated** where the operator publishes its endpoints (VS-0065): which of the four are on, nothing more. No backup, no
+  warning, no guarantee.
+- **A reader trusts no item:** it verifies a fetched link proof against words of current state before it uses its own
+  key, so a wrong item, another link's or none costs availability only (CTR-PQZ-0081). **VS-0023 is unchanged** for
+  every record, result and row; an item is a copy held apart.
+- *Build tests (with VS-0080's).* Proofs: an `ok` record of every entry but the disclosure leaves one item with the
+  request's arguments and proof byte for byte; a `refused` one, a disclosure's, and any with `keep_proofs` off leave
+  none; a link's item is fetched by its key and another entry's item is not served by the link's route; two valid
+  requests of one link with different proofs are both kept, each under its hash; a full store drops its oldest item and
+  keeps the new one, and no record, claim or verdict differs; no item holds the request's authentication, subject or
+  `requestId` (scanned in the stored bytes); a fetch makes no RPC call, no proof check and no signature (counted) and is
+  `RATE_LIMITED` above the rate. PQZ keys: after a restart a request naming a kept key makes, under `failover`, none of
+  the spared reads and no R_REG check (counted) and the same verdict; under `strict_majority` it makes every read and no
+  R_REG check; in both `keyOwner` is read and a key another UA owns is refused although an item is kept; an item whose
+  bytes differ from the key in hand is no hit; a dropped item brings the reads and the check back and drops no claim;
+  `KEY_RECORD_FULL` stands with room left for kept keys, and a full key bound refuses no key. Signing and KEM keys: one
+  item for the subject and for each UA of step 7, under the hash the table names, with the views read once and not again
+  while the item is held; a request refused before its record is final keeps nothing; a node that fails the keeping read
+  leaves the verdict and its answer time as they are (the answer is given before the read ends); a pool request keeps no
+  item naming a UA that neither its `subject` nor a token record of steps 4 and 7 names, and no kept key holds a
+  `requestId` or a proof hash (scanned). Settings: a configuration naming none of the six starts and keeps all four;
+  each switch off keeps none of its kind and changes nothing else; a configuration naming `link_keep` does not start.
 
 ## 7. Transport 2: a mailbox
 
 <a id="VS-0030"></a>**VS-0030 — The mailbox is an option.** A store keeps request rows and result rows until they
 expire and lists request rows by verifier: no ledger, no ordering, no authority. Deployments and clients each choose
 stores, or none. Core code names no backend; Cloudflare, Supabase, Arweave or any other is an adapter of VS-0036. **A
-store may be public** (owner 2026-12-03; SPECIFIED): any party may read and list request rows (`listRequests`,
+store may be public** (owner 2026-12-03; BUILT, UNAUDITED): any party may read and list request rows (`listRequests`,
 `getRequest`) and read result rows (`getResult(writer, requestId)`: a carrier knows the writer, the token's verifier,
 and recomputes the id from the row); credentials on a public store restrict deletes and the writes of results only;
 putting a request takes none (VS-0036). Nothing in a row is secret; a request row holds an operation's authentication,
@@ -669,7 +791,8 @@ record durably when the copy is admitted; once the record is final, a result row
 request (VS-0001) nested by its named fields, its `verifier` and `expiresAt` copied so a store can list and expire it. Its id is
 `rowId = keccak256` of the row's bytes as put. One row serves every member of an `msig` verifier. Its `v` is 1; a reader skips a row of
 another outer version, as a row it cannot decode.
-**`signedForm`, optional** (controller call, the owner may override; SPECIFIED): a request row whose entry
+**`signedForm`, optional** (controller call, the owner may override; BUILT, UNAUDITED: `lean_wire.rs`,
+`lean_mailbox.rs`): a request row whose entry
 authenticates by `pqzAuth` and whose request is of the signed form may carry `signedForm: {envelope, auth}`, the
 `UAEnvelope` and its `UASig` (`MetaTxLib.UAEnvelope`'s eight fields by name; in JSON the four `uint256` fields decimal
 strings, `mode` a number). It is absent in JSON and all zero in ABI on every other row; a row that is not canonical in
@@ -728,7 +851,7 @@ incrementally, one element at a time within its own bound, at most `list_max` el
 bytes, framing and whitespace included, counted against `list_max` times the element bound plus 1 KiB (a
 `listRequests` element, `(rowId, expiresAt)`, at most 160 B; a `getResult` element a result row's bound, or for an
 ABI row twice that and 4 B, the bound a `getResult` reply is counted with). **Every row under the key has a form in a multi-row `getResult`** (controller call
-2026-12-28; owner: no, the owner may override; SPECIFIED): the reply is a JSON array, and an element is the row
+2026-12-28; owner: no, the owner may override; BUILT in `scaas-rpc`, `f440519ea`): the reply is a JSON array, and an element is the row
 itself where the row is JSON (an object, its bytes as put) and a JSON string where the row is ABI, `0x` and the
 row's bytes in lowercase hex, nothing else in the string. A reader tells the two by the element's first byte, decodes
 a string within the ABI row's bound and reads the result as VS-0034 has it, in either encoding; an element that is
@@ -823,7 +946,8 @@ chain. **Whoever holds a request with
 signed form: the request's `signedForm` envelope and signature too, VS-0032, which a request may omit: without them a
 holder of the request and a verdict cannot submit it; with an envelope that names a relayer,
 `MODE_RESTRICT_RELAYER`, only that relayer can) (a member or anyone else by sending it to the other members and assembling k
-parts; C16): the effect is the op the holder signed (T27), so this is information. **ARCH-POS-0013 holds:** the verifier holds
+parts; C16): the effect is the op the holder signed (T27), so this is information. **What stays at rest** beyond the records is VS-0027's: public keys and checked proofs, never a disclosure's request,
+and no item that joins a request and a UA. **ARCH-POS-0013 holds:** the verifier holds
 no PQZ or Zether key and decrypts nothing.
 
 <a id="VS-0063"></a>**9.4 Replay.** A verdict binds the token and chain in its domain, `statementHash` (the op, the parties, and for a
@@ -853,7 +977,32 @@ store or transport withholds or delays, never forges a verdict (CTR-PQZ-0081).
 
 ## 11. Pins
 
-<a id="VS-0080"></a>**VS-0080 — Planned: `smartcontracts/vectors/pqz/verify_request.json` and the service's build tests.**
+<a id="VS-0080"></a>**VS-0080 — `smartcontracts/vectors/pqz/verify_request.json` and the service's build tests**
+(BUILT, UNAUDITED, at `verifier-lean` `0b8f6e2a3`; a bullet of a rule that is SPECIFIED is a test still to write:
+the old route's authenticated form, and VS-0027's own list).
+
+**The build tests, by file** (`scaas-pqz-verifier/tests/`; each bullet below is a test of the file its subject
+names here; the mutants are `runs/mutants/pqz-verifier-service/<task>.py`).
+
+| File | What it holds | Rules |
+|---|---|---|
+| `lean_wire.rs` | the request in both encodings, strictly; one result form per outcome; a mailbox's request row | VS-0001, VS-0007, VS-0010 |
+| `lean_bounds.rs` | a body's byte limit and nesting before anything is parsed; the `UASig`'s maxima | VS-0005 |
+| `lean_ids.rs`, the unit tests of `src/auth.rs` | `requestId` in both encodings, the reader of `verify_request.json`; the digests against the vector files | VS-0002, VS-0003, VS-0006 |
+| `lean_admission.rs` | the configuration as a filter; step 2 with no chain read | VS-0004, VS-0019 |
+| `lean_records.rs` | the durable record store and the key claims, each rule on two handles of one store | VS-0011, VS-0023 |
+| `lean_subject.rs` | steps 3 and 4: the pinned block, the token, the entry's party and its signature; the taxed payment's admission | VS-0003, VS-0006, ARCH-POS-0015 |
+| `lean_checks.rs`, `lean_failover.rs` | steps 5 to 9: the record and its one creator, the quota, the statement, the keys, the proof, the signature; a node failing after admission | VS-0010, VS-0011, VS-0018, VS-0024, VS-0025 |
+| `lean_routes.rs` | `POST /v1/pqz-verify` and `GET /v1/pqz-verify/{requestId}` | VS-0020 to VS-0024 |
+| `no_oracle.rs` | never a decryption oracle; custody | ARCH-POS-0013, VS-0060, VS-0062 |
+| `lean_mailbox.rs` | the signer's mailbox, rows in and results out; the store conformance suite is `scaas-rpc`'s `tests/verify_store.rs` | VS-0030 to VS-0036 |
+| `lean_msig.rs` | a member's part, and that a member signs nothing else | VS-0050, VS-0051, VS-0055 |
+| `lean_pool_map.rs`, `lean_pool_checks.rs` | the pool entries in VS-0003's map; who may ask by the token's records, `poolAuth`, the sink key, every key of the statement (no pool at `n2816-kmax65536`) | VS-0003, VS-0018, "Pool" below |
+| `lean_link_store.rs` | the kept proof of a pool link, as the option that is built | VS-0027 |
+| `anvil.rs` (opt-in, local) | the service against a real `OFFCHAIN` token: every entry through its verdict | "Pool" and the rows that need a registry and a token |
+| `service.rs`, `bounds.rs`, `keystore.rs`, `verdict_key.rs`, `pq_key.rs`, `secret_file.rs`, `seed_file.rs`, `normal_mode.rs`, `usable.rs`, `verdict_fixture.rs` | the kept route and the verdict keys | VS-0014, VS-0020's old route |
+| the tests of `src/wire.rs` | `verdict_wire.json`, written and compared | the verdict wire fixture, VWF-0001 to VWF-0005, VWF-0012 |
+
 
 - **One file, one writer** (controller call 2026-12-27; owner: no, the owner may override): `clientkeys`' vector
   script writes `verify_request.json`. The service writes no row of it: it reads the file, recomputes every

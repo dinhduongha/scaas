@@ -1139,6 +1139,10 @@ tags of the verifier-service spec and of S5; Create the `docs/decisions/<ID>.md`
 
 ### Task 21 (optional): The link proof store (VS-0027)
 
+**Built** (`0b8f6e2a3`, `ST/lean_link_store.rs`, UNAUDITED), as written below. **Since 2026-12-28 VS-0027 is another
+rule** (the owner's: kept by default, keys too): Part J changes this task's default, its settings' names and what a
+full store does. The text below is the record of what was built.
+
 **Nothing waits for this task,** and the round does not need it: it is built after Task 20, in a later round, or not
 at all. VS-0027 is the rule of the verifier-service spec that the payment-from-state spec adds (owner 2026-12-27; on
 that spec's branch until it is merged). **Depends on** Tasks 5, 8 and 13.
@@ -1164,6 +1168,120 @@ that spec's branch until it is merged). **Depends on** Tasks 5, 8 and 13.
 - [ ] **Step 5: Mutants** (`VS_TASK=21`): `item-kept-for-a-refused-request`, `item-kept-with-the-option-off`,
   `full-store-drops-a-kept-item`, `fetch-runs-a-proof-check`, `item-served-past-its-age` each killed by its test.
 - [ ] **Step 6: Commit** `pqz-verifier T21: the link proof store, an option (VS-0027)`.
+
+## Part J — what a signer keeps (VS-0027, owner 2026-12-28)
+
+For one agent, after the pull request that brings this text. **Depends on** Tasks 5, 7, 8, 14 and 21, all built.
+Every task: the failing tests first, red, then the code, G-svc and G-old; no file of the pqz gate's paths is edited; no
+dependency moves. Cryptographic code stays UNAUDITED. The spec states the rule; a task states what must hold and how
+it is tested, and the agent chooses every name and signature the spec does not give.
+
+**Not built by this part, by the spec:** a route for a kept key; an age bound; a refresh of a kept signing or KEM key;
+a pinned form for a proof that no route serves.
+
+### Task 22: The kept store, its settings, every proof but the disclosure's
+
+**Files:** Modify `SS/links.rs` (or a module that replaces it; the built one moves to `legacy/` only if it is
+replaced whole), `SS/lib.rs` (the configuration), `SS/checks.rs`, `ST/lean_link_store.rs`; Create `ST/lean_keep.rs`.
+
+**Required properties.**
+- The six settings of VS-0027 exist, each with its default; a configuration that names none starts and keeps. A
+  configuration that names `link_keep`, `link_keep_bytes` or `link_keep_secs` does not start.
+- With `keep_proofs` on, each request whose record becomes final `ok` (a member: its part) leaves one item, whatever
+  its entry, except `verifyTransferAmount`, which leaves none in any setting. A `refused` record leaves none.
+- An item holds the chain id, the token, the entry, the call's named arguments and the proof, and nothing else of the
+  request: no authentication field, no subject, no `requestId`, no verdict, no network address, no time.
+- A link's item is found by `(token, linkKey, proofHash)` and served by the built route in the built form, byte for
+  byte as before; an item of another entry is under `(token, zero, proofHash)` and no route answers it.
+- `keep_proofs_bytes` counts the items' own bytes. A full store drops its oldest items, in the order kept, until the
+  new one fits; an item larger than the whole bound is not kept. Two handles of one store never both take the last
+  room.
+- No record, key claim, result row or outstanding destination is counted, dropped, refused or delayed for an item. A
+  fault of the store at keeping or at fetching changes no verdict: the item is not kept, or the route answers `404`.
+- The route stays rate limited and makes no RPC call, no proof check and no signature.
+
+**Tests:** VS-0027's build tests under "Proofs" and "Settings"; the built tests of `ST/lean_link_store.rs` keep
+passing except the two the rule reverses (off by default; a full store keeps no new item), which are rewritten to the
+new rule with the old figure and the new one named in the commit.
+
+- [ ] **Steps 1–4:** the failing tests; red; implement; G-svc, G-old.
+- [ ] **Step 5: Mutants** (`VS_TASK=22`): `disclosure-kept`, `item-kept-for-a-refused-request`,
+  `item-kept-with-the-switch-off`, `item-holds-the-subject`, `full-store-drops-the-newest`,
+  `full-store-drops-a-record`, `other-entry-served-by-the-link-route`, `fetch-runs-a-proof-check`, each killed by its
+  test. The mutants of `21.py` that the new rule reverses are removed there with a line saying so.
+- [ ] **Step 6: Commit** `pqz-verifier T22: every checked proof kept by default (VS-0027)`.
+
+### Task 23: The kept PQZ key: the passed check survives a restart
+
+**Files:** Modify `SS/lib.rs` (`check_key`, the memory of passed keys), `SS/checks.rs` (`keys_held`), the kept store
+of Task 22, `ST/lean_keep.rs`.
+
+**Required properties.**
+- With `keep_pqz_keys` on, a key that passed step 7 and was claimed leaves one item under `(UA, scope, version,
+  pqzKeyHash)` with its bytes. Another version, or another scope, is another item; none is overwritten.
+- A hit is an item under exactly the key of the bytes in hand, the hash computed from those bytes.
+- Under `failover` a hit spares exactly the reads VS-0027 lists and the R_REG check, before and after a restart.
+  Under `strict_majority` a hit on a lean route spares no read, only the R_REG check.
+- Under either policy `keyOwner` is read and refuses as before; the claim-or-compare runs as before; the statement
+  view, the token, the scope and the subject's authentication are read as before. No verdict differs from the one the
+  service gives with the switch off, for any request of the existing suites.
+- `keep_keys_bytes` bounds signing, PQZ and KEM keys together and drops the oldest. A dropped item drops no claim.
+  `KEY_RECORD_FULL` depends on `key_claims_max` alone.
+- With the switch off the service behaves as built (the fact in memory, bounded as built).
+
+**Tests:** VS-0027's build tests under "PQZ keys", with the reads counted by view name on the chain double the built
+suites use.
+
+- [ ] **Steps 1–4:** the failing tests; red; implement; G-svc, G-old.
+- [ ] **Step 5: Mutants** (`VS_TASK=23`): `hit-skips-key-owner`, `hit-skips-a-read-under-majority`,
+  `hit-by-ua-and-version-without-the-hash`, `hit-skips-the-claim`, `dropped-item-drops-its-claim`,
+  `full-key-bound-refuses-a-key`, `item-kept-for-a-key-that-failed`, each killed by its test.
+- [ ] **Step 6: Commit** `pqz-verifier T23: the kept PQZ key (VS-0027)`.
+
+### Task 24: The signing key and the KEM key of a served UA
+
+**Files:** Modify `SS/abi.rs` (the registry's views this task reads), `SS/checks.rs`, the kept store, `ST/lean_keep.rs`,
+`ST/no_oracle.rs`.
+
+**Required properties.**
+- A served UA is the `subject` of a request whose record became final `ok`, and each UA whose key step 7 checked for
+  it. Nothing else of a request names one: no envelope, ciphertext, payment reference or KEM version is read for it.
+- For a served UA without an item of the kind, the signer reads the views VS-0027's table names at the request's
+  pinned block, by its hash, under the configured policy, never mixing nodes within one UA's reads; under
+  `strict_majority` an item is kept only where a strict majority agreed on its bytes.
+- The answer of the request, a fetch of its record and its result rows do not wait for these reads; a failed read
+  keeps nothing, changes nothing and is not repeated for that request. A UA that holds an item of a kind is not read
+  again for it.
+- A kind that stores no key leaves no signing item. A UA with no KEM record leaves no KEM item. The PQZ pool's payment
+  record is read only where the release lists that family; the Zether pool's family is never read.
+- A kept key holds no `requestId`, entry or proof hash; keys and proofs are dropped in two orders of their own.
+- The service still holds no key but its verdict key and calls nothing that opens a ciphertext (the scans of Task 9
+  run on the new code).
+
+**Tests:** VS-0027's build tests under "Signing and KEM keys"; `no_oracle.rs`'s scans extended to the new module.
+
+- [ ] **Steps 1–4:** the failing tests; red; implement; G-svc, G-old.
+- [ ] **Step 5: Mutants** (`VS_TASK=24`): `answer-waits-for-the-keeping-read`, `kem-key-kept-for-a-refused-request`,
+  `kept-key-holds-the-request-id`, `ua-read-again-while-kept`, `zether-family-read`,
+  `item-kept-on-one-node-under-majority`, each killed by its test.
+- [ ] **Step 6: Commit** `pqz-verifier T24: the signing key and the KEM key of a served UA (VS-0027)`.
+
+### Task 25: The operator's text, the local chain, the status
+
+**Files:** Modify `S/README.md`, `S/pqz-verifier.example.toml`, `ST/anvil.rs`, the spec's VS-0027 and VS-0080 (the
+status tags and the test files only).
+
+**Required properties.**
+- The README and the example file name the six settings with their defaults and the arithmetic's two figures, say
+  what each switch keeps and that nothing is promised: no backup, no warning, no guarantee; that no route serves a
+  key; that the disclosure is never kept. The example file holds no secret and no machine path.
+- On a local chain (G-anvil, opt-in): after a restart of the service a payment naming a kept key gets the same verdict
+  and lands; a kept link proof is fetched by the words of the landed link's record.
+- VS-0027 reads BUILT, UNAUDITED for what Tasks 22 to 24 built, with the commits; VS-0080's table names
+  `lean_keep.rs`.
+
+- [ ] **Steps 1–3:** the texts; G-anvil locally; G-fmt, G-docs.
+- [ ] **Step 4: Commit** `pqz-verifier T25: what a signer keeps, for the operator (VS-0027)`.
 
 ## The next round: OFFCHAIN pool landing
 
@@ -1352,7 +1470,7 @@ Each names the rule and two readings. The plan builds reading (a) as a controlle
 | VS-0019 | the configuration | 4, 11 (`poll_ms`, the stores), 12 |
 | VS-0020 … VS-0022 | routes, fetch, idempotency | 8; the old route 17 |
 | VS-0023 | retention; the pending bound | 5, 8 |
-| VS-0027 | the link proof store, an option | 21 (optional) |
+| VS-0027 | what a signer keeps: public keys and checked proofs | 21 (the link's proof, built); 22 to 25 |
 | VS-0024, VS-0025 | bounds, the quota hook; the fee | 7, 8 |
 | VS-0030 … VS-0034 | the mailbox, destinations, the rows, the outbox | 11 |
 | VS-0036 | the store interface; who needs a credential | 10 |
