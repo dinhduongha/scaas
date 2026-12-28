@@ -875,7 +875,14 @@ a = "–"
 [[feature]]
 name = "`scaas-tui`"
 specs = ["2026-11-17-scaas-tui.md", "2026-12-27-gas-fee-accounts-chat-chains.md", "2026-12-28-taxed-payment-clients.md"]
-plans = ["2026-11-17-scaas-tui.md", "2026-12-28-scaas-tui-onto-dev.md", "2026-12-28-l7-order.md", "2026-12-28-gas-fee-accounts-chat-chains.md", "2026-12-28-taxed-payment-clients.md", "2026-12-28-sdk-client-calls.md"]
+plans = [
+  "2026-11-17-scaas-tui.md",
+  "2026-12-28-scaas-tui-onto-dev.md",
+  "2026-12-28-l7-order.md",
+  "2026-12-28-gas-fee-accounts-chat-chains.md",
+  "2026-12-28-taxed-payment-clients.md",
+  "2026-12-28-sdk-client-calls.md",
+]
 note = "Built on branch `scaas-tui`, not merged"
 
 [[feature.part]]
