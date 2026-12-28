@@ -190,7 +190,7 @@ contract ZetherWrappedTest is ZetherFixture {
     }
 
     function _reserve(address leg) internal view returns (uint256 r) {
-        (,, r,,) = w.legOf(leg);
+        (,, r,,,) = w.legOf(leg);
     }
 
     // ------------------------------------------------------------------ wrap-shield
@@ -719,7 +719,7 @@ contract ZetherWrappedTest is ZetherFixture {
         );
         assertEq(address(rc).balance, 2e16);
         assertEq(address(z).balance, 1e16);
-        (,, uint256 res,,) = z.legOf(address(0));
+        (,, uint256 res,,,) = z.legOf(address(0));
         assertEq(res, 1e16);
         assertEq(z.totalShielded(), 1);
     }

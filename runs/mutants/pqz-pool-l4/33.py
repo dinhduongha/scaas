@@ -19,13 +19,13 @@ def _m33(name, edits, test, of="audit::world_tests"):
 TASKS["33"] = [
     _m33(
         "audit-scan-own-key-derived",
-        [(_PG, "if auditor && space.exposed() {", "if false && auditor && space.exposed() {")],
+        [(_PG, "if guarded && space.exposed() {", "if false && guarded && space.exposed() {")],
         "audit_scan_own_key_token_refused",
     ),
     _m33(
         "own-key-refused-after-the-pages",
         [
-            (_PG, "if auditor && space.exposed() {", "if false && auditor && space.exposed() {"),
+            (_PG, "if guarded && space.exposed() {", "if false && guarded && space.exposed() {"),
             (
                 _AU,
                 "    let block = st.pos.at.ok_or(SdkError::Internal)?.number;\n",
@@ -37,28 +37,28 @@ TASKS["33"] = [
     ),
     _m33(
         "own-key-refused-to-a-wallet",
-        [(_PG, "if auditor && space.exposed() {", "if (auditor || true) && space.exposed() {")],
+        [(_PG, "if guarded && space.exposed() {", "if (guarded || true) && space.exposed() {")],
         "audit_scan_own_key_token_refused",
     ),
     _m33(
         "audit-scan-taxed-blob-to-the-untaxed-reader",
         [(_AU, "== SpendEvent::TaxedStepB {", "== SpendEvent::Ragequit {")],
-        "audit_scan_taxed_spend_is_no_read",
+        "a_taxed_payout_is_read_by_its_record_in_every_form",
     ),
     _m33(
         "unread-case-shown-as-zero",
         [
             (
                 _AU,
-                "Unread::HistoryUnavailable => PqzAnonAuditLink::HistoryUnavailable,",
-                "Unread::HistoryUnavailable => PqzAnonAuditLink::Deposit { deposit_no: 0 },",
+                "=> {\n                            PqzAnonAuditLink::HistoryUnavailable\n",
+                "=> {\n                            PqzAnonAuditLink::Deposit { deposit_no: 0, replacement: false }\n",
             )
         ],
         "each_unread_case_shown_as_unread",
     ),
     _m33(
         "batched-call-blamed",
-        [(_AU, "direct && i == 0", "direct || i > 0")],
+        [(_AU, "verdicts.contains(&(statement, *hash))", "verdicts.len() < 2")],
         "each_unread_case_shown_as_unread",
     ),
     _m33(
@@ -84,7 +84,7 @@ TASKS["33"] = [
     ),
     _m33(
         "kept-evidence-asked-again",
-        [(_AU, "            had.insert(k);\n", "            had.insert([0; 32]);\n")],
+        [(_AU, "            had.insert(k, e.clone());\n", "            had.insert([0; 32], e.clone());\n")],
         "auditor_reads_a_linked_withdraw",
     ),
     _m33(
@@ -92,9 +92,14 @@ TASKS["33"] = [
         [
             (
                 _AU,
-                "                            Link::Unread(u) => why = u,\n",
-                "                            Link::Unread(_) => return Ok((PqzAnonAuditLink::Mismatched, Some(e))),\n",
-            )
+                "        why = Unread::Mismatched;\n        // the hash alone",
+                "        return Ok((Link::Unread(Unread::Mismatched), Some(e)));\n        // the hash alone",
+            ),
+            (
+                _AU,
+                "Unread::Mismatched) => PqzAnonAuditLink::Mismatched,",
+                "Unread::Mismatched) => return Ok((PqzAnonAuditLink::Mismatched, e)),",
+            ),
         ],
         "exported_evidence_is_verified_then_kept",
     ),

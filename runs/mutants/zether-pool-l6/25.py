@@ -23,7 +23,7 @@ TASKS["25"] = [
     # the net filled from the tax by the class's rate
     ("audit-read-unopened-from-the-other-legs", [(_A, _LEGS, "        legs: {\n            let mut l = legs.collect::<Result<Vec<_>, _>>()?;\n            let tax = l.get(1).and_then(|x| x.amount.clone());\n            let tax = tax.and_then(|x| x.parse::<u64>().ok());\n            if let (Some(net), Some(tax)) = (l.first_mut(), tax) {\n                net.amount.get_or_insert((tax * 10).to_string());\n            }\n            l\n        },")], _UNOPENED, "left"),
     ("audit-read-zero-leg-left-out", [(_A, "let legs = a.legs.into_iter().map(", 'let legs = a.legs.into_iter().filter(|l| l.amount.as_deref() != Some("0")).map(')], _OPENS, "left"),
-    ("audit-read-tax-record-not-held-to-the-entry", [(_ZP, "        if (t.from_ua, t.send_counter) != (e.from, e.send_counter) {\n            return Err(\"the tax record is another payment's\".into());\n        }\n        Some(t)", "        Some(t)")], _FOREIGN, "is_err"),
+    ("audit-read-tax-record-not-held-to-the-entry", [(_ZP, "    if e.entry_ref != *entry_ref || (t.from_ua, t.send_counter) != (e.from, e.send_counter) {\n", "    if e.entry_ref != *entry_ref {\n")], _FOREIGN, "is_err"),
     # a leg above the caller's bound tried again with a wider one
     ("audit-read-second-try", [(_A, _OPEN, '        let mut answer = open(&key, &words)?;\n        if answer.contains("aboveBound") {\n            let mut v: serde_json::Value = serde_json::from_slice(&words).map_err(|_| SdkError::Internal)?;\n            set(&mut v, "boundBits", json!(20))?;\n            answer = open(&key, v.to_string().as_bytes())?;\n        }\n        shown(&answer, raw.number, &raw.hash)')], _UNOPENED, "left"),
     # an entry that did not open is read again

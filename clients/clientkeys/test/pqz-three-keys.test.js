@@ -24,6 +24,7 @@ import {
   pqzEntryHash,
   pqzEntriesHash,
   pqzOpeningBlobOf,
+  pqzSlotShield,
   pqzScopedKeyMessages,
   pqzScopedKeyDigest,
   pqzScopedKeyRecordDigest,
@@ -254,7 +255,21 @@ test("client rows: handle commitments, ownTag over u_f, h(i) / entriesHash, scop
   assert.deepEqual(b.at, k.openingBlob.at);
   assert.deepEqual(b.kv, [0n, 2n]);
   assert.equal(hex(b.toUA), k.ua);
-  assert.throws(() => pqzOpeningBlobOf(k.openingBlob.code.slice(0, -2), k.layout), /not an opening op 1 blob/);
+  const o = k.openingBlob.origin;
+  assert.deepEqual(b.origin, { kind: 1, fromUA: o.fromUA, sendCounter: BigInt(o.sendCounter), length: 41 });
+  // PFS-0003: the built layout, which had no origin, and a kind nobody writes
+  const d = k.openingBlob.code;
+  const bare = d.slice(0, 2 + 2 * (1 + b.at.origin)) + d.slice(-2);
+  for (const x of [bare, d.slice(0, -4) + "0302"])
+    assert.throws(() => pqzOpeningBlobOf(x, k.layout), /BLOB_ORIGIN|not an opening op 1 blob/);
+  // PFS-0009: the slot of three merged shields, read and hashed whole
+  const ms = k.mergedShield;
+  assert.deepEqual(pqzSlotShield(ms.slot), { amount: 350n, block: 9n, payers: 3 });
+  assert.equal(hex(pqzEntryHash(ms.index, ms.slot)), ms.h);
+  const shields = k.entries.rows.map((r) => pqzSlotShield(r.slot));
+  assert.deepEqual(shields, [null, null, { amount: 100n, block: 9n, payers: 1 }]);
+  assert.equal(pqzSlotShield("0x" + "00".repeat(32)), null);
+  assert.throws(() => pqzOpeningBlobOf(k.openingBlob.code.slice(0, -2), k.layout), /BLOB_ORIGIN/);
 });
 
 // ------------------------------------------------------------------ the key handle (Fable P1-1, P2-1; spec §6, §14.1, §14.18)
@@ -310,6 +325,7 @@ function blob({ h, token, seedLeg, junk = false, wrongSeed = null, aud = null, f
     filled(32, 6),
     be8(0),
     aud ? be8(aud.kv) : new Uint8Array(0),
+    ...[filled(32, 12), be8(9), Uint8Array.of(1)], // its origin (PFS-0003)
     Uint8Array.of(n),
   );
 }
@@ -606,7 +622,7 @@ test("pqzKeyHandle: the planted probe never loads the secret; a mark lets the wi
       throw new Error("the check ran");
     };
     assert.throws(() => h.check(credit(0, good, { slot: TRIV }), never), /TRIVIAL/);
-    assert.throws(() => h.check(credit(0, good.subarray(0, good.length - 1)), never), /not an opening op 1 blob/);
+    assert.throws(() => h.check(credit(0, good.subarray(0, good.length - 1)), never), /BLOB_ORIGIN/);
     const r = () => h.check(credit(0, good, { token: TOK[1] }), () => 1n);
     if (token) assert.throws(r, /not this offchain-token handle's/);
     else assert.ok(r().skip, "class 2 serves every token; the aad binds the token: another token is a skip");

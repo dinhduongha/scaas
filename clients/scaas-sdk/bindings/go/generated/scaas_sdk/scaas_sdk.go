@@ -1746,11 +1746,47 @@ func uniffiCheckChecksums() {
 	}
 	{
 		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_admin_freeze_record()
+		})
+		if checksum != 22585 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_admin_freeze_record: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
 			return C.uniffi_scaas_sdk_checksum_method_admin_governance_delay()
 		})
 		if checksum != 64722 {
 			// If this happens try cleaning and rebuilding your project
 			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_admin_governance_delay: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_admin_operator_ref()
+		})
+		if checksum != 40360 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_admin_operator_ref: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_admin_order_record()
+		})
+		if checksum != 53393 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_admin_order_record: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_admin_pause_record()
+		})
+		if checksum != 9233 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_admin_pause_record: UniFFI API checksum mismatch")
 		}
 	}
 	{
@@ -1800,6 +1836,15 @@ func uniffiCheckChecksums() {
 	}
 	{
 		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_admin_wrap_leg()
+		})
+		if checksum != 9684 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_admin_wrap_leg: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
 			return C.uniffi_scaas_sdk_checksum_method_admin_zether_anon_exclude()
 		})
 		if checksum != 51172 {
@@ -1845,6 +1890,15 @@ func uniffiCheckChecksums() {
 	}
 	{
 		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_received()
+		})
+		if checksum != 9411 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_received: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
 			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_confirm()
 		})
 		if checksum != 47628 {
@@ -1865,7 +1919,7 @@ func uniffiCheckChecksums() {
 		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
 			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_received()
 		})
-		if checksum != 18153 {
+		if checksum != 21158 {
 			// If this happens try cleaning and rebuilding your project
 			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_received: UniFFI API checksum mismatch")
 		}
@@ -2574,6 +2628,15 @@ func uniffiCheckChecksums() {
 	}
 	{
 		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_zether_received()
+		})
+		if checksum != 1507 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_zether_received: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
 			return C.uniffi_scaas_sdk_checksum_method_confidential_zether_tax_credits()
 		})
 		if checksum != 47207 {
@@ -2651,6 +2714,24 @@ func uniffiCheckChecksums() {
 		if checksum != 22708 {
 			// If this happens try cleaning and rebuilding your project
 			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_dex_markets: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_dex_member_sign_cancel_all()
+		})
+		if checksum != 5777 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_dex_member_sign_cancel_all: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_dex_member_sign_order()
+		})
+		if checksum != 41091 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_dex_member_sign_order: UniFFI API checksum mismatch")
 		}
 	}
 	{
@@ -5981,12 +6062,17 @@ type AdminInterface interface {
 	AdminUaUnpause(req UaUnpause) (*Prepared, error)
 	// A creation's CREATE3 addresses (`scaas-ua` `create3_address`).
 	Create3Address(factory string, creatorId string, contractClass uint16, kind uint16, salt string) (Create3Preview, error)
+	FreezeRecord(chain string, token string, account string) (FreezeRecord, error)
 	GovernanceDelay(chain string, token string, bit uint16, holder *HolderKind) ([]DelaySentence, error)
+	OperatorRef(chain string, token string, account string) (*string, error)
+	OrderRecord(chain string, token string, recordId string) (*OrderRecord, error)
+	PauseRecord(chain string, token string) (PauseRecord, error)
 	PowerSentences(bit uint16) ([]string, error)
 	SignPqzAuditorConsent(req AuditorConsent) (string, error)
 	SignRescueVault(req RescueVault) (SignedRescue, error)
 	SignZetherAuditorConsent(req AuditorConsent) (string, error)
 	SignZetherAuditorListConsent(req AuditorListConsent) (string, error)
+	WrapLeg(chain string, token string, underlying string) (LegRecord, error)
 	ZetherAnonExclude(req ZetherAnonExclude) (AnonExclusion, error)
 	ZetherAnonSetAspRoot(req ZetherAnonSetAspRoot) (*Prepared, error)
 }
@@ -8489,6 +8575,41 @@ func (_self *Admin) Create3Address(factory string, creatorId string, contractCla
 	}
 }
 
+func (_self *Admin) FreezeRecord(chain string, token string, account string) (FreezeRecord, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Admin")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) FreezeRecord {
+			return FfiConverterFreezeRecordINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_admin_freeze_record(
+			_pointer, FfiConverterStringINSTANCE.Lower(chain), FfiConverterStringINSTANCE.Lower(token), FfiConverterStringINSTANCE.Lower(account)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
 func (_self *Admin) GovernanceDelay(chain string, token string, bit uint16, holder *HolderKind) ([]DelaySentence, error) {
 	_pointer := _self.ffiObject.incrementPointer("*Admin")
 	defer _self.ffiObject.decrementPointer()
@@ -8507,6 +8628,111 @@ func (_self *Admin) GovernanceDelay(chain string, token string, bit uint16, hold
 		},
 		C.uniffi_scaas_sdk_fn_method_admin_governance_delay(
 			_pointer, FfiConverterStringINSTANCE.Lower(chain), FfiConverterStringINSTANCE.Lower(token), FfiConverterUint16INSTANCE.Lower(bit), FfiConverterOptionalHolderKindINSTANCE.Lower(holder)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Admin) OperatorRef(chain string, token string, account string) (*string, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Admin")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) *string {
+			return FfiConverterOptionalStringINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_admin_operator_ref(
+			_pointer, FfiConverterStringINSTANCE.Lower(chain), FfiConverterStringINSTANCE.Lower(token), FfiConverterStringINSTANCE.Lower(account)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Admin) OrderRecord(chain string, token string, recordId string) (*OrderRecord, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Admin")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) *OrderRecord {
+			return FfiConverterOptionalOrderRecordINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_admin_order_record(
+			_pointer, FfiConverterStringINSTANCE.Lower(chain), FfiConverterStringINSTANCE.Lower(token), FfiConverterStringINSTANCE.Lower(recordId)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Admin) PauseRecord(chain string, token string) (PauseRecord, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Admin")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) PauseRecord {
+			return FfiConverterPauseRecordINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_admin_pause_record(
+			_pointer, FfiConverterStringINSTANCE.Lower(chain), FfiConverterStringINSTANCE.Lower(token)),
 		// pollFn
 		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
 			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
@@ -8682,6 +8908,41 @@ func (_self *Admin) SignZetherAuditorListConsent(req AuditorListConsent) (string
 		},
 		C.uniffi_scaas_sdk_fn_method_admin_sign_zether_auditor_list_consent(
 			_pointer, FfiConverterAuditorListConsentINSTANCE.Lower(req)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Admin) WrapLeg(chain string, token string, underlying string) (LegRecord, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Admin")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) LegRecord {
+			return FfiConverterLegRecordINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_admin_wrap_leg(
+			_pointer, FfiConverterStringINSTANCE.Lower(chain), FfiConverterStringINSTANCE.Lower(token), FfiConverterStringINSTANCE.Lower(underlying)),
 		// pollFn
 		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
 			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
@@ -8957,9 +9218,10 @@ type ConfidentialInterface interface {
 	PqzBalance(r PqzBalanceRequest) (PqzBalance, error)
 	PqzBalanceAll(r PqzBalanceRequest) (PqzBalanceAll, error)
 	PqzInvoiceOffer(chain string, buyer string, invoice IssuedInvoice) (InvoiceOffer, error)
+	PqzReceived(r PqzReceivedRequest) (PqzReceivedPage, error)
 	PqzTaxConfirm(signer KeyRef, payment string, payee string, confirm string) error
 	PqzTaxFit(r PqzTaxPayment) (PqzTaxReview, error)
-	PqzTaxReceived(r PqzTaxReceivedRequest) ([]TaxReceived, error)
+	PqzTaxReceived(r PqzReceivedRequest) (PqzTaxReceivedPage, error)
 	PqzTaxReread(signer KeyRef, payment string, payee string, feePayee *string) (PqzTaxReread, error)
 	PqzTaxSellerMatch(received TaxReceived, invoice TaxInvoice, opened *TaxOpened) (TaxSellerMatch, error)
 	PqzTaxSent(r PqzTaxSentRequest) (PqzTaxSent, error)
@@ -9038,6 +9300,7 @@ type ConfidentialInterface interface {
 	ZetherBalance(req ZetherBalanceRequest) (ZetherBalance, error)
 	ZetherKey(seed string, account uint32) (ZetherKeyInfo, error)
 	ZetherPaymentAuditors(r ZetherPaymentAuditors) ([]ZetherPaymentAuditor, error)
+	ZetherReceived(r ZetherTaxCreditsRequest) (ZetherReceivedPage, error)
 	ZetherTaxCredits(r ZetherTaxCreditsRequest) (ZetherTaxCredits, error)
 	ZetherTaxInvoice(r ZetherTaxInvoiceRequest) (IssuedInvoice, error)
 	ZetherTaxInvoiceCheck(chain string, i IssuedInvoice) (CheckedInvoice, error)
@@ -9156,6 +9419,41 @@ func (_self *Confidential) PqzInvoiceOffer(chain string, buyer string, invoice I
 	return res, err
 }
 
+func (_self *Confidential) PqzReceived(r PqzReceivedRequest) (PqzReceivedPage, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) PqzReceivedPage {
+			return FfiConverterPqzReceivedPageINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_received(
+			_pointer, FfiConverterPqzReceivedRequestINSTANCE.Lower(r)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
 func (_self *Confidential) PqzTaxConfirm(signer KeyRef, payment string, payee string, confirm string) error {
 	_pointer := _self.ffiObject.incrementPointer("*Confidential")
 	defer _self.ffiObject.decrementPointer()
@@ -9222,7 +9520,7 @@ func (_self *Confidential) PqzTaxFit(r PqzTaxPayment) (PqzTaxReview, error) {
 	return res, err
 }
 
-func (_self *Confidential) PqzTaxReceived(r PqzTaxReceivedRequest) ([]TaxReceived, error) {
+func (_self *Confidential) PqzTaxReceived(r PqzReceivedRequest) (PqzTaxReceivedPage, error) {
 	_pointer := _self.ffiObject.incrementPointer("*Confidential")
 	defer _self.ffiObject.decrementPointer()
 	res, err := uniffiRustCallAsync[*SdkError](
@@ -9235,11 +9533,11 @@ func (_self *Confidential) PqzTaxReceived(r PqzTaxReceivedRequest) ([]TaxReceive
 			}
 		},
 		// liftFn
-		func(ffi RustBufferI) []TaxReceived {
-			return FfiConverterSequenceTaxReceivedINSTANCE.Lift(ffi)
+		func(ffi RustBufferI) PqzTaxReceivedPage {
+			return FfiConverterPqzTaxReceivedPageINSTANCE.Lift(ffi)
 		},
 		C.uniffi_scaas_sdk_fn_method_confidential_pqz_tax_received(
-			_pointer, FfiConverterPqzTaxReceivedRequestINSTANCE.Lower(r)),
+			_pointer, FfiConverterPqzReceivedRequestINSTANCE.Lower(r)),
 		// pollFn
 		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
 			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
@@ -11853,6 +12151,41 @@ func (_self *Confidential) ZetherPaymentAuditors(r ZetherPaymentAuditors) ([]Zet
 	return res, err
 }
 
+func (_self *Confidential) ZetherReceived(r ZetherTaxCreditsRequest) (ZetherReceivedPage, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) ZetherReceivedPage {
+			return FfiConverterZetherReceivedPageINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_zether_received(
+			_pointer, FfiConverterZetherTaxCreditsRequestINSTANCE.Lower(r)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
 func (_self *Confidential) ZetherTaxCredits(r ZetherTaxCreditsRequest) (ZetherTaxCredits, error) {
 	_pointer := _self.ffiObject.incrementPointer("*Confidential")
 	defer _self.ffiObject.decrementPointer()
@@ -12123,6 +12456,8 @@ type DexInterface interface {
 	CancelAll(req CancelAll) (string, error)
 	Depth(chain string, market int64, levels *uint32) (string, error)
 	Markets(chain string) (string, error)
+	MemberSignCancelAll(req CancelAll) (string, error)
+	MemberSignOrder(order *PreparedOrder) (string, error)
 	Orders(chain string, maker string) (string, error)
 	Place(order *PreparedOrder) (string, error)
 	PrepareCancelOrder(req CancelOrder) (*Prepared, error)
@@ -12228,6 +12563,76 @@ func (_self *Dex) Markets(chain string) (string, error) {
 		},
 		C.uniffi_scaas_sdk_fn_method_dex_markets(
 			_pointer, FfiConverterStringINSTANCE.Lower(chain)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Dex) MemberSignCancelAll(req CancelAll) (string, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Dex")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) string {
+			return FfiConverterStringINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_dex_member_sign_cancel_all(
+			_pointer, FfiConverterCancelAllINSTANCE.Lower(req)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Dex) MemberSignOrder(order *PreparedOrder) (string, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Dex")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) string {
+			return FfiConverterStringINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_dex_member_sign_order(
+			_pointer, FfiConverterPreparedOrderINSTANCE.Lower(order)),
 		// pollFn
 		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
 			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
@@ -22411,6 +22816,73 @@ func (_ FfiDestroyerExecute) Destroy(value Execute) {
 	value.Destroy()
 }
 
+// An account's freeze record (`freezeOf(account)`), with the latest act on it. One that ran out keeps its reference.
+type FreezeRecord struct {
+	Until               uint64
+	EpisodeStart        uint64
+	IssuerCooldownUntil uint64
+	RecordBacked        bool
+	// the order behind a record-backed freeze
+	RecordId *string
+	// the reference of the latest act; `None`: no act on this account
+	RefId *string
+	Act   *AdminAct
+}
+
+func (r *FreezeRecord) Destroy() {
+	FfiDestroyerUint64{}.Destroy(r.Until)
+	FfiDestroyerUint64{}.Destroy(r.EpisodeStart)
+	FfiDestroyerUint64{}.Destroy(r.IssuerCooldownUntil)
+	FfiDestroyerBool{}.Destroy(r.RecordBacked)
+	FfiDestroyerOptionalString{}.Destroy(r.RecordId)
+	FfiDestroyerOptionalString{}.Destroy(r.RefId)
+	FfiDestroyerOptionalAdminAct{}.Destroy(r.Act)
+}
+
+type FfiConverterFreezeRecord struct{}
+
+var FfiConverterFreezeRecordINSTANCE = FfiConverterFreezeRecord{}
+
+func (c FfiConverterFreezeRecord) Lift(rb RustBufferI) FreezeRecord {
+	return LiftFromRustBuffer[FreezeRecord](c, rb)
+}
+
+func (c FfiConverterFreezeRecord) Read(reader io.Reader) FreezeRecord {
+	return FreezeRecord{
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterOptionalAdminActINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterFreezeRecord) Lower(value FreezeRecord) C.RustBuffer {
+	return LowerIntoRustBuffer[FreezeRecord](c, value)
+}
+
+func (c FfiConverterFreezeRecord) LowerExternal(value FreezeRecord) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[FreezeRecord](c, value))
+}
+
+func (c FfiConverterFreezeRecord) Write(writer io.Writer, value FreezeRecord) {
+	FfiConverterUint64INSTANCE.Write(writer, value.Until)
+	FfiConverterUint64INSTANCE.Write(writer, value.EpisodeStart)
+	FfiConverterUint64INSTANCE.Write(writer, value.IssuerCooldownUntil)
+	FfiConverterBoolINSTANCE.Write(writer, value.RecordBacked)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.RecordId)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.RefId)
+	FfiConverterOptionalAdminActINSTANCE.Write(writer, value.Act)
+}
+
+type FfiDestroyerFreezeRecord struct{}
+
+func (_ FfiDestroyerFreezeRecord) Destroy(value FreezeRecord) {
+	value.Destroy()
+}
+
 // A base row (gas table v2, owner 2026-11-19): the execution gas of `entry` (`mtxCancelNonce`, `mtxExecuteTransfer`, …) on a
 // contract of domain kind `kind` (`token`, `zether`, `pqz`, `wallet`, `account`, `dex`, `gov_router`), on a lane whose nonce
 // is 0 (`fresh`) or above, signed by the reference signer, a native EVM key (its path makes no registry call).
@@ -23912,6 +24384,70 @@ func (_ FfiDestroyerKeyPolicy) Destroy(value KeyPolicy) {
 	value.Destroy()
 }
 
+// An underlying's leg of a wrapped token (`legOf(underlying)`).
+type LegRecord struct {
+	// decimal
+	Num      string
+	Den      string
+	Reserve  string
+	Decimals uint8
+	// false for good once a guardian disabled it
+	WrapEnabled bool
+	// the reason it was disabled with; `None`: none given, or not disabled
+	DisableReason *string
+}
+
+func (r *LegRecord) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Num)
+	FfiDestroyerString{}.Destroy(r.Den)
+	FfiDestroyerString{}.Destroy(r.Reserve)
+	FfiDestroyerUint8{}.Destroy(r.Decimals)
+	FfiDestroyerBool{}.Destroy(r.WrapEnabled)
+	FfiDestroyerOptionalString{}.Destroy(r.DisableReason)
+}
+
+type FfiConverterLegRecord struct{}
+
+var FfiConverterLegRecordINSTANCE = FfiConverterLegRecord{}
+
+func (c FfiConverterLegRecord) Lift(rb RustBufferI) LegRecord {
+	return LiftFromRustBuffer[LegRecord](c, rb)
+}
+
+func (c FfiConverterLegRecord) Read(reader io.Reader) LegRecord {
+	return LegRecord{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterUint8INSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterLegRecord) Lower(value LegRecord) C.RustBuffer {
+	return LowerIntoRustBuffer[LegRecord](c, value)
+}
+
+func (c FfiConverterLegRecord) LowerExternal(value LegRecord) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[LegRecord](c, value))
+}
+
+func (c FfiConverterLegRecord) Write(writer io.Writer, value LegRecord) {
+	FfiConverterStringINSTANCE.Write(writer, value.Num)
+	FfiConverterStringINSTANCE.Write(writer, value.Den)
+	FfiConverterStringINSTANCE.Write(writer, value.Reserve)
+	FfiConverterUint8INSTANCE.Write(writer, value.Decimals)
+	FfiConverterBoolINSTANCE.Write(writer, value.WrapEnabled)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.DisableReason)
+}
+
+type FfiDestroyerLegRecord struct{}
+
+func (_ FfiDestroyerLegRecord) Destroy(value LegRecord) {
+	value.Destroy()
+}
+
 // The SDK's caps and queues (spec §4). The fee caps are the app's to set for its chains; the defaults below are a floor
 // against a runaway quote, never a value assumed of a chain.
 type Limits struct {
@@ -25180,6 +25716,81 @@ func (_ FfiDestroyerOpItem) Destroy(value OpItem) {
 	value.Destroy()
 }
 
+// A recorded order as the token keeps it (`order(recordId)`): what it named and what was done under it.
+type OrderRecord struct {
+	Subject     string
+	Beneficiary string
+	FreezeUntil uint64
+	Revoked     bool
+	MaxAmount   string
+	Executed    string
+	OrderId     string
+	// the hash of the order's document; `None`: none was given
+	DocumentHash *string
+	// the reference of its revocation; `None`: not revoked
+	ReasonRef *string
+}
+
+func (r *OrderRecord) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Subject)
+	FfiDestroyerString{}.Destroy(r.Beneficiary)
+	FfiDestroyerUint64{}.Destroy(r.FreezeUntil)
+	FfiDestroyerBool{}.Destroy(r.Revoked)
+	FfiDestroyerString{}.Destroy(r.MaxAmount)
+	FfiDestroyerString{}.Destroy(r.Executed)
+	FfiDestroyerString{}.Destroy(r.OrderId)
+	FfiDestroyerOptionalString{}.Destroy(r.DocumentHash)
+	FfiDestroyerOptionalString{}.Destroy(r.ReasonRef)
+}
+
+type FfiConverterOrderRecord struct{}
+
+var FfiConverterOrderRecordINSTANCE = FfiConverterOrderRecord{}
+
+func (c FfiConverterOrderRecord) Lift(rb RustBufferI) OrderRecord {
+	return LiftFromRustBuffer[OrderRecord](c, rb)
+}
+
+func (c FfiConverterOrderRecord) Read(reader io.Reader) OrderRecord {
+	return OrderRecord{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterOrderRecord) Lower(value OrderRecord) C.RustBuffer {
+	return LowerIntoRustBuffer[OrderRecord](c, value)
+}
+
+func (c FfiConverterOrderRecord) LowerExternal(value OrderRecord) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[OrderRecord](c, value))
+}
+
+func (c FfiConverterOrderRecord) Write(writer io.Writer, value OrderRecord) {
+	FfiConverterStringINSTANCE.Write(writer, value.Subject)
+	FfiConverterStringINSTANCE.Write(writer, value.Beneficiary)
+	FfiConverterUint64INSTANCE.Write(writer, value.FreezeUntil)
+	FfiConverterBoolINSTANCE.Write(writer, value.Revoked)
+	FfiConverterStringINSTANCE.Write(writer, value.MaxAmount)
+	FfiConverterStringINSTANCE.Write(writer, value.Executed)
+	FfiConverterStringINSTANCE.Write(writer, value.OrderId)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.DocumentHash)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.ReasonRef)
+}
+
+type FfiDestroyerOrderRecord struct{}
+
+func (_ FfiDestroyerOrderRecord) Destroy(value OrderRecord) {
+	value.Destroy()
+}
+
 // An order as it was signed: a `TradeOrder`'s 13 named fields, `from` and `destination` 32-byte ids for a SCaaS sell token's
 // `UATradeOrder`, addresses for an outside token's.
 type OrderTerms struct {
@@ -25357,6 +25968,60 @@ func (c FfiConverterPasskeyCreated) Write(writer io.Writer, value PasskeyCreated
 type FfiDestroyerPasskeyCreated struct{}
 
 func (_ FfiDestroyerPasskeyCreated) Destroy(value PasskeyCreated) {
+	value.Destroy()
+}
+
+// The token's pause (`regulatedConfig()`), with the latest act on it.
+type PauseRecord struct {
+	PausedUntil   uint64
+	CooldownUntil uint64
+	// the reference of the latest act; `None`: never paused
+	RefId *string
+	Act   *AdminAct
+}
+
+func (r *PauseRecord) Destroy() {
+	FfiDestroyerUint64{}.Destroy(r.PausedUntil)
+	FfiDestroyerUint64{}.Destroy(r.CooldownUntil)
+	FfiDestroyerOptionalString{}.Destroy(r.RefId)
+	FfiDestroyerOptionalAdminAct{}.Destroy(r.Act)
+}
+
+type FfiConverterPauseRecord struct{}
+
+var FfiConverterPauseRecordINSTANCE = FfiConverterPauseRecord{}
+
+func (c FfiConverterPauseRecord) Lift(rb RustBufferI) PauseRecord {
+	return LiftFromRustBuffer[PauseRecord](c, rb)
+}
+
+func (c FfiConverterPauseRecord) Read(reader io.Reader) PauseRecord {
+	return PauseRecord{
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterOptionalAdminActINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterPauseRecord) Lower(value PauseRecord) C.RustBuffer {
+	return LowerIntoRustBuffer[PauseRecord](c, value)
+}
+
+func (c FfiConverterPauseRecord) LowerExternal(value PauseRecord) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PauseRecord](c, value))
+}
+
+func (c FfiConverterPauseRecord) Write(writer io.Writer, value PauseRecord) {
+	FfiConverterUint64INSTANCE.Write(writer, value.PausedUntil)
+	FfiConverterUint64INSTANCE.Write(writer, value.CooldownUntil)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.RefId)
+	FfiConverterOptionalAdminActINSTANCE.Write(writer, value.Act)
+}
+
+type FfiDestroyerPauseRecord struct{}
+
+func (_ FfiDestroyerPauseRecord) Destroy(value PauseRecord) {
 	value.Destroy()
 }
 
@@ -26125,7 +26790,9 @@ type PqzAnonAuditDeposit struct {
 	// none: in the sink still
 	LeafIndex *uint32
 	Excluded  bool
-	Amount    PqzAnonAuditAmount
+	// the reference its exclusion was made with; `None`: not excluded
+	ExcludeRef *string
+	Amount     PqzAnonAuditAmount
 }
 
 func (r *PqzAnonAuditDeposit) Destroy() {
@@ -26133,6 +26800,7 @@ func (r *PqzAnonAuditDeposit) Destroy() {
 	FfiDestroyerString{}.Destroy(r.Depositor)
 	FfiDestroyerOptionalUint32{}.Destroy(r.LeafIndex)
 	FfiDestroyerBool{}.Destroy(r.Excluded)
+	FfiDestroyerOptionalString{}.Destroy(r.ExcludeRef)
 	FfiDestroyerPqzAnonAuditAmount{}.Destroy(r.Amount)
 }
 
@@ -26150,6 +26818,7 @@ func (c FfiConverterPqzAnonAuditDeposit) Read(reader io.Reader) PqzAnonAuditDepo
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterOptionalUint32INSTANCE.Read(reader),
 		FfiConverterBoolINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
 		FfiConverterPqzAnonAuditAmountINSTANCE.Read(reader),
 	}
 }
@@ -26167,6 +26836,7 @@ func (c FfiConverterPqzAnonAuditDeposit) Write(writer io.Writer, value PqzAnonAu
 	FfiConverterStringINSTANCE.Write(writer, value.Depositor)
 	FfiConverterOptionalUint32INSTANCE.Write(writer, value.LeafIndex)
 	FfiConverterBoolINSTANCE.Write(writer, value.Excluded)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.ExcludeRef)
 	FfiConverterPqzAnonAuditAmountINSTANCE.Write(writer, value.Amount)
 }
 
@@ -27190,6 +27860,248 @@ func (_ FfiDestroyerPqzLeg) Destroy(value PqzLeg) {
 	value.Destroy()
 }
 
+// One credit of the UA.
+type PqzReceived struct {
+	KeyVersion uint64
+	Index      uint64
+	// the block it was credited in
+	Block uint64
+	// decimal, in shielded units, of the UA's own leg; `None`: not read, never 0
+	Amount *string
+	Unread *PqzUnread
+	From   PqzReceivedFrom
+}
+
+func (r *PqzReceived) Destroy() {
+	FfiDestroyerUint64{}.Destroy(r.KeyVersion)
+	FfiDestroyerUint64{}.Destroy(r.Index)
+	FfiDestroyerUint64{}.Destroy(r.Block)
+	FfiDestroyerOptionalString{}.Destroy(r.Amount)
+	FfiDestroyerOptionalPqzUnread{}.Destroy(r.Unread)
+	FfiDestroyerPqzReceivedFrom{}.Destroy(r.From)
+}
+
+type FfiConverterPqzReceived struct{}
+
+var FfiConverterPqzReceivedINSTANCE = FfiConverterPqzReceived{}
+
+func (c FfiConverterPqzReceived) Lift(rb RustBufferI) PqzReceived {
+	return LiftFromRustBuffer[PqzReceived](c, rb)
+}
+
+func (c FfiConverterPqzReceived) Read(reader io.Reader) PqzReceived {
+	return PqzReceived{
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterOptionalPqzUnreadINSTANCE.Read(reader),
+		FfiConverterPqzReceivedFromINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterPqzReceived) Lower(value PqzReceived) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzReceived](c, value)
+}
+
+func (c FfiConverterPqzReceived) LowerExternal(value PqzReceived) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzReceived](c, value))
+}
+
+func (c FfiConverterPqzReceived) Write(writer io.Writer, value PqzReceived) {
+	FfiConverterUint64INSTANCE.Write(writer, value.KeyVersion)
+	FfiConverterUint64INSTANCE.Write(writer, value.Index)
+	FfiConverterUint64INSTANCE.Write(writer, value.Block)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.Amount)
+	FfiConverterOptionalPqzUnreadINSTANCE.Write(writer, value.Unread)
+	FfiConverterPqzReceivedFromINSTANCE.Write(writer, value.From)
+}
+
+type FfiDestroyerPqzReceived struct{}
+
+func (_ FfiDestroyerPqzReceived) Destroy(value PqzReceived) {
+	value.Destroy()
+}
+
+// The credits after the request's place, oldest first within each key version.
+type PqzReceivedPage struct {
+	Credits []PqzReceived
+	// the place the next call goes on from
+	KeyVersion uint64
+	Handled    uint64
+	// the last credit of the last key version is among them
+	Complete bool
+	// the final block they were read at
+	Block uint64
+	// the nodes that served the read, each by its digest
+	Sources []string
+}
+
+func (r *PqzReceivedPage) Destroy() {
+	FfiDestroyerSequencePqzReceived{}.Destroy(r.Credits)
+	FfiDestroyerUint64{}.Destroy(r.KeyVersion)
+	FfiDestroyerUint64{}.Destroy(r.Handled)
+	FfiDestroyerBool{}.Destroy(r.Complete)
+	FfiDestroyerUint64{}.Destroy(r.Block)
+	FfiDestroyerSequenceString{}.Destroy(r.Sources)
+}
+
+type FfiConverterPqzReceivedPage struct{}
+
+var FfiConverterPqzReceivedPageINSTANCE = FfiConverterPqzReceivedPage{}
+
+func (c FfiConverterPqzReceivedPage) Lift(rb RustBufferI) PqzReceivedPage {
+	return LiftFromRustBuffer[PqzReceivedPage](c, rb)
+}
+
+func (c FfiConverterPqzReceivedPage) Read(reader io.Reader) PqzReceivedPage {
+	return PqzReceivedPage{
+		FfiConverterSequencePqzReceivedINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterSequenceStringINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterPqzReceivedPage) Lower(value PqzReceivedPage) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzReceivedPage](c, value)
+}
+
+func (c FfiConverterPqzReceivedPage) LowerExternal(value PqzReceivedPage) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzReceivedPage](c, value))
+}
+
+func (c FfiConverterPqzReceivedPage) Write(writer io.Writer, value PqzReceivedPage) {
+	FfiConverterSequencePqzReceivedINSTANCE.Write(writer, value.Credits)
+	FfiConverterUint64INSTANCE.Write(writer, value.KeyVersion)
+	FfiConverterUint64INSTANCE.Write(writer, value.Handled)
+	FfiConverterBoolINSTANCE.Write(writer, value.Complete)
+	FfiConverterUint64INSTANCE.Write(writer, value.Block)
+	FfiConverterSequenceStringINSTANCE.Write(writer, value.Sources)
+}
+
+type FfiDestroyerPqzReceivedPage struct{}
+
+func (_ FfiDestroyerPqzReceivedPage) Destroy(value PqzReceivedPage) {
+	value.Destroy()
+}
+
+// The received payments of `signer`'s UA on `token` to list, from a place on.
+type PqzReceivedRequest struct {
+	// the UA's key (`KeyRef::Ua`)
+	Signer KeyRef
+	Chain  string
+	// `0x` + 40 hex
+	Token string
+	// the place to go on from: the key version, and how many of its credits are handled; 0 and 0: the first
+	KeyVersion uint64
+	Handled    uint64
+	// how many payers of a shield slot to read, at most 256
+	Payers uint32
+}
+
+func (r *PqzReceivedRequest) Destroy() {
+	FfiDestroyerKeyRef{}.Destroy(r.Signer)
+	FfiDestroyerString{}.Destroy(r.Chain)
+	FfiDestroyerString{}.Destroy(r.Token)
+	FfiDestroyerUint64{}.Destroy(r.KeyVersion)
+	FfiDestroyerUint64{}.Destroy(r.Handled)
+	FfiDestroyerUint32{}.Destroy(r.Payers)
+}
+
+type FfiConverterPqzReceivedRequest struct{}
+
+var FfiConverterPqzReceivedRequestINSTANCE = FfiConverterPqzReceivedRequest{}
+
+func (c FfiConverterPqzReceivedRequest) Lift(rb RustBufferI) PqzReceivedRequest {
+	return LiftFromRustBuffer[PqzReceivedRequest](c, rb)
+}
+
+func (c FfiConverterPqzReceivedRequest) Read(reader io.Reader) PqzReceivedRequest {
+	return PqzReceivedRequest{
+		FfiConverterKeyRefINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterUint32INSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterPqzReceivedRequest) Lower(value PqzReceivedRequest) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzReceivedRequest](c, value)
+}
+
+func (c FfiConverterPqzReceivedRequest) LowerExternal(value PqzReceivedRequest) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzReceivedRequest](c, value))
+}
+
+func (c FfiConverterPqzReceivedRequest) Write(writer io.Writer, value PqzReceivedRequest) {
+	FfiConverterKeyRefINSTANCE.Write(writer, value.Signer)
+	FfiConverterStringINSTANCE.Write(writer, value.Chain)
+	FfiConverterStringINSTANCE.Write(writer, value.Token)
+	FfiConverterUint64INSTANCE.Write(writer, value.KeyVersion)
+	FfiConverterUint64INSTANCE.Write(writer, value.Handled)
+	FfiConverterUint32INSTANCE.Write(writer, value.Payers)
+}
+
+type FfiDestroyerPqzReceivedRequest struct{}
+
+func (_ FfiDestroyerPqzReceivedRequest) Destroy(value PqzReceivedRequest) {
+	value.Destroy()
+}
+
+// What state says of the taxed payment a credit is of.
+type PqzReceivedTax struct {
+	Role     PqzTaxRole
+	TaxClass uint8
+	PayId    string
+}
+
+func (r *PqzReceivedTax) Destroy() {
+	FfiDestroyerPqzTaxRole{}.Destroy(r.Role)
+	FfiDestroyerUint8{}.Destroy(r.TaxClass)
+	FfiDestroyerString{}.Destroy(r.PayId)
+}
+
+type FfiConverterPqzReceivedTax struct{}
+
+var FfiConverterPqzReceivedTaxINSTANCE = FfiConverterPqzReceivedTax{}
+
+func (c FfiConverterPqzReceivedTax) Lift(rb RustBufferI) PqzReceivedTax {
+	return LiftFromRustBuffer[PqzReceivedTax](c, rb)
+}
+
+func (c FfiConverterPqzReceivedTax) Read(reader io.Reader) PqzReceivedTax {
+	return PqzReceivedTax{
+		FfiConverterPqzTaxRoleINSTANCE.Read(reader),
+		FfiConverterUint8INSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterPqzReceivedTax) Lower(value PqzReceivedTax) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzReceivedTax](c, value)
+}
+
+func (c FfiConverterPqzReceivedTax) LowerExternal(value PqzReceivedTax) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzReceivedTax](c, value))
+}
+
+func (c FfiConverterPqzReceivedTax) Write(writer io.Writer, value PqzReceivedTax) {
+	FfiConverterPqzTaxRoleINSTANCE.Write(writer, value.Role)
+	FfiConverterUint8INSTANCE.Write(writer, value.TaxClass)
+	FfiConverterStringINSTANCE.Write(writer, value.PayId)
+}
+
+type FfiDestroyerPqzReceivedTax struct{}
+
+func (_ FfiDestroyerPqzReceivedTax) Destroy(value PqzReceivedTax) {
+	value.Destroy()
+}
+
 // `pqz_shield` (`UAShield` on a PQZ token): `amount` of the signer's public balance into `to_ua`'s pending window.
 type PqzShield struct {
 	Signer   KeyRef
@@ -27252,6 +28164,52 @@ func (c FfiConverterPqzShield) Write(writer io.Writer, value PqzShield) {
 type FfiDestroyerPqzShield struct{}
 
 func (_ FfiDestroyerPqzShield) Destroy(value PqzShield) {
+	value.Destroy()
+}
+
+// Who shielded, and how much, in shielded units.
+type PqzShieldPayer struct {
+	Payer string
+	// decimal
+	Amount string
+}
+
+func (r *PqzShieldPayer) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Payer)
+	FfiDestroyerString{}.Destroy(r.Amount)
+}
+
+type FfiConverterPqzShieldPayer struct{}
+
+var FfiConverterPqzShieldPayerINSTANCE = FfiConverterPqzShieldPayer{}
+
+func (c FfiConverterPqzShieldPayer) Lift(rb RustBufferI) PqzShieldPayer {
+	return LiftFromRustBuffer[PqzShieldPayer](c, rb)
+}
+
+func (c FfiConverterPqzShieldPayer) Read(reader io.Reader) PqzShieldPayer {
+	return PqzShieldPayer{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterPqzShieldPayer) Lower(value PqzShieldPayer) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzShieldPayer](c, value)
+}
+
+func (c FfiConverterPqzShieldPayer) LowerExternal(value PqzShieldPayer) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzShieldPayer](c, value))
+}
+
+func (c FfiConverterPqzShieldPayer) Write(writer io.Writer, value PqzShieldPayer) {
+	FfiConverterStringINSTANCE.Write(writer, value.Payer)
+	FfiConverterStringINSTANCE.Write(writer, value.Amount)
+}
+
+type FfiDestroyerPqzShieldPayer struct{}
+
+func (_ FfiDestroyerPqzShieldPayer) Destroy(value PqzShieldPayer) {
 	value.Destroy()
 }
 
@@ -27473,62 +28431,68 @@ func (_ FfiDestroyerPqzTaxPayment) Destroy(value PqzTaxPayment) {
 	value.Destroy()
 }
 
-// The seller's incoming taxed payments between two blocks.
-type PqzTaxReceivedRequest struct {
-	// the seller's UA key
-	Signer    KeyRef
-	Chain     string
-	Token     string
-	FromBlock uint64
-	// `None`: the final block; at most 10,000 blocks from `from_block`
-	ToBlock *uint64
+// The taxed payments to a seller among the credits of one call ([`super::Confidential::pqz_received`]'s place and bound).
+type PqzTaxReceivedPage struct {
+	Received []TaxReceived
+	// the place the next call goes on from
+	KeyVersion uint64
+	Handled    uint64
+	// the last credit of the last key version was looked at
+	Complete bool
+	// the final block they were read at
+	Block uint64
+	// the nodes that served the read, each by its digest
+	Sources []string
 }
 
-func (r *PqzTaxReceivedRequest) Destroy() {
-	FfiDestroyerKeyRef{}.Destroy(r.Signer)
-	FfiDestroyerString{}.Destroy(r.Chain)
-	FfiDestroyerString{}.Destroy(r.Token)
-	FfiDestroyerUint64{}.Destroy(r.FromBlock)
-	FfiDestroyerOptionalUint64{}.Destroy(r.ToBlock)
+func (r *PqzTaxReceivedPage) Destroy() {
+	FfiDestroyerSequenceTaxReceived{}.Destroy(r.Received)
+	FfiDestroyerUint64{}.Destroy(r.KeyVersion)
+	FfiDestroyerUint64{}.Destroy(r.Handled)
+	FfiDestroyerBool{}.Destroy(r.Complete)
+	FfiDestroyerUint64{}.Destroy(r.Block)
+	FfiDestroyerSequenceString{}.Destroy(r.Sources)
 }
 
-type FfiConverterPqzTaxReceivedRequest struct{}
+type FfiConverterPqzTaxReceivedPage struct{}
 
-var FfiConverterPqzTaxReceivedRequestINSTANCE = FfiConverterPqzTaxReceivedRequest{}
+var FfiConverterPqzTaxReceivedPageINSTANCE = FfiConverterPqzTaxReceivedPage{}
 
-func (c FfiConverterPqzTaxReceivedRequest) Lift(rb RustBufferI) PqzTaxReceivedRequest {
-	return LiftFromRustBuffer[PqzTaxReceivedRequest](c, rb)
+func (c FfiConverterPqzTaxReceivedPage) Lift(rb RustBufferI) PqzTaxReceivedPage {
+	return LiftFromRustBuffer[PqzTaxReceivedPage](c, rb)
 }
 
-func (c FfiConverterPqzTaxReceivedRequest) Read(reader io.Reader) PqzTaxReceivedRequest {
-	return PqzTaxReceivedRequest{
-		FfiConverterKeyRefINSTANCE.Read(reader),
-		FfiConverterStringINSTANCE.Read(reader),
-		FfiConverterStringINSTANCE.Read(reader),
+func (c FfiConverterPqzTaxReceivedPage) Read(reader io.Reader) PqzTaxReceivedPage {
+	return PqzTaxReceivedPage{
+		FfiConverterSequenceTaxReceivedINSTANCE.Read(reader),
 		FfiConverterUint64INSTANCE.Read(reader),
-		FfiConverterOptionalUint64INSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterSequenceStringINSTANCE.Read(reader),
 	}
 }
 
-func (c FfiConverterPqzTaxReceivedRequest) Lower(value PqzTaxReceivedRequest) C.RustBuffer {
-	return LowerIntoRustBuffer[PqzTaxReceivedRequest](c, value)
+func (c FfiConverterPqzTaxReceivedPage) Lower(value PqzTaxReceivedPage) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzTaxReceivedPage](c, value)
 }
 
-func (c FfiConverterPqzTaxReceivedRequest) LowerExternal(value PqzTaxReceivedRequest) ExternalCRustBuffer {
-	return RustBufferFromC(LowerIntoRustBuffer[PqzTaxReceivedRequest](c, value))
+func (c FfiConverterPqzTaxReceivedPage) LowerExternal(value PqzTaxReceivedPage) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzTaxReceivedPage](c, value))
 }
 
-func (c FfiConverterPqzTaxReceivedRequest) Write(writer io.Writer, value PqzTaxReceivedRequest) {
-	FfiConverterKeyRefINSTANCE.Write(writer, value.Signer)
-	FfiConverterStringINSTANCE.Write(writer, value.Chain)
-	FfiConverterStringINSTANCE.Write(writer, value.Token)
-	FfiConverterUint64INSTANCE.Write(writer, value.FromBlock)
-	FfiConverterOptionalUint64INSTANCE.Write(writer, value.ToBlock)
+func (c FfiConverterPqzTaxReceivedPage) Write(writer io.Writer, value PqzTaxReceivedPage) {
+	FfiConverterSequenceTaxReceivedINSTANCE.Write(writer, value.Received)
+	FfiConverterUint64INSTANCE.Write(writer, value.KeyVersion)
+	FfiConverterUint64INSTANCE.Write(writer, value.Handled)
+	FfiConverterBoolINSTANCE.Write(writer, value.Complete)
+	FfiConverterUint64INSTANCE.Write(writer, value.Block)
+	FfiConverterSequenceStringINSTANCE.Write(writer, value.Sources)
 }
 
-type FfiDestroyerPqzTaxReceivedRequest struct{}
+type FfiDestroyerPqzTaxReceivedPage struct{}
 
-func (_ FfiDestroyerPqzTaxReceivedRequest) Destroy(value PqzTaxReceivedRequest) {
+func (_ FfiDestroyerPqzTaxReceivedPage) Destroy(value PqzTaxReceivedPage) {
 	value.Destroy()
 }
 
@@ -28589,6 +29553,10 @@ type PublicWrapFacts struct {
 	// the underlying's leg: `num` and `den` as read (a public wrap's is `1` and `10^(D − d)`), decimal
 	RateNum string
 	RateDen string
+	// whether the leg takes a wrap: false for good once a guardian disabled it
+	WrapEnabled bool
+	// the reason it was disabled with (PFS-0023); `None`: none given, or not disabled
+	DisableReason *string
 	// `rescueTo()`: a surplus on this wrap is swept by anyone to this address
 	RescueTo string
 	// `poolOn()`: the wrap's anonymity pool is on (PWR-0015's facts; review C-2 / E-4)
@@ -28612,6 +29580,8 @@ func (r *PublicWrapFacts) Destroy() {
 	FfiDestroyerString{}.Destroy(r.Features)
 	FfiDestroyerString{}.Destroy(r.RateNum)
 	FfiDestroyerString{}.Destroy(r.RateDen)
+	FfiDestroyerBool{}.Destroy(r.WrapEnabled)
+	FfiDestroyerOptionalString{}.Destroy(r.DisableReason)
 	FfiDestroyerString{}.Destroy(r.RescueTo)
 	FfiDestroyerBool{}.Destroy(r.PoolOn)
 	FfiDestroyerUint64{}.Destroy(r.Version)
@@ -28640,6 +29610,8 @@ func (c FfiConverterPublicWrapFacts) Read(reader io.Reader) PublicWrapFacts {
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterBoolINSTANCE.Read(reader),
 		FfiConverterUint64INSTANCE.Read(reader),
@@ -28668,6 +29640,8 @@ func (c FfiConverterPublicWrapFacts) Write(writer io.Writer, value PublicWrapFac
 	FfiConverterStringINSTANCE.Write(writer, value.Features)
 	FfiConverterStringINSTANCE.Write(writer, value.RateNum)
 	FfiConverterStringINSTANCE.Write(writer, value.RateDen)
+	FfiConverterBoolINSTANCE.Write(writer, value.WrapEnabled)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.DisableReason)
 	FfiConverterStringINSTANCE.Write(writer, value.RescueTo)
 	FfiConverterBoolINSTANCE.Write(writer, value.PoolOn)
 	FfiConverterUint64INSTANCE.Write(writer, value.Version)
@@ -30388,11 +31362,12 @@ type SubmitQuote struct {
 	Path SubmitPath
 	// the payer's address (a self-relay): linked on chain to the subject
 	Payer *string
-	// the self-relay transaction's gas limit (`gas`); 0 on the gateway path, where the holder sends no transaction
+	// the self-relay transaction's gas limit: `gas` (with the L1 part of a chain that counts it as gas), cut to the total cap
+	// where that is lower (CLI-SDK-0009); 0 on the gateway path, where the holder sends no transaction
 	GasLimit uint64
-	// the bound of `gas_limit`'s regular part, with the margin (EIP-8037; ARCH-POS-0033): the part held to the regular cap
-	// (`Limits::max_regular_gas`, else the chain profile's `tx_gas_cap`: EIP-7825 caps the regular gas only); the whole
-	// `gas_limit` where no measured row splits it (the safe side), and `gas_from` then names the estimate or the app's figure
+	// the transaction's regular gas as the chain counts it, no margin on it (EIP-8037; CLI-SDK-0009): what is held to the regular
+	// cap (`Limits::max_regular_gas`, else the chain profile's `tx_gas_cap`: EIP-7825 caps the regular gas only); the whole
+	// figure where no measured row splits it (the safe side), and `gas_from` then names the estimate or the app's figure
 	// as the base; 0 on the gateway path
 	RegularGas uint64
 	// what the operation costs in gas, with the margin, on every path (owner 2026-11-19): on a relayed path for the user and
@@ -30490,8 +31465,8 @@ func (_ FfiDestroyerSubmitQuote) Destroy(value SubmitQuote) {
 type TaxClassView struct {
 	Id      uint8
 	Retired bool
-	// the mode the issuer set (1 T1 an exact rate, 2 T2 within two rates, 3 T3 above an amount); `None`: read from a landed
-	// payment, whose call carries the words alone
+	// the mode the issuer set (1 T1 an exact rate, 2 T2 within two rates, 3 T3 above an amount); `None`: words handed
+	// alone
 	Mode       *uint8
 	RateMinPpm uint32
 	Floor      uint64
@@ -30689,6 +31664,68 @@ func (_ FfiDestroyerTaxInvoice) Destroy(value TaxInvoice) {
 	value.Destroy()
 }
 
+// The words a landed taxed payment was held to (PFS-0011, PFS-0012), read from state by the versions its record keeps: what
+// was in force in its own block, whatever changed since. Every amount is in shielded units, the public fee too.
+type TaxLanding struct {
+	// the class's words; `retired` is false: it was not when the payment landed
+	Terms TaxClassView
+	// the least net amount
+	MinAmt uint64
+	// a hidden fee's least rate and least amount; 0 and 0 without a hidden fee
+	FeeRateMinPpm uint32
+	FeeFloor      uint64
+	// the public fee as its statement holds it, decimal, in shielded units: the token pays `fee * shieldScale` public base units
+	Fee string
+}
+
+func (r *TaxLanding) Destroy() {
+	FfiDestroyerTaxClassView{}.Destroy(r.Terms)
+	FfiDestroyerUint64{}.Destroy(r.MinAmt)
+	FfiDestroyerUint32{}.Destroy(r.FeeRateMinPpm)
+	FfiDestroyerUint64{}.Destroy(r.FeeFloor)
+	FfiDestroyerString{}.Destroy(r.Fee)
+}
+
+type FfiConverterTaxLanding struct{}
+
+var FfiConverterTaxLandingINSTANCE = FfiConverterTaxLanding{}
+
+func (c FfiConverterTaxLanding) Lift(rb RustBufferI) TaxLanding {
+	return LiftFromRustBuffer[TaxLanding](c, rb)
+}
+
+func (c FfiConverterTaxLanding) Read(reader io.Reader) TaxLanding {
+	return TaxLanding{
+		FfiConverterTaxClassViewINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterUint32INSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterTaxLanding) Lower(value TaxLanding) C.RustBuffer {
+	return LowerIntoRustBuffer[TaxLanding](c, value)
+}
+
+func (c FfiConverterTaxLanding) LowerExternal(value TaxLanding) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[TaxLanding](c, value))
+}
+
+func (c FfiConverterTaxLanding) Write(writer io.Writer, value TaxLanding) {
+	FfiConverterTaxClassViewINSTANCE.Write(writer, value.Terms)
+	FfiConverterUint64INSTANCE.Write(writer, value.MinAmt)
+	FfiConverterUint32INSTANCE.Write(writer, value.FeeRateMinPpm)
+	FfiConverterUint64INSTANCE.Write(writer, value.FeeFloor)
+	FfiConverterStringINSTANCE.Write(writer, value.Fee)
+}
+
+type FfiDestroyerTaxLanding struct{}
+
+func (_ FfiDestroyerTaxLanding) Destroy(value TaxLanding) {
+	value.Destroy()
+}
+
 // What the seller's own key opened of the payment, in shielded units.
 type TaxOpened struct {
 	Net uint64
@@ -30737,18 +31774,19 @@ func (_ FfiDestroyerTaxOpened) Destroy(value TaxOpened) {
 
 // A taxed payment to the seller as the chain holds it.
 type TaxReceived struct {
-	ChainUid   string
-	Token      string
-	EntryRef   string
-	Block      uint64
-	From       string
+	ChainUid string
+	Token    string
+	EntryRef string
+	Block    uint64
+	// the payer; `None`: paid from the pool, whose payer no state names
+	From       *string
 	Payee      string
 	TaxAccount string
 	PayId      string
 	// the class the payment's record names
 	TaxClass uint8
-	// that class with the tax words the landed call carried; `None`: `terms not read`
-	Terms *TaxClassView
+	// that class and the other words the payment was held to, as they were when it landed
+	Landing TaxLanding
 	// the reference out of the payee's envelope, `None` without one it can open
 	Reference *InvoiceReference
 	// public base units a shielded unit, decimal
@@ -30760,12 +31798,12 @@ func (r *TaxReceived) Destroy() {
 	FfiDestroyerString{}.Destroy(r.Token)
 	FfiDestroyerString{}.Destroy(r.EntryRef)
 	FfiDestroyerUint64{}.Destroy(r.Block)
-	FfiDestroyerString{}.Destroy(r.From)
+	FfiDestroyerOptionalString{}.Destroy(r.From)
 	FfiDestroyerString{}.Destroy(r.Payee)
 	FfiDestroyerString{}.Destroy(r.TaxAccount)
 	FfiDestroyerString{}.Destroy(r.PayId)
 	FfiDestroyerUint8{}.Destroy(r.TaxClass)
-	FfiDestroyerOptionalTaxClassView{}.Destroy(r.Terms)
+	FfiDestroyerTaxLanding{}.Destroy(r.Landing)
 	FfiDestroyerOptionalInvoiceReference{}.Destroy(r.Reference)
 	FfiDestroyerString{}.Destroy(r.ShieldScale)
 }
@@ -30784,12 +31822,12 @@ func (c FfiConverterTaxReceived) Read(reader io.Reader) TaxReceived {
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterUint64INSTANCE.Read(reader),
-		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterUint8INSTANCE.Read(reader),
-		FfiConverterOptionalTaxClassViewINSTANCE.Read(reader),
+		FfiConverterTaxLandingINSTANCE.Read(reader),
 		FfiConverterOptionalInvoiceReferenceINSTANCE.Read(reader),
 		FfiConverterStringINSTANCE.Read(reader),
 	}
@@ -30808,12 +31846,12 @@ func (c FfiConverterTaxReceived) Write(writer io.Writer, value TaxReceived) {
 	FfiConverterStringINSTANCE.Write(writer, value.Token)
 	FfiConverterStringINSTANCE.Write(writer, value.EntryRef)
 	FfiConverterUint64INSTANCE.Write(writer, value.Block)
-	FfiConverterStringINSTANCE.Write(writer, value.From)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.From)
 	FfiConverterStringINSTANCE.Write(writer, value.Payee)
 	FfiConverterStringINSTANCE.Write(writer, value.TaxAccount)
 	FfiConverterStringINSTANCE.Write(writer, value.PayId)
 	FfiConverterUint8INSTANCE.Write(writer, value.TaxClass)
-	FfiConverterOptionalTaxClassViewINSTANCE.Write(writer, value.Terms)
+	FfiConverterTaxLandingINSTANCE.Write(writer, value.Landing)
 	FfiConverterOptionalInvoiceReferenceINSTANCE.Write(writer, value.Reference)
 	FfiConverterStringINSTANCE.Write(writer, value.ShieldScale)
 }
@@ -30836,8 +31874,9 @@ type TaxSellerMatch struct {
 	// the invoice's price in shielded units; `None` too where it is no whole number of them (a suggestion a buyer rounds)
 	InvoiceNet *uint64
 	TaxClass   uint8
-	Terms      *TaxClassView
-	Tax        TaxKnown
+	// that class under the words of the landing
+	Terms TaxClassView
+	Tax   TaxKnown
 	// the tax the invoice asks of the net paid: its amount, or its rate of that net
 	InvoiceTax *uint64
 }
@@ -30850,7 +31889,7 @@ func (r *TaxSellerMatch) Destroy() {
 	FfiDestroyerOptionalUint64{}.Destroy(r.Net)
 	FfiDestroyerOptionalUint64{}.Destroy(r.InvoiceNet)
 	FfiDestroyerUint8{}.Destroy(r.TaxClass)
-	FfiDestroyerOptionalTaxClassView{}.Destroy(r.Terms)
+	FfiDestroyerTaxClassView{}.Destroy(r.Terms)
 	FfiDestroyerTaxKnown{}.Destroy(r.Tax)
 	FfiDestroyerOptionalUint64{}.Destroy(r.InvoiceTax)
 }
@@ -30872,7 +31911,7 @@ func (c FfiConverterTaxSellerMatch) Read(reader io.Reader) TaxSellerMatch {
 		FfiConverterOptionalUint64INSTANCE.Read(reader),
 		FfiConverterOptionalUint64INSTANCE.Read(reader),
 		FfiConverterUint8INSTANCE.Read(reader),
-		FfiConverterOptionalTaxClassViewINSTANCE.Read(reader),
+		FfiConverterTaxClassViewINSTANCE.Read(reader),
 		FfiConverterTaxKnownINSTANCE.Read(reader),
 		FfiConverterOptionalUint64INSTANCE.Read(reader),
 	}
@@ -30894,7 +31933,7 @@ func (c FfiConverterTaxSellerMatch) Write(writer io.Writer, value TaxSellerMatch
 	FfiConverterOptionalUint64INSTANCE.Write(writer, value.Net)
 	FfiConverterOptionalUint64INSTANCE.Write(writer, value.InvoiceNet)
 	FfiConverterUint8INSTANCE.Write(writer, value.TaxClass)
-	FfiConverterOptionalTaxClassViewINSTANCE.Write(writer, value.Terms)
+	FfiConverterTaxClassViewINSTANCE.Write(writer, value.Terms)
 	FfiConverterTaxKnownINSTANCE.Write(writer, value.Tax)
 	FfiConverterOptionalUint64INSTANCE.Write(writer, value.InvoiceTax)
 }
@@ -33859,7 +34898,7 @@ type UaRecordOrder struct {
 	Batch        string
 	Target       string
 	OrderId      string
-	DocumentHash string
+	DocumentHash *string
 	Subject      string
 	Beneficiary  string
 	MaxAmount    string
@@ -33875,7 +34914,7 @@ func (r *UaRecordOrder) Destroy() {
 	FfiDestroyerString{}.Destroy(r.Batch)
 	FfiDestroyerString{}.Destroy(r.Target)
 	FfiDestroyerString{}.Destroy(r.OrderId)
-	FfiDestroyerString{}.Destroy(r.DocumentHash)
+	FfiDestroyerOptionalString{}.Destroy(r.DocumentHash)
 	FfiDestroyerString{}.Destroy(r.Subject)
 	FfiDestroyerString{}.Destroy(r.Beneficiary)
 	FfiDestroyerString{}.Destroy(r.MaxAmount)
@@ -33899,7 +34938,7 @@ func (c FfiConverterUaRecordOrder) Read(reader io.Reader) UaRecordOrder {
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterStringINSTANCE.Read(reader),
-		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterStringINSTANCE.Read(reader),
@@ -33923,7 +34962,7 @@ func (c FfiConverterUaRecordOrder) Write(writer io.Writer, value UaRecordOrder) 
 	FfiConverterStringINSTANCE.Write(writer, value.Batch)
 	FfiConverterStringINSTANCE.Write(writer, value.Target)
 	FfiConverterStringINSTANCE.Write(writer, value.OrderId)
-	FfiConverterStringINSTANCE.Write(writer, value.DocumentHash)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.DocumentHash)
 	FfiConverterStringINSTANCE.Write(writer, value.Subject)
 	FfiConverterStringINSTANCE.Write(writer, value.Beneficiary)
 	FfiConverterStringINSTANCE.Write(writer, value.MaxAmount)
@@ -37772,7 +38811,9 @@ type ZetherAnonAuditDeposit struct {
 	Depositor string
 	LeafIndex uint64
 	Excluded  bool
-	Amount    ZetherAnonAuditAmount
+	// the reference its exclusion was made with; `None`: not excluded
+	ExcludeRef *string
+	Amount     ZetherAnonAuditAmount
 }
 
 func (r *ZetherAnonAuditDeposit) Destroy() {
@@ -37781,6 +38822,7 @@ func (r *ZetherAnonAuditDeposit) Destroy() {
 	FfiDestroyerString{}.Destroy(r.Depositor)
 	FfiDestroyerUint64{}.Destroy(r.LeafIndex)
 	FfiDestroyerBool{}.Destroy(r.Excluded)
+	FfiDestroyerOptionalString{}.Destroy(r.ExcludeRef)
 	FfiDestroyerZetherAnonAuditAmount{}.Destroy(r.Amount)
 }
 
@@ -37799,6 +38841,7 @@ func (c FfiConverterZetherAnonAuditDeposit) Read(reader io.Reader) ZetherAnonAud
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterUint64INSTANCE.Read(reader),
 		FfiConverterBoolINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
 		FfiConverterZetherAnonAuditAmountINSTANCE.Read(reader),
 	}
 }
@@ -37817,6 +38860,7 @@ func (c FfiConverterZetherAnonAuditDeposit) Write(writer io.Writer, value Zether
 	FfiConverterStringINSTANCE.Write(writer, value.Depositor)
 	FfiConverterUint64INSTANCE.Write(writer, value.LeafIndex)
 	FfiConverterBoolINSTANCE.Write(writer, value.Excluded)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.ExcludeRef)
 	FfiConverterZetherAnonAuditAmountINSTANCE.Write(writer, value.Amount)
 }
 
@@ -41117,6 +42161,117 @@ func (_ FfiDestroyerZetherPoolRelease) Destroy(value ZetherPoolRelease) {
 	value.Destroy()
 }
 
+// One credit of the account.
+type ZetherReceived struct {
+	PendingSeq uint64
+	// decimal, in shielded units, of the account's own leg; `None`: not read, never 0
+	Amount *string
+	From   ZetherReceivedFrom
+}
+
+func (r *ZetherReceived) Destroy() {
+	FfiDestroyerUint64{}.Destroy(r.PendingSeq)
+	FfiDestroyerOptionalString{}.Destroy(r.Amount)
+	FfiDestroyerZetherReceivedFrom{}.Destroy(r.From)
+}
+
+type FfiConverterZetherReceived struct{}
+
+var FfiConverterZetherReceivedINSTANCE = FfiConverterZetherReceived{}
+
+func (c FfiConverterZetherReceived) Lift(rb RustBufferI) ZetherReceived {
+	return LiftFromRustBuffer[ZetherReceived](c, rb)
+}
+
+func (c FfiConverterZetherReceived) Read(reader io.Reader) ZetherReceived {
+	return ZetherReceived{
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterZetherReceivedFromINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterZetherReceived) Lower(value ZetherReceived) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherReceived](c, value)
+}
+
+func (c FfiConverterZetherReceived) LowerExternal(value ZetherReceived) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherReceived](c, value))
+}
+
+func (c FfiConverterZetherReceived) Write(writer io.Writer, value ZetherReceived) {
+	FfiConverterUint64INSTANCE.Write(writer, value.PendingSeq)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.Amount)
+	FfiConverterZetherReceivedFromINSTANCE.Write(writer, value.From)
+}
+
+type FfiDestroyerZetherReceived struct{}
+
+func (_ FfiDestroyerZetherReceived) Destroy(value ZetherReceived) {
+	value.Destroy()
+}
+
+// The credits after `handled`, oldest first.
+type ZetherReceivedPage struct {
+	Credits []ZetherReceived
+	// what the next call takes as `handled`
+	Handled uint64
+	// the account's last credit is among them
+	Complete bool
+	// the final block they were read at
+	Block uint64
+	// the nodes that served the read, each by its digest
+	Sources []string
+}
+
+func (r *ZetherReceivedPage) Destroy() {
+	FfiDestroyerSequenceZetherReceived{}.Destroy(r.Credits)
+	FfiDestroyerUint64{}.Destroy(r.Handled)
+	FfiDestroyerBool{}.Destroy(r.Complete)
+	FfiDestroyerUint64{}.Destroy(r.Block)
+	FfiDestroyerSequenceString{}.Destroy(r.Sources)
+}
+
+type FfiConverterZetherReceivedPage struct{}
+
+var FfiConverterZetherReceivedPageINSTANCE = FfiConverterZetherReceivedPage{}
+
+func (c FfiConverterZetherReceivedPage) Lift(rb RustBufferI) ZetherReceivedPage {
+	return LiftFromRustBuffer[ZetherReceivedPage](c, rb)
+}
+
+func (c FfiConverterZetherReceivedPage) Read(reader io.Reader) ZetherReceivedPage {
+	return ZetherReceivedPage{
+		FfiConverterSequenceZetherReceivedINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterSequenceStringINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterZetherReceivedPage) Lower(value ZetherReceivedPage) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherReceivedPage](c, value)
+}
+
+func (c FfiConverterZetherReceivedPage) LowerExternal(value ZetherReceivedPage) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherReceivedPage](c, value))
+}
+
+func (c FfiConverterZetherReceivedPage) Write(writer io.Writer, value ZetherReceivedPage) {
+	FfiConverterSequenceZetherReceivedINSTANCE.Write(writer, value.Credits)
+	FfiConverterUint64INSTANCE.Write(writer, value.Handled)
+	FfiConverterBoolINSTANCE.Write(writer, value.Complete)
+	FfiConverterUint64INSTANCE.Write(writer, value.Block)
+	FfiConverterSequenceStringINSTANCE.Write(writer, value.Sources)
+}
+
+type FfiDestroyerZetherReceivedPage struct{}
+
+func (_ FfiDestroyerZetherReceivedPage) Destroy(value ZetherReceivedPage) {
+	value.Destroy()
+}
+
 // `UARollOver`: roll `ua`'s pending balance over (`n`: the entries to take).
 type ZetherRollOver struct {
 	Signer   KeyRef
@@ -41368,6 +42523,10 @@ type ZetherTaxCredits struct {
 	Handled uint64
 	// the account's last credit is among them
 	Complete bool
+	// the final block they were read at
+	Block uint64
+	// the nodes that served the read, each by its digest
+	Sources []string
 }
 
 func (r *ZetherTaxCredits) Destroy() {
@@ -41375,6 +42534,8 @@ func (r *ZetherTaxCredits) Destroy() {
 	FfiDestroyerSequenceUint64{}.Destroy(r.Refused)
 	FfiDestroyerUint64{}.Destroy(r.Handled)
 	FfiDestroyerBool{}.Destroy(r.Complete)
+	FfiDestroyerUint64{}.Destroy(r.Block)
+	FfiDestroyerSequenceString{}.Destroy(r.Sources)
 }
 
 type FfiConverterZetherTaxCredits struct{}
@@ -41391,6 +42552,8 @@ func (c FfiConverterZetherTaxCredits) Read(reader io.Reader) ZetherTaxCredits {
 		FfiConverterSequenceUint64INSTANCE.Read(reader),
 		FfiConverterUint64INSTANCE.Read(reader),
 		FfiConverterBoolINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterSequenceStringINSTANCE.Read(reader),
 	}
 }
 
@@ -41407,6 +42570,8 @@ func (c FfiConverterZetherTaxCredits) Write(writer io.Writer, value ZetherTaxCre
 	FfiConverterSequenceUint64INSTANCE.Write(writer, value.Refused)
 	FfiConverterUint64INSTANCE.Write(writer, value.Handled)
 	FfiConverterBoolINSTANCE.Write(writer, value.Complete)
+	FfiConverterUint64INSTANCE.Write(writer, value.Block)
+	FfiConverterSequenceStringINSTANCE.Write(writer, value.Sources)
 }
 
 type FfiDestroyerZetherTaxCredits struct{}
@@ -41570,8 +42735,10 @@ func (_ FfiDestroyerZetherTaxInvoiceRequest) Destroy(value ZetherTaxInvoiceReque
 
 // A credit against an invoice. The seller delivers on `paid` alone.
 type ZetherTaxMatch struct {
-	Net       bool
-	Class     bool
+	Net   bool
+	Class bool
+	// the words of the landing match the tax the invoice states; true where it states none
+	Tax       bool
 	Reference bool
 	Paid      bool
 }
@@ -41579,6 +42746,7 @@ type ZetherTaxMatch struct {
 func (r *ZetherTaxMatch) Destroy() {
 	FfiDestroyerBool{}.Destroy(r.Net)
 	FfiDestroyerBool{}.Destroy(r.Class)
+	FfiDestroyerBool{}.Destroy(r.Tax)
 	FfiDestroyerBool{}.Destroy(r.Reference)
 	FfiDestroyerBool{}.Destroy(r.Paid)
 }
@@ -41597,6 +42765,7 @@ func (c FfiConverterZetherTaxMatch) Read(reader io.Reader) ZetherTaxMatch {
 		FfiConverterBoolINSTANCE.Read(reader),
 		FfiConverterBoolINSTANCE.Read(reader),
 		FfiConverterBoolINSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
 	}
 }
 
@@ -41611,6 +42780,7 @@ func (c FfiConverterZetherTaxMatch) LowerExternal(value ZetherTaxMatch) External
 func (c FfiConverterZetherTaxMatch) Write(writer io.Writer, value ZetherTaxMatch) {
 	FfiConverterBoolINSTANCE.Write(writer, value.Net)
 	FfiConverterBoolINSTANCE.Write(writer, value.Class)
+	FfiConverterBoolINSTANCE.Write(writer, value.Tax)
 	FfiConverterBoolINSTANCE.Write(writer, value.Reference)
 	FfiConverterBoolINSTANCE.Write(writer, value.Paid)
 }
@@ -41621,16 +42791,21 @@ func (_ FfiDestroyerZetherTaxMatch) Destroy(value ZetherTaxMatch) {
 	value.Destroy()
 }
 
-// What a seller's invoice meant: the net it states, in shielded units, the class it sells under, the reference it gave.
+// What a seller's invoice meant: the net it states, in shielded units, the class it sells under, the tax it states as a rate or
+// as an amount in shielded units, or neither, and the reference it gave.
 type ZetherTaxMeant struct {
-	Net       string
-	Class     uint8
-	Reference InvoiceReference
+	Net        string
+	Class      uint8
+	TaxRatePpm *uint32
+	TaxAmount  *string
+	Reference  InvoiceReference
 }
 
 func (r *ZetherTaxMeant) Destroy() {
 	FfiDestroyerString{}.Destroy(r.Net)
 	FfiDestroyerUint8{}.Destroy(r.Class)
+	FfiDestroyerOptionalUint32{}.Destroy(r.TaxRatePpm)
+	FfiDestroyerOptionalString{}.Destroy(r.TaxAmount)
 	FfiDestroyerInvoiceReference{}.Destroy(r.Reference)
 }
 
@@ -41646,6 +42821,8 @@ func (c FfiConverterZetherTaxMeant) Read(reader io.Reader) ZetherTaxMeant {
 	return ZetherTaxMeant{
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterUint8INSTANCE.Read(reader),
+		FfiConverterOptionalUint32INSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
 		FfiConverterInvoiceReferenceINSTANCE.Read(reader),
 	}
 }
@@ -41661,6 +42838,8 @@ func (c FfiConverterZetherTaxMeant) LowerExternal(value ZetherTaxMeant) External
 func (c FfiConverterZetherTaxMeant) Write(writer io.Writer, value ZetherTaxMeant) {
 	FfiConverterStringINSTANCE.Write(writer, value.Net)
 	FfiConverterUint8INSTANCE.Write(writer, value.Class)
+	FfiConverterOptionalUint32INSTANCE.Write(writer, value.TaxRatePpm)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.TaxAmount)
 	FfiConverterInvoiceReferenceINSTANCE.Write(writer, value.Reference)
 }
 
@@ -41792,11 +42971,16 @@ type ZetherTaxReceived struct {
 	PendingSeq uint64
 	Receiver   ZetherTaxReceiver
 	// decimal, in shielded units
-	Amount   string
-	FromUa   string
-	EntryRef string
+	Amount string
+	// the payer and the payment's reference; `None`: paid from the pool, whose payer no state names
+	FromUa   *string
+	EntryRef *string
+	// a payment from the pool: its spend's nullifier
+	Nullifier *string
 	// the class of the payment's record, which the payer named
-	TaxClass   uint8
+	TaxClass uint8
+	// that class and the other words the payment was held to, as they were when it landed
+	Landing    TaxLanding
 	PayId      string
 	Payee      string
 	TaxAccount string
@@ -41808,9 +42992,11 @@ func (r *ZetherTaxReceived) Destroy() {
 	FfiDestroyerUint64{}.Destroy(r.PendingSeq)
 	FfiDestroyerZetherTaxReceiver{}.Destroy(r.Receiver)
 	FfiDestroyerString{}.Destroy(r.Amount)
-	FfiDestroyerString{}.Destroy(r.FromUa)
-	FfiDestroyerString{}.Destroy(r.EntryRef)
+	FfiDestroyerOptionalString{}.Destroy(r.FromUa)
+	FfiDestroyerOptionalString{}.Destroy(r.EntryRef)
+	FfiDestroyerOptionalString{}.Destroy(r.Nullifier)
 	FfiDestroyerUint8{}.Destroy(r.TaxClass)
+	FfiDestroyerTaxLanding{}.Destroy(r.Landing)
 	FfiDestroyerString{}.Destroy(r.PayId)
 	FfiDestroyerString{}.Destroy(r.Payee)
 	FfiDestroyerString{}.Destroy(r.TaxAccount)
@@ -41830,9 +43016,11 @@ func (c FfiConverterZetherTaxReceived) Read(reader io.Reader) ZetherTaxReceived 
 		FfiConverterUint64INSTANCE.Read(reader),
 		FfiConverterZetherTaxReceiverINSTANCE.Read(reader),
 		FfiConverterStringINSTANCE.Read(reader),
-		FfiConverterStringINSTANCE.Read(reader),
-		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
 		FfiConverterUint8INSTANCE.Read(reader),
+		FfiConverterTaxLandingINSTANCE.Read(reader),
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterStringINSTANCE.Read(reader),
@@ -41852,9 +43040,11 @@ func (c FfiConverterZetherTaxReceived) Write(writer io.Writer, value ZetherTaxRe
 	FfiConverterUint64INSTANCE.Write(writer, value.PendingSeq)
 	FfiConverterZetherTaxReceiverINSTANCE.Write(writer, value.Receiver)
 	FfiConverterStringINSTANCE.Write(writer, value.Amount)
-	FfiConverterStringINSTANCE.Write(writer, value.FromUa)
-	FfiConverterStringINSTANCE.Write(writer, value.EntryRef)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.FromUa)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.EntryRef)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.Nullifier)
 	FfiConverterUint8INSTANCE.Write(writer, value.TaxClass)
+	FfiConverterTaxLandingINSTANCE.Write(writer, value.Landing)
 	FfiConverterStringINSTANCE.Write(writer, value.PayId)
 	FfiConverterStringINSTANCE.Write(writer, value.Payee)
 	FfiConverterStringINSTANCE.Write(writer, value.TaxAccount)
@@ -42840,6 +44030,47 @@ type FfiDestroyerAccountRow struct{}
 
 func (_ FfiDestroyerAccountRow) Destroy(value AccountRow) {
 	value.Destroy()
+}
+
+// The act a freeze record's or the pause's latest reference is of.
+type AdminAct uint
+
+const (
+	AdminActFreeze   AdminAct = 1
+	AdminActUnfreeze AdminAct = 2
+	// a record-backed freeze ended by its order's revocation
+	AdminActRevocation AdminAct = 3
+	AdminActPause      AdminAct = 4
+	AdminActUnpause    AdminAct = 5
+)
+
+type FfiConverterAdminAct struct{}
+
+var FfiConverterAdminActINSTANCE = FfiConverterAdminAct{}
+
+func (c FfiConverterAdminAct) Lift(rb RustBufferI) AdminAct {
+	return LiftFromRustBuffer[AdminAct](c, rb)
+}
+
+func (c FfiConverterAdminAct) Lower(value AdminAct) C.RustBuffer {
+	return LowerIntoRustBuffer[AdminAct](c, value)
+}
+
+func (c FfiConverterAdminAct) LowerExternal(value AdminAct) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[AdminAct](c, value))
+}
+func (FfiConverterAdminAct) Read(reader io.Reader) AdminAct {
+	id := readInt32(reader)
+	return AdminAct(id)
+}
+
+func (FfiConverterAdminAct) Write(writer io.Writer, value AdminAct) {
+	writeInt32(writer, int32(value))
+}
+
+type FfiDestroyerAdminAct struct{}
+
+func (_ FfiDestroyerAdminAct) Destroy(value AdminAct) {
 }
 
 // An exclusion as the holder confirms it, as `AnonExclusion`.
@@ -43892,14 +45123,14 @@ func (e EventHistoryAdded) Destroy() {
 	FfiDestroyerSequenceHistoryItem{}.Destroy(e.Items)
 }
 
-// A scan at a final block found a change of a received note of the pool of `token` (ZAP-0078): `root` its leaf
-// position. Ids and public data alone; none for a hidden set, nor for a delivery that is no note of the account. A
+// A scan at a final block found a change of a received note of the pool of `token` (ZAP-0078): `note` by its leaf
+// position, which its `Debug` leaves out (CLI-SDK-0002). Ids and public data alone; none for a hidden set, nor for a delivery that is no note of the account. A
 // scan that reads the pool again from its first record repeats the events of what it finds.
 type EventZetherAnonNoteChanged struct {
 	Account string
 	Chain   string
 	Token   string
-	Root    uint64
+	Note    ZetherAnonNoteRef
 	Change  ZetherAnonNoteChange
 }
 
@@ -43907,7 +45138,7 @@ func (e EventZetherAnonNoteChanged) Destroy() {
 	FfiDestroyerString{}.Destroy(e.Account)
 	FfiDestroyerString{}.Destroy(e.Chain)
 	FfiDestroyerString{}.Destroy(e.Token)
-	FfiDestroyerUint64{}.Destroy(e.Root)
+	FfiDestroyerZetherAnonNoteRef{}.Destroy(e.Note)
 	FfiDestroyerZetherAnonNoteChange{}.Destroy(e.Change)
 }
 
@@ -44033,7 +45264,7 @@ func (FfiConverterEvent) Read(reader io.Reader) Event {
 			FfiConverterStringINSTANCE.Read(reader),
 			FfiConverterStringINSTANCE.Read(reader),
 			FfiConverterStringINSTANCE.Read(reader),
-			FfiConverterUint64INSTANCE.Read(reader),
+			FfiConverterZetherAnonNoteRefINSTANCE.Read(reader),
 			FfiConverterZetherAnonNoteChangeINSTANCE.Read(reader),
 		}
 	case 12:
@@ -44102,7 +45333,7 @@ func (FfiConverterEvent) Write(writer io.Writer, value Event) {
 		FfiConverterStringINSTANCE.Write(writer, variant_value.Account)
 		FfiConverterStringINSTANCE.Write(writer, variant_value.Chain)
 		FfiConverterStringINSTANCE.Write(writer, variant_value.Token)
-		FfiConverterUint64INSTANCE.Write(writer, variant_value.Root)
+		FfiConverterZetherAnonNoteRefINSTANCE.Write(writer, variant_value.Note)
 		FfiConverterZetherAnonNoteChangeINSTANCE.Write(writer, variant_value.Change)
 	case EventPqzAnonNoteChanged:
 		writeInt32(writer, 12)
@@ -45973,7 +47204,7 @@ type PqzAnonAuditAmountNoRead struct {
 func (e PqzAnonAuditAmountNoRead) Destroy() {
 }
 
-// this auditor's by its words, and the copy does not open to an amount
+// this auditor's by its words, and the copy does not open to an amount, or its blob does not parse
 type PqzAnonAuditAmountRefused struct {
 }
 
@@ -46056,13 +47287,16 @@ type PqzAnonAuditLink interface {
 	Destroy()
 }
 
-// the deposit the spend is of
+// the deposit the spend is of. `replacement`: read from another valid proof than the one the link landed with, one the
+// withdrawer made again (PFS-0031); `false` on a `PRECOMPILE` token, whose link needs none
 type PqzAnonAuditLinkDeposit struct {
-	DepositNo uint64
+	DepositNo   uint64
+	Replacement bool
 }
 
 func (e PqzAnonAuditLinkDeposit) Destroy() {
 	FfiDestroyerUint64{}.Destroy(e.DepositNo)
+	FfiDestroyerBool{}.Destroy(e.Replacement)
 }
 
 // the spend has no link
@@ -46100,14 +47334,28 @@ type PqzAnonAuditLinkMismatched struct {
 func (e PqzAnonAuditLinkMismatched) Destroy() {
 }
 
-// unread: the landed transaction's own proof does not verify over current state
+// unread, and a report of misconduct (PFS-0031): the proof the link landed with does not verify over current state, for the
+// very statement that `verifier`, the token's at the link's epoch, signed its verdict over
 type PqzAnonAuditLinkLandedProofRefused struct {
+	ProofHash        string
+	StatementHash    string
+	Verifier         string
+	PqzVerifierEpoch uint32
+	Tx               string
+	Block            uint64
 }
 
 func (e PqzAnonAuditLinkLandedProofRefused) Destroy() {
+	FfiDestroyerString{}.Destroy(e.ProofHash)
+	FfiDestroyerString{}.Destroy(e.StatementHash)
+	FfiDestroyerString{}.Destroy(e.Verifier)
+	FfiDestroyerUint32{}.Destroy(e.PqzVerifierEpoch)
+	FfiDestroyerString{}.Destroy(e.Tx)
+	FfiDestroyerUint64{}.Destroy(e.Block)
 }
 
-// on a `PRECOMPILE` token: the words are this auditor's, and the ciphertext does not open to a deposit number
+// the words are this auditor's and are none a link lands with: on a `PRECOMPILE` token the ciphertext does not open to a deposit
+// number, on an `OFFCHAIN` token the record holds no proof hash (the key was not used)
 type PqzAnonAuditLinkRefused struct {
 }
 
@@ -46135,6 +47383,7 @@ func (FfiConverterPqzAnonAuditLink) Read(reader io.Reader) PqzAnonAuditLink {
 	case 1:
 		return PqzAnonAuditLinkDeposit{
 			FfiConverterUint64INSTANCE.Read(reader),
+			FfiConverterBoolINSTANCE.Read(reader),
 		}
 	case 2:
 		return PqzAnonAuditLinkAbsent{}
@@ -46147,7 +47396,14 @@ func (FfiConverterPqzAnonAuditLink) Read(reader io.Reader) PqzAnonAuditLink {
 	case 6:
 		return PqzAnonAuditLinkMismatched{}
 	case 7:
-		return PqzAnonAuditLinkLandedProofRefused{}
+		return PqzAnonAuditLinkLandedProofRefused{
+			FfiConverterStringINSTANCE.Read(reader),
+			FfiConverterStringINSTANCE.Read(reader),
+			FfiConverterStringINSTANCE.Read(reader),
+			FfiConverterUint32INSTANCE.Read(reader),
+			FfiConverterStringINSTANCE.Read(reader),
+			FfiConverterUint64INSTANCE.Read(reader),
+		}
 	case 8:
 		return PqzAnonAuditLinkRefused{}
 	default:
@@ -46160,6 +47416,7 @@ func (FfiConverterPqzAnonAuditLink) Write(writer io.Writer, value PqzAnonAuditLi
 	case PqzAnonAuditLinkDeposit:
 		writeInt32(writer, 1)
 		FfiConverterUint64INSTANCE.Write(writer, variant_value.DepositNo)
+		FfiConverterBoolINSTANCE.Write(writer, variant_value.Replacement)
 	case PqzAnonAuditLinkAbsent:
 		writeInt32(writer, 2)
 	case PqzAnonAuditLinkPending:
@@ -46172,6 +47429,12 @@ func (FfiConverterPqzAnonAuditLink) Write(writer io.Writer, value PqzAnonAuditLi
 		writeInt32(writer, 6)
 	case PqzAnonAuditLinkLandedProofRefused:
 		writeInt32(writer, 7)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.ProofHash)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.StatementHash)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.Verifier)
+		FfiConverterUint32INSTANCE.Write(writer, variant_value.PqzVerifierEpoch)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.Tx)
+		FfiConverterUint64INSTANCE.Write(writer, variant_value.Block)
 	case PqzAnonAuditLinkRefused:
 		writeInt32(writer, 8)
 	default:
@@ -46570,6 +47833,141 @@ func (_ FfiDestroyerPqzAnonVersionUse) Destroy(value PqzAnonVersionUse) {
 	value.Destroy()
 }
 
+// Where a received PQZ credit came from.
+type PqzReceivedFrom interface {
+	Destroy()
+}
+
+// the shields and wrap-shields of one block: `total` records, `payers` the first of them; more payers where it is above
+// their number
+type PqzReceivedFromShield struct {
+	Payers []PqzShieldPayer
+	Total  uint32
+}
+
+func (e PqzReceivedFromShield) Destroy() {
+	FfiDestroyerSequencePqzShieldPayer{}.Destroy(e.Payers)
+	FfiDestroyerUint32{}.Destroy(e.Total)
+}
+
+// a transfer: the sender and its counter, and the leg of it that is this UA's
+type PqzReceivedFromTransfer struct {
+	EntryRef    string
+	FromUa      string
+	SendCounter uint64
+	Leg         uint32
+	Tax         *PqzReceivedTax
+}
+
+func (e PqzReceivedFromTransfer) Destroy() {
+	FfiDestroyerString{}.Destroy(e.EntryRef)
+	FfiDestroyerString{}.Destroy(e.FromUa)
+	FfiDestroyerUint64{}.Destroy(e.SendCounter)
+	FfiDestroyerUint32{}.Destroy(e.Leg)
+	FfiDestroyerOptionalPqzReceivedTax{}.Destroy(e.Tax)
+}
+
+// a payout of the pool, by its spend's nullifier, `0x` + 128 hex
+type PqzReceivedFromPool struct {
+	EntryRef  string
+	Nullifier string
+	Tax       *PqzReceivedTax
+}
+
+func (e PqzReceivedFromPool) Destroy() {
+	FfiDestroyerString{}.Destroy(e.EntryRef)
+	FfiDestroyerString{}.Destroy(e.Nullifier)
+	FfiDestroyerOptionalPqzReceivedTax{}.Destroy(e.Tax)
+}
+
+// the blob of the slot names no payment to this UA: told, never guessed
+type PqzReceivedFromUnresolved struct {
+	Blob string
+}
+
+func (e PqzReceivedFromUnresolved) Destroy() {
+	FfiDestroyerString{}.Destroy(e.Blob)
+}
+
+type FfiConverterPqzReceivedFrom struct{}
+
+var FfiConverterPqzReceivedFromINSTANCE = FfiConverterPqzReceivedFrom{}
+
+func (c FfiConverterPqzReceivedFrom) Lift(rb RustBufferI) PqzReceivedFrom {
+	return LiftFromRustBuffer[PqzReceivedFrom](c, rb)
+}
+
+func (c FfiConverterPqzReceivedFrom) Lower(value PqzReceivedFrom) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzReceivedFrom](c, value)
+}
+
+func (c FfiConverterPqzReceivedFrom) LowerExternal(value PqzReceivedFrom) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzReceivedFrom](c, value))
+}
+func (FfiConverterPqzReceivedFrom) Read(reader io.Reader) PqzReceivedFrom {
+	id := readInt32(reader)
+	switch id {
+	case 1:
+		return PqzReceivedFromShield{
+			FfiConverterSequencePqzShieldPayerINSTANCE.Read(reader),
+			FfiConverterUint32INSTANCE.Read(reader),
+		}
+	case 2:
+		return PqzReceivedFromTransfer{
+			FfiConverterStringINSTANCE.Read(reader),
+			FfiConverterStringINSTANCE.Read(reader),
+			FfiConverterUint64INSTANCE.Read(reader),
+			FfiConverterUint32INSTANCE.Read(reader),
+			FfiConverterOptionalPqzReceivedTaxINSTANCE.Read(reader),
+		}
+	case 3:
+		return PqzReceivedFromPool{
+			FfiConverterStringINSTANCE.Read(reader),
+			FfiConverterStringINSTANCE.Read(reader),
+			FfiConverterOptionalPqzReceivedTaxINSTANCE.Read(reader),
+		}
+	case 4:
+		return PqzReceivedFromUnresolved{
+			FfiConverterStringINSTANCE.Read(reader),
+		}
+	default:
+		panic(fmt.Sprintf("invalid enum value %v in FfiConverterPqzReceivedFrom.Read()", id))
+	}
+}
+
+func (FfiConverterPqzReceivedFrom) Write(writer io.Writer, value PqzReceivedFrom) {
+	switch variant_value := value.(type) {
+	case PqzReceivedFromShield:
+		writeInt32(writer, 1)
+		FfiConverterSequencePqzShieldPayerINSTANCE.Write(writer, variant_value.Payers)
+		FfiConverterUint32INSTANCE.Write(writer, variant_value.Total)
+	case PqzReceivedFromTransfer:
+		writeInt32(writer, 2)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.EntryRef)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.FromUa)
+		FfiConverterUint64INSTANCE.Write(writer, variant_value.SendCounter)
+		FfiConverterUint32INSTANCE.Write(writer, variant_value.Leg)
+		FfiConverterOptionalPqzReceivedTaxINSTANCE.Write(writer, variant_value.Tax)
+	case PqzReceivedFromPool:
+		writeInt32(writer, 3)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.EntryRef)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.Nullifier)
+		FfiConverterOptionalPqzReceivedTaxINSTANCE.Write(writer, variant_value.Tax)
+	case PqzReceivedFromUnresolved:
+		writeInt32(writer, 4)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.Blob)
+	default:
+		_ = variant_value
+		panic(fmt.Sprintf("invalid enum value `%v` in FfiConverterPqzReceivedFrom.Write", value))
+	}
+}
+
+type FfiDestroyerPqzReceivedFrom struct{}
+
+func (_ FfiDestroyerPqzReceivedFrom) Destroy(value PqzReceivedFrom) {
+	value.Destroy()
+}
+
 // What is paid.
 type PqzTaxPay interface {
 	Destroy()
@@ -46660,6 +48058,47 @@ func (_ FfiDestroyerPqzTaxPay) Destroy(value PqzTaxPay) {
 	value.Destroy()
 }
 
+// Which account of a taxed payment a credit is for.
+type PqzTaxRole uint
+
+const (
+	// the net
+	PqzTaxRolePayee PqzTaxRole = 1
+	// the tax
+	PqzTaxRoleTaxAccount PqzTaxRole = 2
+	// the hidden fee
+	PqzTaxRoleFeePayee PqzTaxRole = 3
+)
+
+type FfiConverterPqzTaxRole struct{}
+
+var FfiConverterPqzTaxRoleINSTANCE = FfiConverterPqzTaxRole{}
+
+func (c FfiConverterPqzTaxRole) Lift(rb RustBufferI) PqzTaxRole {
+	return LiftFromRustBuffer[PqzTaxRole](c, rb)
+}
+
+func (c FfiConverterPqzTaxRole) Lower(value PqzTaxRole) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzTaxRole](c, value)
+}
+
+func (c FfiConverterPqzTaxRole) LowerExternal(value PqzTaxRole) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzTaxRole](c, value))
+}
+func (FfiConverterPqzTaxRole) Read(reader io.Reader) PqzTaxRole {
+	id := readInt32(reader)
+	return PqzTaxRole(id)
+}
+
+func (FfiConverterPqzTaxRole) Write(writer io.Writer, value PqzTaxRole) {
+	writeInt32(writer, int32(value))
+}
+
+type FfiDestroyerPqzTaxRole struct{}
+
+func (_ FfiDestroyerPqzTaxRole) Destroy(value PqzTaxRole) {
+}
+
 // Whether the payment carries its reference (`payNo` with its salt) sealed, and to whom.
 type PqzTaxSeal uint
 
@@ -46699,6 +48138,46 @@ func (FfiConverterPqzTaxSeal) Write(writer io.Writer, value PqzTaxSeal) {
 type FfiDestroyerPqzTaxSeal struct{}
 
 func (_ FfiDestroyerPqzTaxSeal) Destroy(value PqzTaxSeal) {
+}
+
+// Why a credit has no amount.
+type PqzUnread uint
+
+const (
+	// it does not open with this UA's key of the version
+	PqzUnreadNotOpened PqzUnread = 1
+	// this SDK opens no credit of such a token: one with the sealed opening or the shared key
+	// ([`super::Confidential::pqz_balance`] refuses it too)
+	PqzUnreadNoReader PqzUnread = 2
+)
+
+type FfiConverterPqzUnread struct{}
+
+var FfiConverterPqzUnreadINSTANCE = FfiConverterPqzUnread{}
+
+func (c FfiConverterPqzUnread) Lift(rb RustBufferI) PqzUnread {
+	return LiftFromRustBuffer[PqzUnread](c, rb)
+}
+
+func (c FfiConverterPqzUnread) Lower(value PqzUnread) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzUnread](c, value)
+}
+
+func (c FfiConverterPqzUnread) LowerExternal(value PqzUnread) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzUnread](c, value))
+}
+func (FfiConverterPqzUnread) Read(reader io.Reader) PqzUnread {
+	id := readInt32(reader)
+	return PqzUnread(id)
+}
+
+func (FfiConverterPqzUnread) Write(writer io.Writer, value PqzUnread) {
+	writeInt32(writer, int32(value))
+}
+
+type FfiDestroyerPqzUnread struct{}
+
+func (_ FfiDestroyerPqzUnread) Destroy(value PqzUnread) {
 }
 
 // Whether the platform asks for the user before it gives the item.
@@ -47250,9 +48729,13 @@ var ErrSdkErrorPayoutBundleNotCurrent = fmt.Errorf("SdkErrorPayoutBundleNotCurre
 var ErrSdkErrorPayoutBundleRequired = fmt.Errorf("SdkErrorPayoutBundleRequired")
 var ErrSdkErrorPayoutBundleMismatch = fmt.Errorf("SdkErrorPayoutBundleMismatch")
 var ErrSdkErrorSignerPathUnconfigured = fmt.Errorf("SdkErrorSignerPathUnconfigured")
+var ErrSdkErrorAuditExportVersion = fmt.Errorf("SdkErrorAuditExportVersion")
+var ErrSdkErrorMsigDexFormRefused = fmt.Errorf("SdkErrorMsigDexFormRefused")
+var ErrSdkErrorReceiverKindNotAccepted = fmt.Errorf("SdkErrorReceiverKindNotAccepted")
 var ErrSdkErrorTax = fmt.Errorf("SdkErrorTax")
 var ErrSdkErrorTxExceedsChainLimit = fmt.Errorf("SdkErrorTxExceedsChainLimit")
 var ErrSdkErrorPayIdPaid = fmt.Errorf("SdkErrorPayIdPaid")
+var ErrSdkErrorRegistrationPqzKeyInUse = fmt.Errorf("SdkErrorRegistrationPqzKeyInUse")
 var ErrSdkErrorUa = fmt.Errorf("SdkErrorUa")
 var ErrSdkErrorRpc = fmt.Errorf("SdkErrorRpc")
 var ErrSdkErrorPayEnvelopeNoKey = fmt.Errorf("SdkErrorPayEnvelopeNoKey")
@@ -49490,16 +50973,18 @@ func (self SdkErrorPublicWrapsUnfinished) Is(target error) bool {
 	return target == ErrSdkErrorPublicWrapsUnfinished
 }
 
-// a prepare on the lane and nonce of a confidential operation past its commitment point (its signed bytes left the SDK, or
-// may have; OPL-0005): held until a chain fact ends that operation. Another `batch` is another lane; a cancel of the
-// lane's nonce ends it. An imported operation holds it until `Op::follow_imported` and then `Op::state` read its end
+// a confidential operation past its commitment point (its signed bytes left the SDK, or may have; OPL-0005) keeps this one
+// back until a chain fact ends it: one on the same lane and nonce, or one of the same account that would make this one's
+// proof or signature stale, or this one its, in any `batch`. A cancel of its nonce ends it. An imported one holds until the
+// final block passed its nonce or its deadline, or `Op::follow_imported` and then `Op::state` read its end
 type SdkErrorLaneCommitted struct {
 	message string
 }
 
-// a prepare on the lane and nonce of a confidential operation past its commitment point (its signed bytes left the SDK, or
-// may have; OPL-0005): held until a chain fact ends that operation. Another `batch` is another lane; a cancel of the
-// lane's nonce ends it. An imported operation holds it until `Op::follow_imported` and then `Op::state` read its end
+// a confidential operation past its commitment point (its signed bytes left the SDK, or may have; OPL-0005) keeps this one
+// back until a chain fact ends it: one on the same lane and nonce, or one of the same account that would make this one's
+// proof or signature stale, or this one its, in any `batch`. A cancel of its nonce ends it. An imported one holds until the
+// final block passed its nonce or its deadline, or `Op::follow_imported` and then `Op::state` read its end
 func NewSdkErrorLaneCommitted() *SdkError {
 	return &SdkError{err: &SdkErrorLaneCommitted{}}
 }
@@ -50523,6 +52008,73 @@ func (self SdkErrorSignerPathUnconfigured) Is(target error) bool {
 	return target == ErrSdkErrorSignerPathUnconfigured
 }
 
+// an export of an auditor's link evidence in another form than this SDK writes (PFS-0030): none of it is read
+type SdkErrorAuditExportVersion struct {
+	message string
+}
+
+// an export of an auditor's link evidence in another form than this SDK writes (PFS-0030): none of it is read
+func NewSdkErrorAuditExportVersion() *SdkError {
+	return &SdkError{err: &SdkErrorAuditExportVersion{}}
+}
+
+func (e SdkErrorAuditExportVersion) destroy() {
+}
+
+func (err SdkErrorAuditExportVersion) Error() string {
+	return fmt.Sprintf("AuditExportVersion: %s", err.message)
+}
+
+func (self SdkErrorAuditExportVersion) Is(target error) bool {
+	return target == ErrSdkErrorAuditExportVersion
+}
+
+// An order form an `msig` cannot sign on this DEX (CLI-SDK-0041 (2)): one the DEX itself checks, by an address's signature or
+// ERC-1271 (an outside sell token's order, a cancel in the DEX's domain, a liquidity order with an outside input or an
+// input position), and an `msig` has no address. Refused before a slot is asked.
+type SdkErrorMsigDexFormRefused struct {
+	message string
+}
+
+// An order form an `msig` cannot sign on this DEX (CLI-SDK-0041 (2)): one the DEX itself checks, by an address's signature or
+// ERC-1271 (an outside sell token's order, a cancel in the DEX's domain, a liquidity order with an outside input or an
+// input position), and an `msig` has no address. Refused before a slot is asked.
+func NewSdkErrorMsigDexFormRefused() *SdkError {
+	return &SdkError{err: &SdkErrorMsigDexFormRefused{}}
+}
+
+func (e SdkErrorMsigDexFormRefused) destroy() {
+}
+
+func (err SdkErrorMsigDexFormRefused) Error() string {
+	return fmt.Sprintf("MsigDexFormRefused: %s", err.message)
+}
+
+func (self SdkErrorMsigDexFormRefused) Is(target error) bool {
+	return target == ErrSdkErrorMsigDexFormRefused
+}
+
+// A registered derived UA whose kind the entry's receiver rule does not take (spec §7.1; CTR-UA-0027).
+type SdkErrorReceiverKindNotAccepted struct {
+	message string
+}
+
+// A registered derived UA whose kind the entry's receiver rule does not take (spec §7.1; CTR-UA-0027).
+func NewSdkErrorReceiverKindNotAccepted() *SdkError {
+	return &SdkError{err: &SdkErrorReceiverKindNotAccepted{}}
+}
+
+func (e SdkErrorReceiverKindNotAccepted) destroy() {
+}
+
+func (err SdkErrorReceiverKindNotAccepted) Error() string {
+	return fmt.Sprintf("ReceiverKindNotAccepted: %s", err.message)
+}
+
+func (self SdkErrorReceiverKindNotAccepted) Is(target error) bool {
+	return target == ErrSdkErrorReceiverKindNotAccepted
+}
+
 // A taxed payment that is not built, by the names of its rule (PTX-0012).
 type SdkErrorTax struct {
 	message string
@@ -50588,6 +52140,29 @@ func (err SdkErrorPayIdPaid) Error() string {
 
 func (self SdkErrorPayIdPaid) Is(target error) bool {
 	return target == ErrSdkErrorPayIdPaid
+}
+
+// The PQZ key a registration carries belongs to another UA, this one (`0x` hex): another kind of the same seed, account
+// and index among them. The way out is another account index (spec §7; CTR-UA-0016).
+type SdkErrorRegistrationPqzKeyInUse struct {
+	message string
+}
+
+// The PQZ key a registration carries belongs to another UA, this one (`0x` hex): another kind of the same seed, account
+// and index among them. The way out is another account index (spec §7; CTR-UA-0016).
+func NewSdkErrorRegistrationPqzKeyInUse() *SdkError {
+	return &SdkError{err: &SdkErrorRegistrationPqzKeyInUse{}}
+}
+
+func (e SdkErrorRegistrationPqzKeyInUse) destroy() {
+}
+
+func (err SdkErrorRegistrationPqzKeyInUse) Error() string {
+	return fmt.Sprintf("RegistrationPqzKeyInUse: %s", err.message)
+}
+
+func (self SdkErrorRegistrationPqzKeyInUse) Is(target error) bool {
+	return target == ErrSdkErrorRegistrationPqzKeyInUse
 }
 
 // A `scaas-ua` wallet error, by its own code.
@@ -50993,16 +52568,24 @@ func (c FfiConverterSdkError) Read(reader io.Reader) *SdkError {
 	case 159:
 		return &SdkError{&SdkErrorSignerPathUnconfigured{message}}
 	case 160:
-		return &SdkError{&SdkErrorTax{message}}
+		return &SdkError{&SdkErrorAuditExportVersion{message}}
 	case 161:
-		return &SdkError{&SdkErrorTxExceedsChainLimit{message}}
+		return &SdkError{&SdkErrorMsigDexFormRefused{message}}
 	case 162:
-		return &SdkError{&SdkErrorPayIdPaid{message}}
+		return &SdkError{&SdkErrorReceiverKindNotAccepted{message}}
 	case 163:
-		return &SdkError{&SdkErrorUa{message}}
+		return &SdkError{&SdkErrorTax{message}}
 	case 164:
-		return &SdkError{&SdkErrorRpc{message}}
+		return &SdkError{&SdkErrorTxExceedsChainLimit{message}}
 	case 165:
+		return &SdkError{&SdkErrorPayIdPaid{message}}
+	case 166:
+		return &SdkError{&SdkErrorRegistrationPqzKeyInUse{message}}
+	case 167:
+		return &SdkError{&SdkErrorUa{message}}
+	case 168:
+		return &SdkError{&SdkErrorRpc{message}}
+	case 169:
 		return &SdkError{&SdkErrorPayEnvelopeNoKey{message}}
 	default:
 		panic(fmt.Sprintf("Unknown error code %d in FfiConverterSdkError.Read()", errorID))
@@ -51330,18 +52913,26 @@ func (c FfiConverterSdkError) Write(writer io.Writer, value *SdkError) {
 		writeInt32(writer, 158)
 	case *SdkErrorSignerPathUnconfigured:
 		writeInt32(writer, 159)
-	case *SdkErrorTax:
+	case *SdkErrorAuditExportVersion:
 		writeInt32(writer, 160)
-	case *SdkErrorTxExceedsChainLimit:
+	case *SdkErrorMsigDexFormRefused:
 		writeInt32(writer, 161)
-	case *SdkErrorPayIdPaid:
+	case *SdkErrorReceiverKindNotAccepted:
 		writeInt32(writer, 162)
-	case *SdkErrorUa:
+	case *SdkErrorTax:
 		writeInt32(writer, 163)
-	case *SdkErrorRpc:
+	case *SdkErrorTxExceedsChainLimit:
 		writeInt32(writer, 164)
-	case *SdkErrorPayEnvelopeNoKey:
+	case *SdkErrorPayIdPaid:
 		writeInt32(writer, 165)
+	case *SdkErrorRegistrationPqzKeyInUse:
+		writeInt32(writer, 166)
+	case *SdkErrorUa:
+		writeInt32(writer, 167)
+	case *SdkErrorRpc:
+		writeInt32(writer, 168)
+	case *SdkErrorPayEnvelopeNoKey:
+		writeInt32(writer, 169)
 	default:
 		_ = variantValue
 		panic(fmt.Sprintf("invalid error value `%v` in FfiConverterSdkError.Write", value))
@@ -51670,11 +53261,19 @@ func (_ FfiDestroyerSdkError) Destroy(value *SdkError) {
 		variantValue.destroy()
 	case SdkErrorSignerPathUnconfigured:
 		variantValue.destroy()
+	case SdkErrorAuditExportVersion:
+		variantValue.destroy()
+	case SdkErrorMsigDexFormRefused:
+		variantValue.destroy()
+	case SdkErrorReceiverKindNotAccepted:
+		variantValue.destroy()
 	case SdkErrorTax:
 		variantValue.destroy()
 	case SdkErrorTxExceedsChainLimit:
 		variantValue.destroy()
 	case SdkErrorPayIdPaid:
+		variantValue.destroy()
+	case SdkErrorRegistrationPqzKeyInUse:
 		variantValue.destroy()
 	case SdkErrorUa:
 		variantValue.destroy()
@@ -52719,10 +54318,9 @@ const (
 	// the net was not opened
 	TaxDifferenceAmountNotOpened TaxDifference = 3
 	// the class of the landing does not match the invoice under the words of the landing
-	TaxDifferenceClass        TaxDifference = 4
-	TaxDifferenceTermsNotRead TaxDifference = 5
+	TaxDifferenceClass TaxDifference = 4
 	// the tax the seller read is not the invoice's
-	TaxDifferenceTax TaxDifference = 6
+	TaxDifferenceTax TaxDifference = 5
 )
 
 type FfiConverterTaxDifference struct{}
@@ -52829,7 +54427,7 @@ func (e TaxKnownBound) Destroy() {
 	FfiDestroyerUint64{}.Destroy(e.Most)
 }
 
-// the terms of the landing or the net were not read
+// the net was not read
 type TaxKnownUnknown struct {
 }
 
@@ -53777,7 +55375,7 @@ type FfiDestroyerZetherAnonNoteChange struct{}
 func (_ FfiDestroyerZetherAnonNoteChange) Destroy(value ZetherAnonNoteChange) {
 }
 
-// Which live note a call means.
+// Which live note a call means, or a note an event tells of.
 type ZetherAnonNoteRef interface {
 	Destroy()
 }
@@ -54431,6 +56029,180 @@ func (FfiConverterZetherAuditorOf) Write(writer io.Writer, value ZetherAuditorOf
 type FfiDestroyerZetherAuditorOf struct{}
 
 func (_ FfiDestroyerZetherAuditorOf) Destroy(value ZetherAuditorOf) {
+	value.Destroy()
+}
+
+// Where a received Zether credit came from.
+type ZetherReceivedFrom interface {
+	Destroy()
+}
+
+// a shield or wrap-shield, from the public balance or the underlying of `payer`; no key was used for it
+type ZetherReceivedFromShield struct {
+	Payer string
+	Block uint64
+}
+
+func (e ZetherReceivedFromShield) Destroy() {
+	FfiDestroyerString{}.Destroy(e.Payer)
+	FfiDestroyerUint64{}.Destroy(e.Block)
+}
+
+// a transfer: the sender and its counter, and the leg of it that is this account's; `tax_class` 0: not taxed
+type ZetherReceivedFromTransfer struct {
+	EntryRef    string
+	FromUa      string
+	SendCounter uint64
+	Leg         uint32
+	TaxClass    uint8
+}
+
+func (e ZetherReceivedFromTransfer) Destroy() {
+	FfiDestroyerString{}.Destroy(e.EntryRef)
+	FfiDestroyerString{}.Destroy(e.FromUa)
+	FfiDestroyerUint64{}.Destroy(e.SendCounter)
+	FfiDestroyerUint32{}.Destroy(e.Leg)
+	FfiDestroyerUint8{}.Destroy(e.TaxClass)
+}
+
+// a payout of the pool, by its spend's nullifier: `kind` 1 of a public amount, 3 of a hidden one, 4 a taxed payment, whose
+// class is `tax_class`
+type ZetherReceivedFromPool struct {
+	Nullifier string
+	Kind      uint8
+	TaxClass  uint8
+}
+
+func (e ZetherReceivedFromPool) Destroy() {
+	FfiDestroyerString{}.Destroy(e.Nullifier)
+	FfiDestroyerUint8{}.Destroy(e.Kind)
+	FfiDestroyerUint8{}.Destroy(e.TaxClass)
+}
+
+// the account's own deposit back to it
+type ZetherReceivedFromRagequit struct {
+	Nullifier    string
+	DepositIndex uint32
+	Label        string
+}
+
+func (e ZetherReceivedFromRagequit) Destroy() {
+	FfiDestroyerString{}.Destroy(e.Nullifier)
+	FfiDestroyerUint32{}.Destroy(e.DepositIndex)
+	FfiDestroyerString{}.Destroy(e.Label)
+}
+
+// the word names a transfer and a spend (`both`), or neither: told, never guessed
+type ZetherReceivedFromUnresolved struct {
+	Word string
+	Both bool
+}
+
+func (e ZetherReceivedFromUnresolved) Destroy() {
+	FfiDestroyerString{}.Destroy(e.Word)
+	FfiDestroyerBool{}.Destroy(e.Both)
+}
+
+// its words do not hold together, or its amount does not open with this account's key
+type ZetherReceivedFromUnopened struct {
+}
+
+func (e ZetherReceivedFromUnopened) Destroy() {
+}
+
+type FfiConverterZetherReceivedFrom struct{}
+
+var FfiConverterZetherReceivedFromINSTANCE = FfiConverterZetherReceivedFrom{}
+
+func (c FfiConverterZetherReceivedFrom) Lift(rb RustBufferI) ZetherReceivedFrom {
+	return LiftFromRustBuffer[ZetherReceivedFrom](c, rb)
+}
+
+func (c FfiConverterZetherReceivedFrom) Lower(value ZetherReceivedFrom) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherReceivedFrom](c, value)
+}
+
+func (c FfiConverterZetherReceivedFrom) LowerExternal(value ZetherReceivedFrom) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherReceivedFrom](c, value))
+}
+func (FfiConverterZetherReceivedFrom) Read(reader io.Reader) ZetherReceivedFrom {
+	id := readInt32(reader)
+	switch id {
+	case 1:
+		return ZetherReceivedFromShield{
+			FfiConverterStringINSTANCE.Read(reader),
+			FfiConverterUint64INSTANCE.Read(reader),
+		}
+	case 2:
+		return ZetherReceivedFromTransfer{
+			FfiConverterStringINSTANCE.Read(reader),
+			FfiConverterStringINSTANCE.Read(reader),
+			FfiConverterUint64INSTANCE.Read(reader),
+			FfiConverterUint32INSTANCE.Read(reader),
+			FfiConverterUint8INSTANCE.Read(reader),
+		}
+	case 3:
+		return ZetherReceivedFromPool{
+			FfiConverterStringINSTANCE.Read(reader),
+			FfiConverterUint8INSTANCE.Read(reader),
+			FfiConverterUint8INSTANCE.Read(reader),
+		}
+	case 4:
+		return ZetherReceivedFromRagequit{
+			FfiConverterStringINSTANCE.Read(reader),
+			FfiConverterUint32INSTANCE.Read(reader),
+			FfiConverterStringINSTANCE.Read(reader),
+		}
+	case 5:
+		return ZetherReceivedFromUnresolved{
+			FfiConverterStringINSTANCE.Read(reader),
+			FfiConverterBoolINSTANCE.Read(reader),
+		}
+	case 6:
+		return ZetherReceivedFromUnopened{}
+	default:
+		panic(fmt.Sprintf("invalid enum value %v in FfiConverterZetherReceivedFrom.Read()", id))
+	}
+}
+
+func (FfiConverterZetherReceivedFrom) Write(writer io.Writer, value ZetherReceivedFrom) {
+	switch variant_value := value.(type) {
+	case ZetherReceivedFromShield:
+		writeInt32(writer, 1)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.Payer)
+		FfiConverterUint64INSTANCE.Write(writer, variant_value.Block)
+	case ZetherReceivedFromTransfer:
+		writeInt32(writer, 2)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.EntryRef)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.FromUa)
+		FfiConverterUint64INSTANCE.Write(writer, variant_value.SendCounter)
+		FfiConverterUint32INSTANCE.Write(writer, variant_value.Leg)
+		FfiConverterUint8INSTANCE.Write(writer, variant_value.TaxClass)
+	case ZetherReceivedFromPool:
+		writeInt32(writer, 3)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.Nullifier)
+		FfiConverterUint8INSTANCE.Write(writer, variant_value.Kind)
+		FfiConverterUint8INSTANCE.Write(writer, variant_value.TaxClass)
+	case ZetherReceivedFromRagequit:
+		writeInt32(writer, 4)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.Nullifier)
+		FfiConverterUint32INSTANCE.Write(writer, variant_value.DepositIndex)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.Label)
+	case ZetherReceivedFromUnresolved:
+		writeInt32(writer, 5)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.Word)
+		FfiConverterBoolINSTANCE.Write(writer, variant_value.Both)
+	case ZetherReceivedFromUnopened:
+		writeInt32(writer, 6)
+	default:
+		_ = variant_value
+		panic(fmt.Sprintf("invalid enum value `%v` in FfiConverterZetherReceivedFrom.Write", value))
+	}
+}
+
+type FfiDestroyerZetherReceivedFrom struct{}
+
+func (_ FfiDestroyerZetherReceivedFrom) Destroy(value ZetherReceivedFrom) {
 	value.Destroy()
 }
 
@@ -55836,6 +57608,47 @@ func (_ FfiDestroyerOptionalMigratedSeeds) Destroy(value *MigratedSeeds) {
 	}
 }
 
+type FfiConverterOptionalOrderRecord struct{}
+
+var FfiConverterOptionalOrderRecordINSTANCE = FfiConverterOptionalOrderRecord{}
+
+func (c FfiConverterOptionalOrderRecord) Lift(rb RustBufferI) *OrderRecord {
+	return LiftFromRustBuffer[*OrderRecord](c, rb)
+}
+
+func (_ FfiConverterOptionalOrderRecord) Read(reader io.Reader) *OrderRecord {
+	if readInt8(reader) == 0 {
+		return nil
+	}
+	temp := FfiConverterOrderRecordINSTANCE.Read(reader)
+	return &temp
+}
+
+func (c FfiConverterOptionalOrderRecord) Lower(value *OrderRecord) C.RustBuffer {
+	return LowerIntoRustBuffer[*OrderRecord](c, value)
+}
+
+func (c FfiConverterOptionalOrderRecord) LowerExternal(value *OrderRecord) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[*OrderRecord](c, value))
+}
+
+func (_ FfiConverterOptionalOrderRecord) Write(writer io.Writer, value *OrderRecord) {
+	if value == nil {
+		writeInt8(writer, 0)
+	} else {
+		writeInt8(writer, 1)
+		FfiConverterOrderRecordINSTANCE.Write(writer, *value)
+	}
+}
+
+type FfiDestroyerOptionalOrderRecord struct{}
+
+func (_ FfiDestroyerOptionalOrderRecord) Destroy(value *OrderRecord) {
+	if value != nil {
+		FfiDestroyerOrderRecord{}.Destroy(*value)
+	}
+}
+
 type FfiConverterOptionalPqzAnonAspLists struct{}
 
 var FfiConverterOptionalPqzAnonAspListsINSTANCE = FfiConverterOptionalPqzAnonAspLists{}
@@ -55915,6 +57728,47 @@ type FfiDestroyerOptionalPqzHiddenFee struct{}
 func (_ FfiDestroyerOptionalPqzHiddenFee) Destroy(value *PqzHiddenFee) {
 	if value != nil {
 		FfiDestroyerPqzHiddenFee{}.Destroy(*value)
+	}
+}
+
+type FfiConverterOptionalPqzReceivedTax struct{}
+
+var FfiConverterOptionalPqzReceivedTaxINSTANCE = FfiConverterOptionalPqzReceivedTax{}
+
+func (c FfiConverterOptionalPqzReceivedTax) Lift(rb RustBufferI) *PqzReceivedTax {
+	return LiftFromRustBuffer[*PqzReceivedTax](c, rb)
+}
+
+func (_ FfiConverterOptionalPqzReceivedTax) Read(reader io.Reader) *PqzReceivedTax {
+	if readInt8(reader) == 0 {
+		return nil
+	}
+	temp := FfiConverterPqzReceivedTaxINSTANCE.Read(reader)
+	return &temp
+}
+
+func (c FfiConverterOptionalPqzReceivedTax) Lower(value *PqzReceivedTax) C.RustBuffer {
+	return LowerIntoRustBuffer[*PqzReceivedTax](c, value)
+}
+
+func (c FfiConverterOptionalPqzReceivedTax) LowerExternal(value *PqzReceivedTax) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[*PqzReceivedTax](c, value))
+}
+
+func (_ FfiConverterOptionalPqzReceivedTax) Write(writer io.Writer, value *PqzReceivedTax) {
+	if value == nil {
+		writeInt8(writer, 0)
+	} else {
+		writeInt8(writer, 1)
+		FfiConverterPqzReceivedTaxINSTANCE.Write(writer, *value)
+	}
+}
+
+type FfiDestroyerOptionalPqzReceivedTax struct{}
+
+func (_ FfiDestroyerOptionalPqzReceivedTax) Destroy(value *PqzReceivedTax) {
+	if value != nil {
+		FfiDestroyerPqzReceivedTax{}.Destroy(*value)
 	}
 }
 
@@ -56079,47 +57933,6 @@ type FfiDestroyerOptionalSubmitQuote struct{}
 func (_ FfiDestroyerOptionalSubmitQuote) Destroy(value *SubmitQuote) {
 	if value != nil {
 		FfiDestroyerSubmitQuote{}.Destroy(*value)
-	}
-}
-
-type FfiConverterOptionalTaxClassView struct{}
-
-var FfiConverterOptionalTaxClassViewINSTANCE = FfiConverterOptionalTaxClassView{}
-
-func (c FfiConverterOptionalTaxClassView) Lift(rb RustBufferI) *TaxClassView {
-	return LiftFromRustBuffer[*TaxClassView](c, rb)
-}
-
-func (_ FfiConverterOptionalTaxClassView) Read(reader io.Reader) *TaxClassView {
-	if readInt8(reader) == 0 {
-		return nil
-	}
-	temp := FfiConverterTaxClassViewINSTANCE.Read(reader)
-	return &temp
-}
-
-func (c FfiConverterOptionalTaxClassView) Lower(value *TaxClassView) C.RustBuffer {
-	return LowerIntoRustBuffer[*TaxClassView](c, value)
-}
-
-func (c FfiConverterOptionalTaxClassView) LowerExternal(value *TaxClassView) ExternalCRustBuffer {
-	return RustBufferFromC(LowerIntoRustBuffer[*TaxClassView](c, value))
-}
-
-func (_ FfiConverterOptionalTaxClassView) Write(writer io.Writer, value *TaxClassView) {
-	if value == nil {
-		writeInt8(writer, 0)
-	} else {
-		writeInt8(writer, 1)
-		FfiConverterTaxClassViewINSTANCE.Write(writer, *value)
-	}
-}
-
-type FfiDestroyerOptionalTaxClassView struct{}
-
-func (_ FfiDestroyerOptionalTaxClassView) Destroy(value *TaxClassView) {
-	if value != nil {
-		FfiDestroyerTaxClassView{}.Destroy(*value)
 	}
 }
 
@@ -56574,6 +58387,47 @@ func (_ FfiDestroyerOptionalZetherPoolRelease) Destroy(value *ZetherPoolRelease)
 	}
 }
 
+type FfiConverterOptionalAdminAct struct{}
+
+var FfiConverterOptionalAdminActINSTANCE = FfiConverterOptionalAdminAct{}
+
+func (c FfiConverterOptionalAdminAct) Lift(rb RustBufferI) *AdminAct {
+	return LiftFromRustBuffer[*AdminAct](c, rb)
+}
+
+func (_ FfiConverterOptionalAdminAct) Read(reader io.Reader) *AdminAct {
+	if readInt8(reader) == 0 {
+		return nil
+	}
+	temp := FfiConverterAdminActINSTANCE.Read(reader)
+	return &temp
+}
+
+func (c FfiConverterOptionalAdminAct) Lower(value *AdminAct) C.RustBuffer {
+	return LowerIntoRustBuffer[*AdminAct](c, value)
+}
+
+func (c FfiConverterOptionalAdminAct) LowerExternal(value *AdminAct) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[*AdminAct](c, value))
+}
+
+func (_ FfiConverterOptionalAdminAct) Write(writer io.Writer, value *AdminAct) {
+	if value == nil {
+		writeInt8(writer, 0)
+	} else {
+		writeInt8(writer, 1)
+		FfiConverterAdminActINSTANCE.Write(writer, *value)
+	}
+}
+
+type FfiDestroyerOptionalAdminAct struct{}
+
+func (_ FfiDestroyerOptionalAdminAct) Destroy(value *AdminAct) {
+	if value != nil {
+		FfiDestroyerAdminAct{}.Destroy(*value)
+	}
+}
+
 type FfiConverterOptionalAnonPayee struct{}
 
 var FfiConverterOptionalAnonPayeeINSTANCE = FfiConverterOptionalAnonPayee{}
@@ -56981,6 +58835,47 @@ type FfiDestroyerOptionalPqzAnonOwes struct{}
 func (_ FfiDestroyerOptionalPqzAnonOwes) Destroy(value *PqzAnonOwes) {
 	if value != nil {
 		FfiDestroyerPqzAnonOwes{}.Destroy(*value)
+	}
+}
+
+type FfiConverterOptionalPqzUnread struct{}
+
+var FfiConverterOptionalPqzUnreadINSTANCE = FfiConverterOptionalPqzUnread{}
+
+func (c FfiConverterOptionalPqzUnread) Lift(rb RustBufferI) *PqzUnread {
+	return LiftFromRustBuffer[*PqzUnread](c, rb)
+}
+
+func (_ FfiConverterOptionalPqzUnread) Read(reader io.Reader) *PqzUnread {
+	if readInt8(reader) == 0 {
+		return nil
+	}
+	temp := FfiConverterPqzUnreadINSTANCE.Read(reader)
+	return &temp
+}
+
+func (c FfiConverterOptionalPqzUnread) Lower(value *PqzUnread) C.RustBuffer {
+	return LowerIntoRustBuffer[*PqzUnread](c, value)
+}
+
+func (c FfiConverterOptionalPqzUnread) LowerExternal(value *PqzUnread) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[*PqzUnread](c, value))
+}
+
+func (_ FfiConverterOptionalPqzUnread) Write(writer io.Writer, value *PqzUnread) {
+	if value == nil {
+		writeInt8(writer, 0)
+	} else {
+		writeInt8(writer, 1)
+		FfiConverterPqzUnreadINSTANCE.Write(writer, *value)
+	}
+}
+
+type FfiDestroyerOptionalPqzUnread struct{}
+
+func (_ FfiDestroyerOptionalPqzUnread) Destroy(value *PqzUnread) {
+	if value != nil {
+		FfiDestroyerPqzUnread{}.Destroy(*value)
 	}
 }
 
@@ -59045,6 +60940,100 @@ func (FfiDestroyerSequencePqzLeg) Destroy(sequence []PqzLeg) {
 	}
 }
 
+type FfiConverterSequencePqzReceived struct{}
+
+var FfiConverterSequencePqzReceivedINSTANCE = FfiConverterSequencePqzReceived{}
+
+func (c FfiConverterSequencePqzReceived) Lift(rb RustBufferI) []PqzReceived {
+	return LiftFromRustBuffer[[]PqzReceived](c, rb)
+}
+
+func (c FfiConverterSequencePqzReceived) Read(reader io.Reader) []PqzReceived {
+	length := readInt32(reader)
+	if length == 0 {
+		return nil
+	}
+	result := make([]PqzReceived, 0, length)
+	for i := int32(0); i < length; i++ {
+		result = append(result, FfiConverterPqzReceivedINSTANCE.Read(reader))
+	}
+	return result
+}
+
+func (c FfiConverterSequencePqzReceived) Lower(value []PqzReceived) C.RustBuffer {
+	return LowerIntoRustBuffer[[]PqzReceived](c, value)
+}
+
+func (c FfiConverterSequencePqzReceived) LowerExternal(value []PqzReceived) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[[]PqzReceived](c, value))
+}
+
+func (c FfiConverterSequencePqzReceived) Write(writer io.Writer, value []PqzReceived) {
+	if len(value) > math.MaxInt32 {
+		panic("[]PqzReceived is too large to fit into Int32")
+	}
+
+	writeInt32(writer, int32(len(value)))
+	for _, item := range value {
+		FfiConverterPqzReceivedINSTANCE.Write(writer, item)
+	}
+}
+
+type FfiDestroyerSequencePqzReceived struct{}
+
+func (FfiDestroyerSequencePqzReceived) Destroy(sequence []PqzReceived) {
+	for _, value := range sequence {
+		FfiDestroyerPqzReceived{}.Destroy(value)
+	}
+}
+
+type FfiConverterSequencePqzShieldPayer struct{}
+
+var FfiConverterSequencePqzShieldPayerINSTANCE = FfiConverterSequencePqzShieldPayer{}
+
+func (c FfiConverterSequencePqzShieldPayer) Lift(rb RustBufferI) []PqzShieldPayer {
+	return LiftFromRustBuffer[[]PqzShieldPayer](c, rb)
+}
+
+func (c FfiConverterSequencePqzShieldPayer) Read(reader io.Reader) []PqzShieldPayer {
+	length := readInt32(reader)
+	if length == 0 {
+		return nil
+	}
+	result := make([]PqzShieldPayer, 0, length)
+	for i := int32(0); i < length; i++ {
+		result = append(result, FfiConverterPqzShieldPayerINSTANCE.Read(reader))
+	}
+	return result
+}
+
+func (c FfiConverterSequencePqzShieldPayer) Lower(value []PqzShieldPayer) C.RustBuffer {
+	return LowerIntoRustBuffer[[]PqzShieldPayer](c, value)
+}
+
+func (c FfiConverterSequencePqzShieldPayer) LowerExternal(value []PqzShieldPayer) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[[]PqzShieldPayer](c, value))
+}
+
+func (c FfiConverterSequencePqzShieldPayer) Write(writer io.Writer, value []PqzShieldPayer) {
+	if len(value) > math.MaxInt32 {
+		panic("[]PqzShieldPayer is too large to fit into Int32")
+	}
+
+	writeInt32(writer, int32(len(value)))
+	for _, item := range value {
+		FfiConverterPqzShieldPayerINSTANCE.Write(writer, item)
+	}
+}
+
+type FfiDestroyerSequencePqzShieldPayer struct{}
+
+func (FfiDestroyerSequencePqzShieldPayer) Destroy(sequence []PqzShieldPayer) {
+	for _, value := range sequence {
+		FfiDestroyerPqzShieldPayer{}.Destroy(value)
+	}
+}
+
 type FfiConverterSequencePqzSignerConfig struct{}
 
 var FfiConverterSequencePqzSignerConfigINSTANCE = FfiConverterSequencePqzSignerConfig{}
@@ -60264,6 +62253,53 @@ type FfiDestroyerSequenceZetherPaymentAuditor struct{}
 func (FfiDestroyerSequenceZetherPaymentAuditor) Destroy(sequence []ZetherPaymentAuditor) {
 	for _, value := range sequence {
 		FfiDestroyerZetherPaymentAuditor{}.Destroy(value)
+	}
+}
+
+type FfiConverterSequenceZetherReceived struct{}
+
+var FfiConverterSequenceZetherReceivedINSTANCE = FfiConverterSequenceZetherReceived{}
+
+func (c FfiConverterSequenceZetherReceived) Lift(rb RustBufferI) []ZetherReceived {
+	return LiftFromRustBuffer[[]ZetherReceived](c, rb)
+}
+
+func (c FfiConverterSequenceZetherReceived) Read(reader io.Reader) []ZetherReceived {
+	length := readInt32(reader)
+	if length == 0 {
+		return nil
+	}
+	result := make([]ZetherReceived, 0, length)
+	for i := int32(0); i < length; i++ {
+		result = append(result, FfiConverterZetherReceivedINSTANCE.Read(reader))
+	}
+	return result
+}
+
+func (c FfiConverterSequenceZetherReceived) Lower(value []ZetherReceived) C.RustBuffer {
+	return LowerIntoRustBuffer[[]ZetherReceived](c, value)
+}
+
+func (c FfiConverterSequenceZetherReceived) LowerExternal(value []ZetherReceived) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[[]ZetherReceived](c, value))
+}
+
+func (c FfiConverterSequenceZetherReceived) Write(writer io.Writer, value []ZetherReceived) {
+	if len(value) > math.MaxInt32 {
+		panic("[]ZetherReceived is too large to fit into Int32")
+	}
+
+	writeInt32(writer, int32(len(value)))
+	for _, item := range value {
+		FfiConverterZetherReceivedINSTANCE.Write(writer, item)
+	}
+}
+
+type FfiDestroyerSequenceZetherReceived struct{}
+
+func (FfiDestroyerSequenceZetherReceived) Destroy(sequence []ZetherReceived) {
+	for _, value := range sequence {
+		FfiDestroyerZetherReceived{}.Destroy(value)
 	}
 }
 

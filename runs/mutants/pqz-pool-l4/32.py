@@ -60,18 +60,33 @@ TASKS["32"] = [
     ),
     (
         "exit-fit-ignores-the-kind",
-        [(_AV, "let key = self.tables(sdk, c).signature(kind, false);", "let key = self.tables(sdk, c).signature(kind, false).map(|(_, f)| (0, f));")],
+        [(_AV, "            false => t.signature(by.kind),\n", "            false => t.signature(by.kind).map(|((_, n), f)| ((0, n), f)),\n")],
         _t32("unfit_exit_refused_for_every_row_of_the_record", "availability::tests"),
         "REFUSED_CAP",
     ),
     (
         "exit-unfit-falls-back-to-public",
         [
-            (_RQ, "        a => price::ragequit(&a?)?,", "        a => r.hidden = price::ragequit(&a?).is_ok() && r.hidden,"),
+            (
+                _RQ,
+                "    let f = front(sdk, &r.scan, &on, (r.hidden, Some(&by))).await?;\n",
+                "    let f = match front(sdk, &r.scan, &on, (r.hidden, Some(&by))).await {\n"
+                "        Err(SdkError::GasAboveTxCap) => {\n"
+                "            r.hidden = false;\n"
+                "            front(sdk, &r.scan, &on, (false, Some(&by))).await?\n"
+                "        }\n"
+                "        f => f?,\n"
+                "    };\n",
+            ),
             (_RQ, "async fn ragequit(sdk: &Arc<Sdk>, r: PqzAnonRagequit)", "async fn ragequit(sdk: &Arc<Sdk>, mut r: PqzAnonRagequit)"),
         ],
         _UNFIT,
-        "AnonExitUnfit",
+        "GasAboveTxCap",
     ),
-    ("exit-unfit-goes-on", [(_RQ, "        a => price::ragequit(&a?)?,", "        a => drop(a?),")], _UNFIT, "AnonExitUnfit"),
+    (
+        "exit-unfit-goes-on",
+        [(_RQ, "    fit.exits((sdk, &chain_profile), &modes_of(&t), hidden, by)?;\n", "")],
+        _UNFIT,
+        "GasAboveTxCap",
+    ),
 ]

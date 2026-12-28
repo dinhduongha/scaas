@@ -26,7 +26,7 @@ use scaas_ua::facade::pqz::{
     FeeBlob, MainBlob, PqzKey, ReferenceKeys, SentAt, SentTax, TaxedBlob, PQZL_SPLIT_ID,
 };
 use scaas_ua::facade::pqz_path;
-use scaas_ua::pqz3k::{PqzKeyHandle, Refused, Scope};
+use scaas_ua::pqz3k::{Origin, PqzKeyHandle, Refused, Scope};
 use scaas_ua::wallet::Error;
 use std::collections::btree_map::{BTreeMap, Entry};
 use std::collections::BTreeSet;
@@ -136,13 +136,6 @@ struct Raw {
     hash: W,
 }
 
-/// `entryRef` of `ua`'s debit `counter` (`PqzCore.entryRefOf`).
-fn entry_ref(chain_id: u64, uid: &W, token: &Address, ua: &W, counter: u64) -> W {
-    let tag = scaas_ua::keccak256(b"SCAAS-PQZ-ENTRY-V1");
-    let token = pad(&token.into_array());
-    scaas_ua::keccak256(&[tag, be(chain_id), *uid, token, *ua, be(counter)].concat())
-}
-
 /// `taxedBlobs`' word as the token's view names its fields.
 fn record_of(w: &W, auditor_ua: W) -> TaxedBlob {
     let [sealed_ref, envelope1, envelope0, fee_leg, auditor_on, opening, part, tax_class, e0, e1, e2, e3, ..] =
@@ -180,35 +173,45 @@ fn stored(w: &Words) -> Vec<u8> {
 }
 
 /// One reader's place: the pool, the block, the token with its slot 0 and the registry its clone names.
-struct Place<'a> {
-    pool: &'a EvmPool,
-    at: &'a At,
-    token: Address,
-    slot0: W,
-    registry: Address,
+pub(super) struct Place<'a> {
+    pub pool: &'a EvmPool,
+    pub at: &'a At,
+    pub token: Address,
+    pub slot0: W,
+    pub registry: Address,
 }
 
 impl Place<'_> {
-    async fn word(&self, slot: &W) -> Result<W, ReadError> {
+    pub(super) async fn word(&self, slot: &W) -> Result<W, ReadError> {
         word(self.pool, self.at, self.token, slot).await
     }
 
-    async fn code(&self, a: [u8; 20]) -> Result<Vec<u8>, ReadError> {
+    pub(super) async fn code(&self, a: [u8; 20]) -> Result<Vec<u8>, ReadError> {
         code_within(self.pool, self.at, Address::from(a), CODE_MAX).await
     }
 
     /// The record of the blob at `a`; `None`: no taxed payment's.
     async fn record(&self, a: [u8; 20]) -> Result<Option<TaxedBlob>, ReadError> {
+        Ok(self.record_line(a).await?.map(|(r, _)| r))
+    }
+
+    /// [`Self::record`], and whether its auditor is one of the token's list.
+    pub(super) async fn record_line(
+        &self,
+        a: [u8; 20],
+    ) -> Result<Option<(TaxedBlob, bool)>, ReadError> {
         let base = map_slot(&pad(&a), &add(&super::pqz::root(), TAXED_BLOBS));
         let w = self.word(&base).await?;
         if w == [0; 32] {
             return Ok(None);
         }
         let mut r = record_of(&w, [0; 32]);
+        let mut listed = false;
         if r.auditor_on {
             // a listed auditor by its UA, the shared one by its epoch: the landing's, never the token's current one
             r.auditor_ua = self.word(&add(&base, 1)).await?;
-            if r.auditor_ua == [0; 32] {
+            listed = r.auditor_ua != [0; 32];
+            if !listed {
                 let epoch = u64::from(r.auditor_epoch);
                 let slot = match epoch == field(&self.slot0, "auditorEpoch") {
                     true => ns("auditorUA"),
@@ -217,7 +220,7 @@ impl Place<'_> {
                 r.auditor_ua = self.word(&slot).await?;
             }
         }
-        Ok(Some(r))
+        Ok(Some((r, listed)))
     }
 
     /// `ua`'s PQZ key of `version` in the token's key class; empty: none there.
@@ -310,7 +313,7 @@ async fn fetch(
     let counters = (from..raw.last).take(SENT_MAX);
     raw.next = counters.clone().last().map_or(from, |c| c + 1);
     let read = each(counters, |counter| async move {
-        let entry_ref = entry_ref(chain_id, uid, &token, ua, counter);
+        let entry_ref = pqz_path::entry_ref(chain_id, uid, &token.into_array(), ua, counter);
         let ptr = low_addr(&t.word(&map_slot(&entry_ref, &ns("entryPtr[V]"))).await?, 0);
         // another debit than a taxed payment, with an entry or without
         if ptr == [0; 20] {
@@ -358,7 +361,7 @@ async fn fetch(
     Ok(raw)
 }
 
-fn of_set(psid: &W) -> bool {
+pub(super) fn of_set(psid: &W) -> bool {
     let (pqzl, pqzh) = set_ids();
     *psid == pqzl || Some(*psid) == pqzh || *psid == PQZL_SPLIT_ID
 }
@@ -425,7 +428,14 @@ impl Holder {
         let fee_payee = match (&s.fee, s.record.fee_leg) {
             (Some((r, code)), true) if r.other == s.ptr => {
                 let f = FeeBlob::parse(code, r).map_err(|_| Error::Argument)?;
-                Some(f.fee_payee)
+                // the main blob's is held to this debit where it is opened
+                let own = Origin::Balance {
+                    from_ua: self.ua,
+                    send_counter: s.counter,
+                };
+                (f.origin == own)
+                    .then_some(Some(f.fee_payee))
+                    .ok_or(Error::Argument)?
             }
             (None, false) => None,
             _ => return Err(Error::Argument),

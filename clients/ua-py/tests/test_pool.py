@@ -180,9 +180,13 @@ class WalletPool(PoolRows):
             "UAPqzSinkCreditNeeded",
             "UAHandoffMismatch",
             "UAProofNotValid",
+            "UAPaymentKemFamily",
+            "UAPaymentRequestToken",
+            "UAPaymentRequestLength",
+            "UAPqzFeeUnmatched",
         ]
-        self.assertEqual([W.status_name(s) for s in range(44, 59)], names)
-        self.assertEqual(W.status_name(59), "UAStatusUnknown")
+        self.assertEqual([W.status_name(s) for s in range(44, 63)], names)
+        self.assertEqual(W.status_name(63), "UAStatusUnknown")
 
     def test_binding_refuses_the_test_only_library(self):
         V()

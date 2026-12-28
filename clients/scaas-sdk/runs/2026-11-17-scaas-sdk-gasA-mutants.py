@@ -61,7 +61,7 @@ MUTANTS = [
      U + "reference_rows_hold_their_sources"),
     # the ua_extra source held: first key less the others
     ("ua_extra source: the verify delta not subtracted",
-     [(G, "                        ks.fold(a, |g, k| g - key(k))\n", "                        a - key(ks.next().unwrap())\n")],
+     [(G, "                ks.fold(a, |g, k| g - of(k))\n", "                a - of(ks.next().unwrap())\n")],
      U + "reference_rows_hold_their_sources"),
 ]
 

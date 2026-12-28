@@ -15,8 +15,9 @@ use super::derive::Elem;
 use super::request::PqzPoolToken;
 use super::slot::Leased;
 use super::{PqzPoolFull, PqzPoolSpend};
-use crate::facade::pqz::{sender_amount, FeeBlob, MainBlob, PoolTerms, Reference, TaxedBlob};
+use crate::facade::pqz::{sender_amount, FeeBlob, LandedTerms, MainBlob, Reference, TaxedBlob};
 use crate::facade::pqz_pack::unpack;
+use crate::pqz3k::Origin;
 use crate::wallet::{Error, Result};
 use pqz_ffi::pqzl::{try_enc_win, PK_BYTES};
 use pqz_ffi::tax::{open_own_envelope, EnvelopeAt, FAMILY_PQZ};
@@ -34,7 +35,7 @@ pub struct PqzPoolTaxKey<'a> {
 }
 
 /// A landed taxed step B as the pages give it.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy)]
 pub struct PqzPoolTaxAt<'a> {
     pub nullifier: Elem,
     /// The code of the main blob and its record (`taxedBlob`).
@@ -47,6 +48,8 @@ pub struct PqzPoolTaxAt<'a> {
     pub kem_keys: [Option<&'a [u8]>; 2],
 }
 
+name_alone!(PqzPoolTaxAt<'a>);
+
 /// The wallet's own taxed payment, read back.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct PqzPoolTaxPaid {
@@ -58,7 +61,7 @@ pub struct PqzPoolTaxPaid {
     /// 0 without a fee leg.
     pub hidden_fee: u64,
     pub class: u8,
-    pub terms: PoolTerms,
+    pub terms: LandedTerms,
     pub pay_id: Word,
     /// `salt ‖ payNo`; `None`: the payment carries none, or it does not reopen with the keys given. It decides nothing else.
     pub reference: Option<Reference>,
@@ -140,6 +143,12 @@ impl Leased<'_> {
         let (code, r) = at.main;
         let b = MainBlob::parse(code, r).map_err(no)?;
         let terms = b.terms.ok_or(Error::Argument)?;
+        let own = Origin::Pool {
+            nullifier: at.nullifier,
+        };
+        if b.tail.origin != Some(own) {
+            return Err(Error::Argument);
+        }
         let fee_blob = match (at.fee, r.fee_leg && !r.fee_shared) {
             (Some((code, f)), true) => {
                 // the two blobs of one payment say the same of it
@@ -155,7 +164,8 @@ impl Leased<'_> {
                 if of(f) != of(r) {
                     return Err(Error::Argument);
                 }
-                Some(FeeBlob::parse(code, f).map_err(no)?)
+                let f = FeeBlob::parse(code, f).map_err(no)?;
+                Some((f.origin == own).then_some(f).ok_or(Error::Argument)?)
             }
             (None, false) => None,
             _ => return Err(Error::Argument),

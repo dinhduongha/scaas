@@ -173,6 +173,17 @@ pub(crate) enum PoolFamily {
 
 #[cfg(any(feature = "zether", feature = "pqz"))]
 impl PoolFamily {
+    /// The pool of the payment KEM family `family` (1, 2); `Argument` for another number or one this build has not.
+    pub(crate) fn of(family: u8) -> Result<Self> {
+        match family {
+            #[cfg(feature = "zether")]
+            1 => Ok(PoolFamily::Zether),
+            #[cfg(feature = "pqz")]
+            2 => Ok(PoolFamily::Pqz),
+            _ => Err(Error::Argument),
+        }
+    }
+
     pub(crate) fn purpose(self) -> Result<[u8; 32]> {
         match self {
             #[cfg(feature = "zether")]

@@ -9,7 +9,8 @@
 //! [`check`] is the cosigner's: the attestation is of this `msig` and role, carries the digest asked and verifies under the
 //! key of the member it names (a UA member's key data hashed to its id, a native member's own address), a member of the
 //! `msig`'s own structure. For role 3 the role-2 attestation the cosigner kept for the version decides who made that
-//! version, and only while its digest is the record the registry holds: else "not verified", nothing approved. Compiled
+//! version, and only while its digest is the record the registry holds: else "not verified", nothing approved. The signers of
+//! an `msig`'s payment records run it themselves ([`RecordCustody`]). Compiled
 //! under either pool feature as `wallet::custody_rule`. UNAUDITED.
 use super::eip712::{eip712_digest, pool_custody, request, to_hex, TypedData};
 use super::issue::Issuer;
@@ -248,6 +249,66 @@ pub(crate) fn check(
         return Err(Error::Argument);
     }
     Ok(CustodyVerdict::Verified { member: m.id })
+}
+
+/// The `msig` a member signs a payment record of (a KEM version, a published request), as this signer read it, and the
+/// building member's attestation of that record: what the signer checks itself before it signs (ZAP-0053's and PQP-0090's
+/// Change of 2026-12-27).
+#[derive(Clone, Copy)]
+pub struct RecordCustody<'a> {
+    /// The `msig`'s first structure.
+    pub first: &'a [u8],
+    /// Its current one (CTR-UA-0074: none, or version 0, is the first).
+    pub current: &'a MsigAt<'a>,
+    /// The members as read: their key data only, who is a member is the structure's to say.
+    pub members: &'a [CustodyMember],
+    pub attestation: &'a CustodyAttestation,
+    /// The attesting member shown.
+    pub member: Word,
+    /// For a published request: the role-2 attestation this signer kept when it approved the version (`None`: none kept,
+    /// nothing signed), never one handed with the request.
+    pub kept: Option<&'a CustodyAttestation>,
+    /// For a published request of the PQZ pool, as its own custody check asks it: this signer's statement that its reads (the
+    /// registered hash, the structure) met the decryption-read rule (ARCH-POS-0015; PQP-0117); without it nothing is signed. The
+    /// Zether pool's check has no such statement, and it is not read there.
+    pub reads_agreed: bool,
+}
+
+impl RecordCustody<'_> {
+    /// [`check`] of the attestation for a record of `ua` and `family` whose digest is `digest`: `Argument` unless it is
+    /// verified and its member the one shown.
+    fn verified(&self, ua: &Word, family: u8, role: Role<'_>, digest: Word) -> Result<()> {
+        let of = Cosigned {
+            msig: ua,
+            first: self.first,
+            current: self.current,
+            members: self.members,
+        };
+        let family = PoolFamily::of(family)?;
+        match check(family, &of, &Asked { role, digest }, self.attestation)? {
+            CustodyVerdict::Verified { member } if member == self.member => Ok(()),
+            _ => Err(Error::Argument),
+        }
+    }
+
+    /// The attestation is the KEM record `r`'s (role 2), whose digest is `digest`.
+    pub(crate) fn of_kem_record(&self, r: &PaymentKemRecord, digest: Word) -> Result<()> {
+        self.verified(&r.ua, r.family, Role::KemRecord, digest)
+    }
+
+    /// The attestation is the published request `r`'s (role 3), by the member that made its version, whose registered hash is
+    /// `registered`.
+    pub(crate) fn of_request(&self, r: &PaymentRequestRecord, registered: &Word) -> Result<()> {
+        if r.family == 2 && !self.reads_agreed {
+            return Err(Error::Argument);
+        }
+        let kept = KeptVersion {
+            attestation: self.kept,
+            landed: landed_kem_record(&r.ua, r.family, r.kem_version, registered),
+        };
+        let digest = r.digest().map_err(|_| Error::Argument)?;
+        self.verified(&r.ua, r.family, Role::Request(kept), digest)
+    }
 }
 
 /// Role 2's record digest and its fields shown, once `k` is `ua`'s and `family`'s record of the key whose hash is `own`:

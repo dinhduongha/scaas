@@ -194,8 +194,8 @@ contract PublicWrapsKind3Test is PoolFixture {
         assertEq(p.lockedFeatures(), o.lockedFeatures());
         assertEq(p.admin(), o.admin());
         assertEq(p.rescueTo(), o.rescueTo());
-        (uint96 pn, uint96 pd,,,) = IWrappedToken(w[1]).legOf(address(u));
-        (uint96 on_, uint96 od,,,) = IWrappedToken(own).legOf(address(u));
+        (uint96 pn, uint96 pd,,,,) = IWrappedToken(w[1]).legOf(address(u));
+        (uint96 on_, uint96 od,,,,) = IWrappedToken(own).legOf(address(u));
         assertEq(pn, on_);
         assertEq(pd, od);
         assertTrue(IZetherPool(w[1]).poolOn());
@@ -479,7 +479,7 @@ contract PublicWrapsKind3Test is PoolFixture {
         address[3] memory w = _wraps(address(t));
         assertTrue(w[0] != address(0));
         assertEq(w[1], address(0));
-        (, uint96 den,,,) = IWrappedToken(w[0]).legOf(address(t));
+        (, uint96 den,,,,) = IWrappedToken(w[0]).legOf(address(t));
         assertEq(den, 1);
         assertEq(IWrapViews(w[0]).name(), "Public Zether wrap of TOKEN (0 decimals)");
         t.setDecimals(18);

@@ -169,7 +169,7 @@ impl Row {
 
     /// Whether a note is what it spends, so that another call that spent it ends this one: a pool's entry, but a PQZ pool's that is on
     /// a nonce.
-    fn spends_note(&self) -> bool {
+    pub(crate) fn spends_note(&self) -> bool {
         match &self.pqz_pool {
             Some(p) => p.class.lane().is_none(),
             None => self.pool.is_some(),
@@ -554,7 +554,11 @@ pub(crate) fn same_reference<'a>(
     let mut others: std::collections::BTreeSet<_> = rows
         .into_iter()
         .filter(|r| r.chain == chain && r.contract.eq_ignore_ascii_case(token))
-        .filter(|r| r.end() != Some(End::Expired) && r.term("payId") == Some(pay_id))
+        // a pool payment's first transaction names the reference nowhere: its row does
+        .filter(|r| {
+            let named = reference.is_some() && r.reference == reference;
+            r.end() != Some(End::Expired) && (named || r.term("payId") == Some(pay_id))
+        })
         // a row that names no payment is one of its own
         .map(|r| (r.payment.clone().unwrap_or(r.op.clone()), r.op.clone()))
         .filter(|(of, _)| of != name)

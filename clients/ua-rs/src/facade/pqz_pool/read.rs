@@ -135,11 +135,13 @@ pub struct PqzPoolPages<'a> {
 }
 
 /// A kept entry's key (P-4): a deposit's delivery by its deposit number, a withdraw's change by its leaf index.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum PqzPoolIdentity {
     Deposit(u64),
     Leaf(u32),
 }
+
+name_alone!(PqzPoolIdentity);
 
 /// An accepted note's public outputs (never `ρ`, never `seedLeg`).
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -166,7 +168,7 @@ impl core::fmt::Debug for PqzPoolScanNote {
 }
 
 /// An entry this call sealed, named by its public key and mark.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct PqzPoolKept {
     pub identity: PqzPoolIdentity,
     pub mark: u8,
@@ -174,7 +176,7 @@ pub struct PqzPoolKept {
 }
 
 /// A scan's answer: the notes, the entries made, and the keys of the handed entries that no longer rebuild.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Default, PartialEq, Eq)]
 pub struct PqzPoolScanned {
     pub notes: Vec<PqzPoolScanNote>,
     pub kept: Vec<PqzPoolKept>,
@@ -184,6 +186,9 @@ pub struct PqzPoolScanned {
     /// number chooses: a node asked for that one deposit learns which line pays this wallet (A-2).
     pub needs: Vec<u64>,
 }
+
+// An entry's key, an unmatched one's and a deposit a note waits for are this wallet's, as a note's are.
+name_alone!(PqzPoolKept, PqzPoolScanned);
 
 /// A recheck's outcome.
 pub(super) enum Match {
@@ -326,7 +331,13 @@ impl Words {
 
     /// The entry `e`, keyed by `id`, rebuilt against these words (module doc, "rebuild"); a head of unknown value, which no
     /// leaf is rebuilt from, by its deposit's record, or keyed by its leaf by the leaf word it holds.
-    fn placed(&self, l: &Leased<'_>, h: &Hash, e: &Entry, id: PqzPoolIdentity) -> Result<Match> {
+    pub(super) fn placed(
+        &self,
+        l: &Leased<'_>,
+        h: &Hash,
+        e: &Entry,
+        id: PqzPoolIdentity,
+    ) -> Result<Match> {
         // the counts decide before any word is read (X5-3)
         if e.deposit_no >= self.deposit_count {
             return Ok(Match::Unmatched);

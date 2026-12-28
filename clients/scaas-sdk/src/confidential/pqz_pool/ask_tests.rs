@@ -9,7 +9,7 @@ use super::super::scan::PqzAnonNoteId;
 use super::super::spend::{PqzAnonCarrier, PqzAnonPayout, PqzAnonWithdraw};
 use super::super::world::*;
 use super::*;
-use crate::confidential::PqzAnonDepositHidden;
+use crate::confidential::{PqzAnonDepositHidden, PqzAnonOwnSteps};
 use crate::wallet::ops::Envelope;
 use std::sync::atomic::Ordering::SeqCst;
 
@@ -125,6 +125,7 @@ async fn pqz_signers_absent_is_named() {
     w.land();
     let (note, position) = named(one(&w.scan().await));
     w.keyed(1);
+    let own = own_account(&w.sdk, &w.r.seed);
     let c = w.sdk.confidential();
     // a note this wallet does not have gets the same name: the path is decided before the note is looked at
     let none = PqzAnonNoteId::Deposit { deposit_no: 77 };
@@ -134,8 +135,11 @@ async fn pqz_signers_absent_is_named() {
                 scan: w.r.clone(),
                 key: key.clone(),
                 note,
+                value: "400".into(),
                 hidden,
                 valid_blocks: 100,
+                own_account: own.0.clone(),
+                own_link: own.1.clone(),
             };
             let what = format!("ragequit, {of}, hidden {hidden}");
             told((&w, &w.sdk), &what, both, async || {
@@ -179,7 +183,7 @@ async fn pqz_signers_absent_is_named() {
     }
     let c = sdk.confidential();
     let r = PqzAnonDepositHidden {
-        seed: own,
+        seed: own.clone(),
         key,
         key_version: 1,
         chain: "local".into(),
@@ -196,9 +200,73 @@ async fn pqz_signers_absent_is_named() {
             fee: "0".into(),
             fee_recipient: None,
         },
-        payer: None,
-        submitter: true,
+        payer: Some(native(&own, 0)),
+        own_steps: Some(PqzAnonOwnSteps::Both),
+        own_link: own_account(&sdk, &own).1,
+        submitter: false,
+        group: None,
+        attestation: None,
     };
+    // PQP-0093 "The own account": a payer named is no path, and the choice is confirmed before anything is read
+    let no_choice = PqzAnonDepositHidden {
+        own_steps: None,
+        own_link: None,
+        ..r.clone()
+    };
+    let paid = PqzAnonDepositHidden {
+        envelope: Envelope {
+            fee: "1".into(),
+            ..r.envelope.clone()
+        },
+        ..r.clone()
+    };
+    for (what, q, want) in [
+        ("a payer without the choice", no_choice, "SubmitPathNone"),
+        (
+            "step 2 alone, and no gateway for step 1",
+            PqzAnonDepositHidden {
+                own_steps: Some(PqzAnonOwnSteps::Two),
+                ..r.clone()
+            },
+            "SubmitPathNone",
+        ),
+        (
+            "step 1 alone, and nothing for step 2",
+            PqzAnonDepositHidden {
+                own_steps: Some(PqzAnonOwnSteps::One),
+                ..r.clone()
+            },
+            "SubmitPathNone",
+        ),
+        (
+            "unconfirmed",
+            PqzAnonDepositHidden {
+                own_link: None,
+                ..r.clone()
+            },
+            "ConfirmationMissing",
+        ),
+        (
+            "steps of no account",
+            PqzAnonDepositHidden {
+                payer: None,
+                ..r.clone()
+            },
+            "Argument",
+        ),
+        ("a step 1 that pays a relayer", paid, "Argument"),
+    ] {
+        traced(&w.node);
+        assert_eq!(code(c.pqz_anon_deposit_hidden(q).await), want, "{what}");
+        if want != "SubmitPathNone" {
+            assert!(traced(&w.node).is_empty(), "{what}: read");
+        }
+        assert_eq!(
+            (sdk.signs.load(SeqCst), sdk.proofs.load(SeqCst)),
+            (0, 0),
+            "{what}"
+        );
+    }
     // PQP-0091: this build makes no step 2 of an `OFFCHAIN` token, so no step 1 lands there, whatever path its verifier has
     let ask = async || code(c.pqz_anon_deposit_hidden(r.clone()).await);
     let fits = async || {
@@ -226,14 +294,18 @@ async fn pqz_signers_absent_is_named() {
     // step 2 alone: an own step 1 on the chain
     let w = world().await;
     w.scan().await;
+    let own = own_account(&w.sdk, &w.r.seed);
     let c = w.sdk.confidential();
     told((&w, &w.sdk), "step 2", both, async || {
-        c.pqz_anon_deposit_complete(w.r.clone(), 0, UNTIL).await
+        c.pqz_anon_deposit_complete(w.r.clone(), 0, UNTIL, own.0.clone(), own.1.clone())
+            .await
     })
     .await;
     let state = crate::op::state::fill;
     state(&w.sdk, &w.mem, Some(10_000)).await;
-    let full = c.pqz_anon_deposit_complete(w.r.clone(), 0, UNTIL).await;
+    let full = c
+        .pqz_anon_deposit_complete(w.r.clone(), 0, UNTIL, own.0.clone(), own.1.clone())
+        .await;
     assert_eq!(code(full), "StateFull", "no room for its row");
 
     // what a first spend owes; what landed owes nothing and needs no path

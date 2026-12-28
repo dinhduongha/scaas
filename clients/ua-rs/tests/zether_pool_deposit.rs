@@ -228,6 +228,7 @@ fn native_id_public_deposit_under_the_registry_domain() {
     let p = h
         .deposit_public(&args(&d, None, 0), &shown(None), Some(&by))
         .unwrap();
+    assert_eq!(format!("{p:?}"), "PublicDeposit { .. }", "its name alone");
     let digest = p.typed.digest().unwrap();
     let s = ua_sig(&p.signature);
     assert!(s.key_data.is_empty() && s.members.is_empty());

@@ -243,6 +243,7 @@ interface INormalRegulatedTokenAbi {
     error UAKeyNotCached(bytes32 ua);
     error UAVerifyGas();
     error ComplianceRegistryRouterMismatch(address complianceRegistry, address got);
+    error VersionsExhausted();
     error NotAllowed(bytes32 account);
     error Denied(bytes32 account);
     error ListBatchInvalid(uint256 length);
@@ -657,6 +658,11 @@ contract NormalRegulatedToken is NormalRegulatedTokenCore, INormalRegulatedToken
         assembly ("memory-safe") { revert(0, 0) }
     }
 
+    function operatorRefOf(bytes32) external view returns (bytes32 _p0) {
+        _forwardView(_MR);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
     function operatorTransfer(bytes32, bytes32, uint256, bytes32, bytes32) external {
         _forward(_MR);
     }
@@ -806,6 +812,11 @@ contract NormalRegulatedToken is NormalRegulatedTokenCore, INormalRegulatedToken
     }
 
     function taxConfig() external view returns (IRegulatedToken.TaxConfig memory c) {
+        _forwardView(_MP);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function taxRateAt(uint16) external view returns (uint32 ratePpm, uint64 inForceFrom) {
         _forwardView(_MP);
         assembly ("memory-safe") { revert(0, 0) }
     }

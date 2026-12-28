@@ -22,7 +22,7 @@ name = "solc"
 ecosystem = "toolchain"
 line = "0.8.38"
 reason = "ARCH-POS-0030 Change (owner 2026-11-28) (2): the contract round moves solc to 0.8.38, not the newest"
-ends = "the next contract-toolchain ruling (bytecode, gas pins and size baseline move with solc)"
+ends = "the contract-toolchain round the owner approved on 2026-12-28 (ARCH-POS-0030): solc 0.9.0 with Foundry 1.10.1, before the freeze (bytecode, gas pins and size baseline move with solc)"
 review = "2027-02-28"
 
 [[exception]]
@@ -30,7 +30,7 @@ name = "foundry"
 ecosystem = "toolchain"
 line = "1.9"
 reason = "ARCH-POS-0030 Change (owner 2026-11-28) (2): the contract round moves Foundry to 1.9.0, not the newest"
-ends = "the next contract-toolchain ruling (the forge every gas figure and KAT is made with)"
+ends = "the contract-toolchain round the owner approved on 2026-12-28 (ARCH-POS-0030): Foundry 1.10.1 with solc 0.9.0, before the freeze (the forge every gas figure and KAT is made with)"
 review = "2027-02-28"
 
 [[exception]]
@@ -58,12 +58,16 @@ reason = "controller call 2026-11-28: Plonky3 has no stable release above 0.9.0-
 ends = "Plonky3 0.9.0"
 review = "2027-02-28"
 
+# The vendored copy that falcon-rs 0.4.0 builds: its feature `round3` is the published 0.3.1 (dependency `falcon-round3`,
+# `=0.3.1`), pointed at vendor/falcon-rs-0.3.1 by scripts/vendor.sh `round3_path`. The row holds the 0.3.1 pin alone: `line`
+# is no prefix of 0.4.0, and `path` is the pin table
 [[exception]]
-name = "slh-dsa"
+name = "falcon-rs"
 ecosystem = "cargo"
-line = "0.2.0-rc"
-reason = "NET-SOR-0017 (docs/networks/soroban.md, Clients): exact pin =0.2.0-rc.5, a release candidate to re-pin before the mainnet freeze; no stable release above it (the newest stable is 0.1.0)"
-ends = "slh-dsa 0.2.0"
+line = "0.3.1"
+path = "scripts/vendor.sh"
+reason = "upstream falcon-rs@0.4.0: its feature `round3` re-exports the published falcon-rs 0.3.1 (dependency falcon-round3 =0.3.1); ua-rs builds Falcon through that feature (ARCH-POS-0030, the Changes of 2026-11-28 and 2026-11-29 on Falcon)"
+ends = "a falcon-rs release whose `round3` no longer depends on 0.3.1, or ua-rs leaving that feature"
 review = "2027-02-28"
 
 [[exception]]
@@ -137,7 +141,7 @@ review = "2027-02-28"
 name = "getrandom"
 ecosystem = "cargo"
 line = "0.2"
-reason = "the rand_core 0.6 generation's getrandom (its wasm32 `js` backend is set here): upstream frost-core 3.0.0, ark-std 0.6.0, ark-std 0.5.0 (zether-pool) and alloy 2.6.1 (k256 0.13 / elliptic-curve 0.13, rand_core 0.6); pqchat-core and scaas-sdk also draw their UUID v4 ids from it; pqz-ffi's pool prover draws its OS randomness from it (feature `prove`, controller call 2026-12-06)"
+reason = "the rand_core 0.6 generation's getrandom (its wasm32 `js` backend is set here): upstream frost-core 3.0.0, ark-std 0.6.0, ark-std 0.5.0 (zether-pool) and alloy 2.8.0 (k256 0.13 / elliptic-curve 0.13, rand_core 0.6); pqchat-core and scaas-sdk also draw their UUID v4 ids from it; pqz-ffi's pool prover draws its OS randomness from it (feature `prove`, controller call 2026-12-06)"
 ends = "releases of frost-core, ark-std and alloy on rand_core >= 0.9"
 review = "2027-02-28"
 

@@ -19,6 +19,10 @@ use scaas_ua::ua_portable::{check_payment_request_record, Members, PaymentReques
 use scaas_ua::wallet::{RequestShown, Result, UaKey, Wallet};
 use serde_json::Value;
 
+#[path = "support/record_custody.rs"]
+mod record_custody;
+use record_custody::Group;
+
 type Word = [u8; 32];
 const NO_MEMBERS: &Members = &|_| None;
 const MSIG: Word = [0x4d; 32];
@@ -622,21 +626,23 @@ fn published_request_zero_word_on_a_group_ua_shows_the_limit() {
     let rows = Rows::load();
     let t = rows.token(PoolMatrix::Mds);
     let (a, b) = (wallet("pq_kat"), wallet("bip39_test"));
-    let ha = a.pqz_pool_spend(MSIG).unwrap();
-    let reg = registered(&ha, 1);
     let (member, cosigner) = (
         a.ua_key(0x0108, 0, 0).unwrap(),
         b.ua_key(0x0108, 0, 0).unwrap(),
     );
+    let g = Group::new(&a, &[&member, &cosigner]);
+    let ha = a.pqz_pool_spend(g.ua).unwrap();
+    let reg = registered(&ha, 1);
     let a_k = addr(&ha, PoolMatrix::Mds, 1, 1);
     for word in [[0; 32], reg] {
         let r = record(&ha, &t, 0, 1, 1, a_k.clone(), word);
+        let attested = g.of_request(&r, &reg);
         for limit in [false, true] {
             let mut s = shown(&r);
             s.zero_limit = limit;
             let want = limit || word == reg;
             let built = ha.sign_payment_request(&member, &t, &r, &publish(reg, 0), &s);
-            let co = cosigner.cosign_payment_request(&r, &reg, &s, r.seq);
+            let co = cosigner.cosign_payment_request(&r, &reg, &s, &g.custody(&attested), r.seq);
             assert_eq!(built.is_ok(), want, "limit shown {limit}");
             assert_eq!(co.is_ok(), want, "a cosigner, limit shown {limit}");
         }
@@ -1032,25 +1038,25 @@ fn msig_cosigner_accepts_zero_or_registered_hash_only() {
     let rows = Rows::load();
     let t = rows.token(PoolMatrix::Mds);
     let (a, b) = (wallet("pq_kat"), wallet("bip39_test"));
+    let cosigner = b.ua_key(0x0108, 0, 0).unwrap();
+    let g = Group::new(&a, &[&cosigner]);
     let (ha, hb) = (
-        a.pqz_pool_spend(MSIG).unwrap(),
-        b.pqz_pool_spend(MSIG).unwrap(),
+        a.pqz_pool_spend(g.ua).unwrap(),
+        b.pqz_pool_spend(g.ua).unwrap(),
     );
     let reg = registered(&ha, 1);
-    let cosigner = b.ua_key(0x0108, 0, 0).unwrap();
+    let cosign = |r: &PaymentRequestRecord| {
+        let attested = g.of_request(r, &reg);
+        cosigner.cosign_payment_request(r, &reg, &shown(r), &g.custody(&attested), r.seq)
+    };
     let a_k = addr(&ha, PoolMatrix::Mds, 1, 1);
     for word in [reg, [0; 32]] {
         let r = record(&ha, &t, 0, 1, 1, a_k.clone(), word);
-        assert!(cosigner
-            .cosign_payment_request(&r, &reg, &shown(&r), r.seq)
-            .is_ok());
+        assert!(cosign(&r).is_ok());
     }
     for word in [registered(&hb, 1), [0x33; 32]] {
         let r = record(&ha, &t, 0, 1, 1, a_k.clone(), word);
-        assert_eq!(
-            code(cosigner.cosign_payment_request(&r, &reg, &shown(&r), r.seq)),
-            "KemHashMismatch"
-        );
+        assert_eq!(code(cosign(&r)), "KemHashMismatch");
     }
 }
 

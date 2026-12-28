@@ -67,7 +67,19 @@ async fn unfit_exit_refused_for_every_row_of_the_record() {
             precompiled: vec![],
         };
         let hidden = payout == "hidden";
-        let got = fit.exit((&w.sdk, &c), None, w.sdk.now(), &modes, (hidden, *kind));
+        let by = By {
+            key: None,
+            ua: [0; 32],
+            kind: *kind,
+            slots: vec![],
+        };
+        let got = fit.exit(
+            (&w.sdk, &c),
+            None,
+            w.sdk.now(),
+            &modes,
+            (hidden, &by, false),
+        );
         let got = match got {
             Ok(a) => super::super::price::ragequit(&a).map_or_else(|e| e.code(), |()| "fits"),
             Err(e) => e.code(),
@@ -192,8 +204,8 @@ async fn a_list_the_chain_refuses_is_named_for_every_entry() {
         };
         assert_eq!(of(100_000, 1 << 27), "ok", "{e:?}");
         assert_eq!(of(8_000_000, 1 << 27), "NoFittingPath", "{e:?}");
-        // over by itself: not the verifier's, its quote says so
-        assert_eq!(of(8_000_000, 1_000_000), "ok", "{e:?}");
+        // over by itself: not the verifier's, the name its quote gives
+        assert_eq!(of(8_000_000, 1_000_000), "GasAboveTxCap", "{e:?}");
         let mut c = priced(100_000);
         c.gas.base.retain(|b| b.kind != "pqz");
         assert!(
@@ -340,4 +352,108 @@ async fn a_word_that_no_landing_creates_refuses_nothing() {
     };
     assert_eq!(first - step_two(rooted), 2 * WORD);
     assert_eq!(first - step_two(last), 2 * WORD);
+}
+
+/// A payer is a path where its own quote of the step 2 would pass: on a chain whose L1 part is gas that part is beside the figure under
+/// the block's limit, at the edge as in the quote.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_payers_l1_gas_is_in_its_step_two() {
+    use super::super::world::{sdk_edited, words_in, OWNER};
+    const L1: u64 = 3_000_000;
+    let w = World::owner(false).await;
+    let call = "0x00000000000000000000000000000000000000c8";
+    let words = format!("0x{L1:064x}{:064x}{:064x}", 1, 1);
+    let answer = (call.into(), "0x77d488a2".into(), words);
+    w.node.c.lock().unwrap().answers.push(answer);
+    for (model, l1) in [(None, 0), (Some(crate::L1Fee::InEstimate), L1)] {
+        w.node.c.lock().unwrap().block_gas_limit = 200_000_000;
+        let gas = with_tx(GasTable::parse(reference_file()).unwrap().rows);
+        let (mem, urls) = (crate::vault::MemoryStore::new(), [&w.node.url[..]]);
+        let named = [scaas_rpc::Class::Named];
+        let sdk = sdk_edited(
+            mem,
+            (&urls, &named),
+            scaas_rpc::Policy::Failover,
+            gas,
+            vec![],
+            |p| (p.tx_gas_cap, p.l1_fee) = (None, model),
+        )
+        .await;
+        let key = crate::op::KeyRef::Native {
+            seed: words_in(&sdk, OWNER).await,
+            network: "evm".into(),
+            index: 0,
+        };
+        let f = Fit::read(&sdk, "local", TOKEN.into_array(), None).await;
+        let f = f.unwrap();
+        let (c, ..) = evm(&sdk, "local").unwrap();
+        let later = f.step_two(&sdk, &c, None, &[], sdk.now()).unwrap();
+        let (_, whole, _) = f.step_two_figure(&sdk, &c, &later).unwrap();
+        for (block, want) in [(whole + l1, "ok"), (whole + l1 - 1, "GasAboveTxCap")] {
+            w.node.c.lock().unwrap().block_gas_limit = block;
+            let at = (&f, &later);
+            let got = super::super::hidden::payer(&sdk, &c, "local", &key, TOKEN.into_array(), at);
+            let got = got.await.err().map_or("ok", |e| e.code());
+            assert_eq!(got, want, "an L1 part of {l1} gas on a block of {block}");
+        }
+    }
+}
+
+/// CLI-SDK-0042, ARCH-POS-0018: under a cap of 2^24 every measured withdraw and every measured exit is built, each at its longest proof;
+/// the one row between the cap and the cap less the margin is among them.
+#[tokio::test(flavor = "multi_thread")]
+#[cfg(feature = "pqz-set-n2304-kmax4096")]
+async fn every_measured_withdraw_and_exit_fits_a_cap_of_two_to_the_24() {
+    let w = World::owner(false).await;
+    let (mut c, ..) = evm(&w.sdk, "local").unwrap();
+    c.gas = with_tx(GasTable::parse(reference_file()).unwrap().rows);
+    c.tx_gas_cap = Some(1 << 24);
+    let d = Some(false);
+    let (mut over, mut n) = (vec![], [0; 4]);
+    for bits in 0..64u8 {
+        let on = |i: u8| bits >> i & 1 == 1;
+        let modes = Modes {
+            association: on(0),
+            creator: on(1),
+            link: on(2),
+            audited: on(3),
+            poseidon2: on(4),
+            opening: on(5),
+            ..Modes::default()
+        };
+        let fit = Fit {
+            side: None,
+            modes,
+            known: Known::default(),
+            limit: 1 << 27,
+            precompiled: vec![],
+        };
+        for (i, e) in [
+            Entry::Withdraw { delivery: d },
+            Entry::WithdrawHidden { delivery: d },
+            Entry::Ragequit { hidden: true },
+            Entry::Ragequit { hidden: false },
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let variant = e.variant(&modes);
+            let is =
+                |b: &&crate::GasBase| b.entry == e.name() && b.variant.as_ref() == Some(&variant);
+            if !c.gas.base.iter().any(|b| is(&b)) {
+                continue;
+            }
+            n[i] += 1;
+            let one = (w.sdk.as_ref(), &c);
+            let r = match e {
+                Entry::Ragequit { hidden } => fit.exits(one, &modes, hidden, None),
+                _ => fit.takes(one, &modes, e, 0),
+            };
+            if let Err(why) = r {
+                over.push(format!("{} {variant}: {}", e.name(), why.code()));
+            }
+        }
+    }
+    assert!(n.iter().all(|n| *n > 0), "{n:?}");
+    assert_eq!(over, [""; 0]);
 }

@@ -28,11 +28,18 @@ fn paid(x: &World) -> (ZetherProvenTax, Value) {
     let l = landed(x, &b);
     (b, l)
 }
-fn one(k: &ZetherKey, v: &Value) -> Result<Option<ZetherTaxCredit>, Error> {
+fn credit(k: &ZetherKey, v: &Value) -> Result<ZetherCredit, Error> {
     let seq = v["pendingSeq"].as_u64().unwrap();
-    let mut r = k.read_taxed_credits(seq - 1, &[v.to_string().into_bytes()])?;
+    let mut r = k.read_credits(seq - 1, &[v.to_string().into_bytes()])?;
     assert_eq!(r.len(), 1);
     r.remove(0)
+}
+/// `credit`'s taxed payment.
+fn one(k: &ZetherKey, v: &Value) -> Result<Option<ZetherTaxCredit>, Error> {
+    Ok(match credit(k, v)? {
+        ZetherCredit::Taxed(c) => Some(c),
+        _ => None,
+    })
 }
 fn refused(k: &ZetherKey, v: &Value, what: &str) {
     let before = vectors_key_uses();
@@ -73,27 +80,82 @@ fn ztax_tax_credit_reader_no_net() {
         assert_eq!((payee, tax_account), (x.bob.ua, x.dave.ua));
         assert_eq!(fee_payee, Some(x.erin.ua));
         assert_eq!(c.envelope.as_ref().map(|e| e.0), version);
+        assert_eq!(c.versions, [3, 2, 1], "the landing's words, by number");
         assert_eq!(format!("{c:?}"), "ZetherTaxCredit { pending_seq: 7, .. }");
     }
+    // PFS-0011: no fee leg, no version of the fee floors
+    let mut p = payment(&x);
+    p.hidden_fee = None;
+    let bare = landed(&x, &x.pay(&x.read(), &p).unwrap());
+    let mut bare = credit_words(&x, &x.bob.k, 7, &bare);
+    let c = one(&x.bob.k, &bare).unwrap().unwrap();
+    assert_eq!(c.versions, [3, 2, 0]);
+    let mut ptr = h(&bare["entryPtr"]);
+    ptr[7] = 1;
+    bare["entryPtr"] = json!(hw(&ptr));
+    refused(&x.bob.k, &bare, "the fee floors' version without the leg");
     let bytes = |v: &Value| v.to_string().into_bytes();
     let mut broken = credit_words(&x, &x.bob.k, 5, &l);
     broken["taxWords"][1]["word"] = json!(hw(&x.erin.ua));
     let walk = [
-        bytes(&other_credit(&x, &x.bob.k, 4)),
+        bytes(&shield_credit(&x, &x.bob.k, 4)),
         bytes(&broken),
         bytes(&credit_words(&x, &x.bob.k, 6, &l)),
     ];
-    let got = x.bob.k.read_taxed_credits(3, &walk).unwrap();
+    let got = x.bob.k.read_credits(3, &walk).unwrap();
     assert!(matches!(
         &got[..],
-        [Ok(None), Err(Error::Argument), Ok(Some(c))] if c.pending_seq == 6 && c.credit.amount == 500
+        [Ok(ZetherCredit::Shield { amount: 9, .. }), Err(Error::Argument), Ok(ZetherCredit::Taxed(c))]
+            if c.pending_seq == 6 && c.credit.amount == 500
     ));
     for (handled, w) in [(2, &walk[..]), (3, &walk[1..]), (4, &walk[..1])] {
         let before = vectors_key_uses();
-        let r = x.bob.k.read_taxed_credits(handled, w).err();
+        let r = x.bob.k.read_credits(handled, w).err();
         assert_eq!(r, Some(Error::Argument), "a gap or another credit");
         assert_eq!(vectors_key_uses(), before);
     }
+}
+
+/// PFS-0001, PFS-0002, PFS-0008: a receiver's credit that is no taxed payment: the transfer's sender, counter, reference and its
+/// own leg's amount; a shield's payer, amount and block, with the key unused.
+#[test]
+fn ztax_credits_of_every_origin() {
+    let x = world();
+    let (_, l) = paid(&x);
+    let plain = ordinary(&l);
+    for (h, amount, leg) in [(&x.bob, 500, 0), (&x.dave, 50, 1), (&x.erin, 5, 2)] {
+        let c = credit(&h.k, &credit_words(&x, &h.k, 7, &plain)).unwrap();
+        assert!(
+            c == ZetherCredit::Transfer {
+                entry_ref: self::h(&l["entryRef"]).try_into().unwrap(),
+                from_ua: x.alice.ua(),
+                send_counter: 3,
+                leg,
+                amount,
+            }
+        );
+        assert_eq!(format!("{c:?}"), "ZetherCredit { .. }");
+    }
+    let mut payer = [0; 32];
+    payer[12..].fill(0xA5);
+    let mut shield = shield_credit(&x, &x.bob.k, 8);
+    let before = vectors_key_uses();
+    let of = |v: &Value| credit(&x.bob.k, v).unwrap();
+    let want = |payer, block| ZetherCredit::Shield {
+        payer,
+        amount: 9,
+        block,
+    };
+    assert!(of(&shield) == want(payer, 77));
+    // a derived UA's: the ledger's address in the first word, the UA in the second; a block that was not kept is 0
+    let mut w = [0; 32];
+    w[11] = 9;
+    w[12..].copy_from_slice(&scaas_ua::keccak256(b"scaas.ua.pool.v1")[12..]);
+    shield["shieldWords"][0]["word"] = json!(hw(&w));
+    refused(&x.bob.k, &shield, "the ledger with no UA");
+    shield["shieldWords"][1]["word"] = json!(hw(&x.erin.ua));
+    assert!(of(&shield) == want(x.erin.ua, 0));
+    assert_eq!(vectors_key_uses(), before, "a public amount");
 }
 
 /// A fault of the device, a table size no table has and a locked wallet are the whole call's, never a refused credit: the reader's
@@ -118,7 +180,7 @@ fn ztax_device_fault_is_no_refusal() {
     account["tableBits"] = json!(19);
     let account = account.to_string();
     set_mem_available(Some(0));
-    let got = k.read_taxed_credits(3, &walk(19)).err();
+    let got = k.read_credits(3, &walk(19)).err();
     let mine = x.alice.recover_taxed_payment(own.to_string().as_bytes());
     let cache = &mut scaas_ua::facade::tax_read::KemCache::default();
     let built = x.pay_at(&debit(&account), &x.read(), &payment(&x), cache);
@@ -130,22 +192,22 @@ fn ztax_device_fault_is_no_refusal() {
     assert_eq!(built.err(), Some(fault), "the builder's");
     assert_eq!(balance.err(), Some(Error::InternalFault), "a command's");
     let before = vectors_key_uses();
-    let got = k.read_taxed_credits(3, &walk(99)).err();
+    let got = k.read_credits(3, &walk(99)).err();
     assert_eq!(got, Some(Error::Argument), "no such table");
     assert_eq!(vectors_key_uses(), before);
-    assert_eq!(k.read_taxed_credits(3, &walk(18)).unwrap().len(), 2);
+    assert_eq!(k.read_credits(3, &walk(18)).unwrap().len(), 2);
     // an amount above the device's bound is the record's own answer, and hides no other
     let mut far = credit_words(&x, k, 4, &l);
     far["boundBits"] = json!(2);
     let [_, good] = walk(18);
     let far = [far.to_string().into_bytes(), good];
-    let got = k.read_taxed_credits(3, &far).unwrap();
+    let got = k.read_credits(3, &far).unwrap();
     assert!(matches!(
         &got[..],
-        [Err(Error::Argument), Ok(Some(c))] if c.credit.amount == 500
+        [Err(Error::Argument), Ok(ZetherCredit::Taxed(c))] if c.credit.amount == 500
     ));
     x.w.lock();
-    let got = k.read_taxed_credits(3, &walk(18)).err();
+    let got = k.read_credits(3, &walk(18)).err();
     assert_eq!(got, Some(Error::KeyRevoked), "locked");
 }
 
@@ -196,8 +258,8 @@ fn ztax_credits_at_the_counters_end() {
     use core::slice::from_ref;
     let x = world();
     let k = &x.bob.k;
-    let last = other_credit(&x, k, u64::MAX).to_string().into_bytes();
-    let read = |handled, w: &[Vec<u8>]| k.read_taxed_credits(handled, w).map(|r| r.len());
+    let last = shield_credit(&x, k, u64::MAX).to_string().into_bytes();
+    let read = |handled, w: &[Vec<u8>]| k.read_credits(handled, w).map(|r| r.len());
     assert_eq!(read(u64::MAX, &[]), Ok(0));
     assert_eq!(read(u64::MAX - 1, from_ref(&last)), Ok(1));
     let refused = Err(Error::Argument);
@@ -215,10 +277,10 @@ fn ztax_credits_counted_first() {
     let x = world();
     let k = &x.bob.k;
     let walk: Vec<_> = (1..=65)
-        .map(|seq| other_credit(&x, k, seq).to_string().into_bytes())
+        .map(|seq| shield_credit(&x, k, seq).to_string().into_bytes())
         .collect();
-    assert_eq!(k.read_taxed_credits(0, &walk[..64]).unwrap().len(), 64);
-    assert_eq!(k.read_taxed_credits(0, &walk).err(), Some(Error::Argument));
+    assert_eq!(k.read_credits(0, &walk[..64]).unwrap().len(), 64);
+    assert_eq!(k.read_credits(0, &walk).err(), Some(Error::Argument));
 }
 
 /// ARCH-POS-0013: words that are not this receiver's payment, whichever of them is changed.
@@ -263,7 +325,11 @@ fn ztax_read_words_refused() {
             "the buyer",
             set("/taxWords/1/word", flip(at("/taxWords/1/word"), 3)),
         ),
-        ("no index", other_credit(&x, k, 7)),
+        ("no index", {
+            let mut v = shield_credit(&x, k, 7);
+            v["taxWords"] = good["taxWords"].clone();
+            v
+        }),
         ("another's credit", credit_words(&x, &x.auditor.k, 7, &l)),
         ("a bare leg", {
             let mut g = good.clone();
@@ -272,12 +338,6 @@ fn ztax_read_words_refused() {
         }),
         ("the location", set("/chainId", json!(1))),
     ] {
-        if what == "no index" {
-            let mut v = v;
-            v["taxWords"] = good["taxWords"].clone();
-            refused(k, &v, what);
-            continue;
-        }
         refused(k, &v, what);
     }
     let mut audited = h(at(w0));
@@ -297,6 +357,7 @@ fn ztax_read_words_refused() {
     let other: Word = [0x0E; 32];
     let mut moved = good.clone();
     moved["indexWords"][0]["word"] = json!(hw(&other));
+    moved["nullifierWords"] = spend_word(&other, &[0; 32]);
     for i in 0..3 {
         moved["taxWords"][i]["slot"] = json!(hw(&slot_at(&other, 18, i as u8)));
     }
@@ -396,6 +457,7 @@ fn ztax_envelope_reorg_replaced_key() {
         assert_eq!((s.payee, s.tax_account), (x.bob.ua, x.dave.ua));
         assert_eq!(s.fee_payee, Some(x.erin.ua));
         assert_eq!((s.entry.pay_id, s.entry.tax_class), (b.shown().pay_id, 1));
+        assert_eq!(s.versions, [3, 2, 1]);
     }
     let sent = sent_words(&x, &l, [Some(a), Some(a_tax)]);
     let before = vectors_key_uses();
@@ -412,7 +474,7 @@ fn ztax_envelope_reorg_replaced_key() {
     }
     assert_eq!(vectors_key_uses(), before);
     // the state command names answer nothing through the general door
-    for cmd in ["taxedCredit", "taxedSent"] {
+    for cmd in ["receivedCredit", "taxedSent"] {
         let r = x.alice.call(cmd, sent.to_string().as_bytes());
         assert_eq!(r.err(), Some(Error::Argument), "{cmd}");
     }

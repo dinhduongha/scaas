@@ -9,9 +9,12 @@
 #![allow(clippy::too_many_arguments)]
 #[cfg(feature = "vectors")]
 mod lock_during;
+#[path = "support/pool_body.rs"]
+mod pool_body;
 #[path = "support/pool_sink.rs"]
 mod pool_sink;
 mod pqz_chain;
+use pool_body::decoded;
 use pool_sink::{pk_pool, sink};
 use pqz_chain::*;
 #[cfg(feature = "vectors")]
@@ -24,20 +27,20 @@ use pqz_ffi::stmt::{self as st, Word};
 use scaas_ua::facade::pqz::{bind_mode, envelope_binding, Mode, PqzEnvelope, PqzKey, Verification};
 use scaas_ua::facade::pqz_pool::{
     cosign_hidden_deposit, cosign_public_deposit, custody_check, deposit_lines,
-    hidden_deposit_amount, pqz_key_hash, sign_envelope, Elem, PqzPoolAmount, PqzPoolCompleteArgs,
-    PqzPoolCustodyAsked, PqzPoolCustodyRecord, PqzPoolCustodyShown, PqzPoolCustodyVerdict,
-    PqzPoolCustodyVerified, PqzPoolDepositComplete, PqzPoolDepositRecord, PqzPoolDomain,
-    PqzPoolHiddenDeposit, PqzPoolIssueRead, PqzPoolLine, PqzPoolModes, PqzPoolPublicArgs,
-    PqzPoolPublicDepositBuilt, PqzPoolRequest, PqzPoolRequestOrigin, PqzPoolSignature,
-    PqzPoolSigner, PqzPoolSpend, PqzPoolStep1Args, PqzPoolStep1Ref, PqzPoolStep1Shown,
-    PqzPoolStep1Terms, PqzPoolToken,
+    hidden_deposit_amount, pqz_key_hash, pqz_pool_call, sign_envelope, Elem, PqzPoolAmount,
+    PqzPoolCompleteArgs, PqzPoolCustodyAsked, PqzPoolCustodyRecord, PqzPoolCustodyShown,
+    PqzPoolCustodyVerdict, PqzPoolCustodyVerified, PqzPoolDepositComplete, PqzPoolDepositRecord,
+    PqzPoolDomain, PqzPoolHandles, PqzPoolHiddenDeposit, PqzPoolIssueRead, PqzPoolLine,
+    PqzPoolModes, PqzPoolPublicArgs, PqzPoolPublicDepositBuilt, PqzPoolRequest,
+    PqzPoolRequestOrigin, PqzPoolSignature, PqzPoolSigner, PqzPoolSpend, PqzPoolStep1Args,
+    PqzPoolStep1Ref, PqzPoolStep1Shown, PqzPoolStep1Terms, PqzPoolToken,
 };
 #[cfg(feature = "vectors")]
 use scaas_ua::facade::pqz_pool::{PqzPoolDeliveryAt, POOL_NO_DEPOSIT};
-use scaas_ua::ua_portable::{MsigAt, MsigMember, MsigStructure};
+use scaas_ua::ua_portable::{MemberSig, MsigAt, MsigMember, MsigStructure};
 use scaas_ua::wallet::{
-    pqz_pool_typed_data, scaas_typed_data, CustodyMember, Error, Expect, KeyRef, PqzPoolPayee,
-    Result, SignRequest, Signer, Slot, StoreId, UaKey, Wallet,
+    pqz_pool_typed_data, scaas_typed_data, CustodyAttestation, CustodyMember, Error, Expect,
+    KeyRef, PqzPoolPayee, Result, SignRequest, Signer, Slot, StoreId, UaKey, Wallet,
 };
 use scaas_ua::{derive_ua, keccak256, purpose_tag, ua_message};
 use serde_json::{json, Value};
@@ -1449,13 +1452,13 @@ impl Group {
         let s = MsigStructure::from_key_data(&self.first).unwrap();
         s.members.iter().position(|m| m.id == ua_of(k)).unwrap() as u16
     }
-    /// `a`'s attestation of `deposit`, checked by a cosigner for the payee given.
-    fn verified(
+    /// `a`'s attestation of `deposit`.
+    fn attested(
         &self,
         deposit: impl Fn() -> PqzPoolDepositRecord<'static>,
         r: Option<&Req>,
         creator: bool,
-    ) -> PqzPoolCustodyVerified {
+    ) -> CustodyAttestation {
         let payee = r.map(Req::terms);
         let record = PqzPoolCustodyRecord::Deposit {
             token: &self.w.t,
@@ -1475,7 +1478,17 @@ impl Group {
             .w
             .h
             .custody_attest(&self.w.k, &record, &shown, &confirmed);
-        let a = a.unwrap();
+        a.unwrap().attestation
+    }
+    /// The attestation checked by a cosigner for the payee given.
+    fn verified(
+        &self,
+        deposit: impl Fn() -> PqzPoolDepositRecord<'static>,
+        r: Option<&Req>,
+        creator: bool,
+    ) -> PqzPoolCustodyVerified {
+        let payee = r.map(Req::terms);
+        let a = self.attested(&deposit, r, creator);
         let asked = PqzPoolCustodyAsked::Deposit {
             domain: &DOMAIN,
             deposit: deposit(),
@@ -1483,7 +1496,7 @@ impl Group {
         };
         let current: &MsigAt = &now;
         let (id, first) = (&self.w.ua, &self.first);
-        match custody_check(id, first, current, &self.members, &asked, &a.attestation) {
+        match custody_check(id, first, current, &self.members, &asked, &a) {
             Ok(PqzPoolCustodyVerdict::Verified(v)) => v,
             e => panic!("not verified: {e:?}"),
         }
@@ -1961,6 +1974,236 @@ fn cosign_public_deposit_over_the_attestation() {
     assert_eq!(c.count(), 1);
 }
 
+// ------------------------------------------------------------------ the cosigner's commands (L6; PQP-0115)
+
+fn domain_json() -> Value {
+    json!({"contract": hx(&TOKEN), "chainId": CHAIN_ID, "chainUid": hx(&UID)})
+}
+fn payee_json(p: &PqzPoolPayee) -> Value {
+    let a_k: Vec<u8> = p.a_k.iter().flat_map(|w| w.to_be_bytes()).collect();
+    json!({"recipient": hx(&p.recipient), "kemVersion": p.kem_version, "kemPkHash": hx(&p.kem_pk_hash), "k": p.k,
+        "aK": hx(&a_k)})
+}
+fn lines_json(l: &[PqzPoolLine]) -> Value {
+    l.iter()
+        .map(|l| match l {
+            PqzPoolLine::Step2Unsigned => json!("step2Unsigned"),
+            PqzPoolLine::NoLoneRagequit => json!("noLoneRagequit"),
+            PqzPoolLine::AssociationLock => json!("associationLock"),
+            PqzPoolLine::Revocable => json!("revocable"),
+            PqzPoolLine::VerificationStated => json!("verificationStated"),
+            PqzPoolLine::VaultEntry {
+                key_version,
+                pqz_key_hash,
+            } => json!({"vaultEntry": {"keyVersion": key_version, "pqzKeyHash": hx(pqz_key_hash)}}),
+            PqzPoolLine::Amount(a) => {
+                json!({"amount": {"amount": a.amount(), "checked": a.checked()}})
+            }
+            PqzPoolLine::Attested {
+                member,
+                payee_spends,
+            } => json!({"attested": {"member": hx(member), "payeeSpends": payee_spends}}),
+        })
+        .collect()
+}
+impl Group {
+    /// `custody`: `a`'s attestation of the deposit `record` paid to `r`, with everything it is checked from.
+    fn custody_json(&self, a: &CustodyAttestation, record: Value, r: &Req) -> Value {
+        json!({"msig": hx(&self.w.ua), "first": hx(&self.first), "structures": [],
+            "members": self.members.iter().map(|m|
+                json!({"kind": m.kind, "id": hx(&m.id), "keyData": hx(&m.key_data)})).collect::<Vec<_>>(),
+            "asked": {"deposit": {"domain": domain_json(), "record": record, "payee": payee_json(&r.terms())}},
+            "attestation": {"msig": hx(&a.msig), "member": hx(&a.member), "role": a.role,
+                "recordDigest": hx(&a.record_digest), "signature": hx(&a.signature)}})
+    }
+    fn by_json(&self, k: &UaKey) -> Value {
+        json!({"msig": {"first": hx(&self.first), "structures": [], "inner": [],
+            "slot": {"index": self.index(k), "signer": 0}}})
+    }
+    /// The answer is one slot's signature, `k`'s over the group's message for `digest` under `purpose`.
+    fn answered(&self, k: &UaKey, got: &Value, purpose: &Word, digest: &Word) -> bool {
+        let m = &got["member"];
+        assert_eq!(m["members"], json!([]));
+        let s = PqzPoolSignature::Member(MemberSig {
+            index: m["index"].as_u64().unwrap() as u16,
+            members: vec![],
+            sig: h(&m["sig"]),
+        });
+        self.signed(k, s, purpose, digest)
+    }
+}
+/// Where a cosigner says what it is asked: a payee left out is a deposit to itself, which this attestation is not of, and a custody
+/// that does not verify is `Argument`.
+const ASKED: &str = "/custody/asked/deposit";
+/// The objects of a cosigner's body but for [`ASKED`]; `record` its deposit's form.
+fn cosign_objects<'a>(record: &'a str, more: &[&'a str]) -> Vec<&'a str> {
+    let shared = [
+        "",
+        "/modes",
+        "/shown",
+        "/shown/payee",
+        "/custody",
+        "/custody/members/0",
+        "/custody/asked/deposit/domain",
+        "/custody/asked/deposit/payee",
+        "/custody/attestation",
+        "/by/msig",
+        "/by/msig/slot",
+        record,
+    ];
+    [&shared[..], more].concat()
+}
+
+/// `poolHiddenDepositAmount` and `poolCosignHiddenDeposit` by name, each field of their bodies read. A line that says `checked`
+/// is taken from the cosigner's own key alone.
+#[test]
+fn hidden_deposit_commands_by_name() {
+    let Some(g) = Group::new() else { return };
+    let w = &g.w;
+    let (r, t) = (w.request(3), w.terms());
+    let account = w.c.own(&w.ua, 16);
+    let a = w.args(&account, t, Some(&r), LINEAGE);
+    let shown = w.shown(t, Some(&r), LINEAGE, true);
+    let d = keep(w.h.prove_and_sign_hidden_deposit(&a, &shown, None).unwrap());
+    let att = g.attested(
+        || PqzPoolDepositRecord::Hidden {
+            auth: &d.auth,
+            op_memo_hash: &d.op_memo_hash,
+            commitment: &d.commitment,
+            delivery: &d.delivery,
+        },
+        Some(&r),
+        false,
+    );
+    let with_key = PqzPoolHandles {
+        pqz: Some(&w.key),
+        ..PqzPoolHandles::default()
+    };
+    let cmd = "poolHiddenDepositAmount";
+    let got = decoded(cmd, &json!({"stmt": hx(&d.stmt)}), &[""], &[], |b| {
+        pqz_pool_call(cmd, b, &with_key)
+    });
+    assert_eq!(got, json!({"amount": AMOUNT.to_string(), "checked": true}));
+
+    let lines = |amount| {
+        let who = Some(ua_of(&w.k));
+        lines_json(&deposit_lines(
+            LINEAGE,
+            true,
+            true,
+            false,
+            Some(w.vault()),
+            who,
+            Some(amount),
+        ))
+    };
+    let commitment: Vec<u8> = d.commitment.iter().flat_map(|w| w.to_be_bytes()).collect();
+    let record = json!({"hidden": {"auth": d.auth, "opMemoHash": hx(&d.op_memo_hash), "commitment": hx(&commitment),
+        "delivery": d.delivery}});
+    let mut body = json!({
+        "stmt": hx(&d.stmt), "proof": hx(&d.proof), "keyVersion": 0,
+        "modes": {"creator": false, "namedAsp": false, "readsAgreed": true},
+        "shown": {
+            "terms": {"pool": domain_json(), "registry": hx(&t.registry), "depositor": hx(&t.depositor),
+                "amount": t.amount, "fee": t.fee, "beneficiary": hx(&t.beneficiary), "shieldIn": 0, "auditor": false,
+                "mode": "bundle", "verification": "precompile", "envelope": hx(&t.envelope),
+                "validUntilBlock": t.valid_until_block},
+            "payee": payee_json(&r.terms()),
+            "lines": lines(PqzPoolAmount::stated(AMOUNT)),
+        },
+        "custody": g.custody_json(&att, record, &r),
+        "by": g.by_json(&g.b),
+    });
+    // the lines after `step2Unsigned` and `noLoneRagequit`: the vault entry, the amount, the attesting member
+    let at = |k: &str| {
+        let l = body["shown"]["lines"].as_array().unwrap();
+        let i = l.iter().position(|x| x.get(k).is_some()).unwrap();
+        format!("/shown/lines/{i}/{k}")
+    };
+    let of_lines = ["vaultEntry", "amount", "attested"].map(at);
+    let mut objects = cosign_objects(
+        "/custody/asked/deposit/record/hidden",
+        &["/shown/terms", "/shown/terms/pool"],
+    );
+    objects.extend(of_lines.iter().map(String::as_str));
+    let cmd = "poolCosignHiddenDeposit";
+    let signers: [&dyn Signer; 1] = [&g.b];
+    let h_b = PqzPoolHandles {
+        signers: &signers,
+        ..PqzPoolHandles::default()
+    };
+    let call = |b: &[u8]| pqz_pool_call(cmd, b, &h_b);
+    let got = decoded(cmd, &body, &objects, &["payee"], call);
+    decoded(cmd, &body, &[ASKED], &[], call);
+    let (op1, digest) = (purpose_tag("zether-auth").unwrap(), auth_digest(&d.auth));
+    assert!(g.answered(&g.b, &got, &op1, &digest));
+
+    // the member that holds the group's PQZ key: its line is checked with the key, and refused without it
+    let checked = hidden_deposit_amount(&d.stmt, &w.key).unwrap();
+    body["shown"]["lines"] = lines(checked);
+    body["by"] = g.by_json(&w.k);
+    let signers: [&dyn Signer; 1] = [&w.k];
+    let call = |pqz| {
+        let h = PqzPoolHandles {
+            signers: &signers,
+            pqz,
+            ..PqzPoolHandles::default()
+        };
+        pqz_pool_call(cmd, body.to_string().as_bytes(), &h)
+    };
+    let got: Value = serde_json::from_str(&call(Some(&w.key)).unwrap()).unwrap();
+    assert!(g.answered(&w.k, &got, &op1, &digest));
+    assert_eq!(call(None).err(), Some(Error::Argument), "no key");
+}
+
+/// `poolCosignPublicDeposit` by name, each field of its body read.
+#[test]
+fn cosign_public_deposit_by_name() {
+    let Some(g) = Group::new() else { return };
+    let (w, r) = (&g.w, g.w.request(3));
+    let l = deposit_lines(CREATOR, true, false, false, None, None, None);
+    let built = w.h.seal_and_sign_public_deposit(
+        &w.public(Some(&r), CREATOR),
+        &w.public_shown(Some(&r), true),
+        &l,
+        None,
+    );
+    let d = keep(built.unwrap());
+    let att = g.attested(
+        || PqzPoolDepositRecord::Public {
+            deposit: &d.deposit,
+        },
+        Some(&r),
+        true,
+    );
+    let member = Some(ua_of(&w.k));
+    let record = json!({"public": {"deposit": d.deposit}});
+    let body = json!({
+        "domain": domain_json(), "deposit": d.deposit,
+        "modes": {"creator": true, "namedAsp": false, "readsAgreed": true},
+        "shown": {"token": hx(&TOKEN), "chainId": CHAIN_ID, "chainUid": hx(&UID), "depositor": hx(&w.ua),
+            "denomination": 1_000_000, "creator": true, "payee": payee_json(&r.terms()), "batch": "2", "nonce": "9",
+            "validUntilBlock": 900},
+        "lines": lines_json(&deposit_lines(CREATOR, true, false, false, None, member, None)),
+        "custody": g.custody_json(&att, record, &r),
+        "by": g.by_json(&g.b),
+    });
+    let signers: [&dyn Signer; 1] = [&g.b];
+    let h = PqzPoolHandles {
+        signers: &signers,
+        ..PqzPoolHandles::default()
+    };
+    let cmd = "poolCosignPublicDeposit";
+    let objects = cosign_objects(
+        "/custody/asked/deposit/record/public",
+        &["/domain", "/lines/1/attested"],
+    );
+    let call = |b: &[u8]| pqz_pool_call(cmd, b, &h);
+    let got = decoded(cmd, &body, &objects, &["payee"], call);
+    decoded(cmd, &body, &[ASKED], &[], call);
+    assert!(g.answered(&g.b, &got, &pool_tag(), &d.digest));
+}
+
 // ------------------------------------------------------------------ one wallet store (Codex P0)
 
 /// Two wallets on one device. The public deposit: the handle of the other seed for this depositor's UA, with the depositor's
@@ -2098,6 +2341,8 @@ fn every_call_of_a_handle_and_a_key_checks_the_store() {
     const NONE: &str = "";
     // (file, call, the function that checks, the check)
     const CALLS: &[(&str, &str, &str, &str)] = &[
+        // the auditor's handle alone, and of it the public key: no second store to compare
+        ("cmd.rs", "pqz_pool_link_statement", NONE, NONE),
         (
             "custody.rs",
             "custody_attest",

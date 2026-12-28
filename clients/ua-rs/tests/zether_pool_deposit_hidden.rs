@@ -235,6 +235,7 @@ fn shown_terms_changed_by_one_refused() {
             d.outgoing.is_some(),
             "LINEAGE, another owner: its outgoing entry"
         );
+        assert_eq!(format!("{d:?}"), "HiddenDeposit { .. }", "its name alone");
     }
 }
 

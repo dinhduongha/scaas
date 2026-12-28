@@ -27,8 +27,8 @@ TASKS["E1"] = [
         [
             (
                 _PAY,
-                "if k.proposed.is_some() || refused || !k.read.holds(&ask) {",
-                "if (k.proposed.is_none() && refused) || !k.read.holds(&ask) {",
+                "if k.proposed.is_some() || refused(since) || !k.read.holds(ask) {",
+                "if (k.proposed.is_none() && refused(since)) || !k.read.holds(ask) {",
             )
         ],
         _pay("tax_rebuild_after_change_fresh_salt"),
@@ -36,7 +36,7 @@ TASKS["E1"] = [
     ),
     (
         "silent-rebuild-after-a-refusal",
-        [(_PAY, "k.proposed.is_some() || refused ||", "k.proposed.is_some() || (refused && false) ||")],
+        [(_PAY, "if k.proposed.is_some() || refused(since) || !k.read.holds(ask) {", "if k.proposed.is_some() || (refused(since) && false) || !k.read.holds(ask) {")],
         _pay("tax_rebuild_after_change_fresh_salt"),
         "tax_rebuild_after_change_fresh_salt",
     ),

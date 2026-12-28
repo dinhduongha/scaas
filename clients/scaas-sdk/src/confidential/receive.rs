@@ -14,7 +14,7 @@ use super::pool_shelf::{
 use super::words::{add, be, code_within, held_at, map_slot, pad, word, PURPOSE, W};
 use crate::account::{request_hash, standalone, Landed, RegistryWrite};
 use crate::line::malformed;
-use crate::op::{evm, final_block, hex, unhex, Key, KeyRef, SubmitQuote};
+use crate::op::{addr20, evm, final_block, hex, unhex, Key, KeyRef, SubmitQuote};
 use crate::vault::OpenSeed;
 use crate::{Sdk, SdkError};
 use alloy::primitives::{Address, B256};
@@ -431,6 +431,55 @@ const REQUESTS_MAX: u64 = 1_024;
 pub(crate) fn list_slot(ua: &W, family: u8, token: &[u8; 20]) -> W {
     let of = map_slot(ua, &be(PAY_REQ));
     map_slot(&pad(token), &map_slot(&be(family.into()), &of))
+}
+
+/// The registry's slot of the `kemPkHash` of `ua`'s payment KEM `version` in `family`.
+pub(crate) fn kem_hash_slot(ua: &W, family: u8, version: u64) -> W {
+    let of = map_slot(&be(family.into()), &map_slot(ua, &be(PAY_KEM_HASH)));
+    map_slot(&be(version), &of)
+}
+
+/// The member id `key` signs as. `Argument`: a stored external key (a passkey, a secure element), which signs no pool struct.
+pub(crate) fn member_id(key: &Key) -> Result<W, SdkError> {
+    match key {
+        Key::Ua(_, k) => k.ua().ok_or(SdkError::Argument),
+        Key::Native(_, k) => {
+            let a = k.address().ok_or(SdkError::Argument)?;
+            Ok(pad(&addr20(&a.to_ascii_lowercase())?))
+        }
+        _ => Err(SdkError::Argument),
+    }
+}
+
+/// An `msig` as its chain's registry holds it at one final block, and what its records there give: what a custody check of
+/// either pool rests on.
+#[cfg_attr(not(feature = "account"), allow(dead_code))]
+pub(crate) struct MsigRead {
+    pub first: Vec<u8>,
+    pub current: Vec<u8>,
+    pub version: u64,
+    pub enabled: W,
+    /// each current member's kind, id and registered key data (none for a native id)
+    pub members: Vec<(u16, W, Vec<u8>)>,
+    /// the word of the slot asked ([`kem_hash_slot`])
+    pub kem: W,
+}
+
+/// The `msig` `ua` at a final block of `chain`, through its node list, with the registry's word `kem` when one is asked.
+/// `Argument`: no `msig` of that id there.
+#[cfg(feature = "account")]
+pub(crate) async fn msig_read(
+    sdk: &Sdk,
+    chain: &str,
+    ua: W,
+    kem: Option<W>,
+) -> Result<MsigRead, SdkError> {
+    crate::account::msig::custody_read(sdk, chain, ua, kem).await
+}
+
+#[cfg(not(feature = "account"))]
+pub(crate) async fn msig_read(_: &Sdk, _: &str, _: W, _: Option<W>) -> Result<MsigRead, SdkError> {
+    Err(SdkError::FeatureMissing)
 }
 
 /// `n` as a count a node could mean.

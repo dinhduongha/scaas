@@ -14,15 +14,14 @@ use scaas_ua::wallet::{KemVersionShown, Wallet};
 use serde_json::{json, Value};
 use zether_prover::state::ROOT;
 
+/// The SDK's own structs and views of the tax terms.
+#[path = "../../../scaas-sdk/src/tax/terms/abi.rs"]
+mod terms_abi;
+pub use terms_abi::*;
+
 alloy::sol! {
-    struct TaxTerms { uint8 mode; uint32 taxRateLo; uint64 taxFloor; uint32 taxRateHi; uint64 taxCap; }
-    struct ConfTaxClass { uint8 taxClass; TaxTerms terms; TaxTerms pending; uint64 eta; uint64 retiresAt; }
     struct KemKey { uint8 scheme; bytes mlkemEk; bytes32 x25519; }
-    function confTaxClasses() external view returns (ConfTaxClass[] memory);
-    function confMinAmt() external view returns (uint64, uint64, uint64);
-    function confFeeFloors() external view returns (uint32, uint64, uint32, uint64, uint64);
-    function taxAccountOf(bytes32 seller) external view returns (bytes32);
-    function shieldScale() external view returns (uint256);
+    function taxedEntry(bytes32 entryRef) external view returns (uint256[13] memory);
     function paymentKemLatest(bytes32 ua, uint8 family) external view returns (uint64);
     function paymentKemCount(bytes32 ua, uint8 family) external view returns (uint256);
     function paymentKemAt(bytes32 ua, uint8 family, uint64 version) external view returns (KemKey kem, bytes32 kemPkHash, bytes sig);
@@ -109,7 +108,7 @@ fn put_bytes(c: &Fake, token: &str, slot: &W, b: &[u8]) {
     }
 }
 
-fn answer<C: SolCall>(c: &Fake, to: &str, call: C, ret: Vec<u8>) {
+pub fn answer<C: SolCall>(c: &Fake, to: &str, call: C, ret: Vec<u8>) {
     let data = hex(&call.abi_encode());
     let mut c = c.lock().unwrap();
     c.answers.retain(|(t, d, _)| !(t == to && *d == data));
@@ -263,10 +262,16 @@ pub fn taxed(c: &Fake, token: &str) {
         pending: none,
         eta: 0,
         retiresAt: 0,
+        version: 1,
     };
     answer(c, token, confTaxClassesCall {}, vec![class].abi_encode());
-    answer(c, token, confMinAmtCall {}, (0u64, 0u64, 0u64).abi_encode());
-    let floors = (10_000u32, 0u64, 0u32, 0u64, 0u64).abi_encode();
+    answer(
+        c,
+        token,
+        confMinAmtCall {},
+        (0u64, 0u64, 0u64, 0u16).abi_encode(),
+    );
+    let floors = (10_000u32, 0u64, 0u32, 0u64, 0u64, 1u16).abi_encode();
     answer(c, token, confFeeFloorsCall {}, floors);
     answer(c, token, shieldScaleCall {}, U256::from(1).abi_encode());
     let seller = B256::from(ua(SELLER));
@@ -330,6 +335,12 @@ pub fn entry(c: &Fake, n: u64, kind: &str, legs: &[(u32, u64)]) {
         };
         record.extend(parts.concat());
     }
+    // every transfer's record; a taxed one's says more
+    let at = slot(18);
+    let mut w = [0u8; 32];
+    w[2..10].copy_from_slice(&n.to_be_bytes());
+    put(c, TOKEN, &at, &w);
+    put(c, TOKEN, &add(&at, 1), &ua(BUYER));
     if kind != "Taxed" {
         return put_bytes(c, TOKEN, &slot(9), &record);
     }
@@ -341,12 +352,8 @@ pub fn entry(c: &Fake, n: u64, kind: &str, legs: &[(u32, u64)]) {
     let mut memo = vec![3; zether_prover::zether::memo_len(legs.len())];
     memo[..16].copy_from_slice(&record[..16]);
     put_bytes(c, TOKEN, &slot(11), &memo);
-    let mut w = [0u8; 32];
-    w[2..10].copy_from_slice(&n.to_be_bytes());
     (w[10], w[11]) = (2 | u8::from(legs.len() == 3), 1);
-    let at = slot(18);
     put(c, TOKEN, &at, &w);
-    put(c, TOKEN, &add(&at, 1), &ua(BUYER));
     put(c, TOKEN, &add(&at, 2), &[7; 32]);
 }
 
@@ -428,7 +435,37 @@ pub fn land(c: &Fake, a: &Value, receivers: &[u32]) -> W {
     put(c, TOKEN, &at, &w);
     put(c, TOKEN, &add(&at, 1), &from);
     put(c, TOKEN, &add(&at, 2), &x(&a["payId"]).try_into().unwrap());
-    put(c, TOKEN, &map_slot(&r, &add(&ROOT, 10)), &pad(&blob));
+    // the versions of its landing, as [`taxed`] sets them: the class's 1, no least amount, the floors' 1 with a fee leg
+    let fee_leg = u8::from(receivers.len() == 3);
+    let mut ptr = pad(&blob);
+    (ptr[7], ptr[11]) = (fee_leg, 1);
+    put(c, TOKEN, &map_slot(&r, &add(&ROOT, 10)), &ptr);
+    let view = [
+        &from[..],
+        &be(n),
+        &be(w[11].into()),
+        &[0; 32 * 6],
+        &be(1),
+        &be(0),
+        &be(fee_leg.into()),
+        &be(0),
+    ];
+    let entry = taxedEntryCall { entryRef: r.into() };
+    answer(c, TOKEN, entry, view.concat());
+    let class = confTaxClassAtCall {
+        taxClass: w[11],
+        version: 1,
+    };
+    let terms = TaxTerms {
+        mode: 1,
+        taxRateLo: 100_000,
+        taxFloor: 0,
+        taxRateHi: 100_000,
+        taxCap: 0,
+    };
+    answer(c, TOKEN, class, (terms, 9u64).abi_encode());
+    let floors = confFeeFloorsAtCall { version: 1 };
+    answer(c, TOKEN, floors, (10_000u32, 0u64, 9u64).abi_encode());
     let memo = [x(&a["salt"]), x(&a["sealedMemo"])].concat();
     put_bytes(c, TOKEN, &map_slot(&r, &add(&ROOT, 11)), &memo);
     for who in receivers {

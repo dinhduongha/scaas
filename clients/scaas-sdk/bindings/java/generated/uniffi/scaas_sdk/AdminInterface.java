@@ -83,12 +83,17 @@ public interface AdminInterface {
     /**
      * A creation's CREATE3 addresses (`scaas-ua` `create3_address`).
      */public Create3Preview create3Address(java.lang.String factory, java.lang.String creatorId, short contractClass, short kind, java.lang.String salt) throws SdkException;
+    public java.util.concurrent.CompletableFuture<FreezeRecord> freezeRecord(java.lang.String chain, java.lang.String token, java.lang.String account) ;
     public java.util.concurrent.CompletableFuture<java.util.List<DelaySentence>> governanceDelay(java.lang.String chain, java.lang.String token, short bit, HolderKind holder) ;
+    public java.util.concurrent.CompletableFuture<java.lang.String> operatorRef(java.lang.String chain, java.lang.String token, java.lang.String account) ;
+    public java.util.concurrent.CompletableFuture<OrderRecord> orderRecord(java.lang.String chain, java.lang.String token, java.lang.String recordId) ;
+    public java.util.concurrent.CompletableFuture<PauseRecord> pauseRecord(java.lang.String chain, java.lang.String token) ;
     public java.util.concurrent.CompletableFuture<java.util.List<java.lang.String>> powerSentences(short bit) ;
     public java.util.concurrent.CompletableFuture<java.lang.String> signPqzAuditorConsent(AuditorConsent req) ;
     public java.util.concurrent.CompletableFuture<SignedRescue> signRescueVault(RescueVault req) ;
     public java.util.concurrent.CompletableFuture<java.lang.String> signZetherAuditorConsent(AuditorConsent req) ;
     public java.util.concurrent.CompletableFuture<java.lang.String> signZetherAuditorListConsent(AuditorListConsent req) ;
+    public java.util.concurrent.CompletableFuture<LegRecord> wrapLeg(java.lang.String chain, java.lang.String token, java.lang.String underlying) ;
     public java.util.concurrent.CompletableFuture<AnonExclusion> zetherAnonExclude(ZetherAnonExclude req) ;
     public java.util.concurrent.CompletableFuture<Prepared> zetherAnonSetAspRoot(ZetherAnonSetAspRoot req) ;
     

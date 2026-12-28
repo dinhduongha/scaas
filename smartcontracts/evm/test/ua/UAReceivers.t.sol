@@ -163,7 +163,7 @@ contract UAReceiversTest is UALedgerBase {
     }
 
     function _reserve(WrappedToken w, address leg) internal view returns (uint256 r) {
-        (,, r,,) = w.legOf(leg);
+        (,, r,,,) = w.legOf(leg);
     }
 
     /// A NORMAL clone on `REG_L` with `features` and no minter.

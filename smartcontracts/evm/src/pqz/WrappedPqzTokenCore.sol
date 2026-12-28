@@ -96,7 +96,7 @@ abstract contract WrappedPqzTokenCore is WrappedTokenCore, PqzLayer, PqzPoolLaye
             WrappedLib.wrap(WrappedLib.indexOf(underlying), amountIn, m, msg.value, totalSupply(), toUA);
         uint256 scale = PqzCore.$().shieldScale;
         if (minted % scale != 0) revert IPqzToken.AmountNotScaled(minted, scale);
-        PqzStateLib.shield(toUA, minted / scale, m, _registry());
+        PqzStateLib.shield(toUA, minted / scale, MetaTxLib.pad(m), _registry());
         _poolMove(bytes32(0), MetaTxLib.pad(MetaTxLib.SHIELD_POOL), minted);
     }
 

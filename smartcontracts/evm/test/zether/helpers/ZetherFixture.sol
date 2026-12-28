@@ -830,6 +830,12 @@ abstract contract ZetherFixture is Test {
         );
     }
 
+    /// PFS-0008: credit `seq` of `u` is no shield's.
+    function _noShield(address t, ZetherTypes.UA u, uint64 seq) internal view {
+        (bytes32 from, uint64 v, uint64 blk) = NormalZetherToken(t).shieldAt(u, seq);
+        assertEq(uint256(from) | v | blk, 0, "no shield's record");
+    }
+
     function _none() internal pure returns (ZetherTypes.UA) {
         return ZetherTypes.UA.wrap(bytes32(0));
     }

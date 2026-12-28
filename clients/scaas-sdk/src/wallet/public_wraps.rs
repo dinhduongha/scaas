@@ -90,6 +90,10 @@ pub struct PublicWrapFacts {
     /// the underlying's leg: `num` and `den` as read (a public wrap's is `1` and `10^(D − d)`), decimal
     pub rate_num: String,
     pub rate_den: String,
+    /// whether the leg takes a wrap: false for good once a guardian disabled it
+    pub wrap_enabled: bool,
+    /// the reason it was disabled with (PFS-0023); `None`: none given, or not disabled
+    pub disable_reason: Option<String>,
     /// `rescueTo()`: a surplus on this wrap is swept by anyone to this address
     pub rescue_to: String,
     /// `poolOn()`: the wrap's anonymity pool is on (PWR-0015's facts; review C-2 / E-4)
@@ -532,6 +536,8 @@ struct Raw {
     features: U256,
     num: U256,
     den: U256,
+    wrap_enabled: bool,
+    disable_reason: [u8; 32],
     rescue: [u8; 20],
     pool_on: bool,
     version: u64,
@@ -572,10 +578,11 @@ async fn raw_facts(
     .await?;
     let word = |b: &[u8], i| w32(b, i).ok_or_else(|| m("a public wrap view"));
     let rescue = word(&rescue, 0)?;
-    let pool_on = match U256::from_be_bytes(word(&pool_on, 0)?) {
-        x if x <= U256::from(1) => x == U256::from(1),
-        _ => return Err(m("poolOn")),
+    let flag = |w: [u8; 32], what| match U256::from_be_bytes(w) {
+        x if x <= U256::from(1) => Ok(x == U256::from(1)),
+        _ => Err(m(what)),
     };
+    let pool_on = flag(word(&pool_on, 0)?, "poolOn")?;
     Ok(Raw {
         wrap,
         kind,
@@ -585,6 +592,8 @@ async fn raw_facts(
         features: U256::from_be_bytes(word(&features, 0)?),
         num: U256::from_be_bytes(word(&leg, 0)?),
         den: U256::from_be_bytes(word(&leg, 1)?),
+        wrap_enabled: flag(word(&leg, 4)?, "legOf")?,
+        disable_reason: word(&leg, 5)?,
         rescue: rescue[12..].try_into().map_err(|_| m("rescueTo"))?,
         pool_on,
         version,
@@ -614,6 +623,8 @@ fn facts(r: &Raw, factory: &[u8; 20], u: &[u8; 20], decimals: Option<u8>) -> Pub
         features: format!("{:#x}", r.features),
         rate_num: r.num.to_string(),
         rate_den: r.den.to_string(),
+        wrap_enabled: r.wrap_enabled,
+        disable_reason: (r.disable_reason != [0; 32]).then(|| hex(&r.disable_reason)),
         rescue_to: hex(&r.rescue),
         pool_on: r.pool_on,
         version: r.version,

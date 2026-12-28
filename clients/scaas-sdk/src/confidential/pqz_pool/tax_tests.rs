@@ -8,7 +8,6 @@ mod fake_chain;
 use super::*;
 use crate::tax::fit::TaxFitOffer;
 use crate::{GasBase, GasLine, GasRows};
-use scaas_ua::facade::pqz_pack::{PKP, VP};
 use serde_json::json;
 
 fn row(entry: &str, kind: &str, regular: u64, state: u64) -> GasBase {
@@ -31,7 +30,7 @@ fn row(entry: &str, kind: &str, regular: u64, state: u64) -> GasBase {
 fn chain() -> GasRows {
     let mut tx = row("transaction", "evm", 0, 0);
     tx.fresh = false;
-    (tx.gas, tx.regular) = (21_000, None);
+    (tx.gas, tx.regular) = (0, None);
     tx.per_byte = Some(crate::GasPerByte {
         input: "calldata".into(),
         gas: 64,
@@ -67,6 +66,7 @@ const FULL: TaxForm = TaxForm {
     proof_store: 0,
     auditor_word: false,
     signer: 0,
+    public_fee: false,
     credits: 0,
     materialised: false,
     verdicts: 1,
@@ -82,6 +82,8 @@ fn run(f: &TaxForm, o: &Others, cap: Option<u64>, block: u64) -> Result<bool, Sd
     let rows = chain();
     let t = Tables {
         entry: ENTRY,
+        // its execution alone (its length is `pool_tax_calldata_is_the_builders`)
+        calldata: |_| 0,
         rows: &rows,
         opt_in: &[],
         registry: None,
@@ -185,6 +187,46 @@ fn pool_tax_warns_of_the_ways_out() {
     .is_empty());
 }
 
+/// The length the fit prices is the builder's, for each form and at any proof.
+#[test]
+fn pool_tax_calldata_is_the_builders() {
+    use scaas_ua::facade::pqz::lengths::{ENVELOPE, MLKEM_CT, SEALED, SEALED_REF};
+    let z = |on: bool, n: usize| crate::op::hex(&vec![0u8; if on { n } else { 0 }]);
+    let (w, zero) = (z(true, 32), z(true, 20));
+    let b = json!({"chainUid": w, "token": zero, "nullifier": {"w0": w, "w1": w}, "salt": z(true, 16), "taxAccount": w,
+        "feePayee": w, "payeeKeyVersion": "0", "taxKeyVersion": "0", "feeKeyVersion": "0", "taxClass": 0, "taxRateLo": 0,
+        "taxFloor": "0", "taxRateHi": 0, "taxCap": "0", "minAmt": "0", "feeRateLo": 0, "feeFloor": "0", "payId": w,
+        "openingsHash": w, "relayer": zero, "feeRecipient": w, "validUntilBlock": "0"});
+    for n in 0..48u8 {
+        let [s, fee, a, reference] = [1, 2, 4, 8].map(|m| n & m != 0);
+        let f = TaxForm {
+            opening: s,
+            hidden_fee: fee,
+            audited: a,
+            reference,
+            envelopes: n / 16,
+            ..FULL
+        };
+        let o = |on: bool| json!({"mlkemCt": z(on, MLKEM_CT), "x25519Eph": w, "sealedSeed": z(on, SEALED)});
+        let v = |on: bool| z(on, VP);
+        let out = json!({"uPay": z(true, PKP), "vNet": v(true), "vTax": v(true), "vNetAuditor": v(a), "vTaxAuditor": v(a),
+            "vFee": v(fee), "vFeeAuditor": v(fee && a), "uFee": z(fee, PKP), "openingPayee": o(s), "openingTax": o(s),
+            "openingAuditor": o(s && a), "openingFee": o(s && fee), "openingFeeAuditor": o(s && fee && a),
+            "envPayee": z(f.envelopes > 0, ENVELOPE), "envPayeeKemVersion": "0", "envTax": z(f.envelopes > 1, ENVELOPE),
+            "envTaxKemVersion": "0", "sealedRef": z(reference, SEALED_REF)});
+        for proof in [0, 1, 70_000, MAX_PROOF_PQZL] {
+            let args = json!({"b": b, "out": out, "proof": z(true, proof), "pqzVerdict": crate::confidential::no_verdict()});
+            let e = scaas_ua::wallet::entries::unsigned_entry("PqzPoolPayWithTax", &[0; 20], &args);
+            assert_eq!(
+                calldata_at(&f, proof),
+                e.unwrap().calldata.len(),
+                "{f:?} {proof}"
+            );
+        }
+        assert_eq!(calldata(&f), calldata_at(&f, MAX_PROOF_PQZL));
+    }
+}
+
 fn kept(auditor_epoch: u64, block: u64) -> Kept {
     let w = |b: u8| vec![b; 32];
     serde_json::from_value(serde_json::json!({
@@ -254,8 +296,28 @@ fn blob(r: &TaxedBlob, kv: &[u64]) -> Vec<u8> {
 
 fn versions(mut b: Vec<u8>, kv: &[u64]) -> Vec<u8> {
     b.extend(kv.iter().flat_map(|v| v.to_be_bytes()));
+    b.extend([[0x4e; 64].as_slice(), &[2]].concat()); // its origin (PFS-0003)
     b.push(kv.len() as u8);
     b
+}
+
+/// PFS-0003: a blob of the built layout, which had no origin, and one of a kind nobody writes name no key version.
+#[test]
+fn a_blob_without_its_origin_names_no_version() {
+    let versions = super::super::pages::blob_versions;
+    let head = vec![0u8; 1 + 16 + PKP + VP + 32 + VP + 32];
+    let of = |origin: &[u8], n: u8| {
+        let kv = [7u64, 9].map(u64::to_be_bytes).concat();
+        versions(&[&head[..], &kv, origin, &[n]].concat())
+    };
+    let (balance, pool) = ([&[1; 40][..], &[1]].concat(), [&[1; 64][..], &[2]].concat());
+    for origin in [&balance, &pool] {
+        assert_eq!(of(origin, 2), Some(vec![7, 9]));
+    }
+    let other = [&[1; 64][..], &[3]].concat();
+    for origin in [&[][..], &other] {
+        assert_eq!(of(origin, 2), None);
+    }
 }
 
 /// The reads follow from the page's bytes alone, whoever scans, and hold every party of both blobs.

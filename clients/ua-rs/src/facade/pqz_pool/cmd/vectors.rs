@@ -307,7 +307,8 @@ fn keyed_bodies(f: &F<'_>, w: &Wallet, h: &PqzPoolSpend) -> Result<Value> {
         "auditor": {"ua": hx(&ua), "pqzKey": hx(&pk), "record": {"scope": 1, "version": VERSION,
             "pqzKeyHash": hx(&pqz_key_hash(&pk)?), "openKemHash": hx(&[0; 32])}}}),
     )?;
-    // solc's packing, the first field low: `address blob, uint64 feeL, uint32 auditorEpoch`; `bool linked, uint64 keyVersion`;
+    // solc's packing, the first field low: `address blob, uint64 feeL, uint32 auditorEpoch`; `bool linked, uint64 keyVersion,
+    // uint32 pqzVerifierEpoch`, then `bytes32 proofHash`;
     // the token's slot 0 with `auditorMode` 2, `pqzVerifyMode` 1 and the auditor epoch 1
     let (mut at, mut landed, mut mode) = ([0; 32], [0; 32], [0; 32]);
     let pointer = [0xB1; 20];
@@ -316,9 +317,11 @@ fn keyed_bodies(f: &F<'_>, w: &Wallet, h: &PqzPoolSpend) -> Result<Value> {
     at[3] = 1;
     landed[31] = 1;
     landed[23..31].copy_from_slice(&VERSION.to_be_bytes());
+    landed[22] = 1;
+    let proof_hash = crate::keccak256(&hexv(&l["proof"])?);
     (mode[31], mode[10], mode[9], mode[5]) = (0x0a, 2, 1, 1);
     let nullifier_key = crate::keccak256(&nf);
-    let words = [commit[0], commit[1], at, landed].map(|w| hx(&w));
+    let words = [commit[0], commit[1], at, landed, proof_hash].map(|w| hx(&w));
     let code = [vec![0], hexv(&l["u"])?, hexv(&l["v"])?].concat();
     let half = hx(&0xab_u64.to_be_bytes().repeat(4));
     let mut root = json!({"token": hx(&t.token), "chainUid": hx(&t.chain_uid), "batch": 0, "nonce": 3, "validUntilBlock": 900,

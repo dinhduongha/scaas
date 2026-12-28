@@ -69,7 +69,7 @@ pub struct HiddenDepositArgs<'a> {
 /// What [`ZetherPoolSpend::deposit_hidden`] gives: the signed struct, the entry's named fields, the statement digest
 /// `D`, the public outputs (the transfer's statement, memo and proof, the deposit's proof, `cCp` and Σ in bytes), the
 /// Zether UA's signature and the outgoing entry.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct HiddenDeposit {
     /// The `ZetherPoolDepositHidden` signed.
     pub typed: TypedData,
@@ -89,6 +89,8 @@ pub struct HiddenDeposit {
     pub signature: UASig,
     pub outgoing: Option<OutgoingEntry>,
 }
+
+name_alone!(HiddenDeposit);
 
 /// `{x0, x1, y0, y1}` of a 128-byte G1.
 pub(super) fn g1_value(p: &[u8; 128]) -> Value {

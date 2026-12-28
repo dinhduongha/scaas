@@ -3,25 +3,29 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** PLAN, not started (2026-12-09), and **its `scaas-tui` tasks (Part B) do not start now** (owner
-2026-12-08: no `scaas-tui` work now): they start only when the owner resumes the TUI **and** branch `scaas-tui` is
-merged into `dev`. The plan is written now so the layer's frame is complete. The spec is SPECIFIED, scaas-app's
-screens and the browser PLANNED; nothing of the pool is built in any client.
-Reviewed: the L5–L7 round ended with no P0–P2 at `1ea979f9d` (re-read 12, 2026-12-13). Everything cryptographic below this layer is **UNAUDITED**
+**Status:** PLAN, not started. Written 2026-12-09; **renewed 2026-12-28** against the tree as built (`dev`
+`17739fc16`, branch `scaas-tui` `b5c5c1fa3`; read, nothing run) and with the owner's rulings of that day
+([CLI-TUI-0035](../../decisions/CLI-TUI-0035.md)), which close the spec's §28.16: [§ The tree as built, and the
+rulings of 2026-12-28](#the-tree-as-built-and-the-rulings-of-2026-12-28) says what changed and **holds wherever a
+task's older text differs**. That section and the edits of the same day have had no review; the text before them was
+reviewed (the L5–L7 round ended with no P0–P2 at `1ea979f9d`, re-read 12, 2026-12-13). Where it stands: the PQZ pool's L3 and L4 are in `dev`; **its L6 is not** (branch `pqz-pool-l6` and its lanes), and Part B waits for it;
+Part B waits for `clients/scaas-tui` in `dev` ([its plan](2026-12-28-scaas-tui-onto-dev.md)) and for the owner's order
+of the L7 code ([the order](2026-12-28-l7-order.md)). The spec is SPECIFIED, scaas-app's screens and the browser
+PLANNED; nothing of the pool is built in any client. Everything cryptographic below this layer is **UNAUDITED**
 ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). PQZ ≠ Zether: this is the PQZ pool; the classical Zether
-pool's L7 is [its own plan](2026-12-09-zether-anonymity-l7.md).
+pool's L7 has [its own plan](2026-12-09-zether-anonymity-l7.md).
 
 **Goal:** build layer L7 of the PQZ anonymity design in this repository: for `scaas-tui`, the pool's screens under
-PQP-0123 with the five tests of §28.15 (every row on screen, a revocable note is not money, the states' names,
+PQP-0123 with the tests of §28.15, its rows (every row on screen, a revocable note is not money, the states' names,
 availability, the view key) and S4's trace test at the client's boundary; for scaas-app, which is another
 repository, only what this repository holds of it: what its view-model contract must carry for a pool screen, as a
 list.
 
 **What it does not build:** nothing in scaas-app's repository (its screens, its tests, its contract's files: PLANNED
 there); nothing for the browser (PLANNED with [CLI-SDK-0037](../../decisions/CLI-SDK-0037.md)); nothing in
-scaas-app's default build (it links no SDK); no pool operation in the console and dApp (§28.16 question 6); no
-notification, no background scan, no summed figure and no `OFFCHAIN` line on a token's view until §28.16's
-questions are answered; nothing for a payment request carried as a PqChat message or a QR payload
+scaas-app's default build (it links no SDK); no pool operation in the console and dApp, no notification, no scan the user did not ask for and no `OFFCHAIN`
+line on a token's view, by ruling ([CLI-TUI-0035](../../decisions/CLI-TUI-0035.md) (3), (4), (6), (7)); no pool
+screen for a group account (the same, (1)); nothing for a payment request carried as a PqChat message or a QR payload
 (SPECIFIED in [PQP-0121](../specs/2026-11-30-pqz-anonymity-app.md#PQP-0121), outside this plan); no
 cryptography, transport, byte format or fit of its own in a client
 ([CLI-TUI-0017](../../clients/scaas-tui.md#CLI-TUI-0017)); no new feature (the TUI's `pqz` and its one set carry
@@ -55,19 +59,89 @@ final: [before the confirmation](../specs/2026-12-08-before-confirmation.md) (S4
 [CLI-SDK-0038](../../decisions/CLI-SDK-0038.md)),
 [the operation lifecycle](../specs/2026-12-08-confidential-op-lifecycle.md) (S3),
 [refusal parity](../specs/2026-12-08-refusal-parity.md) (S6). The specs are not reopened here. §28.16's seven
-questions are the spec's own: this plan lists them and decides none.
+questions are answered ([CLI-TUI-0035](../../decisions/CLI-TUI-0035.md)); the tasks build the answers.
 
 **Branch:** `pqz-pool-l7`, its own worktree from `dev` once L6 **and** `scaas-tui` are in it
 (`scripts/vendor.sh link <main checkout> core kat research`, then `check`). Commits local, staged by explicit path,
 `git commit --only -- <paths>` after `git diff --cached --name-only`, the session's attribution lines, no
 `Signed-off-by`. No push, no merge: the owner says so.
 
+## The tree as built, and the rulings of 2026-12-28
+
+This section holds wherever a task's older text differs. It was written by reading; the first step of Task 2 reads
+the merged tree again and corrects, in the plan's own commit, every name that moved.
+
+### Where the layers below stand
+
+| Below | State on 2026-12-28 |
+|---|---|
+| L3 `ua-rs` (the display check, the view key's custody) | in `dev` (pull requests 152, 164, 171) |
+| L4 SDK (every call, state and refusal this plan names) | in `dev` (pull requests 175 and 197) |
+| L6 CLI and bindings | **not in `dev`**: branch `pqz-pool-l6` and its lanes `pqz-pool-l6-b`, `-c`, `-s`, under way; they still change SDK calls (the resend's rules, what a refused relayer holds) |
+| The taxed payment from a note | **not in `dev`**: Task 25 of lane `pqz-pool-l6-s`; its screens are [another plan](2026-12-28-taxed-payment-clients.md)'s |
+| The verifier-service round (the **(offchain)** steps) | as this plan's older text says; not read again here |
+| `clients/scaas-tui` | branch `scaas-tui`, not in `dev`: [its plan](2026-12-28-scaas-tui-onto-dev.md) |
+
+### Names
+
+| Older text of this plan | As built |
+|---|---|
+| "watched", "received; this handle does not report spend status" | the states `Watched` and `Received` of `PqzAnonNoteState`, each drawn under its name |
+| `unknown`, `unverified` | `PqzAnonAmount`'s `Unknown`, `Unverified` |
+| "no verified witness", "spendable using an older root", "unpassed", "revocable", "excluded", pending | the states `NoVerifiedWitness`, `SpendableOlderRoot`, `Unpassed`, `Revocable`, `Excluded`, `Pending`; the full list is the type's, twelve names, `Ended` and `Waiting` among them, and the notes view has a message for each; why a note is held apart is `PqzAnonApart` |
+| what a spend still owes | `PqzAnonOwes` (the step B, the link, the link then the step B); `PqzAnonWithdrawState`'s `owes`; started by `pqz_anon_withdraw_owed`, a deposit's step 2 by `pqz_anon_deposit_complete` |
+| the export "shows PQP-0114's row", then the bytes | `pqz_anon_view_key_terms` answers what is shown (`check` among it); `pqz_anon_view_key_export` takes the `check` the user confirmed |
+| the import "draws PQP-0126's notice" | the text `pqz_anon_view_key_import_notice` returns; the import takes `told`, and without it `ConfirmationMissing` before any read |
+| the self-relay's confirmation | `PqzAnonCarrier`'s own form with its `linked`, set by the user after the link was shown |
+| a list the SDK refuses "drawn as `AspListRefused`" | the scan's answer lists the dropped lists by their place (`asp_refused`); each is drawn by that code |
+| the availability's answer | `PqzAnonAvailability`: available or not, the continuation that does not fit, the quorum that does, that no signer list is reached |
+| the refusal codes | the spec's §28.14 lists them as built |
+
+Test names, file names, screen names and keys are the build's ([ARCH-POS-0036](../../decisions/ARCH-POS-0036.md)); a
+test name in a task below is a proposal.
+
+### The rulings in the tasks
+
+[CLI-TUI-0035](../../decisions/CLI-TUI-0035.md) answers the spec's seven questions; the spec's §28.14, §28.14a and
+§28.15 carry them. By task:
+
+- **Task 1** (the list for the contract): **written**, as the spec's §28.17, on 2026-12-28, ahead of L6's merge
+  (it names no call L6 changes). Left: its review by a reader who did not write it, and the handover.
+- **Task 2:** its "not offered" entries are the spec's §28.14a list (a group account's calls, the issuer's, the
+  ASP's and the auditor's, `pqz_anon_request_auth`, the taxed call named with the plan that offers it).
+- **Task 3:** "each pool operation the TUI offers" is the calls of §28.14a's five screens. The receive screen's
+  plans pass the review with their quote before `pqz_anon_receive_submit`. The **(offchain)** step is the ruling
+  now (CLI-TUI-0035 (7)): the verifier's line in the review, and a test that no view outside the review draws one.
+- **Task 4:** the view draws **one figure**, the sum of `Spendable` notes of known value, under its own heading,
+  apart from the public balance and the PQZ account balance; a `SpendableOlderRoot` note beside it, not in it; a
+  view handle no figure. The task's older rule of no sum at all is replaced by this. Tests and mutants
+  added: the spec's §28.15 row "the one figure"; mutants `older-root-in-figure`, `figure-added-to-account-balance`,
+  `figure-on-view-handle`.
+- **Task 6:** **what is owed is drawn as owed** (the spec's §28.14 row and §28.15 row "what is owed"): a hidden
+  deposit whose step 2 has not landed, a spend that owes its link or its step B, each with the request that starts
+  it; never as done, failed or optional; no owed step is sent without the user's request. Mutants added:
+  `owed-step-sent-on-open`, `owed-drawn-as-done`.
+- **Task 7:** the terms call before the export; the notice's text from the SDK; the `told` flag after it. A phone's
+  target is not this repository's (CLI-TUI-0035 (5)); the TUI claims no check for a synchronised folder.
+- **Task 9:** (b) and (c) no longer hold "while a question is open": they are the ruling. Added to (b): no request
+  when the profile or the pool's view opens; `pqz_anon_replay` only as its own request, never from a note's row.
+- **Task 12:** §28.16 is closed; nothing stays listed as open there.
+
+### Controller calls of 2026-12-28 (the owner may override each)
+
+1. **A `SpendableOlderRoot` note is not in the figure** (the ruling says `spendable`); it is drawn beside it.
+2. **The issuer's, the ASP's and the auditor's calls and `pqz_anon_request_auth` are on no screen** of the TUI
+   (former open point 3, reading A); the CLI offers them.
+3. **Each second confirmation is a review of its own** (former open point 2, reading A), as the SDK gives it.
+4. **The token's view asks the availability when the user opens it** (former open point 5, reading A): the opening
+   is the user's act and no result of a scan.
+
 ## Prerequisites: what L7 waits for
 
 **The rule as ruled** (PQP-0107, build order (b); owner 2026-12-09, Q1: no early start): no task starts before L6
 is merged into `dev` and reviewed clean; the spec adds "this spec closes only after L4 and L6 are reviewed clean".
-Part B waits for three more things, each the owner's: the word that the TUI resumes, the merge of branch
-`scaas-tui`, and §28.16's question 1 (which pool screens exist). Lower outputs are taken by name; the task numbers
+Part B waits for two more things: `clients/scaas-tui` in `dev`, and the owner's word for the L7 code. The screens
+are ruled (CLI-TUI-0035 (1)). Of the table below, the rows from L3 and L4 are in `dev` today; the rows from L6 are not. Lower outputs are taken by name; the task numbers
 are those of the L3, L4 and L6 plans as they stood when this plan was written and follow those plans if they are
 renumbered.
 
@@ -108,8 +182,8 @@ list over and Task 10 waits for what comes back.
   screen would add is refused in review (CLI-TUI-0003, CLI-TUI-0017).
 - **No decryption oracle** ([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md),
   [CLI-SDK-0010](../../clients/scaas-sdk.md#CLI-SDK-0010)): a client does nothing that another party can observe
-  because of what a scan, an imported opening or a decrypted value gave. While §28.16's questions 2 to 5 are open
-  this is what holds for them (§28.16's first paragraph): no notification, no scan the user did not start, no
+  because of what a scan, an imported opening or a decrypted value gave. By ruling
+  ([CLI-TUI-0035](../../decisions/CLI-TUI-0035.md) (3), (4)): no notification, no scan the user did not ask for, no
   request after a scan's result.
 - **No secret on screen, in scrollback, on the clipboard or in a log** (CLI-TUI-0004): a view key's bytes are a
   secret (PQP-0126) and are never drawn, copied, logged or shown as a code.
@@ -179,7 +253,7 @@ Roles are the spec's; names are controller call 1.
 | `docs/superpowers/specs/2026-11-30-pqz-anonymity-clients.md` (a new subsection after §28.16) | what a view-model contract must carry for a pool screen, as a list for scaas-app's repository | 1 |
 | `clients/scaas-tui/tests/feature_tree.rs`, `tests/term.rs`, `tests/review.rs` (`review_complete_both_ways`) | the pool only under `pqz`; the SDK's pool entries offered or named | 2 |
 | `clients/scaas-tui/src/vm/` and `src/ui/` (the pool's views beside the PQZ family's; the review, the activity list and the error table only where a pool row needs a line) | the screens | 3–8 |
-| `clients/scaas-tui/tests/` (new files beside `confidential.rs`, `review.rs`, `activity.rs`, `errors.rs`), `tests/golden/` | §28.15's five tests; the trace test; the frames | 3–9 |
+| `clients/scaas-tui/tests/` (new files beside `confidential.rs`, `review.rs`, `activity.rs`, `errors.rs`), `tests/golden/` | §28.15's rows; the trace test; the frames | 3–9 |
 | `clients/scaas-tui/tests/e2e.rs` | the local e2e (ignored tests) | 11 |
 | `docs/clients/scaas-tui.md`, the L7 spec's status line, `docs/superpowers/specs/README.md` | status tags | 12 |
 | `clients/scaas-tui/runs/2026-12-09-pqz-pool-l7-*` | the mutant runner, its records, the summary | 2–13 |
@@ -205,23 +279,22 @@ Roles are the spec's; names are controller call 1.
 **Files:** Modify `docs/superpowers/specs/2026-11-30-pqz-anonymity-clients.md` (a new subsection, SPECIFIED). A
 spec edit: written by a fresh Fable agent, reviewed by another. No code. No file of scaas-app's repository.
 
-**Waits for:** L6 merged and reviewed clean (Q1); §28.16 question 1 (which pool screens are wanted, and whether
-they enter the contract now or after the L4 build). It does not wait for the TUI.
+**Written 2026-12-28** as the spec's §28.17, ahead of L6's merge: the list names no call that L6 changes, and the
+screens are ruled (CLI-TUI-0035 (1)). What follows is the brief it was written from, kept for its review.
 
 **Required properties of the subsection:** it is a list of properties, not of screens (the screens are question
 1's answer, added as the answer gives them); each item points at the rule it reads, and none is new: a pool
 review's view-model carries every review field of the SDK's prepared value and each line of PQP-0114's row, with
 "every line drawn" as state the gate reads (as Q-T3 hands the signing-safety state); an approval that signs
 nothing (a withdraw, step A, step B, the link, the cooperative ragequit's owner proof) passes the same view-model;
-a note's view-model carries the SDK's state name and, for a revocable note, its depositor, and has no field a
-front-end could sum it through before question 2 is answered; a view handle's view-model has the tier's display
+a note's view-model carries the SDK's state name and, for a revocable note, its depositor, and is summed only through the one figure's field (CLI-TUI-0035 (2)); a view handle's view-model has the tier's display
 words and no balance field; the availability's view-model carries `pqz_anon_availability`'s answer as the SDK
 gives it and no input from which a front-end could compute a fit; an operation's view-model has the SDK's states,
 its rows under one group and no cancel action for a pool class; the view-key export's view-model has a target the
 user names and **no field that holds the key's bytes**; the scan's view-model takes the ASP lists' files the user
 names (PQP-0123's row, controller call 2026-12-13) and no list fetched for a match; a refusal is its code; no view-model has a field that a
 scan's result, an imported opening or a decrypted value fills and that a service outside the device reads. It
-says which parts are scaas-app's alone (its screens, its tests, question 5's phone target) and that the browser is
+says which parts are scaas-app's alone (its screens, its tests, the phone's export targets) and that the browser is
 PLANNED.
 
 **Restated from the spec (round 2):** PQP-0123 with verdict P-1: the view-model carries the export's `check`, the import's recomputed `check` and the `pqz_anon_view_key_check_confirm` entry.
@@ -311,7 +384,7 @@ operations drawn with their SDK states and the form saying which signatures were
 
 **Files:** Modify `src/vm/` and `src/ui/` (the notes view); Test a new file beside `tests/confidential.rs`
 
-**Waits also for:** §28.16 question 2 for any summed figure (planned: none is drawn).
+**The figure:** CLI-TUI-0035 (2), as the section of 2026-12-28 gives it.
 
 **Required properties:** each note is drawn with the SDK's state under its name, for every state `pqz_anon_notes`
 gives: spendable; pending, with the SDK's reason as it names it (in the sink, waiting for step B or the link,
@@ -328,7 +401,7 @@ includes "no verified witness" (round-3 reread P3-4). A revocable note is drawn 
 settled and never added into any figure, a spendable note beside it as the control; on a view handle the notes
 are drawn as "watched" (full) or "received; this handle does not report spend status" (incoming), never as a
 balance and never as spendable; `unknown` and `unverified` are drawn as those words, never as a number or a blank;
-until question 2 is answered the view draws no sum of notes at all, so nothing is added into the token's public
+but for the one figure of the section of 2026-12-28 nothing is added into the token's public
 balance or its PQZ account balance; the notes are read from the SDK each time the view opens and kept as the PQZ
 family's decrypted balances are (forgotten at the seed's lock, read by nothing the TUI does).
 
@@ -416,7 +489,7 @@ drawn by its code for a tier or scope above the handle's; the import display lis
 its status as the SDK gives it; after a restore or an import the dedications' confirm draws the entries the SDK
 shows before they are added, and until it is answered a request is refused as the SDK refuses it
 (`KemDedicationsUnconfirmed`, by its code), the TUI adding no entry of its own. A phone's target is scaas-app's
-(§28.16 question 5).
+(CLI-TUI-0035 (5)).
 
 **Restated from the spec (round 2):** §28.14's view-key row and §28.15 row 5 (verdict P-1; round-2 reread, the twin of Z2-3): the bytes are never drawn except `check`, the wire form's last field: the export screen draws it, the import screen draws the value `poolViewKeyImport` recomputed, each as 64 hex digits, and the import screen offers the confirm of `pqz_anon_view_key_check_confirm` only with that value drawn. Test: the bytes before `check` in a drawn frame, an OSC 52 sequence or the log fail; `check` not drawn on either screen fails (drawn on both as the control); a request issued before the confirm fails.
 
@@ -457,8 +530,7 @@ node's waiting reason) passes the inert filter; no pool refusal ends the session
 
 **Files:** Test a new file; code only where a test goes red
 
-**Waits also for:** open point 4 (owner 2026-12-09, Q13); §28.16 questions 3 and 4 (planned below: what holds
-while they are open).
+**Waits also for:** open point 4 (owner 2026-12-09, Q13); CLI-TUI-0035 (3) and (4), which parts (b) and (c) build.
 
 **Required properties:** with every outward client of the TUI replaced by a recorder (the SDK's endpoints and
 gateways on the fake chain, the Matrix stack under `pqchat`, any other socket the process opens): **(a)** for each
@@ -467,10 +539,9 @@ its steps, a ragequit and the cooperative exit's proof, the hidden deposit), the
 for a refused preview, a successful preview cancelled at the gate, a successful preview never answered (the
 review left open past the prepared value's expiry; the App closed) and a successful preview whose quote was shown
 and cancelled; after each, the profile's stores, an export and the log hold nothing of the preview (BCF-0005); a
-refused preview is shown on the device only; **(b)** a scan runs only on the user's action (while question 4 is
-open: no interval, no scan at open), and the requests after a scan that accepted a note equal those after a scan
+refused preview is shown on the device only; **(b)** a scan runs only on the user's action (CLI-TUI-0035 (3): no interval, no scan at open), and the requests after a scan that accepted a note equal those after a scan
 that accepted none, as do the requests after a merged and a refused import of an opening; **(c)** no notification
-of any kind is made for a pool event (while question 3 is open), and a pool event starts no request. What binds
+of any kind is made for a pool event (CLI-TUI-0035 (4)), and a pool event starts no request. What binds
 today is CLI-SDK-0010, ARCH-POS-0013, the Changes of 2026-12-09 and §28.16's first paragraph; BCF-0004's wider
 words bind when CLI-SDK-0038 is ruled, and the test is written so that ruling adds outcomes, not a second
 recorder. The recorder is built once by whichever pool round comes first.
@@ -522,7 +593,7 @@ verifier-service round.
 spec's status line and §28.13's table, the overview's layer table, `docs/superpowers/specs/README.md`
 
 - [ ] **Step 1:** BUILT only where code and tests exist, with the commit; the **(offchain)** steps stay SPECIFIED
-  until built; scaas-app's rows and the browser stay PLANNED; §28.16's open questions stay listed as open.
+  until built; scaas-app's rows and the browser stay PLANNED; §28.16 is closed.
 - [ ] **Step 2:** G-docs, `python3 scripts/test_docs_check.py`; commit `pqz-pool L7 T12: docs`.
 
 ### Task 13: The round end ([ARCH-POS-0032](../../decisions/ARCH-POS-0032.md))
@@ -552,9 +623,9 @@ spec's status line and §28.13's table, the overview's layer table, `docs/superp
 
 ## Execution notes
 
-- **Two parts, two clocks.** Task 1 needs L6's merge and question 1's answer. Tasks 2–13 start only on the owner's
-  word that the TUI resumes, after `scaas-tui` and L6 are merged; until then no worktree, no branch and no file of
-  the TUI is touched for this plan.
+- **Two parts, two clocks.** Task 1 is written (the spec's §28.17); its review may run at once. Tasks 2–13 start
+  after L6 and `clients/scaas-tui` are in `dev` and on the owner's word for the L7 code; until then no worktree,
+  no branch and no file of the TUI is touched for this plan.
 - **Order of Part B.** 2 first; 3, 4, 5 and 7 side by side (their own views); 6 after 3; 8 beside them; 9 after 3
   and 4; 10 when its inputs exist; 11, 12, 13 last. The **(offchain)** steps of 3, 6 and 8 run as a second, small
   round after the verifier-service round, with its own matrix.
@@ -570,52 +641,25 @@ spec's status line and §28.13's table, the overview's layer table, `docs/superp
 
 ## Open points for the owner
 
-**The spec's questions (§28.16), unchanged; this plan decides none.** While 2 to 5 are open, §28.14's row holds
-for them, and the tasks build exactly that.
+**The spec's questions (§28.16) are answered** ([CLI-TUI-0035](../../decisions/CLI-TUI-0035.md)); none is open. The
+former points 2, 3 and 5 of this plan are taken as controller calls (the section of 2026-12-28), point 1 is moot
+(the answers came before the build), and points 4 and 6 stand as written:
 
-- **Q1 the screens:** which pool screens (receive, deposit, withdraw, exit, watching, the view-key export, group
-  custody), and whether they enter scaas-app's view-model contract now or after the L4 build. Tasks 1 and 3–7
-  wait; Task 3's list of operations is "each the TUI offers", whichever the answer gives.
-- **Q2 what is summed:** only `spendable` notes, apart from the public and the PQZ account balance? Until answered
-  Task 4 draws no sum.
-- **Q3 notifications:** may a client notify about a pool event, by push or locally, with which fields? Until
-  answered Task 9 pins none.
-- **Q4 scans:** on the user's action only, on an interval while the profile is open, or in the background on
-  mobile? Until answered Task 9 pins the user's action only.
-- **Q5 the view key on a device with no file picker:** which target, and a synchronised folder warned or refused?
-  scaas-app's; nothing here.
-- **Q6 the console and dApp:** confirm that it offers no pool operation. No task here.
-- **Q7 an `OFFCHAIN` token:** is §13's line on what the verifier learns wanted on the token's view, or only in the
-  review where PQP-0114 puts it? Until answered: the review only (Task 3's **(offchain)** step); nothing on the
-  token's view.
-
-**Points this plan found:**
-
-1. **"While questions 2 to 5 are open, §28.14's row holds" as a build rule.** Reading A (planned, Tasks 4 and 9):
-   the most a client may do under that row is built now (no sum, no notification, scans on the user's action) and
-   the answers widen it later. Reading B: Part B waits for the answers, so no screen is built twice.
-2. **§28.14's first row against CLI-TUI-0009 for the pool's second confirmations.** The self-relay's link
-   confirmation, a rebuild at a new fee, a KEM version's republication of a request and a committed-fee exit
-   (PQP-0093, PQP-0116) are a second confirmation of one operation; CLI-TUI-0009 says that after confirm there are
-   two outcomes only, nothing signed or an activity row. Reading A (planned, Task 3): each is a review of its own
-   through the same gate, and the first confirm's outcome is the activity row. Reading B: one review carries both
-   terms, which needs the SDK to give them in one prepared value.
-3. **The issuer's, the ASP's and the auditor's entries in the TUI.** PQP-0123 speaks of signing screens,
-   availability and note states; the TUI has an `admin` feature and no auditor's view. Reading A (planned,
-   Task 2): those entries are named "not offered" in `review_complete_both_ways` unless question 1's answer asks
-   for them. Reading B: the two `admin` entries are offered under `admin`; the auditor's stay not offered.
 4. **Q13 against S4 §6's client row.** Q13: build only what binds today. The client row is PROPOSED;
-   ARCH-POS-0013 and §28.16's first paragraph bind today. Reading A (planned, Task 9, as the Zether L7 plan): the
+   ARCH-POS-0013 and CLI-TUI-0035 (3), (4) bind today. Reading A (planned, Task 9, as the Zether L7 plan): the
    trace test is built on those rules and CLI-SDK-0038's ruling adds outcomes. Reading B: part (a) of Task 9 waits
-   whole for the ruling; (b) and (c) are §28.14's and are built either way.
-5. **§28.15 row 4, "the token's view" for a token no deposit is being made on.** `pqz_anon_availability` makes the
-   SDK's fit reads (§10). Reading A (planned, Task 5): the token's view asks when the user opens it, as the
-   family's balance read is asked. Reading B: only the deposit screen asks, and the token's view draws the last
-   answer the SDK holds, which needs the SDK to keep one (PQP-0117's kept records name none).
-6. **The owner's hold on the TUI against "Build when: L6 is merged", and Q14.** Reading A (as the owner said
-   2026-12-08, planned): L7's TUI part waits for the owner's word, whatever L6's state; the **(offchain)** steps
-   wait further for the verifier-service round; the design's layer table then shows L7 as waiting, not late.
-   Reading B: none; listed so the layer table says it.
+   whole for the ruling; (b) and (c) are the ruling's and are built either way.
+6. **The **(offchain)** steps wait for the verifier-service round**, as the owner's Q14 put it; the rest of Part B
+   waits for L6 and the TUI.
+
+Ruled 2026-12-28 as controller calls (the owner may override): a `SpendableOlderRoot` note is not in the figure;
+the issuer's, the ASP's and the auditor's calls stay off the TUI; when a request may follow a read is
+[CLI-TUI-0037](../../decisions/CLI-TUI-0037.md), built with Task 9's parts (b) and (c) (the spec's §28.15 row "the
+next request's moment"; mutants `live-at-return`, `step-from-return`, `sent-at-boundary`).
+
+**The review's line of what an `OFFCHAIN` token's verifier learns** (the spec's §28.16) was not found in the SDK's
+pool reviews; [the SDK's client calls](2026-12-28-sdk-client-calls.md), Part 6, build it, and the screens draw it
+where the SDK gives it and write none.
 
 ## Appendix — rule → task
 
@@ -623,13 +667,14 @@ for them, and the tasks build exactly that.
 |---|---|---|
 | PQP-0123 signing screens (PQP-0114's terms) | 3 | per pool operation; approvals through the same gate |
 | PQP-0123 deposit availability on the token's view and the deposit screen (§10) | 5 | the SDK's answer only |
-| PQP-0123 note states; a revocable note never settled money (PQP-0117, PQP-0093) | 4 | Q2 |
+| PQP-0123 note states; a revocable note never settled money (PQP-0117, PQP-0093) | 4 | CLI-TUI-0035 (2) |
 | PQP-0123 scaas-app: default build none, `scaas` flag through the SDK | 1 | that repository's work is its own |
 | PQP-0123 the browser | — | PLANNED with CLI-SDK-0037 |
 | §28.13 the TUI's row: the SDK's `pqz` feature and its one set | 2 | no feature added |
 | §28.14 rows 1–7 | 3, 4, 6, 7, 8, 9, 5 | in the table's order |
 | §28.15 rows 1–5 | 3, 4, 4 and 6, 5, 7 | each with its control and mutants |
-| §28.16 | — | listed, not decided |
+| §28.16 | — | closed by [CLI-TUI-0035](../../decisions/CLI-TUI-0035.md); its eight points by task: the section of 2026-12-28 |
+| §28.17 | 1 | written 2026-12-28 |
 | CLI-TUI-0019 | 1, 10 | the replay itself: the TUI's own plan |
 | S3 (states, one row per attempt, no cancel) at the TUI | 6 | the machine: L4 Tasks 2 … 4, 26 |
 | S4 BCF-0001, -0003, -0005 at a client | 9 | CLI-SDK-0038 open; open point 4 |

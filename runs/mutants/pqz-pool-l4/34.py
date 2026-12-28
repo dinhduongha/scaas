@@ -17,8 +17,8 @@ TASKS["34"] = [
     _m34(
         "one-request-after-a-successful-proof-withdraw",
         "spend.rs",
-        "    let built = prove(sdk, h, call, body).await?;\n",
-        "    let built = prove(sdk, h, call, body).await?;\n" + _ASK.format(chain="&r.scan.chain"),
+        "    let built = prove(sdk, h, d.call, std::mem::take(&mut d.body)).await?;\n",
+        "    let built = prove(sdk, h, d.call, std::mem::take(&mut d.body)).await?;\n    crate::op::head(&evm(sdk, &d.r.scan.chain)?.2).await?;\n",
         "pool_withdraw_prepare_requests_equal_for_every_outcome",
     ),
     _m34(

@@ -13,7 +13,7 @@
 //! [`Wallet::pqz_scoped_key`]: crate::wallet::Wallet::pqz_scoped_key
 use super::{
     entry_hash, open_kem_seed, opening_blob, own_tag, scoped_key_seed, slot_marked, slot_trivial,
-    Layout, OpeningBlob,
+    Layout, OpeningBlob, Origin,
 };
 use crate::facade::pqz_pack::{unpack, B};
 use crate::keccak;
@@ -26,6 +26,7 @@ use std::sync::Arc;
 use subtle::ConstantTimeEq;
 use zeroize::{Zeroize, Zeroizing};
 
+mod audit;
 mod debit;
 mod held;
 mod kept;
@@ -177,7 +178,8 @@ pub struct EntryAuditor<'a> {
     pub epoch: u64,
     /// The token's current auditor: every entry's while the epoch is 0.
     pub current: [u8; 32],
-    /// `pqzEntryBlob(ref)` and `auditorUAOf(ref)` of the reference in the credit's `Credited` event; `None`: no event found.
+    /// `pqzEntryBlob(ref)` and `auditorUAOf(ref)`, `ref` the reference of the origin in the credit's own blob
+    /// ([`OpeningBlob::origin`], `Origin::entry_ref`), never one a log or a node names; `None`: not read.
     pub entry: Option<(&'a [u8], [u8; 32])>,
     /// The version and the keys of that auditor's record.
     pub version: u64,
@@ -446,7 +448,10 @@ pub(crate) fn sink_blob<'a>(word: &[u8; 32], code: &'a [u8]) -> Result<OpeningBl
     let Some((&0, data)) = code.split_first() else {
         return Err(Refused::Input("the blob's code starts with STOP"));
     };
-    opening_blob(data, LAYOUT).ok_or(Refused::Input("not an opening op 1 blob of this set"))
+    // the sink is credited from a balance alone
+    opening_blob(data, LAYOUT)
+        .filter(|b| matches!(b.origin, Origin::Balance { .. }))
+        .ok_or(Refused::Input("not an opening op 1 blob of this set"))
 }
 
 /// `(uOff, vOff)` of a pending slot word `blob(160) ‖ uOff(16) ‖ vOff(16) ‖ block(64)`.
@@ -923,7 +928,11 @@ impl PqzKeyHandle {
         code: &[u8],
     ) -> Result<Option<u64>, Refused> {
         self.live()?;
-        let blob = sink_blob(word, code)?;
+        self.audited_sink(token, &sink_blob(word, code)?)
+    }
+
+    /// [`Self::read_sink_credit`] of its blob.
+    fn audited_sink(&self, token: &[u8; 20], blob: &OpeningBlob) -> Result<Option<u64>, Refused> {
         let (Some(pva), Some(o_a), Some(&version)) = (blob.pva, blob.o_a, blob.kv.get(1)) else {
             return Err(Refused::Input("a credit without an auditor copy"));
         };

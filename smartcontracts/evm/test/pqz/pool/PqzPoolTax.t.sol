@@ -7,6 +7,7 @@ import {PQZ_UID} from "../helpers/PqzRegistryBase.sol";
 import {nid} from "../../helpers/Ids.sol";
 import {IMetaTx} from "../../../src/metatx/IMetaTx.sol";
 import {noVerdict} from "../helpers/PqzVerdicts.sol";
+import {PqzOrigin} from "../helpers/PqzOrigin.sol";
 import {GovernanceBits} from "../../../src/governance/GovernanceBits.sol";
 import {IAdmin} from "../../../src/governance/IAdmin.sol";
 import {IGovernance} from "../../../src/governance/IGovernance.sol";
@@ -70,10 +71,10 @@ abstract contract PqzPoolTaxBase is PqzPoolTaxFixture {
         vm.prank(address(0xD00D)); // anyone, no relayer bound
         _ptax().mtxPoolPayWithTax(p.b, p.o, PROOF, v);
         Vm.Log[] memory logs = vm.getRecordedLogs();
-        (, IPqzTaxedPayment.TaxedBlobView memory r) = _checkLandedP(p);
+        (address main, IPqzTaxedPayment.TaxedBlobView memory r) = _checkLandedP(p);
         assertEq(tok.totalShielded(), total - feeB, "feeB alone leaves");
         assertEq(tok.balanceOf(feeToA()), paid + feeB * SCALE);
-        (address main,) = _tax().taxedEntry(_entry(p.b.nullifier));
+        _noNumbers(_entry(p.b.nullifier));
         _creditLogs(p, logs);
         uint256 seen;
         for (uint256 i; i < logs.length; ++i) {
@@ -88,6 +89,12 @@ abstract contract PqzPoolTaxBase is PqzPoolTaxFixture {
             );
         }
         assertEq(seen, 1);
+    }
+
+    /// PFS-0011 on op 17.
+    function _noNumbers(bytes32 ref) private view {
+        (,, IPqzTaxedPayment.TaxedLanding memory l) = _tax().taxedEntry(ref);
+        assertEq(abi.encode(l), new bytes(160), "op 17: the words are in the blob, no number");
     }
 
     /// One `Credited` per leg in leg order: the leg's owner, its key version and the entry a disclosure names.
@@ -110,7 +117,7 @@ abstract contract PqzPoolTaxBase is PqzPoolTaxFixture {
         bool a_ = p.o.vNetAuditor.length != 0;
         bool f = p.b.feePayee != 0;
         bool own = p.o.uFee.length != 0;
-        (main, v) = _tax().taxedEntry(ref);
+        (main, v,) = _tax().taxedEntry(ref);
         assertEq(_read(main), _mainRefP(p, bob), "the main blob");
         bytes memory r = _rRefP(p);
         _putPayee(r, p, bob);
@@ -132,6 +139,10 @@ abstract contract PqzPoolTaxBase is PqzPoolTaxFixture {
         _slot(bob, main, 16, 16 + PqzCt.PKP);
         _slot(carol, main, 16, 16 + PqzCt.PKP + leg);
         if (f && !own) _slot(feeUA, main, 16, 16 + PqzCt.PKP + 2 * leg);
+        PqzPoolDigest memory nf = p.b.nullifier;
+        PqzOrigin.check(main, address(tok), _uid(), ref, 2, bytes32(nf.w0), nf.w1, true);
+        PqzOrigin.word(main, address(tok), ref);
+        if (own) PqzOrigin.check(v.other, address(tok), _uid(), ref, 2, bytes32(nf.w0), nf.w1, false);
         if (own) {
             assertEq(_read(v.other), _feeRefP(p), "the fee blob");
             _slot(feeUA, v.other, 0, PqzCt.PKP);
@@ -464,7 +475,7 @@ abstract contract PqzPoolTaxBase is PqzPoolTaxFixture {
     }
 
     function _mainOf(bytes32 ref) internal view returns (address main) {
-        (main,) = _tax().taxedEntry(ref);
+        (main,,) = _tax().taxedEntry(ref);
     }
 
     /// The untaxed step B of `seed` lands on a `PRECOMPILE` token.
@@ -957,7 +968,7 @@ abstract contract PqzPoolTaxBase is PqzPoolTaxFixture {
         assertEq(_ptax().poolPayWithTaxStatement(p.b, p.o), _stRef(p, next));
         ref = _landP(p);
         assertEq(tok.auditorUAOf(ref), next);
-        (, IPqzTaxedPayment.TaxedBlobView memory v) = _tax().taxedEntry(ref);
+        (, IPqzTaxedPayment.TaxedBlobView memory v,) = _tax().taxedEntry(ref);
         assertEq(abi.encode(v.auditorUA, v.auditorEpoch), abi.encode(next, 1));
         aud = next; // the expected bytes' auditor
         _checkLandedP(p);
@@ -1137,8 +1148,8 @@ abstract contract PqzPoolTaxBase is PqzPoolTaxFixture {
 
     /// PPX-0043's largest blobs at this set under the 64 KiB code ceiling, the SSTORE2 prefix included.
     function test_blobSize_underCeiling() public pure {
-        uint256 shared = 156 + PqzCt.PKP + 6 * PqzCt.VP + 32 + 2 * 1_688 + 32 + 33;
-        uint256 open = 156 + PqzCt.PKP + 4 * PqzCt.VP + 80 + 3 * OPEN + 32 + 25;
+        uint256 shared = 156 + PqzCt.PKP + 6 * PqzCt.VP + 32 + 2 * 1_688 + 32 + 33 + 65;
+        uint256 open = 156 + PqzCt.PKP + 4 * PqzCt.VP + 80 + 3 * OPEN + 32 + 25 + 65;
         assertLe(shared + 1, 65_536);
         assertLe(open + 1, 65_536);
     }
@@ -1152,6 +1163,57 @@ abstract contract PqzPoolTaxBase is PqzPoolTaxFixture {
             abi.encodeWithSelector(IMetaTx.MtxNotBatchable.selector, IPqzPoolTax.mtxPoolPayWithTax.selector)
         );
         tok.mtxBatch(ms, sigs);
+    }
+
+    /// Every view `PqzPoolViewLib` answers, through the token's face and decoded by its ABI: a module entry of such a view
+    /// declares no return value (`script/modules/gen_faces.py`), so one whose body no longer ends in the library's answer
+    /// would answer empty, and its call here would revert. The records' values: `PqzPoolViews.t.sol`.
+    function test_everyPoolView_decodesThroughTheFace() public {
+        string[] memory cut = vm.split(vm.readFile("src/pqz/pool/PqzPoolLayer.sol"), "_view(PqzPoolViewLib.");
+        assertEq(cut.length - 1, 25, "a pool view this test does not call");
+        IPqzPool p = _pool();
+        uint64 n = p.poolNextIndex(); // 1
+        _stepA(2, 0);
+        assertEq(p.poolNextIndex(), n + 1, "poolNextIndex");
+        _landP(_pp(false, true, true, 2));
+        PqzPoolDigest memory nf = _nf(2);
+
+        assertTrue(p.poolOn(), "poolOn"); // 2
+        assertEq(p.poolConfig().maxFee, 100, "poolConfig"); // 3
+        assertTrue(p.poolConstant()[5] != 0, "poolConstant"); // 4
+        (bytes32 sink, address key, bytes32 seed) = p.poolSink(); // 5
+        assertTrue(sink == POOL_SINK && key.code.length != 0 && seed != 0, "poolSink");
+        assertTrue(p.poolPsid() != 0, "poolPsid"); // 6
+        assertTrue(p.poolWithdrawForm() != 0, "poolWithdrawForm"); // 7
+        assertEq(p.poolAssocStep(), 0, "poolAssocStep"); // 8
+        (PqzPoolDigest[30] memory ring, uint64 c) = p.poolRoots(); // 9
+        assertTrue(c != 0 && ring[(c - 1) % 30].w0 != 0, "poolRoots");
+        assertEq(p.poolLeaves(0, n + 1).length, n + 1, "poolLeaves"); // 10
+        assertEq(p.poolReservedLeaves(), 0, "poolReservedLeaves"); // 11
+        assertEq(p.poolNullifier(nf).kind, 3, "poolNullifier"); // 12
+        assertTrue(p.poolStepA(nf).consumed, "poolStepA"); // 13
+        assertFalse(p.poolLink(nf).linked, "poolLink"); // 14
+        assertEq(p.poolDepositCount(), 0, "poolDepositCount"); // 15
+        uint256 s = uint256(keccak256(abi.encode(bob, uint256(PqzPoolStore.SLOT) + 128))); // depositsOf[bob] = [5]
+        vm.store(address(tok), bytes32(s), bytes32(uint256(1)));
+        vm.store(address(tok), keccak256(abi.encode(s)), bytes32(uint256(5)));
+        assertEq(p.poolDepositCount(bob), 1, "poolDepositCount of an account"); // 16
+        assertEq(p.poolDeposit(0).depositor, 0, "poolDeposit"); // 17
+        assertEq(p.poolDepositAt(bob, 0), 5, "poolDepositAt"); // 18
+        assertEq(p.poolDeposits(0, 1).length, 0, "poolDeposits"); // 19
+        assertEq(p.poolDeliveryCount(), 0, "poolDeliveryCount"); // 20
+        assertEq(p.poolDeliveries(0, 1).length, 0, "poolDeliveries"); // 21
+        (, c,) = p.poolAssocRoots(); // 22
+        assertEq(c, 0, "poolAssocRoots");
+        (, c) = p.poolAspRoots(); // 23
+        assertEq(c, 0, "poolAspRoots");
+        uint64[] memory done;
+        (done, c) = p.poolCompletions(0, 1); // 24
+        assertTrue(done.length == 0 && c == 0, "poolCompletions");
+        PqzPoolSpendRecord[] memory spends;
+        (spends, c) = p.poolSpends(0, 100); // 25
+        assertTrue(c == 2 && spends.length == 2, "poolSpends");
+        assertEq(abi.encode(spends[0].stepA), abi.encode(p.poolStepA(nf)), "the log's record is the view's");
     }
 }
 

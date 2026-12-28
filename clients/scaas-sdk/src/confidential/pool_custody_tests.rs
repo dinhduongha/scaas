@@ -368,6 +368,7 @@ pub(crate) mod public {
     use crate::confidential::pool_read::tests::{forget, log, publish, register, REGISTRY};
     use crate::confidential::pool_view::{ZetherAnonTier, ZetherAnonViewScope};
     use crate::confidential::Confidential;
+    use crate::op::addr20;
     use crate::op::{KeyRef, MsigSlot};
     use scaas_ua::ua_portable::{MsigMember, MsigStructure};
 
@@ -433,7 +434,7 @@ pub(crate) mod public {
     }
 
     /// `registrationOf(ua)`: the key data `kd` of the kind `kind`.
-    fn registration(ua: &W, kind: u16, kd: &[u8]) -> (String, String) {
+    pub(crate) fn registration(ua: &W, kind: u16, kd: &[u8]) -> (String, String) {
         let sel = &scaas_ua::keccak256(b"registrationOf(bytes32)")[..4];
         let n = |x: usize| format!("{x:064x}");
         let mut body = alloy::hex::encode(kd);

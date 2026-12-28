@@ -29,6 +29,7 @@ import {
 } from "../../../src/pqz/pool/PqzPoolTypes.sol";
 import {EnvKit} from "../../helpers/EnvKit.sol";
 import {noVerdict} from "../helpers/PqzVerdicts.sol";
+import {PqzOrigin} from "../helpers/PqzOrigin.sol";
 import {PqzPoolWithdrawBase} from "./PqzPoolWithdraw.t.sol";
 import {PqzPoolPackedCases} from "./PqzPoolPackedCases.sol";
 
@@ -748,6 +749,9 @@ contract PqzPoolRagequitTest is PqzPoolRagequitBase {
         assertTrue(blob.length != 0, "the credit's blob");
         assertTrue(address(uint160(_spendWord(t, r.nullifier, 0))) != address(0), "the record's outBlob");
         assertEq(IPqzToken(t).pqzAccount(alice, 0).pendingCount, pend + 1, "a pending credit to the depositor");
+        address ptr = PqzOrigin.blobAt(IPqzToken(t), alice, 0, pend);
+        PqzOrigin.check(ptr, t, r.chainUid, _ref(r), 2, bytes32(r.nullifier.w0), r.nullifier.w1, true);
+        PqzOrigin.word(ptr, t, _ref(r));
         assertEq(NormalPqzToken(t).totalShielded(), total, "totalShielded unchanged");
         assertEq(_bal(t, MetaTxLib.pad(MetaTxLib.SHIELD_POOL)), pool, "SHIELD_POOL unchanged");
     }

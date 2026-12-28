@@ -122,7 +122,7 @@ impl Admin {
     ) -> Result<Arc<Prepared>, SdkError> {
         let sdk = self.sdk.clone();
         self.sdk
-            .spawn(async move { asp_root(&sdk, req).await })
+            .spawn(async move { crate::op::pool_door::reviewed(&sdk, asp_root(&sdk, req).await?).await })
             .await
     }
 }

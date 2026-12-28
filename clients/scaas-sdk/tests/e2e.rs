@@ -3691,7 +3691,7 @@ async fn pool_self_relay(sdk: &Arc<Sdk>, seed: &str, p: Arc<scaas_sdk::op::Prepa
 /// Zether anonymity L4 Task 34, over [`PoolGate`]: on a regulated token under `CHAIN_DERIVED`, whose `FREEZE` holder is an
 /// `msig` UA (CTR-GOV-0038: any holder may be given the role at level 0), the holder excludes a deposit's label through the router; the depositor's
 /// scan shows the note excluded, and its ragequit lands. UNAUDITED.
-#[cfg(all(feature = "zether-anon", feature = "account"))]
+#[cfg(all(feature = "zether-anon", feature = "account", feature = "admin"))]
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[ignore = "needs anvil, forge, cast and smartcontracts/evm/lib (gate sdk-e2e)"]
 async fn zether_anon_exclusion_then_ragequit_on_anvil() {
@@ -3851,7 +3851,8 @@ async fn zether_anon_exclusion_then_ragequit_on_anvil() {
 /// tax account, three Zether UAs registered through the SDK, the seller and the tax account with their payment KEM key. The buyer
 /// shields 2000 and pays 500 with 50 of tax, the reference sealed to both receivers. The seller and the tax account read their own
 /// credit and its reference, the balances are 1450, 500 and 50, and the buyer's list by its send counter holds the payment.
-#[cfg(all(feature = "zether", feature = "account"))]
+/// The payment KEM key is the Zether pool's, so it needs `zether-anon`.
+#[cfg(all(feature = "zether-anon", feature = "account"))]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[ignore = "needs anvil, forge, cast and smartcontracts/evm/lib (gate sdk-e2e)"]
 async fn e2e_zether_tax_payment_on_anvil() {
@@ -4013,7 +4014,7 @@ async fn e2e_zether_tax_payment_on_anvil() {
             panic!("{} credits", got.credits.len());
         };
         assert_eq!((c.receiver, c.amount.as_str()), (receiver, amount));
-        assert_eq!((&c.from_ua, c.tax_class), (&buyer, 1));
+        assert_eq!((c.from_ua.as_ref(), c.tax_class), (Some(&buyer), 1));
         assert_eq!((&c.payee, &c.tax_account), (&seller, &tax));
         let reference = c.reference.clone().expect("sealed to it");
         assert_eq!(reference.pay_no, pay_no);
@@ -4396,23 +4397,8 @@ async fn e2e_msig_orders_on_anvil() {
     );
 
     // a liquidity order: 50,000 of each into a pair, its LP token to the holder
-    let out = std::process::Command::new("forge")
-        .current_dir(sc())
-        .env("FOUNDRY_PROFILE", "scaas-testnet")
-        .args(["create", "--broadcast", "--json", "--rpc-url", rpc])
-        .args(["--private-key", DEPLOYER])
-        .arg("test/liquidity/LiquidityMocks.sol:MockV2LiquidityPair")
-        .args(["--constructor-args", &a, &b])
-        .output()
-        .unwrap();
-    assert!(
-        out.status.success(),
-        "{}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-    let out = String::from_utf8(out.stdout).unwrap();
-    let out: Value = serde_json::from_str(&out[out.find('{').unwrap()..]).unwrap();
-    let pair = out["deployedTo"].as_str().unwrap().to_ascii_lowercase();
+    let mock = "test/liquidity/LiquidityMocks.sol:MockV2LiquidityPair";
+    let pair = create_contract(rpc, mock, &[&a, &b]);
     let line = |token: &str, amount: &str| LiquidityToken {
         token: token.into(),
         amount: amount.into(),

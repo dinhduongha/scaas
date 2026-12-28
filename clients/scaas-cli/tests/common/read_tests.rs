@@ -15,7 +15,7 @@ use serde_json::json;
 pub const V: u64 = 1000;
 
 /// What a wallet would have to be told to read again.
-const REREADS: [&str; 5] = ["replay", "reread", "read again", "scan again", "rescan"];
+pub const REREADS: [&str; 5] = ["replay", "reread", "read again", "scan again", "rescan"];
 
 pub fn scan_req(w: &World, token: &str) -> String {
     json!({"seed": w.seed, "ua": hex(&ua(P256)), "chain": "local", "token": token}).to_string()
@@ -68,6 +68,56 @@ pub fn keep(w: &World, name: &str) {
 /// `w` on the user profile kept under `name`.
 pub fn back(w: &mut World, name: &str) {
     w.base[2] = w.dir.join(name).to_str().unwrap().into();
+}
+
+/// The files of the directory `d`: their paths and lengths.
+pub fn stored(d: &std::path::Path) -> Vec<(String, u64)> {
+    let mut all = vec![];
+    for e in std::fs::read_dir(d).unwrap() {
+        let e = e.unwrap();
+        match e.metadata().unwrap() {
+            m if m.is_dir() => all.extend(stored(&e.path())),
+            m => all.push((e.path().to_string_lossy().into_owned(), m.len())),
+        }
+    }
+    all.sort();
+    all
+}
+
+/// The length of the user profile's export, and what its preview lists.
+pub fn export(w: &World, name: &str) -> (u64, String) {
+    let file = w.dir.join(format!("{name}.scaasx"));
+    let (x, dd) = (file.to_str().unwrap(), w.base[2].as_str());
+    let make = [
+        "--data-dir",
+        dd,
+        "--profile-passphrase-fd",
+        "3",
+        "profile",
+        "export",
+        "--path",
+        x,
+        "--confirm-name-fd",
+        "4",
+        "--export-passphrase-fd",
+        "5",
+    ];
+    let o = run_fds(&make, "", &[], &[PPASS, "default", XPASS]);
+    assert!(o.status.success(), "{}", err(&o));
+    let list = [
+        "--json",
+        "--data-dir",
+        dd,
+        "profile",
+        "import-preview",
+        "--path",
+        x,
+        "--export-passphrase-fd",
+        "3",
+    ];
+    let o = run_fds(&list, "", &[], &[XPASS]);
+    assert!(o.status.success(), "{}", err(&o));
+    (std::fs::metadata(&file).unwrap().len(), out(&o))
 }
 
 /// A world whose seed holds one public deposit of [`V`] in the pool, and nothing scanned yet.

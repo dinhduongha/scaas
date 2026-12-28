@@ -123,7 +123,7 @@ contract PqzClientRowsTest is PqzOffchainBase {
     }
 
     function _len(uint256 n) internal pure returns (uint256) {
-        return 16 + 2 * PqzCt.PKP + (n + 1) * PqzCt.VP + 32 + n * PqzCore.OPEN + 33 + 8 * n;
+        return 16 + 2 * PqzCt.PKP + (n + 1) * PqzCt.VP + 32 + n * PqzCore.OPEN + PqzCore._tailLen(n);
     }
 
     function _op(uint256 seed) internal pure returns (IPqzToken.PqzOpening memory o) {

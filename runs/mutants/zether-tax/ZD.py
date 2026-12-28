@@ -20,7 +20,7 @@ TASKS["ZD"] = [
     ),
     (
         "another-payments-entry",
-        [(f"{ZP}/src/state.rs", "    if e.entry_ref != *entry_ref || e.single ||", "    if e.single ||")],
+        [(f"{ZP}/src/state.rs", "    if e.entry_ref != *entry_ref || (t.from_ua", "    if (t.from_ua")],
         ua("ztax_read", "ztax_read_words_refused"),
         "another payment's entry",
     ),

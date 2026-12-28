@@ -644,12 +644,17 @@ sol! {
     #[derive(Debug)]
     interface IRegulatedToken {
         struct RegulatedConfig { address complianceRegistry; uint8 controls; uint64 requiredFlags; uint64 deniedFlags;
-            bytes32 termsHash; uint64 pausedUntil; uint64 pauseCooldownUntil; }
-        struct FreezeState { uint64 until; uint64 episodeStart; uint64 issuerCooldownUntil; bool recordBacked; bytes32 recordId; }
-        struct OrderRecord { bytes32 subject; bytes32 beneficiary; uint64 freezeUntil; bool revoked; uint256 maxAmount; uint256 executed; }
+            bytes32 termsHash; uint64 pausedUntil; uint64 pauseCooldownUntil; bytes32 pauseRef; uint8 pauseAct; }
+        /// PFS-0023: the latest act's reference and which it was (here 1 a freeze, 2 an unfreeze, 3 ended by a revoked order; of the
+        /// pause 1 a pause, 2 an unpause).
+        struct FreezeState { uint64 until; uint64 episodeStart; uint64 issuerCooldownUntil; bool recordBacked; bytes32 recordId;
+            bytes32 ref; uint8 refAct; }
+        /// PFS-0020: `documentHash` 0 is none given; `reasonRef` 0 until the revocation.
+        struct OrderRecord { bytes32 subject; bytes32 beneficiary; uint64 freezeUntil; bool revoked; uint256 maxAmount; uint256 executed;
+            bytes32 orderId; bytes32 documentHash; bytes32 reasonRef; }
         /// pay-meta-tax spec §6.2: `taxConfig()`, what the node reads to check a PERCENT tax before simulating.
         struct TaxConfig { bytes32 taxRecipient; bool enabled; uint32 ratePpm; uint32 pendingPpm; uint64 eta; uint32 effectivePpm;
-            uint64 noticePeriod; }
+            uint64 noticePeriod; uint16 rateVersion; }
         event AccountFrozen(bytes32 indexed account, bytes32 indexed ref, bytes32 recordId, uint64 until);
         event AccountUnfrozen(bytes32 indexed account, bytes32 indexed ref);
         event ForcedTransfer(bytes32 indexed recordId, bytes32 indexed from, bytes32 indexed to, uint256 amount);
@@ -718,6 +723,7 @@ sol! {
         function setTaxRate(uint32 ratePpm, bytes32 chainUid_) external;
         function setTaxRecipient(bytes32 taxRecipient, bytes32 chainUid_) external;
         function taxConfig() external view returns (TaxConfig);
+        function taxRateAt(uint16 version) external view returns (uint32 ratePpm, uint64 inForceFrom);
         function mtxPayWithTax(UAMetaTransfer t, uint8 taxMode, uint256 tax, UASig auth, PayMeta meta) external returns (bool);
         function payWithTax(bytes32 to, uint256 amount, uint8 taxMode, uint256 tax, bytes32 entryRef, PayMeta meta)
             external returns (bool);
@@ -727,6 +733,7 @@ sol! {
         function enableFeature(uint8 bit, bytes32 chainUid_) external; // CTR-GOV-0028: + the chain word
         function regulatedConfig() external view returns (RegulatedConfig);
         function freezeOf(bytes32 account) external view returns (FreezeState);
+        function operatorRefOf(bytes32 account) external view returns (bytes32);
         function isFrozen(bytes32 account) external view returns (bool);
         function canReceive(bytes32 account) external view returns (bool ok, uint8 reason);
         function order(bytes32 recordId) external view returns (OrderRecord);
@@ -1182,7 +1189,7 @@ pub fn decode_revert(data: &[u8]) -> String {
 mod tests {
     use super::*;
     use alloy::primitives::U256;
-    use alloy::sol_types::SolError;
+    use alloy::sol_types::{SolCall, SolError};
 
     /// The refusals the node decodes by name for a taxed payment, the auditor list and the role-holder level are the contracts' own: each
     /// error's selector is one declared in the interfaces' sources (an error of another shape would reach a job undecoded).
@@ -1434,8 +1441,18 @@ mod tests {
     fn regulated_interface_id_is_the_xor_of_its_functions() {
         // CTR-GOV-0028: `enableFeature(uint8)` -> `enableFeature(uint8,bytes32)`: 0x789ed7c4 -> 0xbf2cb59a; its Change in round
         // 3zb + 3zc (the twelve regulated entries take the holder's chain word): 0xbf2cb59a -> 0xc28996b2, the forge artifact's
-        // methodIdentifiers XORed
-        assert_eq!(regulated_interface_id(), [0xc2, 0x89, 0x96, 0xb2]);
+        // methodIdentifiers XORed; PFS-0014, + taxRateAt(uint16) (0xeba931ff): 0xc28996b2 -> 0x2920a74d; PFS-0023, +
+        // operatorRefOf(bytes32) (0xf727d32f): 0x2920a74d -> 0xde077462
+        // The id a real token answers `supportsInterface` for, as forge wrote it: never the node's own constant.
+        let p = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../smartcontracts/vectors/governance/regulated_kat.json"
+        );
+        let v: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();
+        let id = alloy::hex::encode_prefixed(regulated_interface_id());
+        assert_eq!(v["constants"]["interfaceId"], id);
+        assert_eq!(id, "0xde077462");
     }
 
     /// Group 3g (spec §7.3): the PQZ key-version reverts decode by name and classify; another revert is none of them.
@@ -1839,5 +1856,50 @@ mod tests {
                 r["name"]
             );
         }
+        // PFS-0020, PFS-0021: a stored order by the node's copy of its struct, the last fields 0 where none was given
+        let bytes = |s: &serde_json::Value| alloy::hex::decode(s.as_str().unwrap()).unwrap();
+        let word = |s: &serde_json::Value| if s.is_null() { [0; 32] } else { w(s) };
+        let orders = v["orders"].as_array().unwrap();
+        for r in orders {
+            let o = IRegulatedToken::orderCall::abi_decode_returns(&bytes(&r["abi"])).unwrap();
+            assert_eq!(o.subject.0, w(&r["subject"]), "{}", r["name"]);
+            assert_eq!(o.freezeUntil, n(&r["freezeUntil"]));
+            assert_eq!(o.orderId.0, w(&r["orderId"]));
+            assert_eq!(o.documentHash.0, word(&r["documentHash"]), "{}", r["name"]);
+            assert_eq!(o.reasonRef.0, word(&r["reasonRef"]), "{}", r["name"]);
+        }
+        assert_eq!(orders.len(), 3);
+        // PFS-0023, PFS-0024: the latest act's reference and its byte, the last fields of each record
+        let act = |s: &serde_json::Value| s.as_u64().unwrap() as u8;
+        let records = v["records"].as_array().unwrap();
+        for r in records {
+            let (abi, name) = (bytes(&r["abi"]), &r["name"]);
+            match r["view"].as_str().unwrap() {
+                "freezeOf" => {
+                    let f = IRegulatedToken::freezeOfCall::abi_decode_returns(&abi).unwrap();
+                    assert_eq!(f.until, n(&r["until"]), "{name}");
+                    assert_eq!(
+                        (f.r#ref.0, f.refAct),
+                        (word(&r["ref"]), act(&r["act"])),
+                        "{name}"
+                    );
+                }
+                "regulatedConfig" => {
+                    let c = IRegulatedToken::regulatedConfigCall::abi_decode_returns(&abi).unwrap();
+                    assert_eq!(c.pausedUntil, n(&r["until"]), "{name}");
+                    assert_eq!(
+                        (c.pauseRef.0, c.pauseAct),
+                        (word(&r["ref"]), act(&r["act"])),
+                        "{name}"
+                    );
+                }
+                "operatorRefOf" => {
+                    let x = IRegulatedToken::operatorRefOfCall::abi_decode_returns(&abi).unwrap();
+                    assert_eq!(x.0, word(&r["ref"]), "{name}");
+                }
+                other => panic!("{other}"),
+            }
+        }
+        assert_eq!(records.len(), 9);
     }
 }

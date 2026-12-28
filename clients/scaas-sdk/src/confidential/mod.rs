@@ -83,6 +83,8 @@ mod pqz_debit;
 #[cfg(feature = "pqz")]
 pub(crate) mod pqz_pool;
 #[cfg(feature = "pqz")]
+mod pqz_received;
+#[cfg(feature = "pqz")]
 pub use pqz_pool::audit::{
     PqzAnonAudit, PqzAnonAuditAmount, PqzAnonAuditDeposit, PqzAnonAuditLink, PqzAnonAuditRequest,
     PqzAnonAuditSpend,
@@ -92,13 +94,20 @@ pub use pqz_pool::availability::PqzAnonAvailability;
 #[cfg(feature = "pqz")]
 pub use pqz_pool::complete::PqzAnonStepTwo;
 #[cfg(feature = "pqz")]
+pub use pqz_pool::custody::{
+    PqzAnonCustodian, PqzAnonCustody, PqzAnonCustodyAttest, PqzAnonCustodyAttestation,
+    PqzAnonCustodyAttested, PqzAnonCustodyCheck, PqzAnonCustodyRecord,
+};
+#[cfg(feature = "pqz")]
 pub use pqz_pool::handoff::{PqzAnonAskedSigner, PqzAnonHandoff, PqzAnonRequestAuth};
 #[cfg(feature = "pqz")]
-pub use pqz_pool::hidden::PqzAnonDepositHidden;
+pub use pqz_pool::hidden::{PqzAnonDepositHidden, PqzAnonGroupDepositHidden, PqzAnonOwnSteps};
 #[cfg(feature = "pqz")]
 pub use pqz_pool::owed::{PqzAnonOwed, PqzAnonOwedBy, PqzAnonOwedExit};
 #[cfg(feature = "pqz")]
-pub use pqz_pool::public::{PqzAnonDepositPublic, PqzAnonPostAspRoot};
+pub use pqz_pool::public::{
+    PqzAnonDelivery, PqzAnonDepositPublic, PqzAnonGroupDepositPublic, PqzAnonPostAspRoot,
+};
 #[cfg(feature = "pqz")]
 pub use pqz_pool::ragequit::{
     PqzAnonRagequit, PqzAnonRagequitHandoff, PqzAnonRagequitProve, PqzAnonRagequitSign,
@@ -117,10 +126,16 @@ pub use pqz_pool::spend::{
     PqzAnonWithdrawState,
 };
 #[cfg(feature = "pqz")]
+pub use pqz_pool::tax_pay::{
+    PqzAnonTaxContinue, PqzAnonTaxNext, PqzAnonTaxPay, PqzAnonTaxReview, PqzAnonTaxTerms,
+};
+#[cfg(feature = "pqz")]
 pub use pqz_pool::viewkey::{
     PqzAnonTier, PqzAnonVersion, PqzAnonVersionUse, PqzAnonViewExport, PqzAnonViewImport,
     PqzAnonViewKey, PqzAnonViewScope,
 };
+#[cfg(feature = "pqz")]
+mod pqz_audit;
 #[cfg(feature = "pqz")]
 mod pqz_tax;
 #[cfg(feature = "pqz")]
@@ -141,6 +156,8 @@ mod zether;
 #[cfg(feature = "zether")]
 mod zether_audit;
 #[cfg(feature = "zether")]
+mod zether_received;
+#[cfg(feature = "zether")]
 mod zether_tax;
 #[cfg(feature = "zether")]
 mod zether_tax_fit;
@@ -154,7 +171,14 @@ mod zether_tax_sent;
 #[cfg(feature = "pqz")]
 pub use pqz::*;
 #[cfg(feature = "pqz")]
+pub use pqz_audit::*;
+#[cfg(feature = "pqz")]
 pub use pqz_debit::*;
+#[cfg(feature = "pqz")]
+pub use pqz_received::{
+    PqzReceived, PqzReceivedFrom, PqzReceivedPage, PqzReceivedRequest, PqzReceivedTax,
+    PqzShieldPayer, PqzTaxRole, PqzUnread,
+};
 #[cfg(feature = "pqz")]
 pub use pqz_tax::*;
 #[cfg(feature = "pqz")]
@@ -177,6 +201,8 @@ pub use verdict::PqzVerdictRequest;
 pub use zether::*;
 #[cfg(feature = "zether")]
 pub use zether_audit::*;
+#[cfg(feature = "zether")]
+pub use zether_received::{ZetherReceived, ZetherReceivedFrom, ZetherReceivedPage};
 #[cfg(feature = "zether")]
 pub use zether_tax::*;
 #[cfg(feature = "zether")]
@@ -375,15 +401,16 @@ impl Confidential {
 
 /// T5a property 5 (CLI-SDK-0010, core-l0 X-PQZ-1): in this module no request follows a decrypting facade call in the same
 /// function. A decrypting call takes the opened key (`call(&sdk, key`, `call(sdk, key`, `decrypt(`), is a `PqzKeyHandle` gate
-/// (`.check(`, `open_debit(`, `.prove_`; XPQZ2-3), opens a payment's envelope (`open_pay_envelope(`) or lists the
-/// key's own payments (`opened(&words`); a request is a pool read, a lane or head read, a `prepare` that reads, or a
-/// verdict request.
+/// (`.check(`, `open_debit(`, `.prove_`; XPQZ2-3), opens a payment's envelope (`open_pay_envelope(`) lists the
+/// key's own payments (`opened(&words`) or its credits (`.read_credits(`, `.amount(sdk`); a request is a pool read, a walk of an
+/// account's credits, a lane or head read, a `prepare` that reads, or a verdict request.
 #[cfg(test)]
 mod order {
-    const SOURCES: [(&str, &str); 16] = [
+    const SOURCES: [(&str, &str); 19] = [
         ("mod.rs", include_str!("mod.rs")),
         ("pqz.rs", include_str!("pqz.rs")),
         ("pqz_debit.rs", include_str!("pqz_debit.rs")),
+        ("pqz_received.rs", include_str!("pqz_received.rs")),
         ("pqz_tax.rs", include_str!("pqz_tax.rs")),
         ("read.rs", include_str!("read.rs")),
         ("tax_read.rs", include_str!("tax_read.rs")),
@@ -392,13 +419,16 @@ mod order {
         ("verdict.rs", include_str!("verdict.rs")),
         ("words.rs", include_str!("words.rs")),
         ("zether.rs", include_str!("zether.rs")),
+        ("zether_received.rs", include_str!("zether_received.rs")),
         ("zether_tax.rs", include_str!("zether_tax.rs")),
         ("zether_tax_read.rs", include_str!("zether_tax_read.rs")),
         ("zether_tax_seller.rs", include_str!("zether_tax_seller.rs")),
+        ("pqz_audit.rs", include_str!("pqz_audit.rs")),
         ("pqz_tax_sent.rs", include_str!("pqz_tax_sent.rs")),
         ("zether_tax_sent.rs", include_str!("zether_tax_sent.rs")),
     ];
-    const FACADE: [&str; 8] = [
+    const FACADE: [&str; 11] = [
+        ".amount(sdk",
         "call(&sdk, key",
         "call(sdk, key",
         "decrypt(",
@@ -407,8 +437,11 @@ mod order {
         ".prove_",
         "open_pay_envelope(",
         "opened(&words",
+        "reader.open(",
+        ".read_credits(",
     ];
-    const REQUESTS: [&str; 16] = [
+    const REQUESTS: [&str; 17] = [
+        "walk(",
         "read(",
         "read::",
         "read_all(",
@@ -498,15 +531,17 @@ mod order {
     ];
 
     /// The PQZ pool's (PQZ anonymity L4 Task 34; PQP-0117): what opens a note, a memo or a credit of the wallet's, or proves over it.
-    const PQZ_POOL_SOURCES: [(&str, &str); 8] = [
+    const PQZ_POOL_SOURCES: [(&str, &str); 10] = [
         ("audit.rs", include_str!("pqz_pool/audit.rs")),
         ("complete.rs", include_str!("pqz_pool/complete.rs")),
         ("handoff.rs", include_str!("pqz_pool/handoff.rs")),
         ("hidden.rs", include_str!("pqz_pool/hidden.rs")),
         ("owed.rs", include_str!("pqz_pool/owed.rs")),
         ("ragequit.rs", include_str!("pqz_pool/ragequit.rs")),
+        ("resend.rs", include_str!("pqz_pool/resend.rs")),
         ("scan.rs", include_str!("pqz_pool/scan.rs")),
         ("spend.rs", include_str!("pqz_pool/spend.rs")),
+        ("tax_pay.rs", include_str!("pqz_pool/tax_pay.rs")),
     ];
     const PQZ_POOL_FACADE: [&str; 9] = [
         "held(&w",
@@ -531,7 +566,7 @@ mod order {
         "Fit::read(",
         "scan(&on",
         ".tip(",
-        "listing(sdk",
+        "routed(sdk",
         "front(sdk",
         "reads_of(",
         "Op::reads(",

@@ -161,7 +161,9 @@ abstract class Wallet implements RustOpaqueInterface {
   Future<ArcPrepared> preparePayeeFee({required PayeeFee req});
 
   /// `UARelayFee`: a fee bound to the relayed call by its hash; the review lists the call's target and length. A call that
-  /// is an `imported` operation not yet followed ([`crate::op::Op::follow_imported`]) is `Argument` (review B-1).
+  /// is an `imported` operation not yet followed ([`crate::op::Op::follow_imported`]) is `Argument` (review B-1). The payee is under
+  /// the receiver rule of every payment in public units (`mtxRelayFee` runs it, spec §7.1), read now: a payee that only the relayed
+  /// call itself would register is refused here, though the router, which runs the call first, would pay it.
   Future<ArcPrepared> prepareRelayFee({required RelayFee req});
 
   ///Prepares `UARevokeMandate` (spec §21): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
@@ -1257,6 +1259,12 @@ class PublicWrapFacts {
   final String rateNum;
   final String rateDen;
 
+  /// whether the leg takes a wrap: false for good once a guardian disabled it
+  final bool wrapEnabled;
+
+  /// the reason it was disabled with (PFS-0023); `None`: none given, or not disabled
+  final String? disableReason;
+
   /// `rescueTo()`: a surplus on this wrap is swept by anyone to this address
   final String rescueTo;
 
@@ -1282,6 +1290,8 @@ class PublicWrapFacts {
     required this.features,
     required this.rateNum,
     required this.rateDen,
+    required this.wrapEnabled,
+    this.disableReason,
     required this.rescueTo,
     required this.poolOn,
     required this.version,
@@ -1302,6 +1312,8 @@ class PublicWrapFacts {
       features.hashCode ^
       rateNum.hashCode ^
       rateDen.hashCode ^
+      wrapEnabled.hashCode ^
+      disableReason.hashCode ^
       rescueTo.hashCode ^
       poolOn.hashCode ^
       version.hashCode ^
@@ -1324,6 +1336,8 @@ class PublicWrapFacts {
           features == other.features &&
           rateNum == other.rateNum &&
           rateDen == other.rateDen &&
+          wrapEnabled == other.wrapEnabled &&
+          disableReason == other.disableReason &&
           rescueTo == other.rescueTo &&
           poolOn == other.poolOn &&
           version == other.version &&

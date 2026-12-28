@@ -9,6 +9,7 @@ use crate::confidential::pool_read::tests::{
     fake_chain::{holds_what_was_sent, twin, Fake, CHAIN_ID},
     gateway_asked,
 };
+use crate::confidential::pool_shelf::ItemName;
 use crate::confidential::pool_store::{self, names, remove};
 use crate::confidential::pool_withdraw::{ZetherAnonLeg, ZetherAnonWithdraw};
 use crate::confidential::words::map_slot;
@@ -23,15 +24,9 @@ use alloy::primitives::U256;
 use zether_prover::state::ROOT;
 
 mod abi {
+    pub(super) use crate::tax::terms::*;
     alloy::sol! {
-        struct TaxTerms { uint8 mode; uint32 taxRateLo; uint64 taxFloor; uint32 taxRateHi; uint64 taxCap; }
-        struct ConfTaxClass { uint8 taxClass; TaxTerms terms; TaxTerms pending; uint64 eta; uint64 retiresAt; }
         struct KemKey { uint8 scheme; bytes mlkemEk; bytes32 x25519; }
-        function confTaxClasses() external view returns (ConfTaxClass[] memory);
-        function confMinAmt() external view returns (uint64, uint64, uint64);
-        function confFeeFloors() external view returns (uint32, uint64, uint32, uint64, uint64);
-        function taxAccountOf(bytes32 seller) external view returns (bytes32);
-        function shieldScale() external view returns (uint256);
         function paymentKemLatest(bytes32 ua, uint8 family) external view returns (uint64);
         function paymentKemCount(bytes32 ua, uint8 family) external view returns (uint256);
         function paymentKemAt(bytes32 ua, uint8 family, uint64 version) external view returns (KemKey kem, bytes32 kemPkHash, bytes sig);
@@ -139,10 +134,11 @@ impl S {
             },
             eta: 0,
             retiresAt: 0,
+            version: 1,
         };
         self.answer(abi::confTaxClassesCall {}, vec![one].abi_encode());
-        self.answer(abi::confMinAmtCall {}, (min, 0u64, 0u64).abi_encode());
-        let floors = (fee.0, fee.1, 0u32, 0u64, 0u64).abi_encode();
+        self.answer(abi::confMinAmtCall {}, (min, 0u64, 0u64, 1u16).abi_encode());
+        let floors = (fee.0, fee.1, 0u32, 0u64, 0u64, 1u16).abi_encode();
         self.answer(abi::confFeeFloorsCall {}, floors);
     }
 
@@ -400,7 +396,7 @@ impl S {
         let shelf = at.shelf(&r.seed, &set, r.ua).unwrap();
         let all = names(&shelf).await.unwrap();
         let to_shelf = at.shelf(&r.seed, &set, self.ua(FEE2)).unwrap();
-        for one in all.iter().filter(|n| format!("{n:?}").contains("tax-")) {
+        for one in all.iter().filter(|n| n.text().unwrap().contains("tax-")) {
             let text = store::get(&shelf, one).await.unwrap().unwrap();
             let v: Value = pool_notes::open(&from, 2, &text).unwrap();
             let text = pool_notes::seal(&to, 2, &v).unwrap();
@@ -415,11 +411,12 @@ impl S {
         let set = open_set(self.sdk(), &r.seed).unwrap();
         let shelf = at.shelf(&r.seed, &set, r.ua).unwrap();
         let all = names(&shelf).await.unwrap();
-        let of_tax = |n: &&crate::confidential::pool_store::Name| format!("{n:?}").contains("tax-");
+        let of_tax =
+            |n: &&crate::confidential::pool_store::Name| n.text().unwrap().contains("tax-");
         let rows = state::rows(self.sdk()).await.unwrap();
         let sent = rows.first().and_then(|r| r.payment.as_ref());
         let sent = sent.map_or("", |p| p.strip_prefix("zether:").unwrap());
-        let own = |n: &&pool_store::Name| format!("{n:?}").contains(sent);
+        let own = |n: &&pool_store::Name| n.text().unwrap().contains(sent);
         let one = all.iter().filter(of_tax).find(own).unwrap();
         let text = pool_store::get(&shelf, one).await.unwrap().unwrap();
         match how {
@@ -1414,11 +1411,8 @@ async fn zpool_tax_fit_cap_read() {
     );
     assert!(f.regular_gas > 11_000_000 && f.total_gas < 30_000_000);
     assert_eq!(s.now().await, before);
-    // an own account's gas limit is the quote's, half as much again (ARCH-POS-0033), and that is what the cap must hold
-    let (s, r) = dearest(|c| {
-        c.gas = gas(vec![row("zether", Some(DEAREST), 11_000_000, 9_000_000)]);
-    })
-    .await;
+    // the cap holds an own account's figure without its margin (CLI-SDK-0009), as the fit does
+    let (s, r) = dearest(|_| ()).await;
     let p = s.both(&r).await.unwrap();
     assert_eq!(p.t.gas_variants.get().unwrap(), &[DEAREST.to_owned()]);
     let form = TaxForm {
@@ -1437,9 +1431,20 @@ async fn zpool_tax_fit_cap_read() {
     // and the refusal above priced it: the form's row, the transaction's and 64 a byte, with the 96 of a native signature that
     // every unsigned pool entry is priced with
     assert_eq!(f.regular_gas, 10_021_000 + 64 * (len as u64 + 96));
+    // the figure held to the block is that and the row's state gas, no margin on it: a block of exactly that takes the payment,
+    // though the gas limit asked (that and half) is above it, and one gas less does not
+    let whole = f.regular_gas + 2_000_000;
+    assert_eq!(f.total_gas, whole);
+    let block = |n| s.c().lock().unwrap().block_gas_limit = n;
+    for (limit, fits) in [(whole, true), (whole - 1, false)] {
+        block(limit);
+        assert_eq!(s.review(&r).await.is_ok(), fits, "a block of {limit}");
+    }
+    block(30_000_000);
     let (payer, path) = s.own_account();
     let op = s.sdk().op();
     let q = op.quote(p.clone(), path).await.unwrap();
+    assert_eq!(q.regular_gas, f.regular_gas, "the fit's own");
     let before = s.now().await;
     s.nothing(
         op.submit(p.clone(), q.clone()).await,
@@ -1470,11 +1475,13 @@ async fn zpool_tax_fit_block_read() {
         (Some(1 << 24), 12_500_000)
     );
     assert!(f.regular_gas < 12_500_000 && f.total_gas > 12_500_000);
+    // the row's state gas beside the regular figure, no margin: what the blocks below are set from
+    assert_eq!(f.total_gas, f.regular_gas + 2_000_000);
     assert_eq!(s.now().await, before);
     block(30_000_000);
     let v = s.review(&r).await.unwrap();
-    // the limit fell between the review and the proof
-    block(12_500_000);
+    // the limit fell between the review and the proof, to one gas under the payment
+    block(f.total_gas - 1);
     let p = s.pay(&r, &v.confirm).await;
     s.nothing(
         p,
@@ -1483,11 +1490,13 @@ async fn zpool_tax_fit_block_read() {
         "refused before its proof",
     )
     .await;
-    block(30_000_000);
+    // an own account's quote takes what the fit took: a block of its whole figure, its limit cut to it. Both are of the block the
+    // payment was prepared at: a decrypting operation's quote reads nothing (ARCH-POS-0013)
+    block(f.total_gas);
     let p = s.pay(&r, &v.confirm).await.unwrap();
-    // it fits the chain's cap, but not with the margin of an own account's quote: its gateway alone sends it
     let q = s.sdk().op().quote(p.clone(), s.own_account().1).await;
-    assert_eq!(q.unwrap_err().code(), "GasAboveTxCap");
+    assert_eq!(q.unwrap().gas_limit, f.total_gas);
+    block(30_000_000);
     let id = s.t.d.send(&p).await;
     s.land(&p);
     assert!(s.landed(&id).await);
@@ -2113,7 +2122,7 @@ impl S {
         let set = open_set(self.sdk(), &r.seed).unwrap();
         let shelf = at.shelf(&r.seed, &set, r.ua).unwrap();
         for n in names(&shelf).await.unwrap() {
-            if format!("{n:?}").contains("tax-") {
+            if n.text().unwrap().contains("tax-") {
                 remove(&shelf, &n).await.unwrap();
             }
         }

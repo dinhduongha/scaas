@@ -82,7 +82,8 @@ abstract class Op implements RustOpaqueInterface {
   /// family (`ChainProfileMismatch`); the contract a listed token of the chain profile (`ChainProfileMismatch`); a confidential kind or a
   /// struct the token rows do not hold (`ImportKindRefused`); a pay or transfer to none of `expect.payee` (`ImportNotPayee`);
   /// a `relayer` bound to another address than the payer's (`ImportRelayerBound`); a fee (`ImportFeeRefused`); fewer than
-  /// 120 s left on the chain's clock (`ImportExpired`); its lane nonce spent (`ImportConsumed`); then `scaas-ua` rebuilds
+  /// 120 s left on the chain's clock (`ImportExpired`); its lane nonce spent at the final block (`ImportConsumed`), or passed above it only (`PreparedStale`: import again once that
+  /// is final, this operation itself may be what waits); then `scaas-ua` rebuilds
   /// the typed data and the calldata from the named fields, and the calldata simulated from the payer must not revert
   /// (`ImportedOpRefused`); a signer kind the chain profile disables is `KindDisabled`. The review lists the signed fields, `handed_off` and the simulation's gas. `ChainUnknown`;
   /// `Argument` for a payer that is not an EVM native key.
@@ -549,12 +550,13 @@ class SubmitQuote {
   /// the payer's address (a self-relay): linked on chain to the subject
   final String? payer;
 
-  /// the self-relay transaction's gas limit (`gas`); 0 on the gateway path, where the holder sends no transaction
+  /// the self-relay transaction's gas limit: `gas` (with the L1 part of a chain that counts it as gas), cut to the total cap
+  /// where that is lower (CLI-SDK-0009); 0 on the gateway path, where the holder sends no transaction
   final BigInt gasLimit;
 
-  /// the bound of `gas_limit`'s regular part, with the margin (EIP-8037; ARCH-POS-0033): the part held to the regular cap
-  /// (`Limits::max_regular_gas`, else the chain profile's `tx_gas_cap`: EIP-7825 caps the regular gas only); the whole
-  /// `gas_limit` where no measured row splits it (the safe side), and `gas_from` then names the estimate or the app's figure
+  /// the transaction's regular gas as the chain counts it, no margin on it (EIP-8037; CLI-SDK-0009): what is held to the regular
+  /// cap (`Limits::max_regular_gas`, else the chain profile's `tx_gas_cap`: EIP-7825 caps the regular gas only); the whole
+  /// figure where no measured row splits it (the safe side), and `gas_from` then names the estimate or the app's figure
   /// as the base; 0 on the gateway path
   final BigInt regularGas;
 

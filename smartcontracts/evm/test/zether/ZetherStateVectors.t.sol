@@ -294,6 +294,9 @@ contract ZetherStateVectorsTest is ZetherTaxFixture {
         p = _payFee(50, 5, 1);
         p.to[2] = carol; // dave is the auditor, who is no party
         _pushT("taxed, listed: alice->bob 50, tax 5, hidden fee 1 (key m/12381/60/1/8)", p, BAL - 1479);
+        p = _pay(20, 2);
+        p.ben = ZetherTypes.UA.unwrap(carol.ua); // PFS-0017: the public fee is taken, bit 16 of the record's flags
+        _pushT("taxed, listed: alice->bob 20, tax 2, public fee (key m/12381/60/1/8)", p, BAL - 1535);
         (tok, audUA) = (t0, aud0);
         (audKey, audCheck) = ("", 0);
     }
@@ -613,32 +616,58 @@ contract ZetherStateVectorsTest is ZetherTaxFixture {
         return string.concat(_q(k), ": ", v);
     }
 
-    function _request(Read memory r) internal view returns (string memory s) {
-        address ptr = address(uint160(uint256(_load(_map(r.ref, 10)))));
-        s = string.concat(
+    /// The place of a request: `{` and the location's fields, no closing brace.
+    function _where(bytes32 ua) internal view returns (string memory) {
+        return string.concat(
             string.concat(
                 "{", _k("family", _q("evm")), ", ", _k("chainId", vm.toString(block.chainid)), ", ", _k("chainUid", "")
             ),
             string.concat(_hx32(tok.chainUid()), ", ", _k("token", _q(vm.toString(abi.encodePacked(address(tok)))))),
             string.concat(", ", _k("block", vm.toString(block.number)), ", ", _k("psid", _hx32(_load(ROOT + 6)))),
-            string.concat(", ", _k("ua", _hx32(_uaOfKey(r.x))), ", ", _k("fromUA", _hx32(r.from))),
-            string.concat(", ", _k("sendCounter", vm.toString(uint256(r.counter))))
+            string.concat(", ", _k("ua", _hx32(ua)))
         );
+    }
+
+    /// `, "<name>": {address, code}` of the SSTORE2 pointer in the low 20 bytes of `w`; nothing of a zero one.
+    function _blobOf(string memory name, bytes32 w) internal view returns (string memory) {
+        address ptr = address(uint160(uint256(w)));
+        if (ptr == address(0)) return "";
+        return string.concat(
+            string.concat(", ", _k(name, "{"), _k("address", _q(vm.toString(abi.encodePacked(ptr))))),
+            string.concat(", ", _k("code", _hx(ptr.code)), "}")
+        );
+    }
+
+    /// The words of the entry `ref`: its record inline or behind its pointer, then its memo.
+    function _entryOf(bytes32 ref) internal view returns (string memory s) {
+        bytes32 w = _load(_map(ref, 10));
         s = string.concat(
-            s,
-            string.concat(", ", _k("entryWords", string.concat("[", _bytesWords(_map(r.ref, 9), true), "]"))),
-            string.concat(", ", _k("entryPtr", _hx32(_load(_map(r.ref, 10)))))
+            string.concat(", ", _k("entryWords", string.concat("[", _bytesWords(_map(ref, 9), true), "]"))),
+            string.concat(", ", _k("entryPtr", _hx32(w)), _blobOf("blob", w))
         );
-        if (ptr != address(0)) {
+        if (w != 0) s = string.concat(s, ", ", _k("memoWords", "["), _bytesWords(_map(ref, 11), true), "]");
+    }
+
+    /// `, "<name>": [{slot, word}]` of the `n` words from `slot`, of `who`.
+    function _slots(string memory name, address who, uint256 slot, uint256 n) internal view returns (string memory s) {
+        s = string.concat(", ", _k(name, "["));
+        for (uint256 i; i < n; ++i) {
             s = string.concat(
                 s,
-                string.concat(", \"blob\": {", _k("address", _q(vm.toString(abi.encodePacked(ptr)))), ", "),
-                string.concat(
-                    _k("code", _hx(ptr.code)), "}, ", _k("memoWords", "["), _bytesWords(_map(r.ref, 11), true)
-                ),
-                "]"
+                string.concat(i == 0 ? "" : ", ", "{", _k("slot", _hx32(bytes32(slot + i)))),
+                string.concat(", ", _k("word", _hx32(vm.load(who, bytes32(slot + i)))), "}")
             );
         }
+        s = string.concat(s, "]");
+    }
+
+    function _request(Read memory r) internal view returns (string memory s) {
+        s = string.concat(
+            _where(_uaOfKey(r.x)),
+            string.concat(", ", _k("fromUA", _hx32(r.from))),
+            string.concat(", ", _k("sendCounter", vm.toString(uint256(r.counter)))),
+            _entryOf(r.ref)
+        );
         s = string.concat(
             s,
             string.concat(", ", _k("modes", _hx32(_load(ROOT))), ", ", _k("entryAuditorMeta", _hx32(r.meta))),
@@ -751,6 +780,73 @@ contract ZetherStateVectorsTest is ZetherTaxFixture {
         tok = t0;
     }
 
+    // ------------------------------------------------------------------ a receiver's credits (PFS-0001, PFS-0002, PFS-0008)
+
+    /// `scaas.zether.pool`'s root and its `nullifiers`.
+    uint256 internal constant POOL = 0x2359bea703a3cad93dca390ef1cea2b340249bc11d213bec74179f02d96dfd00;
+    uint256 internal constant NULLIFIERS = 69;
+
+    /// The credit `seq` of `u` on `tok`: the request of `receivedCredit` from the slots alone, and what the token's own views say
+    /// of it, with the amount paid.
+    function _credit(string memory name, User memory u, uint64 seq, uint256 amount, bool last) internal {
+        bytes32 ua = ZetherTypes.UA.unwrap(u.ua);
+        uint256 at = uint256(keccak256(abi.encode(uint256(seq), uint256(keccak256(abi.encode(ua, ROOT + 19))))));
+        bytes32 ref = _load(at);
+        assertEq(ref, tok.creditAt(u.ua, seq), "creditAt's slot");
+        string memory s = string.concat(
+            _where(ua), ", ", _k("pendingSeq", vm.toString(seq)), _slots("indexWords", address(tok), at, 1)
+        );
+        string memory a;
+        if (ref == 0) {
+            at = uint256(keccak256(abi.encode(uint256(seq), uint256(keccak256(abi.encode(ua, ROOT + 25))))));
+            s = string.concat(s, _slots("shieldWords", address(tok), at, 2));
+            (bytes32 payer, uint64 v, uint64 n) = tok.shieldAt(u.ua, seq);
+            assertEq(v, amount, "the shield's amount");
+            a = string.concat(_k("payer", _hx32(payer)), ", ", _k("block", vm.toString(n)));
+        } else {
+            uint256 rec = _map(ref, 18);
+            s = string.concat(s, _slots("taxWords", address(tok), rec, 3), _blobOf("envelopeBlob", _load(rec)));
+            s = string.concat(
+                s, _slots("nullifierWords", address(tok), uint256(keccak256(abi.encode(ref, POOL + NULLIFIERS))), 1)
+            );
+            s = string.concat(s, _entryOf(ref));
+            (bytes32 from, uint64 c) = tok.entryOrigin(ref);
+            a = string.concat(
+                string.concat(_k("entryRef", _hx32(ref)), ", ", _k("fromUA", _hx32(from))),
+                string.concat(", ", _k("sendCounter", vm.toString(c)), ", ", _k("taxClass", _classOf(ref)))
+            );
+        }
+        s = string.concat(s, ", ", _k("tableBits", "18"), ", ", _k("boundBits", "20"), "}");
+        _w(string.concat("{", _k("key", _q(name)), ", ", _k("request", s), ","));
+        _w(string.concat("\"answer\": {", a, ", ", _k("amount", _q(vm.toString(amount))), last ? "}}" : "}},"));
+    }
+
+    function _classOf(bytes32 ref) internal view returns (string memory) {
+        if (address(tok) != address(tok3)) return "0";
+        return vm.toString(uint256(IZetherTaxToken(address(tok)).taxedEntry(ref).taxClass));
+    }
+
+    /// The `credits` section: every credit of `tok`'s receivers, and bob's of the taxed token.
+    function _creditRows() internal {
+        _w("\"credits\": [");
+        _credit("alice", alice, 1, 1000, false);
+        _credit("bob", bob, 1, 100, false);
+        _credit("bob", bob, 2, 30, false);
+        _credit("bob", bob, 3, 5, false);
+        _credit("bob", bob, 4, 7, false);
+        _credit("carol", carol, 1, 0, false);
+        _credit("carol", carol, 2, 20, false);
+        assertEq(tok.accountState(bob.ua).pendingSeq, 4, "every credit of bob");
+        NormalZetherToken t0 = tok;
+        tok = tok3;
+        _credit("bob", bob, 1, 1000, false);
+        _credit("bob", bob, 2, 300, false);
+        _credit("bob", bob, 5, 20, false);
+        _credit("carol", carol, 1, 1, true);
+        tok = t0;
+        _w("]");
+    }
+
     /// Builds the state; with `STATE_VECTORS=1` writes the rows (two runs give the same file).
     function test_stateVectors() public {
         _build();
@@ -857,6 +953,8 @@ contract ZetherStateVectorsTest is ZetherTaxFixture {
         _epochRows();
         _w(",");
         _readRows();
+        _w(",");
+        _creditRows();
         _w("}");
     }
 }

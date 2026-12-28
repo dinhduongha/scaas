@@ -979,6 +979,13 @@ impl World {
         // untaxed ones between, which a read passes over
         self.counters(BUYER, 0..8, 64);
         self.counters(SELLER, 16..24, 64);
+        // each a shield, as the token records it (PFS-0001): 1 unit at block 7, another payer
+        let shields = map_slot(&ua(SELLER), &add(&ROOT, 25));
+        let mut w = [0xa5; 32];
+        w[..12].copy_from_slice(&[0, 0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 1]);
+        for seq in 3..=64 {
+            put(&self.chain, TOKEN, &map_slot(&be(seq), &shields), &w);
+        }
         let third = self.landed(&sealed("c", "2", "HandedOver"), &[SELLER, TAX]);
         (invoice, [first, second, third])
     }
@@ -1067,7 +1074,9 @@ fn credits_over_two_pages() {
     let one = w.credits(SELLER, "0");
     assert_eq!(
         keys(&one),
-        keys(&json!({"credits": 0, "refused": 0, "handled": 0, "complete": 0}))
+        keys(
+            &json!({"credits": 0, "refused": 0, "handled": 0, "complete": 0, "block": 0, "sources": 0})
+        )
     );
     assert_eq!(each(&one["credits"], "pending_seq"), [1, 2]);
     assert_eq!(
@@ -1124,7 +1133,7 @@ fn credits_over_two_pages() {
 }
 
 /// ZTX-0023, ZTX-0003: the payee, the tax account and the fee payee of one payment read it by the same command, each its own leg's amount
-/// and no other; the seller's match of it against its invoice gives four booleans and asks nothing.
+/// and no other; the seller's match of it against its invoice gives five booleans and asks nothing.
 #[test]
 fn one_payment_read_by_each_receiver() {
     let w = World::new("receivers");
@@ -1142,8 +1151,10 @@ fn one_payment_read_by_each_receiver() {
     ] {
         let v = w.credits(a, "0");
         let want = json!({"pending_seq": 1, "receiver": receiver, "amount": amount, "from_ua": hex(&ua(BUYER)),
-            "entry_ref": hex(&entry), "tax_class": 1, "pay_id": pay_id(salt, no), "payee": hex(&ua(SELLER)),
-            "tax_account": hex(&ua(TAX)), "reference": if opens { reference.clone() } else { Value::Null }});
+            "entry_ref": hex(&entry), "nullifier": null, "tax_class": 1, "pay_id": pay_id(salt, no), "payee": hex(&ua(SELLER)),
+            "tax_account": hex(&ua(TAX)), "reference": if opens { reference.clone() } else { Value::Null },
+            "landing": {"terms": {"id": 1, "retired": false, "mode": 1, "rate_min_ppm": 100_000, "floor": 0,
+                "rate_max_ppm": 100_000, "cap": 0}, "min_amt": 0, "fee_rate_min_ppm": 10_000, "fee_floor": 0, "fee": "0"}});
         assert_eq!(
             v["credits"],
             json!([want]),
@@ -1152,26 +1163,30 @@ fn one_payment_read_by_each_receiver() {
         assert_eq!((&v["handled"], &v["complete"]), (&json!(1), &json!(true)));
         credits.push(want);
     }
-    let matched = |credit: &Value, net: &str, class: u8, salt: &str| {
-        let meant = json!({"net": net, "class": class, "reference": {"salt": salt, "pay_no": no}});
+    let matched = |credit: &Value, net: &str, class: u8, rate: u32, salt: &str| {
+        let meant = json!({"net": net, "class": class, "tax_rate_ppm": rate, "tax_amount": null,
+            "reference": {"salt": salt, "pay_no": no}});
         let (credit, meant) = (w.file(credit), w.file(&meant));
         let args = ["--credit-file", &credit, "--meant-file", &meant];
         w.asking(|| w.run(&[&["confidential", "zether-tax-match"][..], &args].concat()))
     };
-    for (net, class, salt, want) in [
-        ("500", 1, salt, [true, true, true]),
-        ("499", 1, salt, [false, true, true]),
-        ("500", 2, salt, [true, false, true]),
-        ("500", 1, &hex(&[1; 32]), [true, true, false]),
+    for (net, class, rate, salt, want) in [
+        ("500", 1, 100_000, salt, [true, true, true, true]),
+        ("499", 1, 100_000, salt, [false, true, true, true]),
+        ("500", 2, 100_000, salt, [true, false, true, true]),
+        ("500", 1, 90_000, salt, [true, true, false, true]),
+        ("500", 1, 100_000, &hex(&[1; 32]), [true, true, true, false]),
     ] {
-        let (o, asked) = matched(&credits[0], net, class, salt);
-        let [net, class, reference] = want;
-        let want = json!({"net": net, "class": class, "reference": reference, "paid": net && class && reference});
+        let (o, asked) = matched(&credits[0], net, class, rate, salt);
+        let [net, class, tax, reference] = want;
+        let paid = net && class && tax && reference;
+        let want =
+            json!({"net": net, "class": class, "tax": tax, "reference": reference, "paid": paid});
         assert_eq!(last(&o), want, "{}", err(&o));
         assert_eq!(asked, ["gateway 0"], "a match asks nothing");
     }
     for c in &credits[1..] {
-        let (o, asked) = matched(c, "500", 1, salt);
+        let (o, asked) = matched(c, "500", 1, 100_000, salt);
         assert_eq!(code(&o), "Argument", "{}", c["receiver"]);
         assert_eq!(asked, ["gateway 0"], "a refused match asks nothing");
     }
@@ -1540,17 +1555,24 @@ fn a_lost_record_is_said_and_waited_for() {
 }
 
 /// Another call changed the payment between its build and its send: `PreparedStale`, review it again. A user profile is one process's
-/// at a time, so both builds are of one session.
+/// at a time, so both builds are of one session; they are of two accounts, of which neither keeps the other back (OPL-0005): what
+/// was sent of the payment itself refuses the second.
 #[test]
 fn a_payment_changed_meanwhile_is_reviewed_again() {
     let w = World::new("stale");
-    let p = w.payment("a", "0");
-    let word = w.word(&p);
+    zether_world::fund(&w.chain, TOKEN, RELAYER, 2_000);
+    // the invoice's reference: one drawn here is drawn anew with each record, and is in the word
+    let x = w.paying("a", "0", &w.invoice(&["--sign", "true"]));
+    let mut y = x.clone();
+    y["account"] = RELAYER.into();
+    let words = [("x", &x), ("y", &y)].map(|(n, p)| (n, w.given(p), w.word(p)));
     let mut text = String::new();
     let mut add = |l: Value| text += &format!("{l}\n");
-    for n in ["x", "y"] {
+    for (n, [flag, v], word) in &words {
+        // each account's review replaces the record that the other's build was made from
+        add(json!(["confidential", "zether-tax-review", flag, v]));
         let build = ["confidential", "prepare-zether-tax-payment"];
-        let given = ["--payment", &p.to_string(), "--confirm", &word];
+        let given = [flag, v, "--confirm", word];
         add(json!([&["--as", n], &build[..], &given].concat()));
         let quote = ["op", "quote", "--prepared", n, "--path", "Gateway"];
         add(json!([&["--as", &format!("q{n}")], &quote[..]].concat()));
@@ -1562,7 +1584,7 @@ fn a_payment_changed_meanwhile_is_reviewed_again() {
     let o = w.by(&["--yes"], &["session"], &text);
     assert_eq!(code(&o), "PreparedStale", "{}", err(&o));
     assert_eq!(w.sends(), 1, "the first alone");
-    w.reviewed(&p, &[]);
+    w.reviewed(&x, &[]);
 }
 
 /// The seller's credits and, on a user profile restored from its seed, the payer's payments: each process goes on from the count the

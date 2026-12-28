@@ -39,12 +39,14 @@ impl TreeState {
 
 /// A path being followed: the leaf's index, its node once a run read it (the leaf word, or the association leaf) and its
 /// siblings found so far, from the leaf up (`None`: not yet found).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct PathFollow {
     pub index: u32,
     pub leaf: Option<Word>,
     pub siblings: [Option<Word>; DEPTH],
 }
+
+name_alone!(PathFollow);
 
 impl PathFollow {
     /// A path not followed yet.
@@ -95,11 +97,13 @@ pub struct AspEntry {
 }
 
 /// A label's place in an ASP list's tree.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct AspPath {
     pub position: u32,
     pub siblings: [Word; DEPTH],
 }
+
+name_alone!(AspPath);
 
 fn refused(_: Refused) -> Error {
     Error::Argument

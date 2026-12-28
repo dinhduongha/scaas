@@ -192,13 +192,12 @@ abstract contract PqzTaxLayer is PqzPoolLayer {
         return PqzTaxLib.blobRecord(blob);
     }
 
-    function _taxedEntryBody(bytes32 entryRef) internal view returns (address, IPqzTaxedPayment.TaxedBlobView memory) {
+    function _taxedEntryBody(bytes32 entryRef)
+        internal
+        view
+        returns (address, IPqzTaxedPayment.TaxedBlobView memory, IPqzTaxedPayment.TaxedLanding memory)
+    {
         return PqzTaxLib.entryRecord(entryRef);
-    }
-
-    function _taxedFeeOfBody(bytes32 entryRef) internal view returns (bool, uint64, uint64) {
-        PqzCore.TaxedFee storage f = PqzCore.$().taxedFees[entryRef];
-        return (f.stored, f.fee, f.verifierFee);
     }
 
     // ------------------------------------------------------------------ the allowlist (CTR-PQZ-0021)

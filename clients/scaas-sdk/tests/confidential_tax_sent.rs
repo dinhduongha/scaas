@@ -384,7 +384,11 @@ fn land(c: &Fake, class: Class, f: &Form, p: &ProvenTax) -> PqzTaxSentPayment {
     };
     let version = |k: &str| a[k].as_str().unwrap().parse::<u64>().unwrap().to_be_bytes();
     let audited = f.auditor != Auditor::None;
-    let kv = |n: usize| [1u64.to_be_bytes().repeat(n), vec![n as u8]].concat();
+    let kv = |n: usize| {
+        // PFS-0003: `fromUA ‖ be8(sendCounter) ‖ 1`
+        let origin = [&ua(BUYER)[..], &f.n.to_be_bytes(), &[1]].concat();
+        [1u64.to_be_bytes().repeat(n), origin, vec![n as u8]].concat()
+    };
     let (all, own_legs) = (p.openings().to_vec(), 2 + usize::from(audited));
     let (main_open, fee_open) = all.split_at(if class.opening() { own_legs } else { 0 });
     let mut main = [
@@ -838,3 +842,8 @@ async fn tax_sent_final_block_only() {
     }
     assert!(pinned > 20);
 }
+
+/// ABS-0017 over the same token; its transfers are laid with `scaas-ua`'s test-only encryptions.
+#[cfg(feature = "test-hooks")]
+#[path = "common/pqz_audit_read.rs"]
+mod audit_read;

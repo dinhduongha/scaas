@@ -83,8 +83,8 @@ TASKS["AL2"] = [
         [
             (
                 STATE,
-                "r.end() != Some(End::Expired) && r.term",
-                "!matches!(r.end(), Some(End::Expired | End::Consumed)) && r.term",
+                "r.end() != Some(End::Expired) && (named",
+                "!matches!(r.end(), Some(End::Expired | End::Consumed)) && (named",
             )
         ],
         WRITE,
@@ -92,7 +92,7 @@ TASKS["AL2"] = [
     ),
     (
         "one-that-waits-for-its-verdict-is-not-counted",
-        [(STATE, "r.end() != Some(End::Expired) && r.term", "r.end() != Some(End::Expired) && !r.pending() && r.term")],
+        [(STATE, "r.end() != Some(End::Expired) && (named", "r.end() != Some(End::Expired) && !r.pending() && (named")],
         WRITE,
         "waits",
     ),
@@ -656,9 +656,9 @@ TASKS["S13"] = [
 LANDED = sdk("--test confidential_tax", "taxpay_landing_outlives_a_spent_nonce")
 _SPENT = "over && !landed.iter().any(|l| l.same_nonce(x))"
 TASKS["SPENT"] = [
-    ("a-spent-one-is-not-named", [(PTAX, _SPENT, _SPENT + " && false")], LANDED, "its own nonce"),
+    ("a-spent-one-is-not-named", [(PTAX, "over && !x.spends_note() && !landed.iter().any(|l| l.same_nonce(x))", "over && !x.spends_note() && !landed.iter().any(|l| l.same_nonce(x)) && false")], LANDED, "its own nonce"),
     ("nonces-compared-by-number", [(PTAX, "l.same_nonce(x)", "l.nonce == x.nonce")], LANDED, "another account"),
-    ("one-on-the-landed-ones-nonce-is-named", [(PTAX, _SPENT, "over")], LANDED, "first"),
+    ("one-on-the-landed-ones-nonce-is-named", [(PTAX, "over && !x.spends_note() && !landed.iter().any(|l| l.same_nonce(x))", "over && !x.spends_note()")], LANDED, "first"),
     (
         "a-stub-beside-a-row-is-not-named",
         [(PTAX, "all.pruned() || paid.is_empty()", "paid.is_empty()")],
@@ -882,7 +882,7 @@ TASKS["SENT"] = [
     ),
     (
         "pqz-a-listed-auditor-is-not-looked-for",
-        [(PSENT, "            if r.auditor_ua == [0; 32] {", "            if r.auditor_on {")],
+        [(PSENT, "            if !listed {", "            if r.auditor_on {")],
         psent("walks_the_counter"),
         "Opening",
     ),

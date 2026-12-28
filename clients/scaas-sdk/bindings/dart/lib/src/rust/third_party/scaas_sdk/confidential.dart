@@ -61,6 +61,13 @@ abstract class Confidential implements RustOpaqueInterface {
     required IssuedInvoice invoice,
   });
 
+  /// The payments `r.signer`'s UA received on `r.token` after the request's place, at most 64 a call (PFS-0005): each with its
+  /// block, where it came from (a transfer's sender, a shield's payers, a pool payout's nullifier) and the amount of the UA's own
+  /// leg. From contract state alone: no event and no transaction is asked for. `TokenUncatalogued`: no PQZ token; `Argument`: a
+  /// place past the UA's last credit at every node of one block, more than 64 key versions, `payers` above 256; the pool's codes, of
+  /// which `EndpointAllFailed` with a failure of the kind `BehindHead`: the node asked ends below the place, and may be behind.
+  Future<PqzReceivedPage> pqzReceived({required PqzReceivedRequest r});
+
   /// The person saw the changes [`Self::pqz_tax_reread`] returned with `confirm`: the payment is built from the new read from
   /// now on. `Argument`: nothing waits, or another read does.
   Future<void> pqzTaxConfirm({
@@ -77,11 +84,11 @@ abstract class Confidential implements RustOpaqueInterface {
   /// `TaxReadUnconfirmed` an operation of the payment may still land, which the review after that read says.
   Future<PqzTaxReview> pqzTaxFit({required PqzTaxPayment r});
 
-  /// The taxed payments that landed for the seller `r.signer` on `r.token`, in the order of the chain: each with its class, the
-  /// tax words of its landing where the landed call is found, and the reference out of the seller's envelope. An answer of 256 or
-  /// more may be cut, after a whole block: ask again from the last one's `block` + 1. The pool's codes; `Argument`: a range
-  /// above 10,000 blocks.
-  Future<List<TaxReceived>> pqzTaxReceived({required PqzTaxReceivedRequest r});
+  /// The taxed payments, from a balance or from the pool, whose payee is `r.signer`'s UA, among the credits after `r`'s place:
+  /// each with its class, the words of its landing, and the reference out of the seller's envelope. It is
+  /// [`Self::pqz_received`]'s walk, so no event is needed; `payers` is not read. Its codes; `TokenUncatalogued`: a token without
+  /// taxed payments.
+  Future<PqzTaxReceivedPage> pqzTaxReceived({required PqzReceivedRequest r});
 
   /// Reads anew what the taxed payment `payment` of the account `signer` to `payee` is built from, as its last build asked it
   /// (its relayer, envelopes and agreement), after a refusal that named a changed value, after a landed state showed one, or for
@@ -152,10 +159,12 @@ abstract class Confidential implements RustOpaqueInterface {
     required PqzTransferMulti r,
   });
 
-  /// Prepares `UAPqzUnshield` (op 2).
+  /// Prepares `UAPqzUnshield` (op 2). A derived recipient without a record is `ReceiverUnregistered`, one of a kind that does not
+  /// sign `ReceiverKindNotAccepted`, both before the balance is read or anything is proved.
   Future<ArcPrepared> preparePqzUnshield({required PqzUnshield r});
 
-  /// Prepares `UAPqzUnshieldUnwrap` (op 2 with the `Unwrap` leg signed in the struct).
+  /// Prepares `UAPqzUnshieldUnwrap` (op 2 with the `Unwrap` leg signed in the struct). The recipient is checked as
+  /// [`Self::prepare_pqz_unshield`]'s.
   Future<ArcPrepared> preparePqzUnshieldUnwrap({required PqzUnshieldUnwrap r});
 
   /// Prepares `pqz_wrap_shield` (`WrapShield` on a PQZ token).
@@ -226,10 +235,12 @@ abstract class Confidential implements RustOpaqueInterface {
   });
 
   /// Prepares `UAZetherUnshield` (spec §9.1): as [`Self::prepare_zether_transfer`], the proof a burn of `amount` to `recipient`.
+  /// A derived recipient without a record is `ReceiverUnregistered`, one of a kind that does not sign `ReceiverKindNotAccepted`,
+  /// both before the balance is read or anything is proved.
   Future<ArcPrepared> prepareZetherUnshield({required ZetherUnshield r});
 
   /// Prepares `UAZetherUnshieldUnwrap` (spec §9.1): the burn proof of `amount` to the unwrap's `recipient`, the `Unwrap` leg
-  /// signed in the struct.
+  /// signed in the struct. The recipient is checked as [`Self::prepare_zether_unshield`]'s.
   Future<ArcPrepared> prepareZetherUnshieldUnwrap({
     required ZetherUnshieldUnwrap r,
   });
@@ -606,7 +617,8 @@ abstract class Confidential implements RustOpaqueInterface {
   /// entry's event holds it, and this call reads no log. It makes no opening for a third party.
   /// `Argument`: no such entry at that block, one without an auditor's copy, one recorded to another auditor or another
   /// epoch than this key's, words that do not hold together, a table size there is none of; `TokenUncatalogued`: no
-  /// Zether token of the chain profile's factory; the pool's codes. Nothing is decrypted before a refusal.
+  /// Zether token of the chain profile's factory; `ChainProfileMismatch`: the token's code names another chain; the pool's
+  /// codes. Nothing is decrypted before a refusal.
   Future<ZetherAuditRead> zetherAuditRead({required ZetherAuditReadRequest r});
 
   /// The holder's Zether balance on `token` (spec §9.4): the words read at the chain profile's final block under requirements 1 to
@@ -625,10 +637,19 @@ abstract class Confidential implements RustOpaqueInterface {
     required ZetherPaymentAuditors r,
   });
 
-  /// The taxed payments credited to the account since `handled`, at most 64 credits a call, untaxed ones passed over: its own
-  /// leg's amount, the parties, the class, `payId`, and the reference out of its envelope. A seller compares one with its
+  /// The payments the account received after `handled`, oldest first, at most 64 a call (PFS-0005): each with where it came from,
+  /// a transfer's sender, a shield's payer or a pool payout's nullifier, and the amount of the account's own leg. From contract
+  /// state alone: no event and no transaction is asked for. `TokenUncatalogued`: no Zether token; `Argument`: `handled` past the
+  /// account's last credit at every node of one block; the pool's codes, of which `EndpointAllFailed` with a failure of the kind
+  /// `BehindHead`: the node asked ends below `handled`, and may be behind.
+  Future<ZetherReceivedPage> zetherReceived({
+    required ZetherTaxCreditsRequest r,
+  });
+
+  /// The taxed payments credited to the account since `handled`, from a balance or from the pool, at most 64 credits a call,
+  /// untaxed ones passed over ([`Self::zether_received`]'s walk): its own leg's amount, the parties, the class, `payId`, and the reference out of its envelope. A seller compares one with its
   /// invoice ([`Self::zether_tax_match`]) and records what it handled. `TokenUncatalogued`: no token with tax classes;
-  /// `Argument`: `handled` past the account's last credit; the pool's codes.
+  /// The codes of [`Self::zether_received`].
   Future<ZetherTaxCredits> zetherTaxCredits({
     required ZetherTaxCreditsRequest r,
   });
@@ -646,9 +667,10 @@ abstract class Confidential implements RustOpaqueInterface {
     required IssuedInvoice i,
   });
 
-  /// `credit` against what the seller's invoice meant, line by line: the net, the class of the record, the reference its
-  /// `payId` commits to. A payment in another class is one the seller does not deliver against, as one of a wrong amount.
-  /// `Argument`: a tax account's or a fee payee's credit. Asks nothing.
+  /// `credit` against what the seller's invoice meant, line by line: the net, the class of the record, the tax it
+  /// states against the class's words at the landing, the reference its `payId` commits to. A payment in another class or
+  /// under another rate is one the seller does not deliver against, as one of a wrong amount. `Argument`: a tax account's or a
+  /// fee payee's credit, words of another class than the credit's, a tax stated as a rate and as an amount. Asks nothing.
   Future<ZetherTaxMatch> zetherTaxMatch({
     required ZetherTaxReceived credit,
     required ZetherTaxMeant meant,
@@ -915,6 +937,202 @@ class PqzLeg {
           amount == other.amount;
 }
 
+/// One credit of the UA.
+class PqzReceived {
+  final BigInt keyVersion;
+  final BigInt index;
+
+  /// the block it was credited in
+  final BigInt block;
+
+  /// decimal, in shielded units, of the UA's own leg; `None`: not read, never 0
+  final String? amount;
+  final PqzUnread? unread;
+  final PqzReceivedFrom from;
+
+  const PqzReceived({
+    required this.keyVersion,
+    required this.index,
+    required this.block,
+    this.amount,
+    this.unread,
+    required this.from,
+  });
+
+  @override
+  int get hashCode =>
+      keyVersion.hashCode ^
+      index.hashCode ^
+      block.hashCode ^
+      amount.hashCode ^
+      unread.hashCode ^
+      from.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzReceived &&
+          runtimeType == other.runtimeType &&
+          keyVersion == other.keyVersion &&
+          index == other.index &&
+          block == other.block &&
+          amount == other.amount &&
+          unread == other.unread &&
+          from == other.from;
+}
+
+@freezed
+sealed class PqzReceivedFrom with _$PqzReceivedFrom {
+  const PqzReceivedFrom._();
+
+  /// the shields and wrap-shields of one block: `total` records, `payers` the first of them; more payers where it is above
+  /// their number
+  const factory PqzReceivedFrom.shield({
+    required List<PqzShieldPayer> payers,
+    required int total,
+  }) = PqzReceivedFrom_Shield;
+
+  /// a transfer: the sender and its counter, and the leg of it that is this UA's
+  const factory PqzReceivedFrom.transfer({
+    required String entryRef,
+    required String fromUa,
+    required BigInt sendCounter,
+    required int leg,
+    PqzReceivedTax? tax,
+  }) = PqzReceivedFrom_Transfer;
+
+  /// a payout of the pool, by its spend's nullifier, `0x` + 128 hex
+  const factory PqzReceivedFrom.pool({
+    required String entryRef,
+    required String nullifier,
+    PqzReceivedTax? tax,
+  }) = PqzReceivedFrom_Pool;
+
+  /// the blob of the slot names no payment to this UA: told, never guessed
+  const factory PqzReceivedFrom.unresolved({required String blob}) =
+      PqzReceivedFrom_Unresolved;
+}
+
+/// The credits after the request's place, oldest first within each key version.
+class PqzReceivedPage {
+  final List<PqzReceived> credits;
+
+  /// the place the next call goes on from
+  final BigInt keyVersion;
+  final BigInt handled;
+
+  /// the last credit of the last key version is among them
+  final bool complete;
+
+  /// the final block they were read at
+  final BigInt block;
+
+  /// the nodes that served the read, each by its digest
+  final List<String> sources;
+
+  const PqzReceivedPage({
+    required this.credits,
+    required this.keyVersion,
+    required this.handled,
+    required this.complete,
+    required this.block,
+    required this.sources,
+  });
+
+  @override
+  int get hashCode =>
+      credits.hashCode ^
+      keyVersion.hashCode ^
+      handled.hashCode ^
+      complete.hashCode ^
+      block.hashCode ^
+      sources.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzReceivedPage &&
+          runtimeType == other.runtimeType &&
+          credits == other.credits &&
+          keyVersion == other.keyVersion &&
+          handled == other.handled &&
+          complete == other.complete &&
+          block == other.block &&
+          sources == other.sources;
+}
+
+/// The received payments of `signer`'s UA on `token` to list, from a place on.
+class PqzReceivedRequest {
+  /// the UA's key (`KeyRef::Ua`)
+  final KeyRef signer;
+  final String chain;
+
+  /// `0x` + 40 hex
+  final String token;
+
+  /// the place to go on from: the key version, and how many of its credits are handled; 0 and 0: the first
+  final BigInt keyVersion;
+  final BigInt handled;
+
+  /// how many payers of a shield slot to read, at most 256
+  final int payers;
+
+  const PqzReceivedRequest({
+    required this.signer,
+    required this.chain,
+    required this.token,
+    required this.keyVersion,
+    required this.handled,
+    required this.payers,
+  });
+
+  @override
+  int get hashCode =>
+      signer.hashCode ^
+      chain.hashCode ^
+      token.hashCode ^
+      keyVersion.hashCode ^
+      handled.hashCode ^
+      payers.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzReceivedRequest &&
+          runtimeType == other.runtimeType &&
+          signer == other.signer &&
+          chain == other.chain &&
+          token == other.token &&
+          keyVersion == other.keyVersion &&
+          handled == other.handled &&
+          payers == other.payers;
+}
+
+/// What state says of the taxed payment a credit is of.
+class PqzReceivedTax {
+  final PqzTaxRole role;
+  final int taxClass;
+  final String payId;
+
+  const PqzReceivedTax({
+    required this.role,
+    required this.taxClass,
+    required this.payId,
+  });
+
+  @override
+  int get hashCode => role.hashCode ^ taxClass.hashCode ^ payId.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzReceivedTax &&
+          runtimeType == other.runtimeType &&
+          role == other.role &&
+          taxClass == other.taxClass &&
+          payId == other.payId;
+}
+
 /// `pqz_shield` (`UAShield` on a PQZ token): `amount` of the signer's public balance into `to_ua`'s pending window.
 class PqzShield {
   final KeyRef signer;
@@ -957,6 +1175,27 @@ class PqzShield {
           toUa == other.toUa &&
           amount == other.amount &&
           envelope == other.envelope;
+}
+
+/// Who shielded, and how much, in shielded units.
+class PqzShieldPayer {
+  final String payer;
+
+  /// decimal
+  final String amount;
+
+  const PqzShieldPayer({required this.payer, required this.amount});
+
+  @override
+  int get hashCode => payer.hashCode ^ amount.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzShieldPayer &&
+          runtimeType == other.runtimeType &&
+          payer == other.payer &&
+          amount == other.amount;
 }
 
 /// One value of a payment's build read that is no longer what it was.
@@ -1095,43 +1334,52 @@ class PqzTaxPayment {
           paidConfirmed == other.paidConfirmed;
 }
 
-/// The seller's incoming taxed payments between two blocks.
-class PqzTaxReceivedRequest {
-  /// the seller's UA key
-  final KeyRef signer;
-  final String chain;
-  final String token;
-  final BigInt fromBlock;
+/// The taxed payments to a seller among the credits of one call ([`super::Confidential::pqz_received`]'s place and bound).
+class PqzTaxReceivedPage {
+  final List<TaxReceived> received;
 
-  /// `None`: the final block; at most 10,000 blocks from `from_block`
-  final BigInt? toBlock;
+  /// the place the next call goes on from
+  final BigInt keyVersion;
+  final BigInt handled;
 
-  const PqzTaxReceivedRequest({
-    required this.signer,
-    required this.chain,
-    required this.token,
-    required this.fromBlock,
-    this.toBlock,
+  /// the last credit of the last key version was looked at
+  final bool complete;
+
+  /// the final block they were read at
+  final BigInt block;
+
+  /// the nodes that served the read, each by its digest
+  final List<String> sources;
+
+  const PqzTaxReceivedPage({
+    required this.received,
+    required this.keyVersion,
+    required this.handled,
+    required this.complete,
+    required this.block,
+    required this.sources,
   });
 
   @override
   int get hashCode =>
-      signer.hashCode ^
-      chain.hashCode ^
-      token.hashCode ^
-      fromBlock.hashCode ^
-      toBlock.hashCode;
+      received.hashCode ^
+      keyVersion.hashCode ^
+      handled.hashCode ^
+      complete.hashCode ^
+      block.hashCode ^
+      sources.hashCode;
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is PqzTaxReceivedRequest &&
+      other is PqzTaxReceivedPage &&
           runtimeType == other.runtimeType &&
-          signer == other.signer &&
-          chain == other.chain &&
-          token == other.token &&
-          fromBlock == other.fromBlock &&
-          toBlock == other.toBlock;
+          received == other.received &&
+          keyVersion == other.keyVersion &&
+          handled == other.handled &&
+          complete == other.complete &&
+          block == other.block &&
+          sources == other.sources;
 }
 
 /// The payment's reference. Its commitment goes on chain with a fresh salt; the salt and the number are in the review as
@@ -1217,6 +1465,18 @@ class PqzTaxReview {
           fit == other.fit &&
           warnings == other.warnings &&
           paid == other.paid;
+}
+
+/// Which account of a taxed payment a credit is for.
+enum PqzTaxRole {
+  /// the net
+  payee,
+
+  /// the tax
+  taxAccount,
+
+  /// the hidden fee
+  feePayee,
 }
 
 /// Whether the payment carries its reference (`payNo` with its salt) sealed, and to whom.
@@ -1527,6 +1787,16 @@ class PqzTransferMulti {
           validUntilBlock == other.validUntilBlock &&
           envelope == other.envelope &&
           rebuilds == other.rebuilds;
+}
+
+/// Why a credit has no amount.
+enum PqzUnread {
+  /// it does not open with this UA's key of the version
+  notOpened,
+
+  /// this SDK opens no credit of such a token: one with the sealed opening or the shared key
+  /// ([`super::Confidential::pqz_balance`] refuses it too)
+  noReader,
 }
 
 /// `UAPqzUnshield`: `amount` out of the holder's account to `recipient` (a 32-byte id: a padded address or a registered UA).
@@ -2211,6 +2481,121 @@ class ZetherPaymentAuditors {
           auditorCheck == other.auditorCheck;
 }
 
+/// One credit of the account.
+class ZetherReceived {
+  final BigInt pendingSeq;
+
+  /// decimal, in shielded units, of the account's own leg; `None`: not read, never 0
+  final String? amount;
+  final ZetherReceivedFrom from;
+
+  const ZetherReceived({
+    required this.pendingSeq,
+    this.amount,
+    required this.from,
+  });
+
+  @override
+  int get hashCode => pendingSeq.hashCode ^ amount.hashCode ^ from.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ZetherReceived &&
+          runtimeType == other.runtimeType &&
+          pendingSeq == other.pendingSeq &&
+          amount == other.amount &&
+          from == other.from;
+}
+
+@freezed
+sealed class ZetherReceivedFrom with _$ZetherReceivedFrom {
+  const ZetherReceivedFrom._();
+
+  /// a shield or wrap-shield, from the public balance or the underlying of `payer`; no key was used for it
+  const factory ZetherReceivedFrom.shield({
+    required String payer,
+    required BigInt block,
+  }) = ZetherReceivedFrom_Shield;
+
+  /// a transfer: the sender and its counter, and the leg of it that is this account's; `tax_class` 0: not taxed
+  const factory ZetherReceivedFrom.transfer({
+    required String entryRef,
+    required String fromUa,
+    required BigInt sendCounter,
+    required int leg,
+    required int taxClass,
+  }) = ZetherReceivedFrom_Transfer;
+
+  /// a payout of the pool, by its spend's nullifier: `kind` 1 of a public amount, 3 of a hidden one, 4 a taxed payment, whose
+  /// class is `tax_class`
+  const factory ZetherReceivedFrom.pool({
+    required String nullifier,
+    required int kind,
+    required int taxClass,
+  }) = ZetherReceivedFrom_Pool;
+
+  /// the account's own deposit back to it
+  const factory ZetherReceivedFrom.ragequit({
+    required String nullifier,
+    required int depositIndex,
+    required String label,
+  }) = ZetherReceivedFrom_Ragequit;
+
+  /// the word names a transfer and a spend (`both`), or neither: told, never guessed
+  const factory ZetherReceivedFrom.unresolved({
+    required String word,
+    required bool both,
+  }) = ZetherReceivedFrom_Unresolved;
+
+  /// its words do not hold together, or its amount does not open with this account's key
+  const factory ZetherReceivedFrom.unopened() = ZetherReceivedFrom_Unopened;
+}
+
+/// The credits after `handled`, oldest first.
+class ZetherReceivedPage {
+  final List<ZetherReceived> credits;
+
+  /// what the next call takes as `handled`
+  final BigInt handled;
+
+  /// the account's last credit is among them
+  final bool complete;
+
+  /// the final block they were read at
+  final BigInt block;
+
+  /// the nodes that served the read, each by its digest
+  final List<String> sources;
+
+  const ZetherReceivedPage({
+    required this.credits,
+    required this.handled,
+    required this.complete,
+    required this.block,
+    required this.sources,
+  });
+
+  @override
+  int get hashCode =>
+      credits.hashCode ^
+      handled.hashCode ^
+      complete.hashCode ^
+      block.hashCode ^
+      sources.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ZetherReceivedPage &&
+          runtimeType == other.runtimeType &&
+          credits == other.credits &&
+          handled == other.handled &&
+          complete == other.complete &&
+          block == other.block &&
+          sources == other.sources;
+}
+
 /// `UARollOver`: roll `ua`'s pending balance over (`n`: the entries to take).
 class ZetherRollOver {
   final KeyRef signer;
@@ -2380,11 +2765,19 @@ class ZetherTaxCredits {
   /// the account's last credit is among them
   final bool complete;
 
+  /// the final block they were read at
+  final BigInt block;
+
+  /// the nodes that served the read, each by its digest
+  final List<String> sources;
+
   const ZetherTaxCredits({
     required this.credits,
     required this.refused,
     required this.handled,
     required this.complete,
+    required this.block,
+    required this.sources,
   });
 
   @override
@@ -2392,7 +2785,9 @@ class ZetherTaxCredits {
       credits.hashCode ^
       refused.hashCode ^
       handled.hashCode ^
-      complete.hashCode;
+      complete.hashCode ^
+      block.hashCode ^
+      sources.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -2402,7 +2797,9 @@ class ZetherTaxCredits {
           credits == other.credits &&
           refused == other.refused &&
           handled == other.handled &&
-          complete == other.complete;
+          complete == other.complete &&
+          block == other.block &&
+          sources == other.sources;
 }
 
 /// The credits of one Zether account to read, in the order they arrived.
@@ -2527,19 +2924,27 @@ class ZetherTaxInvoiceRequest {
 class ZetherTaxMatch {
   final bool net;
   final bool class_;
+
+  /// the words of the landing match the tax the invoice states; true where it states none
+  final bool tax;
   final bool reference;
   final bool paid;
 
   const ZetherTaxMatch({
     required this.net,
     required this.class_,
+    required this.tax,
     required this.reference,
     required this.paid,
   });
 
   @override
   int get hashCode =>
-      net.hashCode ^ class_.hashCode ^ reference.hashCode ^ paid.hashCode;
+      net.hashCode ^
+      class_.hashCode ^
+      tax.hashCode ^
+      reference.hashCode ^
+      paid.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -2548,24 +2953,35 @@ class ZetherTaxMatch {
           runtimeType == other.runtimeType &&
           net == other.net &&
           class_ == other.class_ &&
+          tax == other.tax &&
           reference == other.reference &&
           paid == other.paid;
 }
 
-/// What a seller's invoice meant: the net it states, in shielded units, the class it sells under, the reference it gave.
+/// What a seller's invoice meant: the net it states, in shielded units, the class it sells under, the tax it states as a rate or
+/// as an amount in shielded units, or neither, and the reference it gave.
 class ZetherTaxMeant {
   final String net;
   final int class_;
+  final int? taxRatePpm;
+  final String? taxAmount;
   final InvoiceReference reference;
 
   const ZetherTaxMeant({
     required this.net,
     required this.class_,
+    this.taxRatePpm,
+    this.taxAmount,
     required this.reference,
   });
 
   @override
-  int get hashCode => net.hashCode ^ class_.hashCode ^ reference.hashCode;
+  int get hashCode =>
+      net.hashCode ^
+      class_.hashCode ^
+      taxRatePpm.hashCode ^
+      taxAmount.hashCode ^
+      reference.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -2574,6 +2990,8 @@ class ZetherTaxMeant {
           runtimeType == other.runtimeType &&
           net == other.net &&
           class_ == other.class_ &&
+          taxRatePpm == other.taxRatePpm &&
+          taxAmount == other.taxAmount &&
           reference == other.reference;
 }
 
@@ -2706,11 +3124,19 @@ class ZetherTaxReceived {
 
   /// decimal, in shielded units
   final String amount;
-  final String fromUa;
-  final String entryRef;
+
+  /// the payer and the payment's reference; `None`: paid from the pool, whose payer no state names
+  final String? fromUa;
+  final String? entryRef;
+
+  /// a payment from the pool: its spend's nullifier
+  final String? nullifier;
 
   /// the class of the payment's record, which the payer named
   final int taxClass;
+
+  /// that class and the other words the payment was held to, as they were when it landed
+  final TaxLanding landing;
   final String payId;
   final String payee;
   final String taxAccount;
@@ -2722,9 +3148,11 @@ class ZetherTaxReceived {
     required this.pendingSeq,
     required this.receiver,
     required this.amount,
-    required this.fromUa,
-    required this.entryRef,
+    this.fromUa,
+    this.entryRef,
+    this.nullifier,
     required this.taxClass,
+    required this.landing,
     required this.payId,
     required this.payee,
     required this.taxAccount,
@@ -2738,7 +3166,9 @@ class ZetherTaxReceived {
       amount.hashCode ^
       fromUa.hashCode ^
       entryRef.hashCode ^
+      nullifier.hashCode ^
       taxClass.hashCode ^
+      landing.hashCode ^
       payId.hashCode ^
       payee.hashCode ^
       taxAccount.hashCode ^
@@ -2754,7 +3184,9 @@ class ZetherTaxReceived {
           amount == other.amount &&
           fromUa == other.fromUa &&
           entryRef == other.entryRef &&
+          nullifier == other.nullifier &&
           taxClass == other.taxClass &&
+          landing == other.landing &&
           payId == other.payId &&
           payee == other.payee &&
           taxAccount == other.taxAccount &&

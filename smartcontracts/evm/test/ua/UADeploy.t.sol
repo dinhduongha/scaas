@@ -1528,10 +1528,14 @@ contract UADeployTest is Test {
     /// FP-9 "Test profiles" (R2-1): the sender's test-chain list equals `_isTestChain` over every listed id and each
     /// range's edges and their neighbours.
     function test_sender_test_chain_list_equals_deploybase() public {
-        uint256[30] memory ids = [
+        uint256[34] memory ids = [
             uint256(31337),
             1337,
+            22778,
             22779,
+            22780,
+            22781,
+            22782,
             11155111,
             560048,
             17000,

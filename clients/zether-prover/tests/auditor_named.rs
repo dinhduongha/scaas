@@ -205,7 +205,7 @@ fn an_auditor_the_token_would_refuse_is_refused_first() {
 }
 
 /// A direct payment that names its auditor takes the relayed gas column (`gas_limits`: a bundle with the auditor, M = 15:
-/// 16,610,100 relayed, over the cap less the margin; 16,448,632 direct, under it).
+/// 16,812,229 relayed, 16,650,761 direct; both over the cap less the margin, so the refusal names the column).
 #[test]
 fn a_named_auditor_takes_the_relayed_gas_column() {
     let many: Vec<Value> = (10..25)
@@ -213,7 +213,7 @@ fn a_named_auditor_takes_the_relayed_gas_column() {
         .collect();
     let req = with(&multi(), json!({"recipients": many, "mode": "bundle"}));
     let e = err("proveTransferMulti", &with(&req, audited(0)));
-    assert!(e.contains("16610100"), "{e}");
+    assert!(e.contains("16812229"), "{e}");
 }
 
 /// The taxed payment: the same word, and the same refusals.

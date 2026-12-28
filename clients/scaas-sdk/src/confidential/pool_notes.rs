@@ -267,21 +267,6 @@ pub struct ZetherAnonNote {
     pub kem_version: Option<u64>,
 }
 
-/// Without what names the line's deposit (`root`, `label`, `depositor`): beside the live note's position a log line would link
-/// the two (CLI-SDK-0002).
-impl core::fmt::Debug for ZetherAnonNote {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("ZetherAnonNote")
-            .field("position", &self.position)
-            .field("value", &self.value)
-            .field("live_value", &self.live_value)
-            .field("state", &self.state)
-            .field("exit", &self.exit)
-            .field("kem_version", &self.kem_version)
-            .finish_non_exhaustive()
-    }
-}
-
 /// The pool's notes as of a final block.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
@@ -317,7 +302,7 @@ pub struct ZetherAnonAspLists {
 
 /// A received hidden credit (ZAP-0053 (3)): the kind-3 spend's nullifier and the amount recovered from the slots of
 /// `poolCredits[nf]` with the Zether account's key.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonCredit {
@@ -326,8 +311,10 @@ pub struct ZetherAnonCredit {
     pub amount: ZetherAnonAmount,
 }
 
-// CLI-SDK-0002: a log line never holds a taxed payment's amounts or its reference
+// CLI-SDK-0002: a log line never holds a taxed payment's amounts or its reference, nor what tells which records are the wallet's
 crate::text::name_only!(
+    ZetherAnonNote,
+    ZetherAnonCredit,
     ZetherAnonTaxCredit,
     ZetherAnonTaxPayment,
     ZetherAnonTaxDetail
@@ -447,25 +434,7 @@ struct Line {
     depositor: Option<String>,
 }
 
-/// Of `line` its fields' names alone: it holds the note's amounts and its nullifier.
-impl std::fmt::Debug for Line {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let line: Vec<&String> = self
-            .line
-            .as_object()
-            .into_iter()
-            .flat_map(|l| l.keys())
-            .collect();
-        f.debug_struct("Line")
-            .field("line", &line)
-            .field("entry", &self.entry)
-            .field("at", &self.at)
-            .field("label", &self.label)
-            .field("creator", &self.creator)
-            .field("depositor", &self.depositor)
-            .finish()
-    }
-}
+crate::text::name_only!(Line);
 
 impl Line {
     fn nullifier(&self) -> Option<W> {
@@ -953,11 +922,16 @@ pub(super) fn credit_words(v: &mut Value, c: &CreditWords) -> Result<(), SdkErro
     Ok(())
 }
 
-/// A taxed payment's records in the words request `v` (`poolTaxed`, `poolTaxedCopies`).
+/// The records of the taxed payment `nf` in the words request `v` (`poolTaxed`, `poolTaxedCopies`).
 pub(super) fn taxed_words(v: &mut Value, nf: &W, t: &TaxedWords) -> Result<(), SdkError> {
+    super::set(v, "nf", json!(crate::text::hex(nf)))?;
+    taxed_records(v, t)
+}
+
+/// A taxed payment's records in `v`.
+pub(super) fn taxed_records(v: &mut Value, t: &TaxedWords) -> Result<(), SdkError> {
     let x = |b: &[u8]| crate::text::hex(b);
     let blob = |w: &[u8], code: &[u8]| json!({"address": x(w), "code": x(code)});
-    super::set(v, "nf", json!(x(nf)))?;
     super::set(v, "creditWords", words_json([&t.credit]))?;
     super::set(v, "blob", blob(&t.credit.1[12..], &t.record))?;
     super::set(v, "taxWords", words_json(&t.tax))?;

@@ -237,6 +237,17 @@ pub(crate) fn binding_of(
     Ok(envelope_binding(chain_id, uid, t, &e))
 }
 
+/// The salt of a debit's statement `stmt`.
+pub(crate) fn salt_of(stmt: &[u8]) -> Result<String, SdkError> {
+    part(stmt, SALT, 16)
+}
+
+/// The payer's PQZ key in a debit's statement `stmt`.
+pub(crate) fn payer_key(stmt: &[u8]) -> Result<Vec<u8>, SdkError> {
+    let pk = stmt.get(HEADER..HEADER + pqz_set().pk_len);
+    Ok(pk.ok_or(SdkError::Argument)?.to_vec())
+}
+
 /// Of an op 1's `PqzTransferArgs`: the words of its statement `stmt` at the token's offsets (`PqzCore._*Buffer`), the sealed memo
 /// `sealed` and the empty openings.
 pub(crate) fn single_words(
@@ -310,7 +321,8 @@ impl super::Confidential {
         self.pqz_multi("UAPqzTransferCompact", r).await
     }
 
-    /// Prepares `UAPqzUnshield` (op 2).
+    /// Prepares `UAPqzUnshield` (op 2). A derived recipient without a record is `ReceiverUnregistered`, one of a kind that does not
+    /// sign `ReceiverKindNotAccepted`, both before the balance is read or anything is proved.
     pub async fn prepare_pqz_unshield(&self, r: PqzUnshield) -> Result<Arc<Prepared>, SdkError> {
         let form = Form::Burn {
             amount: num(&r.amount)?,
@@ -332,7 +344,8 @@ impl super::Confidential {
         .await
     }
 
-    /// Prepares `UAPqzUnshieldUnwrap` (op 2 with the `Unwrap` leg signed in the struct).
+    /// Prepares `UAPqzUnshieldUnwrap` (op 2 with the `Unwrap` leg signed in the struct). The recipient is checked as
+    /// [`Self::prepare_pqz_unshield`]'s.
     pub async fn prepare_pqz_unshield_unwrap(
         &self,
         r: PqzUnshieldUnwrap,
@@ -449,6 +462,12 @@ impl super::Confidential {
                 crate::op::kind_enabled(&evm(&sdk, &d.chain)?.0, "pqz")?;
                 let (ua, key) = holder(&sdk, &d.signer, d.key_version)?;
                 let batch = dec(&json!(d.batch))?;
+                // an unshield's or an unwrap leg's recipient, before the balance is read: the token's one receiver rule, the leg's
+                // own `transferToUA` alike (CTR-UA-0028)
+                if let Form::Burn { recipient, .. } | Form::Unwrap { recipient, .. } = &d.form {
+                    let of = crate::line::Receiver::Payee;
+                    crate::line::receiver_accepted(&sdk, &d.chain, recipient, of).await?;
+                }
                 // ABS-0007: a payment built again is built on its own nonce; its row says which
                 let earlier = match &d.rebuilds {
                     Some(op) => {

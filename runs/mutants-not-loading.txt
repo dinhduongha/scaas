@@ -131,7 +131,6 @@ clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t13e-mutants.py | t13e | 1: no windo
 clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t13m-mutants.py | t13m | M1: a Signed slot under another index | finished round, moved before 2026-12-27
 clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t13m-mutants.py | t13m | M5: the device asked over another member digest | finished round, moved before 2026-12-27
 clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t13msig-mutants.py | t13msig | a stale structure signed (the first, not the current) | finished round, moved before 2026-12-27
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t16a-mutants.py | t16a | proofStore not checked (T16-b) | finished round, moved before 2026-12-27
 clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t16b-mutants.py | t16b | attach an unchecked verdict | finished round, moved before 2026-12-27
 clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t16b-mutants.py | t16b | the epoch not compared | finished round, moved before 2026-12-27
 clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t16b-mutants.py | t16b | the signature not verified | finished round, moved before 2026-12-27
@@ -158,7 +157,6 @@ clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t26-mutants.py | t26 | A-4: a second
 clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t26-mutants.py | t26 | A2-8: sign_scaas takes an ERC-7739 nest | finished round, moved before 2026-12-27
 clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t26-mutants.py | t26 | B-6: a failed send marked sent | finished round, moved before 2026-12-27
 clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t26-mutants.py | t26 | B2-1: an estimated send gets the L1 component again | finished round, moved before 2026-12-27
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t26-mutants.py | t26 | B2-1: the L1 component not added | finished round, moved before 2026-12-27
 clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t26-mutants.py | t26 | B2-3: no half-block share | finished round, moved before 2026-12-27
 clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t4-mutants.py | t4 | open no label vault at a passphrase unlock | finished round, moved before 2026-12-27
 clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t40-mutants.py | t40 | the identity check on block 0 only | finished round, moved before 2026-12-27
@@ -319,6 +317,8 @@ runs/2026-12-21-pq-kind-path-mutants.py | 2 | gated-site-deleted | finished roun
 runs/2026-12-21-pq-kind-path-mutants.py | 21 | p3-d4-forge-genesis-unchecked | finished round, moved before 2026-12-27
 runs/2026-12-21-pq-kind-path-mutants.py | 21 | v1-read-pair-unchecked | finished round, moved before 2026-12-27
 runs/2026-12-21-pq-kind-path-mutants.py | 4 | chatstore-local-exemption | finished round, moved before 2026-12-27
+runs/2026-12-22-pqz-tax-mutants.py | C1 | init-keeps-the-built-bound | the check is gone: PFS-0015 took `NONE_FEE` out, `LOG` is the bound again (payment-from-state B4)
+runs/2026-12-22-pqz-tax-mutants.py | C1 | setter-keeps-the-built-bound | the check is gone: PFS-0015 took `NONE_FEE` out, `LOG` is the bound again (payment-from-state B4)
 smartcontracts/evm/runs/2026-12-06-sdk-gas-followup-mutants.py | followup | ff1-red-mutant-refused | finished round, moved before 2026-12-27
 smartcontracts/evm/runs/2026-12-06-sdk-gas-followup-mutants.py | followup | ff2-clientkeys-prefix-dropped | finished round, moved before 2026-12-27
 smartcontracts/evm/runs/2026-12-06-sdk-gas-followup-mutants.py | followup | mlib-mutant-zero-allowed | finished round, moved before 2026-12-27

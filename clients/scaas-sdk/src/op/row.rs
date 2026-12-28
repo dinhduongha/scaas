@@ -61,7 +61,7 @@ pub(crate) struct PoolAttempt {
 }
 
 /// What the chain's state says of an entry (ZAP-0077 "When an operation ends").
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) enum Ends {
     /// the label's record with this build's leaf; `counter`: the depositor's `sendCounter` (`hidden`) or `poolNonce` it was
     /// built at
@@ -90,6 +90,8 @@ pub(crate) enum Ends {
         taxed: Option<Counted>,
     },
 }
+
+crate::text::name_only!(Ends);
 
 /// The token's refusals that name a value the payment was built from as no longer the token's (ZTX-0005, ABS-0007).
 pub(crate) const CHANGED: [&str; 11] = [
@@ -120,6 +122,10 @@ const KEY_MOVED: &str = "AuditorKeyMoved(bytes32,uint64,uint64)";
 pub(crate) const REJECTED: &str = "ProofRejected()";
 /// The node's, of a payment that no longer fits the chain's limits (ZTX-0030): it sends nothing.
 pub(crate) const LIMIT: &str = "TX_EXCEEDS_CHAIN_LIMIT";
+
+/// The SDK's own, of an operation whose statement the token no longer builds: read at a final block by the operation's own arguments
+/// after a verifier refused it (PQP-0100), so its proof is taken by nobody while that state stands.
+pub(crate) const STATEMENT_MOVED: &str = "StatementMoved";
 
 /// The whole words of the refusal `why`, those of an error's arguments left out.
 fn said(why: &str) -> Vec<&str> {
@@ -160,13 +166,16 @@ pub(crate) struct Attempt {
 }
 
 /// Whether the last send of `r` was refused by a name that opens its nonce to a rebuild, asked by the prepare and by the submit alike:
-/// one of [`CHANGED`], [`MOVED`] or [`LIMIT`], a PQZ payment's by [`KEY_MOVED`] too; [`REJECTED`] a Zether payment's alone, whose
+/// one of [`CHANGED`], [`MOVED`] or [`LIMIT`], a PQZ payment's by [`KEY_MOVED`] or [`STATEMENT_MOVED`] too; [`REJECTED`] a Zether payment's alone, whose
 /// prepare has checked that proof (OPL-0005: a PQZ proof the token rejected opens nothing).
 pub(crate) fn refused(r: &Row) -> bool {
     r.refusal.as_deref().is_some_and(|why| {
         let known = CHANGED.iter().chain(&MOVED).chain([&LIMIT]);
         known.into_iter().any(|e| names(why, e))
-            || names(why, if r.kind == "pqz" { KEY_MOVED } else { REJECTED })
+            || match r.kind == "pqz" {
+                true => names(why, KEY_MOVED) || names(why, STATEMENT_MOVED),
+                false => names(why, REJECTED),
+            }
     })
 }
 
@@ -268,7 +277,7 @@ pub(crate) mod pqz {
     }
 
     /// What this build committed to on the chain.
-    #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+    #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
     pub(crate) enum Ends {
         /// step 1, the exclusions and the registry writes: the facts of a debit, a native send, a router op, a registry record
         Shared,
@@ -312,6 +321,8 @@ pub(crate) mod pqz {
             seq: u64,
         },
     }
+
+    crate::text::name_only!(Ends);
 }
 
 #[cfg(test)]

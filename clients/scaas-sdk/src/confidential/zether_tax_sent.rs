@@ -153,14 +153,14 @@ impl EntryWords {
     }
 }
 
-/// The three words of the tax record of the entry `key`: zeros at one that is no taxed payment.
+/// The three words of the record of the entry `key` (PFS-0002): zeros at none and at a deposit into the pool.
 pub(super) async fn tax_record_at(
     pool: &EvmPool,
     at: &At,
     token: Address,
     key: &W,
 ) -> Result<[Words2; 3], ReadError> {
-    let first = ns("taxedEntries[V].envelopes").map_err(|_| malformed(at, "the token's layout"))?;
+    let first = ns("entryRecords[V].envelopes").map_err(|_| malformed(at, "the token's layout"))?;
     let first = map_slot(key, &first);
     let mut record = [([0; 32], [0; 32]); 3];
     for (i, x) in (0..).zip(&mut record) {
@@ -215,7 +215,7 @@ pub(super) fn low20(w: &W) -> [u8; 20] {
 /// The recipient and the KEM version of the payee's and the tax account's envelope, from the payment's public words; `None`:
 /// no such envelope, or words that name none.
 fn sealed(record: &W, envelopes: &[u8], blob: &[u8]) -> [Option<(W, u64)>; 2] {
-    let flags = field(record, "taxedEntries[V].flags").unwrap_or_default();
+    let flags = field(record, "entryRecords[V].flags").unwrap_or_default();
     let mut stored = envelopes
         .get(1..)
         .unwrap_or_default()
@@ -284,7 +284,9 @@ async fn fetch(
         let key = entry_ref(chain_id, uid, &token.into_array(), ua, counter);
         let record = tax_record_at(pool, at, token, &key).await?;
         // another payment than a taxed one, or none
-        if record.iter().all(|(_, w)| *w == [0; 32]) {
+        if field(&record[0].1, "entryRecords[V].taxClass").map_err(|_| malformed(at, "layout"))?
+            == 0
+        {
             return Ok(None);
         }
         let envelopes = pointed(pool, at, &record[0].1).await?;
@@ -311,14 +313,14 @@ async fn fetch(
     Ok(raw)
 }
 
-fn slots(w: &[Words2]) -> Value {
+pub(super) fn slots(w: &[Words2]) -> Value {
     w.iter()
         .map(|(s, w)| json!({"slot": hex(s), "word": hex(w)}))
         .collect()
 }
 
 /// The code `c` behind the pointer in `w`.
-fn code_of(w: &W, c: &[u8]) -> Value {
+pub(super) fn code_of(w: &W, c: &[u8]) -> Value {
     json!({"address": hex(&low20(w)), "code": hex(c)})
 }
 

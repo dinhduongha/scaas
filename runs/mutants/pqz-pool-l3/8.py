@@ -70,13 +70,13 @@ TASKS["8"] = [
     ),
     (
         "seal-draws-no-m",
-        [(_DEL, "        OsRng.try_fill_bytes(&mut m[..]).map_err(|_| Error::Rng)?;\n", "")],
+        [(_DEL, "    OsRng.try_fill_bytes(&mut m[..]).map_err(|_| Error::Rng)?;\n", "")],
         _t8("seal_draws_fresh_randomness"),
         "mlkemCt",
     ),
     (
         "seal-draws-no-e",
-        [(_DEL, "        OsRng.try_fill_bytes(&mut e[..]).map_err(|_| Error::Rng)?;\n", "")],
+        [(_DEL, "    OsRng.try_fill_bytes(&mut e[..]).map_err(|_| Error::Rng)?;\n", "")],
         _t8("seal_draws_fresh_randomness"),
         "x25519Eph",
     ),

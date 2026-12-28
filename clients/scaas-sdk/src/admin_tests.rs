@@ -197,6 +197,7 @@ fn tax_terms(c: &fake_chain::Fake, target: &str, classes: &[(u8, u32, u64)], max
             0,
             0,
             *retires,
+            1,
         ] {
             list += &w(x);
         }
@@ -246,6 +247,49 @@ async fn tax_min_amt_collapse_warns() {
     // terms that cannot be read: refused, never a silent "no warning"
     chain.lock().unwrap().answers.retain(|a| a.0 != target);
     assert!(warned("1000").await.is_err());
+}
+
+/// PFS-0021: an order recorded without a document hash signs 0, and the review says "none given", never a zero hash; a hash given
+/// is signed and shown as it is.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_left_out_document_hash_is_signed_as_zero() {
+    let (sdk, signer, v, _) = setup_on().await;
+    let m = &v["ops"]["UARecordOrder"]["message"];
+    let prepared = |hash: Option<String>| {
+        let req = UaRecordOrder {
+            signer: signer.clone(),
+            chain: "local".into(),
+            batch: text(&m["batch"]),
+            target: text(&m["target"]),
+            order_id: text(&m["orderId"]),
+            document_hash: hash,
+            subject: text(&m["subject"]),
+            beneficiary: text(&m["beneficiary"]),
+            max_amount: text(&m["maxAmount"]),
+            freeze_until: text(&m["freezeUntil"]),
+            chain_uid: m.get("chainUid").map(text),
+            envelope: envelope(m),
+        };
+        let admin = sdk.admin();
+        async move {
+            let p = admin.admin_ua_record_order(req).await.unwrap();
+            let f = p.review().into_iter().find(|f| f.name == "documentHash");
+            let f = f.unwrap();
+            (p.id(), f.value, f.display)
+        }
+    };
+    let zero = hex(&[0; 32]);
+    let given = text(&m["documentHash"]);
+    assert_ne!(given, zero);
+    let none = prepared(None).await;
+    assert_eq!(
+        (none.1.as_str(), none.2.as_str()),
+        (zero.as_str(), "none given")
+    );
+    assert_eq!(prepared(Some(zero)).await, none);
+    let with = prepared(Some(given.clone())).await;
+    assert_eq!((with.1, with.2), (given.clone(), given));
+    assert_ne!(with.0, none.0);
 }
 
 /// The sentences of the two bits of a taxed payment's fee floors and per-seller tax accounts are the table's.

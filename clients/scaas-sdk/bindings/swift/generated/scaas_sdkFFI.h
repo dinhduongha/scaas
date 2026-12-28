@@ -1021,9 +1021,29 @@ uint64_t uniffi_scaas_sdk_fn_method_admin_admin_ua_unpause(uint64_t ptr, RustBuf
 RustBuffer uniffi_scaas_sdk_fn_method_admin_create3_address(uint64_t ptr, RustBuffer factory, RustBuffer creator_id, uint16_t contract_class, uint16_t kind, RustBuffer salt, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_ADMIN_FREEZE_RECORD
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_ADMIN_FREEZE_RECORD
+uint64_t uniffi_scaas_sdk_fn_method_admin_freeze_record(uint64_t ptr, RustBuffer chain, RustBuffer token, RustBuffer account
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_ADMIN_GOVERNANCE_DELAY
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_ADMIN_GOVERNANCE_DELAY
 uint64_t uniffi_scaas_sdk_fn_method_admin_governance_delay(uint64_t ptr, RustBuffer chain, RustBuffer token, uint16_t bit, RustBuffer holder
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_ADMIN_OPERATOR_REF
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_ADMIN_OPERATOR_REF
+uint64_t uniffi_scaas_sdk_fn_method_admin_operator_ref(uint64_t ptr, RustBuffer chain, RustBuffer token, RustBuffer account
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_ADMIN_ORDER_RECORD
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_ADMIN_ORDER_RECORD
+uint64_t uniffi_scaas_sdk_fn_method_admin_order_record(uint64_t ptr, RustBuffer chain, RustBuffer token, RustBuffer record_id
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_ADMIN_PAUSE_RECORD
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_ADMIN_PAUSE_RECORD
+uint64_t uniffi_scaas_sdk_fn_method_admin_pause_record(uint64_t ptr, RustBuffer chain, RustBuffer token
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_ADMIN_POWER_SENTENCES
@@ -1049,6 +1069,11 @@ uint64_t uniffi_scaas_sdk_fn_method_admin_sign_zether_auditor_consent(uint64_t p
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_ADMIN_SIGN_ZETHER_AUDITOR_LIST_CONSENT
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_ADMIN_SIGN_ZETHER_AUDITOR_LIST_CONSENT
 uint64_t uniffi_scaas_sdk_fn_method_admin_sign_zether_auditor_list_consent(uint64_t ptr, RustBuffer req
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_ADMIN_WRAP_LEG
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_ADMIN_WRAP_LEG
+uint64_t uniffi_scaas_sdk_fn_method_admin_wrap_leg(uint64_t ptr, RustBuffer chain, RustBuffer token, RustBuffer underlying
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_ADMIN_ZETHER_ANON_EXCLUDE
@@ -1084,6 +1109,11 @@ uint64_t uniffi_scaas_sdk_fn_method_confidential_pqz_balance_all(uint64_t ptr, R
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_CONFIDENTIAL_PQZ_INVOICE_OFFER
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_CONFIDENTIAL_PQZ_INVOICE_OFFER
 uint64_t uniffi_scaas_sdk_fn_method_confidential_pqz_invoice_offer(uint64_t ptr, RustBuffer chain, RustBuffer buyer, RustBuffer invoice
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_CONFIDENTIAL_PQZ_RECEIVED
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_CONFIDENTIAL_PQZ_RECEIVED
+uint64_t uniffi_scaas_sdk_fn_method_confidential_pqz_received(uint64_t ptr, RustBuffer r
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_CONFIDENTIAL_PQZ_TAX_CONFIRM
@@ -1491,6 +1521,11 @@ uint64_t uniffi_scaas_sdk_fn_method_confidential_zether_key(uint64_t ptr, RustBu
 uint64_t uniffi_scaas_sdk_fn_method_confidential_zether_payment_auditors(uint64_t ptr, RustBuffer r
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_CONFIDENTIAL_ZETHER_RECEIVED
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_CONFIDENTIAL_ZETHER_RECEIVED
+uint64_t uniffi_scaas_sdk_fn_method_confidential_zether_received(uint64_t ptr, RustBuffer r
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_CONFIDENTIAL_ZETHER_TAX_CREDITS
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_CONFIDENTIAL_ZETHER_TAX_CREDITS
 uint64_t uniffi_scaas_sdk_fn_method_confidential_zether_tax_credits(uint64_t ptr, RustBuffer r
@@ -1544,6 +1579,16 @@ uint64_t uniffi_scaas_sdk_fn_method_dex_depth(uint64_t ptr, RustBuffer chain, in
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_DEX_MARKETS
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_DEX_MARKETS
 uint64_t uniffi_scaas_sdk_fn_method_dex_markets(uint64_t ptr, RustBuffer chain
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_DEX_MEMBER_SIGN_CANCEL_ALL
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_DEX_MEMBER_SIGN_CANCEL_ALL
+uint64_t uniffi_scaas_sdk_fn_method_dex_member_sign_cancel_all(uint64_t ptr, RustBuffer req
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_DEX_MEMBER_SIGN_ORDER
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_DEX_MEMBER_SIGN_ORDER
+uint64_t uniffi_scaas_sdk_fn_method_dex_member_sign_order(uint64_t ptr, uint64_t order
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_DEX_ORDERS
@@ -3929,9 +3974,33 @@ uint16_t uniffi_scaas_sdk_checksum_method_admin_create3_address(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_ADMIN_FREEZE_RECORD
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_ADMIN_FREEZE_RECORD
+uint16_t uniffi_scaas_sdk_checksum_method_admin_freeze_record(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_ADMIN_GOVERNANCE_DELAY
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_ADMIN_GOVERNANCE_DELAY
 uint16_t uniffi_scaas_sdk_checksum_method_admin_governance_delay(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_ADMIN_OPERATOR_REF
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_ADMIN_OPERATOR_REF
+uint16_t uniffi_scaas_sdk_checksum_method_admin_operator_ref(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_ADMIN_ORDER_RECORD
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_ADMIN_ORDER_RECORD
+uint16_t uniffi_scaas_sdk_checksum_method_admin_order_record(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_ADMIN_PAUSE_RECORD
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_ADMIN_PAUSE_RECORD
+uint16_t uniffi_scaas_sdk_checksum_method_admin_pause_record(void
     
 );
 #endif
@@ -3965,6 +4034,12 @@ uint16_t uniffi_scaas_sdk_checksum_method_admin_sign_zether_auditor_list_consent
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_ADMIN_WRAP_LEG
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_ADMIN_WRAP_LEG
+uint16_t uniffi_scaas_sdk_checksum_method_admin_wrap_leg(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_ADMIN_ZETHER_ANON_EXCLUDE
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_ADMIN_ZETHER_ANON_EXCLUDE
 uint16_t uniffi_scaas_sdk_checksum_method_admin_zether_anon_exclude(void
@@ -3992,6 +4067,12 @@ uint16_t uniffi_scaas_sdk_checksum_method_confidential_pqz_balance_all(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_CONFIDENTIAL_PQZ_INVOICE_OFFER
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_CONFIDENTIAL_PQZ_INVOICE_OFFER
 uint16_t uniffi_scaas_sdk_checksum_method_confidential_pqz_invoice_offer(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_CONFIDENTIAL_PQZ_RECEIVED
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_CONFIDENTIAL_PQZ_RECEIVED
+uint16_t uniffi_scaas_sdk_checksum_method_confidential_pqz_received(void
     
 );
 #endif
@@ -4481,6 +4562,12 @@ uint16_t uniffi_scaas_sdk_checksum_method_confidential_zether_payment_auditors(v
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_CONFIDENTIAL_ZETHER_RECEIVED
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_CONFIDENTIAL_ZETHER_RECEIVED
+uint16_t uniffi_scaas_sdk_checksum_method_confidential_zether_received(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_CONFIDENTIAL_ZETHER_TAX_CREDITS
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_CONFIDENTIAL_ZETHER_TAX_CREDITS
 uint16_t uniffi_scaas_sdk_checksum_method_confidential_zether_tax_credits(void
@@ -4532,6 +4619,18 @@ uint16_t uniffi_scaas_sdk_checksum_method_dex_depth(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_DEX_MARKETS
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_DEX_MARKETS
 uint16_t uniffi_scaas_sdk_checksum_method_dex_markets(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_DEX_MEMBER_SIGN_CANCEL_ALL
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_DEX_MEMBER_SIGN_CANCEL_ALL
+uint16_t uniffi_scaas_sdk_checksum_method_dex_member_sign_cancel_all(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_DEX_MEMBER_SIGN_ORDER
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_DEX_MEMBER_SIGN_ORDER
+uint16_t uniffi_scaas_sdk_checksum_method_dex_member_sign_order(void
     
 );
 #endif

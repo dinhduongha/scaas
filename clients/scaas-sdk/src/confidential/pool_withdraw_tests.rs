@@ -12,10 +12,10 @@ use crate::confidential::pool_deposit::tests::{counted, relayer, with_field, zet
 use crate::confidential::pool_notes::{
     scan, ZetherAnonAmount, ZetherAnonAspLists, ZetherAnonNoteState,
 };
-use crate::confidential::pool_read::tests::fake_chain::Gw;
+use crate::confidential::pool_read::tests::fake_chain::{self, Gw};
 use crate::confidential::pool_read::tests::{
     chain_derived, forget, gateway_asked, get, keyed, log, note_root, pin_row, pin_slot,
-    put as put_word, token_slots,
+    put as put_word, token_slots, REGISTRY,
 };
 use crate::confidential::pool_read::RUN;
 use crate::confidential::pool_receive::tests::code;
@@ -616,6 +616,7 @@ async fn withdraw_lands_on_each_leg() {
     );
     // the other leg, to the depositor itself: warned, sent at the whole amount
     let own = hex(&s.d.r.ua);
+    fake_chain::holds(&s.d.r.c, REGISTRY, &own, Some(ZETHER_KIND));
     let p = s
         .prepare_of(ask(false, 66), |r| {
             r.leg = ZetherAnonLeg::Zether;
@@ -633,6 +634,57 @@ async fn withdraw_lands_on_each_leg() {
     let op = s.send(s.sdk(), &p).await;
     s.land(&p);
     assert!(matches!(s.state(&op).await.state, OpState::Landed { .. }));
+}
+
+/// ZAP-0077 "A public destination is checked before the proof", the SDK spec's §7.1: on each leg a recipient without its registry
+/// record, or with one of a kind the leg does not take, is refused by its name with nothing proved or sent and the note live; the two
+/// legs take different kinds. A native id has no Zether account, and passes on the public leg with no registry read.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_public_recipient_is_checked_before_the_proof() {
+    use fake_chain::{holder_reads, holds};
+    use ZetherAnonLeg::{Public, Zether};
+    let s = Pass::new("lineage_bundle", &[2]).await;
+    let before = s.now().await;
+    let c = &s.d.r.c;
+    let to = hex(&[0x77; 32]);
+    let (none, other) = ("ReceiverUnregistered", "ReceiverKindNotAccepted");
+    for (leg, kind, want) in [
+        (Public, None, none),
+        (Zether, None, none),
+        (Public, Some(0x0142), other),
+        (Zether, Some(0x0142), other),
+        (Zether, Some(0x0101), other),
+    ] {
+        holds(c, REGISTRY, &to, kind);
+        let p = s.prepare_of(ask(false, 30), |r| r.leg = leg).await;
+        s.nothing(p, want, &before, &format!("{leg:?} {kind:?}"))
+            .await;
+    }
+    // the kinds each leg takes: the note's own refusal is what follows, no proof made for it
+    for (leg, kind) in [
+        (Public, 0x0101),
+        (Public, ZETHER_KIND),
+        (Zether, ZETHER_KIND),
+    ] {
+        holds(c, REGISTRY, &to, Some(kind));
+        let p = s.prepare_of(ask(false, 1_000), |r| r.leg = leg).await;
+        s.nothing(p, "Argument", &before, &format!("{leg:?} {kind:#06x}"))
+            .await;
+    }
+    let native = format!("0x{}{}", "00".repeat(12), &relayer(0)[2..]);
+    for (leg, want) in [(Public, "Argument"), (Zether, none)] {
+        c.lock().unwrap().requests.clear();
+        let p = s
+            .prepare_of(ask(false, 1_000), |r| {
+                r.leg = leg;
+                r.recipient = native.clone();
+            })
+            .await;
+        assert_eq!(holder_reads(c, &native), 0, "{leg:?}");
+        s.nothing(p, want, &before, &format!("{leg:?} native"))
+            .await;
+    }
+    s.prepare(ask(false, 30)).await.expect("the control");
 }
 
 /// ZAP-0052: a full public withdraw of a hidden deposit's note is warned of and goes at exactly the amount asked.
@@ -784,6 +836,11 @@ async fn self_relay_holds_its_gateway_while_it_may_land() {
     let needs = |n| c.lock().unwrap().gas = n;
     let row = async |id: &str, detail: &str| state::when(s.sdk(), id, |r| r.detail == detail).await;
     let next = async |id: &str| code(s.next(id).await);
+    // the nonce the payer's next transaction takes
+    let after = async |r: &state::Row| {
+        let n = crate::op::quote::payer_nonce(s.sdk(), &r.chain, from).await;
+        n.ok()
+    };
 
     let p = s.prepare(ask(false, 30)).await.unwrap();
     let q = op.quote(p.clone(), path()).await.unwrap();
@@ -819,8 +876,9 @@ async fn self_relay_holds_its_gateway_while_it_may_land() {
     needs(q.gas_limit * 2);
     let moved = op.resend_linked(id.clone(), q, link(), None);
     moved.await.unwrap();
-    row(&id, "SimRefused").await;
+    let r = row(&id, "SimRefused").await;
     needs(own);
+    assert_eq!(after(&r).await, r.tx_nonce, "the first one's nonce is free");
     s.job(&p, "queued", None);
     assert_eq!(next(&id).await, "NoFreeRelayer", "its gateway holds it");
     s.d.g.lock().unwrap().intent = None;
@@ -846,6 +904,11 @@ async fn self_relay_holds_its_gateway_while_it_may_land() {
     let r = row(&id, "SimRefused").await;
     needs(own);
     assert_ne!(r.tx_id, first.tx_id, "another transaction");
+    assert_eq!(
+        after(&r).await,
+        r.tx_nonce,
+        "the second one's nonce is free"
+    );
     assert_eq!(next(&id).await, "NoFreeRelayer", "an earlier one was sent");
     for id in [first.tx_id, r.tx_id] {
         c.lock().unwrap().receipts.insert(id.unwrap(), false);
@@ -1737,6 +1800,9 @@ impl Pass {
 async fn own_account_withdraws_with_no_gateway() {
     let s = Pass::alone("lineage_bundle", |_| ()).await;
     let own = s.d.own(0).1;
+    // the recipient of both public legs: the Zether one credits its account
+    let to = hex(&[0x77; 32]);
+    fake_chain::holds(&s.d.r.c, REGISTRY, &to, Some(ZETHER_KIND));
     for (hidden, leg) in [
         (false, ZetherAnonLeg::Public),
         (false, ZetherAnonLeg::Zether),

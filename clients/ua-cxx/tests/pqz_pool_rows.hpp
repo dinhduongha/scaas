@@ -114,7 +114,7 @@ static void pqz_surface_is_full() {
     for (auto &c : json::parse(pqzPoolCommands()))
         got.push_back(c["name"].get<std::string>());
     EQ(got, names, "the list");
-    EQ(names.size(), 57, "count");
+    EQ(names.size(), 58, "count");
 }
 
 static void pqz_door_refusals() {

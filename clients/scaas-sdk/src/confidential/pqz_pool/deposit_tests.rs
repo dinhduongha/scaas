@@ -64,6 +64,7 @@ fn the_deposit_number_is_the_one_of_the_built_commitment_and_salt() {
         commitment: vec![c; 64],
         salt: [s; 16],
     };
+    assert_eq!(format!("{:?}", r(4, 1, 1)), "OwnRecord");
     // two wallets of one UA in one block
     let own = [r(4, 1, 1), r(5, 2, 2), r(6, 1, 3)];
     assert_eq!(deposit_no(&own, &vec![1; 64], &[1; 16]), Some(4));
@@ -266,7 +267,7 @@ fn a_public_deposit_is_signed_as_shown() {
             at: s.at,
         };
         let shown = p.shown().unwrap();
-        let d = public(&s.h, Tier::Spend, &s.key, &p, &shown).unwrap();
+        let d = public(&s.h, Tier::Spend, Some(&s.key), &p, &shown).unwrap();
         // β = 1 exactly for another owner's note under `CREATOR`
         assert_eq!(d.message["passed"], u8::from(request.is_some() && creator));
         assert_eq!(d.delivery.is_some(), request.is_some());
@@ -279,9 +280,9 @@ fn a_public_deposit_is_signed_as_shown() {
         assert_eq!((depositor, nonce), (s.at.ua, s.at.nonce.to_be_bytes()));
         let mut other = shown.clone();
         other["denomination"] = 1.into();
-        let got = public(&s.h, Tier::Spend, &s.key, &p, &other);
+        let got = public(&s.h, Tier::Spend, Some(&s.key), &p, &other);
         assert_eq!(code(got), "PolicyRefused");
-        let view = public(&s.h, Tier::Full, &s.key, &p, &shown);
+        let view = public(&s.h, Tier::Full, Some(&s.key), &p, &shown);
         assert_eq!(code(view), "AnonTierRefused");
     }
     // the request of another token, and one whose key is not the one it names

@@ -16,12 +16,17 @@ mod fake_chain;
 use super::super::words::{add, be, map_slot, pad};
 use super::super::zether_tax_fit::{bounds, TaxForm};
 use super::super::{
-    ZetherTaxCreditsRequest, ZetherTaxInvoiceRequest, ZetherTaxMeant, ZetherTaxReceiver,
+    ZetherReceivedFrom, ZetherTaxCreditsRequest, ZetherTaxInvoiceRequest, ZetherTaxMeant,
+    ZetherTaxReceiver,
 };
 use super::*;
 use crate::op::SubmitPath;
 use crate::tax::fit::TaxFitOffer;
 use crate::tax::invoice::{request, InvoiceReference, InvoiceSigned, TaxChoice, TaxInvoice};
+use crate::tax::terms::{
+    confFeeFloorsAtCall, confFeeFloorsCall, confMinAmtAtCall, confMinAmtCall, confTaxClassAtCall,
+    confTaxClassesCall, shieldScaleCall, taxAccountOfCall, ConfTaxClass, TaxTerms,
+};
 use crate::vault::{ImportWords, MemoryStore, Unlock};
 use crate::{
     ChainProfile, EndpointConfig, Family, Finality, GasBase, GasPerByte, GasRows, GasVerify,
@@ -39,19 +44,15 @@ use zeroize::Zeroizing;
 use zether_prover::state::ROOT;
 
 alloy::sol! {
-    struct TaxTerms { uint8 mode; uint32 taxRateLo; uint64 taxFloor; uint32 taxRateHi; uint64 taxCap; }
-    struct ConfTaxClass { uint8 taxClass; TaxTerms terms; TaxTerms pending; uint64 eta; uint64 retiresAt; }
     struct KemKey { uint8 scheme; bytes mlkemEk; bytes32 x25519; }
-    function confTaxClasses() external view returns (ConfTaxClass[] memory);
-    function confMinAmt() external view returns (uint64, uint64, uint64);
-    function confFeeFloors() external view returns (uint32, uint64, uint32, uint64, uint64);
-    function taxAccountOf(bytes32 seller) external view returns (bytes32);
-    function shieldScale() external view returns (uint256);
+    function taxedEntry(bytes32 entryRef) external view returns (uint256[13] memory);
     function paymentKemLatest(bytes32 ua, uint8 family) external view returns (uint64);
     function paymentKemCount(bytes32 ua, uint8 family) external view returns (uint256);
     function paymentKemAt(bytes32 ua, uint8 family, uint64 version) external view returns (KemKey kem, bytes32 kemPkHash, bytes sig);
 }
 
+/// `confidentialFee` of a landing whose call named a beneficiary.
+const PUBLIC_FEE: u64 = 3;
 const PASS: &str = "river-otter-7";
 const REPO: &str = "bench hurt jump file august wise shallow faculty impulse spring exact slush thunder author capable act festival slice deposit sauce coconut afford frown better";
 const TOKEN: &str = "0x5ca00000000000000000000000000000000000c1";
@@ -164,6 +165,45 @@ fn fund(c: &Fake, a: u32, at: u64, amount: u64) {
     // `accSeq`, or `pendingSeq` above it
     w[if at == 0 { 31 } else { 23 }] += 1;
     put(c, TOKEN, &add(&base, 4), &w);
+    if at != 0 {
+        shielded(c, a, u64::from(w[23]), amount);
+    }
+}
+
+/// The shield that made the credit `seq` of account `a`, as the token records it: paid by another id, at block 7 (PFS-0001).
+fn shielded(c: &Fake, a: u32, seq: u64, amount: u64) {
+    let of = map_slot(&be(seq), &map_slot(&ua(a), &add(&ROOT, 25)));
+    let mut w = pad(&[0xa5; 20]);
+    w[5..12].copy_from_slice(&amount.to_be_bytes()[1..]);
+    w[4] = 7;
+    put(c, TOKEN, &of, &w);
+}
+
+/// The record of a transfer that is no taxed payment (PFS-0002).
+fn record_origin(c: &Fake, entry_ref: &W, n: u64, from: &W) {
+    let at = map_slot(entry_ref, &add(&ROOT, 18));
+    let mut w = [0u8; 32];
+    w[2..10].copy_from_slice(&n.to_be_bytes());
+    put(c, TOKEN, &at, &w);
+    put(c, TOKEN, &add(&at, 1), from);
+}
+
+/// The word of a pointer with the versions in force: the fee floors 1, 0 without a fee leg, the least amounts 2, the terms 3
+/// (PFS-0011).
+fn versioned(blob: &[u8; 20], fee_leg: bool) -> W {
+    let mut w = pad(blob);
+    w[6..12].copy_from_slice(&[0, u8::from(fee_leg), 0, 2, 0, 3]);
+    w
+}
+
+/// The next `pendingSeq` of account `a` names `r`.
+fn credited(c: &Fake, a: u32, r: &W) {
+    let counters = add(&account(a), 4);
+    let mut w = get(c, TOKEN, &counters);
+    w[23] += 1;
+    put(c, TOKEN, &counters, &w);
+    let of = map_slot(&ua(a), &add(&ROOT, 19));
+    put(c, TOKEN, &map_slot(&be(u64::from(w[23])), &of), r);
 }
 
 fn register(c: &Fake, a: u32) {
@@ -203,6 +243,7 @@ fn set_classes(c: &Fake, classes: &[(u8, TaxTerms, bool)]) {
             pending: terms(0, 0, 0, 0),
             eta: 0,
             retiresAt: u64::from(*retired),
+            version: 1,
         })
         .collect();
     answer(c, TOKEN, confTaxClassesCall {}, Some(v.abi_encode()));
@@ -403,9 +444,9 @@ fn state_on(c: &Fake) {
         c,
         TOKEN,
         confMinAmtCall {},
-        Some((0u64, 0u64, 0u64).abi_encode()),
+        Some((0u64, 0u64, 0u64, 0u16).abi_encode()),
     );
-    let floors = (10_000u32, 0u64, 0u32, 0u64, 0u64).abi_encode();
+    let floors = (10_000u32, 0u64, 0u32, 0u64, 0u64, 1u16).abi_encode();
     answer(c, TOKEN, confFeeFloorsCall {}, Some(floors));
     let one = alloy::primitives::U256::from(1).abi_encode();
     answer(c, TOKEN, shieldScaleCall {}, Some(one));
@@ -1017,7 +1058,7 @@ async fn ztax_missing_payment_key_is_read_again() {
         // the seller's key, and beside it other words than the first read had
         t.all(|c| {
             publish(c, SELLER, &[1], SELLER);
-            let min = (501u64, 0u64, 0u64).abi_encode();
+            let min = (501u64, 0u64, 0u64, 1u16).abi_encode();
             answer(c, TOKEN, confMinAmtCall {}, Some(min));
             set_classes(c, &[(1, terms(50_000, 0, 50_000, 0), false)]);
             set_tax_account(c, SELLER, RELAYER2);
@@ -2258,6 +2299,8 @@ fn land(c: &Fake, p: &Prepared, receivers: &[u32]) -> W {
     let copies = point(&a["net"]["cAud"]).iter().any(|b| *b != 0);
     w[10] = (u8::from(copies) << 1) | u8::from(receivers.len() == 3);
     w[11] = dec(&a["taxClass"]).unwrap().to::<u8>();
+    let public = x(&a["beneficiaryUA"]).iter().any(|b| *b != 0);
+    w[10] |= u8::from(public) << 4;
     // each payment's own pointers
     let ptr = |of: u8| {
         let mut p = [of; 20];
@@ -2298,18 +2341,207 @@ fn land(c: &Fake, p: &Prepared, receivers: &[u32]) -> W {
         &w32(a["payId"].as_str().unwrap()).unwrap(),
     );
     let ptr = map_slot(&r, &add(&ROOT, 10));
-    put(c, TOKEN, &ptr, &pad(&blob));
+    let fee_leg = receivers.len() == 3;
+    put(c, TOKEN, &ptr, &versioned(&blob, fee_leg));
+    // the token's view of it, and the rows its versions name
+    let view = [
+        &from[..],
+        &be(n),
+        &be(w[11].into()),
+        &[0; 32 * 6],
+        &be(3),
+        &be(2),
+        &be(fee_leg.into()),
+        &be(if public { PUBLIC_FEE } else { 0 }),
+    ];
+    let entry = taxedEntryCall { entryRef: r.into() };
+    answer(c, TOKEN, entry, Some(view.concat()));
+    let class = confTaxClassAtCall {
+        taxClass: w[11],
+        version: 3,
+    };
+    let row = (terms_of(100_000), 9u64).abi_encode();
+    answer(c, TOKEN, class, Some(row));
+    // the class's next version has other words, so that a reader of another row than the record's sees them
+    let next = confTaxClassAtCall {
+        taxClass: w[11],
+        version: 4,
+    };
+    let row = (terms_of(70_000), 12u64).abi_encode();
+    answer(c, TOKEN, next, Some(row));
+    let min = confMinAmtAtCall { version: 2 };
+    answer(c, TOKEN, min, Some((40u64, 9u64).abi_encode()));
+    if fee_leg {
+        let floors = confFeeFloorsAtCall { version: 1 };
+        let row = (10_000u32, 0u64, 9u64).abi_encode();
+        answer(c, TOKEN, floors, Some(row));
+    }
     let memo = [x(&a["salt"]), x(&a["sealedMemo"])].concat();
     put_bytes(c, &map_slot(&r, &add(&ROOT, 11)), &memo);
     for who in receivers {
-        let counters = add(&account(*who), 4);
-        let mut w = get(c, TOKEN, &counters);
-        w[23] += 1;
-        put(c, TOKEN, &counters, &w);
-        let of = map_slot(&ua(*who), &add(&ROOT, 19));
-        put(c, TOKEN, &map_slot(&be(u64::from(w[23])), &of), &r);
+        credited(c, *who, &r);
     }
     r
+}
+
+/// PFS-0012, CLI-RPC-0006: the walk of an account's credits feeds a decryption, so a list with no named node serves none of it,
+/// under either policy.
+#[tokio::test(flavor = "multi_thread")]
+async fn ztax_credits_not_from_a_discovered_node_alone() {
+    for (n, class, policy, want) in [
+        (1, Class::Named, Policy::Failover, "Ok"),
+        (1, Class::Discovered, Policy::Failover, "NoTrustedEndpoint"),
+        (3, Class::Discovered, Policy::Failover, "NoTrustedEndpoint"),
+        (
+            3,
+            Class::Discovered,
+            Policy::StrictMajority,
+            "NoTrustedEndpoint",
+        ),
+    ] {
+        let t = T::over(n, class, policy, vec![]).await;
+        let r = ZetherTaxCreditsRequest {
+            seed: t.seed.clone(),
+            account: SELLER,
+            chain: "local".into(),
+            token: TOKEN.into(),
+            handled: 0,
+            table_bits: Some(18),
+            bound_bits: Some(18),
+        };
+        let api = t.s.confidential();
+        let got = api.zether_tax_credits(r.clone()).await;
+        assert_eq!(code(got), want, "{class:?}, {n} nodes");
+        let got = api.zether_received(r).await;
+        assert_eq!(code(got), want, "{class:?}, {n} nodes");
+    }
+}
+
+/// PFS-0005: a place past the credits of a node is no `Argument` while another node may be ahead. The next one is asked, and the page
+/// says which served it; with none ahead the refusal says that a node is behind, and `Argument` that both ended below it at one block.
+#[tokio::test(flavor = "multi_thread")]
+async fn ztax_credits_ask_past_a_node_behind() {
+    let t = T::over(2, Class::Named, Policy::Failover, vec![]).await;
+    t.all(|c| c.lock().unwrap().head = 0x40);
+    let api = t.s.confidential();
+    let r = |handled| ZetherTaxCreditsRequest {
+        seed: t.seed.clone(),
+        account: SELLER,
+        chain: "local".into(),
+        token: TOKEN.into(),
+        handled,
+        table_bits: Some(18),
+        bound_bits: Some(18),
+    };
+    assert_eq!(code(api.zether_received(r(1)).await), "Argument");
+    t.nodes[1].lock().unwrap().finalized += 1;
+    let e = api.zether_received(r(1)).await.unwrap_err();
+    let SdkError::Rpc(scaas_rpc::RpcError::EndpointAllFailed { last: Some(e), .. }) = e else {
+        panic!("a node behind: {e:?}")
+    };
+    assert_eq!(e.kind, scaas_rpc::FailureKind::BehindHead);
+    credited(&t.nodes[1], SELLER, &[7; 32]);
+    let first = api.zether_tax_credits(r(0)).await.unwrap();
+    assert_eq!(
+        (first.handled, first.complete),
+        (0, true),
+        "the node behind"
+    );
+    let v = api.zether_received(r(1)).await.unwrap();
+    let w = api.zether_tax_credits(r(1)).await.unwrap();
+    assert_eq!((w.handled, w.complete, w.block), (1, true, first.block + 1));
+    assert_eq!((w.block, &w.sources), (v.block, &v.sources));
+    assert_ne!(w.sources, first.sources);
+}
+
+/// PFS-0005 on the pool's other payouts: a hidden one opens to its amount, a ragequit names the account's own deposit, and neither hides
+/// the credit after it. Three nodes, a strict majority: one that names another amount and another credit changes nothing.
+#[cfg(feature = "zether-anon")]
+#[tokio::test(flavor = "multi_thread")]
+async fn zether_received_from_the_pool_beside_a_lying_node() {
+    use super::super::pool_read::{deposit_label_slot, slot_of};
+    let t = T::over(3, Class::Named, Policy::StrictMajority, vec![]).await;
+    let (hidden, back) = ([0x33; 32], [0x32; 32]);
+    let slot = |l: &str, k: &W| slot_of(l, k).unwrap();
+    let [to, blind] = cipher(SELLER, 41);
+    let record = [&[0][..], &who(SELLER).1, &to, &blind, &[0; 256]].concat();
+    let source = zether_prover::pool::DepositSource::Hidden;
+    let uid = w32(&uid()).unwrap();
+    let label = zether_prover::pool::label(&uid, &addr(TOKEN), &ua(SELLER), source, 4);
+    let plain = zether_prover::schnorr::entry_ref(CHAIN_ID, &uid, &addr(TOKEN), &ua(BUYER), 99);
+    let after = [cipher(SELLER, 4).concat(), vec![0; 128]].concat();
+    let after = [&[7; 16][..], &who(SELLER).1, &after].concat();
+    t.all(|c| {
+        // `kind`, the amount above the change's index, the public fee, the deposit's index
+        let mut n = [0u8; 32];
+        (n[31], n[18]) = (3, 3);
+        put(c, TOKEN, &slot("nullifiers[V]", &hidden), &n);
+        let mut at = [0u8; 32];
+        at[12..].fill(0xC3);
+        put(c, TOKEN, &slot("poolCredits[V].pointer", &hidden), &at);
+        c.lock()
+            .unwrap()
+            .code
+            .insert(hex(&[0xC3; 20]), hex(&record));
+        let mut n = [0u8; 32];
+        (n[31], n[26], n[10]) = (2, 6, 2);
+        put(c, TOKEN, &slot("nullifiers[V]", &back), &n);
+        put(c, TOKEN, &deposit_label_slot(2).unwrap(), &label);
+        let deposit = slot("deposits[V].depositor", &label);
+        let mut w = [0u8; 32];
+        (w[31], w[27], w[23], w[21]) = (8, 2, 1, 4);
+        for (i, w) in (0..).zip([ua(SELLER), [7; 32], w]) {
+            put(c, TOKEN, &add(&deposit, i), &w);
+        }
+        credited(c, SELLER, &hidden);
+        credited(c, SELLER, &back);
+        put_bytes(c, &map_slot(&plain, &add(&ROOT, 9)), &after);
+        record_origin(c, &plain, 99, &ua(BUYER));
+        credited(c, SELLER, &plain);
+    });
+    let lie = &t.nodes[0];
+    let mut n = get(lie, TOKEN, &slot("nullifiers[V]", &back));
+    n[26] = 9;
+    put(lie, TOKEN, &slot("nullifiers[V]", &back), &n);
+    credited(lie, SELLER, &hidden);
+    let r = ZetherTaxCreditsRequest {
+        seed: t.seed.clone(),
+        account: SELLER,
+        chain: "local".into(),
+        token: TOKEN.into(),
+        handled: 0,
+        table_bits: Some(18),
+        bound_bits: Some(18),
+    };
+    let got = t.s.confidential().zether_received(r).await.unwrap();
+    assert_eq!((got.handled, got.complete, got.sources.len()), (3, true, 2));
+    let [a, b, last] = got.credits.as_slice() else {
+        panic!("{} credits", got.credits.len())
+    };
+    use ZetherReceivedFrom as F;
+    let paid = F::Pool {
+        nullifier: hex(&hidden),
+        kind: 3,
+        tax_class: 0,
+    };
+    assert_eq!(a.amount.as_deref(), Some("41"));
+    assert!(a.from == paid, "{:?}", a.from);
+    let own = F::Ragequit {
+        nullifier: hex(&back),
+        deposit_index: 2,
+        label: hex(&label),
+    };
+    assert_eq!(b.amount.as_deref(), Some("6"));
+    assert!(b.from == own, "{:?}", b.from);
+    let sent = F::Transfer {
+        entry_ref: hex(&plain),
+        from_ua: hex(&ua(BUYER)),
+        send_counter: 99,
+        leg: 0,
+        tax_class: 0,
+    };
+    assert_eq!(last.amount.as_deref(), Some("4"));
+    assert!(last.from == sent, "{:?}", last.from);
 }
 
 /// ZTX-0023, ZTX-0003: each receiver finds its own leg by its own counter, untaxed credits passed over; the seller compares the
@@ -2364,8 +2596,14 @@ async fn ztax_receivers_credits() {
         let x = &got.credits[0];
         assert_eq!((x.receiver, x.amount.as_str()), (receiver, amount));
         assert_eq!(x.pending_seq, seq);
-        assert_eq!(x.entry_ref, hex(&entry_ref));
+        assert_eq!(x.entry_ref, Some(hex(&entry_ref)));
         assert_eq!(x.reference, read.then(|| reference.clone()));
+        // PFS-0012: the words of the landing, by its versions, whatever is in force
+        let l = &x.landing;
+        let words = (l.terms.id, l.terms.rate_min_ppm, l.terms.rate_max_ppm);
+        assert_eq!((words, l.terms.mode), ((1, 100_000, 100_000), Some(1)));
+        let rest = (l.min_amt, l.fee_rate_min_ppm, l.fee_floor);
+        assert_eq!((rest, l.fee.as_str()), ((40, 10_000, 0), "0"));
         let none = api.zether_tax_credits(q(a, seq)).await.unwrap();
         assert!(none.credits.is_empty() && none.complete);
         assert_eq!(
@@ -2375,17 +2613,28 @@ async fn ztax_receivers_credits() {
         let meant = |net: &str, class, salt: &str| ZetherTaxMeant {
             net: net.into(),
             class,
+            tax_rate_ppm: Some(100_000),
+            tax_amount: None,
             reference: InvoiceReference {
                 salt: salt.into(),
                 pay_no: hex(&[9; 32]),
             },
         };
         let s = reference.salt.as_str();
+        let taxed = |rate, tax: Option<&str>| ZetherTaxMeant {
+            tax_rate_ppm: rate,
+            tax_amount: tax.map(Into::into),
+            ..meant("500", 1, s)
+        };
         for (m, want) in [
-            (meant("500", 1, s), [true, true, true]),
-            (meant("499", 1, s), [false, true, true]),
-            (meant("500", 2, s), [true, false, true]),
-            (meant("500", 1, &hex(&[1; 32])), [true, true, false]),
+            (meant("500", 1, s), [true, true, true, true]),
+            (meant("499", 1, s), [false, true, true, true]),
+            (meant("500", 2, s), [true, false, true, true]),
+            (taxed(Some(80_000), None), [true, true, false, true]),
+            (taxed(None, Some("50")), [true, true, true, true]),
+            (taxed(None, Some("40")), [true, true, false, true]),
+            (taxed(None, None), [true, true, true, true]),
+            (meant("500", 1, &hex(&[1; 32])), [true, true, true, false]),
         ] {
             let got = api.zether_tax_match(x.clone(), m).await;
             if a != SELLER {
@@ -2393,13 +2642,25 @@ async fn ztax_receivers_credits() {
                 continue;
             }
             let got = got.unwrap();
-            assert_eq!([got.net, got.class, got.reference], want);
-            assert_eq!(got.paid, want == [true; 3]);
+            assert_eq!([got.net, got.class, got.tax, got.reference], want);
+            assert_eq!(got.paid, want == [true; 4]);
         }
+        let both = taxed(Some(100_000), Some("50"));
+        assert_eq!(
+            code(api.zether_tax_match(x.clone(), both).await),
+            "Argument"
+        );
+        let mut other = x.clone();
+        other.landing.terms.id = 2;
+        let m = meant("500", 1, s);
+        assert_eq!(code(api.zether_tax_match(other, m).await), "Argument");
     }
+    // the class changed twice and retired since: a node that serves no history gives the same words
+    t.all(|c| set_classes(c, &[(1, terms_of(70_000), true)]));
     // the requests say nothing of what the words hold
     t.forget();
-    api.zether_tax_credits(q(SELLER, 0)).await.unwrap();
+    let again = api.zether_tax_credits(q(SELLER, 0)).await.unwrap();
+    assert_eq!(again.credits[0].landing.terms.rate_min_ppm, 100_000);
     let sent = |c: &Fake| c.lock().unwrap().requests.len();
     let good = sent(c);
     let at = add(&map_slot(&entry_ref, &add(&ROOT, 18)), 1);
@@ -2408,6 +2669,78 @@ async fn ztax_receivers_credits() {
     let got = api.zether_tax_credits(q(SELLER, 0)).await.unwrap();
     assert_eq!((got.refused, got.credits.len()), (vec![2], 0));
     assert_eq!(sent(c), good);
+    put(c, TOKEN, &at, &ua(BUYER));
+
+    // PFS-0007: a transfer that is no taxed payment and a payout of the pool are passed over by the record that exists; a word
+    // of neither, or of both, is told
+    let id = w32(&uid()).unwrap();
+    let plain = zether_prover::schnorr::entry_ref(CHAIN_ID, &id, &addr(TOKEN), &ua(BUYER), 99);
+    let [to, blind] = cipher(SELLER, 4);
+    let entry = [&[7; 16][..], &who(SELLER).1, &to, &blind, &[0; 128]].concat();
+    put_bytes(c, &map_slot(&plain, &add(&ROOT, 9)), &entry);
+    record_origin(c, &plain, 99, &ua(BUYER));
+    let nullifier = |nf: &W| zether_prover::state::pool_map(nf, "nullifiers[V]").unwrap();
+    let mut spent = [0u8; 32];
+    (spent[31], spent[26]) = (1, 6);
+    put(c, TOKEN, &nullifier(&[0x31; 32]), &spent);
+    for of in [plain, [0x31; 32], [0x44; 32], entry_ref] {
+        credited(c, SELLER, &of);
+    }
+    let got = api.zether_tax_credits(q(SELLER, 0)).await.unwrap();
+    let seqs: Vec<u64> = got.credits.iter().map(|x| x.pending_seq).collect();
+    assert_eq!((seqs, got.refused), (vec![2, 6], vec![5]));
+    assert_eq!((got.handled, got.complete), (6, true));
+    // PFS-0005: the same walk unfiltered names each by where it came from, with the amount of the account's own leg
+    t.forget();
+    let all = api.zether_received(q(SELLER, 0)).await.unwrap();
+    assert_eq!((all.handled, all.complete, all.credits.len()), (6, true, 6));
+    use ZetherReceivedFrom as F;
+    let transfer = |r: &W, n, tax_class| F::Transfer {
+        entry_ref: hex(r),
+        from_ua: hex(&ua(BUYER)),
+        send_counter: n,
+        leg: 0,
+        tax_class,
+    };
+    let taxed = all.credits[1].from.clone();
+    let F::Transfer { send_counter, .. } = taxed else {
+        panic!("the taxed payment")
+    };
+    let want = [
+        (Some("500"), transfer(&entry_ref, send_counter, 1)),
+        (Some("4"), transfer(&plain, 99, 0)),
+        (
+            Some("6"),
+            F::Pool {
+                nullifier: hex(&[0x31; 32]),
+                kind: 1,
+                tax_class: 0,
+            },
+        ),
+        (
+            None,
+            F::Unresolved {
+                word: hex(&[0x44; 32]),
+                both: false,
+            },
+        ),
+    ];
+    for ((seq, x), (amount, from)) in (2..).zip(&all.credits[1..]).zip(want) {
+        assert_eq!((x.pending_seq, x.amount.as_deref()), (seq, amount), "{seq}");
+        assert!(x.from == from, "{seq}: {:?}", x.from);
+    }
+    assert!(matches!(all.credits[0].from, F::Shield { .. }));
+    let rest = api.zether_received(q(SELLER, 4)).await.unwrap();
+    assert!(rest.credits == all.credits[4..], "a resumed walk");
+    // a taxed payment whose leg is another account's does not open: told in its place, and the walk goes on
+    put(c, TOKEN, &at, &ua(TAX));
+    let one = api.zether_received(q(SELLER, 1)).await.unwrap();
+    assert!(one.credits[0].from == F::Unopened && one.credits[0].amount.is_none());
+    assert_eq!(one.credits.len(), 5);
+    put(c, TOKEN, &at, &ua(BUYER));
+    put(c, TOKEN, &nullifier(&entry_ref), &spent);
+    let got = api.zether_tax_credits(q(SELLER, 1)).await.unwrap();
+    assert_eq!((got.refused, got.credits.len()), (vec![2, 5, 6], 0));
 }
 
 /// Every form a payment can take has its row in the reference table, and the table no row of another: each tax mode by each fee
@@ -2626,7 +2959,8 @@ async fn ztax_fit_missing_part_named() {
 }
 
 /// OPL-0010, 3: of two builds of one id, prepared before either was sent, one is sent: from this process or another on the same
-/// store, on the same lane or another. The other writes nothing and sends nothing; so does a review that another call overtook.
+/// store, on the same lane or another. The other writes nothing and sends nothing; so does a review that another call overtook. The
+/// one sent is then another account's, so that the payment refuses the other and not what the account has in flight (OPL-0005).
 #[tokio::test(flavor = "multi_thread")]
 async fn taxpay_two_prepares_one_payment() {
     for (other_process, batch) in [(false, "0"), (false, "1"), (true, "0"), (true, "1")] {
@@ -2641,7 +2975,8 @@ async fn taxpay_two_prepares_one_payment() {
         assert!(state::rows(&t.s).await.unwrap().is_empty(), "no row");
         let two = second.prepare(&again, &v.confirm).await.unwrap();
         let q = second.s.op().quote(two.clone(), SubmitPath::Gateway).await;
-        t.submit(one).await;
+        let op = t.submit(one).await;
+        t.by_another_account(&op).await;
         let late = code(second.s.op().submit(two, q.unwrap()).await);
         let what = format!("another process {other_process}, lane {batch}");
         assert_eq!(late, "PreparedStale", "{what}");

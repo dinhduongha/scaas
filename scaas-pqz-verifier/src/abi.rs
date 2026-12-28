@@ -186,6 +186,8 @@ alloy::sol! {
         function disclosureStatement(bytes32 entryRef, uint256 leg, uint256 amount, uint8 kind, uint64 keyVersion)
             external view returns (bytes);
         function proofSystemId() external view returns (bytes32);
+        // `MetaTokenBase.kind()`, every token's: `TokenStore`'s number (which kinds have `IPqzTaxedPayment`)
+        function kind() external view returns (uint8);
         // CTR-PQZ-0043: the auditor of the entry's epoch (a kind-2 disclosure's key owner, `PqzCore._legOf`)
         function auditorUAOf(bytes32 entryRef) external view returns (bytes32);
         function pqzVerifyConfig() external view returns (PqzVerifyConfig);
@@ -221,10 +223,20 @@ alloy::sol! {
         uint8 auditorCheck;
     }
 
+    /// `IPqzTaxedPayment.TaxedLanding` (PFS-0011, PFS-0015): not read here.
+    #[derive(Debug, Default)]
+    struct TaxedLanding {
+        uint16 termsVersion;
+        uint16 minAmtVersion;
+        uint16 feeFloorsVersion;
+        uint64 fee;
+        uint64 verifierFee;
+    }
+
     /// The taxed payment's views (PTX-0031, PTX-0034), on the kinds 12 and 13 only.
     interface IPqzTaxedPayment {
         function proofSystemIdTax() external view returns (bytes32);
-        function taxedEntry(bytes32 entryRef) external view returns (address blob, TaxedBlobView record);
+        function taxedEntry(bytes32 entryRef) external view returns (address blob, TaxedBlobView record, TaxedLanding landing);
     }
 
     /// A kind's verifier: its probed precompile, 0 for the Solidity path (the registry's cached key, `UAStore.noPrecompile`);

@@ -20,7 +20,7 @@ TASKS["27"] = [
     ),
     (
         "dead-frees-its-relayer",
-        [(_Y, "t.job != Job::Refused", "t.job == Job::Held")],
+        [(_Y, "t.end == End::Live && (", "t.end == End::Live && t.job != Job::Dead && (")],
         sdk_test(_L + "a_dead_job_builds_no_first_spend_and_ends_no_obligation"),
         "NoFreeRelayer",
     ),

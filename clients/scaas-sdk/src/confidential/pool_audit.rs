@@ -107,6 +107,8 @@ pub struct ZetherAnonAuditDeposit {
     pub depositor: String,
     pub leaf_index: u64,
     pub excluded: bool,
+    /// the reference its exclusion was made with; `None`: not excluded
+    pub exclude_ref: Option<String>,
     pub amount: ZetherAnonAuditAmount,
 }
 
@@ -188,6 +190,7 @@ impl Read {
             depositor: hex(&d.depositor),
             leaf_index: d.leaf_index,
             excluded: d.excluded,
+            exclude_ref: d.exclude_ref.map(|r| hex(&r)),
             // a public one's `ref` is `denomination ‖ salt`
             amount: match words {
                 Some(_) => ZetherAnonAuditAmount::Refused,

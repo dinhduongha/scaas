@@ -586,6 +586,9 @@ pub struct Op {
     pub auditor_check: Option<u8>,
 }
 
+/// The kinds with the taxed payment and its views (`TokenStore.KIND_NORMAL_PQZ_REGULATED`, `KIND_WRAPPED_PQZ_REGULATED`).
+const KINDS_TAX: [u8; 2] = [12, 13];
+
 /// `verifyTransferAmount`'s statement arguments (`disclosureStatement`).
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
@@ -1304,15 +1307,23 @@ fn packed() -> (usize, usize) {
     (PK / 32 * group, stmt::V_BYTES / 32 * group)
 }
 
-/// The owner of leg `leg` of an op blob `R ‖ P(v_f) ‖ ownTag ‖ kv(8·n) ‖ u8(n)` (group 3h; `PqzCore.rOf`, `_legOf`,
+/// The owner of leg `leg` of an op blob `R ‖ P(v_f) ‖ ownTag ‖ kv(8·n) ‖ [origin] ‖ u8(n)` (group 3h; `PqzCore.rOf`, `_legOf`,
 /// `_bundleShape`; packed at `PACK_BITS` = q's bit length): `R = salt ‖ u_0 … u_{G−1} ‖ (v_j ‖ [v_{a,j}] ‖ UA_j)_{j<M}`.
 /// On a token with the sealed opening (`opening`, CTR-PQZ-0040) a transfer's blob is `R ‖ P(u_f) ‖ P(v_f) ‖ O_t ‖ [O_a] ‖
 /// tail`: `R` is cut as `rOf` cuts it, the `n` openings and `P(u_f)` removed (`_vfOf`; a burn, `n = 0`, has no `P(u_f)`).
 fn leg_owner(blob: &[u8], leg: U256, opening: bool) -> Option<B256> {
     let (pkp, vp) = packed();
-    // the tail `ownTag(32) ‖ kv(8·n) ‖ u8(n)` (`_tailLen`), then `P(v_f)`
-    let n = usize::from(*blob.last()?);
-    let tail = 33 + 8 * n;
+    // the tail `ownTag(32) ‖ kv(8·n) ‖ [origin] ‖ u8(n)` (`_tailLen`), then `P(v_f)`. The origin (PFS-0003), where `n` is not 0: a
+    // balance's `fromUA(32) ‖ sendCounter(8) ‖ 1`, a pool payout's nullifier (64) and 2; another kind is no blob of this layout
+    let (count, rest) = blob.split_last()?;
+    let n = usize::from(*count);
+    let origin = match (n, rest.last()) {
+        (0, _) => 0,
+        (_, Some(1)) => 41,
+        (_, Some(2)) => 65,
+        _ => return None,
+    };
+    let tail = 33 + 8 * n + origin;
     let open = if opening {
         n * OPENING + if n != 0 { pkp } else { 0 }
     } else {
@@ -1511,6 +1522,13 @@ impl Service {
             return Err(refuse(
                 "STATEMENT_PROOF_SYSTEM",
                 "the statement's word 32 is not one of the set's PQZL ids for the entry",
+            ));
+        }
+        // before any read of a chain: no relation of any entry has a longer proof (VS-0003)
+        if req.proof.len() > stmt::MAX_PROOF_PQZL {
+            return Err(refuse(
+                "PROOF_TOO_LARGE",
+                format!("{} B, over {}", req.proof.len(), stmt::MAX_PROOF_PQZL),
             ));
         }
         self.request(&Req::Verdict(&req, &plan, binding)).await
@@ -1729,29 +1747,23 @@ impl Service {
         })
     }
 
-    /// The record of `entry_ref`'s taxed payment (PTX-0034), `None` for an entry of another op. A kind without the taxed payment
-    /// has no such view: its call reverts without data, and it has no taxed entry. A node that strips a taxed token's revert data
-    /// gives the same answer: the built lookup finds no leg in a taxed blob, and the key check refuses a wrong owner.
+    /// The record of `entry_ref`'s taxed payment (PTX-0034), `None` for an entry of another op (`part` 0). Only the kinds of
+    /// [`KINDS_TAX`] have the view: any other has no taxed entry and is not asked, and on those a revert, with data or without,
+    /// is a refusal by name (CLI-RPC-0050 Q5), never read as the lack of the view.
     async fn taxed_entry(
         &self,
         at: At<'_>,
         t: &Token,
         entry_ref: B256,
     ) -> Result<Option<TaxedBlobView>, Refusal> {
+        let kind = self.read(at, t.at, IPqzToken::kindCall {}).await?;
+        if !KINDS_TAX.contains(&kind) {
+            return Ok(None);
+        }
         let c = IPqzTaxedPayment::taxedEntryCall {
             entryRef: entry_ref,
         };
-        let out = match at
-            .chain
-            .call(at.node, at.block, t.at, c.abi_encode().into())
-            .await
-        {
-            Err(ChainError::Revert(d)) if d.is_empty() => return Ok(None),
-            r => r.map_err(|e| chain_refusal("taxedEntry", e))?,
-        };
-        let r = IPqzTaxedPayment::taxedEntryCall::abi_decode_returns(&out)
-            .map_err(|e| refuse("CHAIN_READ_FAILED", format!("taxedEntry: {e}")))?
-            .record;
+        let r = self.read(at, t.at, c).await?.record;
         match r.part {
             0 => Ok(None),
             1 => Ok(Some(r)),

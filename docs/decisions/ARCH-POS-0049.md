@@ -14,8 +14,10 @@ state (an event or log, off chain, or the store of a cheap chain), read from a s
 reader verifies it against words of current state before any key is used. **Scope.** The rule holds on every chain
 family; what each kind of credit and record stores, and what is still found only through an event, is listed in [the
 spec](../superpowers/specs/2026-12-27-payment-from-state.md). A reference of that list which the owner has not ruled
-stays as built until he does. **Status.** SPECIFIED: the spec above and its plan; built before it for a Zether taxed
-payment's credit ([ZTX-0023](../superpowers/specs/2026-12-22-zether-taxed-payment.md#ZTX-0023)). **Why.** A payee that
+stays as built until he does. **Status.** BUILT, UNAUDITED, on the EVM: the contracts, `zether-prover`, `ua-rs`,
+`clientkeys`, the SDK with its CLI, the verifier service and the node. Not built: a verifier service's store of link
+proofs as one more source a reader may ask ([VS-0027](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0027));
+no other chain family has a credit or a record the rule speaks of yet (the spec's §8). **Why.** A payee that
 learns the sender or the reference of a credit only from an event loses it on a node that prunes logs, and an auditor
 or a seller that needs the terms of an earlier payment cannot rebuild them from the state of today. Ciphertexts were
 already held in state by the rule "never lose ciphertext"; this rule does the same for what names a payment. **Cost if

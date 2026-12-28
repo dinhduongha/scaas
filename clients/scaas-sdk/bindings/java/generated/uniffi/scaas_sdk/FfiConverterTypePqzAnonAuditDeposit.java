@@ -11,6 +11,7 @@ public enum FfiConverterTypePqzAnonAuditDeposit implements FfiConverterRustBuffe
       FfiConverterString.INSTANCE.read(buf),
       FfiConverterOptionalInteger.INSTANCE.read(buf),
       FfiConverterBoolean.INSTANCE.read(buf),
+      FfiConverterOptionalString.INSTANCE.read(buf),
       FfiConverterTypePqzAnonAuditAmount.INSTANCE.read(buf)
     );
   }
@@ -22,6 +23,7 @@ public enum FfiConverterTypePqzAnonAuditDeposit implements FfiConverterRustBuffe
             FfiConverterString.INSTANCE.allocationSize(value.depositor()) +
             FfiConverterOptionalInteger.INSTANCE.allocationSize(value.leafIndex()) +
             FfiConverterBoolean.INSTANCE.allocationSize(value.excluded()) +
+            FfiConverterOptionalString.INSTANCE.allocationSize(value.excludeRef()) +
             FfiConverterTypePqzAnonAuditAmount.INSTANCE.allocationSize(value.amount())
       );
   }
@@ -32,6 +34,7 @@ public enum FfiConverterTypePqzAnonAuditDeposit implements FfiConverterRustBuffe
       FfiConverterString.INSTANCE.write(value.depositor(), buf);
       FfiConverterOptionalInteger.INSTANCE.write(value.leafIndex(), buf);
       FfiConverterBoolean.INSTANCE.write(value.excluded(), buf);
+      FfiConverterOptionalString.INSTANCE.write(value.excludeRef(), buf);
       FfiConverterTypePqzAnonAuditAmount.INSTANCE.write(value.amount(), buf);
   }
 }

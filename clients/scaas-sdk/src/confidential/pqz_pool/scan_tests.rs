@@ -161,7 +161,9 @@ async fn pointer_one_byte_over_refused_and_failed_over() {
     w.sim.hidden(70);
     w.sim.paid(V, false, (1, 5));
     w.land();
-    let max = written::payout_blob([0; 16], &[0; PKP], &[&[0; VP]], OTHER, &[1]).len();
+    // the pointer a step 1 credit's
+    let origin = written::from_balance(&[0; 32], 0);
+    let max = written::credit_blob(&origin, [0; 16], &[0; PKP], &[&[0; VP]], OTHER, &[1]).len();
     w.node.s.lock().unwrap().blob = Some(max + 1);
     assert_eq!(code(w.try_scan().await), "EndpointAllFailed");
     let good = w.second().await;
@@ -922,8 +924,15 @@ async fn a_line_goes_on_after_a_merged_hidden_withdraw() {
 #[tokio::test(flavor = "multi_thread")]
 async fn an_unreadable_payout_stops_its_own_line_alone() {
     // the payee, the version of its key, that version where no key is at it, and the key itself: an account without code
-    let payee = 1 + 8 + 32 + VP + 1;
-    for (what, back) in [("payee", payee), ("version", 2), ("unkeyed", 2), ("key", 0)] {
+    // the count, a payout's origin (PFS-0003: the nullifier and its kind), the version, the own tag, the sender's `v`
+    let version = 1 + 64 + 1 + 1;
+    let payee = 1 + 64 + 1 + 8 + 32 + VP + 1;
+    for (what, back) in [
+        ("payee", payee),
+        ("version", version),
+        ("unkeyed", version),
+        ("key", 0),
+    ] {
         let mut w = World::owner(false).await;
         w.keyed(1);
         w.node.s.lock().unwrap().unkeyed = (what == "unkeyed").then_some(0);
@@ -1015,6 +1024,7 @@ fn step_one_alone(amount: u64) -> (Vec<u8>, [u8; 32]) {
     ]
     .concat();
     b.extend(0u64.to_be_bytes());
+    b.extend([&[0x0c; 32][..], &[0; 8], &[1]].concat()); // its origin (PFS-0003)
     b.push(1);
     (b, s.seed_leg)
 }
@@ -1418,8 +1428,8 @@ async fn a_false_node_that_stops_answering_leaves_nothing_behind() {
             true => {
                 let mut c = first.c.lock().unwrap();
                 let mut b = crate::text::unhex(&c.code[&ptr]).unwrap();
-                // the payee's key version, the last word but the count: 0 for 1
-                let at = b.len() - 2;
+                // the payee's key version, the last word but the origin (PFS-0003) and the count: 0 for 1
+                let at = b.len() - (1 + 64 + 1 + 1);
                 b[at] ^= 1;
                 c.code.insert(ptr.clone(), crate::text::hex(&b));
             }
@@ -2314,11 +2324,27 @@ fn debug_prints_no_amount_and_no_note() {
         },
         hidden: true,
         owes: None,
+        tax: None,
     };
     assert_eq!(format!("{spend:?}"), "PqzAnonSpend");
     assert_eq!(format!("{:?}", spend.amount), "PqzAnonAmount");
-    let link = crate::confidential::pqz_pool::audit::Link::Read(98_765);
+    let link = crate::confidential::pqz_pool::audit::Link::Read {
+        no: 98_765,
+        replacement: false,
+    };
     assert_eq!(format!("{link:?}"), "Link");
+    // which records are the wallet's
+    let id = PqzAnonNoteId::Deposit { deposit_no: 7 };
+    assert_eq!(format!("{id:?}"), "PqzAnonNoteId");
+    let id = PqzAnonNoteId::Leaf { index: 7 };
+    assert_eq!(format!("{id:?}"), "PqzAnonNoteId");
+    let received = Received(false, 7, 1, 1);
+    assert_eq!(format!("{received:?}"), "Received");
+    let name = crate::confidential::pqz_pool::records::Name::Entry {
+        of: scaas_ua::facade::pqz_pool::PqzPoolIdentity::Deposit(7),
+        mark: 1,
+    };
+    assert_eq!(format!("{name:?}"), "Name");
 }
 
 /// PQP-0117: a kept item that is lost or altered is read from the chain again by the very next scan, and is kept again.

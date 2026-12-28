@@ -1874,6 +1874,7 @@ impl AppCore {
             fee: false,
             attached: None,
             attached_slots: &[],
+            statement: None,
             holder: false,
             registry: chain_profile.registry.as_deref(),
             precompiled: &precompiled,
@@ -1886,7 +1887,7 @@ impl AppCore {
             &self.sdk.gas_tables,
             None,
             (entry, &app_kind, kind, false),
-            len,
+            crate::op::gas::Calldata::Unsigned(len),
             &op,
         ) {
             // review C-1: a count the rows were not measured at (or not read) is no row: ARCH-POS-0033's estimate, whole

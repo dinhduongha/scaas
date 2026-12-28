@@ -197,10 +197,11 @@ async fn ztax_sent_walks_the_counter() {
     put(c, TOKEN, &ROOT, &modes);
     let kept = map_slot(&be(0), &add(&ROOT, 16));
     put_bytes(c, &kept, &who(AUDITOR).1);
-    // an ordinary transfer's own record
+    // an ordinary transfer: its entry and its record, of class 0
     let uid = w32(&uid()).unwrap();
     let other = zether_prover::schnorr::entry_ref(CHAIN_ID, &uid, &addr(TOKEN), &ua(BUYER), 4);
     put_bytes(c, &map_slot(&other, &add(&ROOT, 9)), &[3; 528]);
+    record_origin(c, &other, 4, &ua(BUYER));
     at_counter(c, 70);
 
     let (s, mut q) = restored(&t, 0).await;
@@ -277,7 +278,8 @@ async fn ztax_sent_requests_before_the_key() {
     );
 }
 
-/// A payment more costs its own words alone: a key the payments share is asked once, no request twice, whatever the count.
+/// A payment more costs its own words alone, whatever the count: the payee's and the tax account's key are asked once for all of
+/// them, and only the auditor's, five words of the token's, once for each.
 #[tokio::test(flavor = "multi_thread")]
 async fn ztax_sent_requests_by_payments() {
     let t = T::one().await;
@@ -314,7 +316,7 @@ async fn ztax_sent_asks_counters_together() {
     at_counter(c, 40);
     let (s, q) = restored(&t, 0).await;
     let uid = w32(&uid()).unwrap();
-    let first = crate::confidential::read::ns("taxedEntries[V].envelopes").unwrap();
+    let first = crate::confidential::read::ns("entryRecords[V].envelopes").unwrap();
     let slots: Vec<_> = (0..40)
         .map(|n| zether_prover::schnorr::entry_ref(CHAIN_ID, &uid, &addr(TOKEN), &ua(BUYER), n))
         .map(|r| hex(&map_slot(&r, &first)))

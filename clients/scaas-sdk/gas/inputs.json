@@ -248,6 +248,11 @@
     ],
     [
       "test/gas/SdkGasRouterConf.t.sol",
+      "SdkGasRouterPqzTaxTest",
+      "test_sdkGas_routerPqzTax"
+    ],
+    [
+      "test/gas/SdkGasRouterConf.t.sol",
       "SdkGasRouterZetherTest",
       "test_sdkGas_routerZether"
     ],
@@ -1640,6 +1645,41 @@
     "pqz:storePqzPop": "the PQZ precompile a GasBurner at the set's calibrated row (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows, REGISTER raised 2026-12-13: REGISTER 2,232,000 + 3 a word of its 48,919-byte input = 2,236,587) less 2,900 (a cold stand-in against a warm precompile), behind the registry's PqzKeyVerifier (slot 0x0142); the key and proof the set's self-test R_REG vector (30,386 bytes)",
     "app_3:createSession": "the record's verifier the stand-in (MockVerifier, test/pqchat/PqChatBase.sol); the quote adds the signer kind's verify row on the chain's verify path; controller call 2026-11-30 (owner: no), the flat session (groupMode 0) of PqChat (factory class 3), counted by its members (2 to 64, one wrap) and by the wraps it carries (1 to 64, at 64 members), one ML-KEM-1024 wrap a member",
     "gov_router:mtxPqzPoolExclude": "the real token (pqz-pool L2 Task 26, test/pqz/pool/PqzPoolGas.t.sol PqzPoolExcludeGasTest): the merged router into the fixture's PRECOMPILE CHAIN_DERIVED kind 12 token, its exclusion of an inserted leaf (poolAssocStep() 1: a 32-digest path, two op 13 PATH calls; 2: one), the PQZ precompile a priced stand-in at the set's calibrated pool schedule (pqz-core/nethermind/runs/2026-12-13-t13-pool-<set>-engine-pqz.json) less 2,900 when cold, the holder a granted ERC-1271 wallet with an ECDSA owner (pqzpool1271); the router-and-stub rows (test/gas/SdkGasRouter.t.sol) stay as the router's floor"
+  },
+  "holder_check": {
+    "key": "verify_0x0131_delta",
+    "entries": [
+      "pqz:mtxConfidentialTransferSingle",
+      "pqz:mtxConfidentialTransferSingleCompact",
+      "pqz:mtxUnshield",
+      "pqz:mtxUnshieldUnwrap",
+      "pqz:mtxPoolDepositHidden",
+      "pqz:mtxPoolDepositPublic",
+      "pqz:mtxPoolRagequit",
+      "pqz:mtxPoolPostAspRoot"
+    ],
+    "note": "the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
+  },
+  "kept_check": {
+    "entries": {
+      "gov_router:mtxCancelRate": "an ERC-1271 wallet, which no verify row prices",
+      "gov_router:mtxExecuteRate": "an ERC-1271 wallet, which no verify row prices",
+      "gov_router:mtxForceTransfer": "an ERC-1271 wallet, which no verify row prices",
+      "gov_router:mtxFreeze": "an ERC-1271 wallet, which no verify row prices",
+      "gov_router:mtxPause": "an ERC-1271 wallet, which no verify row prices",
+      "gov_router:mtxPqzPoolExclude": "an ERC-1271 wallet, which no verify row prices",
+      "gov_router:mtxProposeRate": "an ERC-1271 wallet, which no verify row prices",
+      "gov_router:mtxRecordOrder": "an ERC-1271 wallet, which no verify row prices",
+      "gov_router:mtxRevokeOrder": "an ERC-1271 wallet, which no verify row prices",
+      "gov_router:mtxSetTaxAccountOf": "an ERC-1271 wallet, which no verify row prices",
+      "gov_router:mtxUnfreeze": "an ERC-1271 wallet, which no verify row prices",
+      "gov_router:mtxUnpause": "an ERC-1271 wallet, which no verify row prices",
+      "gov_router:mtxZetherPoolExclude": "an ERC-1271 wallet, which no verify row prices",
+      "zether:mtxConfidentialPayWithTax": "the Zether UA (kind 0x0141)",
+      "zether:mtxPoolDepositHidden": "the Zether UA (kind 0x0141)",
+      "zether:mtxPoolSetAspRoot": "the Zether UA (kind 0x0141)"
+    },
+    "note": "the figure keeps the check it was measured with, of the signature of {check}: the quote adds the signer's own check beside it, one check too many and never one too few"
   },
   "verify_line": {
     "forge": "smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol",

@@ -166,12 +166,16 @@ public enum FfiConverterTypeSdkError implements FfiConverterRustBuffer<SdkExcept
             case 157 -> new SdkException.PayoutBundleRequired(FfiConverterString.INSTANCE.read(buf));
             case 158 -> new SdkException.PayoutBundleMismatch(FfiConverterString.INSTANCE.read(buf));
             case 159 -> new SdkException.SignerPathUnconfigured(FfiConverterString.INSTANCE.read(buf));
-            case 160 -> new SdkException.Tax(FfiConverterString.INSTANCE.read(buf));
-            case 161 -> new SdkException.TxExceedsChainLimit(FfiConverterString.INSTANCE.read(buf));
-            case 162 -> new SdkException.PayIdPaid(FfiConverterString.INSTANCE.read(buf));
-            case 163 -> new SdkException.Ua(FfiConverterString.INSTANCE.read(buf));
-            case 164 -> new SdkException.Rpc(FfiConverterString.INSTANCE.read(buf));
-            case 165 -> new SdkException.PayEnvelopeNoKey(FfiConverterString.INSTANCE.read(buf));
+            case 160 -> new SdkException.AuditExportVersion(FfiConverterString.INSTANCE.read(buf));
+            case 161 -> new SdkException.MsigDexFormRefused(FfiConverterString.INSTANCE.read(buf));
+            case 162 -> new SdkException.ReceiverKindNotAccepted(FfiConverterString.INSTANCE.read(buf));
+            case 163 -> new SdkException.Tax(FfiConverterString.INSTANCE.read(buf));
+            case 164 -> new SdkException.TxExceedsChainLimit(FfiConverterString.INSTANCE.read(buf));
+            case 165 -> new SdkException.PayIdPaid(FfiConverterString.INSTANCE.read(buf));
+            case 166 -> new SdkException.RegistrationPqzKeyInUse(FfiConverterString.INSTANCE.read(buf));
+            case 167 -> new SdkException.Ua(FfiConverterString.INSTANCE.read(buf));
+            case 168 -> new SdkException.Rpc(FfiConverterString.INSTANCE.read(buf));
+            case 169 -> new SdkException.PayEnvelopeNoKey(FfiConverterString.INSTANCE.read(buf));
             default -> throw new java.lang.RuntimeException("invalid error enum value, something is very wrong!!");
         };
     }
@@ -661,23 +665,35 @@ public enum FfiConverterTypeSdkError implements FfiConverterRustBuffer<SdkExcept
             case SdkException.SignerPathUnconfigured x -> {
                 buf.putInt(159);
             }
-            case SdkException.Tax x -> {
+            case SdkException.AuditExportVersion x -> {
                 buf.putInt(160);
             }
-            case SdkException.TxExceedsChainLimit x -> {
+            case SdkException.MsigDexFormRefused x -> {
                 buf.putInt(161);
             }
-            case SdkException.PayIdPaid x -> {
+            case SdkException.ReceiverKindNotAccepted x -> {
                 buf.putInt(162);
             }
-            case SdkException.Ua x -> {
+            case SdkException.Tax x -> {
                 buf.putInt(163);
             }
-            case SdkException.Rpc x -> {
+            case SdkException.TxExceedsChainLimit x -> {
                 buf.putInt(164);
             }
-            case SdkException.PayEnvelopeNoKey x -> {
+            case SdkException.PayIdPaid x -> {
                 buf.putInt(165);
+            }
+            case SdkException.RegistrationPqzKeyInUse x -> {
+                buf.putInt(166);
+            }
+            case SdkException.Ua x -> {
+                buf.putInt(167);
+            }
+            case SdkException.Rpc x -> {
+                buf.putInt(168);
+            }
+            case SdkException.PayEnvelopeNoKey x -> {
+                buf.putInt(169);
             }
             default -> throw new java.lang.RuntimeException("invalid error enum value, something is very wrong!!");
         };

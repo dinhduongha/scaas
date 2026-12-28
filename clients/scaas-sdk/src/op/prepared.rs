@@ -123,6 +123,7 @@ pub(crate) struct Typed {
     /// what a pool entry's row keeps beside it, set by the operation that prepared it; unset on every other
     pub pool: std::sync::OnceLock<super::row::PoolRow>,
     /// the operations its account's were compared with at the prepare (OPL-0005): `submit` refuses one committed since
+    #[cfg(any(feature = "pqz", feature = "zether"))]
     pub seen: Vec<String>,
     /// the same of a PQZ pool's entry
     #[cfg(feature = "pqz")]
@@ -636,7 +637,12 @@ pub(crate) fn flatten(prefix: &str, v: &Value, out: &mut Vec<ReviewField>) {
                 flatten(&format!("{prefix}[{i}]"), x, out);
             }
         }
-        Value::String(s) => out.push(field(prefix, s, s, Source::Signed)),
+        Value::String(s) => {
+            // PFS-0021, PFS-0024: a reference that may be left out is signed as 0, never shown as a hash
+            let none = matches!(prefix, "documentHash" | "reason") && *s == super::hex(&[0; 32]);
+            let shown = if none { "none given" } else { s };
+            out.push(field(prefix, s, shown, Source::Signed));
+        }
         other => {
             let s = other.to_string();
             out.push(field(prefix, &s, &s, Source::Signed));
@@ -670,7 +676,7 @@ impl Prepared {
     }
 
     /// The field `name` shown as `value` instead: what the holder confirmed was another operation.
-    #[cfg(all(test, feature = "zether-anon"))]
+    #[cfg(all(test, feature = "zether-anon", feature = "admin"))]
     #[allow(clippy::unwrap_used)]
     pub(crate) fn show(&self, name: &str, value: &str) {
         let mut review = self.review.lock().unwrap();
@@ -684,6 +690,7 @@ impl Prepared {
 /// it ([`Op::build`]); every other operation does both in [`Op::prepare_signed`].
 pub(crate) struct Reads {
     /// the ids of the operations [`Self::held_by`]'s were found among
+    #[cfg(any(feature = "pqz", feature = "zether"))]
     seen: Vec<String>,
     nonce: Option<U256>,
     now: u64,
@@ -724,7 +731,7 @@ impl Reads {
     }
 
     /// With the path a relayer-bound pool entry is built for ([`super::pool_door::Way`]).
-    #[cfg(feature = "zether-anon")]
+    #[cfg(any(feature = "zether-anon", feature = "pqz"))]
     pub(crate) fn by(mut self, way: super::pool_door::Way) -> Self {
         match way {
             super::pool_door::Way::Gateway(d) => self.door = Some(d),
@@ -786,6 +793,7 @@ impl Reads {
         let l = self.limits(sdk, chain_profile)?;
         let t = crate::tax::fit::Tables {
             entry: crate::tax::fit::ENTRY,
+            calldata: crate::tax::fit::TaxForm::calldata,
             rows: &chain_profile.gas,
             opt_in: &chain_profile.gas_opt_in,
             registry: chain_profile.registry.as_deref(),
@@ -857,7 +865,7 @@ impl Reads {
             shape,
             &fee,
             None,
-            0,
+            super::gas::Calldata::Unsigned(0),
             super::bls_multi::members(signer),
             &q.slots,
             &[],
@@ -866,7 +874,9 @@ impl Reads {
         );
         match f {
             Ok(Some(f)) => {
-                super::quote::above_caps(&sdk.limits, &chain_profile, f.regular, f.gas, l.block)
+                let c = &chain_profile;
+                super::quote::above_caps(&sdk.limits, c, f.regular, f.whole, f.gas, l.block)
+                    .map(drop)
             }
             // a count past the row's largest measured one is no row of this shape either: the quote names it
             Ok(None) | Err(SdkError::GasCountUnknown) => Ok(()),
@@ -879,8 +889,11 @@ impl Reads {
 pub(crate) type Lane<'a> = ([u8; 20], &'a [u8], U256, Option<[u8; 20]>);
 
 impl Op {
-    /// [`Op::prepare_signed`] of an operation this SDK signs.
+    /// [`Op::prepare_signed`] of an operation this SDK signs, the receiver it credits checked first
+    /// ([`crate::line::credit_accepted`]).
     pub(crate) async fn prepare(sdk: &Arc<Sdk>, d: Draft) -> Result<Arc<Prepared>, SdkError> {
+        crate::line::credit_accepted(sdk, &d.chain, (d.name, d.kind, d.contract), &d.message)
+            .await?;
         Op::prepare_signed(sdk, d, None).await
     }
 
@@ -972,6 +985,7 @@ impl Op {
         };
         let (_, now) = super::head(&pool).await?;
         Ok(Reads {
+            #[cfg(any(feature = "pqz", feature = "zether"))]
             seen: vec![],
             nonce,
             now,
@@ -1269,6 +1283,7 @@ impl Op {
                 own,
                 listing,
                 pool: std::sync::OnceLock::new(),
+                #[cfg(any(feature = "pqz", feature = "zether"))]
                 seen: r.seen,
                 #[cfg(feature = "pqz")]
                 pqz_pool: std::sync::OnceLock::new(),

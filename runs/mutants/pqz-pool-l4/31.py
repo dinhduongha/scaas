@@ -22,8 +22,8 @@ TASKS["31"] = [
     _m31(
         "self-relay-without-confirmation",
         _SP,
-        "            if !linked {\n                return Err(SdkError::ConfirmationMissing);\n            }\n",
-        "            let _ = linked;\n",
+        "        Some(PqzAnonCarrier::Own { linked: false, .. }) => Err(SdkError::ConfirmationMissing),\n",
+        "",
         _OVER,
     ),
     _m31("override-ignored", _SP, "                    fee: units(&r.fee)?,\n", "                    fee: list[0].fees.fee,\n", _OVER),
@@ -32,8 +32,8 @@ TASKS["31"] = [
     _m31(
         "relayer-bound-entry-self-relayed",
         _DOOR,
-        "            (Some(a), false) if from == a => Ok(None),\n",
-        "            (Some(_), _) => Ok(None),\n",
+        "            r.door.is_none() && r.relayer.is_none_or(|a| a == from)\n",
+        "            r.door.is_none() && r.relayer.is_none_or(|a| a == from || true)\n",
         _ALONE,
     ),
     _m31(

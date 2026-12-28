@@ -51,7 +51,7 @@ TASKS["R"] = [
     ("hidden-deposit-seeded", [(f"{_RUA}/wallet/pool/hidden.rs", "self.deposit_hidden_with(zkey, keys, args, shown, &mut OsRng, &product_prover)", f"self.deposit_hidden_with(zkey, keys, args, shown, {_RFIXED}, &product_prover)")], _RHID, "the note's own salt"),
     ("hidden-deposit-proof-seeded", [(_RSI, "Ok(deposit_call(pk, st, wit, s, &mut *os_seed()?,", "Ok(deposit_call(pk, st, wit, s, &mut [7; 32],")], _rua("zether_pool_deposit_hidden", "no_nonce_from_caller"), "the Σ nonces"),
     # PQZ: the proof's randomness hedged with statement and witness; the salt or the seed makes the ciphertext new
-    ("pqz-call-seeded", [(f"{_RUA}/facade/pqz.rs", "self.run(&PqzCmd::from_json(cmd, request_json)?, &Draw::os()?)", f"self.run(&PqzCmd::from_json(cmd, request_json)?, &{_RDRAW})")], _rua("facade_pqz", "two_proofs_differ"), "rnd32 is not fixed"),
+    ("pqz-call-seeded", [(f"{_RUA}/facade/pqz.rs", "self.run(&c, &Draw::os()?)", "self.run(&c, &Draw::vectors([7; 32], None, Some([7; 16]), None))")], _rua("facade_pqz", "two_proofs_differ"), "rnd32 is not fixed"),
     ("token-key-call-seeded", [(f"{_RUA}/facade/pqz/token_key.rs", "self.key.run(&c, &Draw::os()?)", f"self.key.run(&c, &{_RDRAW})")], _RTOKEN, "two encryptions of one request"),
     ("token-key-tax-seeded", [(f"{_RUA}/facade/pqz/token_key.rs", ".prove_tax_drawn(debit, r, pay, mode, cache, &Draw::os()?)", f".prove_tax_drawn(debit, r, pay, mode, cache, &{_RDRAW})")], _rua("tax_build", "tax_payment_by_a_token_key"), "a token's key: the salt of two builds"),
     ("registry-key-tax-seeded", [(f"{_RUA}/facade/pqz/tax_build.rs", "self.prove_tax_drawn(debit, r, pay, mode, cache, &Draw::os()?)", f"self.prove_tax_drawn(debit, r, pay, mode, cache, &{_RDRAW})")], _RPAY, "the salts of a rebuild"),

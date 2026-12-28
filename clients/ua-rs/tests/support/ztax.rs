@@ -297,13 +297,20 @@ pub fn debit(words: &str) -> ZetherTaxDebit<'_> {
     }
 }
 
+/// `s + n` with its carry: a record's word `n` after the slot of its first, a hash.
+pub fn plus(mut s: Word, n: u8) -> Word {
+    let mut carry = n;
+    for b in s.iter_mut().rev() {
+        let (v, over) = b.overflowing_add(carry);
+        (*b, carry) = (v, u8::from(over));
+    }
+    s
+}
 /// A slot of `scaas.zether` as the token addresses it: the mapping at `slot` under `key`, then `inner`.
 pub fn slot_at(key: &Word, slot: u8, inner: u8) -> Word {
     let mut base = zether_prover::state::ROOT;
     base[31] += slot;
-    let mut s = scaas_ua::keccak256(&[&key[..], &base].concat());
-    s[31] = s[31].checked_add(inner).unwrap();
-    s
+    plus(scaas_ua::keccak256(&[&key[..], &base].concat()), inner)
 }
 fn word(slot: &Word, w: &[u8]) -> Value {
     json!({"slot": hw(slot), "word": hw(w)})
@@ -385,7 +392,8 @@ pub fn landed(x: &World, b: &ZetherProvenTax) -> Value {
         "entryRef": hw(&entry_ref),
         "taxWords": [word(&at(0), &w), word(&at(1), &from), word(&at(2), &h(&a["payId"]))],
         "entryWords": [word(&slot_at(&entry_ref, 9, 0), &[0; 32])],
-        "entryPtr": hw(&[&[0; 12][..], &record_at].concat()),
+        // the versions of the fee floors 1 (0 without a fee leg), of the least amounts 2, of the terms 3 (PFS-0011)
+        "entryPtr": hw(&[&[0, 0, 0, 0, 0, 0, 0, flags & 1, 0, 2, 0, 3][..], &record_at].concat()),
         "blob": blob(&record_at, &r),
         "memoWords": bytes_words(&slot_at(&entry_ref, 11, 0), &memo),
     });
@@ -395,26 +403,61 @@ pub fn landed(x: &World, b: &ZetherProvenTax) -> Value {
     v
 }
 
+/// `mapping[ua][seq]` of the mapping at `slot`, both levels.
+fn at_credit(k: &ZetherKey, slot: u8, seq: u64) -> Word {
+    let mut key = [0u8; 32];
+    key[24..].copy_from_slice(&seq.to_be_bytes());
+    scaas_ua::keccak256(&[key, slot_at(&k.ua(), slot, 0)].concat())
+}
+/// The pool's `nullifiers[nf]`, `record` in it.
+pub fn spend_word(nf: &Word, record: &Word) -> Value {
+    let mut base = zether_prover::state::POOL_ROOT;
+    base[31] += 69;
+    json!([word(
+        &scaas_ua::keccak256(&[nf, &base].map(|w| &w[..]).concat()),
+        record
+    )])
+}
 /// The request of `k`'s credit `seq`, `land` of [`landed`].
 pub fn credit_words(x: &World, k: &ZetherKey, seq: u64, land: &Value) -> Value {
     let mut v = x.location(k);
-    let mut key = [0u8; 32];
-    key[24..].copy_from_slice(&seq.to_be_bytes());
-    // `taxedCredits[ua][seq]`, both levels of the mapping
-    let slot = scaas_ua::keccak256(&[key, slot_at(&k.ua(), 19, 0)].concat());
+    let slot = at_credit(k, 19, seq);
     for (n, l) in land.as_object().unwrap() {
         v[n] = l.clone();
     }
     let entry_ref = v.as_object_mut().unwrap().remove("entryRef").unwrap();
     v["pendingSeq"] = json!(seq);
     v["indexWords"] = json!([word(&slot, &h(&entry_ref))]);
+    let entry_ref: Word = h(&entry_ref).try_into().unwrap();
+    if entry_ref != [0; 32] {
+        v["nullifierWords"] = spend_word(&entry_ref, &[0; 32]);
+    }
     v["tableBits"] = json!(18);
     v["boundBits"] = json!(20);
     v
 }
-/// A credit that no taxed payment made.
-pub fn other_credit(x: &World, k: &ZetherKey, seq: u64) -> Value {
-    credit_words(x, k, seq, &json!({"entryRef": hw(&[0; 32])}))
+/// A shield of 9 by the address `0xA5…` in block 77.
+pub fn shield_credit(x: &World, k: &ZetherKey, seq: u64) -> Value {
+    let mut v = credit_words(x, k, seq, &json!({"entryRef": hw(&[0; 32])}));
+    let at = at_credit(k, 25, seq);
+    let mut w = [0xA5; 32];
+    w[..12].copy_from_slice(&[0, 0, 0, 0, 77, 0, 0, 0, 0, 0, 0, 9]);
+    v["shieldWords"] = json!([word(&at, &w), word(&plus(at, 1), &[0; 32])]);
+    v
+}
+/// The ordinary transfer that has `land`'s entry: its record says class 0 and its pointer names no version.
+pub fn ordinary(land: &Value) -> Value {
+    let mut v = land.clone();
+    v.as_object_mut().unwrap().remove("envelopeBlob");
+    let mut w = h(&v["taxWords"][0]["word"]);
+    (w[10], w[11]) = (0, 0);
+    w[12..].fill(0);
+    v["taxWords"][0]["word"] = json!(hw(&w));
+    v["taxWords"][2]["word"] = json!(hw(&[0; 32]));
+    let mut p = h(&v["entryPtr"]);
+    p[..12].fill(0);
+    v["entryPtr"] = json!(hw(&p));
+    v
 }
 /// alice's own payment, with the KEM keys `paymentKemAt` gives.
 pub fn sent_words(x: &World, land: &Value, kem: [Option<&[u8]>; 2]) -> Value {

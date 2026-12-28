@@ -3,6 +3,7 @@
 //! a preview the SDK refuses and one the holder refuses ask the nodes and the gateways the same, and leave nothing in the user profile nor
 //! in its export. An outcome more is a line of [`classes`], over the one recorder. UNAUDITED.
 use super::super::super::exit_tests::FAR;
+use super::super::super::read_tests::{export, stored};
 use super::super::super::zether_world::be;
 use super::op::ask;
 use super::*;
@@ -184,56 +185,6 @@ fn every_outcome_of_a_preview_asks_the_same() {
     }
 }
 
-/// The files of the directory `d`: their paths and lengths.
-fn stored(d: &std::path::Path) -> Vec<(String, u64)> {
-    let mut all = vec![];
-    for e in std::fs::read_dir(d).unwrap() {
-        let e = e.unwrap();
-        match e.metadata().unwrap() {
-            m if m.is_dir() => all.extend(stored(&e.path())),
-            m => all.push((e.path().to_string_lossy().into_owned(), m.len())),
-        }
-    }
-    all.sort();
-    all
-}
-
-/// The length of the user profile's export, and what its preview lists.
-fn export(p: &Pool, name: &str) -> (u64, String) {
-    let file = p.w.dir.join(format!("{name}.scaasx"));
-    let (x, dd) = (file.to_str().unwrap(), p.w.base[2].as_str());
-    let make = [
-        "--data-dir",
-        dd,
-        "--profile-passphrase-fd",
-        "3",
-        "profile",
-        "export",
-        "--path",
-        x,
-        "--confirm-name-fd",
-        "4",
-        "--export-passphrase-fd",
-        "5",
-    ];
-    let o = run_fds(&make, "", &[], &[PPASS, "default", XPASS]);
-    assert!(o.status.success(), "{}", err(&o));
-    let list = [
-        "--json",
-        "--data-dir",
-        dd,
-        "profile",
-        "import-preview",
-        "--path",
-        x,
-        "--export-passphrase-fd",
-        "3",
-    ];
-    let o = run_fds(&list, "", &[], &[XPASS]);
-    assert!(o.status.success(), "{}", err(&o));
-    (std::fs::metadata(&file).unwrap().len(), out(&o))
-}
-
 /// BCF-0005 at the CLI: after a preview answered `n` the user profile holds what it held after one the SDK refused, and so does its export; a
 /// submitted one is in both (the control).
 #[test]
@@ -250,7 +201,7 @@ fn cancelled_pool_preview_leaves_nothing_cli() {
         let held = runs.map(|(answer, want, r)| {
             let o = once(&p.w, c.call, r, answer);
             assert_eq!(code(&o), want, "{}: {}", c.call, err(&o));
-            (stored(&root), export(&p, &format!("{}-{want}", c.call)))
+            (stored(&root), export(&p.w, &format!("{}-{want}", c.call)))
         });
         assert_eq!(held[1], held[0], "{}", c.call);
         assert_ne!(held[2].0, held[0].0, "{}: the control", c.call);

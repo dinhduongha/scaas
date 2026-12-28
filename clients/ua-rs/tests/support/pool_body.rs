@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! A pool command's own decoding of a valid body (ZAP-0076).
+//! A pool command's own decoding of a valid body (ZAP-0076; the PQZ pool's PQP-0115).
 use scaas_ua::wallet::{Error, Result};
 use serde_json::Value;
 
 /// `call`'s answer to `body`, the positive control. Then, one change at a time, each field of the objects at `objects`
 /// (JSON pointers): renamed, `Argument`; left out, `Argument`, but for one of `optional`, whose absence is read as another
-/// answer.
+/// answer or refused by another name.
 pub fn decoded(
     cmd: &str,
     body: &Value,
@@ -31,7 +31,8 @@ pub fn decoded(
             let v = o.remove(&k).unwrap();
             let left_out = read(&b);
             if optional.contains(&k.as_str()) {
-                assert_ne!(left_out.unwrap(), good, "{cmd}: {at}/{k} is not read");
+                assert_ne!(left_out.as_ref(), Ok(&good), "{cmd}: {at}/{k} is not read");
+                assert_ne!(left_out.err(), Some(Error::Argument), "{cmd}: {at}/{k}");
             } else {
                 assert_eq!(
                     left_out.err(),

@@ -11,20 +11,22 @@ mod pool_sink;
 mod pqz_chain;
 use pool_link::{key_record, link_record, mode_word, nf_key, Page, Spender, AUD, DOMAIN};
 use pool_sink::{pk_pool, sink};
-use pqz_chain::{h, hx, merge, pack, pool_record_slot, slot, Chain, CHAIN_ID, REG, TOKEN, UID};
+use pqz_chain::{
+    h, hx, merge, of_pool, pack, pool_record_slot, slot, Chain, CHAIN_ID, REG, TOKEN, UID,
+};
 use pqz_ffi::pqzl::{enc, keygen, Key};
 use pqz_ffi::stmt::{self as st, Disclose, Form, Stmt};
 use scaas_ua::facade::pqz::{Mode, PqzKey, Verification};
 use scaas_ua::facade::pqz_pool::{
     deposit_lines, pqz_direct_calldata, pqz_key_hash, pqz_request_abi, pqz_request_id,
-    pqz_request_row_abi, sign_verify_request, verify_request_typed_data, Elem, PqzPoolCompleteArgs,
-    PqzPoolDepositComplete, PqzPoolDomain, PqzPoolIssueRead, PqzPoolKeyRecord, PqzPoolLinkAuditor,
-    PqzPoolModes, PqzPoolOutput, PqzPoolOwnNote, PqzPoolPayTo, PqzPoolPayoutWords,
-    PqzPoolReaderKey, PqzPoolRecordWords, PqzPoolRequest, PqzPoolRequestOrigin, PqzPoolRules,
-    PqzPoolSender, PqzPoolSignature, PqzPoolSigner, PqzPoolSpend, PqzPoolStep1Args,
-    PqzPoolStep1Shown, PqzPoolStep1Terms, PqzPoolStepARecord, PqzPoolStepBArgs, PqzPoolStepBTo,
-    PqzPoolToken, PqzPoolVerifiedProof, PqzPoolVerifier, PqzPoolVerifyClass, PqzPoolVerifyOf,
-    PqzPoolVerifyShown, PqzPoolWithdrawBuilt,
+    pqz_request_row_abi, pqz_statement_calldata, sign_verify_request, verify_request_typed_data,
+    Elem, PqzPoolCompleteArgs, PqzPoolDepositComplete, PqzPoolDomain, PqzPoolIssueRead,
+    PqzPoolKeyRecord, PqzPoolLinkAuditor, PqzPoolModes, PqzPoolOutput, PqzPoolOwnNote,
+    PqzPoolPayTo, PqzPoolPayoutWords, PqzPoolReaderKey, PqzPoolRecordWords, PqzPoolRequest,
+    PqzPoolRequestOrigin, PqzPoolRules, PqzPoolSender, PqzPoolSignature, PqzPoolSigner,
+    PqzPoolSpend, PqzPoolStep1Args, PqzPoolStep1Shown, PqzPoolStep1Terms, PqzPoolStepARecord,
+    PqzPoolStepBArgs, PqzPoolStepBTo, PqzPoolToken, PqzPoolVerifiedProof, PqzPoolVerifier,
+    PqzPoolVerifyClass, PqzPoolVerifyOf, PqzPoolVerifyShown, PqzPoolWithdrawBuilt,
 };
 use scaas_ua::ua_portable::{MsigMember, MsigStructure};
 use scaas_ua::verify::{native_ecdsa, verify};
@@ -493,6 +495,53 @@ fn auditor_field_on_another_entry_is_bad_request() {
     }
 }
 
+/// VS-0003: the statement view of each entry whose own signature authenticates its request, by the selectors of the token's ABI; its
+/// arguments are the direct call's own up to the proof, `binding` last where the view takes one. No other entry has one here.
+#[test]
+fn an_operation_has_its_statement_view() {
+    const VIEWS: [(&str, &str); 8] = [
+        ("mtxConfidentialTransferSingle", "0x422d9eb6"),
+        ("mtxConfidentialTransferSingleCompact", "0x422d9eb6"),
+        ("mtxConfidentialTransfer", "0xd70229ff"),
+        ("mtxConfidentialTransferCompact", "0xd70229ff"),
+        ("mtxUnshield", "0xda8c9eed"),
+        ("mtxUnshieldUnwrap", "0x8e4ccf2e"),
+        ("mtxPoolDepositHidden", "0xfe15708b"),
+        ("mtxPoolRagequit", "0xe0e9ce9b"),
+    ];
+    let f = rows();
+    let mut met = std::collections::BTreeSet::new();
+    for w in list(&f, "verifyWire") {
+        let op = &w["request"]["op"];
+        let entry = op["entry"].as_str().unwrap();
+        let Some((_, sel)) = VIEWS.iter().find(|(e, _)| *e == entry) else {
+            assert_eq!(pqz_statement_calldata(op), Err(Error::Argument), "{entry}");
+            continue;
+        };
+        let call = pqz_statement_calldata(op).unwrap();
+        assert_eq!(hx(&call[..4]), *sel, "{entry}");
+        assert_eq!(call.len() % 32, 4, "{entry}");
+        // each field is in the call: one changed or left out is another call or none
+        for k in op.as_object().unwrap().keys().filter(|k| *k != "entry") {
+            let mut x = op.clone();
+            x.as_object_mut().unwrap().remove(k);
+            assert_eq!(
+                pqz_statement_calldata(&x),
+                Err(Error::Argument),
+                "{entry} {k}"
+            );
+        }
+        if let Some(b) = op.get("binding") {
+            let mut x = op.clone();
+            x["binding"] = json!(hx(&[0x5a; 32]));
+            assert_ne!(b, &x["binding"]);
+            assert_ne!(pqz_statement_calldata(&x).unwrap(), call, "{entry}");
+        }
+        met.insert(entry.to_owned());
+    }
+    assert_eq!(met.len(), VIEWS.len(), "{met:?}");
+}
+
 /// CTR-PQZ-0028: each entry's direct call, the entry's own parameters with the verdict last; no signed form, no disclosure.
 #[test]
 fn a_request_has_its_direct_call() {
@@ -791,7 +840,7 @@ fn spends() -> &'static Spends {
             link: (l.op, l.stmt, l.proof, json!({"u": hx(&l.u), "v": hx(&l.v)})),
             link_words: PqzPoolRecordWords {
                 slot: page.slot,
-                words: page.words,
+                words: page.words[..4].try_into().unwrap(),
             },
             spend_words: PqzPoolRecordWords {
                 slot: pool_record_slot(&nf, 129),
@@ -1798,8 +1847,10 @@ struct Paid {
     /// per kind `(statement, proof)`
     kinds: Vec<Option<(Vec<u8>, Vec<u8>)>>,
 }
-const NF_KEY: Word = [0x4E; 32];
-const ENTRY: Word = [0xE7; 32];
+const NF: [u64; 8] = [0x4E, 1, 2, 3, 4, 5, 6, 7];
+fn entry() -> Word {
+    scaas_ua::facade::pqz_path::pool_entry_ref(&UID, &TOKEN, &NF)
+}
 const PAID: u64 = 4_300_000_000_000;
 fn payout(opening: bool, copies: bool) -> Paid {
     let p = Party::new();
@@ -1826,6 +1877,7 @@ fn payout(opening: bool, copies: bool) -> Paid {
     }
     b.extend([0; 32]);
     (0..n).for_each(|_| b.extend(3u64.to_be_bytes()));
+    b.extend(of_pool(&NF));
     b.push(n as u8);
     let mut word = [0; 32];
     word[12..].copy_from_slice(&[0xB2; 20]);
@@ -1857,7 +1909,7 @@ fn payout(opening: bool, copies: bool) -> Paid {
             UID,
             native(&TOKEN),
             native(&REG),
-            ENTRY,
+            entry(),
             st::u64_word(PAID),
         ];
         words[2..8].copy_from_slice(&at);
@@ -1902,7 +1954,7 @@ impl Paid {
         let made = self.kinds.get(usize::from(kind)).and_then(Option::as_ref);
         let (stmt, proof) = made.or(self.kinds[0].as_ref()).unwrap();
         let subject = [ua_of(&self.p.to), self.auditor()][usize::from(role == 3)];
-        let args = json!({"entryRef": hx(&ENTRY), "leg": "0", "amount": PAID.to_string(), "kind": kind,
+        let args = json!({"entryRef": hx(&entry()), "leg": "0", "amount": PAID.to_string(), "kind": kind,
             "keyVersion": "3", "subjectRole": role, "senderCounter": "0"});
         let mut mode = mode_word(1, true);
         mode[7] = 1; // pqzOwnKey
@@ -1914,8 +1966,8 @@ impl Paid {
                 st::PQZL_ID
             },
             registry: REG,
-            nullifier_key: NF_KEY,
-            spend_slot: pool_record_slot(&NF_KEY, 129),
+            nullifier_key: nf_key(&NF),
+            spend_slot: pool_record_slot(&nf_key(&NF), 129),
             spend_word: self.word,
             code: &self.blob,
             auditor: PqzPoolLinkAuditor {
@@ -2034,7 +2086,7 @@ fn disclose_refused_for_sender_role_relayer_and_auditor_without_copy() {
 #[test]
 fn disclose_subject_read_from_the_blob_and_the_auditor_record() {
     let d = disclosures();
-    let at = d.blob.len() - (33 + 16) - pack(&[0; st::V_BYTES]).len() - 32;
+    let at = d.blob.len() - (33 + 16 + 65) - pack(&[0; st::V_BYTES]).len() - 32;
     assert_eq!(d.blob[at..at + 32], ua_of(&d.p.to), "the receiver's slot");
     let with = |kind, role, f: &dyn Fn(&mut PqzPoolPayoutWords)| {
         let (q, mut of) = d.ask(kind, role);
@@ -2047,6 +2099,18 @@ fn disclose_subject_read_from_the_blob_and_the_auditor_record() {
     blob[at] ^= 1;
     let blob: &'static [u8] = Vec::leak(blob);
     with(1, 2, &|w| w.code = blob);
+    // PFS-0003: a blob without its origin, with another spend's, or read beside another spend's key
+    let n = d.blob.len();
+    let bare: &'static [u8] = Vec::leak([&d.blob[..n - 66], &d.blob[n - 1..]].concat());
+    with(1, 2, &|w| w.code = bare);
+    let mut other = d.blob.clone();
+    other[n - 3] ^= 1; // the last word of the nullifier
+    let other: &'static [u8] = Vec::leak(other);
+    with(1, 2, &|w| w.code = other);
+    with(1, 2, &|w| {
+        w.nullifier_key = [0x4E; 32];
+        w.spend_slot = pool_record_slot(&[0x4E; 32], 129);
+    });
     with(2, 3, &|w| w.auditor.ua[0] ^= 1);
     with(2, 3, &|w| w.auditor.ua_slot[0] ^= 1);
     // the epoch of the payout is a past one's: the current auditor is not its

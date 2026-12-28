@@ -532,7 +532,9 @@ contract LinkClosureTest is Test {
     /// `requireLive` and `requireTerms`, its link reference; pqz-tax PC4). CTR-GOV-0037 (the verdict's check and the named
     /// auditor's checks in linked libraries, each its own link reference): `PqzAuditorLib` new, 1 (-> `GovernanceLib.useLimited`);
     /// `PqzBurnLib` 0 -> 1 and `PqzPoolDepositLib` 1 -> 2 (-> `PqzPoolStmtLib.requireVerdict`); `PqzTransferLib`, `PqzTaxLib`
-    /// and `PqzViewLib` 0 -> 2 (-> `PqzPoolStmtLib` as before, -> `PqzAuditorLib.landing`).
+    /// and `PqzViewLib` 0 -> 2 (-> `PqzPoolStmtLib` as before, -> `PqzAuditorLib.landing`). PFS-0011 (payment from state B2,
+    /// 422e03b0d; `ConfTaxLib.versionsNow`, its link reference, one site each): `ZetherTaxLib` and `ZetherPoolTaxLib` 5 -> 6,
+    /// `PqzTaxLib` 2 -> 3.
     function test_libraryOpcodes() public view {
         for (uint256 n; n < names.length; ++n) {
             string memory name = names[n];
@@ -547,15 +549,15 @@ contract LinkClosureTest is Test {
             // `setList` checks the role as `use` does without its feature test, its own `useLimited` call (1 -> 2)
             // ConfTaxLib (PTX-0006): `GovernanceUse.use`'s one call to `useLimited`
             // ZetherAuditorLib (ABS-0003): `GovernanceUse.use`'s one call to `useLimited`; FaceLedgerLib, GovernanceRouterLib, WrapLimitsHashLib: none
-            // ZetherTaxLib (ZTX-0025): its one call to `ZetherLib.validateEnv` and four to `ConfTaxLib` (1 -> 5)
-            // ZetherPoolTaxLib (ZPX-0011): its five calls to `ConfTaxLib`, everything else inlined
+            // ZetherTaxLib (ZTX-0025): its one call to `ZetherLib.validateEnv` and five to `ConfTaxLib` (1 -> 5; B2: 5 -> 6)
+            // ZetherPoolTaxLib (ZPX-0011): its six calls to linked libraries (B2: 5 -> 6), everything else inlined
             // ZetherPoolKeys (zether-pool L2 Task 9): its calls to the three part libraries' `key`, one DELEGATECALL site
             uint256 want = h == keccak256("ZetherPoolLib")
                 ? 7
                 : h == keccak256("MtxPipelineLib") || h == keccak256("ZetherWrappedLib")
                     || h == keccak256("PqzWrappedLib") || h == keccak256("WrappedLib") || h == keccak256("RegulatedLib")
                     || h == keccak256("PqzPoolTaxLib") || h == keccak256("PqzPoolDepositLib")
-                    || h == keccak256("PqzTransferLib") || h == keccak256("PqzTaxLib") || h == keccak256("PqzViewLib")
+                    || h == keccak256("PqzTransferLib") || h == keccak256("PqzViewLib")
                     ? 2
                     : h == keccak256("UARegistryAuxLib") || h == keccak256("UARegistryRegLib")
                         || h == keccak256("ZetherPoolKeys") || h == keccak256("UARegistryPayLib")
@@ -564,7 +566,9 @@ contract LinkClosureTest is Test {
                         || h == keccak256("ConfTaxLib") || h == keccak256("PqzBurnLib")
                         || h == keccak256("ZetherAuditorLib")
                         ? 1
-                        : h == keccak256("ZetherTaxLib") || h == keccak256("ZetherPoolTaxLib") ? 5 : 0;
+                        : h == keccak256("ZetherTaxLib") || h == keccak256("ZetherPoolTaxLib")
+                            ? 6
+                            : h == keccak256("PqzTaxLib") ? 3 : 0;
             assertEq(delegates, want, string.concat(name, ": DELEGATECALL count"));
         }
     }

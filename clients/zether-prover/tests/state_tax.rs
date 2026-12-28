@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The taxed payment's words (ZTX-0023, ZPX-0012): `state::TAX_LAYOUT` and `POOL_TAX_LAYOUT` are the pin of `namespaces.json`. The
-//! readers over them are tested where the key is held, in `ua-rs`'s `tests/ztax_read.rs` and `tests/zpool_tax_read.rs`.
+//! The words of a transfer's record, of a credit and of a taxed payment (PFS-0001, PFS-0002, PFS-0008, ZTX-0023, ZPX-0012):
+//! `state::TAX_LAYOUT` and `POOL_TAX_LAYOUT` are the pin of `namespaces.json`. The readers over them are tested in
+//! `tests/state.rs` and, where the key is held, in `ua-rs`'s `tests/ztax_read.rs` and `tests/zpool_tax_read.rs`.
 use serde_json::Value;
 use zether_prover::state::{POOL_ROOT, POOL_TAX_LAYOUT, ROOT, TAX_LAYOUT};
 

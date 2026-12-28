@@ -2704,7 +2704,40 @@ export function pqzDebitRecordOf(w0, w1, counter) {
   return r;
 }
 
-/** Group 3h (spec §3.2): the tail of a PQZ op blob, read from its last byte: `… ‖ P(v_f) ‖ ownTag(32) ‖ be64 kv[0..n) ‖ u8(n)`.
+/** PFS-0003: the origin of the payment a PQZ payment's blob credits, read from the end of its `data` (no STOP byte, the count of its
+ *  key versions the last byte), the kind last: a balance's `fromUA(32) ‖ be8(sendCounter) ‖ 1` as `{ kind: 1, fromUA, sendCounter,
+ *  length: 41 }`, a pool payout's nullifier (its eight words) and 2 as `{ kind: 2, nullifier, length: 65 }`. Another kind, a blob
+ *  written before the origin included, is refused as `BLOB_ORIGIN`. */
+export function pqzOriginOf(data) {
+  const end = data.length - 2;
+  const kind = data[end];
+  if (kind === 1 && end >= 40) {
+    const sendCounter = new DataView(data.buffer, data.byteOffset + end - 8, 8).getBigUint64(0);
+    return { kind, fromUA: hex(data.subarray(end - 40, end - 8)), sendCounter, length: 41 };
+  }
+  if (kind === 2 && end >= 64) return { kind, nullifier: hex(data.subarray(end - 64, end)), length: 65 };
+  return refuse("BLOB_ORIGIN: the blob does not name the payment it credits (PFS-0003)");
+}
+
+/** PFS-0011, PFS-0015: a PQZ entry's pointer word (`entryPtr[entryRef]`, slot 9 of `scaas.pqz`): the blob's address in the low 20
+ *  bytes and, of a taxed payment, the versions of its landing above it, 2 bytes each (0: that subject was never set), then
+ *  whether the public fee was charged. Any other bit set is refused as `ENTRY_PTR`. */
+export function pqzEntryPtrOf(word) {
+  const w = BigInt(word);
+  const version = (byte) => Number((w >> BigInt(8 * byte)) & 0xffffn);
+  if (w >> 225n) refuse("ENTRY_PTR: bits above the public fee's flag");
+  return {
+    blob: "0x" + (w & ((1n << 160n) - 1n)).toString(16).padStart(40, "0"),
+    termsVersion: version(20),
+    minAmtVersion: version(22),
+    feeFloorsVersion: version(24),
+    verifierFeeVersion: version(26),
+    publicFee: w >> 224n === 1n,
+  };
+}
+
+/** Group 3h (spec §3.2): the tail of a PQZ op blob, read from its last byte: `… ‖ P(v_f) ‖ ownTag(32) ‖ be64 kv[0..n) ‖ [origin] ‖
+ *  u8(n)`, `origin` (`pqzOriginOf`; null here for a blob that credits nobody) where `n` is not 0.
  *  `code` is the SSTORE2 pointer's code (a STOP byte, then the data); `R` is the data before `P(v_f)`. On a token with the
  *  sealed opening (`opening: true`, CTR-PQZ-0040) an op blob is `R ‖ P(u_f) ‖ P(v_f) ‖ O_t ‖ [O_a] ‖ tail`: the `n` openings of
  *  1,648 B sit between `P(v_f)` and the tail (Fable P2-2). `vfEnd` is where `P(v_f)` ends in either form; `pqzOpeningBlobOf`
@@ -2716,7 +2749,8 @@ export function pqzBlobTailOf(code, { opening = false, part = 0 } = {}) {
   if (Number(part) !== 0 && Number(part) !== 1) refuse("taxedBlob: part is 0, 1 or 2");
   const d = asBytes(code).subarray(1);
   const n = d.length ? d[d.length - 1] : 0;
-  const tailLen = 33 + 8 * n;
+  const origin = n ? pqzOriginOf(d) : null;
+  const tailLen = 33 + 8 * n + (origin?.length ?? 0);
   const openingsLen = opening ? 1648 * n : 0;
   if (!d.length || n > 9 || d.length < tailLen + openingsLen)
     refuse("not a PQZ op blob of release 3h: its tail does not fit");
@@ -2726,6 +2760,7 @@ export function pqzBlobTailOf(code, { opening = false, part = 0 } = {}) {
   return {
     ownTag: hex(d.subarray(at, at + 32)),
     kv,
+    origin,
     n,
     tailLen,
     openingsLen,

@@ -10,7 +10,7 @@
 Change (owner 2026-11-13, [CTR-GOV-0028](CTR-GOV-0028.md)'s Change; status: BUILT, build 3zb + 3zc, branch `burner-wrap-caps`; UNAUDITED): the holder's direct entry carries the chain word, checked after the caller and before any write: `setProofStore(uint8 next, bytes32 chainUid_)`; `UASetProofStore` signs `bytes32 chainUid` after `next`.
 Change (2026-12-24; from R28 of the taxed payment spec, [PTX-0034](../superpowers/specs/2026-12-22-pqz-taxed-payment.md#PTX-0034); owner: yes, 2026-12-22; status: BUILT, branch `pqz-tax-contract`; UNAUDITED): `proofStore` has a third value, 2 (`NONE_FEE`: no log, the fee of a taxed payment's landing kept in state), so `ProofStoreInvalid(next)` is for 3 and above.
 
-Change (owner 2026-12-27; owner: yes; status: SPECIFIED, nothing built; it changes R28 of 2026-12-22): `proofStore`
+Change (owner 2026-12-27; owner: yes; status: BUILT, UNAUDITED, tests `smartcontracts/evm/test/pqz/PqzProofStore.t.sol`, `test_feeVersions` of `pqz/PqzVerifierFee.t.sol`; it changes R28 of 2026-12-22): `proofStore`
 value 2 `NONE_FEE` is removed, with the mapping of fees behind it and the view `taxedFeeOf`; their code moves to
 `legacy/`. Old: 0 `NONE`, 1 `LOG`, 2 `NONE_FEE`, 3 and above `ProofStoreInvalid`. New: 0 `NONE`, 1 `LOG`, 2 and above
 `ProofStoreInvalid`. The fee of a taxed payment's landing comes from state on every token instead: `verifierFee` keeps
