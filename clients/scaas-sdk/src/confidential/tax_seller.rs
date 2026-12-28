@@ -27,8 +27,9 @@ use scaas_ua::tax::{TaxClass, TaxWords};
 
 type W = [u8; 32];
 
-mod abi {
+pub(super) mod abi {
     alloy::sol! {
+        #[derive(Debug, Default, PartialEq, Eq)]
         struct TaxedBlobView {
             uint8 part; bool opening; bool auditorOn; bool feeLeg; bool envelope0; bool envelope1; bool sealedRef;
             uint8 taxClass; uint32 auditorEpoch; bytes32 auditorUA; address other; bool pool; bool feeShared;
@@ -38,6 +39,7 @@ mod abi {
             bytes32 taxAccount, bytes32 feePayee, bytes32 beneficiary, uint256 fee, uint64 sendCounter, bytes32 payId,
             uint8 taxClass, address blob, address feeBlob);
         event PqzDebitProof(address indexed blob, bytes32 indexed ua, uint64 indexed sendCounter, bytes header, bytes proof);
+        function taxedBlob(address blob) external view returns (TaxedBlobView memory);
         function taxedEntry(bytes32 entryRef) external view returns (address blob, TaxedBlobView memory record);
     }
 }
@@ -70,7 +72,7 @@ struct Landed {
     record: TaxedBlob,
 }
 
-fn record(v: &TaxedBlobView) -> TaxedBlob {
+pub(super) fn record(v: &TaxedBlobView) -> TaxedBlob {
     TaxedBlob {
         part: v.part,
         pool: v.pool,

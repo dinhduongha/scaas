@@ -609,10 +609,10 @@ async fn an_msig_has_no_key_of_a_token_without_the_opening() {
     assert_eq!(code(c.pqz_anon_audit_scan(r).await), "Argument");
 }
 
-/// PPX-0043, PQP-0116: a taxed payout's amounts are not read, whatever its blob holds, and its link is. The same record landed by an
-/// untaxed step B is this auditor's to read, and its garbage copy `Refused`.
+/// PPX-0043, PQP-0116: a taxed payout is read by its record, each leg to the account the blob names, and a copy that opens to nothing
+/// says so for its leg alone; its link reads. An untaxed step B is this auditor's to read by op 1's layout, its garbage copy `Refused`.
 #[tokio::test(flavor = "multi_thread")]
-async fn audit_scan_taxed_spend_is_no_read() {
+async fn pqz_anon_audit_scan_taxed_payout() {
     use scaas_ua::facade::pqz_pack::{PKP, VP};
     const BLOB: Address = Address::repeat_byte(0x7a);
     let l = Linked::new(None).await;
@@ -622,23 +622,51 @@ async fn audit_scan_taxed_spend_is_no_read() {
         blob.extend(v.to_be_bytes());
     }
     blob.push(2);
-    l.w.node
-        .c
-        .lock()
-        .unwrap()
-        .code
-        .insert(low(BLOB), hex(&blob));
-    for (event, amount) in [
-        (5, PqzAnonAuditAmount::Refused),
-        (6, PqzAnonAuditAmount::NoRead),
-    ] {
+    const TAX: W = [0x7a; 32];
+    let v = vec![0xff; VP];
+    let copies = [&v[..], &v[..]];
+    let main = written::taxed_blob(
+        ([4; 16], &vec![0; PKP]),
+        [(&copies, OTHER), (&copies, TAX)],
+        ([9; 32], [0; 44]),
+        &[1, 1, VERSION],
+    );
+    let record = super::super::super::tax_seller::abi::TaxedBlobView {
+        part: 1,
+        pool: true,
+        auditorOn: true,
+        taxClass: 1,
+        auditorUA: l.w.depositors.0.into(),
+        ..Default::default()
+    };
+    for (event, code) in [(5, &blob), (6, &main)] {
+        {
+            let mut c = l.w.node.c.lock().unwrap();
+            c.code.insert(low(BLOB), hex(code));
+            let call = super::super::super::tax_seller::abi::taxedBlobCall { blob: BLOB };
+            let data = hex(&alloy::sol_types::SolCall::abi_encode(&call));
+            let r = alloy::sol_types::SolValue::abi_encode(&record);
+            c.answers.push((low(TOKEN), data, hex(&r)));
+        }
         let paid = paid_by(&l, event, BLOB, 0);
         l.w.node.s.lock().unwrap().spends = paid;
         let (sdk, r) = l.fresh().await;
         let got = sdk.confidential().pqz_anon_audit_scan(r).await.unwrap();
         assert_eq!(got.spends.len(), 1);
         assert_eq!(got.spends[0].recipient, Some(hex(&OTHER)));
-        assert!(got.spends[0].amount == amount, "event {event}");
+        match (event, &got.spends[0].amount) {
+            (5, PqzAnonAuditAmount::Refused) => {}
+            (6, PqzAnonAuditAmount::Taxed { legs, tax }) => {
+                let to = |ua: &W| crate::confidential::PqzAuditPaid::Account { ua: hex(ua) };
+                let of: Vec<_> = legs
+                    .iter()
+                    .map(|l| (l.to.clone(), l.amount.clone()))
+                    .collect();
+                assert_eq!(of, [(to(&OTHER), None), (to(&TAX), None)]);
+                assert_eq!((tax.tax_class, &tax.pay_id), (1, &hex(&[9; 32])));
+            }
+            _ => panic!("event {event}"),
+        }
         assert!(got.spends[0].link == l.read(), "event {event}");
     }
 }

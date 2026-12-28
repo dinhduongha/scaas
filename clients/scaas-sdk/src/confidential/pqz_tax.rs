@@ -38,7 +38,7 @@ const ENTRY: &str = "mtxConfidentialPayWithTax";
 /// Above the bytes of any payment's calldata: a proof of at most 98,304 beside its ciphertexts and envelopes.
 pub(super) const CALLDATA: usize = 160 * 1024;
 /// The longest id a caller gives a payment.
-const PAYMENT_MAX: usize = 128;
+pub(super) const PAYMENT_MAX: usize = 128;
 
 /// What is paid.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -150,13 +150,13 @@ pub struct PqzTaxReview {
 }
 
 /// The payee, the amounts and the class of a payment, in shielded units.
-struct Pay {
-    payee: W,
-    net: u64,
-    tax: u64,
-    stated: StatedTax,
-    class: u8,
-    invoice: Option<InvoicePayment>,
+pub(super) struct Pay {
+    pub payee: W,
+    pub net: u64,
+    pub tax: u64,
+    pub stated: StatedTax,
+    pub class: u8,
+    pub invoice: Option<InvoicePayment>,
 }
 
 impl From<TaxError> for SdkError {
@@ -176,7 +176,7 @@ pub(super) fn w32(s: &str) -> Result<W, SdkError> {
         .map_err(|_| SdkError::Argument)
 }
 
-fn num(s: &str) -> Result<u64, SdkError> {
+pub(super) fn num(s: &str) -> Result<u64, SdkError> {
     s.parse().map_err(|_| SdkError::Argument)
 }
 
@@ -187,7 +187,7 @@ fn salt32() -> Result<W, SdkError> {
 }
 
 /// `PayIdPaid`, naming all of `paid`, unless the person was shown each of them.
-fn told_of(paid: &[String], shown: &[String]) -> Result<(), SdkError> {
+pub(super) fn told_of(paid: &[String], shown: &[String]) -> Result<(), SdkError> {
     match paid.iter().all(|op| shown.contains(op)) {
         true => Ok(()),
         false => Err(SdkError::PayIdPaid(paid.to_vec())),
@@ -219,7 +219,7 @@ const CHANGED: [&str; 15] = [
 ];
 
 /// Whether `row`'s last refusal names a changed value, as the endpoint or the gateway decoded it or by its selector.
-fn changed(row: &state::Row) -> bool {
+pub(super) fn changed(row: &state::Row) -> bool {
     let Some(why) = row.refusal.as_deref() else {
         return false;
     };
@@ -334,14 +334,15 @@ struct Ready {
 }
 
 /// What the buyer pays, from the caller or from the invoice against the record's own classes.
-fn amounts(
-    r: &PqzTaxPayment,
+pub(super) fn amounts(
+    pay: &PqzTaxPay,
+    token: &str,
     record: &Record,
     buyer: &W,
     uid: &str,
     now: u64,
 ) -> Result<Pay, SdkError> {
-    match &r.pay {
+    match pay {
         PqzTaxPay::Amounts {
             payee,
             net,
@@ -362,7 +363,7 @@ fn amounts(
             let invoice = &issued.invoice;
             let token = InvoiceToken {
                 chain_uid: uid.into(),
-                token: r.token.clone(),
+                token: token.to_owned(),
                 buyer: hex(buyer),
                 classes: record.read.classes.clone(),
                 shield_scale: record.read.shield_scale.clone(),
@@ -388,6 +389,179 @@ fn amounts(
     }
 }
 
+/// Whom `pay` pays.
+pub(super) fn payee_of(pay: &PqzTaxPay, now: u64) -> Result<W, SdkError> {
+    w32(match pay {
+        PqzTaxPay::Amounts { payee, .. } => payee,
+        PqzTaxPay::Invoice { invoice, .. } => {
+            // an invoice that builds nothing asks nothing of a node
+            fields(&invoice.invoice, now)?;
+            &invoice.invoice.to
+        }
+    })
+}
+
+/// The hidden fee's leg; none for a fee of 0.
+pub(super) fn fee_leg(f: &Option<PqzHiddenFee>) -> Result<Option<HiddenFee>, SdkError> {
+    let Some(f) = f else {
+        return Ok(None);
+    };
+    let leg = HiddenFee {
+        payee: w32(&f.payee)?,
+        amount: num(&f.amount)?.into(),
+    };
+    Ok((leg.amount != 0).then_some(leg))
+}
+
+/// What the build read of a payment asks; `read`: the other sellers asked about, and whether by agreement.
+pub(super) fn asked(
+    payee: W,
+    fee: Option<HiddenFee>,
+    reference: &PqzTaxReference,
+    (with, majority): (&[String], bool),
+) -> Result<Ask, SdkError> {
+    let sealed = !reference.without;
+    Ok(Ask {
+        payee,
+        fee_payee: fee.map(|f| f.payee),
+        envelopes: [
+            sealed && reference.seal != PqzTaxSeal::HandedOver,
+            sealed && reference.seal == PqzTaxSeal::PayeeAndTaxAccount,
+        ],
+        also: with.iter().map(|u| w32(u)).collect::<Result<_, _>>()?,
+        majority,
+    })
+}
+
+/// `(salt, payNo)` of the payment's reference: the invoice's, else the person's number under a fresh salt; none: without one.
+pub(super) fn meta_of(pay: &PqzTaxPay, r: &PqzTaxReference) -> Result<Option<(W, W)>, SdkError> {
+    Ok(match (pay, r.without) {
+        (PqzTaxPay::Invoice { invoice, .. }, _) if invoice.invoice.reference.is_some() => {
+            let i = invoice.invoice.reference.as_ref();
+            let i = i.ok_or(SdkError::Internal)?;
+            Some((w32(&i.salt)?, w32(&i.pay_no)?))
+        }
+        (_, true) => None,
+        _ => {
+            let no = r.pay_no.as_deref().map(w32).transpose()?;
+            Some((salt32()?, no.unwrap_or_default()))
+        }
+    })
+}
+
+/// The payment's `payId` with its reference as the builder takes it.
+pub(super) fn referenced(
+    meta: Option<(W, W)>,
+    seal: PqzTaxSeal,
+    opening: bool,
+) -> Result<(W, PayReference), SdkError> {
+    let Some((salt, pay_no)) = meta else {
+        return Ok(([0; 32], PayReference::None));
+    };
+    let meta = PayMeta {
+        salt,
+        pay_no,
+        save: false,
+        schema: 0,
+        body: vec![],
+    };
+    let pay_id = meta_pay_id_v3(&meta).map_err(|_| SdkError::Argument)?;
+    let to = match seal {
+        PqzTaxSeal::HandedOver => return Ok((pay_id, PayReference::HandedOver { pay_id })),
+        // an opening token has one form of it, which every reader of the payment opens
+        _ if opening => SealTo::PaymentGroup,
+        PqzTaxSeal::Payee => SealTo::Payee,
+        PqzTaxSeal::PayeeAndTaxAccount => SealTo::PayeeAndTaxAccount,
+    };
+    Ok((pay_id, PayReference::Sealed { meta, to }))
+}
+
+/// What was sent of a payment, as the chain has it now.
+pub(super) struct Sent {
+    /// every row of the store but a hidden set's
+    pub rows: Vec<state::Row>,
+    /// as the store has it, and with what the look added
+    pub past: state::Past,
+    pub all: state::Past,
+    pub stubs: state::References,
+    /// the operations by which it was paid or may have been; empty: none landed
+    pub paid: Vec<String>,
+}
+
+/// The payment `name`'s operations looked at; `write`: noted on the rows, which a review alone does (OPL-0010, 3).
+pub(super) async fn sent(sdk: &Arc<Sdk>, name: &str, write: bool) -> Result<Sent, SdkError> {
+    let (rows, ..) = state::rows_and_past(sdk, name, None).await?;
+    // a prepare writes nothing: what is over now frees nothing before a review wrote it down (OPL-0010, 3)
+    let own = rows.iter().filter(|x| x.pays(name));
+    let looks = follow::attempts(sdk, own, write).await?;
+    // OPL-0010, 2: what was sent of the payment decides, as the chain has it now and before anything is asked about the payee
+    let (mut rows, past, stubs) = state::rows_and_past(sdk, name, None).await?;
+    // a hidden set's payment is shown in that set alone (ZAP-0078)
+    rows.retain(|x| x.hidden.is_none());
+    let all = past.with(looks.iter().map(|(x, now, _)| (*x, now))).0;
+    let mut paid: Vec<String> = vec![];
+    if all.landed() {
+        let seen = |x: &state::Row| looks.iter().find(|(y, ..)| y.op == x.op).map(|l| &l.1);
+        let own = || rows.iter().filter(|x| x.pays(name));
+        let landed = |x: &&state::Row| {
+            x.state == "landed" || matches!(seen(x), Some(OpState::Landed { .. }))
+        };
+        let landed: Vec<_> = own().filter(landed).collect();
+        paid.extend(landed.iter().map(|x| x.op.clone()));
+        if all.pruned() || paid.is_empty() {
+            paid.push(name.to_owned());
+        }
+        // a nonce spent that is no landed one's: nobody can say that this one was not paid too. A note another attempt spent is no
+        // such nonce: this one paid nothing (OPL-0010, 2c)
+        let spent = |x: &&state::Row| {
+            let over = x.state == "consumed" || matches!(seen(x), Some(OpState::Consumed { .. }));
+            over && !x.spends_note() && !landed.iter().any(|l| l.same_nonce(x))
+        };
+        paid.extend(own().filter(spent).map(|x| x.op.clone()));
+    }
+    Ok(Sent {
+        rows,
+        past,
+        all,
+        stubs,
+        paid,
+    })
+}
+
+/// The payment's record that serves a build asking `ask`, read and kept here where none is and the call is a review (`fresh`).
+/// `refused`: whether a refusal named a changed value of one of these builds, by their salts. `TaxReadUnconfirmed`: it does not serve.
+pub(super) async fn kept_read(
+    sdk: &Sdk,
+    (chain, token): (&str, &str),
+    ask: &Ask,
+    (slot, held): (&mut Slot, Option<Record>),
+    fresh: bool,
+    refused: impl Fn(&[String]) -> bool,
+) -> Result<Record, SdkError> {
+    let Some(mut k) = held else {
+        if !fresh {
+            return Err(SdkError::TaxReadUnconfirmed);
+        }
+        let read = build_read(sdk, chain, token, ask).await?;
+        let k = Record::new(read, ask.clone());
+        slot.keep(sdk, &k).await?;
+        return Ok(k);
+    };
+    if k.ask != *ask {
+        if !fresh {
+            return Err(SdkError::TaxReadUnconfirmed);
+        }
+        // what a whole reread asks: this call's, never an earlier one's
+        k.ask = ask.clone();
+        slot.keep(sdk, &k).await?;
+    }
+    let since = k.salts.get(k.answered..).unwrap_or_default();
+    if k.proposed.is_some() || refused(since) || !k.read.holds(ask) {
+        return Err(SdkError::TaxReadUnconfirmed);
+    }
+    Ok(k)
+}
+
 /// `fresh`: for a review, which may read about the payee and keeps what it read. `warnings`: what the person must know of the
 /// payment.
 async fn before_proof(
@@ -408,72 +582,22 @@ async fn before_proof(
     let (ua, key) = holder(sdk, &r.signer, r.key_version)?;
     let t = crate::op::addr20(&r.token.to_ascii_lowercase())?;
     let batch = dec(&json!(r.batch))?;
-    let payee = w32(match &r.pay {
-        PqzTaxPay::Amounts { payee, .. } => payee,
-        PqzTaxPay::Invoice { invoice, .. } => {
-            // an invoice that builds nothing asks nothing of a node
-            fields(&invoice.invoice, sdk.now())?;
-            &invoice.invoice.to
-        }
-    })?;
-    let fee = match &r.hidden_fee {
-        Some(f) => Some(HiddenFee {
-            payee: w32(&f.payee)?,
-            amount: num(&f.amount)?.into(),
-        })
-        // no leg for a fee of 0
-        .filter(|f| f.amount != 0),
-        None => None,
-    };
-    let sealed = !r.reference.without;
-    let ask = Ask {
-        payee,
-        fee_payee: fee.as_ref().map(|f| f.payee),
-        envelopes: [
-            sealed && r.reference.seal != PqzTaxSeal::HandedOver,
-            sealed && r.reference.seal == PqzTaxSeal::PayeeAndTaxAccount,
-        ],
-        also: r
-            .read_with
-            .iter()
-            .map(|u| w32(u))
-            .collect::<Result<_, _>>()?,
-        majority: r.read_agreed,
-    };
+    let payee = payee_of(&r.pay, sdk.now())?;
+    let fee = fee_leg(&r.hidden_fee)?;
+    let ask = asked(payee, fee, &r.reference, (&r.read_with, r.read_agreed))?;
     // the record before the rows: a build sent in between is among the rows, and its write is what the slot is held to
     let (mut slot, held) = Slot::load(sdk, (&key.0, ua), &r.payment, &payee).await?;
     // one of another token or chain is a lost one, as one that does not open: what was sent there answers below, by its rows
     let held = held.filter(|k| (k.read.chain.as_str(), k.read.token) == (r.chain.as_str(), t));
     let lost = slot.was.is_some() && held.is_none();
-    let (rows, ..) = state::rows_and_past(sdk, &slot.name, None).await?;
-    // a prepare writes nothing: what is over now frees nothing before a review wrote it down (OPL-0010, 3)
-    let own = rows.iter().filter(|x| x.pays(&slot.name));
-    let looks = follow::attempts(sdk, own, fresh).await?;
-    // OPL-0010, 2: what was sent of the payment decides, as the chain has it now and before anything is asked about the payee
-    let (mut rows, past, stubs) = state::rows_and_past(sdk, &slot.name, None).await?;
-    // a hidden set's payment is shown in that set alone (ZAP-0078)
-    rows.retain(|x| x.hidden.is_none());
-    let all = past.with(looks.iter().map(|(x, now, _)| (*x, now))).0;
-    let mut paid: Vec<String> = vec![];
-    if all.landed() {
-        let seen = |x: &state::Row| looks.iter().find(|(y, ..)| y.op == x.op).map(|l| &l.1);
-        let own = || rows.iter().filter(|x| x.pays(&slot.name));
-        let landed = |x: &&state::Row| {
-            x.state == "landed" || matches!(seen(x), Some(OpState::Landed { .. }))
-        };
-        let landed: Vec<_> = own().filter(landed).collect();
-        paid.extend(landed.iter().map(|x| x.op.clone()));
-        if all.pruned() || paid.is_empty() {
-            paid.push(slot.name.clone());
-        }
-        // a nonce spent that is no landed one's: nobody can say that this one was not paid too
-        let spent = |x: &&state::Row| {
-            let over = x.state == "consumed" || matches!(seen(x), Some(OpState::Consumed { .. }));
-            over && !landed.iter().any(|l| l.same_nonce(x))
-        };
-        paid.extend(own().filter(spent).map(|x| x.op.clone()));
-        told_of(&paid, &r.paid_confirmed)?;
-    }
+    let Sent {
+        rows,
+        past,
+        stubs,
+        all,
+        mut paid,
+    } = sent(sdk, &slot.name, fresh).await?;
+    told_of(&paid, &r.paid_confirmed)?;
     // its nonce is spent and no landing of it was seen: nobody can say that it was not paid
     if all.spent() {
         return Err(SdkError::PaymentNonceSpent);
@@ -490,39 +614,19 @@ async fn before_proof(
         let v = format!("still able to land: {}", live.join(", "));
         warn("warning.live", &v);
     }
-    let record = match held {
-        Some(mut k) => {
-            if k.ask != ask {
-                if !fresh {
-                    return Err(SdkError::TaxReadUnconfirmed);
-                }
-                // what a whole reread asks: this call's, never an earlier one's
-                k.ask = ask.clone();
-                slot.keep(sdk, &k).await?;
-            }
-            let since = k.salts.get(k.answered..).unwrap_or_default();
-            let refused = rows.iter().any(|row| {
-                row.entry == ENTRY
-                    && changed(row)
-                    && row
-                        .message
-                        .get("args")
-                        .and_then(|a| a.get("salt")?.as_str())
-                        .is_some_and(|s| since.iter().any(|x| x == s))
-            });
-            if k.proposed.is_some() || refused || !k.read.holds(&ask) {
-                return Err(SdkError::TaxReadUnconfirmed);
-            }
-            k
-        }
-        None if !fresh => return Err(SdkError::TaxReadUnconfirmed),
-        None => {
-            let read = build_read(sdk, &r.chain, &r.token, &ask).await?;
-            let k = Record::new(read, ask.clone());
-            slot.keep(sdk, &k).await?;
-            k
-        }
+    let refused = |since: &[String]| {
+        rows.iter().any(|row| {
+            row.entry == ENTRY
+                && changed(row)
+                && row
+                    .message
+                    .get("args")
+                    .and_then(|a| a.get("salt")?.as_str())
+                    .is_some_and(|s| since.iter().any(|x| x == s))
+        })
     };
+    let to = (r.chain.as_str(), r.token.as_str());
+    let record = kept_read(sdk, to, &ask, (&mut slot, held), fresh, refused).await?;
     let salt = |x: &state::Row| Some(x.message.pointer("/args/salt")?.as_str()?.to_owned());
     let known = |x: &state::Row| salt(x).is_some_and(|s| record.salts.contains(&s));
     let own = hex(&ua);
@@ -534,33 +638,16 @@ async fn before_proof(
     if record.read.class() != TokenKeyClass::Registry {
         return Err(SdkError::PqzOpeningUnsupported);
     }
-    let pay = amounts(r, &record, &ua, &chain_profile.chain_uid, sdk.now())?;
-    let meta = match (&r.pay, r.reference.without) {
-        (PqzTaxPay::Invoice { invoice, .. }, _) if invoice.invoice.reference.is_some() => {
-            let i = invoice
-                .invoice
-                .reference
-                .as_ref()
-                .ok_or(SdkError::Internal)?;
-            Some((w32(&i.salt)?, w32(&i.pay_no)?))
-        }
-        (_, true) => None,
-        _ => {
-            let no = r.reference.pay_no.as_deref().map(w32).transpose()?;
-            Some((salt32()?, no.unwrap_or_default()))
-        }
-    };
-    let meta_of = |(salt, pay_no): (W, W)| PayMeta {
-        salt,
-        pay_no,
-        save: false,
-        schema: 0,
-        body: vec![],
-    };
-    let pay_id = match meta {
-        Some(m) => meta_pay_id_v3(&meta_of(m)).map_err(|_| SdkError::Argument)?,
-        None => [0; 32],
-    };
+    let pay = amounts(
+        &r.pay,
+        &r.token,
+        &record,
+        &ua,
+        &chain_profile.chain_uid,
+        sdk.now(),
+    )?;
+    let meta = meta_of(&r.pay, &r.reference)?;
+    let (pay_id, reference) = referenced(meta, r.reference.seal, false)?;
     let token = hex(&t);
     let name = reference_name(&key.0, (&w32(&chain_profile.chain_uid)?, &t), &pay_id)?;
     let at = (r.chain.as_str(), token.as_str());
@@ -573,19 +660,6 @@ async fn before_proof(
         let v = format!("this payment or its reference is already paid, or is on its way: {v}");
         warn("warning.paid", &v);
     }
-    let reference = match (meta, r.reference.seal) {
-        (None, _) => PayReference::None,
-        (Some(_), PqzTaxSeal::HandedOver) => PayReference::HandedOver { pay_id },
-        (Some(m), seal) => PayReference::Sealed {
-            meta: meta_of(m),
-            to: if seal == PqzTaxSeal::Payee {
-                SealTo::Payee
-            } else {
-                SealTo::PayeeAndTaxAccount
-            },
-        },
-    };
-
     // OPL-0005: what keeps it back, then the holder's own words, the lane's nonce, the chain's time and its limits: the last
     // requests before the proof
     let held = super::hold::debit(sdk, &r.chain, (&t, "pqz"), &ua, Some(batch)).await?;

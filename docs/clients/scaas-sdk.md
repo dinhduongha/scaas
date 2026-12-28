@@ -681,11 +681,18 @@ E1 to E7, `src/confidential/{pqz_tax,tax_read,tax_seller}.rs`, `src/tax/`, `test
   amounts are absent on a token without a memo; the reference is `Unavailable` where the key it was sealed to is another now.
 - **The configuration.** Six calls of `admin` set a class, retire one, set the least amount, the fee floors, the token's tax
   account and one payee's; the warning on a least amount that hides too little comes before the signature.
-- **A payment from the pool** ([PPX-0060](../superpowers/specs/2026-12-22-pqz-pool-taxed-payment.md#PPX-0060)): only its rules
-  that need neither the pool's pending record nor its scan are BUILT, as internal functions with no caller yet
-  (`src/confidential/pqz_pool/tax.rs`): the fit of every transaction before the first is sent, the lines on the ways out,
-  the auditor epoch of the landing against the kept read's, the refusal of an unknown spend event, the reads a landed
-  payout asks for. The operation, its confirmation and its scan are PLANNED with the pool's own.
+- **A payment from the pool** ([PPX-0013, PPX-0050, PPX-0060](../superpowers/specs/2026-12-22-pqz-pool-taxed-payment.md#PPX-0060);
+  `src/confidential/pqz_pool/tax_pay.rs`, its rules in `tax.rs`; BUILT, UNAUDITED). `pqz_anon_tax_review` reads the seller's side once
+  a payment and keeps it sealed, holds step A, the link, the taxed and the untaxed step B to the chain's limits, and shows every value;
+  `pqz_anon_tax_pay` proves step A after that one confirmation; `pqz_anon_tax_continue` builds the link and the taxed step B from
+  what was kept, with no question and no read that names a party.
+  - What is no longer what was confirmed (another split, a key the scan saw replaced, another auditor when step A landed) is shown
+    again and waits: `pqz_anon_tax_reread`, `pqz_anon_tax_confirm`. The untaxed step B is built on the person's word alone.
+  - The review counts the deposits that can have funded the payment, from the scanned pages; one, possibly one or unknown is
+    confirmed on its own (`one_deposit`). The count of a step A is kept with it, and after a restore it is unknown.
+  - An exit of a note that is the change of a hidden withdraw says that it shows which deposit that payment came from (`warning.change`).
+  - The entry has no row in the reference gas table yet: without rows of the chain's own the review is `GasUnquoted`, before step A.
+  - Its commands and binding rows are PLANNED with the pool's own.
 - **PLANNED:** the seller's opening of its own amount (the caller hands it in today: `ua-rs` reads no single taxed credit of
   a registry key, and the SDK holds no scoped key); a payment on a token whose keys are scoped or whose credits carry a
   sealed opening; a payment by an `msig`.

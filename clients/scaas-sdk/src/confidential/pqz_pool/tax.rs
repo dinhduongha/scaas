@@ -21,6 +21,8 @@ pub(crate) const ENTRY: &str = "mtxPoolPayWithTax";
 
 /// The node's job of the taxed step B. It names its `contract`: the Zether pool has an entry of the same name, and the node
 /// refuses a job that names neither (`ENTRY_AMBIGUOUS`, docs/node/job-api.md).
+// no caller yet: the operation's own job is built by `finish` with every other's
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn job(token: &str, args: Value) -> Value {
     super::deposit::job(ENTRY, token, args)
 }
@@ -79,7 +81,7 @@ administrator is left then, never",
 );
 
 /// Who decides that a payout lands, from the token's own views (`pqzVerifyConfig()`, `admin()`), which name no payment.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Verifier {
     pub offchain: bool,
     pub fixed: bool,

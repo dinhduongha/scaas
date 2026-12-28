@@ -397,6 +397,10 @@ fn domain(at: &At<'_>) -> Value {
     json!({"contract": hex(&at.token), "chainId": at.chain_id, "chainUid": hex(&at.chain_uid)})
 }
 
+/// Shown where the note is what a withdraw to a hidden payout left.
+const HIDDEN_CHANGE: &str =
+    "this note is the change of a hidden payment: the exit shows which deposit that payment came from";
+
 /// The operation the depositor signs at `submit`.
 struct Exit<'a> {
     f: Front<'a>,
@@ -462,6 +466,16 @@ fn exit(x: Exit<'_>) -> Result<Arc<Prepared>, SdkError> {
             },
         ),
     ];
+    // PPX-0050 "Before a ragequit": the exit names the depositor and the deposit, and the log which spend made this leaf
+    let leaf = super::withdraw::units(&x.op, "leafIndex")?;
+    let made = |s: &super::pages::Spend| {
+        let n = &s.nullifier;
+        let hidden = n.kind == 3 || (n.kind == 1 && !n.outBlob.is_zero());
+        hidden && u64::from(n.changeIndex) == leaf
+    };
+    if x.f.st.held.spends.iter().any(made) {
+        review.push(line("warning.change", HIDDEN_CHANGE));
+    }
     if let Some(a) = x.own {
         review.extend(Way::Own(a).lines(
             "this account sends it: the chain shows it beside the depositor and this exit for good",

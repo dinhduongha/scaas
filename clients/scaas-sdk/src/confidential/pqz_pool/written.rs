@@ -136,6 +136,27 @@ pub(super) fn payout_blob(
     b
 }
 
+/// The main blob of a payment with tax (`PqzPoolTaxLib`) on a token without openings, with no fee, envelope or reference: each leg its
+/// copies and its account, `terms` the class's words as the call has them, `versions` the seller's, the tax account's and, with the
+/// auditor's copies, the auditor's.
+pub(super) fn taxed_blob(
+    (salt, u): ([u8; 16], &[u8]),
+    legs: [(&[&[u8]], W); 2],
+    (pay_id, terms): (W, [u8; 44]),
+    versions: &[u64],
+) -> Vec<u8> {
+    let copies = |v: &[&[u8]]| v.len() == versions.len() - 1 && v.iter().all(|v| v.len() == VP);
+    assert!(u.len() == PKP && legs.iter().all(|l| copies(l.0)));
+    let mut b = [&[0u8][..], &salt, u].concat();
+    for (v, to) in legs {
+        b.extend([&v.concat()[..], &to].concat());
+    }
+    b.extend([&pay_id[..], &terms, &[0; 32]].concat());
+    versions.iter().for_each(|v| b.extend(v.to_be_bytes()));
+    b.push(versions.len() as u8);
+    b
+}
+
 /// `mtxPoolDepositPublic`: its commitment is the precommitment.
 pub(super) fn public_deposit(
     depositor: W,

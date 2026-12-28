@@ -522,3 +522,40 @@ async fn a_hidden_exit_is_priced_by_its_depositors_own_precompile() {
         assert_eq!((got, proofs(&sdk)), want, "a precompile: {on}");
     }
 }
+
+/// PPX-0050: an exit of what a hidden withdraw left names that withdraw's deposit, whichever payout it takes; one of a deposit's own
+/// note, or of what a public withdraw left, says nothing of it.
+#[tokio::test(flavor = "multi_thread")]
+async fn pool_tax_ragequit_change_warns() {
+    for (how, hidden, warns) in [
+        (Some(How::StepA), false, true),
+        (Some(How::StepA), true, true),
+        (Some(How::Public), false, false),
+        (None, false, false),
+    ] {
+        let (mut w, key) = World::signing(false, KIND).await;
+        let a = w.sim.public(400);
+        if let Some(h) = how {
+            let of = wallet(OWNER).pqz_pool_spend(w.depositors.0).unwrap();
+            w.sim.spend(&of, &a, 300, h, Change::Kept);
+        }
+        w.land();
+        w.keyed(1);
+        w.node.c.lock().unwrap().block_gas_limit = 1 << 27;
+        w.over_at(&[], priced(KIND, 100_000, None)).await;
+        let note = named(one(&w.scan().await)).0;
+        let own = own_account(&w.sdk, &w.r.seed);
+        let r = PqzAnonRagequit {
+            scan: w.r.clone(),
+            key,
+            note,
+            hidden,
+            valid_blocks: 100,
+            own_account: own.0,
+            own_link: own.1,
+        };
+        let p = w.sdk.confidential().pqz_anon_ragequit(r).await.unwrap();
+        let said = p.review().iter().any(|f| f.name == "warning.change");
+        assert_eq!(said, warns, "hidden payout: {hidden}");
+    }
+}

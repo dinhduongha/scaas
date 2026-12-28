@@ -22,10 +22,16 @@
 //! a page. PQZ ≠ Zether. UNAUDITED.
 use super::door::{free, FAMILY};
 use super::keys::{lists, read_parts, read_words, KeySpace, Keys, Pin, Taken};
+use super::tax::{page_reads, PageReads};
 use super::tip::Tip;
 use crate::confidential::pqz::{field, ns, PQZ_KINDS};
+use crate::confidential::tax_seller::{
+    abi::{taxedBlobCall, TaxedBlobView},
+    record,
+};
 use crate::confidential::words::{
-    add, be, class_kind, code_within, map_slot, rec_slot, word, CLASS_TOKEN, CODE_MAX, PURPOSE, W,
+    add, be, class_kind, code_within, map_slot, payment_kem_at, rec_slot, word, CLASS_TOKEN,
+    CODE_MAX, PURPOSE, W,
 };
 use crate::line::{each, malformed, view_at, view_within, At, Line};
 use crate::text::hex;
@@ -34,6 +40,7 @@ use alloy::primitives::{Address, B256, B512};
 use alloy::sol_types::SolCall;
 use scaas_rpc::evm::{BatchCall, EvmPool};
 use scaas_rpc::pool::{BlockChoice, ReadBy, ReadError, Source};
+use scaas_ua::facade::pqz::TaxedBlob;
 use scaas_ua::facade::pqz_pack::{PKP, VP};
 use scaas_ua::facade::pqz_pool::{
     PqzPoolHandles, POOL_CREATOR_MEMO, POOL_KEM_CT, POOL_SEALED_NOTE,
@@ -80,6 +87,14 @@ pub(crate) mod abi {
         struct PqzPoolDeliveryRecord { uint32 leafIndex; uint64 depositNo; PqzPoolDelivery delivery; }
         struct KemKey { uint8 scheme; bytes mlkemEk; bytes32 x25519; }
 
+        #[derive(Debug, Default)]
+        struct PqzVerifyConfig {
+            uint8 pqzVerifyMode; bytes32 verifier; bool fixed_; uint32 pqzVerifierEpoch; bytes32 pending; uint64 eta;
+            uint64 noticePeriod; uint64 verifierFee; uint64 verifierFeeMax; uint64 verifierFeePending; uint64 verifierFeeEta;
+            bool pqzOwnKey; bool pqzOpening;
+        }
+        function pqzVerifyConfig() external view returns (PqzVerifyConfig);
+        function admin() external view returns (bytes32);
         function poolOn() external view returns (bool);
         function poolConfig() external view returns (PqzPoolConfig);
         function poolPsid() external view returns (bytes32);
@@ -135,8 +150,12 @@ pub(super) const CREATOR: u8 = 1;
 pub(crate) const HIDDEN: u8 = 1;
 pub(crate) const SUNK: u8 = 1;
 pub(crate) const LANDED: u8 = 2;
-/// The spend log's last event this SDK follows (6, a taxed step B): a later release may write one it would leave out of a balance.
-const EVENTS: u8 = 6;
+/// The spend log's last event this SDK follows: a later release may write one it would leave out of a balance.
+const EVENTS: u8 = TAXED_STEP_B;
+/// The events of a landed step A and of its link, whose entry has no payout of its own, and of a taxed step B.
+const STEP_A: u8 = 3;
+const LINK: u8 = 4;
+pub(crate) const TAXED_STEP_B: u8 = 6;
 /// `scaas.pqz.pool`'s root and `sinkCredit`'s slot in it (`test/v2/layout/namespaces.json`).
 const POOL_ROOT: W =
     alloy::primitives::b256!("0x997b267b1521885216829dbe1f28e2ddf10c1e4e8d7d3605ae7d1a677a885100")
@@ -204,6 +223,9 @@ pub(crate) struct Held {
     pub deliveries: Vec<Delivery>,
     pub spends: Vec<Spend>,
     pub sinks: Vec<Sink>,
+    /// the record of every blob of a taxed payout, main and fee, and the payment KEM key of every envelope in them (PPX-0044)
+    pub taxed: BTreeMap<Address, TaxedBlobView>,
+    pub kems: BTreeMap<(W, u64), Vec<u8>>,
     /// what each delivery's last trial rested on, by position ([`super::scan`])
     pub evidence: Vec<W>,
     /// the code of each pointer and the key at each version the pages named, of this read; an earlier one's is in the store
@@ -241,6 +263,9 @@ pub(crate) struct Pos {
     /// the UAs the pages named whose key list is still to read, and the versions their blobs record, not read yet
     pub named: BTreeSet<W>,
     pub recorded: BTreeSet<(W, u64)>,
+    /// the payment KEM versions their envelopes name, not read yet
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub sealed: BTreeSet<(W, u64)>,
     /// PKR-0005's round: the sources asked in it, by their places in the list, and the endpoint that did not answer
     pub asked: Vec<Vec<usize>>,
     pub silent: Option<usize>,
@@ -249,6 +274,13 @@ pub(crate) struct Pos {
     /// a blob, of any record and whoever reads, names a key version without its key: the next scan reads every list from position 0
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub unread: bool,
+}
+
+impl Pos {
+    /// A version a blob names has no key in the source's answers: one of the two is false.
+    pub(crate) fn lacks(&self) -> bool {
+        !(self.recorded.is_empty() && self.sealed.is_empty())
+    }
 }
 
 /// What a scan keeps of the public state.
@@ -270,7 +302,11 @@ impl State {
             .spends
             .iter()
             .flat_map(|s| [s.nullifier.outBlob, s.link.blob]);
-        let left: BTreeSet<Address> = of.chain(h.sinks.iter().map(Sink::blob)).collect();
+        let mut left: BTreeSet<Address> = of.chain(h.sinks.iter().map(Sink::blob)).collect();
+        let fees = h.taxed.iter().filter(|(a, _)| left.contains(*a));
+        let fees: Vec<Address> = fees.map(|(_, r)| r.other).collect();
+        left.extend(fees);
+        h.taxed.retain(|a, _| left.contains(a));
         h.codes.retain(|a, _| left.contains(a));
     }
 }
@@ -634,6 +670,20 @@ impl Reader<'_> {
             }))
         });
         Ok(a.await?.value?)
+    }
+
+    /// Who decides at the head that a payout lands, by views that name no payment.
+    pub(crate) async fn verifier(&self) -> Result<super::tax::Verifier, SdkError> {
+        let (pool, token) = (self.pool, self.token);
+        let a = pool.read_at_block(BlockChoice::Latest, PURPOSE, |at| async move {
+            let c = view_at(pool, &at, token, pqzVerifyConfigCall {}).await?;
+            Ok(super::tax::Verifier {
+                offchain: c.pqzVerifyMode == 1,
+                fixed: c.fixed_,
+                admin: view_at(pool, &at, token, adminCall {}).await?.0,
+            })
+        });
+        Ok(a.await?.value)
     }
 
     /// The token at `at`'s block: catalogued, of this chain, its pool on; its modes, the word of its disclosure, and where it reads
@@ -1009,14 +1059,16 @@ impl Reader<'_> {
             h.deliveries.extend(self.deliveries(pin, r).await?);
         }
         while let Some(r) = next(h.spends.len(), f.spends) {
-            let (recs, codes) = self.spends(pin, r, h, f.form()).await?;
-            if recs.iter().any(|s| !(1..=EVENTS).contains(&s.spendEvent)) {
-                return Err(SdkError::PoolReleaseUnsupported);
-            }
-            for s in recs.iter().filter(|s| !s.nullifier.outBlob.is_zero()) {
+            let Landed {
+                recs,
+                codes,
+                taxed,
+                named,
+            } = self.spends(pin, r, h, f.form()).await?;
+            // the blob's parties are what its landing's own entry tells: a step A's or a link's names it once step B landed
+            for s in recs.iter().filter(|s| pays(s)) {
                 let n = &s.nullifier;
-                // an earlier entry of its key had it too: what it records was taken then
-                let Some(code) = codes.get(&n.outBlob) else {
+                let Some(code) = codes.get(&n.outBlob).or(h.codes.get(&n.outBlob)) else {
                     continue;
                 };
                 let auditor = f.auditors.get(n.auditorEpoch as usize).copied();
@@ -1034,7 +1086,12 @@ impl Reader<'_> {
                     pos.recorded.insert((*a, l.keyVersion));
                 }
             }
+            // a taxed one's, matched or not
+            pos.named.extend(named.keys.iter().map(|(ua, _)| *ua));
+            pos.recorded.extend(named.keys);
+            pos.sealed.extend(named.kems);
             h.codes.extend(codes);
+            h.taxed.extend(taxed);
             h.spends.extend(recs);
         }
         if !self.moved(pin, f, h, pos).await? {
@@ -1177,14 +1234,15 @@ impl Reader<'_> {
         Ok(unit.await?.0)
     }
 
-    /// The spend log's records with the code of every pointer they name that is not held: a hidden payout's blob, a link's.
+    /// The spend log's records with the code of every pointer they name that is not held: a hidden payout's blob, a link's; and for
+    /// every taxed payout, whoever paid it, its record, its fee blob with that one's, and whose keys the two name (PPX-0044).
     async fn spends(
         &self,
         pin: &Pin<'_>,
         (from, to): (u64, u64),
         held: &Held,
         form: (bool, bool),
-    ) -> Result<(Vec<Spend>, BTreeMap<Address, Vec<u8>>), SdkError> {
+    ) -> Result<Landed, SdkError> {
         let (pool, token) = (self.pool, self.token);
         let unit = pin.read(|at| async move {
             let at = &at;
@@ -1197,21 +1255,68 @@ impl Reader<'_> {
                 )
             });
             let recs = l.await?.concat();
+            if recs.iter().any(|s| !(1..=EVENTS).contains(&s.spendEvent)) {
+                return Ok(None);
+            }
             let mut seen = BTreeSet::new();
             let payout = op_blob(form).max(taxed_blob(form));
-            let named = recs
-                .iter()
-                .flat_map(|s| [(s.nullifier.outBlob, payout), (s.link.blob, 1 + PKP + VP)]);
-            // an earlier entry of the same key named it too: held in memory, or read by an earlier scan and kept
+            let named = recs.iter().flat_map(|s| {
+                [
+                    (s.nullifier.outBlob, payout, pays(s)),
+                    (s.link.blob, 1 + PKP + VP, false),
+                ]
+            });
+            // an earlier entry of the same key named it too: held in memory, or read by an earlier scan and kept. Its landing's own
+            // entry reads its parties from it
             let new: Vec<(Address, usize)> = named
-                .filter(|(a, _)| !a.is_zero() && !held.names(a) && seen.insert(*a))
+                .filter(|(a, _, lands)| !a.is_zero() && !held.names(a, *lands) && seen.insert(*a))
+                .map(|(a, most, _)| (a, most))
                 .collect();
             let codes = each(new, |(a, most)| async move {
                 Ok((a, blob(pool, at, a, most).await?))
             });
-            Ok((recs, codes.await?.into_iter().collect()))
+            let mut codes: BTreeMap<Address, Vec<u8>> = codes.await?.into_iter().collect();
+            let of = |blob: Address| async move {
+                let record = view_at(pool, at, token, taxedBlobCall { blob }).await?;
+                Ok::<_, ReadError>((blob, record))
+            };
+            let taxed = recs.iter().filter(|s| s.spendEvent == TAXED_STEP_B);
+            let taxed: Vec<Address> = taxed.map(|s| s.nullifier.outBlob).collect();
+            let read = each(taxed, |a| async move {
+                let main = of(a).await?;
+                let other = main.1.other;
+                if other.is_zero() {
+                    return Ok((main, None));
+                }
+                let code = blob(pool, at, other, payout).await?;
+                Ok((main, Some((of(other).await?, code))))
+            });
+            let (mut named, mut taxed) = (PageReads::default(), BTreeMap::new());
+            for ((a, main), fee) in read.await? {
+                let code = codes.get(&a).or(held.codes.get(&a));
+                let own = record(&main);
+                let r = fee.as_ref().map(|((_, r), code)| (record(r), code));
+                let r = r.as_ref().map(|(r, code)| (&code[..], r));
+                // its landing wrote the two together: bytes that are not their record's are a false answer
+                let reads = code.and_then(|c| page_reads((c, &own), r).ok());
+                let reads =
+                    reads.ok_or_else(|| malformed(at, "a taxed payout not its record's"))?;
+                named.keys.extend(reads.keys);
+                named.kems.extend(reads.kems);
+                taxed.insert(a, main);
+                if let Some(((a, r), code)) = fee {
+                    codes.insert(a, code);
+                    taxed.insert(a, r);
+                }
+            }
+            Ok(Some(Landed {
+                recs,
+                codes,
+                taxed,
+                named,
+            }))
         });
-        Ok(unit.await?.0)
+        unit.await?.0.ok_or(SdkError::PoolReleaseUnsupported)
     }
 
     /// The deposit records that moved behind the cursor (module doc), each page of them read again whole at the pin. `false`: what is
@@ -1350,8 +1455,33 @@ impl Reader<'_> {
             }
             pos.recorded.remove(&(ua, version));
         }
+        for (ua, version) in pos.sealed.clone() {
+            if !h.kems.contains_key(&(ua, version)) {
+                let unit = pin.read(|at| async move {
+                    payment_kem_at(pool, &at, space.registry, &ua, FAMILY, version).await
+                });
+                let Some(k) = unit.await?.0 else { continue };
+                h.kems.insert((ua, version), k);
+            }
+            pos.sealed.remove(&(ua, version));
+        }
         Ok(())
     }
+}
+
+/// A run of the spend log as one source answered it.
+#[derive(Clone, PartialEq)]
+struct Landed {
+    recs: Vec<Spend>,
+    codes: BTreeMap<Address, Vec<u8>>,
+    taxed: BTreeMap<Address, TaxedBlobView>,
+    /// whose keys the taxed payouts' blobs name
+    named: PageReads,
+}
+
+/// Whether `s` is the entry of a hidden payout in the untaxed layout, whose blob its landing wrote.
+fn pays(s: &Spend) -> bool {
+    !s.nullifier.outBlob.is_zero() && ![STEP_A, LINK, TAXED_STEP_B].contains(&s.spendEvent)
 }
 
 /// The code of the longest op blob of a token's `(opening, auditor)`, a step 1's or a payout's (`_transferBlob`, `_payoutBlob`): the salt,
@@ -1594,8 +1724,13 @@ fn rooted(r: &Reader<'_>, f: &Facts, st: &mut State) -> Result<bool, SdkError> {
 }
 
 impl Held {
-    /// Whether the code of the pointer `a` was read.
-    fn names(&self, a: &Address) -> bool {
-        self.codes.contains_key(a) || self.stored.0.contains(a)
+    /// Whether the code of the pointer `a` was read; `here`: by this read.
+    fn names(&self, a: &Address, here: bool) -> bool {
+        self.codes.contains_key(a) || !here && self.stored.0.contains(a)
+    }
+
+    /// The record of the taxed payout's blob `a`.
+    pub(crate) fn taxed(&self, a: &Address) -> Option<TaxedBlob> {
+        self.taxed.get(a).map(record)
     }
 }

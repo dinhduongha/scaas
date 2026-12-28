@@ -29,14 +29,16 @@ use super::records::{kept, Kind, Name, PqzShelf};
 use super::request::Dedications;
 use crate::confidential::pool_asp::{over_window, LabelState};
 use crate::confidential::pool_shelf::{Scope, Shelf};
+use crate::confidential::pqz_tax_sent::PqzTaxSentAmounts;
 use crate::confidential::words::{PURPOSE, W};
 use crate::events::PqzAnonNoteChange;
 use crate::op::{addr20, evm, final_block, hex, unhex, KeyRef};
+use crate::tax::invoice::{InvoiceReference, TaxSentReference};
 use crate::{Sdk, SdkError};
 use alloy::primitives::Address;
 use scaas_rpc::pool::BlockChoice;
 use scaas_ua::facade::pqz_pool::{
-    PqzPoolHandles, PqzPoolIdentity as Id, PqzPoolRecordScope, POOL_ENTRY_IMPORTED,
+    PqzPoolHandles, PqzPoolIdentity as Id, PqzPoolRecordScope, PqzPoolTaxPaid, POOL_ENTRY_IMPORTED,
     POOL_ENTRY_REOPENABLE, POOL_RECOVER_BLOBS_MAX, POOL_SCAN_MAX,
 };
 use scaas_ua::wallet::Error;
@@ -178,6 +180,55 @@ pub struct PqzAnonSpend {
     /// the payout is hidden
     pub hidden: bool,
     pub owes: Option<PqzAnonOwes>,
+    /// a payment with tax: whom it paid and what
+    pub tax: Option<PqzAnonTaxPaid>,
+}
+
+/// A payment with tax from the pool, as its payer reads it back from state alone (PPX-0013, PPX-0044): the stored ciphertexts are the
+/// ones this wallet's seed encrypts.
+#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[serde(deny_unknown_fields)]
+pub struct PqzAnonTaxPaid {
+    /// `0x` + 64 hex each
+    pub payee: String,
+    pub tax_account: String,
+    /// `None`: no hidden fee
+    pub fee_payee: Option<String>,
+    pub tax_class: u8,
+    pub pay_id: String,
+    /// decimal, in shielded units
+    pub amounts: PqzTaxSentAmounts,
+    pub reference: TaxSentReference,
+}
+
+impl PqzAnonTaxPaid {
+    /// `carries`: the payout holds an envelope or the sealed reference.
+    pub(super) fn of(p: PqzPoolTaxPaid, carries: bool) -> PqzAnonTaxPaid {
+        PqzAnonTaxPaid {
+            payee: hex(&p.payee),
+            tax_account: hex(&p.tax_account),
+            fee_payee: p.fee_payee.map(|f| hex(&f)),
+            tax_class: p.class,
+            pay_id: hex(&p.pay_id),
+            amounts: PqzTaxSentAmounts {
+                net: p.net.to_string(),
+                tax: p.tax.to_string(),
+                hidden_fee: p.hidden_fee.to_string(),
+            },
+            reference: match (p.reference, carries) {
+                (Some(r), _) => TaxSentReference::Opened {
+                    reference: InvoiceReference {
+                        salt: hex(&r.salt),
+                        pay_no: hex(&r.pay_no),
+                    },
+                },
+                (None, true) => TaxSentReference::Unavailable,
+                (None, false) => TaxSentReference::NoEnvelope,
+            },
+        }
+    }
 }
 
 /// One line of the pool: its root, its live note (if any) and its state.
@@ -204,7 +255,7 @@ pub struct PqzAnonNote {
     pub spends: Vec<PqzAnonSpend>,
 }
 
-crate::text::name_only!(PqzAnonAmount, PqzAnonSpend, PqzAnonNote);
+crate::text::name_only!(PqzAnonAmount, PqzAnonSpend, PqzAnonTaxPaid, PqzAnonNote);
 
 /// The pool's notes as of a final block.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -363,12 +414,12 @@ pub(crate) async fn read(
             let mut stop = reader
                 .at_source(fin, &src, &mut st, &mut pins, guarded)
                 .await?;
-            if again && matches!(stop, Stop::Whole(_)) && !st.pos.recorded.is_empty() {
+            if again && matches!(stop, Stop::Whole(_)) && st.pos.lacks() {
                 stop = Stop::Untrue;
             }
             match stop {
                 Stop::Whole(f) => {
-                    if !st.pos.recorded.is_empty() {
+                    if st.pos.lacks() {
                         // a version without its key: the key's answer is false, or the blob that names it. Which one is not
                         // known, so the next scan reads both again, at another source first
                         (st.pos.unread, st.pos.asked) = (true, vec![src]);
@@ -829,6 +880,7 @@ impl Shown<'_> {
                 },
                 hidden: s.kind == 3 || !r.nullifier.outBlob.is_zero(),
                 owes,
+                tax: s.tax.clone(),
             });
         }
         Ok(out)

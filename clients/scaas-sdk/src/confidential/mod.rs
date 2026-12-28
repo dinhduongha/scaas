@@ -124,6 +124,10 @@ pub use pqz_pool::spend::{
     PqzAnonWithdrawState,
 };
 #[cfg(feature = "pqz")]
+pub use pqz_pool::tax_pay::{
+    PqzAnonTaxContinue, PqzAnonTaxNext, PqzAnonTaxPay, PqzAnonTaxReview, PqzAnonTaxTerms,
+};
+#[cfg(feature = "pqz")]
 pub use pqz_pool::viewkey::{
     PqzAnonTier, PqzAnonVersion, PqzAnonVersionUse, PqzAnonViewExport, PqzAnonViewImport,
     PqzAnonViewKey, PqzAnonViewScope,
@@ -511,7 +515,7 @@ mod order {
     ];
 
     /// The PQZ pool's (PQZ anonymity L4 Task 34; PQP-0117): what opens a note, a memo or a credit of the wallet's, or proves over it.
-    const PQZ_POOL_SOURCES: [(&str, &str); 9] = [
+    const PQZ_POOL_SOURCES: [(&str, &str); 10] = [
         ("audit.rs", include_str!("pqz_pool/audit.rs")),
         ("complete.rs", include_str!("pqz_pool/complete.rs")),
         ("handoff.rs", include_str!("pqz_pool/handoff.rs")),
@@ -521,6 +525,7 @@ mod order {
         ("resend.rs", include_str!("pqz_pool/resend.rs")),
         ("scan.rs", include_str!("pqz_pool/scan.rs")),
         ("spend.rs", include_str!("pqz_pool/spend.rs")),
+        ("tax_pay.rs", include_str!("pqz_pool/tax_pay.rs")),
     ];
     const PQZ_POOL_FACADE: [&str; 9] = [
         "held(&w",

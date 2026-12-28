@@ -2811,6 +2811,16 @@ fn withdraw_json(w: &PqzPoolWithdrawBuilt) -> Value {
 }
 
 impl PqzPoolSpend {
+    /// `call` with the typed args of the command's `{"args": …}`, for a build that no command makes: the taxed payment's.
+    pub fn with_spend_args<T>(
+        &self,
+        args: &Value,
+        h: &PqzPoolHandles<'_>,
+        call: impl FnOnce(&PqzPoolSpendArgs<'_>) -> T,
+    ) -> Result<T> {
+        with_spend(&of(args, &["args"])?, h, |a| Ok(call(a)))
+    }
+
     /// A command of the spend handle's door; `h`: the signers a `by` names, the UA key a published request is signed with,
     /// the depositor's PQZ key.
     pub fn pool_call(&self, cmd: &str, json: &[u8], h: &PqzPoolHandles<'_>) -> Result<String> {

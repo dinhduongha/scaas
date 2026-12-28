@@ -2314,6 +2314,7 @@ fn debug_prints_no_amount_and_no_note() {
         },
         hidden: true,
         owes: None,
+        tax: None,
     };
     assert_eq!(format!("{spend:?}"), "PqzAnonSpend");
     assert_eq!(format!("{:?}", spend.amount), "PqzAnonAmount");
