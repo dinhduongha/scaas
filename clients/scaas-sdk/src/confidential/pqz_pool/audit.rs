@@ -282,7 +282,7 @@ pub enum PqzAnonAuditAmount {
     NotThisKey,
     /// this SDK has no read of it: a hidden payout on an `OFFCHAIN` token, or a taxed one on any
     NoRead,
-    /// this auditor's by its words, and the copy does not open to an amount
+    /// this auditor's by its words, and the copy does not open to an amount, or its blob does not parse
     Refused,
 }
 
@@ -423,6 +423,16 @@ async fn stored(on: &On<'_>) -> Result<BTreeMap<W, Evidence>, SdkError> {
     Ok(out)
 }
 
+/// The key version of the auditor's copy in the blob `code`, or what is told without one: `Absent` where the tail names the recipient's
+/// version alone, `Refused` where it does not parse, since no one can say then that there is no copy.
+fn copy_version(code: &[u8]) -> Result<u64, PqzAnonAuditAmount> {
+    match blob_versions(code).as_deref() {
+        Some([_, v]) => Ok(*v),
+        Some(_) => Err(PqzAnonAuditAmount::Absent),
+        None => Err(PqzAnonAuditAmount::Refused),
+    }
+}
+
 /// A pool as read, for one auditor.
 struct Pool<'a> {
     r: &'a PqzAnonAuditRequest,
@@ -529,10 +539,9 @@ impl Pool<'_> {
             Some(s) => {
                 let (blob, word) = (s.blob(), s.word);
                 let code = self.w.kept.code(self.w.h, &blob).await?;
-                let version = blob_versions(&code).and_then(|v| v.get(1).copied());
-                match (version, epoch) {
-                    (None, _) => PqzAnonAuditAmount::Absent,
-                    (Some(v), epoch) => match (self.own(v).await?, epoch) {
+                match copy_version(&code) {
+                    Err(none) => none,
+                    Ok(v) => match (self.own(v).await?, epoch) {
                         (None, _) => PqzAnonAuditAmount::NotThisKey,
                         (Some((Own::Scoped(..), _)), _) if !self.f.space.opening => {
                             PqzAnonAuditAmount::NoRead
@@ -626,8 +635,9 @@ impl Pool<'_> {
             });
         }
         let code = self.w.kept.code(self.w.h, &n.outBlob).await?;
-        let Some(v) = blob_versions(&code).and_then(|v| v.get(1).copied()) else {
-            return Ok(PqzAnonAuditAmount::Absent);
+        let v = match copy_version(&code) {
+            Ok(v) => v,
+            Err(none) => return Ok(none),
         };
         let Some(slot) = self.slot(n.auditorEpoch) else {
             return Ok(PqzAnonAuditAmount::NotThisKey);

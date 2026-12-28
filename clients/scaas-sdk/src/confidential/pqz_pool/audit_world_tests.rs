@@ -690,6 +690,45 @@ async fn a_credit_that_does_not_read_is_refused_alone() {
     }
 }
 
+/// `Absent` says the record has no copy for an auditor, which a tail with one version alone tells: a deposit's and a payout's blob whose
+/// tail does not parse is `Refused`.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_blob_that_does_not_parse_is_refused_not_absent() {
+    use scaas_ua::facade::pqz_pack::{PKP, VP};
+    use PqzAnonAuditAmount as A;
+    const BLOB: Address = Address::repeat_byte(0x7a);
+    let l = unread_credit(None).await;
+    let credit = |vs: &[&[u8]], kv: &[u64]| {
+        written::credit_blob(&[0; 41], [0; 16], &[0; PKP], vs, OTHER, kv)
+    };
+    let one = |kind: u8| {
+        let mut b = credit(&[&[0; VP]], &[1]);
+        let at = b.len() - 2;
+        b[at] = kind;
+        b
+    };
+    // no origin of a known kind, and a tail that parses over too few bytes
+    let short = [&[0; 1 + 16][..], &one(1)[1 + 16 + PKP..]].concat();
+    for (code, amount) in [
+        (one(1), A::Absent),
+        (one(0), A::Refused),
+        (short, A::Refused),
+    ] {
+        let step_one = low(blob_ptr(1));
+        {
+            let mut c = l.w.node.c.lock().unwrap();
+            for at in [step_one, low(BLOB)] {
+                c.code.insert(at, hex(&code));
+            }
+        }
+        l.w.node.s.lock().unwrap().spends = l.paid_after(5, BLOB);
+        let (sdk, r) = l.fresh().await;
+        let got = sdk.confidential().pqz_anon_audit_scan(r).await.unwrap();
+        assert!(got.deposits[1].amount == amount, "a deposit's {amount:?}");
+        assert!(got.spends[0].amount == amount, "a payout's {amount:?}");
+    }
+}
+
 /// Another auditor's link, and a link still owed, are named as that; no transaction is asked for either.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_link_not_this_auditors_or_not_landed() {

@@ -81,4 +81,16 @@ TASKS["E2"] = [
         sdk(PQZ_SDK, "audit_epochs_read_without_a_finalized_tag"),
         "audit_epochs_read_without_a_finalized_tag",
     ),
+    (
+        "a-blob-that-does-not-parse-told-as-no-copy",
+        [
+            (
+                AUDIT,
+                "        None => Err(PqzAnonAuditAmount::Refused),\n",
+                "        None => Err(PqzAnonAuditAmount::Absent),\n",
+            )
+        ],
+        sdk(PQZ_SDK, "a_blob_that_does_not_parse_is_refused_not_absent"),
+        "a deposit's Refused",
+    ),
 ]
