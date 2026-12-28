@@ -38,6 +38,8 @@ use scaas_pqz_verifier::{
 #[path = "../../scaas-node/tests/fork_gate/mod.rs"]
 mod fork_gate;
 
+#[path = "common/anvil_lean.rs"]
+mod lean_routes;
 #[path = "common/anvil_pool.rs"]
 mod pool;
 #[path = "common/anvil_stage.rs"]
@@ -1395,6 +1397,40 @@ async fn another_anvil(state: &std::path::Path) -> (Anvil, String) {
 /// of an agreed request are at `Depth(1)`, so each step mines two blocks on every node at the same timestamps (equal states give
 /// equal block hashes). One node's key record altered (the receiver's scoped key pointer's code; its blocks then differ) is
 /// outvoted and the verdict signed; two altered differently is `RPC_NO_MAJORITY`, nothing signed.
+/// Two more nodes of the state of `a`, one head hash on the three.
+async fn copies_of(a: &str) -> [(Anvil, String); 2] {
+    // anvil_dumpState answers gzipped JSON; --load-state reads the JSON (the RPC anvil_loadState refuses a body this large)
+    let dump =
+        alloy::hex::decode(raw(a, "anvil_dumpState", json!([])).await.as_str().unwrap()).unwrap();
+    let mut state = Vec::new();
+    std::io::Read::read_to_end(&mut flate2::read::GzDecoder::new(&dump[..]), &mut state).unwrap();
+    let file =
+        std::env::temp_dir().join(format!("scaas-ver-anvil-state-{}.json", std::process::id()));
+    std::fs::write(&file, state).unwrap();
+    let two = [another_anvil(&file).await, another_anvil(&file).await];
+    let _ = std::fs::remove_file(&file);
+    let head = |u: String| async move {
+        raw(&u, "eth_getBlockByNumber", json!(["latest", false])).await["hash"].clone()
+    };
+    let h = head(a.to_string()).await;
+    assert_eq!(
+        (head(two[0].1.clone()).await, head(two[1].1.clone()).await),
+        (h.clone(), h),
+        "the positive control: one state, one head hash"
+    );
+    two
+}
+
+/// Two blocks at `ts` on every node of `all`.
+async fn mine_on(all: &[String], ts: u64) {
+    for _ in 0..2 {
+        for u in all {
+            raw(u, "evm_setNextBlockTimestamp", json!([ts])).await;
+            raw(u, "evm_mine", json!([])).await;
+        }
+    }
+}
+
 async fn strict_majority_on_three_anvils(
     a: &str,
     cfg: &Config,
@@ -1404,37 +1440,9 @@ async fn strict_majority_on_three_anvils(
     to: B256,
     req: &Value,
 ) {
-    // anvil_dumpState answers gzipped JSON; --load-state reads the JSON (the RPC anvil_loadState refuses a body this large)
-    let dump =
-        alloy::hex::decode(raw(a, "anvil_dumpState", json!([])).await.as_str().unwrap()).unwrap();
-    let mut state = Vec::new();
-    std::io::Read::read_to_end(&mut flate2::read::GzDecoder::new(&dump[..]), &mut state).unwrap();
-    let file =
-        std::env::temp_dir().join(format!("scaas-ver-anvil-state-{}.json", std::process::id()));
-    std::fs::write(&file, state).unwrap();
-    let ((_b, b), (_c, c)) = (another_anvil(&file).await, another_anvil(&file).await);
-    let _ = std::fs::remove_file(&file);
-    let head = |u: String| async move {
-        raw(&u, "eth_getBlockByNumber", json!(["latest", false])).await["hash"].clone()
-    };
-    let h = head(a.to_string()).await;
-    assert_eq!(
-        (head(b.clone()).await, head(c.clone()).await),
-        (h.clone(), h),
-        "the positive control: one state, one head hash"
-    );
+    let [(_b, b), (_c, c)] = copies_of(a).await;
     let all = [a.to_string(), b.clone(), c.clone()];
-    let mine = |ts: u64| {
-        let all = all.clone();
-        async move {
-            for _ in 0..2 {
-                for u in &all {
-                    raw(u, "evm_setNextBlockTimestamp", json!([ts])).await;
-                    raw(u, "evm_mine", json!([])).await;
-                }
-            }
-        }
-    };
+    let mine = |ts: u64| mine_on(&all, ts);
     let ts = u64::from_str_radix(head_ts(a).await.trim_start_matches("0x"), 16).unwrap();
     let urls = [a.to_string(), b.clone(), c.clone()];
     let strict = Config {
