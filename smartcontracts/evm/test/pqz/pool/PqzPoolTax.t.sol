@@ -141,6 +141,7 @@ abstract contract PqzPoolTaxBase is PqzPoolTaxFixture {
         if (f && !own) _slot(feeUA, main, 16, 16 + PqzCt.PKP + 2 * leg);
         PqzPoolDigest memory nf = p.b.nullifier;
         PqzOrigin.check(main, address(tok), _uid(), ref, 2, bytes32(nf.w0), nf.w1, true);
+        PqzOrigin.word(main, address(tok), ref);
         if (own) PqzOrigin.check(v.other, address(tok), _uid(), ref, 2, bytes32(nf.w0), nf.w1, false);
         if (own) {
             assertEq(_read(v.other), _feeRefP(p), "the fee blob");

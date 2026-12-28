@@ -402,7 +402,9 @@ abstract contract ZetherMultiSuite is ZetherFixture {
         // HASH keeps R in state by SSTORE2 (CTR-ZTH-0038, review C0-3): `entryPtrs[ref]` holds the pointer, nothing under
         // `entries[ref]`, the memo next to it
         uint256 ns = 0xd1eef6cbeb7b383e0a92b3cb723053d5c39c76707d89da6b14ff91b83198ce00;
-        address ptr = address(uint160(uint256(vm.load(address(tok), keccak256(abi.encode(ref, ns + 10))))));
+        uint256 word = uint256(vm.load(address(tok), keccak256(abi.encode(ref, ns + 10))));
+        address ptr = address(uint160(word));
+        assertEq(word >> 160, 0, "the whole word: the pointer and no version");
         assertTrue(ptr != address(0) && ptr.code.length == bundles.length + 1, "the pointer: 0x00 || R");
         assertEq(vm.load(address(tok), keccak256(abi.encode(ref, ns + 9))), bytes32(0));
         assertEq(

@@ -1348,7 +1348,7 @@ library ZetherLib {
         if (mode == ZetherTypes.TransferMode.BUNDLE) {
             s.entries[entryRef] = r;
         } else {
-            s.entryPtrs[entryRef] = EntryPtr(SSTORE2.write(r), 0, 0, 0);
+            s.entryPtrs[entryRef].ptr = SSTORE2.write(r); // the word was 0: `_sent`'s reference is new
             s.memos[entryRef] = bytes.concat(t.salt, t.sealedMemo);
             emit IZetherToken.TransferBundles(entryRef, r);
         }

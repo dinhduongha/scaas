@@ -457,6 +457,7 @@ contract PqzThreeKeysTest is PqzOffchainBase {
         PqzOrigin.check(
             PqzOrigin.blobAt(IPqzToken(address(t)), bob, 0, i), address(t), t.chainUid(), ref, 1, alice, k, true
         );
+        PqzOrigin.word(PqzOrigin.blobAt(IPqzToken(address(t)), bob, 0, i), address(t), ref);
     }
 
     function test_opening_op1_class2() public {

@@ -589,6 +589,7 @@ contract PqzPoolWithdrawHiddenTest is PqzPoolWithdrawBase {
             PqzOrigin.blobAt(IPqzToken(t), bob, 0, IPqzToken(t).pqzAccount(bob, 0).pendingCount - 1), ptr, "the slot's"
         );
         PqzOrigin.check(ptr, t, w.chainUid, ref, 2, bytes32(w.nullifier.w0), w.nullifier.w1, true);
+        PqzOrigin.word(ptr, t, ref);
         bytes32 other = keccak256(abi.encode("SCAAS-PQZ-POOL-ENTRY-V1", w.chainUid, w.token, _c(821)));
         assertEq(IPqzToken(t).pqzEntryBlob(other), "", "no entry under another nullifier");
     }
