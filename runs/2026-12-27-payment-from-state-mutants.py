@@ -45,7 +45,7 @@ def node(path):
 
 
 TASKS = {}
-ORDER = ["C1", "B1", "A1", "A2", "A1p", "A1s", "A2s", "B2", "B4", "C3", "E1", "A3", "C2", "C4", "E2"]
+ORDER = ["C1", "B1", "A1", "A2", "A1p", "A1s", "A2s", "B2", "B4", "C3", "E1", "A3", "C2", "C4", "E2", "E3"]
 DEFS = Path(__file__).parent / "mutants" / "payment-from-state"
 for _task in ORDER:
     _path = DEFS / f"{_task}.py"

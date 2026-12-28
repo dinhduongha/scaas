@@ -11,9 +11,10 @@
 //! ```
 //!
 //! A token's own key without the opening is never derived here: such a token is refused whole, on its configuration (step 1).
-//! On an `OFFCHAIN` token the key is used only after `scaas-ua` verified the link's own proof over words of the current state. The
+//! On an `OFFCHAIN` token the key is used only after `scaas-ua` verified a proof of the link over words of the current state; the landed
+//! one is known by the hash its record keeps (PFS-0031). The
 //! caller hands its UA key alone, no pool handle: what is kept is sealed under the same UA's own pool scope. UNAUDITED.
-use super::door::{free, set, Handle, Tier, W};
+use super::door::{bytes, free, set, Handle, Tier, W};
 use super::kept::Kept;
 use super::lines::Words;
 use super::pages::{
@@ -26,7 +27,7 @@ use super::tax::{spend_event, SpendEvent};
 use crate::confidential::pool_shelf::{digits, names, remove};
 use crate::confidential::pqz::{call, holder, holder_ua, ns};
 use crate::confidential::words::{be, map_slot, pad, word, PURPOSE};
-use crate::line::{each, malformed, read_one};
+use crate::line::{each, malformed, read_one, view_at};
 use crate::op::{addr20, evm, final_block, KeyRef};
 use crate::text::hex;
 use crate::vault::OpenSeed;
@@ -37,7 +38,9 @@ use alloy::sol_types::{SolCall, SolEvent};
 use scaas_rpc::evm::{EvmPool, LOG_RANGE_MAX};
 use scaas_rpc::pool::BlockChoice;
 use scaas_ua::facade::pqz::PqzKey;
-use scaas_ua::facade::pqz_pool::{pqz_key_hash, PqzPoolHandles, PqzPoolRecordScope};
+use scaas_ua::facade::pqz_pool::{
+    pqz_key_hash, pqz_pool_link_statement, PqzPoolHandles, PqzPoolRecordScope,
+};
 use scaas_ua::pqz3k::{PqzKeyHandle, Refused, Scope as KeyScope, NOT_CHECKED, NO_SINK_KEY};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -65,9 +68,11 @@ mod abi {
         struct PqzSignedVerdict { PqzVerdict pqzVerdict; UASig sig; }
         function mtxPoolLink(PqzPoolLinkOpen l, PqzPoolLink link, bytes proof, PqzSignedVerdict pqzVerdict) external;
         event PoolLinked(PqzPoolDigest nf);
+        event PqzVerified(bytes32 statementHash, bytes32 proofHash, bytes32 verifier, uint32 pqzVerifierEpoch);
+        function verifierAt(uint32 epoch) external view returns (bytes32);
     }
 }
-use abi::{mtxPoolLinkCall, PoolLinked};
+use abi::{mtxPoolLinkCall, verifierAtCall, PoolLinked, PqzVerified};
 
 /// Where the link landed: attribution alone, no input of the read.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -102,64 +107,82 @@ impl Evidence {
     }
 }
 
+/// Where an item comes from: what the hash of its proof means depends on it (PFS-0031).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Source {
+    /// kept here, or imported by the caller: a replacement serves as the landed proof does
+    Given,
+    /// a call of the landing transaction: the landed proof or nothing. The statement and proof hashes of the token's verdicts in
+    /// that transaction's receipt; none where no node serves it
+    Landing(Vec<(W, W)>),
+}
+
 /// Why a link is unread. The key was not used in any of these.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Unread {
     /// no node read serves the link's transaction: no misconduct, another node may
     HistoryUnavailable,
-    /// a proof of another transaction than the one that landed the link: discarded, no misconduct, another source may
+    /// an item that is not the link's evidence, or not shown to be all of it: discarded, no misconduct, another source may serve
     Mismatched,
-    /// the landed transaction's own proof was refused over current state. A report of misconduct needs more: the landed verdict's
-    /// statement and proof hashes
-    LandedProofRefused,
+    /// misconduct of the verifier: the landed proof, by the record's hash, is refused over current state, and the statement rebuilt
+    /// from the landing call's own arguments is the one its verdict landed over, whose hash this is
+    LandedProofRefused { statement: W },
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Link {
-    /// the deposit number the withdraw spent from
-    Read(u32),
+    /// the deposit number the withdraw spent from, and whether another proof than the landed one showed it
+    Read {
+        no: u32,
+        replacement: bool,
+    },
     Unread(Unread),
 }
 
 crate::text::name_only!(Link);
 
-/// The read of the link whose record's `words` (`poolLinkRead`'s) were taken for the auditor `ua`. `landed`: the canonical block's
-/// own link transaction for the record, as read; `None`: no node serves it, and an exported `evidence` serves without it. An error
-/// is this device's fault (`InternalFault`, `KeyRevoked`): the link stays unread and no one is blamed.
-pub(crate) fn read(
-    keys: &PqzPoolHandles<'_>,
-    ua: &W,
-    words: &Value,
-    chain_id: u64,
-    evidence: Option<&Evidence>,
-    landed: Option<&Locator>,
-) -> Result<Link, SdkError> {
-    let unread = |u| Ok(Link::Unread(u));
-    let Some(e) = evidence else {
-        return unread(Unread::HistoryUnavailable);
-    };
-    let key = words.get("nullifierKey").and_then(Value::as_str);
-    let of_record = key == Some(crate::text::hex(&e.nullifier_key).as_str());
-    if !of_record || landed.is_some_and(|l| e.at.as_ref() != Some(l)) {
-        return unread(Unread::Mismatched);
+/// The read of the link of the nullifier key `key`, whose record holds the proof hash `hash`, from the first of `items` that serves,
+/// and that item (PFS-0031's four cases). `open`: the full verification over current state, then the key; `Argument` where it
+/// refuses. `statement`: the hash of the statement rebuilt from an item's arguments. Any other error of either is this device's
+/// fault (`InternalFault`, `KeyRevoked`): the link stays unread and no one is blamed.
+pub(crate) fn read_link(
+    (key, hash): (&W, &W),
+    items: Vec<(Evidence, Source)>,
+    open: impl Fn(&Evidence) -> Result<u32, SdkError>,
+    statement: impl Fn(&Evidence) -> Result<W, SdkError>,
+) -> Result<(Link, Option<Evidence>), SdkError> {
+    let mut why = Unread::HistoryUnavailable;
+    for (e, from) in items {
+        let landed = e.landed(hash);
+        // another link's, or asked for as the landed one and not it: no verification
+        if e.nullifier_key != *key || (from != Source::Given && !landed) {
+            why = Unread::Mismatched;
+            continue;
+        }
+        match open(&e) {
+            Ok(no) => {
+                let replacement = !landed;
+                return Ok((Link::Read { no, replacement }, Some(e)));
+            }
+            Err(x) if x.code() == "Argument" => {}
+            Err(x) => return Err(x),
+        }
+        why = Unread::Mismatched;
+        // the hash alone blames nobody: the same proof beside altered arguments has it too
+        if let Source::Landing(verdicts) = from {
+            match statement(&e) {
+                Ok(statement) if verdicts.contains(&(statement, *hash)) => {
+                    return Ok((
+                        Link::Unread(Unread::LandedProofRefused { statement }),
+                        Some(e),
+                    ));
+                }
+                Err(x) if x.code() != "Argument" => return Err(x),
+                _ => {}
+            }
+        }
     }
-    let token = |k: &str| {
-        let v = words.get("token").and_then(|t| t.get(k));
-        v.cloned().ok_or(SdkError::Argument)
-    };
-    let domain =
-        json!({"contract": token("token")?, "chainId": chain_id, "chainUid": token("chainUid")?});
-    let body = json!({"ua": crate::text::hex(ua), "words": words, "domain": domain, "op": e.op,
-        "proof": e.proof});
-    match free("poolLinkRead", &body, keys) {
-        Ok(v) => Ok(Link::Read(number(&v)?)),
-        // what was not shown to be the landed transaction blames nobody
-        Err(e) if e.code() == "Argument" => unread(match landed {
-            Some(_) => Unread::LandedProofRefused,
-            None => Unread::Mismatched,
-        }),
-        Err(e) => Err(e),
-    }
+    Ok((Link::Unread(why), None))
 }
 
 /// The deposit number a link read answered.
@@ -188,7 +211,7 @@ pub(crate) fn export(links: &[Evidence]) -> Result<Vec<u8>, SdkError> {
     serde_json::to_vec(&all).map_err(|_| SdkError::Internal)
 }
 
-/// `pqz_anon_audit_import`: the evidence of `bytes`, none of it trusted: each is verified by [`read`] before it is kept.
+/// `pqz_anon_audit_import`: the evidence of `bytes`, none of it trusted: each is verified by [`read_link`] before it is kept.
 /// `AuditExportVersion`: another version; `Argument`: two of one link, no export.
 pub(crate) fn import(bytes: &[u8]) -> Result<Vec<Evidence>, SdkError> {
     #[derive(Deserialize)]
@@ -238,7 +261,7 @@ crate::text::variant_only!(PqzAnonAuditLink {
     NotThisKey,
     HistoryUnavailable,
     Mismatched,
-    LandedProofRefused,
+    LandedProofRefused { .. },
     Refused,
 });
 
@@ -280,9 +303,20 @@ pub enum PqzAnonAuditLink {
     HistoryUnavailable,
     /// unread: the evidence is not shown to be the landed transaction's own. No misconduct: another source may serve it
     Mismatched,
-    /// unread: the landed transaction's own proof does not verify over current state
-    LandedProofRefused,
-    /// on a `PRECOMPILE` token: the words are this auditor's, and the ciphertext does not open to a deposit number
+    /// unread, and a report of misconduct (PFS-0031): the proof the link landed with does not verify over current state, for the
+    /// very statement that `verifier`, the token's at the link's epoch, signed its verdict over
+    LandedProofRefused {
+        /// the record's
+        proof_hash: String,
+        statement_hash: String,
+        verifier: String,
+        pqz_verifier_epoch: u32,
+        /// the landing transaction and its block
+        tx: String,
+        block: u64,
+    },
+    /// the words are this auditor's and are none a link lands with: on a `PRECOMPILE` token the ciphertext does not open to a deposit
+    /// number, on an `OFFCHAIN` token the record holds no proof hash (the key was not used)
     Refused,
 }
 
@@ -642,12 +676,13 @@ impl Pool<'_> {
         )
     }
 
-    /// The link of `s`, and the evidence it was read with on an `OFFCHAIN` token. `at`: what its transaction holds, each with
-    /// whether it is the landed call itself.
+    /// The link of `s`, and the evidence it was read with on an `OFFCHAIN` token. `at`: the items held of it, each with
+    /// its source; `verifiers`: the token's by epoch, of every link whose history was read.
     async fn link(
         &self,
         s: &Spend,
-        at: Vec<(Evidence, bool)>,
+        at: Vec<(Evidence, Source)>,
+        verifiers: &BTreeMap<u32, W>,
     ) -> Result<(PqzAnonAuditLink, Option<Evidence>), SdkError> {
         let l = &s.link;
         let shown = |l| Ok((l, None));
@@ -660,12 +695,17 @@ impl Pool<'_> {
         let Some(slot) = self.slot(l.auditorEpoch) else {
             return shown(PqzAnonAuditLink::NotThisKey);
         };
+        if self.f.space.scope.is_some() && l.proofHash.is_zero() {
+            return shown(PqzAnonAuditLink::Refused);
+        }
         let Some((key, record)) = self.own(l.keyVersion).await? else {
             return shown(PqzAnonAuditLink::NotThisKey);
         };
         let words = self.words(s, &slot).await?;
         let (who, version) = (self.w.who, l.keyVersion);
         let (ua, chain_id, hash) = (who.ua, who.chain_id, l.proofHash.0);
+        let (key_of, epoch) = (s.key.0, l.pqzVerifierEpoch);
+        let verifier = verifiers.get(&epoch).copied();
         // the landed proof before any other, the kept one before a given one
         let mut at = at;
         at.sort_by_key(|(e, _)| !e.landed(&hash));
@@ -699,24 +739,42 @@ impl Pool<'_> {
                         auditor: Some(&k),
                         ..Default::default()
                     };
-                    let mut why = Unread::HistoryUnavailable;
-                    for (e, landed) in at {
-                        let landed = e.at.as_ref().filter(|_| landed);
-                        match read(&keys, &ua, &words, chain_id, Some(&e), landed)? {
-                            Link::Read(n) => {
-                                let read = PqzAnonAuditLink::Deposit {
-                                    deposit_no: n.into(),
-                                    replacement: !e.landed(&hash),
-                                };
-                                return Ok((read, Some(e)));
-                            }
-                            Link::Unread(u) => why = u,
+                    let token = |k: &str| {
+                        let v = words.get("token").and_then(|t| t.get(k));
+                        v.cloned().ok_or(SdkError::Internal)
+                    };
+                    let domain = json!({"contract": token("token")?, "chainId": chain_id, "chainUid": token("chainUid")?});
+                    let body = |e: &Evidence| {
+                        json!({"ua": hex(&ua), "words": words, "domain": domain, "op": e.op, "proof": e.proof})
+                    };
+                    let open = |e: &Evidence| number(&free("poolLinkRead", &body(e), &keys)?);
+                    let statement =
+                        |e: &Evidence| Ok(pqz_pool_link_statement(&bytes(&body(e))?, &k)?);
+                    let (link, e) = read_link((&key_of, &hash), at, open, statement)?;
+                    let shown = match link {
+                        Link::Read { no, replacement } => {
+                            let deposit_no = no.into();
+                            let read = PqzAnonAuditLink::Deposit {
+                                deposit_no,
+                                replacement,
+                            };
+                            return Ok((read, e));
                         }
-                    }
-                    let shown = match why {
-                        Unread::HistoryUnavailable => PqzAnonAuditLink::HistoryUnavailable,
-                        Unread::Mismatched => PqzAnonAuditLink::Mismatched,
-                        Unread::LandedProofRefused => PqzAnonAuditLink::LandedProofRefused,
+                        Link::Unread(Unread::HistoryUnavailable) => {
+                            PqzAnonAuditLink::HistoryUnavailable
+                        }
+                        Link::Unread(Unread::Mismatched) => PqzAnonAuditLink::Mismatched,
+                        Link::Unread(Unread::LandedProofRefused { statement }) => {
+                            let at = e.and_then(|e| e.at).ok_or(SdkError::Internal)?;
+                            PqzAnonAuditLink::LandedProofRefused {
+                                proof_hash: hex(&hash),
+                                statement_hash: hex(&statement),
+                                verifier: hex(&verifier.ok_or(SdkError::Internal)?),
+                                pqz_verifier_epoch: epoch,
+                                tx: hex(&at.tx),
+                                block: at.block,
+                            }
+                        }
                     };
                     Ok((shown, None))
                 }
@@ -725,9 +783,9 @@ impl Pool<'_> {
     }
 }
 
-/// The calls of `mtxPoolLink` in the `input` of the transaction at `at` for the nullifier key `key`, each with its evidence and whether it is
-/// the transaction's own call: a call that a batch carries may be one that did not land.
-fn link_calls(key: &W, at: &Locator, direct: bool, input: &[u8]) -> Vec<(Evidence, bool)> {
+/// The calls of `mtxPoolLink` in the `input` of the transaction at `at` for the nullifier key `key`, each with its arguments: a call
+/// that a batch carries may be one that did not land, which the record's hash and the receipt's verdicts tell.
+fn link_calls(key: &W, at: &Locator, input: &[u8]) -> Vec<Evidence> {
     let of = |i: usize| {
         let c = mtxPoolLinkCall::abi_decode(input.get(i..)?).ok()?;
         let (n, o) = (&c.l.nullifier, &c.l);
@@ -743,15 +801,12 @@ fn link_calls(key: &W, at: &Locator, direct: bool, input: &[u8]) -> Vec<(Evidenc
     let named = input.windows(4).enumerate();
     let calls = named.filter(|(_, w)| *w == mtxPoolLinkCall::SELECTOR);
     (0..)
-        .zip(calls.filter_map(|(i, _)| of(i).map(|c| (i, c))))
-        .map(|(call, (i, (op, proof)))| {
-            let item = Evidence {
-                nullifier_key: *key,
-                at: Some(Locator { call, ..at.clone() }),
-                op,
-                proof,
-            };
-            (item, direct && i == 0)
+        .zip(calls.filter_map(|(i, _)| of(i)))
+        .map(|(call, (op, proof))| Evidence {
+            nullifier_key: *key,
+            at: Some(Locator { call, ..at.clone() }),
+            op,
+            proof,
         })
         .collect()
 }
@@ -764,7 +819,7 @@ async fn history(
     token: Address,
     mut wanted: BTreeSet<W>,
     (from, to, fin): (u64, u64, BlockChoice),
-) -> BTreeMap<W, Vec<(Evidence, bool)>> {
+) -> BTreeMap<W, Vec<(Evidence, Source)>> {
     let filter = Filter::new()
         .address(token)
         .event_signature(PoolLinked::SIGNATURE_HASH);
@@ -788,20 +843,33 @@ async fn history(
                 let t = pool.tx_by_hash_at(&at, tx).await?;
                 let there = pool.hash_at(&at, block).await? == hash;
                 t.filter(|t| there && t.block_hash == Some(hash))
-                    .map(|t| (t.to, t.input))
+                    .map(|t| t.input)
                     .ok_or_else(|| malformed(&at, "a landed transaction it does not serve"))
             });
-            let Ok((called, input)): Result<(Option<Address>, Bytes), _> = landed.await else {
+            let Ok(input): Result<Bytes, _> = landed.await else {
                 continue;
             };
+            // asked of every link alike, before any proof is looked at; without it nobody is blamed
+            let receipt = read_one(pool, fin, PURPOSE, |at| async move {
+                let r = pool.receipt_at(&at, tx).await?;
+                r.filter(|r| r.status && r.block_hash == hash)
+                    .ok_or_else(|| malformed(&at, "a landed receipt it does not serve"))
+            });
+            let logs = receipt.await.map(|r| r.logs).unwrap_or_default();
+            let verdicts = logs.iter().filter(|l| l.address == token);
+            let verdicts = verdicts.filter_map(|l| {
+                let v = PqzVerified::decode_raw_log(l.topics.iter().copied(), &l.data).ok()?;
+                Some((v.statementHash.0, v.proofHash.0))
+            });
+            let from = Source::Landing(verdicts.collect());
             let at = Locator {
                 block,
                 block_hash: hash.0,
                 tx: tx.0,
                 call: 0,
             };
-            let calls = link_calls(&key, &at, called == Some(token), &input);
-            out.insert(key, calls);
+            let calls = link_calls(&key, &at, &input).into_iter();
+            out.insert(key, calls.map(|e| (e, from.clone())).collect());
         }
         lo = hi + 1;
     }
@@ -888,26 +956,42 @@ async fn audit(
         .filter_map(|s| last.get(&s.key).copied())
         .collect();
 
-    let mut held: BTreeMap<W, Vec<(Evidence, bool)>> = BTreeMap::new();
+    let mut held: BTreeMap<W, Vec<(Evidence, Source)>> = BTreeMap::new();
     let mut had: BTreeMap<W, Evidence> = BTreeMap::new();
+    let mut verifiers: BTreeMap<u32, W> = BTreeMap::new();
     if offchain {
-        let own = |s: &&&Spend| s.link.linked && p.slot(s.link.auditorEpoch).is_some();
+        let own = |s: &&&Spend| {
+            let l = &s.link;
+            l.linked && !l.proofHash.is_zero() && p.slot(l.auditorEpoch).is_some()
+        };
         let wanted: BTreeSet<W> = spends.iter().filter(own).map(|s| s.key.0).collect();
         for (k, e) in stored(&on).await? {
             had.insert(k, e.clone());
-            held.insert(k, vec![(e, false)]);
+            held.insert(k, vec![(e, Source::Given)]);
         }
         let missing: BTreeSet<W> = wanted
             .iter()
             .filter(|k| !had.contains_key(*k))
             .copied()
             .collect();
-        let more: BTreeMap<W, Vec<(Evidence, bool)>> = match given {
+        let more: BTreeMap<W, Vec<(Evidence, Source)>> = match given {
             Some(l) => {
-                let one = |e: &Evidence| (e.nullifier_key, vec![(e.clone(), false)]);
+                let one = |e: &Evidence| (e.nullifier_key, vec![(e.clone(), Source::Given)]);
                 l.iter().map(one).collect()
             }
-            None => history(&pool, token, missing, (r.from_block, block, fin)).await,
+            None => {
+                // whom a report would name: the verifier of each of these links' epochs
+                let asked = spends.iter().filter(|s| missing.contains(&s.key.0));
+                let asked: BTreeSet<u32> = asked.map(|s| s.link.pqzVerifierEpoch).collect();
+                for epoch in asked {
+                    let ua = read_one(&pool, fin, PURPOSE, |at| {
+                        let pool = &pool;
+                        async move { view_at(pool, &at, token, verifierAtCall { epoch }).await }
+                    });
+                    verifiers.insert(epoch, ua.await?.0);
+                }
+                history(&pool, token, missing, (r.from_block, block, fin)).await
+            }
         };
         for (k, l) in more {
             held.entry(k).or_default().extend(l);
@@ -926,7 +1010,8 @@ async fn audit(
     let (mut fresh, mut stale) = (vec![], vec![]);
     for s in spends {
         let key = s.key.0;
-        let (link, e) = p.link(s, held.remove(&key).unwrap_or_default()).await?;
+        let items = held.remove(&key).unwrap_or_default();
+        let (link, e) = p.link(s, items, &verifiers).await?;
         match e {
             Some(e) if had.get(&key) != Some(&e) => fresh.push(e),
             // kept evidence that verifies no more: the next audit asks for the transaction again

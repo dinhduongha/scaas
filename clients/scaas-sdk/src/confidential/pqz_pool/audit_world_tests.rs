@@ -214,6 +214,31 @@ impl Linked {
     fn pruned(&self) {
         self.w.node.s.lock().unwrap().txs.clear();
     }
+    /// The link's receipt holds a verdict of `by` over `statement` and `proof`.
+    fn receipt(&self, by: Address, statement: W, proof: W) {
+        let topic = hex(PqzVerified::SIGNATURE_HASH.as_slice());
+        let data = hex(&[statement, proof, [0xe0; 32], be(3)].concat());
+        let log = json!({"address": low(by), "topics": [topic], "data": data, "blockNumber": format!("{AT:#x}"),
+            "blockHash": hash_of(AT), "transactionHash": tx(), "transactionIndex": "0x0", "logIndex": "0x0", "removed": false});
+        let r = json!({"transactionHash": tx(), "transactionIndex": "0x0", "blockHash": hash_of(AT),
+            "blockNumber": format!("{AT:#x}"), "from": format!("0x{}", "11".repeat(20)), "to": low(TOKEN),
+            "cumulativeGasUsed": "0x1", "gasUsed": "0x1", "effectiveGasPrice": "0x1", "contractAddress": null, "logs": [log],
+            "logsBloom": format!("0x{}", "00".repeat(256)), "status": "0x1", "type": "0x2"});
+        let mut s = self.w.node.s.lock().unwrap();
+        s.receipts.insert(tx(), r);
+    }
+    /// The link's record holds the proof hash `hash`.
+    fn landed_with(&self, hash: W) {
+        let mut s = self.w.node.s.lock().unwrap();
+        s.links.get_mut(&self.nf_key).unwrap().proofHash = hash.into();
+        for r in s.spends.iter_mut().filter(|r| r.link.linked) {
+            r.link.proofHash = hash.into();
+        }
+    }
+    async fn fresh_audit(&self) -> PqzAnonAudit {
+        let (sdk, r) = self.fresh().await;
+        sdk.confidential().pqz_anon_audit_scan(r).await.unwrap()
+    }
 
     fn request(&self) -> PqzAnonAuditRequest {
         PqzAnonAuditRequest {
@@ -308,30 +333,74 @@ async fn auditor_reads_a_linked_withdraw() {
     }
 }
 
-/// PQP-0036: history unavailable, evidence not shown to be the landed one, a landed proof that does not verify: three names, no
-/// amount, and none of them kept.
+/// PQP-0036, PFS-0031: a link without its landed evidence is unread under its own name, nothing kept of it. A report of misconduct is
+/// made only where the landing call's own arguments and the landed verdict's statement agree on a proof that does not verify; its
+/// hash is the record's, its verifier that of the link's epoch.
 #[tokio::test(flavor = "multi_thread")]
 async fn each_unread_case_shown_as_unread() {
     use PqzAnonAuditLink as L;
     let l = Linked::new(Some(Address::ZERO)).await;
-    let mut bad = l.built.proof.clone();
-    *bad.last_mut().unwrap() ^= 1;
-    let bad = l.calldata(&bad);
+    let bad = bad_of(&l);
     let shown = async || l.audit().await.spends[0].link.clone();
+    let statement = scaas_ua::keccak256(&l.built.stmt);
+    let good = scaas_ua::keccak256(&l.built.proof);
     l.pruned();
     assert!(shown().await == L::HistoryUnavailable);
-    l.sent(TOKEN, &bad);
-    assert!(shown().await == L::LandedProofRefused);
-    // a batch's call may be one that did not land: nobody is blamed
-    let batch = [&[0x11; 36][..], &bad].concat();
-    l.sent(OTHER_TO, &batch);
+    // another proof than the record's: nobody is blamed, whatever its receipt says
+    l.sent(TOKEN, &l.calldata(&bad));
+    l.receipt(TOKEN, statement, good);
     assert!(shown().await == L::Mismatched);
-    // beside the one that landed, it hides nothing
-    l.sent(
-        OTHER_TO,
-        &[&batch[..], &l.calldata(&l.built.proof)].concat(),
-    );
+    // the landed proof beside one altered argument of its call
+    let landed = l.calldata(&l.built.proof);
+    let mut altered = mtxPoolLinkCall::abi_decode(&landed).unwrap();
+    altered.l.validUntilBlock += 1;
+    let altered = altered.abi_encode();
+    l.sent(TOKEN, &altered);
+    assert!(shown().await == L::Mismatched);
+    // beside the call that landed, neither hides it
+    let batch = [&[0x11; 36][..], &l.calldata(&bad), &altered].concat();
+    l.sent(OTHER_TO, &[&batch[..], &landed].concat());
     assert!(shown().await == l.read());
+
+    // a verifier signed for a proof that does not verify
+    let l = Linked::new(Some(Address::ZERO)).await;
+    let shown = async || l.fresh_audit().await.spends[0].link.clone();
+    let hash = scaas_ua::keccak256(&bad_of(&l));
+    l.landed_with(hash);
+    l.sent(TOKEN, &l.calldata(&bad_of(&l)));
+    let statement = scaas_ua::keccak256(&l.built.stmt);
+    assert!(shown().await == L::Mismatched, "no receipt served");
+    for (by, statement, hash) in [
+        (OTHER_TO, statement, hash),
+        (TOKEN, [1; 32], hash),
+        (TOKEN, statement, [1; 32]),
+    ] {
+        l.receipt(by, statement, hash);
+        assert!(shown().await == L::Mismatched, "not the landed verdict");
+    }
+    l.receipt(TOKEN, statement, hash);
+    let mut verifier = [0xe0; 32];
+    verifier[31] = 3;
+    let report = L::LandedProofRefused {
+        proof_hash: hex(&hash),
+        statement_hash: hex(&statement),
+        verifier: hex(&verifier),
+        pqz_verifier_epoch: 3,
+        tx: tx(),
+        block: AT,
+    };
+    assert!(shown().await == report);
+    // no landed link has no hash: refused with no transaction asked for, though its proof would verify
+    l.landed_with([0; 32]);
+    l.sent(TOKEN, &l.calldata(&l.built.proof));
+    l.w.asked();
+    assert!(shown().await == L::Refused);
+    assert_eq!(transactions(&l.w), 0);
+}
+fn bad_of(l: &Linked) -> Vec<u8> {
+    let mut bad = l.built.proof.clone();
+    *bad.last_mut().unwrap() ^= 1;
+    bad
 }
 const OTHER_TO: Address = Address::repeat_byte(0x77);
 

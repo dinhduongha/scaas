@@ -63,8 +63,12 @@ impl PqzPoolLinkWords<'_> {
     fn checked(&self, ua: &Word, offchain: bool) -> Result<(Vec<u8>, u64)> {
         agreed(self.reads_agreed)?;
         instance(self.token)?;
-        let [_, _, at, landed, _] = &self.words;
+        let [_, _, at, landed, proof_hash] = &self.words;
         only_low(landed, 13)?;
+        // PFS-0031: every link landed on an `OFFCHAIN` token holds its proof's hash
+        if offchain && *proof_hash == [0; 32] {
+            return Err(Error::Argument);
+        }
         let (a, epoch) = (&self.auditor, lo_u64(at, 28, 4)?);
         if self.slot != pool_slot(&self.nullifier_key, POOL_LINKS)
             || lo_u64(landed, 0, 1)? != 1
@@ -109,6 +113,24 @@ impl PqzKeyHandle {
         op: &Value,
         proof: &[u8],
     ) -> Result<u32> {
+        let (ct, stmt) = self.pool_link_statement(ua, w, domain, op)?;
+        verified(14, &stmt, proof)?;
+        let n = self.proven_link(&ct).map_err(|e| match e {
+            Refused::KeyRevoked => Error::KeyRevoked,
+            _ => Error::InternalFault,
+        })?;
+        number(n).map_err(|_| Error::InternalFault)
+    }
+
+    /// The ciphertext of the link `w` and the op-14 statement of `op` over it, for this handle's public key: every public check of
+    /// [`Self::pool_link_read`], its secret not used.
+    pub(super) fn pool_link_statement(
+        &self,
+        ua: &[u8; 32],
+        w: &PqzPoolLinkWords<'_>,
+        domain: &PqzPoolDomain,
+        op: &Value,
+    ) -> Result<(Vec<u8>, Vec<u8>)> {
         let (ct, version) = w.checked(ua, true)?;
         let t = w.token;
         if !self.is_of(ua, &t.chain_uid, &t.token, version)
@@ -123,12 +145,7 @@ impl PqzKeyHandle {
             ct: &ct,
         };
         let stmt = link_statement(t, u64_word(domain.chain_id), &Hash::of(t)?, op, &parts)?;
-        verified(14, &stmt, proof)?;
-        let n = self.proven_link(&ct).map_err(|e| match e {
-            Refused::KeyRevoked => Error::KeyRevoked,
-            _ => Error::InternalFault,
-        })?;
-        number(n).map_err(|_| Error::InternalFault)
+        Ok((ct, stmt))
     }
 }
 

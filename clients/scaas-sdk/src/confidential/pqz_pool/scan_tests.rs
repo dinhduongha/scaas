@@ -2318,7 +2318,10 @@ fn debug_prints_no_amount_and_no_note() {
     };
     assert_eq!(format!("{spend:?}"), "PqzAnonSpend");
     assert_eq!(format!("{:?}", spend.amount), "PqzAnonAmount");
-    let link = crate::confidential::pqz_pool::audit::Link::Read(98_765);
+    let link = crate::confidential::pqz_pool::audit::Link::Read {
+        no: 98_765,
+        replacement: false,
+    };
     assert_eq!(format!("{link:?}"), "Link");
 }
 
