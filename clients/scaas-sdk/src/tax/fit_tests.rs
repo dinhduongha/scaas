@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! PTX-0041 over rows of the tests' own (the entry is unmeasured until its forge rows exist).
+//! PTX-0041 over rows of the tests' own (the reference table's are in `op::gas`).
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 use super::*;
 use crate::{GasBase, GasLine, GasRows, GasVerify, SdkError};
@@ -79,7 +79,6 @@ const FULL: TaxForm = TaxForm {
     signer: 0,
     credits: 0,
     materialised: false,
-    verdicts: 0,
     public_fee: false,
 };
 
@@ -92,6 +91,7 @@ fn run(p: &GasRows, f: &TaxForm, cap: Option<u64>, block: u64) -> Result<(), Sdk
         registry: None,
         tables: &[],
         precompiled: &[FNDSA512, MLDSA87],
+        verdict: (0, 0),
     };
     fits(&t, f, cap, block)
 }
@@ -354,7 +354,7 @@ fn whole_chain() -> GasRows {
 /// one gas under either is refused, on each side of the regular figure.
 #[test]
 fn tax_fit_is_a_transactions() {
-    fn t(rows: &GasRows) -> Tables<'_> {
+    fn t(rows: &GasRows, verdict: (u64, u64)) -> Tables<'_> {
         Tables {
             entry: ENTRY,
             calldata: TaxForm::calldata,
@@ -363,6 +363,7 @@ fn tax_fit_is_a_transactions() {
             registry: None,
             tables: &[],
             precompiled: &[FNDSA512, MLDSA87],
+            verdict,
         }
     }
     // two checks of the buyer's key and two signatures of 100 bytes: its envelope's and its statement's
@@ -371,21 +372,27 @@ fn tax_fit_is_a_transactions() {
         ..FULL
     };
     let p = whole_chain();
-    for (light, by_floor) in [(false, false), (true, true)] {
+    // and what a token's verifier adds: its signatures' checks and bytes
+    let sides = [(false, false), (true, true)];
+    let cases = sides.map(|s| [(0, 0), (50_000, 3_309)].map(|v| (s, v)));
+    for ((light, by_floor), v) in cases.into_iter().flatten() {
         let mut p = p.clone();
         if light {
             for b in p.base.iter_mut().filter(|b| b.entry == ENTRY) {
                 (b.gas, b.regular) = (b.gas - b.regular.unwrap(), Some(0));
             }
         }
-        let n = PAID.calldata() as u64 + 2 * 100;
-        let exec = if light { 0 } else { 13_000_000 } + 2 * 3_000_000;
+        let n = PAID.calldata() as u64 + 2 * 100 + v.1;
+        let exec = if light { 0 } else { 13_000_000 } + 2 * 3_000_000 + v.0;
         let state = 49_000_000;
         let (floor, standard) = (21_000 + 64 * n, 21_000 + 16 * n + exec);
         assert_eq!(floor > standard, by_floor);
         let regular = floor.max(standard);
-        assert_eq!(t(&p).cost(&PAID).unwrap(), Some((regular, regular + state)));
-        let at = |cap, block| fits(&t(&p), &PAID, Some(cap), block);
+        assert_eq!(
+            t(&p, v).cost(&PAID).unwrap(),
+            Some((regular, regular + state))
+        );
+        let at = |cap, block| fits(&t(&p, v), &PAID, Some(cap), block);
         assert!(at(regular, regular + state).is_ok());
         let f = refused(at(regular - 1, regular + state));
         assert_eq!((f.regular_gas, f.regular_cap), (regular, Some(regular - 1)));
@@ -420,6 +427,7 @@ fn tax_fit_is_the_quotes_figure() {
                 registry: None,
                 tables: &[],
                 precompiled: &[],
+                verdict: (0, 0),
             };
             let fit = t.cost(&f).unwrap().unwrap();
             for proof in [MAX_PROOF_PQZL, 60_000] {

@@ -1146,6 +1146,7 @@ async fn requoted(sdk: &Sdk, row: &Row, quote: &SubmitQuote) -> Result<SubmitQuo
         &attached,
         &precompiled,
         variants,
+        None,
     )?;
     // Q5: the gas from the stored signed calldata, before anything is written or sent
     signed_quote(
