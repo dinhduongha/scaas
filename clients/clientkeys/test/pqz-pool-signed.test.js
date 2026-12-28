@@ -499,6 +499,28 @@ test("payment_without_an_auditor_field_is_bad_request", () => {
       assert.throws(() => pqzVerifyRequestId({ ...request, op: { ...request.op, [k]: v } }), refused, `${k} ${v}`);
   }
 });
+/// VS-0005: the version tag of an `msig` and of a member `msig` is at most 8 bytes, in a request and in a row's signed form; a single
+/// key's signature has no such bound.
+test("a version tag over 8 bytes is in no request", () => {
+  const f = read(SETS[1], "typed-signer.json");
+  const long = (sig, member) => {
+    const s = structuredClone(sig);
+    const at = member ? s.members.find((m) => m.members.length) : s;
+    const k = member ? "sig" : "signature";
+    at[k] = `0x${"00".repeat(8)}01`;
+    return s;
+  };
+  const { request } = f.verifyWire.find((r) => r.name === "mtxPoolDepositComplete/msig");
+  pqzVerifyRequestAbi(request);
+  const { row } = f.verifyStoreRows.find((r) => r.row.signedForm);
+  pqzRequestRowAbi(row);
+  for (const member of [false, true]) {
+    const requestSig = long(request.requestSig, member);
+    assert.throws(() => pqzVerifyRequestAbi({ ...request, requestSig }), { code: "Argument" }, `request ${member}`);
+    const signedForm = { ...row.signedForm, auth: long(row.signedForm.auth, member) };
+    assert.throws(() => pqzRequestRowAbi({ ...row, signedForm }), { code: "Argument" }, `row ${member}`);
+  }
+});
 test("auditor_field_on_another_entry_is_bad_request", () => {
   for (const { name, request } of read(SETS[1], "typed-signer.json").verifyWire) {
     if ("auditorUA" in request.op) continue;

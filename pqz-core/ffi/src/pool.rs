@@ -153,6 +153,38 @@ fn bound(_op: u8, _op_tag: &Word, _psid: &Word) -> Option<usize> {
     None
 }
 
+/// the build's set has no anonymity pool (`n2816-kmax65536`, a set without PQZH), so it has no sink key
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NoPool;
+
+/// the public seed of the pool's sink key on the chain `chain_uid` at this build's set (PQP-0005)
+#[cfg(feature = "pqzh")]
+pub fn sink_seed(chain_uid: &Word) -> Result<Word, NoPool> {
+    Ok(pqzh_ligero::pool::sink::sink_seed(chain_uid))
+}
+
+/// the pool's sink key on the chain `chain_uid` at this build's set (PQP-0005), in the bytes the token stores a key in:
+/// each coefficient in `[0, q)` as eight bytes, big-endian. The key and its seed are public
+#[cfg(feature = "pqzh")]
+pub fn sink_key(chain_uid: &Word) -> Result<Vec<u8>, NoPool> {
+    use pqzh_ligero::fq::Fq;
+    let key = pqzh_ligero::pool::sink::sink_key(chain_uid);
+    let coefficients = key.iter().flatten();
+    Ok(coefficients
+        .flat_map(|c| Fq::from_i64(*c).0.to_be_bytes())
+        .collect())
+}
+
+#[cfg(not(feature = "pqzh"))]
+pub fn sink_seed(_chain_uid: &Word) -> Result<Word, NoPool> {
+    Err(NoPool)
+}
+
+#[cfg(not(feature = "pqzh"))]
+pub fn sink_key(_chain_uid: &Word) -> Result<Vec<u8>, NoPool> {
+    Err(NoPool)
+}
+
 /// Q1 (PQP-0052): a proof of the pool statement `stmt` (op `op`) with the witness `wit`; the 32 bytes of randomness are
 /// drawn from the OS here and hedged with the statement and the witness as PQZH's (CTR-PQZ-0019); the caller passes none.
 /// ARCH-POS-0013: a proof whose success depends on a decryption goes to the key holder only. Panics are caught on native

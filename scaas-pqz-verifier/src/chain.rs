@@ -59,6 +59,14 @@ pub trait Chain: Send + Sync {
         data: Bytes,
     ) -> Result<Bytes, ChainError>;
     async fn code(&self, node: usize, block: Block, at: Address) -> Result<Bytes, ChainError>;
+    /// The word at `slot` of `at`'s storage.
+    async fn storage(
+        &self,
+        node: usize,
+        block: Block,
+        at: Address,
+        slot: B256,
+    ) -> Result<B256, ChainError>;
 }
 
 /// The longest one RPC read may take; past it the node counts as not answering, so the request fails over (Fable R-1).
@@ -240,6 +248,24 @@ impl Chain for Rpc {
                 .get_code_at(at)
                 .block_id(block.id())
                 .await
+                .map_err(|e| ChainError::Rpc(e.to_string()))
+        };
+        timed(self.timeout, f).await
+    }
+
+    async fn storage(
+        &self,
+        node: usize,
+        block: Block,
+        at: Address,
+        slot: B256,
+    ) -> Result<B256, ChainError> {
+        let f = async {
+            self.node(node)
+                .get_storage_at(at, slot.into())
+                .block_id(block.id())
+                .await
+                .map(B256::from)
                 .map_err(|e| ChainError::Rpc(e.to_string()))
         };
         timed(self.timeout, f).await

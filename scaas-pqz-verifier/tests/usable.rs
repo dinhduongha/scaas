@@ -119,6 +119,9 @@ impl Chain for Stub {
     async fn code(&self, _: usize, _: Block, _: Address) -> Result<Bytes, ChainError> {
         Ok(Bytes::new())
     }
+    async fn storage(&self, _: usize, _: Block, _: Address, _: B256) -> Result<B256, ChainError> {
+        Ok(B256::ZERO)
+    }
     async fn call(
         &self,
         n: usize,

@@ -86,3 +86,16 @@ only (VS-0036; it settles the difference with VS-0030 that the core audit left o
 is the one exception by name: a stranger writes the mailbox with no credential, bounded by the row's size, the window
 on its expiry and the number of rows a listing returns; a signer reads a store in passes, `poll_ms` apart, default
 2,000 (VS-0019). The service's own signers are VS-0014's kinds, `mldsa65` the default, as built (VS-0010).
+
+Change (owner 2026-12-28; status: SPECIFIED; no behaviour of a contract changes): by default a verifier service keeps,
+durably or as a cache, for the UAs it serves: the UA and its public signing key, the UA's public PQZ encryption key, the
+proofs it checked, and the UA's public KEM key. The operator may switch each of the four off. A service may lose or drop
+anything it keeps, and nothing in a contract or in a client relies on any of it (the Change of 2026-12-27 on the link
+proof stands in that). It reverses that Change's "off by default". The rule and how it is carried out are
+[VS-0027](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0027); the points there beyond the first sentence
+are controller calls (owner: no, the owner may override): public keys only and no decryption (ARCH-POS-0013); what is
+kept never decides, and a kept PQZ key never spares the read of its version's record at the pinned block, and beyond it
+spares the reads and the check that follow, none of them under the strict majority; a kept signing or KEM key is read
+again after a restart of the endpoint or 24 hours; a KEM key takes no part in a proof or its check; every checked proof
+but a disclosure's is kept, and only a pool link's has a word of state that names its hash and a route; no route serves
+a kept key; bounds of their own with defaults, the oldest item dropped first, never a record or a key claim.

@@ -348,7 +348,10 @@ pub(crate) fn action(code: &str, recorded: bool) -> Action {
         | "PROOF_TOO_LARGE"
         | "SUBJECT_MISMATCH"
         | "SUBJECT_SIG_INVALID" => Action::FixRequest,
-        "STATEMENT_VIEW_REVERTED" | "STATEMENT_MISMATCH" => Action::ReadChain,
+        "STATEMENT_VIEW_REVERTED"
+        | "STATEMENT_MISMATCH"
+        | "AUDITOR_REFUSED"
+        | "AUDITOR_KEY_MOVED" => Action::ReadChain,
         "VERDICT_ZERO" => Action::EndProof,
         "RESULT_TOO_LARGE" => Action::AskInAbi,
         "KEY_RECORD_FULL" => Action::NewRequest,
@@ -499,6 +502,8 @@ impl Life {
         let id = pqz_request_id(&request)?;
         let fields = request.as_object_mut().ok_or(SdkError::Internal)?;
         fields.insert(auth.0.into(), auth.1);
+        // whoever signed it, also a store's row: a signature no verifier reads (VS-0005) is `Argument` here, before any request
+        pqz_request_abi(&request)?;
         let counted = |s: &Signer| {
             let of = admitted.signers.iter().find(|(i, _)| *i == s.index)?;
             Some(AskedOf {

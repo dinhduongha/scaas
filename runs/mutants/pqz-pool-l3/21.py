@@ -10,6 +10,12 @@ def _t21(name):
 
 TASKS["21"] = [
     (
+        "request-version-tag-unbounded",
+        [(_V21, "    ok.then_some(()).ok_or(Error::Argument)\n", "    (ok || !sig.is_null()).then_some(()).ok_or(Error::Argument)\n")],
+        _t21("a_version_tag_over_8_bytes_is_in_no_request"),
+        "a request's, member false",
+    ),
+    (
         "request-id-drops-epoch",
         [
             (

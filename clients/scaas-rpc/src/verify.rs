@@ -14,9 +14,15 @@ use std::sync::Arc;
 pub const VERIFY_ROUTE: &str = "/v1/pqz-verify";
 /// VS-0034: a result's bound, and what frames it in an answer or a store's row.
 pub const RESULT_MAX: usize = 64 << 10;
-const FRAMING: usize = 1 << 10;
+pub(crate) const FRAMING: usize = 1 << 10;
+/// A result row in ABI as an element of a store's reply: a JSON string of `0x` and its hex (VS-0036).
+const ABI_ELEMENT: usize = 2 * (RESULT_MAX + FRAMING) + 4;
+/// An element of a listing of request rows (VS-0036).
+const LISTED_MAX: usize = 160;
 /// The most a result's JSON nests (VS-0036).
-const DEPTH: usize = 6;
+pub(crate) const DEPTH: usize = 6;
+/// A request row's: an `msig`'s member `msig` stands five containers below the request, which is one below the row (VS-0005).
+pub(crate) const REQUEST_DEPTH: usize = 7;
 /// The disclosure: its request carries the amount, so it goes on no store (VS-0030).
 const DISCLOSURE: &str = "verifyTransferAmount";
 
@@ -93,7 +99,7 @@ mod json {
     use super::*;
     use serde::de::Error;
 
-    fn bytes<'d, D: serde::Deserializer<'d>>(d: D) -> Result<Vec<u8>, D::Error> {
+    pub fn bytes<'d, D: serde::Deserializer<'d>>(d: D) -> Result<Vec<u8>, D::Error> {
         let s = String::deserialize(d)?;
         let h = s.strip_prefix("0x").filter(|h| h.len() % 2 == 0);
         let h = h.ok_or_else(|| D::Error::custom("no 0x hex"))?.as_bytes();
@@ -199,6 +205,38 @@ mod json {
         #[serde(rename = "expiresAt", deserialize_with = "decimal")]
         pub _expires_at: u64,
         pub result: Wire,
+    }
+
+    /// What a store reads of a request row, whatever else it holds.
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    pub struct RequestHead {
+        #[serde(deserialize_with = "fixed")]
+        pub verifier: W,
+        #[serde(deserialize_with = "decimal")]
+        pub expires_at: u64,
+    }
+
+    /// The same of a result row.
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    pub struct ResultHead {
+        #[serde(deserialize_with = "fixed")]
+        pub writer: W,
+        #[serde(deserialize_with = "fixed")]
+        pub request_id: W,
+        #[serde(deserialize_with = "decimal")]
+        pub expires_at: u64,
+    }
+
+    /// An element of a listing.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields, rename_all = "camelCase")]
+    pub struct Listed {
+        #[serde(deserialize_with = "fixed")]
+        pub row_id: W,
+        #[serde(deserialize_with = "decimal")]
+        pub expires_at: u64,
     }
 
     impl Wire {
@@ -338,7 +376,7 @@ mod abi {
 }
 
 /// Which encoding these bytes are in: a JSON object opens with a brace, an ABI tuple with its offset word.
-fn encoding(b: &[u8]) -> Encoding {
+pub(crate) fn encoding(b: &[u8]) -> Encoding {
     let first = b.iter().find(|c| !c.is_ascii_whitespace());
     if first.is_some_and(|c| *c == b'{') {
         Encoding::Json
@@ -348,7 +386,12 @@ fn encoding(b: &[u8]) -> Encoding {
 }
 
 fn shallow(b: &[u8]) -> Result<(), FailureKind> {
-    match scaas_ua::json::depth_within(b, DEPTH) {
+    nested_within(b, DEPTH)
+}
+
+/// The most containers, the outer one counted.
+pub(crate) fn nested_within(b: &[u8], depth: usize) -> Result<(), FailureKind> {
+    match scaas_ua::json::depth_within(b, depth) {
         Ok(()) => Ok(()),
         Err(scaas_ua::json::DepthError::Deep) => Err(FailureKind::AnswerTooDeep),
         Err(scaas_ua::json::DepthError::Unbalanced) => Err(FailureKind::AnswerMalformed),
@@ -393,6 +436,44 @@ pub fn read_row(b: &[u8], writer: &W, id: &W) -> Option<PqzResult> {
     };
     let named = (request_id, by) == (*id, *writer) && (r.request_id, r.writer) == (*id, *writer);
     (v == 1 && named).then_some(r)
+}
+
+/// Word `i` of a row in ABI, a tuple behind its offset word.
+fn word_at(b: &[u8], i: usize) -> Option<W> {
+    let head = b.get(..32)?;
+    let tuple = head[..31].iter().all(|x| *x == 0) && head[31] == 32;
+    b.get(32 * i..32 * (i + 1))?
+        .try_into()
+        .ok()
+        .filter(|_| tuple)
+}
+
+fn seconds(w: W) -> Option<u64> {
+    let (high, low) = w.split_at(24);
+    let low = u64::from_be_bytes(low.try_into().ok()?);
+    high.iter().all(|x| *x == 0).then_some(low)
+}
+
+/// A request row's verifier and expiry, as a store reads them (VS-0032); its bound and its nesting are the caller's to check first.
+pub(crate) fn request_head(b: &[u8], as_: Encoding) -> Option<(W, u64)> {
+    match as_ {
+        Encoding::Json => {
+            let h: json::RequestHead = serde_json::from_slice(b).ok()?;
+            Some((h.verifier, h.expires_at))
+        }
+        Encoding::Abi => Some((word_at(b, 2)?, seconds(word_at(b, 3)?)?)),
+    }
+}
+
+/// A result row's writer, request and expiry (VS-0034), under the same rule.
+pub(crate) fn result_head(b: &[u8], as_: Encoding) -> Option<(W, W, u64)> {
+    match as_ {
+        Encoding::Json => {
+            let h: json::ResultHead = serde_json::from_slice(b).ok()?;
+            Some((h.writer, h.request_id, h.expires_at))
+        }
+        Encoding::Abi => Some((word_at(b, 3)?, word_at(b, 2)?, seconds(word_at(b, 4)?)?)),
+    }
 }
 
 /// The endpoints of one signer.
@@ -510,13 +591,115 @@ pub fn whole(body: Vec<u8>) -> StoreReply {
     Box::pin(futures::stream::iter([Ok(body)]))
 }
 
+/// The result row `row` as an element of a reply of several (VS-0036): a JSON row as it was put, an ABI row a JSON string of `0x`
+/// and its bytes in lowercase hex.
+pub fn element(row: &[u8], as_: Encoding) -> Vec<u8> {
+    match as_ {
+        Encoding::Json => row.to_vec(),
+        Encoding::Abi => {
+            let hex: String = row.iter().map(|b| format!("{b:02x}")).collect();
+            format!(r#""0x{hex}""#).into_bytes()
+        }
+    }
+}
+
+/// The row an element of a reply is, as [`element`] wrote it; `None`: a string that is no ABI row's, which a reader skips.
+fn row_of(element: &[u8]) -> Option<Vec<u8>> {
+    if element.first() != Some(&b'"') {
+        return Some(element.to_vec());
+    }
+    // lowercase hex and nothing else: an escape is another spelling
+    if element
+        .iter()
+        .any(|b| b.is_ascii_uppercase() || *b == b'\\')
+    {
+        return None;
+    }
+    let row = json::bytes(&mut serde_json::Deserializer::from_slice(element)).ok()?;
+    (encoding(&row) == Encoding::Abi).then_some(row)
+}
+
 /// A store of requests and results as a client uses it (VS-0036): every backend is an adapter of it and none is named here. It may
 /// withhold, delay or drop; nothing it returns is trusted.
 pub trait VerifyStore: Send + Sync {
     /// Puts a request row, its bytes kept as they are.
     fn put_request<'a>(&'a self, row: &'a [u8], encoding: Encoding) -> StoreFuture<'a, ()>;
-    /// The rows under `(writer, requestId)`: one row, or a JSON array of rows (a store that cannot tell its writers apart).
+    /// The rows under `(writer, requestId)`: one row as it was put, or a JSON array of every row, whatever its encoding, each as
+    /// [`element`] writes it (a store that cannot tell its writers apart).
     fn results<'a>(&'a self, writer: &'a W, id: &'a W) -> StoreFuture<'a, StoreReply>;
+}
+
+/// A request row as a listing names it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ListedRow {
+    pub row_id: W,
+    pub expires_at: u64,
+}
+
+/// The whole store as a signer uses it (VS-0036): [`VerifyStore`]'s two calls and these five. A credential belongs to a handle, never
+/// to a call. Listing and reading take none, and neither does putting a request; deleting a request row and putting or deleting a
+/// result row are `NoCredential` on a handle without the signer's, where the adapter has credentials. A row past its `expiresAt` is
+/// refused, never listed and never returned.
+pub trait Mailbox: VerifyStore {
+    /// The request rows naming `verifier`: a JSON array of `{rowId, expiresAt}`, each within 160 bytes.
+    fn list_requests<'a>(&'a self, verifier: &'a W) -> StoreFuture<'a, StoreReply>;
+    /// The request row of the id `row_id` with the content type it was put in.
+    fn request<'a>(&'a self, row_id: &'a W) -> StoreFuture<'a, Option<(StoreReply, Encoding)>>;
+    fn delete_request<'a>(&'a self, row_id: &'a W) -> StoreFuture<'a, ()>;
+    /// Puts a result row where its `(writer, requestId)` has none; where it has one, that one stays and the call is well.
+    fn put_result<'a>(&'a self, row: &'a [u8], encoding: Encoding) -> StoreFuture<'a, ()>;
+    fn delete_result<'a>(&'a self, writer: &'a W, id: &'a W) -> StoreFuture<'a, ()>;
+}
+
+/// The request rows a store lists for `verifier`, at most `list_max` of them, read as [`results`] reads its rows.
+pub async fn listed(
+    store: &dyn Mailbox,
+    verifier: &W,
+    list_max: usize,
+) -> Result<Vec<ListedRow>, FailureKind> {
+    let reply = store.list_requests(verifier).await?;
+    let mut out = vec![];
+    let mut take = |b: &[u8]| {
+        let row: Option<json::Listed> = shallow(b)
+            .ok()
+            .and_then(|()| serde_json::from_slice(b).ok());
+        out.extend(row.map(|r| ListedRow {
+            row_id: r.row_id,
+            expires_at: r.expires_at,
+        }));
+    };
+    elements(
+        reply,
+        Rows::new(list_max, LISTED_MAX, LISTED_MAX),
+        &mut take,
+    )
+    .await?;
+    Ok(out)
+}
+
+/// The request row of the id `row_id`, no more of it read than `limit` allows its encoding; other bytes than the id's are
+/// `AnswerMalformed`.
+pub async fn request_row(
+    store: &dyn Mailbox,
+    row_id: &W,
+    limit: impl Fn(Encoding) -> usize,
+) -> Result<Option<(Vec<u8>, Encoding)>, FailureKind> {
+    use futures::StreamExt;
+    let Some((mut reply, encoding)) = store.request(row_id).await? else {
+        return Ok(None);
+    };
+    let (max, mut row) = (limit(encoding), vec![]);
+    while let Some(chunk) = reply.next().await {
+        let chunk = chunk?;
+        if chunk.len() > max - row.len() {
+            return Err(FailureKind::AnswerTooLarge);
+        }
+        row.extend(chunk);
+    }
+    if scaas_ua::keccak256(&row) != *row_id {
+        return Err(FailureKind::AnswerMalformed);
+    }
+    Ok(Some((row, encoding)))
 }
 
 /// Puts the request row of an operation of `entry`; `Argument`: a disclosure, which goes on no store.
@@ -548,22 +731,36 @@ pub async fn results(
     id: &W,
     list_max: usize,
 ) -> Result<Vec<PqzResult>, FailureKind> {
+    let reply = store.results(writer, id).await?;
+    let mut out = vec![];
+    let mut take = |b: &[u8]| out.extend(row_of(b).and_then(|b| read_row(&b, writer, id)));
+    let rows = Rows::new(list_max, RESULT_MAX + FRAMING, ABI_ELEMENT);
+    elements(reply, rows, &mut take).await?;
+    Ok(out)
+}
+
+/// Hands each element of `reply` to `take` as it is whole; the reading ends at the first bound of `rows` it meets.
+async fn elements(
+    mut reply: StoreReply,
+    mut rows: Rows,
+    take: &mut (impl FnMut(&[u8]) + Send),
+) -> Result<(), FailureKind> {
     use futures::StreamExt;
-    let mut reply = store.results(writer, id).await?;
-    let (mut rows, mut out) = (Rows::new(list_max), vec![]);
     while let Some(chunk) = reply.next().await {
-        let more = rows.push(&chunk?, &mut |b| out.extend(read_row(b, writer, id)));
-        if !more {
-            return Ok(out);
+        if !rows.push(&chunk?, take) {
+            return Ok(());
         }
     }
-    rows.end(&mut |b| out.extend(read_row(b, writer, id)));
-    Ok(out)
+    rows.end(take);
+    Ok(())
 }
 
 /// The elements of a collection reply cut out of its bytes as they arrive, never held whole: at most one element is kept.
 struct Rows {
     left: usize,
+    /// the most bytes of one element, and of one that is a string
+    element: usize,
+    text: usize,
     /// bytes still accepted: every element's bound and 1 KiB of framing
     budget: usize,
     held: Vec<u8>,
@@ -574,11 +771,13 @@ struct Rows {
 }
 
 impl Rows {
-    fn new(list_max: usize) -> Self {
+    fn new(list_max: usize, element: usize, text: usize) -> Self {
         Rows {
             left: list_max,
+            element,
+            text,
             budget: list_max
-                .saturating_mul(RESULT_MAX + FRAMING)
+                .saturating_mul(element.max(text))
                 .saturating_add(FRAMING),
             held: vec![],
             array: None,
@@ -610,7 +809,7 @@ impl Rows {
                 match b {
                     // the collection's end, or a close nothing opened
                     b']' | b'}' => return false,
-                    // what no brace closed is no row
+                    // what no brace or quote closed is no row
                     b',' => {
                         self.held.clear();
                         continue;
@@ -619,37 +818,52 @@ impl Rows {
                     _ => {}
                 }
             }
-            if self.held.len() == RESULT_MAX + FRAMING {
+            let text = array && self.held.first() == Some(&b'"');
+            if self.held.len() == if text { self.text } else { self.element } {
                 return false; // the element is over its bound: dropped unparsed, and nothing after it is read
             }
             self.held.push(b);
             if !array {
                 continue;
             }
-            match b {
-                _ if self.escaped => self.escaped = false,
-                b'\\' if self.string => self.escaped = true,
-                b'"' => self.string = !self.string,
-                b'{' | b'[' if !self.string => self.depth += 1,
+            let closes = match b {
+                _ if self.escaped => {
+                    self.escaped = false;
+                    false
+                }
+                b'\\' if self.string => {
+                    self.escaped = true;
+                    false
+                }
+                b'"' => {
+                    self.string = !self.string;
+                    !self.string
+                }
+                b'{' | b'[' if !self.string => {
+                    self.depth += 1;
+                    false
+                }
                 b'}' | b']' if !self.string => {
                     self.depth -= 1;
-                    if self.depth == 0 {
-                        take(&self.held);
-                        self.held.clear();
-                        self.left = self.left.saturating_sub(1);
-                        if self.left == 0 {
-                            return false;
-                        }
-                    }
+                    true
                 }
-                _ => {}
+                _ => false,
+            };
+            if closes && self.depth == 0 {
+                take(&self.held);
+                self.held.clear();
+                self.left = self.left.saturating_sub(1);
+                if self.left == 0 {
+                    return false;
+                }
             }
         }
         true
     }
 
     fn end(self, take: &mut impl FnMut(&[u8])) {
-        if self.array == Some(false) {
+        // a row on its own is its bytes as put, never a string
+        if self.array == Some(false) && self.held.first() != Some(&b'"') {
             take(&self.held);
         }
     }

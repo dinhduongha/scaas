@@ -30,6 +30,10 @@ signed `PqzVerdict` instead of the precompile's answer. This binary is one such 
   `uaMessage(0x0142, PURPOSE_PQZ_SCOPED_KEY, pqzScopedKeyDigest(ua, class, chainUid, scope, version, keyHash))`.
 - The verdict carries the token's `proofSystemId` (a taxed payment's: its tax id).
 
+The list above is the kept route `POST /v1/pqz-verdict`; [`POST /v1/pqz-verify`](#post-v1pqz-verify-a-request-with-its-subjects-authentication)
+checks what [VS-0018](../docs/superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0018) lists, and leaves to the token what the token
+refuses itself.
+
 **What it signs.** One process serves one chain, pinned in its configuration: `chain_id` (the RPC must answer it at start),
 `chain_uid`, and the UA `registry` with its `registry_generation` (1 to 16, [CTR-UA-0070](../docs/contracts/accounts.md#CTR-UA-0070)). The only thing signed is a
 `PqzVerdict` digest, built locally from those pinned values; a hash an RPC or a contract returns is never signed (Fable
@@ -136,7 +140,7 @@ block of a request is pinned by number (R-6); under `strict_majority` by hash.
   `mtxConfidentialPayWithTax`;
   `binding` 0 for a direct call, the envelope's binding for a relayed one) or `verifyTransferAmount`. `args` is the entry's
   argument struct by its field names (`IPqzToken.sol`; group 3h: `ownTag` in `PqzTransferArgs`, `PqzMultiArgs`,
-  `PqzBurnArgs`); a disclosure reads the leg owner from the op blob `R ‖ P(v_f) ‖ ownTag ‖ kv(8·n) ‖ u8(n)`,
+  `PqzBurnArgs`); a disclosure reads the leg owner from the op blob `R ‖ P(v_f) ‖ ownTag ‖ kv(8·n) ‖ [origin] ‖ u8(n)`,
   of a taxed payment by the entry's record (`taxedEntry`, PTX-0034: leg 2 in the fee blob, kind 2's owner the record's
   `auditorUA`), under the token's ordinary `proofSystemId`.
   A named auditor the chain refuses is a named refusal (422) before any proof is run, its `detail` the contract's error with its
@@ -168,12 +172,135 @@ Bounds: a per-address rate limit; the body read within 15 s (`BODY_TIMEOUT`, els
 largest statement and proof, JSON nesting at most 4 below the request object, all checked before decoding; only then a
 place in the bounded queue (a slow body never holds one); bounded verification concurrency.
 
+### `POST /v1/pqz-verify`: a request with its subject's authentication
+
+The request is the one of [VS-0001](../docs/superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0001), in JSON
+(`application/json`) or in ABI (`application/x-scaas-pqzv-abi`, [VS-0007](../docs/superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0007));
+its id is the hash of its ABI form (VS-0002). What it adds to the statement, the proof and the operation: the verifier it asks,
+the end it wants for the verdict (`verdictValidUntil`), its own end (`expiresAt`, a multiple of 60) and its subject's signature,
+in the field its entry decides (`pqzAuth`, `poolAuth` or `requestSig`,
+[VS-0003](../docs/superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0003)). The answer:
+
+| Status | Body |
+|---|---|
+| `200` | the final result of [VS-0010](../docs/superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0010), in the encoding of the request that made its record: a verdict with its `UASig`, a member's part, or a refusal by its code |
+| `202` | `{"status": "pending"}`: the work goes on; ask again with the same request or by its id |
+| other | `{error, code, detail}`: refused before a record was made (VS-0020 names each status) |
+
+`GET /v1/pqz-verify/{requestId}` answers the same record without a credential, `404 UNKNOWN_REQUEST` for none. A request has one
+record: a repeat, in either encoding, at any endpoint over the same `record_store`, gets the same bytes. The checks run in the order
+of [VS-0018](../docs/superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0018), at one pinned block of one node (or of a
+strict majority). The service repeats none of the token's own refusals (freshness, the fee, the epoch's end, the pool's state): it
+checks what would otherwise make a wrong verdict acceptable.
+
+**Entries.** `entries` names what a deployment serves: the debits (`mtxConfidentialTransfer` and its three forms,
+`mtxConfidentialPayWithTax`, `mtxUnshield`, `mtxUnshieldUnwrap`), the disclosure `verifyTransferAmount`, and the pool's
+(`mtxPoolDepositHidden`, `mtxPoolDepositComplete`, `mtxPoolWithdraw`, `mtxPoolWithdrawStepA`, `mtxPoolWithdrawHidden`,
+`mtxPoolWithdrawStepB`, `mtxPoolRagequit`, `mtxPoolLink`, `mtxPoolPayWithTax`); any other is `OP_NOT_SERVED`. No `OFFCHAIN` token
+takes `mtxPoolWithdrawHidden`: its payout is step A and step B. The set `n2816-kmax65536` has no pool.
+
+### A mailbox
+
+A store of request rows and result rows ([VS-0030](../docs/superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0030) and the
+rules after it), none by default. A row carries the request as the direct route takes it and goes through the same steps; the result
+row is put after the record is final, once per store the request came through, and again after a restart until the store has
+taken it. A disclosure is on no store: its amount is on no chain. A store is trusted with nothing but its availability. The
+interface is `scaas_rpc::verify::Mailbox`; `Dir`, rows as files in a directory local processes share, is the one adapter a
+configuration names.
+
+### The record store
+
+One SQLite file (`record_store`) on a disk that outlives the process, **one for all endpoints of a signer**: each request's one
+answer, which UA every accepted PQZ key belongs to (`key_claims_max`; nothing is evicted), the rows already read from a store and
+the results still owed to one. Losing it loses the claims: a key the chain does not index could then be accepted for a second UA.
+
+### The link proof store, an option
+
+`link_keep`, **off by default** ([VS-0027](../docs/superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0027); BUILT, UNAUDITED).
+On, the service keeps the call's arguments and the proof of each pool link (`mtxPoolLink`) it answered valid, in a table of its own
+in the `record_store` file, and answers them at `GET /v1/pqz-link-proof/{token}/{linkKey}/{proofHash}`: `linkKey` is
+`keccak256(abi.encode(nullifier))`, the state key of the link's record, `proofHash` the word that record holds. `200` is
+`abi.encode` of `PqzPoolLinkProofWire(uint256 chainId,address token,PqzPoolLinkOpen l,PqzPoolLink link,bytes proof)`
+(`application/x-scaas-pqzv-abi`); `404 UNKNOWN_LINK_PROOF` is a normal answer. Public data only: no signature, subject, address of a
+client or time is in an item.
+
+`link_keep_bytes` bounds all items together (the option does not start without it): a full store keeps no new item and drops none,
+and no verdict depends on it. `link_keep_secs` is an item's age, 0 (the default) for no end; a changed value holds for new items.
+With the option off again the route answers `404`, and the items stay in the file and none expires until it is on. State on or off
+where you publish your endpoints. There is no backup, no warning and no guarantee: a reader verifies an item against the chain's
+state before it uses it.
+
+### Bounds
+
+| Key | What it bounds |
+|---|---|
+| `rate_per_minute`, `queue`, `concurrency` | requests per client address, in flight, proofs verified at once |
+| `sig_max` | the longest single signature; the body limits of both encodings follow from it and the set |
+| `request_max_secs`, `valid_max_secs` | how far ahead `expiresAt` and `verdictValidUntil` may lie |
+| `sync_wait_ms` | how long an answer waits before it says pending |
+| `result_keep_secs` | how long a final record and its rows are kept past the request's own ends |
+| `link_keep_bytes`, `link_keep_secs` | the link proof store, where it is on: all its items together, an item's age |
+| `key_claims_max`, `list_max`, `poll_ms` | keys held, rows processed in one pass over a store, the pause between two passes of a store |
+
+**Quota:** a deployment's own bound on what it does for a subject is a hook, `Quota` of the library (`Service::with_quota`), asked
+once per record after the request's authentication; none by default, and the binary sets none.
+
+**Rows of a mailbox pass neither `rate_per_minute` nor `queue`:** a store does not say who left a row. What bounds them is the two
+expiry windows, one row at a time for each store, `list_max` rows a pass, and the quota. Without a quota one key that signs its
+requests can open a record a row, each kept at least `result_keep_secs`: set one where a store takes rows from anyone.
+
+### Operator rules of the lean routes
+
+- **One durable `record_store` for each signer**, shared by its endpoints and by nobody else.
+- **An `msig` verifier's threshold** ([VS-0050](../docs/superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0050)): above half the
+  total weight of its enabled, accepted members, where it serves keys the chain does not index; any two quorums then share a
+  member, whose claim refuses the second UA. The service cannot check it and does not. It is as safe as its honest majority, and
+  the rule does not survive a verifier transfer: the new verifier's members hold none of the old claims.
+- **A member's key does not rotate in place** ([VS-0054](../docs/superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0054)): a new
+  key is a new member (`updateMsig`), which changes the shape the token froze, and the token refuses every verdict until the
+  verifier is assigned again through the notice period. A token with a fixed verifier stays frozen for ever. Plan a member change
+  as a verifier transfer.
+
+### Start one signer, step by step
+
+What a landing against this service starts from; `tests/anvil.rs` runs the same configuration on a local chain
+(`lean_routes_on_a_local_chain`).
+
+1. **The binary:** `../scripts/capped cargo build --release --offline --locked -j2`, or the container of
+   [`docker/`](../docker/README.md). One parameter set per build.
+2. **The key:** a seed file or a keystore, as "The key from a seed file" above says. Register its UA before a token names it
+   ("Before a token names the verifier").
+3. **The configuration:** copy [`pqz-verifier.example.toml`](pqz-verifier.example.toml) and fill in the nodes, the chain
+   (`chain_id`, `chain_uid`), the registry with its generation, the releases and `record_store`. The entries of the pool are
+   served once `entries` names them.
+4. **A mailbox**, where clients leave their requests in a store instead of calling the service: a table a store.
+
+   ```toml
+   [mailbox.local]
+   adapter = "dir"
+   path = "/var/lib/scaas-pqz-mailbox"
+   ```
+
+   The directory's permissions are its only credentials: whoever may write to it may delete a row.
+5. **A member of an `msig` verifier:** each member runs its own service with its own key, record store and nodes, and this table.
+
+   ```toml
+   [msig]
+   ua = "0x…"    # the msig the token names as its verifier
+   index = 0     # this signer's slot in it
+   ```
+
+   Every member serves the same request, direct or from the one row that names the `msig`; the client puts the parts together
+   as `UASig {keyData: "0x", signature: "0x", members: [part, …]}`, ascending by `index`.
+6. **Start it:** `scaas-pqz-verifier <config.toml>`. The start line prints the UA and the kind.
+
 ## Known limits
 
 - Under `failover` every endpoint must be a node the operator trusts (the operator rule above), and the block is pinned by
   number, not by hash (R-6): a reorg at that height between two reads of one request mixes two blocks; the token recomputes
   `statementHash`, so only the off-chain key checks could see it. `strict_majority` closes both (CLI-RPC-0012).
-- The key ownership record (`pqzKeyHash` → `(ua, version)`) lives in memory: bounded at 2^18 keys (`KEY_RECORD_FULL`
+- On the kept route the key ownership record (`pqzKeyHash` → `(ua, version)`) lives in memory (the lean routes keep theirs in
+  `record_store`): bounded at 2^18 keys (`KEY_RECORD_FULL`
   when full), not persisted, lost on restart. Single ownership of a key the chain does not index rests on `R_REG`'s
   message, which names the UA; the service's record (`pqzKeyHash` → `(ua, version)`) is a second guard, per process.
 - No factory lookup of "is a factory instance": a token is an EIP-1167 proxy of a configured release whose code names the
