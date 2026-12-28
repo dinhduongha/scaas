@@ -48,6 +48,12 @@
 #   poolDepositPublic, poolCustodyDecode, poolCustodyAttest
 # 5. ua-dart has no builder of the taxed step B (`PqzPoolPayWithTax`, PPX-0041): its reader asserts that the name is refused and
 #    skips those ctx rows (12 of 74 at n2304-kmax4096); the other seven read them, counted apart.
+#
+# After this record (the lines below stay as read at e4226c88c):
+# - 1 and 2 closed: ua-c, ua-py, ua-cxx, ua-qt, ua-cs, ua-go and ua-dart-frb read the eight role-1 records of each set through
+#   `poolTypedCustodyDeposit` (its struct hash and message), and all of them but ua-qt's QML file read `chainNotes` through the
+#   test-only library's `chain` (ua-qt's build runs ua-cxx's reader of it). In the tests that read the custody and derivation rows.
+# - 5 closed: ua-dart builds `PqzPoolPayWithTax`; its reader reads every ctx row (72 at n2048-kmax1024, 74 at the other two sets).
 ua-c | poolTypedData | tests/test_vectors.py::PqzPool.test_typed_rows, test_typed_ops_and_payment_rows | pqz-pool/<set>/{typed,auth,typed-signer}.json signed, poolSigned, ctx; typed/typed_ops.json ops.UAPqzPoolDepositHidden
 ua-c | poolTypedExclude | tests/test_vectors.py::PqzPool.test_typed_ops_and_payment_rows | typed/typed_ops.json ops.UAPqzPoolExclude
 ua-c | poolTypedCustody | tests/test_vectors.py::PqzPool.test_typed_rows | pqz-pool/<set>/typed-signer.json custody

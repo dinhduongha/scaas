@@ -191,6 +191,15 @@ void main() {
       final o = await qok('poolTypedCustody', r['value']);
       eq([o['digest'], o['structHash']], [r['digest'], r['hashStruct']], r['name']);
     }
+    var role1 = 0; // role 1's record over the deposit's digest and its payee, null for a self-deposit
+    for (final r in s['custody']) {
+      final c = r['record'] as Map, d = c['deposit'];
+      if (d == null) continue;
+      final o = await qok('poolTypedCustodyDeposit', {'depositDigest': c['digest'], 'payee': c['payee']});
+      eq([o['structHash'], o['typed']['message']], [d['hashStruct'], d['value']], r['name']);
+      ++role1;
+    }
+    eq(role1, 8, 'role-1 custody rows');
     final base = {for (final r in s['verifyRequests']) r['name']: r as Map};
     for (final r in base.values) {
       eq((await qok('poolRequestId', pick(r, ['request'])))['requestId'], r['requestId'], r['name']);
@@ -282,6 +291,20 @@ void main() {
       );
     }
     eq(n, 48, 'lines');
+    n = 0;
+    for (final x in s['chainNotes']) {
+      // a note's key chain: ak, o and the payee's a_k
+      for (final (i, d) in (x['d_k'] as List).indexed) {
+        final body = {
+          'set': set_,
+          ...pick(x, ['matrix', 'ask', 'nk']),
+          'd': d,
+        };
+        eq(ok('chain', door('chain', body)), {'ak': x['ak'], 'o': x['o'], 'a': x['a_k'][i]}, x['matrix']);
+        ++n;
+      }
+    }
+    eq(n, 4, 'chain notes');
     done();
   });
 
