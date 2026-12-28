@@ -22,9 +22,9 @@ pub use serde_json::{json, Value};
 pub use tower::ServiceExt;
 
 pub use scaas_pqz_verifier::abi::{
-    tax_statement_call, IPqzAuditor, IPqzTaxedPayment as X, IPqzToken as T, IUARegistry as R,
-    KemKey, MemberSig, PqzPayWithTaxArgs, PqzVerdict, PqzVerifyConfig, TaxedBlobView, UAAttrs,
-    UASig,
+    tax_statement_call, IPqzAuditor, IPqzPool as P, IPqzTaxedPayment as X, IPqzToken as T,
+    IUARegistry as R, KemKey, MemberSig, PqzPayWithTaxArgs, PqzVerdict, PqzVerifyConfig,
+    TaxedBlobView, UAAttrs, UASig,
 };
 pub use scaas_pqz_verifier::chain::{Block, Chain, ChainError, Rpc};
 pub use scaas_pqz_verifier::{
@@ -200,6 +200,9 @@ pub struct World {
     pub own: bool,
     pub opening: bool,
     pub psid: B256,
+    /// what `poolPsid()` and `poolTaxPsid()` answer (`None`: a kind without that view, whose call reverts without data)
+    pub pool_psid: Option<B256>,
+    pub pool_tax_psid: Option<B256>,
     /// what `proofSystemIdTax()` answers (`None`: the tax id of `opening`)
     pub tax_psid: Option<B256>,
     /// `taxedEntry`'s record; `None`: a kind without the taxed payment (the view reverts without data)
@@ -491,6 +494,25 @@ impl Chain for Fake {
                 let to: Vec<B256> = c.t.legs.iter().map(|l| l.ua).collect();
                 let named = (c.auditorUA, c.auditorKeyVersion, c.auditorCheck);
                 w.landing(named, c.t.fromUA, &to)?;
+            }
+            if let Some(id) = w.pool_psid {
+                answer! { sel, data;
+                    P::poolPsidCall => |_| id,
+                    P::poolDepositHiddenStatementCall => |_| st(),
+                    P::poolNoteInStatementCall => |_| st(),
+                    P::poolWithdrawStatementCall => |_| st(),
+                    P::poolStepAStatementCall => |_| st(),
+                    P::poolWithdrawHiddenStatementCall => |_| st(),
+                    P::poolStepBStatementCall => |_| st(),
+                    P::poolRagequitStatementCall => |_| st(),
+                    P::poolLinkStatementCall => |_| st(),
+                }
+            }
+            if let Some(id) = w.pool_tax_psid {
+                answer! { sel, data;
+                    P::poolTaxPsidCall => |_| id,
+                    P::poolPayWithTaxStatementCall => |_| st(),
+                }
             }
             answer! { sel, data;
                 X::proofSystemIdTaxCall => |_| w.tax_psid.unwrap_or(tax_id(w.opening)),

@@ -365,6 +365,80 @@ mod tests {
         assert_eq!(rows.len(), 9);
     }
 
+    #[test]
+    fn typehash_equals_l3s_row() {
+        let f = file("pqz-pool/n2304-kmax4096/typed-signer.json");
+        let rows = f["verifyType"].as_array().unwrap();
+        assert_eq!(rows.len(), 1);
+        let ty = PqzVerifyRequest::eip712_encode_type();
+        assert_eq!(json!(ty), rows[0]["typeString"]);
+        assert_eq!(json!(keccak256(&*ty)), rows[0]["typehash"]);
+    }
+
+    /// Per class and subject, the service's own decode gives the row's id and the row's struct hash gives the digest above.
+    #[test]
+    fn l3_verify_request_rows() {
+        let f = file("pqz-pool/n2304-kmax4096/typed-signer.json");
+        let rows = f["verifyRequests"].as_array().unwrap();
+        let mut classes = std::collections::BTreeMap::new();
+        for r in rows {
+            let mut q = r["request"].clone();
+            q["requestSig"] = json!({"keyData": "0x", "signature": "0x01", "members": []});
+            let (x, d) = (request(&q), &r["domain"]);
+            assert_eq!(json!(x.id), r["requestId"], "{}", r["name"]);
+            let domain = token_domain(x.chain_id, x.token, word(&d["chainUid"]));
+            let of = signing_hash(&domain, word(&r["hashStruct"]));
+            assert_eq!(x.signed_digest(word(&d["chainUid"])).unwrap().1, of);
+            *classes.entry(r["class"].as_str().unwrap()).or_insert(0) += 1;
+        }
+        let want = [("disclose", 2), ("poolNoteIn", 1), ("poolNoteOut", 6)];
+        assert_eq!(classes, want.into());
+    }
+
+    /// Each field of the first row but its signature moves the id, to clientkeys' value.
+    #[test]
+    fn l3_verify_id_rows() {
+        let f = file("pqz-pool/n2304-kmax4096/typed-signer.json");
+        let first = &f["verifyRequests"][0];
+        let rows = f["verifyIds"].as_array().unwrap();
+        for r in rows {
+            assert_eq!(r["of"], first["name"]);
+            let mut q = first["request"].clone();
+            q["requestSig"] = json!({"keyData": "0x", "signature": "0x01", "members": []});
+            let field = r["field"].as_str().unwrap();
+            q[field] = r["value"].clone();
+            let id = json!(request(&q).id);
+            assert_eq!(id, r["requestId"], "{field}");
+            let moved = id != first["requestId"];
+            assert_eq!(moved, field != "requestSig", "{field}");
+        }
+        assert_eq!(rows.len(), 11);
+    }
+
+    /// A request names neither its id nor its class: a body that claims either is refused, right or wrong, and the id the service
+    /// derives tells the row's own from the other.
+    #[test]
+    fn l3_refusal_rows_refused() {
+        let f = file("pqz-pool/n2304-kmax4096/typed-signer.json");
+        let first = &f["verifyRequests"][0];
+        let mut q = first["request"].clone();
+        q["requestSig"] = json!({"keyData": "0x", "signature": "0x01", "members": []});
+        let id = json!(request(&q).id);
+        let rows = f["verifyRefusals"].as_array().unwrap();
+        for r in rows {
+            assert_eq!(r["of"], first["name"]);
+            for field in ["requestId", "class"] {
+                let mut q = q.clone();
+                q[field] = r[field].clone();
+                let e = read(q.to_string().as_bytes(), Encoding::Json, SIG_MAX_LEAST);
+                assert_eq!(e.err().map(|e| e.error), Some("BAD_REQUEST"), "{field}");
+            }
+            let own = r["requestId"] == id && r["class"] == first["class"];
+            assert_eq!(own, r["accept"] == true, "{}", r["name"]);
+        }
+        assert_eq!(rows.len(), 3);
+    }
+
     /// Its `poolAuth` is over another struct: a request's digest in its place would let one signature stand for the other.
     #[test]
     fn ragequit_has_no_request_digest() {

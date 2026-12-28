@@ -57,7 +57,7 @@ fn paths(code: &str, krate: &str) -> Vec<String> {
 }
 
 /// What the service takes of the proof library: public constants and layouts, the start's checks, and the one verifying call.
-const FROM_THE_CORE: [&str; 13] = [
+const FROM_THE_CORE: [&str; 14] = [
     "Capacity", // the rest of an `Error::` pattern
     "Error",
     "Error::Capacity",
@@ -68,6 +68,8 @@ const FROM_THE_CORE: [&str; 13] = [
     "VALID",
     "Word",
     "pool::init",
+    // a length: computed from the op byte, the statement's tag and the token's pool id; public, all three stand on chain
+    "pool::max_proof_len",
     "pool::rows",
     "selftest::selftest",
     "stmt",

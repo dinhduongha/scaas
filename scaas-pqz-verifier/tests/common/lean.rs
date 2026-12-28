@@ -259,7 +259,7 @@ pub fn by(mut q: Value, subject: B256) -> Value {
 
 /// The one signature of the request, as VS-0003 says it, built here from the request's words alone.
 pub fn sign(q: &mut Value) {
-    if q["op"]["entry"].as_str().unwrap().starts_with("mtxPool") {
+    if q["op"]["entry"] == "mtxPoolRagequit" {
         return; // clientkeys' own stands
     }
     let (field, purpose, digest) = authentication(q);
@@ -277,7 +277,10 @@ pub fn authentication(q: &Value) -> (&'static str, B256, B256) {
             let class = q["op"]["args"]["taxClass"].as_u64().unwrap() as u8;
             ("pqzAuth", keccak256(TAX_AUTH), tax_digest(q, 1_024, class))
         }
-        e if e.starts_with("mtxConfidential") || e.starts_with("mtxUnshield") => {
+        e if e.starts_with("mtxConfidential")
+            || e.starts_with("mtxUnshield")
+            || e == "mtxPoolDepositHidden" =>
+        {
             ("pqzAuth", keccak256(ZETHER_AUTH), debit_digest(q))
         }
         _ => {
@@ -343,7 +346,7 @@ pub fn debit_digest(q: &Value) -> B256 {
     let st = bytes(&q["statement"]);
     let e = q["op"]["entry"].as_str().unwrap();
     let op = match e.trim_end_matches("Compact") {
-        SINGLE => 1,
+        SINGLE | "mtxPoolDepositHidden" => 1,
         "mtxConfidentialTransfer" => 7,
         TAX => 16,
         _ => 2,

@@ -405,8 +405,10 @@ impl Config {
         anyhow::ensure!(!c.entries.is_empty(), "entries: at least one");
         for e in &c.entries {
             anyhow::ensure!(
-                lean::ENTRIES.contains(&e.as_str()) && !e.starts_with("mtxPool"),
-                "entries: {e} is no entry this service answers"
+                lean::ENTRIES.contains(&e.as_str())
+                    && (stmt::pool::HAS_POOL || !e.starts_with("mtxPool")),
+                "entries: {e} is no entry this service answers at {}",
+                stmt::SET
             );
         }
         anyhow::ensure!(
@@ -1185,6 +1187,16 @@ impl Plan {
 
     fn tax(&self) -> bool {
         matches!(self, Plan::Tax(..))
+    }
+
+    /// The op byte of an entry under the pool's own proof system (VS-0003): every pool entry but the hidden deposit's first step,
+    /// which is a transfer of the token.
+    fn pool_op(&self) -> Option<u8> {
+        match self {
+            Plan::Pool(Pool::Hidden(_)) => None,
+            Plan::Pool(p) => Some(p.op()),
+            _ => None,
+        }
     }
 
     /// A debit of a balance: authenticated by `pqzAuth`, its `binding` part of the operation (VS-0003).
@@ -2001,6 +2013,21 @@ impl Service {
             ));
         }
         Ok((psid, want))
+    }
+
+    /// The token's proof system of the pool op `op`: `poolTaxPsid()` for the taxed payment, else `poolPsid()`, one of this set's
+    /// that serves the op.
+    async fn pool_system(&self, at: At<'_>, t: &Token, op: u8) -> Result<B256, Refusal> {
+        let id = if op == stmt::pool::OP_POOL_NOTE_OUT_TAX {
+            self.read(at, t.at, IPqzPool::poolTaxPsidCall {}).await?
+        } else {
+            self.read(at, t.at, IPqzPool::poolPsidCall {}).await?
+        };
+        if !stmt::pool::id_serves(op, &id.0) {
+            let what = "the token's pool id is none of this set's for the entry";
+            return Err(refuse("PROOF_SYSTEM", what));
+        }
+        Ok(id)
     }
 
     /// The current version of `ua`'s key: on an `OFFCHAIN` token its scoped record of the token's scope (CTR-UA-0043), else its

@@ -18,7 +18,7 @@ use crate::msig::Member;
 use crate::records::{Claim, Record};
 use crate::{
     agree, auditor_refusal, chain_refusal, leg_owner, on_nodes, pqz_key_hash, refuse, At,
-    DisclosureArgs, Pass, Plan, Refusal, Scope, Service, Token, Word, READS_DONE, VALID,
+    DisclosureArgs, Pass, Plan, Pool, Refusal, Scope, Service, Token, Word, READS_DONE, VALID,
 };
 
 /// `expiresAt` is a multiple of this (VS-0004).
@@ -28,7 +28,8 @@ impl Plan {
     /// The lengths of the entry's statement at this build's set, a payment's on every kind of token.
     fn lengths(&self) -> Vec<usize> {
         match self {
-            Plan::Single(..) => [
+            // a hidden deposit's first step is a transfer of the token
+            Plan::Single(..) | Plan::Pool(Pool::Hidden(_)) => [
                 Form::Transfer,
                 Form::Transfer0,
                 Form::TransferSplit,
@@ -196,10 +197,28 @@ impl Service {
             let what = format!("{n} B is no taxed statement of this token's");
             return Err(refuse("STATEMENT_LENGTH", what));
         }
-        let max = stmt::MAX_PROOF_PQZL;
+        // a token without a pool has no pool id: its revert is the request's, which named the entry
+        let pool = match r.op.plan.pool_op() {
+            Some(op) => {
+                let id = self.pool_system(at, &token, op).await;
+                Some((op, id.map_err(by_request("PROOF_SYSTEM"))?))
+            }
+            None => None,
+        };
+        // the pool's bound is the relation's, which the statement's tag names; an unknown tag is no view's, step 6
+        let max = match &pool {
+            None => stmt::MAX_PROOF_PQZL,
+            Some((op, id)) => {
+                let tag = B256::from_slice(&st[..32]);
+                pqz_ffi::pool::max_proof_len(*op, &tag.0, &id.0).unwrap_or(stmt::MAX_PROOF_PQZH)
+            }
+        };
         if r.proof.len() > max {
             let what = format!("{} B, over {max} B", r.proof.len());
             return Err(refuse("PROOF_TOO_LARGE", what));
+        }
+        if let Some((_, psid)) = pool {
+            return Ok(Released { token, cfg, psid });
         }
         // a token without the taxed payment has no tax id: its revert is the request's, which named the entry
         let id = self.proof_system(at, &token, &cfg, tax).await;

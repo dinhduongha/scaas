@@ -107,7 +107,7 @@ async fn known_entry_not_served() {
     let without = CONFIG.replace(r#""mtxUnshield", "#, "");
     let s = Lean::new(world(&st, &[]), all_valid(), &without);
     assert_eq!(code(&s, &burn).await, Err("OP_NOT_SERVED"));
-    // no pool entry is served, whatever its statement
+    // the pool's entries are not in this configuration
     for e in ENTRIES.iter().filter(|e| e.starts_with("mtxPool")) {
         assert_eq!(
             code(&s, &asking(e, &st, b"")).await,
@@ -290,13 +290,25 @@ fn config_out_of_range_refused() {
             assert!(with(v).unwrap_err().contains(k), "{k} = {v}");
         }
     }
-    // an entry of no name, one that is not built, none at all
-    for v in [r#"["mtxNothing"]"#, r#"["mtxPoolLink"]"#, "[]"] {
-        let at = CONFIG.find("entries = ").unwrap();
-        let end = at + CONFIG[at..].find("]\n").unwrap() + 1;
-        let e = starts(&format!("{}entries = {v}{}", &CONFIG[..at], &CONFIG[end..]));
-        assert!(e.unwrap_err().contains("entries"), "{v}");
+    // an entry of no name, none at all
+    for v in [r#"["mtxNothing"]"#, "[]"] {
+        assert!(entries(v).unwrap_err().contains("entries"), "{v}");
     }
+}
+
+fn entries(v: &str) -> Result<Config, String> {
+    let at = CONFIG.find("entries = ").unwrap();
+    let end = at + CONFIG[at..].find("]\n").unwrap() + 1;
+    starts(&format!("{}entries = {v}{}", &CONFIG[..at], &CONFIG[end..]))
+}
+
+#[test]
+fn pool_entries_are_served_where_the_set_has_a_pool() {
+    let pool = ENTRIES.iter().filter(|e| e.starts_with("mtxPool"));
+    let served: Vec<bool> = pool
+        .map(|e| entries(&json!([e]).to_string()).is_ok())
+        .collect();
+    assert_eq!(served, [stmt::pool::HAS_POOL; 9]);
 }
 
 #[test]
