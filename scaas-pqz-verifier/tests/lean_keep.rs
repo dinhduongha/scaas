@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan Tasks 22 and 23: what a signer keeps by default (VS-0027): which request leaves which item, what an item holds and what it does not, the
+//! Plan Tasks 22 to 24: what a signer keeps by default (VS-0027): which request leaves which item, what an item holds and what it does not, the
 //! bounds, the switches; and that no record, claim or verdict depends on any of it.
 #![recursion_limit = "256"]
 
@@ -28,6 +28,12 @@ const DISCLOSE: &str = "verifyTransferAmount";
 /// The configuration with the settings `more`.
 fn with(more: &str) -> String {
     SERVED.replace("[releases]", &format!("{more}\n[releases]"))
+}
+
+/// The harness's configuration without its two switches: nothing is set of what the signer keeps.
+fn quiet_off(config: &str) -> String {
+    assert_eq!(config.matches(QUIET).count(), 1);
+    config.replace(QUIET, "")
 }
 
 /// A request of `entry` that gets its verdict where every proof is valid, on its chain.
@@ -281,7 +287,7 @@ async fn two_endpoints_never_both_take_the_last_room() {
 /// None of the six is required; each has its default; the three of the option before them are unknown names.
 #[test]
 fn settings_have_their_defaults_and_link_keep_does_not_start() {
-    let c = Config::parse(&CONFIG).unwrap();
+    let c = Config::parse(&quiet_off(&CONFIG)).unwrap();
     let switches = |c: &Config| {
         [
             c.keep_signing_keys,
@@ -293,6 +299,7 @@ fn settings_have_their_defaults_and_link_keep_does_not_start() {
     assert_eq!(switches(&c), [true; 4]);
     let bounds = (c.keep_keys_bytes, c.keep_proofs_bytes);
     assert_eq!(bounds, (268_435_456, 4_294_967_296));
+    let with = |more: &str| quiet_off(&with(more));
     let names = [
         "keep_signing_keys",
         "keep_pqz_keys",
@@ -432,7 +439,14 @@ async fn kept_key_spares_its_reads_and_its_check_after_a_restart() {
         let scope = if own { TOKEN } else { Address::ZERO };
         let items = PARTIES.iter().enumerate().map(|(i, ua)| {
             let pk = &st[640 + i * PK..][..PK];
-            let id = [&[2], &ua[..], &scope[..], &[0; 8], &pqz_key_hash(pk)[..]];
+            let id = [
+                &[2],
+                &ua[..],
+                &scope[..],
+                &[0; 8],
+                &pqz_key_hash(pk)[..],
+                &CHAIN_UID[..],
+            ];
             let pop = keccak256([i as u8 + 1; 8]);
             (id.concat(), [&ptr(*ua, 0)[..], &pop[..], pk].concat())
         });
@@ -680,4 +694,334 @@ async fn key_that_failed_is_not_kept() {
         .into_iter()
         .map(|r| r.0[1..33].to_vec());
     assert_eq!(owners.collect::<Vec<_>>(), [A.to_vec()]);
+}
+
+// ------------------------------------------------------------------ the signing key and the KEM keys (plan Task 24)
+
+const SIGNING: u8 = 1;
+const KEM: u8 = 4;
+const DAY: u64 = 24 * 60 * 60;
+
+fn kem(n: u8) -> KemKey {
+    KemKey {
+        scheme: 1,
+        mlkemEk: vec![n; 1568].into(),
+        x25519: B256::repeat_byte(n),
+    }
+}
+
+/// `w` with what the registry holds for the parties of [`payment`]: `A` everything, `B` a signing key alone, the auditor a kind that
+/// stores no key and a KEM record; the Zether pool's payment family for each beside.
+fn registered(mut w: World) -> World {
+    w.families = U256::from(6);
+    w.signing.insert(A, (0x0131, vec![0xa1; 1312]));
+    w.signing.insert(B, (0x0130, vec![0xb2; 33]));
+    w.signing.insert(AUD, (0x0200, vec![]));
+    w.kem.insert((A, 0), (3, kem(1)));
+    w.kem.insert((A, 2), (9, kem(2)));
+    w.kem.insert((AUD, 0), (0, kem(3)));
+    for ua in PARTIES {
+        w.kem.insert((ua, 1), (5, kem(0xee)));
+    }
+    w
+}
+
+fn signing_item(ua: B256, kind: u16, key: &[u8]) -> (Vec<u8>, Vec<u8>) {
+    let id = [
+        &[SIGNING],
+        &ua[..],
+        &REGISTRY[..],
+        &keccak256(key)[..],
+        &CHAIN_UID[..],
+    ];
+    (id.concat(), [&kind.to_be_bytes(), key].concat())
+}
+
+/// The hash is the registry's own word for the record: `kemRecordHash` of its own, `kemPkHash` of a payment record.
+fn kem_item(ua: B256, family: u8, version: u64, k: &KemKey) -> (Vec<u8>, Vec<u8>) {
+    let hash = match family {
+        0 => tagged("kem", (ua, version).abi_encode()),
+        _ => kem_pk_hash(k),
+    };
+    let v = version.to_be_bytes();
+    let id = [
+        &[KEM],
+        &ua[..],
+        &REGISTRY[..],
+        &[family],
+        &v,
+        &hash[..],
+        &CHAIN_UID[..],
+    ];
+    let key = [&[k.scheme], &k.mlkemEk[..], &k.x25519[..]].concat();
+    (id.concat(), key)
+}
+
+/// What [`registered`] leaves of the payment, by id.
+fn all_items() -> Vec<(Vec<u8>, Vec<u8>)> {
+    let mut items = vec![
+        signing_item(A, 0x0131, &[0xa1; 1312]),
+        kem_item(A, 0, 3, &kem(1)),
+        kem_item(A, 2, 9, &kem(2)),
+        signing_item(B, 0x0130, &[0xb2; 33]),
+        kem_item(AUD, 0, 0, &kem(3)),
+    ];
+    items.sort();
+    items
+}
+
+/// The kept keys but the PQZ ones, by id: an endpoint reads the UAs of a request in no order.
+async fn others(dir: &Dir) -> Vec<(Vec<u8>, Vec<u8>)> {
+    let mut rows = kept(dir, KEYS).await;
+    rows.retain(|r| r.0[0] != 2);
+    rows.sort();
+    rows
+}
+
+/// How often each view of a UA's own keys was read: kind, key, KEM record, its hash, the families, the last version, its record.
+fn own_reads(l: &Lean) -> [usize; 7] {
+    let w = l.world();
+    let of = |s: [u8; 4]| w.calls.iter().filter(|c| c.1 == s).count();
+    [
+        of(R::kindOfCall::SELECTOR),
+        of(R::keyOfCall::SELECTOR),
+        of(R::kemKeyOfCall::SELECTOR),
+        of(R::kemRecordHashCall::SELECTOR),
+        of(R::paymentKemFamiliesCall::SELECTOR),
+        of(R::paymentKemLatestCall::SELECTOR),
+        of(R::paymentKemAtCall::SELECTOR),
+    ]
+}
+
+/// A request with nothing set of what is kept.
+fn by_default(strict: bool) -> (Value, World, String) {
+    let (q, w, config) = payment(strict);
+    (q, registered(w), quiet_off(&config))
+}
+
+/// The subject and each UA whose key was checked: one item each of what the registry holds, read at the request's own block of one node;
+/// each switch off keeps, and reads, none of its kind and changes nothing else.
+#[tokio::test]
+async fn a_served_uas_public_keys_are_kept_by_default() {
+    let (q, w, config) = by_default(false);
+    let e = End::new(&Arc::new(Dir::new()), w, &config);
+    assert_eq!(e.asked(&q).await.0, Ok(()));
+    assert_eq!(others(&e.l.dir).await, all_items());
+    assert_eq!(own_reads(&e.l), [3, 3, 3, 2, 3, 3, 3]);
+    let seen = e.l.world().seen.clone();
+    assert!(seen.iter().all(|s| *s == (0, 100)), "{seen:?}");
+    for (off, first, reads) in [
+        ("keep_signing_keys", KEM, [0, 0, 3, 2, 3, 3, 3]),
+        ("keep_kem_keys", SIGNING, [3, 3, 0, 0, 0, 0, 0]),
+    ] {
+        let (q, w, config) = by_default(false);
+        let config = config.replace("[releases]", &format!("{off} = false\n[releases]"));
+        let e = End::new(&Arc::new(Dir::new()), w, &config);
+        assert_eq!(e.asked(&q).await.0, Ok(()));
+        let mut want = all_items();
+        want.retain(|i| i.0[0] == first);
+        assert_eq!(others(&e.l.dir).await, want, "{off}");
+        assert_eq!(own_reads(&e.l), reads, "{off}");
+        assert_eq!(kept(&e.l.dir, KEYS).await.len(), want.len() + 3);
+    }
+}
+
+/// The payment family is read where the release lists it, and the other pool's never.
+#[tokio::test]
+async fn the_pools_payment_key_is_read_where_the_release_lists_its_family() {
+    for (families, want) in [(6, 5), (4, 5), (2, 4), (0, 4)] {
+        let (q, mut w, config) = by_default(false);
+        w.families = U256::from(families);
+        let e = End::new(&Arc::new(Dir::new()), w, &config);
+        assert_eq!(e.asked(&q).await.0, Ok(()));
+        let items = others(&e.l.dir).await;
+        assert_eq!(items.len(), want, "{families}");
+        let listed = if want == 5 { 3 } else { 0 };
+        assert_eq!(own_reads(&e.l)[5..], [listed, listed], "{families}");
+        assert!(!items.iter().any(|i| has(&i.1, &[0xee; 32])));
+    }
+}
+
+#[tokio::test]
+async fn refused_request_keeps_no_key_of_its_uas_and_reads_none() {
+    let (q, w, config) = by_default(false);
+    let invalid: Pqz = Arc::new(|i: &[u8]| {
+        let key = i[0] == stmt::OP_REGISTER;
+        Ok(if key { VALID } else { INVALID })
+    });
+    let l = Lean::new(w, invalid, &config);
+    assert_eq!(l.answer(&q).await, Err("VERDICT_ZERO".into()));
+    l.svc.settled().await;
+    assert_eq!(others(&l.dir).await, []);
+    assert_eq!(own_reads(&l), [0; 7]);
+}
+
+/// The answer, and a second request with its own, are there while the read made only to keep hangs.
+#[tokio::test]
+async fn answer_is_given_before_the_keeping_read_ends() {
+    let (q, w, config) = by_default(false);
+    let e = End::new(&Arc::new(Dir::new()), w, &config);
+    let go = Arc::new(tokio::sync::Semaphore::new(0));
+    let view = R::keyOfCall::SELECTOR;
+    e.l.world().held.insert(view, go.clone());
+    let wait = std::time::Duration::from_secs(20);
+    for n in 0..2 {
+        let q = nth(&q, n);
+        let answer = tokio::time::timeout(wait, e.l.answer(&q)).await;
+        answer.expect("an answer beside the read").unwrap();
+        assert!(e.l.left(&q).await.unwrap().result.is_some());
+    }
+    assert_eq!(others(&e.l.dir).await, []);
+    go.add_permits(100);
+    e.l.svc.settled().await;
+    assert_eq!(others(&e.l.dir).await, all_items());
+}
+
+/// By one endpoint once a day and after each start; what is there already changes no byte of the store, what is new stands beside it.
+#[tokio::test]
+async fn views_are_read_again_after_a_start_or_a_day_and_not_before() {
+    let (q, w, config) = by_default(false);
+    let dir = Arc::new(Dir::new());
+    let e = End::new(&dir, w, &config);
+    let places = "SELECT id, CAST(at AS TEXT) || hex(item) FROM kept_keys ORDER BY at";
+    let texts = || async {
+        let rows: Vec<(Vec<u8>, String)> = sqlx::query_as(places)
+            .fetch_all(&mut store(&dir).await)
+            .await
+            .unwrap();
+        rows
+    };
+    // the request's own times go with the clock
+    let ask = async |e: &End, n: usize, at: u64| {
+        e.l.now.store(NOW + at, SeqCst);
+        let mut q = nth(&q, n);
+        q["expiresAt"] = json!((NOW + at / 60 * 60 + 300).to_string());
+        q["verdictValidUntil"] = json!((NOW + at + 600).to_string());
+        sign(&mut q);
+        assert_eq!(e.asked(&q).await.0, Ok(()));
+        own_reads(&e.l)[1]
+    };
+    assert_eq!(ask(&e, 0, 0).await, 3);
+    let first = texts().await;
+    assert_eq!(first.len(), 8);
+    assert_eq!(ask(&e, 1, 0).await, 0);
+    assert_eq!(ask(&e, 2, DAY - 1).await, 0);
+    assert_eq!(ask(&e, 3, DAY).await, 3);
+    assert_eq!(ask(&e, 4, DAY + 1).await, 0);
+    let again = End::new(&dir, by_default(false).1, &config);
+    assert_eq!(ask(&again, 5, 1).await, 3);
+    assert_eq!(texts().await, first, "the same bytes write nothing");
+    // a rotated KEM key, a version of the payment key, another key at the same version
+    {
+        let mut w = again.l.world();
+        w.kem.insert((A, 0), (4, kem(7)));
+        w.kem.insert((A, 2), (10, kem(8)));
+        w.signing.insert(B, (0x0130, vec![0xb3; 33]));
+    }
+    assert_eq!(ask(&again, 6, DAY + 1).await, 3);
+    let mut want = all_items();
+    want.push(kem_item(A, 0, 4, &kem(7)));
+    want.push(kem_item(A, 2, 10, &kem(8)));
+    want.push(signing_item(B, 0x0130, &[0xb3; 33]));
+    want.sort();
+    assert_eq!(others(&dir).await, want);
+    assert_eq!(texts().await[..8], first[..]);
+}
+
+/// A node that fails a keeping read is left for the next one; where none is left the verdict stands, nothing of that UA is kept, the read
+/// is not repeated for the request, and the next request reads again.
+#[tokio::test]
+async fn keeping_read_that_fails_keeps_nothing_and_changes_no_verdict() {
+    let view = R::kemKeyOfCall::SELECTOR;
+    let (q, mut w, config) = by_default(false);
+    w.reverts.insert(view, vec![0]);
+    let e = End::new(&Arc::new(Dir::new()), w, &config);
+    assert_eq!(e.asked(&nth(&q, 0)).await.0, Ok(()));
+    assert_eq!(others(&e.l.dir).await, [], "nor what was read before it");
+    assert_eq!(own_reads(&e.l), [3, 3, 3, 0, 0, 0, 0]);
+    e.l.world().reverts.clear();
+    assert_eq!(e.asked(&nth(&q, 1)).await.0, Ok(()));
+    assert_eq!(others(&e.l.dir).await, all_items());
+    // two nodes: each UA whole from the one that answers
+    let (q, mut w, config) = by_default(false);
+    w.nodes = 2;
+    w.reverts.insert(view, vec![0]);
+    w.odd_keys.insert(0, vec![0xdd; 33]);
+    let e = End::new(&Arc::new(Dir::new()), w, &config);
+    assert_eq!(e.asked(&q).await.0, Ok(()));
+    assert_eq!(others(&e.l.dir).await, all_items());
+    // each read at the request's own block, on the other node too
+    assert!(e.l.world().seen.iter().all(|s| s.1 == 100));
+}
+
+/// Under `strict_majority` what two of three nodes give at the request's block, and at no later one, is kept; three words of three nodes,
+/// nothing.
+#[tokio::test]
+async fn under_majority_an_item_is_what_most_nodes_gave() {
+    for (odd, agreed) in [(vec![1], true), (vec![0, 1], false)] {
+        let (q, mut w, config) = by_default(true);
+        for node in &odd {
+            w.odd_keys.insert(*node, vec![0xd0 + *node as u8; 33]);
+        }
+        let e = End::new(&Arc::new(Dir::new()), w, &config);
+        // the chain grows between the answer and the reads
+        let go = Arc::new(tokio::sync::Semaphore::new(0));
+        e.l.world().held.insert(R::keyOfCall::SELECTOR, go.clone());
+        e.l.answer(&q).await.unwrap();
+        e.l.world().grown = 7;
+        go.add_permits(100);
+        e.l.svc.settled().await;
+        let want = if agreed { all_items() } else { vec![] };
+        let got = others(&e.l.dir).await;
+        assert_eq!(got, want, "{odd:?}");
+        let seen = e.l.world().seen.clone();
+        assert!(seen.iter().all(|s| s.1 == seen[0].1), "{seen:?}");
+    }
+}
+
+/// Of every entry: a kept key names the subject or an owner of a key the checks held, and holds nothing of the request that named it.
+#[tokio::test]
+async fn kept_key_joins_no_request_and_names_no_other_ua() {
+    let config = quiet_off(&SERVED);
+    for entry in served() {
+        let (q, mut w) = case(entry);
+        let keyed: Vec<B256> = w.keys.keys().map(|k| k.0).collect();
+        for ua in [A, B, C, D, AUD, LISTED].into_iter().chain(keyed) {
+            w.signing.insert(ua, (0x0130, [&ua[..], &[7]].concat()));
+        }
+        w.signing.insert(word(&q["subject"]), (0x0130, vec![8; 33]));
+        let l = Lean::new(w, all_valid(), &config);
+        l.answer(&q).await.unwrap();
+        l.svc.settled().await;
+        let rows = kept(&l.dir, KEYS).await;
+        let uas = |tag: u8| -> HashSet<Vec<u8>> {
+            let of = rows.iter().filter(|r| r.0[0] == tag);
+            of.map(|r| r.0[1..33].to_vec()).collect()
+        };
+        let mut named = uas(2);
+        named.insert(word(&q["subject"]).to_vec());
+        assert_eq!(uas(SIGNING), named, "{entry}");
+        let r = decoded(&q).unwrap();
+        let hashes = [&r.statement, &r.proof].map(|b| keccak256(b).to_vec());
+        let mut foreign = vec![r.id.to_vec(), entry.as_bytes().to_vec()];
+        foreign.extend(hashes);
+        // a time in either of the ways a store writes one
+        for t in [NOW, r.expires_at, r.verdict_valid_until] {
+            foreign.push(t.to_be_bytes().to_vec());
+            foreign.push(t.to_string().into_bytes());
+        }
+        for (id, item) in &rows {
+            for x in &foreign {
+                assert!(!has(id, x) && !has(item, x), "{entry}: {}", hx(x));
+            }
+        }
+    }
+    // the tables have a place, an id and the item, and no column besides
+    let (q, w, config) = by_default(false);
+    let e = End::new(&Arc::new(Dir::new()), w, &config);
+    assert_eq!(e.asked(&q).await.0, Ok(()));
+    let columns = "SELECT CAST(m.name AS BLOB), CAST(group_concat(c.name) AS BLOB) FROM sqlite_schema m, pragma_table_info(m.name) c
+        WHERE m.name LIKE 'kept%' GROUP BY m.name ORDER BY m.name";
+    let tables = ["kept_keys", "kept_proofs"].map(|t| (t.into(), b"at,id,item".to_vec()));
+    assert_eq!(kept(&e.l.dir, columns).await, tables);
 }

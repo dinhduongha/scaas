@@ -15,7 +15,7 @@ use crate::abi::{
     known_revert, IPqzPool, IPqzToken, IUARegistry, PqzPoolDigest, PqzVerdict, PqzVerifyConfig,
 };
 use crate::auth::HEADER;
-use crate::chain::ChainError;
+use crate::chain::{Block, ChainError};
 use crate::lean::{not_served, result_abi, result_json, Encoding, Outcome, Request};
 use crate::msig::Member;
 use crate::records::{Claim, Record};
@@ -161,15 +161,20 @@ impl Service {
             None => on_nodes(&*self.chain, true, |at| run.pass(at)).await,
             Some(pool) => agree(&*self.chain, pool, self.registry, &run).await,
         };
-        let outcome = match end {
+        let (outcome, served) = match end {
             Ok(End::Known(record)) => return Ok(record),
-            Ok(End::Final(outcome)) => outcome,
+            Ok(End::Final(outcome, served)) => (*outcome, served),
             Err(e) if !run.is_created() => return Err(e),
-            Err(e) => Outcome::refusal(e.error, &e.detail),
+            Err(e) => (Outcome::refusal(e.error, &e.detail), None),
         };
         let ok = self.finalise(r.id, encoding, &outcome).await?;
         if ok {
             self.kept.proof(r);
+            if let Some(Served { block, uas }) = served {
+                let nodes = (self.chain.clone(), self.strict.clone());
+                let now = (self.clock)();
+                self.kept.keys_of(nodes, self.registry, block, uas, now);
+            }
         }
         let record = self.records.get(&r.id).await.map_err(store_fault)?;
         record.ok_or_else(|| refuse("VERIFIER_FAULT", "the record store: the record is gone"))
@@ -606,8 +611,8 @@ impl Service {
     }
 
     /// Step 7: every key the statement names is its owner's, proven (CTR-PQZ-0030), and claimed for that owner and version in the
-    /// signer's record store before anything is signed.
-    async fn keys_held(&self, at: At<'_>, r: &Request, t: &Released) -> Result<(), Refusal> {
+    /// signer's record store before anything is signed. `Ok`: whose they are.
+    async fn keys_held(&self, at: At<'_>, r: &Request, t: &Released) -> Result<Vec<B256>, Refusal> {
         let (st, plan) = (&r.statement[..], &r.op.plan);
         let scope = Some(t.scope());
         let named = by_request("KEY_NOT_STORED");
@@ -625,6 +630,7 @@ impl Service {
             "UNKNOWN_ENTRY" => refuse("STATEMENT_VIEW_REVERTED", e.detail),
             _ => named(e),
         })?;
+        let owners = keys.iter().map(|k| k.0).collect();
         for (ua, version, offset) in keys {
             let stored;
             let pk = match offset {
@@ -669,7 +675,7 @@ impl Service {
                 }
             }
         }
-        Ok(())
+        Ok(owners)
     }
 
     /// Steps 8 and 9: the proof, over the token's own framing; then the verdict, its words the request's and the token's.
@@ -747,7 +753,7 @@ fn by_request(code: &'static str) -> impl Fn(Refusal) -> Refusal {
 
 /// The end of a pass: a view that takes no word of the request and reverts, or an answer that does not decode, is the node's
 /// failure, and the pass starts over on the next node.
-fn node_fault(e: Refusal) -> Refusal {
+pub(crate) fn node_fault(e: Refusal) -> Refusal {
     match e.error {
         "CHAIN_READ_REVERTED" | "CHAIN_READ_FAILED" => refuse("RPC_UNAVAILABLE", e.detail),
         _ => e,
@@ -805,7 +811,13 @@ impl Answers {
 enum End {
     /// a request with a record already: its answer, nothing checked again
     Known(Record),
-    Final(Outcome),
+    Final(Box<Outcome>, Option<Served>),
+}
+
+/// The UAs a request named openly (VS-0027), its subject and the owners of the keys its statement names, and the block it stood at.
+struct Served {
+    block: Block,
+    uas: Vec<B256>,
 }
 
 /// One request's run over the nodes: its passes share the record they created.
@@ -848,8 +860,11 @@ impl Run<'_> {
             }
         }
         s.rebuilt(at, r, &t).await?;
-        s.keys_held(at, r, &t).await?;
-        s.verdict_of(at, r, &t).await.map(End::Final)
+        let mut uas = s.keys_held(at, r, &t).await?;
+        uas.push(r.subject);
+        let outcome = s.verdict_of(at, r, &t).await?.into();
+        let block = at.block;
+        Ok(End::Final(outcome, Some(Served { block, uas })))
     }
 
     /// Step 5: the record, created here or found; its creator alone asks the quota, once.
@@ -876,7 +891,8 @@ impl Run<'_> {
         if !(1..=64).contains(&code.len()) || !code.bytes().all(name) {
             return Err(refuse("VERIFIER_FAULT", "the quota's answer"));
         }
-        Ok(Some(End::Final(Outcome::refusal(&code, "the quota"))))
+        let refusal = Outcome::refusal(&code, "the quota").into();
+        Ok(Some(End::Final(refusal, None)))
     }
 }
 

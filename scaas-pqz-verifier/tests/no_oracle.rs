@@ -36,6 +36,8 @@ fn sources() -> Vec<String> {
     let text = |f: std::io::Result<std::fs::DirEntry>| std::fs::read_to_string(f.unwrap().path());
     let all: Vec<String> = files.map(|f| code_of(&text(f).unwrap())).collect();
     assert!(all.len() > 8);
+    // the store of what is kept among them (VS-0027)
+    assert!(all.iter().any(|c| c.contains("struct Kept {")));
     all
 }
 

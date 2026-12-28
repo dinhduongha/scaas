@@ -74,6 +74,9 @@ pub const TAG: B256 = B256::repeat_byte(0x7a);
 /// cx B-7: the service config at the compiled set (its release labelled with `stmt::SET`), every case at every set.
 pub static CONFIG: LazyLock<String> =
     LazyLock::new(|| CONFIG_AT.replace("n2304-kmax4096", stmt::SET));
+/// The harness's two switches: the reads a signer makes after an answer, only to keep, would stand among a test's own. `lean_keep.rs`
+/// takes them out.
+pub const QUIET: &str = "keep_signing_keys = false\nkeep_kem_keys = false\n";
 pub const CONFIG_AT: &str = r#"
 bind = "127.0.0.1:0"
 rpc_urls = ["http://127.0.0.1:1"]
@@ -96,6 +99,8 @@ sig_max = 7856
 record_store = "unused-in-tests.sqlite"
 key_claims_max = 1000
 list_max = 100
+keep_signing_keys = false
+keep_kem_keys = false
 [releases]
 "0x5CA5000000000000000000000000000000000002" = "n2304-kmax4096"
 "#;
@@ -191,6 +196,15 @@ pub struct World {
     pub statement: Vec<u8>,
     pub keys: HashMap<(B256, u64), Key>,
     pub current: HashMap<B256, u64>,
+    /// a UA's kind and stored key; its KEM record by family (0: the registry's own), the payment ones each the last published; the
+    /// families the release lists
+    pub signing: HashMap<B256, (u16, Vec<u8>)>,
+    pub kem: HashMap<(B256, u8), (u64, KemKey)>,
+    pub families: U256,
+    /// node → what it answers for every `keyOf`
+    pub odd_keys: HashMap<usize, Vec<u8>>,
+    /// a call of this selector waits for a permit
+    pub held: HashMap<[u8; 4], Arc<tokio::sync::Semaphore>>,
     /// the pointer a version's record gives where it is not [`ptr`]'s; no code stands there
     pub moved: HashMap<(B256, u64), Address>,
     pub owner: HashMap<B256, B256>,
@@ -240,6 +254,8 @@ pub struct World {
     pub calls: Vec<(Address, [u8; 4])>,
     /// how many times a node was asked for its head
     pub heads: usize,
+    /// blocks every node's head has grown by
+    pub grown: u64,
     /// plan T9: a read by number alone refused (the strict-majority path reads by hash only)
     pub by_hash: bool,
     /// node → the UA its registry answers as every key's `keyOwner` (a node lying on a key record)
@@ -364,6 +380,19 @@ pub fn tagged(name: &str, args: Vec<u8>) -> B256 {
     keccak256([name.as_bytes(), &args].concat())
 }
 
+pub fn no_kem() -> KemKey {
+    KemKey {
+        scheme: 0,
+        mlkemEk: Bytes::new(),
+        x25519: B256::ZERO,
+    }
+}
+
+/// `keccak256(UAKinds.kemPk(k))`.
+pub fn kem_pk_hash(k: &KemKey) -> B256 {
+    keccak256([&[k.scheme], &k.mlkemEk[..], &k.x25519[..]].concat())
+}
+
 pub fn registry_separator() -> B256 {
     Eip712Domain::new(
         Some("SCaaS UARegistry".into()),
@@ -432,7 +461,7 @@ impl Chain for Fake {
         w.heads += 1;
         match w.down.get(&node) {
             Some(0) => Err(ChainError::Rpc(format!("node {node} down"))),
-            _ => Ok(100 + node as u64),
+            _ => Ok(100 + node as u64 + w.grown),
         }
     }
 
@@ -488,8 +517,12 @@ impl Chain for Fake {
         data: Bytes,
     ) -> Result<Bytes, ChainError> {
         self.reach(node, block)?;
-        let mut w = self.0.lock().unwrap();
         let sel: [u8; 4] = data[..4].try_into().unwrap();
+        let held = self.0.lock().unwrap().held.get(&sel).cloned();
+        if let Some(permits) = held {
+            permits.acquire().await.unwrap().forget();
+        }
+        let mut w = self.0.lock().unwrap();
         w.calls.push((to, sel));
         let on = |m: &HashMap<[u8; 4], Vec<usize>>| m.get(&sel).is_some_and(|n| n.contains(&node));
         if on(&w.reverts) {
@@ -660,7 +693,19 @@ impl Chain for Fake {
                     .abi_encode()),
                 R::pqzKeySigOfCall => |c| Bytes::from(at(c.ua, c.version).sig),
                 R::keyOwnerCall => |c| w.lie.get(&node).copied().or(w.owner.get(&c.keyHash).copied()).unwrap_or_default(),
-                R::kindOfCall => |_| 0x0130u16,
+                R::kindOfCall => |c| w.signing.get(&c.ua).map_or(0x0130u16, |k| k.0),
+                R::keyOfCall => |c| Bytes::from(w.odd_keys.get(&node).cloned().or(w.signing.get(&c.ua).map(|k| k.1.clone()))
+                    .unwrap_or_default()),
+                R::kemKeyOfCall => |c| {
+                    let (version, kem) = w.kem.get(&(c.ua, 0)).cloned().unwrap_or((0, no_kem()));
+                    R::kemKeyOfReturn { version, kem, sig: Bytes::new() }
+                },
+                R::paymentKemFamiliesCall => |_| w.families,
+                R::paymentKemLatestCall => |c| w.kem.get(&(c.ua, c.family)).map_or(0, |k| k.0),
+                R::paymentKemAtCall => |c| match w.kem.get(&(c.ua, c.family)).filter(|k| k.0 == c.version) {
+                    Some((_, k)) => R::paymentKemAtReturn { kem: k.clone(), kemPkHash: kem_pk_hash(k), sig: Bytes::new() },
+                    None => R::paymentKemAtReturn { kem: no_kem(), kemPkHash: B256::ZERO, sig: Bytes::new() },
+                },
                 R::registrationOfCall => |_| R::registrationOfReturn { kind: 0x0130, keyData: Bytes::new(),
                     attrs: UAAttrs { pqzKey: Bytes::new(), pqzPopHash: B256::ZERO,
                         kem: KemKey { scheme: 0, mlkemEk: Bytes::new(), x25519: B256::ZERO }, kemPkHash: B256::ZERO,

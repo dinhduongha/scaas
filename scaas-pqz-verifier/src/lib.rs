@@ -1427,7 +1427,7 @@ pub struct Service {
     work: Semaphore,
     keys: Mutex<Keys>,
     /// `rpc_policy = "strict_majority"`: the crate's pool over the nodes (CLI-RPC-0012)
-    strict: Option<scaas_rpc::pool::Pool>,
+    strict: Option<Arc<scaas_rpc::pool::Pool>>,
     entries: HashSet<String>,
     request_max_secs: u64,
     valid_max_secs: u64,
@@ -1507,6 +1507,17 @@ async fn agree<P: Pass>(
     registry: Address,
     pass: &P,
 ) -> Result<P::Out, Refusal> {
+    agree_at(chain, pool, registry, pass, None).await
+}
+
+/// [`agree`], every read at `block` where one is given: the reads after a request stand at its own.
+async fn agree_at<P: Pass>(
+    chain: &dyn Chain,
+    pool: &scaas_rpc::pool::Pool,
+    registry: Address,
+    pass: &P,
+    block: Option<Block>,
+) -> Result<P::Out, Refusal> {
     use scaas_rpc::pool::{BlockChoice, ReadAt, ReadError};
     let nodes = Nodes(chain);
     let r = pool
@@ -1522,7 +1533,7 @@ async fn agree<P: Pass>(
                 };
                 let at = At {
                     node: p.endpoint,
-                    block: Block::Hash(p.hash),
+                    block: block.unwrap_or(Block::Hash(p.hash)),
                     chain: &rec,
                     reads_only: true,
                 };
@@ -1556,7 +1567,7 @@ async fn agree<P: Pass>(
             let replay = Replay(a.value);
             pass.run(At {
                 node: a.members[0],
-                block: Block::Hash(a.hash),
+                block: block.unwrap_or(Block::Hash(a.hash)),
                 chain: &replay,
                 reads_only: false,
             })
@@ -1702,7 +1713,7 @@ impl Service {
         cfg: &Config,
     ) -> anyhow::Result<Self> {
         let strict = match cfg.rpc_policy {
-            RpcPolicy::StrictMajority => Some(strict_pool(chain.nodes())?),
+            RpcPolicy::StrictMajority => Some(Arc::new(strict_pool(chain.nodes())?)),
             RpcPolicy::Failover => None,
         };
         let member = msig::Member::of(cfg);
@@ -2724,10 +2735,10 @@ mod tests {
             self.seen.lock().unwrap().push(sel);
             let r = *self.record.lock().unwrap();
             Ok(match sel {
-                IUARegistry::pqzKeyAtCall::SELECTOR => {
+                IUARegistry::pqzKeyAtCall::SELECTOR | IUARegistry::pqzScopedKeyAtCall::SELECTOR => {
                     (r.ptr, r.pop_hash, false).abi_encode().into()
                 }
-                IUARegistry::pqzPopOfCall::SELECTOR => {
+                IUARegistry::pqzPopOfCall::SELECTOR | IUARegistry::pqzScopedPopOfCall::SELECTOR => {
                     Bytes::from_static(b"pop").abi_encode().into()
                 }
                 _ => vec![0; 32].into(),
@@ -2755,8 +2766,6 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("pqzv-{}-own-key", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let mut cfg = Config::parse(&config(stmt::SET)).unwrap();
-        cfg.record_store = dir.join("records.sqlite");
         let good = Proven {
             ptr: Address::repeat_byte(1),
             pop_hash: keccak256(b"pop"),
@@ -2767,7 +2776,11 @@ mod tests {
             seen: Mutex::default(),
         });
         let checks = Arc::new(std::sync::atomic::AtomicUsize::new(0));
-        let start = || {
+        let chain_uid = B256::repeat_byte(0x24);
+        let start_on = |chain_uid: B256| {
+            let mut cfg = Config::parse(&config(stmt::SET)).unwrap();
+            cfg.record_store = dir.join("records.sqlite");
+            cfg.chain_uid = chain_uid;
             let (n, key) = (checks.clone(), zeroize::Zeroizing::new(vec![1; 32]));
             let pqz: Pqz = Arc::new(move |_: &[u8]| {
                 n.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
@@ -2776,8 +2789,9 @@ mod tests {
             let signer = VerdictKey::from_secret(key).unwrap();
             Service::new(chain.clone(), pqz, signer, &cfg).unwrap()
         };
+        let start = || start_on(chain_uid);
         // the end, how many reads, how many registration proofs checked
-        let ask = async |s: &Service, record: Proven| {
+        let ask_in = async |s: &Service, scope: Option<Scope>, record: Proven| {
             *chain.record.lock().unwrap() = record;
             chain.seen.lock().unwrap().clear();
             checks.store(0, std::sync::atomic::Ordering::SeqCst);
@@ -2788,12 +2802,13 @@ mod tests {
                 reads_only: false,
             };
             let ua = B256::repeat_byte(9);
-            let r = s.check_key(at, ua, None, 1, &chain.pk, false).await;
+            let r = s.check_key(at, ua, scope, 1, &chain.pk, false).await;
             s.settled().await;
             let reads = chain.seen.lock().unwrap().len();
             let checks = checks.load(std::sync::atomic::Ordering::SeqCst);
             (r.map(|_| ()).map_err(|e| e.error), reads, checks)
         };
+        let ask = async |s: &Service, record: Proven| ask_in(s, None, record).await;
         let first = start();
         // the owner, the record, the code, the proof, the digest, the message
         assert_eq!(ask(&first, good).await, (Ok(()), 6, 1));
@@ -2819,6 +2834,17 @@ mod tests {
         ] {
             assert_eq!(ask(&start(), record).await, end, "from the item");
             assert_eq!(ask(&first, record).await, end, "from memory");
+        }
+        // the same record on another chain, whose name a scoped key's proof is over: an item of the first is none of the second
+        let token = Scope {
+            at: Address::repeat_byte(3),
+            class: 3,
+        };
+        for scope in [None, Some(token)] {
+            ask_in(&start(), scope, good).await.0.unwrap();
+            assert_eq!(ask_in(&start(), scope, good).await, (Ok(()), 2, 0));
+            let other = start_on(B256::repeat_byte(0x25));
+            assert_eq!(ask_in(&other, scope, good).await, (Ok(()), 6, 1));
         }
         let _ = std::fs::remove_dir_all(&dir);
     }
