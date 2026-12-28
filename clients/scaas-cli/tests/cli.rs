@@ -368,10 +368,7 @@ fn every_answer_that_holds_a_salt_has_a_sink() {
 
 /// The PQZ pool's public calls awaiting their command, until its own L6 (PQP-0116): left out of the missing-row check alone,
 /// each by its name; one bound since, or naming no call, fails.
-const PQZ_POOL_UNTIL_L6: [&str; 2] = [
-    "Confidential::pqz_anon_replay",
-    "Confidential::pqz_audit_read",
-];
+const PQZ_POOL_UNTIL_L6: [&str; 1] = ["Confidential::pqz_anon_replay"];
 
 #[test]
 fn one_command_per_sdk_call_both_ways() {

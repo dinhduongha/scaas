@@ -6,6 +6,7 @@ use super::deposit_tests::row;
 use super::issuer_tests::{issuer, native, run_on};
 use super::pqz_deposit_tests::{asked, key};
 use super::pqz_world::{self as pqz, Served};
+use super::read_tests::only;
 use super::registry_world::*;
 use super::zether_world::hex;
 use super::*;
@@ -227,4 +228,88 @@ fn an_audit_never_accepts_an_exposed_key_by_itself() {
     let v = answer(&o);
     assert!(v["key_exposure"].as_str().unwrap().contains("verifier"));
     assert_eq!(v["deposits"].as_array().unwrap().len(), 3);
+}
+
+/// An auditor reads a balance entry by its place alone, which no flag says the kind of: each leg's amount, a 0 as 0, and a copy that
+/// does not open as that, never a 0. One that is not there is refused by name. On an own-key token the acceptance is an input of its own:
+/// left out it is refused by name, and given it is asked in words before anything is read, and handed on at a yes.
+#[test]
+fn an_auditor_reads_a_pqz_entry_by_its_place() {
+    let read = |w: &World, n: u64, more: &[&str], a: &str| {
+        let who =
+            json!({"Ua": {"seed": w.seed, "kind": MLDSA65, "account": 0, "index": 0}}).to_string();
+        let (from, n) = (hex(&ua(P256)), n.to_string());
+        let head = [
+            "confidential",
+            "pqz-audit-read",
+            "--auditor",
+            &who,
+            "--chain",
+            "local",
+            "--token",
+            TOKEN,
+            "--from-ua",
+            &from,
+            "--send-counter",
+            &n,
+        ];
+        w.run(&[&head[..], more].concat(), a)
+    };
+    let audited = |tag: &str| {
+        let (w, s) = world(tag, false);
+        pqz::audited(&w, &mut s.lock().unwrap(), ua(MLDSA65));
+        // the auditor's own key, the seed's of index 0
+        pqz::held(&w, TOKEN, ua(MLDSA65), 0, 0);
+        w
+    };
+    let w = audited("pqz-iss-entry");
+    let to = [[0x71; 32], [0x72; 32], [0x73; 32]];
+    let leg =
+        |i: usize, amount: Value| json!({"to": {"Account": {"ua": hex(&to[i])}}, "amount": amount});
+    pqz::transferred(&w, TOKEN, (ua(P256), 0), &[(to[0], 1000, 0)]);
+    // the last copy is made to another key
+    let legs = [(to[0], 300, 0), (to[1], 0, 0), (to[2], 17, 7)];
+    pqz::transferred(&w, TOKEN, (ua(P256), 1), &legs);
+    let v = only(&read(&w, 0, &[], ""));
+    assert_eq!(
+        (&v["entry"], &v["auditor"]),
+        (&json!("Single"), &json!(hex(&ua(MLDSA65))))
+    );
+    assert_eq!(v["legs"], json!([leg(0, json!("1000"))]));
+    assert_eq!(
+        (&v["tax"], &v["key_exposure"]),
+        (&Value::Null, &Value::Null)
+    );
+    let v = only(&read(&w, 1, &[], ""));
+    assert_eq!(v["entry"], "Multi");
+    let want = [
+        leg(0, json!("300")),
+        leg(1, json!("0")),
+        leg(2, Value::Null),
+    ];
+    assert_eq!(v["legs"], json!(want), "unreadable is not 0");
+    let o = read(&w, 2, &[], "");
+    assert_eq!(
+        (code(&o), out(&o)),
+        ("Argument".into(), String::new()),
+        "none there"
+    );
+    let w = audited("pqz-iss-entry-own");
+    pqz::own_key(&w, TOKEN);
+    pqz::transferred(&w, TOKEN, (ua(P256), 0), &[(to[0], 1000, 0)]);
+    let o = read(&w, 0, &[], "y\n");
+    assert_eq!(code(&o), "TokenKeyExposureNotAccepted", "{}", err(&o));
+    assert_eq!(out(&o), "", "asked");
+    let accept = ["--accept-token-key-exposure", "true"];
+    let before = w.asked();
+    let o = read(&w, 0, &accept, "n\n");
+    assert_eq!(code(&o), "NotConfirmed", "{}", err(&o));
+    assert!(lines(&o)[0]["exposed"]
+        .as_str()
+        .unwrap()
+        .contains("verifier"));
+    assert_eq!(w.asked(), before, "read before the answer");
+    // accepted: the next check is of the key, and this token's registry holds none in its scope
+    let o = read(&w, 0, &accept, "y\n");
+    assert_eq!(code(&o), "LegKeyMismatch", "{}", err(&o));
 }

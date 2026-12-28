@@ -453,6 +453,8 @@ pub const SINKS: &[(&str, bool)] = &[
     ("confidential zether-anon-notes", false),
     ("confidential zether-anon-view-scan", false),
     ("confidential zether-anon-view-notes", false),
+    // a taxed payment's reference, on a token with the opening
+    ("confidential pqz-audit-read", false),
     ("confidential pqz-tax-received", true),
     ("confidential pqz-tax-sent", true),
     // the salt its reference is made with, in its review
@@ -1564,6 +1566,13 @@ calls! { cx;
     "confidential pqz-anon-audit-export" "Confidential::pqz_anon_audit_export" {signer: KeyRef, chain: String, token: String, from_block: u64} => {
         let r = PqzAnonAuditRequest { signer, chain, token, from_block, accept_token_key_exposure: false };
         js(serde_json::from_slice::<Value>(&sdk(cx)?.confidential().pqz_anon_audit_export(r).await?)?)
+    };
+    // no pool call: one balance entry by its place (ABS-0017); its kind and its legs are the answer's
+    "confidential pqz-audit-read" "Confidential::pqz_audit_read"
+        {auditor: KeyRef, chain: String, token: String, from_ua: String, send_counter: u64, accept_token_key_exposure: Option<bool>} => {
+        let accept_token_key_exposure = cx.exposure(accept_token_key_exposure, &token)?;
+        let r = PqzAuditReadRequest { auditor, chain, token, from_ua, send_counter, accept_token_key_exposure };
+        js(sdk(cx)?.confidential().pqz_audit_read(r).await?)
     };
     "confidential pqz-balance" "Confidential::pqz_balance" (r: PqzBalanceRequest) => js(sdk(cx)?.confidential().pqz_balance(r).await?);
     "confidential pqz-balance-all" "Confidential::pqz_balance_all" (r: PqzBalanceRequest) => js(sdk(cx)?.confidential().pqz_balance_all(r).await?);

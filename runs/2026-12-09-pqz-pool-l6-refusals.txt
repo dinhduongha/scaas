@@ -12,7 +12,7 @@
 # OutputTooLarge, Argument, NoTerminal and SecretFdReused are CLI-CMD-0001's, for every command.
 # S6 (RFP-0008): neither the CLI nor a binding reads a refusal list; no line of RFP-0008's table is theirs. What a relayer reported is
 # told as it was given and moves no operation to dead (op::each_end_of_a_pqz_withdraw_is_told_by_its_name).
-# Open cells, each with the task that brings its command: the balance entry's read (23), a taxed payout (25), the link proved again (29).
+# Open cells, each with the task that brings its command: a taxed payout (25), the link proved again (29).
 
 ## Receiving
 p-request | KemDedicationsUnconfirmed | 1 | receive::a_restored_wallets_pqz_request_waits_for_its_dedications | after p-dedications-confirm
@@ -85,6 +85,9 @@ p-availability | an entry named as the one that does not fit (exit 0) | 0 | read
 p-audit-scan | Argument (no block to look for links from) | 1 | issuer::an_audit_names_what_it_did_not_read | with --from-block
 p-audit-scan | a record's own Pending, Absent, NotThisKey (exit 0) | 0 | issuer::an_audit_names_what_it_did_not_read | the records with an amount
 p-audit-scan | TokenKeyExposureNotAccepted | 1 | issuer::an_audit_never_accepts_an_exposed_key_by_itself | with --accept-token-key-exposure and a yes
+pqz-audit-read | Argument (no such entry) | 1 | issuer::an_auditor_reads_a_pqz_entry_by_its_place | the entries there
+pqz-audit-read | a leg's amount none: its copy does not open (exit 0) | 0 | issuer::an_auditor_reads_a_pqz_entry_by_its_place | the legs beside it, a 0 among them
+pqz-audit-read | TokenKeyExposureNotAccepted | 1 | issuer::an_auditor_reads_a_pqz_entry_by_its_place | a yes to --accept-token-key-exposure: the next check's LegKeyMismatch
 
 ## View keys
 p-view-key-export | AnonTierRefused | 1 | view_key::a_pqz_view_handle_is_kept_by_its_name | an export below the handle's tier

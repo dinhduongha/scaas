@@ -828,6 +828,65 @@ pub fn audited(w: &World, s: &mut Served, ua: W) {
     s.link = true;
 }
 
+/// The entry `from` made at its send counter `n` on `token`: a transfer to `legs`, each a recipient, an amount and the index of the seed's
+/// PQZ key the auditor's copy is made to, in the blob `PqzCore` writes.
+pub fn transferred(w: &World, token: &str, (from, n): (W, u64), legs: &[(W, u64, u32)]) {
+    use pqz_ffi::opening::pack;
+    use pqz_ffi::pqzl::enc_win;
+    use pqz_ffi::stmt::{PK_BYTES, S_AUD};
+    let of = super::registry_world::wallet();
+    let pk = |i| -> Box<[u8; PK_BYTES]> {
+        let k = of.pqz_key(0, i).unwrap().pk();
+        k.into_boxed_slice().try_into().unwrap()
+    };
+    let (mut us, mut vs, mut own) = (vec![], vec![], vec![]);
+    for (g, group) in legs.chunks(S_AUD).enumerate() {
+        let to = (0..).zip(group);
+        let to: Vec<_> = to
+            .flat_map(|(j, l)| [(pk(20 + u32::from(j)), 0u8, l.1), (pk(l.2), j, l.1)])
+            .collect();
+        let pks: Vec<&[u8; PK_BYTES]> = to.iter().map(|t| &*t.0).collect();
+        let win: Vec<u8> = to.iter().map(|t| t.1).collect();
+        let digits = |v: u64| core::array::from_fn(|i| ((v >> (4 * i)) & 15) as u8);
+        let msgs: Vec<[u8; 16]> = to.iter().map(|t| digits(t.2)).collect();
+        let e = enc_win(&pks, Some(&win), &msgs, &[0x31 + g as u8; 32]).unwrap();
+        us.extend(pack(&e.u[..]));
+        for (two, l) in e.vs.chunks(2).zip(group) {
+            for v in two {
+                own = pack(&v[..]);
+                vs.extend(&own);
+            }
+            vs.extend(l.0);
+        }
+    }
+    let count = [legs.len() as u8 + 1];
+    let versions = vec![0u8; 8 * (legs.len() + 1)];
+    let blob = [
+        &[0u8][..],
+        &[0x5a; 16],
+        &us,
+        &vs,
+        &own,
+        &[0x0e; 32],
+        &versions,
+        &count,
+    ]
+    .concat();
+    let ptr = blob_ptr(1000 + n);
+    w.chain.lock().unwrap().code.insert(hex(&ptr), hex(&blob));
+    let id = [
+        scaas_ua::keccak256(b"SCAAS-PQZ-ENTRY-V1"),
+        be(fake_chain::CHAIN_ID),
+        unhex(&fake_chain::uid()).try_into().unwrap(),
+        word_of(&unhex(token).try_into().unwrap()),
+        from,
+        be(n),
+    ];
+    let entry = scaas_ua::keccak256(&id.concat());
+    let at = map_slot(&entry, &token_row("entryPtr[V]").0);
+    put(&w.chain, token, &at, &word_of(&ptr));
+}
+
 /// [`request`] with the payout-key bundle a hidden payout needs: the seed's PQZ key of account 0, as the UA's own record.
 pub fn payout_request(s: &Served, kind: u16, k: u32) -> Value {
     use scaas_ua::facade::pqz_pool::{PqzPoolIssueRead, PqzPoolKeyRecord};

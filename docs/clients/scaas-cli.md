@@ -89,7 +89,7 @@ their reason. One table in `src/calls.rs` produces the dispatch, that list and t
   step's own code, `WriteNotLanded` for a write that is not on chain. `sign` (81 commands): the command signs with a held key or submits (submits and resends, hand-offs,
   `msig` member signatures, BLS parts, consents, the rescue vault, app and PqChat records, DEX place and cancel-all, seed
   removal, and the root's `profile rebuild-index` and `purge-tombstones`, review E-9) and asks before the SDK call. None
-  (281 commands): no signature, no submit. The answer is `y` or `yes`; anything
+  (282 commands): no signature, no submit. The answer is `y` or `yes`; anything
   else is `NotConfirmed`, nothing signed or sent. `--yes` answers for a script, never for a seed's reveal (§4).
 - **An answer that holds a salt** (`confidential zether-tax-invoice`, `zether-tax-credits`, `zether-tax-sent`,
   `zether-tax-review`, `zether-anon-tax-review`, `zether-tax-invoice-check`, and the pool's lists, whose received payment's
@@ -141,6 +141,9 @@ their reason. One table in `src/calls.rs` produces the dispatch, that list and t
   ua-enrol-auditor-key`, `ua-enable-auditor`, `ua-disable-auditor`, `ua-set-ua-auditor`, `ua-set-ua-auditor-group` and
   `ua-set-group-auditor` keep a token's list; `confidential zether-audit-read` opens one balance entry by its place, and
   `zether-anon-audit-scan` the pool's records. A leg whose copy did not open has `"amount": null`, never a 0.
+  `confidential pqz-audit-read` and `pqz-anon-audit-scan` do the same on a PQZ token; one whose key is its own without
+  an opening is read only with `--accept-token-key-exposure true` and a yes. A taxed payment's reference is printed
+  without its salt unless `--stdout` or `--out-file` asks for it.
 - **Sessions.** `scaas [options] session` reads one command per line from stdin, each a JSON array of words; `["--as", "p",
   …]` names what the line returns (a prepared operation, registry writes, an order, a quote, an app key, a subscription, a seed
   backup), and later lines pass it by that name. An `op` command in a session keeps its object instead of submitting it; the
