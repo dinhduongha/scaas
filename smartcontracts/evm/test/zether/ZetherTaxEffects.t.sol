@@ -5,6 +5,8 @@ import {ZetherTaxFixture} from "./helpers/ZetherTaxFixture.sol";
 import {ZetherKeys} from "./helpers/ZetherKeys.sol";
 import {NormalZetherToken} from "../../src/zether/NormalZetherToken.sol";
 import {IConfidentialTax} from "../../src/regulated/IRegulatedToken.sol";
+import {MetaTxLib} from "../../src/common/MetaTxLib.sol";
+import {TaxLanding} from "../as/helpers/TaxLanding.sol";
 import {ZetherTypes} from "../../src/zether/ZetherTypes.sol";
 import {IZetherToken} from "../../src/zether/IZetherToken.sol";
 import {IZetherTaxToken} from "../../src/zether/IZetherTaxToken.sol";
@@ -30,7 +32,7 @@ contract RollThenPay {
 
 /// What a landed taxed payment leaves in state, its readers and its events (ZTX-0023, ZTX-0024). The readers through the
 /// production prover are in `ZetherProverCross.t.sol`.
-abstract contract ZetherTaxEffectsBase is ZetherTaxFixture {
+abstract contract ZetherTaxEffectsBase is ZetherTaxFixture, TaxLanding {
     /// The stored record is the one the multi-recipient entry stores for the same legs, `s` and salt; each leg is addressed
     /// and disclosed as a leg of it.
     function test_record_isMultiRecord() public {
@@ -118,8 +120,9 @@ abstract contract ZetherTaxEffectsBase is ZetherTaxFixture {
             _zMulti(x.payload, _none()), _namedAud(_zMulti(x.payload, _none())), 0, x.proof
         );
         assertGt(tok.transferEntry(r2).length, 0, "control: it landed");
-        IZetherTaxToken.TaxedEntry memory none;
-        assertEq(abi.encode(_x().taxedEntry(r2)), abi.encode(none), "a plain transfer");
+        IZetherTaxToken.TaxedEntry memory want;
+        (want.fromUA, want.sendCounter) = (aId, 2);
+        assertEq(abi.encode(_x().taxedEntry(r2)), abi.encode(want), "a plain transfer: its origin alone");
     }
 
     function _envelopeIs(bytes32 ref, uint8 role, bytes memory want, uint64 version) internal view {
@@ -155,28 +158,75 @@ abstract contract ZetherTaxEffectsBase is ZetherTaxFixture {
         _envelopeIs(ref[2], 2, "", 0); // no such role
     }
 
+    function _landingToken() internal view override returns (address, address) {
+        return (address(tok), address(factory));
+    }
+
+    function _landingWords(Words w, bool retire) internal override {
+        uint32 d = uint32(w);
+        if (retire) return _retire(1);
+        _class(1, 1, [uint32(100_000), 90_000, 110_000][d], 0, false, 0);
+        _minAmt([uint64(3), 2, 4][d]);
+        _floors(0, [uint64(5), 4, 6][d]);
+    }
+
+    function _landTaxed(uint256 i, bool feeLeg) internal override returns (bytes32 ref, bytes memory words) {
+        IZetherTaxToken.ZetherTaxPay memory t;
+        (ref, t,) = _land(feeLeg ? _payFee(100, 10, 5) : _pay(100, 10), BAL - 115 * i);
+        words = abi.encode(t.taxRateLo, t.taxFloor, t.taxRateHi, t.taxCap, t.minAmt, t.feeRateLo, t.feeFloor);
+    }
+
+    function _landingOf(bytes32 ref) internal view override returns (uint16[3] memory) {
+        IZetherTaxToken.TaxedEntry memory e = _x().taxedEntry(ref);
+        return [e.termsVersion, e.minAmtVersion, e.feeFloorsVersion];
+    }
+
+    /// PFS-0017: the fee word of the statement, direct and relayed, with a beneficiary and without one.
+    function test_taxedEntry_publicFee() public {
+        for (uint256 i; i < 4; ++i) {
+            uint256 snap = vm.snapshotState();
+            Pay memory p = _pay(100, 10);
+            if (i & 1 != 0) p.ben = cId;
+            bytes32 ref = _ref(tok, alice, 0);
+            if (i < 2) {
+                _land(p, BAL);
+            } else {
+                MetaTxLib.UAEnvelope memory e = _envOf(MetaTxLib.pad(payer), false);
+                IZetherTaxToken.ZetherTaxPay memory t = _args(p);
+                (bool ok,) = address(tok).call(_named(e, t, _proof(t, p, BAL, _uaBindingOf(tok, e))));
+                assertTrue(ok, "relayed");
+            }
+            assertEq(_x().taxedEntry(ref).fee, i & 1 != 0 ? FEE : 0, "the statement's fee word");
+            assertEq(tok.balanceOfUA(cId), i & 1 != 0 ? FEE * SCALE : 0, "control: what was paid");
+            vm.revertToState(snap);
+        }
+    }
+
+    /// Each leg at its own account's number: two shields to `bob` before the payment, one to the tax account, none to `dave`.
     function test_creditIndex_eachLeg() public {
         _floors(0, 5);
-        _fund(tok, bob, 7); // a shield: `bob`'s credit 1
+        _fund(tok, bob, 7);
+        _fund(tok, bob, 7);
+        _fund(tok, taxU, 7);
         (bytes32 ref,,) = _land(_payFee(1000, 100, 5), BAL);
         bytes32[3] memory ua = [bId, tId, dId];
         for (uint256 i; i < 3; ++i) {
             uint64 seq = tok.accountState(ZetherTypes.UA.wrap(ua[i])).pendingSeq;
-            assertEq(seq, i == 0 ? 2 : 1);
-            assertEq(_x().taxedCreditAt(ua[i], seq), ref, "the credit's payment");
-            assertEq(_x().taxedCreditAt(ua[i], seq + 1), 0, "no later credit");
+            assertEq(seq, 3 - i, "control: credited, each at a number of its own");
+            assertEq(tok.creditAt(ZetherTypes.UA.wrap(ua[i]), seq), ref, "the credit's payment");
+            assertEq(tok.creditAt(ZetherTypes.UA.wrap(ua[i]), seq + 1), 0, "no later credit");
         }
-        assertEq(_x().taxedCreditAt(bId, 1), 0, "a shield's credit");
+        assertEq(tok.creditAt(bob.ua, 2), 0, "a shield's credit");
         User[] memory to = new User[](1);
         to[0] = bob;
         uint256[] memory v = new uint256[](1);
         v[0] = 10;
         Tx memory x = _proveMulti(tok, alice, to, v, BAL - 1105, _none(), ZetherTypes.TransferMode.HASH);
-        tok.mtxConfidentialTransferCompact(
+        bytes32 plain = tok.mtxConfidentialTransferCompact(
             _zMulti(x.payload, _none()), _namedAud(_zMulti(x.payload, _none())), 0, x.proof
         );
-        assertEq(tok.accountState(bob.ua).pendingSeq, 3, "control: credited");
-        assertEq(_x().taxedCreditAt(bId, 3), 0, "a plain transfer's credit");
+        assertEq(tok.accountState(bob.ua).pendingSeq, 4, "control: credited");
+        assertEq(tok.creditAt(bob.ua, 4), plain, "a plain transfer's credit");
     }
 
     function test_supply_unchanged() public {
@@ -304,10 +354,10 @@ abstract contract ZetherTaxEffectsBase is ZetherTaxFixture {
             (u.taxRateLo, u.taxRateHi) = (w.taxRateLo, w.taxRateHi);
         } else if (i == 1) {
             _minAmt(7);
-            (u.minAmt,,) = _c().confMinAmt();
+            (u.minAmt,,,) = _c().confMinAmt();
         } else if (i == 2) {
             _floors(0, 4);
-            (u.feeRateLo, u.feeFloor,,,) = _c().confFeeFloors();
+            (u.feeRateLo, u.feeFloor,,,,) = _c().confFeeFloors();
         } else if (i == 3) {
             _map(bId, cId);
             q.taxAccount = _c().taxAccountOf(bId);

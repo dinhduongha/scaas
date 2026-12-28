@@ -45,7 +45,7 @@ TASKS["PD"] = [
     ),
     (
         "every-receiver-given-the-net",
-        [(STATE, "t.leg.and_then(|j| t.legs.get(j))", "t.leg.and_then(|_| t.legs.first())")],
+        [(STATE, "            let [c, d, ..] = t.leg.and_then(|j| t.legs.get(j))", "            let [c, d, ..] = t.leg.and_then(|_| t.legs.first())")],
         PAGES,
         "FAILED",
     ),

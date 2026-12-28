@@ -212,7 +212,12 @@ fn a_record_says_what_it_owes() {
     assert_eq!((cw, to, fee), (super::digest(el(&d(7))), [3; 32], 9));
     assert_eq!(p.link, Some((super::digest(el(&d(20))), 4)));
     assert_eq!((p.auditor, p.until, p.deposit_no), (auditor, None, 5));
-    written::link(&mut s, Address::repeat_byte(1), 3);
+    let landed = super::super::pages::abi::PqzPoolLinkRecord {
+        blob: Address::repeat_byte(1),
+        keyVersion: 3,
+        ..Default::default()
+    };
+    written::link(&mut s, &landed);
     assert!(of(&s).link.is_none() && of(&s).pays.is_some());
     assert_eq!(of(&s).auditor, auditor, "step B's");
     written::step_b(&mut s, 5, Address::repeat_byte(2));
@@ -248,6 +253,7 @@ async fn a_step_b_goes_to_the_auditor_of_its_step_a() {
         auditorEpoch: 1,
         linked: true,
         keyVersion: 1,
+        ..Default::default()
     };
     w.linked(w.sim.spends.last().unwrap().key, link);
     w.land();

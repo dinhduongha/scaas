@@ -16,8 +16,9 @@ mod pqz_world;
 #[path = "common/tax_world.rs"]
 mod tax_world;
 
+use fake_chain::{uid, CHAIN_ID};
 use pqz_world::*;
-use scaas_sdk::confidential::{PqzTaxPay, PqzTaxPayment, PqzTaxReceivedRequest, PqzTaxSeal};
+use scaas_sdk::confidential::{PqzReceivedRequest, PqzTaxPay, PqzTaxPayment, PqzTaxSeal};
 use scaas_sdk::op::{KeyRef, Prepared, SubmitPath};
 use scaas_sdk::tax::invoice::{
     InvoiceChoice, InvoiceOffer, InvoiceReference, InvoiceSigned, IssuedInvoice, TaxChoice,
@@ -26,7 +27,7 @@ use scaas_sdk::tax::invoice::{
 use scaas_sdk::tax::seller::{
     seller_match, TaxDifference as D, TaxKnown, TaxOpened, TaxReceived, TaxSellerMatch,
 };
-use scaas_sdk::tax::TaxClassView;
+use scaas_sdk::tax::{TaxClassView, TaxLanding};
 use scaas_sdk::SdkError;
 use scaas_ua::facade::pqz_pool::PqzPoolRecordScope;
 use scaas_ua::wallet::Wallet;
@@ -1577,17 +1578,24 @@ fn tax_seller_match() {
         };
         hx(&scaas_ua::pay::meta_pay_id_v3(&m).unwrap())
     };
+    let words = |c: &TaxClassView| TaxLanding {
+        terms: c.clone(),
+        min_amt: 0,
+        fee_rate_min_ppm: 0,
+        fee_floor: 0,
+        fee: "0".into(),
+    };
     let landed = |c: &TaxClassView| TaxReceived {
         chain_uid: i.chain_uid.clone(),
         token: i.token.clone(),
         entry_ref: hx(&[7; 32]),
         block: 9,
-        from: hx(&ua(1)),
+        from: Some(hx(&ua(1))),
         payee: i.to.clone(),
         tax_account: hx(&ua(2)),
         pay_id: id(pay_no),
         tax_class: c.id,
-        terms: Some(c.clone()),
+        landing: words(c),
         reference: None,
         shield_scale: "1".into(),
     };
@@ -1649,14 +1657,14 @@ fn tax_seller_match() {
         check(&landed(&bound), &amount, opened),
         (vec![D::Tax], TaxKnown::Opened { tax: 50 })
     );
-    // the terms of the landing: class 4 at 5 % does not match 8 %, and without the landed call nothing does
+    // the terms of the landing: class 4 at 5 % does not match 8 %; and words of another class are no payment's
     let four = landed(&view(4, 50_000, 50_000));
     assert_eq!(check(&four, &rate(80_000), net(1000)).0, vec![D::Class]);
-    let mut unread = landed(&exact);
-    unread.terms = None;
+    let mut mixed = landed(&exact);
+    mixed.landing = words(&view(2, 100_000, 100_000));
     assert_eq!(
-        check(&unread, &rate(80_000), net(1000)),
-        (vec![D::TermsNotRead], TaxKnown::Unknown)
+        code(seller_match(&mixed, &rate(100_000), net(1000))),
+        "Argument"
     );
     // beside a rate the price is a suggestion, which the buyer rounds to a whole number of shielded units: compared, not refused
     let scaled = |amount: &str, net| {
@@ -1681,17 +1689,15 @@ fn tax_seller_match() {
     );
 }
 
-/// The seller reads the words its payment landed under from the landed call, whatever the class says now, and its reference
-/// out of its envelope; a call that did not make the payment tells it nothing.
+/// PFS-0005, PFS-0012: the seller finds its payment from its own pending slot and reads the words it landed under from state, by the
+/// versions the payment's record keeps, after the class was changed twice and retired, and its reference out of its envelope. No
+/// log is served and none is asked for; the transaction is not read.
 #[tokio::test(flavor = "multi_thread")]
-async fn tax_received_reads_the_landed_call() {
-    use alloy::sol_types::SolEvent;
+async fn tax_received_reads_the_landing_from_state() {
+    use alloy::sol_types::{SolCall, SolValue};
     alloy::sol! {
-        event ConfidentialPaymentTaxed(bytes32 indexed entryRef, bytes32 indexed fromUA, bytes32 indexed payee,
-            bytes32 taxAccount, bytes32 feePayee, bytes32 beneficiary, uint256 fee, uint64 sendCounter, bytes32 payId,
-            uint8 taxClass, address blob, address feeBlob);
-        event PqzDebitProof(address indexed blob, bytes32 indexed ua, uint64 indexed sendCounter, bytes header, bytes proof);
         function taxedEntry(bytes32 entryRef) external view returns (address, uint8);
+        function taxedBlob(address blob) external view returns (uint8);
     }
     let w = measured().await;
     let c = &w.nodes[0];
@@ -1701,7 +1707,6 @@ async fn tax_received_reads_the_landed_call() {
     let p = pay(&w, r).await.unwrap();
     let op = relay_own(&w, p).await;
     let row = tried(&w, &op).await;
-    let calldata = row["calldata"].as_str().unwrap().to_string();
     // the blob the token stores of these arguments (PTX-0034), two legs, no auditor, the payee's envelope
     let a = &row["message"]["args"];
     let f = |k: &str| unhex(a[k].as_str().unwrap());
@@ -1723,72 +1728,88 @@ async fn tax_received_reads_the_landed_call() {
         f("ownTag"),
         one.clone(),
         one,
-        vec![2],
+        // the origin (PFS-0003): the sender, its counter, the kind; then the count of versions
+        ua(1).to_vec(),
+        vec![0; 8],
+        vec![1, 2],
     ];
     let at: alloy::primitives::Address = "0x00000000000000000000000000000000000b10b0"
         .parse()
         .unwrap();
     let word = |v: u8| alloy::primitives::B256::with_last_byte(v);
-    let entry = alloy::primitives::B256::repeat_byte(7);
+    let id: W = unhex(&uid()).try_into().unwrap();
+    let entry = scaas_ua::facade::pqz_path::entry_ref(CHAIN_ID, &id, &a20(TOKEN), &ua(1), 0);
+    let entry = alloy::primitives::B256::from(entry);
     let view = [1, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0].map(word);
-    let answer_entry = [&at.into_word()[..], &view.concat()].concat();
-    answer(c, TOKEN, taxedEntryCall { entryRef: entry }, answer_entry);
-    let ev = ConfidentialPaymentTaxed {
-        entryRef: entry,
-        fromUA: ua(1).into(),
-        payee: ua(0).into(),
-        taxAccount: ua(2).into(),
-        feePayee: word(0),
-        beneficiary: word(0),
-        fee: alloy::primitives::U256::ZERO,
-        sendCounter: 0,
-        payId: alloy::primitives::B256::from_slice(&f("payId")),
+    // the versions 2, 3 and, with no fee leg, 0; no public fee
+    let entry_of = |terms: u8, min: u8, floors: u8, fee: u8| {
+        let landing = [terms, min, floors, fee, 0].map(word);
+        let parts = [&at.into_word()[..], &view.concat(), &landing.concat()];
+        answer(c, TOKEN, taxedEntryCall { entryRef: entry }, parts.concat());
+    };
+    let entry_is = |terms, min, floors| entry_of(terms, min, floors, 0);
+    entry_is(2, 3, 0);
+    let class_at = |version| confTaxClassAtCall {
         taxClass: 1,
-        blob: at,
-        feeBlob: alloy::primitives::Address::ZERO,
+        version,
     };
-    let tx = hx(&[0xab; 32]);
-    let log_of = |l: alloy::primitives::LogData, i: u8| {
-        json!({"address": TOKEN, "topics": l.topics(), "data": hx(&l.data), "blockNumber": "0x10",
-            "blockHash": fake_chain::hash_of(0x10), "transactionHash": tx, "transactionIndex": "0x0",
-            "logIndex": format!("0x{i}"), "removed": false})
+    let row = |rate, from: u64| (terms(rate, 0, rate, 0), from).abi_encode();
+    answer(c, TOKEN, class_at(2), row(100_000, 5));
+    answer(c, TOKEN, class_at(3), row(70_000, 9));
+    let min = |version| confMinAmtAtCall { version };
+    answer(c, TOKEN, min(3), (40u64, 5u64).abi_encode());
+    answer(c, TOKEN, taxedBlobCall { blob: at }, view.concat());
+    c.lock()
+        .unwrap()
+        .code
+        .insert(hx(at.as_slice()), hx(&blob.concat()));
+    // the seller's pending slots, `n` of them, in blocks 0x10 on: the payee's leg, `u` at 16 and `v` after it
+    let base = map(&be(1), &map(&ua(0), &add(&root(), 8)));
+    let slots = |n: u64| {
+        put(c, TOKEN, &base, &be(n));
+        for i in 0..n {
+            let mut e = [0u8; 32];
+            e[..20].copy_from_slice(at.as_slice());
+            let v_off = 16 + scaas_ua::facade::pqz_pack::PKP;
+            (e[21], e[31]) = (16, 0x10 + i as u8);
+            e[22..24].copy_from_slice(&(v_off as u16).to_be_bytes());
+            put(c, TOKEN, &map(&be(i), &add(&base, 4)), &e);
+        }
     };
-    {
-        let mut c = c.lock().unwrap();
-        c.code.insert(hx(at.as_slice()), hx(&blob.concat()));
-        c.logs.push(log_of(ev.encode_log_data(), 0));
-    }
-    // the class moves after the landing
-    set_classes(c, &[(1, terms(70_000, 0, 70_000, 0), false)]);
-    let answers = |to: &str, input: &str| {
-        let t = json!({"result": {"hash": tx, "type": "0x2", "chainId": "0x7a69", "nonce": "0x0", "gas": "0x5208",
-            "maxFeePerGas": "0x8", "maxPriorityFeePerGas": "0x1", "gasPrice": "0x8", "to": to, "value": "0x0",
-            "accessList": [], "input": input, "r": "0x1", "s": "0x1", "yParity": "0x0", "v": "0x0",
-            "from": "0x1111111111111111111111111111111111111111", "blockHash": fake_chain::hash_of(0x10),
-            "blockNumber": "0x10", "transactionIndex": "0x0"}});
-        c.lock().unwrap().on_rpc = Some(Arc::new(move |_, r| {
-            (r["method"] == "eth_getTransactionByHash").then(|| t.clone())
-        }));
+    slots(1);
+    // the class moves twice after the landing, and is retired
+    set_classes(c, &[(1, terms(70_000, 0, 70_000, 0), true)]);
+    let ask = |handled| PqzReceivedRequest {
+        signer: signer(&w.seed, 0),
+        chain: "local".into(),
+        token: TOKEN.into(),
+        key_version: 1,
+        handled,
+        payers: 0,
     };
+    // the payment above was sent and followed by its transaction; the reads below are asked of state alone
+    c.lock().unwrap().requests.clear();
     let read = || async {
-        let r = PqzTaxReceivedRequest {
-            signer: signer(&w.seed, 0),
-            chain: "local".into(),
-            token: TOKEN.into(),
-            from_block: 1,
-            to_block: None,
-        };
-        let v = w.s.confidential().pqz_tax_received(r).await.unwrap();
+        let v = w.s.confidential().pqz_tax_received(ask(0)).await.unwrap();
+        assert_eq!((v.key_version, v.handled, v.complete), (1, 1, true));
+        let v = v.received;
         assert_eq!(v.len(), 1);
         v[0].clone()
     };
-    answers(TOKEN, &calldata);
     let got = read().await;
-    let landed = got.terms.clone().expect("the landed call was read");
+    let landed = got.landing.clone();
+    let words = &landed.terms;
     assert_eq!(
-        (landed.id, landed.rate_min_ppm, landed.rate_max_ppm),
+        (words.id, words.rate_min_ppm, words.rate_max_ppm),
         (1, 100_000, 100_000)
     );
+    assert_eq!((words.mode, words.retired), (Some(1), false));
+    let rest = (landed.min_amt, landed.fee_rate_min_ppm, landed.fee_floor);
+    assert_eq!((rest, landed.fee.as_str()), ((40, 0, 0), "0"));
+    assert_eq!((got.block, got.from.clone()), (0x10, Some(hx(&ua(1)))));
+    assert_eq!(got.entry_ref, hx(entry.as_slice()));
+    let tx = |r: &String| r.contains("eth_getTransaction") || r.contains("eth_getLogs");
+    assert!(!c.lock().unwrap().requests.iter().any(tx));
     let i = invoice();
     assert_eq!(got.reference, i.reference);
     let m = w.s.confidential();
@@ -1798,65 +1819,90 @@ async fn tax_received_reads_the_landed_call() {
     });
     let m = m.pqz_tax_seller_match(got, i, opened).await.unwrap();
     assert!(m.paid, "{:?}", m.differences);
-    // another contract's call, another payment's call, another function's
-    let mut salted = unhex(&calldata);
-    let salt = f("salt");
-    let k = salted.windows(16).position(|x| x == salt).unwrap();
-    salted[k] ^= 1;
-    let mut named = unhex(&calldata);
-    named[0] ^= 1;
-    for (to, input) in [
-        (REGISTRY, calldata.clone()),
-        (TOKEN, hx(&salted)),
-        (TOKEN, hx(&named)),
-    ] {
-        answers(to, &input);
-        assert_eq!(read().await.terms, None);
-    }
-    // where the token logs its proofs the logged header holds the words
-    let mut header = vec![0u8; 1024];
-    for (i, v) in [(3, 100_000u32), (5, 100_000)] {
-        let e = 640 + 32 * (i + 1);
-        header[e - 4..e].copy_from_slice(&v.to_be_bytes());
-    }
-    let proof = PqzDebitProof {
-        blob: at,
-        ua: ua(1).into(),
-        sendCounter: 0,
-        header: header.into(),
-        proof: vec![].into(),
-    };
-    c.lock()
-        .unwrap()
-        .logs
-        .push(log_of(proof.encode_log_data(), 1));
-    assert_eq!(read().await.terms, Some(landed));
-    // more than one call answers: whole blocks, and the next call goes on after the last one's
-    {
+    // a landing in the version after it has that version's words; a number with no row is no answer, never the words in force
+    entry_is(3, 0, 0);
+    let later = read().await.landing;
+    assert_eq!((later.terms.rate_min_ppm, later.min_amt), (70_000, 0));
+    entry_is(4, 0, 0);
+    answer(c, TOKEN, class_at(4), row(0, 0));
+    assert!(w.s.confidential().pqz_tax_received(ask(0)).await.is_err());
+    entry_is(2, 3, 0);
+    // the public fee is the statement's figure, in shielded units, whatever a unit is worth: the scale stands beside it
+    let scale = |n: u64| answer(c, TOKEN, shieldScaleCall {}, (n,).abi_encode());
+    scale(1_000_000_000_000);
+    entry_of(2, 3, 0, 7);
+    let scaled = read().await;
+    let shown = (scaled.landing.fee.as_str(), scaled.shield_scale.as_str());
+    assert_eq!(shown, ("7", "1000000000000"));
+    scale(1);
+    entry_is(2, 3, 0);
+    // a blob that is not its record's is no answer, never a payment passed over
+    let set_code = |b: &[u8]| {
         let mut c = c.lock().unwrap();
-        let one = c.logs[0].clone();
-        c.logs.clear();
-        for (block, n) in [(0x10u64, 200), (0x11, 60), (0x12, 1)] {
-            let mut l = one.clone();
-            l["blockNumber"] = json!(format!("{block:#x}"));
-            l["blockHash"] = json!(fake_chain::hash_of(block));
-            c.logs.extend(std::iter::repeat_n(l, n));
-        }
-    }
-    let w = &w;
-    let from = |from_block| async move {
-        let r = PqzTaxReceivedRequest {
-            signer: signer(&w.seed, 0),
-            chain: "local".into(),
-            token: TOKEN.into(),
-            from_block,
-            to_block: None,
-        };
-        let v = w.s.confidential().pqz_tax_received(r).await.unwrap();
-        (v.len(), v.last().map_or(0, |x| x.block))
+        c.code.insert(hx(at.as_slice()), hx(b));
     };
-    assert_eq!(from(1).await, (260, 0x11));
-    assert_eq!(from(0x12).await, (1, 0x12));
+    set_code(&blob[..14].concat());
+    assert!(w.s.confidential().pqz_tax_received(ask(0)).await.is_err());
+    set_code(&blob.concat());
+    // more than one call answers: the next one goes on from where the last one stopped, and no payment comes twice
+    slots(70);
+    let api = w.s.confidential();
+    let page = |n| api.pqz_tax_received(ask(n));
+    let (first, rest) = (page(0).await.unwrap(), page(64).await.unwrap());
+    let blocks: Vec<u64> = [first.received, rest.received]
+        .concat()
+        .iter()
+        .map(|x| x.block)
+        .collect();
+    assert_eq!(blocks, (0x10..0x10 + 70).collect::<Vec<_>>());
+    assert_eq!((first.handled, first.complete), (64, false));
+    assert_eq!((rest.handled, rest.complete), (70, true));
+    assert_eq!(code(page(71).await), "Argument");
+
+    // a payout of the pool: the class's words stand in its blob and the numbers of its record are 0, so no row is asked for; the
+    // public fee is its spend's
+    let mut paid = view;
+    paid[11] = word(1);
+    answer(c, TOKEN, taxedBlobCall { blob: at }, paid.concat());
+    let terms = [
+        &80_000u32.to_be_bytes()[..],
+        &2u64.to_be_bytes(),
+        &90_000u32.to_be_bytes(),
+        &3u64.to_be_bytes(),
+        &60u64.to_be_bytes(),
+        &[0; 12],
+    ];
+    let nf = [0x4e; 64];
+    let kv = [1u64.to_be_bytes(); 2].concat();
+    let tail = [&[0; 32][..], &kv, &nf, &[2, 2]].concat();
+    let [head, envelope] = [&blob[..8], &blob[8..10]].map(|x| x.concat());
+    set_code(&[head, terms.concat(), envelope, tail].concat());
+    // `salt ‖ fee ‖ …` after the first word of `scaas.pqz.pool`'s `spends`, slot 129
+    let mut spends = [0u8; 32];
+    spends.copy_from_slice(&unhex(
+        "0x997b267b1521885216829dbe1f28e2ddf10c1e4e8d7d3605ae7d1a677a885100",
+    ));
+    let spend = map(&scaas_ua::keccak256(&nf), &add(&spends, 129));
+    let mut w1 = [0u8; 32];
+    (w1[15], w1[31]) = (9, 3);
+    put(c, TOKEN, &add(&spend, 1), &w1);
+    slots(1);
+    c.lock().unwrap().requests.clear();
+    let got = read().await;
+    assert_eq!((got.from, got.reference), (None, invoice().reference));
+    let l = got.landing;
+    let class = (l.terms.id, l.terms.rate_min_ppm, l.terms.floor);
+    assert_eq!(class, (1, 80_000, 2));
+    assert_eq!((l.terms.rate_max_ppm, l.terms.cap), (90_000, 3));
+    let rest = (l.min_amt, l.fee_rate_min_ppm, l.fee_floor);
+    assert_eq!((rest, l.fee.as_str()), ((60, 0, 0), "9"));
+    let rows = [
+        hx(&confTaxClassAtCall::SELECTOR),
+        hx(&confMinAmtAtCall::SELECTOR),
+        hx(&taxedEntryCall::SELECTOR),
+    ];
+    let asked = |r: &String| rows.iter().any(|s| r.contains(s.as_str()));
+    assert!(!c.lock().unwrap().requests.iter().any(asked));
 }
 
 /// The seller's read feeds a decryption (CLI-RPC-0006): a discovered node alone may not serve it, a named one may.
@@ -1865,12 +1911,13 @@ async fn tax_received_not_from_a_discovered_node_alone() {
     use scaas_rpc::{Class, Policy};
     for (class, served) in [(Class::Named, true), (Class::Discovered, false)] {
         let w = world(1, class, Policy::Failover).await;
-        let r = PqzTaxReceivedRequest {
+        let r = PqzReceivedRequest {
             signer: signer(&w.seed, 0),
             chain: "local".into(),
             token: TOKEN.into(),
-            from_block: 1,
-            to_block: None,
+            key_version: 1,
+            handled: 1,
+            payers: 0,
         };
         let got = w.s.confidential().pqz_tax_received(r).await;
         assert_eq!(got.is_ok(), served, "{class:?}");
@@ -1896,7 +1943,15 @@ fn tax_debug_shows_no_amount_and_no_reference() {
         net: Some(7),
         invoice_net: Some(7),
         tax_class: 1,
-        terms: None,
+        terms: TaxClassView {
+            id: 1,
+            retired: false,
+            mode: Some(1),
+            rate_min_ppm: 0,
+            floor: 0,
+            rate_max_ppm: 0,
+            cap: 0,
+        },
         tax: TaxKnown::Opened { tax: 5 },
         invoice_tax: Some(5),
     };

@@ -475,7 +475,7 @@ contract TypedOpsTest is UALedgerBase {
         vm.prank(e.from);
         w.wrap(e.fee);
         _run(op, address(w), abi.encodeCall(WrappedToken.mtxAddReserve, (e, address(leg), amount, _sigOf(op))));
-        (,, uint256 reserve,,) = w.legOf(address(leg));
+        (,, uint256 reserve,,,) = w.legOf(address(leg));
         assertEq(reserve, e.fee + amount);
         assertEq(w.balanceOf(e.feeRecipient), e.fee);
     }
@@ -2199,7 +2199,7 @@ contract TypedOpsRouterTest is UALedgerBase {
             vm.revertToState(s);
             WrappedToken w = _wrappedAt(f[i], _addr(f[i], "leg"));
             _row(f[i]);
-            (,,,, bool on) = w.legOf(_addr(f[i], "leg"));
+            (,,,, bool on,) = w.legOf(_addr(f[i], "leg"));
             assertFalse(on, f[i]);
         }
     }
@@ -2247,7 +2247,7 @@ contract TypedOpsRouterTest is UALedgerBase {
             w.proposeRate(leg, 101, 100, EnvKit.codeUidOf(address(w)));
             vm.warp(_uint(f[i], "validUntil"));
             _row(f[i]);
-            (uint96 num, uint96 den,,,) = w.legOf(leg);
+            (uint96 num, uint96 den,,,,) = w.legOf(leg);
             assertEq(abi.encode(num, den), abi.encode(uint96(101), uint96(100)), f[i]);
         }
     }
@@ -2436,6 +2436,8 @@ contract TypedOpsRouterTest is UALedgerBase {
         assertEq(t.order(rid).beneficiary, _b32(op, "beneficiary"));
         assertEq(t.order(rid).maxAmount, _uint(op, "maxAmount"));
         assertEq(t.order(rid).freezeUntil, _uint(op, "freezeUntil"));
+        assertEq(t.order(rid).orderId, _b32(op, "orderId"));
+        assertEq(t.order(rid).documentHash, _b32(op, "documentHash"));
     }
 
     function test_routerRow_UAFreeze() public {
@@ -2493,6 +2495,7 @@ contract TypedOpsRouterTest is UALedgerBase {
         assertEq(rid, _b32(op, "recordId"));
         _row(op);
         assertTrue(t.order(rid).revoked);
+        assertEq(t.order(rid).reasonRef, _b32(op, "reasonRef"));
     }
 
     /// Owner 2026-11-06 (CTR-GOV-0020): the moved account is `account`, the signer the envelope's `from`.

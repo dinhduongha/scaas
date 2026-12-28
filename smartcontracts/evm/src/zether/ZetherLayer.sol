@@ -531,13 +531,32 @@ abstract contract ZetherLayer is MetaTokenBase {
     /// @notice The record `R` for `disclosure()`, always from state: inline (BUNDLE, single) or read from its SSTORE2
     ///         pointer (commit-reveal); empty for an unknown ref.
     function _transferEntryBody(bytes32 entryRef) internal view returns (bytes memory) {
-        address ptr = ZetherLib.$().entryPtrs[entryRef];
+        address ptr = ZetherLib.$().entryPtrs[entryRef].ptr;
         return ptr != address(0) ? SSTORE2.read(ptr) : ZetherLib.$().entries[entryRef];
     }
 
     /// @notice The sender memo of a commit-reveal entry (CTR-ZTH-0050), empty otherwise.
     function _transferMemoBody(bytes32 entryRef) internal view returns (bytes memory) {
         return ZetherLib.$().memos[entryRef];
+    }
+
+    function _creditAtBody(ZetherTypes.UA ua, uint64 pendingSeq) internal view returns (bytes32) {
+        return ZetherLib.$().creditRefs[ua][pendingSeq];
+    }
+
+    function _shieldAtBody(ZetherTypes.UA ua, uint64 pendingSeq)
+        internal
+        view
+        returns (bytes32 payer, uint64 amount, uint64 blockNumber)
+    {
+        ZetherLib.ShieldRecord storage r = ZetherLib.$().shieldRecords[ua][pendingSeq];
+        payer = r.payer == MetaTxLib.UA_POOL ? r.payerUA : MetaTxLib.pad(r.payer);
+        (amount, blockNumber) = (r.amount, r.blockNumber);
+    }
+
+    function _entryOriginBody(bytes32 entryRef) internal view returns (bytes32, uint64) {
+        ZetherLib.EntryRecord storage o = ZetherLib.$().entryRecords[entryRef];
+        return (o.fromUA, o.sendCounter);
     }
 
     function _sendCounterBody(ZetherTypes.UA ua) internal view returns (uint256) {
@@ -583,12 +602,9 @@ abstract contract ZetherLayer is MetaTokenBase {
     function _mtxShieldBody(bytes32 toUA, uint256 amount) internal {
         _regPayer();
         address m = _msgSender();
-        ZetherLib.shield(ZetherTypes.UA.wrap(toUA), amount, _registry(), m);
-        _poolMove(
-            m == MetaTxLib.UA_POOL ? _ticketSubject() : MetaTxLib.pad(m),
-            MetaTxLib.pad(MetaTxLib.SHIELD_POOL),
-            amount * ZetherLib.$().shieldScale
-        );
+        bytes32 from = m == MetaTxLib.UA_POOL ? _ticketSubject() : MetaTxLib.pad(m);
+        ZetherLib.shield(ZetherTypes.UA.wrap(toUA), amount, _registry(), from);
+        _poolMove(from, MetaTxLib.pad(MetaTxLib.SHIELD_POOL), amount * ZetherLib.$().shieldScale);
     }
 
     /// @notice The signed `mtxShield` (TS-D14, TS-D16) over `UAShield`, an explicit `UASig` (R47).
@@ -740,10 +756,6 @@ abstract contract ZetherLayer is MetaTokenBase {
 
     function _payEnvelopeBody(bytes32 entryRef, uint8 role) internal view returns (bytes memory, uint64) {
         return ZetherTaxLib.payEnvelope(entryRef, role);
-    }
-
-    function _taxedCreditAtBody(bytes32 ua, uint64 pendingSeq) internal view returns (bytes32) {
-        return ZetherLib.$().taxedCredits[ZetherTypes.UA.wrap(ua)][pendingSeq];
     }
 
     /// @notice The statement view (ZTX-0011): `ZetherTaxLib`'s builder on this call's own arguments.

@@ -261,6 +261,8 @@ fn profile_codes_appended() {
         "SignerPathUnconfigured",
         // spec §7.1
         "ReceiverKindNotAccepted",
+        // PFS-0030
+        "AuditExportVersion",
     ];
     let at = OWN_CODES.iter().position(|c| *c == "Cancelled").unwrap();
     assert_eq!(&OWN_CODES[at + 1..at + 1 + new.len()], &new[..]);

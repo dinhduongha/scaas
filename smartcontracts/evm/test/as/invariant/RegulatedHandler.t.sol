@@ -215,7 +215,7 @@ abstract contract RegCore is Test {
 
     function _legsHash() internal view returns (bytes32) {
         if (!cWrapped) return 0;
-        (uint96 n, uint96 d, uint256 r,, bool e) = WrappedToken(payable(cT)).legOf(cLeg);
+        (uint96 n, uint96 d, uint256 r,, bool e,) = WrappedToken(payable(cT)).legOf(cLeg);
         return keccak256(abi.encode(n, d, r, e));
     }
 

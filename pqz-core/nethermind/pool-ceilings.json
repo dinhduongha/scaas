@@ -2258,7 +2258,7 @@
        "execution": [
         {
          "item": "entry work (measured on the forge pins)",
-         "gas": 875000
+         "gas": 870000
         },
         {
          "item": "APPEND EVM side",
@@ -2273,7 +2273,7 @@
          "gas": 165516
         }
        ],
-       "figure": 10673799,
+       "figure": 10678799,
        "status": "resolved"
       }
      ]
@@ -2294,7 +2294,7 @@
        "execution": [
         {
          "item": "entry work (measured on the forge pins)",
-         "gas": 875000
+         "gas": 870000
         },
         {
          "item": "APPEND EVM side",
@@ -2309,7 +2309,7 @@
          "gas": 165516
         }
        ],
-       "figure": 10673796,
+       "figure": 10678796,
        "status": "resolved"
       },
       {
@@ -2323,7 +2323,7 @@
        "execution": [
         {
          "item": "entry work (measured on the forge pins)",
-         "gas": 875000
+         "gas": 870000
         },
         {
          "item": "APPEND EVM side",
@@ -2338,7 +2338,7 @@
          "gas": 165516
         }
        ],
-       "figure": 10644100,
+       "figure": 10649100,
        "status": "resolved"
       }
      ]
@@ -2359,7 +2359,7 @@
        "execution": [
         {
          "item": "entry work (measured on the forge pins)",
-         "gas": 1065000
+         "gas": 1055000
         },
         {
          "item": "APPEND EVM side",
@@ -2374,7 +2374,7 @@
          "gas": 174131
         }
        ],
-       "figure": 10472100,
+       "figure": 10482100,
        "status": "resolved"
       }
      ]
@@ -2395,7 +2395,7 @@
        "execution": [
         {
          "item": "entry work (measured on the forge pins)",
-         "gas": 1065000
+         "gas": 1055000
         },
         {
          "item": "APPEND EVM side",
@@ -2410,7 +2410,7 @@
          "gas": 174131
         }
        ],
-       "figure": 10472097,
+       "figure": 10482097,
        "status": "resolved"
       },
       {
@@ -2424,7 +2424,7 @@
        "execution": [
         {
          "item": "entry work (measured on the forge pins)",
-         "gas": 1065000
+         "gas": 1055000
         },
         {
          "item": "APPEND EVM side",
@@ -2439,7 +2439,7 @@
          "gas": 174131
         }
        ],
-       "figure": 10442401,
+       "figure": 10452401,
        "status": "resolved"
       }
      ]
@@ -2460,7 +2460,7 @@
        "execution": [
         {
          "item": "entry work (measured on the forge pins)",
-         "gas": 875000
+         "gas": 870000
         },
         {
          "item": "APPEND EVM side",
@@ -2475,7 +2475,7 @@
          "gas": 165516
         }
        ],
-       "figure": 10532719,
+       "figure": 10537719,
        "status": "resolved"
       }
      ]
@@ -2496,7 +2496,7 @@
        "execution": [
         {
          "item": "entry work (measured on the forge pins)",
-         "gas": 875000
+         "gas": 870000
         },
         {
          "item": "APPEND EVM side",
@@ -2511,7 +2511,7 @@
          "gas": 165516
         }
        ],
-       "figure": 10532716,
+       "figure": 10537716,
        "status": "resolved"
       },
       {
@@ -2525,7 +2525,7 @@
        "execution": [
         {
          "item": "entry work (measured on the forge pins)",
-         "gas": 875000
+         "gas": 870000
         },
         {
          "item": "APPEND EVM side",
@@ -2540,7 +2540,7 @@
          "gas": 165516
         }
        ],
-       "figure": 10503020,
+       "figure": 10508020,
        "status": "resolved"
       }
      ]
@@ -2561,7 +2561,7 @@
        "execution": [
         {
          "item": "entry work (measured on the forge pins)",
-         "gas": 1065000
+         "gas": 1055000
         },
         {
          "item": "APPEND EVM side",
@@ -2576,7 +2576,7 @@
          "gas": 174131
         }
        ],
-       "figure": 10331020,
+       "figure": 10341020,
        "status": "resolved"
       }
      ]
@@ -2597,7 +2597,7 @@
        "execution": [
         {
          "item": "entry work (measured on the forge pins)",
-         "gas": 1065000
+         "gas": 1055000
         },
         {
          "item": "APPEND EVM side",
@@ -2612,7 +2612,7 @@
          "gas": 174131
         }
        ],
-       "figure": 10331017,
+       "figure": 10341017,
        "status": "resolved"
       },
       {
@@ -2626,7 +2626,7 @@
        "execution": [
         {
          "item": "entry work (measured on the forge pins)",
-         "gas": 1065000
+         "gas": 1055000
         },
         {
          "item": "APPEND EVM side",
@@ -2641,7 +2641,7 @@
          "gas": 174131
         }
        ],
-       "figure": 10301321,
+       "figure": 10311321,
        "status": "resolved"
       }
      ]
@@ -2662,14 +2662,14 @@
        "execution": [
         {
          "item": "entry work (measured on the forge pins)",
-         "gas": 1110000
+         "gas": 1095000
         },
         {
          "item": "codec",
          "gas": 165516
         }
        ],
-       "figure": 11209789,
+       "figure": 11224789,
        "status": "resolved"
       }
      ]
@@ -2690,14 +2690,14 @@
        "execution": [
         {
          "item": "entry work (measured on the forge pins)",
-         "gas": 1110000
+         "gas": 1095000
         },
         {
          "item": "codec",
          "gas": 174131
         }
        ],
-       "figure": 11198090,
+       "figure": 11213090,
        "status": "resolved"
       }
      ]
@@ -2718,14 +2718,14 @@
        "execution": [
         {
          "item": "entry work (measured on the forge pins)",
-         "gas": 1110000
+         "gas": 1095000
         },
         {
          "item": "codec",
          "gas": 165516
         }
        ],
-       "figure": 11209789,
+       "figure": 11224789,
        "status": "resolved"
       }
      ]
@@ -2746,14 +2746,14 @@
        "execution": [
         {
          "item": "entry work (measured on the forge pins)",
-         "gas": 1110000
+         "gas": 1095000
         },
         {
          "item": "codec",
          "gas": 174131
         }
        ],
-       "figure": 11198090,
+       "figure": 11213090,
        "status": "resolved"
       }
      ]
@@ -6430,7 +6430,7 @@
        "execution": [
         {
          "item": "entry work (measured on the forge pins)",
-         "gas": 875000
+         "gas": 870000
         },
         {
          "item": "APPEND EVM side",
@@ -6445,7 +6445,7 @@
          "gas": 186078
         }
        ],
-       "figure": 10670300,
+       "figure": 10675300,
        "status": "resolved"
       }
      ]
@@ -6466,7 +6466,7 @@
        "execution": [
         {
          "item": "entry work (measured on the forge pins)",
-         "gas": 875000
+         "gas": 870000
         },
         {
          "item": "APPEND EVM side",
@@ -6481,7 +6481,7 @@
          "gas": 186078
         }
        ],
-       "figure": 10773008,
+       "figure": 10778008,
        "status": "resolved"
       },
       {
@@ -6495,7 +6495,7 @@
        "execution": [
         {
          "item": "entry work (measured on the forge pins)",
-         "gas": 875000
+         "gas": 870000
         },
         {
          "item": "APPEND EVM side",
@@ -6510,7 +6510,7 @@
          "gas": 186078
         }
        ],
-       "figure": 10862096,
+       "figure": 10867096,
        "status": "resolved"
       }
      ]
@@ -6531,7 +6531,7 @@
        "execution": [
         {
          "item": "entry work (measured on the forge pins)",
-         "gas": 1065000
+         "gas": 1055000
         },
         {
          "item": "APPEND EVM side",
@@ -6546,7 +6546,7 @@
          "gas": 195772
         }
        ],
-       "figure": 10507200,
+       "figure": 10517200,
        "status": "resolved"
       }
      ]
@@ -6567,7 +6567,7 @@
        "execution": [
         {
          "item": "entry work (measured on the forge pins)",
-         "gas": 1065000
+         "gas": 1055000
         },
         {
          "item": "APPEND EVM side",
@@ -6582,7 +6582,7 @@
          "gas": 195772
         }
        ],
-       "figure": 10611441,
+       "figure": 10621441,
        "status": "resolved"
       },
       {
@@ -6596,7 +6596,7 @@
        "execution": [
         {
          "item": "entry work (measured on the forge pins)",
-         "gas": 1065000
+         "gas": 1055000
         },
         {
          "item": "APPEND EVM side",
@@ -6611,7 +6611,7 @@
          "gas": 195772
         }
        ],
-       "figure": 10700529,
+       "figure": 10710529,
        "status": "resolved"
       }
      ]
@@ -6632,7 +6632,7 @@
        "execution": [
         {
          "item": "entry work (measured on the forge pins)",
-         "gas": 875000
+         "gas": 870000
         },
         {
          "item": "APPEND EVM side",
@@ -6647,7 +6647,7 @@
          "gas": 186078
         }
        ],
-       "figure": 10428997,
+       "figure": 10433997,
        "status": "resolved"
       }
      ]
@@ -6668,7 +6668,7 @@
        "execution": [
         {
          "item": "entry work (measured on the forge pins)",
-         "gas": 875000
+         "gas": 870000
         },
         {
          "item": "APPEND EVM side",
@@ -6683,7 +6683,7 @@
          "gas": 186078
         }
        ],
-       "figure": 10428994,
+       "figure": 10433994,
        "status": "resolved"
       },
       {
@@ -6697,7 +6697,7 @@
        "execution": [
         {
          "item": "entry work (measured on the forge pins)",
-         "gas": 875000
+         "gas": 870000
         },
         {
          "item": "APPEND EVM side",
@@ -6712,7 +6712,7 @@
          "gas": 186078
         }
        ],
-       "figure": 10460186,
+       "figure": 10465186,
        "status": "resolved"
       }
      ]
@@ -6733,7 +6733,7 @@
        "execution": [
         {
          "item": "entry work (measured on the forge pins)",
-         "gas": 1065000
+         "gas": 1055000
         },
         {
          "item": "APPEND EVM side",
@@ -6748,7 +6748,7 @@
          "gas": 195772
         }
        ],
-       "figure": 10214182,
+       "figure": 10224182,
        "status": "resolved"
       }
      ]
@@ -6769,7 +6769,7 @@
        "execution": [
         {
          "item": "entry work (measured on the forge pins)",
-         "gas": 1065000
+         "gas": 1055000
         },
         {
          "item": "APPEND EVM side",
@@ -6784,7 +6784,7 @@
          "gas": 195772
         }
        ],
-       "figure": 10214179,
+       "figure": 10224179,
        "status": "resolved"
       },
       {
@@ -6798,7 +6798,7 @@
        "execution": [
         {
          "item": "entry work (measured on the forge pins)",
-         "gas": 1065000
+         "gas": 1055000
         },
         {
          "item": "APPEND EVM side",
@@ -6813,7 +6813,7 @@
          "gas": 195772
         }
        ],
-       "figure": 10298619,
+       "figure": 10308619,
        "status": "resolved"
       }
      ]
@@ -6834,14 +6834,14 @@
        "execution": [
         {
          "item": "entry work (measured on the forge pins)",
-         "gas": 1110000
+         "gas": 1095000
         },
         {
          "item": "codec",
          "gas": 186078
         }
        ],
-       "figure": 10906345,
+       "figure": 10921345,
        "status": "resolved"
       }
      ]
@@ -6862,14 +6862,14 @@
        "execution": [
         {
          "item": "entry work (measured on the forge pins)",
-         "gas": 1110000
+         "gas": 1095000
         },
         {
          "item": "codec",
          "gas": 195772
         }
        ],
-       "figure": 10893375,
+       "figure": 10908375,
        "status": "resolved"
       }
      ]
@@ -6890,14 +6890,14 @@
        "execution": [
         {
          "item": "entry work (measured on the forge pins)",
-         "gas": 1110000
+         "gas": 1095000
         },
         {
          "item": "codec",
          "gas": 186078
         }
        ],
-       "figure": 10906345,
+       "figure": 10921345,
        "status": "resolved"
       }
      ]
@@ -6918,14 +6918,14 @@
        "execution": [
         {
          "item": "entry work (measured on the forge pins)",
-         "gas": 1110000
+         "gas": 1095000
         },
         {
          "item": "codec",
          "gas": 195772
         }
        ],
-       "figure": 10893375,
+       "figure": 10908375,
        "status": "resolved"
       }
      ]

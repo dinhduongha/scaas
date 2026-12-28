@@ -563,7 +563,8 @@ pub enum PqzPoolVerifyOf<'a> {
         auditor: Option<PqzPoolReaderKey<'a>>,
         step_a: PqzPoolRecordWords<4>,
     },
-    /// The auditor link: the nullifier record's five words and the link record's four.
+    /// The auditor link: the nullifier record's five words and the link record's first four; its fifth, the proof's hash (PFS-0031), is
+    /// written by the call this request is for.
     Link {
         rules: PqzPoolRules,
         auditor: PqzPoolReaderKey<'a>,
@@ -757,6 +758,7 @@ impl PqzPoolPayoutWords<'_> {
     fn rebuild(&self, args: &Value, d: &PqzPoolDomain) -> Result<Rebuilt> {
         let a = &self.auditor;
         let leg = PaidLeg::of(
+            (&d.chain_uid, &d.contract),
             [&self.nullifier_key, &self.spend_slot, &self.spend_word],
             self.code,
             &a.mode,
@@ -788,12 +790,16 @@ impl PqzPoolPayoutWords<'_> {
         if k.ua != of(kind == 2)? || k.record.version != number(args, "keyVersion")? {
             return Err(Error::Argument);
         }
+        let entry_ref = word(args, "entryRef")?;
+        if entry_ref != *leg.entry_ref() {
+            return Err(Error::Argument);
+        }
         let at = [
             u64_word(d.chain_id),
             d.chain_uid,
             native(&d.contract),
             native(&self.registry),
-            word(args, "entryRef")?,
+            entry_ref,
         ];
         let amount = number(args, "amount")?;
         let (op, stmt) = leg.disclosure(&self.psid, at, amount, kind, k.key)?;

@@ -10,12 +10,23 @@ public class ZetherTaxReceived {
      * decimal, in shielded units
      */
     private java.lang.String amount;
+    /**
+     * the payer and the payment's reference; `None`: paid from the pool, whose payer no state names
+     */
     private java.lang.String fromUa;
     private java.lang.String entryRef;
+    /**
+     * a payment from the pool: its spend's nullifier
+     */
+    private java.lang.String nullifier;
     /**
      * the class of the payment's record, which the payer named
      */
     private byte taxClass;
+    /**
+     * that class and the other words the payment was held to, as they were when it landed
+     */
+    private TaxLanding landing;
     private java.lang.String payId;
     private java.lang.String payee;
     private java.lang.String taxAccount;
@@ -30,7 +41,9 @@ public class ZetherTaxReceived {
         java.lang.String amount, 
         java.lang.String fromUa, 
         java.lang.String entryRef, 
+        java.lang.String nullifier, 
         byte taxClass, 
+        TaxLanding landing, 
         java.lang.String payId, 
         java.lang.String payee, 
         java.lang.String taxAccount, 
@@ -47,7 +60,11 @@ public class ZetherTaxReceived {
         
         this.entryRef = entryRef;
         
+        this.nullifier = nullifier;
+        
         this.taxClass = taxClass;
+        
+        this.landing = landing;
         
         this.payId = payId;
         
@@ -78,8 +95,16 @@ public class ZetherTaxReceived {
         return this.entryRef;
     }
     
+    public java.lang.String nullifier() {
+        return this.nullifier;
+    }
+    
     public byte taxClass() {
         return this.taxClass;
+    }
+    
+    public TaxLanding landing() {
+        return this.landing;
     }
     
     public java.lang.String payId() {
@@ -112,8 +137,14 @@ public class ZetherTaxReceived {
     public void setEntryRef(java.lang.String entryRef) {
         this.entryRef = entryRef;
     }
+    public void setNullifier(java.lang.String nullifier) {
+        this.nullifier = nullifier;
+    }
     public void setTaxClass(byte taxClass) {
         this.taxClass = taxClass;
+    }
+    public void setLanding(TaxLanding landing) {
+        this.landing = landing;
     }
     public void setPayId(java.lang.String payId) {
         this.payId = payId;
@@ -146,7 +177,11 @@ public class ZetherTaxReceived {
               
               java.util.Objects.equals(entryRef, t.entryRef) && 
               
+              java.util.Objects.equals(nullifier, t.nullifier) && 
+              
               taxClass == t.taxClass && 
+              
+              java.util.Objects.equals(landing, t.landing) && 
               
               java.util.Objects.equals(payId, t.payId) && 
               
@@ -168,7 +203,9 @@ public class ZetherTaxReceived {
         result = 31 * result + java.util.Objects.hashCode(amount);
         result = 31 * result + java.util.Objects.hashCode(fromUa);
         result = 31 * result + java.util.Objects.hashCode(entryRef);
+        result = 31 * result + java.util.Objects.hashCode(nullifier);
         result = 31 * result + java.lang.Byte.hashCode(taxClass);
+        result = 31 * result + java.util.Objects.hashCode(landing);
         result = 31 * result + java.util.Objects.hashCode(payId);
         result = 31 * result + java.util.Objects.hashCode(payee);
         result = 31 * result + java.util.Objects.hashCode(taxAccount);

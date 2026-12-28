@@ -2471,7 +2471,7 @@ fn a_kept_plaintext_is_in_no_command() {
     /// Its file, what it writes, and why it is public.
     const PUBLIC: [(&str, &str); 16] = [
         // storage words as the chain holds them
-        ("zether_tax_seller.rs", "serde_json::to_vec(&v)"),
+        ("zether_received.rs", "serde_json::to_vec(&v)"),
         ("zether_tax_sent.rs", "serde_json::to_vec(&v)"),
         ("zether_tax.rs", "serde_json::to_vec(&words)"),
         ("pqz_tax.rs", "serde_json::to_vec(&debit)"),

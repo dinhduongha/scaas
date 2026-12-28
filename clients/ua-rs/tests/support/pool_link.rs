@@ -239,7 +239,7 @@ pub fn nf_key(nf: &Elem) -> Word {
 pub struct Page {
     pub key: Word,
     pub slot: Word,
-    pub words: [Word; 4],
+    pub words: [Word; 5],
     pub pointer: [u8; 20],
     pub code: Vec<u8>,
     pub auditor: PqzPoolLinkAuditor,
@@ -249,7 +249,11 @@ pub struct Page {
 impl Page {
     /// The record of `rec` once `b` landed, at auditor epoch 1 (current), on an `OFFCHAIN` or a `PRECOMPILE` token.
     pub fn of(rec: &PqzPoolLinkRecord, b: &PqzPoolLinkBuilt, offchain: bool) -> Page {
-        Page::packed(rec, &[&b.u[..], &b.v].concat(), offchain)
+        let mut p = Page::packed(rec, &[&b.u[..], &b.v].concat(), offchain);
+        if offchain {
+            p.words[4] = keccak256(&b.proof);
+        }
+        p
     }
     /// [`Page::of`] with the ciphertext `P(u) ‖ P(v)` as the record's.
     pub fn packed(rec: &PqzPoolLinkRecord, ct: &[u8], offchain: bool) -> Page {
@@ -260,13 +264,15 @@ impl Page {
             .flat_map(|w| w.to_be_bytes())
             .collect();
         let pointer = [0xB1; 20];
-        // solc's packing, the first field low: `address blob, uint64 feeL, uint32 auditorEpoch`; `bool linked, uint64 keyVersion`
+        // solc's packing, the first field low: `address blob, uint64 feeL, uint32 auditorEpoch`; `bool linked, uint64 keyVersion,
+        // uint32 pqzVerifierEpoch`, then `bytes32 proofHash` (PFS-0031: both 0 on a `PRECOMPILE` token)
         let (mut at, mut landed) = ([0; 32], [0; 32]);
         at[12..].copy_from_slice(&pointer);
         at[4..12].copy_from_slice(&5u64.to_be_bytes());
         at[..4].copy_from_slice(&1u32.to_be_bytes());
         landed[31] = 1;
         landed[23..31].copy_from_slice(&VERSION.to_be_bytes());
+        landed[19..23].copy_from_slice(&if offchain { 3u32 } else { 0 }.to_be_bytes());
         Page {
             slot: pool_record_slot(&key, 135),
             key,
@@ -275,6 +281,7 @@ impl Page {
                 c[32..].try_into().unwrap(),
                 at,
                 landed,
+                [u8::from(offchain); 32],
             ],
             pointer,
             code: [&[0][..], ct].concat(),

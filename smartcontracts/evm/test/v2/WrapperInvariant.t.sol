@@ -99,7 +99,7 @@ contract WrapperHandler is Test {
     }
 
     function _rate(uint256 i) internal view returns (uint256 num, uint256 den) {
-        (uint96 n, uint96 d,,,) = t.legOf(address(legs[i]));
+        (uint96 n, uint96 d,,,,) = t.legOf(address(legs[i]));
         return (n, d);
     }
 
@@ -339,7 +339,7 @@ contract WrapperHandler is Test {
         (address u, uint96 num, uint96 den, uint64 eta) = t.pendingRate();
         bool shortfall; // M1: no execution on phantom reserve
         for (uint256 i; i < 3; ++i) {
-            (,, uint256 r,,) = t.legOf(address(legs[i]));
+            (,, uint256 r,,,) = t.legOf(address(legs[i]));
             if (legs[i].balanceOf(address(t)) < r) shortfall = true;
         }
         // only the admin executes
@@ -444,7 +444,7 @@ abstract contract WrapperInvariantBase is StdInvariant, V2Fixture {
 
     function invariant_perLegConservation() public view {
         for (uint256 i; i < 3; ++i) {
-            (,, uint256 reserve,,) = t.legOf(address(legs[i]));
+            (,, uint256 reserve,,,) = t.legOf(address(legs[i]));
             assertEq(reserve, h.ghostReserve(i));
             if (i < 2) assertGe(legs[i].balanceOf(address(t)), reserve); // well-behaved legs
         }
@@ -454,7 +454,7 @@ abstract contract WrapperInvariantBase is StdInvariant, V2Fixture {
         assertFalse(h.badExecution(), "unlawful rate execution or guardian action");
         assertFalse(h.wrapWhilePending(), "a wrap succeeded while a rate change was pending");
         for (uint256 i; i < 3; ++i) {
-            (,,,, bool enabled) = t.legOf(address(legs[i]));
+            (,,,, bool enabled,) = t.legOf(address(legs[i]));
             if (h.disabled(i)) assertFalse(enabled, "a disabled leg was re-enabled");
         }
         assertEq(h.unexpected(), bytes(""), "unexpected revert");

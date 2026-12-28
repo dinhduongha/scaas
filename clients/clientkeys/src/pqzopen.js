@@ -13,7 +13,7 @@ import { x25519 } from "@noble/curves/ed25519.js";
 import { equalBytes } from "@noble/curves/utils.js";
 import { concatBytes, utf8ToBytes, fromHex, intOf } from "./bytes.js";
 import { encaps, combine, checkKemPk, kemKey } from "./pqchat.js";
-import { pqzOwnTag } from "./evm.js";
+import { pqzOriginOf, pqzOwnTag } from "./evm.js";
 import { uaMessage, portableDomainSeparator, PQZ_SCOPED_KEY_TAG } from "./ua.js";
 import { isPqzWallet, pqzUnpack } from "./pqzopenWasm.js";
 
@@ -238,6 +238,7 @@ export function pqzOpeningMemoHash(memo, ownTag, openings) {
 
 /** CTR-PQZ-0041: the skip mark, bit 63 of a pending slot's `block` field. */
 export const SKIP = 1n << 63n;
+const M64 = (1n << 64n) - 1n;
 /** One stored opening `mlkemCt(1568) ‖ x25519Eph(32) ‖ sealedSeed(48)`. */
 export const OPENING = 1648;
 const slotOf = (slot) => (typeof slot === "bigint" ? slot : BigInt(hexOf(asBytes(slot, 32, "slot"))));
@@ -258,6 +259,13 @@ const w256 = (v, what = "a uint256 word", bits = 256) => {
 export const pqzSlotMarked = (slot) => (slotOf(slot) & SKIP) !== 0n;
 /** … is a TRIVIAL entry (length 0, no blob). */
 export const pqzSlotTrivial = (slot) => ((slotOf(slot) >> 64n) & 0xffffn) === 0n;
+/** … read (PFS-0009): `{ amount, block, payers }`, `payers` the number of shields merged into it, whose payers the contract keeps
+ *  (`pqzShieldPayers`): one more than its offset field. Null for a slot of another kind, and for an empty one. */
+export function pqzSlotShield(slot) {
+  const e = slotOf(slot);
+  if (e === 0n || !pqzSlotTrivial(e)) return null;
+  return { amount: (e >> 96n) & M64, block: e & (SKIP - 1n), payers: Number((e >> 80n) & 0xffffn) + 1 };
+}
 
 /** CTR-PQZ-0041 `h(i) = keccak256(abi.encode(i, slot with the mark cleared, keccak256(code) or 0 for a TRIVIAL entry))`, `code` the
  *  blob's code (`STOP ‖ data`) as the wallet read and checked it: the wallet hashes the bytes itself, never a node's code-hash
@@ -275,14 +283,16 @@ export const pqzLayout = (n, packBits, kMax) =>
   Object.freeze({ pkp: (n * packBits) / 8, vp: (16 * packBits) / 8, ...(kMax === undefined ? {} : { kMax }) });
 
 /** CTR-PQZ-0040: an opening token's op 1 blob `salt(16) ‖ P(u) ‖ P(v_t) ‖ [P(v_a)] ‖ toUA ‖ P(u_f) ‖ P(v_f) ‖ O_t ‖ [O_a] ‖ ownTag ‖
- *  be64 kv[0..n) ‖ u8(n)` from its code (`STOP ‖ data`); `n` 1 or 2, `kv[0]` the recipient's key version, `kv[1]` the auditor's.
- *  Fields are subarrays; `at` their offsets in the data. Anything else is refused. */
+ *  be64 kv[0..n) ‖ origin ‖ u8(n)` from its code (`STOP ‖ data`); `n` 1 or 2, `kv[0]` the recipient's key version, `kv[1]` the auditor's;
+ *  `origin` as `pqzOriginOf` reads it. Fields are subarrays; `at` their offsets in the data. Anything else is refused. */
 export function pqzOpeningBlobOf(code, { pkp, vp }) {
   const c = asBytes(code, undefined, "code");
   if (c[0] !== 0) refuse("the blob code starts with STOP");
   const d = c.subarray(1);
   const n = d.length ? d[d.length - 1] : 0;
-  if ((n !== 1 && n !== 2) || d.length !== 16 + 2 * pkp + (n + 1) * vp + 32 + n * OPENING + 33 + 8 * n) {
+  const fixed = 16 + 2 * pkp + (n + 1) * vp + 32 + n * OPENING + 33 + 8 * n;
+  const origin = (n === 1 || n === 2) && d.length > fixed ? pqzOriginOf(d) : null;
+  if (!origin || d.length !== fixed + origin.length) {
     refuse("not an opening op 1 blob of this set");
   }
   let p = 0;
@@ -300,7 +310,8 @@ export function pqzOpeningBlobOf(code, { pkp, vp }) {
   f.ownTag = take(32, "ownTag");
   const kvAt = take(8 * n, "kv");
   f.kv = Array.from({ length: n }, (_, i) => new DataView(kvAt.buffer, kvAt.byteOffset + 8 * i, 8).getBigUint64(0));
-  return { ...f, n, at };
+  at.origin = p;
+  return { ...f, origin, n, at };
 }
 
 /** CTR-PQZ-0040: the sealed seed's `aad = chainUid ‖ token(20) ‖ ua ‖ be8(keyVersion) ‖ keccak256(P(u) ‖ P(v))`. */

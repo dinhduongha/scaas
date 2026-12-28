@@ -358,6 +358,10 @@ contract WrappedRegulatedTokenP is WrappedRegulatedTokenCore {
     function taxConfig() external view onlyDelegated returns (IRegulatedToken.TaxConfig memory c) {
         return _taxConfigBody();
     }
+
+    function taxRateAt(uint16 version) external view onlyDelegated returns (uint32 ratePpm, uint64 inForceFrom) {
+        return _taxRateAtBody(version);
+    }
 }
 
 /// @title WrappedRegulatedTokenT: the body module T of WrappedRegulatedToken (trade; T66b, spec 2026-11-09-t66b-library-organisation.md §4.2):
@@ -662,7 +666,7 @@ contract WrappedRegulatedTokenW is WrappedRegulatedTokenCore {
         external
         view
         onlyDelegated
-        returns (uint96 num, uint96 den, uint256 reserve, uint8 decimals_, bool wrapEnabled)
+        returns (uint96 num, uint96 den, uint256 reserve, uint8 decimals_, bool wrapEnabled, bytes32 disableReason)
     {
         return _legOfBody(u);
     }
@@ -947,6 +951,10 @@ contract WrappedRegulatedTokenR is WrappedRegulatedTokenCore {
 
     function listFlagsOf(bytes32 account) external view onlyDelegated returns (uint8 _p0) {
         return _listFlagsOfBody(account);
+    }
+
+    function operatorRefOf(bytes32 account) external view onlyDelegated returns (bytes32 _p0) {
+        return _operatorRefOfBody(account);
     }
 
     function operatorTransfer(bytes32 from, bytes32 to, uint256 amount, bytes32 ref, bytes32 chainUid_)

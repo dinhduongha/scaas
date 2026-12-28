@@ -23,6 +23,7 @@ import {ZetherPoolLib} from "../../../src/zether/pool/ZetherPoolLib.sol";
 import {ZetherPoolStore} from "../../../src/zether/pool/ZetherPoolStore.sol";
 import {ZetherPoolTaxLib} from "../../../src/zether/pool/ZetherPoolTaxLib.sol";
 import {ZetherPoolTypes} from "../../../src/zether/pool/ZetherPoolTypes.sol";
+import {TaxLanding} from "../../as/helpers/TaxLanding.sol";
 import {PoolTaxEntryBase} from "./harness/PoolTaxEntryFixture.t.sol";
 
 /// The library's own digest, over given words.
@@ -39,7 +40,7 @@ contract TaxDigestHarness {
 /// @notice `mtxPoolPayWithTax` (spec 2026-12-22-zether-pool-taxed-payment.md ZPX-0002, 0003, 0006 to 0013; plan Tasks P6 to P8) on
 ///         tokens of kinds 10 and 11 with the rows of `tax-entries.json`: real proofs of the pool crate, each bound to its call.
 ///         UNAUDITED.
-abstract contract PoolTaxTestBase is PoolTaxEntryBase {
+abstract contract PoolTaxTestBase is PoolTaxEntryBase, TaxLanding {
     uint256 internal constant R = ZetherPoolTypes.R;
     TaxDigestHarness internal dh;
 
@@ -47,6 +48,33 @@ abstract contract PoolTaxTestBase is PoolTaxEntryBase {
         _taxScenario();
         dh = new TaxDigestHarness();
         _kemRecords();
+    }
+
+    // ------------------------------------------------------------------ the words of the landing (PFS-0011)
+
+    function _landingToken() internal view override returns (address, address) {
+        return (t10, address(factory));
+    }
+
+    function _landingWords(Words w, bool retire) internal override {
+        uint32 d = uint32(w);
+        if (retire) return _retire(t10, 1);
+        _class(t10, 1, 1, [uint32(100_000), 90_000, 110_000][d], 0, false, 0);
+        _minAmt(t10, [uint64(0), 0, 7][d]); // the rows' proofs are over 0
+        _floors(t10, 0, [uint64(5), 4, 6][d]);
+    }
+
+    function _landTaxed(uint256 i, bool feeLeg) internal override returns (bytes32, bytes memory) {
+        TCall memory c = this.load(_indexOf(!feeLeg ? "t1" : i == 0 ? "t1_c_both" : "as_plain"));
+        _pay(c);
+        ZetherPoolTypes.ZetherPoolPayWithTax memory p = c.p;
+        return
+            (p.nullifier, abi.encode(p.taxRateLo, p.taxFloor, p.taxRateHi, p.taxCap, p.minAmt, p.feeRateLo, p.feeFloor));
+    }
+
+    function _landingOf(bytes32 nf) internal view override returns (uint16[3] memory) {
+        ZetherPoolTypes.ZetherPoolTaxRecord memory r = _tx(t10).poolTaxed(nf).tax;
+        return [r.termsVersion, r.minAmtVersion, r.feeFloorsVersion];
     }
 
     function _sel(bytes4 s) internal pure returns (bytes memory) {
@@ -402,16 +430,31 @@ contract PoolWithdrawTaxTest is PoolTaxTestBase {
         _pay(c);
     }
 
-    /// ZTX-0023: the balance entry's index of a credit answers 0 for a pool payment's: the pool keeps none by receiver.
-    function test_creditIndex_poolPaymentHasNone() public {
+    /// PFS-0007: each leg's credit is indexed by the payment's nullifier (0 before the round), and the record under it holds the
+    /// leg of the receiver's own key with its amount, no log read; no transfer has that word.
+    function test_creditIndex_poolPaymentNamesItsNullifier() public {
         TCall memory c = _ready("t1_c_both");
-        _pay(c);
         User[3] memory us = [bob, taxU, dave];
         for (uint256 i; i < 3; ++i) {
-            uint64 seq = _pending(t10, us[i]).pendingSeq;
-            assertGt(seq, 0, "control: credited");
-            assertEq(IZetherTaxToken(t10).taxedCreditAt(_id(us[i]), seq), 0, "no index");
+            for (uint256 k = i; k < 2; ++k) {
+                _fund(NormalZetherToken(t10), us[i], 7); // two shields, one, none: no leg at another leg's number
+            }
         }
+        _pay(c);
+        for (uint256 i; i < 3; ++i) {
+            uint64 seq = _pending(t10, us[i]).pendingSeq;
+            assertEq(seq, 3 - i, "control: credited, each at a number of its own");
+            bytes32 nf = IZetherToken(t10).creditAt(us[i].ua, seq);
+            assertEq(nf, c.p.nullifier, "the payment's nullifier");
+            _noShield(t10, us[i].ua, seq);
+            assertEq(_pool(t10).poolNullifier(nf).kind, ZetherPoolTypes.SPEND_PAY_WITH_TAX, "a spend's record");
+            (bytes32 from,) = IZetherToken(t10).entryOrigin(nf);
+            assertEq(from, 0, "no transfer's");
+            _readsLeg(_tx(t10).poolTaxed(nf).creditRecord, i, us[i], i == 0 ? NET : i == 1 ? 60 : 5);
+        }
+        c.p.nullifier = 0;
+        vm.expectRevert(IZetherPool.NullifierZero.selector);
+        _pay(c);
     }
 
     /// ZPX-0012 on circuit 15: the delivery and the auditor link read back equal the call's, the delivery names the change's
@@ -1218,6 +1261,7 @@ contract PoolWithdrawTaxTest is PoolTaxTestBase {
             assertEq(abi.encodePacked(t.splitMemo), c.splitMemo);
             assertEq(t.taxClass, 1, "the class id of the landing");
             assertEq(t.payId, c.p.payId);
+            _readsTerms(t, c.p);
             assertEq(x[i].envelopes, _envelopeData(c));
             // the payee, the tax account's holder, the fee's payee: the leg under its own key
             _readsLeg(x[i].creditRecord, 0, bob, NET);
@@ -1231,6 +1275,22 @@ contract PoolWithdrawTaxTest is PoolTaxTestBase {
             }
             assertEq(x[i].auditorKey, ZetherKeys.pub(X_AUD, bls));
         }
+    }
+
+    /// The words of the landing, by the versions its record keeps, are the call's (PFS-0012).
+    function _readsTerms(ZetherPoolTypes.ZetherPoolTaxRecord memory t, ZetherPoolTypes.ZetherPoolPayWithTax memory p)
+        private
+        view
+    {
+        (IConfidentialTax.TaxTerms memory w,) = IConfidentialTax(t10).confTaxClassAt(t.taxClass, t.termsVersion);
+        assertEq(
+            abi.encode(w.taxRateLo, w.taxFloor, w.taxRateHi, w.taxCap),
+            abi.encode(p.taxRateLo, p.taxFloor, p.taxRateHi, p.taxCap),
+            "the class's words"
+        );
+        (uint64 least,) = IConfidentialTax(t10).confMinAmtAt(t.minAmtVersion);
+        (uint32 rate, uint64 floor,) = IConfidentialTax(t10).confFeeFloorsAt(t.feeFloorsVersion);
+        assertEq(abi.encode(least, rate, floor), abi.encode(p.minAmt, p.feeRateLo, p.feeFloor), "the least amounts");
     }
 
     function _readsLeg(bytes memory rec, uint256 j, User memory u, uint256 v) private view {
@@ -1290,12 +1350,12 @@ contract PoolWithdrawTaxTest is PoolTaxTestBase {
 
     function _nowMin() private returns (uint64 v) {
         _minAmt(t10, 7);
-        (v,,) = IConfidentialTax(t10).confMinAmt();
+        (v,,,) = IConfidentialTax(t10).confMinAmt();
     }
 
     function _nowFloor() private returns (uint64 v) {
         _floors(t10, 0, 4);
-        (, v,,,) = IConfidentialTax(t10).confFeeFloors();
+        (, v,,,,) = IConfidentialTax(t10).confFeeFloors();
     }
 
     function _nowAccount() private returns (bytes32) {

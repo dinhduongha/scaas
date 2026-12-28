@@ -369,6 +369,10 @@ contract WrappedPqzRegulatedTokenP is WrappedPqzRegulatedTokenCore {
     function taxConfig() external view onlyDelegated returns (IRegulatedToken.TaxConfig memory c) {
         return _taxConfigBody();
     }
+
+    function taxRateAt(uint16 version) external view onlyDelegated returns (uint32 ratePpm, uint64 inForceFrom) {
+        return _taxRateAtBody(version);
+    }
 }
 
 /// @title WrappedPqzRegulatedTokenT: the body module T of WrappedPqzRegulatedToken (trade; T66b, spec 2026-11-09-t66b-library-organisation.md §4.2):
@@ -686,7 +690,7 @@ contract WrappedPqzRegulatedTokenW is WrappedPqzRegulatedTokenCore {
         external
         view
         onlyDelegated
-        returns (uint96 num, uint96 den, uint256 reserve, uint8 decimals_, bool wrapEnabled)
+        returns (uint96 num, uint96 den, uint256 reserve, uint8 decimals_, bool wrapEnabled, bytes32 disableReason)
     {
         return _legOfBody(u);
     }
@@ -1316,6 +1320,32 @@ contract WrappedPqzRegulatedTokenS is WrappedPqzRegulatedTokenCore {
         return _pqzPendingBody(ua, keyVersion, i);
     }
 
+    function pqzShieldPayers(bytes32 ua, uint64 keyVersion, uint64 index, uint256 from, uint256 max)
+        external
+        view
+        onlyDelegated
+        returns (IPqzToken.ShieldPayer[] memory _p0)
+    {
+        return _pqzShieldPayersBody(ua, keyVersion, index, from, max);
+    }
+
+    function verifierAt(uint32 epoch) external view onlyDelegated returns (bytes32 _p0) {
+        return _verifierAtBody(epoch);
+    }
+
+    function verifierFeeVersion() external view onlyDelegated returns (uint16 _p0) {
+        return _verifierFeeVersionBody();
+    }
+
+    function verifierFeeAt(uint16 version)
+        external
+        view
+        onlyDelegated
+        returns (uint64 fee, uint64 fromBlock, uint64 inForceFrom)
+    {
+        return _verifierFeeAtBody(version);
+    }
+
     function pqzPendingCt(bytes32 ua, uint64 keyVersion, uint64 i)
         external
         view
@@ -1457,6 +1487,10 @@ contract WrappedPqzRegulatedTokenR is WrappedPqzRegulatedTokenCore {
         return _listFlagsOfBody(account);
     }
 
+    function operatorRefOf(bytes32 account) external view onlyDelegated returns (bytes32 _p0) {
+        return _operatorRefOfBody(account);
+    }
+
     function operatorTransfer(bytes32 from, bytes32 to, uint256 amount, bytes32 ref, bytes32 chainUid_)
         external
         onlyDelegated
@@ -1537,6 +1571,15 @@ contract WrappedPqzRegulatedTokenR is WrappedPqzRegulatedTokenCore {
         return _confTaxClassBody(taxClass);
     }
 
+    function confTaxClassAt(uint8 taxClass, uint16 version)
+        external
+        view
+        onlyDelegated
+        returns (IConfidentialTax.TaxTerms memory terms, uint64 inForceFrom)
+    {
+        return _confTaxClassAtBody(taxClass, version);
+    }
+
     function liveTaxClassCount() external view onlyDelegated returns (uint256 _p0) {
         return _liveTaxClassCountBody();
     }
@@ -1545,8 +1588,17 @@ contract WrappedPqzRegulatedTokenR is WrappedPqzRegulatedTokenCore {
         _setConfMinAmtBody(minAmt, chainUid_);
     }
 
-    function confMinAmt() external view onlyDelegated returns (uint64 minAmt, uint64 pendingMinAmt, uint64 eta) {
+    function confMinAmt()
+        external
+        view
+        onlyDelegated
+        returns (uint64 minAmt, uint64 pendingMinAmt, uint64 eta, uint16 version)
+    {
         return _confMinAmtBody();
+    }
+
+    function confMinAmtAt(uint16 version) external view onlyDelegated returns (uint64 minAmt, uint64 inForceFrom) {
+        return _confMinAmtAtBody(version);
     }
 
     function setConfFeeFloors(uint32 feeRatePpm, uint64 feeFloor, bytes32 chainUid_) external onlyDelegated {
@@ -1557,9 +1609,25 @@ contract WrappedPqzRegulatedTokenR is WrappedPqzRegulatedTokenCore {
         external
         view
         onlyDelegated
-        returns (uint32 feeRateLo, uint64 feeFloor, uint32 pendingFeeRateLo, uint64 pendingFeeFloor, uint64 eta)
+        returns (
+            uint32 feeRateLo,
+            uint64 feeFloor,
+            uint32 pendingFeeRateLo,
+            uint64 pendingFeeFloor,
+            uint64 eta,
+            uint16 version
+        )
     {
         return _confFeeFloorsBody();
+    }
+
+    function confFeeFloorsAt(uint16 version)
+        external
+        view
+        onlyDelegated
+        returns (uint32 feeRateLo, uint64 feeFloor, uint64 inForceFrom)
+    {
+        return _confFeeFloorsAtBody(version);
     }
 
     function setConfTaxAccount(bytes32 account, bytes32 chainUid_) external onlyDelegated {
@@ -1632,18 +1700,13 @@ contract WrappedPqzRegulatedTokenR is WrappedPqzRegulatedTokenCore {
         external
         view
         onlyDelegated
-        returns (address blob, IPqzTaxedPayment.TaxedBlobView memory record)
+        returns (
+            address blob,
+            IPqzTaxedPayment.TaxedBlobView memory record,
+            IPqzTaxedPayment.TaxedLanding memory landing
+        )
     {
         return _taxedEntryBody(entryRef);
-    }
-
-    function taxedFeeOf(bytes32 entryRef)
-        external
-        view
-        onlyDelegated
-        returns (bool stored, uint64 fee, uint64 verifierFee)
-    {
-        return _taxedFeeOfBody(entryRef);
     }
 }
 
@@ -1663,32 +1726,32 @@ contract WrappedPqzRegulatedTokenO is WrappedPqzRegulatedTokenCore {
         return matrix == 0 ? address(PqzPoolHashMds) : address(PqzPoolHashP2);
     }
 
-    function poolOn() external view onlyDelegated returns (bool _p0) {
-        return _poolOnBody();
+    function poolOn() external view onlyDelegated {
+        _poolOnBody();
     }
 
-    function poolConfig() external view onlyDelegated returns (IFactoryToken.PqzPoolConfig memory _p0) {
-        return _poolConfigBody();
+    function poolConfig() external view onlyDelegated {
+        _poolConfigBody();
     }
 
-    function poolConstant() external view onlyDelegated returns (uint256[6] memory _p0) {
-        return _poolConstantBody();
+    function poolConstant() external view onlyDelegated {
+        _poolConstantBody();
     }
 
-    function poolSink() external view onlyDelegated returns (bytes32 _p0, address _p1, bytes32 _p2) {
-        return _poolSinkBody();
+    function poolSink() external view onlyDelegated {
+        _poolSinkBody();
     }
 
-    function poolPsid() external view onlyDelegated returns (bytes32 _p0) {
-        return _poolPsidBody();
+    function poolPsid() external view onlyDelegated {
+        _poolPsidBody();
     }
 
-    function poolWithdrawForm() external view onlyDelegated returns (uint8 _p0) {
-        return _poolWithdrawFormBody();
+    function poolWithdrawForm() external view onlyDelegated {
+        _poolWithdrawFormBody();
     }
 
-    function poolAssocStep() external view onlyDelegated returns (uint8 _p0) {
-        return _poolAssocStepBody();
+    function poolAssocStep() external view onlyDelegated {
+        _poolAssocStepBody();
     }
 
     function mtxPoolDepositHidden(
@@ -1844,106 +1907,76 @@ contract WrappedPqzRegulatedTokenO is WrappedPqzRegulatedTokenCore {
         _mtxPoolPostAspRootBody(a, auth);
     }
 
-    function poolRoots() external view onlyDelegated returns (PqzPoolDigest[30] memory _p0, uint64 _p1) {
-        return _poolRootsBody();
+    function poolRoots() external view onlyDelegated {
+        _poolRootsBody();
     }
 
-    function poolLeaves(uint64 from, uint64 count) external view onlyDelegated returns (PqzPoolDigest[] memory _p0) {
-        return _poolLeavesBody(from, count);
+    function poolLeaves(uint64 from, uint64 count) external view onlyDelegated {
+        _poolLeavesBody(from, count);
     }
 
-    function poolNextIndex() external view onlyDelegated returns (uint64 _p0) {
-        return _poolNextIndexBody();
+    function poolNextIndex() external view onlyDelegated {
+        _poolNextIndexBody();
     }
 
-    function poolReservedLeaves() external view onlyDelegated returns (uint64 _p0) {
-        return _poolReservedLeavesBody();
+    function poolReservedLeaves() external view onlyDelegated {
+        _poolReservedLeavesBody();
     }
 
-    function poolNullifier(PqzPoolDigest calldata nf)
-        external
-        view
-        onlyDelegated
-        returns (PqzPoolNullifierRecord memory _p0)
-    {
-        return _poolNullifierBody(nf);
+    function poolNullifier(PqzPoolDigest calldata nf) external view onlyDelegated {
+        _poolNullifierBody(nf);
     }
 
-    function poolStepA(PqzPoolDigest calldata nf) external view onlyDelegated returns (PqzPoolStepARecord memory _p0) {
-        return _poolStepABody(nf);
+    function poolStepA(PqzPoolDigest calldata nf) external view onlyDelegated {
+        _poolStepABody(nf);
     }
 
-    function poolLink(PqzPoolDigest calldata nf) external view onlyDelegated returns (PqzPoolLinkRecord memory _p0) {
-        return _poolLinkBody(nf);
+    function poolLink(PqzPoolDigest calldata nf) external view onlyDelegated {
+        _poolLinkBody(nf);
     }
 
-    function poolDeposit(uint64 n) external view onlyDelegated returns (PqzPoolDepositRecord memory _p0) {
-        return _poolDepositBody(n);
+    function poolDeposit(uint64 n) external view onlyDelegated {
+        _poolDepositBody(n);
     }
 
-    function poolDepositCount() external view onlyDelegated returns (uint64 _p0) {
-        return _poolDepositCountBody();
+    function poolDepositCount() external view onlyDelegated {
+        _poolDepositCountBody();
     }
 
-    function poolDepositCount(bytes32 ua) external view onlyDelegated returns (uint64 _p0) {
-        return _poolDepositCountBody(ua);
+    function poolDepositCount(bytes32 ua) external view onlyDelegated {
+        _poolDepositCountBody(ua);
     }
 
-    function poolDepositAt(bytes32 ua, uint64 i) external view onlyDelegated returns (uint64 _p0) {
-        return _poolDepositAtBody(ua, i);
+    function poolDepositAt(bytes32 ua, uint64 i) external view onlyDelegated {
+        _poolDepositAtBody(ua, i);
     }
 
-    function poolDeliveries(uint64 from, uint64 count)
-        external
-        view
-        onlyDelegated
-        returns (PqzPoolDeliveryRecord[] memory _p0)
-    {
-        return _poolDeliveriesBody(from, count);
+    function poolDeliveries(uint64 from, uint64 count) external view onlyDelegated {
+        _poolDeliveriesBody(from, count);
     }
 
-    function poolDeliveryCount() external view onlyDelegated returns (uint64 _p0) {
-        return _poolDeliveryCountBody();
+    function poolDeliveryCount() external view onlyDelegated {
+        _poolDeliveryCountBody();
     }
 
-    function poolAssocRoots()
-        external
-        view
-        onlyDelegated
-        returns (PqzPoolDigest[30] memory _p0, uint64 _p1, uint64 _p2)
-    {
-        return _poolAssocRootsBody();
+    function poolAssocRoots() external view onlyDelegated {
+        _poolAssocRootsBody();
     }
 
-    function poolAspRoots() external view onlyDelegated returns (PqzPoolDigest[30] memory _p0, uint64 _p1) {
-        return _poolAspRootsBody();
+    function poolAspRoots() external view onlyDelegated {
+        _poolAspRootsBody();
     }
 
-    function poolDeposits(uint64 from, uint64 count)
-        external
-        view
-        onlyDelegated
-        returns (PqzPoolDepositRecord[] memory _p0)
-    {
-        return _poolDepositsBody(from, count);
+    function poolDeposits(uint64 from, uint64 count) external view onlyDelegated {
+        _poolDepositsBody(from, count);
     }
 
-    function poolCompletions(uint64 from, uint64 count)
-        external
-        view
-        onlyDelegated
-        returns (uint64[] memory _p0, uint64 _p1)
-    {
-        return _poolCompletionsBody(from, count);
+    function poolCompletions(uint64 from, uint64 count) external view onlyDelegated {
+        _poolCompletionsBody(from, count);
     }
 
-    function poolSpends(uint64 from, uint64 count)
-        external
-        view
-        onlyDelegated
-        returns (PqzPoolSpendRecord[] memory _p0, uint64 _p1)
-    {
-        return _poolSpendsBody(from, count);
+    function poolSpends(uint64 from, uint64 count) external view onlyDelegated {
+        _poolSpendsBody(from, count);
     }
 
     function mtxPoolPayWithTax(

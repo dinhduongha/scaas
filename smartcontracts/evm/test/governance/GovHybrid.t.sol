@@ -103,7 +103,7 @@ contract GovHybridTest is UALedgerBase {
     }
 
     function _reserve(WrappedToken w, address leg) internal view returns (uint256 r) {
-        (,, r,,) = w.legOf(leg);
+        (,, r,,,) = w.legOf(leg);
     }
 
     // ------------------------------------------------------------------ creation
@@ -254,7 +254,7 @@ contract GovHybridTest is UALedgerBase {
         vm.prank(MINTER);
         w.mint(alice, 900, EnvKit.codeUidOf(address(w)));
         _execute(w, address(und), 101, 100); // collateral 101 against a supply of 1000
-        (uint96 num,,,,) = w.legOf(address(und));
+        (uint96 num,,,,,) = w.legOf(address(und));
         assertEq(num, 101);
     }
 

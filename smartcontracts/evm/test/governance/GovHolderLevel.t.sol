@@ -441,7 +441,7 @@ contract GovHolderLevelSetterTest is HolderLevelBase {
             "lower scheduled",
             "lower ended"
         ];
-        uint256[7] memory pin = [uint256(94_097), 51_916, 89_950, 51_916, 87_208, 52_067, 52_075];
+        uint256[7] memory pin = [uint256(94_075), 51_916, 89_928, 51_916, 87_186, 52_067, 52_075];
         for (uint256 i; i < 7; ++i) {
             emit log_named_uint(n[i], g[i]);
         }

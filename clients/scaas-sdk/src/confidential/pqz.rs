@@ -10,7 +10,7 @@
 //! - **R4** storage (`eth_getStorageAt`) and code (`eth_getCode`) only, except the line's two address reads: this file makes no
 //!   `eth_call` (a test reads it); the `eth_call`s reached are `words.rs`'s `holderOf` (`held_at`) and `kindHome`
 //!   (`kind_home`) on the bound registry, at the same block under the same purpose, which choose the address the key records
-//!   are read at (a test counts them; reviews A2-10, B-18). `proofStore` is a storage word of slot 0 by `STATE_LAYOUT` (owner 2026-11-19, T16-b): NONE 0, LOG 1 or NONE_FEE 2, else the token
+//!   are read at (a test counts them; reviews A2-10, B-18). `proofStore` is a storage word of slot 0 by `STATE_LAYOUT` (owner 2026-11-19, T16-b): NONE 0 or LOG 1, else the token
 //!   is of a release before 3h, refused as R5.
 //! - **R5** `_rec[token]` is class TOKEN and a PQZ kind (NORMAL_PQZ, WRAPPED_PQZ, NORMAL_PQZ_REGULATED, WRAPPED_PQZ_REGULATED),
 //!   the token's code a clone of a chain-neutral release with its `ChainEnv`.
@@ -95,7 +95,7 @@ pub(super) fn low_addr(w: &W, byte: usize) -> [u8; 20] {
 }
 
 /// `acct[ua][v]`: `keccak256(v ‖ keccak256(ua ‖ root + 8))`.
-fn acct_base(ua: &W, v: u64) -> W {
+pub(super) fn acct_base(ua: &W, v: u64) -> W {
     map_slot(&be(v), &map_slot(ua, &ns("acct[U][7].pendingCount")))
 }
 
@@ -397,8 +397,8 @@ fn check(
     {
         return Err(SdkError::PqzOpeningUnsupported);
     }
-    // R5 (T16-b): a release of 3h or later stores `proofStore` NONE, LOG or NONE_FEE (PTX-0034)
-    if field(&x.slot0, "proofStore") > 2 {
+    // R5 (T16-b): a release of 3h or later stores `proofStore` NONE or LOG (PFS-0015)
+    if field(&x.slot0, "proofStore") > 1 {
         return Err(SdkError::TokenUncatalogued);
     }
     // R6: the registry's key of (ua, v), usable as the token reads the holder's (`PqzCore._usable`: proven, or an `OFFCHAIN`
@@ -545,7 +545,7 @@ fn setup(
 }
 
 /// The latest key version a `pqzVersions` word names.
-fn latest_of(versions: &W) -> u64 {
+pub(super) fn latest_of(versions: &W) -> u64 {
     versions
         .get(24..)
         .and_then(|b| b.try_into().ok())
@@ -760,7 +760,7 @@ pub struct PqzBalanceAll {
 }
 
 /// At most this many key versions are summed (`Argument` above it): a bound on the reads one call makes.
-const VERSIONS_MAX: u64 = 64;
+pub(super) const VERSIONS_MAX: u64 = 64;
 
 impl super::Confidential {
     /// The holder's PQZ balance over every key version up to `pqzVersions.latest` (P-T16-5). `key_version` of the request is

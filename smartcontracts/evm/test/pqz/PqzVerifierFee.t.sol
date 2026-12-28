@@ -631,6 +631,89 @@ contract PqzVerifierFeeTest is PqzOffchainBase {
         assertEq(_cfgOf(address(t)).verifierFee, 1, "a new proposal, not a confirm");
     }
 
+    /// `v` is the fee's version now, its rows are `fees` with the blocks and times `at`, and no other version has a row.
+    function _versionsAre(NormalPqzToken t, uint64[] memory fees, uint64[2][] memory at) internal view {
+        uint16 n = uint16(fees.length);
+        assertEq(t.verifierFeeVersion(), n, "the version in force");
+        for (uint16 i; i < n; ++i) {
+            (uint64 fee, uint64 b, uint64 from) = t.verifierFeeAt(i + 1);
+            assertEq(abi.encode(fee, b, from), abi.encode(fees[i], at[i][0], at[i][1]), "a version's row");
+        }
+        for (uint16 i; i < 2; ++i) {
+            (uint64 fee, uint64 b, uint64 from) = t.verifierFeeAt(i == 0 ? 0 : n + 1);
+            assertEq(abi.encode(fee, b, from), new bytes(96), "no row");
+        }
+        if (n != 0) assertEq(fees[n - 1], _cfgOf(address(t)).verifierFee, "the fee in force");
+    }
+
+    /// PFS-0015: a version a change of the fee, with the block and the time of the call that made it; a proposal, a cancelled one
+    /// and one that expired take none.
+    function test_feeVersions() public {
+        NormalPqzToken t = _onN("s-ver");
+        uint64[] memory f = new uint64[](4);
+        uint64[2][] memory at = new uint64[2][](4);
+        uint64 now_ = uint64(block.timestamp);
+        uint64 b = uint64(block.number);
+        (f[0], at[0]) = (F, [b, now_]);
+        _len(f, at, 1);
+        _versionsAre(t, f, at);
+
+        _step(b += 5, now_ += 60);
+        _fee(address(t), 5);
+        _versionsAre(t, f, at);
+        _fee(address(t), F); // cancelled
+        _versionsAre(t, f, at);
+        _fee(address(t), 5);
+        _step(b += 5, now_ += 2 * NOTICE + 1); // expired
+        _versionsAre(t, f, at);
+
+        _fee(address(t), 5);
+        _step(b += 5, now_ += NOTICE + 7);
+        _versionsAre(t, f, at);
+        _fee(address(t), 5); // confirmed: from this call on, not from its `eta`
+        _len(f, at, 2);
+        (f[1], at[1]) = (5, [b, now_]);
+        _versionsAre(t, f, at);
+
+        _step(b += 5, now_ += 60);
+        _fee(address(t), 9);
+        _fee(address(t), 1); // a decrease over a proposal
+        _fee(address(t), 0); // and another in the same block
+        _len(f, at, 4);
+        (f[2], at[2]) = (1, [b, now_]);
+        (f[3], at[3]) = (0, [b, now_]);
+        _versionsAre(t, f, at);
+
+        _len(f, at, 0);
+        _versionsAre(_feeToken("s-ver0", 0, CAP, false), f, at);
+        _versionsAre(tok, f, at);
+    }
+
+    function _step(uint64 b, uint64 t) private {
+        vm.roll(b);
+        vm.warp(t);
+    }
+
+    function _len(uint64[] memory f, uint64[2][] memory at, uint256 n) private pure {
+        assembly ("memory-safe") {
+            mstore(f, n)
+            mstore(at, n)
+        }
+    }
+
+    /// PFS-0015: the tuple keeps its 13 words, and the two the UA registry reads by position (`UARegistryAuxLib`) their places.
+    function test_verifyConfig_thirteenWords() public view {
+        for (uint256 i; i < 2; ++i) {
+            address t = address(i == 0 ? off : tok);
+            (bool ok, bytes memory r) = t.staticcall(abi.encodeWithSelector(IPqzToken.pqzVerifyConfig.selector));
+            assertTrue(ok);
+            assertEq(r.length, 13 * 32, "13 words");
+            IPqzToken.PqzVerifyConfig memory c = _cfgOf(t);
+            assertEq(abi.encode(_wd(r, 11 * 32), _wd(r, 12 * 32)), abi.encode(c.pqzOwnKey, c.pqzOpening));
+        }
+        assertTrue(_cfgOf(address(off)).pqzOwnKey, "control");
+    }
+
     /// Notice 0 (the fixture's factory): an increase applies at once with both events; a fixed verifier's fee changes (M15).
     function test_setter_noticeZeroAndFixed() public {
         vm.expectEmit(address(off));

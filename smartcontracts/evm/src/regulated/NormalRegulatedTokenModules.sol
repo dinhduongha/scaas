@@ -357,6 +357,10 @@ contract NormalRegulatedTokenP is NormalRegulatedTokenCore {
     function taxConfig() external view onlyDelegated returns (IRegulatedToken.TaxConfig memory c) {
         return _taxConfigBody();
     }
+
+    function taxRateAt(uint16 version) external view onlyDelegated returns (uint32 ratePpm, uint64 inForceFrom) {
+        return _taxRateAtBody(version);
+    }
 }
 
 /// @title NormalRegulatedTokenT: the body module T of NormalRegulatedToken (trade; T66b, spec 2026-11-09-t66b-library-organisation.md §4.2):
@@ -687,6 +691,10 @@ contract NormalRegulatedTokenR is NormalRegulatedTokenCore {
 
     function listFlagsOf(bytes32 account) external view onlyDelegated returns (uint8 _p0) {
         return _listFlagsOfBody(account);
+    }
+
+    function operatorRefOf(bytes32 account) external view onlyDelegated returns (bytes32 _p0) {
+        return _operatorRefOfBody(account);
     }
 
     function operatorTransfer(bytes32 from, bytes32 to, uint256 amount, bytes32 ref, bytes32 chainUid_)

@@ -248,6 +248,11 @@
     ],
     [
       "test/gas/SdkGasRouterConf.t.sol",
+      "SdkGasRouterPqzTaxTest",
+      "test_sdkGas_routerPqzTax"
+    ],
+    [
+      "test/gas/SdkGasRouterConf.t.sol",
       "SdkGasRouterZetherTest",
       "test_sdkGas_routerZether"
     ],

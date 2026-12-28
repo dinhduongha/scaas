@@ -1559,14 +1559,13 @@ request counter red); the cache: `tax_key_cache` (PTX-0043).
   debit header and the rule block (640 B on every other op; the field is `bytes`, the event does not change). The
   block's tax and fee words and `minAmt` (word 7) are the token's state at landing, which a later change of a class, of `minAmt` or of a floor replaces,
   and the blob keeps only `taxClass`. A reader tells the two header lengths by the op tag (word 0).
-- **Changed (owner 2026-12-27; SPECIFIED, nothing built).** A payment is found from contract state
+- **Changed (owner 2026-12-27; BUILT on the EVM contracts and their readers, UNAUDITED).** A payment is found from contract state
   ([ARCH-POS-0049](../../decisions/ARCH-POS-0049.md)). Every blob a pending slot can name gains an origin before its
   count byte, so each payee reaches the payment's reference, sender and counter from its slot
   ([PFS-0003](2026-12-27-payment-from-state.md#PFS-0003), [PFS-0004](2026-12-27-payment-from-state.md#PFS-0004)); the
   entry's pointer word records the versions of the terms the payment was proven against, and the terms' words of the
   rebuild below come from state ([PFS-0010](2026-12-27-payment-from-state.md#PFS-0010) to
-  [PFS-0012](2026-12-27-payment-from-state.md#PFS-0012)). `R` does not change. Until that is built this rule describes
-  the contract.
+  [PFS-0012](2026-12-27-payment-from-state.md#PFS-0012)). `R` does not change.
 - **Rebuilding a past taxed statement: the complete inputs.** It is CTR-PQZ-0035's rebuild of a debit with the
   block added; nothing else is needed, and nothing less is enough:
   1. **Header and block** (32 words). `LOG`: the event's `header`. `NONE`: rebuilt as CTR-PQZ-0035 rebuilds a
@@ -1581,11 +1580,10 @@ request counter red); the cache: `tax_key_cache` (PTX-0043).
      `verifierFee = fee − txFee`, where `txFee` is `confidentialFee` when the event's `beneficiary` is not 0 and
      else 0 (`confidentialFee` is a creation word without a setter). The two fee floors, `minAmt` and the tax
      words are block words and come from the calldata. Under `LOG` the logged header holds both words.
-     **Changed (owner 2026-12-27; SPECIFIED, nothing built):** the fee of the landing comes from state on every token:
+     **Changed (owner 2026-12-27; BUILT on the EVM contracts and their readers, UNAUDITED):** the fee of the landing comes from state on every token:
      `verifierFee` keeps its versions and the entry's pointer word records the one of the landing, so the event is no
      source and the option below, `proofStore` 2 `NONE_FEE` with `taxedFeeOf`, is removed, its code to `legacy/`
-     ([PFS-0015](2026-12-27-payment-from-state.md#PFS-0015)). Until that is built the text below describes the
-     contract.
+     ([PFS-0015](2026-12-27-payment-from-state.md#PFS-0015)).
      **In state, as an option of the token** (ruled, R28). `proofStore` gains the value 2 `NONE_FEE`: no proof
      log, as `NONE`, and the taxed entry writes the fee of the landing into state, one word per payment in a
      mapping by `entryRef` appended to `PqzStorage` (`fee` and `verifierFee`, two `uint64`, and a set flag);

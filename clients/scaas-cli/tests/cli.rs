@@ -4402,8 +4402,10 @@ fn salted_records(w: &World) -> Vec<(Vec<&'static str>, &'static str, Value, Vec
         "envelope": {"valid_until": 4_000_000_000u64, "mode": 0, "relayer": null, "fee": "0", "fee_recipient": null},
         "read_with": [], "table_bits": null, "bound_bits": null});
     let credit = json!({"pending_seq": 1, "receiver": "Payee", "amount": "100", "from_ua": word("cd"), "entry_ref": word("01"),
-        "tax_class": 1, "pay_id": word("02"), "payee": word("ab"), "tax_account": word("03"), "reference": reference});
-    let meant = json!({"net": "100", "class": 1, "reference": reference});
+        "tax_class": 1, "pay_id": word("02"), "payee": word("ab"), "tax_account": word("03"), "reference": reference,
+        "landing": {"terms": {"id": 1, "retired": false, "mode": 1, "rate_min_ppm": 100_000, "floor": 0, "rate_max_ppm": 100_000,
+        "cap": 0}, "min_amt": 0, "fee_rate_min_ppm": 0, "fee_floor": 0, "fee": "0"}});
+    let meant = json!({"net": "100", "class": 1, "tax_rate_ppm": null, "tax_amount": null, "reference": reference});
     let other = |n: &str, v: &Value| vec![format!("--{n}-file"), w.file(n, &v.to_string(), 0o600)];
     let c = "confidential";
     let pool = json!({"scan": {"seed": w.seed, "ua": word("ab"), "chain": "local", "token": format!("0x{}", "c1".repeat(20))},
@@ -4989,7 +4991,7 @@ fn invoice_goes_to_an_owner_only_file() {
     let o = w.run(&a, "");
     assert_eq!(code(&o), "Ok", "{}", err(&o));
     let answer = lines(&o).pop().unwrap();
-    for k in ["net", "class", "reference", "paid"] {
+    for k in ["net", "class", "tax", "reference", "paid"] {
         assert!(answer[k].is_boolean(), "{answer}");
     }
 }

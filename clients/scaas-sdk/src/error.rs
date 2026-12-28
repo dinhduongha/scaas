@@ -350,6 +350,8 @@ own_codes! {
     MsigDexFormRefused,
     /// A registered derived UA whose kind the entry's receiver rule does not take (spec §7.1; CTR-UA-0027).
     ReceiverKindNotAccepted,
+    /// an export of an auditor's link evidence in another form than this SDK writes (PFS-0030): none of it is read
+    AuditExportVersion,
 }
 
 /// Own codes that are also a lower layer's code, with the same meaning (the test holds every other own code apart from theirs).

@@ -164,11 +164,38 @@ fn client_rows() {
             vec![0, 2]
         )
     );
+    let (ua, counter) = (
+        a::<32>(&ob["origin"]["fromUA"]),
+        n(&ob["origin"]["sendCounter"]),
+    );
+    assert_eq!(
+        blob.origin,
+        pqz3k::Origin::Balance {
+            from_ua: ua,
+            send_counter: counter
+        }
+    );
     assert_eq!(
         pqz3k::opening_blob(&d[..d.len() - 1], l),
         None,
         "one byte short"
     );
+    // PFS-0003: a blob of the built layout has no origin
+    let bare = [&d[..at("origin")], &d[d.len() - 1..]].concat();
+    assert_eq!(pqz3k::opening_blob(&bare, l), None, "no origin");
+    // PFS-0009: a merged shield's slot, its fields, and the word whole under the hash
+    let shield = |r: &Value| {
+        let s = pqz3k::slot_shield(&a(&r["slot"]));
+        s.map(|s| (s.amount, s.block, s.payers))
+    };
+    let (rows, m) = (&k["entries"]["rows"], &k["mergedShield"]);
+    assert_eq!(
+        [&rows[0], &rows[2], m].map(shield),
+        [None, Some((100, 9, 1)), Some((350, 9, 3))]
+    );
+    let hash = pqz3k::entry_hash(n(&m["index"]), &a(&m["slot"]), None);
+    assert_eq!(hash, a::<32>(&m["h"]));
+    assert_eq!(pqz3k::slot_shield(&[0; 32]), None);
 }
 
 #[test]
@@ -434,7 +461,7 @@ mod handle {
     }
 
     /// The parts of an opening op 1 blob (lanes, unpacked) and its code `STOP ‖ salt ‖ P(u) ‖ P(v_t) ‖ [P(v_a)] ‖ toUA ‖ P(u_f) ‖
-    /// P(v_f) ‖ O_t ‖ [O_a] ‖ ownTag ‖ be64 kv[0..n) ‖ u8(n)`.
+    /// P(v_f) ‖ O_t ‖ [O_a] ‖ ownTag ‖ be64 kv[0..n) ‖ origin ‖ u8(n)`, the origin (PFS-0003) `[0x0c; 32]`'s debit 9.
     struct Leg {
         u: Vec<u8>,
         v_t: Vec<u8>,
@@ -463,6 +490,7 @@ mod handle {
         for k in kv {
             d.extend(k.to_be_bytes());
         }
+        d.extend([&[0x0c; 32][..], &9u64.to_be_bytes(), &[1]].concat());
         d.push(kv.len() as u8);
         d
     }
@@ -684,7 +712,8 @@ mod handle {
     /// payment, by either route, has an op 1 blob's length at any set.
     #[test]
     fn pool_tax_unknown_blob_never_skips() {
-        // `(op 1, taxed by a balance, taxed from the pool)` for the packed lengths `U`, `V` of a set
+        // `(op 1, taxed by a balance, taxed from the pool)` for the packed lengths `U`, `V` of a set, the origin apart: its length
+        // is its kind's (PFS-0003), which a reader takes first
         let lengths = |l: pqz3k::Layout| {
             let (u, v, o) = (l.pkp, l.vp, op::OPENING);
             let op1 = [1, 2].map(|n| 16 + 2 * u + (n + 1) * v + 32 + n * o + 33 + 8 * n);
@@ -729,7 +758,7 @@ mod handle {
         let t1 = [0xa1u8; 20];
         let h = w.pqz_scoped_key(&scope(ua, cu, None, 0)).unwrap();
         let good = credit_to(&h, &ua, &cu, &t1, 0x1234, Plant::Honest, 1);
-        assert_eq!(good.len(), 1 + lengths(LAYOUT).0[0]);
+        assert_eq!(good.len(), 1 + lengths(LAYOUT).0[0] + 41);
         accepted(h.check(&credit(t1, 0, &good)), 0x1234);
         let not_checked = |slot, code: &[u8], why: &str| {
             let c = Credit {
@@ -745,7 +774,7 @@ mod handle {
         let second = 16 + LAYOUT.pkp + LAYOUT.vp + 32;
         not_checked(slot_at(16, second), &good, "v of another leg");
         // the length: one more opening before the tail, the last byte still 1
-        let tail = good.len() - 41;
+        let tail = good.len() - 41 - 41;
         let mut long = good.clone();
         long.splice(tail..tail, [0; op::OPENING]);
         not_checked(SLOT, &long, "one opening more");
@@ -755,6 +784,18 @@ mod handle {
         for len in [0, 1, 2, 17, second, tail, good.len() - 1] {
             not_checked(SLOT, &good[..len], "short");
         }
+        // the origin (PFS-0003): the built layout, which had none, and a kind this reader does not know
+        let n = good.len();
+        let with = |origin: &[u8]| [&good[..n - 42], origin, &good[n - 1..]].concat();
+        not_checked(SLOT, &with(&[]), "no origin");
+        not_checked(
+            SLOT,
+            &with(&[&good[n - 42..n - 2], &[3]].concat()),
+            "kind 3",
+        );
+        // a pool payout's credit is this check's too
+        let paid = with(&[&[0x4e; 64][..], &[2]].concat());
+        accepted(h.check(&credit(t1, 0, &paid)), 0x1234);
         let bad = credit_to(&h, &ua, &cu, &t1, 0x1234, Plant::Junk, 1);
         let c = credit(t1, 0, &bad);
         assert!(matches!(h.check(&c), Ok(Checked::Skip(_))), "it ran");

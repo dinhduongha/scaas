@@ -447,10 +447,10 @@ abstract contract WrappedTokenCore is MetaTokenBase {
     function _legOfBody(address u)
         internal
         view
-        returns (uint96 num, uint96 den, uint256 reserve, uint8 decimals_, bool wrapEnabled)
+        returns (uint96 num, uint96 den, uint256 reserve, uint8 decimals_, bool wrapEnabled, bytes32 disableReason)
     {
         WrappedLib.Leg storage L = WrappedLib.$().legs[WrappedLib.indexOf(u)];
-        return (L.num, L.den, L.reserve, L.decimals, L.wrapEnabled);
+        return (L.num, L.den, L.reserve, L.decimals, L.wrapEnabled, L.disableReason);
     }
 
     /// @notice `Σ⌊reserve_i·num_i/den_i⌋`, saturating at `type(uint256).max` instead of overflowing.

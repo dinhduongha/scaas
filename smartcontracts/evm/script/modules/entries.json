@@ -2920,7 +2920,7 @@
     "names": [
      "u"
     ],
-    "returns": "uint96 num, uint96 den, uint256 reserve, uint8 decimals_, bool wrapEnabled",
+    "returns": "uint96 num, uint96 den, uint256 reserve, uint8 decimals_, bool wrapEnabled, bytes32 disableReason",
     "ifaces": [
      "IWrappedToken"
     ],
@@ -8447,6 +8447,76 @@
     "group": "K"
    },
    {
+    "sel": "d11dd92c",
+    "sig": "creditAt(bytes32,uint64)",
+    "name": "creditAt",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "ZetherTypes.UA ua",
+     "uint64 pendingSeq"
+    ],
+    "names": [
+     "ua",
+     "pendingSeq"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z"
+   },
+   {
+    "sel": "bfd78245",
+    "sig": "shieldAt(bytes32,uint64)",
+    "name": "shieldAt",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "ZetherTypes.UA ua",
+     "uint64 pendingSeq"
+    ],
+    "names": [
+     "ua",
+     "pendingSeq"
+    ],
+    "returns": "bytes32 payer, uint64 amount, uint64 blockNumber",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z"
+   },
+   {
+    "sel": "cac235f7",
+    "sig": "entryOrigin(bytes32)",
+    "name": "entryOrigin",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 entryRef"
+    ],
+    "names": [
+     "entryRef"
+    ],
+    "returns": "bytes32 fromUA, uint64 counter",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z"
+   },
+   {
     "sel": "b722039d",
     "sig": "transferMemo(bytes32)",
     "name": "transferMemo",
@@ -9986,7 +10056,7 @@
     "names": [
      "u"
     ],
-    "returns": "uint96 num, uint96 den, uint256 reserve, uint8 decimals_, bool wrapEnabled",
+    "returns": "uint96 num, uint96 den, uint256 reserve, uint8 decimals_, bool wrapEnabled, bytes32 disableReason",
     "ifaces": [
      "IWrappedToken"
     ],
@@ -13150,6 +13220,76 @@
     "vis": "public",
     "domain": "erc20-core",
     "group": "K"
+   },
+   {
+    "sel": "d11dd92c",
+    "sig": "creditAt(bytes32,uint64)",
+    "name": "creditAt",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "ZetherTypes.UA ua",
+     "uint64 pendingSeq"
+    ],
+    "names": [
+     "ua",
+     "pendingSeq"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z"
+   },
+   {
+    "sel": "bfd78245",
+    "sig": "shieldAt(bytes32,uint64)",
+    "name": "shieldAt",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "ZetherTypes.UA ua",
+     "uint64 pendingSeq"
+    ],
+    "names": [
+     "ua",
+     "pendingSeq"
+    ],
+    "returns": "bytes32 payer, uint64 amount, uint64 blockNumber",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z"
+   },
+   {
+    "sel": "cac235f7",
+    "sig": "entryOrigin(bytes32)",
+    "name": "entryOrigin",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 entryRef"
+    ],
+    "names": [
+     "entryRef"
+    ],
+    "returns": "bytes32 fromUA, uint64 counter",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z"
    },
    {
     "sel": "b722039d",
@@ -16396,6 +16536,98 @@
     "group": "Q"
    },
    {
+    "sel": "48919b3d",
+    "sig": "pqzShieldPayers(bytes32,uint64,uint64,uint256,uint256)",
+    "name": "pqzShieldPayers",
+    "decl": "PqzLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ua",
+     "uint64 keyVersion",
+     "uint64 index",
+     "uint256 from",
+     "uint256 max"
+    ],
+    "names": [
+     "ua",
+     "keyVersion",
+     "index",
+     "from",
+     "max"
+    ],
+    "returns": "IPqzToken.ShieldPayer[] memory _p0",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q"
+   },
+   {
+    "sel": "78607627",
+    "sig": "verifierAt(uint32)",
+    "name": "verifierAt",
+    "decl": "PqzLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint32 epoch"
+    ],
+    "names": [
+     "epoch"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q"
+   },
+   {
+    "sel": "76abecd1",
+    "sig": "verifierFeeVersion()",
+    "name": "verifierFeeVersion",
+    "decl": "PqzLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint16 _p0",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q"
+   },
+   {
+    "sel": "59cd8a69",
+    "sig": "verifierFeeAt(uint16)",
+    "name": "verifierFeeAt",
+    "decl": "PqzLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint16 version"
+    ],
+    "names": [
+     "version"
+    ],
+    "returns": "uint64 fee, uint64 fromBlock, uint64 inForceFrom",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q"
+   },
+   {
     "sel": "03ccd4f0",
     "sig": "pqzPendingCt(bytes32,uint64,uint64)",
     "name": "pqzPendingCt",
@@ -19624,7 +19856,7 @@
     "names": [
      "u"
     ],
-    "returns": "uint96 num, uint96 den, uint256 reserve, uint8 decimals_, bool wrapEnabled",
+    "returns": "uint96 num, uint96 den, uint256 reserve, uint8 decimals_, bool wrapEnabled, bytes32 disableReason",
     "ifaces": [
      "IWrappedToken"
     ],
@@ -21633,6 +21865,98 @@
      "i"
     ],
     "returns": "uint256 _p0",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q"
+   },
+   {
+    "sel": "48919b3d",
+    "sig": "pqzShieldPayers(bytes32,uint64,uint64,uint256,uint256)",
+    "name": "pqzShieldPayers",
+    "decl": "PqzLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ua",
+     "uint64 keyVersion",
+     "uint64 index",
+     "uint256 from",
+     "uint256 max"
+    ],
+    "names": [
+     "ua",
+     "keyVersion",
+     "index",
+     "from",
+     "max"
+    ],
+    "returns": "IPqzToken.ShieldPayer[] memory _p0",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q"
+   },
+   {
+    "sel": "78607627",
+    "sig": "verifierAt(uint32)",
+    "name": "verifierAt",
+    "decl": "PqzLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint32 epoch"
+    ],
+    "names": [
+     "epoch"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q"
+   },
+   {
+    "sel": "76abecd1",
+    "sig": "verifierFeeVersion()",
+    "name": "verifierFeeVersion",
+    "decl": "PqzLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint16 _p0",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q"
+   },
+   {
+    "sel": "59cd8a69",
+    "sig": "verifierFeeAt(uint16)",
+    "name": "verifierFeeAt",
+    "decl": "PqzLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint16 version"
+    ],
+    "names": [
+     "version"
+    ],
+    "returns": "uint64 fee, uint64 fromBlock, uint64 inForceFrom",
     "ifaces": [
      "IPqzToken"
     ],
@@ -26062,6 +26386,28 @@
     "group": "K"
    },
    {
+    "sel": "f727d32f",
+    "sig": "operatorRefOf(bytes32)",
+    "name": "operatorRefOf",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 account"
+    ],
+    "names": [
+     "account"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IRegulatedToken"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "W"
+   },
+   {
     "sel": "2a6136f9",
     "sig": "operatorTransfer(bytes32,bytes32,uint256,bytes32,bytes32)",
     "name": "operatorTransfer",
@@ -26856,6 +27202,28 @@
     "params": [],
     "names": [],
     "returns": "IRegulatedToken.TaxConfig memory c",
+    "ifaces": [
+     "IRegulatedToken"
+    ],
+    "vis": "external",
+    "domain": "pay",
+    "group": "P"
+   },
+   {
+    "sel": "eba931ff",
+    "sig": "taxRateAt(uint16)",
+    "name": "taxRateAt",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint16 version"
+    ],
+    "names": [
+     "version"
+    ],
+    "returns": "uint32 ratePpm, uint64 inForceFrom",
     "ifaces": [
      "IRegulatedToken"
     ],
@@ -28129,7 +28497,7 @@
     "names": [
      "u"
     ],
-    "returns": "uint96 num, uint96 den, uint256 reserve, uint8 decimals_, bool wrapEnabled",
+    "returns": "uint96 num, uint96 den, uint256 reserve, uint8 decimals_, bool wrapEnabled, bytes32 disableReason",
     "ifaces": [
      "IWrappedToken"
     ],
@@ -29098,6 +29466,28 @@
     "vis": "public",
     "domain": "erc20-core",
     "group": "K"
+   },
+   {
+    "sel": "f727d32f",
+    "sig": "operatorRefOf(bytes32)",
+    "name": "operatorRefOf",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 account"
+    ],
+    "names": [
+     "account"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IRegulatedToken"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "W"
    },
    {
     "sel": "2a6136f9",
@@ -30166,6 +30556,28 @@
     "params": [],
     "names": [],
     "returns": "IRegulatedToken.TaxConfig memory c",
+    "ifaces": [
+     "IRegulatedToken"
+    ],
+    "vis": "external",
+    "domain": "pay",
+    "group": "P"
+   },
+   {
+    "sel": "eba931ff",
+    "sig": "taxRateAt(uint16)",
+    "name": "taxRateAt",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint16 version"
+    ],
+    "names": [
+     "version"
+    ],
+    "returns": "uint32 ratePpm, uint64 inForceFrom",
     "ifaces": [
      "IRegulatedToken"
     ],
@@ -33192,6 +33604,28 @@
     "group": "K"
    },
    {
+    "sel": "f727d32f",
+    "sig": "operatorRefOf(bytes32)",
+    "name": "operatorRefOf",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 account"
+    ],
+    "names": [
+     "account"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IRegulatedToken"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "W"
+   },
+   {
     "sel": "2a6136f9",
     "sig": "operatorTransfer(bytes32,bytes32,uint256,bytes32,bytes32)",
     "name": "operatorTransfer",
@@ -34470,6 +34904,28 @@
     "group": "P"
    },
    {
+    "sel": "eba931ff",
+    "sig": "taxRateAt(uint16)",
+    "name": "taxRateAt",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint16 version"
+    ],
+    "names": [
+     "version"
+    ],
+    "returns": "uint32 ratePpm, uint64 inForceFrom",
+    "ifaces": [
+     "IRegulatedToken"
+    ],
+    "vis": "external",
+    "domain": "pay",
+    "group": "P"
+   },
+   {
     "sel": "516b9ff0",
     "sig": "totalShielded()",
     "name": "totalShielded",
@@ -34625,6 +35081,76 @@
     "vis": "public",
     "domain": "erc20-core",
     "group": "K"
+   },
+   {
+    "sel": "d11dd92c",
+    "sig": "creditAt(bytes32,uint64)",
+    "name": "creditAt",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "ZetherTypes.UA ua",
+     "uint64 pendingSeq"
+    ],
+    "names": [
+     "ua",
+     "pendingSeq"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z"
+   },
+   {
+    "sel": "bfd78245",
+    "sig": "shieldAt(bytes32,uint64)",
+    "name": "shieldAt",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "ZetherTypes.UA ua",
+     "uint64 pendingSeq"
+    ],
+    "names": [
+     "ua",
+     "pendingSeq"
+    ],
+    "returns": "bytes32 payer, uint64 amount, uint64 blockNumber",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z"
+   },
+   {
+    "sel": "cac235f7",
+    "sig": "entryOrigin(bytes32)",
+    "name": "entryOrigin",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 entryRef"
+    ],
+    "names": [
+     "entryRef"
+    ],
+    "returns": "bytes32 fromUA, uint64 counter",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z"
    },
    {
     "sel": "b722039d",
@@ -34914,6 +35440,30 @@
     "group": "R"
    },
    {
+    "sel": "8a30aba5",
+    "sig": "confTaxClassAt(uint8,uint16)",
+    "name": "confTaxClassAt",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint8 taxClass",
+     "uint16 version"
+    ],
+    "names": [
+     "taxClass",
+     "version"
+    ],
+    "returns": "IConfidentialTax.TaxTerms memory terms, uint64 inForceFrom",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
     "sel": "6d7af90f",
     "sig": "liveTaxClassCount()",
     "name": "liveTaxClassCount",
@@ -34965,7 +35515,29 @@
     "guard": "",
     "params": [],
     "names": [],
-    "returns": "uint64 minAmt, uint64 pendingMinAmt, uint64 eta",
+    "returns": "uint64 minAmt, uint64 pendingMinAmt, uint64 eta, uint16 version",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "21d78573",
+    "sig": "confMinAmtAt(uint16)",
+    "name": "confMinAmtAt",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint16 version"
+    ],
+    "names": [
+     "version"
+    ],
+    "returns": "uint64 minAmt, uint64 inForceFrom",
     "ifaces": [
      "IConfidentialTax"
     ],
@@ -35009,7 +35581,29 @@
     "guard": "",
     "params": [],
     "names": [],
-    "returns": "uint32 feeRateLo, uint64 feeFloor, uint32 pendingFeeRateLo, uint64 pendingFeeFloor, uint64 eta",
+    "returns": "uint32 feeRateLo, uint64 feeFloor, uint32 pendingFeeRateLo, uint64 pendingFeeFloor, uint64 eta, uint16 version",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "29cce9a7",
+    "sig": "confFeeFloorsAt(uint16)",
+    "name": "confFeeFloorsAt",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint16 version"
+    ],
+    "names": [
+     "version"
+    ],
+    "returns": "uint32 feeRateLo, uint64 feeFloor, uint64 inForceFrom",
     "ifaces": [
      "IConfidentialTax"
     ],
@@ -35204,30 +35798,6 @@
      "role"
     ],
     "returns": "bytes memory envelope, uint64 kemVersion",
-    "ifaces": [
-     "IZetherTaxToken"
-    ],
-    "vis": "external",
-    "domain": "zether-tax",
-    "group": "Z"
-   },
-   {
-    "sel": "f6bd4704",
-    "sig": "taxedCreditAt(bytes32,uint64)",
-    "name": "taxedCreditAt",
-    "decl": "ZetherLayer",
-    "kept": false,
-    "mut": "view",
-    "guard": "",
-    "params": [
-     "bytes32 ua",
-     "uint64 pendingSeq"
-    ],
-    "names": [
-     "ua",
-     "pendingSeq"
-    ],
-    "returns": "bytes32 _p0",
     "ifaces": [
      "IZetherTaxToken"
     ],
@@ -36927,7 +37497,7 @@
     "names": [
      "u"
     ],
-    "returns": "uint96 num, uint96 den, uint256 reserve, uint8 decimals_, bool wrapEnabled",
+    "returns": "uint96 num, uint96 den, uint256 reserve, uint8 decimals_, bool wrapEnabled, bytes32 disableReason",
     "ifaces": [
      "IWrappedToken"
     ],
@@ -38732,6 +39302,28 @@
     "group": "K"
    },
    {
+    "sel": "f727d32f",
+    "sig": "operatorRefOf(bytes32)",
+    "name": "operatorRefOf",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 account"
+    ],
+    "names": [
+     "account"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IRegulatedToken"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "W"
+   },
+   {
     "sel": "2a6136f9",
     "sig": "operatorTransfer(bytes32,bytes32,uint256,bytes32,bytes32)",
     "name": "operatorTransfer",
@@ -40282,6 +40874,28 @@
     "group": "P"
    },
    {
+    "sel": "eba931ff",
+    "sig": "taxRateAt(uint16)",
+    "name": "taxRateAt",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint16 version"
+    ],
+    "names": [
+     "version"
+    ],
+    "returns": "uint32 ratePpm, uint64 inForceFrom",
+    "ifaces": [
+     "IRegulatedToken"
+    ],
+    "vis": "external",
+    "domain": "pay",
+    "group": "P"
+   },
+   {
     "sel": "516b9ff0",
     "sig": "totalShielded()",
     "name": "totalShielded",
@@ -40455,6 +41069,76 @@
     "vis": "public",
     "domain": "erc20-core",
     "group": "K"
+   },
+   {
+    "sel": "d11dd92c",
+    "sig": "creditAt(bytes32,uint64)",
+    "name": "creditAt",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "ZetherTypes.UA ua",
+     "uint64 pendingSeq"
+    ],
+    "names": [
+     "ua",
+     "pendingSeq"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z"
+   },
+   {
+    "sel": "bfd78245",
+    "sig": "shieldAt(bytes32,uint64)",
+    "name": "shieldAt",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "ZetherTypes.UA ua",
+     "uint64 pendingSeq"
+    ],
+    "names": [
+     "ua",
+     "pendingSeq"
+    ],
+    "returns": "bytes32 payer, uint64 amount, uint64 blockNumber",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z"
+   },
+   {
+    "sel": "cac235f7",
+    "sig": "entryOrigin(bytes32)",
+    "name": "entryOrigin",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 entryRef"
+    ],
+    "names": [
+     "entryRef"
+    ],
+    "returns": "bytes32 fromUA, uint64 counter",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z"
    },
    {
     "sel": "b722039d",
@@ -41004,6 +41688,30 @@
     "group": "R"
    },
    {
+    "sel": "8a30aba5",
+    "sig": "confTaxClassAt(uint8,uint16)",
+    "name": "confTaxClassAt",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint8 taxClass",
+     "uint16 version"
+    ],
+    "names": [
+     "taxClass",
+     "version"
+    ],
+    "returns": "IConfidentialTax.TaxTerms memory terms, uint64 inForceFrom",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
     "sel": "6d7af90f",
     "sig": "liveTaxClassCount()",
     "name": "liveTaxClassCount",
@@ -41055,7 +41763,29 @@
     "guard": "",
     "params": [],
     "names": [],
-    "returns": "uint64 minAmt, uint64 pendingMinAmt, uint64 eta",
+    "returns": "uint64 minAmt, uint64 pendingMinAmt, uint64 eta, uint16 version",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "21d78573",
+    "sig": "confMinAmtAt(uint16)",
+    "name": "confMinAmtAt",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint16 version"
+    ],
+    "names": [
+     "version"
+    ],
+    "returns": "uint64 minAmt, uint64 inForceFrom",
     "ifaces": [
      "IConfidentialTax"
     ],
@@ -41099,7 +41829,29 @@
     "guard": "",
     "params": [],
     "names": [],
-    "returns": "uint32 feeRateLo, uint64 feeFloor, uint32 pendingFeeRateLo, uint64 pendingFeeFloor, uint64 eta",
+    "returns": "uint32 feeRateLo, uint64 feeFloor, uint32 pendingFeeRateLo, uint64 pendingFeeFloor, uint64 eta, uint16 version",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "29cce9a7",
+    "sig": "confFeeFloorsAt(uint16)",
+    "name": "confFeeFloorsAt",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint16 version"
+    ],
+    "names": [
+     "version"
+    ],
+    "returns": "uint32 feeRateLo, uint64 feeFloor, uint64 inForceFrom",
     "ifaces": [
      "IConfidentialTax"
     ],
@@ -41294,30 +42046,6 @@
      "role"
     ],
     "returns": "bytes memory envelope, uint64 kemVersion",
-    "ifaces": [
-     "IZetherTaxToken"
-    ],
-    "vis": "external",
-    "domain": "zether-tax",
-    "group": "Z"
-   },
-   {
-    "sel": "f6bd4704",
-    "sig": "taxedCreditAt(bytes32,uint64)",
-    "name": "taxedCreditAt",
-    "decl": "ZetherLayer",
-    "kept": false,
-    "mut": "view",
-    "guard": "",
-    "params": [
-     "bytes32 ua",
-     "uint64 pendingSeq"
-    ],
-    "names": [
-     "ua",
-     "pendingSeq"
-    ],
-    "returns": "bytes32 _p0",
     "ifaces": [
      "IZetherTaxToken"
     ],
@@ -44162,6 +44890,28 @@
     "group": "K"
    },
    {
+    "sel": "f727d32f",
+    "sig": "operatorRefOf(bytes32)",
+    "name": "operatorRefOf",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 account"
+    ],
+    "names": [
+     "account"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IRegulatedToken"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "W"
+   },
+   {
     "sel": "2a6136f9",
     "sig": "operatorTransfer(bytes32,bytes32,uint256,bytes32,bytes32)",
     "name": "operatorTransfer",
@@ -44616,6 +45366,98 @@
      "i"
     ],
     "returns": "uint256 _p0",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q"
+   },
+   {
+    "sel": "48919b3d",
+    "sig": "pqzShieldPayers(bytes32,uint64,uint64,uint256,uint256)",
+    "name": "pqzShieldPayers",
+    "decl": "PqzLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ua",
+     "uint64 keyVersion",
+     "uint64 index",
+     "uint256 from",
+     "uint256 max"
+    ],
+    "names": [
+     "ua",
+     "keyVersion",
+     "index",
+     "from",
+     "max"
+    ],
+    "returns": "IPqzToken.ShieldPayer[] memory _p0",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q"
+   },
+   {
+    "sel": "78607627",
+    "sig": "verifierAt(uint32)",
+    "name": "verifierAt",
+    "decl": "PqzLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint32 epoch"
+    ],
+    "names": [
+     "epoch"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q"
+   },
+   {
+    "sel": "76abecd1",
+    "sig": "verifierFeeVersion()",
+    "name": "verifierFeeVersion",
+    "decl": "PqzLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint16 _p0",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q"
+   },
+   {
+    "sel": "59cd8a69",
+    "sig": "verifierFeeAt(uint16)",
+    "name": "verifierFeeAt",
+    "decl": "PqzLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint16 version"
+    ],
+    "names": [
+     "version"
+    ],
+    "returns": "uint64 fee, uint64 fromBlock, uint64 inForceFrom",
     "ifaces": [
      "IPqzToken"
     ],
@@ -45360,6 +46202,28 @@
     "params": [],
     "names": [],
     "returns": "IRegulatedToken.TaxConfig memory c",
+    "ifaces": [
+     "IRegulatedToken"
+    ],
+    "vis": "external",
+    "domain": "pay",
+    "group": "P"
+   },
+   {
+    "sel": "eba931ff",
+    "sig": "taxRateAt(uint16)",
+    "name": "taxRateAt",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint16 version"
+    ],
+    "names": [
+     "version"
+    ],
+    "returns": "uint32 ratePpm, uint64 inForceFrom",
     "ifaces": [
      "IRegulatedToken"
     ],
@@ -46874,6 +47738,30 @@
     "group": "R"
    },
    {
+    "sel": "8a30aba5",
+    "sig": "confTaxClassAt(uint8,uint16)",
+    "name": "confTaxClassAt",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint8 taxClass",
+     "uint16 version"
+    ],
+    "names": [
+     "taxClass",
+     "version"
+    ],
+    "returns": "IConfidentialTax.TaxTerms memory terms, uint64 inForceFrom",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
     "sel": "6d7af90f",
     "sig": "liveTaxClassCount()",
     "name": "liveTaxClassCount",
@@ -46925,7 +47813,29 @@
     "guard": "",
     "params": [],
     "names": [],
-    "returns": "uint64 minAmt, uint64 pendingMinAmt, uint64 eta",
+    "returns": "uint64 minAmt, uint64 pendingMinAmt, uint64 eta, uint16 version",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "21d78573",
+    "sig": "confMinAmtAt(uint16)",
+    "name": "confMinAmtAt",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint16 version"
+    ],
+    "names": [
+     "version"
+    ],
+    "returns": "uint64 minAmt, uint64 inForceFrom",
     "ifaces": [
      "IConfidentialTax"
     ],
@@ -46969,7 +47879,29 @@
     "guard": "",
     "params": [],
     "names": [],
-    "returns": "uint32 feeRateLo, uint64 feeFloor, uint32 pendingFeeRateLo, uint64 pendingFeeFloor, uint64 eta",
+    "returns": "uint32 feeRateLo, uint64 feeFloor, uint32 pendingFeeRateLo, uint64 pendingFeeFloor, uint64 eta, uint16 version",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "29cce9a7",
+    "sig": "confFeeFloorsAt(uint16)",
+    "name": "confFeeFloorsAt",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint16 version"
+    ],
+    "names": [
+     "version"
+    ],
+    "returns": "uint32 feeRateLo, uint64 feeFloor, uint64 inForceFrom",
     "ifaces": [
      "IConfidentialTax"
     ],
@@ -47225,29 +48157,7 @@
     "names": [
      "entryRef"
     ],
-    "returns": "address blob, IPqzTaxedPayment.TaxedBlobView memory record",
-    "ifaces": [
-     "IPqzTaxedPayment"
-    ],
-    "vis": "external",
-    "domain": "pqz",
-    "group": "R"
-   },
-   {
-    "sel": "5fef4da6",
-    "sig": "taxedFeeOf(bytes32)",
-    "name": "taxedFeeOf",
-    "decl": "PqzTaxLayer",
-    "kept": false,
-    "mut": "view",
-    "guard": "",
-    "params": [
-     "bytes32 entryRef"
-    ],
-    "names": [
-     "entryRef"
-    ],
-    "returns": "bool stored, uint64 fee, uint64 verifierFee",
+    "returns": "address blob, IPqzTaxedPayment.TaxedBlobView memory record, IPqzTaxedPayment.TaxedLanding memory landing",
     "ifaces": [
      "IPqzTaxedPayment"
     ],
@@ -48833,7 +49743,7 @@
     "names": [
      "u"
     ],
-    "returns": "uint96 num, uint96 den, uint256 reserve, uint8 decimals_, bool wrapEnabled",
+    "returns": "uint96 num, uint96 den, uint256 reserve, uint8 decimals_, bool wrapEnabled, bytes32 disableReason",
     "ifaces": [
      "IWrappedToken"
     ],
@@ -50514,6 +51424,28 @@
     "group": "K"
    },
    {
+    "sel": "f727d32f",
+    "sig": "operatorRefOf(bytes32)",
+    "name": "operatorRefOf",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 account"
+    ],
+    "names": [
+     "account"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IRegulatedToken"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "W"
+   },
+   {
     "sel": "2a6136f9",
     "sig": "operatorTransfer(bytes32,bytes32,uint256,bytes32,bytes32)",
     "name": "operatorTransfer",
@@ -51004,6 +51936,98 @@
      "i"
     ],
     "returns": "uint256 _p0",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q"
+   },
+   {
+    "sel": "48919b3d",
+    "sig": "pqzShieldPayers(bytes32,uint64,uint64,uint256,uint256)",
+    "name": "pqzShieldPayers",
+    "decl": "PqzLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ua",
+     "uint64 keyVersion",
+     "uint64 index",
+     "uint256 from",
+     "uint256 max"
+    ],
+    "names": [
+     "ua",
+     "keyVersion",
+     "index",
+     "from",
+     "max"
+    ],
+    "returns": "IPqzToken.ShieldPayer[] memory _p0",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q"
+   },
+   {
+    "sel": "78607627",
+    "sig": "verifierAt(uint32)",
+    "name": "verifierAt",
+    "decl": "PqzLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint32 epoch"
+    ],
+    "names": [
+     "epoch"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q"
+   },
+   {
+    "sel": "76abecd1",
+    "sig": "verifierFeeVersion()",
+    "name": "verifierFeeVersion",
+    "decl": "PqzLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint16 _p0",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q"
+   },
+   {
+    "sel": "59cd8a69",
+    "sig": "verifierFeeAt(uint16)",
+    "name": "verifierFeeAt",
+    "decl": "PqzLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint16 version"
+    ],
+    "names": [
+     "version"
+    ],
+    "returns": "uint64 fee, uint64 fromBlock, uint64 inForceFrom",
     "ifaces": [
      "IPqzToken"
     ],
@@ -51984,6 +53008,28 @@
     "params": [],
     "names": [],
     "returns": "IRegulatedToken.TaxConfig memory c",
+    "ifaces": [
+     "IRegulatedToken"
+    ],
+    "vis": "external",
+    "domain": "pay",
+    "group": "P"
+   },
+   {
+    "sel": "eba931ff",
+    "sig": "taxRateAt(uint16)",
+    "name": "taxRateAt",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint16 version"
+    ],
+    "names": [
+     "version"
+    ],
+    "returns": "uint32 ratePpm, uint64 inForceFrom",
     "ifaces": [
      "IRegulatedToken"
     ],
@@ -53822,6 +54868,30 @@
     "group": "R"
    },
    {
+    "sel": "8a30aba5",
+    "sig": "confTaxClassAt(uint8,uint16)",
+    "name": "confTaxClassAt",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint8 taxClass",
+     "uint16 version"
+    ],
+    "names": [
+     "taxClass",
+     "version"
+    ],
+    "returns": "IConfidentialTax.TaxTerms memory terms, uint64 inForceFrom",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
     "sel": "6d7af90f",
     "sig": "liveTaxClassCount()",
     "name": "liveTaxClassCount",
@@ -53873,7 +54943,29 @@
     "guard": "",
     "params": [],
     "names": [],
-    "returns": "uint64 minAmt, uint64 pendingMinAmt, uint64 eta",
+    "returns": "uint64 minAmt, uint64 pendingMinAmt, uint64 eta, uint16 version",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "21d78573",
+    "sig": "confMinAmtAt(uint16)",
+    "name": "confMinAmtAt",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint16 version"
+    ],
+    "names": [
+     "version"
+    ],
+    "returns": "uint64 minAmt, uint64 inForceFrom",
     "ifaces": [
      "IConfidentialTax"
     ],
@@ -53917,7 +55009,29 @@
     "guard": "",
     "params": [],
     "names": [],
-    "returns": "uint32 feeRateLo, uint64 feeFloor, uint32 pendingFeeRateLo, uint64 pendingFeeFloor, uint64 eta",
+    "returns": "uint32 feeRateLo, uint64 feeFloor, uint32 pendingFeeRateLo, uint64 pendingFeeFloor, uint64 eta, uint16 version",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "29cce9a7",
+    "sig": "confFeeFloorsAt(uint16)",
+    "name": "confFeeFloorsAt",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint16 version"
+    ],
+    "names": [
+     "version"
+    ],
+    "returns": "uint32 feeRateLo, uint64 feeFloor, uint64 inForceFrom",
     "ifaces": [
      "IConfidentialTax"
     ],
@@ -54173,29 +55287,7 @@
     "names": [
      "entryRef"
     ],
-    "returns": "address blob, IPqzTaxedPayment.TaxedBlobView memory record",
-    "ifaces": [
-     "IPqzTaxedPayment"
-    ],
-    "vis": "external",
-    "domain": "pqz",
-    "group": "R"
-   },
-   {
-    "sel": "5fef4da6",
-    "sig": "taxedFeeOf(bytes32)",
-    "name": "taxedFeeOf",
-    "decl": "PqzTaxLayer",
-    "kept": false,
-    "mut": "view",
-    "guard": "",
-    "params": [
-     "bytes32 entryRef"
-    ],
-    "names": [
-     "entryRef"
-    ],
-    "returns": "bool stored, uint64 fee, uint64 verifierFee",
+    "returns": "address blob, IPqzTaxedPayment.TaxedBlobView memory record, IPqzTaxedPayment.TaxedLanding memory landing",
     "ifaces": [
      "IPqzTaxedPayment"
     ],

@@ -10,6 +10,7 @@ public enum FfiConverterTypeZetherTaxMatch implements FfiConverterRustBuffer<Zet
       FfiConverterBoolean.INSTANCE.read(buf),
       FfiConverterBoolean.INSTANCE.read(buf),
       FfiConverterBoolean.INSTANCE.read(buf),
+      FfiConverterBoolean.INSTANCE.read(buf),
       FfiConverterBoolean.INSTANCE.read(buf)
     );
   }
@@ -19,6 +20,7 @@ public enum FfiConverterTypeZetherTaxMatch implements FfiConverterRustBuffer<Zet
       return (
             FfiConverterBoolean.INSTANCE.allocationSize(value.net()) +
             FfiConverterBoolean.INSTANCE.allocationSize(value._class()) +
+            FfiConverterBoolean.INSTANCE.allocationSize(value.tax()) +
             FfiConverterBoolean.INSTANCE.allocationSize(value.reference()) +
             FfiConverterBoolean.INSTANCE.allocationSize(value.paid())
       );
@@ -28,6 +30,7 @@ public enum FfiConverterTypeZetherTaxMatch implements FfiConverterRustBuffer<Zet
   public void write(ZetherTaxMatch value, java.nio.ByteBuffer buf) {
       FfiConverterBoolean.INSTANCE.write(value.net(), buf);
       FfiConverterBoolean.INSTANCE.write(value._class(), buf);
+      FfiConverterBoolean.INSTANCE.write(value.tax(), buf);
       FfiConverterBoolean.INSTANCE.write(value.reference(), buf);
       FfiConverterBoolean.INSTANCE.write(value.paid(), buf);
   }

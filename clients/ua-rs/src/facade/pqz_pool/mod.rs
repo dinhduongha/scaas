@@ -44,8 +44,8 @@ mod wire;
 mod withdraw;
 
 pub use cmd::{
-    pqz_pool_call, pqz_pool_commands_json, pqz_pool_view_import, pqz_pool_view_import_within,
-    PqzPoolCommand, PqzPoolHandles, PQZ_POOL_COMMANDS,
+    pqz_pool_call, pqz_pool_commands_json, pqz_pool_link_statement, pqz_pool_view_import,
+    pqz_pool_view_import_within, PqzPoolCommand, PqzPoolHandles, PQZ_POOL_COMMANDS,
 };
 #[cfg(feature = "vectors")]
 pub use cmd::{vectors_pqz_pool_call, vectors_pqz_pool_dispatched};

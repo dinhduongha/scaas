@@ -256,8 +256,28 @@ fn blob(r: &TaxedBlob, kv: &[u64]) -> Vec<u8> {
 
 fn versions(mut b: Vec<u8>, kv: &[u64]) -> Vec<u8> {
     b.extend(kv.iter().flat_map(|v| v.to_be_bytes()));
+    b.extend([[0x4e; 64].as_slice(), &[2]].concat()); // its origin (PFS-0003)
     b.push(kv.len() as u8);
     b
+}
+
+/// PFS-0003: a blob of the built layout, which had no origin, and one of a kind nobody writes name no key version.
+#[test]
+fn a_blob_without_its_origin_names_no_version() {
+    let versions = super::super::pages::blob_versions;
+    let head = vec![0u8; 1 + 16 + PKP + VP + 32 + VP + 32];
+    let of = |origin: &[u8], n: u8| {
+        let kv = [7u64, 9].map(u64::to_be_bytes).concat();
+        versions(&[&head[..], &kv, origin, &[n]].concat())
+    };
+    let (balance, pool) = ([&[1; 40][..], &[1]].concat(), [&[1; 64][..], &[2]].concat());
+    for origin in [&balance, &pool] {
+        assert_eq!(of(origin, 2), Some(vec![7, 9]));
+    }
+    let other = [&[1; 64][..], &[3]].concat();
+    for origin in [&[][..], &other] {
+        assert_eq!(of(origin, 2), None);
+    }
 }
 
 /// The reads follow from the page's bytes alone, whoever scans, and hold every party of both blobs.

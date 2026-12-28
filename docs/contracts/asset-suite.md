@@ -118,18 +118,17 @@ frozen balances frozen forever.
 
 <a id="forced-transfer"></a>
 <a id="CTR-AS-0004"></a>**CTR-AS-0004** — **Forced transfer only against a recorded order** (owner). `compliance` records
-an **order record** `{subject, beneficiary, maxAmount, freezeUntil}` under `recordId = keccak256(abi.encode(orderId,
+an **order record** `{subject, beneficiary, maxAmount, freezeUntil, orderId, documentHash}` under `recordId = keccak256(abi.encode(orderId,
 subject, beneficiary))` (`orderId` = keccak256 of the authority's canonical order identifier; `documentHash` = hash of
-the order document, kept off chain; both only in the event). `issuer` may force-transfer only (a) against a live
+the order document, kept off chain, 0 when none was given; `orderId` is required). `issuer` may force-transfer only (a) against a live
 record, (b) **from the recorded subject while it is frozen**, (c) **to the recorded beneficiary**, (d) cumulatively ≤
 `maxAmount`. There is **no court-ordered burn** (no `courtOrderBurn`): a burn is a forced transfer to a beneficiary
 that burns (tier 1) or unwraps (wrapper tiers) itself — one power fewer, one audit path fewer, no capability lost.
-**Changed (owner 2026-12-27; SPECIFIED, nothing built):** the record stores `orderId`, `documentHash` when one was
-given (0 means none given and is no longer refused; `orderId` stays required) and the `reasonRef` of its
-revocation, and `order(recordId)` returns them
+**Changed (owner 2026-12-27; BUILT, UNAUDITED):** both words are in the record, no longer in the event alone, and a
+revocation stores its `reasonRef` there; `order(recordId)` returns all three, and a `documentHash` of 0 is not refused
 ([PFS-0020](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0020),
 [PFS-0021](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0021),
-[ARCH-POS-0049](../decisions/ARCH-POS-0049.md)). Until that is built the text above describes the contract.
+[ARCH-POS-0049](../decisions/ARCH-POS-0049.md)).
 
 <a id="freeze"></a>
 <a id="CTR-AS-0005"></a>**CTR-AS-0005** — **Freeze semantics.** A frozen account cannot send (transfer, `transferFrom`,
@@ -258,12 +257,20 @@ Storage (namespace `scaas.regulated`, ERC-7201, pinned in `test/v2/layout/namesp
 
 | Slot | Content |
 |---|---|
-| +0, hot | `complianceRegistry (20) ‖ controls u8 (bits 5–10 of features, shifted) ‖ pausedUntil u64` |
+| +0, hot | `complianceRegistry (20) ‖ controls u8 (bits 5–10 of features, shifted) ‖ pausedUntil u64 ‖ pauseAct u8` (1 the latest act was a pause, 2 an unpause) |
 | +1 | `requiredFlags u64 ‖ deniedFlags u64 ‖ pauseCooldownUntil u64` |
 | +2 | `termsHash` |
-| +3 | `mapping(bytes32 account ⇒ FreezeState)`: slot a `until u64 ‖ episodeStart u64 ‖ issuerCooldownUntil u64 ‖ recordBacked bool`, slot b `recordId` (the hot path reads slot a only) |
-| +4 | `mapping(bytes32 recordId ⇒ OrderRecord)` |
-| +5, +6 | `taxRecipient`; `TaxRate {ratePpm, pendingPpm, eta}` ([CTR-AS-0019](#CTR-AS-0019)) |
+| +3 | `mapping(bytes32 account ⇒ FreezeState)`: slot a `until u64 ‖ episodeStart u64 ‖ issuerCooldownUntil u64 ‖ recordBacked bool ‖ refAct u8`, slot b `recordId`, slot c `ref`, the latest act's (the hot path reads slot a only) |
+| +4 | `mapping(bytes32 recordId ⇒ OrderRecord)`: `subject`, `beneficiary`, `freezeUntil u64 ‖ revoked`, `maxAmount`, `executed`, `orderId`, `documentHash` (written only when one was given), `reasonRef` (written by the revocation) |
+| +5, +6 | `taxRecipient`; `TaxRate {ratePpm, pendingPpm, eta, version}` ([CTR-AS-0019](#CTR-AS-0019)) |
+| +7 | `mapping(bytes32 account ⇒ listFlags u8)` |
+| +8 | `mapping(uint8 taxClass ⇒ class)`: the terms in force, the pending ones, `eta u64 ‖ retiresAt u64 ‖ version u16` |
+| +9 | `usedTaxClasses u32 ‖ minAmt u64 ‖ pendingMinAmt u64 ‖ minAmtEta u64 ‖ feeRateLo u32` |
+| +10 | `feeFloor u64 ‖ pendingFeeRateLo u32 ‖ pendingFeeFloor u64 ‖ feeFloorsEta u64 ‖ minAmtVersion u16 ‖ feeFloorsVersion u16` |
+| +11, +12 | `defaultTaxAccount`; `mapping(bytes32 seller ⇒ bytes32 taxAccount)` |
+| +13 to +16 | a row per version: a tax class's words, `minAmt`, the fee floors, the public rate, each with the time from which it is in force ([PFS-0010](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0010)) |
+| +17 | `pauseRef`, the `ref` of the latest pause or unpause ([PFS-0023](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0023)) |
+| +18 | `mapping(bytes32 account ⇒ bytes32 operatorRef)`, the `ref` of the latest `operatorTransfer` out of it (PFS-0023) |
 
 ### 2.3 Interface
 
@@ -288,9 +295,11 @@ with another word gets `ChainUidMismatch` before any write and before a `LIMITED
 | Operator transfer | `operatorTransfer(bytes32 from, bytes32 to, uint256 amount, bytes32 ref, bytes32 chainUid_)`, public balances only | 22, any holder, scalar ([CTR-GOV-0020](../decisions/CTR-GOV-0020.md)) | `mtxOperatorTransfer` (the moved account named `account`) | `OperatorTransfer(bytes32 indexed from, bytes32 indexed to, uint256 amount, bytes32 indexed ref)` |
 
 `recordId = keccak256(abi.encode(orderId, subject, beneficiary))`. Views: `regulatedConfig()` (one struct: `complianceRegistry`,
-`controls`, `requiredFlags`, `deniedFlags`, `termsHash`, `pausedUntil`, `pauseCooldownUntil`), `freezeOf(bytes32)`,
+`controls`, `requiredFlags`, `deniedFlags`, `termsHash`, `pausedUntil`, `pauseCooldownUntil`, `pauseRef`, `pauseAct`), `freezeOf(bytes32)` (with `ref` and
+`refAct`), `operatorRefOf(bytes32)`: the latest reference of each act ([PFS-0023](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0023)),
 `isFrozen(bytes32)` (`F`), `canReceive(bytes32) returns (bool ok, uint8 reason)` (1 not attested or flags missing, 2 expired,
-3 KYC provider disabled, 4 denied), `order(bytes32)`; `registry()` stays the UA registry. Errors: `Frozen`, `TokenPaused`,
+3 KYC provider disabled, 4 denied), `order(bytes32)` (the whole record, with `orderId`, `documentHash`, 0 when none was given, and
+the `reasonRef` of its revocation; BUILT, UNAUDITED); `registry()` stays the UA registry. Errors: `Frozen`, `TokenPaused`,
 `NotEligible(bytes32 account, uint8 reason)` (0 refused by `hasFlags` on the hot path), `FeeRecipientFrozen`, `RefRequired`,
 `RegulatedConfigInvalid`, `RegistryCodeMismatch`, `RegistryUnavailable`, `RegistryGasStarved`, `OrderExists`, `OrderUnknown`,
 `OrderInactive`, `SubjectNotFrozen`, `OrderExceeded`, `FreezeTooLong(maxUntil)`, `FreezeCooldown`, `NotFrozen`, `AlreadyRecordFrozen`,
@@ -335,7 +344,7 @@ issuer:     freeze(account, ref, 0)            issuer-only episode: ref ≠ 0; n
                                                (FreezeCooldown), episodeStart = now; until = min(now + 30 d,
                                                episodeStart + 60 d) (FreezeTooLong when no extension is left)
 compliance: recordOrder(orderId, docHash, subject, beneficiary, maxAmount, freezeUntil)
-                                               orderId, docHash ≠ 0; subject ≠ beneficiary, both ≠ 0; maxAmount > 0
+                                               orderId ≠ 0; docHash 0 = none given; subject ≠ beneficiary, both ≠ 0; maxAmount > 0
                                                (0 allowed only with freezeUntil > now: a freeze-only order);
                                                recordId unused (OrderExists)
 issuer:     freeze(subject, ref, recordId)     record live and names `subject`: until = record.freezeUntil
@@ -643,8 +652,10 @@ once; floor rounding** (owner O10, Q3, Q9, pay-meta-tax PT-5). `setTaxRate(uint3
 `TaxRateInvalid`): a matured pending folds in first; a value at or below the effective rate applies at once and clears the
 pending; a higher one waits `eta = now + noticePeriod` (the factory's `noticePeriod()`, 0 possible on a test chain; shown, never
 promised) and a later decrease cancels it. `setTaxRecipient(bytes32 taxRecipient, bytes32 chainUid_)` (bit 23, immediate, Q4): not 0, a pool or the token
-(`TaxRecipientInvalid`), a derived id registered SIGNING, not frozen and passing `R` at set time. `taxConfig()` is the one view.
-Storage `scaas.regulated` +5 `taxRecipient`, +6 `TaxRate {ratePpm, pendingPpm, eta}`; `RegulatedParams.taxRecipient ≠ 0` iff
+(`TaxRecipientInvalid`), a derived id registered SIGNING, not frozen and passing `R` at set time. `taxConfig()` is the view of now;
+`taxRateAt(uint16 version)` gives the rate of an earlier version and the time from which it was in force
+([PFS-0014](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0014); BUILT, UNAUDITED), and `taxConfig().rateVersion` the
+version in force. Storage `scaas.regulated` +5 `taxRecipient`, +6 `TaxRate {ratePpm, pendingPpm, eta, version}`; `RegulatedParams.taxRecipient ≠ 0` iff
 bit 23 at creation. Router ops `mtxSetTaxRate`, `mtxSetTaxRecipient` (fee 0). **Accepted limitation (O14):** the router's
 open-mode relay fee stays on kinds 8–13; a frozen relayer can still collect a fee the router forwards, because the fee-leg check
 reads the signed payee (the router). Tests: `test/as/Tax.t.sol` (`test_setTaxRate_*`, `test_setTaxRecipient_*`),

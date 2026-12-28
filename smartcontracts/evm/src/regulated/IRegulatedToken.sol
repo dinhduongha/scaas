@@ -18,6 +18,8 @@ interface IRegulatedToken {
         bytes32 termsHash;
         uint64 pausedUntil;
         uint64 pauseCooldownUntil;
+        bytes32 pauseRef; // PFS-0023: the latest pause's or unpause's `ref`, and which: 1 a pause, 2 an unpause
+        uint8 pauseAct;
     }
 
     /// @notice Pay-meta-tax spec §6.2: slot +6 of `scaas.regulated`, the one token-wide PERCENT rate (O10).
@@ -25,9 +27,11 @@ interface IRegulatedToken {
         uint32 ratePpm;
         uint32 pendingPpm;
         uint64 eta;
+        uint16 version;
     }
 
-    /// @notice `taxConfig()` (one struct view, B-1).
+    /// @notice `taxConfig()` (one struct view, B-1). `rateVersion` is the version of `effectivePpm` (PFS-0014); a waiting rate is
+    ///         that number plus 1.
     struct TaxConfig {
         bytes32 taxRecipient;
         bool enabled;
@@ -36,18 +40,23 @@ interface IRegulatedToken {
         uint64 eta;
         uint32 effectivePpm;
         uint64 noticePeriod;
+        uint16 rateVersion;
     }
 
-    /// @notice One account's freeze (spec §2.3): slot a `until ‖ episodeStart ‖ issuerCooldownUntil ‖ recordBacked`, slot b.
+    /// @notice One account's freeze (spec §2.3) and the reference of the latest act on it (PFS-0023): `refAct` 1 a freeze, 2 an
+    ///         unfreeze, 3 ended by the revocation of its order; 0 none yet.
     struct FreezeState {
         uint64 until;
         uint64 episodeStart;
         uint64 issuerCooldownUntil;
         bool recordBacked;
         bytes32 recordId;
+        bytes32 ref;
+        uint8 refAct;
     }
 
     /// @notice A recorded order (CTR-AS-0004, spec §2.3); `recordId = keccak256(abi.encode(orderId, subject, beneficiary))`.
+    ///         PFS-0020: what the order named is in state; `documentHash` 0: none was given; `reasonRef` 0 until the revocation.
     struct OrderRecord {
         bytes32 subject;
         bytes32 beneficiary;
@@ -55,6 +64,9 @@ interface IRegulatedToken {
         bool revoked;
         uint256 maxAmount;
         uint256 executed;
+        bytes32 orderId;
+        bytes32 documentHash;
+        bytes32 reasonRef;
     }
 
     event AccountFrozen(bytes32 indexed account, bytes32 indexed ref, bytes32 recordId, uint64 until);
@@ -153,7 +165,7 @@ interface IRegulatedToken {
     /// @notice Bit 7, issuer (CTR-AS-0006).
     function pause(bytes32 ref, uint64 until, bytes32 chainUid_) external;
     function unpause(bytes32 ref, bytes32 chainUid_) external;
-    /// @notice Bit 10, compliance.
+    /// @notice Bit 10, compliance. `orderId` is required, `documentHash` is optional: 0 for none (PFS-0021).
     function recordOrder(
         bytes32 orderId,
         bytes32 documentHash,
@@ -174,6 +186,8 @@ interface IRegulatedToken {
     /// @notice Bit 23: not 0, a pool or the token; a derived id registered SIGNING; not frozen and eligible (`R`).
     function setTaxRecipient(bytes32 taxRecipient, bytes32 chainUid_) external;
     function taxConfig() external view returns (TaxConfig memory);
+    /// @notice PFS-0014: the rate of `version` and the time from which it is in force; both 0 for a version that never was.
+    function taxRateAt(uint16 version) external view returns (uint32 ratePpm, uint64 inForceFrom);
     /// @notice Bits 0 (`PAYABLE`) and 23: a payment with its tax, signed `UAPayWithTax` by `t.from` (spec §5.3).
     function mtxPayWithTax(
         MetaTxLib.UAMetaTransfer calldata t,
@@ -205,6 +219,8 @@ interface IRegulatedToken {
 
     function regulatedConfig() external view returns (RegulatedConfig memory);
     function freezeOf(bytes32 account) external view returns (FreezeState memory);
+    /// @notice PFS-0023: the `ref` of the latest `operatorTransfer` out of `account`; 0: none.
+    function operatorRefOf(bytes32 account) external view returns (bytes32);
     /// @notice `F(account)` of spec §3.2.
     function isFrozen(bytes32 account) external view returns (bool);
     /// @notice The lists first (round 3s): 5 not on the allow list, 6 on the deny list; then, under `KYC`, 1-4 from the
@@ -229,13 +245,14 @@ interface IConfidentialTax {
     }
 
     /// @notice A tax class: its terms in force, the pending ones (all 0 when none) with their `eta`, its retirement time (0:
-    ///         none; retired once it passed).
+    ///         none; retired once it passed), the version of the terms in force (PFS-0010; a waiting change is that number plus 1).
     struct ConfTaxClass {
         uint8 taxClass;
         TaxTerms terms;
         TaxTerms pending;
         uint64 eta;
         uint64 retiresAt;
+        uint16 version;
     }
 
     event ConfTaxClassSet(uint8 indexed taxClass, TaxTerms previous, TaxTerms next, uint64 eta);
@@ -283,16 +300,38 @@ interface IConfidentialTax {
     function retireConfTaxClass(uint8 taxClass, bytes32 chainUid_) external;
     function confTaxClasses() external view returns (ConfTaxClass[] memory);
     function confTaxClass(uint8 taxClass) external view returns (ConfTaxClass memory);
+    /// @notice PFS-0010: the terms of a class's `version` and the time from which they are in force, of a retired class too; all
+    ///         0 for a version that never was in force (a waiting change's, an unknown class's).
+    function confTaxClassAt(uint8 taxClass, uint16 version)
+        external
+        view
+        returns (TaxTerms memory terms, uint64 inForceFrom);
     function liveTaxClassCount() external view returns (uint256);
     /// @notice Bit 23 (PTX-0005): the floor on the net amount of every taxed payment, `≤ maxShielded`; a raise waits.
     function setConfMinAmt(uint64 minAmt, bytes32 chainUid_) external;
-    function confMinAmt() external view returns (uint64 minAmt, uint64 pendingMinAmt, uint64 eta);
+    /// @notice `version` is that of `minAmt`, the value in force; a waiting change is that number plus 1.
+    function confMinAmt() external view returns (uint64 minAmt, uint64 pendingMinAmt, uint64 eta, uint16 version);
+    /// @notice PFS-0010, as `confTaxClassAt`.
+    function confMinAmtAt(uint16 version) external view returns (uint64 minAmt, uint64 inForceFrom);
     /// @notice Bit 33 `RELAY_FEE_MIN` (PTX-0007): the two floors of a hidden relayer fee, not both non-zero; a raise waits.
     function setConfFeeFloors(uint32 feeRatePpm, uint64 feeFloor, bytes32 chainUid_) external;
+    /// @notice `version` is that of the pair in force; a waiting change is that number plus 1.
     function confFeeFloors()
         external
         view
-        returns (uint32 feeRateLo, uint64 feeFloor, uint32 pendingFeeRateLo, uint64 pendingFeeFloor, uint64 eta);
+        returns (
+            uint32 feeRateLo,
+            uint64 feeFloor,
+            uint32 pendingFeeRateLo,
+            uint64 pendingFeeFloor,
+            uint64 eta,
+            uint16 version
+        );
+    /// @notice PFS-0010, as `confTaxClassAt`.
+    function confFeeFloorsAt(uint16 version)
+        external
+        view
+        returns (uint32 feeRateLo, uint64 feeFloor, uint64 inForceFrom);
     /// @notice Bit 23 (PTX-0008): the tax account of every seller without an entry of its own.
     function setConfTaxAccount(bytes32 account, bytes32 chainUid_) external;
     function confTaxAccount() external view returns (bytes32);

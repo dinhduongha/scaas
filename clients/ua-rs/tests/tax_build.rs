@@ -13,7 +13,9 @@ mod rebuild;
 use pqz_chain::{hx, merge, Chain, CHAIN_ID, REG, TOKEN, UID};
 use pqz_ffi::pqzl;
 use pqz_ffi::stmt::tax::{parse_tax, TAX_BLOCK_BYTES};
-use pqz_ffi::stmt::{self as st, Word, HEADER_BYTES, H_MEMO_HASH, H_SALT, PQZL_ID};
+use pqz_ffi::stmt::{
+    self as st, Word, HEADER_BYTES, H_FROM, H_MEMO_HASH, H_SALT, H_SEND_COUNTER, PQZL_ID,
+};
 use pqz_ffi::tax::{open_envelope, EnvelopeAt};
 use scaas_ua::facade::pqz::{
     bind_mode, AuditorRead, BuildRead, Draw, HiddenFee, KemLatest, KeyCache, KeyRecord, Mode,

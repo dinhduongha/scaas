@@ -186,7 +186,7 @@ library ZetherPoolSpendLib {
 
     /// ZAP-0063: the nullifier's record `(3, changeIndex, 0, fee)`, `withdrawMemos[nf] = wMemo`, the spend log, the change
     /// leaf (a zero change too), its delivery; the credit record `R_w` (inline under `BUNDLE`, SSTORE2 under `COMPACT`)
-    /// with the token's `auditorEpoch`; `(cW, dW)` into the recipient's pending (`pendingSeq + 1`); `totalShielded`
+    /// with the token's `auditorEpoch`; `(cW, dW)` into the recipient's pending (`pendingSeq + 1`, indexed by `nf`, PFS-0007); `totalShielded`
     /// lowered by `fee` only (the credit moves no unit, ZAP-0014); `PoolWithdrawnHidden`.
     function _withdrawHiddenEffects(
         ZetherPoolStore.Layout storage l,
@@ -209,7 +209,9 @@ library ZetherPoolSpendLib {
         if (z.disclosureMode == ZetherTypes.DisclosureMode.COMPACT) c.pointer = SSTORE2.write(rw);
         else c.record = rw;
         z.totalShielded -= w.fee;
-        ZetherLib._credit(z, ZetherTypes.UA.wrap(w.recipient), abi.encode(credit.cW), abi.encode(credit.dW));
+        ZetherLib._creditRef(
+            z, ZetherTypes.UA.wrap(w.recipient), abi.encode(credit.cW), abi.encode(credit.dW), w.nullifier
+        );
         emit IZetherPool.PoolWithdrawnHidden(w.nullifier, w.recipient, w.relayer, w.fee, changeIndex);
     }
 
@@ -219,7 +221,7 @@ library ZetherPoolSpendLib {
 
     /// ZAP-0022's checks before the signature, in order (no `PAUSE`, no hook): the pool on (`PoolDisabled`), the expiry
     /// (`Expired`), the label's record (`LabelUnknown`), `leafIndex < nextIndex` (`LeafUnknown`; no `TreeFull`: nothing is
-    /// inserted, ZAP-0069), `nullifier < r` (`NotAField`), unspent (`NullifierSpent`). Returns the recorded depositor, the
+    /// inserted, ZAP-0069), `nullifier < r` (`NotAField`) and not 0 (`NullifierZero`), unspent (`NullifierSpent`). Returns the recorded depositor, the
     /// statement digest (tail: the token's domain separator) and the signed digest over it and the proof's hash, which
     /// the token hands to `requireAuthorized` (the recorded depositor only).
     function ragequitChecks(
@@ -236,6 +238,7 @@ library ZetherPoolSpendLib {
         if (l.deposits[label].source == 0) revert IZetherPool.LabelUnknown();
         if (leafIndex >= l.nextIndex) revert IZetherPool.LeafUnknown();
         if (uint256(nullifier) >= R) revert IZetherPool.NotAField();
+        if (nullifier == 0) revert IZetherPool.NullifierZero();
         if (l.nullifiers[nullifier] != 0) revert IZetherPool.NullifierSpent();
         bytes32 sh;
         (sh, digest) = ZetherPoolLib._ragequitStatement(
@@ -251,8 +254,8 @@ library ZetherPoolSpendLib {
 
     /// ZAP-0022's proof and ZAP-0023's effects: the proof under the ragequit key with `(leaves[leafIndex], leafIndex,
     /// label, amount, nullifier, poolId, ctx)` (`BadProof`, `PrecompileMissing`), the leaf read from state; then the
-    /// nullifier's record (kind 2, `(2, 0, amount, 0)`), the spend log, nothing inserted; the payout by the label's source:
-    /// hidden `[amount]G` into the depositor's pending, public `totalShielded -= amount` (the token moves the units
+    /// nullifier's record (kind 2, `(2, 0, amount, 0)` and the deposit's index, PFS-0007), the spend log, nothing inserted; the payout by the label's source:
+    /// hidden `[amount]G` into the depositor's pending (indexed by the nullifier), public `totalShielded -= amount` (the token moves the units
     /// after); `PoolRagequit`. Tail: the statement digest. Returns the label's source.
     function ragequitFinish(
         bytes32 label,
@@ -276,15 +279,16 @@ library ZetherPoolSpendLib {
         );
         IZetherPoolVerifier(ChainEnvCode.dep(ENV_ZETHER_POOL))
             .verify(ZetherPoolLib._ragequitId(), x, new IZetherToken.G1[](0), proof);
-        l.nullifiers[nullifier] = ZetherPoolTypes.SPEND_RAGEQUIT | (uint256(amount) << 40);
-        l.spends[l.spendCount++] = nullifier;
         ZetherPoolStore.Deposit storage d = l.deposits[label];
+        l.nullifiers[nullifier] =
+            ZetherPoolTypes.SPEND_RAGEQUIT | (uint256(amount) << 40) | (uint256(d.depositIndex) << 168);
+        l.spends[l.spendCount++] = nullifier;
         source = d.source;
         ZetherLib.ZetherStorage storage z = ZetherLib.$();
         if (source == ZetherPoolTypes.SOURCE_PUBLIC) {
             z.totalShielded -= amount;
         } else {
-            ZetherLib._credit(z, ZetherTypes.UA.wrap(d.depositor), ZetherLib._ver().g1MulBase(amount), "");
+            ZetherLib._creditRef(z, ZetherTypes.UA.wrap(d.depositor), ZetherLib._ver().g1MulBase(amount), "", nullifier);
         }
         emit IZetherPool.PoolRagequit(label, d.depositor, nullifier, amount);
     }
@@ -306,6 +310,7 @@ library ZetherPoolSpendLib {
         ZetherPoolTypes.ZetherPoolAuditorLink calldata link
     ) private view {
         if (uint256(nullifier) >= R || uint256(changeLeaf) >= R || uint256(word) >= R) revert IZetherPool.NotAField();
+        if (nullifier == 0) revert IZetherPool.NullifierZero(); // PFS-0007
         ZetherPoolStore.Layout storage l = ZetherPoolStore.$();
         if (l.nextIndex >> ZetherPoolLib.DEPTH != 0) revert IZetherPool.TreeFull();
         if (!ZetherPoolLib._rootKnown(root)) revert IZetherPool.UnknownRoot();
@@ -413,7 +418,9 @@ library ZetherPoolSpendLib {
             z.totalShielded -= uint256(w.amount) + w.fee;
         } else {
             z.totalShielded -= w.fee;
-            ZetherLib._credit(z, ZetherTypes.UA.wrap(w.recipient), ZetherLib._ver().g1MulBase(w.amount), "");
+            ZetherLib._creditRef(
+                z, ZetherTypes.UA.wrap(w.recipient), ZetherLib._ver().g1MulBase(w.amount), "", w.nullifier
+            );
         }
         emit IZetherPool.PoolWithdrawn(w.nullifier, w.leg, w.recipient, w.amount, w.relayer, w.fee, changeIndex);
     }

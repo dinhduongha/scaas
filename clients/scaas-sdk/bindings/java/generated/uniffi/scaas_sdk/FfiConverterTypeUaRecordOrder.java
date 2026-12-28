@@ -12,7 +12,7 @@ public enum FfiConverterTypeUaRecordOrder implements FfiConverterRustBuffer<UaRe
       FfiConverterString.INSTANCE.read(buf),
       FfiConverterString.INSTANCE.read(buf),
       FfiConverterString.INSTANCE.read(buf),
-      FfiConverterString.INSTANCE.read(buf),
+      FfiConverterOptionalString.INSTANCE.read(buf),
       FfiConverterString.INSTANCE.read(buf),
       FfiConverterString.INSTANCE.read(buf),
       FfiConverterString.INSTANCE.read(buf),
@@ -30,7 +30,7 @@ public enum FfiConverterTypeUaRecordOrder implements FfiConverterRustBuffer<UaRe
             FfiConverterString.INSTANCE.allocationSize(value.batch()) +
             FfiConverterString.INSTANCE.allocationSize(value.target()) +
             FfiConverterString.INSTANCE.allocationSize(value.orderId()) +
-            FfiConverterString.INSTANCE.allocationSize(value.documentHash()) +
+            FfiConverterOptionalString.INSTANCE.allocationSize(value.documentHash()) +
             FfiConverterString.INSTANCE.allocationSize(value.subject()) +
             FfiConverterString.INSTANCE.allocationSize(value.beneficiary()) +
             FfiConverterString.INSTANCE.allocationSize(value.maxAmount()) +
@@ -47,7 +47,7 @@ public enum FfiConverterTypeUaRecordOrder implements FfiConverterRustBuffer<UaRe
       FfiConverterString.INSTANCE.write(value.batch(), buf);
       FfiConverterString.INSTANCE.write(value.target(), buf);
       FfiConverterString.INSTANCE.write(value.orderId(), buf);
-      FfiConverterString.INSTANCE.write(value.documentHash(), buf);
+      FfiConverterOptionalString.INSTANCE.write(value.documentHash(), buf);
       FfiConverterString.INSTANCE.write(value.subject(), buf);
       FfiConverterString.INSTANCE.write(value.beneficiary(), buf);
       FfiConverterString.INSTANCE.write(value.maxAmount(), buf);

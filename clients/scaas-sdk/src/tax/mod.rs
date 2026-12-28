@@ -19,13 +19,30 @@ use scaas_ua::tax::{TaxClass, TaxWords};
 pub struct TaxClassView {
     pub id: u8,
     pub retired: bool,
-    /// the mode the issuer set (1 T1 an exact rate, 2 T2 within two rates, 3 T3 above an amount); `None`: read from a landed
-    /// payment, whose call carries the words alone
+    /// the mode the issuer set (1 T1 an exact rate, 2 T2 within two rates, 3 T3 above an amount); `None`: words handed
+    /// alone
     pub mode: Option<u8>,
     pub rate_min_ppm: u32,
     pub floor: u64,
     pub rate_max_ppm: u32,
     pub cap: u64,
+}
+
+/// The words a landed taxed payment was held to (PFS-0011, PFS-0012), read from state by the versions its record keeps: what
+/// was in force in its own block, whatever changed since. Every amount is in shielded units, the public fee too.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[serde(deny_unknown_fields)]
+pub struct TaxLanding {
+    /// the class's words; `retired` is false: it was not when the payment landed
+    pub terms: TaxClassView,
+    /// the least net amount
+    pub min_amt: u64,
+    /// a hidden fee's least rate and least amount; 0 and 0 without a hidden fee
+    pub fee_rate_min_ppm: u32,
+    pub fee_floor: u64,
+    /// the public fee as its statement holds it, decimal, in shielded units: the token pays `fee * shieldScale` public base units
+    pub fee: String,
 }
 
 impl From<&TaxClass> for TaxClassView {

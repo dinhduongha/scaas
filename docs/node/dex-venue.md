@@ -598,8 +598,10 @@ the market until `pausedUntil`, `Unpaused` reopens it, and it reopens at `paused
 halted market waits unacked. A settlement or leg probe that reverts `TokenPaused` blames no order: the market halts until
 the revert's `until` and the taker is refused `PAUSED` (F-16). The venue never assumes its own `ELIGIBLE_CONTRACT` rows (an
 operator step of the registry admin, owner 2026-11-06, [ops.md](ops.md#regulated-legs)): at load it alerts
-`VENUE_NOT_ELIGIBLE` for the DEX and its puller by name, and intake refuses as above. Tests: `dex::venue::tests::{
-market_halts_on_paused_and_reopens, token_paused_not_grief_scored, regulated_leg_precheck_refuses_by_name,
+`VENUE_NOT_ELIGIBLE` for the DEX and its puller by name, and intake refuses as above. A token of a regulated kind by the factory
+(`versionOf(token).kind` 8 to 13) that does not answer that id is of a release this node does not know: its markets halt, the load
+alerts and intake refuses `REGULATED_INTERFACE_UNKNOWN`; it is never taken for a plain token. Tests: `dex::venue::tests::{
+an_unknown_regulated_interface_is_refused_by_name, market_halts_on_paused_and_reopens, token_paused_not_grief_scored, regulated_leg_precheck_refuses_by_name,
 account_frozen_drops_the_makers_orders}`. **Still SPECIFIED:** the managed-market config (`managed`, `unbound`, `gossip`,
 `eligibility_tokens`, `UNBOUND_FORBIDDEN`, `FEE_FORBIDDEN`), the fee-split recipients' `canReceive`, the explicit
 pre-settle re-check (the settlement simulation is the check today), drops on `Attested` with flags 0 and on

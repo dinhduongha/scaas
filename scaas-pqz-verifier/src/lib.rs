@@ -1307,15 +1307,23 @@ fn packed() -> (usize, usize) {
     (PK / 32 * group, stmt::V_BYTES / 32 * group)
 }
 
-/// The owner of leg `leg` of an op blob `R ‖ P(v_f) ‖ ownTag ‖ kv(8·n) ‖ u8(n)` (group 3h; `PqzCore.rOf`, `_legOf`,
+/// The owner of leg `leg` of an op blob `R ‖ P(v_f) ‖ ownTag ‖ kv(8·n) ‖ [origin] ‖ u8(n)` (group 3h; `PqzCore.rOf`, `_legOf`,
 /// `_bundleShape`; packed at `PACK_BITS` = q's bit length): `R = salt ‖ u_0 … u_{G−1} ‖ (v_j ‖ [v_{a,j}] ‖ UA_j)_{j<M}`.
 /// On a token with the sealed opening (`opening`, CTR-PQZ-0040) a transfer's blob is `R ‖ P(u_f) ‖ P(v_f) ‖ O_t ‖ [O_a] ‖
 /// tail`: `R` is cut as `rOf` cuts it, the `n` openings and `P(u_f)` removed (`_vfOf`; a burn, `n = 0`, has no `P(u_f)`).
 fn leg_owner(blob: &[u8], leg: U256, opening: bool) -> Option<B256> {
     let (pkp, vp) = packed();
-    // the tail `ownTag(32) ‖ kv(8·n) ‖ u8(n)` (`_tailLen`), then `P(v_f)`
-    let n = usize::from(*blob.last()?);
-    let tail = 33 + 8 * n;
+    // the tail `ownTag(32) ‖ kv(8·n) ‖ [origin] ‖ u8(n)` (`_tailLen`), then `P(v_f)`. The origin (PFS-0003), where `n` is not 0: a
+    // balance's `fromUA(32) ‖ sendCounter(8) ‖ 1`, a pool payout's nullifier (64) and 2; another kind is no blob of this layout
+    let (count, rest) = blob.split_last()?;
+    let n = usize::from(*count);
+    let origin = match (n, rest.last()) {
+        (0, _) => 0,
+        (_, Some(1)) => 41,
+        (_, Some(2)) => 65,
+        _ => return None,
+    };
+    let tail = 33 + 8 * n + origin;
     let open = if opening {
         n * OPENING + if n != 0 { pkp } else { 0 }
     } else {

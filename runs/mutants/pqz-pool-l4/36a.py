@@ -90,7 +90,7 @@ TASKS["36a"] = [
     _unshield("a-trade-orders-destination-left-out", _DX, "                    crate::line::credit_accepted(&sdk, &req.chain, of, &order).await?;\n", "                    let _ = of;\n", "dex", _ORDERS),
     _unshield("a-liquidity-orders-recipient-left-out", _DX, "                let of = (\"LiquidityOrder\", \"dex\", dex);\n                crate::line::credit_accepted(&sdk, &req.chain, of, &order).await?;\n", "", "dex", _ORDERS),
     # every signature an entry has checked
-    _m36a("the-statements-check-left-in-its-row", _PT, "\"gas\": 27631000,\n      \"measured\": 27630756,", "\"gas\": 27805000,\n      \"measured\": 27804724,", "op::gas::tests::reference_rows_hold_their_sources"),
+    _m36a("the-statements-check-left-in-its-row", _PT, "\"gas\": 27694000,\n      \"measured\": 27693776,", "\"gas\": 27868000,\n      \"measured\": 27867744,", "op::gas::tests::reference_rows_hold_their_sources"),
     _m36a("one-check-counted-where-two-are-made", _OG, "Some(true) => (gas.saturating_mul(2), bytes)", "Some(true) => (gas, bytes)", _TWICE),
     _m36a("one-check-counted-on-a-debit", _OG, "Some(false) => (gas.saturating_mul(2), bytes.saturating_mul(2))", "Some(false) => (gas, bytes.saturating_mul(2))", _TWICE),
     _m36a("one-signatures-bytes-on-a-debit", _OG, "Some(false) => (gas.saturating_mul(2), bytes.saturating_mul(2))", "Some(false) => (gas.saturating_mul(2), bytes)", _TWICE),

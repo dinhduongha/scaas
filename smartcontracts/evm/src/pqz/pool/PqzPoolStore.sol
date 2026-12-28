@@ -38,6 +38,7 @@ library PqzPoolStore {
         uint8 source; // 1 hidden, 2 public
         uint8 status; // 1 in the sink, 2 in the tree
         bool excluded;
+        bytes32 excludeRef; // the exclusion's reference (PFS-0023)
     }
 
     /// PQP-0009's nullifier record, keyed by `keccak256(abi.encode(nf))`
@@ -87,6 +88,8 @@ library PqzPoolStore {
         uint32 auditorEpoch; // fixed at the withdraw / step A
         bool linked;
         uint64 keyVersion; // the auditor's key version the blob is encrypted to
+        uint32 pqzVerifierEpoch; // PFS-0031, on an `OFFCHAIN` token: the epoch and the `proofHash` of the link's verdict
+        bytes32 proofHash;
     }
 
     /// the fields a later task needs are appended, never inserted

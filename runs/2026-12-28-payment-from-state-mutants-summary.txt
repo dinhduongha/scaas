@@ -1,0 +1,15 @@
+# Payment from state: the mutants of runs/mutants/payment-from-state/, each list at the last commit that changed it or later.
+# CI workflow mutants.yml. list | commit | run | killed / survived. UNAUDITED
+A1  | d979580ed | 52204188908 | 11 / 0
+A1p | d979580ed | 52204188908 | 11 / 0
+A2  | 911ca85a4 | 52224178557 | 9 / 0
+B1  | 266057cab | 52204664166 | 21 / 0
+B2  | 911ca85a4 | 52224178557 | 7 / 0
+B4  | 266057cab | 52204664166 | 6 / 0
+C1  | c45adcec5 | 52183291540 | 5 / 0
+A1s | c45adcec5 | 52183291540 | 7 / 0
+A2s | c45adcec5 | 52183291540 | 6 / 0
+C3  | c45adcec5 | 52183291540 | 6 / 0
+E1  | c45adcec5 | 52183291540 | 6 / 0
+# 11 lists, 95 mutants, 95 killed. Run 52183291540 was red for A1p, A2, B1, B2 and B4: their lists were corrected and run again as
+# above; A1p's survivor (`the-tax-leg-at-the-payees-seq`) is closed by d979580ed's tests.

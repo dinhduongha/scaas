@@ -24,6 +24,7 @@ import {
 } from "../../../src/pqz/pool/PqzPoolTypes.sol";
 import {EnvKit} from "../../helpers/EnvKit.sol";
 import {noVerdict} from "../helpers/PqzVerdicts.sol";
+import {PqzOrigin} from "../helpers/PqzOrigin.sol";
 import {PqzPoolWithdrawBase} from "./PqzPoolWithdraw.t.sol";
 import {PqzPoolPackedCases} from "./PqzPoolPackedCases.sol";
 
@@ -37,8 +38,9 @@ import {PqzPoolPackedCases} from "./PqzPoolPackedCases.sol";
 contract PqzPoolWithdrawHiddenTest is PqzPoolWithdrawBase {
     using PqzPoolPackedCases for PqzPoolPackedCases.Case;
 
-    /// the entry's gas at `test_blob_writeAsReceived_gas`'s withdraw (U0, C0, the design set), measured at this task's commit
-    uint256 internal constant GAS_PIN = 23_492_425;
+    /// the entry's gas at `test_blob_writeAsReceived_gas`'s withdraw (U0, C0, the design set); payment from state A2 (the
+    /// blob's origin): 23,492,425 -> 23,556,420
+    uint256 internal constant GAS_PIN = 23_556_420;
     /// below one pack of `u` (`test_blob_writeAsReceived_gas` checks it against the measured pack)
     uint256 internal constant GAS_MARGIN = 45_000;
 
@@ -491,7 +493,7 @@ contract PqzPoolWithdrawHiddenTest is PqzPoolWithdrawBase {
             _sendH(t, w, x.o);
             bytes memory b = _blobOf(t, w);
             uint256 rl = 16 + PqzCt.PKP + PqzCt.VP * (1 + a) + 32;
-            assertEq(b.length, rl + PqzCt.VP + 32 + 8 * (1 + a) + 1, "the length");
+            assertEq(b.length, rl + PqzCt.VP + 32 + 8 * (1 + a) + 65 + 1, "the length");
             assertEq(uint8(b[b.length - 1]), 1 + a, "u8(1 + a)");
             assertEq(_slice(b, rl, PqzCt.VP), new bytes(PqzCt.VP), "P(v_f) zero");
             assertEq(_slice(b, rl + PqzCt.VP, 32), new bytes(32), "ownTag zero");
@@ -583,6 +585,11 @@ contract PqzPoolWithdrawHiddenTest is PqzPoolWithdrawBase {
         assertTrue(ptr != address(0), "entryPtr[entryRef]");
         assertEq(address(uint160(_spendWord(t, w.nullifier, 0))), ptr, "the record's outBlob");
         assertEq(IPqzToken(t).pqzEntryBlob(ref), SSTORE2.read(ptr), "the blob");
+        assertEq(
+            PqzOrigin.blobAt(IPqzToken(t), bob, 0, IPqzToken(t).pqzAccount(bob, 0).pendingCount - 1), ptr, "the slot's"
+        );
+        PqzOrigin.check(ptr, t, w.chainUid, ref, 2, bytes32(w.nullifier.w0), w.nullifier.w1, true);
+        PqzOrigin.word(ptr, t, ref);
         bytes32 other = keccak256(abi.encode("SCAAS-PQZ-POOL-ENTRY-V1", w.chainUid, w.token, _c(821)));
         assertEq(IPqzToken(t).pqzEntryBlob(other), "", "no entry under another nullifier");
     }

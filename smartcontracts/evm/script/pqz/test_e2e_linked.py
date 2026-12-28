@@ -435,6 +435,34 @@ def test_release_tail():
         e2e.compliance_registry_codehash = was
 
 
+def test_blob_tail_and_origin():
+    """PFS-0003 over the contract's own rows: the tail, and the reference its origin gives, which the blob is stored under."""
+    d = json.load(open(os.path.join(HERE, "../../../vectors/pqz/n2304-kmax4096/state.json")))
+    was, e2e.CTX[:] = list(e2e.CTX), [d["chainId"], bytes.fromhex(d["chainUid"][2:])]
+    at = {e["entryPtr"][-40:]: e["entryRef"] for e in d["entries"]}
+    seen = 0
+    for t in d["tails"]:
+        b = bytes.fromhex(t["code"][4:])
+        _, tag, kv = e2e.tail_of(b)
+        assert ("0x" + tag.hex(), kv) == (t["ownTag"], t["kv"]), t["name"]
+        if not kv:
+            assert e2e.origin_of(b) == b"", t["name"]
+            continue
+        ref = "0x" + e2e.entry_of(d["token"], b).hex()
+        if t["blob"][2:] in at:  # one tail is of a payment that is no entry row
+            assert ref == at.pop(t["blob"][2:]), t["name"]
+        for old in (b[:-42] + b[-1:], b[:-2] + bytes([3]) + b[-1:]):
+            try:
+                e2e.tail_of(old)
+                raise AssertionError("a blob without its origin accepted")
+            except SystemExit as e:
+                assert str(e.code).startswith("BLOB_ORIGIN"), e.code
+        seen += 1
+    assert seen > len(d["entries"]) and not at, at
+    e2e.CTX[:] = was
+
+
+test_blob_tail_and_origin()
 test_release_tail()
 test_one_artifact_directory()
 test_every_driver_keeps_EVM_OUT()
