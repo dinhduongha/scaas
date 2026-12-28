@@ -291,6 +291,7 @@ struct PqzPoolDepositRecord {
     uint8 source;
     uint8 status;
     bool excluded;
+    bytes32 excludeRef; // the reference of its exclusion (PFS-0023), 0 for none
 }
 
 /// the nullifier record of `keccak256(abi.encode(nf))`
@@ -325,6 +326,8 @@ struct PqzPoolLinkRecord {
     uint32 auditorEpoch;
     bool linked;
     uint64 keyVersion;
+    bytes32 proofHash; // PFS-0031: of the link's verdict on an `OFFCHAIN` token, with its verifier epoch; else 0
+    uint32 pqzVerifierEpoch;
 }
 
 /// a delivery record and its bytes as stored (PQP-0081, read back from its SSTORE2 pointer)

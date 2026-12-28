@@ -72,8 +72,8 @@ MUTANTS = [
         [(PSL, SET, "        return ok;\n")],
         "test19_keyVerifierOfAnotherSet_PublicWrapNeedsKeyKind",
     ),
-    m("M34-reserve-under-margin", [(PWL, gas("GAS_N2304", "12_292_000"), gas("GAS_N2304", "9_833_000"))], "test13_reserve_pin"),
-    m("M34-reserve-over-ceiling", [(PWL, gas("GAS_N2304", "12_292_000"), gas("GAS_N2304", "16_500_000"))], "test13_reserve_pin"),
+    m("M34-reserve-under-margin", [(PWL, gas("GAS_N2304", "12_293_000"), gas("GAS_N2304", "9_834_000"))], "test13_reserve_pin"),
+    m("M34-reserve-over-ceiling", [(PWL, gas("GAS_N2304", "12_293_000"), gas("GAS_N2304", "16_500_000"))], "test13_reserve_pin"),
     m("M34-last-arm-literal", [(PWL, LAST, "        return GAS_N2816;\n")], "test13_reserveSelection_perSetAndLastArm"),
     m(
         "M34-set-answers-another",

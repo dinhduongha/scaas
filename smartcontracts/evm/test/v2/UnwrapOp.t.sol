@@ -114,7 +114,7 @@ contract UnwrapOpTest is V2Fixture {
         _run(address(t), m);
         assertEq(usdc.balanceOf(shop), 100e6);
         assertEq(t.balanceOf(alice), 900e6);
-        (,, uint256 reserve,,) = t.legOf(address(usdc));
+        (,, uint256 reserve,,,) = t.legOf(address(usdc));
         assertEq(reserve, 900e6);
     }
 
@@ -137,7 +137,7 @@ contract UnwrapOpTest is V2Fixture {
         assertEq(usdc.balanceOf(shop), 2e6);
         // the whole balance with a fee: the burn leaves nothing for the fee, so the call reverts with it
         uint256 bal = q.balanceOf(alice);
-        (,, uint256 reserve,,) = q.legOf(address(usdc));
+        (,, uint256 reserve,,,) = q.legOf(address(usdc));
         m = _op(bal, shop, 0);
         m.batch = 10;
         m.mode = RR | RF | PCT;
@@ -147,7 +147,7 @@ contract UnwrapOpTest is V2Fixture {
             address(q), m, abi.encodeWithSelector(IERC20Errors.ERC20InsufficientBalance.selector, alice, 0, bal / 100)
         );
         assertEq(q.balanceOf(alice), bal);
-        (,, uint256 reserveAfter,,) = q.legOf(address(usdc));
+        (,, uint256 reserveAfter,,,) = q.legOf(address(usdc));
         assertEq(reserveAfter, reserve);
         assertEq(usdc.balanceOf(shop), 2e6);
     }

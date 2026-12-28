@@ -5,6 +5,7 @@ import {Vm} from "forge-std/Vm.sol";
 import {MessageHashUtils} from "@openzeppelin/contracts/utils/cryptography/MessageHashUtils.sol";
 import {PqzOffchainBase} from "./helpers/PqzOffchainBase.sol";
 import {noVerdict} from "./helpers/PqzVerdicts.sol";
+import {PqzOrigin} from "./helpers/PqzOrigin.sol";
 import {NormalPqzToken} from "../../src/pqz/NormalPqzToken.sol";
 import {IPqzToken} from "../../src/pqz/IPqzToken.sol";
 import {PqzCore} from "../../src/pqz/PqzCore.sol";
@@ -446,12 +447,17 @@ contract PqzThreeKeysTest is PqzOffchainBase {
         assertEq(_slice(blob, 0, r.length), r, "R unchanged");
         bytes memory tail = bytes.concat(_packed(a.uFrom), _packed(a.vFrom), os);
         assertEq(_slice(blob, r.length, tail.length), tail, "P(u_f) | P(v_f) | O_t | [O_a]");
-        assertEq(blob.length, r.length + tail.length + 33 + 8 * (withAud ? 2 : 1), "then ownTag | kv | n");
+        assertEq(blob.length, r.length + tail.length + 74 + 8 * (withAud ? 2 : 1), "then ownTag | kv | origin | n");
         assertEq(t.transferEntry(ref), r, "transferEntry is R");
         assertEq(t.transferCiphertextHash(ref), keccak256(r));
         assertEq(t.pqzAcc(alice, 0), bytes.concat(a.uFrom, a.vFrom), "acc = (u_f, v_f)");
         uint64 i = t.pqzAccount(bob, 0).pendingCount - 1;
         assertEq(t.pqzPendingCt(bob, 0, i), _slice(out, 0, PqzCt.CT), "the credit (u, v_t)");
+        uint256 k = t.pqzAccount(alice, 0).sendCounter - 1;
+        PqzOrigin.check(
+            PqzOrigin.blobAt(IPqzToken(address(t)), bob, 0, i), address(t), t.chainUid(), ref, 1, alice, k, true
+        );
+        PqzOrigin.word(PqzOrigin.blobAt(IPqzToken(address(t)), bob, 0, i), address(t), ref);
     }
 
     function test_opening_op1_class2() public {
@@ -471,7 +477,7 @@ contract PqzThreeKeysTest is PqzOffchainBase {
         assertEq(st.length, PqzSet.STMT_TRANSFER);
         assertEq(bytes32(_slice(st, 608, 32)), keccak256(abi.encodePacked(a.ownTag)), "memoHash without the openings");
         bytes32 ref = c3.mtxConfidentialTransferSingle(a, VPROOF, _pqAuth(), "", _sv(c3, st));
-        assertEq(c3.pqzEntryBlob(ref).length, _rOf(_out(12, true), bob).length + PqzCt.VP + 33 + 16);
+        assertEq(c3.pqzEntryBlob(ref).length, _rOf(_out(12, true), bob).length + PqzCt.VP + 33 + 16 + 41);
     }
 
     function _refuse(NormalPqzToken t, IPqzToken.PqzTransferArgs memory a, bytes memory err) internal {
@@ -820,8 +826,11 @@ contract PqzThreeKeysTest is PqzOffchainBase {
         uint64 n = c2.pqzAccount(alice, 0).pendingCount;
         assertEq(n, 5);
         bytes32 d5 = _rollDigest(c2, alice, 0, 5, _none(), vub);
-        _shieldOn(c2, alice, 1); // merged into entry 4 (same block)
+        _public(c2, address(0x9A1), SCALE);
+        vm.prank(address(0x9A1));
+        c2.mtxShield(alice, 1); // merged into entry 4 (same block), by another payer: the word's length moves too (PFS-0009)
         assertEq(c2.pqzAccount(alice, 0).pendingCount, 5);
+        assertEq(uint16(c2.pqzPending(alice, 0, 4) >> 80), 1, "two payers' records");
         vm.roll(block.number + ROLL_AGE);
         _onlyDigest(alice, d5);
         vm.expectRevert(IPqzToken.AuthRejected.selector);

@@ -35,6 +35,8 @@ test("every object of the contract's blobs at its place", () => {
     assert.ok(b.ownTag.every((x) => x === 0));
     assert.deepEqual(b.envelopes, [null, null]);
     assert.equal(b.keyVersions.length, 2 + Number(r.feeShared) + Number(r.auditorOn));
+    const nf = hex(concatBytes(fromHex(a.nullifier.w0), fromHex(a.nullifier.w1)));
+    assert.equal(b.nullifier, nf);
     const want = r.opening ? ["openingPayee", "openingTax", ...(r.auditorOn ? ["openingAuditor"] : [])] : [];
     assert.deepEqual(b.openings.map(hex), want.map(opening));
     assert.equal(b.fee !== null, r.feeShared);
@@ -43,6 +45,7 @@ test("every object of the contract's blobs at its place", () => {
     if (fromHex(feeBlob).length) {
       const f = poolTaxBlob(fromHex(feeBlob), fr, SET);
       same(f.uFee, out.uFee, "uFee");
+      assert.equal(f.nullifier, nf);
       legOf(f.fee, "vFee", "vFeeAuditor", a.feePayee);
       const want = r.opening ? ["openingFee", ...(r.auditorOn ? ["openingFeeAuditor"] : [])] : [];
       assert.deepEqual(f.openings.map(hex), want.map(opening));
@@ -52,8 +55,16 @@ test("every object of the contract's blobs at its place", () => {
     for (const k of ["pool", "feeShared", "auditorOn", "opening", "envelope0"])
       assert.throws(() => poolTaxBlob(fromHex(mainBlob), { ...r, [k]: !r[k] }, SET), /taxed pool blob/, k);
     assert.throws(() => poolTaxBlob(fromHex(mainBlob), fr, SET), /taxed pool blob/);
-    assert.throws(() => poolTaxBlob(fromHex(mainBlob).slice(0, -1), r, SET), /taxed pool blob/);
-    assert.throws(() => poolTaxBlob(concatBytes(fromHex(mainBlob), Uint8Array.of(0)), r, SET), /taxed pool blob/);
+    const m = fromHex(mainBlob);
+    assert.throws(() => poolTaxBlob(m.slice(0, -1), r, SET), /taxed pool blob|BLOB_ORIGIN/);
+    assert.throws(() => poolTaxBlob(concatBytes(m, Uint8Array.of(0)), r, SET), /taxed pool blob|BLOB_ORIGIN/);
+    // PFS-0003: a balance's origin, a kind nobody writes, and the built layout, which had none
+    const [body, count] = [m.slice(0, -66), m.slice(-1)];
+    const ends = [concatBytes(new Uint8Array(40), Uint8Array.of(1)), concatBytes(new Uint8Array(64), Uint8Array.of(3))];
+    for (const o of [...ends, new Uint8Array(0)])
+      assert.throws(() => poolTaxBlob(concatBytes(body, o, count), r, SET), /BLOB_ORIGIN/);
+    const long = concatBytes(body, Uint8Array.of(0), m.slice(-66));
+    assert.throws(() => poolTaxBlob(long, r, SET), /taxed pool blob: its tail/);
   }
 });
 
@@ -66,7 +77,7 @@ test("the envelopes and the sealed reference at their places", () => {
   const leg = (x) => [at(pv, x), at(32, x + 1)];
   const head = [at(16, 1), at(pu, 2), ...leg(3), ...leg(5), at(32, 7), at(44, 8)];
   const versions = (v) => at(8, v);
-  const last = [versions(20), versions(21), Uint8Array.of(2)];
+  const last = [versions(20), versions(21), at(64, 22), Uint8Array.of(2, 2)];
 
   const envelopes = [at(ENVELOPE, 9), versions(10), at(ENVELOPE, 11), versions(12)];
   const forms = [

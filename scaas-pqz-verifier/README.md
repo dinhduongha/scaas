@@ -140,7 +140,7 @@ block of a request is pinned by number (R-6); under `strict_majority` by hash.
   `mtxConfidentialPayWithTax`;
   `binding` 0 for a direct call, the envelope's binding for a relayed one) or `verifyTransferAmount`. `args` is the entry's
   argument struct by its field names (`IPqzToken.sol`; group 3h: `ownTag` in `PqzTransferArgs`, `PqzMultiArgs`,
-  `PqzBurnArgs`); a disclosure reads the leg owner from the op blob `R ‖ P(v_f) ‖ ownTag ‖ kv(8·n) ‖ u8(n)`,
+  `PqzBurnArgs`); a disclosure reads the leg owner from the op blob `R ‖ P(v_f) ‖ ownTag ‖ kv(8·n) ‖ [origin] ‖ u8(n)`,
   of a taxed payment by the entry's record (`taxedEntry`, PTX-0034: leg 2 in the fee blob, kind 2's owner the record's
   `auditorUA`), under the token's ordinary `proofSystemId`.
   A named auditor the chain refuses is a named refusal (422) before any proof is run, its `detail` the contract's error with its

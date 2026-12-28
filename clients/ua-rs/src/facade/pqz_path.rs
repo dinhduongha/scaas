@@ -11,6 +11,7 @@
     clippy::disallowed_methods
 )]
 use super::pqz_pack::VP;
+use crate::pqz3k::Origin;
 use crate::wallet::{Error, Result};
 use pqz_ffi::stmt::{groups, u64_word, Word};
 
@@ -44,7 +45,7 @@ pub struct Record {
 }
 
 /// [`Record`] of debit `counter` from its two words, both read as storage (`w1` is zero when the record is narrow): `w0 = 0` is no
-/// record (the contract's `DebitRecordUnknown`); `RECORD` set and no other flag than `WIDE`; `proofStore` 0 (NONE), 1 (LOG) or 2 (NONE_FEE); a
+/// record (the contract's `DebitRecordUnknown`); `RECORD` set and no other flag than `WIDE`; `proofStore` 0 (NONE) or 1 (LOG); a
 /// narrow record has `w1 = 0`, no `shieldIn`, version 0 and, with a predecessor, `prevCounter = counter − 1`; `w1`'s low 64 bits
 /// are 0. A wide record's `w1` may be zero too (a gap in the counters alone makes it wide).
 pub fn record(w0: &Word, w1: &Word, counter: u64) -> Result<Record> {
@@ -52,7 +53,7 @@ pub fn record(w0: &Word, w1: &Word, counter: u64) -> Result<Record> {
     if *w0 == [0; 32]
         || flags & RECORD == 0
         || flags & !(RECORD | WIDE) != 0
-        || proof_store > 2
+        || proof_store > 1
         || be64(w1, 24)? != 0
     {
         return Err(Error::Argument);
@@ -84,21 +85,31 @@ pub fn record(w0: &Word, w1: &Word, counter: u64) -> Result<Record> {
 }
 
 /// An op blob's 3h tail (proof-path spec §3.2, `PqzCore.rOf`), read from the data's last byte: `… ‖ P(v_f) ‖ ownTag(32) ‖
-/// kv(8·n) ‖ u8(n)`, `n ≤ 9`; `r_len` is the length of `R`, the data before `P(v_f)`.
+/// kv(8·n) ‖ [origin] ‖ u8(n)`, `n ≤ 9`; `r_len` is the length of `R`, the data before `P(v_f)`; the origin (PFS-0003) stands
+/// where `n` is not 0, and only there.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Tail {
     pub r_len: usize,
     pub own_tag: Word,
     pub kv: Vec<u64>,
+    pub origin: Option<Origin>,
 }
 
-/// [`Tail`] of an op blob's data (its SSTORE2 code less the leading byte); `Argument` when it does not fit.
+/// [`Tail`] of an op blob's data (its SSTORE2 code less the leading byte); `Argument` when it does not fit, a blob with a reader
+/// and no origin among them.
 pub fn tail(d: &[u8]) -> Result<Tail> {
-    let n = *d.last().ok_or(Error::Argument)? as usize;
+    let (n, d) = d.split_last().ok_or(Error::Argument)?;
+    let n = usize::from(*n);
     if n > KV_MAX {
         return Err(Error::Argument);
     }
-    let at = d.len().checked_sub(33 + 8 * n).ok_or(Error::Argument)?;
+    let (d, origin) = match n {
+        0 => (d, None),
+        _ => Origin::split(d)
+            .map(|(d, o)| (d, Some(o)))
+            .ok_or(Error::Argument)?,
+    };
+    let at = d.len().checked_sub(32 + 8 * n).ok_or(Error::Argument)?;
     let r_len = at.checked_sub(VP).ok_or(Error::Argument)?;
     let own_tag = d
         .get(at..at + 32)
@@ -107,7 +118,50 @@ pub fn tail(d: &[u8]) -> Result<Tail> {
     let kv = (0..n)
         .map(|i| be64(d, at + 32 + 8 * i))
         .collect::<Result<_>>()?;
-    Ok(Tail { r_len, own_tag, kv })
+    Ok(Tail {
+        r_len,
+        own_tag,
+        kv,
+        origin,
+    })
+}
+
+/// `entryRef = keccak256(abi.encode(TAG_ENTRY, chainId, chainUid, token, fromUA, sendCounter))` (`PqzCore.entryRefOf`).
+pub fn entry_ref(
+    chain_id: u64,
+    chain_uid: &Word,
+    token: &[u8; 20],
+    from: &Word,
+    counter: u64,
+) -> Word {
+    let tag = crate::keccak256(b"SCAAS-PQZ-ENTRY-V1");
+    let id = u64_word(chain_id);
+    crate::keccak256(
+        &[
+            &tag[..],
+            &id,
+            chain_uid,
+            &[0; 12],
+            token,
+            from,
+            &u64_word(counter),
+        ]
+        .concat(),
+    )
+}
+
+impl Origin {
+    /// The payment's reference by the built rule of its kind: the entry's of `(fromUA, sendCounter)`, or the pool's of the
+    /// nullifier. It names the payment on the chain and the token given, which the blob itself does not hold.
+    pub fn entry_ref(&self, chain_id: u64, chain_uid: &Word, token: &[u8; 20]) -> Word {
+        match self {
+            Self::Balance {
+                from_ua,
+                send_counter,
+            } => entry_ref(chain_id, chain_uid, token, from_ua, *send_counter),
+            Self::Pool { nullifier } => pool_entry_ref(chain_uid, token, nullifier),
+        }
+    }
 }
 
 /// A pool payout's `entryRef` for the spender, who holds `nf` (PQP-0027, PQP-0112): `keccak256(abi.encode(
@@ -236,12 +290,11 @@ mod tests {
         assert_eq!(record(&[0; 32], &[0; 32], k), no, "no record (w0 = 0)");
         assert_eq!(with(&|a, _| a[31] &= !RECORD), no, "RECORD clear");
         assert_eq!(with(&|a, _| a[31] |= 4), no, "an unknown flag");
-        assert_eq!(
-            with(&|a, _| a[30] = 2).unwrap().proof_store,
-            2,
-            "proofStore 2 (NONE_FEE)"
-        );
-        assert_eq!(with(&|a, _| a[30] = 3), no, "proofStore 3");
+        for mode in [0, 1] {
+            let r = with(&|a, _| a[30] = mode).unwrap();
+            assert_eq!(r.proof_store, mode, "positive control: proofStore");
+        }
+        assert_eq!(with(&|a, _| a[30] = 2), no, "proofStore 2");
         assert_eq!(with(&|_, b| b[7] = 1), no, "a narrow record with a w1");
         assert_eq!(
             with(&|a, b| {
@@ -289,6 +342,27 @@ mod tests {
                 x["name"]
             );
             assert_eq!(t.kv, kv, "{}", x["name"]);
+            // PFS-0003: the origin, and the reference it gives, which the contract stored the blob under
+            let entries = r["entries"].as_array().unwrap();
+            let of = entries.iter().find(|e| {
+                let ptr = w(&e["entryPtr"]);
+                ptr[12..] == h(&x["blob"])[..]
+            });
+            let want = of.map(|e| Origin::Balance {
+                from_ua: w(&e["fromUA"]),
+                send_counter: n(&e["sendCounter"]),
+            });
+            // one tail (the rotated leg's) is of no entry row
+            assert_eq!(t.origin.is_none(), kv.is_empty(), "{}", x["name"]);
+            assert!(want.is_none() || t.origin == want, "{}", x["name"]);
+            if let (Some(o), Some(of)) = (want, of) {
+                let token = h(&r["token"]).try_into().unwrap();
+                let er = o.entry_ref(n(&r["chainId"]), &w(&r["chainUid"]), &token);
+                assert_eq!(er, w(&of["entryRef"]), "{}", x["name"]);
+                // the built layout, which had none
+                let bare = [&code[1..code.len() - 42], &code[code.len() - 1..]].concat();
+                assert_eq!(tail(&bare), Err(Error::Argument), "{}", x["name"]);
+            }
         }
         assert!(tails.iter().any(|x| n(&x["n"]) == 0), "a burn's tail");
         assert!(
@@ -310,6 +384,9 @@ mod tests {
         assert_eq!(tail(&[]), no, "empty");
         let mut ten = d.to_vec();
         *ten.last_mut().unwrap() = 10;
+        let mut kind = d.to_vec();
+        kind[d.len() - 2] = 3;
+        assert_eq!(tail(&kind), no, "an unknown origin");
         assert_eq!(tail(&ten), no, "n = 10");
         assert_eq!(tail(&[0u8; 32]), no, "shorter than a tail");
         assert_eq!(

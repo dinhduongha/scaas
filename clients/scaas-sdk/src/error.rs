@@ -339,6 +339,8 @@ own_codes! {
     /// PQP-0097 (`pqz_signers`): an `OFFCHAIN` token none of whose verifier's signers the chain profile names an endpoint for: no
     /// verdict of it can be asked, so nothing was built or sent. A setting of the chain profile, never a word on the operation's fit.
     SignerPathUnconfigured,
+    /// an export of an auditor's link evidence in another form than this SDK writes (PFS-0030): none of it is read
+    AuditExportVersion,
 }
 
 /// Own codes that are also a lower layer's code, with the same meaning (the test holds every other own code apart from theirs).

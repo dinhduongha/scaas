@@ -86,6 +86,16 @@ interface IPqzTaxedPayment {
         uint8 auditorCheck;
     }
 
+    /// @notice PFS-0011: the words of a landing by their versions (`confTaxClassAt`, `confMinAmtAt`, `confFeeFloorsAt`, 0 without a fee
+    ///         leg), and the fee word of its statement with the verifier fee in it (PFS-0015). All 0 for a taxed pool payout, whose blob holds the words themselves.
+    struct TaxedLanding {
+        uint16 termsVersion;
+        uint16 minAmtVersion;
+        uint16 feeFloorsVersion;
+        uint64 fee;
+        uint64 verifierFee;
+    }
+
     /// @notice PTX-0035: a landed taxed payment; no amount but the public fee (`fee`, the statement's word 8).
     event ConfidentialPaymentTaxed(
         bytes32 indexed entryRef,
@@ -136,7 +146,8 @@ interface IPqzTaxedPayment {
     function proofSystemIdTax() external view returns (bytes32);
     function taxedBlob(address blob) external view returns (TaxedBlobView memory);
     /// @notice The main blob of `entryRef` and its record; 0 and `part` 0 for an entry that is unknown or not taxed.
-    function taxedEntry(bytes32 entryRef) external view returns (address blob, TaxedBlobView memory record);
-    /// @notice The fee word and the verifier fee of the landing, stored only for a payment made under `proofStore` 2.
-    function taxedFeeOf(bytes32 entryRef) external view returns (bool stored, uint64 fee, uint64 verifierFee);
+    function taxedEntry(bytes32 entryRef)
+        external
+        view
+        returns (address blob, TaxedBlobView memory record, TaxedLanding memory landing);
 }

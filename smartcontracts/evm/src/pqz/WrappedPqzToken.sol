@@ -454,6 +454,7 @@ interface IWrappedPqzTokenAbi {
     error VerifierFeePending(uint64 pending);
     error VerifierFeeSame();
     error VerifierFeeNotReady(uint64 eta);
+    error VersionsExhausted();
     error PayToZero();
     error UAKindNotAccepted(bytes32 ua, uint16 kind);
     error UALedgerOff();
@@ -702,7 +703,7 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
     function legOf(address)
         external
         view
-        returns (uint96 num, uint96 den, uint256 reserve, uint8 decimals_, bool wrapEnabled)
+        returns (uint96 num, uint96 den, uint256 reserve, uint8 decimals_, bool wrapEnabled, bytes32 disableReason)
     {
         _forwardView(_MW);
     }
@@ -1231,6 +1232,26 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
     }
 
     function pqzPending(bytes32, uint64, uint64) external view returns (uint256 _p0) {
+        _forwardView(_MS);
+    }
+
+    function pqzShieldPayers(bytes32, uint64, uint64, uint256, uint256)
+        external
+        view
+        returns (IPqzToken.ShieldPayer[] memory _p0)
+    {
+        _forwardView(_MS);
+    }
+
+    function verifierAt(uint32) external view returns (bytes32 _p0) {
+        _forwardView(_MS);
+    }
+
+    function verifierFeeVersion() external view returns (uint16 _p0) {
+        _forwardView(_MS);
+    }
+
+    function verifierFeeAt(uint16) external view returns (uint64 fee, uint64 fromBlock, uint64 inForceFrom) {
         _forwardView(_MS);
     }
 

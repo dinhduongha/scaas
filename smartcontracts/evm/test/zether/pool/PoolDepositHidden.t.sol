@@ -41,7 +41,7 @@ contract PoolDepositHiddenTest is PoolEntryBase {
     /// ABS-0001 to ABS-0012 (the token's dispatch and auditor checks with the auditor list): 6,058,752 -> 6,059,234.
     /// `UAKinds.name()` compares the derived kinds first: 6,059,234 -> 6,058,857.
     /// ZTX-0022 (the token refused as the beneficiary at a fee of 0 too): 6,058,857 -> 6,058,879.
-    uint256 constant GAS_DEPOSIT_HIDDEN = 6_058_879;
+    uint256 constant GAS_DEPOSIT_HIDDEN = 6_062_223;
     uint64 constant SANCTIONED = 1 << 16;
     /// `scaas.zether`'s namespace root (`namespaces.json` `.zether.root`)
     uint256 constant ZETHER_ROOT = 0xd1eef6cbeb7b383e0a92b3cb723053d5c39c76707d89da6b14ff91b83198ce00;
@@ -347,6 +347,26 @@ contract PoolDepositHiddenTest is PoolEntryBase {
         _fund(NormalZetherToken(r.t), alice, 1);
     }
 
+    /// PFS-0008: a shield into a token with a pool in use writes none of the pool's own words: each of its lists moves one.
+    function test_shield_writesNoPoolStorage() public {
+        Row memory r = _row(0);
+        uint256 root = vm.parseJsonUint(vm.readFile("test/v2/layout/namespaces.json"), ".zetherPool.root");
+        assertTrue(_writes(r, root, true), "control: a deposit does");
+        assertFalse(_writes(r, root, false), "a shield");
+    }
+
+    function _writes(Row memory r, uint256 root, bool deposit) private returns (bool hit) {
+        _public(NormalZetherToken(r.t), address(this), SCALE);
+        vm.record();
+        if (deposit) _send(r);
+        else NormalZetherToken(r.t).mtxShield(ZetherTypes.UA.unwrap(alice.ua), 1);
+        (, bytes32[] memory w) = vm.accesses(r.t);
+        assertGt(w.length, 0);
+        for (uint256 i; i < w.length; ++i) {
+            if (uint256(w[i]) >= root && uint256(w[i]) - root < 256) hit = true;
+        }
+    }
+
     /// ZAP-0005: no `pending` slot moves; the sink has no account.
     function test_sinkNeverCredited() public {
         Row memory r = _row(0);
@@ -368,6 +388,11 @@ contract PoolDepositHiddenTest is PoolEntryBase {
         );
         IZetherToken.AccountState memory a1 = NormalZetherToken(r.t).accountState(alice.ua);
         assertEq(a1.pendingSeq, NormalZetherToken(r.t).accountState(alice.ua).pendingSeq);
+        // PFS-0002: it credits nobody, so its reference has no origin; its record stands
+        bytes32 ref = _ref(NormalZetherToken(r.t), alice, a1.sendCounter - 1);
+        assertGt(NormalZetherToken(r.t).transferEntry(ref).length, 0, "control: it landed");
+        (bytes32 from,) = NormalZetherToken(r.t).entryOrigin(ref);
+        assertEq(from, 0, "no origin");
     }
 
     /// ZAP-0005's negative vector, second half: the row's `(t, transferProof)` through each plain transfer entry is refused

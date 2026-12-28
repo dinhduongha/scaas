@@ -55,22 +55,25 @@ contract PqzTaxGasTest is PqzTaxFixture {
     ///      CTR-PQZ-0011 (#tax-calibration): op 16's calibrated prices for the provisional ones, the eight rows of S = 0 move by
     ///      their row's price: S0F0A0 -381,000, S0F0A1 -281,000, S0F1A0 +1,814,000, S0F1A1 +784,000 (7,675,206 -> 7,294,190 to
     ///      9,539,067 -> 10,323,021), less the 3 to 46 gas by which `RowBurner`'s last step ends differently; state unmoved.
+    ///      The entry's pointer written alone and the blob's tail packed in one step (`PqzCore._entry`, `_putTail`): the eight rows of
+    ///      S = 0, regular -830 to -1,370 (7,300,703 -> 7,299,873 to 10,329,394 -> 10,328,024); state unmoved. The rows of S = 1 are
+    ///      the calldata floor's and stay.
     function _rows() internal pure returns (Row[] memory r) {
         r = new Row[](14);
-        r[0] = Row(false, false, false, 0, 7_294_190, 22_200_300);
-        r[1] = Row(false, false, true, 0, 7_696_776, 22_494_060);
-        r[2] = Row(false, false, true, 1, 7_732_456, 25_076_700);
-        r[3] = Row(false, false, true, 2, 7_767_891, 27_659_340);
-        r[4] = Row(false, true, false, 0, 10_193_726, 43_152_120);
-        r[5] = Row(false, true, true, 0, 10_236_829, 43_598_880);
-        r[6] = Row(false, true, true, 1, 10_275_679, 46_181_520);
-        r[7] = Row(false, true, true, 2, 10_323_021, 48_764_160);
-        r[8] = Row(true, false, false, 0, 7_240_600, 47_512_620);
-        r[9] = Row(true, false, true, 0, 7_408_536, 50_327_820);
-        r[10] = Row(true, false, true, 1, 7_414_680, 50_450_220);
-        r[11] = Row(true, true, false, 0, 9_481_112, 70_985_880);
-        r[12] = Row(true, true, true, 0, 9_782_168, 76_475_520);
-        r[13] = Row(true, true, true, 1, 9_788_312, 76_597_920);
+        r[0] = Row(false, false, false, 0, 7_299_873, 22_263_030);
+        r[1] = Row(false, false, true, 0, 7_702_462, 22_556_790);
+        r[2] = Row(false, false, true, 1, 7_738_144, 25_139_430);
+        r[3] = Row(false, false, true, 2, 7_773_577, 27_722_070);
+        r[4] = Row(false, true, false, 0, 10_198_196, 43_277_580);
+        r[5] = Row(false, true, true, 0, 10_241_295, 43_724_340);
+        r[6] = Row(false, true, true, 1, 10_280_147, 46_306_980);
+        r[7] = Row(false, true, true, 2, 10_328_024, 48_889_620);
+        r[8] = Row(true, false, false, 0, 7_240_600, 47_575_350);
+        r[9] = Row(true, false, true, 0, 7_408_536, 50_390_550);
+        r[10] = Row(true, false, true, 1, 7_414_680, 50_512_950);
+        r[11] = Row(true, true, false, 0, 9_481_112, 71_111_340);
+        r[12] = Row(true, true, true, 0, 9_782_168, 76_600_980);
+        r[13] = Row(true, true, true, 1, 9_788_312, 76_723_380);
     }
 
     /// The registry-key token's forms.

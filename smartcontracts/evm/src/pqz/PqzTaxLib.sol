@@ -5,6 +5,7 @@ import {IUARegistry} from "../ua/IUARegistry.sol";
 import {SSTORE2} from "../common/SSTORE2.sol";
 import {MessageHashUtils} from "@openzeppelin/contracts/utils/cryptography/MessageHashUtils.sol";
 import {ZetherTypes} from "../zether/ZetherTypes.sol";
+import {ConfTaxLib} from "../regulated/ConfTaxLib.sol";
 import {IRegulatedToken} from "../regulated/IRegulatedToken.sol";
 import {IPqzToken} from "./IPqzToken.sol";
 import {IPqzTaxedPayment} from "./IPqzTaxedPayment.sol";
@@ -409,7 +410,7 @@ library PqzTaxLib {
     // ------------------------------------------------------------------ the effects (PTX-0034)
 
     /// @dev The debit against the main blob, one pending slot per leg in leg order (the fee payee's into the fee blob), the
-    ///      entry, the blob records, the fee of the landing under `NONE_FEE`, the event.
+    ///      entry, the blob records, the event.
     function _settle(PqzCore.Op memory o, Form memory f, IPqzTaxedPayment.PqzPayWithTaxArgs calldata t)
         private
         returns (bytes32 ref)
@@ -428,7 +429,8 @@ library PqzTaxLib {
         _emit(t, o, ref, main, feeBlob);
     }
 
-    /// @dev Both blobs' records, each naming the other, and the fee of the landing under `NONE_FEE`.
+    /// @dev Both blobs' records, each naming the other; the versions of the landing's words and of its fee beside the entry's
+    ///      blob (PFS-0011, PFS-0015).
     function _record(
         PqzCore.Op memory o,
         Form memory f,
@@ -461,9 +463,10 @@ library PqzTaxLib {
             s.taxedBlobs[feeBlob].w = r;
             if (listed != 0) s.taxedBlobs[feeBlob].auditorUA = listed;
         }
-        if (s.proofStore == PqzCore.NONE_FEE) {
-            s.taxedFees[ref] = PqzCore.TaxedFee(uint64(o.fee), uint64(o.verifierFee), true);
-        }
+        PqzCore.EntryPtr storage e = s.entryPtr[ref];
+        (e.termsVersion, e.minAmtVersion, e.feeFloorsVersion) = ConfTaxLib.versionsNow(t.taxClass, f.feeLeg);
+        if (s.pqzVerifyMode == PqzCore.OFFCHAIN) e.verifierFeeVersion = s.verifierFeeVersion;
+        e.publicFee = t.beneficiaryUA != 0;
     }
 
     function _emit(
@@ -510,7 +513,7 @@ library PqzTaxLib {
         uint64[] memory kv = new uint64[](2 + o.auditorOn);
         (kv[0], kv[1]) = (o.vers[0], o.vers[1]);
         if (f.aud) kv[2] = o.verA;
-        PqzCore._putTail(blob, vf + PqzCt.VP + opens.length, o.ownTag, kv);
+        PqzCore._putTail(blob, vf + PqzCt.VP + opens.length, o, kv);
         assembly ("memory-safe") { mstore(blob, len) }
     }
 
@@ -534,7 +537,7 @@ library PqzTaxLib {
         );
     }
 
-    /// @dev The fee blob: `P(u_fee) ‖ P(v_F) ‖ [P(v_aF)] ‖ feePayee ‖ [openings] ‖ kv ‖ u8(n)`; no own debit, so no `v_f` and
+    /// @dev The fee blob: `P(u_fee) ‖ P(v_F) ‖ [P(v_aF)] ‖ feePayee ‖ [openings] ‖ kv ‖ origin ‖ u8(n)`; no own debit, so no `v_f` and
     ///      no `ownTag`.
     function _feeBlob(PqzCore.Op memory o, Form memory f, IPqzTaxedPayment.PqzPayWithTaxArgs calldata t)
         private
@@ -542,8 +545,8 @@ library PqzTaxLib {
         returns (bytes memory blob)
     {
         bytes memory end = f.aud
-            ? abi.encodePacked(_feeOpenings(f, t), o.vers[2], o.verA, uint8(2))
-            : abi.encodePacked(_feeOpenings(f, t), o.vers[2], uint8(1));
+            ? abi.encodePacked(_feeOpenings(f, t), o.vers[2], o.verA, PqzCore._origin(o), uint8(2))
+            : abi.encodePacked(_feeOpenings(f, t), o.vers[2], PqzCore._origin(o), uint8(1));
         uint256 len = PqzCt.PKP + PqzCt.VP * (1 + o.auditorOn) + 32 + end.length;
         blob = new bytes(len + 32);
         uint256 at = _pack(blob, 0, t.uFee, PqzCt.PKP);
@@ -584,10 +587,18 @@ library PqzTaxLib {
     }
 
     /// @notice The main blob of `ref` and its record; 0 and `part` 0 for an entry that is unknown or not taxed.
-    function entryRecord(bytes32 ref) public view returns (address blob, IPqzTaxedPayment.TaxedBlobView memory v) {
-        blob = PqzCore.$().entryPtr[ref];
+    function entryRecord(bytes32 ref)
+        public
+        view
+        returns (address blob, IPqzTaxedPayment.TaxedBlobView memory v, IPqzTaxedPayment.TaxedLanding memory l)
+    {
+        PqzCore.EntryPtr storage e = PqzCore.$().entryPtr[ref];
+        blob = e.blob;
         v = blobRecord(blob);
         if (v.part == 0) blob = address(0);
+        (l.termsVersion, l.minAmtVersion, l.feeFloorsVersion) = (e.termsVersion, e.minAmtVersion, e.feeFloorsVersion);
+        l.verifierFee = PqzCore.$().verifierFeeRows[e.verifierFeeVersion].fee;
+        l.fee = l.verifierFee + (e.publicFee ? uint64(PqzCore.$().confidentialFee) : 0);
     }
 
     // ------------------------------------------------------------------ the outer struct (PTX-0030)

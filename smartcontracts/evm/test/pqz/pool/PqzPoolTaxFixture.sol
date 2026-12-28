@@ -295,6 +295,7 @@ abstract contract PqzPoolTaxFixture is PqzTaxFixture {
             bytes.concat(_openRefOr(o.openingPayee), _openRefOr(o.openingTax), _openRefOr(o.openingAuditor)),
             bytes32(0),
             kv,
+            _originRefP(p),
             bytes1(uint8(kv.length / 8))
         );
         _putPayee(m, p, payee);
@@ -315,7 +316,13 @@ abstract contract PqzPoolTaxFixture is PqzTaxFixture {
             _openRefOr(o.openingFee),
             _openRefOr(o.openingFeeAuditor),
             kv,
+            _originRefP(p),
             bytes1(uint8(kv.length / 8))
         );
+    }
+
+    /// PFS-0003: the origin in both blobs of a pool payment, its nullifier.
+    function _originRefP(Pay memory p) internal pure returns (bytes memory) {
+        return abi.encodePacked(p.b.nullifier.w0, p.b.nullifier.w1, uint8(2));
     }
 }

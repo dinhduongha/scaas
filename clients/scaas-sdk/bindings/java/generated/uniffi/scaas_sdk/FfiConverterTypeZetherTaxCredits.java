@@ -10,7 +10,9 @@ public enum FfiConverterTypeZetherTaxCredits implements FfiConverterRustBuffer<Z
       FfiConverterSequenceTypeZetherTaxReceived.INSTANCE.read(buf),
       FfiConverterInt64Array.INSTANCE.read(buf),
       FfiConverterLong.INSTANCE.read(buf),
-      FfiConverterBoolean.INSTANCE.read(buf)
+      FfiConverterBoolean.INSTANCE.read(buf),
+      FfiConverterLong.INSTANCE.read(buf),
+      FfiConverterSequenceString.INSTANCE.read(buf)
     );
   }
 
@@ -20,7 +22,9 @@ public enum FfiConverterTypeZetherTaxCredits implements FfiConverterRustBuffer<Z
             FfiConverterSequenceTypeZetherTaxReceived.INSTANCE.allocationSize(value.credits()) +
             FfiConverterInt64Array.INSTANCE.allocationSize(value.refused()) +
             FfiConverterLong.INSTANCE.allocationSize(value.handled()) +
-            FfiConverterBoolean.INSTANCE.allocationSize(value.complete())
+            FfiConverterBoolean.INSTANCE.allocationSize(value.complete()) +
+            FfiConverterLong.INSTANCE.allocationSize(value.block()) +
+            FfiConverterSequenceString.INSTANCE.allocationSize(value.sources())
       );
   }
 
@@ -30,6 +34,8 @@ public enum FfiConverterTypeZetherTaxCredits implements FfiConverterRustBuffer<Z
       FfiConverterInt64Array.INSTANCE.write(value.refused(), buf);
       FfiConverterLong.INSTANCE.write(value.handled(), buf);
       FfiConverterBoolean.INSTANCE.write(value.complete(), buf);
+      FfiConverterLong.INSTANCE.write(value.block(), buf);
+      FfiConverterSequenceString.INSTANCE.write(value.sources(), buf);
   }
 }
 

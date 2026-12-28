@@ -59,11 +59,11 @@ library ZetherWrappedLib {
     }
 
     /// @notice PWR-0013: the gas the factory must have left before one public creation of this release, kind 3:
-    ///         6,291,858 measured (2,118,018 regular + 4,173,840 state, no reservoir, the transaction's intrinsic gas
+    ///         6,292,470 measured (2,118,630 regular + 4,173,840 state, no reservoir, the transaction's intrinsic gas
     ///         included) for one public creation in PWR-0013's dearest case (the pool on, its first writes, the one-place
     ///         reference underlying), times 1.25 and rounded up to 1,000; under the lower ceiling of PWR-0013 (about
     ///         16.2 M through `relay`). Pinned by test 13 (`PublicWrapsKind3.t.sol`).
-    uint256 internal constant PUBLIC_WRAP_GAS = 7_865_000;
+    uint256 internal constant PUBLIC_WRAP_GAS = 7_866_000;
 
     /// @notice PWR-0008 / PWR-0009 / PWR-0010: the release's public default config of `underlying` at `d` decimals, kind
     ///         3's column; `factory` the implementation's `FACTORY` (a view of the implementation, never an instance's env).

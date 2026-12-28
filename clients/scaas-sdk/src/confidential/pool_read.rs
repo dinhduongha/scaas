@@ -156,8 +156,14 @@ pub(super) fn without(w: &W, label: &str) -> Result<W, SdkError> {
 }
 
 /// The slot of mapping `label` at `key`, `inner` slots into the value.
-fn slot_of(label: &str, key: &W) -> Result<W, SdkError> {
+pub(super) fn slot_of(label: &str, key: &W) -> Result<W, SdkError> {
     Ok(add(&map_slot(key, &ns(label)?), lay(label)?.1))
+}
+
+/// The slot of the label at `index` of the pool's list of deposits.
+pub(super) fn deposit_label_slot(index: u64) -> Result<W, SdkError> {
+    let data = scaas_ua::keccak256(&ns("depositLabels.length")?);
+    Ok(add(&data, index))
 }
 
 /// A ring's 30 slots from its first row `label`.
@@ -270,7 +276,7 @@ pub(crate) const Y_LEN: usize = 128;
 const LEG: usize = 5 * Y_LEN;
 const SEALED_LEN: usize = zether_prover::tax_build::ENVELOPE_LEN + 8;
 
-async fn taxed_at(
+pub(super) async fn taxed_at(
     pool: &EvmPool,
     at: &ReadAt<B256>,
     token: Address,
@@ -454,7 +460,7 @@ async fn transfer_at(
     })
 }
 
-async fn credit_at(
+pub(super) async fn credit_at(
     pool: &EvmPool,
     at: &ReadAt<B256>,
     token: Address,
@@ -542,7 +548,7 @@ struct Raw {
     asp: Option<(W, Vec<W>)>,
     /// a final read's deposit records from `deposit_from`: each label, `depositor`, `ref` and the record's third word
     deposit_from: u64,
-    deposits: Vec<([W; 4], Option<TransferWords>)>,
+    deposits: Vec<([W; 5], Option<TransferWords>)>,
     /// the `depositLabels` position the read stands at after these
     deposit_to: u64,
     /// a final read's spend records from the cursor's: each `nf`, `nullifiers[nf]` and `withdrawMemos[nf]`
@@ -801,7 +807,12 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan<'_>) -> Result<Got, Re
         } else {
             None
         };
-        Ok::<_, ReadError>(([label, d, r, w2], t))
+        // PFS-0024: an excluded one's reference, as public as the flag that says it is there
+        let x = match field(&w2, "deposits[V].excluded").map_err(internal)? {
+            0 => [0; 32],
+            _ => w(slot_of("deposits[V].excludeRef", &label).map_err(internal)?).await?,
+        };
+        Ok::<_, ReadError>(([label, d, r, w2, x], t))
     };
     let labelled = |i: u64| async move {
         let label = w(add(&data, i)).await?;
@@ -1472,6 +1483,8 @@ pub(crate) struct DepositRow {
     /// 1 hidden, 2 public
     pub source: u8,
     pub excluded: bool,
+    /// the reference of its exclusion (PFS-0023)
+    pub exclude_ref: Option<W>,
     /// a hidden deposit's transfer
     pub transfer: Option<TransferWords>,
 }
@@ -1775,7 +1788,7 @@ fn pages(
     let deposits = r
         .deposits
         .into_iter()
-        .map(|([label, depositor, reference, w2], transfer)| {
+        .map(|([label, depositor, reference, w2, x], transfer)| {
             Ok(DepositRow {
                 label,
                 depositor,
@@ -1785,6 +1798,7 @@ fn pages(
                 source: u8::try_from(field(&w2, "deposits[V].source")?)
                     .map_err(|_| SdkError::Internal)?,
                 excluded: field(&w2, "deposits[V].excluded")? != 0,
+                exclude_ref: (x != [0; 32]).then_some(x),
                 transfer,
             })
         })

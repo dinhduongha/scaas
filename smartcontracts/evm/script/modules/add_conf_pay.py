@@ -46,7 +46,6 @@ ROWS = [
     ("proofSystemIdTax", [], "bytes32 _p0", "view", True),
     ("taxedBlob", [("address", "address blob")], f"{VIEW} _p0", "view", True),
     ("taxedEntry", [("bytes32", "bytes32 entryRef")], f"address blob, {VIEW} record", "view", True),
-    ("taxedFeeOf", [("bytes32", "bytes32 entryRef")], "bool stored, uint64 fee, uint64 verifierFee", "view", True),
 ]
 
 

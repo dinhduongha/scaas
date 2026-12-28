@@ -162,8 +162,8 @@ MUTANTS = [
       "        );\n        _assoc(0);\n    }", "        );\n    }")],
      forge("test/pqz/pool/PqzPoolAssoc.t.sol", "test_op13Order_isTheRows", "pqz/pool"), "test_op13Order_isTheRows"),
     # D-1: the two-leg work under its measured pin
-    ("d-1-two-leg-work-under-the-pin", [("pqz-core/nethermind/pool_ceilings.py", '("WITHDRAW-HIDDEN", 2): 1_065_000',
-      '("WITHDRAW-HIDDEN", 2): 1_060_000')], "cd pqz-core/nethermind && python3 -m unittest test_pool_ceilings",
+    ("d-1-two-leg-work-under-the-pin", [("pqz-core/nethermind/pool_ceilings.py", '("WITHDRAW-HIDDEN", 2): 1_055_000',
+      '("WITHDRAW-HIDDEN", 2): 1_050_000')], "cd pqz-core/nethermind && python3 -m unittest test_pool_ceilings",
      "FAILED"),
     # G-2: env 1 published again on a continuation; a differing env 1 kept
     fm("g-2-env-republished", "smartcontracts/evm/script/DeployBase.sol", "if (f.latestTokenEnvVersion(kind) == 0) {",

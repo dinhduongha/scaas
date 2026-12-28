@@ -200,6 +200,15 @@ abstract contract PqzLayer is MetaTokenBase {
         return PqzCore.$().acct[ua][keyVersion].pending[i];
     }
 
+    /// @notice PFS-0009: who paid the shields of slot `index`, from record `from` on, at most `max`.
+    function _pqzShieldPayersBody(bytes32 ua, uint64 keyVersion, uint64 index, uint256 from, uint256 max)
+        internal
+        view
+        returns (IPqzToken.ShieldPayer[] memory)
+    {
+        return PqzStateLib.shieldPayers(ua, keyVersion, index, from, max);
+    }
+
     /// @notice The `acc` ciphertext of `(ua, keyVersion)` from state (restore from state, D13, §3.5).
     function _pqzAccBody(bytes32 ua, uint64 keyVersion) internal view returns (bytes memory) {
         return PqzStateLib.accOf(ua, keyVersion);
@@ -213,7 +222,7 @@ abstract contract PqzLayer is MetaTokenBase {
     /// @notice The op blob of a transfer as stored, `R ‖ v_f` packed at `PACK_BITS` (P46; `v_f` the trailing
     ///         `PqzCt.VP` bytes; D1, D13; both storage modes), empty if unknown.
     function _pqzEntryBlobBody(bytes32 entryRef) internal view returns (bytes memory) {
-        address p = PqzCore.$().entryPtr[entryRef];
+        address p = PqzCore.$().entryPtr[entryRef].blob;
         return p == address(0) ? bytes("") : SSTORE2.read(p);
     }
 
@@ -225,7 +234,7 @@ abstract contract PqzLayer is MetaTokenBase {
     /// @notice The raw entry: `R` (BUNDLE), `keccak256(R) ‖ memo` (commit-reveal), empty (unknown).
     function _transferEntryBody(bytes32 entryRef) internal view virtual returns (bytes memory) {
         PqzCore.PqzStorage storage s = PqzCore.$();
-        address p = s.entryPtr[entryRef];
+        address p = s.entryPtr[entryRef].blob;
         if (p == address(0)) return "";
         bytes memory r = PqzCore.rOf(p);
         bytes memory m = s.memos[entryRef];
@@ -401,6 +410,22 @@ abstract contract PqzLayer is MetaTokenBase {
         return PqzStateLib.verifyConfig();
     }
 
+    /// @notice PFS-0015: the version of the verifier fee in force, 0 before the first one.
+    function _verifierFeeVersionBody() internal view returns (uint16) {
+        return PqzCore.$().verifierFeeVersion;
+    }
+
+    /// @notice PFS-0015: the verifier fee of `version`, the block and the time from which it is in force; all 0 for no such version.
+    function _verifierFeeAtBody(uint16 version) internal view returns (uint64, uint64, uint64) {
+        PqzCore.VerifierFeeRow storage r = PqzCore.$().verifierFeeRows[version];
+        return (r.fee, r.fromBlock, r.inForceFrom);
+    }
+
+    /// @notice PFS-0031: the verifier of `epoch`; 0 for a revoked epoch, one not reached, and every epoch of a `PRECOMPILE` token.
+    function _verifierAtBody(uint32 epoch) internal view returns (bytes32) {
+        return PqzCore.$().verifierUAs[epoch];
+    }
+
     /// @notice CTR-PQZ-0021, R36: the binding of every relayed proof on the merged entries and `mtxExecute`, tag
     ///         `SCAAS-PQZ-UA-ENVELOPE-V1`, `from` as `bytes32` (native ids zero-padded); every envelope field except `data`,
     ///         plus `chainUid`. `executeMetaTransaction` keeps the address binding (`SCAAS-PQZ-ENVELOPE-V1` over its
@@ -415,7 +440,7 @@ abstract contract PqzLayer is MetaTokenBase {
     ///         `toUA` (plan 5h D18); free, into any holder (owner 2026-10-20).
     function _mtxShieldBody(bytes32 toUA, uint256 amount) internal {
         _regPayer();
-        PqzStateLib.shield(toUA, amount, _msgSender(), _registry());
+        PqzStateLib.shield(toUA, amount, _payerId(), _registry());
         _toPool(amount);
     }
 
@@ -915,13 +940,14 @@ abstract contract PqzLayer is MetaTokenBase {
     ///      submitter is an open role, so a designator relayer is not refused (D3, CTR-UA-0024).
     function _toPool(uint256 units) internal {
         if (units != 0) {
-            address m = _msgSender();
-            _poolMove(
-                m == MetaTxLib.UA_POOL ? _ticketSubject() : MetaTxLib.pad(m),
-                MetaTxLib.pad(MetaTxLib.SHIELD_POOL),
-                units * PqzCore.$().shieldScale
-            );
+            _poolMove(_payerId(), MetaTxLib.pad(MetaTxLib.SHIELD_POOL), units * PqzCore.$().shieldScale);
         }
+    }
+
+    /// @dev The id whose public balance pays: the caller's or the signer's, a derived UA's own.
+    function _payerId() private view returns (bytes32) {
+        address m = _msgSender();
+        return m == MetaTxLib.UA_POOL ? _ticketSubject() : MetaTxLib.pad(m);
     }
 
     /// @dev `units · shieldScale` public units from `SHIELD_POOL` to `to` (a UA: its public UA-ledger balance; D19).

@@ -141,6 +141,13 @@ impl Made {
             c.lock().unwrap().logs.push(self.event());
             put(c, self.token, &self.slot(17), &meta);
             put(c, self.token, &self.slot(24), &named);
+            // every transfer has its record but the one into the pool
+            let mut w = [0u8; 32];
+            if self.legs.iter().all(|(who_, _)| who_.is_some()) {
+                w[2..10].copy_from_slice(&self.n.to_be_bytes());
+                put(c, self.token, &self.slot(18), &w);
+                put(c, self.token, &add(&self.slot(18), 1), &ua(BUYER));
+            }
             if matches!(self.form, Form::Single | Form::Bundle) {
                 put_bytes_on(c, self.token, &self.slot(9), &record);
                 return;
@@ -155,13 +162,10 @@ impl Made {
             memo[..16].copy_from_slice(&record[..16]);
             put_bytes_on(c, self.token, &self.slot(11), &memo);
             if self.form == Form::Taxed {
-                let mut w = [0u8; 32];
-                w[2..10].copy_from_slice(&self.n.to_be_bytes());
                 w[10] = (u8::from(self.to.is_some()) << 1) | u8::from(self.legs.len() == 3);
                 w[11] = 1;
                 let at = self.slot(18);
                 put(c, self.token, &at, &w);
-                put(c, self.token, &add(&at, 1), &ua(BUYER));
                 put(c, self.token, &add(&at, 2), &[self.n as u8; 32]);
             }
         });
@@ -399,9 +403,14 @@ async fn zether_audit_read_refuses_foreign_records_and_tokens() {
     one.on(&t);
     put(c, TOKEN, &add(&one.slot(18), 1), &ua(SELLER));
     refused(&t, "another sender's", &one.q(&t, AUDITOR), "Argument").await;
-    // a transfer that is answered with a tax record
+    // a transfer that is answered with a tax record, and one without its own
     put(c, PLAIN, &add(&plain.slot(18), 2), &[1; 32]);
     refused(&t, "a payId alone", &plain.q(&t, AUDITOR), "Argument").await;
+    plain.on(&t);
+    put(c, PLAIN, &add(&plain.slot(18), 2), &[0; 32]);
+    assert_eq!(code(audit(&t, &plain.q(&t, AUDITOR)).await), "Ok", "whole");
+    put(c, PLAIN, &add(&plain.slot(18), 1), &[0; 32]);
+    refused(&t, "no record", &plain.q(&t, AUDITOR), "Argument").await;
     for m in both(3) {
         m.on(&t);
         let slot = add(&map_slot(&pad(&addr(m.token)), &be(8)), 1);

@@ -41,7 +41,8 @@ library PqzCore {
     ///      `[floor, rolled)` is inside `acc` (with the last debit's `(u, v_f)`), `pending[i]` exists for every `i <
     ///      pendingCount` (group 3h PP-1: no slot is ever deleted; `cleared` only marks where the contract stops reading).
     ///      `pending[i]` = `blob(160) ‖ uOff(16) ‖ vOff(16) ‖ block(64)` (`u` and `v` at those byte offsets of the blob's
-    ///      data); `vOff = 0` is a TRIVIAL entry (D18) whose amount is the low 64 bits of the blob field. `acc` is
+    ///      data); `vOff = 0` is a TRIVIAL entry (D18) whose amount is the low 64 bits of the blob field and whose `uOff` is the
+    ///      number of its shields' records less one (PFS-0009, `shieldPayers`). `acc` is
     ///      `(accBlob, accU, accV)` (0: `Trivial(0)`) unless `flags & MAT`: then `accWords`, with `accHash` the keccak of
     ///      the packed stream (`PqzCt.CTP` bytes). Offsets are into the packed blob data (P46).
     struct Account {
@@ -72,7 +73,7 @@ library PqzCore {
         ZetherTypes.DisclosureMode disclosureMode;
         ZetherTypes.AuditorMode auditorMode;
         uint8 pqzVerifyMode; // group 3f (spec §3): byte 22 of slot 0, `PRECOMPILE` 0 / `OFFCHAIN` 1, written by `init` only
-        uint8 proofStore; // group 3h (PP-4, C8): byte 23 of slot 0, `NONE` 0 / `LOG` 1 / `NONE_FEE` 2 for the next debit (`init`, bit 24's setter)
+        uint8 proofStore; // group 3h (PP-4, C8): byte 23 of slot 0, `NONE` 0 / `LOG` 1 for the next debit (`init`, bit 24's setter)
         // the three-key model (CTR-PQZ-0037), bytes 24 and 25 of slot 0, written by `init` only: the key class (`OFFCHAIN` with
         // `pqzOwnKey` false: `offchain-shared`, scope 0; true: `offchain-token`, scope the token) and the sealed opening
         bool pqzOwnKey;
@@ -90,7 +91,7 @@ library PqzCore {
         uint256 totalShielded;
         bytes32 auditorUA;
         mapping(bytes32 => mapping(uint64 => Account)) acct; // group 3g (KV-6): per `(ua, key version)`
-        mapping(bytes32 => address) entryPtr; // the op blob `R ‖ v_f` of a transfer, both storage modes (D11)
+        mapping(bytes32 => EntryPtr) entryPtr; // the op blob `R ‖ v_f` of a transfer, both storage modes (D11)
         mapping(bytes32 => bytes) memos; // commit-reveal: the sender memo
         uint256 minDecoyFee; // op 7: the least per-leg `decoyFee` (owner 2026-10-20), immutable
         mapping(bytes32 => uint64) sendCounter; // group 3g (KV-6): one per UA, advanced by a debit of any version
@@ -120,6 +121,7 @@ library PqzCore {
         ///      proposer's role epoch, the proposer, the proposed UA.
         uint64 auditorEta;
         uint32 auditorProposerRoleEpoch;
+        uint16 verifierFeeVersion; // PFS-0015, in slot 22's free bytes: the version of `verifierFee` (0: never one)
         bytes32 auditorProposer;
         bytes32 pendingAuditorUA;
         /// @dev Epoch → the auditor UA of that epoch, for every epoch below `auditorEpoch` (written once, at the epoch's end).
@@ -129,8 +131,8 @@ library PqzCore {
         mapping(bytes32 => AuditorMeta) entryAuditorMeta;
         /// @dev PTX-0034: the record of each blob of a taxed payment (op 16), written once by the payment.
         mapping(address => TaxedRecord) taxedBlobs;
-        /// @dev PTX-0034: the public fee of a taxed payment's landing by `entryRef`, written under `proofStore` `NONE_FEE` only.
-        mapping(bytes32 => TaxedFee) taxedFees;
+        /// @dev PFS-0015: a row per version of `verifierFee`, written by the setter's call (or `init`) that began it, never after.
+        mapping(uint16 => VerifierFeeRow) verifierFeeRows;
         /// @dev The token's auditor list by auditor UA (ABS-0003; `PqzAuditorLib`). An entry is never removed.
         mapping(bytes32 => ListedAuditor) listedAuditors;
         /// @dev `keccak256(key bytes)` → the auditor that brought the key first (ABS-0003): written by an enrolment and by the
@@ -142,6 +144,30 @@ library PqzCore {
         mapping(uint32 => bytes32) groupAuditors;
         /// @dev The list auditor of an audited entry (ABS-0008); absent for the shared auditor's.
         mapping(bytes32 => bytes32) entryAuditorUA;
+        /// @dev PFS-0009: `(ua, key version, slot, k)` → the `k`-th record of who paid a shield's slot, and the payer's UA when it
+        ///      is a derived one (`payer` is `UA_POOL` then). A record another followed is never written again.
+        mapping(bytes32 => mapping(uint64 => mapping(uint64 => mapping(uint256 => ShieldRecord)))) shieldPayers;
+        mapping(bytes32 => mapping(uint64 => mapping(uint64 => mapping(uint256 => bytes32)))) shieldPayerUAs;
+        /// @dev PFS-0031: verifier epoch → the verifier UA of that epoch, written by the creation of an `OFFCHAIN` token and by each
+        ///      transfer; 0 for a revoked epoch.
+        mapping(uint32 => bytes32) verifierUAs;
+    }
+
+    /// @notice One word: the op blob, and for a taxed payment from a balance (op 16) the versions of the words it was proven
+    ///         against (PFS-0011), the verifier fee's version and whether a beneficiary was paid (PFS-0015).
+    struct EntryPtr {
+        address blob;
+        uint16 termsVersion;
+        uint16 minAmtVersion;
+        uint16 feeFloorsVersion;
+        uint16 verifierFeeVersion;
+        bool publicFee;
+    }
+
+    /// @notice PFS-0009, one word: a payer and what it shielded, in shielded units (at most its slot's sum, below 2^64).
+    struct ShieldRecord {
+        address payer;
+        uint64 amount;
     }
 
     /// @notice A list entry (ABS-0003), one word: on the list while `enabled` from `eta` on; `keyVersion` the one its auditor
@@ -191,11 +217,11 @@ library PqzCore {
     uint8 internal constant PART_SHARED = 16;
     uint8 internal constant PART_CHECK = 5; // a shift
 
-    /// @dev PTX-0034, one word: the statement's fee word and the verifier fee in it.
-    struct TaxedFee {
+    /// @dev PFS-0015, one word: a verifier fee, and the block and the time from which it is in force.
+    struct VerifierFeeRow {
         uint64 fee;
-        uint64 verifierFee;
-        bool stored;
+        uint64 fromBlock;
+        uint64 inForceFrom;
     }
 
     /// @dev Group 3h (pqz-proof-path spec §2.2, PP-2): `w0 = prevBlob(160) ‖ p(64) ‖ Δp(16) ‖ proofStore(8) ‖ flags(8)`
@@ -351,11 +377,9 @@ library PqzCore {
     ///      D3, final review I1).
     uint256 internal constant ACC_MARK = 1 << 255;
     uint8 internal constant RECORD = 1; // a debit record's `flags`: written
-    /// @notice `proofStore` (group 3h, spec §4, PP-4): calldata only, or also a `PqzDebitProof` event per debit. `NONE_FEE`
-    ///         (PTX-0034): as `NONE` on every built debit; a taxed payment also keeps the fee of its landing in state.
+    /// @notice `proofStore` (group 3h, spec §4, PP-4): calldata only, or also a `PqzDebitProof` event per debit.
     uint8 internal constant NONE = 0;
     uint8 internal constant LOG = 1;
-    uint8 internal constant NONE_FEE = 2;
     uint8 internal constant WIDE = 2; // a debit record's `flags`: `w1` written
     uint256 internal constant MAX_TOTAL_SHIELDED = 1 << 62;
     uint256 internal constant VALUE_BOUND = 1 << 64;
@@ -616,7 +640,7 @@ library PqzCore {
     }
 
     /// @dev The op blob `R ‖ v_f ‖ tail` with `R = salt ‖ u ‖ v_t ‖ [v_a] ‖ word(toUA)` (plan 5h D1; every `u`, `v` packed,
-    ///      P46; group 3h C5: the tail `ownTag ‖ kv ‖ n`, `kv` the receiver's version and the auditor's when on, `_putTail`),
+    ///      P46; group 3h C5: the tail, `_putTail`, `kv` the receiver's version and the auditor's when on),
     ///      the debit (the fee out of `totalShielded`; the token pays it from `SHIELD_POOL`, D19), the credit `(u, v_t)`, the
     ///      entry by mode.
     function _settleTransfer(Op memory o, IPqzToken.PqzTransferArgs calldata t) internal returns (bytes32 ref) {
@@ -667,7 +691,7 @@ library PqzCore {
         uint64[] memory kv = new uint64[](n);
         kv[0] = o.verT;
         if (o.auditorOn == 1) kv[1] = o.verA;
-        _putTail(blob, at, o.ownTag, kv);
+        _putTail(blob, at, o, kv);
         assembly ("memory-safe") { mstore(blob, len) }
     }
 
@@ -691,8 +715,9 @@ library PqzCore {
     ///      an earlier block never holds the merged entry in its window. Residual (spec §5.9, accepted): a submitter
     ///      that predicted an entry of its own block and holds it in its window can have the debit reverted by a
     ///      same-block merge before it (`T` changes, the proof fails); wallets use the same-call `shieldIn` instead
-    ///      (pinned by `test_trivial_sameBlockResidual`). Only shields write one (fees are public, D19).
-    function _trivial(bytes32 ua, uint64 v, uint256 amount, address from) internal {
+    ///      (pinned by `test_trivial_sameBlockResidual`). Only shields write one (fees are public, D19). `payer` and
+    ///      `amount` go into the slot's list (PFS-0009); a full list is the one other reason to append.
+    function _trivial(bytes32 ua, uint64 v, uint256 amount, bytes32 payer) internal {
         Account storage b = $().acct[ua][v];
         uint64 n = b.pendingCount;
         if (n != 0) {
@@ -701,21 +726,55 @@ library PqzCore {
             uint64 lo = b.floor > b.rolled ? b.floor : b.rolled;
             (uint64 blk,) = slotBlock(e);
             if (i >= lo && uint16(e >> 64) == 0 && blk == block.number && (e >> 96) + amount < VALUE_BOUND) {
-                b.pending[i] = e + (amount << 96);
-                emit IConfidentialToken.Shielded(ua, from, amount, i);
-                return;
+                (bool room, uint256 more) = _payerMerged(ua, v, i, uint16(e >> 80), amount, payer);
+                if (room) {
+                    b.pending[i] = e + (amount << 96) + (more << 80);
+                    emit IConfidentialToken.Shielded(ua, MetaTxLib.seen(payer), amount, i);
+                    return;
+                }
             }
         }
         b.pending[n] = amount << 96 | block.number;
         b.pendingCount = n + 1;
-        emit IConfidentialToken.Shielded(ua, from, amount, n);
+        _payer(ua, v, n, 0, amount, payer);
+        emit IConfidentialToken.Shielded(ua, MetaTxLib.seen(payer), amount, n);
+    }
+
+    /// @dev PFS-0009: a merged shield in the list of slot `i`, whose last record is `k`: added to it when it is the same payer's,
+    ///      else the next one (`more` 1); no room at 65,536 records.
+    function _payerMerged(bytes32 ua, uint64 v, uint64 i, uint256 k, uint256 amount, bytes32 payer)
+        private
+        returns (bool room, uint256 more)
+    {
+        ShieldRecord storage r = $().shieldPayers[ua][v][i][k];
+        if (r.payer == MetaTxLib.seen(payer) && _payerAt(ua, v, i, k) == payer) {
+            r.amount += uint64(amount);
+            return (true, 0);
+        }
+        if (k == type(uint16).max) return (false, 0);
+        _payer(ua, v, i, k + 1, amount, payer);
+        return (true, 1);
+    }
+
+    function _payer(bytes32 ua, uint64 v, uint64 i, uint256 k, uint256 amount, bytes32 payer) private {
+        address from = MetaTxLib.seen(payer);
+        $().shieldPayers[ua][v][i][k] = ShieldRecord(from, uint64(amount));
+        if (from == MetaTxLib.UA_POOL) $().shieldPayerUAs[ua][v][i][k] = payer;
+    }
+
+    /// @dev The payer's id in record `k` of slot `i`.
+    function _payerAt(bytes32 ua, uint64 v, uint64 i, uint256 k) internal view returns (bytes32) {
+        address from = $().shieldPayers[ua][v][i][k].payer;
+        return from == MetaTxLib.UA_POOL ? $().shieldPayerUAs[ua][v][i][k] : MetaTxLib.pad(from);
     }
 
     /// @dev The entry (D11; NONE retired): `entryPtr` = the op blob in both modes (`R` is its data minus the
-    ///      trailing `v_f`); commit-reveal (HASH) also keeps the memo, `salt ‖ sealedMemo` (P6g D14).
+    ///      trailing `v_f`); commit-reveal (HASH) also keeps the memo, `salt ‖ sealedMemo` (P6g D14). Every caller's `ref` is
+    ///      `_sent`'s, a hash over `(from, sendCounter)` whose counter only `_sent` moves, by one and never past `uint64`: one entry
+    ///      per `ref`, so writing the pointer alone leaves the rest of its word 0.
     function _entry(Op memory o, bytes32 ref, address ptr, bytes calldata sealedMemo) internal {
         PqzStorage storage s = $();
-        s.entryPtr[ref] = ptr;
+        s.entryPtr[ref].blob = ptr; // the word was 0: `ref` is new
         if (o.mode == ZetherTypes.TransferMode.HASH) s.memos[ref] = abi.encodePacked(o.salt, sealedMemo);
         if (o.auditorOn == 1) _recordAuditor(ref, o.auditorUA, uint8(uint256(o.named[2])));
     }
@@ -919,7 +978,7 @@ library PqzCore {
     }
 
     /// @dev The op blob `R ‖ v_f ‖ tail`, `R = salt ‖ u_0 … u_{G−1} ‖ (v_j ‖ [v_{a,j}] ‖ word(UA_j))_{j<M}` — for `M = 1`
-    ///      the single transfer's bundle exactly (CTR-PQZ-0026); the tail `ownTag ‖ kv ‖ n` (group 3h C5), `kv` every leg's
+    ///      the single transfer's bundle exactly (CTR-PQZ-0026); the tail (group 3h C5, `_putTail`), `kv` every leg's
     ///      version in leg order, then the auditor's. Every `u`, `v` packed (P46), written in ascending order (each pack
     ///      spills `32 − GROUP` zero bytes past its end; 32 bytes of slack).
     function _bundleMulti(Op memory o, IPqzToken.PqzMultiArgs calldata t) internal pure returns (bytes memory r) {
@@ -945,7 +1004,7 @@ library PqzCore {
             kv[j] = o.vers[j];
         }
         if (o.auditorOn == 1) kv[m] = o.verA;
-        _putTail(r, 16 + ps + ls * m + PqzCt.VP, o.ownTag, kv);
+        _putTail(r, 16 + ps + ls * m + PqzCt.VP, o, kv);
         assembly ("memory-safe") { mstore(r, len) }
     }
 
@@ -962,7 +1021,7 @@ library PqzCore {
         bytes memory b = new bytes(len + 32);
         PqzCt.packCd(b, 0, x.u);
         PqzCt.packCd(b, PqzCt.PKP, x.vFrom);
-        _putTail(b, PqzCt.CTP, o.ownTag, new uint64[](0));
+        _putTail(b, PqzCt.CTP, o, new uint64[](0));
         assembly ("memory-safe") { mstore(b, len) }
         address ptr = SSTORE2.write(b);
         _debit(o, ptr, 0, PqzCt.PKP);
@@ -1068,7 +1127,7 @@ library PqzCore {
         view
         returns (bytes memory bundle, uint256 uOff, uint256 vOff, bytes32 owner, uint256 w)
     {
-        TaxedBlob memory t = $().taxedBlobs[$().entryPtr[ref]].w;
+        TaxedBlob memory t = $().taxedBlobs[$().entryPtr[ref].blob].w;
         if (t.part & PART == 1) {
             if (kind > 2 || amount >= VALUE_BOUND) revert IPqzToken.BadPayload(kind);
             return _taxedLeg(t, ref, j, kind);
@@ -1092,14 +1151,14 @@ library PqzCore {
         bool apart = j == 2 && t.part & PART_FEE_SHARED == 0;
         (w, uOff) = apart ? (0, 0) : (j, 16);
         vOff = uOff + PqzCt.PKP + ls * w;
-        bundle = SSTORE2.read(apart ? t.other : $().entryPtr[ref], 0, vOff + ls);
+        bundle = SSTORE2.read(apart ? t.other : $().entryPtr[ref].blob, 0, vOff + ls);
         assembly ("memory-safe") { owner := mload(add(bundle, add(vOff, ls))) }
         if (kind == 2) (vOff, owner) = (vOff + PqzCt.VP, auditorUAOf(ref));
     }
 
     /// @dev `R` of the entry's op blob (`UnknownEntry` without one).
     function _bundleOf(bytes32 ref) internal view returns (bytes memory) {
-        address ptr = $().entryPtr[ref];
+        address ptr = $().entryPtr[ref].blob;
         if (ptr == address(0)) revert IPqzToken.UnknownEntry(ref);
         return rOf(ptr);
     }
@@ -1170,29 +1229,43 @@ library PqzCore {
 
     /// @notice `keccak256(R)` of the entry, `R` the packed bytes of its op blob (P46), 0 if none.
     function ciphertextHash(bytes32 ref) internal view returns (bytes32 h) {
-        address p = $().entryPtr[ref];
+        address p = $().entryPtr[ref].blob;
         if (p != address(0)) h = keccak256(rOf(p));
     }
 
     /// @notice `R` of an op blob: its (packed) data before the packed `v_f` and the tail (D1, D11; group 3h C5): the blob is
-    ///         `R ‖ P(v_f) ‖ ownTag(32) ‖ kv(8·n) ‖ u8(n)`, read from its last byte. With `_vfOf`, `_tailLen` and `_putTail` the
+    ///         `R ‖ P(v_f) ‖ ownTag(32) ‖ kv(8·n) ‖ [origin] ‖ u8(n)`, read from its last byte. With `_vfOf`, `_tailLen` and `_putTail` the
     ///         one place that reads or writes the tail (the `_debit` call sites, `transferEntry`, `transferCiphertextHash`,
     ///         disclosure and the views).
     function rOf(address ptr) internal view returns (bytes memory r) {
         uint256 len = ptr.code.length - 1;
         uint256 n;
+        uint256 kind; // the origin's, where `n` is not 0
         assembly ("memory-safe") {
-            extcodecopy(ptr, 31, len, 1) // the last data byte into the low byte of word 0 (scratch)
-            n := and(mload(0), 0xff)
+            extcodecopy(ptr, 30, sub(len, 1), 2) // the last two data bytes into the low bytes of word 0 (scratch)
+            n := byte(31, mload(0))
+            kind := byte(30, mload(0))
         }
+        if (n != 0 && kind == ORIGIN_POOL) len -= 24; // its origin is that much longer
         // an opening token's transfer blob: `P(u_f)` before `P(v_f)` is no part of `R` (CTR-PQZ-0040; a burn has `n = 0`)
         r = new bytes(_vfOf(len, n) - ($().pqzOpening && n != 0 ? PqzCt.PKP : 0));
         assembly ("memory-safe") { extcodecopy(ptr, add(r, 32), 1, mload(r)) }
     }
 
-    /// @dev The tail's bytes for `n` key versions: `ownTag(32) ‖ kv(8·n) ‖ u8(n)`.
+    /// @dev PFS-0003: the kind of a blob's origin, the byte before the count: a payment from a balance, whose body is `fromUA(32) ‖
+    ///      be8(sendCounter)`, the counter before its increment; a pool payout, whose body is the nullifier's two words.
+    uint8 internal constant ORIGIN_BALANCE = 1;
+    uint8 internal constant ORIGIN_POOL = 2;
+
+    /// @dev The tail's bytes for `n` key versions: `ownTag(32) ‖ kv(8·n) ‖ u8(n)`, and before the count, where it is not 0, the
+    ///      origin of a payment from a balance (41).
     function _tailLen(uint256 n) internal pure returns (uint256) {
-        return 33 + 8 * n;
+        return 33 + 8 * n + (n == 0 ? 0 : 41);
+    }
+
+    /// @dev PFS-0003: the origin of `o`'s blobs, from which a payee recomputes `entryRefOf`.
+    function _origin(Op memory o) internal pure returns (bytes memory) {
+        return abi.encodePacked(o.from, o.sendCounter, ORIGIN_BALANCE);
     }
 
     /// @dev The offset of `P(v_f)` in an op blob of `len` data bytes whose tail holds `n` versions; on an opening token the
@@ -1201,13 +1274,20 @@ library PqzCore {
         return len - _tailLen(n) - PqzCt.VP - ($().pqzOpening ? n * OPEN : 0);
     }
 
-    /// @dev Writes the tail at `at` of a blob being built: `ownTag ‖ be64(kv[0]) … ‖ u8(n)` (`n ≤ 9`).
-    function _putTail(bytes memory blob, uint256 at, bytes32 ownTag, uint64[] memory kv) internal pure {
-        bytes memory t = abi.encodePacked(ownTag);
+    /// @dev Writes the tail at `at` of a blob being built: `ownTag ‖ be64(kv[0]) … ‖ [origin] ‖ u8(n)` (`n ≤ 9`), the origin
+    ///      `_origin`'s bytes, packed with the rest in one step.
+    function _putTail(bytes memory blob, uint256 at, Op memory o, uint64[] memory kv) internal pure {
+        bytes memory t = abi.encodePacked(o.ownTag);
         for (uint256 i; i < kv.length; ++i) {
             t = bytes.concat(t, bytes8(kv[i]));
         }
-        _put(blob, at, bytes.concat(t, bytes1(uint8(kv.length))));
+        _put(
+            blob,
+            at,
+            kv.length == 0
+                ? bytes.concat(t, bytes1(0))
+                : abi.encodePacked(t, o.from, o.sendCounter, ORIGIN_BALANCE, uint8(kv.length))
+        );
     }
 
     /// @notice The precompile's verdict on a buffer with its proof already in place (views; disclosure).

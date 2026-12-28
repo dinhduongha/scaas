@@ -74,6 +74,9 @@ class ZetherAnonAuditDeposit {
   final String depositor;
   final BigInt leafIndex;
   final bool excluded;
+
+  /// the reference its exclusion was made with; `None`: not excluded
+  final String? excludeRef;
   final ZetherAnonAuditAmount amount;
 
   const ZetherAnonAuditDeposit({
@@ -82,6 +85,7 @@ class ZetherAnonAuditDeposit {
     required this.depositor,
     required this.leafIndex,
     required this.excluded,
+    this.excludeRef,
     required this.amount,
   });
 
@@ -92,6 +96,7 @@ class ZetherAnonAuditDeposit {
       depositor.hashCode ^
       leafIndex.hashCode ^
       excluded.hashCode ^
+      excludeRef.hashCode ^
       amount.hashCode;
 
   @override
@@ -104,6 +109,7 @@ class ZetherAnonAuditDeposit {
           depositor == other.depositor &&
           leafIndex == other.leafIndex &&
           excluded == other.excluded &&
+          excludeRef == other.excludeRef &&
           amount == other.amount;
 }
 

@@ -719,6 +719,11 @@ typedef struct {
  */
 #define SCAAS_UA_ERR_PAYMENT_REQUEST_LENGTH 61
 
+/**
+ * "UAPqzFeeUnmatched": a debit of an OFFCHAIN token whose statement fits none of the verifier fees given, by the statement hash of its call's verdict: nothing checked further (PFS-0016: appended, ABI 9 kept).
+ */
+#define SCAAS_UA_ERR_PQZ_FEE_UNMATCHED 62
+
 #ifdef __cplusplus
 extern "C" {
 #endif // __cplusplus

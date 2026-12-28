@@ -333,6 +333,7 @@ alloy::sol! {
         uint8 source;
         uint8 status;
         bool excluded;
+        bytes32 excludeRef;
     }
     #[derive(Debug, Default)]
     struct PqzPoolNullifierRecord {
@@ -364,6 +365,8 @@ alloy::sol! {
         uint32 auditorEpoch;
         bool linked;
         uint64 keyVersion;
+        bytes32 proofHash;
+        uint32 pqzVerifierEpoch;
     }
 
     /// The pool's statement views, ids and records (`IPqzPool.sol`, `IPqzPoolTax.sol`; VS-0003's map).
@@ -525,10 +528,20 @@ alloy::sol! {
         uint8 auditorCheck;
     }
 
+    /// `IPqzTaxedPayment.TaxedLanding` (PFS-0011, PFS-0015): not read here.
+    #[derive(Debug, Default)]
+    struct TaxedLanding {
+        uint16 termsVersion;
+        uint16 minAmtVersion;
+        uint16 feeFloorsVersion;
+        uint64 fee;
+        uint64 verifierFee;
+    }
+
     /// The taxed payment's views (PTX-0031, PTX-0034), on the kinds 12 and 13 only.
     interface IPqzTaxedPayment {
         function proofSystemIdTax() external view returns (bytes32);
-        function taxedEntry(bytes32 entryRef) external view returns (address blob, TaxedBlobView record);
+        function taxedEntry(bytes32 entryRef) external view returns (address blob, TaxedBlobView record, TaxedLanding landing);
     }
 
     /// A kind's verifier: its probed precompile, 0 for the Solidity path (the registry's cached key, `UAStore.noPrecompile`);

@@ -160,7 +160,7 @@ contract GovRescueTest is Test {
     }
 
     function _reserve(WrappedToken w, address leg) internal view returns (uint256 r) {
-        (,, r,,) = w.legOf(leg);
+        (,, r,,,) = w.legOf(leg);
     }
 
     function _rescue(address t, address asset) internal {

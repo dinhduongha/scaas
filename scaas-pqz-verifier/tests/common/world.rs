@@ -585,7 +585,11 @@ impl Chain for Fake {
                 X::taxedEntryCall => |_| {
                     let record = w.record.clone().unwrap();
                     let blob = if record.part == 0 { Address::ZERO } else { ROGUE };
-                    X::taxedEntryReturn { blob, record }
+                    X::taxedEntryReturn {
+                        blob,
+                        record,
+                        landing: Default::default(),
+                    }
                 },
                 T::transferStatementCall => |_| st(),
                 T::transferSingleStatementCall => |_| st(),
@@ -1030,6 +1034,14 @@ pub fn under(strict: bool, w: World, pqz: Pqz) -> Svc {
 /// The legs' owners in [`tax_entry`], leg order.
 pub const LEGS: [B256; 3] = [C, D, B];
 
+/// The origin of an op blob before its count (PFS-0003): `kind` 1, a payment from a balance, `fromUA ‖ sendCounter`; 2, a pool payout,
+/// its nullifier's two words.
+pub fn origin(kind: u8) -> Vec<u8> {
+    let mut o = vec![0xF0; if kind == 1 { 40 } else { 64 }];
+    o.push(kind);
+    o
+}
+
 /// A landed taxed payment by PTX-0034's layout: its record, its main blob and, with a fee leg, its fee blob. Without the opening
 /// one envelope to the payee, with it the sealed reference; every byte that is no owner is 0x5e.
 pub fn tax_entry(opening: bool, fee: bool, aud: bool) -> (TaxedBlobView, Vec<u8>, Vec<u8>) {
@@ -1046,6 +1058,7 @@ pub fn tax_entry(opening: bool, fee: bool, aud: bool) -> (TaxedBlobView, Vec<u8>
         &x(s * pkp + vp + s * 1648 * (2 + a)),
         TAG.as_slice(),
         &x(8 * (2 + a)),
+        &origin(1),
         &[2 + a as u8],
     ]
     .concat();
@@ -1053,6 +1066,7 @@ pub fn tax_entry(opening: bool, fee: bool, aud: bool) -> (TaxedBlobView, Vec<u8>
         &x(pkp + (1 + a) * vp)[..],
         LEGS[2].as_slice(),
         &x(s * 1648 * (1 + a) + 8 * (1 + a)),
+        &origin(1),
         &[1 + a as u8],
     ]
     .concat();

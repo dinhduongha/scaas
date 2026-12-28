@@ -352,6 +352,7 @@ abstract contract PqzTaxFixture is PqzRegFixture, PqzOffchainBase {
             bytes.concat(
                 bytes8(_ver(t.payee)), bytes8(_ver(t.taxAccount)), a_ ? abi.encodePacked(_ver(aud)) : bytes("")
             ),
+            _originRef(t),
             bytes1(a_ ? 3 : 2)
         );
     }
@@ -363,8 +364,14 @@ abstract contract PqzTaxFixture is PqzRegFixture, PqzOffchainBase {
             _openRefOr(t.openingFeePayee),
             _openRefOr(t.openingFeeAuditor),
             bytes.concat(bytes8(_ver(t.feePayee)), a_ ? abi.encodePacked(_ver(aud)) : bytes("")),
+            _originRef(t),
             bytes1(a_ ? 2 : 1)
         );
+    }
+
+    /// PFS-0003: the origin in both blobs of `t`, its sender's last payment.
+    function _originRef(IPqzTaxedPayment.PqzPayWithTaxArgs memory t) internal view returns (bytes memory) {
+        return abi.encodePacked(t.fromUA, tok.pqzAccount(t.fromUA, t.keyVersion).sendCounter - 1, uint8(1));
     }
 
     /// `_openRef`, empty for an absent opening (its X25519 word is no byte of state then).

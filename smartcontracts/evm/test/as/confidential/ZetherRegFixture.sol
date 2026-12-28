@@ -194,12 +194,17 @@ abstract contract ZetherRegFixture is ZetherNamedBase {
                 : IOpenFactory.TokenKind.NORMAL_ZETHER_REGULATED;
     }
 
-    function _newToken(bool auditor, bytes32 s, uint256 maxShielded) internal override returns (NormalZetherToken) {
+    function _newToken(bool auditor, bytes32 s, uint256 maxShielded)
+        internal
+        virtual
+        override
+        returns (NormalZetherToken)
+    {
         return NormalZetherToken(factory.createToken(_kind(), 1, abi.encode(_regCfg(auditor, maxShielded)), s));
     }
 
     /// Kind 10: a mint; kind 11: a 1:1 wrap of `usd` by this test, then a transfer.
-    function _public(NormalZetherToken t, address to, uint256 units) internal override {
+    function _public(NormalZetherToken t, address to, uint256 units) internal virtual override {
         if (!_isWrapped()) return super._public(t, to, units);
         usd.mint(address(this), units);
         usd.approve(address(t), units);

@@ -435,6 +435,7 @@ pub fn blob(opening: bool, aud: bool, owners: &[B256]) -> Vec<u8> {
     b.extend(vec![0x5e; vp + open]);
     b.extend(TAG);
     b.extend(vec![0; 8 * n]);
+    b.extend(origin(1));
     b.push(n as u8);
     b
 }

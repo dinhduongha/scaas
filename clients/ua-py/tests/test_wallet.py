@@ -1303,7 +1303,15 @@ class Pqz(Case):
         self.assertEqual(code(lambda: kb.call("provenOpen", wide)), "UAArgument", "more than K_MAX parts")
         # a forged ownTag: one bit of A v0's accBlob tag
         c = bytearray(own0)
-        c[len(c) - 1 - 32 - 8 * c[-1]] ^= 1
+        # `P(v_f) || ownTag || kv(8n) || fromUA || be8(sendCounter) || 1 || n`: the tag stands between the account's own v_f and the
+        # origin (PFS-0003), so the byte below it is P(v_f)'s last, and the sender's UA follows the versions
+        tag = len(c) - 1 - 41 - 32 - 8 * c[-1]
+        self.assertEqual(tag, 1 + acc_v + vp, "the byte below is P(v_f)'s last")
+        after = tag + 32 + 8 * c[-1]
+        self.assertEqual(
+            hx(bytes(c[after : after + 32])), a0["open"]["ua"], "the origin after the tag and the versions"
+        )
+        c[tag] ^= 1
         self.assertEqual(
             code(lambda: ka0.call("provenOpen", with_code(a0["open"], acc, c))), "UAArgument", "a forged ownTag"
         )

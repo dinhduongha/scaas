@@ -53,7 +53,6 @@ fn chain() -> GasRows {
         base("pqz.reference", 1_000_000, 1_000_000),
         base("pqz.envelope", 500_000, 3_000_000),
         base("pqz.log", 2_000_000, 0),
-        base("pqz.fee-slot", 0, 200_000),
         base("pqz.epoch", 0, 200_000),
         base("pqz.credit", 300_000, 0),
         base("pqz.materialised", 700_000, 0),
@@ -148,10 +147,6 @@ fn tax_fit_signer_at_the_boundary() {
     let more = [
         TaxForm {
             proof_store: 1,
-            ..FULL
-        },
-        TaxForm {
-            proof_store: 2,
             ..FULL
         },
         TaxForm {

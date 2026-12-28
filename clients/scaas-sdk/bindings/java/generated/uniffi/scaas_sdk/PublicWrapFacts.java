@@ -30,6 +30,14 @@ public class PublicWrapFacts {
     private java.lang.String rateNum;
     private java.lang.String rateDen;
     /**
+     * whether the leg takes a wrap: false for good once a guardian disabled it
+     */
+    private boolean wrapEnabled;
+    /**
+     * the reason it was disabled with (PFS-0023); `None`: none given, or not disabled
+     */
+    private java.lang.String disableReason;
+    /**
      * `rescueTo()`: a surplus on this wrap is swept by anyone to this address
      */
     private java.lang.String rescueTo;
@@ -59,6 +67,8 @@ public class PublicWrapFacts {
         java.lang.String features, 
         java.lang.String rateNum, 
         java.lang.String rateDen, 
+        boolean wrapEnabled, 
+        java.lang.String disableReason, 
         java.lang.String rescueTo, 
         boolean poolOn, 
         long version, 
@@ -86,6 +96,10 @@ public class PublicWrapFacts {
         this.rateNum = rateNum;
         
         this.rateDen = rateDen;
+        
+        this.wrapEnabled = wrapEnabled;
+        
+        this.disableReason = disableReason;
         
         this.rescueTo = rescueTo;
         
@@ -138,6 +152,14 @@ public class PublicWrapFacts {
     
     public java.lang.String rateDen() {
         return this.rateDen;
+    }
+    
+    public boolean wrapEnabled() {
+        return this.wrapEnabled;
+    }
+    
+    public java.lang.String disableReason() {
+        return this.disableReason;
     }
     
     public java.lang.String rescueTo() {
@@ -193,6 +215,12 @@ public class PublicWrapFacts {
     public void setRateDen(java.lang.String rateDen) {
         this.rateDen = rateDen;
     }
+    public void setWrapEnabled(boolean wrapEnabled) {
+        this.wrapEnabled = wrapEnabled;
+    }
+    public void setDisableReason(java.lang.String disableReason) {
+        this.disableReason = disableReason;
+    }
     public void setRescueTo(java.lang.String rescueTo) {
         this.rescueTo = rescueTo;
     }
@@ -240,6 +268,10 @@ public class PublicWrapFacts {
               
               java.util.Objects.equals(rateDen, t.rateDen) && 
               
+              wrapEnabled == t.wrapEnabled && 
+              
+              java.util.Objects.equals(disableReason, t.disableReason) && 
+              
               java.util.Objects.equals(rescueTo, t.rescueTo) && 
               
               poolOn == t.poolOn && 
@@ -269,6 +301,8 @@ public class PublicWrapFacts {
         result = 31 * result + java.util.Objects.hashCode(features);
         result = 31 * result + java.util.Objects.hashCode(rateNum);
         result = 31 * result + java.util.Objects.hashCode(rateDen);
+        result = 31 * result + java.lang.Boolean.hashCode(wrapEnabled);
+        result = 31 * result + java.util.Objects.hashCode(disableReason);
         result = 31 * result + java.util.Objects.hashCode(rescueTo);
         result = 31 * result + java.lang.Boolean.hashCode(poolOn);
         result = 31 * result + java.lang.Long.hashCode(version);

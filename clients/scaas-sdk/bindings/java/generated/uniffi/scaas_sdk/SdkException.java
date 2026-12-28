@@ -1254,6 +1254,15 @@ public class SdkException extends java.lang.Exception {
     }
     
     /**
+     * an export of an auditor's link evidence in another form than this SDK writes (PFS-0030): none of it is read
+     */
+    public static class AuditExportVersion extends SdkException {
+      public AuditExportVersion(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
      * A taxed payment that is not built, by the names of its rule (PTX-0012).
      */
     public static class Tax extends SdkException {

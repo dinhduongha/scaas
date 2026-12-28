@@ -16,6 +16,7 @@ import {
     PqzPoolDigest,
     PqzPoolLink,
     PqzPoolLinkOpen,
+    PqzPoolLinkRecord,
     PqzPoolOutput,
     PqzPoolPublicDeposit,
     PqzPoolTyped,
@@ -112,8 +113,9 @@ abstract contract PqzPoolLinkBase is PqzPoolTwoStepBase {
 ///         `entries.json` rows of the design set's `PRECOMPILE` link tokens replay step A, the link and step B. UNAUDITED.
 contract PqzPoolLinkTest is PqzPoolLinkBase {
     using PqzPoolPackedCases for PqzPoolPackedCases.Case;
-    /// the link's gas at `test_link_writeAsReceived_gas` (the design set), measured at this task's commit
-    uint256 internal constant GAS_PIN = 22_023_323;
+    /// the link's gas at `test_link_writeAsReceived_gas` (the design set); payment from state E1 (the record's `proofHash`,
+    /// one slot): 22,023,323 -> 22,121,243
+    uint256 internal constant GAS_PIN = 22_121_243;
     /// below one pack of `u_l` (`test_link_writeAsReceived_gas` checks it against the measured pack)
     uint256 internal constant GAS_MARGIN = 45_000;
 
@@ -231,8 +233,13 @@ contract PqzPoolLinkTest is PqzPoolLinkBase {
             IPqzPool(x.t).mtxPoolWithdrawStepB(b, y.o, proofB, noVerdict());
             assertEq(IPqzPool(x.t).poolLinkStatement(x.o, x.k), x.st, _name(vs[i]));
             pq.accept(_op(14, x.st, x.proof));
-            IPqzPool(x.t).mtxPoolLink(x.o, x.k, x.proof, noVerdict());
+            IPqzToken.PqzSignedVerdict memory v = noVerdict(); // PFS-0031: a verdict's words are not read here
+            (v.pqzVerdict.proofHash, v.pqzVerdict.pqzVerifierEpoch) = (keccak256(x.proof), 7);
+            IPqzPool(x.t).mtxPoolLink(x.o, x.k, x.proof, v);
             assertTrue(_linked(x.t, x.o.nullifier), "the link row lands");
+            PqzPoolLinkRecord memory rec = IPqzPool(x.t).poolLink(x.o.nullifier);
+            assertTrue(rec.proofHash == 0 && rec.pqzVerifierEpoch == 0, "PFS-0031: nothing on PRECOMPILE");
+            assertEq(IPqzToken(x.t).verifierAt(0), 0, "no verifier's row on PRECOMPILE");
             IPqzPool(x.t).mtxPoolWithdrawStepB(b, y.o, proofB, noVerdict());
             (,,, bool c) = _rec(x.t, b.nullifier);
             assertTrue(c, "step B's row lands after the link");

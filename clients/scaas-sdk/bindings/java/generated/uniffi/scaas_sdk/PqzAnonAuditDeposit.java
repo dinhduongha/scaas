@@ -14,6 +14,10 @@ public class PqzAnonAuditDeposit {
      */
     private java.lang.Integer leafIndex;
     private boolean excluded;
+    /**
+     * the reference its exclusion was made with; `None`: not excluded
+     */
+    private java.lang.String excludeRef;
     private PqzAnonAuditAmount amount;
 
     public PqzAnonAuditDeposit(
@@ -21,6 +25,7 @@ public class PqzAnonAuditDeposit {
         java.lang.String depositor, 
         java.lang.Integer leafIndex, 
         boolean excluded, 
+        java.lang.String excludeRef, 
         PqzAnonAuditAmount amount
     ) {
         
@@ -31,6 +36,8 @@ public class PqzAnonAuditDeposit {
         this.leafIndex = leafIndex;
         
         this.excluded = excluded;
+        
+        this.excludeRef = excludeRef;
         
         this.amount = amount;
     }
@@ -51,6 +58,10 @@ public class PqzAnonAuditDeposit {
         return this.excluded;
     }
     
+    public java.lang.String excludeRef() {
+        return this.excludeRef;
+    }
+    
     public PqzAnonAuditAmount amount() {
         return this.amount;
     }
@@ -65,6 +76,9 @@ public class PqzAnonAuditDeposit {
     }
     public void setExcluded(boolean excluded) {
         this.excluded = excluded;
+    }
+    public void setExcludeRef(java.lang.String excludeRef) {
+        this.excludeRef = excludeRef;
     }
     public void setAmount(PqzAnonAuditAmount amount) {
         this.amount = amount;
@@ -86,6 +100,8 @@ public class PqzAnonAuditDeposit {
               
               excluded == t.excluded && 
               
+              java.util.Objects.equals(excludeRef, t.excludeRef) && 
+              
               java.util.Objects.equals(amount, t.amount)
               
             );
@@ -99,6 +115,7 @@ public class PqzAnonAuditDeposit {
         result = 31 * result + java.util.Objects.hashCode(depositor);
         result = 31 * result + java.util.Objects.hashCode(leafIndex);
         result = 31 * result + java.lang.Boolean.hashCode(excluded);
+        result = 31 * result + java.util.Objects.hashCode(excludeRef);
         result = 31 * result + java.util.Objects.hashCode(amount);
         return result;
     }

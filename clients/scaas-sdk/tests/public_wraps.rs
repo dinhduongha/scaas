@@ -146,6 +146,8 @@ struct S {
     decimals: Option<u8>,
     /// the decimals the wraps were made at (their legs' rate)
     leg_decimals: u8,
+    /// the legs' `disableReason`, and whether they are disabled
+    disabled: Option<u64>,
     /// the words of the underlying's `decimals()` answer (1: one ABI word)
     decimals_words: usize,
     /// the registry the latest release's env names (`tokenEnvOf(...).registry`)
@@ -195,6 +197,7 @@ impl Default for S {
             seen_from: 0,
             decimals: Some(18),
             leg_decimals: 18,
+            disabled: None,
             decimals_words: 1,
             env_registry: REGISTRY.into(),
             creator: None,
@@ -495,12 +498,13 @@ fn hook(s: Arc<Mutex<S>>) -> fake_chain::RpcHook {
         if data.starts_with(&sel("legOf(address)")) {
             let den = 10u128.pow(u32::from(s.leg_decimals.saturating_sub(d)));
             return ok(format!(
-                "0x{}{}{}{}{}",
+                "0x{}{}{}{}{}{}",
                 w(1),
                 w(den),
                 w(0),
                 w(s.leg_decimals.into()),
-                w(1)
+                w(s.disabled.is_none().into()),
+                w(s.disabled.unwrap_or(0).into())
             ));
         }
         None
@@ -911,6 +915,7 @@ async fn release_deprecated_and_rate_mismatch_are_warned() {
         assert_eq!(f.label.as_deref(), Some("public wrap"));
         assert!(f.admin_zero);
         assert_eq!(f.features, "0x20001");
+        assert_eq!((f.wrap_enabled, &f.disable_reason), (true, &None));
         assert_eq!(f.rescue_to, VAULT);
         assert_eq!(f.underlying, U);
         assert_eq!(f.classical, f.wrap_kind == WrapKind::Zether);
@@ -924,8 +929,15 @@ async fn release_deprecated_and_rate_mismatch_are_warned() {
     for f in &r.facts {
         assert_eq!(f.warnings, vec![PublicWrapWarning::ReleaseDeprecated]);
     }
+    // PFS-0024: a disabled leg with its reason, or with none given: never a zero hash
+    for (reason, shown) in [(9, Some(format!("0x{}", w(9)))), (0, None)] {
+        st.lock().unwrap().disabled = Some(reason);
+        let f = read(&sdk).await.unwrap().facts.remove(0);
+        assert_eq!((f.wrap_enabled, f.disable_reason), (false, shown));
+    }
     {
         let mut g = st.lock().unwrap();
+        g.disabled = None;
         g.deprecated = false;
         g.leg_decimals = 0;
     }

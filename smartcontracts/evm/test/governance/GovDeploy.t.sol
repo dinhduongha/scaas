@@ -695,7 +695,7 @@ contract GovDeployTest is Test {
         DeployHarness h = new DeployHarness();
         h.setWrapped(true);
         uint256 need = h.gasNeed("WrappedToken");
-        // T66b: the release (17,808 B) now needs less than the UA registry before it, so a deploy at `need - 1` stops at the
+        // T66b: the release needs less than the UA registry before it, so a deploy at `need - 1` stops at the
         // registry's gate first; the WRAPPED release's own gate is checked by name
         vm.expectRevert(
             bytes(
@@ -714,24 +714,22 @@ contract GovDeployTest is Test {
         vm.expectRevert(); // nothing of the release is sent: the deploy refuses before it
         h.deploy(ZUID, false, ska);
         h.limitBlockGas(0);
-        // ua-mtx-merge T1: `size-baseline/`'s WrappedToken row 52,297 -> 51,436 B, so the control moves with it;
-        // T2: 51,436 -> 46,804 B; T3: 46,804 -> 45,140 B; T6: 45,140 -> 42,669 B; T24: 42,669 -> 42,985 B;
-        // T25: 42,985 -> 43,333 B; T26: 43,333 -> 43,552 B; pay-meta-tax T37: 43,552 -> 43,667 B; T38: 43,667 -> 43,714 B;
-        // T39: 43,714 -> 43,711 B; T40: 43,711 -> 43,503 B (lever 5: `_payMeta` in `MtxPipelineLib`); chain-neutral T72:
-        // 43,503 -> 44,456 B (the env read from the clone's code, `chainEnv`, `validateEnv`); 3f T44: 44,456 -> 44,610 B (the
-        // three PQZ verifier fields refused by `_requireUnused`); 3h T60: 44,610 -> 44,635 B (`proofStore` refused there too);
-        // T83: 44,635 -> 45,522 B (the pay records' views and `_payRecord`, the v3 `PayMeta` tuple); T66b (the body
-        // modules): 45,522 -> 17,808 B, under the registry's 28,165, so the code limit is checked on the release by name;
-        // group 3l: 17,808 -> 19,366 B (the five wrap-limit stubs); merge3k (+ ua-mtx-liquidity's `mtxLiquidityPull` stub):
-        // 19,366 -> 19,532 B; Fable review fixes 2026-11-11 (B P3-1, B P2-1 in the ERC-20 core): 19,532 -> 19,626 B;
-        // fix2 CTR-GOV-0027's Change (`transferAdmin(bytes32,bytes32)`'s stub in the dispatcher): 19,626 -> 19,652 B; fix3
-        // CTR-GOV-0028 (the five admin stubs take `chainUid_`): 19,652 -> 19,743 B; round 3zb + 3zc (the six supply-cap stubs,
-        // the holder entries' chain word, CTR-GOV-0028 Change / -30): 19,743 -> 19,988 B; code-format F2 (`bytecode_hash =
-        // "none"`, the metadata hash leaves the code): 19,988 -> 19,947 B; bls-multi Task 5 (kind 0x0121 joins SIGNING and
-        // MEMBER, +16 B on every token: the inlined kind-set test): 19,947 -> 19,963 B; contract-missing-items (the row
-        // moved down to the measured size, no contract changed): 19,963 -> 19,140 B
-        h.limitCode(19_139);
-        vm.expectRevert(bytes("WrappedToken runtime 19140 B > chain code limit 19139 B (CHAIN_CODE_LIMIT, CTR-GOV-19)"));
+        // the code limit, checked on the release by name: `size-baseline/`'s row passes, one byte under it is refused
+        uint256 rt = sizeBaseline("WrappedToken");
+        h.limitCode(rt);
+        h.requireGas("WrappedToken");
+        h.limitCode(rt - 1);
+        vm.expectRevert(
+            bytes(
+                string.concat(
+                    "WrappedToken runtime ",
+                    vm.toString(rt),
+                    " B > chain code limit ",
+                    vm.toString(rt - 1),
+                    " B (CHAIN_CODE_LIMIT, CTR-GOV-19)"
+                )
+            )
+        );
         h.requireGas("WrappedToken");
     }
 

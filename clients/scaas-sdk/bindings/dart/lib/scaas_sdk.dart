@@ -27,6 +27,7 @@ export 'src/rust/third_party/scaas_sdk/account/smart.dart';
 export 'src/rust/third_party/scaas_sdk/admin.dart';
 export 'src/rust/third_party/scaas_sdk/admin/delay.dart';
 export 'src/rust/third_party/scaas_sdk/admin/exclusion.dart';
+export 'src/rust/third_party/scaas_sdk/admin/records.dart';
 export 'src/rust/third_party/scaas_sdk/admin/zether_anon.dart';
 export 'src/rust/third_party/scaas_sdk/confidential.dart';
 export 'src/rust/third_party/scaas_sdk/confidential/pool_audit.dart';

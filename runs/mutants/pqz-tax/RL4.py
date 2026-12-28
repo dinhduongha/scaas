@@ -4,7 +4,7 @@
 
 _P = "clients/scaas-sdk/src/confidential/pqz_tax.rs"
 _R = "clients/scaas-sdk/src/confidential/tax_read.rs"
-_S = "clients/scaas-sdk/src/confidential/tax_seller.rs"
+_V = "clients/scaas-sdk/src/confidential/pqz_received.rs"
 _SHARED = "clients/scaas-sdk/src/confidential/tax_shared.rs"
 _O = "clients/scaas-sdk/src/op/state.rs"
 _G = "clients/scaas-sdk/src/op/submit.rs"
@@ -67,7 +67,7 @@ TASKS["RL4"] = [
         *_rl4(
             "--test confidential_tax",
             "tax_received_not_from_a_discovered_node_alone",
-            [(_S, "Purpose::FeedsDecryption,", "Purpose::Plain,")],
+            [(_V, "&chain_profile), PURPOSE, |at| {", "&chain_profile), scaas_rpc::Purpose::Plain, |at| {")],
         ),
     ),
     (

@@ -212,7 +212,7 @@ fn a_crafted_query_beside_real_words_is_refused() {
         "the words alone"
     );
     let debit = merge(words.clone(), c.debit_fields());
-    // an old entry of the holder's (an op 1 blob, structurally valid, with 3h's tail: zero tag, the receiver at version 0, n = 1):
+    // an old entry of the holder's (an op 1 blob, structurally valid, with 3h's tail: zero tag, the receiver at version 0, its origin, n = 1):
     // `proveDiscloseSender`'s words
     let blob = [
         vec![0x5a; 16],
@@ -220,6 +220,7 @@ fn a_crafted_query_beside_real_words_is_refused() {
         [0xB0; 32].to_vec(),
         vec![0u8; VP],
         vec![0u8; 32 + 8],
+        of_balance(&A, 0),
         vec![1],
     ]
     .concat();
@@ -768,7 +769,19 @@ fn proof_path_negatives() {
     let ok = merge(c.proven_open(&A, 0), psid.clone());
     let acc = c.accts[&(A, 0)].acc_blob;
     let mut code = c.blobs[&acc].clone();
-    let t = code.len() - 1 - 32 - 8 * *code.last().unwrap() as usize;
+    // `ownTag ‖ kv ‖ origin(41) ‖ n`: a payment's blob has its origin (PFS-0003)
+    let t = code.len() - 1 - 41 - 32 - 8 * *code.last().unwrap() as usize;
+    assert_eq!(
+        t,
+        1 + c.accts[&(A, 0)].acc_v as usize + VP,
+        "P(v_f) ends below the tag"
+    );
+    let after = t + 32 + 8 * *code.last().unwrap() as usize;
+    assert_eq!(
+        code[after..after + 32],
+        A,
+        "the origin after the tag and the versions"
+    );
     code[t] ^= 1;
     let mut forged = ok.clone();
     for b in forged["blobs"].as_array_mut().unwrap() {
@@ -897,6 +910,7 @@ fn taxed_blob_query(
             pv,
             &on(&[0x33; 2 * scaas_ua::pqz3k::OPENING]),
             &[0; 32 + 16],
+            &of_balance(&A, 0),
             &[2],
         ]
         .concat()
@@ -1130,6 +1144,7 @@ fn three_key_handle_refuses_the_crafted_query() {
                 &[0x33; scaas_ua::pqz3k::OPENING],
                 &[0; 32],
                 &0u64.to_be_bytes(),
+                &of_balance(&A, 0),
                 &[1],
             ]
             .concat();

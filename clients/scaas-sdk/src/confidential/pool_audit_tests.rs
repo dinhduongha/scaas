@@ -405,6 +405,32 @@ async fn one_bad_record_does_not_end_the_scan() {
     assert_eq!(sent, sent_bad);
 }
 
+/// PFS-0024: an excluded deposit is shown with the reference of its exclusion, every other with none.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_exclusion_has_its_reference() {
+    let a = A::rotated().await;
+    let refs = |x: &ZetherAnonAudit| -> Vec<_> {
+        let of = |d: &ZetherAnonAuditDeposit| (d.excluded, d.exclude_ref.clone());
+        x.deposits.iter().map(of).collect()
+    };
+    let got = a.scan(0).await.0.unwrap();
+    assert_eq!(refs(&got), vec![(false, None); 5]);
+    let label = a.label(1);
+    let slot = keyed("deposits[V].excluded", &label);
+    let mut w = get(&a.c, &a.token, &slot);
+    w[22] = 1;
+    put(&a.c, &a.token, &slot, &w);
+    put(
+        &a.c,
+        &a.token,
+        &keyed("deposits[V].excludeRef", &label),
+        &[7; 32],
+    );
+    let mut want = vec![(false, None); 5];
+    want[1] = (true, Some(hex(&[7; 32])));
+    assert_eq!(refs(&a.scan(0).await.0.unwrap()), want);
+}
+
 /// A table size there is none of refuses the scan, never each record of it, and asks nothing.
 #[tokio::test(flavor = "multi_thread")]
 async fn no_such_table_refuses_the_scan() {

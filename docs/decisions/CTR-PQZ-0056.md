@@ -31,7 +31,8 @@ landing among them, are as above; a taxed pool blob holds no sender object. (3) 
 the payer names is a field of the struct the statement's context word hashes; the entry takes no seller's
 request (owner 2026-12-22, final).
 
-Change (owner 2026-12-27; owner: yes; status: SPECIFIED, nothing built): a payment is found from contract state
+Change (owner 2026-12-27; owner: yes; status: BUILT, UNAUDITED, tests `smartcontracts/evm/test/pqz/PqzBlobOrigin.t.sol`, `as/confidential/PqzTax.t.sol`; the SDK's
+`pqz_received_from_state_alone`, `tax_received_reads_the_landing_from_state`): a payment is found from contract state
 ([ARCH-POS-0049](ARCH-POS-0049.md), [spec](../superpowers/specs/2026-12-27-payment-from-state.md)). (1) Every op blob
 a pending slot can name, a pool payout's and a fee blob included, carries its origin before the count byte (the sender
 and its counter, or the nullifier), so a payee, the tax account's holder, a fee payee and the auditor reach the

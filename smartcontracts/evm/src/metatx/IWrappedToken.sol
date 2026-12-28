@@ -255,10 +255,11 @@ interface IWrappedToken {
 
     function underlying() external view returns (address);
     function underlyings() external view returns (address[] memory);
+    /// @notice `disableReason` (PFS-0023): the `reason` of the leg's `disableWrap`; 0: the leg is enabled, or none was given.
     function legOf(address u)
         external
         view
-        returns (uint96 num, uint96 den, uint256 reserve, uint8 decimals, bool wrapEnabled);
+        returns (uint96 num, uint96 den, uint256 reserve, uint8 decimals, bool wrapEnabled, bytes32 disableReason);
     function collateralValue() external view returns (uint256);
     /// @notice The hybrid's cap on `totalSupply()`, wraps included; 0 = not a hybrid, fully backed (spec §5.5).
     function maxSupply() external view returns (uint256);
