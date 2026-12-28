@@ -80,6 +80,7 @@ const FULL: TaxForm = TaxForm {
     credits: 0,
     materialised: false,
     verdicts: 0,
+    public_fee: false,
 };
 
 fn run(p: &GasRows, f: &TaxForm, cap: Option<u64>, block: u64) -> Result<(), SdkError> {
@@ -202,6 +203,64 @@ fn tax_fit_missing_rows() {
         )),
         "GasUnquoted"
     );
+}
+
+/// The one sum the fit and the quote read: the form and each part as often as the payment has it, a public fee's and a derived buyer's
+/// additions once each, the coarsest source, and neither a check of the buyer's key nor calldata.
+#[test]
+fn tax_execution_is_the_form_and_its_parts() {
+    use crate::op::gas::GasFrom;
+    let mut p = chain();
+    let form = p.base.iter_mut().find(|b| b.kind == "pqz.111").unwrap();
+    (form.fee_extra, form.ua_extra) = (Some(7), Some(1_100));
+    let of = |p: &GasRows, f: &TaxForm| execution(p, &[], &[], ENTRY, f).map(|x| x.map(|x| x.0));
+    let f = TaxForm {
+        credits: 3,
+        envelopes: 2,
+        auditor_word: true,
+        ..FULL
+    };
+    let sum = (
+        12_000_000 + 3 * 300_000 + 2 * 500_000 + 1_000_000,
+        60_000_000 + 900_000 + 7_000_000 + 2_200_000,
+    );
+    assert_eq!(of(&p, &f).unwrap(), Some(sum));
+    let public_fee = TaxForm {
+        public_fee: true,
+        ..f
+    };
+    assert_eq!(of(&p, &public_fee).unwrap(), Some((sum.0 + 7, sum.1 + 7)));
+    let derived = TaxForm {
+        signer: FNDSA512,
+        ..f
+    };
+    assert_eq!(
+        of(&p, &derived).unwrap(),
+        Some((sum.0 + 1_100, sum.1 + 1_100))
+    );
+    // no row of the form: no answer; none of a part: `GasUnquoted`; a counted row answers nothing
+    let other = TaxForm {
+        audited: false,
+        ..f
+    };
+    assert_eq!(of(&p, &other).unwrap(), None);
+    let mut q = p.clone();
+    q.base.retain(|b| b.kind != "pqz.credit");
+    assert!(matches!(of(&q, &f), Err(SdkError::GasUnquoted)));
+    // a part another table gives names the sum by that table
+    let tables = [crate::GasTable {
+        name: "m".into(),
+        family: "evm".into(),
+        rows: p.clone(),
+    }];
+    let from = |own: &GasRows| {
+        let ((_, total), from) = execution(own, &["m".into()], &tables, ENTRY, &f)
+            .unwrap()
+            .unwrap();
+        (total, from)
+    };
+    assert_eq!(from(&p), (sum.1, GasFrom::Chain));
+    assert_eq!(from(&q), (sum.1, GasFrom::Module("m".into())));
 }
 
 /// Every form of the payment: its opening, hidden fee and auditor's copy, its envelopes and reference.
