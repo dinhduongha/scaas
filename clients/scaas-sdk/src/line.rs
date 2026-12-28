@@ -31,6 +31,7 @@ mod abi {
         function uaPage(uint16 kind, uint256 start, uint256 n) external view returns (bytes32[]);
         function pqzKeyOf(bytes32 ua) external view returns (uint64 version, address ptr, bytes32 pqzPopHash, bool proven);
         function verifierOf(uint16 kind) external view returns (address);
+        function keyOwner(bytes32 keyHash) external view returns (bytes32);
         function PRECOMPILE() external view returns (address);
     }
 }
@@ -89,7 +90,8 @@ pub(crate) fn bound(
     Ok((r, pool))
 }
 
-/// One view call `c` on `to`; an answer that does not decode is `AbiMismatch`.
+/// One view call `c` on `to` at the pending block, so for the chain's settings alone, never a record a waiting transaction may
+/// change; an answer that does not decode is `AbiMismatch`.
 async fn view<C: SolCall>(
     pool: &scaas_rpc::evm::EvmPool,
     to: Address,
@@ -296,12 +298,10 @@ pub(crate) async fn call_at(
 }
 
 /// The records a read asks for at once.
-#[cfg(any(feature = "zether-anon", feature = "pqz"))]
 pub(crate) const AHEAD: usize = 32;
 
 /// `f` over `items` in their order, [`AHEAD`] at a time, each group waited for whole, a failed one too: how fast a node
 /// answers changes nothing that is asked.
-#[cfg(any(feature = "zether-anon", feature = "pqz"))]
 pub(crate) async fn each<X, T, F>(
     items: impl IntoIterator<Item = X>,
     f: impl Fn(X) -> F,
@@ -393,7 +393,7 @@ impl Line {
     }
 
     /// The generations, oldest first.
-    #[cfg(all(feature = "pqz", feature = "wallet"))]
+    #[cfg(any(feature = "account", all(feature = "pqz", feature = "wallet")))]
     pub(crate) fn gens(&self) -> &[Address] {
         &self.gens
     }
@@ -529,13 +529,15 @@ pub(crate) fn distinct_by_key(lists: &[Vec<([u8; 32], [u8; 32])>]) -> Vec<[u8; 3
         .collect()
 }
 
-/// The PQZ decoy candidates of the bound `registry`'s line (owner P19, §11.2, §12): the `0x0142` list of every generation on
-/// its walk (`predecessor()`, at most `MAX_GENERATION`) that enables `0x0142`, oldest first, concatenated; each UA's key read
-/// through the bound registry (`pqzKeyOf`, which forwards to its home) and hashed (`keyHashOf(0x0142, key)`), so the set is
-/// distinct by key hash ([`distinct_by_key`]). `Argument` above [`DECOYS_MAX`] candidates or a walk longer than the line.
+/// The PQZ decoy candidates of the bound `registry`'s line (owner P19, §11.2, §12): the `0x0142` list of every generation of
+/// its [`Line`] that enables `0x0142`, oldest first, concatenated; each UA's key read through the bound registry (`pqzKeyOf`,
+/// which forwards to its home) and hashed (`keyHashOf(0x0142, key)`), so the set is distinct by key hash
+/// ([`distinct_by_key`]). One logical read ([`read_one`]) of the latest block: a registration still in the pool is no candidate,
+/// its key is in no block. A listed UA without a key there is the endpoint's failure. `Argument` above [`DECOYS_MAX`]
+/// candidates.
 #[cfg(feature = "account")]
 pub(crate) async fn decoy_candidates(
-    pool: &scaas_rpc::evm::EvmPool,
+    pool: &EvmPool,
     registry: Address,
 ) -> Result<Vec<[u8; 32]>, SdkError> {
     Ok(distinct_by_key(&decoy_lists(pool, registry).await?))
@@ -543,81 +545,173 @@ pub(crate) async fn decoy_candidates(
 
 /// The lists of [`decoy_candidates`] as they stand, each `(ua, key hash)`.
 pub(crate) async fn decoy_lists(
-    pool: &scaas_rpc::evm::EvmPool,
+    pool: &EvmPool,
     registry: Address,
 ) -> Result<Vec<Vec<([u8; 32], [u8; 32])>>, SdkError> {
-    let mut walk = vec![registry];
-    loop {
-        let last = *walk.last().ok_or(SdkError::Internal)?;
-        let p = view(pool, last, predecessorCall {}).await?;
-        if p == Address::ZERO {
-            break;
-        }
-        if walk.len() >= MAX_GENERATION || walk.contains(&p) {
-            return Err(SdkError::Argument);
-        }
-        walk.push(p);
-    }
-    let mut lists = Vec::new();
-    let mut total = 0u64;
-    for g in walk.into_iter().rev() {
-        if !view(pool, g, kindEnabledCall { kind: PQZ_MLWE }).await? {
-            continue;
-        }
-        let n = view(pool, g, uaCountCall { kind: PQZ_MLWE }).await?;
-        let n = u64::try_from(n).map_err(|_| SdkError::Argument)?;
-        total = total.saturating_add(n);
-        if total > DECOYS_MAX {
-            return Err(SdkError::Argument);
-        }
-        let mut list = Vec::new();
-        let mut start = 0u64;
-        while start < n {
-            let page = view(
-                pool,
-                g,
-                uaPageCall {
+    let lists = read_one(pool, BlockChoice::Latest, Purpose::Plain, |at| async move {
+        let line = Line::read(pool, &at, registry).await?;
+        let mut lists = Vec::new();
+        let mut total = 0u64;
+        for g in line.gens {
+            if !view_at(pool, &at, g, kindEnabledCall { kind: PQZ_MLWE }).await? {
+                continue;
+            }
+            let n = view_at(pool, &at, g, uaCountCall { kind: PQZ_MLWE }).await?;
+            let n = u64::try_from(n).unwrap_or(u64::MAX);
+            total = total.saturating_add(n);
+            if total > DECOYS_MAX {
+                return Ok(None);
+            }
+            let mut uas = Vec::new();
+            while (uas.len() as u64) < n {
+                let start = uas.len() as u64;
+                let page = uaPageCall {
                     kind: PQZ_MLWE,
                     start: U256::from(start),
                     n: U256::from(PAGE.min(n - start)),
-                },
-            )
-            .await?;
-            if page.is_empty() {
-                return Err(SdkError::AbiMismatch);
+                };
+                let page = view_at(pool, &at, g, page).await?;
+                if page.is_empty() {
+                    return Err(malformed(&at, "a list shorter than its count"));
+                }
+                uas.extend(page);
             }
-            start += page.len() as u64;
-            for ua in page {
-                let k = view(pool, registry, pqzKeyOfCall { ua }).await?;
-                let code = pool.code(k.ptr).await.map_err(sim)?;
+            let at = &at;
+            let keyed = |ua: alloy::primitives::B256| async move {
+                let k = view_at(pool, at, registry, pqzKeyOfCall { ua }).await?;
+                let code = pool.code_at(at, k.ptr).await?;
                 // SSTORE2: the key is the pointer's code without its leading STOP byte
-                let key = code
-                    .get(1..)
-                    .filter(|k| !k.is_empty())
-                    .ok_or(SdkError::AbiMismatch)?;
-                let hash = scaas_ua::key_hash_of(PQZ_MLWE, key)
-                    .ok()
-                    .flatten()
-                    .ok_or(SdkError::AbiMismatch)?;
-                list.push((ua.0, hash));
-            }
+                code.get(1..)
+                    .filter(|key| !key.is_empty())
+                    .and_then(|key| scaas_ua::key_hash_of(PQZ_MLWE, key).ok().flatten())
+                    .map(|hash| (ua.0, hash))
+                    .ok_or_else(|| malformed(at, "a listed UA without a PQZ key"))
+            };
+            lists.push(each(uas, keyed).await?);
         }
-        lists.push(list);
-    }
-    Ok(lists)
+        Ok(Some(lists))
+    })
+    .await?;
+    lists.ok_or(SdkError::Argument)
 }
 
-/// `ReceiverUnregistered` (spec §7.1, owner 2026-11-19 R3; T26 B2-9): `to` a derived UA (not a native id: its top 12 bytes
-/// not all zero) that no generation of the chain profile's line holds (one `holderOf(to)` on the bound registry by [`read_line`]:
-/// one endpoint, one block), or a chain profile naming no registry (fail closed); a native id passes. Every payment prepare calls
-/// it, in every build with `evm`.
-pub(crate) async fn receiver_registered(
+/// Spec §7 "One PQZ key, one UA": the PQZ key `pk` a registration of `ua` carries belongs to no other UA in any generation of the
+/// line, one read. `RegistrationPqzKeyInUse`, naming the UA that holds it. A key without a proof has no owner.
+#[cfg(feature = "account")]
+pub(crate) async fn pqz_key_free(
+    sdk: &Sdk,
+    chain: &str,
+    ua: [u8; 32],
+    pk: &[u8],
+) -> Result<(), SdkError> {
+    let hash = scaas_ua::key_hash_of(PQZ_MLWE, pk)
+        .ok()
+        .flatten()
+        .ok_or(SdkError::Argument)?;
+    let (held, _) = read_line(
+        sdk,
+        chain,
+        BlockChoice::Latest,
+        Purpose::Plain,
+        |pool, at, line| async move {
+            for g in line.gens() {
+                let c = keyOwnerCall {
+                    keyHash: hash.into(),
+                };
+                let owner = view_at(&pool, &at, *g, c).await?;
+                if owner != ua && !owner.is_zero() {
+                    return Ok(Some(owner.0));
+                }
+            }
+            Ok(None)
+        },
+    )
+    .await?;
+    match held {
+        Some(by) => Err(SdkError::RegistrationPqzKeyInUse(
+            alloy::hex::encode_prefixed(by),
+        )),
+        None => Ok(()),
+    }
+}
+
+/// What an entry takes as its receiver (spec §7.1).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Receiver {
+    /// a payee in public units: a native id, or a UA of a kind that signs, a Zether UA among them (CTR-UA-0027)
+    Payee,
+    /// a UA's credit in public units (CTR-UA-0028): as a payee, a native id not taken
+    Derived,
+    /// the credit of a Zether account: a record of the token's Zether kind (ZAP-0020), which no native id has
+    #[cfg(feature = "zether")]
+    ZetherAccount,
+    /// the credit of an account of this PQZ token: a key the token reads as usable, of a holder kind its value proofs take
+    /// (`PqzCore._creditKey`)
+    #[cfg(feature = "pqz")]
+    PqzAccount(Address),
+}
+
+/// The receiver a struct signed as `name` in a domain of `kind` credits: its field in the message, and what the entry of `contract`
+/// asks of it, no more (read from the contracts, one line an entry). `None`: it credits no UA, or it carries a proof and its receiver
+/// is checked before that is made (`tests::every_receiver_is_classified` names each). An order's 0 is its signer, which passes as the
+/// native id it is written as.
+pub(crate) fn credited(
+    name: &str,
+    kind: &str,
+    contract: [u8; 20],
+) -> Option<(&'static str, Receiver)> {
+    let _ = (kind, contract);
+    Some(match name {
+        "UAMetaTransfer" | "UAOperatorTransfer" => ("/to", Receiver::Payee),
+        "UAPayWithTax" | "UAPayeeFee" => ("/payment/to", Receiver::Payee),
+        "UAPayUnderMandate" | "UARelayFee" => ("/payee", Receiver::Payee),
+        "UAWrapOrder" | "UATradeOrder" => ("/destination", Receiver::Payee),
+        "LiquidityOrder" => ("/recipient", Receiver::Payee),
+        "WrapToUA" | "UAUnwrapToUA" | "UAMintToUA" => ("/to", Receiver::Derived),
+        #[cfg(feature = "zether")]
+        "UAShield" | "WrapShield" if kind == "zether" => ("/toUA", Receiver::ZetherAccount),
+        #[cfg(feature = "pqz")]
+        "UAShield" | "WrapShield" if kind == "pqz" => {
+            ("/toUA", Receiver::PqzAccount(contract.into()))
+        }
+        _ => return None,
+    })
+}
+
+/// [`receiver_accepted`] of the receiver `message` credits ([`credited`]), before it is signed.
+pub(crate) async fn credit_accepted(
+    sdk: &Sdk,
+    chain: &str,
+    (name, kind, contract): (&str, &str, [u8; 20]),
+    message: &serde_json::Value,
+) -> Result<(), SdkError> {
+    let Some((at, of)) = credited(name, kind, contract) else {
+        return Ok(());
+    };
+    let to = message.pointer(at).and_then(serde_json::Value::as_str);
+    let to: [u8; 32] = crate::op::unhex(to.ok_or(SdkError::Argument)?)?
+        .try_into()
+        .map_err(|_| SdkError::Argument)?;
+    receiver_accepted(sdk, chain, &to, of).await
+}
+
+/// The receiver check of a credit and of a pool's public payout (spec §7.1, owner 2026-11-19 R3; T26 B2-9; PQP-0116, ZAP-0077),
+/// before anything is proved, signed or sent. `ReceiverUnregistered`: `to` a derived UA that no generation of the chain profile's
+/// line holds (one `holderOf(to)` on the bound registry by [`read_line`]: one endpoint, one block), or a chain profile naming no
+/// registry (fail closed), or a native id (its top 12 bytes all zero) where `of` takes a UA alone, or a UA with no key the PQZ token
+/// reads as usable. `ReceiverKindNotAccepted`: its record is of a kind `of` does not take. A native id passes as a payee with nothing
+/// read.
+pub(crate) async fn receiver_accepted(
     sdk: &Sdk,
     chain: &str,
     to: &[u8; 32],
+    of: Receiver,
 ) -> Result<(), SdkError> {
-    if to.get(..12).is_some_and(|h| h.iter().all(|b| *b == 0)) {
-        return Ok(());
+    if scaas_ua::in_native_space(to) {
+        return match of {
+            Receiver::Payee => Ok(()),
+            _ => Err(SdkError::ReceiverUnregistered),
+        };
     }
     let (chain_profile, _, _) = crate::op::evm(sdk, chain)?;
     if chain_profile.registry.is_none() {
@@ -629,10 +723,28 @@ pub(crate) async fn receiver_registered(
         chain,
         BlockChoice::Latest,
         Purpose::Plain,
-        |pool, at, line| async move { Ok(line.holder(&pool, &at, to).await?.is_some()) },
+        |pool, at, line| async move {
+            let Some((_, kind, _)) = line.holder_of(&pool, &at, to).await? else {
+                return Ok(None);
+            };
+            Ok(match of {
+                Receiver::Payee | Receiver::Derived => Some(scaas_ua::is_signing(kind)),
+                #[cfg(feature = "zether")]
+                Receiver::ZetherAccount => Some(scaas_ua::is_zether(kind)),
+                #[cfg(feature = "pqz")]
+                Receiver::PqzAccount(token) => {
+                    let at_token = (line.bound(), token);
+                    crate::confidential::pqz::credits(&pool, &at, at_token, (&to, kind)).await?
+                }
+            })
+        },
     )
     .await?;
-    held.then_some(()).ok_or(SdkError::ReceiverUnregistered)
+    match held {
+        None => Err(SdkError::ReceiverUnregistered),
+        Some(false) => Err(SdkError::ReceiverKindNotAccepted),
+        Some(true) => Ok(()),
+    }
 }
 
 /// The ERC-7201 root of `scaas.pqz`: `keccak256(abi.encode(uint256(keccak256(id)) − 1)) & ~0xff`.

@@ -5,6 +5,7 @@
 
 import '../../frb_generated.dart';
 import 'confidential.dart';
+import 'confidential/pool_notes.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
@@ -54,14 +55,14 @@ sealed class Event with _$Event {
     required List<HistoryItem> items,
   }) = Event_HistoryAdded;
 
-  /// A scan at a final block found a change of a received note of the pool of `token` (ZAP-0078): `root` its leaf
-  /// position. Ids and public data alone; none for a hidden set, nor for a delivery that is no note of the account. A
+  /// A scan at a final block found a change of a received note of the pool of `token` (ZAP-0078): `note` by its leaf
+  /// position, which its `Debug` leaves out (CLI-SDK-0002). Ids and public data alone; none for a hidden set, nor for a delivery that is no note of the account. A
   /// scan that reads the pool again from its first record repeats the events of what it finds.
   const factory Event.zetherAnonNoteChanged({
     required String account,
     required String chain,
     required String token,
-    required BigInt root,
+    required ZetherAnonNoteRef note,
     required ZetherAnonNoteChange change,
   }) = Event_ZetherAnonNoteChanged;
 

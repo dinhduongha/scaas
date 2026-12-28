@@ -5244,6 +5244,10 @@ public protocol DexProtocol: AnyObject, Sendable {
     
     func markets(chain: String) async throws  -> String
     
+    func memberSignCancelAll(req: CancelAll) async throws  -> String
+    
+    func memberSignOrder(order: PreparedOrder) async throws  -> String
+    
     func orders(chain: String, maker: String) async throws  -> String
     
     func place(order: PreparedOrder) async throws  -> String
@@ -5362,6 +5366,40 @@ open func markets(chain: String)async throws  -> String  {
                 uniffi_scaas_sdk_fn_method_dex_markets(
                     self.uniffiCloneHandle(),
                     FfiConverterString.lower(chain)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterString.lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func memberSignCancelAll(req: CancelAll)async throws  -> String  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_dex_member_sign_cancel_all(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeCancelAll_lower(req)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterString.lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func memberSignOrder(order: PreparedOrder)async throws  -> String  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_dex_member_sign_order(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypePreparedOrder_lower(order)
                 )
             },
             pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
@@ -26778,13 +26816,14 @@ public struct SubmitQuote: Equatable, Hashable {
      */
     public var payer: String?
     /**
-     * the self-relay transaction's gas limit (`gas`); 0 on the gateway path, where the holder sends no transaction
+     * the self-relay transaction's gas limit: `gas` (with the L1 part of a chain that counts it as gas), cut to the total cap
+     * where that is lower (CLI-SDK-0009); 0 on the gateway path, where the holder sends no transaction
      */
     public var gasLimit: UInt64
     /**
-     * the bound of `gas_limit`'s regular part, with the margin (EIP-8037; ARCH-POS-0033): the part held to the regular cap
-     * (`Limits::max_regular_gas`, else the chain profile's `tx_gas_cap`: EIP-7825 caps the regular gas only); the whole
-     * `gas_limit` where no measured row splits it (the safe side), and `gas_from` then names the estimate or the app's figure
+     * the transaction's regular gas as the chain counts it, no margin on it (EIP-8037; CLI-SDK-0009): what is held to the regular
+     * cap (`Limits::max_regular_gas`, else the chain profile's `tx_gas_cap`: EIP-7825 caps the regular gas only); the whole
+     * figure where no measured row splits it (the safe side), and `gas_from` then names the estimate or the app's figure
      * as the base; 0 on the gateway path
      */
     public var regularGas: UInt64
@@ -26828,12 +26867,13 @@ public struct SubmitQuote: Equatable, Hashable {
          * the payer's address (a self-relay): linked on chain to the subject
          */payer: String?, 
         /**
-         * the self-relay transaction's gas limit (`gas`); 0 on the gateway path, where the holder sends no transaction
+         * the self-relay transaction's gas limit: `gas` (with the L1 part of a chain that counts it as gas), cut to the total cap
+         * where that is lower (CLI-SDK-0009); 0 on the gateway path, where the holder sends no transaction
          */gasLimit: UInt64, 
         /**
-         * the bound of `gas_limit`'s regular part, with the margin (EIP-8037; ARCH-POS-0033): the part held to the regular cap
-         * (`Limits::max_regular_gas`, else the chain profile's `tx_gas_cap`: EIP-7825 caps the regular gas only); the whole
-         * `gas_limit` where no measured row splits it (the safe side), and `gas_from` then names the estimate or the app's figure
+         * the transaction's regular gas as the chain counts it, no margin on it (EIP-8037; CLI-SDK-0009): what is held to the regular
+         * cap (`Limits::max_regular_gas`, else the chain profile's `tx_gas_cap`: EIP-7825 caps the regular gas only); the whole
+         * figure where no measured row splits it (the safe side), and `gas_from` then names the estimate or the app's figure
          * as the base; 0 on the gateway path
          */regularGas: UInt64, 
         /**
@@ -44840,11 +44880,11 @@ public enum Event: Equatable, Hashable {
     case historyAdded(account: String, chain: String, items: [HistoryItem]
     )
     /**
-     * A scan at a final block found a change of a received note of the pool of `token` (ZAP-0078): `root` its leaf
-     * position. Ids and public data alone; none for a hidden set, nor for a delivery that is no note of the account. A
+     * A scan at a final block found a change of a received note of the pool of `token` (ZAP-0078): `note` by its leaf
+     * position, which its `Debug` leaves out (CLI-SDK-0002). Ids and public data alone; none for a hidden set, nor for a delivery that is no note of the account. A
      * scan that reads the pool again from its first record repeats the events of what it finds.
      */
-    case zetherAnonNoteChanged(account: String, chain: String, token: String, root: UInt64, change: ZetherAnonNoteChange
+    case zetherAnonNoteChanged(account: String, chain: String, token: String, note: ZetherAnonNoteRef, change: ZetherAnonNoteChange
     )
     /**
      * A scan at a final block found a change of a received note of the PQZ pool of `token` (PQP-0117): `note` its identity.
@@ -44920,7 +44960,7 @@ public struct FfiConverterTypeEvent: FfiConverterRustBuffer {
         case 10: return .historyAdded(account: try FfiConverterString.read(from: &buf), chain: try FfiConverterString.read(from: &buf), items: try FfiConverterSequenceTypeHistoryItem.read(from: &buf)
         )
         
-        case 11: return .zetherAnonNoteChanged(account: try FfiConverterString.read(from: &buf), chain: try FfiConverterString.read(from: &buf), token: try FfiConverterString.read(from: &buf), root: try FfiConverterUInt64.read(from: &buf), change: try FfiConverterTypeZetherAnonNoteChange.read(from: &buf)
+        case 11: return .zetherAnonNoteChanged(account: try FfiConverterString.read(from: &buf), chain: try FfiConverterString.read(from: &buf), token: try FfiConverterString.read(from: &buf), note: try FfiConverterTypeZetherAnonNoteRef.read(from: &buf), change: try FfiConverterTypeZetherAnonNoteChange.read(from: &buf)
         )
         
         case 12: return .pqzAnonNoteChanged(account: try FfiConverterString.read(from: &buf), chain: try FfiConverterString.read(from: &buf), token: try FfiConverterString.read(from: &buf), note: try FfiConverterTypePqzAnonNoteId.read(from: &buf), change: try FfiConverterTypePqzAnonNoteChange.read(from: &buf)
@@ -44999,12 +45039,12 @@ public struct FfiConverterTypeEvent: FfiConverterRustBuffer {
             FfiConverterSequenceTypeHistoryItem.write(items, into: &buf)
             
         
-        case let .zetherAnonNoteChanged(account,chain,token,root,change):
+        case let .zetherAnonNoteChanged(account,chain,token,note,change):
             writeInt(&buf, Int32(11))
             FfiConverterString.write(account, into: &buf)
             FfiConverterString.write(chain, into: &buf)
             FfiConverterString.write(token, into: &buf)
-            FfiConverterUInt64.write(root, into: &buf)
+            FfiConverterTypeZetherAnonNoteRef.write(note, into: &buf)
             FfiConverterTypeZetherAnonNoteChange.write(change, into: &buf)
             
         
@@ -49371,9 +49411,10 @@ public enum SdkError: Swift.Error, Equatable, Hashable, Foundation.LocalizedErro
     case PublicWrapsUnfinished(message: String)
     
     /**
-     * a prepare on the lane and nonce of a confidential operation past its commitment point (its signed bytes left the SDK, or
-     * may have; OPL-0005): held until a chain fact ends that operation. Another `batch` is another lane; a cancel of the
-     * lane's nonce ends it. An imported operation holds it until `Op::follow_imported` and then `Op::state` read its end
+     * a confidential operation past its commitment point (its signed bytes left the SDK, or may have; OPL-0005) keeps this one
+     * back until a chain fact ends it: one on the same lane and nonce, or one of the same account that would make this one's
+     * proof or signature stale, or this one its, in any `batch`. A cancel of its nonce ends it. An imported one holds until the
+     * final block passed its nonce or its deadline, or `Op::follow_imported` and then `Op::state` read its end
      */
     case LaneCommitted(message: String)
     
@@ -49595,6 +49636,18 @@ public enum SdkError: Swift.Error, Equatable, Hashable, Foundation.LocalizedErro
     case AuditExportVersion(message: String)
     
     /**
+     * An order form an `msig` cannot sign on this DEX (CLI-SDK-0041 (2)): one the DEX itself checks, by an address's signature or
+     * ERC-1271 (an outside sell token's order, a cancel in the DEX's domain, a liquidity order with an outside input or an
+     * input position), and an `msig` has no address. Refused before a slot is asked.
+     */
+    case MsigDexFormRefused(message: String)
+    
+    /**
+     * A registered derived UA whose kind the entry's receiver rule does not take (spec §7.1; CTR-UA-0027).
+     */
+    case ReceiverKindNotAccepted(message: String)
+    
+    /**
      * A taxed payment that is not built, by the names of its rule (PTX-0012).
      */
     case Tax(message: String)
@@ -49610,6 +49663,12 @@ public enum SdkError: Swift.Error, Equatable, Hashable, Foundation.LocalizedErro
      * it. The operations that say so, all of which are handed back (OPL-0010, 8).
      */
     case PayIdPaid(message: String)
+    
+    /**
+     * The PQZ key a registration carries belongs to another UA, this one (`0x` hex): another kind of the same seed, account
+     * and index among them. The way out is another account index (spec §7; CTR-UA-0016).
+     */
+    case RegistrationPqzKeyInUse(message: String)
     
     /**
      * A `scaas-ua` wallet error, by its own code.
@@ -50295,27 +50354,39 @@ public struct FfiConverterTypeSdkError: FfiConverterRustBuffer {
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 161: return .Tax(
+        case 161: return .MsigDexFormRefused(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 162: return .TxExceedsChainLimit(
+        case 162: return .ReceiverKindNotAccepted(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 163: return .PayIdPaid(
+        case 163: return .Tax(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 164: return .Ua(
+        case 164: return .TxExceedsChainLimit(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 165: return .Rpc(
+        case 165: return .PayIdPaid(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 166: return .PayEnvelopeNoKey(
+        case 166: return .RegistrationPqzKeyInUse(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 167: return .Ua(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 168: return .Rpc(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 169: return .PayEnvelopeNoKey(
             message: try FfiConverterString.read(from: &buf)
         )
         
@@ -50650,18 +50721,24 @@ public struct FfiConverterTypeSdkError: FfiConverterRustBuffer {
             writeInt(&buf, Int32(159))
         case .AuditExportVersion(_ /* message is ignored*/):
             writeInt(&buf, Int32(160))
-        case .Tax(_ /* message is ignored*/):
+        case .MsigDexFormRefused(_ /* message is ignored*/):
             writeInt(&buf, Int32(161))
-        case .TxExceedsChainLimit(_ /* message is ignored*/):
+        case .ReceiverKindNotAccepted(_ /* message is ignored*/):
             writeInt(&buf, Int32(162))
-        case .PayIdPaid(_ /* message is ignored*/):
+        case .Tax(_ /* message is ignored*/):
             writeInt(&buf, Int32(163))
-        case .Ua(_ /* message is ignored*/):
+        case .TxExceedsChainLimit(_ /* message is ignored*/):
             writeInt(&buf, Int32(164))
-        case .Rpc(_ /* message is ignored*/):
+        case .PayIdPaid(_ /* message is ignored*/):
             writeInt(&buf, Int32(165))
-        case .PayEnvelopeNoKey(_ /* message is ignored*/):
+        case .RegistrationPqzKeyInUse(_ /* message is ignored*/):
             writeInt(&buf, Int32(166))
+        case .Ua(_ /* message is ignored*/):
+            writeInt(&buf, Int32(167))
+        case .Rpc(_ /* message is ignored*/):
+            writeInt(&buf, Int32(168))
+        case .PayEnvelopeNoKey(_ /* message is ignored*/):
+            writeInt(&buf, Int32(169))
 
         
         }
@@ -52847,7 +52924,7 @@ public func FfiConverterTypeZetherAnonNoteChange_lower(_ value: ZetherAnonNoteCh
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 /**
- * Which live note a call means.
+ * Which live note a call means, or a note an event tells of.
  */
 
 public enum ZetherAnonNoteRef: Equatable, Hashable {
@@ -59556,6 +59633,12 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_dex_markets() != 22708) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_dex_member_sign_cancel_all() != 5777) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_dex_member_sign_order() != 41091) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_dex_orders() != 27424) {

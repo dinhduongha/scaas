@@ -923,10 +923,12 @@ rule from `scaas-rpc` ([CLI-RPC-0005](scaas-rpc.md#CLI-RPC-0005), [CLI-RPC-0006]
 requirements 1 to 7 stay the reading layer's.
 
 **Requirement 7 covers the next run too** (Change 2026-12-27; controller call; owner: no, the owner may override;
-SPECIFIED; under [ARCH-POS-0013](../decisions/ARCH-POS-0013.md)): a refusal after a key was used is final for that run
-and never the ground for a request, in that run or a later one; a flag, a list or a checkpoint kept in the store that
-changes what is asked next counts as a request. In `ua-rs` the public checks are a call that takes no key, whose failure
-may lead to a request, and after the key there is one refusal. The pools' rules:
+BUILT, UNAUDITED for the Zether pool's reads, `tests/zether_pool_recover.rs`
+`change_index_not_above_the_spent_one_waits` and `root_entry_of_an_unlisted_version_refuses_no_run`; SPECIFIED for the
+PQZ pool's, whose code is on its own branch; under [ARCH-POS-0013](../decisions/ARCH-POS-0013.md)): a refusal after a
+key was used is final for that run and never the ground for a request, in that run or a later one; a flag, a list or a
+checkpoint kept in the store that changes what is asked next counts as a request. In `ua-rs` the public checks are a
+call that takes no key, whose failure may lead to a request, and after the key there is one refusal. The pools' rules:
 [PQP-0117](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0117) and
 [ZAP-0078](../superpowers/specs/2026-11-30-zether-anonymity-sdk.md#ZAP-0078), their Changes of that day.
 

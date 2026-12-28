@@ -1411,11 +1411,8 @@ async fn zpool_tax_fit_cap_read() {
     );
     assert!(f.regular_gas > 11_000_000 && f.total_gas < 30_000_000);
     assert_eq!(s.now().await, before);
-    // an own account's gas limit is the quote's, half as much again (ARCH-POS-0033), and that is what the cap must hold
-    let (s, r) = dearest(|c| {
-        c.gas = gas(vec![row("zether", Some(DEAREST), 11_000_000, 9_000_000)]);
-    })
-    .await;
+    // the cap holds an own account's figure without its margin (CLI-SDK-0009), as the fit does
+    let (s, r) = dearest(|_| ()).await;
     let p = s.both(&r).await.unwrap();
     assert_eq!(p.t.gas_variants.get().unwrap(), &[DEAREST.to_owned()]);
     let form = TaxForm {
@@ -1434,9 +1431,20 @@ async fn zpool_tax_fit_cap_read() {
     // and the refusal above priced it: the form's row, the transaction's and 64 a byte, with the 96 of a native signature that
     // every unsigned pool entry is priced with
     assert_eq!(f.regular_gas, 10_021_000 + 64 * (len as u64 + 96));
+    // the figure held to the block is that and the row's state gas, no margin on it: a block of exactly that takes the payment,
+    // though the gas limit asked (that and half) is above it, and one gas less does not
+    let whole = f.regular_gas + 2_000_000;
+    assert_eq!(f.total_gas, whole);
+    let block = |n| s.c().lock().unwrap().block_gas_limit = n;
+    for (limit, fits) in [(whole, true), (whole - 1, false)] {
+        block(limit);
+        assert_eq!(s.review(&r).await.is_ok(), fits, "a block of {limit}");
+    }
+    block(30_000_000);
     let (payer, path) = s.own_account();
     let op = s.sdk().op();
     let q = op.quote(p.clone(), path).await.unwrap();
+    assert_eq!(q.regular_gas, f.regular_gas, "the fit's own");
     let before = s.now().await;
     s.nothing(
         op.submit(p.clone(), q.clone()).await,
@@ -1467,11 +1475,13 @@ async fn zpool_tax_fit_block_read() {
         (Some(1 << 24), 12_500_000)
     );
     assert!(f.regular_gas < 12_500_000 && f.total_gas > 12_500_000);
+    // the row's state gas beside the regular figure, no margin: what the blocks below are set from
+    assert_eq!(f.total_gas, f.regular_gas + 2_000_000);
     assert_eq!(s.now().await, before);
     block(30_000_000);
     let v = s.review(&r).await.unwrap();
-    // the limit fell between the review and the proof
-    block(12_500_000);
+    // the limit fell between the review and the proof, to one gas under the payment
+    block(f.total_gas - 1);
     let p = s.pay(&r, &v.confirm).await;
     s.nothing(
         p,
@@ -1480,11 +1490,13 @@ async fn zpool_tax_fit_block_read() {
         "refused before its proof",
     )
     .await;
-    block(30_000_000);
+    // an own account's quote takes what the fit took: a block of its whole figure, its limit cut to it. Both are of the block the
+    // payment was prepared at: a decrypting operation's quote reads nothing (ARCH-POS-0013)
+    block(f.total_gas);
     let p = s.pay(&r, &v.confirm).await.unwrap();
-    // it fits the chain's cap, but not with the margin of an own account's quote: its gateway alone sends it
     let q = s.sdk().op().quote(p.clone(), s.own_account().1).await;
-    assert_eq!(q.unwrap_err().code(), "GasAboveTxCap");
+    assert_eq!(q.unwrap().gas_limit, f.total_gas);
+    block(30_000_000);
     let id = s.t.d.send(&p).await;
     s.land(&p);
     assert!(s.landed(&id).await);

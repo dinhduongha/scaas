@@ -784,6 +784,10 @@ async fn pairs_on(
     let k2 = s.confidential().zether_key(seed.clone(), 1).await.unwrap();
     zether_state(&c, &k, 5);
     register(&c, &k2, KEYPTR2);
+    // `holderOf` names the kind of the two records (the fake's own answer is a p256 UA): what a shield's receiver check asks
+    for ua in [&k.ua, &k2.ua] {
+        fake_chain::holds(&c, REGISTRY, ua, Some(0x0141));
+    }
     {
         let mut cc = c.lock().unwrap();
         cc.timestamp = now();
@@ -896,7 +900,7 @@ async fn zether_transfer_single_pair() {
         "LegKeyMismatch"
     );
     c.lock().unwrap().code.insert(KEYPTR2.into(), good);
-    // a record of another kind: a key mismatch; no record at all: the recipient is unregistered (owner 2026-11-19, P2)
+    // a record of another kind: not one the entry credits (spec §7.1); no record at all: unregistered (owner 2026-11-19, P2)
     let slot = map(&unhex(&k2.ua).try_into().unwrap(), &be(0));
     let rec: W = unhex(
         &c.lock()
@@ -913,7 +917,7 @@ async fn zether_transfer_single_pair() {
     put(&c, REGISTRY, &slot, &r);
     assert_eq!(
         code(s.confidential().prepare_zether_transfer(t("3")).await),
-        "LegKeyMismatch"
+        "ReceiverKindNotAccepted"
     );
     put(&c, REGISTRY, &slot, &[0; 32]);
     assert_eq!(
@@ -1319,6 +1323,56 @@ async fn zether_plain_pairs() {
     assert_eq!(code(r), "Argument");
 }
 
+/// Spec §7.1: a shield and a wrap-shield of a Zether token credit a Zether account alone. A UA of a kind that signs, which every payment
+/// takes, is refused by its kind as the operation is prepared: nothing is signed or sent.
+#[tokio::test(flavor = "multi_thread")]
+async fn zether_shields_credit_a_zether_ua_alone() {
+    use scaas_sdk::confidential::{ZetherShield, ZetherWrapShield};
+    let (s, seed, c, _, _) = pairs_setup().await;
+    let cf = s.confidential();
+    let to = format!("0x{}", "5a".repeat(32));
+    for (kind, want) in [
+        (None, "ReceiverUnregistered"),
+        (Some(0x0101), "ReceiverKindNotAccepted"),
+        (Some(0x0120), "ReceiverKindNotAccepted"),
+        (Some(0x0142), "ReceiverKindNotAccepted"),
+        (Some(0x0141), "Ok"),
+    ] {
+        fake_chain::holds(&c, REGISTRY, &to, kind);
+        let shield = ZetherShield {
+            signer: zether_signer(&seed),
+            chain: "local".into(),
+            token: TOKEN.into(),
+            batch: "0".into(),
+            to_ua: to.clone(),
+            amount: "4".into(),
+            envelope: env(),
+        };
+        let wrap = ZetherWrapShield {
+            signer: scaas_sdk::op::KeyRef::Native {
+                seed: seed.clone(),
+                network: "evm".into(),
+                index: 0,
+            },
+            chain: "local".into(),
+            token: TOKEN.into(),
+            batch: "0".into(),
+            underlying: UNDERLYING.into(),
+            amount_in: "4".into(),
+            to_ua: to.clone(),
+            underlying_fee_on_top: false,
+            envelope: env(),
+        };
+        let got = [
+            code(cf.prepare_zether_shield(shield).await),
+            code(cf.prepare_zether_wrap_shield(wrap).await),
+        ];
+        assert_eq!(got, [want; 2], "{kind:?}");
+    }
+    let c = c.lock().unwrap();
+    assert!(c.bodies.is_empty() && c.sent.is_empty(), "nothing sent");
+}
+
 // --- the rest of the Zether pairs (plan T15, second commit) ---
 
 const KEYPTR3: &str = "0x5ca00000000000000000000000000000000000b3";
@@ -1412,6 +1466,67 @@ async fn zether_unshield_unwrap_pair() {
         signed_by_zether(&c, 0, &p.id(), &k).await["op"]["entry"],
         "mtxUnshieldUnwrap"
     );
+}
+
+/// Spec §7.1: an unshield's recipient and an unwrap leg's are under the receiver rule the token runs, checked before the balance is
+/// read (an amount above it answers the same) and before the proof; a signing kind passes, a Zether UA among them.
+#[tokio::test(flavor = "multi_thread")]
+async fn zether_unshield_to_a_derived_recipient() {
+    use scaas_sdk::confidential::{ZetherUnshield, ZetherUnshieldUnwrap};
+    let (s, seed, c, _, _) = pairs_setup().await;
+    let cf = s.confidential();
+    let to = format!("0x{}", "5a".repeat(32));
+    let codes = |amount: &'static str| {
+        let burn = ZetherUnshield {
+            seed: seed.clone(),
+            account: 0,
+            chain: "local".into(),
+            token: TOKEN.into(),
+            batch: "0".into(),
+            recipient: to.clone(),
+            amount: amount.into(),
+            valid_until_block: 1000,
+            envelope: env(),
+            table_bits: Some(18),
+            bound_bits: Some(18),
+        };
+        let unwrap = ZetherUnshieldUnwrap {
+            seed: seed.clone(),
+            account: 0,
+            chain: "local".into(),
+            token: TOKEN.into(),
+            batch: "0".into(),
+            underlying: UNDERLYING.into(),
+            recipient: to.clone(),
+            amount: amount.into(),
+            min_out: "1".into(),
+            valid_until_block: 1000,
+            envelope: env(),
+            table_bits: Some(18),
+            bound_bits: Some(18),
+        };
+        let cf = &cf;
+        async move {
+            [
+                code(cf.prepare_zether_unshield(burn).await),
+                code(cf.prepare_zether_unshield_unwrap(unwrap).await),
+            ]
+        }
+    };
+    for (kind, want) in [
+        (None, "ReceiverUnregistered"),
+        (Some(0x0142), "ReceiverKindNotAccepted"),
+        (Some(0x0140), "ReceiverKindNotAccepted"),
+    ] {
+        fake_chain::holds(&c, REGISTRY, &to, kind);
+        for amount in ["2", "4000000"] {
+            assert_eq!(codes(amount).await, [want; 2], "{kind:?} {amount}");
+        }
+    }
+    for kind in [0x0102, 0x0141] {
+        fake_chain::holds(&c, REGISTRY, &to, Some(kind));
+        assert_eq!(codes("2").await, ["Ok"; 2], "{kind:#06x}");
+    }
 }
 
 /// M13 (review 2026-11-20), F19: a long `0x0141` list is sampled, not read whole: with 5,000 entries listed, a transfer of
@@ -1652,11 +1767,13 @@ async fn zether_owner_statements() {
     let b = body(&c, 1).await;
     let sig = &b["op"]["auth"];
     assert!(zether_sig_ok(&k, "zether-owner", &p.id(), sig), "{b}");
+    // the direct roll-over landed and a credit came: until then it keeps the next one back (OPL-0005)
+    counters(&c, &k, 2, 4, 3, 4);
     // the relayed forms: the envelope under metatx, the owner statement's signature (zether-owner) as `ownerSig`
     let uid: W = unhex(&uid()).try_into().unwrap();
     for (n, (p, inner)) in [
         (cf.prepare_zether_roll_over_signed(roll(), relay()).await.unwrap(),
-         json!({"ua": k.ua, "accSeq": "1", "expectedPendingSeq": "3", "validUntilBlock": "1000"})),
+         json!({"ua": k.ua, "accSeq": "2", "expectedPendingSeq": "4", "validUntilBlock": "1000"})),
         (cf.prepare_zether_set_roll_over_mode(mode(1), relay()).await.unwrap(),
          json!({"ua": k.ua, "mode": 1, "modeNonce": "4", "validUntilBlock": "1000"})),
     ]
@@ -3084,9 +3201,9 @@ async fn zether_payment_rebuilt_on_its_nonce_only() {
 #[tokio::test(flavor = "multi_thread")]
 async fn zether_multi_above_a_cap_refused_before_the_proof() {
     use scaas_sdk::confidential::{ZetherLeg, ZetherTransferMulti};
-    // two legs, no byte counted, the margin
-    const GAS: u64 = (100_000 + 2 * 1_000_000 + 21_000) * 3 / 2;
-    const REG: u64 = (50_000 + 2 * 400_000 + 21_000) * 3 / 2;
+    // two legs, no byte and no margin counted
+    const GAS: u64 = 100_000 + 2 * 1_000_000 + 21_000;
+    const REG: u64 = 50_000 + 2 * 400_000 + 21_000;
     let (s, seed, c, k, k2, mut base) = pairs_on(&[0x0141], MemoryStore::new()).await;
     let k3 = s.confidential().zether_key(seed, 2).await.unwrap();
     register(&c, &k3, KEYPTR3);
@@ -3196,4 +3313,498 @@ async fn zether_multi_above_a_cap_refused_before_the_proof() {
     };
     let (e, _, q, _) = case(none, "3").await;
     assert_eq!((e, code(q.unwrap())), ("Ok", "GasUnquoted"), "no row");
+}
+
+// --- OPL-0005, Change of 2026-12-27: what keeps an operation of the account back ---
+
+/// Every lane's nonce of [`TOKEN`] in the pending block alone: `n`, what waits in the pool counted.
+fn pooled(c: &Fake, n: u64) {
+    let sel = |s: &str| fake_chain::keccak_hex(s.as_bytes())[..10].to_string();
+    c.lock().unwrap().pending_answers = ["mtxNonce(bytes32,uint256)", "mtxNonce(address,uint256)"]
+        .map(|s| (TOKEN.into(), sel(s), hx(&be(n))))
+        .to_vec();
+}
+
+/// The final block holds every lane of [`TOKEN`] at `n`.
+fn landed(c: &Fake, n: u64) {
+    let mut c = c.lock().unwrap();
+    c.pending_answers.clear();
+    c.nonces.insert(TOKEN.into(), n);
+    c.nonces_from = 0;
+}
+
+/// A roll-over of `uas` signed by `signer` on its lane `batch`.
+fn rolled(
+    signer: scaas_sdk::op::KeyRef,
+    batch: &str,
+    uas: &[&ZetherKeyInfo],
+) -> scaas_sdk::confidential::ZetherRollOverBatch {
+    scaas_sdk::confidential::ZetherRollOverBatch {
+        signer,
+        chain: "local".into(),
+        token: TOKEN.into(),
+        batch: batch.into(),
+        uas: uas.iter().map(|k| k.ua.clone()).collect(),
+        envelope: env(),
+    }
+}
+
+fn evm_signer(seed: &str) -> scaas_sdk::op::KeyRef {
+    scaas_sdk::op::KeyRef::Native {
+        seed: seed.into(),
+        network: "evm".into(),
+        index: 0,
+    }
+}
+
+/// The first waits in the pool, the lane's nonce past it: the second is `LaneCommitted`, before the decryption, which would
+/// refuse an account that holds nothing by another name.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_pooled_confidential_operation_holds_its_account() {
+    let (s, seed, c, k, k2) = pairs_setup().await;
+    let cf = s.confidential();
+    let next = || cf.prepare_zether_transfer(single(&seed, &k2));
+    let first = next().await.unwrap();
+    set_amount(&c, &k, 0);
+    assert_eq!(code(next().await), "Argument", "control: nothing in flight");
+    sent_op(&s, first).await;
+    pooled(&c, 1);
+    assert_eq!(code(next().await), "LaneCommitted");
+}
+
+/// Mined above the final block it still holds: the words are the final block's. Once that block has it, the next is built at the
+/// next nonce.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_mined_operation_holds_until_the_final_block() {
+    let (s, seed, c, k, k2) = pairs_setup().await;
+    let cf = s.confidential();
+    let next = || cf.prepare_zether_transfer(single(&seed, &k2));
+    sent_op(&s, next().await.unwrap()).await;
+    {
+        let mut c = c.lock().unwrap();
+        c.nonces.insert(TOKEN.into(), 1);
+        c.head = c.finalized + 1;
+        c.nonces_from = c.head;
+    }
+    assert_eq!(code(next().await), "LaneCommitted");
+    landed(&c, 1);
+    set_amount(&c, &k, 4);
+    assert_eq!(shown(&next().await.unwrap(), "nonce"), "1");
+}
+
+/// What landed above the final block that the words are read at is not in them: an endpoint may be behind the one that showed the
+/// landing.
+#[tokio::test(flavor = "multi_thread")]
+async fn what_landed_above_the_words_still_holds() {
+    let (s, seed, c, k, k2) = pairs_setup().await;
+    let cf = s.confidential();
+    let next = || cf.prepare_zether_transfer(single(&seed, &k2));
+    let p = next().await.unwrap();
+    let digest = p.id();
+    let op = sent_op(&s, p).await;
+    let n = {
+        let mut c = c.lock().unwrap();
+        let n = c.finalized;
+        c.logs
+            .push(fake_chain::executed_log(TOKEN, &digest, n, false));
+        c.nonces.insert(TOKEN.into(), 1);
+        c.nonces_from = n;
+        n
+    };
+    let now = s.op().state(op).await.unwrap();
+    assert!(
+        matches!(now, scaas_sdk::op::OpState::Landed { block, .. } if block == n),
+        "{now:?}"
+    );
+    set_amount(&c, &k, 4);
+    c.lock().unwrap().finalized = n - 1;
+    assert_eq!(code(next().await), "LaneCommitted");
+    c.lock().unwrap().finalized = n;
+    assert_eq!(code(next().await), "Ok");
+}
+
+/// The proof is over the account's own words, which no batch divides.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_operation_in_another_batch_holds_the_account() {
+    let (s, seed, _, _, k2) = pairs_setup().await;
+    let cf = s.confidential();
+    let on = |batch: &str| {
+        let mut r = single(&seed, &k2);
+        r.batch = batch.into();
+        cf.prepare_zether_transfer(r)
+    };
+    assert_eq!(code(on("1").await), "Ok", "control");
+    sent_op(&s, on("0").await.unwrap()).await;
+    assert_eq!(code(on("1").await), "LaneCommitted");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn another_account_or_contract_is_not_held() {
+    let (s, seed, c, k, k2) = pairs_setup().await;
+    let cf = s.confidential();
+    set_amount(&c, &k2, 5);
+    let by = |account: u32| {
+        let mut r = single(&seed, [&k2, &k][account as usize]);
+        r.account = account;
+        cf.prepare_zether_transfer(r)
+    };
+    // the account rolled on another contract
+    c.lock()
+        .unwrap()
+        .domains
+        .insert(UNDERLYING.into(), ("SCaaS ZetherToken".into(), uid()));
+    let mut there = rolled(evm_signer(&seed), "0", &[&k]);
+    there.token = UNDERLYING.into();
+    let p = cf.prepare_zether_roll_over_batch(there).await.unwrap();
+    sent_op(&s, p).await;
+    let p = by(0).await.unwrap();
+    sent_op(&s, p).await;
+    pooled(&c, 1);
+    assert_eq!(code(by(0).await), "LaneCommitted", "control");
+    assert_eq!(code(by(1).await), "Ok");
+}
+
+/// Its own retry, a rebuild that names it and a cancel are built beside it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_retry_a_rebuild_and_a_cancel_pass_the_hold() {
+    use scaas_sdk::confidential::{OwnerRelay, ZetherOwnerRollOver};
+    let (s, seed, c, k, _) = pairs_setup().await;
+    counters(&c, &k, 1, 3, 1, 4);
+    let cf = s.confidential();
+    let roll = |until| {
+        let r = ZetherOwnerRollOver {
+            seed: seed.clone(),
+            account: 0,
+            chain: "local".into(),
+            token: TOKEN.into(),
+            valid_until_block: until,
+        };
+        let relay = OwnerRelay {
+            batch: "0".into(),
+            envelope: env(),
+        };
+        cf.prepare_zether_roll_over_signed(r, relay)
+    };
+    sent_op(&s, roll(1000).await.unwrap()).await;
+    assert_eq!(code(roll(1000).await), "Ok", "the same message");
+    assert_eq!(code(roll(1001).await), "LaneCommitted", "another");
+
+    let (s, seed, c, [k2, _], p) = first_attempt().await;
+    refuse(&c, &by_name(REOPENS[1]));
+    let first = sent_op(&s, p).await;
+    refusal(&s, &first, "AuditorNotAssigned").await;
+    let mut r = single(&seed, &k2);
+    assert_eq!(
+        code(s.confidential().prepare_zether_transfer(r.clone()).await),
+        "LaneCommitted"
+    );
+    r.rebuilds = Some(first);
+    assert_eq!(
+        code(s.confidential().prepare_zether_transfer(r).await),
+        "Ok"
+    );
+    let cancel = scaas_sdk::wallet::CancelNonce {
+        signer: zether_signer(&seed),
+        chain: "local".into(),
+        contract: TOKEN.into(),
+        batch: "0".into(),
+        lane: "0".into(),
+        envelope: env(),
+    };
+    let p = s.wallet().prepare_cancel_nonce(cancel).await;
+    assert_eq!(code(p), "Ok");
+}
+
+/// What proves nothing over the account's words is built beside a debit in flight, at the next nonce.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_public_operation_is_built_beside_a_held_one() {
+    use scaas_sdk::confidential::{OwnerRelay, ZetherOwnerSetMode, ZetherShield};
+    let (s, seed, c, k, k2) = pairs_setup().await;
+    let cf = s.confidential();
+    let p = cf.prepare_zether_transfer(single(&seed, &k2)).await;
+    sent_op(&s, p.unwrap()).await;
+    pooled(&c, 1);
+    let mode = cf.prepare_zether_set_roll_over_mode(
+        ZetherOwnerSetMode {
+            seed: seed.clone(),
+            account: 0,
+            chain: "local".into(),
+            token: TOKEN.into(),
+            mode: 1,
+            valid_until_block: 1000,
+        },
+        OwnerRelay {
+            batch: "0".into(),
+            envelope: env(),
+        },
+    );
+    assert_eq!(shown(&mode.await.unwrap(), "nonce"), "1");
+    for (signer, batch) in [
+        (zether_signer(&seed), "0"),
+        (zether_signer(&seed), "1"),
+        (evm_signer(&seed), "0"),
+    ] {
+        let shield = cf.prepare_zether_shield(ZetherShield {
+            signer,
+            chain: "local".into(),
+            token: TOKEN.into(),
+            batch: batch.into(),
+            to_ua: k.ua.clone(),
+            amount: "4".into(),
+            envelope: env(),
+        });
+        let p = shield.await.unwrap();
+        assert_eq!(shown(&p, "nonce"), "1", "{batch}");
+        // and holds nothing back itself
+        sent_op(&s, p).await;
+    }
+    landed(&c, 1);
+    let next = cf.prepare_zether_transfer(single(&seed, &k2)).await;
+    assert_eq!(code(next), "LaneCommitted", "the shield's own nonce");
+    pooled(&c, 2);
+    let next = cf.prepare_zether_transfer(single(&seed, &k2)).await;
+    assert_eq!(code(next), "Ok");
+}
+
+/// Landed, a roll-over moves `accSeq`, which the debit's proof is over.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_held_roll_over_holds_a_debit() {
+    let (s, seed, c, k, k2) = pairs_setup().await;
+    let cf = s.confidential();
+    let p = cf.prepare_zether_roll_over_batch(rolled(evm_signer(&seed), "0", &[&k]));
+    sent_op(&s, p.await.unwrap()).await;
+    pooled(&c, 1);
+    let next = || cf.prepare_zether_transfer(single(&seed, &k2));
+    assert_eq!(code(next().await), "LaneCommitted");
+    landed(&c, 1);
+    assert_eq!(code(next().await), "Ok");
+}
+
+/// On the debit's own lane a roll-over lands after it; on another it could land first, under the debit's proof.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_roll_over_is_held_from_another_lane_only() {
+    use scaas_sdk::confidential::{OwnerRelay, ZetherOwnerRollOver};
+    let (s, seed, c, k, k2) = pairs_setup().await;
+    let cf = s.confidential();
+    counters(&c, &k, 1, 3, 1, 4);
+    let p = cf.prepare_zether_transfer(single(&seed, &k2)).await;
+    sent_op(&s, p.unwrap()).await;
+    pooled(&c, 1);
+    let own = || ZetherOwnerRollOver {
+        seed: seed.clone(),
+        account: 0,
+        chain: "local".into(),
+        token: TOKEN.into(),
+        valid_until_block: 1000,
+    };
+    for (batch, want) in [("0", "Ok"), ("1", "LaneCommitted")] {
+        let r = rolled(zether_signer(&seed), batch, &[&k]);
+        assert_eq!(
+            code(cf.prepare_zether_roll_over_batch(r).await),
+            want,
+            "{batch}"
+        );
+        let relay = OwnerRelay {
+            batch: batch.into(),
+            envelope: env(),
+        };
+        let r = cf.prepare_zether_roll_over_signed(own(), relay).await;
+        assert_eq!(code(r), want, "the owner's, {batch}");
+    }
+    let r = rolled(evm_signer(&seed), "0", &[&k]);
+    let r = cf.prepare_zether_roll_over_batch(r).await;
+    assert_eq!(code(r), "LaneCommitted", "another sender's lane");
+    let r = cf.prepare_zether_owner_roll_over(own()).await;
+    assert_eq!(code(r), "LaneCommitted", "no lane");
+}
+
+/// A roll-over's account is the UA it rolls, not its sender.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_roll_over_holds_the_account_it_rolls() {
+    let (s, seed, c, k, k2) = pairs_setup().await;
+    let cf = s.confidential();
+    set_amount(&c, &k2, 5);
+    let p = cf.prepare_zether_roll_over_batch(rolled(zether_signer(&seed), "0", &[&k2]));
+    sent_op(&s, p.await.unwrap()).await;
+    pooled(&c, 1);
+    let mut theirs = single(&seed, &k);
+    theirs.account = 1;
+    assert_eq!(
+        code(cf.prepare_zether_transfer(theirs).await),
+        "LaneCommitted"
+    );
+    let own = cf.prepare_zether_transfer(single(&seed, &k2)).await;
+    assert_eq!(code(own), "Ok");
+}
+
+/// Of two debits prepared before either is submitted, the second is refused at its own `submit`, before it is signed; one that
+/// proves nothing over the account's words is sent.
+#[tokio::test(flavor = "multi_thread")]
+async fn two_prepared_before_either_is_submitted() {
+    use scaas_sdk::confidential::ZetherShield;
+    let (s, seed, c, k, k2) = pairs_setup().await;
+    let cf = s.confidential();
+    let on = |batch: &str| {
+        let mut r = single(&seed, &k2);
+        r.batch = batch.into();
+        cf.prepare_zether_transfer(r)
+    };
+    let shield = cf.prepare_zether_shield(ZetherShield {
+        signer: zether_signer(&seed),
+        chain: "local".into(),
+        token: TOKEN.into(),
+        batch: "2".into(),
+        to_ua: k.ua.clone(),
+        amount: "4".into(),
+        envelope: env(),
+    });
+    let (first, second, shield) = (
+        on("0").await.unwrap(),
+        on("1").await.unwrap(),
+        shield.await.unwrap(),
+    );
+    let path = scaas_sdk::op::SubmitPath::Gateway;
+    let q = s.op().quote(second.clone(), path).await.unwrap();
+    sent_op(&s, first).await;
+    for _ in 0..2 {
+        let late = s.op().submit(second.clone(), q.clone()).await;
+        assert_eq!(code(late), "PreparedStale");
+    }
+    let shield = sent_op(&s, shield).await;
+    for _ in 0..200 {
+        if c.lock().unwrap().bodies.len() == 2 {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    assert_eq!(c.lock().unwrap().bodies.len(), 2, "the first and {shield}");
+}
+
+/// The owner's roll-over sent directly has no nonce of the token and no event. Its own transaction ends it, final or replaced,
+/// where the row keeps one, whatever moved `accSeq`; else `accSeq`; and its last block always.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_direct_roll_over_holds_until_its_own_end() {
+    use scaas_sdk::confidential::ZetherOwnerRollOver;
+    use scaas_sdk::op::SubmitPath;
+    for (own, end) in [
+        (true, "final"),
+        (true, "replaced"),
+        (true, "block"),
+        (false, "accSeq"),
+        (false, "block"),
+    ] {
+        let (s, seed, c, k, k2) = pairs_setup().await;
+        let cf = s.confidential();
+        counters(&c, &k, 1, 3, 1, 4);
+        let last = c.lock().unwrap().finalized + 5;
+        let p = cf.prepare_zether_owner_roll_over(ZetherOwnerRollOver {
+            seed: seed.clone(),
+            account: 0,
+            chain: "local".into(),
+            token: TOKEN.into(),
+            valid_until_block: last,
+        });
+        let path = match own {
+            true => SubmitPath::SelfRelay {
+                payer: evm_signer(&seed),
+            },
+            false => SubmitPath::Gateway,
+        };
+        let p = p.await.unwrap();
+        let q = s
+            .op()
+            .quote_with_gas(p.clone(), path, 1_000_000)
+            .await
+            .unwrap();
+        s.op().submit(p, q).await.unwrap();
+        let next = || {
+            let mut r = single(&seed, &k2);
+            r.valid_until_block = last + 1000;
+            cf.prepare_zether_transfer(r)
+        };
+        let to = |n: u64| {
+            let mut c = c.lock().unwrap();
+            (c.finalized, c.head) = (n, n.max(c.head));
+        };
+        to(last);
+        assert_eq!(code(next().await), "LaneCommitted", "{own} {end}");
+        if own {
+            counters(&c, &k, 2, 3, 3, 4);
+            let held = code(next().await);
+            assert_eq!(held, "LaneCommitted", "another's moved it: {end}");
+        }
+        match end {
+            "final" => {
+                let raw = loop {
+                    if let Some(raw) = c.lock().unwrap().sent.first() {
+                        break raw.clone();
+                    }
+                    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+                };
+                let raw = unhex(&raw);
+                let id = fake_chain::keccak_hex(&raw);
+                c.lock().unwrap().receipts.insert(id, true);
+            }
+            "replaced" => c.lock().unwrap().tx_count = 1,
+            "accSeq" => counters(&c, &k, 2, 3, 3, 4),
+            _ => to(last + 1),
+        }
+        assert_eq!(code(next().await), "Ok", "{own} {end}");
+    }
+}
+
+/// CLI-SDK-0030, the twin of `a_full_store_refuses_a_debit_before_its_proof`: a Zether debit whose row has no room is `StateFull`
+/// before its proof, for an amount the holder has not (6 of 5) too, and nothing kept gives way to it.
+#[tokio::test(flavor = "multi_thread")]
+async fn zether_full_store_refuses_a_debit_before_its_proof() {
+    use scaas_sdk::vault::{SecureStore, StorePolicy};
+    let store = MemoryStore::new();
+    let (s, seed, _, _, k2, _) = pairs_on(&[0x0141], store.clone()).await;
+    let debit = async |amount: &str| {
+        let mut t = single(&seed, &k2);
+        t.amount = amount.into();
+        s.confidential().prepare_zether_transfer(t).await
+    };
+    send(&s, debit("3").await.unwrap()).await;
+    let item = async || {
+        let i = store.get("sdk.state".into(), "test".into()).await.unwrap();
+        let i = i.unwrap();
+        let v: Value = serde_json::from_slice(&i.bytes).unwrap();
+        (i.rev, v)
+    };
+    // a cursor of the length that leaves `left` bytes; the row is another operation's on another token, so it holds
+    // nothing of this one's back and no watch writes it over
+    let leave = async |left: usize| {
+        // no write of the SDK's own between the read and this one
+        let _held = store.lock("sdk.state".into()).await.unwrap();
+        let (rev, mut v) = item().await;
+        v["cursors"] = serde_json::json!({});
+        // landed: the watch of it writes nothing back over it
+        let row = &mut v["ops"][0];
+        (row["state"], row["ended_at"]) = ("landed".into(), now().into());
+        row["contract"] = format!("0x{}", "0b".repeat(20)).into();
+        row["calldata"] = "".into();
+        for k in ["raw", "op_json", "message", "extra"] {
+            row[k] = Value::Null;
+        }
+        let long = "x".repeat((16 << 20) - v.to_string().len() - left);
+        v["cursors"] = serde_json::json!({long: 1});
+        v["rev"] = (rev + 1).into();
+        let b = serde_json::to_vec(&v).unwrap();
+        let put = store.put_if("sdk.state".into(), Some(rev), b, StorePolicy::default());
+        put.await.unwrap();
+        v["ops"].clone()
+    };
+    let (_, v) = item().await;
+    let (row, calldata) = (&v["ops"][0], v["ops"][0]["calldata"].as_str().unwrap());
+    assert!(row.to_string().len() <= 12 * (calldata.len() / 2) + 65_536);
+    assert!(calldata.len() / 2 < 40 * 1024, "one leg's");
+    let before = leave(100_000).await;
+    for amount in ["3", "6"] {
+        assert_eq!(code(debit(amount).await), "StateFull", "{amount}");
+    }
+    assert_eq!(item().await.1["ops"], before, "every byte");
+    leave(1 << 20).await;
+    assert_eq!(code(debit("6").await), "Argument", "the facade is asked");
+    assert_eq!(code(debit("3").await), "Ok");
 }

@@ -71,6 +71,9 @@ pub(crate) struct Row {
     /// a `bls12381-multi` group signer's member count (bls-multi plan Task 17): the `members` count its `resend` quotes with
     #[serde(default)]
     pub members: Option<u64>,
+    /// the kinds of the slots an `msig` signed by ([`super::quote::msig_slots`]): what its `resend` quotes with
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub slots: Vec<u16>,
     /// when the row became terminal, on the SDK's clock (unix seconds): kept `Limits::state_retention_secs` after it
     #[serde(default)]
     pub ended_at: Option<u64>,
@@ -377,10 +380,9 @@ pub(crate) enum End {
 
 impl State {
     /// Drops the terminal rows ended `keep` seconds before `now`; until then one the chain decided is kept without what only a
-    /// resend needs: its proof, ciphertexts, calldata and verdict (CLI-SDK-0030, Change of 2026-12-27), and of a PQZ
-    /// pool's nothing beside its message. One of a taxed payment
-    /// goes only once the chain decided it, and leaves how it ended, and the reference it was made under unless it spent nothing
-    /// (OPL-0010).
+    /// resend needs: its proof, ciphertexts, calldata and verdict (CLI-SDK-0030, Change of 2026-12-27), and of a PQZ pool's
+    /// nothing beside its message. One of a taxed payment goes only once the chain decided it, and leaves how it ended, and the
+    /// reference it was made under unless it spent nothing (OPL-0010).
     fn prune(&mut self, now: u64, keep: u64) {
         for r in self.ops.iter_mut().filter(|r| r.end().is_some()) {
             r.calldata = String::new();
@@ -674,10 +676,11 @@ fn of_set(all: &[Row], set: &str) -> Vec<Row> {
 }
 
 /// What a row of `calldata` bytes and its payment's record take in the item, at most: the calldata stands there as hex and again,
-/// field by field, in the message, the arguments and a gateway's form.
+/// field by field, in the message, a transaction or a gateway's form, and in an off-chain verdict's request; 12 is above the
+/// five copies of a debit of an `OFFCHAIN` token.
 #[cfg(any(feature = "pqz", feature = "zether"))]
 pub(crate) const fn row_room(calldata: usize) -> usize {
-    8 * calldata + 65_536
+    12 * calldata + 65_536
 }
 
 /// `StateFull` where the item has no room for `more` bytes beside what it holds: asked before a proof is made, so that none is
@@ -1180,6 +1183,23 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// The room asked before a proof holds the largest row of a debit: an `OFFCHAIN` token's, whose proof stands in the
+    /// calldata, the message, the gateway's form and twice in the verdict's request.
+    #[cfg(any(feature = "pqz", feature = "zether"))]
+    #[test]
+    fn the_room_asked_holds_a_row_with_its_verdict() {
+        const PROOF: usize = 100_000;
+        let mut st: State = serde_json::from_str(STORED).expect("a stored item is read");
+        let mut r = st.ops.pop().expect("a payment");
+        r.calldata = "0x".to_owned() + &"ab".repeat(PROOF);
+        let proof = serde_json::json!({"proof": r.calldata});
+        (r.message, r.op_json) = (proof.clone(), proof.clone());
+        r.verdict = Some(serde_json::json!({"request": {"op": proof, "statement": proof}}));
+        let held = serde_json::to_string(&r).unwrap().len();
+        assert!(held > 10 * PROOF, "five copies: {held}");
+        assert!(held <= row_room(PROOF), "no room for {held}");
     }
 
     /// A row is read whole or not at all, so every build reads what another one wrote and writes it back byte for byte, one without

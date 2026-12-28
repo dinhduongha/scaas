@@ -29,7 +29,7 @@ const PASS: &str = "river-otter-7 ünï";
 #[path = "common/anvil.rs"]
 mod anvil_chain;
 use anvil_chain::*;
-#[cfg(feature = "zether-anon")]
+#[cfg(any(feature = "zether-anon", all(feature = "dex", feature = "account")))]
 #[path = "common/fake_http.rs"]
 mod fake_http;
 
@@ -330,19 +330,36 @@ fn zether_token(rpc: &str, factory: &str, holder: &str) -> String {
     zether_token_of(rpc, factory, holder, ["2", "1", &z, &z, &off, &reg])
 }
 
-/// Plan T15's e2e (spec §9.1, §9.4): on `anvil` with the Zether stack (`DEPLOY_ZETHER=1`), the seed's Zether UAs of accounts
-/// 0 and 1 registered first through the SDK (plan T13; owner-approved T16-d), a `NORMAL_ZETHER` token created through the factory; the seed's EVM key shields 1234 to account
-/// 0's Zether UA and rolls it over, the Zether UA transfers 100 to account 1's (the proof over the reading layer's words,
-/// self-relayed by the EVM key), and the balances read back through the reading layer: 1134 spendable, 100 pending.
+/// As [`zether_token`], of `[kind, features, admin, issuer, zetherPool, regulated]`.
+#[cfg(feature = "zether")]
+fn zether_token_of(rpc: &str, factory: &str, holder: &str, of: [&str; 6]) -> String {
+    let [kind, features, admin, issuer, pool, reg] = of;
+    let z = format!("0x{}", "00".repeat(32));
+    let a = format!("0x{}", "00".repeat(20));
+    let cfg = format!(
+        "(Zether e2e,zE2E,6,{features},0,{admin},({z},{z},{z},{issuer},{z},{z}),1000000,{holder},[],(0,0),\
+         (0x,1,1099511627776,0,0,0,0,0,{z},false,0,0,0,false,false,(0,0,0,0,0,{z},false,[],0),\
+         {pool}),0,{a},0,0,{reg})"
+    );
+    let init = cast(&[
+        "abi-encode",
+        "f((string,string,uint8,uint256,uint256,bytes32,(bytes32,bytes32,bytes32,bytes32,bytes32,bytes32),uint256,address,\
+         (address,uint256,uint256)[],(uint32,uint16),(bytes,uint256,uint256,uint256,uint8,uint8,uint256,uint8,bytes32,bool,\
+         uint8,uint64,uint64,bool,bool,(uint8,uint8,uint8,uint8,uint8,bytes32,bool,uint64[],uint64),\
+         (uint8,uint64[],uint8,bool,uint8,bytes32,uint8)),uint64,address,uint256,uint256,(address,uint64,uint64,bytes32,bytes32)))",
+        &cfg,
+    ]);
+    let sig = "createToken(uint8,uint64,bytes,bytes32)";
+    let salt = format!("0x{}", "5a".repeat(32));
+    let base = ["--rpc-url", rpc, factory, sig, kind, "1", &init, &salt];
+    let t = cast(&[&["call", "--from", DEPLOYER_ADDRESS][..], &base[..]].concat());
+    cast(&[&["send", "--private-key", DEPLOYER][..], &base[..]].concat());
+    format!("0x{}", &t[t.len() - 40..]).to_ascii_lowercase()
+}
+
+/// The chain profile of the Zether stack deployed on the `anvil` at `rpc`, and a `NORMAL_ZETHER` token of the holder's.
 #[cfg(all(feature = "zether", feature = "account"))]
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-#[ignore = "needs anvil, forge, cast and smartcontracts/evm/lib (gate sdk-e2e)"]
-async fn e2e_zether_shield_transfer_balance_on_anvil() {
-    use scaas_sdk::confidential::{
-        ZetherBalanceRequest, ZetherRollOver, ZetherShield, ZetherTransfer,
-    };
-    let (_anvil, rpc) = anvil().await;
-    let rpc = rpc.as_str();
+fn zether_on(rpc: &str) -> (ChainProfile, String) {
     let port = rpc.rsplit(':').next().unwrap();
     let holder = funded_holder(rpc);
     let name = format!("local-31337-{port}-testnet");
@@ -354,7 +371,7 @@ async fn e2e_zether_shield_transfer_balance_on_anvil() {
         .to_ascii_lowercase();
     let token = zether_token(rpc, &factory, &holder);
     let uid = chain_uid_at(rpc);
-    let (sdk, seed) = sdk_on(ChainProfile {
+    let chain_profile = ChainProfile {
         key: "anvil".into(),
         family: Family::Evm,
         chain_id: Some(31337),
@@ -362,8 +379,8 @@ async fn e2e_zether_shield_transfer_balance_on_anvil() {
         rpc: vec![endpoint(rpc)],
         rpc_policy: scaas_rpc::Policy::Failover,
         gateways: vec![],
-        registry: Some(registry.clone()),
-        factory: Some(factory.clone()),
+        registry: Some(registry),
+        factory: Some(factory),
         router: None,
         finality: Finality::Depth(0),
         tx_gas_cap: Some(1 << 24),
@@ -385,8 +402,25 @@ async fn e2e_zether_shield_transfer_balance_on_anvil() {
         zether_pool: None,
         disabled_kinds: vec![],
         family_params: None,
-    })
-    .await;
+    };
+    (chain_profile, token)
+}
+
+/// Plan T15's e2e (spec §9.1, §9.4): on `anvil` with the Zether stack (`DEPLOY_ZETHER=1`), the seed's Zether UAs of accounts
+/// 0 and 1 registered first through the SDK (plan T13; owner-approved T16-d), a `NORMAL_ZETHER` token created through the factory; the seed's EVM key shields 1234 to account
+/// 0's Zether UA and rolls it over, the Zether UA transfers 100 to account 1's (the proof over the reading layer's words,
+/// self-relayed by the EVM key), and the balances read back through the reading layer: 1134 spendable, 100 pending.
+#[cfg(all(feature = "zether", feature = "account"))]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "needs anvil, forge, cast and smartcontracts/evm/lib (gate sdk-e2e)"]
+async fn e2e_zether_shield_transfer_balance_on_anvil() {
+    use scaas_sdk::confidential::{
+        ZetherBalanceRequest, ZetherRollOver, ZetherShield, ZetherTransfer,
+    };
+    let (_anvil, rpc) = anvil().await;
+    let rpc = rpc.as_str();
+    let (chain_profile, token) = zether_on(rpc);
+    let (sdk, seed) = sdk_on(chain_profile).await;
     let zether = 0x0141; // zether-bls12381
     let ua0 = register_with_sdk(&sdk, &seed, zether, 0, false).await;
     let ua1 = register_with_sdk(&sdk, &seed, zether, 1, false).await;
@@ -502,6 +536,162 @@ async fn e2e_zether_shield_transfer_balance_on_anvil() {
         "100",
         "the recipient's pending after the transfer"
     );
+}
+
+/// OPL-0005 on `anvil`: with the mempool held (`evm_setAutomine`), `the_second_proof_would_be_stale` and
+/// `a_shield_to_the_own_ua_runs_beside_a_held_debit`. A debit waits: another is `LaneCommitted`. A second SDK of the same seed over an
+/// empty store has no row of it and proves over the same state, and the token refuses that one (`StaleSendCounter`): what the hold
+/// prevents, and what it cannot see (5). A shield to the account's own UA is prepared beside a waiting debit, and a debit beside a
+/// waiting shield: both land, in either order.
+#[cfg(all(feature = "zether", feature = "account"))]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "needs anvil, forge, cast and smartcontracts/evm/lib (gate sdk-e2e)"]
+async fn e2e_zether_hold_on_anvil() {
+    use scaas_sdk::confidential::{ZetherRollOver, ZetherShield, ZetherTransfer};
+    let (_anvil, rpc) = anvil().await;
+    let rpc = rpc.as_str();
+    let (chain_profile, token) = zether_on(rpc);
+    let (sdk, seed) = sdk_on(chain_profile.clone()).await;
+    let (other, other_seed) = sdk_on(chain_profile).await;
+    let ua0 = register_with_sdk(&sdk, &seed, 0x0141, 0, false).await;
+    let ua1 = register_with_sdk(&sdk, &seed, 0x0141, 1, false).await;
+    let automine = |on: bool| {
+        cast(&["rpc", "evm_setAutomine", &on.to_string(), "--rpc-url", rpc]);
+    };
+    let mine = || {
+        cast(&["rpc", "evm_mine", "--rpc-url", rpc]);
+    };
+    let env = || Envelope {
+        valid_until: now() + 600,
+        mode: 0,
+        relayer: None,
+        fee: "0".into(),
+        fee_recipient: None,
+    };
+    let payer = |seed: &str| KeyRef::Native {
+        seed: seed.into(),
+        network: "evm".into(),
+        index: 0,
+    };
+    let send = |sdk: &Arc<Sdk>, seed: &str, p: Arc<scaas_sdk::op::Prepared>, gas: u64| {
+        let (op, payer) = (sdk.op(), payer(seed));
+        async move {
+            let path = SubmitPath::SelfRelay { payer };
+            let q = op.quote_with_gas(p.clone(), path, gas).await.unwrap();
+            op.submit(p, q).await.unwrap()
+        }
+    };
+    let cf = sdk.confidential();
+    let shield = || {
+        cf.prepare_zether_shield(ZetherShield {
+            signer: payer(&seed),
+            chain: "anvil".into(),
+            token: token.clone(),
+            batch: "1".into(),
+            to_ua: ua0.clone(),
+            amount: "1000".into(),
+            envelope: env(),
+        })
+    };
+    let head: u64 = cast(&["block-number", "--rpc-url", rpc]).parse().unwrap();
+    let debit = |sdk: &Arc<Sdk>, seed: &str, batch: &str| {
+        let r = ZetherTransfer {
+            seed: seed.into(),
+            account: 0,
+            chain: "anvil".into(),
+            token: token.clone(),
+            batch: batch.into(),
+            to_ua: ua1.clone(),
+            amount: "100".into(),
+            valid_until_block: head + 1000,
+            envelope: env(),
+            table_bits: None,
+            bound_bits: None,
+            auditor: None,
+            auditor_of: None,
+            auditor_check: 0,
+            rebuilds: None,
+        };
+        let conf = sdk.confidential();
+        async move { conf.prepare_zether_transfer(r).await }
+    };
+    let landed = |op: String| {
+        let sdk = sdk.clone();
+        async move {
+            let s = follow(&sdk, op).await;
+            assert!(matches!(s, OpState::Landed { .. }), "{s:?}");
+        }
+    };
+    let waits = |n: &'static str| async move {
+        for _ in 0..60 {
+            let pool = cast(&["rpc", "txpool_status", "--rpc-url", rpc]);
+            let pool: serde_json::Value = serde_json::from_str(&pool).unwrap();
+            if pool["pending"] == n {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(250)).await;
+        }
+        panic!("never {n} in the pool");
+    };
+    landed(send(&sdk, &seed, shield().await.unwrap(), 1_000_000).await).await;
+    let p = cf.prepare_zether_roll_over(ZetherRollOver {
+        signer: payer(&seed),
+        chain: "anvil".into(),
+        token: token.clone(),
+        batch: "1".into(),
+        ua: ua0.clone(),
+        n: "1".into(),
+        envelope: env(),
+    });
+    landed(send(&sdk, &seed, p.await.unwrap(), 1_000_000).await).await;
+
+    // a debit waits, the shield is prepared beside it and lands after it
+    automine(false);
+    let first = send(
+        &sdk,
+        &seed,
+        debit(&sdk, &seed, "1").await.unwrap(),
+        9_000_000,
+    )
+    .await;
+    waits("0x1").await;
+    for batch in ["1", "2"] {
+        let e = debit(&sdk, &seed, batch).await.err().map(|e| e.code());
+        assert_eq!(e, Some("LaneCommitted"), "{batch}");
+    }
+    let stale = debit(&other, &other_seed, "2").await.unwrap();
+    let second = send(&sdk, &seed, shield().await.unwrap(), 1_000_000).await;
+    waits("0x2").await;
+    mine();
+    landed(first).await;
+    landed(second).await;
+    automine(true);
+    let op = send(&other, &other_seed, stale, 9_000_000).await;
+    let mut why = None;
+    for _ in 0..60 {
+        why = other.op().refusal(op.clone()).await.unwrap();
+        if why.is_some() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(250)).await;
+    }
+    let sel = cast(&["sig", "StaleSendCounter(uint256,uint256)"]);
+    let why = why.expect("refused");
+    assert!(
+        why.contains("StaleSendCounter") || why.contains(sel.trim_start_matches("0x")),
+        "{why}"
+    );
+
+    // the shield waits, the debit is prepared beside it and lands after it
+    automine(false);
+    let first = send(&sdk, &seed, shield().await.unwrap(), 1_000_000).await;
+    waits("0x1").await;
+    let second = debit(&sdk, &seed, "1").await.unwrap();
+    let second = send(&sdk, &seed, second, 9_000_000).await;
+    waits("0x2").await;
+    mine();
+    landed(first).await;
+    landed(second).await;
 }
 
 /// Plan T13's e2e (spec §7): the seed's `fndsa512` UA (a PQ kind) with its KEM key registered through the SDK on `anvil`'s
@@ -1181,7 +1371,7 @@ async fn e2e_msig_register_accept_transfer_update_on_anvil() {
         symbol: "DEMO".into(),
         decimals: 0,
     }];
-    // measured figures of this chain, rounded up (the table has no `msig` rows)
+    // measured figures of this chain, rounded up
     let base = |entry: &str, fresh: bool| GasBase {
         variant: None,
         per_item_also: None,
@@ -2510,6 +2700,68 @@ async fn e2e_pqz_debit_on_a_node() {
         .await
         .unwrap();
     run(debit, "transfer_single").await;
+    // OPL-0005 (6): a first use and a shield to the account's own UA run beside a debit, in both orders. The credit just landed
+    // is the second account's first
+    let send = |p: std::sync::Arc<scaas_sdk::op::Prepared>| {
+        let (op, payer) = (op.clone(), payer.clone());
+        async move {
+            let q = op.quote(p.clone(), SubmitPath::SelfRelay { payer }).await;
+            op.submit(p, q.unwrap()).await.unwrap()
+        }
+    };
+    for debit_first in [true, false] {
+        let block: u64 = cast(&["block-number", "--rpc-url", &rpc]).parse().unwrap();
+        let debit = || {
+            conf.prepare_pqz_transfer(PqzTransfer {
+                signer: ua_key(2),
+                chain: "copy".into(),
+                token: token.clone(),
+                batch: "1".into(),
+                key_version: 0,
+                to_ua: uas[0].clone(),
+                amount: "10".into(),
+                valid_until_block: block + 200,
+                rebuilds: None,
+                envelope: envelope(),
+            })
+        };
+        let first = || {
+            conf.prepare_pqz_prepare_acc(PqzAccountOp {
+                signer: payer.clone(),
+                chain: "copy".into(),
+                token: token.clone(),
+                batch: "2".into(),
+                ua: uas[1].clone(),
+                key_version: 0,
+                value: if debit_first { "0" } else { "1" }.into(),
+                envelope: envelope(),
+            })
+        };
+        let shield = || {
+            conf.prepare_pqz_shield(PqzShield {
+                signer: payer.clone(),
+                chain: "copy".into(),
+                token: token.clone(),
+                batch: "3".into(),
+                to_ua: uas[1].clone(),
+                amount: "5".into(),
+                envelope: envelope(),
+            })
+        };
+        let mut ids = vec![];
+        if debit_first {
+            ids.push(send(debit().await.unwrap()).await);
+        }
+        ids.push(send(first().await.unwrap()).await);
+        ids.push(send(shield().await.unwrap()).await);
+        if !debit_first {
+            ids.push(send(debit().await.unwrap()).await);
+        }
+        for id in ids {
+            let s = follow(&sdk, id).await;
+            assert!(matches!(s, OpState::Landed { .. }), "{debit_first}: {s:?}");
+        }
+    }
 }
 
 /// An operation's end with its transaction's receipt (status, `gasUsed`) when it landed (the M20 record), and that
@@ -2969,7 +3221,10 @@ fn with_tx(mut rows: scaas_sdk::GasRows) -> scaas_sdk::GasRows {
 }
 
 /// `x` as a native id: `0x` + 24 zeros + the address.
-#[cfg(feature = "zether-anon")]
+#[cfg(any(
+    feature = "zether-anon",
+    all(feature = "account", any(feature = "zether", feature = "dex"))
+))]
 fn padded(x: &str) -> String {
     format!("0x{}{}", "00".repeat(12), x[2..].to_ascii_lowercase())
 }
@@ -3436,7 +3691,7 @@ async fn pool_self_relay(sdk: &Arc<Sdk>, seed: &str, p: Arc<scaas_sdk::op::Prepa
 /// Zether anonymity L4 Task 34, over [`PoolGate`]: on a regulated token under `CHAIN_DERIVED`, whose `FREEZE` holder is an
 /// `msig` UA (CTR-GOV-0038: any holder may be given the role at level 0), the holder excludes a deposit's label through the router; the depositor's
 /// scan shows the note excluded, and its ragequit lands. UNAUDITED.
-#[cfg(all(feature = "zether-anon", feature = "account"))]
+#[cfg(all(feature = "zether-anon", feature = "account", feature = "admin"))]
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[ignore = "needs anvil, forge, cast and smartcontracts/evm/lib (gate sdk-e2e)"]
 async fn zether_anon_exclusion_then_ragequit_on_anvil() {
@@ -3590,4 +3845,680 @@ async fn zether_anon_exclusion_then_ragequit_on_anvil() {
         valid_until_block: block() + 1000,
     });
     gate.lands(&sdk, "mtxPoolRagequit", p.await.unwrap()).await;
+}
+
+/// ZTX-0005 and ZTX-0033 on `anvil`, from the review to the landing: a regulated Zether token with a tax class of 10 % and a public
+/// tax account, three Zether UAs registered through the SDK, the seller and the tax account with their payment KEM key. The buyer
+/// shields 2000 and pays 500 with 50 of tax, the reference sealed to both receivers. The seller and the tax account read their own
+/// credit and its reference, the balances are 1450, 500 and 50, and the buyer's list by its send counter holds the payment.
+/// The payment KEM key is the Zether pool's, so it needs `zether-anon`.
+#[cfg(all(feature = "zether-anon", feature = "account"))]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "needs anvil, forge, cast and smartcontracts/evm/lib (gate sdk-e2e)"]
+async fn e2e_zether_tax_payment_on_anvil() {
+    use scaas_sdk::account::{PaymentKemAttrs, RegisterAttrs};
+    use scaas_sdk::confidential::{
+        ZetherBalanceRequest, ZetherRollOver, ZetherShield, ZetherTaxCreditsRequest, ZetherTaxPay,
+        ZetherTaxPayment, ZetherTaxReceiver, ZetherTaxReference, ZetherTaxSeal,
+        ZetherTaxSentRequest,
+    };
+    use scaas_sdk::tax::invoice::TaxSentReference;
+    const ZETHER: u16 = 0x0141;
+    let (_anvil, rpc) = anvil().await;
+    let rpc = rpc.as_str();
+    let port = rpc.rsplit(':').next().unwrap();
+    let holder = funded_holder(rpc);
+    let deployer = padded(DEPLOYER_ADDRESS);
+    let dep = deploy(
+        rpc,
+        &format!("local-31337-{port}-testnet"),
+        &[
+            ("DEPLOY_ZETHER", "true"),
+            ("DEPLOY_REGULATED", "true"),
+            ("COMPLIANCE_ADMIN", &deployer),
+        ],
+    );
+    let at = |k: &str| dep[k].as_str().unwrap().to_ascii_lowercase();
+    // PAYABLE, FREEZE, PAUSE, TAX, TAX_ACCOUNT; the deployer holds the issuer's seat, which sets the classes
+    let features = (1u64 | 1 << 5 | 1 << 7 | 1 << 23 | 1 << 34).to_string();
+    let z = format!("0x{}", "00".repeat(32));
+    let terms = format!("0x{}", "7e".repeat(32));
+    let reg = format!("(0x{},0,0,{terms},{deployer})", "00".repeat(20));
+    let pool = format!("(2,[],0,false,0,{z},0)");
+    let of = ["10", &features, &deployer, &deployer, &pool, &reg];
+    let token = zether_token_of(rpc, &at("token_factory"), &holder, of);
+    let mut chain_profile = registry_profile(rpc, &at("zether_registry"), None);
+    chain_profile.factory = Some(at("token_factory"));
+    // the reference table has no row of this payment's form (two legs, two envelopes, no auditor): it goes with the app's own
+    // figure, which counts whole as regular gas, so this chain profile names no cap
+    chain_profile.gas = with_tx(GasRows::default());
+    chain_profile.gas_opt_in = vec!["reference".into()];
+    let (sdk, seed) = sdk_on(chain_profile).await;
+    let kem = || RegisterAttrs {
+        pqz_key: false,
+        kem: false,
+        payment_kem: PaymentKemAttrs {
+            zether_pool: true,
+            pqz_pool: false,
+        },
+    };
+    let buyer = register_with_sdk(&sdk, &seed, ZETHER, 0, false).await;
+    let seller = register_attrs(&sdk, &seed, ZETHER, 1, kem()).await;
+    let tax = register_attrs(&sdk, &seed, ZETHER, 2, kem()).await;
+    let uid = chain_uid_at(rpc);
+    let set = |sig: &str, args: &[&str]| {
+        let to = ["send", "--rpc-url", rpc, "--private-key", DEPLOYER, &token];
+        cast(&[&to[..], &[sig], args, &[&uid]].concat())
+    };
+    set("setConfTaxAccount(bytes32,bytes32)", &[&tax]);
+    // class 1: a rate of its own, at least 10 %
+    set(
+        "setConfTaxClass(uint8,uint8,uint32,uint32,bool,uint64,bytes32)",
+        &["1", "1", "100000", "0", "false", "0"],
+    );
+
+    let conf = sdk.confidential();
+    let env = || Envelope {
+        valid_until: now() + 600,
+        mode: 0,
+        relayer: None,
+        fee: "0".into(),
+        fee_recipient: None,
+    };
+    let lands = |p: Arc<scaas_sdk::op::Prepared>| {
+        let (sdk, path) = (sdk.clone(), SubmitPath::SelfRelay { payer: key0(&seed) });
+        async move {
+            let what = p.entry();
+            let ops = sdk.op();
+            let q = ops.quote_with_gas(p.clone(), path, 24_000_000);
+            let q = q.await.unwrap();
+            let op = sdk.op().submit(p, q).await.unwrap();
+            let s = follow(&sdk, op).await;
+            assert!(matches!(s, OpState::Landed { .. }), "{what}: {s:?}");
+        }
+    };
+    let p = conf.prepare_zether_shield(ZetherShield {
+        signer: key0(&seed),
+        chain: "anvil".into(),
+        token: token.clone(),
+        batch: "1".into(),
+        to_ua: buyer.clone(),
+        amount: "2000".into(),
+        envelope: env(),
+    });
+    lands(p.await.unwrap()).await;
+    let p = conf.prepare_zether_roll_over(ZetherRollOver {
+        signer: key0(&seed),
+        chain: "anvil".into(),
+        token: token.clone(),
+        batch: "1".into(),
+        ua: buyer.clone(),
+        n: "1".into(),
+        envelope: env(),
+    });
+    lands(p.await.unwrap()).await;
+
+    let head: u64 = cast(&["block-number", "--rpc-url", rpc]).parse().unwrap();
+    let pay_no = format!("0x{}", "09".repeat(32));
+    let r = ZetherTaxPayment {
+        seed: seed.clone(),
+        account: 0,
+        chain: "anvil".into(),
+        token: token.clone(),
+        batch: "1".into(),
+        payment: "invoice 9".into(),
+        pay: ZetherTaxPay::Amounts {
+            payee: seller.clone(),
+            net: "500".into(),
+            tax: "50".into(),
+            class: 1,
+        },
+        hidden_fee: None,
+        relayers: vec![],
+        auditor: None,
+        auditor_of: None,
+        auditor_check: 0,
+        reference: ZetherTaxReference {
+            pay_no: Some(pay_no.clone()),
+            seal: ZetherTaxSeal::PayeeAndTaxAccount,
+            without: false,
+        },
+        valid_until_block: head + 1000,
+        envelope: env(),
+        read_with: vec![],
+        table_bits: Some(18),
+        bound_bits: Some(18),
+    };
+    let v = conf.zether_tax_review(r.clone(), None).await.unwrap();
+    let p = conf.prepare_zether_tax_payment(r, v.confirm).await.unwrap();
+    assert_eq!(p.entry(), "mtxConfidentialPayWithTax");
+    lands(p).await;
+
+    let mut salts = vec![];
+    for (account, receiver, amount) in [
+        (1, ZetherTaxReceiver::Payee, "500"),
+        (2, ZetherTaxReceiver::TaxAccount, "50"),
+    ] {
+        let q = ZetherTaxCreditsRequest {
+            seed: seed.clone(),
+            account,
+            chain: "anvil".into(),
+            token: token.clone(),
+            handled: 0,
+            table_bits: Some(18),
+            bound_bits: Some(18),
+        };
+        let got = conf.zether_tax_credits(q).await.unwrap();
+        assert!(got.complete && got.refused.is_empty());
+        let [c] = &got.credits[..] else {
+            panic!("{} credits", got.credits.len());
+        };
+        assert_eq!((c.receiver, c.amount.as_str()), (receiver, amount));
+        assert_eq!((c.from_ua.as_ref(), c.tax_class), (Some(&buyer), 1));
+        assert_eq!((&c.payee, &c.tax_account), (&seller, &tax));
+        let reference = c.reference.clone().expect("sealed to it");
+        assert_eq!(reference.pay_no, pay_no);
+        salts.push((reference.salt, c.pay_id.clone()));
+    }
+    assert_eq!(salts[0], salts[1], "one reference, one payId");
+    for (account, pending, want) in [(0, false, "1450"), (1, true, "500"), (2, true, "50")] {
+        let q = ZetherBalanceRequest {
+            seed: seed.clone(),
+            account,
+            chain: "anvil".into(),
+            token: token.clone(),
+            pending,
+            table_bits: Some(18),
+            bound_bits: Some(18),
+        };
+        assert_eq!(conf.zether_balance(q).await.unwrap().amount, want);
+    }
+    let q = ZetherTaxSentRequest {
+        seed: seed.clone(),
+        account: 0,
+        chain: "anvil".into(),
+        token: token.clone(),
+        from: 0,
+        table_bits: Some(18),
+        bound_bits: Some(18),
+    };
+    let got = conf.zether_tax_sent(q).await.unwrap();
+    assert!(got.complete && got.refused.is_empty());
+    let [s] = &got.payments[..] else {
+        panic!("{} payments", got.payments.len());
+    };
+    assert_eq!((&*s.net, &*s.tax, &*s.hidden_fee), ("500", "50", "0"));
+    assert_eq!((&s.payee, &s.tax_account), (&seller, &tax));
+    for r in [&s.payee_reference, &s.tax_reference] {
+        let TaxSentReference::Opened { reference } = r else {
+            panic!("sealed to both")
+        };
+        assert_eq!((&reference.salt, &reference.pay_no), (&salts[0].0, &pay_no));
+    }
+}
+
+#[cfg(all(feature = "dex", feature = "account"))]
+const T_ORDER: &str =
+    "address,uint256,uint256,uint256,uint256,address,address,bytes32,uint8,uint256,uint256,uint256";
+#[cfg(all(feature = "dex", feature = "account"))]
+const T_SIG: &str = "(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])";
+
+/// A `UASig`'s JSON as `cast`'s tuple.
+#[cfg(all(feature = "dex", feature = "account"))]
+fn sig_tuple(v: &serde_json::Value) -> String {
+    let s = |v: &serde_json::Value| v.as_str().unwrap().to_owned();
+    let members = v["members"].as_array().map_or(vec![], |m| {
+        m.iter()
+            .map(|m| {
+                assert!(m["members"].as_array().is_none_or(Vec::is_empty));
+                format!("({},[],{})", m["index"], s(&m["sig"]))
+            })
+            .collect()
+    });
+    let part = |k: &str| v[k].as_str().unwrap_or("0x").to_owned();
+    format!(
+        "({},{},[{}])",
+        part("keyData"),
+        part("signature"),
+        members.join(",")
+    )
+}
+
+/// CLI-SDK-0041, test (ii), on `anvil`: a 2-of-3 `msig` of two devices. A trade order is prepared on both, signed on each,
+/// placed at a gateway and settled there against a single key's order; a liquidity order of two SCaaS inputs is signed the same
+/// way and executed. A second trade order is cancelled by `CancelUAOrder` and a second liquidity order by its input's lane, each
+/// signed by the `msig`: both are closed on chain. The gateway is a fixture that keeps what was posted; the test matches it and
+/// sends the plans itself: no node, no planner.
+#[cfg(all(feature = "dex", feature = "account"))]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "needs anvil, forge, cast and smartcontracts/evm/lib (gate sdk-e2e)"]
+async fn e2e_msig_orders_on_anvil() {
+    use scaas_sdk::account::{msig_structure, AcceptMembership, MsigMemberArgs, MsigRegister};
+    use scaas_sdk::dex::{
+        CancelAll, CancelOrder, LiquidityOrder, LiquidityToken, OrderTerms, TradeOrder,
+    };
+    use scaas_sdk::op::MsigSlot;
+    use serde_json::{json, Value};
+    const ED25519: u16 = 0x0102;
+    const ZERO: &str = "0x0000000000000000000000000000000000000000";
+    let (_anvil, rpc) = anvil().await;
+    let rpc = rpc.as_str();
+    let port = rpc.rsplit(':').next().unwrap();
+    let holder = funded_holder(rpc);
+    let dep = deploy(
+        rpc,
+        &format!("local-31337-{port}-testnet"),
+        &[("DEMO_SUPPLY", "1000000000000"), ("DEMO_HOLDER", &holder)],
+    );
+    let at = |k: &str| dep[k].as_str().unwrap().to_ascii_lowercase();
+    let (a, b) = (at("demo_token"), at("demo_token_2"));
+    let call = |to: &str, sig: &str, args: &[&str]| {
+        cast(&[&["call", "--rpc-url", rpc, to, sig][..], args].concat())
+    };
+    let send = |to: &str, sig: &str, args: &[&str]| {
+        let by = [
+            "send",
+            "--rpc-url",
+            rpc,
+            "--private-key",
+            DEPLOYER,
+            "--gas-limit",
+            "15000000",
+        ];
+        cast(&[&by[..], &[to, sig], args].concat())
+    };
+    // what a call that must revert says
+    let refused = |to: &str, sig: &str, args: &[&str]| {
+        let by = [
+            "call",
+            "--rpc-url",
+            rpc,
+            "--from",
+            DEPLOYER_ADDRESS,
+            to,
+            sig,
+        ];
+        let out = std::process::Command::new("cast")
+            .args([&by[..], args].concat())
+            .output()
+            .unwrap();
+        assert!(!out.status.success(), "{sig} did not revert");
+        String::from_utf8_lossy(&out.stderr).into_owned()
+    };
+    let selector = |e: &str| cast(&["sig", e]).trim_start_matches("0x").to_owned();
+    let says = |text: &str, e: &str| {
+        let name = e.split('(').next().unwrap();
+        assert!(
+            text.contains(name) || text.contains(&selector(e)),
+            "{e}: {text}"
+        );
+    };
+    let deployer = padded(DEPLOYER_ADDRESS);
+    let config = format!("({deployer},200000,{DEPLOYER_ADDRESS},false,0,{ZERO},0,0)");
+    let config = cast(&[
+        "abi-encode",
+        "f((bytes32,uint32,address,bool,uint64,address,uint256,uint256))",
+        &config,
+    ]);
+    let salt = format!("0x{}", "d0".repeat(32));
+    let create = "createDex(uint64,bytes,bytes32)";
+    let dex = call(
+        &at("token_factory"),
+        &format!("{create}(address)"),
+        &["1", &config, &salt, "--from", DEPLOYER_ADDRESS],
+    );
+    let dex = dex.to_ascii_lowercase();
+    send(&at("token_factory"), create, &["1", &config, &salt]);
+
+    let posted: Arc<std::sync::Mutex<Vec<(String, Value)>>> = Arc::default();
+    let (kept, uid) = (posted.clone(), chain_uid_at(rpc));
+    let gateway = move |_: &str, path: &str, body: &[u8]| -> (u16, Vec<u8>) {
+        let out = match path {
+            "/v1/gateway" => {
+                json!({"api": 1, "chains": [{"chain": 31337, "chain_key": "evm:31337", "chain_uid": uid,
+                "family": "evm", "routes": ["dex"]}]})
+            }
+            _ => {
+                let body = serde_json::from_slice(body).unwrap();
+                kept.lock().unwrap().push((path.to_owned(), body));
+                json!({"status": "queued"})
+            }
+        };
+        (200, serde_json::to_vec(&out).unwrap())
+    };
+    let (url, _) = fake_http::serve(Arc::new(gateway)).await;
+    let last = |route: &str| {
+        let all = posted.lock().unwrap();
+        let (path, body) = all.last().unwrap().clone();
+        assert_eq!(path, format!("/v1/dex/{route}"));
+        body
+    };
+    let mut chain_profile = registry_profile(rpc, &at("ua_registry"), Some(1 << 24));
+    chain_profile.gateways = vec![endpoint(&url)];
+    chain_profile.dexes = vec![scaas_sdk::ListedDex {
+        address: dex.clone(),
+        liquidity: true,
+        position_readers: vec![],
+    }];
+    chain_profile.gas = with_tx(GasRows::default());
+    // two devices of one seed: each has a store of its own
+    let (sdk, seed) = sdk_on(chain_profile.clone()).await;
+    let (other, other_seed) = sdk_on(chain_profile).await;
+
+    let mut uas = vec![];
+    for account in 20..23 {
+        uas.push(register_with_sdk(&sdk, &seed, ED25519, account, false).await);
+    }
+    let member = |u: &String| MsigMemberArgs {
+        kind: ED25519,
+        id: u.clone(),
+        weight: 1,
+    };
+    let s = msig_structure(uas.iter().map(member).collect(), 2).unwrap();
+    let ua = s.ua().unwrap();
+    let slot = |seed: &str, i: u16| {
+        let id = &s.members[usize::from(i)].id;
+        MsigSlot::Member {
+            index: i,
+            key: KeyRef::Ua {
+                seed: seed.into(),
+                kind: ED25519,
+                account: 20 + uas.iter().position(|u| u == id).unwrap() as u32,
+                index: 0,
+            },
+        }
+    };
+    let acc = sdk.account();
+    let w = acc.prepare_msig_register(MsigRegister {
+        chain: "anvil".into(),
+        structure: s.clone(),
+        slots: vec![],
+        payer: key0(&seed),
+    });
+    land_write(&sdk, w.await.unwrap()[0].clone()).await;
+    for i in [0, 1] {
+        let w = acc.prepare_accept_membership(AcceptMembership {
+            chain: "anvil".into(),
+            ua: ua.clone(),
+            slot: slot(&seed, i),
+            payer: key0(&seed),
+        });
+        land_write(&sdk, w.await.unwrap().expect("not accepted yet")).await;
+    }
+    for t in [&a, &b] {
+        send(t, "transferToUA(bytes32,uint256)", &[&ua, "100000"]);
+    }
+    let by = |slots: Vec<MsigSlot>| KeyRef::Msig {
+        ua: ua.clone(),
+        slots,
+    };
+    let signed = |member: String| MsigSlot::Signed { index: 1, member };
+    let of = |t: &str, ua: &str| {
+        let v = call(t, "balanceOfUA(bytes32)(uint256)", &[ua]);
+        v.split(' ').next().unwrap().parse::<u64>().unwrap()
+    };
+
+    // a trade order: 1000 of A for 2000 of B, signed on two devices, placed, matched with the holder's, settled
+    let until = now() + 600;
+    let trade =
+        |signer: KeyRef, sell: &str, receive: &str, amounts: [&str; 2], batch: &str| TradeOrder {
+            signer,
+            chain: "anvil".into(),
+            sell_token: sell.into(),
+            dex: dex.clone(),
+            receive_token: receive.into(),
+            amount: amounts[0].into(),
+            receive_amount: amounts[1].into(),
+            min_fill: amounts[0].into(),
+            fee: "0".into(),
+            relayer: ZERO.into(),
+            destination: None,
+            flags: 0,
+            batch: batch.into(),
+            nonce: Some("0".into()),
+            valid_until: until,
+        };
+    let two_devices = async |batch: &str| {
+        let there = trade(
+            by(vec![slot(&other_seed, 1)]),
+            &a,
+            &b,
+            ["1000", "2000"],
+            batch,
+        );
+        let there = other.dex().prepare_trade_order(there).await.unwrap();
+        let m = other.dex().member_sign_order(there.clone()).await.unwrap();
+        let here = trade(
+            by(vec![slot(&seed, 0), signed(m)]),
+            &a,
+            &b,
+            ["1000", "2000"],
+            batch,
+        );
+        let here = sdk.dex().prepare_trade_order(here).await.unwrap();
+        assert_eq!((here.id(), here.review()), (there.id(), there.review()));
+        let h = sdk.dex().place(here).await.unwrap();
+        let body = last("orders");
+        assert_eq!(body["auth"]["members"].as_array().unwrap().len(), 2);
+        (h, body)
+    };
+    const ORDER: [&str; 13] = [
+        "from",
+        "receiveToken",
+        "amount",
+        "receiveAmount",
+        "minFill",
+        "fee",
+        "relayer",
+        "dex",
+        "destination",
+        "flags",
+        "batch",
+        "nonce",
+        "validUntil",
+    ];
+    let text = |v: &Value| v.as_str().map_or_else(|| v.to_string(), str::to_owned);
+    let zero32 = format!("0x{}", "00".repeat(32));
+    // the DEX's leg of a posted order (shape 1), filled whole
+    let leg = |body: &Value| {
+        let o = &body["order"];
+        let words: Vec<_> = ORDER.iter().map(|k| text(&o[k])).collect();
+        let outside = format!("({ZERO},{ZERO},0,0,0,0,{ZERO},{ZERO},{ZERO},0,0,0,0)");
+        format!(
+            "({},1,{outside},({}),0x,{},{})",
+            text(&body["sellToken"]),
+            words.join(","),
+            sig_tuple(&body["auth"]),
+            text(&o["amount"])
+        )
+    };
+    let t_leg = format!(
+        "(address,uint8,(address,{}),(bytes32,{T_ORDER}),bytes,{T_SIG},uint256)",
+        T_ORDER.replace("bytes32", "address")
+    );
+    let settle = format!("mtxSettle((bytes32,{t_leg},{t_leg}[])[])");
+    let (h, taker) = two_devices("0").await;
+    let maker = trade(key0(&seed), &b, &a, ["2000", "1000"], "0");
+    let maker = sdk.dex().prepare_trade_order(maker).await.unwrap();
+    sdk.dex().place(maker).await.unwrap();
+    let plan = |taker: &Value| format!("[({zero32},{},[{}])]", leg(taker), leg(&last("orders")));
+    send(&dex, &settle, &[&plan(&taker)]);
+    assert_eq!((of(&a, &ua), of(&b, &ua)), (99_000, 102_000), "settled");
+    let pulled = |h: &str| call(&a, "pulled(bytes32)(uint256)", &[h]);
+    assert_eq!(pulled(&h), "1000");
+
+    // another one, cancelled by the msig: closed, and no plan takes it
+    let (h, taker) = two_devices("1").await;
+    let o = &taker["order"];
+    let t = |k: &str| text(&o[k]);
+    let order = OrderTerms {
+        from: t("from"),
+        receive_token: t("receiveToken"),
+        amount: t("amount"),
+        receive_amount: t("receiveAmount"),
+        min_fill: t("minFill"),
+        fee: t("fee"),
+        relayer: t("relayer"),
+        dex: t("dex"),
+        destination: t("destination"),
+        flags: 0,
+        batch: t("batch"),
+        nonce: t("nonce"),
+        valid_until: t("validUntil"),
+    };
+    let cancel = |signer: KeyRef| CancelOrder {
+        signer,
+        chain: "anvil".into(),
+        sell_token: a.clone(),
+        order: order.clone(),
+    };
+    let dex_of = other.dex();
+    let there = dex_of.prepare_cancel_order(cancel(by(vec![slot(&other_seed, 1)])));
+    let m = other.op().member_sign(there.await.unwrap()).await.unwrap();
+    let dex_of = sdk.dex();
+    let p = dex_of.prepare_cancel_order(cancel(by(vec![slot(&seed, 0), signed(m)])));
+    let p = p.await.unwrap();
+    let path = SubmitPath::SelfRelay { payer: key0(&seed) };
+    let q = sdk.op().quote_with_gas(p.clone(), path, 4_000_000).await;
+    let op = sdk.op().submit(p, q.unwrap()).await.unwrap();
+    landed(&sdk, &op).await;
+    assert_eq!(pulled(&h), "1000", "closed");
+    let maker = trade(key0(&seed), &b, &a, ["2000", "1000"], "2");
+    let maker = sdk.dex().prepare_trade_order(maker).await.unwrap();
+    sdk.dex().place(maker).await.unwrap();
+    says(
+        &refused(&dex, &settle, &[&plan(&taker)]),
+        "NothingSettled()",
+    );
+    assert_eq!(
+        (of(&a, &ua), of(&b, &ua)),
+        (99_000, 102_000),
+        "nothing moved"
+    );
+
+    // a liquidity order: 50,000 of each into a pair, its LP token to the holder
+    let mock = "test/liquidity/LiquidityMocks.sol:MockV2LiquidityPair";
+    let pair = create_contract(rpc, mock, &[&a, &b]);
+    let line = |token: &str, amount: &str| LiquidityToken {
+        token: token.into(),
+        amount: amount.into(),
+    };
+    let liquidity = |signer: KeyRef, batch: &str| LiquidityOrder {
+        signer,
+        chain: "anvil".into(),
+        dex: dex.clone(),
+        inputs: vec![line(&a, "50000"), line(&b, "50000")],
+        outputs: vec![line(&pair, "48000")],
+        position_manager: None,
+        position_reader: None,
+        position_in: "0".into(),
+        position_pool: None,
+        tick_lower: 0,
+        tick_upper: 0,
+        min_liquidity: "0".into(),
+        recipient: Some(padded(&holder)),
+        fee: "0".into(),
+        relayer: ZERO.into(),
+        flags: 0,
+        batch: batch.into(),
+        nonce: "0".into(),
+        valid_until: until,
+        extra_tokens: vec![],
+        partial: false,
+    };
+    let two_devices = async |batch: &str| {
+        let there = liquidity(by(vec![slot(&other_seed, 1)]), batch);
+        let there = other.dex().prepare_liquidity_order(there).await.unwrap();
+        let m = other.dex().member_sign_order(there.clone()).await.unwrap();
+        let here = liquidity(by(vec![slot(&seed, 0), signed(m)]), batch);
+        let here = sdk.dex().prepare_liquidity_order(here).await.unwrap();
+        assert_eq!(here.id(), there.id());
+        let got = sdk.dex().sign_order(here).await.unwrap();
+        let (o, sig): (Value, Value) = (
+            serde_json::from_str(&got.order).unwrap(),
+            serde_json::from_str(&got.signature).unwrap(),
+        );
+        let tokens = |k: &str| {
+            let all = o[k].as_array().unwrap().iter();
+            let all: Vec<_> = all
+                .map(|t| format!("({},{})", text(&t["token"]), text(&t["amount"])))
+                .collect();
+            format!("[{}]", all.join(","))
+        };
+        let words: Vec<_> = [
+            "positionManager",
+            "positionReader",
+            "positionIn",
+            "positionPool",
+            "tickLower",
+            "tickUpper",
+            "minLiquidity",
+            "recipient",
+            "fee",
+            "relayer",
+            "flags",
+            "batch",
+            "nonce",
+            "validUntil",
+        ]
+        .iter()
+        .map(|k| text(&o[k]))
+        .collect();
+        let order = format!(
+            "({},{},{},{})",
+            text(&o["from"]),
+            tokens("inputs"),
+            tokens("outputs"),
+            words.join(",")
+        );
+        format!("({zero32},{order},{},[50000,50000],0,[])", sig_tuple(&sig))
+    };
+    let add = format!(
+        "mtxLiquidity((bytes32,(bytes32,(address,uint256)[],(address,uint256)[],address,address,uint256,bytes32,int24,\
+         int24,uint128,bytes32,uint256,address,uint8,uint256,uint256,uint256),{T_SIG},uint256[],uint256,address[]),\
+         (address,bytes)[])"
+    );
+    let give = cast(&["calldata", "transfer(address,uint256)", &pair, "50000"]);
+    let mint = cast(&["calldata", "mint(address)", &dex]);
+    let steps = format!("[({a},{give}),({b},{give}),({pair},{mint})]");
+    let plan = two_devices("3").await;
+    send(&dex, &add, &[&plan, &steps]);
+    assert_eq!((of(&a, &ua), of(&b, &ua)), (49_000, 52_000), "both pulled");
+    let lp = call(&pair, "balanceOf(address)(uint256)", &[&holder]);
+    assert!(lp.split(' ').next().unwrap().parse::<u64>().unwrap() >= 48_000);
+
+    // another one, closed by the lane of its first input
+    let plan = two_devices("4").await;
+    let lane = |signer: KeyRef| CancelAll {
+        signer,
+        chain: "anvil".into(),
+        sell_token: a.clone(),
+        dex: dex.clone(),
+        batch: "4".into(),
+        min_nonce: Some("1".into()),
+    };
+    let there = lane(by(vec![slot(&other_seed, 1)]));
+    let m = other.dex().member_sign_cancel_all(there).await.unwrap();
+    let here = lane(by(vec![slot(&seed, 0), signed(m)]));
+    sdk.dex().cancel_all(here).await.unwrap();
+    let body = last("cancel-all");
+    send(
+        &a,
+        &format!("mtxInvalidateNonces(bytes32,uint256,uint256,{T_SIG})"),
+        &[
+            &text(&body["from"]),
+            &text(&body["batch"]),
+            &text(&body["minNonce"]),
+            &sig_tuple(&body["auth"]),
+        ],
+    );
+    says(
+        &refused(&dex, &add, &[&plan, &steps]),
+        "NonceInvalidated(bytes32)",
+    );
+    assert_eq!(
+        (of(&a, &ua), of(&b, &ua)),
+        (49_000, 52_000),
+        "nothing moved"
+    );
 }

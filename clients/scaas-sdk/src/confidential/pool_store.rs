@@ -56,7 +56,16 @@ pub(crate) enum Name {
     },
 }
 
-crate::text::name_only!(Name);
+// CLI-SDK-0002: a position, or a record's key (a line's root, a nullifier, an operation), tells which note is this wallet's
+crate::text::variant_only!(Name {
+    Entry { .. },
+    Outgoing { .. },
+    Record { .. },
+    Unused { .. },
+    AspList { .. },
+    Labels { .. },
+    Pages { .. },
+});
 
 /// A list whose pages below the checkpoint are kept.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]

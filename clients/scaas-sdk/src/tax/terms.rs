@@ -2,11 +2,14 @@
 //! A token's tax terms in force, by its views at one block of one endpoint (PTX-0003, PTX-0005 to PTX-0008): each view folds a
 //! matured pending change itself, so what it answers as the value is the value in force at that block. The words a landed payment
 //! was held to are read by the numbers its record keeps (PFS-0010 to PFS-0012), whatever is in force now. UNAUDITED.
-use super::{TaxClassView, TaxLanding};
+use super::TaxClassView;
+#[cfg(any(feature = "pqz", feature = "zether"))]
+use super::TaxLanding;
 use crate::line::{malformed, view_at, At};
 use alloy::primitives::Address;
 use scaas_rpc::evm::EvmPool;
 use scaas_rpc::pool::ReadError;
+#[cfg(feature = "admin")]
 use scaas_ua::tax::{pool_least, TaxClass, TaxWords};
 
 mod abi;
@@ -51,6 +54,7 @@ fn view(id: u8, retired: bool, t: &TaxTerms) -> TaxClassView {
 /// row stays as its setter wrote it, after later changes and the class's retirement. Version 0 is a subject no setter had
 /// touched, and the fee floors' of a payment without a fee leg: its words are 0 and nothing is asked. A number `token` has no
 /// row of is the endpoint's failure, never the words in force.
+#[cfg(any(feature = "pqz", feature = "zether"))]
 pub(crate) async fn landing(
     pool: &EvmPool,
     at: &At,
@@ -91,6 +95,7 @@ pub(crate) async fn landing(
 
 /// Whether `min_amt` leaves an outsider at most one net amount of a payment in some live class (PTX-0005): the net and its least
 /// tax cannot pass `max_shielded`. A token without a live class is read as one whose tax is 0.
+#[cfg(feature = "admin")]
 pub(crate) fn collapses(classes: &[TaxClass], min_amt: u64, max_shielded: u64) -> bool {
     let untaxed = TaxWords {
         rate_lo: 0,

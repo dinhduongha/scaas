@@ -1822,6 +1822,10 @@ static class _UniFFILib {
     
     
     
+    
+    
+    
+    
 
     static _UniFFILib() {
         _UniFFILib.uniffiCheckContractApiVersion();
@@ -4514,6 +4518,28 @@ static class _UniFFILib {
     public static extern
 #endif
      ulong uniffi_scaas_sdk_fn_method_dex_markets(ulong @ptr,RustBuffer @chain
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_dex_member_sign_cancel_all(ulong @ptr,RustBuffer @req
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_dex_member_sign_order(ulong @ptr,ulong @order
     );
 
     #if NET8_0_OR_GREATER
@@ -10607,6 +10633,28 @@ static class _UniFFILib {
     [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     ushort uniffi_scaas_sdk_checksum_method_dex_member_sign_cancel_all(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_dex_member_sign_order(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      ushort uniffi_scaas_sdk_checksum_method_dex_orders(
     );
 
@@ -14091,6 +14139,18 @@ static class _UniFFILib {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_dex_markets();
             if (checksum != 22708) {
                 throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_dex_markets` checksum `22708`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_dex_member_sign_cancel_all();
+            if (checksum != 5777) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_dex_member_sign_cancel_all` checksum `5777`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_dex_member_sign_order();
+            if (checksum != 41091) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_dex_member_sign_order` checksum `41091`, library returned `{checksum}`");
             }
         }
         {
@@ -21149,6 +21209,10 @@ internal interface IDex {
     /// <exception cref="SdkException"></exception>
     Task<string> Markets(string @chain);
     /// <exception cref="SdkException"></exception>
+    Task<string> MemberSignCancelAll(CancelAll @req);
+    /// <exception cref="SdkException"></exception>
+    Task<string> MemberSignOrder(PreparedOrder @order);
+    /// <exception cref="SdkException"></exception>
     Task<string> Orders(string @chain, string @maker);
     /// <exception cref="SdkException"></exception>
     Task<string> Place(PreparedOrder @order);
@@ -21311,6 +21375,50 @@ internal class Dex : IDex, IDisposable {
         // Get rust future
         CallWithPointer(thisPtr => {
             return _UniFFILib.uniffi_scaas_sdk_fn_method_dex_markets(thisPtr, FfiConverterString.INSTANCE.Lower(@chain));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterString.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<string> MemberSignCancelAll(CancelAll @req) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_dex_member_sign_cancel_all(thisPtr, FfiConverterTypeCancelAll.INSTANCE.Lower(@req));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterString.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<string> MemberSignOrder(PreparedOrder @order) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_dex_member_sign_order(thisPtr, FfiConverterTypePreparedOrder.INSTANCE.Lower(@order));
         }),
         // Poll
         (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
@@ -39193,12 +39301,13 @@ class FfiConverterTypeSubjectKeyArgs: FfiConverterRustBuffer<SubjectKeyArgs> {
 /// the payer's address (a self-relay): linked on chain to the subject
 /// </param>
 /// <param name="GasLimit">
-/// the self-relay transaction's gas limit (`gas`); 0 on the gateway path, where the holder sends no transaction
+/// the self-relay transaction's gas limit: `gas` (with the L1 part of a chain that counts it as gas), cut to the total cap
+/// where that is lower (CLI-SDK-0009); 0 on the gateway path, where the holder sends no transaction
 /// </param>
 /// <param name="RegularGas">
-/// the bound of `gas_limit`'s regular part, with the margin (EIP-8037; ARCH-POS-0033): the part held to the regular cap
-/// (`Limits::max_regular_gas`, else the chain profile's `tx_gas_cap`: EIP-7825 caps the regular gas only); the whole
-/// `gas_limit` where no measured row splits it (the safe side), and `gas_from` then names the estimate or the app's figure
+/// the transaction's regular gas as the chain counts it, no margin on it (EIP-8037; CLI-SDK-0009): what is held to the regular
+/// cap (`Limits::max_regular_gas`, else the chain profile's `tx_gas_cap`: EIP-7825 caps the regular gas only); the whole
+/// figure where no measured row splits it (the safe side), and `gas_from` then names the estimate or the app's figure
 /// as the base; 0 on the gateway path
 /// </param>
 /// <param name="Gas">
@@ -39231,13 +39340,14 @@ internal record SubmitQuote (
     /// </summary>
     string? Payer, 
     /// <summary>
-    /// the self-relay transaction's gas limit (`gas`); 0 on the gateway path, where the holder sends no transaction
+    /// the self-relay transaction's gas limit: `gas` (with the L1 part of a chain that counts it as gas), cut to the total cap
+    /// where that is lower (CLI-SDK-0009); 0 on the gateway path, where the holder sends no transaction
     /// </summary>
     ulong GasLimit, 
     /// <summary>
-    /// the bound of `gas_limit`'s regular part, with the margin (EIP-8037; ARCH-POS-0033): the part held to the regular cap
-    /// (`Limits::max_regular_gas`, else the chain profile's `tx_gas_cap`: EIP-7825 caps the regular gas only); the whole
-    /// `gas_limit` where no measured row splits it (the safe side), and `gas_from` then names the estimate or the app's figure
+    /// the transaction's regular gas as the chain counts it, no margin on it (EIP-8037; CLI-SDK-0009): what is held to the regular
+    /// cap (`Limits::max_regular_gas`, else the chain profile's `tx_gas_cap`: EIP-7825 caps the regular gas only); the whole
+    /// figure where no measured row splits it (the safe side), and `gas_from` then names the estimate or the app's figure
     /// as the base; 0 on the gateway path
     /// </summary>
     ulong RegularGas, 
@@ -52942,15 +53052,15 @@ internal record Event {
     ) : Event {}
     
     /// <summary>
-    /// A scan at a final block found a change of a received note of the pool of `token` (ZAP-0078): `root` its leaf
-    /// position. Ids and public data alone; none for a hidden set, nor for a delivery that is no note of the account. A
+    /// A scan at a final block found a change of a received note of the pool of `token` (ZAP-0078): `note` by its leaf
+    /// position, which its `Debug` leaves out (CLI-SDK-0002). Ids and public data alone; none for a hidden set, nor for a delivery that is no note of the account. A
     /// scan that reads the pool again from its first record repeats the events of what it finds.
     /// </summary>
     public record ZetherAnonNoteChanged (
         string Account,
         string Chain,
         string Token,
-        ulong Root,
+        ZetherAnonNoteRef Note,
         ZetherAnonNoteChange Change
     ) : Event {}
     
@@ -53053,7 +53163,7 @@ class FfiConverterTypeEvent : FfiConverterRustBuffer<Event>{
                     FfiConverterString.INSTANCE.Read(stream),
                     FfiConverterString.INSTANCE.Read(stream),
                     FfiConverterString.INSTANCE.Read(stream),
-                    FfiConverterUInt64.INSTANCE.Read(stream),
+                    FfiConverterTypeZetherAnonNoteRef.INSTANCE.Read(stream),
                     FfiConverterTypeZetherAnonNoteChange.INSTANCE.Read(stream)
                 );
             case 12:
@@ -53126,7 +53236,7 @@ class FfiConverterTypeEvent : FfiConverterRustBuffer<Event>{
                     + FfiConverterString.INSTANCE.AllocationSize(variant_value.Account)
                     + FfiConverterString.INSTANCE.AllocationSize(variant_value.Chain)
                     + FfiConverterString.INSTANCE.AllocationSize(variant_value.Token)
-                    + FfiConverterUInt64.INSTANCE.AllocationSize(variant_value.Root)
+                    + FfiConverterTypeZetherAnonNoteRef.INSTANCE.AllocationSize(variant_value.Note)
                     + FfiConverterTypeZetherAnonNoteChange.INSTANCE.AllocationSize(variant_value.Change);
             case Event.PqzAnonNoteChanged variant_value:
                 return 4
@@ -53202,7 +53312,7 @@ class FfiConverterTypeEvent : FfiConverterRustBuffer<Event>{
                 FfiConverterString.INSTANCE.Write(variant_value.Account, stream);
                 FfiConverterString.INSTANCE.Write(variant_value.Chain, stream);
                 FfiConverterString.INSTANCE.Write(variant_value.Token, stream);
-                FfiConverterUInt64.INSTANCE.Write(variant_value.Root, stream);
+                FfiConverterTypeZetherAnonNoteRef.INSTANCE.Write(variant_value.Note, stream);
                 FfiConverterTypeZetherAnonNoteChange.INSTANCE.Write(variant_value.Change, stream);
                 break;
             case Event.PqzAnonNoteChanged variant_value:
@@ -57388,9 +57498,10 @@ internal class SdkException: UniffiException {
     }
     
     /// <summary>
-    /// a prepare on the lane and nonce of a confidential operation past its commitment point (its signed bytes left the SDK, or
-    /// may have; OPL-0005): held until a chain fact ends that operation. Another `batch` is another lane; a cancel of the
-    /// lane's nonce ends it. An imported operation holds it until `Op::follow_imported` and then `Op::state` read its end
+    /// a confidential operation past its commitment point (its signed bytes left the SDK, or may have; OPL-0005) keeps this one
+    /// back until a chain fact ends it: one on the same lane and nonce, or one of the same account that would make this one's
+    /// proof or signature stale, or this one its, in any `batch`. A cancel of its nonce ends it. An imported one holds until the
+    /// final block passed its nonce or its deadline, or `Op::follow_imported` and then `Op::state` read its end
     /// </summary>
     public class LaneCommitted: SdkException {
         public LaneCommitted(string message): base(message) {}
@@ -57712,6 +57823,22 @@ internal class SdkException: UniffiException {
     }
     
     /// <summary>
+    /// An order form an `msig` cannot sign on this DEX (CLI-SDK-0041 (2)): one the DEX itself checks, by an address's signature or
+    /// ERC-1271 (an outside sell token's order, a cancel in the DEX's domain, a liquidity order with an outside input or an
+    /// input position), and an `msig` has no address. Refused before a slot is asked.
+    /// </summary>
+    public class MsigDexFormRefused: SdkException {
+        public MsigDexFormRefused(string message): base(message) {}
+    }
+    
+    /// <summary>
+    /// A registered derived UA whose kind the entry's receiver rule does not take (spec §7.1; CTR-UA-0027).
+    /// </summary>
+    public class ReceiverKindNotAccepted: SdkException {
+        public ReceiverKindNotAccepted(string message): base(message) {}
+    }
+    
+    /// <summary>
     /// A taxed payment that is not built, by the names of its rule (PTX-0012).
     /// </summary>
     public class Tax: SdkException {
@@ -57732,6 +57859,14 @@ internal class SdkException: UniffiException {
     /// </summary>
     public class PayIdPaid: SdkException {
         public PayIdPaid(string message): base(message) {}
+    }
+    
+    /// <summary>
+    /// The PQZ key a registration carries belongs to another UA, this one (`0x` hex): another kind of the same seed, account
+    /// and index among them. The way out is another account index (spec §7; CTR-UA-0016).
+    /// </summary>
+    public class RegistrationPqzKeyInUse: SdkException {
+        public RegistrationPqzKeyInUse(string message): base(message) {}
     }
     
     /// <summary>
@@ -57923,12 +58058,15 @@ class FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException>, CallStatu
             case 158: return new SdkException.PayoutBundleMismatch(FfiConverterString.INSTANCE.Read(stream));
             case 159: return new SdkException.SignerPathUnconfigured(FfiConverterString.INSTANCE.Read(stream));
             case 160: return new SdkException.AuditExportVersion(FfiConverterString.INSTANCE.Read(stream));
-            case 161: return new SdkException.Tax(FfiConverterString.INSTANCE.Read(stream));
-            case 162: return new SdkException.TxExceedsChainLimit(FfiConverterString.INSTANCE.Read(stream));
-            case 163: return new SdkException.PayIdPaid(FfiConverterString.INSTANCE.Read(stream));
-            case 164: return new SdkException.Ua(FfiConverterString.INSTANCE.Read(stream));
-            case 165: return new SdkException.Rpc(FfiConverterString.INSTANCE.Read(stream));
-            case 166: return new SdkException.PayEnvelopeNoKey(FfiConverterString.INSTANCE.Read(stream));
+            case 161: return new SdkException.MsigDexFormRefused(FfiConverterString.INSTANCE.Read(stream));
+            case 162: return new SdkException.ReceiverKindNotAccepted(FfiConverterString.INSTANCE.Read(stream));
+            case 163: return new SdkException.Tax(FfiConverterString.INSTANCE.Read(stream));
+            case 164: return new SdkException.TxExceedsChainLimit(FfiConverterString.INSTANCE.Read(stream));
+            case 165: return new SdkException.PayIdPaid(FfiConverterString.INSTANCE.Read(stream));
+            case 166: return new SdkException.RegistrationPqzKeyInUse(FfiConverterString.INSTANCE.Read(stream));
+            case 167: return new SdkException.Ua(FfiConverterString.INSTANCE.Read(stream));
+            case 168: return new SdkException.Rpc(FfiConverterString.INSTANCE.Read(stream));
+            case 169: return new SdkException.PayEnvelopeNoKey(FfiConverterString.INSTANCE.Read(stream));
             default:
                 throw new InternalException(String.Format("invalid error value '{0}' in FfiConverterTypeSdkError.Read()", value));
         }
@@ -58420,23 +58558,32 @@ class FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException>, CallStatu
             case SdkException.AuditExportVersion:
                 stream.WriteInt(160);
                 break;
-            case SdkException.Tax:
+            case SdkException.MsigDexFormRefused:
                 stream.WriteInt(161);
                 break;
-            case SdkException.TxExceedsChainLimit:
+            case SdkException.ReceiverKindNotAccepted:
                 stream.WriteInt(162);
                 break;
-            case SdkException.PayIdPaid:
+            case SdkException.Tax:
                 stream.WriteInt(163);
                 break;
-            case SdkException.Ua:
+            case SdkException.TxExceedsChainLimit:
                 stream.WriteInt(164);
                 break;
-            case SdkException.Rpc:
+            case SdkException.PayIdPaid:
                 stream.WriteInt(165);
                 break;
-            case SdkException.PayEnvelopeNoKey:
+            case SdkException.RegistrationPqzKeyInUse:
                 stream.WriteInt(166);
+                break;
+            case SdkException.Ua:
+                stream.WriteInt(167);
+                break;
+            case SdkException.Rpc:
+                stream.WriteInt(168);
+                break;
+            case SdkException.PayEnvelopeNoKey:
+                stream.WriteInt(169);
                 break;
             default:
                 throw new InternalException(String.Format("invalid error value '{0}' in FfiConverterTypeSdkError.Write()", value));
@@ -60541,7 +60688,7 @@ class FfiConverterTypeZetherAnonNoteChange: FfiConverterRustBuffer<ZetherAnonNot
 
 
 /// <summary>
-/// Which live note a call means.
+/// Which live note a call means, or a note an event tells of.
 /// </summary>
 internal record ZetherAnonNoteRef {
     

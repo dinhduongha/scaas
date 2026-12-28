@@ -733,7 +733,10 @@ async fn pqz_plain_pairs() {
         cc.domains
             .insert(TOKEN.into(), ("SCaaS PqzToken".into(), uid()));
     }
-    let ua = hx(&ua_of(&s, &seed, 1).await);
+    let ua = ua_of(&s, &seed, 1).await;
+    pqz_state(&c, &ua, &row("B:"));
+    let ua = hx(&ua);
+    fake_chain::holds(&c, REGISTRY, &ua, Some(KIND));
     let cf = s.confidential();
     let acct = |value: &str| PqzAccountOp {
         signer: signer(&seed, 1),
@@ -815,6 +818,26 @@ async fn pqz_plain_pairs() {
     assert_eq!(c.lock().unwrap().requests.len(), before, "no request made");
     let p = cf.prepare_pqz_wrap_shield(ws(false)).await.unwrap();
     assert_eq!(p.entry(), "mtxWrapShield");
+    // spec §7.1: a UA of a kind that signs without a key this token reads is a payee and no account of it: neither shield credits it
+    let bare = format!("0x{}", "5a".repeat(32));
+    fake_chain::holds(&c, REGISTRY, &bare, Some(KIND));
+    let to_bare = PqzWrapShield {
+        to_ua: bare.clone(),
+        ..ws(false)
+    };
+    let r = cf.prepare_pqz_wrap_shield(to_bare).await;
+    assert_eq!(code(r), "ReceiverUnregistered");
+    let to_bare = PqzShield {
+        signer: signer(&seed, 1),
+        chain: "local".into(),
+        token: TOKEN.into(),
+        batch: "0".into(),
+        to_ua: bare,
+        amount: "4".into(),
+        envelope: env(),
+    };
+    let r = cf.prepare_pqz_shield(to_bare).await;
+    assert_eq!(code(r), "ReceiverUnregistered");
     // another domain (a Zether token's) is not a PQZ pair, even for a struct both domains have
     c.lock()
         .unwrap()
@@ -1322,38 +1345,36 @@ async fn pqz_unshield_pairs() {
     let (s, seed, c, _, b, store) = debit_setup(false).await;
     let cf = s.confidential();
     let to = hx(&[3u8; 32]);
-    let p = cf
-        .prepare_pqz_unshield(PqzUnshield {
-            signer: signer(&seed, 1),
-            chain: "local".into(),
-            token: TOKEN.into(),
-            batch: "0".into(),
-            key_version: 0,
-            recipient: to.clone(),
-            amount: "7".into(),
-            valid_until_block: 1000,
-            envelope: env(),
-        })
-        .await
-        .unwrap();
+    let p = cf.prepare_pqz_unshield(PqzUnshield {
+        signer: signer(&seed, 1),
+        chain: "local".into(),
+        token: TOKEN.into(),
+        batch: "0".into(),
+        key_version: 0,
+        recipient: to.clone(),
+        amount: "7".into(),
+        valid_until_block: 1000,
+        envelope: env(),
+    });
     let under = "0x5ca00000000000000000000000000000000000a1";
-    let pu = cf
-        .prepare_pqz_unshield_unwrap(PqzUnshieldUnwrap {
-            signer: signer(&seed, 1),
-            chain: "local".into(),
-            token: TOKEN.into(),
-            batch: "1".into(),
-            key_version: 0,
-            underlying: under.into(),
-            recipient: to.clone(),
-            amount: "7".into(),
-            min_out: "5".into(),
-            valid_until_block: 1000,
-            envelope: env(),
-        })
-        .await
-        .unwrap();
-    for (n, p) in [p, pu].into_iter().enumerate() {
+    let pu = cf.prepare_pqz_unshield_unwrap(PqzUnshieldUnwrap {
+        signer: signer(&seed, 1),
+        chain: "local".into(),
+        token: TOKEN.into(),
+        batch: "1".into(),
+        key_version: 0,
+        underlying: under.into(),
+        recipient: to.clone(),
+        amount: "7".into(),
+        min_out: "5".into(),
+        valid_until_block: 1000,
+        envelope: env(),
+    });
+    // built as it is awaited: the second once the first passed (OPL-0005)
+    let built: [std::pin::Pin<Box<dyn std::future::Future<Output = _> + Send + '_>>; 2] =
+        [Box::pin(p), Box::pin(pu)];
+    for (n, p) in built.into_iter().enumerate() {
+        let p: Arc<scaas_sdk::op::Prepared> = p.await.unwrap();
         assert_eq!(p.entry(), DEBITS[4 + n]);
         let (m, d) = auth_of(&p);
         assert_eq!(
@@ -1366,8 +1387,6 @@ async fn pqz_unshield_pairs() {
             (Some(hx(&b).as_str()), Some(to.as_str()), Some("7"), Some(2))
         );
         let (_, op) = relay(&s, &c, &store, p).await;
-        // the other debit's lane did not move (the fake holds one nonce for every lane)
-        c.lock().unwrap().nonces.insert(TOKEN.into(), 0);
         assert_eq!(op["entry"], serde_json::json!(DEBITS[4 + n]));
         pqz_auth_ok(&op, &d);
         if n == 1 {
@@ -2070,6 +2089,31 @@ async fn debit(
     }
 }
 
+/// Spec §7.1: an unshield's recipient and an unwrap leg's are under the receiver rule the token runs, checked before the balance is
+/// read (an amount above it answers the same) and before the proof; a signing kind passes.
+#[tokio::test(flavor = "multi_thread")]
+async fn pqz_unshield_to_a_derived_recipient() {
+    let (s, seed, c, a, _, _) = debit_setup(false).await;
+    let to = hx(&[3u8; 32]);
+    for (kind, want) in [
+        (None, "ReceiverUnregistered"),
+        (Some(0x0142), "ReceiverKindNotAccepted"),
+        (Some(0x0140), "ReceiverKindNotAccepted"),
+        (Some(0x0102), "Ok"),
+        (Some(0x0141), "Ok"),
+    ] {
+        fake_chain::holds(&c, REGISTRY, &to, kind);
+        for op in [2, 3] {
+            let r = debit(&s, &seed, &a, op, "100").await;
+            assert_eq!(code(r), want, "{op}: {kind:?}");
+            if want != "Ok" {
+                let r = debit(&s, &seed, &a, op, "258").await;
+                assert_eq!(code(r), want, "{op}: {kind:?}, above the balance");
+            }
+        }
+    }
+}
+
 /// X-PQZ-1 (P1; OPL-0007): each of the six debits (core-l0 Fable D-8 / cx E-15) of an amount B holds (100 of
 /// 257) and one it does not (258) make the same requests; the second is the facade's refusal. On a `PRECOMPILE` and on an
 /// `OFFCHAIN` token, where no verifier is asked in `prepare`.
@@ -2527,13 +2571,22 @@ async fn a_debit_with_an_authenticated_request_is_committed() {
         "not the other route"
     );
     assert_eq!(code(s.op().drop_unsent(op).await), "Argument");
+    // a second debit of the account waits while the burn is Committed (OPL-0005), so the payment is another wallet's
+    let q = s.op().quote(pay.clone(), GATEWAY).await.unwrap();
+    assert_eq!(code(s.op().submit(pay, q).await), "PreparedStale");
+    assert_eq!(asked(&c).len(), 1, "nothing asked of the verifier");
+    let (s, seed, c, a, _, store) = debit_setup(true).await;
+    let url = serve(c.clone()).await;
+    verifier_read(&c, &k);
+    s.verify_at("local", ua, &url).unwrap();
+    let pay = debit(&s, &seed, &a, 1, "100").await.unwrap();
     let q = s.op().quote(pay.clone(), GATEWAY).await.unwrap();
     let op = s.op().submit(pay, q).await.unwrap();
     let r = row_of(&store, &op).await.unwrap();
     assert_eq!(r["detail"], "VerdictCommitted");
     let sent = asked(&c);
-    assert_eq!(sent.len(), 2);
-    let (o, m) = (&sent[1]["op"], &r["message"]);
+    assert_eq!(sent.len(), 1);
+    let (o, m) = (&sent[0]["op"], &r["message"]);
     for k in ["args", "auditorUA", "auditorKeyVersion", "auditorCheck"] {
         assert!(!m[k].is_null());
         assert_eq!(o[k], m[k], "{k}");
@@ -2789,11 +2842,7 @@ async fn expired_verdict_fetched_again_self_relay() {
         cc.verdict_fn = Some(verifier_answers);
         cc.gas = gas;
     }
-    let q2 = s
-        .op()
-        .quote(on_lane(&s, &seed, &a, "1").await.unwrap(), path())
-        .await
-        .unwrap();
+    let q2 = resend_quote(&s, &seed, &a, path()).await;
     s.op().resend(op.clone(), q2).await.unwrap();
     assert!(
         until(&c, |c| c.sent.len() == 1).await,
@@ -2831,16 +2880,10 @@ async fn path_change_persists_the_quote() {
         until(&c, |c| c.bodies.len() == 1).await,
         "the first send tried"
     );
-    let self_q = s
-        .op()
-        .quote(
-            on_lane(&s, &seed, &a, "1").await.unwrap(),
-            scaas_sdk::op::SubmitPath::SelfRelay {
-                payer: payer_of(&seed),
-            },
-        )
-        .await
-        .unwrap();
+    let path = scaas_sdk::op::SubmitPath::SelfRelay {
+        payer: payer_of(&seed),
+    };
+    let self_q = resend_quote(&s, &seed, &a, path).await;
     s.op().resend(op.clone(), self_q).await.unwrap();
     assert!(until(&c, |c| c.sent.len() == 1).await, "self-relayed");
     let r = row_of(&store, &op).await.unwrap();
@@ -3002,7 +3045,8 @@ async fn offchain_shared_scope_or_opening_refused() {
 
 /// core-l0 F-2 (CZT-8's PQZ twin): with the auditor copies on, an op 7 never draws the token's auditor as a decoy
 /// (`PqzCore._noAuditorParty`: `AuditorAsParty`; the facade's `KeyReused` first). The line's `0x0142` list holds the auditor
-/// and one other holder (a key of its own); one decoy, twenty runs, no refusal (about half refused before).
+/// and one other holder (a key of its own); one decoy, twenty runs, no refusal (about half refused before). The same with one
+/// more registration waiting in the pool, its key in no block yet.
 #[tokio::test(flavor = "multi_thread")]
 async fn pqz_auditor_never_a_decoy() {
     use scaas_sdk::confidential::{PqzLeg, PqzTransferMulti};
@@ -3057,6 +3101,31 @@ async fn pqz_auditor_never_a_decoy() {
             ));
         }
     }
+    let late = [0x2d; 32];
+    let waiting = vec![
+        (
+            REGISTRY.into(),
+            sel("uaCount(uint16)"),
+            format!("0x{}", n(3)),
+        ),
+        (
+            REGISTRY.into(),
+            sel("uaPage(uint16,uint256,uint256)"),
+            format!(
+                "0x{}{}{}{}{}",
+                n(32),
+                n(3),
+                word(&aud),
+                word(&oth),
+                word(&late)
+            ),
+        ),
+        (
+            REGISTRY.into(),
+            format!("{}{}", sel("pqzKeyOf(bytes32)"), word(&late)),
+            format!("0x{}{}{}{}", n(1), n(0x0c), n(0), n(1)),
+        ),
+    ];
     let cf = s.confidential();
     let one = |rebuilds: Option<&str>, decoys| {
         cf.prepare_pqz_transfer_multi(PqzTransferMulti {
@@ -3076,7 +3145,10 @@ async fn pqz_auditor_never_a_decoy() {
             rebuilds: rebuilds.map(Into::into),
         })
     };
-    for i in 0..20 {
+    for i in 0..21 {
+        if i == 20 {
+            c.lock().unwrap().pending_answers = waiting.clone();
+        }
         assert_eq!(code(one(None, 1).await), "Ok", "run {i}");
     }
 }
@@ -3387,6 +3459,26 @@ async fn on_lane(
     s.confidential().prepare_pqz_transfer(t).await
 }
 
+/// A quote for a `resend` on `path`: of a shield, which no debit in flight keeps back (OPL-0005).
+async fn resend_quote(
+    s: &Arc<Sdk>,
+    seed: &str,
+    to: &W,
+    path: scaas_sdk::op::SubmitPath,
+) -> scaas_sdk::op::SubmitQuote {
+    let shield = scaas_sdk::confidential::PqzShield {
+        signer: evm_signer(seed),
+        chain: "local".into(),
+        token: TOKEN.into(),
+        batch: "9".into(),
+        to_ua: hx(to),
+        amount: "1".into(),
+        envelope: env(),
+    };
+    let p = s.confidential().prepare_pqz_shield(shield).await.unwrap();
+    s.op().quote_with_gas(p, path, 3_000_000).await.unwrap()
+}
+
 /// [`on_lane`] submitted on `path`: its id.
 async fn sent_on(
     s: &Arc<Sdk>,
@@ -3531,19 +3623,21 @@ async fn stored_payer_tx_calldata_equals_the_rows_after_each_attach() {
     let third = row_of(&store, &op).await.unwrap();
     assert_ne!(third["calldata"], second["calldata"], "attached again");
     assert!(third["raw"].is_null() && third["tx_id"].is_null());
-    // a gateway row moved to a payer
+    // a gateway row moved to a payer, once the first passed
+    c.lock().unwrap().nonces.insert(TOKEN.into(), 1);
     let moved = sent_on(&s, &seed, &a, "1", GATEWAY).await.unwrap();
     row_at(&store, &moved, "sent", "Queued").await;
-    let q = quote(own()).await;
+    let q = resend_quote(&s, &seed, &a, own()).await;
     c.lock().unwrap().gas = 1 << 40;
     s.op().resend(moved.clone(), q).await.unwrap();
     // refused: its transaction never left, so it is not `sent` as its job was, and the payer's next one takes its nonce
     let fourth = row_at(&store, &moved, "signed", "SimRefused").await;
     assert!(holds(&fourth), "path change");
-    let next = quote(own()).await.tx_nonce;
+    let next = resend_quote(&s, &seed, &a, own()).await.tx_nonce;
     assert_eq!(fourth["tx_nonce"], next, "its nonce goes back");
     // sent again and cut at its broadcast: the refusal says nothing of this send
-    let (ops, id, q) = (s.op(), moved.clone(), quote(own()).await);
+    let q = resend_quote(&s, &seed, &a, own()).await;
+    let (ops, id) = (s.op(), moved.clone());
     {
         let mut cc = c.lock().unwrap();
         cc.gas = gas;
@@ -3714,20 +3808,257 @@ async fn a_late_refusal_never_brings_a_removed_row_back() {
     row_at(&store, &second, "sent", "Queued").await;
 }
 
-/// OPL-0005: from its commitment point until a chain fact ends an operation, no other is prepared on its lane and nonce, on a
-/// `PRECOMPILE` and an `OFFCHAIN` token; another lane is free, and the lane is once the nonce moved.
+/// Every lane's nonce of [`TOKEN`] in the pending block alone: `n`, what waits in the pool counted.
+fn pooled(c: &Fake, n: u64) {
+    let sel = |s: &str| fake_chain::keccak_hex(s.as_bytes())[..10].to_string();
+    c.lock().unwrap().pending_answers = ["mtxNonce(bytes32,uint256)", "mtxNonce(address,uint256)"]
+        .map(|s| (TOKEN.into(), sel(s), hx(&be(n))))
+        .to_vec();
+}
+
+/// The final block holds every lane of [`TOKEN`] at `n`.
+fn landed(c: &Fake, n: u64) {
+    let mut c = c.lock().unwrap();
+    c.pending_answers.clear();
+    c.nonces.insert(TOKEN.into(), n);
+    c.nonces_from = 0;
+}
+
+/// `UAPrepareAcc` and the roll-over of `ua`'s account, by `signer` on its lane `batch`.
+fn account_op(
+    signer: KeyRef,
+    batch: &str,
+    ua: &W,
+    value: &str,
+) -> scaas_sdk::confidential::PqzAccountOp {
+    scaas_sdk::confidential::PqzAccountOp {
+        signer,
+        chain: "local".into(),
+        token: TOKEN.into(),
+        batch: batch.into(),
+        ua: hx(ua),
+        key_version: 0,
+        value: value.into(),
+        envelope: env(),
+    }
+}
+
+fn evm_signer(seed: &str) -> KeyRef {
+    KeyRef::Native {
+        seed: seed.into(),
+        network: "evm".into(),
+        index: 0,
+    }
+}
+
+async fn queued(s: &Arc<Sdk>, p: Arc<scaas_sdk::op::Prepared>) {
+    let q = s.op().quote(p.clone(), GATEWAY).await.unwrap();
+    s.op().submit(p, q).await.unwrap();
+}
+
+/// OPL-0005: from its commitment point until the final block holds its end, a debit keeps back every other of its account, on a
+/// `PRECOMPILE` and an `OFFCHAIN` token. In the pool, the lane's nonce past it: `LaneCommitted` before the decryption, which would
+/// refuse an amount the account does not hold by another name.
 #[tokio::test(flavor = "multi_thread")]
-async fn prepare_on_a_committed_lane_and_nonce_refused() {
+async fn a_pooled_confidential_operation_holds_its_account() {
     for offchain in [false, true] {
         let (s, seed, c, a, _, store) = debit_setup(offchain).await;
-        let on = |batch| on_lane(&s, &seed, &a, batch);
+        let cf = s.confidential();
+        let above = || cf.prepare_pqz_transfer(transfer(&seed, &a, "258"));
+        assert_eq!(code(above().await), "Argument", "control: {offchain}");
         let op = sent_on(&s, &seed, &a, "0", GATEWAY).await.unwrap();
         row_at(&store, &op, "sent", "Queued").await;
-        assert_eq!(code(on("0").await), "LaneCommitted", "{offchain}");
-        assert_eq!(code(on("1").await), "Ok", "another lane: {offchain}");
-        c.lock().unwrap().nonces.insert(TOKEN.into(), 1);
-        assert_eq!(code(on("0").await), "Ok", "the nonce moved: {offchain}");
+        assert_eq!(code(above().await), "LaneCommitted", "queued: {offchain}");
+        pooled(&c, 1);
+        assert_eq!(code(above().await), "LaneCommitted", "pooled: {offchain}");
     }
+}
+
+/// Mined above the final block it still holds: the words are the final block's. Once that block has it, the next is built at the
+/// next nonce.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_mined_operation_holds_until_the_final_block() {
+    let (s, seed, c, a, _, _) = debit_setup(false).await;
+    sent_on(&s, &seed, &a, "0", GATEWAY).await.unwrap();
+    {
+        let mut c = c.lock().unwrap();
+        c.nonces.insert(TOKEN.into(), 1);
+        c.head = c.finalized + 1;
+        c.nonces_from = c.head;
+    }
+    assert_eq!(code(on_lane(&s, &seed, &a, "0").await), "LaneCommitted");
+    landed(&c, 1);
+    let p = on_lane(&s, &seed, &a, "0").await.unwrap();
+    assert!(p
+        .review()
+        .iter()
+        .any(|f| f.name == "nonce" && f.value == "1"));
+}
+
+/// The proof is over the account's own words, which no batch divides.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_operation_in_another_batch_holds_the_account() {
+    let (s, seed, _, a, _, _) = debit_setup(false).await;
+    assert_eq!(code(on_lane(&s, &seed, &a, "1").await), "Ok", "control");
+    sent_on(&s, &seed, &a, "0", GATEWAY).await.unwrap();
+    assert_eq!(code(on_lane(&s, &seed, &a, "1").await), "LaneCommitted");
+}
+
+/// A debit's window ends at its `p`, which one roll-over may pass by more than the contract takes inline: the pair holds.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_held_roll_over_holds_a_debit() {
+    let (s, seed, c, a, b, _) = debit_setup(false).await;
+    let cf = s.confidential();
+    let roll = account_op(evm_signer(&seed), "0", &b, "3");
+    queued(&s, cf.prepare_pqz_roll_over(roll).await.unwrap()).await;
+    pooled(&c, 1);
+    assert_eq!(code(on_lane(&s, &seed, &a, "0").await), "LaneCommitted");
+    landed(&c, 1);
+    assert_eq!(code(on_lane(&s, &seed, &a, "0").await), "Ok");
+}
+
+/// On the debit's own lane a public roll-over lands after it; on another it could land first, under the debit's proof.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_roll_over_is_held_from_another_lane_only() {
+    let (s, seed, c, a, b, _) = debit_setup(false).await;
+    sent_on(&s, &seed, &a, "0", GATEWAY).await.unwrap();
+    pooled(&c, 1);
+    for (by, batch, want) in [
+        (signer(&seed, 1), "0", "Ok"),
+        (signer(&seed, 1), "1", "LaneCommitted"),
+        (evm_signer(&seed), "0", "LaneCommitted"),
+    ] {
+        let r = account_op(by, batch, &b, "3");
+        let r = s.confidential().prepare_pqz_roll_over(r).await;
+        assert_eq!(code(r), want, "{batch}");
+    }
+}
+
+/// A roll-over's account is the UA it rolls, not its sender.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_roll_over_holds_the_account_it_rolls() {
+    let (s, seed, c, a, _, _) = debit_setup(false).await;
+    let roll = account_op(signer(&seed, 1), "0", &a, "3");
+    let p = s.confidential().prepare_pqz_roll_over(roll).await;
+    queued(&s, p.unwrap()).await;
+    pooled(&c, 1);
+    assert_eq!(code(on_lane(&s, &seed, &a, "0").await), "Ok");
+}
+
+/// `mtxPrepareAcc` and a shield to the account's own UA prove nothing over its words: each is built beside a debit in flight, and
+/// a debit beside each.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_public_operation_is_built_beside_a_held_one() {
+    use scaas_sdk::confidential::PqzShield;
+    let (s, seed, c, a, b, _) = debit_setup(false).await;
+    let cf = s.confidential();
+    let both = |batch: &'static str| {
+        let (cf, seed) = (s.confidential(), seed.clone());
+        async move {
+            let first = account_op(evm_signer(&seed), batch, &b, "1");
+            let shield = PqzShield {
+                signer: evm_signer(&seed),
+                chain: "local".into(),
+                token: TOKEN.into(),
+                batch: batch.into(),
+                to_ua: hx(&b),
+                amount: "4".into(),
+                envelope: env(),
+            };
+            [
+                cf.prepare_pqz_prepare_acc(first).await.unwrap(),
+                cf.prepare_pqz_shield(shield).await.unwrap(),
+            ]
+        }
+    };
+    for p in both("0").await {
+        queued(&s, p).await;
+    }
+    let debit = cf.prepare_pqz_transfer(transfer(&seed, &a, "100")).await;
+    queued(&s, debit.unwrap()).await;
+    pooled(&c, 1);
+    assert_eq!(code(on_lane(&s, &seed, &a, "0").await), "LaneCommitted");
+    both("0").await;
+}
+
+/// The hold is the account's on its contract: a debit in flight keeps back a roll-over of its own account alone, and one on
+/// another contract keeps back nothing here.
+#[tokio::test(flavor = "multi_thread")]
+async fn another_account_or_contract_is_not_held() {
+    let there = "0x5ca00000000000000000000000000000000000c3";
+    let (s, seed, c, a, b, _) = debit_setup(false).await;
+    let cf = s.confidential();
+    let domain = ("SCaaS PqzToken".into(), uid());
+    c.lock().unwrap().domains.insert(there.into(), domain);
+    let mut roll = account_op(evm_signer(&seed), "0", &b, "3");
+    roll.token = there.into();
+    queued(&s, cf.prepare_pqz_roll_over(roll).await.unwrap()).await;
+    sent_on(&s, &seed, &a, "0", GATEWAY).await.unwrap();
+    for (ua, want) in [(&b, "LaneCommitted"), (&a, "Ok")] {
+        let roll = account_op(evm_signer(&seed), "0", ua, "3");
+        assert_eq!(code(cf.prepare_pqz_roll_over(roll).await), want);
+    }
+}
+
+/// An operation's own retry (the same message) and a cancel are built beside it; a payment's rebuild has its own
+/// tests below.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_retry_a_rebuild_and_a_cancel_pass_the_hold() {
+    let (s, seed, _, a, b, _) = debit_setup(false).await;
+    let cf = s.confidential();
+    let roll = account_op(evm_signer(&seed), "0", &b, "3");
+    let p = cf.prepare_pqz_roll_over(roll.clone()).await.unwrap();
+    queued(&s, p).await;
+    let same = cf.prepare_pqz_roll_over(roll.clone()).await;
+    assert_eq!(code(same), "Ok", "the same message");
+    let other = scaas_sdk::confidential::PqzAccountOp {
+        value: "2".into(),
+        ..roll
+    };
+    let other = cf.prepare_pqz_roll_over(other).await;
+    assert_eq!(code(other), "LaneCommitted", "another");
+
+    let (s, seed, _, _, _, _) = debit_setup(false).await;
+    sent_on(&s, &seed, &a, "0", GATEWAY).await.unwrap();
+    assert_eq!(code(on_lane(&s, &seed, &a, "0").await), "LaneCommitted");
+    let cancel = scaas_sdk::wallet::CancelNonce {
+        signer: signer(&seed, 1),
+        chain: "local".into(),
+        contract: TOKEN.into(),
+        batch: "0".into(),
+        lane: "0".into(),
+        envelope: env(),
+    };
+    let cancel = s.wallet().prepare_cancel_nonce(cancel).await;
+    assert_eq!(code(cancel), "Ok", "a cancel");
+}
+
+/// Of two debits prepared before either is submitted, the second is refused at its own `submit`, before it is signed; a shield,
+/// which proves nothing over the account's words, is sent.
+#[tokio::test(flavor = "multi_thread")]
+async fn two_prepared_before_either_is_submitted() {
+    let (s, seed, c, a, b, _) = debit_setup(false).await;
+    let shield = scaas_sdk::confidential::PqzShield {
+        signer: evm_signer(&seed),
+        chain: "local".into(),
+        token: TOKEN.into(),
+        batch: "2".into(),
+        to_ua: hx(&b),
+        amount: "4".into(),
+        envelope: env(),
+    };
+    let first = on_lane(&s, &seed, &a, "0").await.unwrap();
+    let second = on_lane(&s, &seed, &a, "1").await.unwrap();
+    let shield = s.confidential().prepare_pqz_shield(shield).await.unwrap();
+    let q = s.op().quote(second.clone(), GATEWAY).await.unwrap();
+    queued(&s, first).await;
+    for _ in 0..2 {
+        let late = s.op().submit(second.clone(), q.clone()).await;
+        assert_eq!(code(late), "PreparedStale");
+    }
+    queued(&s, shield).await;
+    let two = until(&c, |c| c.bodies.len() == 2).await;
+    assert!(two, "the first and the shield alone");
 }
 
 /// A store over `inner` whose writes of `sdk.state` that would hold `cut` fail: the SDK stopped before that write. Once `stall` is
@@ -3835,7 +4166,8 @@ async fn two_attaches_of_one_row_take_one_payer_nonce() {
     let sent = s.op().resume().await.unwrap() + slow.await.unwrap().unwrap();
     assert_eq!(sent, 1, "one of the two sends it");
     assert_eq!(tx_nonces(&c), vec![0], "the payer's next nonce");
-    // the payer's next operation follows it
+    // the payer's next operation follows it, once the account's first passed
+    c.lock().unwrap().nonces.insert(TOKEN.into(), 1);
     sent_on(&s, &seed, &a, "1", own()).await.unwrap();
     assert!(until(&c, |c| c.sent.len() == 2).await, "sent");
     assert_eq!(tx_nonces(&c), vec![0, 1]);
@@ -3945,7 +4277,7 @@ async fn pending_state_names_drop_unsent_and_deadline() {
     assert_eq!(code(s.op().deadline(op).await), "Argument");
 }
 
-/// The multi transfer's row of the two tests below: with one leg, no byte counted and the margin, `GAS` whole and `REG` regular.
+/// The multi transfer's row of the two tests below: with one leg, no byte and no margin counted, `GAS` whole and `REG` regular.
 fn leg_row(b: &mut scaas_sdk::GasBase) {
     if b.entry == "mtxConfidentialTransfer" {
         b.regular = Some(50_000);
@@ -3957,8 +4289,8 @@ fn leg_row(b: &mut scaas_sdk::GasBase) {
         });
     }
 }
-const GAS: u64 = (100_000 + 1_000_000 + 21_000) * 3 / 2;
-const REG: u64 = (50_000 + 400_000 + 21_000) * 3 / 2;
+const GAS: u64 = 100_000 + 1_000_000 + 21_000;
+const REG: u64 = 50_000 + 400_000 + 21_000;
 
 /// [`debit_setup`] on [`leg_row`]'s table, the chain profile edited by `edit`, the block's limit out of the way.
 async fn capped_setup(
@@ -4110,7 +4442,7 @@ async fn pqz_rebuild_is_the_refused_payment_only() {
             cf.prepare_pqz_transfer(t)
         };
         assert_eq!(code(again(&|_| {}).await), "LaneCommitted", "queued");
-        let q = ops_quote(&s, &seed, &a).await;
+        let q = resend_quote(&s, &seed, &a, GATEWAY).await;
         for (name, want) in [
             ("Paused()", "LaneCommitted"),
             ("ProofRejected()", "LaneCommitted"),
@@ -4173,7 +4505,7 @@ async fn pqz_rebuild_is_held_by_a_proof_refused_since() {
     let (s, seed, c, a, _, store) = debit_setup(false).await;
     let first = sent_on(&s, &seed, &a, "0", GATEWAY).await.unwrap();
     row_at(&store, &first, "sent", "Queued").await;
-    let q = ops_quote(&s, &seed, &a).await;
+    let q = resend_quote(&s, &seed, &a, GATEWAY).await;
     let again = async |name: &str| {
         refuse(&c, name);
         s.op().resend(first.clone(), q.clone()).await.unwrap();
@@ -4202,7 +4534,7 @@ async fn pqz_rebuild_proves_at_the_counter_of_now() {
         let first = sent_on(&s, &seed, &a, "0", GATEWAY).await.unwrap();
         row_at(&store, &first, "sent", "Queued").await;
         refuse(&c, "AuditorNotListed(bytes32)");
-        let q = ops_quote(&s, &seed, &a).await;
+        let q = resend_quote(&s, &seed, &a, GATEWAY).await;
         s.op().resend(first.clone(), q).await.unwrap();
         refused(&s, &first, "AuditorNotListed").await;
         let from = row_of(&store, &first).await.unwrap()["from"].clone();
@@ -4251,7 +4583,7 @@ async fn pqz_payment_rebuilt_for_the_auditor_of_now() {
         cf.prepare_pqz_transfer(t)
     };
     refuse(&c, "AuditorKeyMoved(bytes32,uint64,uint64)");
-    let q = ops_quote(&s, &seed, &a).await;
+    let q = resend_quote(&s, &seed, &a, GATEWAY).await;
     s.op().resend(first.clone(), q).await.unwrap();
     refused(&s, &first, "AuditorKeyMoved").await;
     let sent = c.lock().unwrap().bodies.len();
@@ -4313,6 +4645,83 @@ async fn pqz_payment_rebuilt_for_the_auditor_of_now() {
     assert_eq!(code(again(&third).await), "PaymentNonceSpent");
 }
 
+/// The operations' item with its rows and cursors edited by `f`.
+async fn edit(store: &Arc<MemoryStore>, f: impl FnOnce(&mut Value)) {
+    use scaas_sdk::vault::{SecureStore, StorePolicy};
+    let name = || "sdk.state".to_owned();
+    // no write of the SDK's own between the read and this one
+    let _held = store.lock(name()).await.unwrap();
+    let i = store.get(name(), "test".into()).await.unwrap().unwrap();
+    let mut v: Value = serde_json::from_slice(&i.bytes).unwrap();
+    f(&mut v);
+    v["rev"] = serde_json::json!(i.rev + 1);
+    let b = serde_json::to_vec(&v).unwrap();
+    let put = store.put_if(name(), Some(i.rev), b, StorePolicy::default());
+    put.await.unwrap();
+}
+
+/// CLI-SDK-0030: as many debits as fill the operations' item keep nothing back once the chain decided them; those it did not keep
+/// every byte, and the next debit is `StateFull` before its proof: an amount the holder has not (258 of 257) gets the same
+/// answer, after the requests of a debit that proves.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_full_store_refuses_a_debit_before_its_proof() {
+    const ITEM: usize = 16 << 20;
+    for offchain in [false, true] {
+        let (s, seed, c, a, _, store) = debit_setup(offchain).await;
+        for op in [1, 7] {
+            let p = debit(&s, &seed, &a, op, "100").await.unwrap();
+            relay(&s, &c, &store, p).await;
+        }
+        let all = rows(&store).await;
+        let len = |r: &Value| r.to_string().len();
+        for r in &all {
+            // the room asked is at least what a row takes for its calldata
+            let calldata = r["calldata"].as_str().unwrap().len() / 2;
+            assert!(len(r) <= 12 * calldata + 65_536, "{} {calldata}", len(r));
+        }
+        let one = all[0].clone();
+        let fill = async |state: &str| {
+            let of = |i: usize| {
+                let mut r = one.clone();
+                (r["op"], r["state"]) = (format!("{i}").into(), state.into());
+                // another token's: it holds nothing of this one's back
+                r["contract"] = format!("0x{}", "0b".repeat(20)).into();
+                if state == "landed" {
+                    r["ended_at"] = now().into();
+                }
+                r
+            };
+            let n = (ITEM - 200_000) / len(&one);
+            assert!(n > 12, "{n}");
+            edit(&store, |v| v["ops"] = (0..n).map(of).collect()).await;
+            n
+        };
+        let n = fill("landed").await;
+        let (e, made, _) = traced(&c, debit(&s, &seed, &a, 1, "100")).await;
+        assert_eq!(e, "Ok", "decided ones hold no room");
+        let p = debit(&s, &seed, &a, 1, "100").await.unwrap();
+        relay(&s, &c, &store, p).await;
+        let kept = rows(&store).await;
+        assert_eq!(kept.len(), n + 1);
+        assert!(kept[..n].iter().all(|r| len(r) < 8_192), "their proofs");
+        let live = kept[n]["calldata"].as_str().unwrap().len();
+        assert!(live > 100_000, "what may still land keeps its own: {live}");
+        for state in ["sent", "reverted"] {
+            fill(state).await;
+            let before = rows(&store).await;
+            for amount in ["100", "258"] {
+                let (e, asked, _) = traced(&c, debit(&s, &seed, &a, 1, amount)).await;
+                assert_eq!(e, "StateFull", "{state}, {amount}, {offchain}");
+                assert_eq!(asked, made, "the same requests");
+            }
+            assert_eq!(rows(&store).await, before, "{state}: every byte");
+        }
+        // control: with room the facade is asked
+        edit(&store, |v| v["ops"] = serde_json::json!([])).await;
+        assert_eq!(code(debit(&s, &seed, &a, 1, "258").await), "Argument");
+    }
+}
+
 /// OPL-0005 with CLI-SDK-0042: the rebuild of a refused payment that no block takes any more is refused before the decryption and the
 /// proof. A balance that fell below the amount since gets the same answer, where the facade says `Argument`.
 #[tokio::test(flavor = "multi_thread")]
@@ -4321,7 +4730,7 @@ async fn pqz_rebuild_above_a_cap_refused_before_the_proof() {
     let (s, seed, c, a, store) = capped_setup(|_| {}).await;
     let first = sent_on(&s, &seed, &a, "0", GATEWAY).await.unwrap();
     row_at(&store, &first, "sent", "Queued").await;
-    let q = ops_quote(&s, &seed, &a).await;
+    let q = resend_quote(&s, &seed, &a, GATEWAY).await;
     refuse(&c, "AuditorNotListed(bytes32)");
     s.op().resend(first.clone(), q).await.unwrap();
     refused(&s, &first, "AuditorNotListed").await;
@@ -4361,12 +4770,6 @@ async fn pqz_rebuild_above_a_cap_refused_before_the_proof() {
     );
     assert_eq!(again(GAS - 1).await, "GasAboveTxCap", "nothing decrypted");
     assert_eq!(again(GAS).await, "Argument", "control: the facade is asked");
-}
-
-/// A gateway quote of a debit of 100 on another lane: what [`scaas_sdk::op::Op::resend`] is asked with.
-async fn ops_quote(s: &Arc<Sdk>, seed: &str, to: &W) -> scaas_sdk::op::SubmitQuote {
-    let p = on_lane(s, seed, to, "1").await.unwrap();
-    s.op().quote(p, GATEWAY).await.unwrap()
 }
 
 /// The place, the bound of the payers and the token of a `pqz_received` call.

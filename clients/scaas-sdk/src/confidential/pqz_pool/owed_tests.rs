@@ -261,3 +261,38 @@ async fn a_step_b_goes_to_the_auditor_of_its_step_a() {
     let p = ready(w.owed(&nf, own(true)).await.unwrap());
     assert_eq!(p.entry(), "mtxPoolWithdrawStepB");
 }
+
+/// PQP-0116: the fee recipient the person names is a payee in public units, checked before the pages are matched and whatever the fee;
+/// a native one is looked up nowhere.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_fee_recipient_is_checked_before_the_proof() {
+    use fake_chain::{holder_reads, holds};
+    let (w, nf) = stepped(Some(1)).await;
+    let (c, reg) = (&w.node.c, low(REG));
+    let anyone = || PqzAnonOwedBy::Anyone {
+        linked: true,
+        fee_recipient: Some(hex(&TO)),
+    };
+    // of a spend that is another's the answer is the same: it is told before the pages are matched
+    let another = hex(&[1; 64]);
+    for (kind, want) in [
+        (None, "ReceiverUnregistered"),
+        (Some(0x0142), "ReceiverKindNotAccepted"),
+    ] {
+        holds(c, &reg, &hex(&TO), kind);
+        for by in [own(true), anyone()] {
+            for nf in [&nf, &another] {
+                assert_eq!(code(w.owed(nf, by.clone()).await), want, "{by:?}");
+            }
+        }
+    }
+    assert_eq!(w.owed_proofs(), 0);
+    let native = hex(&[&[0; 12][..], &LANE].concat());
+    let by = PqzAnonOwedBy::Anyone {
+        linked: true,
+        fee_recipient: Some(native.clone()),
+    };
+    c.lock().unwrap().requests.clear();
+    ready(w.owed(&nf, by).await.unwrap());
+    assert_eq!((holder_reads(c, &native), w.owed_proofs()), (0, 1));
+}

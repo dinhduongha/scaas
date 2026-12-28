@@ -1499,7 +1499,12 @@ pub(crate) async fn resend_opening(
     }
 }
 
-/// Which live note a call means.
+crate::text::variant_only!(ZetherAnonNoteRef {
+    Root { .. },
+    Label { .. },
+});
+
+/// Which live note a call means, or a note an event tells of.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
@@ -1509,8 +1514,6 @@ pub enum ZetherAnonNoteRef {
     /// the only live note of a label, `0x` + 64 hex
     Label { label: String },
 }
-
-crate::text::name_only!(ZetherAnonNoteRef);
 
 /// The pool as a scan just left it in the store: what a call that proves or signs over it takes, with nothing asked of a
 /// node from here on (ZAP-0056 "Building an entry reads nothing keyed").
@@ -2530,7 +2533,7 @@ async fn attempt<H: Door>(
                 account: crate::text::hex(ua),
                 chain: r.chain.clone(),
                 token: crate::text::hex(token),
-                root,
+                note: ZetherAnonNoteRef::Root { root },
                 change,
             });
         }

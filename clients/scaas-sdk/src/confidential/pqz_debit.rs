@@ -32,7 +32,7 @@ use super::pqz_pool::ask;
 use super::verdict::PqzVerdictRequest;
 use crate::op::rebuild::{self, attempt, payment_words, reopened, Owed};
 use crate::op::{
-    addr20, dec, evm, field, hex, unhex, Draft, KeyRef, Op, Prepared, ReviewField, Source,
+    addr20, dec, evm, field, hex, state, unhex, Draft, KeyRef, Op, Prepared, ReviewField, Source,
 };
 use crate::wallet::{put_envelope, Envelope};
 use crate::{Sdk, SdkError};
@@ -45,6 +45,10 @@ use serde_json::{json, Map, Value};
 use std::sync::Arc;
 
 type W = [u8; 32];
+/// The longest proof a token takes by its proof system (CTR-PQZ-0009), and more than a debit's calldata holds beside it.
+const PROOF_PQZL: usize = 98_304;
+const PROOF_PQZH: usize = 327_680;
+const BESIDE: usize = 64 * 1024;
 const HEADER: usize = 640;
 /// the salt in the header
 const SALT: usize = 18 * 32 + 16;
@@ -306,7 +310,8 @@ impl super::Confidential {
         self.pqz_multi("UAPqzTransferCompact", r).await
     }
 
-    /// Prepares `UAPqzUnshield` (op 2).
+    /// Prepares `UAPqzUnshield` (op 2). A derived recipient without a record is `ReceiverUnregistered`, one of a kind that does not
+    /// sign `ReceiverKindNotAccepted`, both before the balance is read or anything is proved.
     pub async fn prepare_pqz_unshield(&self, r: PqzUnshield) -> Result<Arc<Prepared>, SdkError> {
         let form = Form::Burn {
             amount: num(&r.amount)?,
@@ -328,7 +333,8 @@ impl super::Confidential {
         .await
     }
 
-    /// Prepares `UAPqzUnshieldUnwrap` (op 2 with the `Unwrap` leg signed in the struct).
+    /// Prepares `UAPqzUnshieldUnwrap` (op 2 with the `Unwrap` leg signed in the struct). The recipient is checked as
+    /// [`Self::prepare_pqz_unshield`]'s.
     pub async fn prepare_pqz_unshield_unwrap(
         &self,
         r: PqzUnshieldUnwrap,
@@ -445,6 +451,12 @@ impl super::Confidential {
                 crate::op::kind_enabled(&evm(&sdk, &d.chain)?.0, "pqz")?;
                 let (ua, key) = holder(&sdk, &d.signer, d.key_version)?;
                 let batch = dec(&json!(d.batch))?;
+                // an unshield's or an unwrap leg's recipient, before the balance is read: the token's one receiver rule, the leg's
+                // own `transferToUA` alike (CTR-UA-0028)
+                if let Form::Burn { recipient, .. } | Form::Unwrap { recipient, .. } = &d.form {
+                    let of = crate::line::Receiver::Payee;
+                    crate::line::receiver_accepted(&sdk, &d.chain, recipient, of).await?;
+                }
                 // ABS-0007: a payment built again is built on its own nonce; its row says which
                 let earlier = match &d.rebuilds {
                     Some(op) => {
@@ -485,7 +497,9 @@ impl super::Confidential {
                     _ => vec![],
                 };
                 let op7 = matches!(d.form, Form::Multi { .. });
-                // the words first (§9.4): every check of them runs before anything else is read or proven
+                // OPL-0005: what keeps it back, before the words, so that what ended by now is in them
+                let held = super::hold::debit(&sdk, &d.chain, (&t, "pqz"), &ua, Some(batch)).await?;
+                // then the words (§9.4): every check of them runs before anything else is read or proven
                 let r = read(&sdk, &d.chain, &d.token, ua, d.key_version, &pk, op7, (!others.is_empty()).then_some(&others)).await?;
                 // a kept leg is the auditor now, which no leg may be: one answer for a payee and a decoy, or a node that says so of
                 // one leg after another would learn which are real
@@ -508,7 +522,8 @@ impl super::Confidential {
                 // the envelope's binding over the lane's next nonce (`PqzLayer._uaEnvelopeBinding`)
                 let e = &d.envelope;
                 // the read half last (the chain's time with the nonce), before the facade proves: nothing is read after it
-                let reads = Op::reads(&sdk, &d.chain, "pqz", &d.signer, Some((t, &ua, batch, None))).await?;
+                let reads = Op::reads(&sdk, &d.chain, "pqz", &d.signer, Some((t, &ua, batch, None))).await?
+                    .held_by(held.over(r.block));
                 let nonce = reads.nonce().ok_or(SdkError::Internal)?;
                 let what = match owed {
                     Some(owed) => {
@@ -534,6 +549,10 @@ impl super::Confidential {
                     _ => {}
                 }
                 reads.fits(&sdk, &d.chain, (d.name, "pqz"), &d.signer, &shape, &[])?;
+                // nor is one whose row could not be written
+                let pqzh = pqz_set().pqzh_id.map(|i| json!(hex(&i)));
+                let proof = if r.words.get("psid") == pqzh.as_ref() { PROOF_PQZH } else { PROOF_PQZL };
+                state::room(&sdk, state::row_room(proof + BESIDE)).await?;
                 let binding = binding_of((chain_id, &uid, &t), ua, (batch, nonce), e)?;
                 let verification = if offchain {
                     Verification::Offchain {

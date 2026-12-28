@@ -162,10 +162,12 @@ pub fn fork_gate(rpc: &str) -> Result<String, String> {
     Err(format!("{line}; the deploy key's nonce: {nonce}"))
 }
 
+/// One forge that sends at a time: [`deploy`]'s, [`create_contract`]'s.
+static FORGE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 /// The contracts' own `script/Deploy.s.sol` on `rpc` with `env`; its book (`deployments/<name>.json`, removed after reading).
 /// One `forge script` at a time: the tests run in parallel, and forge's broadcast cache of a chain id takes a lock.
 pub fn deploy(rpc: &str, name: &str, env: &[(&str, &str)]) -> serde_json::Value {
-    static FORGE: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _one = FORGE
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -196,6 +198,30 @@ pub fn deploy(rpc: &str, name: &str, env: &[(&str, &str)]) -> serde_json::Value 
     let dep = serde_json::from_str(&std::fs::read_to_string(&book).unwrap()).unwrap();
     let _ = std::fs::remove_file(&book);
     dep
+}
+
+/// A contract of the tests' own, `what` as `<path>:<name>`, that the deployer creates over `args` on `rpc`, an [`anvil`]'s, whose
+/// gate it passed; its address.
+pub fn create_contract(rpc: &str, what: &str, args: &[&str]) -> String {
+    let _one = FORGE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let out = Command::new("forge")
+        .current_dir(sc())
+        .env("FOUNDRY_PROFILE", "scaas-testnet")
+        .args(["create", "--broadcast", "--json", "--rpc-url", rpc])
+        .args(["--private-key", DEPLOYER, what, "--constructor-args"])
+        .args(args)
+        .output()
+        .expect("forge in PATH");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let out = String::from_utf8(out.stdout).unwrap();
+    let out: serde_json::Value = serde_json::from_str(&out[out.find('{').unwrap()..]).unwrap();
+    out["deployedTo"].as_str().unwrap().to_ascii_lowercase()
 }
 
 /// The seed's EVM key 0 (the token holder, the payer), funded with 10 ether.

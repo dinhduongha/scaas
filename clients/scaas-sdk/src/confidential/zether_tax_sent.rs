@@ -12,7 +12,7 @@ use super::words::{
 };
 use super::zether_tax::w32;
 use super::{handle, set, ZETHER_KIND};
-use crate::line::{malformed, At};
+use crate::line::{each, malformed, At};
 use crate::op::{addr20, evm, final_block, hex};
 use crate::tax::invoice::{InvoiceReference, TaxSentReference};
 use crate::{Sdk, SdkError};
@@ -22,7 +22,7 @@ use scaas_rpc::pool::ReadError;
 use scaas_ua::facade::zether::ZetherKey;
 use scaas_ua::wallet::Error;
 use serde_json::{json, Value};
-use std::collections::btree_map::{BTreeMap, Entry};
+use std::collections::{BTreeMap, BTreeSet};
 use zether_prover::schnorr::entry_ref;
 use zether_prover::state::{device_bits, SentReference, TaxedSent};
 use zether_prover::tax_build::ENVELOPE_LEN;
@@ -233,6 +233,17 @@ fn sealed(record: &W, envelopes: &[u8], blob: &[u8]) -> [Option<(W, u64)>; 2] {
     })
 }
 
+impl Sent {
+    fn sealed(&self) -> [Option<(W, u64)>; 2] {
+        let bytes = |b: &Option<Vec<u8>>| b.clone().unwrap_or_default();
+        sealed(
+            &self.record[0].1,
+            &bytes(&self.envelopes),
+            &bytes(&self.entry.blob),
+        )
+    }
+}
+
 /// The account's counters from `from` at the read's block: which words are read follows from public words alone.
 async fn fetch(
     pool: &EvmPool,
@@ -266,40 +277,38 @@ async fn fetch(
     let Some(registry) = registry else {
         return Ok(raw);
     };
-    let mut kem = BTreeMap::new();
-    for counter in (from..last).take(SENT_MAX) {
-        raw.next = counter + 1;
+    // the counters by groups, then the keys their envelopes name, each once: what is asked does not depend on who answers first
+    let counters = (from..last).take(SENT_MAX);
+    raw.next = counters.clone().last().map_or(from, |c| c + 1);
+    let read = each(counters, |counter| async move {
         let key = entry_ref(chain_id, uid, &token.into_array(), ua, counter);
         let record = tax_record_at(pool, at, token, &key).await?;
         // another payment than a taxed one, or none
         if field(&record[0].1, "entryRecords[V].taxClass").map_err(|_| malformed(at, "layout"))?
             == 0
         {
-            continue;
+            return Ok(None);
         }
         let envelopes = pointed(pool, at, &record[0].1).await?;
         let entry = entry_at(pool, at, token, &key, &modes).await?;
-        let bytes = |b: &Option<Vec<u8>>| b.clone().unwrap_or_default();
-        let mut keys = [None, None];
-        for (k, to) in keys.iter_mut().zip(sealed(
-            &record[0].1,
-            &bytes(&envelopes),
-            &bytes(&entry.blob),
-        )) {
-            let Some((ua, version)) = to else { continue };
-            if let Entry::Vacant(e) = kem.entry((ua, version)) {
-                let read = payment_kem_at(pool, at, registry, &ua, FAMILY, version).await?;
-                e.insert(read);
-            }
-            *k = kem.get(&(ua, version)).cloned().flatten();
-        }
-        raw.sent.push(Sent {
+        Ok(Some(Sent {
             counter,
             record,
             envelopes,
             entry,
-            kem: keys,
-        });
+            kem: [None, None],
+        }))
+    });
+    raw.sent = read.await?.into_iter().flatten().collect();
+    let named: Vec<_> = raw.sent.iter().map(Sent::sealed).collect();
+    let distinct: BTreeSet<_> = named.iter().flatten().flatten().copied().collect();
+    let read = each(distinct, |(ua, version)| async move {
+        let key = payment_kem_at(pool, at, registry, &ua, FAMILY, version).await?;
+        Ok(((ua, version), key))
+    });
+    let kem: BTreeMap<_, _> = read.await?.into_iter().collect();
+    for (s, to) in raw.sent.iter_mut().zip(named) {
+        s.kem = to.map(|to| to.and_then(|to| kem.get(&to).cloned().flatten()));
     }
     Ok(raw)
 }

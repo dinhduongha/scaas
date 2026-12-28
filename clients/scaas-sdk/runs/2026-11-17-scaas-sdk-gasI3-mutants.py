@@ -16,7 +16,7 @@ KIND = T + "attached_signature_kind"
 MUTANTS = [
     (
         "the consent not attached",
-        [(G, '        (None, Some(s)) => (s, message.get("newAuditor")),', "        (None, Some(_)) => return None,")],
+        [(G, '        (None, Some(s)) => Some((s, message.get("newAuditor"))),', "        (None, Some(_)) => None,")],
         KIND,
     ),
     (
@@ -24,8 +24,8 @@ MUTANTS = [
         [
             (
                 G,
-                '        (None, Some(s)) => (s, message.get("newAuditor")),',
-                '        (None, Some(s)) => (s, message.get("from")),',
+                '        (None, Some(s)) => Some((s, message.get("newAuditor"))),',
+                '        (None, Some(s)) => Some((s, message.get("from"))),',
             )
         ],
         KIND,

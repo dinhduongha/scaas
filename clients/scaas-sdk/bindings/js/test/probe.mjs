@@ -31,8 +31,13 @@ export async function capture(load, seen = (e) => e) {
 export const inMemory = (instance, bytes) =>
   Buffer.from(instance.exports.memory.buffer).indexOf(Buffer.from(bytes)) !== -1;
 
+/** The getters of the glue's classes, which throw on a prototype, no object of the class: wasm-bindgen's byte source, a number
+ *  and the name of a stream's type. */
+const PLAIN_GETTERS = [".prototype.autoAllocateChunkSize", ".prototype.type"];
+
 /** Where `value` reaches the instance: the path of the first property that is the instance, its exports, one of them, its
- *  memory or a view of it; null when none does. */
+ *  memory or a view of it; null when none does. A getter is asked on its object; one that throws is named too, what it
+ *  gives being unknown, unless it is one of `PLAIN_GETTERS`. */
 export function alias(value, instance, path = "", seen = new Set()) {
   const { exports } = instance;
   const { memory } = exports;
@@ -49,7 +54,15 @@ export function alias(value, instance, path = "", seen = new Set()) {
   if (ArrayBuffer.isView(value) || value instanceof ArrayBuffer) return null;
   for (const k of Reflect.ownKeys(value)) {
     const d = Object.getOwnPropertyDescriptor(value, k);
-    const at = "value" in d ? alias(d.value, instance, `${path}.${String(k)}`, seen) : null;
+    const to = `${path}.${String(k)}`;
+    let v = d.value;
+    try {
+      if (d.get) v = d.get.call(value);
+    } catch {
+      if (PLAIN_GETTERS.includes(to)) continue;
+      return `${to} (its getter throws)`;
+    }
+    const at = alias(v, instance, to, seen);
     if (at) return at;
   }
   return null;

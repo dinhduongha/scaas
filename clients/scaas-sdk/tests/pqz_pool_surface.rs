@@ -252,6 +252,11 @@ const REFUSALS: &[(&str, &str, &str)] = &[
         "a_matching_handoff_is_signed",
     ),
     (
+        "ReceiverUnregistered",
+        "a_public_recipient_is_checked_before_the_proof",
+        "a_public_payout_is_proved_for_the_carrier_named",
+    ),
+    (
         "SignerPathUnconfigured",
         "pqz_signers_absent_is_named",
         "a_new_install_completes_an_own_step_one",

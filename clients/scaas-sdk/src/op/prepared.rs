@@ -122,6 +122,9 @@ pub(crate) struct Typed {
     pub listing: Option<Vec<u32>>,
     /// what a pool entry's row keeps beside it, set by the operation that prepared it; unset on every other
     pub pool: std::sync::OnceLock<super::row::PoolRow>,
+    /// the operations its account's were compared with at the prepare (OPL-0005): `submit` refuses one committed since
+    #[cfg(any(feature = "pqz", feature = "zether"))]
+    pub seen: Vec<String>,
     /// the same of a PQZ pool's entry
     #[cfg(feature = "pqz")]
     pub pqz_pool: std::sync::OnceLock<super::row::pqz::PoolRow>,
@@ -325,7 +328,7 @@ pub(crate) const QUOTABLE: &[(&str, &[&str])] = &[
     ("mtxUnfreeze", &["gov_router"]),
     ("mtxUnpause", &["gov_router"]),
     ("mtxZetherPoolExclude", &["gov_router"]),
-    // pqz-tax (PTX-0005 to PTX-0008): measured on kind 12, no SDK entry point yet (`surface::PLANNED`)
+    // pqz-tax (PTX-0005 to PTX-0008): measured on kind 12
     ("mtxRetireConfTaxClass", &["gov_router"]),
     ("mtxSetConfFeeFloors", &["gov_router"]),
     ("mtxSetConfMinAmt", &["gov_router"]),
@@ -673,7 +676,7 @@ impl Prepared {
     }
 
     /// The field `name` shown as `value` instead: what the holder confirmed was another operation.
-    #[cfg(all(test, feature = "zether-anon"))]
+    #[cfg(all(test, feature = "zether-anon", feature = "admin"))]
     #[allow(clippy::unwrap_used)]
     pub(crate) fn show(&self, name: &str, value: &str) {
         let mut review = self.review.lock().unwrap();
@@ -686,17 +689,24 @@ impl Prepared {
 /// and the chain's time. A decrypting operation takes it before the facade's prove call ([`Op::reads`]) and builds offline after
 /// it ([`Op::build`]); every other operation does both in [`Op::prepare_signed`].
 pub(crate) struct Reads {
+    /// the ids of the operations [`Self::held_by`]'s were found among
+    #[cfg(any(feature = "pqz", feature = "zether"))]
+    seen: Vec<String>,
     nonce: Option<U256>,
     now: u64,
     quote: Option<super::quote::QuoteInputs>,
     door: Option<super::pool_door::Door>,
     own: Option<Address>,
     listing: Option<Vec<u32>>,
-    /// the confidential operations past their commitment point on this lane and nonce (OPL-0005): the attempts of one payment
+    /// the operations past their commitment point that keep this one back (OPL-0005): the confidential ones on its lane and
+    /// nonce, and those of its account ([`Self::held_by`])
     committed: Vec<super::state::Row>,
     /// the signer and the batch the nonce is of, for a struct that is no envelope (`build` reads an envelope's own)
     lane: Option<([u8; 32], U256)>,
 }
+
+/// The operations that keep one back, and the ids of all it was compared with ([`crate::confidential::hold`]).
+pub(crate) type Kept = (Vec<super::state::Row>, Vec<String>);
 
 impl Reads {
     /// Of a struct signed on the UA nonce that is no envelope (a PQZ pool's public deposit, its ASP root).
@@ -746,13 +756,25 @@ impl Reads {
         self.nonce
     }
 
-    /// The live operations that hold the lane's nonce.
+    /// With the operations of its account that keep it back ([`crate::confidential::hold`]), read before the account's words.
+    #[cfg(any(feature = "pqz", feature = "zether"))]
+    pub(crate) fn held_by(mut self, (rows, seen): Kept) -> Self {
+        self.seen = seen;
+        for r in rows {
+            if !self.committed.iter().any(|c| c.op == r.op) {
+                self.committed.push(r);
+            }
+        }
+        self
+    }
+
+    /// The live operations that keep this one back.
     #[cfg(any(feature = "pqz", feature = "zether"))]
     pub(crate) fn held(&self) -> &[super::state::Row] {
         &self.committed
     }
 
-    /// The lane's nonce taken as the operation's own: each that holds it is a refused attempt of the same payment
+    /// None of them does: each is a refused attempt of the same payment
     /// ([`super::rebuild::Earlier::opens`]), or the operation is only reviewed.
     #[cfg(any(feature = "pqz", feature = "zether"))]
     pub(crate) fn opened(mut self) -> Self {
@@ -771,6 +793,7 @@ impl Reads {
         let l = self.limits(sdk, chain_profile)?;
         let t = crate::tax::fit::Tables {
             entry: crate::tax::fit::ENTRY,
+            calldata: crate::tax::fit::TaxForm::calldata,
             rows: &chain_profile.gas,
             opt_in: &chain_profile.gas_opt_in,
             registry: chain_profile.registry.as_deref(),
@@ -797,7 +820,17 @@ impl Reads {
         // `Signed`: an entry no key signs, its gas row a native sender's
         let none = Some(super::gas::NATIVE_EVM);
         let kind = super::quote::key_kind(sdk, signer, none).await?;
-        self.quote = Some(super::quote::quote_inputs(sdk, chain, kind, Address::from(to)).await?);
+        #[cfg(feature = "account")]
+        let slots = match signer {
+            KeyRef::Msig { ua, slots } => {
+                crate::account::msig::slot_kinds(sdk, chain, ua, slots).await?
+            }
+            _ => vec![],
+        };
+        #[cfg(not(feature = "account"))]
+        let slots = vec![];
+        let to = Address::from(to);
+        self.quote = Some(super::quote::quote_inputs(sdk, chain, kind, slots, to).await?);
         Ok(self)
     }
 
@@ -832,14 +865,18 @@ impl Reads {
             shape,
             &fee,
             None,
-            0,
+            super::gas::Calldata::Unsigned(0),
             super::bls_multi::members(signer),
+            &q.slots,
+            &[],
             &l.precompiled,
             variants,
         );
         match f {
             Ok(Some(f)) => {
-                super::quote::above_caps(&sdk.limits, &chain_profile, f.regular, f.gas, l.block)
+                let c = &chain_profile;
+                super::quote::above_caps(&sdk.limits, c, f.regular, f.whole, f.gas, l.block)
+                    .map(drop)
             }
             // a count past the row's largest measured one is no row of this shape either: the quote names it
             Ok(None) | Err(SdkError::GasCountUnknown) => Ok(()),
@@ -852,8 +889,11 @@ impl Reads {
 pub(crate) type Lane<'a> = ([u8; 20], &'a [u8], U256, Option<[u8; 20]>);
 
 impl Op {
-    /// [`Op::prepare_signed`] of an operation this SDK signs.
+    /// [`Op::prepare_signed`] of an operation this SDK signs, the receiver it credits checked first
+    /// ([`crate::line::credit_accepted`]).
     pub(crate) async fn prepare(sdk: &Arc<Sdk>, d: Draft) -> Result<Arc<Prepared>, SdkError> {
+        crate::line::credit_accepted(sdk, &d.chain, (d.name, d.kind, d.contract), &d.message)
+            .await?;
         Op::prepare_signed(sdk, d, None).await
     }
 
@@ -864,6 +904,28 @@ impl Op {
         sdk: &Arc<Sdk>,
         d: Draft,
         signed: Option<(Value, u16)>,
+    ) -> Result<Arc<Prepared>, SdkError> {
+        #[cfg(any(feature = "pqz", feature = "zether"))]
+        let held = match entry_named(d.name, d.kind) {
+            Some(e) => {
+                let at = (&d.contract, d.kind);
+                crate::confidential::hold::of(sdk, &d.chain, at, e, &d.message)
+                    .await?
+                    .live()
+            }
+            None => Kept::default(),
+        };
+        #[cfg(not(any(feature = "pqz", feature = "zether")))]
+        let held = Kept::default();
+        Op::prepare_held(sdk, d, signed, held).await
+    }
+
+    /// [`Op::prepare_signed`] of an operation whose holding ones, `held`, were read before what it is made over.
+    pub(crate) async fn prepare_held(
+        sdk: &Arc<Sdk>,
+        d: Draft,
+        signed: Option<(Value, u16)>,
+        held: Kept,
     ) -> Result<Arc<Prepared>, SdkError> {
         // an order (`UAWrapOrder`) has `from`, `batch` and `validUntil` but its nonce is an order lane's (`minNonce`, signed
         // as given), not an envelope lane's: no lane is read or checked for it
@@ -883,6 +945,10 @@ impl Op {
             .as_ref()
             .map(|(from, batch)| (d.contract, from.as_slice(), *batch, target));
         let r = Op::reads(sdk, &d.chain, d.kind, &d.signer, lane).await?;
+        #[cfg(any(feature = "pqz", feature = "zether"))]
+        let r = r.held_by(held);
+        #[cfg(not(any(feature = "pqz", feature = "zether")))]
+        drop(held);
         Op::build(sdk, d, signed, r, None)
     }
 
@@ -919,6 +985,8 @@ impl Op {
         };
         let (_, now) = super::head(&pool).await?;
         Ok(Reads {
+            #[cfg(any(feature = "pqz", feature = "zether"))]
+            seen: vec![],
             nonce,
             now,
             quote: None,
@@ -1006,7 +1074,7 @@ impl Op {
             .get("message")
             .cloned()
             .ok_or(SdkError::Internal)?;
-        // OPL-0005: the lane and nonce are a committed operation's; only its own retry (the same message, T13b ruling 7) and a
+        // OPL-0005: an operation in flight keeps this one back; only its own retry (the same message, T13b ruling 7) and a
         // cancel (S3 §5) are built
         let retry = |c: &super::state::Row| {
             c.name == d.name
@@ -1215,6 +1283,8 @@ impl Op {
                 own,
                 listing,
                 pool: std::sync::OnceLock::new(),
+                #[cfg(any(feature = "pqz", feature = "zether"))]
+                seen: r.seen,
                 #[cfg(feature = "pqz")]
                 pqz_pool: std::sync::OnceLock::new(),
                 #[cfg(feature = "pqz")]

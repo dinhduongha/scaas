@@ -83,6 +83,7 @@ z-versions, and every call that needs the sealed lists | PoolIndexRefused | 1 | 
 zether-audit-read | Argument (recorded to another auditor) | 1 | audit::an_auditor_reads_an_entry_by_its_place | the auditor's own entry
 zether-audit-read | a leg whose copy does not open (`amount` null, exit 0) | 0 | audit::an_auditor_reads_an_entry_by_its_place | the same leg under a larger bound
 zether-audit-read | TokenUncatalogued | - | one print for every code; confidential/zether_audit_tests holds the call | -
+zether-audit-read | ChainProfileMismatch (a clone of another chain's environment) | - | one print for every code; confidential/zether_audit_tests holds the call | the same code with this chain's identity
 
 ## Custody and view keys
 z-custody-check | CustodyAttestationRefused | 1 | read::a_custody_check_names_a_member_or_none, deposit::an_msigs_deposit_goes_from_its_builder_to_its_signers | the honest attestation

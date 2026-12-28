@@ -17,7 +17,7 @@ mod pqz_world;
 use alloy::sol_types::SolCall;
 use fake_chain::{fake, serve, uid, Fake, CHAIN_ID};
 use pqz_world::*;
-use scaas_sdk::confidential::{AnonPayee, AnonPayeeTerms, PqzAnonDepositHidden};
+use scaas_sdk::confidential::{AnonPayee, AnonPayeeTerms, PqzAnonDepositHidden, PqzUnshield};
 use scaas_sdk::op::{KeyRef, OpState, Prepared, SubmitPath};
 use scaas_sdk::vault::{MemoryStore, SecureStore};
 use scaas_sdk::{ChainProfile, Sdk};
@@ -54,6 +54,42 @@ alloy::sol! {
     function poolNextIndex() external view returns (uint64);
     function poolReservedLeaves() external view returns (uint64);
     function poolSpends(uint64 from, uint64 count) external view returns (Digest[] spends, uint64 spendCount);
+    function verifierOf(uint16 kind) external view returns (address);
+    function PRECOMPILE() external view returns (address);
+}
+
+/// The registry checks the holder's kind by a precompile, else in software.
+fn by_precompile(c: &Fake, kind: u16, on: bool) {
+    let verifier = format!("0x{}", "5e".repeat(20));
+    let word = |b: &str| format!("0x{:0>64}", b.repeat(20));
+    let rows = [
+        (
+            REGISTRY.to_ascii_lowercase(),
+            verifierOfCall { kind }.abi_encode(),
+            word("5e"),
+        ),
+        (verifier, PRECOMPILECall {}.abi_encode(), word("12")),
+    ];
+    let mut c = c.lock().unwrap();
+    for (to, data, out) in rows {
+        let data = hx(&data);
+        c.answers.retain(|a| (&a.0, &a.1) != (&to, &data));
+        if on {
+            c.answers.push((to, data, out));
+        }
+    }
+}
+
+/// The chain's own row of a check of the holder's kind: of the path that chain has, unnamed (KP-14).
+fn own_check(signer: u16, gas: u64) -> scaas_sdk::GasVerify {
+    scaas_sdk::GasVerify {
+        signer,
+        gas,
+        sig_bytes: if signer == KIND { 2_432 } else { 3_328 },
+        margin: 0,
+        per_item: None,
+        line: Default::default(),
+    }
 }
 
 /// A chain's own row of a step 1 that delivers.
@@ -75,6 +111,7 @@ fn passed() -> scaas_sdk::GasBase {
 }
 
 struct World {
+    kind: u16,
     s: Arc<Sdk>,
     seed: String,
     c: Fake,
@@ -98,6 +135,11 @@ fn lists(c: &Fake, entries: &[&str]) {
 
 impl World {
     async fn new(ragequit_mode: u8, edit: impl FnOnce(&mut ChainProfile)) -> World {
+        World::of(KIND, ragequit_mode, edit).await
+    }
+
+    /// The depositor signs by a key of `kind`; its PQZ key is of its seed and index, whatever the kind.
+    async fn of(kind: u16, ragequit_mode: u8, edit: impl FnOnce(&mut ChainProfile)) -> World {
         let c = fake();
         let url = serve(c.clone()).await;
         let mut pr = chain_profile(vec![endpoint(&url)]);
@@ -105,7 +147,9 @@ impl World {
         pr.gas_opt_in = vec!["reference".into()];
         edit(&mut pr);
         let (s, seed, store) = sdk_with(pr).await;
-        let (a, b) = (ua_of(&s, &seed, 0).await, ua_of(&s, &seed, 1).await);
+        let a = ua_of(&s, &seed, 0).await;
+        let words = Wallet::from_mnemonic(PQ_KAT, "").unwrap();
+        let b = words.ua_key(kind, 0, 1).unwrap().ua().unwrap();
         pqz_state(&c, &b, &row("B:"));
         {
             let mut c = c.lock().unwrap();
@@ -156,7 +200,9 @@ impl World {
         let call = poolSpendsCall { from: 0, count: 0 };
         answer(&c, call, &poolSpendsCall::abi_encode_returns(&spends));
         lists(&c, &[STEP_TWO]);
+        by_precompile(&c, kind, true);
         World {
+            kind,
             s,
             seed,
             c,
@@ -182,7 +228,12 @@ impl World {
         let (payee, confirmed) = payee.unzip();
         PqzAnonDepositHidden {
             seed: self.seed.clone(),
-            key: signer(&self.seed, 1),
+            key: KeyRef::Ua {
+                seed: self.seed.clone(),
+                kind: self.kind,
+                account: 0,
+                index: 1,
+            },
             key_version: 0,
             chain: "local".into(),
             token: TOKEN.into(),
@@ -199,6 +250,29 @@ impl World {
 
     async fn prepare(&self, r: PqzAnonDepositHidden) -> Result<Arc<Prepared>, scaas_sdk::SdkError> {
         self.s.confidential().pqz_anon_deposit_hidden(r).await
+    }
+
+    /// A deposit for oneself on lane `batch`.
+    async fn deposit_on(&self, batch: &str) -> Result<Arc<Prepared>, scaas_sdk::SdkError> {
+        let mut r = self.deposit(None);
+        r.batch = Some(batch.into());
+        self.prepare(r).await
+    }
+
+    /// A debit of the same account that is no deposit, on lane `batch`.
+    async fn unshield_on(&self, batch: &str) -> Result<Arc<Prepared>, scaas_sdk::SdkError> {
+        let r = PqzUnshield {
+            signer: signer(&self.seed, 1),
+            chain: "local".into(),
+            token: TOKEN.into(),
+            batch: batch.into(),
+            key_version: 0,
+            recipient: hx(&[3; 32]),
+            amount: "7".into(),
+            valid_until_block: 1_000,
+            envelope: env(),
+        };
+        self.s.confidential().prepare_pqz_unshield(r).await
     }
 
     async fn payee(&self) -> (AnonPayee, AnonPayeeTerms) {
@@ -353,7 +427,7 @@ async fn step_two_has_a_price_and_a_path_before_step_one() {
     let w = World::new(0, |_| ()).await;
     lists(&w.c, &["mtxPoolRagequit"]);
     assert_eq!(code(w.prepare(w.deposit(None)).await), "SubmitPathNone");
-    // a payer whose quote with the margin passes the cap of no chain of 2^24
+    // the holder's own payer, whose quote passes a cap of 2^24: a figure is held to it without its margin
     let payer = Some(KeyRef::Native {
         seed: w.seed.clone(),
         network: "evm".into(),
@@ -361,7 +435,7 @@ async fn step_two_has_a_price_and_a_path_before_step_one() {
     });
     let mut r = w.deposit(None);
     r.payer = payer;
-    assert_eq!(code(w.prepare(r.clone()).await), "SubmitPathNone");
+    assert_eq!(code(w.prepare(r.clone()).await), "Ok");
     let wide = World::new(0, |c| c.tx_gas_cap = Some(1 << 26)).await;
     lists(&wide.c, &[]);
     r.seed = wide.seed.clone();
@@ -417,20 +491,115 @@ async fn step_two_has_a_price_and_a_path_before_step_one() {
     assert_eq!(cut.sent(), 0);
 }
 
+/// OPL-0005: a hidden deposit debits the account on its UA's lane, so it holds and is held as a debit is, on another batch too, by
+/// the lane's nonce: until the final block, whose words the next is proved over, has it. Both ways, a deposit and an unshield.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_hidden_deposit_holds_and_is_held() {
+    for deposit in [true, false] {
+        let w = World::new(1, |_| ()).await;
+        let next = async || {
+            let (d, u) = (w.deposit_on("1").await, w.unshield_on("1").await);
+            [code(d), code(u)]
+        };
+        assert_eq!(next().await, ["Ok"; 2], "control: {deposit}");
+        let first = match deposit {
+            true => w.deposit_on("0").await,
+            false => w.unshield_on("0").await,
+        };
+        w.send(first.unwrap()).await;
+        assert_eq!(next().await, ["LaneCommitted"; 2], "queued: {deposit}");
+        {
+            let mut c = w.c.lock().unwrap();
+            c.nonces.insert(TOKEN.into(), 1);
+            c.head = c.finalized + 1;
+            c.nonces_from = c.head;
+        }
+        assert_eq!(next().await, ["LaneCommitted"; 2], "mined: {deposit}");
+        w.c.lock().unwrap().nonces_from = 0;
+        assert_eq!(next().await, ["Ok"; 2], "final: {deposit}");
+    }
+}
+
+/// CLI-SDK-0009's second Change of 2026-12-27: the entry has two signatures of the depositor checked, the envelope's and the statement's,
+/// each at this chain's own check for its key. The same deposit on two chains that differ in that check alone differs by the two rows'
+/// difference twice, in both figures; without a row for the path nothing of it is proved.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_step_one_is_priced_with_both_its_checks() {
+    const SOFT: u64 = 2_133_000;
+    // the reference table's own check of the kind by its precompile
+    const HARD: u64 = 133_000;
+    let quoted = async |w: &World| {
+        let p = w.prepare(w.deposit(None)).await.unwrap();
+        let payer = KeyRef::Native {
+            seed: w.seed.clone(),
+            network: "evm".into(),
+            index: 0,
+        };
+        let path = SubmitPath::SelfRelay { payer };
+        let q = w.s.op().quote(p, path).await.unwrap();
+        (q.regular_gas, q.gas.unwrap())
+    };
+    let hard = quoted(&World::new(1, |_| ()).await).await;
+    let w = World::new(1, |c| c.gas.verify.push(own_check(KIND, SOFT))).await;
+    by_precompile(&w.c, KIND, false);
+    let soft = quoted(&w).await;
+    // two proofs differ by some words of calldata: far less than a check
+    let checks = |a: u64, b: u64| (a - b) as f64 / (SOFT - HARD) as f64;
+    let (regular, whole) = (checks(soft.0, hard.0), checks(soft.1, hard.1));
+    assert!((regular - 2.0).abs() < 0.05, "regular: {regular} checks");
+    assert!(
+        (whole - 3.0).abs() < 0.05,
+        "whole, with its half: {whole} checks"
+    );
+
+    let w = World::new(1, |_| ()).await;
+    by_precompile(&w.c, KIND, false);
+    assert_eq!(code(w.prepare(w.deposit(None)).await), "GasUnquoted");
+    assert_eq!(w.sent(), 0);
+}
+
+/// CLI-SDK-0009's second Change of 2026-12-27, its test (3): an `mldsa65` holder's hidden deposit on a chain that checks signatures in
+/// software. Its two checks together pass the regular cap, one would not: refused before anything is proved, so an amount its balance
+/// does not cover, which the proof's build refuses, has the same name. The controls: no cap named, and a check that fits twice.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_step_one_whose_two_checks_pass_the_cap_is_not_proved() {
+    const MLDSA65: u16 = 0x0131;
+    for (check, cap, refused) in [
+        (5_800_000, Some(1 << 24), true),
+        (5_800_000, None, false),
+        (4_000_000, Some(1 << 24), false),
+    ] {
+        let edit = |c: &mut ChainProfile| {
+            c.tx_gas_cap = cap;
+            c.gas.verify.push(own_check(MLDSA65, check));
+        };
+        let w = World::of(MLDSA65, 1, edit).await;
+        by_precompile(&w.c, MLDSA65, false);
+        let what = format!("a check of {check} under {cap:?}");
+        let all = code(w.prepare(w.deposit(None)).await);
+        assert_eq!(all, if refused { "GasAboveTxCap" } else { "Ok" }, "{what}");
+        let more = PqzAnonDepositHidden {
+            amount: "9999999999".into(),
+            ..w.deposit(None)
+        };
+        let more = code(w.prepare(more).await);
+        assert_eq!(more == "GasAboveTxCap", refused, "{what}: {more}");
+        assert_ne!(more, "Ok", "{what}: not covered");
+        assert_eq!(w.sent(), 0);
+    }
+}
+
 /// A step 1 is proved only where the operations' item has room for its row and for its step 2's.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_step_one_needs_room_for_both_rows() {
     let w = World::new(1, |_| ()).await;
     let p = w.prepare(w.deposit(None)).await.unwrap();
     w.send(p).await;
-    let next = || {
-        let mut r = w.deposit(None);
-        r.batch = Some("1".into());
-        w.prepare(r)
-    };
+    // its nonce passed: the row is there and holds the account no more (OPL-0005)
+    w.c.lock().unwrap().nonces.insert(TOKEN.into(), 1);
     let name = || "sdk.state".to_owned();
-    // a row at its bound: eight times 160 KiB of calldata, and 64 KiB
-    let row = 8 * 160 * 1024 + 65_536;
+    // a row at its bound: twelve times 160 KiB of calldata, and 64 KiB
+    let row = 12 * 160 * 1024 + 65_536;
     for (left, want) in [
         (row, "StateFull"),
         (2 * row - 1, "StateFull"),
@@ -445,6 +614,6 @@ async fn a_step_one_needs_room_for_both_rows() {
         w.store.delete(name()).await.unwrap();
         let put = w.store.put_if(name(), None, bytes, Default::default());
         put.await.unwrap();
-        assert_eq!(code(next().await), want, "{left} left");
+        assert_eq!(code(w.deposit_on("1").await), want, "{left} left");
     }
 }
