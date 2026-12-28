@@ -84,26 +84,31 @@ CREATE TABLE IF NOT EXISTS marks (store TEXT NOT NULL, row TEXT NOT NULL, ends I
 CREATE TABLE IF NOT EXISTS claims (key BLOB PRIMARY KEY, ua BLOB NOT NULL, version INTEGER NOT NULL) STRICT;
 ";
 
+/// The SQLite file at `path`, opened at the first use, the tables of `schema` made then if they are not there.
+pub(crate) fn open(path: &Path, schema: &'static str) -> SqlitePool {
+    let options = SqliteConnectOptions::new()
+        .filename(path)
+        .create_if_missing(true)
+        .journal_mode(SqliteJournalMode::Wal)
+        .synchronous(SqliteSynchronous::Full)
+        .busy_timeout(Duration::from_secs(5));
+    let pool = SqlitePoolOptions::new()
+        .max_connections(4)
+        .idle_timeout(None)
+        .max_lifetime(None)
+        .after_connect(move |c, _| {
+            Box::pin(async move { sqlx::raw_sql(schema).execute(c).await.map(|_| ()) })
+        });
+    pool.connect_lazy_with(options)
+}
+
 /// One SQLite file, shared by the signer's endpoints on one host or one volume. A write is on disk before it is acknowledged.
 pub struct Sqlite(SqlitePool);
 
 impl Sqlite {
     /// Opens the file at the first use, its tables made then if they are not there.
     pub fn open(path: &Path) -> Self {
-        let options = SqliteConnectOptions::new()
-            .filename(path)
-            .create_if_missing(true)
-            .journal_mode(SqliteJournalMode::Wal)
-            .synchronous(SqliteSynchronous::Full)
-            .busy_timeout(Duration::from_secs(5));
-        let pool = SqlitePoolOptions::new()
-            .max_connections(4)
-            .idle_timeout(None)
-            .max_lifetime(None)
-            .after_connect(|c, _| {
-                Box::pin(async move { sqlx::raw_sql(SCHEMA).execute(c).await.map(|_| ()) })
-            });
-        Self(pool.connect_lazy_with(options))
+        Self(open(path, SCHEMA))
     }
 
     /// Closes this handle: what it acknowledged stays.
@@ -136,7 +141,7 @@ fn time(row: &sqlx::sqlite::SqliteRow, column: &str) -> anyhow::Result<u64> {
 }
 
 /// A time or a period as the store holds it; what is over 63 bits never ends.
-fn int(n: u64) -> i64 {
+pub(crate) fn int(n: u64) -> i64 {
     i64::try_from(n).unwrap_or(i64::MAX)
 }
 

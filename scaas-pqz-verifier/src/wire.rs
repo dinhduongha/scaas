@@ -351,7 +351,8 @@ fn answers() -> Vec<(String, &'static str, Signed)> {
 }
 
 /// Every code a door answers, from the source: each `refuse("CODE"`; `VERIFIER_NOT_USABLE` stops the start and no door writes it. A
-/// code of the lean routes alone stands in the `lean` part.
+/// code of the lean routes alone stands in the `lean` part. `UNKNOWN_LINK_PROOF` is of the link proof store's own route (VS-0027), which
+/// this file does not hold.
 fn codes() -> Vec<&'static str> {
     let mut v = vec![];
     for s in [include_str!("lib.rs"), include_str!("http.rs")] {
@@ -365,7 +366,8 @@ fn codes() -> Vec<&'static str> {
     v.dedup();
     let lean = crate::lean::CODES.iter();
     let lean: Vec<_> = lean.filter(|l| l.2 == [VERIFY]).map(|l| l.0).collect();
-    v.retain(|c| *c != "VERIFIER_NOT_USABLE" && !lean.contains(c));
+    let not_here = ["VERIFIER_NOT_USABLE", "UNKNOWN_LINK_PROOF"];
+    v.retain(|c| !not_here.contains(c) && !lean.contains(c));
     v
 }
 
@@ -378,6 +380,8 @@ fn every_code_of_the_sources_has_a_row() {
     rows.extend(crate::lean::CODES.iter().map(|c| c.0));
     // it stops the start: no door writes it
     rows.push("VERIFIER_NOT_USABLE");
+    // of the link proof store's own route (VS-0027), which is none of the file's two
+    rows.push("UNKNOWN_LINK_PROOF");
     let missing = |code: &str| -> Vec<String> {
         let code = code.split("#[cfg(test)]\nmod tests {").next().unwrap();
         let calls = ["refuse(", "refusal(", "by_request("].into_iter();
