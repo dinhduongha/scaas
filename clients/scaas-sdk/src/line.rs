@@ -8,13 +8,15 @@
 use crate::op::sim;
 use crate::{Sdk, SdkError};
 use alloy::network::TransactionBuilder;
-use alloy::primitives::{Address, B256, U256};
+use alloy::primitives::{Address, U256};
 use alloy::rpc::types::TransactionRequest;
 use alloy::sol_types::abi::AbiDecoderConfig;
 use alloy::sol_types::SolCall;
 use scaas_rpc::evm::EvmPool;
 use scaas_rpc::pool::{BlockChoice, ReadAt, ReadError};
-use scaas_rpc::{EndpointFailure, FailureKind, Policy, Purpose, RpcError};
+use scaas_rpc::{EndpointFailure, FailureKind, Purpose};
+#[cfg(any(feature = "zether", feature = "pqz"))]
+use scaas_rpc::{Policy, RpcError};
 use std::sync::Arc;
 
 /// The registry views the line reads (a private module: the generated call types stay out of the bindings' surface).
@@ -236,7 +238,9 @@ pub(crate) fn malformed(at: &At, why: &str) -> ReadError {
 /// it has not answered: the next one is asked.
 #[cfg(any(feature = "zether", feature = "pqz"))]
 #[derive(Default)]
-pub(crate) struct Short(std::sync::Mutex<std::collections::BTreeMap<usize, (u64, B256)>>);
+pub(crate) struct Short(
+    std::sync::Mutex<std::collections::BTreeMap<usize, (u64, alloy::primitives::B256)>>,
+);
 
 #[cfg(any(feature = "zether", feature = "pqz"))]
 impl Short {
