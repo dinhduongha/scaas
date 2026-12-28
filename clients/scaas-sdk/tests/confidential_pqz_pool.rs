@@ -17,12 +17,14 @@ mod pqz_world;
 use alloy::sol_types::SolCall;
 use fake_chain::{fake, serve, uid, Fake, CHAIN_ID};
 use pqz_world::*;
-use scaas_sdk::confidential::{AnonPayee, AnonPayeeTerms, PqzAnonDepositHidden, PqzUnshield};
-use scaas_sdk::op::{KeyRef, OpState, Prepared, SubmitPath};
+use scaas_sdk::confidential::{
+    AnonPayee, AnonPayeeTerms, PqzAnonDepositHidden, PqzAnonOwnSteps, PqzUnshield,
+};
+use scaas_sdk::op::{ConfirmPayerLink, KeyRef, OpState, Prepared, SubmitPath};
 use scaas_sdk::vault::{MemoryStore, SecureStore};
 use scaas_sdk::{ChainProfile, Sdk};
 use scaas_ua::facade::pqz_pool::PqzPoolHandles;
-use scaas_ua::wallet::Wallet;
+use scaas_ua::wallet::{Network, Wallet};
 use serde_json::{json, Value};
 use std::sync::Arc;
 
@@ -389,6 +391,15 @@ async fn step_two_has_a_price_and_a_path_before_step_one() {
     });
     let mut r = w.deposit(None);
     r.payer = payer;
+    // named for no step it sends none
+    assert_eq!(code(w.prepare(r.clone()).await), "SubmitPathNone");
+    r.own_steps = Some(PqzAnonOwnSteps::Two);
+    assert_eq!(code(w.prepare(r.clone()).await), "ConfirmationMissing");
+    let key = Wallet::from_mnemonic(PQ_KAT, "").unwrap();
+    let key = key.native_key(Network::Evm, 0, None).unwrap();
+    r.own_link = Some(ConfirmPayerLink {
+        payer: key.address().unwrap().to_string(),
+    });
     assert_eq!(code(w.prepare(r.clone()).await), "SubmitPathNone");
     let wide = World::new(0, |c| c.tx_gas_cap = Some(1 << 26)).await;
     lists(&wide.c, &[]);
@@ -400,7 +411,7 @@ async fn step_two_has_a_price_and_a_path_before_step_one() {
         index: 0,
     });
     assert_eq!(code(wide.prepare(r.clone()).await), "Ok");
-    // a key that the step 2's own quote refuses is no path: nothing is signed
+    // a key without an account on the chain is none to confirm: nothing is signed
     for key in [
         KeyRef::Imported {
             seed: wide.seed.clone(),
@@ -415,7 +426,7 @@ async fn step_two_has_a_price_and_a_path_before_step_one() {
     ] {
         r.payer = Some(key.clone());
         let got = code(wide.prepare(r.clone()).await);
-        assert_eq!(got, "SubmitPathNone", "{key:?}");
+        assert_eq!(got, "Argument", "{key:?}");
     }
     // the app's own submitter
     let mut r = w.deposit(None);
