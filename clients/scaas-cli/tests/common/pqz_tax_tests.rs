@@ -150,6 +150,7 @@ fn token(tag: &str) -> World {
         pending: none,
         eta: 0,
         retiresAt: 0,
+        version: 1,
     };
     view(
         &w,
