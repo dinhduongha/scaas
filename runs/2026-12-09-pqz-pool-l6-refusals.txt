@@ -52,7 +52,7 @@ p-withdraw-next | WalletLocked | 1 | refusal::a_pqz_withdraws_refusals_keep_thei
 op revise | Argument (a job of it read dead) | 1 | withdraw::a_chosen_pqz_change_is_the_users_to_revise | the revision before it
 p-withdraw | NoFittingPath, VerdictRefused | - | one print; ask_tests, price_tests | -
 p-withdraw | RecipientUnverified, ProofNotValid | - | one print; verifier_tests, handoff_tests | -
-op resend, op resend-imported, op resend-linked by the user's own account | Argument (proved for a relayer) | 1 | op::a_pqz_operation_is_sent_again_and_never_taken_back | op resend to its gateway
+op resend, op resend-imported, op resend-linked by the user's own account | Argument (built for a relayer; nothing asked) | 1 | op::a_pqz_operation_is_sent_again_and_never_taken_back | op resend to its gateway
 op hand-off, op drop-unsent | Argument | 1 | op::a_pqz_operation_is_sent_again_and_never_taken_back | the withdraw sent, and sent again
 
 ## Exits

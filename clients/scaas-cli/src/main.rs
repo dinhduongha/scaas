@@ -655,6 +655,27 @@ impl Cx {
         self.confirm_link(own, what)
     }
 
+    /// `Argument`, nothing asked: `op` is a PQZ withdraw's transaction built for another sender than the account `quote` pays from. The
+    /// token takes it from that sender alone (PQP-0026), so no answer could send it.
+    pub async fn sendable(&self, op: &str, quote: &SubmitQuote) -> Result<(), Fail> {
+        let Some(payer) = &quote.payer else {
+            return Ok(());
+        };
+        let c = self.sdk()?.confidential();
+        // no such withdraw, or not read now: the SDK's own answer to the resend stands
+        let Ok(s) = c.pqz_anon_withdraw_state(op.to_owned()).await else {
+            return Ok(());
+        };
+        let of = s.attempts.iter().find(|a| a.op == op);
+        match of.and_then(|a| a.relayer.as_ref()) {
+            Some(by) if !by.eq_ignore_ascii_case(payer) => Err(Fail::cli(
+                "Argument",
+                "built for another sender: `confidential pqz-anon-withdraw-next`",
+            )),
+            _ => Ok(()),
+        }
+    }
+
     /// The withdraw `op` is an attempt of, over all its attempts, of whichever pool it is.
     pub async fn withdraw_state(&self, op: String) -> Result<WithdrawState, Fail> {
         let c = self.sdk()?.confidential();

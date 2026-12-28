@@ -48,15 +48,9 @@ TASKS["11"] = [
         "a gateway's word ended it",
     ),
     (
-        "resend-link-not-printed",
-        [
-            (
-                _CALLS,
-                "let link = cx.confirm_link(quote.0.payer.as_ref(), &op)?.ok_or(SdkError::Argument)?;",
-                "let link = crate::ConfirmPayerLink { payer: quote.0.payer.clone().unwrap_or_default() };",
-            )
-        ],
+        "resend-bound-row-asked",
+        [(_MAIN, "Some(by) if !by.eq_ignore_ascii_case(payer) =>", "Some(by) if by.is_empty() =>")],
         cli_test(f"{_OP}a_pqz_operation_is_sent_again_and_never_taken_back"),
-        'left: "Argument"',
+        'right: "Argument"',
     ),
 ]

@@ -194,8 +194,8 @@ fn a_pqz_send_without_an_answer_is_not_told_as_failed() {
 
 /// A withdraw held by its gateway: no command takes it back (`Argument`, nothing sent, the row as it was). `op resend` asks and sends the
 /// same bytes to the gateway. The user's own account cannot send what was proved for a relayer: over the chain's limits its quote is refused,
-/// and under them `op resend`, `op resend-imported` and `op resend-linked` are, by name and with nothing sent; the last one names the payer
-/// and asks first.
+/// and under them `op resend`, `op resend-imported` and `op resend-linked` are, by name, with nothing asked and nothing sent; the refusal
+/// names the next attempt, which is the way to that account.
 #[test]
 fn a_pqz_operation_is_sent_again_and_never_taken_back() {
     // without association: the withdraw the reference table prices for the user's own account
@@ -236,26 +236,30 @@ fn a_pqz_operation_is_sent_again_and_never_taken_back() {
             err(&o)
         );
     }
-    let (own, payer) = p.own();
+    let (own, _) = p.own();
     let o = again(&own, "resend", &[], "y\n");
     assert_eq!(code(&o), "GasAboveTxCap", "{}", err(&o));
     p.w.chain.lock().unwrap().block_gas_limit = 1 << 27;
     pqz::chain_profile(&p.w, |v| v["tx_gas_cap"] = Value::Null);
+    // no answer is given: a command that asked would end `NotConfirmed`
     for (how, more) in [
         ("resend", vec![]),
         ("resend-imported", vec!["--contract", TOKEN]),
+        ("resend-linked", vec![]),
     ] {
-        let o = again(&own, how, &more, "y\n");
+        let o = again(&own, how, &more, "");
         assert_eq!(code(&o), "Argument", "{how}: {}", err(&o));
-    }
-    for (a, name) in [("y\nn\n", "NotConfirmed"), ("y\ny\n", "Argument")] {
-        let o = again(&own, "resend-linked", &[], a);
-        assert_eq!(code(&o), name, "{}", err(&o));
-        let all = lines(&o);
-        let link = all.iter().find(|l| l["link"].is_string());
-        let shown = &link.expect("no link shown")["payer"];
-        assert_eq!(shown.as_str().unwrap().to_ascii_lowercase(), payer);
-        assert_eq!(count(), (0, 2), "{a:?}");
+        assert!(
+            err(&o).contains("pqz-anon-withdraw-next"),
+            "{how}: {}",
+            err(&o)
+        );
+        let asked = lines(&o);
+        let asked = asked
+            .iter()
+            .any(|l| l["resend"].is_string() || l["link"].is_string());
+        assert!(!asked, "{how} asked: {}", out(&o));
+        assert_eq!(count(), (0, 2), "{how}");
     }
     assert!(live(&op_state(&p, &op)));
 }

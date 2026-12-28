@@ -1012,7 +1012,7 @@ calls! { cx;
     // core-l0 audit G-1: a written-ahead OFFCHAIN debit whose verdict was never attached is dropped on the user's word; nothing
     // is sent then or later (the SDK refuses any other row)
     "op drop-unsent" "Op::drop_unsent" {op: String} => { sdk(cx)?.op().drop_unsent(op).await?; ok() };
-    "op resend" "Op::resend" {op: String, quote: H<SubmitQuote>} @sign => { cx.confirm(json!({"resend": op, "quote": quote.0}))?; sdk(cx)?.op().resend(op.clone(), quote.0).await?; cx.sent(op).await };
+    "op resend" "Op::resend" {op: String, quote: H<SubmitQuote>} @sign => { cx.sendable(&op, &quote.0).await?; cx.confirm(json!({"resend": op, "quote": quote.0}))?; sdk(cx)?.op().resend(op.clone(), quote.0).await?; cx.sent(op).await };
     // a pool entry sent by the user's own account (ZAP-0059): the account is shown beside it, and that address alone is passed
     "op submit-linked" "Op::submit_linked" {prepared: H<Arc<Prepared>>, quote: H<SubmitQuote>} @sign => {
         cx.confirm_op(&prepared.0, &quote.0).await?;
@@ -1021,6 +1021,7 @@ calls! { cx;
         cx.sent(op).await
     };
     "op resend-linked" "Op::resend_linked" {op: String, quote: H<SubmitQuote>, contract: Option<String>} @sign => {
+        cx.sendable(&op, &quote.0).await?;
         cx.confirm(json!({"resend": op, "quote": quote.0, "contract": contract}))?;
         let link = cx.confirm_link(quote.0.payer.as_ref(), &op)?.ok_or(SdkError::Argument)?;
         let imported = contract.map(|contract| scaas_sdk::op::ConfirmImportedResign { contract });
@@ -1033,6 +1034,7 @@ calls! { cx;
     // review B-2: a followed imported operation self-relayed by a payer signs the export author's call: the confirm names the
     // contract and that the calldata is the import's
     "op resend-imported" "Op::resend_imported" {op: String, quote: H<SubmitQuote>, contract: String} @sign => {
+        cx.sendable(&op, &quote.0).await?;
         cx.confirm(json!({"resend": op, "quote": quote.0, "contract": contract, "calldata": "imported"}))?;
         sdk(cx)?.op().resend_imported(op.clone(), quote.0, scaas_sdk::op::ConfirmImportedResign { contract }).await?;
         cx.sent(op).await
