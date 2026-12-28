@@ -158,7 +158,12 @@ fn a_taxed_pool_payment_is_asked_whole_before_step_a() {
     let o = run(&again, &[], &[], "y\n");
     assert_eq!(code(&o), "Ok", "{}", err(&o));
     let rows = &lines(&o).pop().unwrap()["value"]["review"];
-    assert!(field(rows, "warning.paid").contains(&op), "{rows}");
+    // two rows have the name: that the reference is another payment's of this wallet, and of which operations
+    let mut paid = (rows.as_array().unwrap().iter()).filter(|f| f["name"] == "warning.paid");
+    assert!(
+        paid.any(|f| f["value"].as_str().unwrap().contains(&op)),
+        "{rows}"
+    );
     assert_eq!(p.sent(), 1);
 }
 

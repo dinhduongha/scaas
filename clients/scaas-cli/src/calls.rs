@@ -457,7 +457,15 @@ pub const SINKS: &[(&str, bool)] = &[
     ("confidential zether-anon-notes", false),
     ("confidential zether-anon-view-scan", false),
     ("confidential zether-anon-view-notes", false),
+    // the same of a PQZ pool: the reference of a taxed payment paid from a note
+    ("confidential pqz-anon-scan", false),
+    ("confidential pqz-anon-notes", false),
+    ("confidential pqz-anon-import-opening", false),
+    ("confidential pqz-anon-view-scan", false),
+    ("confidential pqz-anon-view-notes", false),
+    ("confidential pqz-anon-view-import-opening", false),
     // a taxed payment's reference, on a token with the opening
+    ("confidential pqz-anon-audit-scan", false),
     ("confidential pqz-audit-read", false),
     ("confidential pqz-tax-received", true),
     ("confidential pqz-tax-sent", true),

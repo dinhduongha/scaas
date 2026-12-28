@@ -94,6 +94,7 @@ their reason. One table in `src/calls.rs` produces the dispatch, that list and t
 - **An answer that holds a salt** (`confidential zether-tax-invoice`, `zether-tax-credits`, `zether-tax-sent`,
   `zether-tax-review`, `zether-anon-tax-review`, `zether-tax-invoice-check`, and the pool's lists, whose received payment's
   line holds the reference it opened: `zether-anon-scan`, `-replay`, `-notes`, `-view-scan`, `-view-notes`; on a PQZ token
+  `pqz-anon-scan`, `-notes`, `-import-opening`, `-view-scan`, `-view-notes`, `-view-import-opening`, `-audit-scan`, `pqz-audit-read`,
   `prepare-pqz-tax-payment`, `pqz-anon-tax-review`, `pqz-anon-tax-continue`, `pqz-tax-received`, `pqz-tax-sent`) goes
   whole to `--out-file <path>`, a new file of mode `0600` (an existing path or a symlink is `Argument` before anything is
   asked), or to stdout by `--stdout`; with neither the first three and the last two are `Argument`, and the others are
