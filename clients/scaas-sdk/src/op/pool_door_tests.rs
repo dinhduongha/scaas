@@ -825,12 +825,12 @@ async fn entry_fee_and_relayer_compared_at_the_post() {
 }
 
 /// Every entry of the PQZ pool that a wallet builds has its rule here, or stands on this list: a hidden deposit goes as the debit it is
-/// signed as, a taxed payment from a note is built by no call yet (OPL-0010).
+/// signed as.
 #[cfg(feature = "pqz")]
 #[test]
 fn every_pqz_pool_entry_has_its_rule() {
     use scaas_ua::wallet::entries::{entry_rows, unsigned_rows};
-    const NONE: [&str; 2] = ["mtxPoolDepositHidden", "mtxPoolPayWithTax"];
+    const NONE: [&str; 1] = ["mtxPoolDepositHidden"];
     let signed = entry_rows().into_iter();
     let signed = signed.filter(|r| r.kinds.contains(&"pqz")).map(|r| r.entry);
     let bare = unsigned_rows().into_iter().filter(|r| r.kind == "pqz");

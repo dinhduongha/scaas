@@ -27,7 +27,9 @@ use super::scan::{word32, On, PqzAnonScanRequest, Read as Scanned};
 use super::tax::{spend_event, SpendEvent};
 use crate::confidential::pool_shelf::{digits, names, remove};
 use crate::confidential::pqz::{call, field, holder, holder_ua, ns};
-use crate::confidential::pqz_audit::EXPOSURE;
+use crate::confidential::pqz_audit::{
+    taxed_parts, PqzAuditLeg, PqzAuditTax, TaxKey, TaxedRead, EXPOSURE,
+};
 use crate::confidential::words::{be, map_slot, pad, word, PURPOSE};
 use crate::line::{each, malformed, read_one};
 use crate::op::{addr20, evm, final_block, KeyRef, MsigSlot};
@@ -224,7 +226,7 @@ crate::text::variant_only!(PqzAnonAuditAmount {
     Absent,
     Pending,
     NotThisKey,
-    NoRead,
+    Taxed { .. },
     Refused,
 });
 crate::text::variant_only!(PqzAnonAuditLink {
@@ -253,8 +255,12 @@ pub enum PqzAnonAuditAmount {
     /// another epoch's auditor's, or under a key of this UA that is not this wallet's; also a key that no source gave yet, which the
     /// next audit asks for again
     NotThisKey,
-    /// this SDK has no read of it: a taxed payout
-    NoRead,
+    /// a taxed payout: what each leg is, the net, the tax and, with a fee payee, the hidden fee, an amount `None` where its copy opens
+    /// to none; and the payment's public words with its reference
+    Taxed {
+        legs: Vec<PqzAuditLeg>,
+        tax: PqzAuditTax,
+    },
     /// this auditor's by its words, and the copy does not open to an amount
     Refused,
 }
@@ -689,10 +695,10 @@ impl Pool<'_> {
 
     /// What `s` paid.
     async fn paid(&self, s: &Spend) -> Result<PqzAnonAuditAmount, SdkError> {
-        // a taxed payout's blob has another layout (PPX-0043), told by its event alone: no key and no byte of it is used. Its
-        // step B is a spend's last entry, the link landed before it
+        // a taxed payout's blob has another layout (PPX-0043), told by its event alone. Its step B is a spend's last entry, the link
+        // landed before it
         if spend_event(s.spendEvent)? == SpendEvent::TaxedStepB {
-            return Ok(PqzAnonAuditAmount::NoRead);
+            return self.taxed(&s.nullifier.outBlob).await;
         }
         let n = &s.nullifier;
         if n.outBlob.is_zero() {
@@ -742,6 +748,88 @@ impl Pool<'_> {
         set(&mut b, "spendSlot", hex(&spend_slot(&s.key.0)).into())?;
         set(&mut b, "spendWord", hex(&first).into())?;
         self.amount(k, b).await
+    }
+
+    /// What the taxed payout of the main blob `main` paid, by its record as the pages gave it (PPX-0044): the auditor of its landing
+    /// reads it, whoever is the token's now.
+    async fn taxed(&self, main: &Address) -> Result<PqzAnonAuditAmount, SdkError> {
+        let (h, kept) = (self.w.h, self.w.kept);
+        let record = h.taxed(main).ok_or(SdkError::Internal)?;
+        if !record.auditor_on {
+            return Ok(PqzAnonAuditAmount::Absent);
+        }
+        if record.auditor_ua != self.w.who.ua {
+            return Ok(PqzAnonAuditAmount::NotThisKey);
+        }
+        let code = kept.code(h, main).await?;
+        let other = Address::from(record.other);
+        let fee = match other.is_zero() {
+            true => None,
+            false => {
+                let r = h.taxed(&other).ok_or(SdkError::Internal)?;
+                Some((r, kept.code(h, &other).await?))
+            }
+        };
+        // the scan took no blob that is not its record's
+        let of_fee = fee.as_ref().map(|(r, c)| (r, &c[..]));
+        let parts = taxed_parts((&record, &code), of_fee).ok_or(SdkError::Internal)?;
+        let Some((own, at)) = self.own(parts.version).await? else {
+            return Ok(PqzAnonAuditAmount::NotThisKey);
+        };
+        // the legs' keys as the pages gave them, which an auditor's opening is checked against
+        let mut to = vec![];
+        for (ua, version) in parts.legs.iter().filter(|_| matches!(own, Own::Scoped(..))) {
+            let Some(k) = kept.key(h, ua, *version).await? else {
+                return Ok(PqzAnonAuditAmount::NotThisKey);
+            };
+            let kem = crate::text::unhex(k.open_kem.as_deref().unwrap_or_default())?;
+            to.push((crate::text::unhex(&k.key)?, kem));
+        }
+        let registered = crate::text::unhex(&at.key)?;
+        let (chain_uid, token, ua) = (self.chain_uid, self.token, self.w.who.ua);
+        let slots = [self.f.mode, self.f.system];
+        let version = parts.version;
+        let read = self.w.who.sdk.heavy(move || {
+            let to: Vec<LegKeys> = to
+                .iter()
+                .map(|(pk, kem_pk)| LegKeys { pk, kem_pk })
+                .collect();
+            let read = TaxedRead {
+                chain_uid: &chain_uid,
+                token: &token,
+                slots,
+                ua,
+                version,
+                registered: &registered,
+                blobs: [
+                    Some((&record, &code[..])),
+                    fee.as_ref().map(|(r, c)| (r, &c[..])),
+                ],
+                to: &to,
+            };
+            let read = read.open(match &own {
+                Own::Registry(k) => TaxKey::Registry(&k.1),
+                Own::TokenKey(_, k) => TaxKey::Token(k),
+                Own::Scoped(_, k) => TaxKey::Opening(k),
+            });
+            match read {
+                // words that are no ciphertext: this record's answer, as an untaxed payout's
+                Err(Refused::Wallet(Error::Argument)) => Ok(None),
+                Err(Refused::Input(why)) if why != NOT_CHECKED => Ok(None),
+                r => r.map(Some).map_err(|_| SdkError::Internal),
+            }
+        });
+        let (amounts, reference) = match read.await? {
+            Some(r) => r,
+            None => (vec![None; parts.legs.len()], None),
+        };
+        if amounts.len() != parts.legs.len() {
+            return Err(SdkError::Internal);
+        }
+        let legs = parts.shown(&amounts);
+        let tax = parts.tax.ok_or(SdkError::Internal)?;
+        let tax = PqzAuditTax { reference, ..tax };
+        Ok(PqzAnonAuditAmount::Taxed { legs, tax })
     }
 
     /// `poolLinkRead`'s words of the landed link of `s`, `slot` where its auditor's UA stands.

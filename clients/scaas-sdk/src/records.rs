@@ -83,10 +83,12 @@ impl Recs {
     }
 
     /// The records as a list, a map's keys being no JSON names.
+    #[cfg(feature = "pqz")]
     pub(crate) fn to_list(&self) -> Vec<([u8; 32], Rec)> {
         self.0.iter().map(|(k, r)| (*k, r.clone())).collect()
     }
 
+    #[cfg(feature = "pqz")]
     pub(crate) fn of_list(l: Vec<([u8; 32], Rec)>) -> Self {
         Self(l.into_iter().collect())
     }

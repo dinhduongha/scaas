@@ -410,6 +410,51 @@ impl Fit {
         self.admitted((sdk, c), lean, &UNSIGNED, now, &all)
     }
 
+    /// The regular and the whole gas of `entry` at its longest proof, its verdict with it; `slots`: those it may create. `NoFittingPath`:
+    /// no verdict its signers give is one the chain takes there.
+    pub(crate) fn cost(
+        &self,
+        (sdk, c): (&Sdk, &ChainProfile),
+        modes: &Modes,
+        (entry, slots): (Entry, u64),
+    ) -> Result<(u64, u64), SdkError> {
+        let proof = max_proof(entry, modes).ok_or(SdkError::GasUnquoted)?;
+        let bytes = shell(entry, modes)?.saturating_add(pad32(proof) as u64);
+        let tx = self.tx((sdk, c), entry, modes, bytes, slots)?;
+        let chain = self.chain(sdk, c)?;
+        if !modes.offchain {
+            return Ok(tx.gas(&chain, None));
+        }
+        let lean = sdk.lean(&c.key);
+        let all = [Continuation {
+            entry,
+            tx,
+            verdict: true,
+        }];
+        let a = self.admitted((sdk, c), lean.as_deref(), &UNSIGNED, sdk.now(), &all)?;
+        match &a {
+            Availability::Available(all) => {
+                let worst = all.first().and_then(|a| a.as_ref()).map(|a| &a.worst);
+                Ok(tx.gas(&chain, worst))
+            }
+            // above every limit: the caller's own comparison says so
+            Availability::Unavailable {
+                why: Some(super::price::Unfit::Over { .. }),
+                ..
+            } => Ok((u64::MAX, u64::MAX)),
+            Availability::Unavailable {
+                why: Some(super::price::Unfit::Unquoted),
+                ..
+            } => Err(SdkError::GasUnquoted),
+            Availability::Unavailable { .. } => Err(SdkError::NoFittingPath),
+        }
+    }
+
+    /// The signatures a verdict of the token's verifier holds, 0 without one.
+    pub(crate) fn verdicts(&self) -> u64 {
+        self.side.as_ref().map_or(0, |s| s.verifier.threshold())
+    }
+
     /// How a ragequit signed by `by` stands, at its longest proof and its signature's longest form (PQP-0116
     /// `AnonExitUnfit`). `GasUnquoted`: no figure of the chain's prices it.
     pub(super) fn exit(

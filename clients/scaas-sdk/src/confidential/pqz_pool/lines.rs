@@ -14,16 +14,20 @@ use super::door::{set, Handle, Tier};
 use super::kept::{Kept, Received};
 use super::pages::{
     blob_versions, el, paid_to, Deposit, Facts, Held, KeyAt, Spend, HIDDEN, LANDED, SUNK,
+    TAXED_STEP_B,
 };
+use super::scan::PqzAnonTaxPaid;
+use super::tax::page_reads;
 use crate::confidential::words::{pad, W};
 use crate::op::KeyRef;
 use crate::text::hex;
 use crate::{Sdk, SdkError};
-use alloy::primitives::B256;
-use scaas_ua::facade::pqz::PQZL_SPLIT_ID;
+use alloy::primitives::{Address, B256};
+use scaas_ua::facade::pqz::{MainBlob, StoredEnvelope, PQZL_SPLIT_ID};
 use scaas_ua::facade::pqz_pack::{PKP, VP};
 use scaas_ua::facade::pqz_pool::{
-    pqz_key_hash, PqzPoolHandles, PqzPoolIdentity as Id, POOL_SCAN_MAX,
+    pqz_key_hash, PqzPoolHandles, PqzPoolIdentity as Id, PqzPoolTaxAt, PqzPoolTaxKey, PqzPoolToken,
+    POOL_SCAN_MAX,
 };
 use scaas_ua::wallet::Error;
 use serde::Deserialize;
@@ -86,6 +90,9 @@ pub(crate) struct Spent {
     pub kind: u8,
     pub w: Option<String>,
     pub w_verified: bool,
+    /// what a taxed payout of this wallet paid, read back from its blobs
+    #[serde(skip)]
+    pub tax: Option<PqzAnonTaxPaid>,
 }
 
 /// A note of a line.
@@ -549,6 +556,10 @@ impl<'a> Words<'a> {
             l.notes.pop();
             l.end = row.end()?;
             l.notes.extend(row.notes);
+            let spent = l.notes.iter_mut().rev().find_map(|n| n.spent.as_mut());
+            if let Some(spent) = spent.filter(|s| s.nullifier == nf) {
+                spent.tax = self.tax_paid(&nf, s).await?;
+            }
             if l.end == End::Live && row.nullifier.as_ref() == Some(&nf) {
                 return Err(SdkError::Internal);
             }
@@ -565,8 +576,11 @@ impl<'a> Words<'a> {
         if n.kind != 2 {
             leaves.insert(n.changeIndex);
         }
-        let hidden = n.kind == 1 && !n.outBlob.is_zero();
-        let mut spend = json!({"nullifierKey": hex(s.key.as_slice()), "kind": n.kind, "changeIndex": n.changeIndex,
+        // a taxed payout's blob is not op 1's (PPX-0043): its `w` is its step A's, which its landing leaves in state
+        let taxed = s.spendEvent == TAXED_STEP_B;
+        let kind = if taxed { 3 } else { n.kind };
+        let hidden = kind == 1 && !n.outBlob.is_zero();
+        let mut spend = json!({"nullifierKey": hex(s.key.as_slice()), "kind": kind, "changeIndex": n.changeIndex,
             "w": n.w, "fee": n.fee, "feeB": s.stepA.feeB, "feeL": s.link.feeL, "salt": hex(n.salt.as_slice()),
             "vMemo": n.vMemo, "cw": hex(el(&s.stepA.cw).as_slice()), "wMemo": hex(s.stepA.wMemo.as_slice()),
             "hidden": hidden});
@@ -644,6 +658,74 @@ impl<'a> Words<'a> {
             from = end;
         }
         Ok(row)
+    }
+
+    /// The parties and the amounts of the taxed payout of this wallet's own spend `s` of `nf` (PPX-0013): its stored bytes encrypt again
+    /// under this wallet's seed. None: another payout, a handle without the payer's branch, or blobs of another payer's making, which
+    /// a node put there; the spend's `w` is its step A's whatever they say.
+    async fn tax_paid(&self, nf: &str, s: &Spend) -> Result<Option<PqzAnonTaxPaid>, SdkError> {
+        if s.spendEvent != TAXED_STEP_B || !matches!(self.who.h, Handle::Spend(_) | Handle::Full(_))
+        {
+            return Ok(None);
+        }
+        let (h, main) = (self.h, s.nullifier.outBlob);
+        let record = h.taxed(&main).ok_or(SdkError::Internal)?;
+        let code = self.kept.code(h, &main).await?;
+        let other = Address::from(record.other);
+        let fee = match other.is_zero() {
+            true => None,
+            false => {
+                let r = h.taxed(&other).ok_or(SdkError::Internal)?;
+                Some((r, self.kept.code(h, &other).await?))
+            }
+        };
+        let fee = fee.as_ref().map(|(r, c)| (&c[..], r));
+        // the scan took no blob that is not its record's
+        let named = page_reads((&code, &record), fee).map_err(|_| SdkError::Internal)?;
+        let mut keys = vec![];
+        for (ua, version) in named.keys {
+            // a key no source gave yet: the next scan asks for it again
+            let Some(k) = self.kept.key(h, &ua, version).await? else {
+                return Ok(None);
+            };
+            keys.push((ua, version, crate::text::unhex(&k.key)?));
+        }
+        let keys: Vec<PqzPoolTaxKey> = keys
+            .iter()
+            .map(|(ua, version, pk)| PqzPoolTaxKey {
+                ua: *ua,
+                version: *version,
+                pk,
+            })
+            .collect();
+        let b = MainBlob::parse(&code, &record).map_err(|_| SdkError::Internal)?;
+        let [payee, account] = b.envelopes;
+        let kem = |ua: W, e: Option<StoredEnvelope<'_>>| {
+            let k = h.kems.get(&(ua, e?.kem_version))?;
+            Some(&k[..])
+        };
+        let words = crate::text::unhex(nf)?;
+        let words = words.as_chunks::<8>().0.iter();
+        let words: Vec<u64> = words.map(|w| u64::from_be_bytes(*w)).collect();
+        let at = PqzPoolTaxAt {
+            nullifier: words.try_into().map_err(|_| SdkError::Internal)?,
+            main: (&code, &record),
+            fee,
+            keys: &keys,
+            kem_keys: [kem(b.payee, payee), kem(b.tax_account, account)],
+        };
+        let token = PqzPoolToken::read(&self.token)?;
+        let read = match self.who.h {
+            Handle::Spend(k) => k.read_tax_payment(&token, &at),
+            Handle::Full(k) => k.read_tax_payment(&token, &at),
+            Handle::Incoming(_) => return Ok(None),
+        };
+        let paid = match read {
+            Err(Error::Argument) => None,
+            r => r?,
+        };
+        let carries = record.envelope0 || record.envelope1 || record.sealed_ref;
+        Ok(paid.map(|p| PqzAnonTaxPaid::of(p, carries)))
     }
 
     /// A merged hidden payout's words with the keys at its recorded versions; none where one is not held.

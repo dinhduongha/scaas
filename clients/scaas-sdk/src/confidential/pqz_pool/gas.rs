@@ -36,15 +36,33 @@ pub(crate) struct Modes {
 // `Exclude`: its own route prices it
 #[cfg_attr(not(test), allow(dead_code))]
 pub(crate) enum Entry {
-    DepositHidden { delivery: Option<bool> },
+    DepositHidden {
+        delivery: Option<bool>,
+    },
     DepositComplete,
-    DepositPublic { delivery: Option<bool> },
-    Withdraw { delivery: Option<bool> },
-    WithdrawHidden { delivery: Option<bool> },
-    StepA { delivery: Option<bool> },
+    DepositPublic {
+        delivery: Option<bool>,
+    },
+    Withdraw {
+        delivery: Option<bool>,
+    },
+    WithdrawHidden {
+        delivery: Option<bool>,
+    },
+    StepA {
+        delivery: Option<bool>,
+    },
     StepB,
+    /// the taxed step B, by [`crate::tax::fit::TaxForm`]'s fields the caller chooses
+    PayWithTax {
+        hidden_fee: bool,
+        envelopes: u8,
+        reference: bool,
+    },
     Link,
-    Ragequit { hidden: bool },
+    Ragequit {
+        hidden: bool,
+    },
     PostAspRoot,
     Exclude,
 }
@@ -59,6 +77,7 @@ impl Entry {
             Entry::WithdrawHidden { .. } => "mtxPoolWithdrawHidden",
             Entry::StepA { .. } => "mtxPoolWithdrawStepA",
             Entry::StepB => "mtxPoolWithdrawStepB",
+            Entry::PayWithTax { .. } => super::tax::ENTRY,
             Entry::Link => "mtxPoolLink",
             Entry::Ragequit { .. } => "mtxPoolRagequit",
             Entry::PostAspRoot => "mtxPoolPostAspRoot",
@@ -112,6 +131,18 @@ impl Entry {
             Entry::WithdrawHidden { delivery } => vec![c, u, matrix, sent(delivery).into(), path],
             Entry::StepA { delivery } => vec![a, c, l, u, matrix, path, sent(delivery).into()],
             Entry::StepB | Entry::Link => vec![a, c, l, u, matrix, path],
+            // the names its form's rows go by (`TaxForm`)
+            Entry::PayWithTax {
+                hidden_fee,
+                envelopes,
+                reference,
+            } => vec![
+                bit("fee", hidden_fee),
+                format!("envelopes={envelopes}"),
+                bit("reference", reference),
+                u,
+                path,
+            ],
             Entry::Ragequit { hidden } => {
                 let payout = if hidden {
                     "payout=hidden"
@@ -122,7 +153,10 @@ impl Entry {
             }
             Entry::PostAspRoot | Entry::Exclude => vec![step],
         };
-        let pays = matches!(self, Entry::StepB | Entry::Ragequit { hidden: true });
+        let pays = matches!(
+            self,
+            Entry::StepB | Entry::PayWithTax { .. } | Entry::Ragequit { hidden: true }
+        );
         let opening = (pays && m.opening).then(|| "opening=1".to_owned());
         columns
             .into_iter()

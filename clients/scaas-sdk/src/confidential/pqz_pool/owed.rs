@@ -211,23 +211,134 @@ fn held(keys: &Keys, space: &KeySpace, ua: &W, opening: bool) -> Option<Current>
     })
 }
 
-async fn owed(
+/// How the payout of a step A is finished.
+pub(super) enum Finish<'a> {
+    /// by the plain step B; `ConfirmationMissing` where the payment is known as a taxed one
+    Plain,
+    /// by the plain step B of a taxed payment: the person's own choice
+    Untaxed,
+    /// by the taxed step B, which is not built here: the link alone is, to the auditor of this read
+    Taxed(&'a crate::confidential::tax_read::Kept),
+}
+
+/// The operation of this install on the note whose spend goes by `key`.
+pub(super) async fn tries_of(
+    sdk: &Arc<Sdk>,
+    (chain, token): (&str, &[u8; 20]),
+    key: W,
+) -> Result<Option<Tries>, SdkError> {
+    let of_key = |p: &super::ops::PoolRow| match &p.ends {
+        Ends::FirstSpend { key: k, .. } | Ends::Continuation { key: k, .. } => *k == key,
+        _ => false,
+    };
+    let rows = state::rows(sdk).await?;
+    let token = hex(token);
+    let own = rows
+        .iter()
+        .filter(|x| x.chain == chain && x.contract.eq_ignore_ascii_case(&token));
+    let own = own
+        .filter_map(|x| x.pqz_pool.as_ref())
+        .filter(|p| of_key(p));
+    let groups: BTreeSet<&str> = own.map(|p| p.group.as_str()).collect();
+    let mut tries: Option<(u8, Tries)> = None;
+    for g in groups {
+        let t = Tries::read(sdk, g).await?;
+        let first = |e| (Tx::First, e);
+        let has =
+            |f: &dyn Fn(&(Tx, End)) -> bool| t.all.iter().any(|a| f(&(a.tried.tx, a.tried.end)));
+        // an operation on the same note that ended without a spend owes nothing
+        let rank = match () {
+            () if has(&|a| *a == first(End::Landed)) => 3,
+            () if has(&|a| *a == first(End::Live)) => 2,
+            () if has(&|a| a.0 != Tx::First) => 1,
+            () => continue,
+        };
+        if tries.as_ref().is_none_or(|(r, _)| rank > *r) {
+            tries = Some((rank, t));
+        }
+    }
+    Ok(tries.map(|(_, t)| t))
+}
+
+/// Who sends the continuation `tx` of the fixed `fee`, and whether a gateway does; the fee no relayer takes ends the call by its exits.
+pub(super) fn sender(
+    by: &PqzAnonOwedBy,
+    (gateways, offchain): (&[super::relay::Announced], bool),
+    (tx, fee): (Tx, u64),
+    tried: &[super::relay::Tried],
+) -> Result<Result<(Offer, bool), PqzAnonOwed>, SdkError> {
+    let priced = match tx {
+        Tx::Link => Priced::Link,
+        _ => Priced::StepB,
+    };
+    let own = |a: [u8; 20], to: &Option<String>| -> Result<Offer, SdkError> {
+        let to = to.as_ref().map(|t| word(t)).transpose()?;
+        let to = to.unwrap_or_default();
+        // the contract pays the fixed fee to the recipient the proof names, and takes none without one
+        if fee > 0 && to == [0; 32] {
+            return Err(SdkError::Argument);
+        }
+        Ok(Offer {
+            door: String::new(),
+            relayer: a,
+            fee_recipient: to,
+            fees: super::relay::Fees::default(),
+            margin: 0,
+        })
+    };
+    Ok(Ok(match by {
+        PqzAnonOwedBy::Relayer => match continues(gateways, priced, fee, offchain)? {
+            Continues::FeeBelowEveryQuote(e) => {
+                return Ok(Err(PqzAnonOwed::FeeBelowEveryQuote {
+                    exits: e.iter().map(|e| exit(*e)).collect(),
+                }))
+            }
+            Continues::By(list) => match next(tx, tried, &list, Ask::NextRelayer)? {
+                Next::Relayer(o) => (o.clone(), true),
+                Next::Own => return Err(SdkError::Internal),
+            },
+        },
+        PqzAnonOwedBy::Anyone {
+            linked,
+            fee_recipient,
+        } => {
+            next(tx, tried, &[], Ask::Own { linked: *linked })?;
+            (own([0; 20], fee_recipient)?, false)
+        }
+        PqzAnonOwedBy::Own {
+            account,
+            linked,
+            fee_recipient,
+        } => {
+            next(tx, tried, &[], Ask::Own { linked: *linked })?;
+            let account = addr20(&account.to_ascii_lowercase())?;
+            (own(account, fee_recipient)?, false)
+        }
+    }))
+}
+
+/// `ConfirmationMissing` for an account of the person's own without the display.
+pub(super) fn displayed(by: &PqzAnonOwedBy) -> Result<(), SdkError> {
+    match by {
+        PqzAnonOwedBy::Anyone { linked: false, .. } | PqzAnonOwedBy::Own { linked: false, .. } => {
+            Err(SdkError::ConfirmationMissing)
+        }
+        _ => Ok(()),
+    }
+}
+
+pub(super) async fn owed(
     sdk: &Arc<Sdk>,
     r: PqzAnonScanRequest,
     nullifier: String,
     by: PqzAnonOwedBy,
     valid_blocks: u64,
+    finish_by: Finish<'_>,
 ) -> Result<PqzAnonOwed, SdkError> {
     let at = At::of(sdk, &r.chain, &r.token)?;
     let nf = nullifier.to_ascii_lowercase();
     let key = nullifier_key(&unhex(&nf)?);
-    let linked = |l: bool| l.then_some(()).ok_or(SdkError::ConfirmationMissing);
-    match &by {
-        PqzAnonOwedBy::Relayer => {}
-        PqzAnonOwedBy::Anyone { linked: l, .. } | PqzAnonOwedBy::Own { linked: l, .. } => {
-            linked(*l)?
-        }
-    }
+    displayed(&by)?;
     if valid_blocks == 0 {
         return Err(SdkError::Argument);
     }
@@ -267,37 +378,7 @@ async fn owed(
         .with_quote(sdk, &r.chain, &unsigned, at.token)
         .await?;
     // the operation it belongs to, where this install made its first spend
-    let of_key = |p: &super::ops::PoolRow| match &p.ends {
-        Ends::FirstSpend { key: k, .. } | Ends::Continuation { key: k, .. } => *k == key,
-        _ => false,
-    };
-    let rows = state::rows(sdk).await?;
-    let token = hex(&at.token);
-    let own = rows
-        .iter()
-        .filter(|x| x.chain == r.chain && x.contract.eq_ignore_ascii_case(&token));
-    let own = own
-        .filter_map(|x| x.pqz_pool.as_ref())
-        .filter(|p| of_key(p));
-    let groups: BTreeSet<&str> = own.map(|p| p.group.as_str()).collect();
-    let mut tries: Option<(u8, Tries)> = None;
-    for g in groups {
-        let t = Tries::read(sdk, g).await?;
-        let first = |e| (Tx::First, e);
-        let has =
-            |f: &dyn Fn(&(Tx, End)) -> bool| t.all.iter().any(|a| f(&(a.tried.tx, a.tried.end)));
-        // an operation on the same note that ended without a spend owes nothing
-        let rank = match () {
-            () if has(&|a| *a == first(End::Landed)) => 3,
-            () if has(&|a| *a == first(End::Live)) => 2,
-            () if has(&|a| a.0 != Tx::First) => 1,
-            () => continue,
-        };
-        if tries.as_ref().is_none_or(|(r, _)| rank > *r) {
-            tries = Some((rank, t));
-        }
-    }
-    let tries = tries.map(|(_, t)| t);
+    let tries = tries_of(sdk, (&r.chain, &at.token), key).await?;
 
     // --- no request from here (CLI-SDK-0010): a note or a memo that does not open asks what one that opens does ---
     let token = token_json(&reader_, &seen.facts);
@@ -319,7 +400,8 @@ async fn owed(
             let until = a.row.pqz_pool.as_ref().and_then(|p| p.until);
             let active = tip.reader.as_ref().map(|a| a.0);
             let mut p = Parent::sent(&a.row.message, &nf, l.deposit_no, active, until)?;
-            if let PqzAnonPayout::Hidden { request } = &c.ask.payout {
+            // a taxed payment's payee is its kept read's
+            if let (PqzAnonPayout::Hidden { request }, false) = (&c.ask.payout, c.taxed) {
                 p.request = serde_json::from_str(request).map_err(|_| SdkError::VaultFormat)?;
             }
             p
@@ -333,6 +415,18 @@ async fn owed(
         (None, None) if parent.sent => return Ok(PqzAnonOwed::Waits),
         (None, None) => return Ok(PqzAnonOwed::Landed),
     };
+    match (&finish_by, tx) {
+        (Finish::Taxed(_), Tx::StepB) => return Ok(PqzAnonOwed::Waits),
+        // nothing lets the amount go to the seller untaxed but the person's own word (PPX-0060)
+        (Finish::Plain, Tx::StepB) => {
+            for a in tries.iter().flat_map(|t| &t.all) {
+                if a.tried.tx == Tx::First && kept(sdk, &a.row).await?.is_some_and(|c| c.taxed) {
+                    return Err(SdkError::ConfirmationMissing);
+                }
+            }
+        }
+        _ => {}
+    }
     // it is owed until a verdict can be asked: nothing of it is built before the chain profile names a path
     if let Some(f) = &fit {
         super::ask::listed(
@@ -346,53 +440,9 @@ async fn owed(
         f.takes((sdk, &chain_profile), &modes, entry, fresh_slots(later))?;
     }
     let tried = tries.as_ref().map(Tries::tried).unwrap_or_default();
-    let priced = match tx {
-        Tx::Link => Priced::Link,
-        _ => Priced::StepB,
-    };
-    let own = |a: [u8; 20], to: &Option<String>| -> Result<Offer, SdkError> {
-        let to = to.as_ref().map(|t| word(t)).transpose()?;
-        let to = to.unwrap_or_default();
-        // the contract pays the fixed fee to the recipient the proof names, and takes none without one
-        if fee > 0 && to == [0; 32] {
-            return Err(SdkError::Argument);
-        }
-        Ok(Offer {
-            door: String::new(),
-            relayer: a,
-            fee_recipient: to,
-            fees: super::relay::Fees::default(),
-            margin: 0,
-        })
-    };
-    let (o, door) = match &by {
-        PqzAnonOwedBy::Relayer => match continues(&gateways, priced, fee, t.offchain)? {
-            Continues::FeeBelowEveryQuote(e) => {
-                return Ok(PqzAnonOwed::FeeBelowEveryQuote {
-                    exits: e.iter().map(|e| exit(*e)).collect(),
-                })
-            }
-            Continues::By(list) => match next(tx, &tried, &list, Ask::NextRelayer)? {
-                Next::Relayer(o) => (o.clone(), true),
-                Next::Own => return Err(SdkError::Internal),
-            },
-        },
-        PqzAnonOwedBy::Anyone {
-            linked,
-            fee_recipient,
-        } => {
-            next(tx, &tried, &[], Ask::Own { linked: *linked })?;
-            (own([0; 20], fee_recipient)?, false)
-        }
-        PqzAnonOwedBy::Own {
-            account,
-            linked,
-            fee_recipient,
-        } => {
-            next(tx, &tried, &[], Ask::Own { linked: *linked })?;
-            let account = addr20(&account.to_ascii_lowercase())?;
-            (own(account, fee_recipient)?, false)
-        }
+    let (o, door) = match sender(&by, (&gateways, t.offchain), (tx, fee), &tried)? {
+        Ok(o) => o,
+        Err(e) => return Ok(e),
     };
     let until = tip.head.number.checked_add(valid_blocks);
     let until = until.ok_or(SdkError::Argument)?;
@@ -404,7 +454,15 @@ async fn owed(
         (false, _) => None,
         // a link waits for the key alone, never for an opening key
         (true, Some(ua)) => match held(&st.keys, space, ua, tip.opening && tx == Tx::StepB) {
-            Some(k) => Some(reader(ua, &k)?),
+            Some(k) => {
+                if let Finish::Taxed(read) = &finish_by {
+                    // nothing is encrypted to an auditor or a key of it the person was not shown (PPX-0030)
+                    if read.auditor_key() != Some((*ua, k.version)) {
+                        return Err(SdkError::TaxReadUnconfirmed);
+                    }
+                }
+                Some(reader(ua, &k)?)
+            }
             None => return Ok(PqzAnonOwed::Waits),
         },
         (true, None) => return Ok(PqzAnonOwed::Waits),
@@ -537,7 +595,8 @@ impl Confidential {
     /// is an obligation: a job that read `dead`, an expired attempt or a rotated key only makes the next call prove it again.
     /// `Argument`: no such spend of this wallet, or a last block below the first spend's by less than its relayer's margin;
     /// `SignerPathUnconfigured`: an `OFFCHAIN` token none of whose verifier's signers the chain profile names an endpoint for;
-    /// `NoFittingPath`: those it reaches are below the threshold, or the chain takes no verdict of theirs; `NoFreeRelayer`; `ConfirmationMissing`: an account of the person's own without the display.
+    /// `NoFittingPath`: those it reaches are below the threshold, or the chain takes no verdict of theirs; `NoFreeRelayer`; `ConfirmationMissing`: an account of the person's own without the display, or the plain step B of a taxed payment
+    /// ([`Confidential::pqz_anon_tax_continue`] finishes one).
     pub async fn pqz_anon_withdraw_owed(
         &self,
         req: PqzAnonScanRequest,
@@ -548,7 +607,7 @@ impl Confidential {
         self.sdk.preview.start();
         let sdk = self.sdk.clone();
         self.sdk
-            .spawn(async move { owed(&sdk, req, nullifier, by, valid_blocks).await })
+            .spawn(async move { owed(&sdk, req, nullifier, by, valid_blocks, Finish::Plain).await })
             .await
     }
 }

@@ -27,7 +27,7 @@ impl Priced {
             "mtxPoolWithdraw" => Priced::Withdraw,
             "mtxPoolWithdrawHidden" => Priced::WithdrawHidden,
             "mtxPoolWithdrawStepA" => Priced::StepA,
-            "mtxPoolWithdrawStepB" => Priced::StepB,
+            "mtxPoolWithdrawStepB" | "mtxPoolPayWithTax" => Priced::StepB,
             "mtxPoolLink" => Priced::Link,
             _ => return None,
         })

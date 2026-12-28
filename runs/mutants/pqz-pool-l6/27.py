@@ -181,8 +181,7 @@ TASKS["27"] = [
         [
             (
                 f"{_P}/spend.rs",
-                "    if let Some(PqzAnonCarrier::Own { linked: false, .. }) = by {\n"
-                "        return Err(SdkError::ConfirmationMissing);\n    }\n",
+                "    own_confirmed(by)?;\n",
                 "    let _ = by;\n",
             )
         ],

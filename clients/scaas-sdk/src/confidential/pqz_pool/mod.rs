@@ -38,9 +38,8 @@ pub(crate) mod resend;
 mod rows_tests;
 pub(crate) mod scan;
 pub(crate) mod spend;
-// no caller yet: the taxed route out of the pool (OPL-0010)
-#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) mod tax;
+pub(crate) mod tax_pay;
 pub(crate) mod tip;
 #[cfg(all(test, feature = "vectors"))]
 #[path = "trace_tests.rs"]

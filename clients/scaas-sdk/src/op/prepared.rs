@@ -123,6 +123,7 @@ pub(crate) struct Typed {
     /// what a pool entry's row keeps beside it, set by the operation that prepared it; unset on every other
     pub pool: std::sync::OnceLock<super::row::PoolRow>,
     /// the operations its account's were compared with at the prepare (OPL-0005): `submit` refuses one committed since
+    #[cfg(any(feature = "pqz", feature = "zether"))]
     pub seen: Vec<String>,
     /// the same of a PQZ pool's entry
     #[cfg(feature = "pqz")]
@@ -684,6 +685,7 @@ impl Prepared {
 /// it ([`Op::build`]); every other operation does both in [`Op::prepare_signed`].
 pub(crate) struct Reads {
     /// the ids of the operations [`Self::held_by`]'s were found among
+    #[cfg(any(feature = "pqz", feature = "zether"))]
     seen: Vec<String>,
     nonce: Option<U256>,
     now: u64,
@@ -972,6 +974,7 @@ impl Op {
         };
         let (_, now) = super::head(&pool).await?;
         Ok(Reads {
+            #[cfg(any(feature = "pqz", feature = "zether"))]
             seen: vec![],
             nonce,
             now,
@@ -1269,6 +1272,7 @@ impl Op {
                 own,
                 listing,
                 pool: std::sync::OnceLock::new(),
+                #[cfg(any(feature = "pqz", feature = "zether"))]
                 seen: r.seen,
                 #[cfg(feature = "pqz")]
                 pqz_pool: std::sync::OnceLock::new(),

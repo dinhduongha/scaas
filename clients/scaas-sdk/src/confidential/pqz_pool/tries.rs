@@ -24,6 +24,9 @@ pub(crate) struct Choice {
     pub ask: PqzAnonWithdraw,
     /// the change this build leaves
     pub rest: u64,
+    /// the step A of a taxed payment: `ask`'s payout names no request, and what it pays is kept with the payment
+    #[serde(default)]
+    pub taxed: bool,
 }
 
 crate::text::name_only!(Choice);

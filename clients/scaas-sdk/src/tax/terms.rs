@@ -31,6 +31,15 @@ pub(crate) async fn classes(
     at: &At,
     token: Address,
 ) -> Result<Vec<TaxClassView>, ReadError> {
+    Ok(announced(pool, at, token).await?.0)
+}
+
+/// [`classes`], and by class the time of the first change announced and not in force yet: its new words' or its retirement's.
+pub(crate) async fn announced(
+    pool: &EvmPool,
+    at: &At,
+    token: Address,
+) -> Result<(Vec<TaxClassView>, Vec<(u8, u64)>), ReadError> {
     let now = pool.timestamp_at(at).await?;
     let all = view_at(pool, at, token, confTaxClassesCall {}).await?;
     let mut ids: Vec<u8> = all.iter().map(|c| c.taxClass).collect();
@@ -39,7 +48,12 @@ pub(crate) async fn classes(
     if all.len() > MAX_CLASSES || ids.len() != all.len() {
         return Err(malformed(at, "a class list no token answers"));
     }
-    Ok(all
+    let coming = |c: &ConfTaxClass| {
+        let at = [c.eta, c.retiresAt].into_iter().filter(|t| *t > now).min();
+        at.map(|t| (c.taxClass, t))
+    };
+    let coming = all.iter().filter_map(coming).collect();
+    let all = all
         .iter()
         .map(|c| TaxClassView {
             id: c.taxClass,
@@ -50,7 +64,8 @@ pub(crate) async fn classes(
             rate_max_ppm: c.terms.taxRateHi,
             cap: c.terms.taxCap,
         })
-        .collect())
+        .collect();
+    Ok((all, coming))
 }
 
 /// Whether `min_amt` leaves an outsider at most one net amount of a payment in some live class (PTX-0005): the net and its least
