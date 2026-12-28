@@ -9,6 +9,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { rngAesCtrDrbg256 } from "@noble/ciphers/aes.js";
 import { argon2id } from "@noble/hashes/argon2.js";
 import { secp256k1 } from "@noble/curves/secp256k1.js";
 import { entropyToMnemonic, mnemonicToSeedSync } from "@scure/bip39";
@@ -73,8 +74,15 @@ const [idx, personal] = pvUa;
 const everyone = [...people, ...pvUa];
 for (const p of everyone) p.ua = hex(p.ua);
 
+/** Fixed randomness of the committed rows. Falcon: noble 0.7.1's `extraEntropy: false`, a CTR_DRBG on 48 zero bytes, so every
+ *  row has the SAME nonce and sampler seed. Test vectors only, never a real signature (0.8.0 derives both per message). */
+const fixedOpts = (kindName) => {
+  if (!kindName.startsWith("fndsa")) return { extraEntropy: false };
+  const drbg = rngAesCtrDrbg256(new Uint8Array(48));
+  return { random: (n) => drbg.randomBytes(n) };
+};
 const sign = (who, struct, s, ds) => {
-  const signature = signUA(who.kindName, who.secretKey, pv.P_V, pv.typed(struct, s, ds), { extraEntropy: false });
+  const signature = signUA(who.kindName, who.secretKey, pv.P_V, pv.typed(struct, s, ds), fixedOpts(who.kindName));
   must(verifyUA(who.kindName, who.publicKey, pv.P_V, pv.typed(struct, s, ds), signature), `${who.name} ${struct}`);
   return { keyData: "0x", signature: hex(signature), members: [] };
 };
