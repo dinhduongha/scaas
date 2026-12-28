@@ -1,5 +1,5 @@
 //! Task 16: the scaas-node NEAR adapter hand-encodes the Borsh transaction and its ed25519 signature (no NEAR SDK in
-//! the node). This test builds the same signed transaction with `near-primitives` / `near-crypto` 0.38.0 (nearcore's
+//! the node). This test builds the same signed transaction with `near-primitives` / `near-crypto` 0.39.1 (nearcore's
 //! own types) and pins it in `vectors/near-tx.json`; `scaas-node/src/adapters/near.rs` (`tx_matches_near_primitives`)
 //! reproduces the bytes. `WRITE_NEAR_TX=1` rewrites the file's derived fields from the inputs; a plain run checks them.
 //!

@@ -15,7 +15,7 @@ when mainnet 22777 launches, which only the owner may touch.
 | `smartcontracts/evm/` | Tokens, UA registry, meta-tx, DEX, PQZ, Zether, factory, wallets | Foundry 1.9.0, solc 0.8.38, Amsterdam |
 | `smartcontracts/{soroban,solana,near,algorand,move,ton,cosmos}/` | The same functions per family | `smartcontracts/scripts/{build,test}.sh <family>` |
 | `smartcontracts/vectors/` | Cross-language known answers: the authority for bytes | generated, then checked |
-| `scaas-node/` | One Rust binary: submit lanes, indexer, gateway, mesh, adapters per family | rustc 1.100.1, alloy 2.6 |
+| `scaas-node/` | One Rust binary: submit lanes, indexer, gateway, mesh, adapters per family | rustc 1.100.1, alloy 2.8 |
 | `pqz-core/` | PQ proofs: `pqzl` (lattice; Rust production, C oracle), `pqzh` (Ligero), `stmt`, `ffi`, Nethermind plugin, `params/sets` | `pqz-core/gate.sh` |
 | `clients/` | `clientkeys` (JS reference), `ua-{rs,c,cxx,qt,cs,py,go,dart,dart-frb}`, `zether-prover` | one per language |
 | `docker/` | BUILT, UNAUDITED ([ARCH-POS-0045](docs/decisions/ARCH-POS-0045.md)): the node + verifier service bundle: `scaas-node/Dockerfile`, `scaas-pqz-verifier/Dockerfile` (one image per `PQZ_SET`), `docker-compose.yml` (profiles `node`, `verifier`), `README.md`, the env example (names only); context = the repo root | local builds only, `--memory`-capped, never pushed |

@@ -70,6 +70,29 @@ for (const name of Object.keys(PQ_KINDS)) {
   });
 }
 
+for (const name of Object.keys(PQ_KINDS)) {
+  test(`${name}: a signature or a key of a wrong length is refused, not thrown`, () => {
+    const v = V.kinds[name];
+    const [pk, sig] = [fromHex(v.pk), fromHex(v.sig)];
+    const ok = (k, s) => verifyUA(name, k, purpose, digest, s);
+    const long = (b) => Uint8Array.from([...b, 0]);
+    assert.equal(ok(pk, sig), true, "control");
+    for (const [what, s] of [
+      ["one byte short", sig.slice(0, -1)],
+      ["one byte long", long(sig)],
+      ["empty", new Uint8Array(0)],
+    ])
+      assert.equal(ok(pk, s), false, `signature ${what}`);
+    for (const [what, k] of [
+      ["one byte short", pk.slice(0, -1)],
+      ["one byte long", long(pk)],
+      ["empty", new Uint8Array(0)],
+    ])
+      assert.equal(ok(k, sig), false, `key ${what}`);
+    assert.throws(() => ok(pk, "not bytes"), TypeError, "a caller's fault still throws");
+  });
+}
+
 test("PQ seeds: HKDF per kind, account and index; lengths per scheme", () => {
   assert.equal(pqSeed(seed, "mldsa44", 0, 0).length, 32);
   assert.equal(pqSeed(seed, "slhdsa128s", 0, 0).length, 48);
