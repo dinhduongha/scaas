@@ -61,10 +61,13 @@ rate_per_minute = 60
 # "mtxPoolDepositHidden", "mtxPoolDepositComplete", "mtxPoolWithdraw", "mtxPoolWithdrawStepA", "mtxPoolWithdrawHidden",
 # "mtxPoolWithdrawStepB", "mtxPoolRagequit", "mtxPoolLink", "mtxPoolPayWithTax"; a build of a set without a pool stops at them
 entries = [
-  "mtxConfidentialTransferSingle", "mtxConfidentialTransferSingleCompact",
-  "mtxConfidentialTransfer", "mtxConfidentialTransferCompact",
+  "mtxConfidentialTransferSingle",
+  "mtxConfidentialTransferSingleCompact",
+  "mtxConfidentialTransfer",
+  "mtxConfidentialTransferCompact",
   "mtxConfidentialPayWithTax",
-  "mtxUnshield", "mtxUnshieldUnwrap",
+  "mtxUnshield",
+  "mtxUnshieldUnwrap",
   "verifyTransferAmount",
 ]
 # a request's expiresAt is at most this far ahead (default 600)
@@ -89,6 +92,14 @@ key_claims_max = 1000000
 list_max = 100
 # the pause between two passes over one store, and between two passes of the records' own work (default 2000)
 poll_ms = 2000
+
+# the link proof store (VS-0027), an option, off by default: the arguments and the proof of each pool link (mtxPoolLink) this
+# signer answered valid, public data only, kept in the record store's file and served to whoever names the link and the proof's
+# hash. It promises nothing. link_keep_bytes is required with it: the most bytes of all items together; a full store keeps no
+# new one. link_keep_secs is an item's age (default 0: no end)
+# link_keep = true
+# link_keep_bytes = 1073741824
+# link_keep_secs = 0
 
 # the PQZ release (implementation) address of each token this verifier serves -> its parameter set; this build
 # verifies one set only (pqz-ffi's feature), and a release of another set is refused at start
