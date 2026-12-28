@@ -1059,7 +1059,8 @@ impl World {
         let e = p.unwrap().enc;
         let vs: Vec<Vec<u8>> = e.vs.iter().map(|v| pack(&v[..]).unwrap()).collect();
         let vs: Vec<&[u8]> = vs.iter().map(|v| &v[..]).collect();
-        self.pays(&key_of(&nf), &nf, salt, &pack(&e.u[..]).unwrap(), &vs);
+        let (key, nf) = (key_of(&nf), el(&digest(&nf)));
+        self.pays(&key, &nf, salt, &pack(&e.u[..]).unwrap(), &vs);
         next
     }
     /// The token's hidden withdraw is one transaction: `poolWithdrawForm()` 1, which PQP-0003 allows with no association mode alone.
