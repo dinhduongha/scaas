@@ -34,6 +34,8 @@ struct Linked {
     /// the nullifier's hash, and the link's own proof
     nf_key: W,
     built: PqzPoolLinkBuilt,
+    /// the wallet's link prover over the record, for a relayer: the same ciphertext, another proof
+    prove: Box<dyn Fn([u8; 20]) -> PqzPoolLinkBuilt + Send + Sync>,
     no: u64,
 }
 
@@ -82,8 +84,10 @@ impl Linked {
             pqz_key_hash: pqz_key_hash(&pk).unwrap(),
             open_kem_hash: open_kem.map_or([0; 32], scaas_ua::keccak256),
         };
-        let built = me
-            .prove_link(&PqzPoolLinkArgs {
+        let (pk_a, kem_a) = (pk.clone(), kem.clone());
+        let prove = move |relayer| {
+            let (pk, open_kem) = (&pk_a, (!kem_a.is_empty()).then_some(&kem_a[..]));
+            me.prove_link(&PqzPoolLinkArgs {
                 token: &t,
                 domain: &PqzPoolDomain {
                     contract: t.token,
@@ -108,17 +112,19 @@ impl Linked {
                 deposit_no: n.no,
                 auditor: PqzPoolReaderKey {
                     ua,
-                    key: &pk,
+                    key: pk,
                     open_kem,
                     record: &record,
                 },
                 sender: PqzPoolSender {
-                    relayer: [0xab; 20],
+                    relayer,
                     fee_recipient: [0xfe; 32],
                     valid_until_block: 900,
                 },
             })
-            .unwrap();
+            .unwrap()
+        };
+        let built = prove([0xab; 20]);
         let nf_key = key_of(&nf);
         w.audited(ua, scope);
         w.node.s.lock().unwrap().open_kem = kem.clone();
@@ -131,6 +137,12 @@ impl Linked {
                 auditorEpoch: 0,
                 linked: true,
                 keyVersion: VERSION,
+                // PFS-0031: an `OFFCHAIN` token's alone
+                proofHash: match scope {
+                    Some(_) => scaas_ua::keccak256(&built.proof).into(),
+                    None => B256::ZERO,
+                },
+                pqzVerifierEpoch: if scope.is_some() { 3 } else { 0 },
             },
         );
         {
@@ -154,6 +166,7 @@ impl Linked {
             key,
             nf_key,
             built,
+            prove: Box::new(prove),
             no,
         };
         l.sent(TOKEN, &l.calldata(&l.built.proof));
@@ -231,9 +244,23 @@ impl Linked {
         (sdk, r)
     }
     fn read(&self) -> PqzAnonAuditLink {
+        self.as_read(false)
+    }
+    fn as_read(&self, replacement: bool) -> PqzAnonAuditLink {
         PqzAnonAuditLink::Deposit {
             deposit_no: self.no,
+            replacement,
         }
+    }
+    /// An export of `of` with no landing place: of a verifier's store, or made again by the withdrawer.
+    fn export_of(&self, of: &PqzPoolLinkBuilt) -> Vec<u8> {
+        let e = Evidence {
+            nullifier_key: self.nf_key,
+            at: None,
+            op: of.op.clone(),
+            proof: hex(&of.proof),
+        };
+        super::export(&[e]).unwrap()
     }
 }
 
@@ -372,7 +399,7 @@ async fn audit_scan_taxed_spend_is_no_read() {
             ..Default::default()
         };
         let mut r = written::step_a(first, &owed, Some(&link));
-        written::link(&mut r, landed.blob, landed.keyVersion);
+        written::link(&mut r, landed);
         written::step_b(&mut r, event, BLOB);
         r
     };
@@ -534,6 +561,45 @@ async fn exported_evidence_is_verified_then_kept() {
     l.w.asked();
     assert_eq!(code(go(&b[1..]).await), "Argument");
     assert_eq!(l.w.asked(), Vec::<String>::new());
+}
+
+/// PFS-0030, PFS-0031: evidence without a landing place reads the link. A proof the withdrawer's wallet made again, after the
+/// auditor's rotation too, is shown as a replacement, kept, exported and imported again; the landed proof is written over it, it
+/// never over the landed one; another link's item is none of this one's.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_replacement_reads_the_link_and_is_shown_as_one() {
+    let mut l = Linked::new(Some(Address::ZERO)).await;
+    let again = (l.prove)([0xcd; 20]);
+    assert_eq!((&again.u, &again.v), (&l.built.u, &l.built.v));
+    assert_ne!(again.proof, l.built.proof);
+    l.pruned();
+    l.w.audited_next(OTHER);
+    l.w.land();
+    let (landed, replaced) = (l.export_of(&l.built), l.export_of(&again));
+    let (sdk, r) = l.fresh().await;
+    let c = sdk.confidential();
+    let go = async |b: &[u8]| {
+        let got = c.pqz_anon_audit_import(r.clone(), b.to_vec()).await;
+        got.unwrap().spends[0].link.clone()
+    };
+    let kept = async || c.pqz_anon_audit_export(r.clone()).await.unwrap();
+    let mut other: Value = serde_json::from_slice(&landed).unwrap();
+    other["links"][0]["nullifierKey"][0] = 0xee.into();
+    let other = other.to_string();
+    assert!(go(other.as_bytes()).await == PqzAnonAuditLink::HistoryUnavailable);
+    assert!(go(&replaced).await == l.as_read(true));
+    assert_eq!(kept().await, replaced);
+    let scan = c.pqz_anon_audit_scan(r.clone()).await.unwrap();
+    assert!(scan.spends[0].link == l.as_read(true), "as kept");
+    assert!(go(&landed).await == l.read());
+    assert_eq!(kept().await, landed);
+    assert!(go(&replaced).await == l.read());
+    assert_eq!(kept().await, landed);
+    // from the export alone, on an empty store: the same read
+    let (sdk, r) = l.fresh().await;
+    let c = sdk.confidential();
+    let got = c.pqz_anon_audit_import(r, replaced.clone()).await.unwrap();
+    assert!(got.spends[0].link == l.as_read(true));
 }
 
 /// PQP-0092: an auditor's page reads are a wallet's, request for request.

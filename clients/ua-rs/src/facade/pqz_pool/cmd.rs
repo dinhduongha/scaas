@@ -1450,7 +1450,7 @@ fn link_read(f: &F<'_>, h: &PqzPoolHandles<'_>) -> Result<Value> {
         nullifier_key: w.word("nullifierKey")?,
         slot: w.word("slot")?,
         words: w
-            .words("words", 4)?
+            .words("words", 5)?
             .try_into()
             .map_err(|_| Error::Argument)?,
         pointer: w.arr("pointer")?,

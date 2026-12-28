@@ -71,6 +71,7 @@ pub(crate) mod abi {
         #[derive(Debug, Default, PartialEq, Eq)]
         struct PqzPoolLinkRecord {
             PqzPoolDigest linkCommit; address blob; uint64 feeL; uint32 auditorEpoch; bool linked; uint64 keyVersion;
+            bytes32 proofHash; uint32 pqzVerifierEpoch;
         }
         #[derive(Debug, Default, PartialEq, Eq)]
         struct PqzPoolSpendRecord {

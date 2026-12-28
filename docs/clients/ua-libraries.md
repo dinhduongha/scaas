@@ -770,7 +770,8 @@ but the rules both share (the payment KEM record, the published request, a group
   any encryption.
 - **The reading calls** (PQP-0112; [no-decryption-oracle](#CLI-UAL-0020)): `poolScan` and the kept entries (T16 `46903f5a1`),
   `poolRecover` (T17 `76982d36c`), `poolImport` (T18 `18357f43d`), `poolLinkRead` and a pool payout's location (T19 `b8fdfd6f1`):
-  the auditor's `OFFCHAIN` key is used only after the link's proof is verified here over the words read.
+  the auditor's `OFFCHAIN` key is used only after the link's proof is verified here over the words read, the record's five:
+  the fourth holds the verifier's epoch above the key version, the fifth the hash of the proof ([PFS-0031](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0031)).
   The auditor's read of a hidden deposit's sink credit is `PqzKeyHandle::read_sink_credit`: digits only when the stored `O_a` opens and
   rebuilds the stored ciphertext (`check_auditor_sink`), one "unreadable" answer for everything else. The caller asks only for a
   credit of the auditor epoch its key belongs to: two epochs' auditors can hold equal versions, and the other's good credit

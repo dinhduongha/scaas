@@ -45,9 +45,10 @@ pub struct PqzPoolLinkWords<'a> {
     pub token: &'a PqzPoolToken,
     /// `keccak256(abi.encode(nf))`, as `poolSpends` gives it.
     pub nullifier_key: [u8; 32],
-    /// The record's first slot and its four words: `linkCommit` (2), `blob ‖ feeL ‖ auditorEpoch`, `linked ‖ keyVersion`.
+    /// The record's first slot and its five words: `linkCommit` (2), `blob ‖ feeL ‖ auditorEpoch`,
+    /// `linked ‖ keyVersion ‖ pqzVerifierEpoch`, `proofHash` (PFS-0031; the last two 0 on a `PRECOMPILE` token).
     pub slot: [u8; 32],
-    pub words: [[u8; 32]; 4],
+    pub words: [[u8; 32]; 5],
     /// The SSTORE2 code read at `pointer`.
     pub pointer: [u8; 20],
     pub code: &'a [u8],
@@ -62,8 +63,8 @@ impl PqzPoolLinkWords<'_> {
     fn checked(&self, ua: &Word, offchain: bool) -> Result<(Vec<u8>, u64)> {
         agreed(self.reads_agreed)?;
         instance(self.token)?;
-        let [_, _, at, landed] = &self.words;
-        only_low(landed, 9)?;
+        let [_, _, at, landed, _] = &self.words;
+        only_low(landed, 13)?;
         let (a, epoch) = (&self.auditor, lo_u64(at, 28, 4)?);
         if self.slot != pool_slot(&self.nullifier_key, POOL_LINKS)
             || lo_u64(landed, 0, 1)? != 1

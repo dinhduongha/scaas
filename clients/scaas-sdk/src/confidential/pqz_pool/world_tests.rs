@@ -1228,7 +1228,7 @@ impl World {
     ) -> PqzPoolSpendRecord {
         if let Some(mut r) = was {
             match event {
-                4 => written::link(&mut r, link.unwrap().blob, link.unwrap().keyVersion),
+                4 => written::link(&mut r, link.unwrap()),
                 _ => written::step_b(&mut r, event, payout_ptr(key)),
             }
             return r;

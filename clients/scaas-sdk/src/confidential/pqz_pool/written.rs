@@ -94,10 +94,13 @@ pub(super) fn step_b(s: &mut Spend, event: u8, blob: Address) {
     s.stepA.consumed = true;
 }
 
-/// `mtxPoolLink`: `version` the key version of its epoch's auditor.
-pub(super) fn link(s: &mut Spend, blob: Address, version: u64) {
+/// `mtxPoolLink`: `of` the landed record, its `keyVersion` that of its epoch's auditor, its proof's hash and verifier epoch
+/// those of the verdict on an `OFFCHAIN` token (PFS-0031).
+pub(super) fn link(s: &mut Spend, of: &Link) {
     s.spendEvent = 4;
-    (s.link.blob, s.link.keyVersion, s.link.linked) = (blob, version, true);
+    let l = &mut s.link;
+    (l.blob, l.keyVersion, l.linked) = (of.blob, of.keyVersion, true);
+    (l.proofHash, l.pqzVerifierEpoch) = (of.proofHash, of.pqzVerifierEpoch);
 }
 
 /// `mtxPoolRagequit` paid out in public.

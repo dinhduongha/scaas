@@ -54,7 +54,7 @@ fn link_located_by_nullifier_key() {
     no("a longer code", &|p| p.code.push(0));
     no("not landed", &|p| p.words[3][31] = 0);
     no("another key version", &|p| p.words[3][30] ^= 1);
-    no("a byte above the record's fields", &|p| p.words[3][0] = 1);
+    no("a byte above the record's fields", &|p| p.words[3][18] = 1);
     no("a PRECOMPILE token's mode", &|p| {
         p.auditor.mode = mode_word(1, false)
     });
@@ -76,6 +76,14 @@ fn link_located_by_nullifier_key() {
         k.pool_link_read(&AUD, &p.view(&s.t), &DOMAIN, &b.op, &b.proof),
         Ok(NO),
         "control: feeL alone changed"
+    );
+    // PFS-0031: the verdict's epoch stands above the key version, whatever it is
+    let mut p = page.clone();
+    p.words[3][19..23].copy_from_slice(&u32::MAX.to_be_bytes());
+    assert_eq!(
+        k.pool_link_read(&AUD, &p.view(&s.t), &DOMAIN, &b.op, &b.proof),
+        Ok(NO),
+        "control: another verifier epoch"
     );
     // a replaced auditor still reads the link of its own epoch
     let mut p = page.clone();
