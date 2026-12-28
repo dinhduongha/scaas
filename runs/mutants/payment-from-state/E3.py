@@ -4,7 +4,8 @@
 
 AUDIT = "clients/scaas-sdk/src/confidential/pqz_pool/audit.rs"
 LINK = "clients/ua-rs/src/facade/pqz_pool/link.rs"
-PQZ_SDK = "vault,account,wallet,pqz"
+# the audit over the scripted pool: its tests are built with `vectors` alone
+PQZ_SDK = "vault,account,wallet,zether,zether-anon,pqz,pqz-set-n2304-kmax4096,admin,user-profile,vectors,test-hooks"
 CASES = "each_item_is_taken_as_its_source_and_its_hash_say"
 UNREAD = "each_unread_case_shown_as_unread"
 REPLACED = "a_replacement_reads_the_link_and_is_shown_as_one"

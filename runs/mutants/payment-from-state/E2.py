@@ -4,7 +4,8 @@
 
 AUDIT = "clients/scaas-sdk/src/confidential/pqz_pool/audit.rs"
 LINK = "clients/ua-rs/src/facade/pqz_pool/link.rs"
-PQZ_SDK = "vault,account,wallet,pqz"
+# the audit over the scripted pool: its tests are built with `vectors` alone
+PQZ_SDK = "vault,account,wallet,zether,zether-anon,pqz,pqz-set-n2304-kmax4096,admin,user-profile,vectors,test-hooks"
 
 TASKS["E2"] = [
     (

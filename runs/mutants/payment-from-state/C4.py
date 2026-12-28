@@ -4,11 +4,13 @@
 is read for a reference, so the spec's first two mutants change the view's reader instead."""
 
 RECORDS = "clients/scaas-sdk/src/admin/records.rs"
-PAGES = "clients/scaas-sdk/src/confidential/pqz_pool/pages.rs"
+AUDIT = "clients/scaas-sdk/src/confidential/pqz_pool/audit.rs"
 POOL_READ = "clients/scaas-sdk/src/confidential/pool_read.rs"
 WRAPS = "clients/scaas-sdk/src/wallet/public_wraps.rs"
 NODE_ABI = "scaas-node/src/abi.rs"
-SDK_PQZ = "vault,account,wallet,pqz"
+SDK_ADMIN = "vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin"
+# the audit over the scripted pool: its tests are built with `vectors` alone
+SDK_WORLD = "vault,account,wallet,zether,zether-anon,pqz,pqz-set-n2304-kmax4096,admin,user-profile,vectors,test-hooks"
 ZETHER_SDK = "vault,account,wallet,zether,zether-anon"
 LATEST = "the_latest_reference_is_read_from_state"
 
@@ -16,13 +18,13 @@ TASKS["C4"] = [
     (
         "the-pauses-act-read-as-a-freezes",
         [(RECORDS, "&[AdminAct::Pause, AdminAct::Unpause]", "&[AdminAct::Freeze, AdminAct::Unfreeze]")],
-        cargo("scaas-sdk", SDK_PQZ, "--test governance_delay", LATEST),
+        cargo("scaas-sdk", SDK_ADMIN, "--test governance_delay", LATEST),
         LATEST,
     ),
     (
         "the-reference-of-an-ended-freeze-dropped",
         [(RECORDS, "                ref_id: given(&r.r#ref),\n", "                ref_id: given(&r.recordId),\n")],
-        cargo("scaas-sdk", SDK_PQZ, "--test governance_delay", LATEST),
+        cargo("scaas-sdk", SDK_ADMIN, "--test governance_delay", LATEST),
         LATEST,
     ),
     (
@@ -56,12 +58,9 @@ TASKS["C4"] = [
         "an_unknown_regulated_interface_is_refused_by_name",
     ),
     (
-        "the-pqz-deposit-record-at-the-old-size",
-        [
-            (PAGES, "uint8 source; uint8 status; bool excluded;\n            bytes32 excludeRef;\n", "uint8 source; uint8 status; bool excluded;\n"),
-            (PAGES, "                    excludeRef: old.excludeRef,\n", ""),
-        ],
-        sdk(SDK_PQZ, "pqz_pool"),
-        "error",
+        "a-pqz-exclusion-without-its-reference",
+        [(AUDIT, "(!d.excludeRef.is_zero()).then(|| hex(d.excludeRef.as_slice()))", "None")],
+        sdk(SDK_WORLD, "auditor_reads_a_linked_withdraw"),
+        "auditor_reads_a_linked_withdraw",
     ),
 ]
