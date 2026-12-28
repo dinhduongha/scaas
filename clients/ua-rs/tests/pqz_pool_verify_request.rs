@@ -17,14 +17,14 @@ use pqz_ffi::stmt::{self as st, Disclose, Form, Stmt};
 use scaas_ua::facade::pqz::{Mode, PqzKey, Verification};
 use scaas_ua::facade::pqz_pool::{
     deposit_lines, pqz_direct_calldata, pqz_key_hash, pqz_request_abi, pqz_request_id,
-    pqz_request_row_abi, sign_verify_request, verify_request_typed_data, Elem, PqzPoolCompleteArgs,
-    PqzPoolDepositComplete, PqzPoolDomain, PqzPoolIssueRead, PqzPoolKeyRecord, PqzPoolLinkAuditor,
-    PqzPoolModes, PqzPoolOutput, PqzPoolOwnNote, PqzPoolPayTo, PqzPoolPayoutWords,
-    PqzPoolReaderKey, PqzPoolRecordWords, PqzPoolRequest, PqzPoolRequestOrigin, PqzPoolRules,
-    PqzPoolSender, PqzPoolSignature, PqzPoolSigner, PqzPoolSpend, PqzPoolStep1Args,
-    PqzPoolStep1Shown, PqzPoolStep1Terms, PqzPoolStepARecord, PqzPoolStepBArgs, PqzPoolStepBTo,
-    PqzPoolToken, PqzPoolVerifiedProof, PqzPoolVerifier, PqzPoolVerifyClass, PqzPoolVerifyOf,
-    PqzPoolVerifyShown, PqzPoolWithdrawBuilt,
+    pqz_request_row_abi, pqz_statement_calldata, sign_verify_request, verify_request_typed_data,
+    Elem, PqzPoolCompleteArgs, PqzPoolDepositComplete, PqzPoolDomain, PqzPoolIssueRead,
+    PqzPoolKeyRecord, PqzPoolLinkAuditor, PqzPoolModes, PqzPoolOutput, PqzPoolOwnNote,
+    PqzPoolPayTo, PqzPoolPayoutWords, PqzPoolReaderKey, PqzPoolRecordWords, PqzPoolRequest,
+    PqzPoolRequestOrigin, PqzPoolRules, PqzPoolSender, PqzPoolSignature, PqzPoolSigner,
+    PqzPoolSpend, PqzPoolStep1Args, PqzPoolStep1Shown, PqzPoolStep1Terms, PqzPoolStepARecord,
+    PqzPoolStepBArgs, PqzPoolStepBTo, PqzPoolToken, PqzPoolVerifiedProof, PqzPoolVerifier,
+    PqzPoolVerifyClass, PqzPoolVerifyOf, PqzPoolVerifyShown, PqzPoolWithdrawBuilt,
 };
 use scaas_ua::ua_portable::{MsigMember, MsigStructure};
 use scaas_ua::verify::{native_ecdsa, verify};
@@ -491,6 +491,53 @@ fn auditor_field_on_another_entry_is_bad_request() {
             );
         }
     }
+}
+
+/// VS-0003: the statement view of each entry whose own signature authenticates its request, by the selectors of the token's ABI; its
+/// arguments are the direct call's own up to the proof, `binding` last where the view takes one. No other entry has one here.
+#[test]
+fn an_operation_has_its_statement_view() {
+    const VIEWS: [(&str, &str); 8] = [
+        ("mtxConfidentialTransferSingle", "0x422d9eb6"),
+        ("mtxConfidentialTransferSingleCompact", "0x422d9eb6"),
+        ("mtxConfidentialTransfer", "0xd70229ff"),
+        ("mtxConfidentialTransferCompact", "0xd70229ff"),
+        ("mtxUnshield", "0xda8c9eed"),
+        ("mtxUnshieldUnwrap", "0x8e4ccf2e"),
+        ("mtxPoolDepositHidden", "0xfe15708b"),
+        ("mtxPoolRagequit", "0xe0e9ce9b"),
+    ];
+    let f = rows();
+    let mut met = std::collections::BTreeSet::new();
+    for w in list(&f, "verifyWire") {
+        let op = &w["request"]["op"];
+        let entry = op["entry"].as_str().unwrap();
+        let Some((_, sel)) = VIEWS.iter().find(|(e, _)| *e == entry) else {
+            assert_eq!(pqz_statement_calldata(op), Err(Error::Argument), "{entry}");
+            continue;
+        };
+        let call = pqz_statement_calldata(op).unwrap();
+        assert_eq!(hx(&call[..4]), *sel, "{entry}");
+        assert_eq!(call.len() % 32, 4, "{entry}");
+        // each field is in the call: one changed or left out is another call or none
+        for k in op.as_object().unwrap().keys().filter(|k| *k != "entry") {
+            let mut x = op.clone();
+            x.as_object_mut().unwrap().remove(k);
+            assert_eq!(
+                pqz_statement_calldata(&x),
+                Err(Error::Argument),
+                "{entry} {k}"
+            );
+        }
+        if let Some(b) = op.get("binding") {
+            let mut x = op.clone();
+            x["binding"] = json!(hx(&[0x5a; 32]));
+            assert_ne!(b, &x["binding"]);
+            assert_ne!(pqz_statement_calldata(&x).unwrap(), call, "{entry}");
+        }
+        met.insert(entry.to_owned());
+    }
+    assert_eq!(met.len(), VIEWS.len(), "{met:?}");
 }
 
 /// CTR-PQZ-0028: each entry's direct call, the entry's own parameters with the verdict last; no signed form, no disclosure.

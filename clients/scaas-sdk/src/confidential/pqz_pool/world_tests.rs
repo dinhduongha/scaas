@@ -938,6 +938,28 @@ pub(super) async fn words_as(sdk: &Arc<Sdk>, label: &str, words: &str) -> String
     sdk.vault().import_words(w).await.unwrap().id
 }
 
+/// The first native account of the set `seed`, as a request names it for the own account, and the confirmation of it.
+pub(super) fn own_account(
+    sdk: &Sdk,
+    seed: &str,
+) -> (Option<String>, Option<crate::op::ConfirmPayerLink>) {
+    let a = crate::op::quote::payer_address(sdk, &native(seed, 0)).unwrap();
+    let payer = a.to_string();
+    (
+        Some(payer.clone()),
+        Some(crate::op::ConfirmPayerLink { payer }),
+    )
+}
+
+/// The native account `index` of the set `seed`.
+pub(super) fn native(seed: &str, index: u32) -> crate::op::KeyRef {
+    crate::op::KeyRef::Native {
+        seed: seed.into(),
+        network: "evm".into(),
+        index,
+    }
+}
+
 pub(super) fn request(seed: &str, ua: W) -> PqzAnonScanRequest {
     PqzAnonScanRequest {
         seed: seed.into(),
@@ -1376,15 +1398,24 @@ impl World {
     }
     /// [`World::over`] with the chain's own gas rows.
     pub(super) async fn over_at(&mut self, urls: &[String], gas: crate::GasRows) {
+        self.over_edited(urls, gas, |_| ()).await;
+    }
+    /// [`World::over_at`], the chain profile edited.
+    pub(super) async fn over_edited(
+        &mut self,
+        urls: &[String],
+        gas: crate::GasRows,
+        edit: impl FnOnce(&mut ChainProfile),
+    ) {
         let (store, node) = (self.store.clone(), self.node.url.clone());
         let named = [Class::Named];
-        self.sdk = sdk_over(
+        self.sdk = sdk_edited(
             store,
-            &[&node],
-            &named,
+            (&[&node], &named),
             Policy::Failover,
             gas,
             urls.iter().map(|u| at(u, Class::Named)).collect(),
+            edit,
         )
         .await;
         let pass = Unlock::Passphrase(sec(PASS));

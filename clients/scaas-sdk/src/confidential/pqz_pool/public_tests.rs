@@ -20,7 +20,7 @@ use crate::confidential::pool_receive::tests::code;
 use crate::confidential::receive::AnonReceiveRequest;
 use crate::confidential::words::be;
 use crate::events::Basis;
-use crate::op::{state, OpState, SubmitPath};
+use crate::op::{state, ConfirmPayerLink, OpState, SubmitPath};
 use alloy::sol_types::SolCall;
 use std::sync::atomic::Ordering::SeqCst;
 use std::sync::Mutex;
@@ -191,10 +191,30 @@ impl Pub {
         r.payer.unwrap()
     }
 
+    /// The confirmation of [`Pub::payer`].
+    fn link(&self) -> ConfirmPayerLink {
+        let payer = crate::op::quote::payer_address(&self.d.r.s, &self.payer()).unwrap();
+        ConfirmPayerLink {
+            payer: payer.to_string(),
+        }
+    }
+
     async fn submits(&self, p: &Arc<Prepared>, path: SubmitPath) -> Result<String, SdkError> {
+        self.submits_on(p, path, None).await
+    }
+
+    async fn submits_on(
+        &self,
+        p: &Arc<Prepared>,
+        path: SubmitPath,
+        link: Option<ConfirmPayerLink>,
+    ) -> Result<String, SdkError> {
         let op = self.d.r.s.op();
         let q = op.quote(p.clone(), path).await?;
-        let id = op.submit(p.clone(), q).await?;
+        let id = match link {
+            Some(l) => op.submit_linked(p.clone(), q, l).await?,
+            None => op.submit(p.clone(), q).await?,
+        };
         for _ in 0..200 {
             if state::row(&self.d.r.s, &id).await?.state != "signed" {
                 break;
@@ -332,11 +352,22 @@ async fn a_signed_direct_entry_has_three_paths_or_none() {
     let (r, api) = (&p.d.r, p.d.r.api());
     let a = api.pqz_anon_deposit_public(p.deposit(1_000)).await.unwrap();
     let auto = |payer| SubmitPath::Auto { payer };
-    for path in [SubmitPath::Gateway, auto(None)] {
+    // a payer named is no choice of it
+    for path in [SubmitPath::Gateway, auto(None), auto(Some(p.payer()))] {
         assert_eq!(code(p.submits(&a, path).await), "SubmitPathNone");
     }
+    let own = || SubmitPath::SelfRelay { payer: p.payer() };
+    let other = ConfirmPayerLink {
+        payer: hex(&[0xab; 20]),
+    };
+    let signs = r.s.signs.load(SeqCst);
+    for link in [None, Some(other)] {
+        let got = p.submits_on(&a, own(), link).await;
+        assert_eq!(code(got), "ConfirmationMissing");
+    }
+    assert_eq!(r.s.signs.load(SeqCst), signs, "asked before a signature");
     assert_eq!((p.d.posts(), r.c.lock().unwrap().sent.len()), (0, 0));
-    let op = p.submits(&a, auto(Some(p.payer()))).await.unwrap();
+    let op = p.submits_on(&a, own(), Some(p.link())).await.unwrap();
     assert_eq!((p.d.posts(), r.sent(1).await.len()), (0, 1));
     let row = state::row(&r.s, &op).await.unwrap().pqz_pool.unwrap();
     assert_eq!(
@@ -778,16 +809,33 @@ async fn availability_names_what_does_not_fit() {
 /// CLI-SDK-0009: a row a gateway took, sent again by a payer, takes its own figure, whatever other operation the quote was made for.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_row_sent_by_its_payer_takes_its_own_figure() {
-    let p = Pub::new(&["mtxPoolDepositPublic"]).await;
+    let p = Pub::new(&["mtxPoolDepositPublic", "mtxPoolPostAspRoot"]).await;
     let (r, api) = (&p.d.r, p.d.r.api());
     let a = api.pqz_anon_deposit_public(p.deposit(1_000)).await.unwrap();
     let path = SubmitPath::SelfRelay { payer: p.payer() };
     let own = r.s.op().quote(a.clone(), path).await.unwrap();
+    let second = crate::op::KeyRef::Native {
+        seed: r.seed.clone(),
+        network: "evm".into(),
+        index: 1,
+    };
+    let path = SubmitPath::SelfRelay {
+        payer: second.clone(),
+    };
+    let q = r.s.op().quote(a.clone(), path).await.unwrap();
     let op = p.submits(&a, SubmitPath::Gateway).await.unwrap();
     let mut other = own.clone();
     other.gas_limit = own.gas_limit / 10;
     (other.gas, other.regular_gas) = (Some(other.gas_limit), other.gas_limit);
-    r.s.op().resend(op.clone(), other).await.unwrap();
+    // PQP-0093 "The own account", `resend` (d): a gateway's row goes to the own account on its confirmation alone
+    let unasked = r.s.op().resend(op.clone(), other.clone()).await;
+    assert_eq!(code(unasked), "ConfirmationMissing");
+    assert_eq!(state::row(&r.s, &op).await.unwrap().path, "gateway");
+    assert_eq!(r.c.lock().unwrap().sent.len(), 0);
+    let api = r.s.op();
+    api.resend_linked(op.clone(), other.clone(), p.link(), None)
+        .await
+        .unwrap();
     let row = state::row(&r.s, &op).await.unwrap();
     assert_eq!(row.path, "self");
     assert!(
@@ -796,6 +844,73 @@ async fn a_row_sent_by_its_payer_takes_its_own_figure() {
         row.gas_limit,
         own.gas_limit
     );
+    // the account that sent asks nothing more; a second one is told apart from it
+    api.resend(op.clone(), other.clone()).await.unwrap();
+    let first = Some(p.link().payer.to_ascii_lowercase());
+    let got = api.resend(op.clone(), q.clone()).await;
+    assert_eq!(code(got), "ConfirmationMissing", "a second own account");
+    let wrong = api.resend_linked(op.clone(), q.clone(), p.link(), None);
+    assert_eq!(code(wrong.await), "ConfirmationMissing");
+    assert_eq!(state::row(&r.s, &op).await.unwrap().payer, first);
+    let payer = crate::op::quote::payer_address(&r.s, &second).unwrap();
+    let link = ConfirmPayerLink {
+        payer: payer.to_string(),
+    };
+    let to = Some(link.payer.to_ascii_lowercase());
+    api.resend_linked(op.clone(), q, link, None).await.unwrap();
+    assert_eq!(state::row(&r.s, &op).await.unwrap().payer, to);
+}
+
+/// PQP-0093 "What every own-account review says": a withdrawal's side names the deposit this wallet's own rows hold as sent by the
+/// account, a deposit's the withdrawal; no node is asked for it, and another account's or another pool's row is not named.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_own_account_review_names_the_other_side_from_the_rows_alone() {
+    use crate::op::pool_door::tied;
+    let p = Pub::new(&[]).await;
+    let (r, api) = (&p.d.r, p.d.r.api());
+    let a = api.pqz_anon_deposit_public(p.deposit(1_000)).await.unwrap();
+    let path = SubmitPath::SelfRelay { payer: p.payer() };
+    let op = p.submits_on(&a, path, Some(p.link())).await.unwrap();
+    let who: Address = p.link().payer.parse().unwrap();
+    let token = addr20(&r.token.to_ascii_lowercase()).unwrap();
+    r.c.lock().unwrap().requests.clear();
+    let of = async |kind, token: &[u8; 20], entry, who| {
+        let t = tied(&r.s, (kind, "local", token, entry), who).await;
+        t.unwrap().into_iter().map(|f| f.value).collect::<Vec<_>>()
+    };
+    let named = of("pqz", &token, "mtxPoolWithdraw", Some(who)).await;
+    assert_eq!(named.len(), 1);
+    assert!(named[0].contains(&op), "{named:?}");
+    let any = of("pqz", &token, "mtxPoolRagequit", None).await;
+    assert_eq!(any.len(), 1, "a path not chosen yet: any own account's");
+    for (what, kind, token, entry, who) in [
+        (
+            "another account",
+            "pqz",
+            token,
+            "mtxPoolWithdraw",
+            Address::ZERO,
+        ),
+        ("another token", "pqz", [9; 20], "mtxPoolWithdraw", who),
+        (
+            "the other design's pool",
+            "zether",
+            token,
+            "mtxPoolWithdraw",
+            who,
+        ),
+        (
+            "a deposit names no deposit",
+            "pqz",
+            token,
+            "mtxPoolDepositPublic",
+            who,
+        ),
+    ] {
+        let got = of(kind, &token, entry, Some(who)).await;
+        assert!(got.is_empty(), "{what}: {got:?}");
+    }
+    assert!(r.c.lock().unwrap().requests.is_empty(), "no node asked");
 }
 
 /// PQP-0116: past its last block no entry of the pool is signed or posted, whatever its class.

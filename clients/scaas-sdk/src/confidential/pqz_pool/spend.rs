@@ -29,6 +29,7 @@ use crate::confidential::receive::{AnonPayee, AnonPayeeTerms};
 use crate::confidential::words::W;
 use crate::confidential::Confidential;
 use crate::events::InFlight;
+use crate::op::pool_door::{reviewed, Way};
 use crate::op::{
     addr20, dec, evm, field, final_block, hex, state, unhex, KeyRef, Op, OpState, Prepared,
     ReviewField, Source, NATIVE_EVM,
@@ -124,7 +125,7 @@ pub(super) fn word(s: &str) -> Result<W, SdkError> {
 }
 
 /// Whom the proof is made for, from the confirmed inputs and the announces: a relayer's own terms, or the user's account.
-/// `ConfirmationMissing`: that account without the display; `SubmitPathNone`: no gateway takes the entry by that relayer; `Argument`:
+/// `SubmitPathNone`: no gateway takes the entry by that relayer; `Argument`:
 /// a fee of a continuation there is none of, another fee recipient than the gateway's.
 fn carried(
     by: &PqzAnonCarrier,
@@ -136,13 +137,10 @@ fn carried(
     match by {
         PqzAnonCarrier::Own {
             account,
-            linked,
             fee_b,
             fee_l,
+            ..
         } => {
-            if !linked {
-                return Err(SdkError::ConfirmationMissing);
-            }
             let fees = Fees {
                 fee: 0,
                 fee_b: some_units(fee_b.as_ref())?,
@@ -288,6 +286,14 @@ async fn withdraw(
             Ok(serde_json::from_str::<Value>(request).map_err(|_| SdkError::Argument)?)
         }
     };
+    // the own account is confirmed before anything is read
+    let by = match &turn {
+        Turn::First => Some(&r.by),
+        Turn::Next { by, .. } => by.as_ref(),
+    };
+    if let Some(PqzAnonCarrier::Own { linked: false, .. }) = by {
+        return Err(SdkError::ConfirmationMissing);
+    }
     // --- every read first (CLI-SDK-0010, BCF-0003): the same ones whatever the note ---
     let (chain_profile, _, pool) = evm(sdk, &r.scan.chain)?;
     let from = at.terms(final_block(&chain_profile)).await?.from;
@@ -641,7 +647,8 @@ pub(crate) async fn again(
         (c.ask.amount, c.ask.change) = (new.w.to_string(), new.q.map(|q| q.to_string()));
     }
     let turn = Turn::Next { of: group, by };
-    Box::pin(withdraw(sdk, c.ask, turn)).await
+    let p = Box::pin(withdraw(sdk, c.ask, turn)).await?;
+    reviewed(sdk, p).await
 }
 
 /// One attempt of a withdraw as [`Confidential::pqz_anon_withdraw_state`] shows it.
@@ -785,9 +792,8 @@ fn review(
         }
     }
     if !by_gateway {
-        out.push(line(
-            "self-relay",
-            "your own account sends it: the chain ties that account to this withdrawal",
+        out.extend(Way::Own(Address::from(o.relayer)).lines(
+            "this account sends it: the chain shows it beside this withdrawal, its nullifier and its payout, for good",
         ));
     }
     match &r.confirmed {
@@ -872,7 +878,7 @@ impl Confidential {
         self.sdk.preview.start();
         let sdk = self.sdk.clone();
         self.sdk
-            .spawn(async move { withdraw(&sdk, req, Turn::First).await })
+            .spawn(async move { reviewed(&sdk, withdraw(&sdk, req, Turn::First).await?).await })
             .await
     }
 

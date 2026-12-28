@@ -3,9 +3,10 @@
 //! SDK names it, one that may still land never as over whatever a gateway says, and no command takes one back. The three transactions of
 //! one withdraw are rows of one operation in `pqz_withdraw_tests`. UNAUDITED.
 use super::deposit_tests::prepared;
+use super::exit_tests::FAR;
 use super::issuer_tests::run_on;
 use super::pqz_deposit_tests::key;
-use super::pqz_read_tests::{cmd, line, scan_req};
+use super::pqz_read_tests::{cmd, line, scan_req, V};
 use super::pqz_withdraw_tests::{next, Ops};
 use super::pqz_world as pqz;
 use super::read_tests::only;
@@ -193,9 +194,9 @@ fn a_pqz_send_without_an_answer_is_not_told_as_failed() {
 }
 
 /// A withdraw held by its gateway: no command takes it back (`Argument`, nothing sent, the row as it was). `op resend` asks and sends the
-/// same bytes to the gateway. The user's own account cannot send what was proved for a relayer: over the chain's limits its quote is refused,
-/// and under them `op resend`, `op resend-imported` and `op resend-linked` are, by name, with nothing asked and nothing sent; the refusal
-/// names the next attempt, which is the way to that account.
+/// same bytes to the gateway. The user's own account cannot send what was proved for a relayer: no quote of the withdraw is made for that
+/// account, and with another operation's quote `op resend`, `op resend-imported` and `op resend-linked` are refused by name, with nothing
+/// asked and nothing sent; the refusal names the next attempt, which is the way to that account.
 #[test]
 fn a_pqz_operation_is_sent_again_and_never_taken_back() {
     // without association: the withdraw the reference table prices for the user's own account
@@ -218,17 +219,13 @@ fn a_pqz_operation_is_sent_again_and_never_taken_back() {
     let o = p.w.run(&["op", "drop-unsent", "--op", &op], "y\n");
     assert_eq!(code(&o), "Argument", "{}", err(&o));
     assert_eq!((p.state(&op), p.posts()), (was, vec![1]));
-    // the quote's own operation says the path alone
-    let again = |path: &str, how: &str, more: &[&str], answers: &str| {
+    let again = |of: &Value, quote: Value, how: &str, more: &[&str], answers: &str| {
         let line = [&["op", how, "--op", &op, "--quote", "q"], more].concat();
-        p.session(
-            &prepared(call.clone(), &[quote(path), json!(line)]),
-            answers,
-        )
+        p.session(&prepared(of.clone(), &[quote, json!(line)]), answers)
     };
     let count = || (p.sent(), p.posts()[0]);
     for (a, name, posts) in [("n\n", "NotConfirmed", 1), ("y\n", "Ok", 2)] {
-        let o = again("Gateway", "resend", &[], a);
+        let o = again(&call, quote("Gateway"), "resend", &[], a);
         assert_eq!(
             (code(&o), count()),
             (name.into(), (0, posts)),
@@ -237,17 +234,35 @@ fn a_pqz_operation_is_sent_again_and_never_taken_back() {
         );
     }
     let (own, _) = p.own();
-    let o = again(&own, "resend", &[], "y\n");
-    assert_eq!(code(&o), "GasAboveTxCap", "{}", err(&o));
-    p.w.chain.lock().unwrap().block_gas_limit = 1 << 27;
-    pqz::chain_profile(&p.w, |v| v["tx_gas_cap"] = Value::Null);
+    let o = again(&call, quote(&own), "resend", &[], "y\n");
+    assert_eq!(code(&o), "Argument", "{}", err(&o));
+    assert!(err(&o).contains("op quote"), "{}", err(&o));
+    // a quote says its path alone: one of a deposit, which that account may send
+    let mut deposit = vec!["confidential".to_string(), "pqz-anon-deposit-public".into()];
+    deposit.extend(as_flags(
+        &json!({"seed": p.w.seed, "key": key(&p.w), "chain": "local", "token": TOKEN,
+        "denomination": V.to_string(), "valid_until_block": FAR}),
+    ));
+    let deposit = json!(deposit);
+    let by_own = json!([
+        "--as",
+        "q",
+        "op",
+        "quote-with-gas",
+        "--prepared",
+        "p",
+        "--path",
+        own,
+        "--gas",
+        "1000000"
+    ]);
     // no answer is given: a command that asked would end `NotConfirmed`
     for (how, more) in [
         ("resend", vec![]),
         ("resend-imported", vec!["--contract", TOKEN]),
         ("resend-linked", vec![]),
     ] {
-        let o = again(&own, how, &more, "");
+        let o = again(&deposit, by_own.clone(), how, &more, "");
         assert_eq!(code(&o), "Argument", "{how}: {}", err(&o));
         assert!(
             err(&o).contains("pqz-anon-withdraw-next"),

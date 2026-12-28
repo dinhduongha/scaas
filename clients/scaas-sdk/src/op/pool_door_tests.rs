@@ -442,7 +442,8 @@ async fn status_asks_the_gateways_that_got_the_job() {
 }
 
 /// ZAP-0077 (Z2-5): a ragequit no gateway of the wallet lists is `SubmitPathNone`, zero sends; one that lists it gets it.
-/// One prepared for a gateway has no other path, at `submit` or by a `resend` (ZAP-0059 "The own account").
+/// One prepared for a gateway has no other path at `submit`; the row it left goes to the own account by the linked `resend` alone, asked
+/// (ZAP-0059 "The own account").
 #[tokio::test(flavor = "multi_thread")]
 async fn ragequit_with_no_listing_gateway() {
     let without = listing(RECIPIENT, json!({}), &["mtxPoolDepositPublic"]);
@@ -472,8 +473,16 @@ async fn ragequit_with_no_listing_gateway() {
     announce(&g[1], &with);
     let row = sent(&t, &ragequit(&t).await).await;
     assert_eq!(posts(&g), [0, 1], "control");
-    assert_eq!(code(t.sdk.op().resend(row.op, own).await), "Argument");
+    let r = t.sdk.op().resend(row.op.clone(), own.clone()).await;
+    assert_eq!(code(r), "ConfirmationMissing");
     assert!(t.chain.lock().unwrap().sent.is_empty(), "zero sends");
+    let from = crate::op::quote::payer_address(&t.sdk, &payer(&t)).unwrap();
+    let link = pool_door::ConfirmPayerLink {
+        payer: from.to_string(),
+    };
+    let r = t.sdk.op().resend_linked(row.op, own, link, None).await;
+    assert_eq!(code(r), "Ok", "asked");
+    sent_txs(&t, 1).await;
 }
 
 /// ZAP-0090: the id of each of the six entries is its digest in the pool vectors: the signed struct's, a withdraw's whole

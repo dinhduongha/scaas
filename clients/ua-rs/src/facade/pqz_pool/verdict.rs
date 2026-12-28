@@ -161,6 +161,61 @@ struct Parts<'a> {
     proof: Vec<u8>,
 }
 
+/// The row of `op`'s entry, whose fields it names and no other.
+fn entry_of(op: &Map<String, Value>) -> Result<&'static Entry> {
+    let name = op.get("entry").and_then(Value::as_str);
+    let of = MAP.iter().find(|m| Some(m.name) == name);
+    let of = of.ok_or(Error::Argument)?;
+    if op.len() != 2 + of.named.len() || of.named.iter().any(|n| !op.contains_key(*n)) {
+        return Err(Error::Argument);
+    }
+    Ok(of)
+}
+
+/// `<Args>` of `op` by its named fields: `op.args`, or a payment's with the auditor it names. `Argument`: a check flag above 2, which
+/// the service refuses.
+fn view_args<'a>(of: &Entry, op: &'a Map<String, Value>) -> Result<Cow<'a, Value>> {
+    let args = op.get("args").ok_or(Error::Argument)?;
+    if of.named != PAYMENT {
+        return Ok(Cow::Borrowed(args));
+    }
+    let mut v = json!({"t": args});
+    for k in AUDITOR {
+        v[k] = op.get(k).ok_or(Error::Argument)?.clone();
+    }
+    if encode_atom("uint8", v.get(AUDITOR[2]))? > u64_word(2) {
+        return Err(Error::Argument);
+    }
+    Ok(Cow::Owned(v))
+}
+
+/// The parameters an entry and its statement view both begin with, by type and value: `args` ([`view_args`]) field by field, then what
+/// a burn names beside its struct.
+fn params<'a>(
+    of: &Entry,
+    op: &'a Map<String, Value>,
+    args: &'a Value,
+) -> Result<Vec<(String, &'a Value)>> {
+    let mut out = vec![];
+    match of.args {
+        // a burn's view takes its struct alone; the rest is `op`'s
+        "PqzBurnArgs" => out.push(("PqzBurnArgs".to_owned(), args)),
+        t => {
+            for (ty, name) in abi_fields(t)? {
+                out.push((ty, args.get(&name).ok_or(Error::Argument)?));
+            }
+        }
+    }
+    for (ty, name) in [
+        ("uint256", "amount"),
+        ("bytes32", "recipient"),
+        ("PqzVerifyUnwrap", "unwrap"),
+    ] {
+        out.extend(op.get(name).map(|v| (ty.to_owned(), v)));
+    }
+    Ok(out)
+}
+
 fn bytes(v: &Value, name: &str) -> Result<Vec<u8>> {
     let s = v.get(name).and_then(Value::as_str);
     s.and_then(from_hex).ok_or(Error::Argument)
@@ -172,12 +227,7 @@ impl<'a> Parts<'a> {
         let known = |k: &str| AUTH.contains(&k) || FIELDS.iter().any(|f| f.0 == k);
         let op = r.get("op").and_then(Value::as_object);
         let op = op.ok_or(Error::Argument)?;
-        let name = op.get("entry").and_then(Value::as_str);
-        let of = MAP.iter().find(|m| Some(m.name) == name);
-        let of = of.ok_or(Error::Argument)?;
-        if op.len() != 2 + of.named.len() || of.named.iter().any(|n| !op.contains_key(*n)) {
-            return Err(Error::Argument);
-        }
+        let of = entry_of(op)?;
         // an atom left out would be encoded as 0
         let missing = FIELDS.iter().any(|f| r.get(f.0).is_none_or(Value::is_null));
         if missing
@@ -212,22 +262,6 @@ impl<'a> Parts<'a> {
         }
     }
 
-    /// `<Args>` by its named fields: `op.args`, or a payment's with the auditor it names. `Argument`: a check flag above 2, which the
-    /// service refuses.
-    fn view_args(&self) -> Result<Cow<'_, Value>> {
-        if self.of.named != PAYMENT {
-            return Ok(Cow::Borrowed(self.args));
-        }
-        let mut v = json!({"t": self.args});
-        for k in AUDITOR {
-            v[k] = self.op.get(k).ok_or(Error::Argument)?.clone();
-        }
-        if encode_atom("uint8", v.get(AUDITOR[2]))? > u64_word(2) {
-            return Err(Error::Argument);
-        }
-        Ok(Cow::Owned(v))
-    }
-
     /// VS-0002: `keccak256(abi.encode(PqzVerifyRequestWire))`, the three `UASig`s empty.
     fn id(&self) -> Result<Word> {
         Ok(crate::keccak256(&self.wire(None)?))
@@ -240,7 +274,7 @@ impl<'a> Parts<'a> {
             json!({"underlying": to_hex(&[0; 20]), "recipient": zero, "amount": 0, "minOut": 0});
         // a field the entry does not name is not there (`of`)
         let named = |k: &str, or| self.op.get(k).unwrap_or(or);
-        let args = self.view_args()?;
+        let args = view_args(self.of, self.op)?;
         let op = abi_encode(
             &[
                 "string",
@@ -381,6 +415,28 @@ pub fn pqz_request_row_abi(row: &Value) -> Result<Vec<u8>> {
     Ok(out)
 }
 
+/// The calldata of the token's statement view for `op` (a request's `{entry, args, …}`; VS-0003's map): the statement the token
+/// builds from its state at the block the view is called at. It encodes. `Argument`: a field unknown or missing, and an entry outside
+/// those here: the ones whose operation's own signature authenticates their request, the taxed payment excepted.
+pub fn pqz_statement_calldata(op: &Value) -> Result<Vec<u8>> {
+    let op = op.as_object().ok_or(Error::Argument)?;
+    let of = entry_of(op)?;
+    let view = match (of.args, op.contains_key("unwrap")) {
+        ("PqzVerifySingle", _) => "transferSingleStatement",
+        ("PqzVerifyMulti", _) => "transferStatement",
+        ("PqzBurnArgs", false) => "burnStatement",
+        ("PqzBurnArgs", true) => "unshieldUnwrapStatement",
+        ("PqzVerifyDepositHidden", _) => "poolDepositHiddenStatement",
+        ("PqzVerifyRagequit", _) => "poolRagequitStatement",
+        _ => return Err(Error::Argument),
+    };
+    let args = view_args(of, op)?;
+    let mut all = params(of, op, &args)?;
+    all.extend(op.get("binding").map(|b| ("bytes32".to_owned(), b)));
+    let (tys, vals): (Vec<&str>, Vec<&Value>) = all.iter().map(|(t, v)| (t.as_str(), *v)).unzip();
+    abi_call(view, &tys, &vals)
+}
+
 /// The calldata of the direct form of `request`'s operation with the signed verdict `verdict` (`{pqzVerdict, sig}`; CTR-PQZ-0028): the
 /// entry's own arguments, the proof, the operation's own authentication where it has one and an empty `accHint` beside a `pqzAuth`, the
 /// verdict. It encodes; whether the verdict is the request's is the caller's check. `Argument` as [`pqz_request_abi`], and for a signed
@@ -390,29 +446,10 @@ pub fn pqz_direct_calldata(request: &Value, verdict: &Value) -> Result<Vec<u8>> 
     if p.signed()? || p.of.name == "verifyTransferAmount" {
         return Err(Error::Argument);
     }
-    let args = p.view_args()?;
+    let args = view_args(p.of, p.op)?;
     let empty: Value = "0x".into();
-    let fields = match p.of.args {
-        // a burn's view takes its struct alone; the rest is `op`'s
-        "PqzBurnArgs" => vec![("PqzBurnArgs".to_owned(), String::new())],
-        t => abi_fields(t)?,
-    };
-    let mut call: Vec<(&str, &Value)> = vec![];
-    for (ty, name) in &fields {
-        let v = if name.is_empty() {
-            Some(&*args)
-        } else {
-            args.get(name)
-        };
-        call.push((ty.as_str(), v.ok_or(Error::Argument)?));
-    }
-    for (ty, name) in [
-        ("uint256", "amount"),
-        ("bytes32", "recipient"),
-        ("PqzVerifyUnwrap", "unwrap"),
-    ] {
-        call.extend(p.op.get(name).map(|v| (ty, v)));
-    }
+    let begin = params(p.of, p.op, &args)?;
+    let mut call: Vec<(&str, &Value)> = begin.iter().map(|(ty, v)| (ty.as_str(), *v)).collect();
     let of = |k: &str| request.get(k).ok_or(Error::Argument);
     call.push(("bytes", of("proof")?));
     match p.of.auth {

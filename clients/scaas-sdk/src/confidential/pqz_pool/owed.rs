@@ -22,6 +22,7 @@ use super::tries::{kept, Tries};
 use super::withdraw::{field, nullifier_key, units};
 use crate::confidential::pqz_debit::no_verdict;
 use crate::confidential::Confidential;
+use crate::op::pool_door::{reviewed, Way};
 use crate::op::{addr20, evm, final_block, hex, state, unhex, KeyRef, Op, Prepared, NATIVE_EVM};
 use crate::{Sdk, SdkError};
 use alloy::primitives::Address;
@@ -468,6 +469,24 @@ async fn owed(
         Tx::Link => Entry::Link,
         _ => Entry::StepB,
     };
+    let mut review = vec![
+        line("spend", &nf),
+        line("fee", &fee.to_string()),
+        line("feeRecipient", &hex(&o.fee_recipient)),
+        line("relayer", &hex(&o.relayer)),
+        line(
+            "reveals",
+            match tx {
+                Tx::Link => "that the spend's auditor evidence is given, never what it says",
+                _ => "that the payout's recipient is paid now, never the amount",
+            },
+        ),
+    ];
+    if !door && o.relayer != [0; 20] {
+        review.extend(Way::Own(Address::from(o.relayer)).lines(
+            "this account sends it: the chain shows it beside the withdrawal's record, whose recipient is public, for good",
+        ));
+    }
     let prepared = finish(Built {
         at: &at,
         name,
@@ -477,19 +496,7 @@ async fn owed(
         signer,
         kind: NATIVE_EVM,
         reads,
-        review: vec![
-            line("spend", &nf),
-            line("fee", &fee.to_string()),
-            line("feeRecipient", &hex(&o.fee_recipient)),
-            line("relayer", &hex(&o.relayer)),
-            line(
-                "reveals",
-                match tx {
-                    Tx::Link => "that the spend's auditor evidence is given, never what it says",
-                    _ => "that the payout's recipient is paid now, never the amount",
-                },
-            ),
-        ],
+        review,
         ends: Ends::Continuation {
             key,
             event: match tx {
@@ -510,6 +517,7 @@ async fn owed(
         },
         verdict: verdict(&t)?,
     })?;
+    let prepared = reviewed(sdk, prepared).await?;
     Ok(PqzAnonOwed::Ready { prepared })
 }
 

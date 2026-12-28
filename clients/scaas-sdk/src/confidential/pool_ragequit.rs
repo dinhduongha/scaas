@@ -17,7 +17,7 @@ use super::pool_gas::PoolEntry;
 use super::pool_notes::{scanned, Now, ZetherAnonNoteRef, ZetherAnonScanRequest};
 use super::pool_read::{terms, Terms, HIDDEN};
 use super::words::{be, W};
-use crate::op::pool_door::{fee0_gateways, own, Way};
+use crate::op::pool_door::{fee0_gateways, own, reviewed, Way};
 use crate::op::row::{Ends, PoolRow};
 use crate::op::{
     dec, evm, field, final_block, hex, unhex, Draft, KeyRef, Op, Prepared, Reads, Source,
@@ -605,7 +605,7 @@ impl super::Confidential {
         self.sdk.preview.start();
         let sdk = self.sdk.clone();
         self.sdk
-            .spawn(async move { ragequit(&sdk, req).await })
+            .spawn(async move { reviewed(&sdk, ragequit(&sdk, req).await?).await })
             .await
     }
 
@@ -634,7 +634,7 @@ impl super::Confidential {
     ) -> Result<Arc<Prepared>, SdkError> {
         let sdk = self.sdk.clone();
         self.sdk
-            .spawn(async move { ragequit_sign(&sdk, req).await })
+            .spawn(async move { reviewed(&sdk, ragequit_sign(&sdk, req).await?).await })
             .await
     }
 }

@@ -11,7 +11,8 @@ use super::super::super::ragequit::*;
 use super::super::super::scan::{PqzAnonAspLists, PqzAnonNoteState};
 use super::super::super::spend::{PqzAnonCarrier, PqzAnonPayout, PqzAnonWithdraw};
 use super::super::super::world::{
-    low, named, one, request, sdk_on, wallet, words_as, words_in, World, OTHER, OWNER, REG,
+    low, named, one, own_account, request, sdk_on, wallet, words_as, words_in, World, OTHER, OWNER,
+    REG,
 };
 use super::*;
 use crate::account::msig::tests::record_answers;
@@ -383,6 +384,8 @@ impl G {
                 fee_recipient: None,
             },
             payer: None,
+            own_steps: None,
+            own_link: None,
             submitter: false,
             group: None,
             attestation: None,
@@ -953,12 +956,15 @@ async fn pqz_anon_ragequit_by_msig_lands() {
         seed: words_as(&w.sdk, "beside", FIRST).await,
         who: 1,
     };
+    let own = own_account(&w.sdk, &w.r.seed);
     let ask = |slots| PqzAnonRagequit {
         scan: w.r.clone(),
         key: g.signer(slots),
         note,
         hidden: false,
         valid_blocks: 100,
+        own_account: own.0.clone(),
+        own_link: own.1.clone(),
     };
     let c = w.sdk.confidential();
     let x = c.pqz_anon_ragequit(ask(vec![g.slot(&a), g.slot(&b)]));
@@ -1001,11 +1007,14 @@ async fn pqz_anon_ragequit_sign_by_msig() {
     };
     let (a, b) = (device(OWNER, 0).await, device(FIRST, 1).await);
     let ask = async |d: &Dev, slots: Vec<MsigSlot>, value: &str| {
+        let own = own_account(&d.s, &d.seed);
         let r = PqzAnonRagequitSign {
             scan: request(&d.seed, g.ua),
             key: g.signer(slots),
             handoff: h.clone(),
             value: value.into(),
+            own_account: own.0.clone(),
+            own_link: own.1.clone(),
         };
         d.s.confidential().pqz_anon_ragequit_sign(r).await
     };

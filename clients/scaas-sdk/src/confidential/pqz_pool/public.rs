@@ -23,6 +23,7 @@ use crate::confidential::pool_shelf::{open_set, put, Scope, Shelf};
 use crate::confidential::receive::{AnonPayee, AnonPayeeTerms};
 use crate::confidential::Confidential;
 use crate::op::gas::MSIG;
+use crate::op::pool_door::reviewed;
 use crate::op::{
     addr20, dec, evm, field, final_block, hex, unhex, Draft, Key, KeyRef, Op, Prepared, Reads,
     ReviewField, Source,
@@ -896,7 +897,7 @@ pub(crate) async fn post_asp_root(
     })?;
     let body = super::door::bytes(&post.body(&post.shown())?)?;
     let kept = p.t.signs.set(("poolSignAspRoot", body)).is_ok();
-    kept.then_some(p).ok_or(SdkError::Internal)
+    reviewed(sdk, kept.then_some(p).ok_or(SdkError::Internal)?).await
 }
 
 #[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
@@ -933,7 +934,7 @@ impl Confidential {
     ) -> Result<Arc<Prepared>, SdkError> {
         let sdk = self.sdk.clone();
         self.sdk
-            .spawn(async move { deposit(&sdk, req).await })
+            .spawn(async move { reviewed(&sdk, deposit(&sdk, req).await?).await })
             .await
     }
 

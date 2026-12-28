@@ -402,6 +402,15 @@ pub const OWN: &[(&str, &[&str])] = &[
     ("confidential zether-anon-ragequit", &["own_account"]),
     ("confidential zether-anon-ragequit-sign", &["own_account"]),
     ("admin zether-anon-set-asp-root", &["own_account"]),
+    // the PQZ pool's own account comes with its option and its prompt (PQZ pool L6 Task 29): until then none is chosen here
+    (
+        "confidential pqz-anon-deposit-hidden",
+        &["own_steps", "own_link"],
+    ),
+    (
+        "confidential pqz-anon-ragequit",
+        &["own_account", "own_link"],
+    ),
 ];
 
 /// The other flags whose value names a payment, or an amount the pool hides.
@@ -1447,7 +1456,7 @@ calls! { cx;
     "confidential pqz-anon-payee-terms" "Confidential::pqz_anon_payee_terms" {chain: String, token: String, payee: AnonPayee} => js(sdk(cx)?.confidential().pqz_anon_payee_terms(chain, token, payee).await?);
     "confidential pqz-anon-deposit-public" "Confidential::pqz_anon_deposit_public" (r: PqzAnonDepositPublic) @op => sdk(cx)?.confidential().pqz_anon_deposit_public(r).await?;
     "confidential pqz-anon-deposit-hidden" "Confidential::pqz_anon_deposit_hidden" (r: PqzAnonDepositHidden) @op => sdk(cx)?.confidential().pqz_anon_deposit_hidden(r).await?;
-    "confidential pqz-anon-deposit-complete" "Confidential::pqz_anon_deposit_complete" {req: PqzAnonScanRequest, deposit_no: u64, valid_until_block: u64} @op => sdk(cx)?.confidential().pqz_anon_deposit_complete(req, deposit_no, valid_until_block).await?;
+    "confidential pqz-anon-deposit-complete" "Confidential::pqz_anon_deposit_complete" {req: PqzAnonScanRequest, deposit_no: u64, valid_until_block: u64} @op => sdk(cx)?.confidential().pqz_anon_deposit_complete(req, deposit_no, valid_until_block, None, None).await?;
     // the PQZ pool's withdraws (PQP-0092, PQP-0093): one attempt a command, and what the first spend owes, one transaction a command
     "confidential pqz-anon-withdraw-relayers" "Confidential::pqz_anon_withdraw_relayers" {req: PqzAnonScanRequest, hidden: bool} => js(sdk(cx)?.confidential().pqz_anon_withdraw_relayers(req, hidden).await?);
     "confidential pqz-anon-withdraw" "Confidential::pqz_anon_withdraw" (r: PqzAnonWithdraw) @op => {

@@ -99,7 +99,7 @@ pub use pqz_pool::custody::{
 #[cfg(feature = "pqz")]
 pub use pqz_pool::handoff::{PqzAnonAskedSigner, PqzAnonHandoff, PqzAnonRequestAuth};
 #[cfg(feature = "pqz")]
-pub use pqz_pool::hidden::{PqzAnonDepositHidden, PqzAnonGroupDepositHidden};
+pub use pqz_pool::hidden::{PqzAnonDepositHidden, PqzAnonGroupDepositHidden, PqzAnonOwnSteps};
 #[cfg(feature = "pqz")]
 pub use pqz_pool::owed::{PqzAnonOwed, PqzAnonOwedBy, PqzAnonOwedExit};
 #[cfg(feature = "pqz")]
@@ -545,7 +545,7 @@ mod order {
         "Fit::read(",
         "scan(&on",
         ".tip(",
-        "listing(sdk",
+        "routed(sdk",
         "front(sdk",
         "reads_of(",
         "Op::reads(",

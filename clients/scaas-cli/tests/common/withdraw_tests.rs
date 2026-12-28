@@ -514,7 +514,7 @@ pub fn found<'a>(v: &'a Value, k: &str) -> Option<&'a Value> {
 
 /// ZAP-0059 "The own account": the confirmation of the account that sends is never an input, nor its field where `--path` names it: no
 /// such flag is listed, and one given, alone or in the request's JSON, is `Argument` by its name. `--own-account` is listed where the
-/// request carries the choice.
+/// request carries the choice, in the PQZ pool not before that choice has its prompt (its L6 Task 29).
 #[test]
 fn the_accounts_confirmation_is_no_input() {
     let w = World::with("own-flag", |_| ());
@@ -536,6 +536,10 @@ fn the_accounts_confirmation_is_no_input() {
             false,
         ),
         ("admin zether-anon-set-asp-root", "own_account", false),
+        ("confidential pqz-anon-deposit-hidden", "own_steps", false),
+        ("confidential pqz-anon-deposit-hidden", "own_link", false),
+        ("confidential pqz-anon-ragequit", "own_account", false),
+        ("confidential pqz-anon-ragequit", "own_link", false),
     ] {
         assert!(!flags(cmd).contains(no), "{cmd} lists {no}");
         assert_eq!(flags(cmd).contains("own_account"), yes, "{cmd}");
