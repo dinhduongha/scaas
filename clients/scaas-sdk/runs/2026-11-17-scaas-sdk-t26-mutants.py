@@ -642,7 +642,7 @@ MUTANTS = [
     ),
     (
         "B2-8: sign_order on the prepare's clock",
-        [(DEX, "                    *now = at;", "                    let _ = (now, at);")],
+        [(DEX, "        *now = at;", "        let _ = (now, at);")],
         T + " --test dex",
     ),
     (

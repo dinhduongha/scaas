@@ -64,7 +64,7 @@ MUTANTS = [
      [(G, "return scaas_ua::in_native_space(&from).then_some(NATIVE_EVM);", "return Some(NATIVE_EVM);")],
      U + "attached_signature_kind"),
     ("attached: members ignored",
-     [(G, '        if !sig.get("members")?.as_array()?.is_empty() {\n            return None;\n        }\n', "")],
+     [(G, '        if !sig.get("members")?.as_array()?.is_empty() {\n            return Some(MSIG);\n        }\n', "")],
      U + "attached_signature_kind"),
     ("attached: the first accepted kind", [(G, ".find(|k| scaas_ua::ua_of(*k, &kd).ok() == Some(from))", ".find(|_| true)")],
      U + "attached_signature_kind"),

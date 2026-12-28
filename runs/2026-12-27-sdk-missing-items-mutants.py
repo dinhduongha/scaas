@@ -572,7 +572,7 @@ TASKS["QUOTE"] = [
     ("the-memory-forgotten", [(_GAS, "bytes.saturating_mul(bytes) / MSIG_MEMORY_DIVISOR", "0")], _ROW, "left"),
     (
         "the-heads-forgotten",
-        [(_GAS, "saturating_add(heads.saturating_mul(all))", "saturating_add(heads)")],
+        [(_GAS, "b.saturating_add(MSIG_MEMBER_BYTES).saturating_add(own)", "b.saturating_add(own)")],
         _ROW,
         "left",
     ),
@@ -597,7 +597,7 @@ _ATTACHED = sdk("--lib", "account::msig::tests::an_attached_msig_signature_count
 _Q = "clients/scaas-sdk/src/op/quote.rs"
 _READ = "None => attached_slots(&sdk, &prepared.chain(), extra, message).await?,"
 _RESENT = "attached_slots(sdk, &row.chain, &row.extra, &row.message).await?"
-_SLOTS = "op.attached_slots,\n            op.registry,\n            op.precompiled,\n            "
+_SLOTS = "op.attached_slots,\n            op.registry,\n            op.precompiled,\n            &uncounted,\n        )\n        .map(|v| v.0 .0"
 TASKS["ATTACHED"] = [
     (
         "an-msig-of-unknown-kind",
@@ -613,7 +613,7 @@ TASKS["ATTACHED"] = [
     ),
     (
         "its-bytes-counted-twice",
-        [(_GAS, _SLOTS + "false,", _SLOTS + "true,")],
+        [(_GAS, _SLOTS, _SLOTS + " + 64 * v.0 .1")],
         _ROW,
         "left",
     ),
