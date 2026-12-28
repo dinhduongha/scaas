@@ -44,6 +44,7 @@ async fn a_public_ragequit_is_proved_and_waits_for_its_key() {
         scan: w.r.clone(),
         key: key.clone(),
         note,
+        value: "400".into(),
         hidden,
         valid_blocks: 100,
     };
@@ -60,6 +61,9 @@ async fn a_public_ragequit_is_proved_and_waits_for_its_key() {
             "Argument",
         ),
         ("another UA's scan", |r| r.scan.ua = hex(&OTHER), "Argument"),
+        // PQP-0114: the value the person confirmed is the note's, or nothing is proved
+        ("another value", |r| r.value = "401".into(), "Argument"),
+        ("no value", |r| r.value = String::new(), "Argument"),
         // no table prices a hidden one here: it is refused, and the public one is not started for it
         ("unpriced", |r| r.hidden = true, "GasUnquoted"),
     ] {
@@ -261,6 +265,7 @@ async fn an_exit_no_list_of_signers_fits_is_refused_by_name() {
                 scan: scan.clone(),
                 key,
                 note,
+                value: "400".into(),
                 hidden: payout,
                 valid_blocks: 100,
             };
@@ -311,9 +316,17 @@ async fn unfit_exit_refused_before_any_proof_then_the_public_one_is_its_own_call
                 index: 0,
             },
             note,
+            value: "400".into(),
             hidden,
             valid_blocks: 100,
         };
+        if fits {
+            // a credit's signed operation states no amount: another value than the note's is refused before the proof
+            let mut other = ask(true);
+            other.value = "401".into();
+            assert_eq!(code(c.pqz_anon_ragequit(other).await), "Argument");
+            assert_eq!(proofs(&sdk), 0);
+        }
         let _ = traced(&w.node);
         w.node.s.lock().unwrap().moving = true;
         let got = c.pqz_anon_ragequit(ask(true)).await;
@@ -416,6 +429,7 @@ async fn the_quote_of_a_decrypting_preview_asks_no_gateway() {
             scan: w.r.clone(),
             key,
             note,
+            value: "400".into(),
             hidden: false,
             valid_blocks: 100,
         };
@@ -483,6 +497,7 @@ async fn a_hidden_exit_is_priced_by_its_depositors_own_precompile() {
                 index: 0,
             },
             note,
+            value: "400".into(),
             hidden: true,
             valid_blocks: 100,
         };

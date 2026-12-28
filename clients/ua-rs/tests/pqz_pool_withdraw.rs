@@ -1835,6 +1835,7 @@ fn ragequit_proofs_verify() {
         );
         let aud = w.aud_record(&rules);
         let to = PqzPoolRagequitTo::Credit {
+            value: V,
             key: PqzPoolReaderKey {
                 ua: UA,
                 key: &w.pk_r,
@@ -1938,7 +1939,15 @@ fn ragequit_refusal_before_key() {
     };
     bad(
         "a credit to another UA",
-        &w.ragequit(MERGED, UA, PqzPoolRagequitTo::Credit { key, auditor: None }),
+        &w.ragequit(
+            MERGED,
+            UA,
+            PqzPoolRagequitTo::Credit {
+                value: V,
+                key,
+                auditor: None,
+            },
+        ),
     );
     let mut a = w.ragequit(MERGED, UA, PqzPoolRagequitTo::Public);
     a.deposit_no = NO + 1;
@@ -1959,6 +1968,66 @@ fn ragequit_refusal_before_key() {
             .is_ok(),
         "control"
     );
+}
+
+/// PQP-0114: a credit's operation states no amount, so the value the depositor was shown is held to the note's by the proving
+/// call: another one is refused with no proof, and the command door asks for it by name.
+#[test]
+fn credit_ragequit_refused_on_other_value() {
+    let w = world(PoolMatrix::Mds);
+    let rec = w.record_of(MERGED.key_scope, &w.pk_r, None);
+    let to = |value| PqzPoolRagequitTo::Credit {
+        value,
+        key: PqzPoolReaderKey {
+            ua: UA,
+            key: &w.pk_r,
+            open_kem: None,
+            record: &rec,
+        },
+        auditor: None,
+    };
+    let el = |e: &Elem| hx(&e.map(u64::to_be_bytes).concat());
+    let body = |credit: Value| {
+        json!({
+            "token": {"chainUid": hx(&w.t.chain_uid), "token": hx(&w.t.token), "set": pqz_ffi::stmt::SET,
+                "hashMatrix": 0, "poolPsid": hx(&w.t.pool_psid)},
+            "domain": {"contract": hx(&TOKEN), "chainId": DOMAIN.chain_id, "chainUid": hx(&UID)},
+            "rules": {"creator": false, "association": false, "auditorLink": false, "withdrawForm": 1,
+                "auditor": false, "opening": false, "keyScope": 1, "readsAgreed": true},
+            "depositor": hx(&UA), "depositNo": NO, "leaf": el(&w.tree.path.leaf),
+            "leafIndex": w.tree.path.index, "leafCount": w.tree.count,
+            "opening": {"publicDeposit": {"depositNo": NO, "salt": hx(&SALT), "denomination": V}},
+            "to": {"credit": credit}, "validUntilBlock": 900,
+        })
+        .to_string()
+    };
+    let credit = |value: Option<u64>| {
+        let mut c = json!({"reader": {"ua": hx(&UA), "pqzKey": hx(&w.pk_r), "record": {"scope": 1,
+            "version": rec.version, "pqzKeyHash": hx(&rec.pqz_key_hash), "openKemHash": hx(&[0; 32])}}});
+        if let Some(v) = value {
+            c["value"] = json!(v);
+        }
+        body(c)
+    };
+    let none = PqzPoolHandles::default();
+    let door = |value| {
+        let b = credit(value);
+        w.h.pool_call("poolRagequit", b.as_bytes(), &none).err()
+    };
+    let before = proves();
+    for v in [V - 1, V + 1, 0] {
+        let a = w.ragequit(MERGED, UA, to(v));
+        let e = w.h.prove_ragequit(&a).err();
+        assert_eq!(e, Some(Error::Argument), "shown {v}");
+        assert_eq!(door(Some(v)), Some(Error::Argument), "the door, shown {v}");
+    }
+    assert_eq!(door(None), Some(Error::Argument), "the door, no value");
+    assert_eq!(proves(), before, "no proof");
+    assert!(
+        w.h.prove_ragequit(&w.ragequit(MERGED, UA, to(V))).is_ok(),
+        "control"
+    );
+    assert_eq!(door(Some(V)), None, "control, the door");
 }
 
 /// PQP-0030's cooperative exit: the owner proves payout 1 to the record's depositor only as shown; another depositor shown is

@@ -368,10 +368,11 @@ possible (ZAP-0028):
 
 | Step | Reveals | Hidden |
 |---|---|---|
-| Hidden deposit | depositor Zether UA, time, label, that its balance dropped; the auditor (FULL) reads the amount; a delivery record shows a deposit for someone else | amount, the leaf's owner |
-| Public deposit | depositor UA, denomination, time, label | the leaf's owner |
+| Hidden deposit | depositor Zether UA, time, label, that its balance dropped; the auditor reads the amount from the copy whenever the deposit carries one (`FULL` always, `OPTIONAL` when included); whether a delivery record is carried: one shows a deposit for someone else or a self-deposit with a dummy record, which nothing an observer sees tells apart (ZAP-0052's Change of 2026-12-09 (c)); none shows a self-deposit | amount, the leaf's owner |
+| Public deposit | depositor UA, denomination, time, label; whether a delivery record is carried, as the hidden deposit's (a payee's or a dummy) | the leaf's owner |
 | Withdraw | recipient, leg, amount, relayer, fee, time, `validUntilBlock`, the root (its age bounds the spent leaf's index), `CREATOR`'s delivery record shows an in-pool transfer | which deposit (among the association set) |
-| Hidden-amount withdraw | recipient Zether UA, relayer, fee, time, `validUntilBlock`, the root; the auditor reads `w` from the copy whenever the withdraw carries one (`FULL` always, `OPTIONAL` when included; controller call 128); from `wMemo`, a holder of the spent note's `nsec` reads `w`, and the change value when it also holds `v` (ZAP-0064, call 118): under `LINEAGE` the owner and a full view key, under `CREATOR` whoever holds that note's `ρ` (the owner, a full key, anyone whose material or deliveries give it); the recipient opens `w` from its credit | the amount, which deposit |
+| Hidden-amount withdraw | recipient Zether UA, relayer, fee, time, `validUntilBlock`, the root, `CREATOR`'s delivery record shows an in-pool transfer of the change; the auditor reads `w` from the copy whenever the withdraw carries one (`FULL` always, `OPTIONAL` when included; controller call 128); from `wMemo`, a holder of the spent note's `nsec` reads `w`, and the change value when it also holds `v` (ZAP-0064, call 118): under `LINEAGE` the owner and a full view key, under `CREATOR` whoever holds that note's `ρ` (the owner, a full key, anyone whose material or deliveries give it); the recipient opens `w` from its credit | the amount, which deposit |
+| Taxed payment from a note | the table "Who learns what" (§6.1) of the [pool's taxed payment](2026-12-22-zether-pool-taxed-payment.md) | as there |
 | Ragequit | the deposit, the note, its value; it can link the withdraw that created its change (public data: its `leafIndex` equals that withdraw's `changeIndex`); earlier hops may be inferable | — |
 | Exclusion | the label excluded and its `ref` | — |
 | Auditor link (on) | to the auditor: each withdraw's label, so deposit ↔ withdraw | to everyone else as without it |

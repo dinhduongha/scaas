@@ -97,6 +97,16 @@ from the entry (VS-0003), the set from the configured release (VS-0019, VS-0018 
 (VS-0003), and the fee only inside the rebuilt statement (VS-0025). A field the entry does not name is absent in JSON and zero in ABI; a non-zero value there
 is `BAD_REQUEST`.
 
+**Change (controller call 2026-12-27; owner: no, the owner may override; Codex catch-up row S3-3; BUILT `f956fe126`):
+a JSON name is given once.** A body in which any object gives one name twice is `BAD_REQUEST`, at every depth (the
+request, `op`, `op.args`, a struct within it, a leg of a list), whichever value comes last and however the name is
+spelled (an escaped spelling is the same name), before the named fields are read and before any chain read. Before it
+the typed decoding already refused a name repeated in the request itself or in `op`; in `op.args` and below the last
+value was read, so two readers of one body could take two meanings. `POST /v1/pqz-verdict` and its probe; the lean
+routes take the rule with their decoding (SPECIFIED). Test (`name_given_twice_is_refused`): a taxed payment's request
+is signed as given; the first name of the request, of `op`, of `op.args` and of a struct within it given again, plain
+and escaped, with the same last value, is refused; so is a leg of op 7 naming two UAs.
+
 <a id="VS-0002"></a>**VS-0002 — The request id** (owner 2026-12-01). `requestId = keccak256(abi.encode(PqzVerifyRequestWire))`
 over VS-0007's canonical form with the authentication field (`pqzAuth`, `poolAuth`, `requestSig`) zeroed; the encoding is no
 field. Every other field is inside, `expiresAt` included: equal content is one request, any changed field a new one. Always
@@ -287,6 +297,15 @@ statement's length is one of the served sets' lengths for the op and the proof a
 known, the length is one of that set's for the op (`STATEMENT_LENGTH`) and the proof at most `MAX_PROOF` of the entry's proof
 system (`PROOF_TOO_LARGE`).
 
+**Change (controller call 2026-12-27; owner: no, the owner may override; Codex catch-up row S3-2; BUILT
+`b631e7afe`): the kept route holds the proof's size at admission.** `POST /v1/pqz-verdict` refuses
+a proof above `MAX_PROOF_PQZL` (98,304 B, the same at every set) with `PROOF_TOO_LARGE` before any chain read, for
+every entry it serves: VS-0018 step 2's proof size check, held on the kept route as on the lean ones. Before it
+admission checked the statement's length and id alone, so an oversized proof cost the pinned block's reads and was
+refused later under another name; `body_limit` bounds its size and no valid verdict follows. One more refusal code on
+the kept route. Test: a proof of exactly the bound is taken; one byte above is `PROOF_TOO_LARGE` with zero chain
+requests, for op 16 and for one other entry; a mutant that checks after the reads is killed by the request count.
+
 <a id="VS-0006"></a>**VS-0006 — Every request's authentication binds its proof (owner Q9).** `pqzAuth` and `poolAuth` through
 their `proofHash`, `requestSig` through `PqzVerifyRequest`'s: a request with another proof fails authentication before any
 proof check. No failed-proof bound.
@@ -337,8 +356,10 @@ no place for them: two payments that differed only in the auditor had one `reque
 
 - **JSON, as built.** The three are fields of `op` beside `args`, as `POST /v1/pqz-verdict` takes them: all three
   present for a payment (a payment without the auditor copy states them as 0), one missing `BAD_REQUEST`; on any
-  other entry their presence is `BAD_REQUEST`. On the lean routes `auditorKeyVersion` is a decimal string,
-  `auditorCheck` a number, and a check above 2 is `BAD_REQUEST` (the kept route leaves that to the token's view).
+  other entry their presence is `BAD_REQUEST`. On the lean routes `auditorKeyVersion` is a decimal string and
+  `auditorCheck` a number. A check above 2 is `BAD_REQUEST` on every route, the kept one too, before any chain read:
+  no state lifts it (ABS-0015; Codex catch-up row S3-4: this sentence left it to the token's view on the kept route,
+  which the code never did).
 - **ABI.** A payment's `<Args>` is its statement view's argument tuple without `binding`, as a pool entry's:
   `(PqzTransferArgs t,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck)` for op 1, the same with
   `PqzMultiArgs` for op 7 and `PqzPayWithTaxArgs` for op 16. `Op` itself does not change, so no other entry has a

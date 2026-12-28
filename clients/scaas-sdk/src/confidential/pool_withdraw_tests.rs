@@ -784,6 +784,11 @@ async fn self_relay_holds_its_gateway_while_it_may_land() {
     let needs = |n| c.lock().unwrap().gas = n;
     let row = async |id: &str, detail: &str| state::when(s.sdk(), id, |r| r.detail == detail).await;
     let next = async |id: &str| code(s.next(id).await);
+    // the nonce the payer's next transaction takes
+    let after = async |r: &state::Row| {
+        let n = crate::op::quote::payer_nonce(s.sdk(), &r.chain, from).await;
+        n.ok()
+    };
 
     let p = s.prepare(ask(false, 30)).await.unwrap();
     let q = op.quote(p.clone(), path()).await.unwrap();
@@ -819,8 +824,9 @@ async fn self_relay_holds_its_gateway_while_it_may_land() {
     needs(q.gas_limit * 2);
     let moved = op.resend_linked(id.clone(), q, link(), None);
     moved.await.unwrap();
-    row(&id, "SimRefused").await;
+    let r = row(&id, "SimRefused").await;
     needs(own);
+    assert_eq!(after(&r).await, r.tx_nonce, "the first one's nonce is free");
     s.job(&p, "queued", None);
     assert_eq!(next(&id).await, "NoFreeRelayer", "its gateway holds it");
     s.d.g.lock().unwrap().intent = None;
@@ -846,6 +852,11 @@ async fn self_relay_holds_its_gateway_while_it_may_land() {
     let r = row(&id, "SimRefused").await;
     needs(own);
     assert_ne!(r.tx_id, first.tx_id, "another transaction");
+    assert_eq!(
+        after(&r).await,
+        r.tx_nonce,
+        "the second one's nonce is free"
+    );
     assert_eq!(next(&id).await, "NoFreeRelayer", "an earlier one was sent");
     for id in [first.tx_id, r.tx_id] {
         c.lock().unwrap().receipts.insert(id.unwrap(), false);

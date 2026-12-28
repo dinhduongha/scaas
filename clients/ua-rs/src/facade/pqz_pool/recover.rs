@@ -112,7 +112,7 @@ pub struct PqzPoolSpendWords<'a> {
 }
 
 /// How far a delivery log was read for a change's position, all below it closed (public, of one length).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct PqzPoolCarry {
     pub position: u32,
     /// `poolDeliveryCount()` of the read it belongs to.
@@ -120,6 +120,8 @@ pub struct PqzPoolCarry {
     /// The ordinal the next fragment starts at.
     pub next: u64,
 }
+
+name_alone!(PqzPoolCarry);
 
 /// What a recovery reads, all of one read (module doc).
 #[derive(Clone, Copy)]
@@ -193,7 +195,7 @@ pub enum PqzPoolWaits {
 }
 
 /// Where a line stops in this read.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub enum PqzPoolLineEnd {
     /// Its last note is not spent in the records given.
     Live,
@@ -211,6 +213,8 @@ pub enum PqzPoolLineEnd {
     Dropped,
 }
 
+name_alone!(PqzPoolLineEnd);
+
 /// A line over this read.
 #[derive(Clone, PartialEq, Eq)]
 pub struct PqzPoolRecoveredLine {
@@ -225,10 +229,16 @@ pub struct PqzPoolRecoveredLine {
     pub entry: Option<PqzPoolKept>,
 }
 
-name_alone!(PqzPoolSpentNote, PqzPoolLineNote, PqzPoolRecoveredLine);
+// `PqzPoolRecovered` too: its unmatched entries and carries name this wallet's deposits and positions.
+name_alone!(
+    PqzPoolSpentNote,
+    PqzPoolLineNote,
+    PqzPoolRecoveredLine,
+    PqzPoolRecovered
+);
 
 /// A run's answer: a line per deposit number, the entries that no longer rebuild, the carries of the positions still waiting.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Default, PartialEq, Eq)]
 pub struct PqzPoolRecovered {
     pub lines: Vec<PqzPoolRecoveredLine>,
     pub unmatched: Vec<PqzPoolIdentity>,

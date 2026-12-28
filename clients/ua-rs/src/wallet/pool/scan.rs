@@ -67,6 +67,9 @@ pub struct ScanNote {
     pub nullifier: Option<Word>,
 }
 
+// The positions and labels of a stale entry are this wallet's, as a note's are.
+name_alone!(ScanOut, ImportOut, Resent);
+
 /// Prints its name alone: a log line that holds a wallet's answer must not tell what it was paid (Codex P3-6, P5-2).
 impl core::fmt::Debug for ScanNote {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
@@ -75,7 +78,7 @@ impl core::fmt::Debug for ScanNote {
 }
 
 /// What a scan returns: its notes, the box returned and the positions of the entries found stale.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Default, PartialEq, Eq)]
 pub struct ScanOut {
     pub notes: Vec<ScanNote>,
     pub kept: Vec<String>,
@@ -83,7 +86,7 @@ pub struct ScanOut {
 }
 
 /// What an import returns: the note (its position the resend's), the box returned, the stale positions.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct ImportOut {
     pub note: ScanNote,
     pub kept: Vec<String>,
@@ -463,7 +466,7 @@ impl core::fmt::Debug for ResendFrom<'_> {
 }
 
 /// The payer's resend: ZAP-0076's form, and the names `(label, leaf)` of the entries found stale.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Resent {
     pub resend: Value,
     pub stale: Vec<(Word, Word)>,

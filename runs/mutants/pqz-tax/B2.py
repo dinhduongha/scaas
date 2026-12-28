@@ -83,12 +83,12 @@ TASKS["B2"] = [
     ),
     # the pre-merge review of B2 (2026-12-24)
     (
-        "a-revert-with-data-to-the-built-lookup",
+        "a-revert-to-the-built-lookup",
         [
             (
                 _VS,
-                "Err(ChainError::Revert(d)) if d.is_empty() => return Ok(None),",
-                "Err(ChainError::Revert(_)) => return Ok(None),",
+                "        let r = self.read(at, t.at, c).await?.record;\n",
+                "        let Ok(r) = self.read(at, t.at, c).await else {\n            return Ok(None);\n        };\n        let r = r.record;\n",
             )
         ],
         vs("tax_leg_owner_lookup_refuses"),
@@ -135,8 +135,8 @@ TASKS["B2"] = [
         [
             (
                 _VS,
-                "        let out = match at\n            .chain\n            .call(at.node, at.block, t.at, c.abi_encode().into())",
-                "        let out = match self\n            .chain\n            .call(at.node, at.block, t.at, c.abi_encode().into())",
+                "        let r = self.read(at, t.at, c).await?.record;\n",
+                '        let out = self.chain.call(at.node, at.block, t.at, c.abi_encode().into()).await;\n        let out = out.map_err(|e| chain_refusal("taxedEntry", e))?;\n        let r = IPqzTaxedPayment::taxedEntryCall::abi_decode_returns(&out);\n        let r = r.map_err(|_| refuse("CHAIN_READ_FAILED", ""))?.record;\n',
             )
         ],
         vs("no_chain_read_after_the_proof_check_under_strict_majority"),

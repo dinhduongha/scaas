@@ -27,8 +27,11 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 #[path = "support/exclusion_msig.rs"]
 mod exclusion_msig;
+#[path = "support/record_custody.rs"]
+mod record_custody;
 #[path = "support/request_counts.rs"]
 mod request_counts;
+use record_custody::Group;
 
 const WORDS: &str = "bench hurt jump file august wise shallow faculty impulse spring exact slush thunder author capable act festival slice deposit sauce coconut afford frown better";
 
@@ -1755,25 +1758,25 @@ fn kem_of(w: &Wallet, ua: [u8; 32]) -> (PaymentKemRecord, KemVersionShown) {
     (r, shown)
 }
 
-/// Runs `f` with the signer of the UA member `a` of the `msig` of `a` and `b`, its UA, and the key's count.
-fn with_slot(f: impl Fn(&Wallet, &UaKey, [u8; 32], &RecordSigner, &Counted)) {
+/// Runs `f` with the signers of the UA member `a` of an `msig`, over the attestations of [`kem_of`]'s and [`request_of`]'s
+/// records, the `msig`'s UA, and the key's count.
+fn with_slot(f: impl Fn(&Wallet, &UaKey, [u8; 32], &[RecordSigner; 2], &Counted)) {
     let w = wallet();
     let a = w.ua_key(0x0108, 0, 0).unwrap();
-    let b = w.ua_key(0x0108, 1, 0).unwrap();
-    let nat = w.native_key(Network::Evm, 0, None).unwrap();
-    let kd = structure(&nat, &a, &b, false);
+    let g = Group::new(&w, &[&a]);
     let c = Counted::new(&a);
     let slot = Slot::Member {
-        index: index_of(&kd, &ua_of(&a)),
+        index: g.index(&ua_of(&a)),
         key: &c,
     };
-    let by = RecordSigner::Msig {
-        first: &kd,
-        current: &|_, _| None,
+    let (kem, req) = (kem_of(&w, g.ua).0, request_of(&w, g.ua).0);
+    let (kem, req) = (g.of_kem(&kem), g.of_request(&req, &kem.kem_pk_hash));
+    let by = |a| RecordSigner::Msig {
+        custody: g.custody(a),
         inner: &no_inner,
         slot: &slot,
     };
-    f(&w, &a, derive_ua(0x0120, &kd, false).unwrap(), &by, &c);
+    f(&w, &a, g.ua, &[by(&kem), by(&req)], &c);
 }
 /// Whether `s` is `a`'s slot over `digest` for the group `ua` under `PURPOSE_PAYMENT_KEM`.
 fn slot_over(a: &UaKey, ua: &[u8; 32], s: DepositSignature, digest: &[u8; 32]) -> bool {
@@ -1789,7 +1792,7 @@ fn slot_over(a: &UaKey, ua: &[u8; 32], s: DepositSignature, digest: &[u8; 32]) -
 /// PQP-0114's group row: no participant signs the group's family-2 KEM version before PQP-0090's custody terms were shown.
 #[test]
 fn group_kem_version_needs_custody_terms() {
-    with_slot(|w, a, ua, by, c| {
+    with_slot(|w, a, ua, [by, _], c| {
         let (r, shown) = kem_of(w, ua);
         let bare = KemVersionShown {
             custody_terms: false,
@@ -1813,12 +1816,9 @@ fn group_request_at_the_count_alone() {
     use scaas_ua::facade::pqz_pool::{pqz_pool_call, PqzPoolHandles};
     let w = wallet();
     let a = w.ua_key(0x0108, 0, 0).unwrap();
-    let b = w.ua_key(0x0108, 1, 0).unwrap();
-    let nat = w.native_key(Network::Evm, 0, None).unwrap();
-    let kd = structure(&nat, &a, &b, false);
-    let (r, _) = request_of(&w, derive_ua(0x0120, &kd, false).unwrap());
-    let index = index_of(&kd, &ua_of(&a));
-    request_counts::at_the_count_alone(&r, &kd, index, |cmd, body| {
+    let g = Group::new(&w, &[&a]);
+    let (r, _) = request_of(&w, g.ua);
+    request_counts::at_the_count_alone(&r, &g, g.index(&ua_of(&a)), |cmd, body| {
         let slot = cmd == "poolSignGroupRequest";
         let handles = PqzPoolHandles {
             signers: if slot { &[&a] } else { &[] },
@@ -1829,11 +1829,34 @@ fn group_request_at_the_count_alone() {
     });
 }
 
+/// PQP-0090's Change of 2026-12-27: an `msig`'s member signs its KEM version and its published request over the building
+/// member's verified attestation alone (Codex S2-01).
+#[test]
+fn group_records_need_the_attestation() {
+    use scaas_ua::facade::pqz_pool::{pqz_pool_call, PqzPoolHandles};
+    fn signs() -> u64 {
+        #[cfg(feature = "vectors")]
+        return scaas_ua::wallet::vectors_ua_signatures();
+        #[cfg(not(feature = "vectors"))]
+        0
+    }
+    let w = wallet();
+    let a_k = request_of(&w, [5; 32]).0.a_k;
+    record_custody::signers_hold_the_check(&w, 2, a_k, signs, |cmd, body, signers, ua| {
+        let handles = PqzPoolHandles {
+            signers,
+            ua,
+            ..PqzPoolHandles::default()
+        };
+        pqz_pool_call(cmd, body, &handles)
+    });
+}
+
 /// X5-6, R3-5: the records [`refused_by_record_routes`] refuses are signed by their checked calls, over the same digests, once
 /// their terms are shown; one shown term changed: refused, nothing signed.
 #[test]
 fn checked_calls_sign_the_records_the_routes_refused() {
-    with_slot(|w, a, ua, by, c| {
+    with_slot(|w, a, ua, [by, by_req], c| {
         let [(_, kem), (_, req)] = payment_records(w, ua);
         let ((r, terms), (q, shown)) = (kem_of(w, ua), request_of(w, ua));
         let refused = Some(Error::Argument);
@@ -1843,11 +1866,11 @@ fn checked_calls_sign_the_records_the_routes_refused() {
         };
         assert_eq!(sign_group_kem_record(&r, &other, by).err(), refused);
         let more = RequestShown { k: 2, ..shown };
-        let e = sign_group_request(&q, &q.kem_pk_hash, &more, q.seq, by).err();
+        let e = sign_group_request(&q, &q.kem_pk_hash, &more, q.seq, by_req).err();
         assert_eq!((e, c.count()), (refused, 0), "a changed term");
         let s = sign_group_kem_record(&r, &terms, by).unwrap();
         assert!(slot_over(a, &ua, s, &kem.digest().unwrap()), "KEM record");
-        let s = sign_group_request(&q, &q.kem_pk_hash, &shown, q.seq, by).unwrap();
+        let s = sign_group_request(&q, &q.kem_pk_hash, &shown, q.seq, by_req).unwrap();
         assert!(slot_over(a, &ua, s, &req.digest().unwrap()), "request");
 
         // the custody attestation of that KEM record, as the member itself (feature-independent of a pool set)
@@ -2005,6 +2028,23 @@ fn exclusion_by_an_msigs_members() {
         let e = check(&[1; 32], &expect(&[2; 32])).err();
         assert_eq!(e, Some(Error::PolicyRefused), "shown from another id");
         exclusion_msig::members_sign(&w, |id| check(id, &expect(id)).unwrap(), expect);
+        exclusion_msig::members_sign_by_command(
+            &w,
+            |id| {
+                let (m, router, chain, uid) = of(id);
+                json!({"router": hx(&router), "chainId": chain, "chainUid": hx(&uid), "message": m,
+                    "shown": {"op": "UAPqzPoolExclude", "contract": hx(&router), "chainId": chain,
+                        "chainUid": hx(&uid), "message": m, "maxFee": "0", "now": NOW, "maxWindow": 3600}})
+            },
+            |id| check(id, &expect(id)).unwrap(),
+            |body, signers| {
+                let handles = scaas_ua::facade::pqz_pool::PqzPoolHandles {
+                    signers,
+                    ..Default::default()
+                };
+                scaas_ua::facade::pqz_pool::pqz_pool_call("poolSignExclude", body, &handles)
+            },
+        );
     }
 }
 
