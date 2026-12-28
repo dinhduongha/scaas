@@ -96,7 +96,8 @@ impl Op {
     /// needed above the signed limit; at most 512 characters, an endpoint's words (shown, never parsed), cut and stripped of
     /// control and format characters on read too, whatever the row holds (reviews R2-E-1, R2-F-1, R3-E-1). For an `OFFCHAIN`
     /// PQZ debit waiting for its verdict (`InFlight { VerdictPending }` or `{ VerdictCommitted }`, core-l0 G-1): the code of why none is attached
-    /// (`VerdictRefused`, `PreparedStale`, ...). For one every gateway refused (`InFlight { GivenUpByEveryNode }`): the first
+    /// (`VerdictRefused`, `PreparedStale`, ...); `StatementMoved`, then the revert's words where there is one: the token no longer builds
+    /// the statement that was proved, so no verifier is asked again and a payment may be built again (PQP-0100). For one every gateway refused (`InFlight { GivenUpByEveryNode }`): the first
     /// refusal's code, detail and revert data. `None` for an operation never refused so (an import's reason is dropped at the
     /// import). `Argument`: no such operation.
     pub async fn refusal(&self, op: String) -> Result<Option<String>, SdkError> {

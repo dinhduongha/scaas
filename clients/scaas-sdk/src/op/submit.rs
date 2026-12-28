@@ -886,7 +886,8 @@ impl Op {
                                         let _ = pending_refused(&sdk, &mut row, &e).await;
                                     } else {
                                         // OPL-0008: a Ready row stays Ready, the reason recorded
-                                        row.refusal = Some(e.code().into());
+                                        let why = moved(&row);
+                                        row.refusal = Some(why.unwrap_or_else(|| e.code().into()));
                                         let _ = state::put_held(&sdk, &row, &read).await;
                                     }
                                     continue;
@@ -1193,6 +1194,12 @@ async fn keep(sdk: &Sdk, row: &Row, read: &Row, _turn: Option<Turn<'_>>) -> Resu
     Ok(kept? == state::Held::Written)
 }
 
+/// Of a row whose statement the token no longer builds (PQP-0100), why: it says more than the round that brought no verdict.
+fn moved(row: &Row) -> Option<String> {
+    let why = row.verdict.as_ref()?.pointer("/asked/moved")?;
+    why.as_str().map(str::to_owned)
+}
+
 /// A verdict not attached at `submit` or `resume` (core-l0 G-1): the row kept unsent, its state `VerdictPending` (an `at-request`
 /// one's `VerdictCommitted`), the reason's code for `Op::refusal`, the event.
 async fn pending_refused(sdk: &Sdk, row: &mut Row, e: &SdkError) -> Result<(), SdkError> {
@@ -1203,7 +1210,7 @@ async fn pending_refused(sdk: &Sdk, row: &mut Row, e: &SdkError) -> Result<(), S
         InFlight::VerdictPending
     };
     row.detail = format!("{detail:?}");
-    row.refusal = Some(e.code().into());
+    row.refusal = Some(moved(row).unwrap_or_else(|| e.code().into()));
     if state::put_held(sdk, row, &read).await? != state::Held::Written {
         return Ok(()); // removed (OPL-0005 (a)), or attached by another call, meanwhile
     }
@@ -1313,7 +1320,7 @@ async fn ask(sdk: &Sdk, r: &mut Row, row: &mut Row, read: &mut Row) -> Result<Va
     v?.ok_or(SdkError::VerdictRefused)
 }
 
-/// `asked` on the stored row of `read`, and on its copies `of`.
+/// `asked` on the stored row of `read`, and on its copies `of`; a statement found moved is the row's refusal from then on.
 #[cfg(feature = "pqz")]
 async fn keep_asked(
     sdk: &Sdk,
@@ -1323,7 +1330,11 @@ async fn keep_asked(
 ) -> Result<(), SdkError> {
     let put = |r: &mut Row| {
         let v = r.verdict.as_mut().and_then(Value::as_object_mut);
-        v.map(|v| v.insert("asked".into(), asked.clone()))
+        v.map(|v| v.insert("asked".into(), asked.clone()))?;
+        if let Some(why) = moved(r) {
+            r.refusal = Some(why);
+        }
+        Some(())
     };
     let mut now = read.clone();
     put(&mut now).ok_or(SdkError::Internal)?;
@@ -1331,7 +1342,9 @@ async fn keep_asked(
         return Err(SdkError::Argument);
     }
     *read = now;
-    of.into_iter().for_each(|r| drop(put(r)));
+    for r in of {
+        let _ = put(r);
+    }
     Ok(())
 }
 
