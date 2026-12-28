@@ -4,13 +4,16 @@
 #![cfg(not(feature = "pqz-set-n2816-kmax65536"))]
 use pqz_ffi::pool::hash as ph;
 use scaas_ua::facade::pqz_pool::{
-    deposit_lines, Elem, PqzPoolDeliveryWords, PqzPoolDepositWords, PqzPoolDomain, PqzPoolIdentity,
-    PqzPoolIssueRead, PqzPoolModes, PqzPoolPages, PqzPoolPaid, PqzPoolPublicArgs, PqzPoolRequest,
-    PqzPoolRequestOrigin, PqzPoolResend, PqzPoolScanned, PqzPoolSpend, PqzPoolToken,
+    deposit_lines, Elem, PqzPoolDeliveryWords, PqzPoolDepositWords, PqzPoolDomain, PqzPoolHandles,
+    PqzPoolIdentity, PqzPoolIssueRead, PqzPoolModes, PqzPoolPages, PqzPoolPaid, PqzPoolPublicArgs,
+    PqzPoolRequest, PqzPoolRequestOrigin, PqzPoolResend, PqzPoolScanned, PqzPoolSpend,
+    PqzPoolToken,
 };
 use scaas_ua::wallet::{Error, Expect, PqzPoolPayee, Result, Wallet};
 use serde_json::{json, Value};
 
+#[path = "support/pool_body.rs"]
+mod pool_body;
 include!("support/pool_history.rs");
 include!("support/pool_payee.rs");
 
@@ -52,6 +55,68 @@ fn a_deposits_opening_is_sealed_again() {
         assert_eq!(got.notes, w.payee.pool_scan(&read).unwrap().notes);
         assert_eq!((got.notes[0].v, got.notes[0].k), (V, 7));
     }
+}
+
+/// The whole read of `h`, its delivery records left out, as a command names it.
+fn pages_json(h: &History, versions: &[(u64, [u8; 32])], creator: bool) -> Value {
+    let hx = |b: &[u8]| format!("0x{}", hex::encode(b));
+    let ex = |e: &Elem| hx(&e.iter().flat_map(|w| w.to_be_bytes()).collect::<Vec<_>>());
+    let t = &h.token;
+    json!({
+        "token": {"chainUid": hx(&t.chain_uid), "token": hx(&t.token), "set": t.set.name(), "hashMatrix": t.matrix as u8,
+            "poolPsid": hx(&t.pool_psid)},
+        "creator": creator, "opening": false, "readsAgreed": true, "nextIndex": h.next_index,
+        "depositCount": h.deposit_count, "deliveryCount": 0, "firstDelivery": 0, "deliveries": [],
+        "leaves": h.leaves().iter().map(|(i, l)| json!({"index": i, "leaf": ex(l)})).collect::<Vec<_>>(),
+        "deposits": h.deposits().iter().map(|(n, d)| json!({"depositNo": n, "commitment": ex(&d.commitment),
+            "leafIndex": d.leaf_index, "source": d.source, "status": d.status})).collect::<Vec<_>>(),
+        "versions": versions.iter().map(|(v, h)| json!({"version": v, "kemPkHash": hx(h)})).collect::<Vec<_>>(),
+        "kept": [],
+    })
+}
+
+/// `poolResend` by name, each field of its body read; its answer is the wire form `poolImport` takes, and gives the payee the
+/// note.
+#[test]
+fn resend_by_name() {
+    let mut w = world();
+    let (no, _, salt) = w.pay_salted(1, 7, false);
+    let q = w.request(1, 7);
+    let body = json!({"request": q.0, "pages": pages_json(&w.hist, &[], false),
+        "paid": {"deposit": {"depositNo": no, "salt": format!("0x{}", hex::encode(salt)), "value": V.to_string()}}});
+    let none = PqzPoolHandles::default();
+    let objects = [
+        "",
+        "/request",
+        "/paid",
+        "/paid/deposit",
+        "/pages",
+        "/pages/token",
+        "/pages/leaves/0",
+        "/pages/deposits/0",
+    ];
+    let got = pool_body::decoded("poolResend", &body, &objects, &[], |b| {
+        w.payer.pool_call("poolResend", b, &none)
+    });
+    let import =
+        json!({"resend": got["resend"], "pages": pages_json(&w.hist, &w.versions(), false)});
+    let got = w
+        .payee
+        .pool_call("poolImport", import.to_string().as_bytes(), &none)
+        .unwrap();
+    let got: Value = serde_json::from_str(&got).unwrap();
+    let note = &got["notes"][0];
+    assert_eq!(
+        (&note["v"], &note["k"], &note["depositNo"]),
+        (&json!(V.to_string()), &json!(7), &json!(no.to_string()))
+    );
+    // the kept head's form of `paid`: its one field read, an entry that is none refused
+    let mut change = body.clone();
+    change["paid"] = json!({"change": {"entry": "not an entry"}});
+    let r = w
+        .payer
+        .pool_call("poolResend", change.to_string().as_bytes(), &none);
+    assert_eq!(r.err(), Some(Error::Argument));
 }
 
 /// PQP-0039: to the request's version, whatever version the UA is at; another version of the same `k` is another owner.
@@ -196,6 +261,21 @@ fn a_passed_changes_opening_is_sealed_again() {
     };
     let r = resent(&w.hist, &w.payer, &q, &head, false).unwrap();
     assert_eq!((r.deposit_no(), r.leaf_index()), (u64::MAX, i));
+    // by name, each field read
+    let entry = w.payer.vectors_keep_entry(&w.t(), &head).unwrap();
+    let body = json!({"request": q.0, "pages": pages_json(&w.hist, &[], true), "paid": {"change": {"entry": entry}}});
+    let named = pool_body::decoded(
+        "poolResend",
+        &body,
+        &["", "/paid", "/paid/change"],
+        &[],
+        |b| {
+            w.payer
+                .pool_call("poolResend", b, &PqzPoolHandles::default())
+        },
+    );
+    let named = PqzPoolResend::read(&named["resend"]).unwrap();
+    assert_eq!((named.deposit_no(), named.leaf_index()), (u64::MAX, i));
     let got = over(&w.hist, true, |p| w.payee.pool_import(&r, p)).unwrap();
     let x = got.notes[0];
     assert_eq!(

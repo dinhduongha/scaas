@@ -13,6 +13,9 @@ use scaas_ua::wallet::{Error, Result, Wallet};
 use serde_json::{json, Value};
 
 #[cfg(not(feature = "pqz-set-n2816-kmax65536"))]
+#[path = "support/pool_body.rs"]
+mod pool_body;
+#[cfg(not(feature = "pqz-set-n2816-kmax65536"))]
 #[path = "support/pool_link.rs"]
 mod pool_link;
 #[cfg(not(feature = "pqz-set-n2816-kmax65536"))]
@@ -596,6 +599,179 @@ mod pool {
             ["custody", "verifyRequests", "verifyWire"].map(|k| list(&s, k).len()),
             [14, 9, 18]
         );
+    }
+
+    /// `cmd` of the free door with no key handle, each field of `objects` read.
+    fn named(cmd: &str, body: &Value, objects: &[&str], optional: &[&str]) -> Value {
+        pool_body::decoded(cmd, body, objects, optional, |b| {
+            pqz_pool_call(cmd, b, &PqzPoolHandles::default())
+        })
+    }
+
+    /// `poolTypedCustodyDeposit` over the role-1 rows of `typed-signer.json` (L6; the wrappers' record, finding 3).
+    #[test]
+    fn custody_deposit_rows_through_the_door() {
+        let s = rows("typed-signer.json");
+        let role1: Vec<_> = list(&s, "custody")
+            .iter()
+            .filter(|r| r["record"].get("deposit").is_some())
+            .collect();
+        assert_eq!(role1.len(), 8);
+        for r in role1 {
+            let (d, payee) = (&r["record"]["deposit"], &r["record"]["payee"]);
+            let body = json!({"depositDigest": r["record"]["digest"], "payee": payee});
+            let objects: &[&str] = if payee.is_null() {
+                &[]
+            } else {
+                &["", "/payee"]
+            };
+            let o = named("poolTypedCustodyDeposit", &body, objects, &["payee"]);
+            assert_eq!(
+                (&o["structHash"], &o["typed"]["message"]),
+                (&d["hashStruct"], &d["value"]),
+                "{}",
+                r["name"]
+            );
+        }
+    }
+
+    /// `poolAssociationLeaf`, `poolWriteLeaves` and `poolExclusionPath` by name (L6): `trees.json`'s association rows, and a
+    /// store written from nothing as the typed call writes it.
+    #[test]
+    fn tree_commands_by_name() {
+        use pqz_ffi::pool::hash::PoolMatrix;
+        use pqz_ffi::stmt::pool::PQZH_POOL_ID_MDS;
+        use scaas_ua::facade::pqz_pool::tree::Trees;
+        use scaas_ua::facade::pqz_pool::Elem;
+        let t = rows("trees.json");
+        let words = |v: &Value| -> Elem {
+            let w = v.as_array().unwrap().iter();
+            let w: Vec<u64> = w.map(|x| x.as_str().unwrap().parse().unwrap()).collect();
+            w.try_into().unwrap()
+        };
+        let ex = |e: &Elem| {
+            json!(hx(&e
+                .iter()
+                .flat_map(|w| w.to_be_bytes())
+                .collect::<Vec<_>>()))
+        };
+        let el = |v: &Value| ex(&words(v));
+        let els = |v: &Value| v.as_array().unwrap().iter().map(el).collect::<Value>();
+        let token = json!({"chainUid": t["chainUid"], "token": t["token"], "set": pqz_ffi::stmt::SET, "hashMatrix": 0,
+            "poolPsid": hx(&PQZH_POOL_ID_MDS)});
+        let assoc: Vec<_> = list(&t, "association")
+            .iter()
+            .filter(|r| r["matrix"] == "mds")
+            .collect();
+        assert_eq!(assoc.len(), 2);
+        for r in assoc {
+            let (x, p) = (&r["exclusion"], &r["path"]);
+            let label = json!({"token": token, "depositNo": x["depositNo"]});
+            let label = free("poolLabel", &label).unwrap()["label"].clone();
+            let body = json!({"token": token, "label": label});
+            let o = named("poolAssociationLeaf", &body, &["", "/token"], &[]);
+            assert_eq!(o["leaf"], el(&p["leaf"]));
+
+            let mut body = json!({"token": token, "step": r["step"], "depositNo": x["depositNo"], "root": el(&r["root"])});
+            let mut objects = vec!["", "/token"];
+            if r["step"] == 1 {
+                body["path"] = json!({"index": p["index"], "leaf": el(&p["leaf"]), "siblings": els(&p["siblings"])});
+                objects.push("/path");
+            }
+            let o = named("poolExclusionPath", &body, &objects, &[]);
+            assert_eq!(o["path"], els(&x["path"]), "step {}", r["step"]);
+        }
+
+        let trees = Trees::new(
+            PoolSet::from_name(pqz_ffi::stmt::SET).unwrap(),
+            PoolMatrix::Mds,
+            &unhex(&t["chainUid"]).try_into().unwrap(),
+            &unhex(&t["token"]).try_into().unwrap(),
+        );
+        let leaf = words(&list(&t, "association")[0]["path"]["leaf"]);
+        let (root, stored) = trees.write_leaves(&[], &[(5, leaf)]).unwrap();
+        let write = |nodes: &Value, index: u32| json!({"token": token, "nodes": nodes, "writes": [{"index": index, "leaf": ex(&leaf)}]});
+        let first = free("poolWriteLeaves", &write(&json!([]), 5)).unwrap();
+        assert_eq!(first["root"], ex(&root));
+        let body = write(&first["nodes"], 4);
+        let objects = ["", "/token", "/nodes/0", "/writes/0"];
+        let o = named("poolWriteLeaves", &body, &objects, &[]);
+        let (root, written) = trees.write_leaves(&stored, &[(4, leaf)]).unwrap();
+        assert_eq!(o["root"], ex(&root));
+        assert_eq!(list(&o, "nodes").len(), written.len());
+    }
+
+    /// `poolOpenRecord` on each pool handle's door, over what `poolSealRecord` made there, for both scopes (L6).
+    #[test]
+    fn open_record_by_name() {
+        let (a, none) = (all(), PqzPoolHandles::default());
+        let pool = json!({"pool": {"chainUid": hx(&[7; 32]), "token": hx(&[0x11; 20])}});
+        for door in [SPEND, FULL, INCOMING] {
+            for (scope, objects) in [
+                (json!("ua"), &[""][..]),
+                (pool.clone(), &["", "/scope", "/scope/pool"]),
+            ] {
+                let seal = json!({"type": 2, "scope": scope, "plaintext": "0x0102"}).to_string();
+                let r = on(&a, door, "poolSealRecord", seal.as_bytes(), &none).unwrap();
+                let r: Value = serde_json::from_str(&r).unwrap();
+                let body = json!({"type": 2, "scope": scope, "record": r["record"]});
+                let cmd = "poolOpenRecord";
+                let o =
+                    pool_body::decoded(cmd, &body, objects, &[], |b| on(&a, door, cmd, b, &none));
+                assert_eq!(o, json!({"plaintext": "0x0102"}), "door {door}");
+            }
+        }
+    }
+
+    /// `poolSignGroupKemRecord` by name, by a `bls12381-multi` participant (L6), as the typed call (deterministic).
+    #[test]
+    fn group_kem_record_by_name() {
+        use scaas_ua::wallet::{
+            sign_group_kem_record, DepositSignature, KemVersionShown, PaymentKemRecord,
+            RecordSigner,
+        };
+        let w = wallet();
+        let bls = [0, 1].map(|i| w.ua_key(0x0121, i, 0).unwrap());
+        let pks = bls.each_ref().map(|k| k.key_data().try_into().unwrap());
+        let (kd, _) = scaas_ua::bls_multi::build_key_data_unweighted(&pks, 2).unwrap();
+        let ua = scaas_ua::derive_ua(0x0121, &kd, false).unwrap();
+        // family 2: the PQZ pool's payment KEM
+        let kem = w.payment_kem_key(ua, 2, 1).unwrap();
+        let (kem_pk, hash) = (kem.kem_pk(), kem.kem_pk_hash());
+        let body = json!({
+            "record": {"ua": hx(&ua), "family": 2, "version": 1, "kemPk": hx(&kem_pk), "kemPkHash": hx(&hash)},
+            "shown": {"family": 2, "version": 1, "kemPkHash": hx(&hash), "custodyTerms": true},
+            "by": {"group": {"signer": 0, "keyData": hx(&kd)}},
+        });
+        let signers: [&dyn Signer; 1] = [&bls[0]];
+        let h = PqzPoolHandles {
+            signers: &signers,
+            ..PqzPoolHandles::default()
+        };
+        let cmd = "poolSignGroupKemRecord";
+        let objects = ["", "/record", "/shown", "/by", "/by/group"];
+        let got = pool_body::decoded(cmd, &body, &objects, &[], |b| pqz_pool_call(cmd, b, &h));
+        let record = PaymentKemRecord {
+            ua,
+            family: 2,
+            version: 1,
+            kem_pk,
+            kem_pk_hash: hash,
+        };
+        let shown = KemVersionShown {
+            family: 2,
+            version: 1,
+            kem_pk_hash: hash,
+            custody_terms: true,
+        };
+        let by = RecordSigner::Group {
+            key: &bls[0],
+            key_data: &kd,
+        };
+        let Ok(DepositSignature::Partial(p)) = sign_group_kem_record(&record, &shown, &by) else {
+            panic!("no partial")
+        };
+        assert_eq!(got, json!({"partial": hx(&p)}));
     }
 
     /// The payment records' digests through the door (`ua/payment_request.json`); a `kemPkHash` handed in is no field.
