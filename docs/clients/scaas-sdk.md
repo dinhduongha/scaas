@@ -1181,7 +1181,9 @@ with a per-transaction cap holds at most 64 member keys: above them no row, the 
 [CLI-PQC-0032](../decisions/CLI-PQC-0032.md)), its intercept over seven points of the
 diagonal too ((2, 2), (8, 8), (16, 16), (24, 24), (32, 32), (48, 48), (64, 64), each with no member indexed yet; re-review B-5:
 2,612,000, was 2,266,000; third re-review B-2: 3,608,000, the fresh diagonal steeper than the two lines from 32 on; fourth re-review X-1: 3,657,000,
-re-measured after the merge of dev, whose PqChat changes moved every flat creation)
+re-measured after the merge of dev, whose PqChat changes moved every flat creation; then 2,259,000 and 439,023 a member, were 3,657,000
+and 410,950, once the points of the two lines too were measured with no member indexed: with the members indexed the row was up to
+318,949 gas under a first creation of 64 members with few wraps)
 (`smartcontracts/evm/test/pqchat/PqChatSdkGas.t.sol`); `rekey` of a flat session counted the same way, derived from
 forge's pinned rekey rows (`test/pqchat/PqChatGas.t.sol`, the input list's `derived`: no new measurement; owner 2026-12-01,
 the fourth re-review's C-2, option (a)): all its regular on the member keys (146,000 + 129,087 a key; a wrap adds none, as a
