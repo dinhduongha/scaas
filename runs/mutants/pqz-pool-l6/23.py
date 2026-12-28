@@ -32,7 +32,7 @@ TASKS["23"] = [
     ),
     (
         "audit-read-unreadable-as-zero",
-        [(_A, "                amount: n.map(|n| n.to_string()),", "                amount: Some(n.unwrap_or_default().to_string()),")],
+        [(_A, "            amount: n.map(|n| n.to_string()),", "            amount: Some(n.unwrap_or_default().to_string()),")],
         _t("unreadable_is_reported"),
         "left: [",
     ),
