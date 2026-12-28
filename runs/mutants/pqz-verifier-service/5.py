@@ -28,7 +28,7 @@ TASKS["5"] = [
         """        sqlx::query("DELETE FROM claims WHERE (SELECT count(*) FROM claims) >= ? AND key <> ?")
             .bind(int(max))
             .bind(key.as_slice())
-            .execute(&self.0)
+            .execute(self.0.get().await?)
             .await?;
         // the capacity is counted""",
         "full_claim_store_refuses_a_new_key_and_passes_a_claimed_one",
