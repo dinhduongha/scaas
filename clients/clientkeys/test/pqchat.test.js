@@ -770,6 +770,13 @@ test("contact cards (UA-7 §14 O7): digests, signatures; refused cards fail thei
     assert.equal(pc.verifyCard(r.ua, r.record, r.uaSig, key), false, r.name);
     assert.ok(pc.verifyCard(r.twin.ua, r.twin.record, r.twin.uaSig, signer[r.twin.key].publicKey), `${r.name}: twin`);
   }
+  // a malformed signature is refused, not thrown (the valid card above is the control)
+  const [c] = C.cards;
+  const s = c.uaSig.signature;
+  const key = signer[c.signer].publicKey;
+  for (const bad of [s.slice(0, -2), `${s}00`, "0x", s.slice(0, -1), `${s.slice(0, -2)}zz`, undefined])
+    assert.equal(pc.verifyCard(c.record.ua, c.record, { ...c.uaSig, signature: bad }, key), false, `${bad}`.slice(-8));
+  assert.equal(pc.verifyCard(c.record.ua, c.record, c.uaSig, key.slice(0, -2)), false, "a key one byte short");
   for (const id of C.matrixIdAccepted) assert.equal(pc.checkMatrixId(id), id, id);
   assert.ok(C.matrixIdAccepted.some((id) => utf8ToBytes(id).length === 255));
   for (const r of C.matrixIdRefused) {

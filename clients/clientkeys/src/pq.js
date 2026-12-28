@@ -122,7 +122,7 @@ export async function openPqKey(vault, { account, index, version = 0, pin, prfOu
   }
 }
 
-/** Deterministic key pair of a PQ kind. Falcon keys are implementation-specific: pinned to @noble/post-quantum 0.7.1 by the vectors. */
+/** Deterministic key pair of a PQ kind. Falcon keys are implementation-specific: pinned by the vectors (@noble/post-quantum 0.7.1 made them, 0.8.0 gives the same). */
 export function pqKeygen(seed, name, account, index) {
   const xi = pqSeed(seed, name, account, index);
   const { publicKey, secretKey } = spec(name).alg.keygen(xi);
@@ -140,8 +140,15 @@ export function signedMessage(name, purpose, digest) {
 export const signUA = (name, secretKey, purpose, digest, opts) =>
   spec(name).alg.sign(signedMessage(name, purpose, digest), secretKey, opts);
 
-export const verifyUA = (name, publicKey, purpose, digest, sig) =>
-  spec(name).alg.verify(sig, signedMessage(name, purpose, digest), publicKey);
+const wrongLength = (b, n) => b instanceof Uint8Array && b.length !== n;
+/** Whether `sig` signs (purpose, digest) under `publicKey`. A signature or a key of a wrong length is `false` (noble 0.8.0
+ *  throws on it); an unknown kind, a bad purpose or digest and an argument that is not bytes throw. */
+export function verifyUA(name, publicKey, purpose, digest, sig) {
+  const { alg } = spec(name);
+  const msg = signedMessage(name, purpose, digest);
+  if (wrongLength(sig, alg.lengths.signature) || wrongLength(publicKey, alg.lengths.publicKey)) return false;
+  return alg.verify(sig, msg, publicKey);
+}
 
 // ------------------------------------------------------------------ EIP-8051 expanded key (ML-DSA-44 and -65)
 

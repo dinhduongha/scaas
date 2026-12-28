@@ -1,4 +1,4 @@
-// P6g e2e helper (plan D7): ML-DSA keys and signatures with @noble/post-quantum 0.7.1 (FIPS 204, empty context); the levels
+// P6g e2e helper (plan D7): ML-DSA keys and signatures with @noble/post-quantum 0.8.0 (FIPS 204, empty context); the levels
 // 512 and 1024 are Falcon (round 3, padded signatures, a 48-byte seed), as clients/clientkeys/src/pq.js.
 // usage: node mldsa.mjs <clientkeys dir>   (the dir whose node_modules holds @noble/post-quantum)
 // stdin, one job per line:  keygen <44|65|87|512|1024> <seed hex>            -> <pk hex>
