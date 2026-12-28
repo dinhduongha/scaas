@@ -60,6 +60,10 @@ MUTANTS = [
 
 
 def main():
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../scripts"))
+    import mutant_guard  # noqa: E402
+
+    mutant_guard.takes(names=[str(i) for i in range(1, len(MUTANTS) + 1)])
     if subprocess.run(["git", "diff", "--quiet", "--exit-code", "--", "src", "tests"]).returncode:
         sys.exit("the crate is not clean")
     only = set(sys.argv[1:])

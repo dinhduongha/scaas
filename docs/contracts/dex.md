@@ -478,8 +478,12 @@ The DEX decodes each leg into one internal form with ids as `bytes32` and runs t
 | `slhdsa128s` | 1,400,000 | 7,856 B | 10 | 9 |
 | `ed25519` | 210,000 | 96 B | ≈ 50 | ≈ 45 |
 | `p256`, `webauthn-p256` | 400,000 (the registry's, `DeployBase`; owner 2026-11-10) | ≤ 400 B | ≈ 31 | ≈ 28 |
-| classical (`bip340`, `secp256k1`, native) | ≤ 50,000 | ≤ 400 B | > 90 (settlement work bounds it) | > 80 |
+| classical (`bip340`, `secp256k1`, a native id) | ≤ 50,000 | ≤ 400 B | > 90 (settlement work bounds it) | > 80 |
+| a native id that is a `SmartKeyAccount` clone | 400,000 ([CTR-DEX-0008](#CTR-DEX-0008)) | the wallet's | ≈ 31 | ≈ 28 |
 | `msig` at `verifyBudget` | up to 12,000,000 | Σ members | 1, plus classical legs | 1 |
+
+The caps are the registry's (`DeployBase`). A kind that is not in the table has its cap there too; the node's `verify_cap` names
+no figure for it, and the simulation alone decides whether such an order fits.
 
 A PQ taker against one PQ maker fits everywhere; against two `mldsa65` makers it does not, and the node splits it. A
 resting order's second fill verifies nothing ([CTR-DEX-0015](#CTR-DEX-0015) step 4). Status **BUILT** (UA-5b; the shapes per token kind ua-mtx-merge T6): `ISCaaSDex`,

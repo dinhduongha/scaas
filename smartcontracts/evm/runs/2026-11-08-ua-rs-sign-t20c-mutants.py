@@ -74,6 +74,10 @@ M = [
        "{ let net = self::network(network)?; let _ = kind; handle(w)?.0.imported_ua_key(net, n, net.scheme_kind())? }")], PY),
 ]
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../scripts"))
+import mutant_guard  # noqa: E402
+
+mutant_guard.takes(("count", "check"), span=len(M))
 if sys.argv[1:] == ["count"]:
     print(len(M))
     raise SystemExit(0)

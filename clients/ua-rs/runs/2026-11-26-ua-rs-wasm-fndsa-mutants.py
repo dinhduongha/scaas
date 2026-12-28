@@ -47,6 +47,7 @@ MUTANTS = [
 
 
 def main():
+    g.takes(names=[o for o in sys.argv[1:] if any(o in m[0] for m in MUTANTS)])
     g.refuse_dirty([m[1] for m in MUTANTS], ROOT)
     only = sys.argv[1:]  # name substrings: run those mutants only
     todo = [m for m in MUTANTS if not only or any(o in m[0] for o in only)]

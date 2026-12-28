@@ -28,6 +28,7 @@ M = [
     ("no refusal without room", [(T, "    if s.adds > 0 && cap == 0 {", "    if false && cap == 0 {")]),
 ]
 
+guard.takes(("check",), span=len(M))
 if sys.argv[1:] == ["check"]:
     for name, reps in M:
         for f, a, _ in reps:

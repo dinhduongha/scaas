@@ -5,6 +5,7 @@
 #   runs/2026-11-04-ua-mtx-merge/run_mutants.sh <M commit>
 # Writes mutants.txt (mutant | the tests that went red | rc); full output in git-ignored mutant-<name>.log.
 set -uo pipefail
+python3 -I "$(dirname "$0")/../../../../scripts/mutant_guard.py" takes '' '' -- "$@" || exit 2
 m_commit=$1
 here=$(cd "$(dirname "$0")" && pwd)
 export PATH="$HOME/.foundry/bin:$PATH"

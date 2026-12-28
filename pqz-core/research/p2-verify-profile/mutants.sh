@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 # research positive controls: each mutant of a prototype must change verdicts (or the consts-pass diff); the scratch
 # tree is restored from its own git after each (never the branch)
+python3 -I "$(dirname "$0")/../../../scripts/mutant_guard.py" takes '' '' -- "$@" || exit 2
 cd "$(dirname "$0")"
 T=tree/pqz-core/pqzh/ligero/src
 run() { # name file python-old python-new env

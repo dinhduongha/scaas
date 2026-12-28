@@ -5,7 +5,7 @@ wrap-limit tests through `scripts/capped`, the file restored byte-equal (sha256 
 10 min, or `--timeout N`, has its process group killed and reads `killed (timeout N s)` in the red column; a target file that
 differs from HEAD refuses the run; the restore holds on SIGINT / SIGTERM too: scripts/mutant_guard.py, owner 2026-11-24). Full output in git-ignored `.log` files under `<runs>/mutants/`.
 
-usage (from smartcontracts/evm): python3 script/wraplimit/mutants.py <runs dir> [name ...]   UNAUDITED tooling."""
+usage (from smartcontracts/evm): python3 script/wraplimit/mutants.py <existing runs dir> [name ...]   UNAUDITED tooling."""
 
 import os
 import re
@@ -440,6 +440,7 @@ def others_waiting():
 
 
 def main():
+    guard.takes([a for a in sys.argv[1:2] if os.path.isdir(a)], [m[0] for m in M])
     runs = sys.argv[1]
     os.makedirs(os.path.join(runs, "mutants"), exist_ok=True)
     only = set(sys.argv[2:])

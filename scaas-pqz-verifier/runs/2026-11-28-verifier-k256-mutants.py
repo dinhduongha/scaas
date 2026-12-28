@@ -5,6 +5,7 @@ tests/service.rs run through scripts/capped (--no-fail-fast), the file restored 
 `git diff --exit-code`; a mutant that does not compile is reported as such, never as a kill. Writes `mutant | test that went red | rc` to the -mutants.txt beside this
 file; full outputs to git-ignored .log files. Run from scaas-pqz-verifier/: python3 runs/2026-11-28-verifier-k256-mutants.py"""
 
+import os
 import re
 import subprocess
 import sys
@@ -54,6 +55,10 @@ MUTANTS = [
 
 
 def main():
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../scripts"))
+    import mutant_guard  # noqa: E402
+
+    mutant_guard.takes()
     if subprocess.run(["git", "diff", "--quiet", "--exit-code", "--", SRC]).returncode:
         sys.exit(f"{SRC} is not clean")
     orig = open(SRC).read()

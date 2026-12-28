@@ -1177,7 +1177,7 @@ jobs:
       - uses: actions/checkout@v7
       - name: checker self-test
         run: python3 scripts/test_docs_check.py
-      # the runner self-test checks that every fndsa-multi mutant loads, some on Aerie and Akita (group core, ARCH-POS-0024)
+      # the runner self-test checks that the rows of every mutant list load, some on Aerie and Akita (group core, ARCH-POS-0024)
       - name: vendor/ group core at its pins
         run: |
           scripts/vendor.sh install core

@@ -23,7 +23,7 @@ MUTANTS = [
      T + "import_refusals_in_order"),
     ("the quote signing", [(Q, "                let unsigned = super::submit::unsigned(&prepared)?;\n", "                let _ = super::submit::sign(&sdk, &prepared).await?;\n                let unsigned = super::submit::unsigned(&prepared)?;\n")],
      L + "op::tests::quote_makes_no_signature"),
-    ("an imported operation signed again", [(S, "    if let Some((sig, _)) = &p.t.signed {\n        return Ok((sig.clone(), p.t.extra.clone()));\n    }\n", "")],
+    ("an imported operation signed again", [(S, "    if let Some((sig, _)) = &p.t.signed {", "    if let Some((sig, _)) = p.t.signed.as_ref().filter(|_| false) {")],
      T + "hand_off_import_quote_submit"),
     ("the payer's nonce not advanced", [(S, "        *e = (*e).max(nonce.saturating_add(1));", "        *e = (*e).max(nonce);")],
      T + "payers_and_their_nonces"),
