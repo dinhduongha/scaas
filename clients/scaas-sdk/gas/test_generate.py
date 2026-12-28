@@ -248,6 +248,52 @@ def main():
         "an entry in both lists"
     )
     assert refused(lambda: generate.without_check({"kept_check": kc}, {}, was[:1])), "a kept row that is not there"
+    # a PQZ taxed payment: a row a form and a row a part, each the worst of its variants; a public fee on the forms that hide
+    # none, a derived signer less its check on every form; the forms on the holder-check list lose that check, a part does not
+    forms = [f"S{i >> 2}F{i >> 1 & 1}A{i & 1}" for i in range(8)]
+    hc = {"key": V, "entries": [f"pqz.{x[1]}{x[3]}{x[5]}:tax" for x in forms], "note": "less the check"}
+    inputs = {"ua_signer": 0x0108, "taxed": {"tax": {"envelope": True, "stand_in": "si", "parts": ["log"]}}}
+    m = {V: 1_000}
+    for i, x in enumerate(forms):
+        for what, more in (("fresh", 0), ("ua", 1_700), *((("fee", 40),) if x[3] == "0" else ())):
+            for v, g in (("a", 9_000 + i), ("b", 8_000)):
+                m[f"pqz_tax_{what}_{x}_{v}"] = g + more
+                m[f"pqz_tax_{what}_{x}_{v}_regular"] = g + more - 5_000
+                m[f"pqz_tax_{what}_{x}_{v}_state"] = 5_000
+    for v, g in (("a", 300), ("b", 700)):
+        m |= {f"pqz_tax_part_log_{v}": g, f"pqz_tax_part_log_{v}_regular": g, f"pqz_tax_part_log_{v}_state": 0}
+
+    def taxed(m):
+        rows = generate.taxed_rows(inputs, m, "m.json")
+        generate.without_check({"holder_check": hc}, m, rows)
+        return {r["kind"]: r for r in rows}
+
+    rows = taxed(m)
+    assert list(rows) == [f"pqz.{x[1]}{x[3]}{x[5]}" for x in forms] + ["pqz.log"], list(rows)
+    for i, r in enumerate(list(rows.values())[:8]):
+        assert (r["measured"], r["regular"]["measured"]) == (8_000 + i, 3_000 + i), r
+        assert r["ua_extra"]["measured"] == 700 and ("fee_extra" in r) == (r["kind"][5] == "0"), r
+        assert (
+            r["stand_in"] == "si; less the check"
+            and r["source"] == f"m.json#{','.join(f'pqz_tax_fresh_{forms[i]}_{v}-{V}' for v in 'ab')}"
+        )
+    assert (rows["pqz.log"]["measured"], rows["pqz.log"]["gas"], "stand_in" in rows["pqz.log"]) == (700, 1_000, False)
+    for gone in (
+        "fresh_S0F1A1",
+        "fee_S1F0A0",
+        "ua_S1F1A1",
+        "part_log",
+    ):  # a form, a fee, a derived signer, a part not measured
+        assert refused(lambda g=gone: taxed({k: v for k, v in m.items() if f"pqz_tax_{g}" not in k})), gone
+    assert refused(lambda: taxed({**m, V: 9_500})), "a form that holds no check"
+    state = taxed({k: 0 if "part_log" in k and k.endswith("_regular") else v for k, v in m.items()})["pqz.log"]
+    assert "regular" not in state and state["measured"] == 700, "a part of state gas alone has no split"
+    # an entry without a lane's envelope: no fee and no derived signer asked for
+    inputs["taxed"]["tax"]["envelope"] = False
+    bare = taxed({k: v for k, v in m.items() if "_fee_" not in k and "_ua_" not in k})
+    assert not any("fee_extra" in r or "ua_extra" in r for r in bare.values()) and len(bare) == 9, bare
+    inputs["taxed"]["tax"]["envelope"] = True
+    assert refused(lambda: taxed({**m, "pqz_tax_fee_S0F1A0_a": 9_042})), "a public fee on a form that hides one"
     # a fresh-only group (the registry writes): its fresh rows alone, no used lane asked for; the control refuses it
     f = {"kem_register_fresh_full": 2_000, "kem_register_fresh_full_regular": 50}
     nat = {"kinds": [], "entries": ["register"]}
