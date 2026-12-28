@@ -148,10 +148,10 @@ async fn complete(
     if early || op.is_some() {
         return Ok(PqzAnonStepTwo::Waits { op });
     }
-    if let Some(f) = super::availability::asked(sdk, &req.chain, at.token, t.offchain).await? {
-        let entry = Entry::DepositComplete;
-        f.takes((sdk, &chain_profile), &t.modes(false), entry, 0)?;
-    }
+    // the figure step 1's look ahead priced (PQP-0091), before the credit is opened; the deposit waits for a chain that takes it
+    let f = super::availability::asked(sdk, &req.chain, at.token).await?;
+    let entry = Entry::DepositComplete;
+    f.takes((sdk, &chain_profile), &t.modes(false), entry, 0)?;
     let reads = Op::reads(sdk, &req.chain, "pqz", &signer, None)
         .await?
         .with_quote(sdk, &req.chain, &signer, at.token)
@@ -245,7 +245,7 @@ impl Confidential {
     /// `Argument`: no signer, a deposit that is not this UA's hidden one in the last scan, or one whose credit does not open and encrypt
     /// again as its own; `SignerPathUnconfigured`: an `OFFCHAIN` token none of whose verifier's signers the chain profile names an
     /// endpoint for; `NoFittingPath`: those it reaches are below the threshold, or the chain takes no verdict of theirs, both told
-    /// before the credit is opened; `PqzOpeningUnsupported`: a token whose step 1 has no such read yet. It goes to the gateways that list
+    /// before the credit is opened; `GasAboveTxCap`: its transaction is above a cap of the chain, told there too, the step still owed; `PqzOpeningUnsupported`: a token whose step 1 has no such read yet. It goes to the gateways that list
     /// the entry, or from the user's own `own_account` once `own_link` names it (PQP-0093 "The own account"; `ConfirmationMissing`:
     /// nothing read), a choice of this call alone; `SubmitPathNone`, nothing proved: no gateway lists it and no account is named. The
     /// deposit loses nothing by a refusal: a step 2 has no deadline.

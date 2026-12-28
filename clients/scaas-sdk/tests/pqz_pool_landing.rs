@@ -611,7 +611,7 @@ async fn unfit_exit_refused_before_any_send_then_public_lands() {
     let r = capped.exit(&t, &n, true).await;
     // the record of the precompile configuration has no unfit kind at this set: there the key's check is the chain's own
     match c.at["config"].as_str() {
-        Some("soft") => assert_eq!(r.unwrap_err().code(), "AnonExitUnfit"),
+        Some("soft") => assert_eq!(r.unwrap_err().code(), "GasAboveTxCap"),
         _ => assert!(r.is_ok(), "{r:?}"),
     }
     assert_eq!(c.sent(), before);

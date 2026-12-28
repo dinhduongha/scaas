@@ -1254,7 +1254,7 @@ async fn next(sdk: &Arc<Sdk>, r: PqzAnonTaxContinue) -> Result<PqzAnonTaxNext, S
         read: &record.read,
         terms: &terms,
     };
-    let modes = modes_of(&t, &tip);
+    let modes = modes_of(&t);
     x.step_b_fits((sdk, &chain_profile), (&fit, &modes), &reads)?;
     let entry = x.entry(&fit, &modes);
     let tried = tries.as_ref().map(Tries::tried).unwrap_or_default();

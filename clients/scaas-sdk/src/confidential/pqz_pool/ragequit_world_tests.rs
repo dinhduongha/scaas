@@ -376,7 +376,7 @@ async fn unfit_exit_refused_before_any_proof_then_the_public_one_is_its_own_call
             reveals_the_line(&p);
             continue;
         }
-        assert_eq!(code(got), "AnonExitUnfit");
+        assert_eq!(code(got), "GasAboveTxCap");
         assert_eq!(
             proofs(&sdk),
             0,
@@ -581,5 +581,83 @@ async fn pool_tax_ragequit_change_warns() {
         let p = w.sdk.confidential().pqz_anon_ragequit(r).await.unwrap();
         let said = p.review().iter().any(|f| f.name == "warning.change");
         assert_eq!(said, warns, "hidden payout: {hidden}");
+    }
+}
+
+/// CLI-SDK-0042 in this pool: an exit above the cap is refused before the pages, whichever its payout; under it, though above it with the
+/// margin, it is proved.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_exit_above_the_cap_is_refused_before_the_pages() {
+    let (mut w, key) = World::signing(false, KIND).await;
+    w.sim.public(400);
+    w.land();
+    w.keyed(1);
+    let note = one(&w.scan().await).id;
+    let (scan, own) = (w.r.clone(), own_account(&w.sdk, &w.r.seed));
+    let ask = |hidden: bool| PqzAnonRagequit {
+        scan: scan.clone(),
+        key: key.clone(),
+        note,
+        value: "400".into(),
+        hidden,
+        valid_blocks: 100,
+        own_account: own.0.clone(),
+        own_link: own.1.clone(),
+    };
+    for (cap, dear, want) in [
+        (LOW, &[][..], ("GasAboveTxCap", 0)),
+        // the depositor's own kind, no other's
+        (1 << 24, &[KIND][..], ("GasAboveTxCap", 0)),
+        (1 << 24, &[][..], ("ok", 1)),
+    ] {
+        for hidden in [true, false] {
+            // a page this wallet has not read, for the scan of an exit that is built
+            w.sim.public(7);
+            w.land();
+            w.capped(&[], cap, dear).await;
+            w.asked();
+            let got = code(w.sdk.confidential().pqz_anon_ragequit(ask(hidden)).await);
+            assert_eq!((got, proofs(&w.sdk)), want, "hidden {hidden}, {cap}");
+            assert_eq!(w.paged().is_empty(), want.1 == 0, "hidden {hidden}, {cap}");
+        }
+    }
+}
+
+/// CLI-SDK-0042: the owner's half is refused before the pages only where no kind of key a depositor may have sends the exit; the
+/// depositor's half is then held to its own kind, before the pages too.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_handed_exit_above_the_cap_is_refused_before_the_pages() {
+    use super::super::public::By;
+    let (depositor, key, mut owner, prove) = between().await;
+    let holders = By::any_holder();
+    let all = holders.kinds();
+    for (cap, dear) in [(LOW, &[][..]), (1 << 24, all)] {
+        owner.capped(&[], cap, dear).await;
+        owner.asked();
+        let c = owner.sdk.confidential();
+        let got = code(c.pqz_anon_ragequit_prove(prove.clone()).await);
+        assert_eq!((got, proofs(&owner.sdk)), ("GasAboveTxCap", 0), "{cap}");
+        assert_eq!(owner.paged(), [""; 0], "{cap}: no page");
+    }
+    let others: Vec<u16> = all.iter().copied().filter(|k| *k != KIND).collect();
+    let mut handed = vec![];
+    for dear in [&[KIND][..], &others] {
+        owner.capped(&[], 1 << 24, dear).await;
+        let c = owner.sdk.confidential();
+        handed.push(c.pqz_anon_ragequit_prove(prove.clone()).await.unwrap());
+        assert_eq!(proofs(&owner.sdk), 1, "one kind sends it");
+    }
+    let h = handed.remove(0);
+    for (dear, want) in [(&[KIND][..], "GasAboveTxCap"), (&others, "ok")] {
+        let named = [scaas_rpc::Class::Named];
+        let (mem, urls) = (MemoryStore::new(), [&owner.node.url[..]]);
+        let (policy, rows) = (Policy::Failover, every_shape(dear));
+        let cap = |p: &mut crate::ChainProfile| p.tx_gas_cap = Some(1 << 24);
+        let sdk = sdk_edited(mem, (&urls, &named), policy, rows, vec![], cap).await;
+        let r = signing(&sdk, depositor.depositors.0, &key, h.clone()).await;
+        owner.asked();
+        let got = code(sdk.confidential().pqz_anon_ragequit_sign(r).await);
+        assert_eq!(got, want);
+        assert_eq!(owner.paged().is_empty(), want != "ok", "{want}: the pages");
     }
 }

@@ -274,16 +274,15 @@ struct Front<'a> {
     from: super::facts::From,
     pages: Kept<'a>,
     st: State,
-    /// what an `OFFCHAIN` token's verdict is priced by, where this call needs one
-    fit: Option<Fit>,
 }
 
-/// `asks`: a verdict is needed, asked with the signature of this depositor, the exit's own.
+/// `by`: the depositor, who signs the exit and with whose signature a verdict is asked; none: the owner's half, whose depositor the pages
+/// name. The gas check is before the pages (CLI-SDK-0042).
 async fn front<'a>(
     sdk: &'a Arc<Sdk>,
     r: &'a PqzAnonScanRequest,
     on: &'a On<'a>,
-    (hidden, asks): (bool, Option<&By>),
+    (hidden, by): (bool, Option<&By>),
 ) -> Result<Front<'a>, SdkError> {
     if r.asp.is_some() {
         return Err(SdkError::Argument);
@@ -292,16 +291,14 @@ async fn front<'a>(
     let (chain_profile, _, pool) = evm(sdk, &r.chain)?;
     let from = at.terms(final_block(&chain_profile)).await?.from;
     let t = at.terms(BlockChoice::Latest).await?;
-    let fit = match asks.filter(|_| t.offchain) {
-        Some(by) => {
-            let f = Fit::read(sdk, &r.chain, at.token, asks).await?;
-            let longest = || vec![price::SIG_MAX_FLOOR];
-            let sigs = by.lens().unwrap_or_else(longest);
-            super::ask::listed(sdk, &r.chain, f.side.as_ref(), &sigs)?;
-            Some(f)
-        }
-        None => None,
-    };
+    let any = By::any_holder();
+    let fit = Fit::read(sdk, &r.chain, at.token, Some(by.unwrap_or(&any))).await?;
+    if let Some(by) = by {
+        let longest = || vec![price::SIG_MAX_FLOOR];
+        let sigs = by.lens().unwrap_or_else(longest);
+        super::ask::listed(sdk, &r.chain, fit.side.as_ref(), &sigs)?;
+    }
+    fit.exits((sdk, &chain_profile), &modes_of(&t), hidden, by)?;
     scan(on, r, None).await?;
     let (pages, st) = Kept::load(&on.at, &pool, false).await?;
     let factory = chain_profile.factory.clone().ok_or(SdkError::Argument)?;
@@ -320,7 +317,6 @@ async fn front<'a>(
         from,
         pages,
         st,
-        fit,
     })
 }
 
@@ -512,7 +508,7 @@ fn exit(x: Exit<'_>) -> Result<Arc<Prepared>, SdkError> {
         until,
         from: x.f.from,
         entry: Entry::Ragequit { hidden },
-        modes: modes_of(&x.f.t, &x.f.tip),
+        modes: modes_of(&x.f.t),
         place: Place::default(),
         verdict: verdict(&x.f.t)?,
     })?;
@@ -549,23 +545,9 @@ async fn ragequit(sdk: &Arc<Sdk>, r: PqzAnonRagequit) -> Result<Arc<Prepared>, S
     let value = units(&r.value)?;
     let h = spend_handle(sdk, &r.scan)?;
     let on = On::of(sdk, &r.scan, &h, Tier::Spend)?;
-    let (chain_profile, _, _) = evm(sdk, &r.scan.chain)?;
     let f = front(sdk, &r.scan, &on, (r.hidden, Some(&by))).await?;
-    let fit = match &f.fit {
-        Some(fit) => fit,
-        None => &Fit::read(sdk, &r.scan.chain, f.at.token, Some(&by)).await?,
-    };
     let reads = reads_of(sdk, &r.scan.chain, &r.key, f.at.token, own).await?;
     // --- no read from here (CLI-SDK-0010) ---
-    let lean = sdk.lean(&r.scan.chain);
-    let modes = modes_of(&f.t, &f.tip);
-    let one = (sdk.as_ref(), &chain_profile);
-    let fits = fit.exit(one, lean.as_deref(), sdk.now(), &modes, (r.hidden, &by));
-    match fits {
-        // the public exit is not held back for want of a measured row: its quote names its own figure
-        Err(SdkError::GasUnquoted) if !r.hidden => {}
-        a => price::ragequit(&a?)?,
-    }
     let until = f.tip.head.number.checked_add(r.valid_blocks);
     let until = until.ok_or(SdkError::Argument)?;
     let to = To::Own {
@@ -625,16 +607,7 @@ async fn ragequit_sign(sdk: &Arc<Sdk>, r: PqzAnonRagequitSign) -> Result<Arc<Pre
     let f = front(sdk, &r.scan, &on, (false, Some(&by))).await?;
     let reads = reads_of(sdk, &r.scan.chain, &r.key, f.at.token, own).await?;
     // --- no read from here: nothing of the handoff was asked of a node ---
-    let modes = modes_of(&f.t, &f.tip);
-    if let Some(fit) = &f.fit {
-        let (chain_profile, ..) = evm(sdk, &r.scan.chain)?;
-        let lean = sdk.lean(&r.scan.chain);
-        let one = (sdk.as_ref(), &chain_profile);
-        match fit.exit(one, lean.as_deref(), sdk.now(), &modes, (false, &by)) {
-            Err(SdkError::GasUnquoted) => {}
-            a => price::listed(&a?)?,
-        }
-    }
+    let modes = modes_of(&f.t);
     let handoff = r.handoff.parts()?;
     let seen = f.pages.seen.clone().ok_or(SdkError::Internal)?;
     let token = f.t.token.json();
@@ -710,8 +683,8 @@ impl Confidential {
     /// Prepares the ragequit of an own note (PQP-0030, PQP-0116), its whole live value to the account that deposited it, public or as a
     /// credit; proved here once the scan is done and signed at `submit`. Under `CREATOR` a note passed on too. `Argument`: no such live
     /// note, one another deposited (its exit is the cooperative one), another `value` than the note's, a key that is not the scan's UA's;
-    /// `UAPqzHolder`: an `msig` that may hold no PQZ key as it stands; `AnonExitUnfit`: this payout does
-    /// not fit a transaction for this key, where the public one is a call of its own that nothing starts; `SignerPathUnconfigured`,
+    /// `UAPqzHolder`: an `msig` that may hold no PQZ key as it stands; `GasAboveTxCap`, on an `OFFCHAIN` token `AnonExitUnfit`: this
+    /// payout does not fit a transaction for this key, told before the pages are read; the public one is a call of its own that nothing starts; `SignerPathUnconfigured`,
     /// `NoFittingPath`: no verdict of an `OFFCHAIN` token's verifier can be asked, or the chain takes none; a hidden one refused so may
     /// still go as the public one; `GasUnquoted`: no figure prices a hidden one. `SubmitPathNone`, nothing proved: no gateway lists the
     /// entry and `own_account` names no account; `ConfirmationMissing`, nothing read: `own_link` does not name that account.

@@ -2,6 +2,7 @@
 //! PQZ anonymity L4 Tasks 30 and 31, the continuations, over the scripted pool of the scan's tests: a step B proved from a committed
 //! scan alone, again after its recipient rotated, and every answer before a proof. UNAUDITED.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
+use super::super::scan::PqzAnonNotes;
 use super::super::world::*;
 use super::super::written;
 use super::*;
@@ -32,13 +33,18 @@ async fn stepped(keyed: Option<u64>) -> (World, String) {
     if let Some(v) = keyed {
         w.keyed(v);
     }
+    let nf = one(&pays_out(&mut w).await).spends[0].nullifier.clone();
+    (w, nf)
+}
+
+/// The payee of a note of 1,000 pays 300 of it by a step A: what the wallet of `w` scans.
+async fn pays_out(w: &mut World) -> PqzAnonNotes {
     let a = w.sim.paid(1_000, false, (1, 5));
     w.land();
     w.scan().await;
     w.sim.theirs(&a, 300);
     w.land();
-    let nf = one(&w.scan().await).spends[0].nullifier.clone();
-    (w, nf)
+    w.scan().await
 }
 
 impl World {
@@ -196,7 +202,7 @@ fn a_record_says_what_it_owes() {
         epoch: 1,
         ..Default::default()
     };
-    let of = |s: &Spend| Parent::of(s, "0x", 5, &[[1; 32], [2; 32]]);
+    let of = |s: &Spend| Parent::of(s, "0x", &[[1; 32], [2; 32]]);
     let auditor = Some([2; 32]);
     let mut s = written::step_a(first, &owed, Some(&link));
     let p = of(&s);
@@ -212,7 +218,7 @@ fn a_record_says_what_it_owes() {
     let (cw, _, to, fee) = p.pays.unwrap();
     assert_eq!((cw, to, fee), (super::digest(el(&d(7))), [3; 32], 9));
     assert_eq!(p.link, Some((super::digest(el(&d(20))), 4)));
-    assert_eq!((p.auditor, p.until, p.deposit_no), (auditor, None, 5));
+    assert_eq!((p.auditor, p.until), (auditor, None));
     let landed = super::super::pages::abi::PqzPoolLinkRecord {
         blob: Address::repeat_byte(1),
         keyVersion: 3,
@@ -296,4 +302,39 @@ async fn a_fee_recipient_is_checked_before_the_proof() {
     c.lock().unwrap().requests.clear();
     ready(w.owed(&nf, by).await.unwrap());
     assert_eq!((holder_reads(c, &native), w.owed_proofs()), (0, 1));
+}
+
+/// CLI-SDK-0042 in this pool: a step B and a link above the cap are refused by the public record alone, before a note is read, and stay
+/// owed: the same call answers them once the chain takes them. One that landed owes nothing, whatever its row.
+#[tokio::test(flavor = "multi_thread")]
+async fn what_is_owed_above_the_cap_is_refused_and_stays_owed() {
+    let (mut w, nf) = stepped(Some(1)).await;
+    let (mut linked, of) = super::super::trace::owing_a_link().await;
+    for (w, nf, entry) in [
+        (&mut w, &nf, "mtxPoolWithdrawStepB"),
+        (&mut linked, &of, "mtxPoolLink"),
+    ] {
+        w.capped(&[], LOW, &[]).await;
+        for _ in 0..2 {
+            assert_eq!(code(w.owed(nf, own(true)).await), "GasAboveTxCap");
+        }
+        assert_eq!(w.owed_proofs(), 0, "{entry}");
+        w.capped(&[], 1 << 24, &[]).await;
+        let p = ready(w.owed(nf, own(true)).await.unwrap());
+        assert_eq!((&p.entry()[..], w.owed_proofs()), (entry, 1));
+    }
+    // to the depositor's wallet over the same pages the spend is another's, which its notes alone say
+    let mut other = World::owner(false).await;
+    other.keyed(1);
+    pays_out(&mut other).await;
+    for (cap, want) in [(1 << 24, "Argument"), (LOW, "GasAboveTxCap")] {
+        other.capped(&[], cap, &[]).await;
+        assert_eq!(code(other.owed(&nf, own(true)).await), want, "{cap}");
+    }
+    w.step_b();
+    w.land();
+    w.scan().await;
+    w.capped(&[], LOW, &[]).await;
+    let landed = w.owed(&nf, own(true)).await.unwrap();
+    assert!(matches!(landed, PqzAnonOwed::Landed), "{landed:?}");
 }

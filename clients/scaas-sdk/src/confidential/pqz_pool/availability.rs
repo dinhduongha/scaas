@@ -154,19 +154,11 @@ pub(crate) struct Fit {
     precompiled: Vec<u16>,
 }
 
-/// [`Fit::read`] of a token whose terms are `offchain`, its verifier's signers held to [`super::ask::listed`]; `None`: no verifier is asked.
-pub(crate) async fn asked(
-    sdk: &Sdk,
-    chain: &str,
-    token: [u8; 20],
-    offchain: bool,
-) -> Result<Option<Fit>, SdkError> {
-    if !offchain {
-        return Ok(None);
-    }
+/// [`Fit::read`] of an entry nobody signs, the verifier's signers of an `OFFCHAIN` token held to [`super::ask::listed`].
+pub(crate) async fn asked(sdk: &Sdk, chain: &str, token: [u8; 20]) -> Result<Fit, SdkError> {
     let f = Fit::read(sdk, chain, token, None).await?;
     super::ask::listed(sdk, chain, f.side.as_ref(), &UNSIGNED)?;
-    Ok(Some(f))
+    Ok(f)
 }
 
 /// A leaf signature of a request whose signer is not known yet, or is the relayer: an EOA's or a stored key's longest.
@@ -468,7 +460,47 @@ impl Fit {
         self.side.as_ref().map_or(0, |s| s.verifier.threshold())
     }
 
-    /// How a ragequit signed by `by` stands, at its longest proof and its signature's longest form (PQP-0116
+    /// The gas check of an exit before the pages (CLI-SDK-0042, PQP-0116). `by`: the depositor that signs it; none: any, so that it is
+    /// refused only where no kind of key a depositor may have sends it, and no verdict is counted, which that depositor asks.
+    /// `AnonExitUnfit`, `NoFittingPath`: an `OFFCHAIN` token's; `GasAboveTxCap`: any other's; `GasUnquoted`: no figure of the chain's prices
+    /// a hidden one. The public one is not held back for want of a measured row: its quote names its own figure.
+    pub(super) fn exits(
+        &self,
+        one: (&Sdk, &ChainProfile),
+        modes: &Modes,
+        hidden: bool,
+        by: Option<&By>,
+    ) -> Result<(), SdkError> {
+        let (sdk, c) = one;
+        let lean = sdk.lean(&c.key);
+        let of = |by: &By, verdict| {
+            let a = self.exit(
+                one,
+                lean.as_deref(),
+                sdk.now(),
+                modes,
+                (hidden, by, verdict),
+            )?;
+            super::price::ragequit(&a)
+        };
+        let unfit = |r: &Result<(), SdkError>| matches!(r, Err(SdkError::AnonExitUnfit));
+        let got = match by {
+            Some(by) => of(by, modes.offchain),
+            None => {
+                let any = By::any_holder();
+                let mut all = any.kinds().iter().map(|k| of(&By::holder(*k), false));
+                all.find(|r| !unfit(r))
+                    .unwrap_or(Err(SdkError::AnonExitUnfit))
+            }
+        };
+        match got {
+            Err(SdkError::GasUnquoted) if !hidden => Ok(()),
+            r if unfit(&r) && !modes.offchain => Err(SdkError::GasAboveTxCap),
+            r => r,
+        }
+    }
+
+    /// How a ragequit signed by `by` stands, at its longest proof and its signature's longest form, `verdict` with it (PQP-0116
     /// `AnonExitUnfit`). `GasUnquoted`: no figure of the chain's prices it.
     pub(super) fn exit(
         &self,
@@ -476,7 +508,7 @@ impl Fit {
         lean: Option<&Lean>,
         now: u64,
         modes: &Modes,
-        (hidden, by): (bool, &By),
+        (hidden, by, verdict): (bool, &By, bool),
     ) -> Result<Availability, SdkError> {
         let entry = Entry::Ragequit { hidden };
         let proof = max_proof(entry, modes).ok_or(SdkError::GasUnquoted)?;
@@ -499,16 +531,13 @@ impl Fit {
         tx.regular = tx
             .regular
             .saturating_add(key.ok_or(SdkError::GasUnquoted)?.0 .0);
-        let all = [Continuation {
-            entry,
-            tx,
-            verdict: modes.offchain,
-        }];
+        let all = [Continuation { entry, tx, verdict }];
         self.admitted((sdk, c), lean, &sigs, now, &all)
     }
 
-    /// `NoFittingPath`: no verdict the reached signers of an `OFFCHAIN` token's verifier give is one the chain takes in `entry`, the
-    /// transaction about to be built, at its longest proof. One no row prices is told by its quote.
+    /// The gas check of `entry`, the transaction about to be built, at its longest proof and without a margin (CLI-SDK-0042), before a page, a
+    /// note or a credit is read. `NoFittingPath`: no verdict the reached signers of an `OFFCHAIN` token's verifier give is one the chain
+    /// takes in it; `GasAboveTxCap`: it is above a cap without one. One no row prices is told by its quote.
     pub(crate) fn takes(
         &self,
         (sdk, c): (&Sdk, &ChainProfile),
@@ -516,9 +545,7 @@ impl Fit {
         entry: Entry,
         slots: u64,
     ) -> Result<(), SdkError> {
-        if self.side.is_none() {
-            return Ok(());
-        }
+        let verdict = self.side.is_some();
         let it = || {
             let tx = match entry {
                 Entry::DepositComplete => self.budget(sdk, c)?,
@@ -528,16 +555,14 @@ impl Fit {
                     self.tx((sdk, c), entry, modes, bytes, slots)?
                 }
             };
-            let all = [Continuation {
-                entry,
-                tx,
-                verdict: true,
-            }];
+            let all = [Continuation { entry, tx, verdict }];
             let lean = sdk.lean(&c.key);
             self.admitted((sdk, c), lean.as_deref(), &UNSIGNED, sdk.now(), &all)
         };
         match it() {
             Err(SdkError::GasUnquoted) => Ok(()),
+            // over by itself: the name its quote would give
+            Ok(Availability::Unavailable { why: None, .. }) => Err(SdkError::GasAboveTxCap),
             a => super::price::listed(&a?),
         }
     }

@@ -102,6 +102,8 @@ own_codes! {
     PreparedUnknown,
     OpaqueCallRefused,
     FeeAboveCap,
+    /// a transaction above one of the chain's caps. A link, a step B or a step 2 of a pool refused so stays owed: the same call answers it
+    /// once the chain takes it
     GasAboveTxCap,
     PayerDelegated,
     /// No path takes the operation. A Zether pool entry has two (ZAP-0059 "The own account"): a gateway that lists it, or the user's own
@@ -296,7 +298,7 @@ own_codes! {
     AnonBlockTooSmall,
     /// a mandatory continuation of a withdraw that fits no path at its bound: nothing of the withdraw is sent
     AnonContinuationUnfit,
-    /// a hidden ragequit that does not fit for the depositor's key class; the public one is a call of its own
+    /// a ragequit of an `OFFCHAIN` token that does not fit for the depositor's key class; a public one is a call of its own
     AnonExitUnfit,
     /// no list of the verifier's signers this configuration reaches is one the token accepts and the chain takes: nothing asked
     NoFittingPath,

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-# Task 27: the own account sends every pool entry. The gas paragraph's rows come with its code; `refused-relayer-free-at-once` is the
-# command-line lane's.
+# Task 27: the own account sends every pool entry, and the gas check before the pages (CLI-SDK-0042). `refused-relayer-free-at-once` is
+# the command-line lane's.
 _S = "clients/scaas-sdk/src"
 _D = f"{_S}/op/pool_door.rs"
 _P = f"{_S}/confidential/pqz_pool"
@@ -20,6 +20,11 @@ _NEXT = _t("pqz_pool::tries::tests::caller_override_replaces_the_announced_terms
 _CASES = _t("pqz_pool::tries::tests::resend_answers_case_by_case")
 _ALONE = _t("pool_deposit::tests::own_account_sends_a_public_deposit")
 _BUILT = _t("pool_ragequit::tests::own_account_sends_a_ragequit")
+_FIRST = _t("pqz_pool::tries::tests::a_first_spend_above_the_cap_is_refused_before_the_pages")
+_EXIT = _t("pqz_pool::ragequit::world_tests::an_exit_above_the_cap_is_refused_before_the_pages")
+_HALF = _t("pqz_pool::ragequit::world_tests::a_handed_exit_above_the_cap_is_refused_before_the_pages")
+_OWED = _t("pqz_pool::owed::tests::what_is_owed_above_the_cap_is_refused_and_stays_owed")
+_TWO_CAP = _t("pqz_pool::complete::tests::a_step_two_above_the_cap_is_refused_and_stays_owed")
 
 TASKS["27"] = [
     (
@@ -134,7 +139,13 @@ TASKS["27"] = [
     ),
     (
         "own-account-resend-not-asked",
-        [(_D, "    if !told || link.is_some() {\n        linked(Some(from), link)?;\n    }\n    Ok(Some(same))", "    let _ = (told, link);\n    Ok(Some(same))")],
+        [
+            (
+                _D,
+                "    if !told || link.is_some() {\n        linked(Some(from), link)?;\n    }\n    Ok(Some(same))",
+                "    let _ = (told, link);\n    Ok(Some(same))",
+            )
+        ],
         _FIGURE,
         "ConfirmationMissing",
     ),
@@ -146,7 +157,13 @@ TASKS["27"] = [
     ),
     (
         "own-account-review-without-the-tie",
-        [(_D, "    for r in super::state::rows(sdk).await? {\n        let here", "    for r in super::state::rows(sdk).await?.into_iter().take(0) {\n        let here")],
+        [
+            (
+                _D,
+                "    for r in super::state::rows(sdk).await? {\n        let here",
+                "    for r in super::state::rows(sdk).await?.into_iter().take(0) {\n        let here",
+            )
+        ],
         _TIE,
         "right: 1",
     ),
@@ -187,5 +204,155 @@ TASKS["27"] = [
         ],
         _t("pqz_pool::spend::tests::a_withdraw_is_refused_before_its_proof"),
         "not shown the link",
+    ),
+    (
+        "gas-after-scan-first-spend",
+        [
+            (
+                f"{_P}/spend.rs",
+                "    let word = reader_.withdraw_form().await?;\n",
+                "    scan(&on, &r.scan, None).await?;\n    let word = reader_.withdraw_form().await?;\n",
+            )
+        ],
+        _FIRST,
+        "no page",
+    ),
+    (
+        "gas-after-scan-ragequit",
+        [
+            (
+                f"{_P}/ragequit.rs",
+                "    fit.exits((sdk, &chain_profile), &modes_of(&t), hidden, by)?;\n    scan(on, r, None).await?;\n",
+                "    scan(on, r, None).await?;\n    fit.exits((sdk, &chain_profile), &modes_of(&t), hidden, by)?;\n",
+            )
+        ],
+        _EXIT,
+        "hidden true, 1000000",
+    ),
+    (
+        "gas-after-scan-ragequit-sign",
+        [
+            (
+                f"{_P}/ragequit.rs",
+                "    fit.exits((sdk, &chain_profile), &modes_of(&t), hidden, by)?;\n    scan(on, r, None).await?;\n",
+                "    let early = by.is_none();\n"
+                "    if early {\n"
+                "        fit.exits((sdk, &chain_profile), &modes_of(&t), hidden, by)?;\n"
+                "    }\n"
+                "    scan(on, r, None).await?;\n"
+                "    if !early {\n"
+                "        fit.exits((sdk, &chain_profile), &modes_of(&t), hidden, by)?;\n"
+                "    }\n",
+            )
+        ],
+        _HALF,
+        "GasAboveTxCap: the pages",
+    ),
+    (
+        "gas-after-scan-ragequit-prove",
+        [
+            (
+                f"{_P}/ragequit.rs",
+                "    fit.exits((sdk, &chain_profile), &modes_of(&t), hidden, by)?;\n    scan(on, r, None).await?;\n",
+                "    let early = by.is_some();\n"
+                "    if early {\n"
+                "        fit.exits((sdk, &chain_profile), &modes_of(&t), hidden, by)?;\n"
+                "    }\n"
+                "    scan(on, r, None).await?;\n"
+                "    if !early {\n"
+                "        fit.exits((sdk, &chain_profile), &modes_of(&t), hidden, by)?;\n"
+                "    }\n",
+            )
+        ],
+        _HALF,
+        "1000000: no page",
+    ),
+    (
+        "gas-after-notes-owed",
+        [
+            (
+                f"{_P}/owed.rs",
+                "        super::ask::listed(\n"
+                "            sdk,\n"
+                "            &r.chain,\n"
+                "            fit.side.as_ref(),\n",
+                "        if out.is_none() {\n"
+                "            spent(&w, &nf).await?;\n"
+                "        }\n"
+                "        super::ask::listed(\n"
+                "            sdk,\n"
+                "            &r.chain,\n"
+                "            fit.side.as_ref(),\n",
+            )
+        ],
+        _OWED,
+        "1000000",
+    ),
+    (
+        "owed-dropped-on-gas",
+        [
+            (
+                f"{_P}/owed.rs",
+                "        fit.takes((sdk, &chain_profile), &modes, entry, fresh_slots(later))?;\n",
+                "        if fit.takes((sdk, &chain_profile), &modes, entry, fresh_slots(later)).is_err() {\n"
+                "            return Ok(PqzAnonOwed::Landed);\n"
+                "        }\n",
+            )
+        ],
+        _OWED,
+        "GasAboveTxCap",
+    ),
+    (
+        "gas-after-credit-step-two",
+        [
+            (
+                f"{_P}/complete.rs",
+                "    f.takes((sdk, &chain_profile), &t.modes(false), entry, 0)?;\n",
+                "",
+            ),
+            (
+                f"{_P}/complete.rs",
+                '    let (note_in, leaf) = (of("noteIn")?, of("leaf")?);\n',
+                "    f.takes((sdk, &chain_profile), &t.modes(false), entry, 0)?;\n"
+                '    let (note_in, leaf) = (of("noteIn")?, of("leaf")?);\n',
+            ),
+        ],
+        _TWO_CAP,
+        "1000000",
+    ),
+    (
+        "gas-before-landed",
+        [
+            (
+                f"{_P}/complete.rs",
+                "    match own.status {\n        LANDED => return Ok(PqzAnonStepTwo::Landed),\n",
+                "    let here = At::of(sdk, &req.chain, &req.token)?;\n"
+                "    let now = here.terms(BlockChoice::Latest).await?;\n"
+                "    let f = super::availability::asked(sdk, &req.chain, here.token).await?;\n"
+                "    f.takes((sdk, &chain_profile), &now.modes(false), Entry::DepositComplete, 0)?;\n"
+                "    match own.status {\n"
+                "        LANDED => return Ok(PqzAnonStepTwo::Landed),\n",
+            )
+        ],
+        _TWO_CAP,
+        "GasAboveTxCap",
+    ),
+    (
+        "gas-margin-on-a-path",
+        [
+            (
+                f"{_P}/availability.rs",
+                "                    self.tx((sdk, c), entry, modes, bytes, slots)?\n"
+                "                }\n"
+                "            };\n",
+                "                    self.tx((sdk, c), entry, modes, bytes, slots)?\n"
+                "                }\n"
+                "            };\n"
+                "            let regular = crate::op::gas::with_margin(tx.regular);\n"
+                "            let tx = Tx { regular, ..tx };\n",
+            )
+        ],
+        _FIRST,
+        "GasAboveTxCap",
     ),
 ]

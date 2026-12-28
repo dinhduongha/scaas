@@ -980,6 +980,20 @@ Built for the PQZ debits, the Zether debits, the Zether pool's hidden deposit, i
 entry that scans is held to the caps before the scan opens anything; whether a ragequit's deposit was public or hidden is not
 known then, so it is refused only where both of its rows are above a cap. The owner's proof handed to another depositor
 (`zether_anon_ragequit_prove`) prepares no operation and is not held.
+**The PQZ pool's entries whose `prepare` reads the pool's pages** are held too, before the pages, the notes and the credit
+([the gas check before the pages](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#gas-before-pages), the entry's Change of
+2026-12-28; BUILT, UNAUDITED: `src/confidential/pqz_pool/availability.rs` `Fit::takes`, `Fit::exits`): a
+first spend and its next attempt, the ragequit, both halves of a cooperative exit, the link, step B, step 2.
+- The shape is the request's, the signing key's kind and the token's own words, `poolWithdrawForm()` among them; of what a spend
+  owes, the nullifier's public record in the last scan, or this wallet's own row while the first spend is not in it. The proof and
+  the signature are taken at their longest.
+- `GasAboveTxCap` is the name of an entry over by itself. On an `OFFCHAIN` token the check counts the verdict with the entry and
+  keeps its names: `NoFittingPath`, `AnonContinuationUnfit`, `AnonExitUnfit`.
+- The holder's half of a cooperative exit names no depositor before the pages, so it is refused only where no kind of key a
+  depositor may have sends it; the depositor's half is held to its own kind.
+- A step that landed says so and one whose first spend is still out waits, whatever its row. A link, a step B or a step 2 refused
+  here stays owed: nothing kept is dropped, and the same call answers it once the chain takes it.
+- A hidden ragequit without a row is `GasUnquoted` here, as before (PQP-0116); every other entry without one goes on to its quote.
 - **The check.** Before its first call that decrypts or proves, every `prepare` that makes a proof takes the gas row of
   the operation's shape from the gas table, by the quote's own lookup and order (the chain's rows, the module tables
   opted in, the reference table; no figure in code), and holds it to the two caps as the quote does

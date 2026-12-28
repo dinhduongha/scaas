@@ -115,9 +115,8 @@ async fn pool_step_b_prepare_requests_equal_for_every_outcome() {
     quoted(&w, &prepared, SubmitPath::Gateway).await;
 }
 
-/// The link of a spend that is not this wallet's; of a step A that owes both, the link is the first.
-#[tokio::test(flavor = "multi_thread")]
-async fn pool_link_prepare_requests_equal_for_every_outcome() {
+/// A wallet whose step A owes its link and its step B, in the last scan; the spend's nullifier.
+pub(super) async fn owing_a_link() -> (World, String) {
     use super::pages::abi::PqzPoolLinkRecord;
     use scaas_ua::facade::pqz_pool::{Line, Spent};
     let (mut w, _) = World::signing(false, 0x0131).await;
@@ -146,6 +145,13 @@ async fn pool_link_prepare_requests_equal_for_every_outcome() {
     w.node.s.lock().unwrap().links.insert(of, owes);
     w.land();
     let nf = one(&w.scan().await).spends[0].nullifier.clone();
+    (w, nf)
+}
+
+/// The link of a spend that is not this wallet's; of a step A that owes both, the link is the first.
+#[tokio::test(flavor = "multi_thread")]
+async fn pool_link_prepare_requests_equal_for_every_outcome() {
+    let (w, nf) = owing_a_link().await;
     let c = w.sdk.confidential();
     let link = |nf: String| {
         let by = PqzAnonOwedBy::Own {

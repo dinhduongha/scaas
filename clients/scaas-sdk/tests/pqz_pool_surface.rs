@@ -143,7 +143,7 @@ const REFUSALS: &[(&str, &str, &str)] = &[
     ),
     (
         "AnonExitUnfit",
-        "unfit_exit_refused_before_any_proof_then_the_public_one_is_its_own_call",
+        "a_verdict_over_the_cap_is_no_fitting_path",
         "a_public_ragequit_is_proved_and_waits_for_its_key",
     ),
     (

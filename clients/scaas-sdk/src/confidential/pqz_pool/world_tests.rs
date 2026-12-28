@@ -835,6 +835,74 @@ pub(super) fn priced(kind: u16, check: u64, verdict: Option<u64>) -> crate::GasR
     g
 }
 
+/// A cap on regular gas that no entry of the pool fits, its proof's calldata alone above it.
+pub(super) const LOW: u64 = 1_000_000;
+
+/// Every shape of an entry whose `prepare` is held to the caps before the pages, at the figure of the dearest measured withdraw:
+/// 11,446,000 regular gas, under 2^24 as it is and above it with the margin. The check of each kind a depositor may have is cheap, of a
+/// `dear` one above every cap.
+pub(super) fn every_shape(dear: &[u16]) -> crate::GasRows {
+    use super::gas::{Entry, Modes};
+    let any = super::public::By::any_holder();
+    let mut g = priced(any.kinds()[0], 0, None);
+    let one = g.verify[0].clone();
+    let of = |k: &u16| crate::GasVerify {
+        signer: *k,
+        gas: if dear.contains(k) { 1 << 25 } else { 100_000 },
+        ..one.clone()
+    };
+    g.verify = any.kinds().iter().map(of).collect();
+    // the row of an entry nobody signs
+    g.verify.push(crate::GasVerify {
+        signer: crate::op::NATIVE_EVM,
+        gas: 0,
+        sig_bytes: 96,
+        ..one.clone()
+    });
+    let mut rows = g.base.iter();
+    let row = rows.find(|b| b.entry == "mtxPoolWithdraw" && b.regular == Some(11_446_000));
+    let row = row.unwrap().clone();
+    g.base.retain(|b| b.kind != "pqz");
+    let mut seen = BTreeSet::new();
+    for n in 0..48u8 {
+        let on = |i: u8| n >> i & 1 == 1;
+        let m = Modes {
+            association: on(0),
+            creator: on(1),
+            link: on(2),
+            audited: on(3),
+            assoc_step: n >> 4,
+            ..Modes::default()
+        };
+        let sent = |d| {
+            let delivery = Some(d);
+            [
+                Entry::Withdraw { delivery },
+                Entry::WithdrawHidden { delivery },
+                Entry::StepA { delivery },
+            ]
+        };
+        let other = [
+            Entry::StepB,
+            Entry::Link,
+            Entry::DepositComplete,
+            Entry::Ragequit { hidden: true },
+            Entry::Ragequit { hidden: false },
+        ];
+        for e in sent(false).into_iter().chain(sent(true)).chain(other) {
+            let variant = e.variant(&m);
+            if seen.insert((e.name(), variant.clone())) {
+                g.base.push(crate::GasBase {
+                    entry: e.name().into(),
+                    variant: Some(variant),
+                    ..row.clone()
+                });
+            }
+        }
+    }
+    g
+}
+
 pub(super) async fn sdk_priced(
     store: Arc<dyn SecureStore>,
     urls: &[&str],
@@ -1411,6 +1479,12 @@ impl World {
     pub(super) async fn over_at(&mut self, urls: &[String], gas: crate::GasRows) {
         self.over_edited(urls, gas, |_| ()).await;
     }
+    /// [`World::over_at`] on a chain that takes `cap` regular gas a transaction, its rows [`every_shape`].
+    pub(super) async fn capped(&mut self, urls: &[String], cap: u64, dear: &[u16]) {
+        self.node.c.lock().unwrap().block_gas_limit = 1 << 27;
+        let to = |p: &mut ChainProfile| p.tx_gas_cap = Some(cap);
+        self.over_edited(urls, every_shape(dear), to).await;
+    }
     /// [`World::over_at`], the chain profile edited.
     pub(super) async fn over_edited(
         &mut self,
@@ -1522,6 +1596,12 @@ impl World {
     /// What the node was asked since the last call, sorted as asked.
     pub(super) fn asked(&self) -> Vec<String> {
         std::mem::take(&mut *self.node.log.lock().unwrap())
+    }
+    /// [`Self::asked`] without the ASP's last post, which every read of the token's own terms has: what was asked of the pages.
+    pub(super) fn paged(&self) -> Vec<String> {
+        let mut l = self.asked();
+        l.retain(|x| x != "asp head");
+        l
     }
 }
 
