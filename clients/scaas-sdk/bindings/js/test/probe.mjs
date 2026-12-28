@@ -27,9 +27,16 @@ export async function capture(load, seen = (e) => e) {
   }
 }
 
+/** How often `bytes` stand in the instance's linear memory now: its stack, its data and its heap. */
+export function copies(instance, bytes) {
+  const memory = Buffer.from(instance.exports.memory.buffer);
+  let n = 0;
+  for (let at = memory.indexOf(bytes); at !== -1; at = memory.indexOf(bytes, at + 1)) n++;
+  return n;
+}
+
 /** Whether `bytes` stand somewhere in the instance's linear memory now. */
-export const inMemory = (instance, bytes) =>
-  Buffer.from(instance.exports.memory.buffer).indexOf(Buffer.from(bytes)) !== -1;
+export const inMemory = (instance, bytes) => copies(instance, Buffer.from(bytes)) > 0;
 
 /** The getters of the glue's classes, which throw on a prototype, no object of the class: wasm-bindgen's byte source, a number
  *  and the name of a stream's type. */

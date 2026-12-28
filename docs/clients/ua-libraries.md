@@ -448,11 +448,35 @@ never revives an old handle; a vault of another wallet is `WalletMismatch`. A wa
 `KeyRevoked` until its own `_free`. An imported or rebuilt key is listed after `unlock` and held only once its label vault is opened
 (`backup_seal` refuses until then). An ephemeral `KemKeyPair` and a `LinkSession` have a store of their own. A FROST session is such a handle (its nonces in the arena); its share is not yet: the caller's `KeyPackage` until share custody comes with the real DKG work (owner 2026-11-16). BUILT.
 
+What a handle's release wipes before `lock()` (BUILT):
+
+| Handle | Its secret | On release |
+|---|---|---|
+| a MuSig2 or FROST session, an app-core `KeyHandle` | an entry of the wallet's store, this handle's alone | wiped |
+| an imported PQZ pool view key | an entry of the wallet's store, this handle's alone, and the payment KEM keys made from it | wiped, each `KeyRevoked` |
+| an imported Zether pool view key, an ephemeral `KemKeyPair`, a `LinkSession`, a PQZ leaf opened alone, `MlDsaSigner` | a store of its own | wiped with its store |
+| every key of the wallet's seed, a pool's own view handles among them | an entry derived from the seed | kept until `lock()`: the seed is in the same store and gives it again |
+| an imported native key, a rebuilt or drawn PQZ key | an entry the manifest lists, which a backup needs | kept until `lock()`; a native import also by `forget_import` |
+
+An export of a pool's view key keeps no entry.
+
 <a id="CLI-UAL-0010"></a>**CLI-UAL-0010** — **Memory protection covers the arena, not the object graph.** The arena is page-aligned 16 KiB
 chunks that never move or grow, each `mlock`ed and `MADV_DONTDUMP` (Linux, Android) at allocation, wiped, unmarked and unlocked at
 release. Every long-lived secret lives in it as bytes: the entropy, the seed, each handle's key bytes, imported keys, group secret
 nonces, the Zether `x`, the PQZ `seed32`. Best effort: a failed lock is reported by `Wallet::memory_protection()` (`{chunks, locked,
-no_dump}`) and never fails the wallet. **Outside, stated:** a crate's key type rebuilt for one operation and its temporaries, the
+no_dump}`) and never fails the wallet. **The dead stack** is cleared, best effort: 32 KiB of it as each use of a store secret ends
+(`store.rs`'s `cleared`), at a lease's end, after each way into a wallet, refused or not (the words and PBKDF2, a new wallet's backup
+screens, a vault sealed, opened or rewrapped, a restore, a link), and at `lock()`, which clears 512 KiB on wasm32, one stack for every
+call. A crate's dead
+frame would keep a secret there (`hkdf` keeps a 32-byte output whole), and a larger value boxed over it would take the secret to
+the heap. 32 KiB covers opening a wallet or a vault and the classical keys and signatures (`0x0101` to `0x0105`), the KDFs among them.
+Measured deeper (x86-64, release build): ML-DSA-65 key 195 KiB, signature 152 KiB; a PQZ pool scan 60 KiB and a payment KEM key 55 KiB
+(ML-KEM); SLH-DSA-128s key 56 KiB, signature 47 KiB; FN-DSA-512 key 51 KiB. What these leave below 32 KiB stays until other calls
+overwrite it, on wasm32 until `lock()`. On wasm32 a clear that
+would not fit the stack left takes less, or nothing; elsewhere 32 KiB fits every thread shipped to (512 KiB on iOS). **Outside,
+stated:** registers, a frame deeper than the clear, a hole in the frame it starts from, a copy moved to the heap before it; a secret
+used in none of these (an app-core or profile key once `AppKeys` copied it out; a sender's KEM shared secret, a TreeKEM path secret, the SDK's classical roots, a FROST
+share, anything exported to the caller); a crate's key type rebuilt for one operation and its heap temporaries, the
 scrypt work buffer (128 MiB at `N = 2^17`, the crate offers no caller buffer), caller buffers, Windows (no `VirtualLock`, reports 0),
 a kernel page that does not divide 16 KiB (nothing locked), everything on wasm32. `ua-rs` never sets `PR_SET_DUMPABLE`; a host app
 may. BUILT.

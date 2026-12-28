@@ -6,14 +6,14 @@
 // refusal beside its control. Rows: smartcontracts/vectors/{zether-pool,pqz-pool}/browser.json (clients/clientkeys).
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
+import { createHash, pbkdf2Sync } from "node:crypto";
 import { cpSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { alias, capture, inMemory } from "./probe.mjs";
+import { alias, capture, copies } from "./probe.mjs";
 import { keccak256, seal } from "./seal.mjs";
 
 const PKG = fileURLToPath(new URL("../pkg/web/", import.meta.url));
@@ -28,6 +28,7 @@ const ZETHER = {
   longest: 78042,
   // `ivkSeed`, `o`, the KEM root
   secrets: [86, 118, 150],
+  own: [0, 0, 0],
   scope: (scope) => ({ ...scope, token: ZETHER.F.token }),
   registryRead: "eth_getStorageAt",
   // another wallet's key
@@ -43,11 +44,11 @@ const PQZ = {
   longest: 78342,
   // `ivkSeed`, the first `o`, the KEM root
   secrets: [34, 66, 450],
+  // the exporter's own spend slot holds the root beside `poolSeed`, as the seed in the same store gives both, until `lock`
+  own: [0, 0, 1],
   scope: (scope) => scope,
   registryRead: "eth_call",
   shown: { confirmed: false, issues_nothing_here: false },
-  // `scaas-ua` keeps a PQZ view slot in its wallet's store until that wallet is locked, a released handle's too
-  unwiped: "the released PQZ handle's slot stays in the wallet store until lock()",
   request: (pool, view) => pool.pqz_anon_view_request(view, PQZ.F.token, BigInt(PQZ.F.ownVersion), null, false),
 };
 const POOLS = [ZETHER, PQZ];
@@ -561,27 +562,46 @@ for (const P of POOLS) {
     assert.equal(await code(() => sealed(e.handle, start(P).kemPk)), "Ok", "the export is as it was");
   });
 
-  test(`${P.name}: a released handle leaves no view key in wasm memory`, { todo: P.unwiped }, async () => {
+  test(`${P.name}: a released handle leaves no view key in wasm memory, a lock no secret`, async () => {
     const [from, to] = [await exporting(), await watching()];
     // the shared key's three secrets: `ivkSeed`, `o` and the KEM root
     const own = P.secrets.map((at) => bytes(P.F.genuine).subarray(at, at + 32));
-    const held = ({ instance }) => own.map((part) => inMemory(instance, part));
-    const [all, none] = [own.map(() => true), own.map(() => false)];
+    const held = ({ instance }) => own.map((part) => copies(instance, part));
+    const all = (d, what) =>
+      assert.ok(
+        held(d).every((n, i) => n > (d === from ? P.own[i] : 0)),
+        what,
+      );
+    const none = [0, 0, 0];
+    // released with nothing run after it: no later call's stack lies over what the export left
+    const first = await exported(P, P.F.shared, from);
+    all(from, "the control: the live export");
+    assert.ok(from.sdk.release(first.handle));
+    assert.deepEqual(held(from), P.own, "the released export");
     const e = await exported(P, P.F.shared, from);
-    assert.deepEqual(held(from), all, "the control: the live export");
     const { session, kemPk } = to.sdk.pool_receive_start(P.name);
     const s = from.sdk.pool_seal(from.sdk.pool_export_approve(e.handle, kemPk, true), e.handle, kemPk);
     assert.ok(from.sdk.release(e.handle));
-    assert.deepEqual(held(from), none, "the released export");
+    assert.deepEqual(held(from), P.own, "the sealed export, released");
 
     assert.deepEqual(held(to), none, "the sealed key");
     const got = to.sdk.pool_receive_open(session, s);
-    assert.deepEqual(held(to), all, "the control: the live received key");
-    const view = await to.pool[`${P.name}_anon_view_key_import`](got, to.scope(P, P.F.shared), true);
+    all(to, "the control: the live received key");
+    const taken = (key) => to.pool[`${P.name}_anon_view_key_import`](key, to.scope(P, P.F.shared), true);
+    const view = await taken(got);
+    const second = await taken(got);
     assert.ok(to.sdk.release(got));
-    assert.deepEqual(held(to), all, "the control: the live view");
+    all(to, "the control: the live view");
     assert.ok(to.sdk.release(view));
-    assert.deepEqual(held(to), none, "the released key and view");
+    all(to, "the control: another view of the same key");
+    assert.ok(to.sdk.release(second));
+    assert.deepEqual(held(to), none, "the released key and views");
+
+    // `lock` leaves nothing of the wallet's either: its BIP-39 seed and the root its spend slot held
+    const seed = pbkdf2Sync(WORDS, "mnemonic", 2048, 64, "sha512");
+    assert.ok(copies(from.instance, seed) > 0, "the control: the open wallet's seed");
+    for (const d of [from, to]) await d.s.vault().lock(d.seed);
+    assert.deepEqual([copies(from.instance, seed), held(from), held(to)], [0, none, none], "after lock");
   });
 }
 

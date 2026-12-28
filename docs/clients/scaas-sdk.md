@@ -66,8 +66,10 @@ No error, event, log line or `Debug` output carries a secret, an input, a URL, a
 chains, tokens), and its amounts, references and keys never ([CLI-UAL-0004](ua-libraries.md#CLI-UAL-0004), [CLI-RPC-0011](scaas-rpc.md#CLI-RPC-0011)).
 
 <a id="pool-web-custody"></a>**Pool secrets in the browser** (BUILT for both pools, UNAUDITED: `src/wasm/custody.rs` and the
-package entry `bindings/js/web/index.js`; [owner 2026-12-14](ua-libraries.md#wasm-browser-binding)). Open: `release` of a PQZ
-view key's handle wipes it here, while `ua-rs` keeps its slot in the wallet's store until `lock`; the Zether pool's leaves nothing.
+package entry `bindings/js/web/index.js`; [owner 2026-12-14](ua-libraries.md#wasm-browser-binding)). A
+released handle, an export's or an import's, leaves no copy of its view key in wasm memory; what the exporting wallet derives it
+from stays until `lock`, and after that neither the view key nor the wallet's seed is there
+([CLI-UAL-0009](ua-libraries.md#CLI-UAL-0009)). `test/pool.test.mjs` reads the whole linear memory of both devices for these.
 Before enabling a pool in the SDK's JS binding, verify that its secrets stay in wasm linear memory. JS and Dart
 through `dart:js_interop` receive only public data, sealed data and opaque handles. A pool handle identifies
 its issuing wasm instance, pool family and use. A table index alone cannot identify it.
