@@ -86,6 +86,8 @@ impl Linked {
         };
         let (pk_a, kem_a) = (pk.clone(), kem.clone());
         let prove = move |relayer| {
+            // a wallet's drop revokes its keys: this one lives as long as the prover
+            let _open = &of;
             let (pk, open_kem) = (&pk_a, (!kem_a.is_empty()).then_some(&kem_a[..]));
             me.prove_link(&PqzPoolLinkArgs {
                 token: &t,
