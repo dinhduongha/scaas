@@ -185,6 +185,8 @@ fn fields(code: &str) -> Vec<String> {
     body.lines().filter_map(field).collect()
 }
 
+/// Switches of what the signer keeps, public keys alone (VS-0027).
+const KEPT: [&str; 2] = ["keep_pqz_keys", "keep_kem_keys"];
 const VERDICT_KEY: [&str; 9] = [
     "keystore",
     "keystore_password_env",
@@ -203,7 +205,7 @@ fn other_secrets(fields: &[String]) -> Vec<&String> {
         "key", "secret", "seed", "sk", "dk", "mnemonic", "password", "kem", "pqz", "zether",
     ];
     let speaks = |f: &&String| f.split('_').any(|w| words.contains(&w));
-    let own = |f: &&String| VERDICT_KEY.contains(&&***f);
+    let own = |f: &&String| VERDICT_KEY.contains(&&***f) || KEPT.contains(&&***f);
     fields.iter().filter(speaks).filter(|f| !own(f)).collect()
 }
 
@@ -283,6 +285,8 @@ async fn seen(w: World, q: &Value, pqz: Pqz) -> Seen {
         fake: l.fake.clone(),
     };
     let ((status, v), log) = logged(post(&s, "/v1/pqz-verify", q.to_string())).await;
+    // its keeping ends with it, not in the next one's log
+    l.svc.settled().await;
     // the request's own three hashes, which name it
     let r = decoded(q).unwrap();
     let mut log = log;

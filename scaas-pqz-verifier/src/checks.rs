@@ -167,10 +167,8 @@ impl Service {
             Err(e) => Outcome::refusal(e.error, &e.detail),
         };
         let ok = self.finalise(r.id, encoding, &outcome).await?;
-        if let Some(links) = self.links.as_ref().filter(|_| ok) {
-            if let Err(e) = links.keep(r, (self.clock)()).await {
-                tracing::warn!(request = %r.id, "a link's proof is not kept: {e:#}");
-            }
+        if ok {
+            self.kept.proof(r);
         }
         let record = self.records.get(&r.id).await.map_err(store_fault)?;
         record.ok_or_else(|| refuse("VERIFIER_FAULT", "the record store: the record is gone"))
@@ -189,7 +187,7 @@ impl Service {
     }
 
     /// The records' own work (VS-0023): a record still pending at the later of its request's expiries is `VERIFIER_FAULT`, whoever
-    /// created it; a final one past its retention is deleted, and so is a link's proof past its age.
+    /// created it; a final one past its retention is deleted.
     pub async fn upkeep(&self) -> anyhow::Result<()> {
         let now = (self.clock)();
         for (id, encoding) in self.records.overdue(now).await? {
@@ -197,25 +195,21 @@ impl Service {
             let result = written(encoding, id, self.ua, &lost);
             self.records.finalise(&id, &result).await?;
         }
-        self.records.expire(now, self.result_keep_secs).await?;
-        match &self.links {
-            Some(links) => links.expire(now).await,
-            None => Ok(()),
-        }
+        self.records.expire(now, self.result_keep_secs).await
     }
 
-    /// The item of the link proof store under this key (VS-0027); none with the option off.
-    pub async fn link_proof(
-        &self,
-        token: &Address,
-        link: &B256,
-        proof: &B256,
-    ) -> Result<Option<Vec<u8>>, Refusal> {
-        let Some(links) = &self.links else {
-            return Ok(None);
-        };
-        let item = links.get(token, link, proof, (self.clock)()).await;
-        item.map_err(store_fault)
+    /// Ends when what the signer began to keep before (VS-0027) is kept or given up; no answer waits for it.
+    pub async fn settled(&self) {
+        self.kept.settled().await;
+    }
+
+    /// The kept proof of a pool link under this key (VS-0027); none with the switch off, and for a store that fails.
+    pub async fn link_proof(&self, token: &Address, link: &B256, proof: &B256) -> Option<Vec<u8>> {
+        let item = self.kept.link_proof(token, link, proof).await;
+        item.unwrap_or_else(|e| {
+            tracing::warn!("a kept proof is not read: {e:#}");
+            None
+        })
     }
 
     /// The record of `id`, whoever asks (VS-0021), to the end of its retention.

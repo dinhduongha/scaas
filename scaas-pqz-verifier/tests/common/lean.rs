@@ -44,6 +44,24 @@ impl Drop for Dir {
     }
 }
 
+/// A connection of the test's own to the store in `dir`.
+pub async fn store(dir: &Dir) -> sqlx::SqliteConnection {
+    let options = sqlx::sqlite::SqliteConnectOptions::new()
+        .filename(dir.0.join("records.sqlite"))
+        .create_if_missing(true);
+    sqlx::ConnectOptions::connect(&options).await.unwrap()
+}
+
+pub const PROOFS: &str = "SELECT id, item FROM kept_proofs ORDER BY at";
+
+/// The items a query of the test's reads, each its key and its bytes, the oldest first; none where nothing ever made the table.
+pub async fn kept(dir: &Dir, query: &'static str) -> Vec<(Vec<u8>, Vec<u8>)> {
+    match sqlx::query_as(query).fetch_all(&mut store(dir).await).await {
+        Err(e) if e.to_string().contains("no such table") => vec![],
+        rows => rows.unwrap(),
+    }
+}
+
 pub struct Lean {
     pub svc: Arc<Service>,
     /// the signer's store, which another endpoint of it may open too
@@ -71,9 +89,10 @@ impl Lean {
         let fake = Arc::new(Fake(Mutex::new(w)));
         let now = Arc::new(AtomicU64::new(NOW));
         let clock = now.clone();
-        let cfg = Config::parse(config).unwrap();
+        let mut cfg = Config::parse(config).unwrap();
+        cfg.record_store = dir.0.join("records.sqlite");
         let svc = Service::new(fake.clone(), pqz, key, &cfg).unwrap();
-        let store = Sqlite::open(&dir.0.join("records.sqlite"));
+        let store = Sqlite::open(&cfg.record_store);
         let svc = svc
             .with_clock(Arc::new(move || clock.load(SeqCst)))
             .with_records(Arc::new(store));
