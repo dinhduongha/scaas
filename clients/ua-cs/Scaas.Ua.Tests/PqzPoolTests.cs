@@ -162,6 +162,15 @@ public partial class PoolTests
             var o = QOk("poolTypedCustody", r!["value"]!);
             Eq(S(r["name"]), A(o["digest"], o["structHash"]), A(r["digest"], r["hashStruct"]));
         }
+        // role 1's record over the deposit's digest and its payee, null for a self-deposit
+        var role1 = Rows(s["custody"]).Where(r => r!["record"]!["deposit"] is not null).ToList();
+        foreach (var r in role1)
+        {
+            var c = r!["record"]!;
+            var o = QOk("poolTypedCustodyDeposit", O(("depositDigest", c["digest"]), ("payee", c["payee"])));
+            Eq(S(r["name"]), A(o["structHash"], o["typed"]!["message"]), A(c["deposit"]!["hashStruct"], c["deposit"]!["value"]));
+        }
+        Assert.Equal(8, role1.Count);
         var by = Rows(s["verifyRequests"]).ToDictionary(r => S(r!["name"]), r => r!);
         foreach (var r in by.Values)
         {
@@ -238,6 +247,15 @@ public partial class PoolTests
             Eq("payment KEM", A(o["root"], o["seeds"]), A(u["kem"]!["root"], A(v.Select(k => k!["seed"]).ToArray())));
         }
         Assert.Equal(48, n);
+        n = 0;
+        foreach (var x in Rows(s["chainNotes"])) // a note's key chain: ak, o and the payee's a_k
+            foreach (var (d_k, a_k) in Rows(x!["d_k"]).Zip(Rows(x["a_k"])))
+            {
+                var o = Ok("chain", QDoor("chain", O(("set", PqzSet), ("matrix", x["matrix"]), ("ask", x["ask"]), ("nk", x["nk"]), ("d", d_k))));
+                Eq(S(x["matrix"]), A(o["ak"], o["o"], o["a"]), A(x["ak"], x["o"], a_k));
+                n++;
+            }
+        Assert.Equal(4, n);
     }
 
     [Fact]

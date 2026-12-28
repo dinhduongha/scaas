@@ -27,7 +27,10 @@ use serde_json::{json, Value};
 use std::sync::Arc;
 
 /// Where an own hidden deposit's step 2 stands, at the app's call.
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
+#[cfg_attr(feature = "wasm", derive(serde::Serialize))]
 pub enum PqzAnonStepTwo {
     /// the note is in the pool at a final block: nothing is owed
     Landed,
@@ -35,7 +38,13 @@ pub enum PqzAnonStepTwo {
     /// sent it, it is at the head alone, and a reorganisation may still take it back
     Waits { op: Option<String> },
     /// to be sent
-    Ready { prepared: Arc<Prepared> },
+    Ready {
+        #[cfg_attr(
+            feature = "wasm",
+            serde(serialize_with = "crate::wasm::handle::serialize")
+        )]
+        prepared: Arc<Prepared>,
+    },
 }
 
 /// The SDK's own rows of the pool of `on`.
@@ -237,7 +246,6 @@ fn verdict(t: &super::public::Terms, _built: &Value) -> Result<Option<Value>, Sd
     }
 }
 
-#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 impl Confidential {
     /// Prepares step 2 of the own hidden deposit `deposit_no` (PQP-0091): the transaction that makes the note, by itself, at any later time
     /// and on any install of the wallet. `req` is a scan's, its `signer` the depositor's key; scan first. It is called again until the

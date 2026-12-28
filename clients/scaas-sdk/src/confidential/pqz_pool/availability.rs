@@ -129,6 +129,7 @@ fn shell(e: Entry, m: &Modes) -> Result<u64, SdkError> {
 
 /// What [`Confidential::pqz_anon_availability`] says of a token's hidden deposits, for the pool's view and the deposit's screen.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct PqzAnonAvailability {
     pub available: bool,
@@ -645,7 +646,6 @@ impl From<Availability> for PqzAnonAvailability {
     }
 }
 
-#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 impl Confidential {
     /// Whether `token`'s pool on `chain` takes a hidden deposit now, to be shown before any funding is approved: what does not fit, or
     /// what this build does not make, where it does not. `AnonDepositUnavailable`: no node answers the read it rests on; `GasUnquoted`; `Argument`: a token without a pool.

@@ -2,8 +2,8 @@
 //! The UniFFI surface (spec §16.1; plan T20b-T20h; feature `uniffi`), the one list every UniFFI generator reads: Python, Kotlin,
 //! Swift (official UniFFI), Java, C#, Go (third-party generators) over the async API, and with feature `sync-api` the sync
 //! surface (C++, `uniffi-bindgen-cpp`). Records, enums and the SDK's objects (`Prepared`, `PreparedOrder`, `RegistryWrite`,
-//! `SeedBackup`, the pool's `AnonReceive` and `ZetherAnonViewKey`) derive UniFFI's traits where the SDK declares them; this module holds what the generators cannot take from
-//! the SDK directly:
+//! `SeedBackup`, the pools' `AnonReceive`, `ZetherAnonViewKey`, `PqzAnonViewKey` and `PqzAnonTaxReview`) derive UniFFI's traits where
+//! the SDK declares them; this module holds what the generators cannot take from the SDK directly:
 //! - the module objects (`Sdk`, `Vault`, `Account`, `Wallet`, `Op`, `Confidential`, `Dex`, `Admin`): binding objects of the
 //!   same names over the SDK's, their calls declared once in [`surface!`]: without `sync-api` each is the async call, spawned on
 //!   the SDK's runtime (spec §14); with `sync-api` each is its `<call>_blocking` twin (`crate::sync_cpp`), never both;
@@ -24,10 +24,14 @@
 #[cfg(feature = "account")]
 #[allow(unused_imports)]
 use crate::account::{msig::*, smart::*, *};
+#[cfg(all(feature = "admin", any(feature = "zether-anon", feature = "pqz")))]
+use crate::admin::exclusion::*;
+#[cfg(all(feature = "admin", feature = "pqz"))]
+use crate::admin::pqz_anon::*;
+#[cfg(all(feature = "admin", feature = "zether-anon"))]
+use crate::admin::zether_anon::*;
 #[cfg(feature = "admin")]
 use crate::admin::{delay::*, records::*, *};
-#[cfg(all(feature = "admin", feature = "zether-anon"))]
-use crate::admin::{exclusion::*, zether_anon::*};
 #[cfg(any(feature = "zether", feature = "pqz"))]
 use crate::confidential::*;
 #[cfg(feature = "zether-anon")]
@@ -309,9 +313,12 @@ impl From<SlotKey> for KeyRef {
 /// A view key's bytes, the pool's one secret value: `SecretBytes`'s object here (wasm keeps them behind a handle of its own).
 #[cfg(feature = "zether-anon")]
 pub type PoolKeyBytes = Arc<SecretBytes>;
+/// The PQZ pool's; wasm refuses either one where the other is asked.
+#[cfg(feature = "pqz")]
+pub type PqzPoolKeyBytes = Arc<SecretBytes>;
 
 // UniFFI carries no `Box`: the exclusion crosses as the same enum with its quote unboxed
-#[cfg(all(feature = "admin", feature = "zether-anon"))]
+#[cfg(all(feature = "admin", any(feature = "zether-anon", feature = "pqz")))]
 uniffi::custom_type!(AnonExclusion, AnonExclusionValue, {
     lower: |e| match e {
         AnonExclusion::Direct { review, quote } => AnonExclusionValue::Direct { review, quote: *quote },
@@ -324,7 +331,7 @@ uniffi::custom_type!(AnonExclusion, AnonExclusionValue, {
 });
 
 /// An exclusion as the holder confirms it, as `AnonExclusion`.
-#[cfg(all(feature = "admin", feature = "zether-anon"))]
+#[cfg(all(feature = "admin", any(feature = "zether-anon", feature = "pqz")))]
 #[derive(uniffi::Enum)]
 #[allow(clippy::large_enum_variant)] // UniFFI lifts no `Box`; one value, made once per exclusion
 pub enum AnonExclusionValue {
@@ -718,6 +725,18 @@ impl Op {
     }
 }
 
+#[cfg(feature = "pqz")]
+#[uniffi::export]
+impl Confidential {
+    /// The notice to show before an import of `scope`'s view key: the nodes learn which UA this device watches. Asks nothing.
+    pub fn pqz_anon_view_key_import_notice(
+        &self,
+        scope: PqzAnonViewScope,
+    ) -> Result<String, SdkError> {
+        self.m.pqz_anon_view_key_import_notice(scope)
+    }
+}
+
 // the pool's plain calls (ZAP-0077)
 #[cfg(feature = "zether-anon")]
 #[uniffi::export]
@@ -876,7 +895,7 @@ impl RegistryWrite {
     }
 }
 
-#[cfg(feature = "zether-anon")]
+#[cfg(any(feature = "zether-anon", feature = "pqz"))]
 #[uniffi::export]
 impl AnonReceive {
     /// The id its steps' owed record is kept under.
@@ -915,6 +934,35 @@ impl ZetherAnonViewKey {
     #[uniffi::method(name = "shown")]
     pub fn binding_shown(&self) -> ZetherAnonViewImport {
         self.shown()
+    }
+}
+
+#[cfg(feature = "pqz")]
+#[uniffi::export]
+impl PqzAnonViewKey {
+    #[uniffi::method(name = "scope")]
+    pub fn binding_scope(&self) -> PqzAnonViewScope {
+        self.scope()
+    }
+    /// What the import shows, the `check` to compare with the exporting device among it.
+    #[uniffi::method(name = "shown")]
+    pub fn binding_shown(&self) -> PqzAnonViewImport {
+        self.shown()
+    }
+}
+
+#[cfg(feature = "pqz")]
+#[uniffi::export]
+impl PqzAnonTaxReview {
+    /// Every value of the operation, its warnings among them (`warning.…`), for the one confirmation.
+    #[uniffi::method(name = "fields")]
+    pub fn binding_fields(&self) -> Vec<ReviewField> {
+        self.fields()
+    }
+    /// Whether the payment shows, or may show, which deposit paid: that is confirmed on its own.
+    #[uniffi::method(name = "one_deposit")]
+    pub fn binding_one_deposit(&self) -> bool {
+        self.one_deposit()
     }
 }
 

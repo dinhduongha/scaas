@@ -44,7 +44,9 @@ use serde_json::{json, Value};
 use std::sync::Arc;
 
 /// Where a withdraw pays.
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum PqzAnonPayout {
     /// `amount` to the public balance of the recipient, `0x` + 64 hex
     Public { recipient: String },
@@ -54,6 +56,7 @@ pub enum PqzAnonPayout {
 
 /// What one relayer takes a withdraw for, each fee fixed by the first spend.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct PqzAnonRelayer {
     /// `0x` + 40 hex
@@ -70,7 +73,9 @@ pub struct PqzAnonRelayer {
 }
 
 /// Who sends the first spend.
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum PqzAnonCarrier {
     /// one of [`Confidential::pqz_anon_withdraw_relayers`], its fees as shown or the caller's own
     Relayer { relayer: PqzAnonRelayer },
@@ -86,8 +91,8 @@ pub enum PqzAnonCarrier {
 }
 
 /// `pqz_anon_withdraw`: a payout of a note, the rest its change.
-#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct PqzAnonWithdraw {
     /// the pool and the UA whose note it is; its `asp` stays empty: the lists are the last scan's
@@ -800,6 +805,7 @@ pub(crate) async fn again(
 
 /// One attempt of a withdraw as [`Confidential::pqz_anon_withdraw_state`] shows it.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct PqzAnonAttempt {
     /// the operation id its `submit` answered
@@ -824,6 +830,7 @@ crate::text::name_only!(PqzAnonAttempt);
 
 /// A withdraw over all its attempts (PQP-0116 "When an operation ends").
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct PqzAnonWithdrawState {
     pub group: String,
@@ -973,7 +980,6 @@ fn told(lines: &[&str]) -> Vec<ReviewField> {
     of.collect()
 }
 
-#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 impl Confidential {
     /// The relayers a withdraw from `token`'s PQZ pool may go through, each with its fees for the payout's form (`hidden`: a hidden
     /// one), for the person to confirm (PQP-0116's Change of 2026-12-09). `SubmitPathNone`: none.

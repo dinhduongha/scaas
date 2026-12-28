@@ -22,6 +22,7 @@ import {
 } from "../src/pqz-pool.js";
 import { paymentKemSeed, paymentKem } from "../src/zether-pool.js";
 import { fromHex, hex } from "../src/bytes.js";
+import { pqzBrowserVectors } from "../scripts/pqz-pool-browser-vectors.mjs";
 
 const VEC = fileURLToPath(new URL("../../../smartcontracts/vectors", import.meta.url));
 const SCRIPT = fileURLToPath(new URL("../scripts/pqz-pool-vectors.mjs", import.meta.url));
@@ -59,6 +60,15 @@ test("each exportable form rebuilt from its fields, its terms as carried (PQP-01
     const i = poolViewKeyImport(b, ua, records, qs, KEM);
     assert.equal(hex(i.check), r.check, r.name);
   }
+});
+
+test("browser.json regenerates, its genuine and altered keys import under their own checks", () => {
+  const f = JSON.parse(readFileSync(join(VEC, "pqz-pool/browser.json"), "utf8"));
+  assert.deepEqual(f, JSON.parse(JSON.stringify(pqzBrowserVectors())));
+  const kems = f.kems.map((k) => ({ version: BigInt(k.version), kemPkHash: fromHex(k.kemPkHash) }));
+  const check = (b) => hex(poolViewKeyImport(fromHex(b), fromHex(f.ua), kems, qs, KEM).check);
+  assert.equal(check(f.genuine), f.shared.check);
+  assert.notEqual(check(f.altered), f.shared.check);
 });
 
 test("the malformed view keys and their accept twins (PQP-0126)", () => {

@@ -59,6 +59,12 @@ const _pqzStructs = <String, String>{
   'PqzPoolLinkOpen':
       'bytes32 chainUid,address token,PqzPoolDigest nullifier,bytes32 linkHash,address relayer,bytes32 feeRecipient,'
       'uint64 validUntilBlock',
+  // the taxed step B (PPX-0041)
+  'PqzPoolPayWithTax':
+      'bytes32 chainUid,address token,PqzPoolDigest nullifier,bytes16 salt,bytes32 taxAccount,bytes32 feePayee,'
+      'uint64 payeeKeyVersion,uint64 taxKeyVersion,uint64 feeKeyVersion,uint8 taxClass,uint32 taxRateLo,uint64 taxFloor,'
+      'uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,bytes32 openingsHash,'
+      'address relayer,bytes32 feeRecipient,uint64 validUntilBlock',
   'PqzPoolCustody': 'bytes32 msig,bytes32 member,uint8 role,bytes32 recordDigest',
   'PqzPoolCustodyDeposit':
       'bytes32 depositDigest,bytes32 recipient,uint64 kemVersion,bytes32 kemPkHash,uint32 k,bytes aK',
@@ -136,9 +142,9 @@ Map _canon(Map message) {
 }
 
 /// `ctx` of an unsigned struct (`PqzPoolNoteIn`, `PqzPoolWithdraw`, `PqzPoolWithdrawHidden`, `PqzPoolWithdrawStepA`,
-/// `PqzPoolWithdrawStepB`, `PqzPoolLinkOpen`, and `PqzPoolRagequit`, the proof's half of a ragequit): its struct hash, which its
-/// proof binds; [fields] all but `chainUid` and `token`. `openingsHash` and `linkHash` are fields of the struct, which the
-/// token recomputes. `UAArgument` for another struct.
+/// `PqzPoolWithdrawStepB`, `PqzPoolPayWithTax`, `PqzPoolLinkOpen`, and `PqzPoolRagequit`, the proof's half of a ragequit):
+/// its struct hash, which its proof binds; [fields] all but `chainUid` and `token`. `openingsHash` and `linkHash` are fields
+/// of the struct, which the token recomputes. `UAArgument` for another struct.
 Uint8List pqzPoolCtx(PqzPoolDomain d, String struct, Map fields) {
   if (!const {
     'PqzPoolNoteIn',
@@ -146,6 +152,7 @@ Uint8List pqzPoolCtx(PqzPoolDomain d, String struct, Map fields) {
     'PqzPoolWithdrawHidden',
     'PqzPoolWithdrawStepA',
     'PqzPoolWithdrawStepB',
+    'PqzPoolPayWithTax',
     'PqzPoolLinkOpen',
     'PqzPoolRagequit',
   }.contains(struct)) {

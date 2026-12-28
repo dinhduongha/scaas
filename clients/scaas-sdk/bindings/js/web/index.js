@@ -18,7 +18,7 @@ export function initSync(input) {
 
 /** Opens `sealed` (`{ version, scheme, mlkemCt, x25519Eph, ciphertext }`) on the receive session `session`, spent by this call
  *  whatever comes of it: the handle the view-key import takes. `Argument`: a spent session, a field of another length, a
- *  ciphertext over the bound, none of them copied; `SealVersion`, `SealOpen`. */
+ *  ciphertext over the bound of the session's pool, none of them copied; `SealVersion`, `SealOpen`. */
 export function pool_receive_open(session, sealed) {
   const { version, scheme, mlkemCt, x25519Eph, ciphertext } = sealed ?? {};
   const byte = (v) => Number.isInteger(v) && v >= 0 && v <= 255;
@@ -31,7 +31,7 @@ export function pool_receive_open(session, sealed) {
     bytes(x25519Eph) &&
     x25519Eph.length === 32 &&
     bytes(ciphertext) &&
-    ciphertext.length <= sdk.pool_ciphertext_max();
+    ciphertext.length <= sdk.pool_ciphertext_max(session);
   if (!ok) {
     sdk.pool_receive_end(session);
     throw new Error("Argument");

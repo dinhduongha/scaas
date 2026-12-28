@@ -31,8 +31,8 @@ use serde_json::{json, Value};
 use std::sync::Arc;
 
 /// `pqz_anon_ragequit`: a note's whole live value back to the account that deposited it.
-#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct PqzAnonRagequit {
     /// the depositor's pool; its `asp` stays empty
@@ -58,6 +58,7 @@ pub struct PqzAnonRagequit {
 
 /// What each side of a cooperative exit is shown and confirms (PQP-0114).
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct PqzAnonRagequitTerms {
     /// the deposit's depositor, `0x` + 64 hex: the whole note goes to it
@@ -67,8 +68,8 @@ pub struct PqzAnonRagequitTerms {
 }
 
 /// `pqz_anon_ragequit_prove`: the owner's half of a cooperative exit.
-#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct PqzAnonRagequitProve {
     pub scan: PqzAnonScanRequest,
@@ -79,6 +80,7 @@ pub struct PqzAnonRagequitProve {
 
 /// What the owner hands to the depositor: the `PqzPoolRagequit` it proved over, every field, and the proof (PQP-0116).
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct PqzAnonRagequitHandoff {
     pub chain_uid: String,
@@ -100,6 +102,7 @@ pub struct PqzAnonRagequitHandoff {
 
 /// `pqz_anon_ragequit_sign`: the depositor's half.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct PqzAnonRagequitSign {
     /// the depositor's own pool
@@ -678,7 +681,6 @@ async fn ragequit_sign(sdk: &Arc<Sdk>, r: PqzAnonRagequitSign) -> Result<Arc<Pre
     })
 }
 
-#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 impl Confidential {
     /// Prepares the ragequit of an own note (PQP-0030, PQP-0116), its whole live value to the account that deposited it, public or as a
     /// credit; proved here once the scan is done and signed at `submit`. Under `CREATOR` a note passed on too. `Argument`: no such live

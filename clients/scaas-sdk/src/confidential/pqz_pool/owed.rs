@@ -33,7 +33,9 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 /// Who sends what a spend owes.
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum PqzAnonOwedBy {
     /// the next relayer of the list that takes it at its fixed fee and holds no job of it
     Relayer,
@@ -57,6 +59,7 @@ pub enum PqzAnonOwedBy {
 
 /// A way out of a fee below every quote (PQP-0093), each only on the person's word.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum PqzAnonOwedExit {
     /// [`PqzAnonOwedBy::Anyone`], sent from the recipient's own account
     RecipientsAccount,
@@ -69,7 +72,10 @@ pub enum PqzAnonOwedExit {
 }
 
 /// Where what a spend owes stands, at the app's call.
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
+#[cfg_attr(feature = "wasm", derive(serde::Serialize))]
 pub enum PqzAnonOwed {
     /// nothing is owed: the spend's payout and its link are on the chain, by the last scan
     Landed,
@@ -78,7 +84,13 @@ pub enum PqzAnonOwed {
     /// the fee fixed by the first spend is below every relayer's quote
     FeeBelowEveryQuote { exits: Vec<PqzAnonOwedExit> },
     /// to be sent
-    Ready { prepared: Arc<Prepared> },
+    Ready {
+        #[cfg_attr(
+            feature = "wasm",
+            serde(serialize_with = "crate::wasm::handle::serialize")
+        )]
+        prepared: Arc<Prepared>,
+    },
 }
 
 /// The words of the first spend its continuation is built from.
@@ -622,7 +634,6 @@ fn exit(e: Exit) -> PqzAnonOwedExit {
     }
 }
 
-#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 impl Confidential {
     /// Prepares what the own spend under `nullifier` (a scan's, or a sent withdraw's) still owes: its auditor link, then its step B, one a
     /// call, until the answer is `Landed` (PQP-0092). A wallet restored from its seed needs nothing but a scan before it. A continuation

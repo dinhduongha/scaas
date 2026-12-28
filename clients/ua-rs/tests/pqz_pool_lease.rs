@@ -370,6 +370,13 @@ fn a_secret_is_reached_through_the_helper_alone() {
                 "{f}: a derivation over a seed ({x})"
             );
         }
+        // an imported key's slot is its store entry's one owner, as its drop wipes the entry: made at one place, never doubled
+        let own = (count(".dup()"), count("store.put("), count(".forget()"));
+        let one = usize::from(f == "slot.rs");
+        assert!(
+            f.starts_with("../") || own == (0, one, one),
+            "{f}: a second owner of an imported key: {own:?}"
+        );
         let allowed: &[&str] = match f.as_str() {
             "slot.rs" => &["of_seed", "of_bytes", "of_chain", "one_wallet", "leased"],
             "keys.rs" => &["vectors_slot", "vectors_derive"],
@@ -424,6 +431,8 @@ mod v {
 
     const WORDS: &str =
         "legal winner thank year wave sausage worth useful legal winner thank yellow";
+    const OTHER: &str =
+        "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
     const KIND: u16 = 0x0131;
 
     fn wallet() -> Wallet {
@@ -810,5 +819,71 @@ mod v {
         };
         assert_eq!(lock_during(PqzPoolUse::Copy, &w, import), Ok(shown.check));
         assert_eq!(import().err(), Some(Error::WalletLocked), "after lock()");
+    }
+
+    /// An imported handle dropped while another handle's use holds the lease: by the thread of that use, and by the thread of a
+    /// `lock()` just before it waits. Both drops return at once and wipe; the use ends whole; `lock()` returns after it.
+    #[test]
+    fn a_drop_waits_for_no_lease() {
+        let t = token();
+        let imported = |w: &Wallet| {
+            let from = wallet();
+            let (_, ua, h) = owner(&from);
+            let ask = |confirmed| ViewKeyAsk {
+                tier: 1,
+                version: None,
+                dedications: &[],
+                known_versions: Some(&[1]),
+                confirmed,
+            };
+            let terms = h.view_key_export(&ask(None)).unwrap().terms;
+            let bytes = h.view_key_export(&ask(Some(&terms))).unwrap().bytes;
+            let bytes = bytes.unwrap();
+            let records = [PqzPoolKemRecord {
+                version: 1,
+                kem_pk_hash: issue_read(&h).kem_pk_hash,
+            }];
+            let read = PqzPoolKemRead {
+                records: &records,
+                reads_agreed: true,
+            };
+            let i = w.pqz_pool_view_import(&bytes, ua, [7; 32], &read).unwrap();
+            (i.handle, bytes[34..66].to_vec())
+        };
+        scaas_ua::facade::vectors_unlock(scaas_ua::facade::TestOnly);
+        let w = Wallet::from_mnemonic(OTHER, "").unwrap();
+        let h = owner(&w).2;
+        let (mine, seed) = imported(&w);
+        let (its, _) = imported(&w);
+        assert!(w.vectors_arena_holds(&seed).unwrap(), "the control");
+
+        let (in_tx, in_rx) = std::sync::mpsc::channel();
+        let (go_tx, go_rx) = std::sync::mpsc::channel::<()>();
+        let (w, h, seed) = (&w, &h, &seed);
+        std::thread::scope(|s| {
+            let using = s.spawn(move || {
+                vectors_pqz_pool_pause_at(PqzPoolUse::Copy);
+                vectors_pause_after_copy(move || {
+                    drop(mine);
+                    in_tx.send(()).unwrap();
+                    go_rx.recv().unwrap();
+                });
+                h.address(t.set, t.matrix, 1, 3)
+            });
+            in_rx.recv().expect("the drop beside this thread's lease");
+            s.spawn(move || {
+                vectors_before_lock_waits(move || {
+                    drop(its);
+                    go_tx.send(()).unwrap();
+                });
+                w.lock();
+            });
+            assert!(using.join().unwrap().is_ok(), "the use whole");
+        });
+        assert_eq!(
+            h.address(t.set, t.matrix, 1, 3).err(),
+            Some(Error::KeyRevoked)
+        );
+        assert_eq!(w.vectors_arena_holds(seed).err(), Some(Error::WalletLocked));
     }
 }

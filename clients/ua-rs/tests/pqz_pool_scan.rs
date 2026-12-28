@@ -56,6 +56,35 @@ fn scan_finds_received_notes() {
     assert!(s.notes.is_empty() && s.kept.is_empty());
 }
 
+/// What a scan clears of the stack grows by the note, a few 32 KiB each: another's delivery two (the version's seed, its
+/// decapsulation), an own one those of its rebuild and entry too.
+#[cfg(feature = "vectors")]
+#[test]
+fn scan_clears_the_stack_a_few_times_a_note() {
+    use scaas_ua::wallet::vectors_stack_clears as clears;
+    let mut w = world();
+    let scan = |w: &World, hist: &History| {
+        let before = clears();
+        let n = scan_all(w, hist, &[], |p| w.payee.pool_scan(p))
+            .unwrap()
+            .notes
+            .len();
+        (n, clears() - before)
+    };
+    w.pay(1, 1, false);
+    let one = scan(&w, &w.hist);
+    w.pay(1, 2, false);
+    let two = scan(&w, &w.hist);
+    let mut other = w.hist.clone();
+    other.deliveries.last_mut().unwrap().sealed_note[0] ^= 1;
+    let not = scan(&w, &other);
+    assert_eq!((one.0, two.0, not.0), (1, 2, 1));
+    let (own, others) = (two.1 - one.1, not.1 - one.1);
+    println!("clears per note: own {own}, another's {others}");
+    assert_eq!(others, 2);
+    assert!((3..=12).contains(&own), "{own}");
+}
+
 #[test]
 fn scan_drops_a_note_whose_leaf_does_not_rebuild() {
     let mut w = world();

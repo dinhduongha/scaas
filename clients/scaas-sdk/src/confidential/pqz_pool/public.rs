@@ -37,6 +37,7 @@ use std::sync::Arc;
 
 /// `pqz_anon_deposit_public`: a public denomination of the depositor's own balance into the pool.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct PqzAnonDepositPublic {
     /// the open set whose pool keys the note is of
@@ -66,6 +67,7 @@ pub struct PqzAnonDepositPublic {
 
 /// What a member's wallet made of its `msig`'s public deposit; the rest of the struct is the request's own.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct PqzAnonGroupDepositPublic {
     /// the nonce of the `msig` on the request's batch, decimal
@@ -78,6 +80,7 @@ pub struct PqzAnonGroupDepositPublic {
 
 /// A deposit's delivery, as the entry carries it.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct PqzAnonDelivery {
     pub kem_scheme: u8,
@@ -90,6 +93,7 @@ crate::text::name_only!(PqzAnonGroupDepositPublic, PqzAnonDelivery);
 
 /// `pqz_anon_post_asp_root`: the ASP's next root on this token's pool.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct PqzAnonPostAspRoot {
     /// the pool's `aspUA`: a UA's key, or an `msig`
@@ -926,7 +930,6 @@ pub(crate) async fn post_asp_root(
     reviewed(sdk, kept.then_some(p).ok_or(SdkError::Internal)?).await
 }
 
-#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 impl Confidential {
     /// The terms of `payee` for `token`'s PQZ pool on `chain`, for the person to confirm (PQP-0114). `AnonRequestForeign`,
     /// `KemHashMismatch`, `AnonRequestNone`, `AnonRequestUnverified`.

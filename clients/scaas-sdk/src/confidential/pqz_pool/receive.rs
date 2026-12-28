@@ -266,8 +266,8 @@ async fn index(
 }
 
 /// A UA's payment KEM versions and what each is for on one chain.
-#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct PqzAnonVersions {
     pub versions: Vec<PqzAnonVersion>,
@@ -391,7 +391,6 @@ async fn view_request(
     Ok(out)
 }
 
-#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 impl crate::confidential::Confidential {
     /// Plans the publication of the payment KEM version `req.version` (PQP-0116), dedicated to `req.token` or shared: version 1 first
     /// on a UA without it; with a published or pending request of the token under another version, its republication. Nothing is

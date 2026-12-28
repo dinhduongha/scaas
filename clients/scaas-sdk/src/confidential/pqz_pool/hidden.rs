@@ -44,6 +44,7 @@ const STEP_ONE: &str = "mtxPoolDepositHidden";
 
 /// `pqz_anon_deposit_hidden`: `amount` of the depositor's hidden balance into the pool.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct PqzAnonDepositHidden {
     /// the open set whose pool keys the note is of
@@ -89,6 +90,7 @@ pub struct PqzAnonDepositHidden {
 
 /// The transactions of a hidden deposit the user's own account sends.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum PqzAnonOwnSteps {
     One,
     Two,
@@ -97,6 +99,7 @@ pub enum PqzAnonOwnSteps {
 
 /// What a member's wallet made of its `msig`'s hidden deposit; the rest of the operation is the request's own.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct PqzAnonGroupDepositHidden {
     /// the nonce of the `msig` on the request's batch, decimal
@@ -772,7 +775,6 @@ fn envelope(p: &Prepared, domain: Value, stmt: &[u8]) -> Result<Value, SdkError>
     Ok(json!({"domain": domain, "stmt": hex(stmt), "message": message, "shown": shown}))
 }
 
-#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 impl Confidential {
     /// Prepares step 1 of a hidden deposit into the PQZ pool for a request, a payee's UA alone or oneself (PQP-0091, PQP-0116). Once it
     /// landed the note is made by [`Self::pqz_anon_deposit_complete`]. Nothing is sent on a refusal, and nothing is proved or signed

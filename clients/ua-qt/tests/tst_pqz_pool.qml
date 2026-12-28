@@ -86,6 +86,13 @@ TestCase {
             const [st, o] = call("poolTypedCustody", r.value)
             eq([st, o && o.digest, o && o.structHash], ["accept", r.digest, r.hashStruct], r.name)
         }
+        const role1 = s.custody.filter(r => r.record.deposit)
+        for (const r of role1) { // role 1's record over the deposit's digest and its payee, null for a self-deposit
+            const c = r.record
+            const [st, o] = call("poolTypedCustodyDeposit", {depositDigest: c.digest, payee: c.payee})
+            eq([st, o && o.structHash, o && o.typed.message], ["accept", c.deposit.hashStruct, c.deposit.value], r.name)
+        }
+        eq(role1.length, 8, "role-1 custody rows")
         for (const r of s.verifyRequests) {
             const [st, o] = call("poolTypedVerifyRequest", {domain: r.domain, "class": r["class"], requestId: r.requestId, request: r.request})
             eq([st, o && o.digest], ["accept", r.digest], r.name)

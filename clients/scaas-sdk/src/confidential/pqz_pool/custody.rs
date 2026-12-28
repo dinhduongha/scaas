@@ -37,7 +37,9 @@ crate::text::variant_only!(PqzAnonCustodyRecord {
 
 /// A record of the `msig` a member attests, by its named fields; its form is its role: 1 a deposit, 2 a payment KEM version, 3 a
 /// published request. The `msig`, the family and, of a request, the chain and the token are the call's own.
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 #[allow(clippy::large_enum_variant)] // one per call, never kept in a list
 pub enum PqzAnonCustodyRecord {
     /// the deposit as its members prepare it, its `group` set: what the building member's wallet made
@@ -61,6 +63,7 @@ pub enum PqzAnonCustodyRecord {
 
 /// `PqzPoolCustody` and the member's signature (PQP-0112): off-chain evidence of who built a record.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct PqzAnonCustodyAttestation {
     pub msig: String,
@@ -72,6 +75,7 @@ pub struct PqzAnonCustodyAttestation {
 
 /// `pqz_anon_custody_attest`.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct PqzAnonCustodyAttest {
     /// the open set that built the record
@@ -89,6 +93,7 @@ pub struct PqzAnonCustodyAttest {
 
 /// What [`Confidential::pqz_anon_custody_attest`] answers.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct PqzAnonCustodyAttested {
     /// JSON text `{msig, member, role, payee, record}`, `record` the decoded fields this seed rebuilt
@@ -99,6 +104,7 @@ pub struct PqzAnonCustodyAttested {
 
 /// `pqz_anon_custody_check`.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct PqzAnonCustodyCheck {
     pub seed: String,
@@ -166,6 +172,7 @@ pub(crate) enum Asked<'a> {
 
 /// Who a verified role lets do what.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum PqzAnonCustodian {
     /// the attested member alone, with its own seed
     Member,
@@ -179,6 +186,7 @@ pub enum PqzAnonCustodian {
 
 /// What a cosigner is shown before it approves.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct PqzAnonCustody {
     pub role: u8,
@@ -685,7 +693,6 @@ async fn custody_check(
     }
 }
 
-#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 impl Confidential {
     /// A member of an `msig` attests a record its own seed built (PQP-0090, PQP-0112): off chain, for the cosigners. Without
     /// `confirmed` nothing is signed and the answer is what to show the member; with it, the same text handed back, the attestation too.

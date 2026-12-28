@@ -187,6 +187,17 @@ static void pqz_typed_rows() {
         json o = qok("poolTypedCustody", r["value"]);
         EQ(json::array({o["digest"], o["structHash"]}), json::array({r["digest"], r["hashStruct"]}), r["name"]);
     }
+    int role1 = 0; // role 1's record over the deposit's digest and its payee, null for a self-deposit
+    for (auto &r : s["custody"]) {
+        const json &c = r["record"];
+        if (!c.contains("deposit"))
+            continue;
+        json o = qok("poolTypedCustodyDeposit", {{"depositDigest", c["digest"]}, {"payee", c["payee"]}});
+        EQ(json::array({o["structHash"], o["typed"]["message"]}),
+           json::array({c["deposit"]["hashStruct"], c["deposit"]["value"]}), r["name"]);
+        ++role1;
+    }
+    EQ(role1, 8, "role-1 custody rows");
     std::map<std::string, json> base;
     for (auto &r : s["verifyRequests"]) {
         base[r["name"].get<std::string>()] = r;
@@ -270,6 +281,15 @@ static void pqz_derivation_rows() {
            json({{"root", u["kem"]["root"]}, {"seeds", seeds}}), "payment KEM");
     }
     EQ(n, 48, "lines");
+    n = 0;
+    for (auto &x : s["chainNotes"]) // a note's key chain: ak, o and the payee's a_k
+        for (size_t i = 0; i < x["d_k"].size(); ++i, ++n) {
+            json body = {
+                {"set", PQZ_SET}, {"matrix", x["matrix"]}, {"ask", x["ask"]}, {"nk", x["nk"]}, {"d", x["d_k"][i]}};
+            EQ(accepted("chain", qdoor("chain", body)), json({{"ak", x["ak"]}, {"o", x["o"]}, {"a", x["a_k"][i]}}),
+               x["matrix"]);
+        }
+    EQ(n, 4, "chain notes");
 }
 
 static void pqz_view_key_rows() {

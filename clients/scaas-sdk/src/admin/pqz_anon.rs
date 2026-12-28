@@ -24,6 +24,7 @@ pub(crate) const EXCLUDE: &str = "UAPqzPoolExclude";
 
 /// `pqz_anon_exclude`: a deposit taken out of the association set, for good.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct PqzAnonExclude {
     /// the holder of `FREEZE` on the token: an `msig` UA by its slots or another UA's key, by the router; a native EVM key,
@@ -46,7 +47,6 @@ fn digests(path: &[PqzPoolDigest]) -> Value {
     path.iter().map(one).collect()
 }
 
-#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 impl Admin {
     /// Prepares the exclusion of a deposit (PQP-0037); the path is the SDK's, `reference` stays the caller's. `Argument`: a token
     /// whose pool is not `CHAIN_DERIVED`, a deposit it does not hold or already excluded, a zero reference, a fee, a key that is

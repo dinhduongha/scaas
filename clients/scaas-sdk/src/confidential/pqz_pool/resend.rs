@@ -80,7 +80,6 @@ pub(crate) async fn resend(on: &On<'_>, at: &PqzAnonNoteId) -> Result<String, Sd
     r.map(Value::to_string).ok_or(SdkError::Internal)
 }
 
-#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 impl crate::confidential::Confidential {
     /// The opening of an own payment sealed once more to the request it paid (PQP-0039), PQP-0115's resend form as JSON text, for
     /// any channel off chain: the payee takes it by [`Self::pqz_anon_import_opening`]. `at` is the payment by its delivery's
