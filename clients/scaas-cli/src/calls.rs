@@ -1313,6 +1313,7 @@ calls! { cx;
     "admin sign-zether-auditor-consent" "Admin::sign_zether_auditor_consent" (r: AuditorConsent) @sign => { cx.confirm(json!({"sign": r}))?; named("signature", sdk(cx)?.admin().sign_zether_auditor_consent(r).await?) };
     "admin sign-zether-auditor-list-consent" "Admin::sign_zether_auditor_list_consent" (r: AuditorListConsent) @sign => { cx.confirm(json!({"sign": r}))?; named("signature", sdk(cx)?.admin().sign_zether_auditor_list_consent(r).await?) };
     "admin governance-delay" "Admin::governance_delay" {chain: String, token: String, bit: u16, holder: Option<HolderKind>} => js(sdk(cx)?.admin().governance_delay(chain, token, bit, holder).await?);
+    "admin order-record" "Admin::order_record" {chain: String, token: String, record_id: String} => js(sdk(cx)?.admin().order_record(chain, token, record_id).await?);
     "admin ua-grant-role" "Admin::admin_ua_grant_role" (r: UaGrantRole) @op => sdk(cx)?.admin().admin_ua_grant_role(r).await?;
     "admin ua-revoke-role" "Admin::admin_ua_revoke_role" (r: UaRevokeRole) @op => sdk(cx)?.admin().admin_ua_revoke_role(r).await?;
     "admin ua-set-grant" "Admin::admin_ua_set_grant" (r: UaSetGrant) @op => sdk(cx)?.admin().admin_ua_set_grant(r).await?;

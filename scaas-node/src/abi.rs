@@ -646,7 +646,9 @@ sol! {
         struct RegulatedConfig { address complianceRegistry; uint8 controls; uint64 requiredFlags; uint64 deniedFlags;
             bytes32 termsHash; uint64 pausedUntil; uint64 pauseCooldownUntil; }
         struct FreezeState { uint64 until; uint64 episodeStart; uint64 issuerCooldownUntil; bool recordBacked; bytes32 recordId; }
-        struct OrderRecord { bytes32 subject; bytes32 beneficiary; uint64 freezeUntil; bool revoked; uint256 maxAmount; uint256 executed; }
+        /// PFS-0020: `documentHash` 0 is none given; `reasonRef` 0 until the revocation.
+        struct OrderRecord { bytes32 subject; bytes32 beneficiary; uint64 freezeUntil; bool revoked; uint256 maxAmount; uint256 executed;
+            bytes32 orderId; bytes32 documentHash; bytes32 reasonRef; }
         /// pay-meta-tax spec §6.2: `taxConfig()`, what the node reads to check a PERCENT tax before simulating.
         struct TaxConfig { bytes32 taxRecipient; bool enabled; uint32 ratePpm; uint32 pendingPpm; uint64 eta; uint32 effectivePpm;
             uint64 noticePeriod; uint16 rateVersion; }
@@ -1183,7 +1185,7 @@ pub fn decode_revert(data: &[u8]) -> String {
 mod tests {
     use super::*;
     use alloy::primitives::U256;
-    use alloy::sol_types::SolError;
+    use alloy::sol_types::{SolCall, SolError};
 
     /// The refusals the node decodes by name for a taxed payment, the auditor list and the role-holder level are the contracts' own: each
     /// error's selector is one declared in the interfaces' sources (an error of another shape would reach a job undecoded).
@@ -1840,5 +1842,18 @@ mod tests {
                 r["name"]
             );
         }
+        // PFS-0020, PFS-0021: a stored order by the node's copy of its struct, the last fields 0 where none was given
+        let bytes = |s: &serde_json::Value| alloy::hex::decode(s.as_str().unwrap()).unwrap();
+        let word = |s: &serde_json::Value| if s.is_null() { [0; 32] } else { w(s) };
+        let orders = v["orders"].as_array().unwrap();
+        for r in orders {
+            let o = IRegulatedToken::orderCall::abi_decode_returns(&bytes(&r["abi"])).unwrap();
+            assert_eq!(o.subject.0, w(&r["subject"]), "{}", r["name"]);
+            assert_eq!(o.freezeUntil, n(&r["freezeUntil"]));
+            assert_eq!(o.orderId.0, w(&r["orderId"]));
+            assert_eq!(o.documentHash.0, word(&r["documentHash"]), "{}", r["name"]);
+            assert_eq!(o.reasonRef.0, word(&r["reasonRef"]), "{}", r["name"]);
+        }
+        assert_eq!(orders.len(), 3);
     }
 }

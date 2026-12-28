@@ -655,6 +655,10 @@ E1 to E7, `src/confidential/{pqz_tax,tax_read,tax_seller}.rs`, `src/tax/`, `test
   key and no opening is `PqzOpeningUnsupported`, as its payment is: only the holder accepts that key's exposure, and no call takes
   the acceptance yet. The
   amounts are absent on a token without a memo; the reference is `Unavailable` where the key it was sealed to is another now.
+- **An order record** ([PFS-0021](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0021); BUILT, UNAUDITED). `Admin::order_record` reads what a regulated token keeps of a
+  recorded order: its parties, limits, `order_id`, `document_hash` and, once revoked, `reason_ref`; `null` is "none given",
+  never a hash of zeros, and no record is `null` whole. The document hash of `mtxRecordOrder` may be left out: it is signed as 0
+  and the review says "none given". Command `admin order-record`.
 - **The configuration.** Six calls of `admin` set a class, retire one, set the least amount, the fee floors, the token's tax
   account and one payee's; the warning on a least amount that hides too little comes before the signature.
 - **A payment from the pool** ([PPX-0060](../superpowers/specs/2026-12-22-pqz-pool-taxed-payment.md#PPX-0060)): only its rules

@@ -27,6 +27,7 @@ pub mod pool;
 /// PQZ anonymity L4 Task 29: the ASP root
 #[cfg(feature = "pqz")]
 pub mod pqz_anon;
+pub mod records;
 /// Zether anonymity L4 Task 26: the exclusion and the ASP root
 #[cfg(feature = "zether-anon")]
 pub mod zether_anon;
@@ -87,7 +88,8 @@ fn small(s: &str) -> Result<Value, SdkError> {
 
 /// The field types of the request structs: `s` a scalar as its text (hex, or decimal for a uint), `n` a uint of at most 32
 /// bits, `b` a bool, `v` a list of scalars, `j` / `xj` a struct as named-field JSON text, `x` an unsigned scalar, `po` the
-/// create-token request's pool ([`pool`]: `"default"`, `"custom"`, `"off"`; `None` is `"default"`).
+/// create-token request's pool ([`pool`]: `"default"`, `"custom"`, `"off"`; `None` is `"default"`), `o` a 32-byte word that may be
+/// left out: `None` is signed as 0, "none given" (PFS-0021).
 macro_rules! ty {
     (s) => { String };
     (n) => { String };
@@ -97,6 +99,7 @@ macro_rules! ty {
     (x) => { String };
     (xj) => { String };
     (po) => { Option<String> };
+    (o) => { Option<String> };
 }
 
 /// A field into the signed message (`fields`) or the entry's unsigned arguments (`extra`).
@@ -126,6 +129,9 @@ macro_rules! put {
         if let Some(p) = $v {
             $x.insert($k.into(), json!(p));
         }
+    };
+    (o, $k:expr, $v:expr, $f:ident, $x:ident) => {
+        $f.insert($k.into(), json!($v.unwrap_or_else(|| hex(&[0; 32]))));
     };
 }
 
@@ -158,6 +164,9 @@ macro_rules! take {
     };
     (po, $k:expr, $m:ident, $x:ident) => {
         $x.get($k).map(text)
+    };
+    (o, $k:expr, $m:ident, $x:ident) => {
+        Some(text(&$m[$k]))
     };
 }
 
@@ -237,7 +246,7 @@ UaGrantRole, admin_ua_grant_role, "UAGrantRole" { target: s => "target", bit: n 
     UaForceTransfer, admin_ua_force_transfer, "UAForceTransfer" { target: s => "target", record_id: s => "recordId", amount: s => "amount" }
     UaPause, admin_ua_pause, "UAPause" { target: s => "target", ref_id: s => "ref", until: s => "until" }
     UaUnpause, admin_ua_unpause, "UAUnpause" { target: s => "target", ref_id: s => "ref" }
-    UaRecordOrder, admin_ua_record_order, "UARecordOrder" { target: s => "target", order_id: s => "orderId", document_hash: s => "documentHash", subject: s => "subject", beneficiary: s => "beneficiary", max_amount: s => "maxAmount", freeze_until: s => "freezeUntil" }
+    UaRecordOrder, admin_ua_record_order, "UARecordOrder" { target: s => "target", order_id: s => "orderId", document_hash: o => "documentHash", subject: s => "subject", beneficiary: s => "beneficiary", max_amount: s => "maxAmount", freeze_until: s => "freezeUntil" }
     UaRevokeOrder, admin_ua_revoke_order, "UARevokeOrder" { target: s => "target", record_id: s => "recordId", reason_ref: s => "reasonRef" }
     UaOperatorTransfer, admin_ua_operator_transfer, "UAOperatorTransfer" { target: s => "target", account: s => "account", to: s => "to", amount: s => "amount", ref_id: s => "ref" }
     UaSetTaxRate, admin_ua_set_tax_rate, "UASetTaxRate" { target: s => "target", rate_ppm: n => "ratePpm" }

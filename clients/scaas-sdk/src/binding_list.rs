@@ -261,6 +261,7 @@ macro_rules! binding_list {
                 #[cfg(feature = "zether-anon")] async zether_anon_exclude / zether_anon_exclude_blocking (req: ZetherAnonExclude) -> AnonExclusion;
                 #[cfg(feature = "zether-anon")] async zether_anon_set_asp_root / zether_anon_set_asp_root_blocking (req: ZetherAnonSetAspRoot) -> Arc<Prepared>;
                 async governance_delay / governance_delay_blocking (chain: String, token: String, bit: u16, holder: Option<HolderKind>) -> Vec<DelaySentence>;
+                async order_record / order_record_blocking (chain: String, token: String, record_id: String) -> Option<OrderRecord>;
                 async power_sentences / power_sentences_blocking (bit: u16) -> Vec<String>;
                 async admin_ua_grant_role / admin_ua_grant_role_blocking (req: UaGrantRole) -> Arc<Prepared>;
                 async admin_ua_revoke_role / admin_ua_revoke_role_blocking (req: UaRevokeRole) -> Arc<Prepared>;

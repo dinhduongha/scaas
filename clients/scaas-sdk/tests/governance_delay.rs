@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Plan T18b: the governance-delay sentence over every bit of `smartcontracts/vectors/governance/governance_bits.json`, the
 //! token's and its factory's values read from the fake chain of `tests/common` (local only). A failed read is an error, never
-//! a guessed "at once".
+//! a guessed "at once". And the records of administrative acts read from state (PFS-0020, PFS-0021), over the rows
+//! `smartcontracts/vectors/governance/regulated_kat.json` holds of a real token.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::expect_used)]
 
 #[path = "common/fake_chain.rs"]
@@ -51,7 +52,7 @@ fn info(c: &mut fake_chain::Chain, class: u64) {
     c.answers.push((
         FACTORY.into(),
         sel("infoOf(address)"),
-        format!("0x{a}{:064x}{class:064x}", 0),
+        format!("0x{a}{:064x}{class:064x}{}", 0, "0".repeat(4 * 64)),
     ));
 }
 
@@ -296,4 +297,68 @@ async fn a_profile_without_a_factory_names_no_token() {
         matches!(r, Err(scaas_sdk::SdkError::TokenUncatalogued)),
         "{r:?}"
     );
+}
+
+fn kat() -> Value {
+    let path = "../../smartcontracts/vectors/governance/regulated_kat.json";
+    let path = format!("{}/{path}", env!("CARGO_MANIFEST_DIR"));
+    serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+}
+
+/// PFS-0021: each stored order as the token answers it; "none given" is a JSON null, never a zero hash. No log is asked for.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_recorded_order_is_read_from_state() {
+    let (sdk, chain) = setup().await;
+    let a = sdk.admin();
+    let rows = kat()["orders"].as_array().unwrap().clone();
+    assert_eq!(rows.len(), 3);
+    let id = rows[0]["recordId"].as_str().unwrap().to_string();
+    let ask = |id: &str| a.order_record("local".into(), TOKEN.into(), id.into());
+    for r in &rows {
+        views(&chain, 0, 0, &w(0), &w(1));
+        let row = (TOKEN.into(), sel("order(bytes32)"), text(&r["abi"]));
+        chain.lock().unwrap().answers.push(row);
+        let got = ask(r["recordId"].as_str().unwrap()).await.unwrap().unwrap();
+        let got = serde_json::to_value(got).unwrap();
+        for (k, of) in [
+            ("subject", "subject"),
+            ("beneficiary", "beneficiary"),
+            ("revoked", "revoked"),
+            ("max_amount", "maxAmount"),
+            ("executed", "executed"),
+            ("order_id", "orderId"),
+            ("document_hash", "documentHash"),
+            ("reason_ref", "reasonRef"),
+        ] {
+            assert_eq!(got[k], r[of], "{}: {k}", r["name"]);
+        }
+        assert_eq!(got["freeze_until"].to_string(), text(&r["freezeUntil"]));
+    }
+    assert!(rows.iter().any(|r| r["documentHash"].is_null()));
+    assert!(rows.iter().any(|r| r["reasonRef"].is_string()));
+    let sent = |of: &str| {
+        let c = chain.lock().unwrap();
+        c.requests.iter().filter(|r| r.contains(of)).count()
+    };
+    assert_eq!(sent("eth_getLogs") + sent("eth_getTransaction"), 0);
+    // no order under that id
+    views(&chain, 0, 0, &w(0), &w(1));
+    let none = format!("0x{}", "0".repeat(9 * 64));
+    let row = (TOKEN.into(), sel("order(bytes32)"), none);
+    chain.lock().unwrap().answers.push(row);
+    assert_eq!(ask(&id).await.unwrap(), None);
+    // a contract the factory did not catalogue as a token; a node that does not answer; no id
+    info(&mut chain.lock().unwrap(), 2);
+    let r = ask(&id).await;
+    assert!(matches!(r, Err(scaas_sdk::SdkError::TokenUncatalogued)));
+    views(&chain, 0, 0, &w(0), &w(1));
+    assert!(ask(&id).await.is_err());
+    assert!(matches!(
+        ask("0x01").await,
+        Err(scaas_sdk::SdkError::Argument)
+    ));
+}
+
+fn text(v: &Value) -> String {
+    v.as_str().unwrap().into()
 }
