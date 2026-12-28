@@ -4013,7 +4013,7 @@ async fn e2e_zether_tax_payment_on_anvil() {
             panic!("{} credits", got.credits.len());
         };
         assert_eq!((c.receiver, c.amount.as_str()), (receiver, amount));
-        assert_eq!((&c.from_ua, c.tax_class), (&buyer, 1));
+        assert_eq!((c.from_ua.as_ref(), c.tax_class), (Some(&buyer), 1));
         assert_eq!((&c.payee, &c.tax_account), (&seller, &tax));
         let reference = c.reference.clone().expect("sealed to it");
         assert_eq!(reference.pay_no, pay_no);
