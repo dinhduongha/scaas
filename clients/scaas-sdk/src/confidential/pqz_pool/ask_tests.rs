@@ -198,6 +198,8 @@ async fn pqz_signers_absent_is_named() {
         },
         payer: None,
         submitter: true,
+        group: None,
+        attestation: None,
     };
     // PQP-0091: this build makes no step 2 of an `OFFCHAIN` token, so no step 1 lands there, whatever path its verifier has
     let ask = async || code(c.pqz_anon_deposit_hidden(r.clone()).await);

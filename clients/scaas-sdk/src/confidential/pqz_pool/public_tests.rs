@@ -181,6 +181,8 @@ impl Pub {
             confirmed: None,
             batch: None,
             valid_until_block: FAR,
+            group: None,
+            attestation: None,
         }
     }
 
@@ -870,3 +872,7 @@ async fn no_deposit_signature_leaves_before_the_submit() {
         assert!(asked.contains(&hex(&a.t.entry_contract())[2..]) || what == "Linea");
     }
 }
+
+#[cfg(feature = "account")]
+#[path = "cosign_tests.rs"]
+mod cosign;

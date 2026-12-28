@@ -26,7 +26,8 @@ fn code<T>(r: Result<T, SdkError>) -> &'static str {
 fn each_unread_case_is_shown_as_what_it_is() {
     let words = json!({"token": token().json(), "nullifierKey": crate::text::hex(&[4; 32])});
     let go = |e: Option<&Evidence>, landed: Option<&Locator>| {
-        read(&PqzPoolHandles::default(), &[2; 32], &words, 1, e, landed).unwrap()
+        let ask = |b: &Value| number(&free("poolLinkRead", b, &PqzPoolHandles::default())?);
+        read(ask, &[2; 32], &words, 1, e, landed).unwrap()
     };
     let (own, other) = (evidence(4, 5), evidence(4, 6));
     let unread = Link::Unread;

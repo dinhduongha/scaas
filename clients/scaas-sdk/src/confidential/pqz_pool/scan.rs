@@ -312,13 +312,13 @@ pub(crate) struct Read {
 /// The kept read `was` on to the end of every list, at the chain profile's final block `fin`: at the next source of PKR-0005's round,
 /// then through the list, at most [`super::pages::PINS`] pins in all.
 ///
-/// To an `auditor` a token is refused whose key it has no read with ([`super::keys::KeySpace::exposed`]); the requests of any other
+/// To an `guarded` a token is refused whose key it has no read with ([`super::keys::KeySpace::exposed`]); the requests of any other
 /// are the same for every reader.
 pub(crate) async fn read(
     reader: &Reader<'_>,
     fin: BlockChoice,
     was: &State,
-    auditor: bool,
+    guarded: bool,
 ) -> Result<Read, SdkError> {
     // a record it holds did not read: every list from position 0, at another source first
     let zero = was.pos.unread.then(|| afresh(was));
@@ -361,7 +361,7 @@ pub(crate) async fn read(
         let mut again = std::mem::take(&mut left);
         loop {
             let mut stop = reader
-                .at_source(fin, &src, &mut st, &mut pins, auditor)
+                .at_source(fin, &src, &mut st, &mut pins, guarded)
                 .await?;
             if again && matches!(stop, Stop::Whole(_)) && !st.pos.recorded.is_empty() {
                 stop = Stop::Untrue;
@@ -416,7 +416,7 @@ fn afresh(st: &State) -> State {
 
 /// The accepted notes by identity, each with its sealed entry.
 #[derive(Default)]
-struct Opened {
+pub(super) struct Opened {
     notes: BTreeMap<Key, (Found, Sealed)>,
     unmatched: BTreeSet<Key>,
     /// the scanned entries of this handle, shown as waiting where `notes` has none for them
@@ -472,7 +472,7 @@ fn one_apart<'c, T>(
 
 impl Words<'_> {
     /// A scan's body over the words of `ids`, and the step-1 credits of `ids` and `needs`.
-    async fn body(&self, ids: &[Id], needs: &BTreeSet<u64>) -> Result<Value, SdkError> {
+    pub(super) async fn body(&self, ids: &[Id], needs: &BTreeSet<u64>) -> Result<Value, SdkError> {
         let mut b = self.base();
         let (mut leaves, mut deposits) = (BTreeSet::new(), needs.clone());
         for i in ids {
@@ -744,7 +744,7 @@ impl Words<'_> {
     }
 
     /// Every line of the read: the own deposits' whose delivery is no note of this handle's, and the received notes'.
-    async fn lines(&self, of: &Opened) -> Result<Vec<Line>, SdkError> {
+    pub(super) async fn lines(&self, of: &Opened) -> Result<Vec<Line>, SdkError> {
         let mut out = vec![];
         if !matches!(self.who.tier, Tier::Incoming | Tier::Version(_)) {
             for (no, d) in (0..self.f.deposits).zip(&self.h.deposits) {
@@ -977,7 +977,7 @@ async fn entries(
 }
 
 /// The kept entries over `w`'s words: a scanned one first, an imported one where none answers for its note.
-async fn held(w: &Words<'_>) -> Result<Opened, SdkError> {
+pub(super) async fn held(w: &Words<'_>) -> Result<Opened, SdkError> {
     let mut o = Opened::default();
     for mark in [POOL_ENTRY_REOPENABLE, POOL_ENTRY_IMPORTED] {
         let of = entries(w.kept, mark, &mut o).await?;

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-# Task 10 (the issuer's, the ASP's and the auditor's commands). `audit-acceptance-by-default` comes with the acceptance input (Task 24).
+# Task 10 (the issuer's, the ASP's and the auditor's commands).
 _MAIN = f"{CLI}/src/main.rs"
 _CALLS = f"{CLI}/src/calls.rs"
 _ISS = "pqz_issuer_tests::"
@@ -31,16 +31,21 @@ TASKS["10"] = [
     (
         "audit-from-block-defaulted",
         [
+            (_CALLS, "from_block: u64, accept_token_key_exposure: Option<bool>}", "from_block: Option<u64>, accept_token_key_exposure: Option<bool>}"),
             (
                 _CALLS,
-                f"(r: PqzAnonAuditRequest) => {_SCAN}",
-                "{signer: KeyRef, chain: String, token: String, from_block: Option<u64>} => {\n"
-                "        let r = PqzAnonAuditRequest { signer, chain, token, from_block: from_block.unwrap_or(1) };\n"
-                f"        {_SCAN}\n    }}",
-            )
+                "from_block, accept_token_key_exposure };\n        js(sdk",
+                "from_block: from_block.unwrap_or(1), accept_token_key_exposure };\n        js(sdk",
+            ),
         ],
         _AUDIT,
         "no block given",
+    ),
+    (
+        "audit-acceptance-by-default",
+        [(_MAIN, "if accept != Some(true) {\n            return Ok(false);", "if accept != Some(true) {\n            return Ok(true);")],
+        cli_test(f"{_ISS}an_audit_never_accepts_an_exposed_key_by_itself"),
+        'right: "TokenKeyExposureNotAccepted"',
     ),
     (
         "pool-call-without-command",

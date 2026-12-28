@@ -9,10 +9,11 @@ use super::pool::{free, json_bytes, open_record, seal_record, spend, Door};
 use super::pool_deposit::{stated, At, ZetherAnonGroupDeposit};
 use super::pool_read::terms;
 use super::pool_store::{put, stored, Name, Scope, Shelf};
-use super::pool_view::ZetherAnonViewKey;
-use super::receive::AnonPayeeTerms;
+use super::pool_view::{kem_slot, ZetherAnonViewKey};
+use super::receive::{member_id, AnonPayeeTerms};
+pub(super) use super::receive::{msig_read as read, MsigRead as Read};
 use super::words::W;
-use crate::op::{addr20, evm, final_block, unhex, Key, KeyRef};
+use crate::op::{evm, final_block, unhex, KeyRef};
 use crate::text::hex;
 use crate::{Sdk, SdkError};
 use scaas_ua::facade::zether_pool::cmd::PoolHandles;
@@ -141,36 +142,6 @@ pub(crate) struct Group {
     pub first: String,
     pub structures: Value,
     pub members: Value,
-}
-
-/// The `msig` as its chain's registry holds it at one final block, and what its records there give.
-#[cfg_attr(not(feature = "account"), allow(dead_code))]
-pub(crate) struct Read {
-    pub first: Vec<u8>,
-    pub current: Vec<u8>,
-    pub version: u64,
-    pub enabled: W,
-    /// each current member's kind, id and registered key data (none for a native id)
-    pub members: Vec<(u16, W, Vec<u8>)>,
-    /// the `kemPkHash` of the version asked
-    pub kem: W,
-}
-
-/// The `msig` `ua` at a final block of `chain`, through its node list, with the `kemPkHash` of `version` when one is asked.
-/// `Argument`: no `msig` of that id there.
-#[cfg(feature = "account")]
-pub(crate) async fn read(
-    sdk: &Sdk,
-    chain: &str,
-    ua: W,
-    version: Option<u64>,
-) -> Result<Read, SdkError> {
-    crate::account::msig::custody_read(sdk, chain, ua, version).await
-}
-
-#[cfg(not(feature = "account"))]
-pub(crate) async fn read(_: &Sdk, _: &str, _: W, _: Option<u64>) -> Result<Read, SdkError> {
-    Err(SdkError::FeatureMissing)
 }
 
 impl Group {
@@ -484,18 +455,6 @@ impl ZetherAnonCustodyRecord {
     }
 }
 
-/// The member id `key` signs as. `Argument`: a stored external key (a passkey, a secure element), which signs no pool struct.
-fn member_id(key: &Key) -> Result<W, SdkError> {
-    match key {
-        Key::Ua(_, k) => k.ua().ok_or(SdkError::Argument),
-        Key::Native(_, k) => {
-            let a = k.address().ok_or(SdkError::Argument)?;
-            Ok(super::words::pad(&addr20(&a.to_ascii_lowercase())?))
-        }
-        _ => Err(SdkError::Argument),
-    }
-}
-
 async fn custody_attest(
     sdk: &Arc<Sdk>,
     r: ZetherAnonCustodyAttest,
@@ -577,7 +536,8 @@ async fn custody_check(
     if r.approve && r.record.role() != 2 {
         return Err(SdkError::Argument);
     }
-    let read = read(sdk, &r.chain, msig, r.record.version()).await?;
+    let kem = r.record.version().map(|v| kem_slot(&msig, v));
+    let read = read(sdk, &r.chain, msig, kem).await?;
     let asked = r.record.asked(&at, &msig, read.kem)?;
     let g = Group::of(msig, &read);
     let a = serde_json::to_value(&r.attestation).map_err(|_| SdkError::Internal)?;

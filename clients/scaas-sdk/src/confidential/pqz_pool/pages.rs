@@ -341,7 +341,7 @@ pub(super) enum Refusal {
     ManyVersions,
     /// a registry without the rotation lists' views (PKR-0003)
     NoLists,
-    /// to its auditor: an `OFFCHAIN` token with its own key and no opening (CTR-PQZ-0037)
+    /// to its auditor, who did not accept it: an `OFFCHAIN` token with its own key and no opening (CTR-PQZ-0037)
     KeyExposed,
 }
 
@@ -372,7 +372,7 @@ impl From<Refusal> for SdkError {
             Refusal::OtherChain => SdkError::ChainProfileMismatch,
             Refusal::NoPool | Refusal::ManyVersions => SdkError::Argument,
             Refusal::NoLists => SdkError::AbiMismatch,
-            Refusal::KeyExposed => SdkError::PqzOpeningUnsupported,
+            Refusal::KeyExposed => SdkError::TokenKeyExposureNotAccepted,
         }
     }
 }
@@ -808,16 +808,16 @@ impl Reader<'_> {
         Ok(Issuance { token, own })
     }
 
-    /// The token, its registry and the lists' lengths at `at`'s block, in one unit. To an `auditor` a token whose key only its
-    /// holder's acceptance gives is refused on its configuration, before anything else of it is asked for.
-    async fn facts(&self, at: At, last: Option<Block>, auditor: bool) -> Result<Told, ReadError> {
+    /// The token, its registry and the lists' lengths at `at`'s block, in one unit. `guarded`, to an auditor who accepted no
+    /// exposure: a token whose key only its holder's acceptance gives is refused on its configuration, before anything else of it is asked for.
+    async fn facts(&self, at: At, last: Option<Block>, guarded: bool) -> Result<Told, ReadError> {
         let (pool, token, at) = (self.pool, self.token, &at);
         let refused = |r| Ok(Told::Refused(r));
         let (config, slot0, space) = match self.config(at).await? {
             Ok(c) => c,
             Err(r) => return refused(r),
         };
-        if auditor && space.exposed() {
+        if guarded && space.exposed() {
             return refused(Refusal::KeyExposed);
         }
         let (registry, opening) = (space.registry, space.opening);
@@ -882,14 +882,14 @@ impl Reader<'_> {
         })))
     }
 
-    /// `st` read on at the source `src`, to its end at one block, the chain profile's final one `fin`; `auditor`: as [`Self::facts`].
+    /// `st` read on at the source `src`, to its end at one block, the chain profile's final one `fin`; `guarded`: as [`Self::facts`].
     pub(crate) async fn at_source(
         &self,
         fin: BlockChoice,
         src: &[usize],
         st: &mut State,
         pins: &mut u32,
-        auditor: bool,
+        guarded: bool,
     ) -> Result<End, SdkError> {
         let mut lost: Option<(u64, SdkError)> = None;
         loop {
@@ -901,7 +901,7 @@ impl Reader<'_> {
             let told = self
                 .pool
                 .read_at_block_from(fin, PURPOSE, Source::These(src), |at| {
-                    self.facts(at, last, auditor)
+                    self.facts(at, last, guarded)
                 })
                 .await;
             let a = match told {

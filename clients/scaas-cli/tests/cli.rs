@@ -364,7 +364,15 @@ fn every_answer_that_holds_a_salt_has_a_sink() {
 
 /// The PQZ pool's public calls awaiting their command, until its own L6 (PQP-0116): left out of the missing-row check alone,
 /// each by its name; one bound since, or naming no call, fails.
-const PQZ_POOL_UNTIL_L6: [&str; 1] = ["Confidential::pqz_anon_replay"];
+const PQZ_POOL_UNTIL_L6: [&str; 7] = [
+    "Confidential::pqz_anon_custody_attest",
+    "Confidential::pqz_anon_custody_check",
+    "Confidential::pqz_anon_deposit_hidden_propose",
+    "Confidential::pqz_anon_deposit_public_propose",
+    "Confidential::pqz_anon_replay",
+    "Confidential::pqz_anon_resend_opening",
+    "Confidential::pqz_audit_read",
+];
 
 #[test]
 fn one_command_per_sdk_call_both_ways() {
@@ -3351,10 +3359,14 @@ const POOL_READS: [&str; 28] = [
 const PQZ_POOL_CONFIRMS: &[(&str, &str)] = &[
     ("Admin::pqz_anon_exclude", "op"),
     ("Admin::pqz_anon_post_asp_root", "op"),
+    ("Confidential::pqz_anon_custody_attest", "sign"),
+    ("Confidential::pqz_anon_custody_check", "sign"),
     ("Confidential::pqz_anon_dedications_confirm", "sign"),
     ("Confidential::pqz_anon_deposit_complete", "op"),
     ("Confidential::pqz_anon_deposit_hidden", "op"),
+    ("Confidential::pqz_anon_deposit_hidden_propose", "sign"),
     ("Confidential::pqz_anon_deposit_public", "op"),
+    ("Confidential::pqz_anon_deposit_public_propose", "sign"),
     ("Confidential::pqz_anon_publish_kem", "op"),
     ("Confidential::pqz_anon_publish_request", "op"),
     ("Confidential::pqz_anon_ragequit", "op"),
@@ -3365,6 +3377,7 @@ const PQZ_POOL_CONFIRMS: &[(&str, &str)] = &[
     ("Confidential::pqz_anon_receive_submit", "sign"),
     ("Confidential::pqz_anon_request", "op"),
     ("Confidential::pqz_anon_request_auth", "sign"),
+    ("Confidential::pqz_anon_resend_opening", "sign"),
     ("Confidential::pqz_anon_view_dedications_confirm", "sign"),
     ("Confidential::pqz_anon_view_key_check_confirm", "sign"),
     ("Confidential::pqz_anon_view_key_export", "sign"),

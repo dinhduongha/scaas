@@ -332,14 +332,25 @@ impl Served {
                     sig: Default::default(),
                 })
             }
-            pqzKeyLatestCall::SELECTOR => be(0).to_vec(),
-            pqzKeyAtCall::SELECTOR => pqzKeyAtCall::abi_encode_returns(&pqzKeyAtReturn {
-                ptr: ptr.unwrap_or_default().into(),
-                pqzPopHash: Default::default(),
-                proven: ptr.is_some(),
-            }),
-            s if s == selector("pqzKeyOf(bytes32)") => self.key_word(&ua),
-            s if s == selector("pqzRotationCount()") => be(0).to_vec(),
+            // a scope's views return alike, the UA their first word too; every record here is of whichever scope the token has
+            pqzKeyLatestCall::SELECTOR | pqzScopedKeyLatestCall::SELECTOR => be(0).to_vec(),
+            pqzKeyAtCall::SELECTOR | pqzScopedKeyAtCall::SELECTOR => {
+                pqzKeyAtCall::abi_encode_returns(&pqzKeyAtReturn {
+                    ptr: ptr.unwrap_or_default().into(),
+                    pqzPopHash: Default::default(),
+                    proven: ptr.is_some(),
+                })
+            }
+            s if s == selector("pqzKeyOf(bytes32)")
+                || s == selector("pqzScopedKeyOf(bytes32,address)") =>
+            {
+                self.key_word(&ua)
+            }
+            s if s == selector("pqzRotationCount()")
+                || s == selector("pqzScopedRotationCount(address)") =>
+            {
+                be(0).to_vec()
+            }
             _ => return None,
         })
     }
@@ -498,6 +509,17 @@ pub fn offchain(w: &World, token: &str, by: [u8; 20]) {
     let mut ua = [0u8; 32];
     ua[12..].copy_from_slice(&by);
     put(&w.chain, token, &token_row("pqzVerifierUA").0, &ua);
+}
+
+/// `token`, audited in mode 2, takes no proof but by a verdict and has its own key without an opening.
+pub fn own_key(w: &World, token: &str) {
+    let mut word = [0u8; 32];
+    for (label, v) in [("auditorMode", 2), ("pqzVerifyMode", 1), ("pqzOwnKey", 1)] {
+        let (slot, byte) = token_row(label);
+        assert_eq!(slot, token_row("auditorMode").0, "one word: {label}");
+        word[31 - byte] = v;
+    }
+    put(&w.chain, token, &token_row("auditorMode").0, &word);
 }
 
 /// The pool handle of the seed's UA of `kind`.

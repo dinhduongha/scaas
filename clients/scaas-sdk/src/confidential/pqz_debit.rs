@@ -237,6 +237,17 @@ pub(crate) fn binding_of(
     Ok(envelope_binding(chain_id, uid, t, &e))
 }
 
+/// The salt of a debit's statement `stmt`.
+pub(crate) fn salt_of(stmt: &[u8]) -> Result<String, SdkError> {
+    part(stmt, SALT, 16)
+}
+
+/// The payer's PQZ key in a debit's statement `stmt`.
+pub(crate) fn payer_key(stmt: &[u8]) -> Result<Vec<u8>, SdkError> {
+    let pk = stmt.get(HEADER..HEADER + pqz_set().pk_len);
+    Ok(pk.ok_or(SdkError::Argument)?.to_vec())
+}
+
 /// Of an op 1's `PqzTransferArgs`: the words of its statement `stmt` at the token's offsets (`PqzCore._*Buffer`), the sealed memo
 /// `sealed` and the empty openings.
 pub(crate) fn single_words(

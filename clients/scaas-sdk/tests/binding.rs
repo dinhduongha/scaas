@@ -103,19 +103,23 @@ fn exported_async() -> BTreeSet<(String, String)> {
         .collect()
 }
 
-/// The PQZ pool's public calls awaiting their binding, until its own L6 (PQP-0116): left out of the missing-row check alone,
-/// each by its name; one bound since, or naming no call, fails.
-const PQZ_POOL_UNTIL_L6: [(&str, &str); 44] = [
+/// The PQZ pool's public calls, and an auditor's read of a PQZ balance entry (ABS-0017), awaiting their binding, until the pool's
+/// own L6 (PQP-0116): left out of the missing-row check alone, each by its name; one bound since, or naming no call, fails.
+const PQZ_POOL_UNTIL_L6: [(&str, &str); 50] = [
     ("Admin", "pqz_anon_exclude"),
     ("Admin", "pqz_anon_post_asp_root"),
     ("Confidential", "pqz_anon_audit_export"),
     ("Confidential", "pqz_anon_audit_import"),
     ("Confidential", "pqz_anon_audit_scan"),
     ("Confidential", "pqz_anon_availability"),
+    ("Confidential", "pqz_anon_custody_attest"),
+    ("Confidential", "pqz_anon_custody_check"),
     ("Confidential", "pqz_anon_dedications_confirm"),
     ("Confidential", "pqz_anon_deposit_complete"),
     ("Confidential", "pqz_anon_deposit_hidden"),
+    ("Confidential", "pqz_anon_deposit_hidden_propose"),
     ("Confidential", "pqz_anon_deposit_public"),
+    ("Confidential", "pqz_anon_deposit_public_propose"),
     ("Confidential", "pqz_anon_import_opening"),
     ("Confidential", "pqz_anon_notes"),
     ("Confidential", "pqz_anon_payee_terms"),
@@ -133,6 +137,7 @@ const PQZ_POOL_UNTIL_L6: [(&str, &str); 44] = [
     ("Confidential", "pqz_anon_replay"),
     ("Confidential", "pqz_anon_request"),
     ("Confidential", "pqz_anon_request_auth"),
+    ("Confidential", "pqz_anon_resend_opening"),
     ("Confidential", "pqz_anon_scan"),
     ("Confidential", "pqz_anon_versions"),
     ("Confidential", "pqz_anon_view_dedications_confirm"),
@@ -150,6 +155,7 @@ const PQZ_POOL_UNTIL_L6: [(&str, &str); 44] = [
     ("Confidential", "pqz_anon_withdraw_owed"),
     ("Confidential", "pqz_anon_withdraw_relayers"),
     ("Confidential", "pqz_anon_withdraw_state"),
+    ("Confidential", "pqz_audit_read"),
 ];
 
 #[test]

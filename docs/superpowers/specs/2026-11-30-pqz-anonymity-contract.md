@@ -1114,7 +1114,7 @@ tree of `H_5(label)` off chain; the withdraw proves membership as under `CHAIN_D
 **Witness data** (Codex ALL-13; the Zether anonymity spec's ZAP-0026 rule taken over): for every root it posts, the ASP publishes
 that root's whole leaf list (positions and labels) off chain, at a location it publishes with its identity; the
 contract stores none and the list needs no signature. **The list's bytes** (2026-12-26, as the SDK reads them;
-UNAUDITED; no vector row holds the form yet: the L6 plan's Task 22 adds it): one record a leaf, `u32be(position) ‖
+UNAUDITED; its vector rows are `aspFile` of each pool set's `trees.json`): one record a leaf, `u32be(position) ‖
 label`, the label's 64 bytes as
 its `PqzPoolDigest` (PQP-0008), 68 bytes a record, with no header and in any order. A list that is empty, is no whole
 number of records, holds a label word that is not below `q`, or names a position twice is refused.

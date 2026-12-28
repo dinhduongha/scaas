@@ -315,16 +315,16 @@ paid through a pool is read by the shared auditor there.
 
 <a id="ABS-0017"></a>**ABS-0017 — An auditor reads a PQZ balance entry through one SDK call, which opens the
 auditor copies of the entry it was named, under the auditor and the key version that entry recorded, and nothing
-else** (controller call 2026-12-26; owner: no, the owner may override; SPECIFIED: the SDK has no such call). It is
+else** (controller call 2026-12-26; owner: no, the owner may override; BUILT, UNAUDITED: `pqz_audit_read`, for the
+entries recorded to the token's shared auditor; one recorded to an auditor of the list is refused `Argument` until the
+[plan](../plans/2026-12-24-auditor-by-sender.md)'s Task 4 builds its reader). It is
 the PQZ rule; the Zether route has its own, written with the Zether L6 plan, and the two share no code path. One
 call serves every balance entry an auditor is named for (ABS-0010): op 1, op 7 and the taxed payment with its
 fee blob. The PQZ pool's auditor keeps its own reads (ABS-0009).
-**What `ua-rs` holds** (read at `ec1990f64`, UNAUDITED): `auditRead`, one leg of an op 1 or op 7 entry on the
-auditor's key, for an entry of the shared line (an entry of a list auditor is refused there before any key use:
-that reader is the [plan](../plans/2026-12-24-auditor-by-sender.md)'s Task 4); and the scoped handle's read of a
-taxed payment's group on an opening token. Each refuses an entry that is not its handle's before the key is used.
-No reader of a taxed payment's auditor copies on a token without the opening was found there. What is missing is
-built in `ua-rs` first ([PQZ L6 plan](../plans/2026-12-09-pqz-anonymity-l6.md), Task 23).
+**The readers of `ua-rs`** (UNAUDITED), one for each entry and key class: on a registry-key token `PqzKey`'s
+`audit_leg` (one leg of an op 1 or op 7 entry) and `audit_tax` (a taxed payment's blob); on an own-key token without
+the opening the same two of `PqzTokenKey`; on an opening token the scoped handle's `read_audited_credit` (op 1) and
+`audit_tax`. Each refuses an entry that is not its handle's before the key is used, one of a list auditor among them.
 
 - **What the caller names.** Its own auditor key, by a seed's name and an account, never by key bytes, and one
   entry by its location: the chain, the token, the entry's `fromUA` and `sendCounter`. It names no kind and no

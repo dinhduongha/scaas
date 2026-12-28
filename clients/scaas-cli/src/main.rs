@@ -636,6 +636,20 @@ impl Cx {
         Ok(Some(ConfirmPayerLink { payer }))
     }
 
+    /// The auditor's word on the exposure of its own key of `token`, asked in what that key is exposed to; never given by itself: left
+    /// out it is `false`, nothing asked, and the SDK refuses such a token by name.
+    pub fn exposure(&mut self, accept: Option<bool>, token: &str) -> Result<bool, Fail> {
+        if accept != Some(true) {
+            return Ok(false);
+        }
+        self.ask(
+            json!({"accept_token_key_exposure": token,
+                "exposed": "where this token has its own key and no opening, its verifier can recover your key of this token, and whoever holds that key reads every amount you read in this token"}),
+            "nothing was read",
+        )?;
+        Ok(true)
+    }
+
     /// [`Self::confirm_link`] of the account chosen by a command's `--own-account`, before the command reads or proves. Outside a
     /// session the operation goes by `--path`: a path that does not name that account is `Argument`, nothing asked.
     pub async fn own_link(

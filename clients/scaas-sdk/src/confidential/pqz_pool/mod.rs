@@ -6,12 +6,11 @@ pub(crate) mod ask;
 pub(crate) mod asp;
 pub(crate) mod audit;
 pub(crate) mod availability;
-// no caller yet: the custody and carrier calls (L6 Tasks 20 and 21)
+// no caller yet: a carrier's steps over a stored request (PQP-0096)
 #[cfg_attr(not(test), allow(dead_code))]
 pub(crate) mod carrier;
 pub(crate) mod complete;
-// no caller yet: the custody and carrier calls (L6 Tasks 20 and 21)
-#[cfg_attr(not(test), allow(dead_code))]
+pub(crate) mod cosign;
 pub(crate) mod custody;
 pub(crate) mod deposit;
 pub(crate) mod door;
@@ -34,6 +33,7 @@ pub(crate) mod receive;
 pub(crate) mod records;
 pub(crate) mod relay;
 pub(crate) mod request;
+pub(crate) mod resend;
 #[cfg(all(test, feature = "vectors"))]
 mod rows_tests;
 pub(crate) mod scan;

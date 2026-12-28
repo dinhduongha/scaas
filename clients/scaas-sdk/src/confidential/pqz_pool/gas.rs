@@ -161,6 +161,13 @@ impl Tables<'_> {
         gas::signature_gas(r, o, t, kind, self.registry, self.precompiled, bytes)
     }
 
+    /// What the signature of an `msig` whose `slots` sign adds, as [`Self::signature`] without its calldata; `None`: no slot is named
+    /// yet, or one has no row.
+    pub(crate) fn msig(&self, slots: &[u16]) -> Option<(u64, GasFrom)> {
+        let (r, o, t) = (self.rows, self.opt_in, self.tables);
+        gas::msig_gas(r, o, t, slots, self.registry, self.precompiled)
+    }
+
     /// The quote of a pool entry of `len` calldata bytes whose envelope a `signer` key signs: its row with the signature's, else the
     /// app's figure `app` under its name (CLI-SDK-0009's estimate rule); `None`: neither.
     // no caller now: its tests alone read it

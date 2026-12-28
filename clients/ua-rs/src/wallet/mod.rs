@@ -346,9 +346,10 @@ pub use store::{protect, MemoryProtection};
 #[cfg(feature = "wallet")]
 pub(crate) use store::{Handle, SecretStore};
 #[cfg(feature = "pqz")]
+pub use uasig::msig_holds_pqz;
+#[cfg(feature = "pqz")]
 pub(crate) use uasig::{
-    msig_holds_pqz, msig_slot_sig_checked, msig_slot_sig_pool, signer_id, ua_sig_checked,
-    ua_sig_pool,
+    msig_slot_sig_checked, msig_slot_sig_pool, signer_id, ua_sig_checked, ua_sig_pool,
 };
 #[cfg(feature = "wallet")]
 use unicode_normalization::UnicodeNormalization;

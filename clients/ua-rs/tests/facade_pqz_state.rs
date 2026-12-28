@@ -2332,6 +2332,20 @@ fn auditor_reads_by_the_entry_epoch() {
         &read(&e0, &X),
         Error::Argument,
     );
+    let leg = |k: &PqzKey, v: &Value| k.audit_leg(v.to_string().as_bytes());
+    assert_eq!(leg(wd.key(&AUD), &read(&e0, &AUD)), Ok(Some(300)));
+    // ABS-0017: the registry's key reads no word of a token with a key of its own or with the opening
+    for (own_key, opening) in [(1, 0), (0, 1), (1, 1)] {
+        let mut v = read(&e0, &AUD);
+        set_word(&mut v, &["auditorMode"], |w| {
+            (w[9], w[7], w[6]) = (1, own_key, opening);
+        });
+        let name = format!("own key {own_key}, opening {opening}");
+        refused(&name, wd.key(&AUD), "auditRead", &v, Error::Argument);
+        let before = key_uses();
+        assert_eq!(leg(wd.key(&AUD), &v), Err(Error::Argument), "{name}");
+        assert_eq!(key_uses(), before, "{name}: the key unused");
+    }
     let disc = |er: &Word, ua: &Word| {
         merge(
             read(er, ua),

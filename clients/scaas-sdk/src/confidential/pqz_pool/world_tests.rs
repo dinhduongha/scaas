@@ -924,9 +924,14 @@ pub(super) async fn sdk_on(store: Arc<dyn SecureStore>, urls: &[&str]) -> Arc<Sd
 
 /// The words' seed in `sdk`'s vault.
 pub(super) async fn words_in(sdk: &Arc<Sdk>, words: &str) -> String {
+    words_as(sdk, "main", words).await
+}
+
+/// [`words_in`] under a label of its own.
+pub(super) async fn words_as(sdk: &Arc<Sdk>, label: &str, words: &str) -> String {
     wallet(words);
     let w = ImportWords {
-        label: "main".into(),
+        label: label.into(),
         words: sec(words),
         vault_passphrase: sec(PASS),
     };
@@ -1098,6 +1103,15 @@ impl World {
         drop(c);
         let mut s = self.node.s.lock().unwrap();
         (s.auditor, s.scope) = (Some(ua), scope);
+    }
+    /// The own-key token of [`World::audited`] has the opening too.
+    pub(super) fn opens(&self) {
+        let (slot, byte, _) = crate::confidential::verdict::slot_of("pqzOpening");
+        let mut c = self.node.c.lock().unwrap();
+        let at = (low(TOKEN), hex::encode_prefixed(slot));
+        let mut w: W = hex::decode(&c.storage[&at]).unwrap().try_into().unwrap();
+        w[31 - byte] = 1;
+        c.storage.insert(at, hex::encode_prefixed(w));
     }
     /// The token's auditor is `ua` from here on: the next epoch, the earlier one's kept under its own.
     pub(super) fn audited_next(&mut self, ua: W) {

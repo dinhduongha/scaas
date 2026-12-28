@@ -17,7 +17,8 @@
 //! slots, each signed apart (`sign_scaas_member`, CLI-SGN-0088) and combined by `msig_combine` (index order, minimal). A passkey or
 //! secure-element row signs a slot through the external flow (M5): a dry run that only refuses, then the device asked for
 //! `uaMessage(kind, member, memberDigest(msig, uaMessage(msig, purpose, digest)))`, then `scaas-ua` verifies its answer.
-//! An exclusion from a pool goes the same way under its own checks ([`Check::Exclusion`]). UNAUDITED.
+//! An exclusion from a pool goes the same way under its own checks ([`Check::Exclusion`]), and so does an entry of the PQZ pool
+//! ([`Check::Pqz`]), whose member signatures name the structure they were made over too. UNAUDITED.
 use super::register::{keep_signed, writes, writes_by, GasShape, Landed, RegistryWrite};
 use super::review::Blanks;
 use super::Account;
@@ -367,19 +368,20 @@ async fn views(
     Ok((v.ok_or(SdkError::Argument)?, line))
 }
 
-/// The `msig` `ua` for a pool's custody check (ZAP-0053, ZAP-0077): its first and current structures, every current member's
-/// registered key data and, with `version`, the registry's `kemPkHash` of it, all at one final block of one node, chosen by
-/// public words alone. `Argument`: no `msig` of that id there.
-#[cfg(feature = "zether-anon")]
+/// The `msig` `ua` for a pool's custody check (ZAP-0053, ZAP-0077; PQP-0112): its first and current structures, every current
+/// member's registered key data and, with `kem`, the registry's word of that slot (a version's `kemPkHash`), all at one final
+/// block of one node, chosen by public words alone. `Argument`: no `msig` of that id there.
+#[cfg(any(feature = "zether-anon", feature = "pqz"))]
 pub(crate) async fn custody_read(
     sdk: &Sdk,
     chain: &str,
     ua: [u8; 32],
-    version: Option<u64>,
-) -> Result<crate::confidential::pool_custody::Read, SdkError> {
-    use crate::confidential::{pool_custody::Read, pool_view::kem_slot, words};
+    kem: Option<[u8; 32]>,
+) -> Result<crate::confidential::receive::MsigRead, SdkError> {
+    use crate::confidential::{receive::MsigRead, words};
     let (chain_profile, _, _) = evm(sdk, chain)?;
     let last = crate::op::final_block(&chain_profile);
+    let slot = kem;
     let read = |pool: Arc<EvmPool>, at: At, line: Line| async move {
         let Some(v) = view_at(&pool, &at, &line, &ua).await? else {
             return Ok(None);
@@ -400,15 +402,15 @@ pub(crate) async fn custody_read(
             };
             members.push((m.kind, m.id, key));
         }
-        let kem = match version {
-            Some(n) => words::word(&pool, &at, v.holder, &kem_slot(&ua, n)).await?,
+        let kem = match slot {
+            Some(s) => words::word(&pool, &at, v.holder, &s).await?,
             None => [0; 32],
         };
         Ok(Some((v, members, kem)))
     };
     let (out, _) = read_line(sdk, chain, last, words::PURPOSE, read).await?;
     let (v, members, kem) = out.ok_or(SdkError::Argument)?;
-    Ok(Read {
+    Ok(MsigRead {
         first: v.first,
         current: v.current,
         version: v.version,
@@ -537,14 +539,23 @@ pub(crate) async fn slot_kinds(
 ) -> Result<Vec<u16>, SdkError> {
     let ua = id32(ua)?;
     let (views, _) = views(sdk, chain, &[ua]).await?;
+    kinds_in(&views, views.get(&ua).ok_or(SdkError::Internal)?, slots)
+}
+
+/// [`slot_kinds`] of the `msig` `v` by the `views` it was read with.
+fn kinds_in(
+    views: &HashMap<[u8; 32], View>,
+    v: &View,
+    slots: &[MsigSlot],
+) -> Result<Vec<u16>, SdkError> {
     let kind = |s: &MsigStructure, i: u16| {
         let m = s.members.get(usize::from(i)).ok_or(SdkError::Argument)?;
         Ok::<_, SdkError>(m.kind)
     };
-    let outer = structure(&views.get(&ua).ok_or(SdkError::Internal)?.current)?;
+    let outer = structure(&v.current)?;
     let own = slots.iter().map(|s| kind(&outer, s.index()));
     let mut kinds = own.collect::<Result<Vec<_>, _>>()?;
-    for (v, named) in leaves(&views, &outer, slots)? {
+    for (v, named) in leaves(views, &outer, slots)? {
         let inner = structure(&v.current)?;
         for i in named {
             kinds.push(kind(&inner, i)?);
@@ -752,6 +763,9 @@ pub(crate) enum Check<'a> {
         &'a TypedData,
         Box<crate::confidential::pool_ragequit::Cosign>,
     ),
+    /// one signature of an entry of the PQZ pool, by the pool's own signing call
+    #[cfg(feature = "pqz")]
+    Pqz(Box<crate::confidential::pqz_pool::cosign::Cosign>),
 }
 
 impl<'a> Check<'a> {
@@ -782,6 +796,58 @@ impl<'a> Check<'a> {
             Check::Exclusion(x) => x.typed_data(),
             #[cfg(feature = "zether-anon")]
             Check::PoolDeposit(td, _) | Check::PoolRagequit(td, _) => td,
+            #[cfg(feature = "pqz")]
+            Check::Pqz(c) => c.td(),
+        }
+    }
+
+    /// Every signature an `msig` gives the prepared `p`, the entry's own first ([`Self::of`]); a hidden deposit into the PQZ
+    /// pool has two.
+    async fn all(sdk: &Sdk, p: &'a crate::op::Prepared) -> Result<Vec<Self>, SdkError> {
+        #[cfg(feature = "pqz")]
+        if let Some(all) = crate::confidential::pqz_pool::cosign::Cosign::of(sdk, p).await? {
+            return Ok(all.into_iter().map(|c| Check::Pqz(Box::new(c))).collect());
+        }
+        Ok(vec![Self::of(sdk, p).await?])
+    }
+
+    /// The statement signed beside the entry, whose `MemberSig` stands under that name in the entry's.
+    fn beside(&self) -> Option<&'static str> {
+        match self {
+            #[cfg(feature = "pqz")]
+            Check::Pqz(c) => c.beside(),
+            _ => None,
+        }
+    }
+
+    /// `slots` with each one signed elsewhere at its `MemberSig` of this very statement. `Argument`: it holds none.
+    fn slots(&self, slots: &[MsigSlot]) -> Result<Vec<MsigSlot>, SdkError> {
+        let Some(k) = self.beside() else {
+            return Ok(slots.to_vec());
+        };
+        let own = |s: &MsigSlot| {
+            let MsigSlot::Signed { index, member } = s else {
+                return Ok(s.clone());
+            };
+            let v: Value = serde_json::from_str(member).map_err(|_| SdkError::Argument)?;
+            let member = v.get(k).ok_or(SdkError::Argument)?.to_string();
+            Ok(MsigSlot::Signed {
+                index: *index,
+                member,
+            })
+        };
+        slots.iter().map(own).collect()
+    }
+
+    /// Whether a slot's `MemberSig` names the structure's version it was made over, and is refused over another.
+    fn versioned(&self) -> bool {
+        #[cfg(feature = "pqz")]
+        {
+            matches!(self, Check::Pqz(_))
+        }
+        #[cfg(not(feature = "pqz"))]
+        {
+            false
         }
     }
 }
@@ -838,6 +904,68 @@ impl<'a> Asked<'a> {
     }
 }
 
+/// The `msig` `ua` as `scaas-ua`'s pool calls take it in their JSON, by the current `views`: `{first, structures, inner}`, and
+/// the registry's domain where a native member signs.
+#[cfg(feature = "pqz")]
+fn told(
+    ua: &[u8; 32],
+    first: &[u8],
+    views: &HashMap<[u8; 32], View>,
+    d: Option<&scaas_ua::Domain>,
+) -> Value {
+    let now = |(id, v): (&[u8; 32], &View)| {
+        json!({"id": hex(id), "keyData": hex(&v.current), "enabled": hex(&v.enabled),
+        "tag": v.version})
+    };
+    let inner = views.iter().filter(|(id, _)| *id != ua);
+    let inner = inner.map(|(id, v)| json!({"id": hex(id), "keyData": hex(&v.first)}));
+    let mut out = json!({"first": hex(first), "structures": views.iter().map(now).collect::<Vec<_>>(),
+        "inner": inner.collect::<Vec<_>>()});
+    if let (Some(d), Some(o)) = (d, out.as_object_mut()) {
+        let of = json!({"generation": d.generation, "chainId": d.chain_id, "registry": hex(&d.registry),
+            "chainUid": hex(&d.chain_uid)});
+        o.insert("registry".into(), of);
+    }
+    out
+}
+
+/// The version of the `msig` `v` and, of an `msig` slot `i`, its member's own: what a slot's signature of a pool's entry was made
+/// over, so that one whose structure changed since is refused before a send (PQP-0116).
+fn versions(
+    views: &HashMap<[u8; 32], View>,
+    v: &View,
+    i: u16,
+) -> Result<[(&'static str, Option<u64>); 2], SdkError> {
+    let s = structure(&v.current)?;
+    let m = s.members.get(usize::from(i)).ok_or(SdkError::Argument)?;
+    let inner = views.get(&m.id).filter(|_| m.kind == MSIG);
+    Ok([
+        ("version", Some(v.version)),
+        ("innerVersion", inner.map(|v| v.version)),
+    ])
+}
+
+/// `PreparedStale`: the slot `i` signed `member` over another structure than the current one; `Argument`: it names none.
+fn same_versions(
+    views: &HashMap<[u8; 32], View>,
+    v: &View,
+    i: u16,
+    member: &str,
+) -> Result<(), SdkError> {
+    let m: Value = serde_json::from_str(member).map_err(|_| SdkError::Argument)?;
+    for (k, now) in versions(views, v, i)? {
+        let signed = m.get(k).map(|n| n.as_u64().ok_or(SdkError::Argument));
+        let signed = signed.transpose()?;
+        if signed.is_none() && now.is_some() {
+            return Err(SdkError::Argument);
+        }
+        if signed != now {
+            return Err(SdkError::PreparedStale);
+        }
+    }
+    Ok(())
+}
+
 /// One local slot's `MemberSig` (M1) of `asked`; a passkey or secure-element member through the external flow (M5: a dry run that
 /// only refuses, then the device, then `scaas-ua` verifies its answer).
 async fn slot_sig(
@@ -868,6 +996,8 @@ async fn slot_sig(
             Check::PoolDeposit(_, c) => c.sign_slot(first, &current, &inner, d, slot)?,
             #[cfg(feature = "zether-anon")]
             Check::PoolRagequit(_, c) => c.sign_slot(first, &current, &inner, d, slot)?,
+            #[cfg(feature = "pqz")]
+            Check::Pqz(c) => c.sign_slot(&told(ua, first, views, d), slot, &keys)?,
         })
     };
     if let (MsigSlot::Member { index, .. }, Some(Key::External(row, _))) = (s, keys.first()) {
@@ -898,9 +1028,7 @@ async fn slot_sig(
     sign(slots.first().ok_or(SdkError::Internal)?)
 }
 
-/// The `UASig` of the `msig` `ua` for the operation of `check`, by `slots` (module doc): each one signed elsewhere checked to
-/// name this operation and every set to be minimal before a key here is opened, then each local slot by [`slot_sig`], then
-/// `msig_combine`.
+/// The `UASig` of the `msig` `ua` for the operation of `check`, by `slots` ([`uasigs`]).
 async fn uasig(
     sdk: &Sdk,
     chain: &str,
@@ -908,20 +1036,42 @@ async fn uasig(
     slots: &[MsigSlot],
     check: &Check<'_>,
 ) -> Result<UASig, SdkError> {
+    let one = uasigs(sdk, chain, ua, slots, std::slice::from_ref(check)).await?;
+    one.into_iter().next().ok_or(SdkError::Internal)
+}
+
+/// The `UASig` of the `msig` `ua` for each of `checks`, by `slots` and the structures of one read (module doc): each slot signed
+/// elsewhere checked to name this operation and every set to be minimal before a key here is opened, then each local slot by
+/// [`slot_sig`], then `msig_combine`.
+async fn uasigs(
+    sdk: &Sdk,
+    chain: &str,
+    ua: &[u8; 32],
+    slots: &[MsigSlot],
+    checks: &[Check<'_>],
+) -> Result<Vec<UASig>, SdkError> {
     let (views, line) = views(sdk, chain, &[*ua]).await?;
     let v = views.get(ua).ok_or(SdkError::Internal)?;
-    slots_active(&views, v, slots)?;
-    let td = check.td();
-    // F1: every slot signed elsewhere is checked before a key here is opened
-    for s in slots {
-        if let MsigSlot::Signed { index, member } = s {
-            if member_of(member)?.index != *index {
-                return Err(SdkError::Argument);
+    let mut sets = Vec::with_capacity(checks.len());
+    for check in checks {
+        let slots = check.slots(slots)?;
+        slots_active(&views, v, &slots)?;
+        let td = check.td();
+        // F1: every slot signed elsewhere is checked before a key here is opened
+        for s in &slots {
+            if let MsigSlot::Signed { index, member } = s {
+                if member_of(member)?.index != *index {
+                    return Err(SdkError::Argument);
+                }
+                bound_to(member, ua, &scaas_purpose(td)?, &td.digest()?)?;
+                if check.versioned() {
+                    same_versions(&views, v, *index, member)?;
+                }
             }
-            bound_to(member, ua, &scaas_purpose(td)?, &td.digest()?)?;
         }
+        slots_minimal(&views, v, &slots)?;
+        sets.push(slots);
     }
-    slots_minimal(&views, v, slots)?;
     let native = open(sdk, slots)
         .await?
         .iter()
@@ -935,15 +1085,62 @@ async fn uasig(
             .get(&id)
             .map(|v| (v.current.clone(), v.enabled, v.version))
     }; // CTR-UA-0074: the current version's tag
-    let asked = Asked::of(sdk, chain, ua, check).await?;
-    let mut members = Vec::with_capacity(slots.len());
-    for s in slots {
-        members.push(match s {
-            MsigSlot::Signed { member, .. } => member_of(member)?,
-            _ => slot_sig(sdk, &views, &v.first, ua, s, &asked, d.as_ref()).await?,
-        });
+    let mut out = Vec::with_capacity(checks.len());
+    for (check, slots) in checks.iter().zip(&sets) {
+        let asked = Asked::of(sdk, chain, ua, check).await?;
+        let mut members = Vec::with_capacity(slots.len());
+        for s in slots {
+            members.push(match s {
+                MsigSlot::Signed { member, .. } => member_of(member)?,
+                _ => slot_sig(sdk, &views, &v.first, ua, s, &asked, d.as_ref()).await?,
+            });
+        }
+        out.push(msig_combine(&v.first, &current, &members)?);
     }
-    Ok(msig_combine(&v.first, &current, &members)?)
+    Ok(out)
+}
+
+/// Every signature an `msig` gives the prepared entry `p` of the PQZ pool, each a `UASig`'s JSON, the entry's own first: its checks,
+/// then its slots by one read of its structures.
+#[cfg(feature = "pqz")]
+pub(crate) async fn pool_sigs(
+    sdk: &Sdk,
+    p: &crate::op::Prepared,
+    ua: &str,
+    slots: &[MsigSlot],
+) -> Result<Vec<Value>, SdkError> {
+    let checks = Check::all(sdk, p).await?;
+    #[cfg(test)]
+    sdk.signs.fetch_add(1, Ordering::SeqCst);
+    let sigs = uasigs(sdk, &p.chain(), &id32(ua)?, slots, &checks).await?;
+    let json = |s: &UASig| {
+        serde_json::from_str(&scaas_ua::json::uasig_json(s)).map_err(|_| SdkError::Internal)
+    };
+    sigs.iter().map(json).collect()
+}
+
+/// The kinds of the `slots` of the `msig` `ua`, an inner `msig`'s own slots after them all, once it may hold a PQZ key as it stands
+/// now: `UAPqzHolder` for one that may not (CTR-PQZ-0012), before anything is proved or signed.
+#[cfg(feature = "pqz")]
+pub(crate) async fn pool_holder(
+    sdk: &Sdk,
+    chain: &str,
+    ua: &str,
+    slots: &[MsigSlot],
+) -> Result<([u8; 32], Vec<u16>), SdkError> {
+    let ua = id32(ua)?;
+    let (views, _) = views(sdk, chain, &[ua]).await?;
+    let v = views.get(&ua).ok_or(SdkError::Internal)?;
+    let current = |id: [u8; 32], _: Option<u64>| {
+        views
+            .get(&id)
+            .map(|v| (v.current.clone(), v.enabled, v.version))
+    };
+    let inner = |id: [u8; 32]| views.get(&id).map(|v| v.first.clone());
+    if !scaas_ua::wallet::msig_holds_pqz(&v.first, &current, &inner)? {
+        return Err(ua_err(scaas_ua::UAError::PqzHolder(MSIG)));
+    }
+    Ok((ua, kinds_in(&views, v, slots)?))
 }
 
 /// An app record's `UASig` by the `msig` `ua` (PqVault's dedicated path, owner 2026-11-22): the records read as [`uasig`]
@@ -1030,6 +1227,8 @@ async fn check_first(sdk: &Sdk, slots: &[MsigSlot], check: &Check<'_>) -> Result
         Check::Exclusion(_) => return Ok(()),
         #[cfg(feature = "zether-anon")]
         Check::PoolDeposit(..) | Check::PoolRagequit(..) => return Ok(()),
+        #[cfg(feature = "pqz")]
+        Check::Pqz(_) => return Ok(()),
     };
     let probe = slots
         .iter()
@@ -1063,6 +1262,7 @@ fn own_slot(slots: &[MsigSlot]) -> Result<&MsigSlot, SdkError> {
 /// The `MemberSig` JSON of the one local slot in `slots` of the `msig` `ua` over what `check` holds (M1): its check first, then
 /// the slot signs, its keys enabled and accepted. It names what it signed (`ua`, `purpose`, `digest`), for the submitting
 /// device's check (F1). Nothing is sent.
+#[cfg(feature = "dex")]
 pub(crate) async fn member_typed(
     sdk: &Sdk,
     chain: &str,
@@ -1070,8 +1270,22 @@ pub(crate) async fn member_typed(
     slots: &[MsigSlot],
     check: &Check<'_>,
 ) -> Result<String, SdkError> {
+    members_typed(sdk, chain, ua, slots, std::slice::from_ref(check)).await
+}
+
+/// [`member_typed`] of each of `checks`, the entry's own first, by one read of the structures: the others stand in the entry's under
+/// their own names ([`Check::beside`]).
+async fn members_typed(
+    sdk: &Sdk,
+    chain: &str,
+    ua: &str,
+    slots: &[MsigSlot],
+    checks: &[Check<'_>],
+) -> Result<String, SdkError> {
     let slot = own_slot(slots)?;
-    check_first(sdk, slots, check).await?;
+    for check in checks {
+        check_first(sdk, slots, check).await?;
+    }
     let ua = id32(ua)?;
     let (views, line) = views(sdk, chain, &[ua]).await?;
     let v = views.get(&ua).ok_or(SdkError::Internal)?;
@@ -1080,20 +1294,37 @@ pub(crate) async fn member_typed(
         true => Some(domain(sdk, chain, &line, v)?),
         false => None,
     };
-    let asked = Asked::of(sdk, chain, &ua, check).await?;
-    let m = slot_sig(sdk, &views, &v.first, &ua, slot, &asked, d.as_ref()).await?;
-    let td = check.td();
-    let (purpose, digest) = (scaas_purpose(td)?, td.digest()?);
-    let j = members_json(&UASig {
-        members: vec![m],
-        ..Default::default()
-    })?;
-    let mut j = j.get(0).cloned().ok_or(SdkError::Internal)?;
-    let o = j.as_object_mut().ok_or(SdkError::Internal)?;
-    o.insert("ua".into(), Value::from(hex(&ua)));
-    o.insert("purpose".into(), Value::from(hex(&purpose)));
-    o.insert("digest".into(), Value::from(hex(&digest)));
-    serde_json::to_string(&j).map_err(|_| SdkError::Internal)
+    let mut out = json!({});
+    for check in checks {
+        let asked = Asked::of(sdk, chain, &ua, check).await?;
+        let m = slot_sig(sdk, &views, &v.first, &ua, slot, &asked, d.as_ref()).await?;
+        let td = check.td();
+        let (purpose, digest) = (scaas_purpose(td)?, td.digest()?);
+        let j = members_json(&UASig {
+            members: vec![m],
+            ..Default::default()
+        })?;
+        let mut j = j.get(0).cloned().ok_or(SdkError::Internal)?;
+        let o = j.as_object_mut().ok_or(SdkError::Internal)?;
+        o.insert("ua".into(), Value::from(hex(&ua)));
+        o.insert("purpose".into(), Value::from(hex(&purpose)));
+        o.insert("digest".into(), Value::from(hex(&digest)));
+        if check.versioned() {
+            for (k, n) in versions(&views, v, slot.index())? {
+                if let Some(n) = n {
+                    o.insert(k.into(), Value::from(n));
+                }
+            }
+        }
+        match check.beside() {
+            None => out = j,
+            Some(k) => {
+                let o = out.as_object_mut().ok_or(SdkError::Internal)?;
+                o.insert(k.into(), j);
+            }
+        }
+    }
+    serde_json::to_string(&out).map_err(|_| SdkError::Internal)
 }
 
 impl crate::op::Op {
@@ -1113,11 +1344,11 @@ impl crate::op::Op {
                     return Err(SdkError::Argument);
                 };
                 own_slot(&slots)?;
-                let check = Check::of(&sdk, &prepared).await?;
+                let checks = Check::all(&sdk, &prepared).await?;
                 // a path gone stale since the prepare: a signature of it could only be thrown away
                 #[cfg(all(feature = "admin", any(feature = "zether-anon", feature = "pqz")))]
                 crate::admin::exclusion::fresh(&sdk, &prepared).await?;
-                member_typed(&sdk, &prepared.chain(), &ua, &slots, &check).await
+                members_typed(&sdk, &prepared.chain(), &ua, &slots, &checks).await
             })
             .await
     }

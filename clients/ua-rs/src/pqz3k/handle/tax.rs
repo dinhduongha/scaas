@@ -84,7 +84,7 @@ impl core::fmt::Debug for TaxAudited {
 type Pk = Box<[u8; PK_BYTES]>;
 /// A reader's keys as the wallet gives them, their shape checked: a malformed local input is never a skip, which could become a
 /// mark (core-l0 CPZ-2).
-fn keys_of(pk: &[u8], kem_pk: &[u8]) -> Result<Pk, Refused> {
+pub(super) fn keys_of(pk: &[u8], kem_pk: &[u8]) -> Result<Pk, Refused> {
     if kem_pk.len() != crate::ua_portable::KEM_PK_LENGTH || kem_pk.first() != Some(&1) {
         return Err(Refused::Input("another reader's opening KEM key"));
     }

@@ -131,9 +131,7 @@ pub(crate) async fn signature(sdk: &Sdk, p: &Prepared) -> Result<(Value, Value),
     // a group's slots and parts sign the same body below
     #[cfg(feature = "pqz")]
     if let Some((call, body)) = p.t.signs.get().filter(|_| p.t.kind == "pqz") {
-        let args = p.t.extra.clone();
-        return crate::confidential::pqz_pool::public::sign(sdk, &p.signer(), call, body, args)
-            .await;
+        return crate::confidential::pqz_pool::public::sign(sdk, p, call, body).await;
     }
     #[cfg(feature = "zether-anon")]
     let key = p.signer();

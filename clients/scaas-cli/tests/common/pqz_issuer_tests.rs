@@ -184,3 +184,47 @@ fn an_audit_names_what_it_did_not_read() {
     assert_eq!(lines(&o).pop().unwrap()["links"], json!([]));
     assert_eq!(w.asked(), before, "the export asked a node");
 }
+
+/// ABS-0017, CTR-PQZ-0037: the auditor's key of a token with its own key and no opening is exposed to the token's verifier. Without
+/// the flag the scan is the SDK's refusal by name, with it the exposure is asked in words before anything is read, and the answer says
+/// it; on another token the flag opens nothing and nothing is said.
+#[test]
+fn an_audit_never_accepts_an_exposed_key_by_itself() {
+    let audited = |tag: &str| {
+        let (w, s) = world(tag, false);
+        pqz::audited(&w, &mut s.lock().unwrap(), ua(MLDSA65));
+        let r = json!({"signer": {"Ua": {"seed": w.seed, "kind": MLDSA65, "account": 0, "index": 0}}, "chain": "local",
+            "token": TOKEN, "from_block": 1});
+        (w, r)
+    };
+    let with = |r: &Value, v: bool| {
+        let mut r = r.clone();
+        r["accept_token_key_exposure"] = json!(v);
+        r
+    };
+    let answer = |o: &Output| lines(o).pop().unwrap();
+    let (w, r) = audited("pqz-iss-registry");
+    let o = asked(&w, "audit-scan", &with(&r, true), "y\n");
+    assert_eq!(code(&o), "Ok", "{}", err(&o));
+    assert_eq!(answer(&o)["key_exposure"], Value::Null, "a registry key");
+    let (w, r) = audited("pqz-iss-exposed");
+    pqz::own_key(&w, TOKEN);
+    let scan = |r: &Value, a: &str| asked(&w, "audit-scan", r, a);
+    for r in [&r, &with(&r, false)] {
+        let o = scan(r, "y\n");
+        assert_eq!(code(&o), "TokenKeyExposureNotAccepted", "{}", err(&o));
+        assert!(!err(&o).contains("confirm?"), "asked: {}", err(&o));
+    }
+    let before = w.asked();
+    let o = scan(&with(&r, true), "n\n");
+    assert_eq!(code(&o), "NotConfirmed", "{}", err(&o));
+    let said = lines(&o)[0].clone();
+    assert_eq!(said["accept_token_key_exposure"], TOKEN);
+    assert!(said["exposed"].as_str().unwrap().contains("verifier"));
+    assert_eq!(w.asked(), before, "read before the answer");
+    let o = scan(&with(&r, true), "y\n");
+    assert_eq!(code(&o), "Ok", "{}", err(&o));
+    let v = answer(&o);
+    assert!(v["key_exposure"].as_str().unwrap().contains("verifier"));
+    assert_eq!(v["deposits"].as_array().unwrap().len(), 3);
+}

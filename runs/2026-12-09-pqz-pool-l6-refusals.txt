@@ -67,7 +67,7 @@ p-import-opening | OpeningRefused | 1 | read::a_pqz_import_asks_the_same_whateve
 p-availability | an entry named as the one that does not fit (exit 0) | 0 | read::the_pqz_availability_is_the_sdks_answer | the same in a larger block
 p-audit-scan | Argument (no block to look for links from) | 1 | issuer::an_audit_names_what_it_did_not_read | with --from-block
 p-audit-scan | a record's own Pending, Absent, NotThisKey (exit 0) | 0 | issuer::an_audit_names_what_it_did_not_read | the records with an amount
-p-audit-scan | PqzOpeningUnsupported | - | one print; audit_world_tests | -
+p-audit-scan | TokenKeyExposureNotAccepted | 1 | issuer::an_audit_never_accepts_an_exposed_key_by_itself | with --accept-token-key-exposure and a yes
 
 ## View keys
 p-view-key-export | AnonTierRefused | 1 | view_key::a_pqz_view_handle_is_kept_by_its_name | an export below the handle's tier

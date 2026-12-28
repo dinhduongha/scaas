@@ -1471,9 +1471,19 @@ calls! { cx;
         js(sdk(cx)?.confidential().pqz_anon_ragequit_prove(r).await?)
     };
     // the auditor's reads of the PQZ pool, by its own UA key
-    "confidential pqz-anon-audit-scan" "Confidential::pqz_anon_audit_scan" (r: PqzAnonAuditRequest) => js(sdk(cx)?.confidential().pqz_anon_audit_scan(r).await?);
+    // left out, the exposure of a token's own key is not accepted: the SDK's refusal by name; given, it is asked in words (ABS-0017)
+    "confidential pqz-anon-audit-scan" "Confidential::pqz_anon_audit_scan"
+        {signer: KeyRef, chain: String, token: String, from_block: u64, accept_token_key_exposure: Option<bool>} => {
+        let accept_token_key_exposure = cx.exposure(accept_token_key_exposure, &token)?;
+        let r = PqzAnonAuditRequest { signer, chain, token, from_block, accept_token_key_exposure };
+        js(sdk(cx)?.confidential().pqz_anon_audit_scan(r).await?)
+    };
     // the SDK's bytes are JSON; public data
-    "confidential pqz-anon-audit-export" "Confidential::pqz_anon_audit_export" (r: PqzAnonAuditRequest) => js(serde_json::from_slice::<Value>(&sdk(cx)?.confidential().pqz_anon_audit_export(r).await?)?);
+    // it uses no key of the token: the scan alone takes the acceptance
+    "confidential pqz-anon-audit-export" "Confidential::pqz_anon_audit_export" {signer: KeyRef, chain: String, token: String, from_block: u64} => {
+        let r = PqzAnonAuditRequest { signer, chain, token, from_block, accept_token_key_exposure: false };
+        js(serde_json::from_slice::<Value>(&sdk(cx)?.confidential().pqz_anon_audit_export(r).await?)?)
+    };
     "confidential pqz-balance" "Confidential::pqz_balance" (r: PqzBalanceRequest) => js(sdk(cx)?.confidential().pqz_balance(r).await?);
     "confidential pqz-balance-all" "Confidential::pqz_balance_all" (r: PqzBalanceRequest) => js(sdk(cx)?.confidential().pqz_balance_all(r).await?);
     "confidential prepare-pqz-tax-payment" "Confidential::prepare_pqz_tax_payment" (r: PqzTaxPayment) @op => sdk(cx)?.confidential().prepare_pqz_tax_payment(r).await?;
