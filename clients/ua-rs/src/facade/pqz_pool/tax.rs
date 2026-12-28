@@ -20,7 +20,7 @@
 //!
 //! **Who is encrypted to** is the read's answer and never a request's bundle, which is only compared with it. UNAUDITED.
 use super::derive::{Derived, Elem, Line};
-use super::exit::{PqzPoolLinkArgs, PqzPoolLinkBuilt, PqzPoolLinkRecord};
+use super::exit::{PqzPoolLinkArgs, PqzPoolLinkBuilt, PqzPoolLinkFor, PqzPoolLinkRecord};
 use super::prove::fresh_salt;
 use super::request::{pqz_key_hash, PqzPoolKeyRecord, PqzPoolToken};
 use super::slot::Leased;
@@ -620,7 +620,7 @@ impl PqzPoolSpend {
                 open_kem,
                 record: &record,
             },
-            sender: link.sender,
+            made_for: PqzPoolLinkFor::Landing(link.sender),
         })?)
     }
 

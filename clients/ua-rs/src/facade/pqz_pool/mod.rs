@@ -81,7 +81,7 @@ pub use derive::vectors::{
 pub use derive::{Branch, Elem, Line, MemoId, Spent, StepBKeys};
 pub use exit::{
     check_ragequit_handoff, sign_ragequit_handoff, PqzPoolHandoffArgs, PqzPoolLinkArgs,
-    PqzPoolLinkBuilt, PqzPoolLinkRecord, PqzPoolRagequitArgs, PqzPoolRagequitTo,
+    PqzPoolLinkBuilt, PqzPoolLinkFor, PqzPoolLinkRecord, PqzPoolRagequitArgs, PqzPoolRagequitTo,
 };
 #[cfg(feature = "vectors")]
 pub use exit::{

@@ -729,6 +729,13 @@ E1 to E7, `src/confidential/{pqz_tax,tax_read,tax_seller}.rs`, `src/tax/`, `test
   statement rebuilt from the landing call is the one the landed verdict names in its receipt; it names the verifier of the
   link's epoch (`verifierAt`). Anything less is `Mismatched`
   or `HistoryUnavailable`, which blame nobody. An export of an older form is `AuditExportVersion`.
+- **A landed link proved again** ([PFS-0030](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0030);
+  `src/confidential/pqz_pool/link_again.rs`; BUILT, UNAUDITED). On an `OFFCHAIN` token `pqz_anon_link_proof` runs a scan, finds
+  the landed link of an own spend by its nullifier and shows what the item is and what handing it over tells; the review's
+  `prove` makes a new valid proof over the ciphertext in state, as an export of one item for `pqz_anon_audit_import`. It names no
+  sender and its last block is 0, so the token refuses it as a transaction. A wallet restored from its seed needs the scan and
+  nothing kept. `Waits`: the scan was not given the auditor's key at the recorded version yet. The SDK sends the item nowhere. Its
+  command and binding row are PLANNED with the pool's own.
 - **The configuration.** Six calls of `admin` set a class, retire one, set the least amount, the fee floors, the token's tax
   account and one payee's; the warning on a least amount that hides too little comes before the signature.
 - **A payment from the pool** ([PPX-0013, PPX-0050, PPX-0060](../superpowers/specs/2026-12-22-pqz-pool-taxed-payment.md#PPX-0060);
@@ -743,7 +750,8 @@ E1 to E7, `src/confidential/{pqz_tax,tax_read,tax_seller}.rs`, `src/tax/`, `test
   - The review counts the deposits that can have funded the payment, from the scanned pages; one, possibly one or unknown is
     confirmed on its own (`one_deposit`). The count of a step A is kept with it, and after a restore it is unknown.
   - An exit of a note that is the change of a hidden withdraw says that it shows which deposit that payment came from (`warning.change`).
-  - The entry has no row in the reference gas table yet: without rows of the chain's own the review is `GasUnquoted`, before step A.
+  - Its step B is held to the caps and quoted over its form's rows of the reference gas table; a verifier of a kind without a row is
+    `GasUnquoted`, before step A.
   - Its commands and binding rows are PLANNED with the pool's own.
 - **PLANNED:** the seller's opening of its own amount (the caller hands it in today: `ua-rs` reads no single taxed credit of
   a registry key, and the SDK holds no scoped key); a payment on a token whose keys are scoped or whose credits carry a

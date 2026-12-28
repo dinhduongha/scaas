@@ -966,6 +966,22 @@ mod pool {
             u: unhex(&l["u"]),
             v: unhex(&l["v"]),
         };
+        // the same link once it landed: the stored ciphertext in the sender's place, never beside it, never neither
+        let mut landed = b.clone();
+        landed["stored"] = hx(&[&built.u[..], &built.v].concat()).into();
+        let mut neither = b.clone();
+        neither.as_object_mut().unwrap().remove("sender");
+        let mut again = landed.clone();
+        again.as_object_mut().unwrap().remove("sender");
+        let ask = |v: &Value| s.h.pool_call("poolLink", v.to_string().as_bytes(), &none);
+        assert_eq!(ask(&landed).err(), Some(Error::Argument), "both");
+        assert_eq!(ask(&neither).err(), Some(Error::Argument), "neither");
+        let x: Value = serde_json::from_str(&ask(&again).unwrap()).unwrap();
+        assert_eq!((&x["u"], &x["v"]), (&l["u"], &l["v"]));
+        assert_eq!(
+            x["op"]["validUntilBlock"].to_string().trim_matches('"'),
+            "0"
+        );
         let p = Page::of(&rec, &built, true);
         assert_eq!(p.key, nf_key(&rec.nullifier));
         let words = json!({"token": t, "nullifierKey": hx(&p.key), "slot": hx(&p.slot), "words": p.words.map(|w| hx(&w)),

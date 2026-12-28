@@ -99,6 +99,18 @@ pub struct PqzPoolLinkRecord {
 
 name_alone!(PqzPoolLinkRecord);
 
+/// What a link is proved for.
+#[derive(Clone, Copy)]
+pub enum PqzPoolLinkFor<'a> {
+    /// `mtxPoolLink` of a link not landed yet, sent and paid by these words
+    Landing(PqzPoolSender),
+    /// the auditor's evidence of a link that landed (PFS-0030): `stored` its ciphertext in state, `u ‖ v` in the stored form, which
+    /// the one made again must equal. It names no sender and its last block is 0, which the token refuses at every block
+    Evidence { stored: &'a [u8] },
+}
+
+name_alone!(PqzPoolLinkFor<'a>);
+
 /// A link to build.
 pub struct PqzPoolLinkArgs<'a> {
     pub token: &'a PqzPoolToken,
@@ -109,8 +121,15 @@ pub struct PqzPoolLinkArgs<'a> {
     pub deposit_no: u32,
     /// The record's epoch auditor's current key, held to its registry record.
     pub auditor: PqzPoolReaderKey<'a>,
-    pub sender: PqzPoolSender,
+    pub made_for: PqzPoolLinkFor<'a>,
 }
+
+/// The sender of a link that is evidence alone.
+const NO_SENDER: PqzPoolSender = PqzPoolSender {
+    relayer: [0; 20],
+    fee_recipient: [0; 32],
+    valid_until_block: 0,
+};
 
 /// A link, proved: `op` the entry's `PqzPoolLinkOpen`, `u` and `v` the `PqzPoolLink` in the stored form. Public outputs only.
 #[derive(Clone, PartialEq, Eq)]
@@ -272,7 +291,8 @@ impl PqzPoolSpend {
     ///
     /// Nothing encrypted or proved on: `Argument` for reads not agreed, another token, a token without the link, an auditor's
     /// key that is not its record's, a record that is not this seed's under its nullifier and salt, an `n` its `linkCommit`
-    /// does not commit to; `PqzSetMismatch`; `Rng`, `KeyRevoked`, `InternalFault`.
+    /// does not commit to; `PqzSetMismatch`; `Rng`, `KeyRevoked`, `InternalFault`. `Argument` too, nothing proved, for a
+    /// ciphertext made again that is not the stored one of a link that landed.
     /// ```compile_fail,E0599
     /// let _ = scaas_ua::facade::pqz_pool::PqzPoolFull::prove_link;
     /// ```
@@ -307,7 +327,13 @@ impl PqzPoolSpend {
             let v_l = enc.vs.first().ok_or(Error::InternalFault)?;
             let part = |b: &[u8]| pack(b).ok_or(Error::InternalFault);
             let (u, v) = (part(&enc.u[..])?, part(v_l)?);
-            let s = &a.sender;
+            let s = match a.made_for {
+                PqzPoolLinkFor::Landing(s) => s,
+                PqzPoolLinkFor::Evidence { stored } if *stored == [&u[..], &v].concat() => {
+                    NO_SENDER
+                }
+                PqzPoolLinkFor::Evidence { .. } => return Err(Error::Argument),
+            };
             let op = json!({"chainUid": to_hex(&t.chain_uid), "token": to_hex(&t.token),
                 "nullifier": pool_digest(&r.nullifier), "linkHash": to_hex(&link_hash(&u, &v)?),
                 "relayer": to_hex(&s.relayer), "feeRecipient": to_hex(&s.fee_recipient),

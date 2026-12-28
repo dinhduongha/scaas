@@ -103,6 +103,8 @@ pub use pqz_pool::handoff::{PqzAnonAskedSigner, PqzAnonHandoff, PqzAnonRequestAu
 #[cfg(feature = "pqz")]
 pub use pqz_pool::hidden::{PqzAnonDepositHidden, PqzAnonGroupDepositHidden, PqzAnonOwnSteps};
 #[cfg(feature = "pqz")]
+pub use pqz_pool::link_again::{PqzAnonLinkAgain, PqzAnonLinkReview};
+#[cfg(feature = "pqz")]
 pub use pqz_pool::owed::{PqzAnonOwed, PqzAnonOwedBy, PqzAnonOwedExit};
 #[cfg(feature = "pqz")]
 pub use pqz_pool::public::{

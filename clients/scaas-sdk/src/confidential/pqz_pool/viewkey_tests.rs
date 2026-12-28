@@ -32,6 +32,7 @@ fn a_view_handle_makes_none_of_the_restricted_calls() {
         PublishKem,
         PublishRequest,
         CustodyAttest,
+        LinkProof,
     ];
     for c in all {
         assert_eq!(code(Tier::Spend.may(c)), "ok");
