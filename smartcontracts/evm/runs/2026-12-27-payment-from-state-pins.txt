@@ -390,3 +390,9 @@ pqz_pool_mtxPoolWithdrawStepA | 6 | +44 .. +45 | pqz_pool_mtxPoolWithdrawStepA_f
 pqz_pool_mtxPoolWithdrawStepB | 2 | +83,419 .. +83,419 | pqz_pool_mtxPoolWithdrawStepB_k12_precompile_mds_chain_A1C1L0U1: 32,251,463 -> 32,334,882
 pqz_pool_poolExclude | 1 | +110,098 .. +110,098 | pqz_pool_poolExclude_k12_precompile_mds_chain_A1C1L0U1: 895,726 -> 1,005,824
 pqz_pool_release | 1 | +155 .. +155 | pqz_pool_release_rest_standard: 10,362,182 -> 10,362,337
+
+## the prover's `gas_limits` (clients/zether-prover/src/zether.rs), after the merge of dev 016a91b6a: runs/2026-12-28-zether-gas-probe.txt
+# regular gas of a transfer to M recipients, BLS12-381, against runs/2026-12-26-zether-gas-probe.txt; state + 195,840 at M = 1, + 97,920 per further one
+compact, auditor on or out, direct or relayed | + 27,348 at M = 1 .. + 215,067 at M = 16 | M = 16, on, relayed: 14,129,469 -> 14,344,535
+bundle, auditor on or out, direct or relayed | + 27,017 at M = 1 .. + 214,637 at M = 16 | M = 15, on, relayed: 16,610,100 -> 16,812,229
+largest M of the bundle with the auditor, direct / relayed | 15 / 14 -> 14 / 14 (at 15 direct 16,448,632 -> 16,650,761, over 16,609,444); the other forms 16 / 16
