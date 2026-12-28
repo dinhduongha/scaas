@@ -2481,8 +2481,8 @@ jobs:
       - name: cargo test (full feature set)
         if: matrix.part == 'suite'
         run: cargo test --locked --no-fail-fast --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton
-      # Zether anonymity L4 (plan "Gate recipes", G-sdk): the full set with `zether-anon`, the profile store and its test hooks (the
-      # pool's profile-backed records). Its tests run once, in two parts that are each other's complement: the lib tests of
+      # Zether anonymity L4 (plan "Gate recipes", G-sdk): the full set with `zether-anon`, `user-profile` and its test hooks (the
+      # pool's records in a user profile's store). Its tests run once, in two parts that are each other's complement: the lib tests of
       # `confidential::`, and all the rest. Nothing in this set is compiled only WITHOUT those two features, so the set without them
       # is linted (part vectors), not run a second time
       - name: the Zether pool's cells (zether-anon), the confidential lib tests
