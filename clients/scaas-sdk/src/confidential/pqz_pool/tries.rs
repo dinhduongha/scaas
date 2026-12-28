@@ -146,6 +146,7 @@ impl Tries {
                     _ => Job::Held,
                 },
                 end: end(&state),
+                until: p.until,
             };
             if news {
                 // kept: a gateway may forget the job, the operation stays closed to another first spend

@@ -191,13 +191,17 @@ fn fee(f: u64) -> Value {
 
 /// The gateways with their fee; the review the SDK's, nothing posted at a no, one post at a yes. The next gateway's attempt shows its own
 /// fee and the earlier one's, and asks again: a no posts nothing, names that attempt alone and prints the earlier one as it stands; a yes
-/// adds it to the operation, and `--yes` answers it as every confirm but a seed's.
+/// adds it to the operation, and `--yes` answers it as every confirm but a seed's. Each gateway refuses at its intake and holds its attempt
+/// all the same: with none left the command names the block at which one is free, and from there the first one's turn comes again.
 #[test]
 fn each_attempt_of_a_pqz_withdraw_is_asked() {
     let mut p = Ops::new("pqz-wd-asked", true, &[fee(2), fee(5), fee(6)]);
     let all = p.relayers(false);
     let fees: Vec<&Value> = all.as_array().unwrap().iter().map(|r| &r["fee"]).collect();
     assert_eq!(fees, ["2", "5", "6"]);
+    for g in &p.g {
+        g.lock().unwrap().gw = Gw::Refuse;
+    }
     let r = p.ask("30", &json!({"Relayer": {"relayer": all[0]}}));
     let o = p.withdraw(&r, "n\n");
     assert_eq!(code(&o), "NotConfirmed", "{}", err(&o));
@@ -226,6 +230,8 @@ fn each_attempt_of_a_pqz_withdraw_is_asked() {
     let first = (&earlier["attempts"][0]["op"], &earlier["dead"]);
     assert_eq!(first, (&json!(op), &json!(false)));
     assert_eq!(p.posts(), [1, 0, 0], "posted without a yes");
+    // the later ones' last block is a later one
+    pqz::later(&p.w);
     op_of(&p.attempt(next(&op), "y\n"));
     assert_eq!(p.posts(), [1, 1, 0]);
     let st = p.state(&op);
@@ -237,8 +243,18 @@ fn each_attempt_of_a_pqz_withdraw_is_asked() {
     p.w.base.insert(0, "--yes".into());
     op_of(&p.attempt(next(&op), ""));
     assert_eq!(p.posts(), [1, 1, 1]);
+    let last = p.state(&op)["attempts"][0]["valid_until_block"].as_u64();
+    let free = last.unwrap() + 1;
     let o = p.attempt(next(&op), "");
     assert_eq!(code(&o), "NoFreeRelayer", "{}", err(&o));
+    assert!(err(&o).contains(&format!("block {free} ")), "{}", err(&o));
+    assert_eq!(p.posts(), [1, 1, 1]);
+    {
+        let mut c = p.w.chain.lock().unwrap();
+        (c.finalized, c.head) = (free, free);
+    }
+    op_of(&p.attempt(next(&op), ""));
+    assert_eq!(p.posts(), [2, 1, 1], "the first one's again");
 }
 
 /// The user's own account is no sender of these commands: named as one, with the statement that its link was accepted and without it, it

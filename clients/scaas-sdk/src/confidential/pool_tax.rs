@@ -183,7 +183,7 @@ fn door(
         return Ok((Way::Gateway(at), counted, fee));
     }
     Err(match held {
-        true => SdkError::NoFreeRelayer,
+        true => SdkError::NoFreeRelayer(None),
         false if mismatch => TaxRefusal::RecipientKeyMismatch.into(),
         false => SdkError::SubmitPathNone,
     })
@@ -482,7 +482,7 @@ async fn plan(
     let (way, counted, leg) = match (way, &group) {
         (Ok(d), _) => d,
         (
-            Err(SdkError::LaneCommitted | SdkError::NoFreeRelayer | SdkError::SubmitPathNone),
+            Err(SdkError::LaneCommitted | SdkError::NoFreeRelayer(_) | SdkError::SubmitPathNone),
             Some(g),
         ) if fresh => return Ok(Err(waiting(g)?)),
         (Err(e), _) => return Err(e),

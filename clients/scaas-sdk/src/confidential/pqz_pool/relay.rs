@@ -227,7 +227,7 @@ impl Amounts {
 /// What a gateway answered of an attempt's job.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Job {
-    /// refused at its post: the relayer holds nothing
+    /// refused at its post: the gateway's word, it was given the whole entry
     Refused,
     /// held there, or not known otherwise: a timeout too
     Held,
@@ -243,6 +243,8 @@ pub(crate) struct Tried {
     pub door: Option<String>,
     pub job: Job,
     pub end: End,
+    /// the last block it may land in
+    pub until: Option<u64>,
 }
 
 /// For whom the next attempt is built.
@@ -263,8 +265,9 @@ pub(crate) enum Next<'a> {
 
 /// The gates of the next attempt of `tx` (S3 §5), before anything is read of the note or proved. `Argument`: the transaction ended
 /// on the chain, or a first spend one of whose operation's jobs read `dead` (a continuation is an obligation and goes on).
-/// `ConfirmationMissing`: the user's own account without the display. `NoFreeRelayer`: every relayer of `list` was sent a job of this
-/// operation that it did not refuse and that has not expired; the user's own address is none of the list.
+/// `ConfirmationMissing`: the user's own account without the display. `NoFreeRelayer`: every relayer of `list` was sent an attempt
+/// of this operation that can still land, whatever it answered (PQP-0093, one rule with ZAP-0060), with the first block at which one
+/// is free again; the user's own address is none of the list.
 pub(crate) fn next<'a>(
     tx: Tx,
     tried: &[Tried],
@@ -282,10 +285,13 @@ pub(crate) fn next<'a>(
         Ask::Own { linked: true } => return Ok(Next::Own),
         Ask::NextRelayer => {}
     }
-    // a first spend is built again with everything it owes: any job of the operation holds the relayer
-    let free = |o: &&Offer| {
-        let mut of = tried.iter().filter(|t| t.door.as_ref() == Some(&o.door));
-        !of.any(|t| t.end == End::Live && t.job != Job::Refused && (t.tx == tx || tx == Tx::First))
+    // the first block at which the relayer holds nothing; `None`: it holds nothing now. A first spend is built again with everything
+    // it owes: any attempt of the operation holds the relayer
+    let held = |o: &Offer| {
+        let of = tried.iter().filter(|t| t.door.as_ref() == Some(&o.door));
+        let of = of.filter(|t| t.end == End::Live && (t.tx == tx || tx == Tx::First));
+        of.map(|t| t.until.map_or(u64::MAX, |u| u.saturating_add(1)))
+            .max()
     };
     // from the one after the last tried, once round the list
     let last = tried.iter().rev().filter(|t| t.tx == tx);
@@ -296,10 +302,11 @@ pub(crate) fn next<'a>(
         .split_at_checked(at.map_or(0, |i| i.saturating_add(1)))
         .ok_or(SdkError::Internal)?;
     let mut order = after.iter().chain(before);
-    order
-        .find(free)
-        .map(Next::Relayer)
-        .ok_or(SdkError::NoFreeRelayer)
+    let free = order.find(|o| held(o).is_none());
+    free.map(Next::Relayer).ok_or_else(|| {
+        let at = list.iter().filter_map(held).min();
+        SdkError::NoFreeRelayer(at.filter(|b| *b < u64::MAX))
+    })
 }
 
 /// Whether the fees of `o` are shown and confirmed again: they are, unless the first confirmation covered the whole list at one

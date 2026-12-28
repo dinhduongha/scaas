@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! `SdkError` (spec §15, CLI-SDK-0013): `code()` is the variant's name, stable and appended only. The SDK's own variants carry
-//! nothing; the layers below pass through by their own codes (`Ua`, `Rpc`). `BroadcastRejected` is not an error (an outcome of
+//! nothing but what a comment beside one names; the layers below pass through by their own codes (`Ua`, `Rpc`). `BroadcastRejected` is not an error (an outcome of
 //! `scaas-rpc`'s send, shown in an operation's state), so no variant has that name.
 
 macro_rules! own_codes {
-    ($($(#[$m:meta])* $v:ident,)*) => {
+    ($($(#[$m:meta])* $v:ident $(($t:ty))?,)*) => {
         /// An SDK error. `Display` is the code; no variant carries an input, a URL, a body, a key or a ciphertext.
         #[derive(Debug)]
         #[non_exhaustive]
         // a binding sees each variant by name, its message the code (`Ua` / `Rpc`: the layer's own code)
         #[cfg_attr(feature = "uniffi", derive(uniffi::Error), uniffi(flat_error))]
         pub enum SdkError {
-            $($(#[$m])* $v,)*
+            $($(#[$m])* $v $(($t))?,)*
             /// A taxed payment that is not built, by the names of its rule (PTX-0012).
             Tax(scaas_ua::tax::TaxRefusal),
             /// `TX_EXCEEDS_CHAIN_LIMIT`: a taxed payment above a limit of the connected chain, refused before its proof is made; the
@@ -36,7 +36,7 @@ macro_rules! own_codes {
             /// The stable code: the variant's name, or the lower layer's code.
             pub fn code(&self) -> &'static str {
                 match self {
-                    $(SdkError::$v => stringify!($v),)*
+                    $(SdkError::$v { .. } => stringify!($v),)*
                     SdkError::Tax(e) => e.name(),
                     SdkError::TxExceedsChainLimit(_) => "TX_EXCEEDS_CHAIN_LIMIT",
                     SdkError::PayIdPaid(_) => "PayIdPaid",
@@ -49,7 +49,7 @@ macro_rules! own_codes {
             }
             /// Every own variant, for the tests of the names.
             pub fn own_variants() -> Vec<SdkError> {
-                vec![$(SdkError::$v,)*]
+                vec![$(SdkError::$v $((<$t>::default()))?,)*]
             }
         }
     };
@@ -312,7 +312,8 @@ own_codes! {
     ViewKeyCheckUnconfirmed,
     AnonRecipientKeyMismatch,
     /// every gateway of the list holds a live job of the withdraw (ZAP-0060): nothing is built; its attempts are followed on
-    NoFreeRelayer,
+    // PQP-0093: the first block at which one is free again, once it is final; none where the pool does not say it
+    NoFreeRelayer(Option<u64>),
     /// the token refused a taxed payment for a value that a whole new read shows unchanged: the same values are not proven again
     TaxRefusalStands,
     /// the balance does not cover a payment and what was received and not rolled over does: roll over, then prepare it again

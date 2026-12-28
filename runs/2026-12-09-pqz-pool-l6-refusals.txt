@@ -47,7 +47,7 @@ p-withdraw | GasUnquoted | 1 | refusal::a_pqz_withdraws_refusals_keep_their_name
 p-withdraw, p-scan | TokenUncatalogued | 1 | refusal::a_pqz_withdraws_refusals_keep_their_names | the factory's record
 p-withdraw | Argument (a change that is not what is left; another note) | 1 | withdraw::a_chosen_pqz_change_is_the_users_to_revise, preview::every_outcome_of_a_pqz_preview_asks_the_same | the change that is
 p-withdraw, p-withdraw-next, p-withdraw-owed | Argument (the user's own account; Task 29 replaces the line) | 1 | withdraw::a_pqz_spend_goes_by_a_relayer_alone | by a relayer
-p-withdraw-next | NoFreeRelayer | 1 | withdraw::each_attempt_of_a_pqz_withdraw_is_asked | the next gateway's attempt
+p-withdraw-next | NoFreeRelayer, the block at which one is free in the detail | 1 | withdraw::each_attempt_of_a_pqz_withdraw_is_asked | the first gateway's again at that block
 p-withdraw-next | WalletLocked | 1 | refusal::a_pqz_withdraws_refusals_keep_their_names | after a scan of the session
 op revise | Argument (a job of it read dead) | 1 | withdraw::a_chosen_pqz_change_is_the_users_to_revise | the revision before it
 p-withdraw | NoFittingPath, VerdictRefused | - | one print; ask_tests, price_tests | -

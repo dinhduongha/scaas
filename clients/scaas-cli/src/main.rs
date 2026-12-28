@@ -2024,6 +2024,9 @@ async fn run_all(cx: &mut Cx, rest: &[String], step: &mut Option<String>) -> Res
     }
 }
 
+/// The way of an operation beside the gateways.
+const OWN_ACCOUNT: &str = "an account of your own, chosen: `--path` with a `SelfRelay` of it, and `--own-account <its address>` where the command has that flag";
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let json = args
@@ -2046,7 +2049,11 @@ fn main() {
                 "{ua} has published no payment key: review the payment again once it has, or pay with no envelope to it; a tax account that the seller has replaced since is read anew under a new payment id"
             ),
             // the two ways, by name; this program takes neither by itself (ZAP-0059 "The own account")
-            Fail::Sdk(SdkError::SubmitPathNone) => "no gateway of the chain profile takes it. Two ways: a gateway that lists the entry, or an account of your own, chosen: `--path` with a `SelfRelay` of it, and `--own-account <its address>` where the command has that flag".into(),
+            Fail::Sdk(SdkError::SubmitPathNone) => format!("no gateway of the chain profile takes it. Two ways: a gateway that lists the entry, or {OWN_ACCOUNT}"),
+            Fail::Sdk(SdkError::NoFreeRelayer(at)) => {
+                let at = at.map_or(String::new(), |b| format!(" One is free again once block {b} is final."));
+                format!("every relayer of the list was given an attempt that can still land, whatever it answered.{at} The other way: {OWN_ACCOUNT}")
+            }
             Fail::Sdk(SdkError::PayIdPaid(ops)) => format!("already paid or being paid by {}", ops.join(", ")),
             Fail::Sdk(_) => String::new(),
         };

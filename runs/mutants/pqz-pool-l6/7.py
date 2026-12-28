@@ -85,4 +85,16 @@ TASKS["7"] = [
         cli_test(f"{_WD}what_a_pqz_spend_owes_is_one_transaction_a_command"),
         "FeeAboveCap",
     ),
+    (
+        "refused-relayer-free-at-once",
+        [
+            (
+                f"{SDK}/src/confidential/pqz_pool/relay.rs",
+                "t.end == End::Live && (",
+                "t.end == End::Live && t.job != Job::Refused && (",
+            )
+        ],
+        cli_test("pqz_withdraw_tests::each_attempt_of_a_pqz_withdraw_is_asked"),
+        'right: "NoFreeRelayer"',
+    ),
 ]

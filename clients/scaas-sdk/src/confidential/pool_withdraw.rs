@@ -613,7 +613,7 @@ async fn build(
             doors
                 .into_iter()
                 .find(|d| g.free(&d.source, &head))
-                .ok_or(SdkError::NoFreeRelayer)?,
+                .ok_or(SdkError::NoFreeRelayer(None))?,
         ),
     };
     let live = live?;

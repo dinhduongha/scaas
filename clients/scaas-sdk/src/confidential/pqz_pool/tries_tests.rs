@@ -303,6 +303,52 @@ async fn first_relayer_refuses_second_build_bound_to_the_second_both_live() {
         .await;
 }
 
+/// PQP-0093, one rule with ZAP-0060: a relayer that refused at its intake was given the whole entry, so it holds the attempt while that
+/// one can still land. With every relayer of the list holding one, nothing is built, named or not, and the refusal says the first
+/// block at which one is free; from that block on the next attempt is its own again.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_refusing_relayer_is_free_after_its_last_block() {
+    let o = Ops::new(false, &[2, 5]).await;
+    o.answers(0, Gw::Refuse);
+    o.answers(1, Gw::Refuse);
+    let a = o.prepare(o.ask(o.by(0, 2))).await.unwrap();
+    let a = o.send(&a).await;
+    // the second one's last block is a later one
+    o.w.later();
+    o.send(&o.next(&a, None).await.unwrap()).await;
+    let last = |st: &PqzAnonWithdrawState| -> Vec<u64> {
+        let of = st.attempts.iter();
+        of.map(|a| a.valid_until_block.unwrap()).collect()
+    };
+    let last = last(&o.state(&a).await);
+    assert!(last[0] < last[1], "{last:?}");
+    let before = o.now().await;
+    let to = |n: u64| {
+        let mut c = o.w.node.c.lock().unwrap();
+        (c.finalized, c.head) = (n, n);
+    };
+    for (what, at, by) in [
+        ("the next one", None, None),
+        ("a named one", None, Some(o.by(0, 2))),
+        ("its last block", Some(last[0]), None),
+    ] {
+        if let Some(n) = at {
+            to(n);
+        }
+        let r = o.next(&a, by).await;
+        let free = last[0] + 1;
+        assert!(
+            matches!(r, Err(SdkError::NoFreeRelayer(Some(n))) if n == free),
+            "{what}: {}",
+            code(r)
+        );
+        assert_eq!(o.now().await, before, "{what}: nothing proved or sent");
+    }
+    to(last[0] + 1);
+    let p = o.next(&a, None).await.unwrap();
+    assert_eq!(text(&p.t.message["relayer"]), hex(&lane(0)));
+}
+
 /// PKR-0006: one false record of the first node of the list costs that node's answer alone. Where it was found at once the next node is
 /// asked on what was kept before, where it was kept since the last scan everything is read once more from position 0; the same
 /// install scans, and withdraws, with no proof spent on the way.

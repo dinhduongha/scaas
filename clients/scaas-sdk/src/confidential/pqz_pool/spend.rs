@@ -877,10 +877,11 @@ impl Confidential {
     }
 
     /// Prepares the next attempt of the withdraw `op` is an attempt of (PQP-0092, PQP-0093): what was confirmed and kept with it, proved
-    /// again at the head for `by`, or without one for the next relayer of the list that holds no job of it; its relayer and fees in the
-    /// review beside every earlier attempt that can still land. `NoFreeRelayer`: every one holds one; `Argument`: a job of it read `dead`,
-    /// it ended (a new withdraw is a new call), or the new fees do not leave a chosen change ([`crate::op::Op::revise`]);
-    /// `WalletLocked`: the wallet's pool was not opened in this session. In each of them nothing is proved or posted.
+    /// again at the head for `by`, or without one for the next relayer of the list that holds no attempt of it which can still land, one it
+    /// refused among them; its relayer and fees in the review beside every earlier attempt that can still land. `NoFreeRelayer`: every one
+    /// holds one, with the first block at which one is free; `Argument`: a job of it read `dead`, it ended (a new withdraw is a new call),
+    /// or the new fees do not leave a chosen change ([`crate::op::Op::revise`]); `WalletLocked`: the wallet's pool was not opened in this
+    /// session. In each of them nothing is proved or posted.
     pub async fn pqz_anon_withdraw_next(
         &self,
         op: String,

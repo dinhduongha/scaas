@@ -1285,7 +1285,7 @@ by `code`. The SDK's own names include `StoreConflict`, `KeystoreMismatch`, `Key
 `GasAboveTxCap`, `GasUnquoted`, `PayerDelegated`, `SubmitPathNone`, `VerdictRefused`, `TxTypeRefused`, `RawDigestRefused`, `AppDomainRefused`,
 `AppPurposeRefused`, `AppSaltMismatch`, `AppHandleForeign`, `AppLabelRefused`, `AppKeyUsage`, `AppArenaFull`, `KemKeyGone`,
 `ReceiverUnregistered`, `RegistrationUaMismatch`, `RegistrationKindDisabled`, `RegistrationPopInvalid`, `RegistrationKemMissing`,
-`NoFreeRelayer` (every gateway of the list holds a live job of the pool withdraw, ZAP-0060), `GasAboveBlockShare`, `RegistrationVerifyOnly` (the kind's home, `kindHome(kind)`, is another generation of the line), `UaUnregistered`
+`NoFreeRelayer` (every gateway of the list was given an attempt of the pool withdraw that can still land, whatever it answered, ZAP-0060, PQP-0093; the PQZ pool's names the first block at which one is free again), `GasAboveBlockShare`, `RegistrationVerifyOnly` (the kind's home, `kindHome(kind)`, is another generation of the line), `UaUnregistered`
 (no generation of the bound registry's line holds the UA), `PqzHomeNone` (no PQZ home on the walk), `LaneCommitted` (a confidential prepare
 that an own operation past its commitment point keeps back, by its lane and nonce or by its account, [CLI-SDK-0010](#CLI-SDK-0010)), and for Arweave
 (CLI-SDK-0021) `PayerUnavailable`, `PaymentRequired`, `UploadRejected`, `UploadUnsettled`, with `ArweaveItem`, `FileTooLarge` and
