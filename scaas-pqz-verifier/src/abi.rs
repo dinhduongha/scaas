@@ -130,6 +130,12 @@ alloy::sol! {
         #[serde(deserialize_with = "crate::lean::decimal")]
         uint64 validUntilBlock;
     }
+    /// What the depositor of a ragequit signs (`poolAuth`), in the token's domain under `PURPOSE_PQZ_POOL`.
+    #[derive(Debug)]
+    struct PqzPoolRagequitAuth {
+        PqzPoolRagequit op;
+        bytes32 proofHash;
+    }
     #[derive(Debug, Default, serde::Deserialize)]
     #[serde(deny_unknown_fields)]
     struct PqzPoolNoteIn {
@@ -350,6 +356,15 @@ alloy::sol! {
         uint32 auditorEpoch;
         bool consumed;
     }
+    #[derive(Debug, Default)]
+    struct PqzPoolLinkRecord {
+        PqzPoolDigest linkCommit;
+        address blob;
+        uint64 feeL;
+        uint32 auditorEpoch;
+        bool linked;
+        uint64 keyVersion;
+    }
 
     /// The pool's statement views, ids and records (`IPqzPool.sol`, `IPqzPoolTax.sol`; VS-0003's map).
     interface IPqzPool {
@@ -368,6 +383,7 @@ alloy::sol! {
         function poolDeposit(uint64 n) external view returns (PqzPoolDepositRecord);
         function poolNullifier(PqzPoolDigest nf) external view returns (PqzPoolNullifierRecord);
         function poolStepA(PqzPoolDigest nf) external view returns (PqzPoolStepARecord);
+        function poolLink(PqzPoolDigest nf) external view returns (PqzPoolLinkRecord);
     }
 
     #[derive(Debug, Default, PartialEq, serde::Serialize)]
@@ -470,6 +486,10 @@ alloy::sol! {
         function proofSystemId() external view returns (bytes32);
         // CTR-PQZ-0043: the auditor of the entry's epoch (a kind-2 disclosure's key owner, `PqzCore._legOf`)
         function auditorUAOf(bytes32 entryRef) external view returns (bytes32);
+        // the shared auditor, its epoch and the token's mode of audit (0 none)
+        function auditorUA() external view returns (bytes32);
+        function auditorMode() external view returns (uint8);
+        function auditorState() external view returns (uint32 epoch, bytes32 pending, uint64 eta, bytes32 proposer, uint8 status);
         function pqzVerifyConfig() external view returns (PqzVerifyConfig);
         function pqzEntryBlob(bytes32 entryRef) external view returns (bytes);
     }

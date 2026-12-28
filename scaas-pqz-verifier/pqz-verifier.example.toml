@@ -56,8 +56,10 @@ concurrency = 2
 queue = 16
 rate_per_minute = 60
 
-# The request with its subject's authentication, POST /v1/pqz-verify (SPECIFIED, its checks partly built; UNAUDITED).
-# the entries this service answers, any other is OP_NOT_SERVED; the pool's entries are not built
+# The request with its subject's authentication, POST /v1/pqz-verify (BUILT, UNAUDITED).
+# the entries this service answers, any other is OP_NOT_SERVED. For tokens with an anonymity pool add the pool's nine:
+# "mtxPoolDepositHidden", "mtxPoolDepositComplete", "mtxPoolWithdraw", "mtxPoolWithdrawStepA", "mtxPoolWithdrawHidden",
+# "mtxPoolWithdrawStepB", "mtxPoolRagequit", "mtxPoolLink", "mtxPoolPayWithTax"; a build of a set without a pool stops at them
 entries = [
   "mtxConfidentialTransferSingle", "mtxConfidentialTransferSingleCompact",
   "mtxConfidentialTransfer", "mtxConfidentialTransferCompact",

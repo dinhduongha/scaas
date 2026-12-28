@@ -23,7 +23,8 @@ pub use tower::ServiceExt;
 
 pub use scaas_pqz_verifier::abi::{
     tax_statement_call, IPqzAuditor, IPqzPool as P, IPqzTaxedPayment as X, IPqzToken as T,
-    IUARegistry as R, KemKey, MemberSig, PqzPayWithTaxArgs, PqzVerdict, PqzVerifyConfig,
+    IUARegistry as R, KemKey, MemberSig, PqzPayWithTaxArgs, PqzPoolDepositRecord, PqzPoolDigest,
+    PqzPoolLinkRecord, PqzPoolNullifierRecord, PqzPoolStepARecord, PqzVerdict, PqzVerifyConfig,
     TaxedBlobView, UAAttrs, UASig,
 };
 pub use scaas_pqz_verifier::chain::{Block, Chain, ChainError, Rpc};
@@ -203,6 +204,15 @@ pub struct World {
     /// what `poolPsid()` and `poolTaxPsid()` answer (`None`: a kind without that view, whose call reverts without data)
     pub pool_psid: Option<B256>,
     pub pool_tax_psid: Option<B256>,
+    /// the pool's records, by deposit number and by nullifier (`nf_key`); absent: all zero, as the views answer
+    pub deposits: HashMap<u64, PqzPoolDepositRecord>,
+    pub spends: HashMap<B256, PqzPoolNullifierRecord>,
+    pub steps: HashMap<B256, PqzPoolStepARecord>,
+    pub links: HashMap<B256, PqzPoolLinkRecord>,
+    /// the token's mode of audit, its shared auditor's epoch and the auditors of the epochs before it, in its storage alone
+    pub audits: u8,
+    pub auditor_epoch: u32,
+    pub auditors: HashMap<u32, B256>,
     /// what `proofSystemIdTax()` answers (`None`: the tax id of `opening`)
     pub tax_psid: Option<B256>,
     /// `taxedEntry`'s record; `None`: a kind without the taxed payment (the view reverts without data)
@@ -309,6 +319,33 @@ fn leaves(s: &UASig) -> Vec<Bytes> {
         [] => vec![s.signature.clone()],
         m => m.iter().flat_map(inner).collect(),
     }
+}
+
+/// The key of a nullifier's records.
+pub fn nf_key(nf: &PqzPoolDigest) -> B256 {
+    keccak256(nf.abi_encode())
+}
+
+/// The storage slot of the shared auditor of past epoch `e`, from the token's pinned layout.
+pub fn auditor_slot(e: u32) -> B256 {
+    static AT: LazyLock<U256> = LazyLock::new(|| {
+        let dir = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../smartcontracts/evm/test/v2/layout/"
+        );
+        let f = std::fs::read(format!("{dir}namespaces.json")).unwrap();
+        let f: Value = serde_json::from_slice(&f).unwrap();
+        let ns = &f["pqz"];
+        assert_eq!(ns["id"], "scaas.pqz");
+        let mut labels = ns["labels"].as_array().unwrap().iter();
+        let i = labels.position(|l| l == "auditorUAs[E]").unwrap();
+        assert_eq!(
+            [&ns["inner"][i], &ns["bytes"][i], &ns["widths"][i]],
+            [&json!(0), &json!(0), &json!(32)]
+        );
+        U256::from_be_bytes(word(&ns["root"]).0) + U256::from(ns["slots"][i].as_u64().unwrap())
+    });
+    keccak256((U256::from(e), *AT).abi_encode())
 }
 
 pub fn ptr(ua: B256, v: u64) -> Address {
@@ -422,6 +459,20 @@ impl Chain for Fake {
             .unwrap_or_default())
     }
 
+    async fn storage(
+        &self,
+        node: usize,
+        block: Block,
+        at: Address,
+        slot: B256,
+    ) -> Result<B256, ChainError> {
+        self.reach(node, block)?;
+        let w = self.0.lock().unwrap();
+        let mut past = w.auditors.iter();
+        let ua = past.find(|(e, _)| at == TOKEN && auditor_slot(**e) == slot);
+        Ok(ua.map(|x| *x.1).unwrap_or_default())
+    }
+
     async fn call(
         &self,
         node: usize,
@@ -498,6 +549,10 @@ impl Chain for Fake {
             if let Some(id) = w.pool_psid {
                 answer! { sel, data;
                     P::poolPsidCall => |_| id,
+                    P::poolDepositCall => |c| w.deposits.get(&c.n).cloned().unwrap_or_default(),
+                    P::poolNullifierCall => |c| w.spends.get(&nf_key(&c.nf)).cloned().unwrap_or_default(),
+                    P::poolStepACall => |c| w.steps.get(&nf_key(&c.nf)).cloned().unwrap_or_default(),
+                    P::poolLinkCall => |c| w.links.get(&nf_key(&c.nf)).cloned().unwrap_or_default(),
                     P::poolDepositHiddenStatementCall => |_| st(),
                     P::poolNoteInStatementCall => |_| st(),
                     P::poolWithdrawStatementCall => |_| st(),
@@ -536,6 +591,10 @@ impl Chain for Fake {
                 },
                 T::proofSystemIdCall => |_| if w.psid.is_zero() { B256::from(stmt::PQZL_ID) } else { w.psid },
                 T::auditorUAOfCall => |c| w.auditor_of.get(&c.entryRef).copied().unwrap_or(w.auditor),
+                T::auditorUACall => |_| w.auditor,
+                T::auditorModeCall => |_| w.audits,
+                T::auditorStateCall => |_| T::auditorStateReturn { epoch: w.auditor_epoch, pending: B256::ZERO, eta: 0,
+                    proposer: B256::ZERO, status: 0 },
                 T::pqzEntryBlobCall => |_| Bytes::from(w.blob.clone()),
                 T::pqzVerifyConfigCall => |_| PqzVerifyConfig { pqzVerifyMode: w.mode, verifier: w.verifier, fixed_: false,
                     pqzVerifierEpoch: w.epoch, pending: B256::ZERO, eta: 0, noticePeriod: 0, verifierFee: 0, verifierFeeMax: 0,

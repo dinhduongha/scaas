@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! What the subject of a request signed (VS-0003), rebuilt from the request alone: the token's own `PqzAuth` of a debit
-//! (`PqzCore.authDigest`), `PqzTaxAuth` of a taxed payment (`PqzTaxLib.authDigest`), else `PqzVerifyRequest`, each in the token's
-//! EIP-712 domain and under its own purpose. Pure, of any body: a short statement is read as if zeros followed. UNAUDITED.
+//! (`PqzCore.authDigest`), `PqzTaxAuth` of a taxed payment (`PqzTaxLib.authDigest`), `PqzPoolRagequitAuth` of a ragequit, else
+//! `PqzVerifyRequest`, each in the token's EIP-712 domain and under its own purpose. Pure, of any body: a short statement is read as if zeros followed. UNAUDITED.
 
 use alloy::primitives::{keccak256, Address, B256, U256};
 use alloy::sol_types::{Eip712Domain, SolStruct};
 
-use crate::lean::{not_served, Request};
-use crate::{NamedAuditor, Plan, Refusal};
+use crate::abi::PqzPoolRagequitAuth;
+use crate::lean::Request;
+use crate::{NamedAuditor, Plan, Pool, Refusal};
 
 /// `PqzAuth`'s and `PqzTaxAuth`'s common fields, `op` to `memoHash`: the op byte and the header's words.
 macro_rules! header {
@@ -31,7 +32,7 @@ const PQZ_TAX_AUTH: &str = concat!(
     tail!()
 );
 /// The statement's header, and with a taxed payment's rule block.
-const HEADER: usize = 640;
+pub(crate) const HEADER: usize = 640;
 const TAX_HEADER: usize = 1_024;
 
 alloy::sol! {
@@ -112,8 +113,15 @@ impl Request {
                 let d = debit_digest(th, plan.op(), &head, None, [body, proof], auditor, &domain);
                 (keccak256("scaas.ua.purpose.zether-auth.v1"), d)
             }
-            // the pool's ragequit signs the pool's own struct (`poolAuth`), which Task 14 rebuilds: never this one in its place
-            p if p.auth() == 1 => return Err(not_served(self.op.entry)),
+            // `poolAuth`, over the pool's own struct, as the token checks it at the landing
+            Plan::Pool(Pool::Ragequit((r, _))) => {
+                let r = PqzPoolRagequitAuth {
+                    op: r.clone(),
+                    proofHash: proof,
+                };
+                let purpose = keccak256("scaas.ua.purpose.pqz-pool.v1");
+                (purpose, r.eip712_signing_hash(&domain))
+            }
             _ => {
                 let r = PqzVerifyRequest {
                     requestId: self.id,
@@ -439,17 +447,52 @@ mod tests {
         assert_eq!(rows.len(), 3);
     }
 
-    /// Its `poolAuth` is over another struct: a request's digest in its place would let one signature stand for the other.
+    /// A ragequit signs the pool's struct and the proof's hash, never a request's digest: one signature cannot stand for the other.
     #[test]
-    fn ragequit_has_no_request_digest() {
+    fn ragequit_auth_digest_equals_l3s_row() {
+        let typed = file("pqz-pool/n2304-kmax4096/typed.json");
+        let mut l = typed["typehashes"].as_array().unwrap().iter();
+        let row = l.find(|r| r["name"] == "PqzPoolRagequitAuth").unwrap();
+        let ty = PqzPoolRagequitAuth::eip712_encode_type();
+        assert_eq!(json!(keccak256(&*ty)), row["typehash"]);
+
+        let auth = file("pqz-pool/n2304-kmax4096/auth.json");
+        let row = &auth["signed"][0];
         let f = file("pqz-pool/n2304-kmax4096/typed-signer.json");
         let mut l = f["verifyWire"].as_array().unwrap().iter();
-        let row = l.find(|r| r["name"] == "mtxPoolRagequit").unwrap();
-        let mut q = row["request"].clone();
+        let wire = l.find(|r| r["name"] == "mtxPoolRagequit").unwrap();
+        let mut q = wire["request"].clone();
         q["poolAuth"] = json!({"keyData": "0x", "signature": "0x01", "members": []});
-        assert_eq!(
-            request(&q).signed_digest(uid()).unwrap_err().error,
-            "OP_NOT_SERVED"
-        );
+        let mut r = request(&q);
+        let (d, v) = (&row["domain"], &row["value"]["op"]);
+        r.chain_id = d["chainId"].as_str().unwrap().parse().unwrap();
+        r.token = d["contract"].as_str().unwrap().parse().unwrap();
+        let Plan::Pool(Pool::Ragequit((x, _))) = &mut r.op.plan else {
+            panic!("a ragequit")
+        };
+        let mut v = v.clone();
+        for n in ["depositNo", "keyVersion", "validUntilBlock"] {
+            v[n] = v[n].to_string().into();
+        }
+        for w in ["w0", "w1"] {
+            let n: U256 = v["nullifier"][w].as_str().unwrap().parse().unwrap();
+            v["nullifier"][w] = n.to_string().into();
+        }
+        *x = serde_json::from_value(v).unwrap();
+        let of = |r: &Request| r.signed_digest(word(&d["chainUid"])).unwrap();
+        let other = of(&r).1;
+        r.proof = proof_of(row).into();
+        let purpose = keccak256("scaas.ua.purpose.pqz-pool.v1");
+        assert_eq!(of(&r), (purpose, word(&row["digest"])));
+        assert_ne!(of(&r).1, other, "the proof's hash is signed");
+    }
+
+    /// The proof whose hash `auth.json`'s row signs.
+    fn proof_of(row: &Value) -> Vec<u8> {
+        let f = file("pqz-pool/n2304-kmax4096/proofs/RAGEQUIT-PUB-A0C0L0U0-mds.bin.json");
+        let proof = f["proof"].as_str().unwrap();
+        let proof = alloy::primitives::hex::decode(proof).unwrap();
+        assert_eq!(json!(keccak256(&proof)), row["value"]["proofHash"]);
+        proof
     }
 }

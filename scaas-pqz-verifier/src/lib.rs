@@ -816,6 +816,18 @@ impl Chain for Recorder<'_> {
         let r = self.inner.code(node, block, at).await;
         self.keep(true, at, Bytes::new(), r)
     }
+    /// Kept beside the code reads, which name no slot.
+    async fn storage(
+        &self,
+        node: usize,
+        block: Block,
+        at: Address,
+        slot: B256,
+    ) -> Result<B256, ChainError> {
+        let r = self.inner.storage(node, block, at, slot).await;
+        let kept = self.keep(true, at, slot.into(), r.map(Bytes::from))?;
+        Ok(B256::from_slice(&kept))
+    }
 }
 
 /// The second pass of an agreed request: the agreed reads answered from memory; no node is asked.
@@ -843,6 +855,16 @@ impl Chain for Replay {
     }
     async fn code(&self, _: usize, _: Block, at: Address) -> Result<Bytes, ChainError> {
         self.find(true, at, &Bytes::new())
+    }
+    async fn storage(
+        &self,
+        _: usize,
+        _: Block,
+        at: Address,
+        slot: B256,
+    ) -> Result<B256, ChainError> {
+        let kept = self.find(true, at, &slot.into())?;
+        Ok(B256::from_slice(&kept))
     }
 }
 

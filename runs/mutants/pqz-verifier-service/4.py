@@ -20,7 +20,7 @@ def _m(name, old, new, test, path=_C):
 TASKS["4"] = [
     _m("version-not-checked", "if r.v != 1 {", "if false {", "another_version_is_bad_request"),
     _m("chain-not-checked", "if r.chain_id != U256::from(self.chain_id) {", "if false {", "chain_mismatch"),
-    _m("verifier-not-checked", "if r.verifier != self.ua {", "if false {", "not_this_verifier_single"),
+    _m("verifier-not-checked", "if r.verifier != self.ua && self.member_of(r).is_none() {", "if false {", "not_this_verifier_single"),
     _m("entry-not-checked", "if !self.entries.contains(r.op.entry) {", "if false {", "known_entry_not_served"),
     _m("statement-length-not-checked", "if !plan.lengths().contains(&st.len()) {", "if false {", "statement_length"),
     _m(

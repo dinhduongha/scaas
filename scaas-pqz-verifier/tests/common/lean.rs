@@ -259,9 +259,6 @@ pub fn by(mut q: Value, subject: B256) -> Value {
 
 /// The one signature of the request, as VS-0003 says it, built here from the request's words alone.
 pub fn sign(q: &mut Value) {
-    if q["op"]["entry"] == "mtxPoolRagequit" {
-        return; // clientkeys' own stands
-    }
     let (field, purpose, digest) = authentication(q);
     let seal = seal(word(&q["subject"]), purpose, digest);
     q[field] = json!({"keyData": "0x", "signature": seal, "members": []});
@@ -283,6 +280,29 @@ pub fn authentication(q: &Value) -> (&'static str, B256, B256) {
         {
             ("pqzAuth", keccak256(ZETHER_AUTH), debit_digest(q))
         }
+        "mtxPoolRagequit" => {
+            let r = &q["op"]["args"]["r"];
+            let nf = ["w0", "w1"].map(|w| decimal(&r["nullifier"][w]));
+            let mut words = vec![keccak256(format!("{RAGEQUIT_OP}{DIGEST}"))];
+            words.push(word(&r["chainUid"]));
+            words.push(left(&r["token"]));
+            words.push(word(&r["depositor"]));
+            words.push(decimal(&r["depositNo"]));
+            words.push(decimal(&r["leafIndex"]));
+            words.push(keccak256([keccak256(DIGEST), nf[0], nf[1]].concat()));
+            words.extend(["payout", "amount", "keyVersion"].map(|f| decimal(&r[f])));
+            let mut salt = [0; 32];
+            salt[..16].copy_from_slice(&bytes(&r["salt"]));
+            words.push(salt.into());
+            words.push(word(&r["openingsHash"]));
+            words.push(decimal(&r["validUntilBlock"]));
+            let op = keccak256(words.concat());
+            let fields = format!(
+                "PqzPoolRagequitAuth(PqzPoolRagequit op,bytes32 proofHash){DIGEST}{RAGEQUIT_OP}"
+            );
+            let d = typed(&fields, &[op, keccak256(bytes(&q["proof"]))].concat());
+            ("poolAuth", keccak256("scaas.ua.purpose.pqz-pool.v1"), d)
+        }
         _ => {
             let n = |f: &str| B256::from(U256::from(uint(&q[f])));
             let words = [
@@ -302,6 +322,20 @@ pub fn authentication(q: &Value) -> (&'static str, B256, B256) {
     }
 }
 
+/// A number of the request, decimal text or JSON's own, as a word.
+fn decimal(v: &Value) -> B256 {
+    let n = v.as_str().map_or_else(|| v.to_string(), str::to_owned);
+    U256::from_str_radix(&n, 10).unwrap().into()
+}
+
+/// An address as a word.
+fn left(v: &Value) -> B256 {
+    B256::left_padding_from(&bytes(v))
+}
+
+const DIGEST: &str = "PqzPoolDigest(uint256 w0,uint256 w1)";
+const RAGEQUIT_OP: &str = "PqzPoolRagequit(bytes32 chainUid,address token,bytes32 depositor,uint64 depositNo,uint32 leafIndex,\
+    PqzPoolDigest nullifier,uint8 payout,uint64 amount,uint64 keyVersion,bytes16 salt,bytes32 openingsHash,uint64 validUntilBlock)";
 const REQUEST: &str =
     "PqzVerifyRequest(bytes32 requestId,bytes32 statementHash,bytes32 proofHash,bytes32 verifier,\
     bytes32 subject,uint32 pqzVerifierEpoch,uint64 verdictValidUntil,uint64 expiresAt)";

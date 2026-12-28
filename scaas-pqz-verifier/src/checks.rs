@@ -6,12 +6,15 @@ use std::collections::HashMap;
 use std::future::Future;
 use std::pin::Pin;
 
-use alloy::primitives::{keccak256, Address, Bytes, B256, U256};
+use alloy::primitives::{b256, keccak256, Address, Bytes, B256, U256};
 use alloy::sol_types::{SolCall, SolError, SolValue};
 use pqz_ffi::stmt::{self, Form};
 use tokio::sync::watch;
 
-use crate::abi::{known_revert, IPqzToken, IUARegistry, PqzVerdict, PqzVerifyConfig};
+use crate::abi::{
+    known_revert, IPqzPool, IPqzToken, IUARegistry, PqzPoolDigest, PqzVerdict, PqzVerifyConfig,
+};
+use crate::auth::HEADER;
 use crate::chain::ChainError;
 use crate::lean::{not_served, result_abi, result_json, Encoding, Outcome, Request};
 use crate::msig::Member;
@@ -23,6 +26,12 @@ use crate::{
 
 /// `expiresAt` is a multiple of this (VS-0004).
 const EXPIRY_STEP: u64 = 60;
+/// `PqzCore.PqzStorage.auditorUAs` (`mapping(uint32 epoch => bytes32 ua)`): the slot of the shared auditors of the token's past
+/// epochs, which no view answers. Pinned by the layout (`test/v2/layout/namespaces.json`, `auditorUAs[E]`).
+const AUDITOR_UAS: B256 = b256!("da865ec17214f25b93cdb133d719c79392c290a4b9089fd0bba156256c521519");
+/// A key a statement names: its owner, its version, and where it stands in the statement; nowhere for a key which only the
+/// statement of a later entry names.
+type NamedKey = (B256, u64, Option<usize>);
 
 impl Plan {
     /// The lengths of the entry's statement at this build's set, a payment's on every kind of token.
@@ -239,6 +248,7 @@ impl Service {
         let party = match &r.op.plan {
             Plan::Disclose(d) => self.discloser(at, r, t, d).await?,
             p if p.debit() => Some(B256::from_slice(&r.statement[160..192])),
+            Plan::Pool(p) => self.pool_party(at, p, &t.token, r.subject).await?,
             _ => return Err(not_served(r.op.entry)),
         };
         if party != Some(r.subject) {
@@ -246,6 +256,49 @@ impl Service {
             return Err(refuse("SUBJECT_MISMATCH", what));
         }
         Ok(())
+    }
+
+    /// `subject`, if it is a party of the pool entry `p`: the depositor on record, the relayer the operation names (a native id), or
+    /// the recipient, which a later step takes from the record of the earlier one. Never the owner of a note, whom the token does
+    /// not know either. A record that does not stand names nobody.
+    async fn pool_party(
+        &self,
+        at: At<'_>,
+        p: &Pool,
+        t: &Token,
+        subject: B256,
+    ) -> Result<Option<B256>, Refusal> {
+        let named = by_request("SUBJECT_MISMATCH");
+        let step_a = |nf: &PqzPoolDigest| self.read(at, t.at, step_a_of(nf));
+        let parties = match p {
+            Pool::Hidden(_) => return Err(not_served("a debit")),
+            Pool::NoteIn((n,)) => {
+                let c = IPqzPool::poolDepositCall { n: n.depositNo };
+                let record = self.read(at, t.at, c).await.map_err(named)?;
+                [record.depositor, B256::ZERO]
+            }
+            Pool::Ragequit((r, _)) => [r.depositor, B256::ZERO],
+            Pool::Withdraw((w,)) => [w.relayer.into_word(), w.recipient],
+            Pool::StepA((w,)) => [w.relayer.into_word(), w.recipient],
+            Pool::WithdrawHidden((w, _)) => [w.relayer.into_word(), w.recipient],
+            Pool::StepB((b, _)) => {
+                let record = step_a(&b.nullifier).await.map_err(named)?;
+                [b.relayer.into_word(), record.recipient]
+            }
+            Pool::PayWithTax((b, _)) => {
+                let record = step_a(&b.nullifier).await.map_err(named)?;
+                [b.relayer.into_word(), record.recipient]
+            }
+            Pool::Link((l, _)) => {
+                let c = IPqzPool::poolNullifierCall {
+                    nf: l.nullifier.clone(),
+                };
+                let record = self.read(at, t.at, c).await.map_err(named)?;
+                [l.relayer.into_word(), record.recipient]
+            }
+        };
+        let mut parties = parties.into_iter().filter(|p| !p.is_zero());
+        Ok(parties.find(|p| *p == subject))
     }
 
     /// Who may ask for the disclosure `d` in the role the request names; none where the role does not fit the kind or the entry has
@@ -348,20 +401,205 @@ impl Service {
         Ok(())
     }
 
+    /// The keys of a pool entry. The pool's sink key belongs to nobody and has no record: it is held here against its own expansion
+    /// from the chain's seed (PQP-0005). Two entries spend a note although only the entry after them names a key: step A, whose step
+    /// B needs the recipient's key and the auditor's, and a withdraw with the auditor link, whose link needs the auditor's; so those
+    /// are held at this block too, by their records' bytes, and no such spend gets a verdict whose next step could get none.
+    async fn pool_keys(
+        &self,
+        at: At<'_>,
+        p: &Pool,
+        st: &[u8],
+        t: &Released,
+    ) -> Result<Vec<NamedKey>, Refusal> {
+        let (token, scope) = (&t.token, Some(t.scope()));
+        // where the field `f` of a pool statement stands; the tag says which fields it has, the auditor's copy among them
+        let form = st[..32].try_into().ok();
+        let form = form.and_then(|tag| stmt::pool::from_op_tag(p.op(), tag));
+        let layout = match form {
+            Some((n, f)) => stmt::pool::layout(n, f),
+            None if matches!(p, Pool::Hidden(_)) => &[],
+            None => {
+                return Err(refuse(
+                    "STATEMENT_MISMATCH",
+                    "word 0 names no pool statement",
+                ))
+            }
+        };
+        let field = |f: &str| {
+            let i = layout.iter().position(|x| x.0 == f)?;
+            Some(layout[..i].iter().map(|x| x.1).sum::<usize>())
+        };
+        let sink = |o: Option<usize>| {
+            let key = pqz_ffi::pool::sink_key(&self.chain_uid.0).ok();
+            let stands = o.and_then(|o| st.get(o..o + stmt::PK_BYTES));
+            if key.is_none() || stands != key.as_deref() {
+                let what = "the statement's sink key is not the expansion of the chain's seed";
+                return Err(refuse("KEY_SINK_MISMATCH", what));
+            }
+            Ok(())
+        };
+        // a key at the version the operation names, or at its owner's current one
+        let mut keys: Vec<(B256, Option<u64>, Option<usize>)> = Vec::new();
+        let auditor = || self.read(at, token.at, IPqzToken::auditorUACall {});
+        let copy = field("pk_a");
+        match p {
+            Pool::Hidden((a, ..)) => {
+                let at_key = |i: usize| HEADER + i * stmt::PK_BYTES;
+                sink(Some(at_key(1)))?;
+                keys.push((a.fromUA, Some(a.keyVersion), Some(at_key(0))));
+                if st[stmt::H_AUDITOR_ON * 32..][..32] == B256::with_last_byte(1)[..] {
+                    keys.push((auditor().await?, None, Some(at_key(2))));
+                }
+            }
+            Pool::NoteIn(_) => sink(field("pk_pool"))?,
+            Pool::Withdraw((w,)) => {
+                if !(w.linkCommit.w0.is_zero() && w.linkCommit.w1.is_zero()) {
+                    keys.push((auditor().await?, None, None));
+                }
+            }
+            Pool::StepA((w,)) => {
+                keys.push((w.recipient, None, None));
+                let mode = self.read(at, token.at, IPqzToken::auditorModeCall {});
+                if mode.await? != 0 {
+                    keys.push((auditor().await?, None, None));
+                }
+            }
+            Pool::WithdrawHidden((w, _)) => {
+                keys.push((w.recipient, Some(w.recipientKeyVersion), field("pk_R")));
+                if copy.is_some() {
+                    keys.push((auditor().await?, None, copy));
+                }
+            }
+            Pool::Ragequit((r, _)) => {
+                if let Some(o) = field("pk_D") {
+                    keys.push((r.depositor, Some(r.keyVersion), Some(o)));
+                }
+                if copy.is_some() {
+                    keys.push((auditor().await?, None, copy));
+                }
+            }
+            Pool::StepB((b, _)) => {
+                let record = self.read(at, token.at, step_a_of(&b.nullifier)).await?;
+                let version = Some(b.recipientKeyVersion);
+                keys.push((record.recipient, version, field("pk_R")));
+                if copy.is_some() {
+                    let ua = self.auditor_at(at, token, record.auditorEpoch).await?;
+                    keys.push((ua, None, copy));
+                }
+            }
+            Pool::PayWithTax((b, _)) => {
+                let record = self.read(at, token.at, step_a_of(&b.nullifier)).await?;
+                for (ua, version, f) in [
+                    (record.recipient, b.payeeKeyVersion, "pk_payee"),
+                    (b.taxAccount, b.taxKeyVersion, "pk_tax"),
+                    (b.feePayee, b.feeKeyVersion, "pk_fee"),
+                ] {
+                    // a payout without the fee leg names no fee payee's key
+                    if f != "pk_fee" || field(f).is_some() {
+                        keys.push((ua, Some(version), field(f)));
+                    }
+                }
+                if copy.is_some() {
+                    let ua = self.auditor_at(at, token, record.auditorEpoch).await?;
+                    keys.push((ua, None, copy));
+                }
+            }
+            Pool::Link((l, _)) => {
+                let c = IPqzPool::poolLinkCall {
+                    nf: l.nullifier.clone(),
+                };
+                let record = self.read(at, token.at, c).await?;
+                let ua = self.auditor_at(at, token, record.auditorEpoch).await?;
+                keys.push((ua, None, copy));
+            }
+        }
+        let mut out = Vec::with_capacity(keys.len());
+        for (ua, version, o) in keys {
+            let version = match version {
+                Some(v) => v,
+                None => self.current(at, ua, scope).await?,
+            };
+            out.push((ua, version, o));
+        }
+        Ok(out)
+    }
+
+    /// The token's shared auditor of `epoch`, which one of its records holds (`PqzCore.auditorAt`): a later step's copy is that
+    /// auditor's, whoever audits now.
+    async fn auditor_at(&self, at: At<'_>, t: &Token, epoch: u32) -> Result<B256, Refusal> {
+        let now = self.read(at, t.at, IPqzToken::auditorStateCall {}).await?;
+        if epoch == now.epoch {
+            return self.read(at, t.at, IPqzToken::auditorUACall {}).await;
+        }
+        if epoch > now.epoch {
+            let what = format!(
+                "a record of auditor epoch {epoch}, the token at {}",
+                now.epoch
+            );
+            return Err(refuse("CHAIN_READ_FAILED", what));
+        }
+        let slot = keccak256((U256::from(epoch), AUDITOR_UAS).abi_encode());
+        let word = at.chain.storage(at.node, at.block, t.at, slot).await;
+        word.map_err(|e| chain_refusal("auditorUAs", e))
+    }
+
+    /// The key bytes on record of `(ua, version)` at the token's scope.
+    async fn stored_key(
+        &self,
+        at: At<'_>,
+        ua: B256,
+        scope: Scope,
+        version: u64,
+    ) -> Result<Bytes, Refusal> {
+        let c = IUARegistry::pqzScopedKeyAtCall {
+            ua,
+            scope: scope.at,
+            version,
+        };
+        let ptr = self.read(at, self.registry, c).await?.ptr;
+        let code = if ptr == Address::ZERO {
+            Bytes::new()
+        } else {
+            self.code(at, ptr).await?
+        };
+        if code.len() != 1 + stmt::PK_BYTES {
+            let what = format!("{ua} version {version}: no key on record");
+            return Err(refuse("KEY_NOT_STORED", what));
+        }
+        Ok(code.slice(1..))
+    }
+
     /// Step 7: every key the statement names is its owner's, proven (CTR-PQZ-0030), and claimed for that owner and version in the
     /// signer's record store before anything is signed.
     async fn keys_held(&self, at: At<'_>, r: &Request, t: &Released) -> Result<(), Refusal> {
         let (st, plan) = (&r.statement[..], &r.op.plan);
         let scope = Some(t.scope());
         let named = by_request("KEY_NOT_STORED");
-        let keys = self.named_keys(at, plan, st, &t.token, scope, t.cfg.pqzOpening);
-        let keys = keys.await.map_err(|e| match e.error {
+        let keys = match plan {
+            Plan::Pool(p) => self.pool_keys(at, p, st, t).await,
+            _ => {
+                let opening = t.cfg.pqzOpening;
+                let keys = self.named_keys(at, plan, st, &t.token, scope, opening);
+                let stand = |(ua, version, o)| (ua, version, Some(o));
+                keys.await.map(|k| k.into_iter().map(stand).collect())
+            }
+        };
+        let keys = keys.map_err(|e| match e.error {
             // the view answered for a leg or a copy that the entry's own bytes lack
             "UNKNOWN_ENTRY" => refuse("STATEMENT_VIEW_REVERTED", e.detail),
             _ => named(e),
         })?;
         for (ua, version, offset) in keys {
-            let pk = &st[offset..offset + stmt::PK_BYTES];
+            let stored;
+            let pk = match offset {
+                Some(o) => &st[o..o + stmt::PK_BYTES],
+                None => {
+                    let key = self.stored_key(at, ua, t.scope(), version).await;
+                    stored = key.map_err(&named)?;
+                    &stored[..]
+                }
+            };
             let checked = self.check_key(at, ua, scope, version, pk, true);
             checked.await.map_err(&named)?;
             if at.reads_only {
@@ -446,6 +684,10 @@ impl Released {
     fn scope(&self) -> Scope {
         Scope::of(&self.cfg, self.token.at)
     }
+}
+
+fn step_a_of(nf: &PqzPoolDigest) -> IPqzPool::poolStepACall {
+    IPqzPool::poolStepACall { nf: nf.clone() }
 }
 
 /// `e` of a read that takes a word of the request: a revert without data, or by an error the contracts declare, is the request's
