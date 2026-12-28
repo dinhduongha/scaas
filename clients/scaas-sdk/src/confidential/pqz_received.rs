@@ -12,7 +12,7 @@ use super::words::{
     add, be, class_kind, code_within, held_at, map_slot, rec_slot, word, CLASS_TOKEN, CODE_MAX,
     PURPOSE, W,
 };
-use crate::line::{malformed, view_at, At};
+use crate::line::{malformed, view_at, At, Short};
 use crate::op::{addr20, evm, final_block, hex, unhex, KeyRef};
 use crate::tax::terms::landing;
 use crate::tax::{TaxClassView, TaxLanding};
@@ -233,7 +233,7 @@ struct Rest {
     versions: W,
     keys: Vec<Key>,
     slots: Vec<Slot>,
-    /// `None`: the request's place is past the end, or the versions are above [`VERSIONS_MAX`]
+    /// `None`: the versions are above [`VERSIONS_MAX`]
     next: Option<(u64, u64, bool)>,
     scale: String,
 }
@@ -402,7 +402,7 @@ fn records(e: &W) -> u32 {
     u32::from(u16::from_be_bytes([e[20], e[21]])) + 1
 }
 
-async fn fetch(pool: &EvmPool, at: At, p: &Plan) -> Result<Raw, ReadError> {
+async fn fetch(pool: &EvmPool, at: At, p: &Plan, short: &Short) -> Result<Raw, ReadError> {
     let at = &at;
     let tok = |slot: W| async move { word(pool, at, p.token, &slot).await };
     let rec = word(pool, at, p.factory, &rec_slot(&p.token.into_array())).await?;
@@ -433,8 +433,11 @@ async fn fetch(pool: &EvmPool, at: At, p: &Plan) -> Result<Raw, ReadError> {
         next: None,
         scale: String::new(),
     };
-    if latest >= VERSIONS_MAX || p.version > latest {
+    if latest >= VERSIONS_MAX {
         return Ok(raw(Some(out)));
+    }
+    if p.version > latest {
+        return Err(short.at(at));
     }
     let tax = TAX_KINDS.contains(&kind);
     if p.landings && tax {
@@ -450,7 +453,7 @@ async fn fetch(pool: &EvmPool, at: At, p: &Plan) -> Result<Raw, ReadError> {
         let base = acct_base(&p.ua, version);
         let count = field(&tok(base).await?, "acct[U][7].pendingCount");
         if index > count {
-            return Ok(raw(Some(out)));
+            return Err(short.at(at));
         }
         if index < count && out.slots.len() < SLOTS_MAX {
             let record = word(pool, at, home, &map_slot(&be(version), &keys_of)).await?;
@@ -612,10 +615,13 @@ pub(super) async fn walk(
         payers: r.payers,
         landings,
     };
-    let (p, q) = (&pool, &plan);
+    let (p, q, short) = (&pool, &plan, Short::default());
     let a = pool
-        .read_at_block(final_block(&chain_profile), PURPOSE, |at| fetch(p, at, q))
-        .await?;
+        .read_at_block(final_block(&chain_profile), PURPOSE, |at| {
+            fetch(p, at, q, &short)
+        })
+        .await;
+    let a = a.map_err(|e| short.refusal(p, PURPOSE, e))?;
     let sources = pool.read_by(&a.members).sources.into_iter().collect();
     let mut raw = a.value;
     let (class, kind) = class_kind(&raw.rec);
@@ -648,6 +654,9 @@ pub(super) struct TaxedCredit<'a> {
 impl Walked {
     pub fn ua(&self) -> &W {
         &self.plan.ua
+    }
+    pub fn block(&self) -> u64 {
+        self.raw.number
     }
     pub fn scale(&self) -> &str {
         &self.rest.scale
@@ -783,7 +792,8 @@ impl super::Confidential {
     /// The payments `r.signer`'s UA received on `r.token` after the request's place, at most 64 a call (PFS-0005): each with its
     /// block, where it came from (a transfer's sender, a shield's payers, a pool payout's nullifier) and the amount of the UA's own
     /// leg. From contract state alone: no event and no transaction is asked for. `TokenUncatalogued`: no PQZ token; `Argument`: a
-    /// place past the UA's last credit, more than 64 key versions, `payers` above 256; the pool's codes.
+    /// place past the UA's last credit at every node of one block, more than 64 key versions, `payers` above 256; the pool's codes, of
+    /// which `EndpointAllFailed` with a failure of the kind `BehindHead`: the node asked ends below the place, and may be behind.
     pub async fn pqz_received(&self, r: PqzReceivedRequest) -> Result<PqzReceivedPage, SdkError> {
         let sdk = self.sdk.clone();
         self.sdk

@@ -88,6 +88,10 @@ pub struct ZetherTaxCredits {
     pub handled: u64,
     /// the account's last credit is among them
     pub complete: bool,
+    /// the final block they were read at
+    pub block: u64,
+    /// the nodes that served the read, each by its digest
+    pub sources: Vec<String>,
 }
 
 /// What a seller's invoice meant: the net it states, in shielded units, the class it sells under, the tax it states as a rate or
@@ -249,6 +253,8 @@ async fn credits(sdk: &Sdk, r: &ZetherTaxCreditsRequest) -> Result<ZetherTaxCred
         refused,
         handled: walked.handled,
         complete: walked.complete,
+        block: walked.block,
+        sources: walked.sources,
     })
 }
 
@@ -256,7 +262,7 @@ impl super::Confidential {
     /// The taxed payments credited to the account since `handled`, from a balance or from the pool, at most 64 credits a call,
     /// untaxed ones passed over ([`Self::zether_received`]'s walk): its own leg's amount, the parties, the class, `payId`, and the reference out of its envelope. A seller compares one with its
     /// invoice ([`Self::zether_tax_match`]) and records what it handled. `TokenUncatalogued`: no token with tax classes;
-    /// `Argument`: `handled` past the account's last credit; the pool's codes.
+    /// The codes of [`Self::zether_received`].
     pub async fn zether_tax_credits(
         &self,
         r: ZetherTaxCreditsRequest,

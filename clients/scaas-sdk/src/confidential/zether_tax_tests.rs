@@ -2397,6 +2397,39 @@ async fn ztax_credits_not_from_a_discovered_node_alone() {
     }
 }
 
+/// PFS-0005: a place past the credits of a node is no `Argument` while another node may be ahead. The next one is asked, and the page
+/// says which served it; with none ahead the refusal says that a node is behind, and `Argument` that both ended below it at one block.
+#[tokio::test(flavor = "multi_thread")]
+async fn ztax_credits_ask_past_a_node_behind() {
+    let t = T::over(2, Class::Named, Policy::Failover, vec![]).await;
+    let api = t.s.confidential();
+    let r = |handled| ZetherTaxCreditsRequest {
+        seed: t.seed.clone(),
+        account: SELLER,
+        chain: "local".into(),
+        token: TOKEN.into(),
+        handled,
+        table_bits: Some(18),
+        bound_bits: Some(18),
+    };
+    assert_eq!(code(api.zether_received(r(1)).await), "Argument");
+    t.nodes[1].lock().unwrap().finalized += 1;
+    let e = api.zether_received(r(1)).await.unwrap_err();
+    assert!(failed_read(&e, scaas_rpc::FailureKind::BehindHead), "{e:?}");
+    credited(&t.nodes[1], SELLER, &[7; 32]);
+    let first = api.zether_tax_credits(r(0)).await.unwrap();
+    assert_eq!(
+        (first.handled, first.complete),
+        (0, true),
+        "the node behind"
+    );
+    let v = api.zether_received(r(1)).await.unwrap();
+    let w = api.zether_tax_credits(r(1)).await.unwrap();
+    assert_eq!((w.handled, w.complete, w.block), (1, true, first.block + 1));
+    assert_eq!((w.block, &w.sources), (v.block, &v.sources));
+    assert_ne!(w.sources, first.sources);
+}
+
 /// ZTX-0023, ZTX-0003: each receiver finds its own leg by its own counter, untaxed credits passed over; the seller compares the
 /// net, the class and the reference with what its invoice meant; one bad record hides no other.
 #[tokio::test(flavor = "multi_thread")]

@@ -16,7 +16,7 @@ use super::words::{
 use super::zether_tax::w32;
 use super::zether_tax_sent::{code_of, slots, tax_record_at, Words2};
 use super::{handle, set, ZetherTaxCreditsRequest};
-use crate::line::{malformed, view_at, At};
+use crate::line::{malformed, view_at, At, Short};
 use crate::op::{addr20, evm, final_block, hex};
 use crate::tax::terms::landing;
 use crate::tax::TaxLanding;
@@ -61,6 +61,8 @@ enum Of {
 
 /// What the record that exists leads to; nothing where both or neither does, and for a spend without the feature `zether-anon`,
 /// whose hidden payouts are then refused in their place.
+// `Of` holds it in a box
+#[allow(clippy::large_enum_variant)]
 #[derive(Clone, PartialEq)]
 enum Behind {
     Nothing,
@@ -216,6 +218,7 @@ async fn fetch(
     (factory, token): (Address, Address),
     ua: &W,
     handled: u64,
+    (kinds, short): (&[u16], &Short),
 ) -> Result<Raw, ReadError> {
     let at = &at;
     let slot = |l: &str| ns(l).map_err(|_| malformed(at, "the token's layout"));
@@ -225,6 +228,10 @@ async fn fetch(
     let counters = add(&map_slot(ua, &slot("acct[U].accSeq")?), 4);
     let counters = word(pool, at, token, &counters).await?;
     let last = field(&counters, "acct[U].pendingSeq").map_err(|_| malformed(at, "layout"))?;
+    let (class, kind) = class_kind(&rec);
+    if handled > last && class == CLASS_TOKEN && kinds.contains(&kind) {
+        return Err(short.at(at));
+    }
     let refs = map_slot(ua, &slot("creditRefs[U][3]")?);
     let shields = map_slot(ua, &slot("shieldRecords[U][5].payer")?);
     let mut credits = vec![];
@@ -368,11 +375,12 @@ pub(super) async fn walk<T: Send + 'static>(
     let factory = Address::from(addr20(&factory.to_ascii_lowercase())?);
     let token = addr20(&r.token.to_ascii_lowercase())?;
     let uid = w32(&chain_profile.chain_uid)?;
-    let (p, at) = (&pool, (factory, Address::from(token)));
-    let read = |b: At| fetch(p, b, at, &ua, r.handled);
+    let (p, at, short) = (&pool, (factory, Address::from(token)), Short::default());
+    let read = |b: At| fetch(p, b, at, &ua, r.handled, (kinds, &short));
     let a = pool
         .read_at_block(final_block(&chain_profile), PURPOSE, read)
-        .await?;
+        .await;
+    let a = a.map_err(|e| short.refusal(p, PURPOSE, e))?;
     let sources = pool.read_by(&a.members).sources.into_iter().collect();
     let raw = a.value;
     // --- nothing is asked of a node past this line ---
@@ -383,9 +391,6 @@ pub(super) async fn walk<T: Send + 'static>(
     let (_, env) = scaas_ua::factory::clone_env(&raw.code).ok_or(SdkError::TokenUncatalogued)?;
     if env.chain_uid != uid {
         return Err(SdkError::ChainProfileMismatch);
-    }
-    if r.handled > raw.last {
-        return Err(SdkError::Argument);
     }
     let after = r.handled;
     let handled = after + raw.credits.len() as u64;
@@ -584,7 +589,8 @@ impl super::Confidential {
     /// The payments the account received after `handled`, oldest first, at most 64 a call (PFS-0005): each with where it came from,
     /// a transfer's sender, a shield's payer or a pool payout's nullifier, and the amount of the account's own leg. From contract
     /// state alone: no event and no transaction is asked for. `TokenUncatalogued`: no Zether token; `Argument`: `handled` past the
-    /// account's last credit; the pool's codes.
+    /// account's last credit at every node of one block; the pool's codes, of which `EndpointAllFailed` with a failure of the kind
+    /// `BehindHead`: the node asked ends below `handled`, and may be behind.
     pub async fn zether_received(
         &self,
         r: ZetherTaxCreditsRequest,

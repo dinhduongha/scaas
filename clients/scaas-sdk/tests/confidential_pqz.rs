@@ -4563,6 +4563,49 @@ async fn pqz_received_from_state_alone() {
     assert_eq!(got.credits[1].amount.as_deref(), Some("7"));
 }
 
+/// PFS-0005: a place past the credits of a node is no `Argument` while another node may be ahead: the next one is asked. With none
+/// ahead the refusal says that a node is behind, and `Argument` that both ended below it at one block.
+#[tokio::test(flavor = "multi_thread")]
+async fn pqz_received_asks_past_a_node_behind() {
+    let nodes = [fake(), fake()];
+    let mut urls = vec![];
+    for c in &nodes {
+        urls.push(endpoint(&serve(c.clone()).await));
+    }
+    let (s, seed) = sdk(chain_profile(urls)).await;
+    let ua = ua_of(&s, &seed, 1).await;
+    let api = s.confidential();
+    let get = |at| api.pqz_received(from(&seed, 1, at, 0));
+    let r = row("B:");
+    for c in &nodes {
+        pqz_state(c, &ua, &r);
+    }
+    // the first node has one credit, the second two
+    let mut one = w(&r["request"]["account"][0]);
+    assert_eq!(one[31], 2);
+    one[31] = 1;
+    let base = map(&be(0), &map(&ua, &add(&root(), 8)));
+    put(&nodes[0], TOKEN, &base, &one);
+    let first = get((0, 1)).await.unwrap();
+    assert_eq!((first.handled, first.complete), (1, true), "behind");
+    let got = get((0, 2)).await.unwrap();
+    assert_eq!((got.handled, got.complete), (2, true));
+    assert_ne!(got.sources, first.sources);
+    // past both, a count or a key version, at one block and at two
+    for at in [(0, 3), (1, 0)] {
+        assert_eq!(code(get(at).await), "Argument", "{at:?}");
+    }
+    nodes[1].lock().unwrap().finalized += 1;
+    for at in [(0, 3), (1, 0)] {
+        let Err(SdkError::Rpc(scaas_rpc::RpcError::EndpointAllFailed { last: Some(e), .. })) =
+            get(at).await
+        else {
+            panic!("a node behind")
+        };
+        assert_eq!(e.kind, scaas_rpc::FailureKind::BehindHead, "{at:?}");
+    }
+}
+
 /// The read feeds a decryption: a discovered node alone may not serve it, and one lying node of three does not change the answer
 /// under the strict majority.
 #[tokio::test(flavor = "multi_thread")]

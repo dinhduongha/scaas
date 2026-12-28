@@ -26,6 +26,10 @@ pub struct PqzTaxReceivedPage {
     pub handled: u64,
     /// the last credit of the last key version was looked at
     pub complete: bool,
+    /// the final block they were read at
+    pub block: u64,
+    /// the nodes that served the read, each by its digest
+    pub sources: Vec<String>,
 }
 
 async fn received(sdk: &Sdk, r: &PqzReceivedRequest) -> Result<PqzTaxReceivedPage, SdkError> {
@@ -87,6 +91,8 @@ async fn received(sdk: &Sdk, r: &PqzReceivedRequest) -> Result<PqzTaxReceivedPag
         key_version,
         handled,
         complete,
+        block: w.block(),
+        sources: w.sources,
     })
 }
 

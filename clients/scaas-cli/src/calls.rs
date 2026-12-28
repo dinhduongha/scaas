@@ -395,7 +395,6 @@ const PAYMENT_FLAGS: &[(&str, &[&str])] = &[
 pub const SINKS: &[(&str, bool)] = &[
     ("confidential zether-tax-invoice", true),
     ("confidential zether-tax-credits", true),
-    ("confidential zether-received", true),
     ("confidential zether-tax-sent", true),
     ("confidential zether-tax-review", false),
     ("confidential zether-tax-invoice-check", false),

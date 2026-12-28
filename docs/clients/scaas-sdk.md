@@ -654,7 +654,10 @@ E1 to E7, `src/confidential/{pqz_tax,tax_read,tax_seller}.rs`, `src/tax/`, `test
   shield's payer (on PQZ the payers of a slot, up to the caller's `payers`, and how many there are), a transfer's sender, counter
   and leg, a pool payout's nullifier; a taxed one's class too. The next call goes on from `handled` (on PQZ from
   `key_version` and `handled`). A word that names no record, or two, is `Unresolved`; a credit that does not open has no amount,
-  never 0. Every request is made before the key is used. On a PQZ token with the sealed opening or the shared key this
+  never 0. Every page says the final block it was read at and the nodes that served it. A place past the credits of the node asked
+  may only mean that this node is behind the one that gave it: the next node is asked. `Argument` says that every node of the list
+  ends below the place at one block; where they do not all say so the refusal is `EndpointAllFailed`, its last failure of the kind
+  `BehindHead`. With one node in the list `Argument` may therefore mean that it is behind. Every request is made before the key is used. On a PQZ token with the sealed opening or the shared key this
   SDK has no reader of a single credit: such a credit is listed with its origin and `unread` = `NoReader`.
 - **The words a payment landed under** ([PFS-0012](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0012); BUILT, UNAUDITED), on both schemes: `landing` holds the
   class's terms, the least amount, the fee floors (with a fee leg alone) and the public fee charged, every amount in shielded units, from the token's own rows by
