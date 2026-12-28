@@ -171,13 +171,16 @@
 #                          --locked --features vectors --target-dir target/vectors: test/pool_test.dart's test-only library); dart test;
 #                          then dart test test/pqz_pool_test.dart over a build at n2048-kmax1024 and one at n2560-kmax16384 (as ua-cxx)
 #   clients/ua-dart:       dart pub get --enforce-lockfile; dart analyze; dart test; dart test -p node; dart run test/vectors_test.dart (asserts off)
-#   scaas-sdk:             two matrix halves, each with a runner's disk of its own. [zether-pool]: the Zether pool's cells and the test
-#                          feature `vectors` (pqchat_keys, app_core_vault_rows, pqz_pool::); [sdk]: all the rest below.
+#   scaas-sdk:             six matrix parts, each with a runner's disk of its own: [suite] the full set, its clippy, deny, audit and the
+#                          reference table; [pool-confidential] and [pool-rest] the Zether pool's cells; [vectors] the test feature `vectors`
+#                          (pqchat_keys, app_core_vault_rows, pqz_pool::) and the pool's clippy without the profile store; [sets] the sets without
+#                          evm, with arweave and per PQZ set, the feature tree; [surfaces] UniFFI, the reference library, the user profiles.
 #                          In clients/scaas-sdk: first cargo deny --locked check -D index-failure and cargo audit (its deny.toml, .cargo/audit.toml);
 #                          python3 gas/generate.py --check and gas/test_generate.py (the reference table, ARCH-POS-0041);
 #                          cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton;
-#                          the Zether pool's cells (Zether anonymity L4): cargo test and cargo clippy --all-targets -- -D warnings with
-#                          <the same>,zether-anon, and with <the same>,zether-anon,user-profile,test-hooks;
+#                          the Zether pool's cells (Zether anonymity L4): cargo test with <the same>,zether-anon,user-profile,test-hooks in two
+#                          parts, --lib confidential:: and -- --skip confidential::, and cargo clippy --all-targets -- -D warnings with it and
+#                          with <the same>,zether-anon;
 #                          cargo test --locked --no-default-features --features vault,file-store; without evm (T41.evm step 0) cargo test and cargo clippy --all-targets
 #                          -- -D warnings --no-default-features --features vault,account,wallet,file-store,mlock,near,algorand,cosmos,aptos,solana,soroban,sui,ton,native-networks,raw-native;
 #                          a chain profile's file form without pqz (PQP-0097): cargo test --locked --no-default-features --features vault,account,wallet,evm,wasm --test config;
@@ -2422,11 +2425,12 @@ jobs:
     needs: changes
     if: needs.changes.outputs.scaas_sdk == 'true'
     runs-on: ubuntu-latest
-    # two halves side by side, each with a disk of its own: one runner's filled up in the last steps (2026-12-27)
+    # six parts side by side, each with a disk of its own: one runner's filled up in the last steps, and the two halves that
+    # followed took 74 and 102 minutes (2026-12-28), most of it one feature build after another
     strategy:
       fail-fast: false
       matrix:
-        part: [sdk, zether-pool]
+        part: [suite, pool-confidential, pool-rest, vectors, sets, surfaces]
     defaults:
       run:
         working-directory: clients/scaas-sdk
@@ -2453,13 +2457,13 @@ jobs:
         with:
           tool: cargo-deny@0.22.1,cargo-audit@0.23.0
       - name: cargo deny and cargo audit
-        if: matrix.part == 'sdk'
+        if: matrix.part == 'suite'
         run: |
           cargo deny --locked check -D index-failure
           cargo audit
       # reqwest 0.13 is built `rustls-no-provider`; TLS is scaas-rpc's src/tls.rs (ring, webpki-roots): no aws-lc-rs in the graph
       - name: aws-lc-rs stays out of the graph
-        if: matrix.part == 'sdk'
+        if: matrix.part == 'suite'
         run: |
           # `cargo tree -i` exits 101 when the crate is absent ("did not match any packages"): that is the pass
           if out=$(cargo tree --locked --target all -e all -i aws-lc-rs 2>&1); then
@@ -2470,25 +2474,41 @@ jobs:
       # ARCH-POS-0041 (review V-1 / X-3): the reference table's files equal what the measurement gives, each row in its
       # measured contract's file; the generator's own tests
       - name: the reference table (generate.py --check, test_generate.py)
-        if: matrix.part == 'sdk'
+        if: matrix.part == 'suite'
         run: |
           python3 -I gas/generate.py --check
           python3 -I gas/test_generate.py
       - name: cargo test (full feature set)
-        if: matrix.part == 'sdk'
+        if: matrix.part == 'suite'
         run: cargo test --locked --no-fail-fast --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton
-      # Zether anonymity L4 (plan "Gate recipes", G-sdk): the two pool cells, the full set with `zether-anon`, without and with
-      # the profile store and its test hooks (the pool's profile-backed records)
-      - name: the Zether pool's cells (zether-anon)
-        if: matrix.part == 'zether-pool'
+      # Zether anonymity L4 (plan "Gate recipes", G-sdk): the full set with `zether-anon`, the profile store and its test hooks (the
+      # pool's profile-backed records). Its tests run once, in two parts that are each other's complement: the lib tests of
+      # `confidential::`, and all the rest. Nothing in this set is compiled only WITHOUT those two features, so the set without them
+      # is linted (part vectors), not run a second time
+      - name: the Zether pool's cells (zether-anon), the confidential lib tests
+        if: matrix.part == 'pool-confidential'
         run: |
           P=vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton,zether-anon
-          cargo test --locked --no-fail-fast --features "$P"
-          cargo clippy --locked --all-targets --features "$P" -- -D warnings
-          cargo test --locked --no-fail-fast --features "$P,user-profile,test-hooks"
+          set -o pipefail
+          cargo test --locked --no-fail-fast --features "$P,user-profile,test-hooks" --lib confidential:: | tee "$RUNNER_TEMP/pool.txt"
+          grep -qE '^test result: ok. [1-9][0-9]{2,} passed' "$RUNNER_TEMP/pool.txt"
+      - name: the Zether pool's cells (zether-anon), every other test
+        if: matrix.part == 'pool-rest'
+        run: |
+          P=vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton,zether-anon
+          cargo test --locked --no-fail-fast --features "$P,user-profile,test-hooks" -- --skip confidential::
           cargo clippy --locked --all-targets --features "$P,user-profile,test-hooks" -- -D warnings
+      - name: the Zether pool without the profile store
+        if: matrix.part == 'vectors'
+        run: |
+          P=vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton,zether-anon
+          cargo clippy --locked --all-targets --features "$P" -- -D warnings
+          # `evm` is on in this set, so a line that also wants it off is out either way
+          if grep -rnE 'not\(.*"(user-profile|test-hooks)"' src tests | grep -v 'feature = "evm"'; then
+            echo "::error::code or a test exists only without user-profile or test-hooks: run the set without them too"; exit 1
+          fi
       - name: the test feature vectors (pqchat-core T1 rows, PqVault V9 rows, the PQZ pool)
-        if: matrix.part == 'zether-pool'
+        if: matrix.part == 'vectors'
         run: |
           V=vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton,vectors
           cargo test --locked --features "$V" --test pqchat_keys --test app_core_vault_rows
@@ -2496,32 +2516,32 @@ jobs:
           # under `vectors`; its calls share the fake chain and gateway of the Zether pool's tests, its records a user profile's store
           cargo test --locked --no-fail-fast --features "$V,zether-anon,user-profile,test-hooks" --lib pqz_pool::
       - name: cargo test (vault and file store only)
-        if: matrix.part == 'sdk'
+        if: matrix.part == 'sets'
         run: cargo test --locked --no-default-features --features vault,file-store
       - name: account, wallet and the non-EVM families without evm (T41.evm step 0)
-        if: matrix.part == 'sdk'
+        if: matrix.part == 'sets'
         run: |
           NE=vault,account,wallet,file-store,mlock,near,algorand,cosmos,aptos,solana,soroban,sui,ton,native-networks,raw-native
           cargo test --locked --no-default-features --features "$NE"
           cargo clippy --locked --all-targets --no-default-features --features "$NE" -- -D warnings
       - name: a chain profile's file form without pqz (PQP-0097)
-        if: matrix.part == 'sdk'
+        if: matrix.part == 'sets'
         run: cargo test --locked --no-default-features --features vault,account,wallet,evm,wasm --test config
       - name: Arweave without evm, and with the app core and its spy (T41.arweave)
-        if: matrix.part == 'sdk'
+        if: matrix.part == 'sets'
         run: |
           NE=vault,account,wallet,file-store,mlock,near,algorand,cosmos,aptos,solana,soroban,sui,ton,native-networks,raw-native
           cargo test --locked --no-default-features --features "$NE,arweave" --test arweave --test feature_tree
           cargo clippy --locked --all-targets --no-default-features --features "$NE,arweave" -- -D warnings
           cargo test --locked --features app-core,arweave,vectors --test arweave
       - name: the raw native entry and native networks
-        if: matrix.part == 'sdk'
+        if: matrix.part == 'suite'
         run: cargo test --locked --lib --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton,native-networks,raw-native
       - name: cargo clippy
-        if: matrix.part == 'sdk'
+        if: matrix.part == 'suite'
         run: cargo clippy --locked --all-targets --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton,vectors,native-networks,raw-native -- -D warnings
       - name: each other PQZ set
-        if: matrix.part == 'sdk'
+        if: matrix.part == 'sets'
         run: |
           for s in n2048-kmax1024 n2560-kmax16384 n2816-kmax65536; do
             cargo test --locked --no-default-features --features "vault,account,wallet,pqz,pqz-set-$s" --test sets
@@ -2535,13 +2555,13 @@ jobs:
           cargo test --locked --no-default-features --features vault,account,wallet,pqz,pqz-set-n2816-kmax65536 --lib confidential::pqz_pool::price::tests::a_set_without_a_pool_has_no_proof_bound -- --exact | tee "$RUNNER_TEMP/no-pool.txt"
           grep -q '^test result: ok. 1 passed' "$RUNNER_TEMP/no-pool.txt"
       - name: one PQZ set in the feature tree
-        if: matrix.part == 'sdk'
+        if: matrix.part == 'sets'
         run: cargo test --locked --test feature_tree
       # the shared UniFFI surface of every UniFFI language, whichever cells bindings/langs enables (review T26 C-9: it ran in
       # the cpp cell only); the binding module's own unit tests too (review T26 C-8); with `user-profile`, so the profile
       # objects and their twin rows are built and tested (wave-2 review R2-D-2)
       - name: the SDK with each UniFFI surface, its Rust tests
-        if: matrix.part == 'sdk'
+        if: matrix.part == 'surfaces'
         run: |
           U=vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots
           cargo check --locked --features "$U,uniffi,user-profile" # without the pool: each row's feature stands on its own block
@@ -2553,7 +2573,7 @@ jobs:
           cargo test --locked --features "$U,sync-api" --lib sync_cpp::tests
           cargo test --locked --features "$U,sync-api,user-profile" --test binding
       - name: the reference library with each UniFFI surface (review B16)
-        if: matrix.part == 'sdk'
+        if: matrix.part == 'surfaces'
         working-directory: clients/scaas-sdk/ffi
         run: |
           cargo clippy --locked --all-targets --features sync-api -- -D warnings
@@ -2561,7 +2581,7 @@ jobs:
       # user-profiles review C-2 (= E-2): the profile layer (`user_profile`, the secrets gate, `close`) and its tests, with the
       # test hooks (the test KDF set)
       - name: the user profiles
-        if: matrix.part == 'sdk'
+        if: matrix.part == 'surfaces'
         run: |
           cargo test --locked --features user-profile,test-hooks --test user_profile
           cargo test --locked --features user-profile,test-hooks --lib user_profile
