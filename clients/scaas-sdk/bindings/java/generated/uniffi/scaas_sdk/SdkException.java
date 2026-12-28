@@ -839,9 +839,10 @@ public class SdkException extends java.lang.Exception {
     }
     
     /**
-     * a prepare on the lane and nonce of a confidential operation past its commitment point (its signed bytes left the SDK, or
-     * may have; OPL-0005): held until a chain fact ends that operation. Another `batch` is another lane; a cancel of the
-     * lane's nonce ends it. An imported operation holds it until `Op::follow_imported` and then `Op::state` read its end
+     * a confidential operation past its commitment point (its signed bytes left the SDK, or may have; OPL-0005) keeps this one
+     * back until a chain fact ends it: one on the same lane and nonce, or one of the same account that would make this one's
+     * proof or signature stale, or this one its, in any `batch`. A cancel of its nonce ends it. An imported one holds until the
+     * final block passed its nonce or its deadline, or `Op::follow_imported` and then `Op::state` read its end
      */
     public static class LaneCommitted extends SdkException {
       public LaneCommitted(java.lang.String message) {
@@ -1263,6 +1264,26 @@ public class SdkException extends java.lang.Exception {
     }
     
     /**
+     * An order form an `msig` cannot sign on this DEX (CLI-SDK-0041 (2)): one the DEX itself checks, by an address's signature or
+     * ERC-1271 (an outside sell token's order, a cancel in the DEX's domain, a liquidity order with an outside input or an
+     * input position), and an `msig` has no address. Refused before a slot is asked.
+     */
+    public static class MsigDexFormRefused extends SdkException {
+      public MsigDexFormRefused(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * A registered derived UA whose kind the entry's receiver rule does not take (spec §7.1; CTR-UA-0027).
+     */
+    public static class ReceiverKindNotAccepted extends SdkException {
+      public ReceiverKindNotAccepted(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
      * A taxed payment that is not built, by the names of its rule (PTX-0012).
      */
     public static class Tax extends SdkException {
@@ -1287,6 +1308,16 @@ public class SdkException extends java.lang.Exception {
      */
     public static class PayIdPaid extends SdkException {
       public PayIdPaid(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * The PQZ key a registration carries belongs to another UA, this one (`0x` hex): another kind of the same seed, account
+     * and index among them. The way out is another account index (spec §7; CTR-UA-0016).
+     */
+    public static class RegistrationPqzKeyInUse extends SdkException {
+      public RegistrationPqzKeyInUse(java.lang.String message) {
         super(message);
       }
     }

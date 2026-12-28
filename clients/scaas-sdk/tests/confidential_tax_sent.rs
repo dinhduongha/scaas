@@ -560,6 +560,14 @@ fn asked(c: &Fake) -> Vec<(String, Value)> {
     out
 }
 
+/// [`asked`] whatever the order: counters are read together.
+fn all_asked(c: &Fake) -> Vec<String> {
+    let of = |(m, p): (String, Value)| format!("{m} {p}");
+    let mut all: Vec<_> = asked(c).into_iter().map(of).collect();
+    all.sort();
+    all
+}
+
 /// Two payments with a reference, at counters 1 and 3 of 5.
 async fn two(class: Class) -> (World, [PqzTaxSentPayment; 2]) {
     let w = token(class, 5).await;
@@ -700,7 +708,7 @@ async fn tax_sent_requests_before_the_key() {
         sent(&w, 0).await.unwrap();
         asked(c);
         assert_eq!(sent(&w, 0).await.unwrap().payments.len(), 2);
-        let whole = asked(c);
+        let whole = all_asked(c);
         assert!(whole.len() > 20);
         match class.opening() {
             true => pqz_stored(c, class, PAYEE, FEE),
@@ -708,7 +716,7 @@ async fn tax_sent_requests_before_the_key() {
         }
         let got = sent(&w, 0).await.unwrap();
         assert_eq!(got.payments[1].reference, TaxSentReference::Unavailable);
-        assert!(asked(c) == whole, "a reference that does not open");
+        assert!(all_asked(c) == whole, "a reference that does not open");
         // the last byte of the first one's `ownTag`: the tail is the tag, two versions and their count
         {
             let mut c = c.lock().unwrap();
@@ -718,11 +726,93 @@ async fn tax_sent_requests_before_the_key() {
             code.replace_range(i..i + 2, other);
         }
         let got = sent(&w, 0).await.unwrap();
-        assert!(asked(c) == whole, "one that is refused");
+        assert!(all_asked(c) == whole, "one that is refused");
         assert_eq!((&got.refused[..], got.payments.len()), (&[1][..], 1));
         assert_eq!(got.payments[0].send_counter, second.send_counter);
         assert_eq!((got.next, got.complete), (5, true));
     }
+}
+
+/// A payment more costs its own words alone: a key the payments share is asked once, no request twice, whatever the count.
+#[tokio::test(flavor = "multi_thread")]
+async fn tax_sent_requests_by_payments() {
+    for class in [Registry, Opening] {
+        let w = token(class, 5).await;
+        let c = &w.nodes[0];
+        sent(&w, 0).await.unwrap();
+        let (mut want, mut counts) = (vec![], vec![]);
+        for n in [1, 2, 4] {
+            let f = Form {
+                n,
+                seal: Some(SealTo::PayeeAndTaxAccount),
+                ..PLAIN
+            };
+            want.push(land(c, class, &f, &built(class, &f)));
+            asked(c);
+            assert!(sent(&w, 0).await.unwrap().payments == want, "{class:?}");
+            let mut all = all_asked(c);
+            counts.push(all.len());
+            all.retain(|r| r.starts_with("eth_getStorageAt") || r.starts_with("eth_getCode"));
+            let words = all.len();
+            all.dedup();
+            assert_eq!(all.len(), words, "{class:?}: none twice");
+        }
+        let more = [counts[1] - counts[0], counts[2] - counts[1]];
+        assert_eq!(more[0], more[1], "{class:?}: {counts:?}");
+        // the two recipients' keys, three requests each at least, are the first payment's alone
+        let none = {
+            for n in [1, 2, 4] {
+                put(c, TOKEN, &at(9, &[entry_ref(n)]), &[0; 32]);
+            }
+            asked(c);
+            sent(&w, 0).await.unwrap();
+            asked(c).len()
+        };
+        assert!(
+            counts[0] - none >= more[0] + 6,
+            "{class:?}: {none} {counts:?}"
+        );
+    }
+}
+
+/// The counters are asked for together, as a scan's records: a node that answers no more once one is asked for was asked for 32
+/// of them, and not for the next.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn tax_sent_asks_counters_together() {
+    let w = token(Registry, 40).await;
+    let c = &w.nodes[0];
+    let slots: Vec<_> = (0..40).map(|n| hx(&at(9, &[entry_ref(n)]))).collect();
+    let of = {
+        let slots = slots.clone();
+        move |p: &Value| {
+            let s = p[1].as_str()?.trim_start_matches("0x");
+            let s = format!("0x{s:0>64}");
+            slots.iter().position(|x| *x == s)
+        }
+    };
+    let first = of.clone();
+    c.lock().unwrap().on_rpc = Some(std::sync::Arc::new(move |cc, r| {
+        cc.stall |= first(&r["params"]).is_some();
+        None
+    }));
+    let seen = || {
+        let all = log(c).into_iter().filter_map(|v| of(&v["params"]));
+        all.collect::<std::collections::BTreeSet<_>>()
+    };
+    let ask = async {
+        for _ in 0..6_000 {
+            if seen().len() >= 32 {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        seen()
+    };
+    let got = tokio::select! {
+        _ = sent(&w, 0) => panic!("a node that answers nothing"),
+        got = ask => got,
+    };
+    assert_eq!(got, (0..32).collect());
 }
 
 /// Every word is of the final block, which the answer names; the head is past it.

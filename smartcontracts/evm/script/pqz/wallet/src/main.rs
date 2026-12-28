@@ -144,6 +144,7 @@ impl Rec {
             account: 0,
             index: 0,
             ua: self.ua,
+            kind: HOLDER,
             chain_uid: self.cu,
             token: self.scope,
             version: self.version,
@@ -336,6 +337,7 @@ fn own_ref(p: &OwnParts) -> Own<'_> {
         pu: &p.0,
         pvf: &p.1,
         own_tag: p.2,
+        by_proof: None,
     }
 }
 

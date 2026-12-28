@@ -2287,7 +2287,10 @@ set, and the envelopes (R14). Every other proving `prepare`: [CLI-SDK-0042](../.
   buyer's signer kind; the proof-store mode (`LOG` adds the proof and the 1,024 B header as log data; 2 adds one state slot, PTX-0034); the
   auditor's epoch (other than 0: one state slot); the sender's account state (pending credits to fold, an `acc` materialised
   without its hint). Two payments of one form can so differ in both sums. It requires
-  regular ≤ the cap and regular + state ≤ the block gas limit (EIP-8037). When it does not fit it refuses
+  regular ≤ the cap and regular + state ≤ the block gas limit (EIP-8037). The regular gas is CLI-SDK-0009's
+  regular figure, the chain's own `max(floor, standard)` with no margin, and every signature the entry has checked
+  (the envelope's and the buyer's `pqzAuth`) is priced by its kind on this chain (SPECIFIED;
+  [its Changes of 2026-12-27](../../decisions/CLI-SDK-0009.md)). When it does not fit it refuses
   `TX_EXCEEDS_CHAIN_LIMIT` with the two figures and the two limits, makes no proof, and names what does fit on that
   chain: the same payment with fee mode (a) or (b), or without an envelope or reference. It never changes the payment itself.
 - **The node** refuses the job by the same name (`TX_EXCEEDS_CHAIN_LIMIT`, NODE-JOB-0028) from its own read of the

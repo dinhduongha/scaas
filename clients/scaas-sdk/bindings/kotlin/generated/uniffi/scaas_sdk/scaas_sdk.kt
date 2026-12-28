@@ -1289,6 +1289,10 @@ external fun uniffi_scaas_sdk_checksum_method_dex_depth(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_dex_markets(
 ): Int
+external fun uniffi_scaas_sdk_checksum_method_dex_member_sign_cancel_all(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_dex_member_sign_order(
+): Int
 external fun uniffi_scaas_sdk_checksum_method_dex_orders(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_dex_place(
@@ -2145,6 +2149,10 @@ external fun uniffi_scaas_sdk_fn_method_dex_cancel_all(`ptr`: Long,`req`: RustBu
 external fun uniffi_scaas_sdk_fn_method_dex_depth(`ptr`: Long,`chain`: RustBuffer.ByValue,`market`: Long,`levels`: RustBuffer.ByValue,
 ): Long
 external fun uniffi_scaas_sdk_fn_method_dex_markets(`ptr`: Long,`chain`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_dex_member_sign_cancel_all(`ptr`: Long,`req`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_dex_member_sign_order(`ptr`: Long,`order`: Long,
 ): Long
 external fun uniffi_scaas_sdk_fn_method_dex_orders(`ptr`: Long,`chain`: RustBuffer.ByValue,`maker`: RustBuffer.ByValue,
 ): Long
@@ -3525,6 +3533,12 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_scaas_sdk_checksum_method_dex_markets() != 22708) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_dex_member_sign_cancel_all() != 5777) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_dex_member_sign_order() != 41091) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_scaas_sdk_checksum_method_dex_orders() != 27424) {
@@ -10752,6 +10766,10 @@ public interface DexInterface {
     
     suspend fun `markets`(`chain`: kotlin.String): kotlin.String
     
+    suspend fun `memberSignCancelAll`(`req`: CancelAll): kotlin.String
+    
+    suspend fun `memberSignOrder`(`order`: PreparedOrder): kotlin.String
+    
     suspend fun `orders`(`chain`: kotlin.String, `maker`: kotlin.String): kotlin.String
     
     suspend fun `place`(`order`: PreparedOrder): kotlin.String
@@ -10925,6 +10943,48 @@ open class Dex: Disposable, AutoCloseable, DexInterface
             UniffiLib.uniffi_scaas_sdk_fn_method_dex_markets(
                 uniffiHandle,
                 FfiConverterString.lower(`chain`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterString.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `memberSignCancelAll`(`req`: CancelAll) : kotlin.String {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_dex_member_sign_cancel_all(
+                uniffiHandle,
+                FfiConverterTypeCancelAll.lower(`req`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterString.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `memberSignOrder`(`order`: PreparedOrder) : kotlin.String {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_dex_member_sign_order(
+                uniffiHandle,
+                FfiConverterTypePreparedOrder.lower(`order`),
             )
         },
         { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
@@ -32028,14 +32088,15 @@ data class SubmitQuote (
     var `payer`: kotlin.String?
     , 
     /**
-     * the self-relay transaction's gas limit (`gas`); 0 on the gateway path, where the holder sends no transaction
+     * the self-relay transaction's gas limit: `gas` (with the L1 part of a chain that counts it as gas), cut to the total cap
+     * where that is lower (CLI-SDK-0009); 0 on the gateway path, where the holder sends no transaction
      */
     var `gasLimit`: kotlin.ULong
     , 
     /**
-     * the bound of `gas_limit`'s regular part, with the margin (EIP-8037; ARCH-POS-0033): the part held to the regular cap
-     * (`Limits::max_regular_gas`, else the chain profile's `tx_gas_cap`: EIP-7825 caps the regular gas only); the whole
-     * `gas_limit` where no measured row splits it (the safe side), and `gas_from` then names the estimate or the app's figure
+     * the transaction's regular gas as the chain counts it, no margin on it (EIP-8037; CLI-SDK-0009): what is held to the regular
+     * cap (`Limits::max_regular_gas`, else the chain profile's `tx_gas_cap`: EIP-7825 caps the regular gas only); the whole
+     * figure where no measured row splits it (the safe side), and `gas_from` then names the estimate or the app's figure
      * as the base; 0 on the gateway path
      */
     var `regularGas`: kotlin.ULong
@@ -47049,15 +47110,15 @@ sealed class Event {
     }
     
     /**
-     * A scan at a final block found a change of a received note of the pool of `token` (ZAP-0078): `root` its leaf
-     * position. Ids and public data alone; none for a hidden set, nor for a delivery that is no note of the account. A
+     * A scan at a final block found a change of a received note of the pool of `token` (ZAP-0078): `note` by its leaf
+     * position, which its `Debug` leaves out (CLI-SDK-0002). Ids and public data alone; none for a hidden set, nor for a delivery that is no note of the account. A
      * scan that reads the pool again from its first record repeats the events of what it finds.
      */
     data class ZetherAnonNoteChanged(
         val `account`: kotlin.String, 
         val `chain`: kotlin.String, 
         val `token`: kotlin.String, 
-        val `root`: kotlin.ULong, 
+        val `note`: uniffi.scaas_sdk.ZetherAnonNoteRef, 
         val `change`: uniffi.scaas_sdk.ZetherAnonNoteChange) : Event()
         
     {
@@ -47169,7 +47230,7 @@ public object FfiConverterTypeEvent : FfiConverterRustBuffer<Event>{
                 FfiConverterString.read(buf),
                 FfiConverterString.read(buf),
                 FfiConverterString.read(buf),
-                FfiConverterULong.read(buf),
+                FfiConverterTypeZetherAnonNoteRef.read(buf),
                 FfiConverterTypeZetherAnonNoteChange.read(buf),
                 )
             12 -> Event.PqzAnonNoteChanged(
@@ -47272,7 +47333,7 @@ public object FfiConverterTypeEvent : FfiConverterRustBuffer<Event>{
                 + FfiConverterString.allocationSize(value.`account`)
                 + FfiConverterString.allocationSize(value.`chain`)
                 + FfiConverterString.allocationSize(value.`token`)
-                + FfiConverterULong.allocationSize(value.`root`)
+                + FfiConverterTypeZetherAnonNoteRef.allocationSize(value.`note`)
                 + FfiConverterTypeZetherAnonNoteChange.allocationSize(value.`change`)
             )
         }
@@ -47381,7 +47442,7 @@ public object FfiConverterTypeEvent : FfiConverterRustBuffer<Event>{
                 FfiConverterString.write(value.`account`, buf)
                 FfiConverterString.write(value.`chain`, buf)
                 FfiConverterString.write(value.`token`, buf)
-                FfiConverterULong.write(value.`root`, buf)
+                FfiConverterTypeZetherAnonNoteRef.write(value.`note`, buf)
                 FfiConverterTypeZetherAnonNoteChange.write(value.`change`, buf)
                 Unit
             }
@@ -51813,9 +51874,10 @@ sealed class SdkException(message: String): kotlin.Exception(message) {
         class PublicWrapsUnfinished(message: String) : SdkException(message)
         
     /**
-     * a prepare on the lane and nonce of a confidential operation past its commitment point (its signed bytes left the SDK, or
-     * may have; OPL-0005): held until a chain fact ends that operation. Another `batch` is another lane; a cancel of the
-     * lane's nonce ends it. An imported operation holds it until `Op::follow_imported` and then `Op::state` read its end
+     * a confidential operation past its commitment point (its signed bytes left the SDK, or may have; OPL-0005) keeps this one
+     * back until a chain fact ends it: one on the same lane and nonce, or one of the same account that would make this one's
+     * proof or signature stale, or this one its, in any `batch`. A cancel of its nonce ends it. An imported one holds until the
+     * final block passed its nonce or its deadline, or `Op::follow_imported` and then `Op::state` read its end
      */
         class LaneCommitted(message: String) : SdkException(message)
         
@@ -52037,6 +52099,18 @@ sealed class SdkException(message: String): kotlin.Exception(message) {
         class AuditExportVersion(message: String) : SdkException(message)
         
     /**
+     * An order form an `msig` cannot sign on this DEX (CLI-SDK-0041 (2)): one the DEX itself checks, by an address's signature or
+     * ERC-1271 (an outside sell token's order, a cancel in the DEX's domain, a liquidity order with an outside input or an
+     * input position), and an `msig` has no address. Refused before a slot is asked.
+     */
+        class MsigDexFormRefused(message: String) : SdkException(message)
+        
+    /**
+     * A registered derived UA whose kind the entry's receiver rule does not take (spec §7.1; CTR-UA-0027).
+     */
+        class ReceiverKindNotAccepted(message: String) : SdkException(message)
+        
+    /**
      * A taxed payment that is not built, by the names of its rule (PTX-0012).
      */
         class Tax(message: String) : SdkException(message)
@@ -52052,6 +52126,12 @@ sealed class SdkException(message: String): kotlin.Exception(message) {
      * it. The operations that say so, all of which are handed back (OPL-0010, 8).
      */
         class PayIdPaid(message: String) : SdkException(message)
+        
+    /**
+     * The PQZ key a registration carries belongs to another UA, this one (`0x` hex): another kind of the same seed, account
+     * and index among them. The way out is another account index (spec §7; CTR-UA-0016).
+     */
+        class RegistrationPqzKeyInUse(message: String) : SdkException(message)
         
     /**
      * A `scaas-ua` wallet error, by its own code.
@@ -52241,12 +52321,15 @@ public object FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException> {
             158 -> SdkException.PayoutBundleMismatch(FfiConverterString.read(buf))
             159 -> SdkException.SignerPathUnconfigured(FfiConverterString.read(buf))
             160 -> SdkException.AuditExportVersion(FfiConverterString.read(buf))
-            161 -> SdkException.Tax(FfiConverterString.read(buf))
-            162 -> SdkException.TxExceedsChainLimit(FfiConverterString.read(buf))
-            163 -> SdkException.PayIdPaid(FfiConverterString.read(buf))
-            164 -> SdkException.Ua(FfiConverterString.read(buf))
-            165 -> SdkException.Rpc(FfiConverterString.read(buf))
-            166 -> SdkException.PayEnvelopeNoKey(FfiConverterString.read(buf))
+            161 -> SdkException.MsigDexFormRefused(FfiConverterString.read(buf))
+            162 -> SdkException.ReceiverKindNotAccepted(FfiConverterString.read(buf))
+            163 -> SdkException.Tax(FfiConverterString.read(buf))
+            164 -> SdkException.TxExceedsChainLimit(FfiConverterString.read(buf))
+            165 -> SdkException.PayIdPaid(FfiConverterString.read(buf))
+            166 -> SdkException.RegistrationPqzKeyInUse(FfiConverterString.read(buf))
+            167 -> SdkException.Ua(FfiConverterString.read(buf))
+            168 -> SdkException.Rpc(FfiConverterString.read(buf))
+            169 -> SdkException.PayEnvelopeNoKey(FfiConverterString.read(buf))
             else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
         }
         
@@ -52898,28 +52981,40 @@ public object FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException> {
                 buf.putInt(160)
                 Unit
             }
-            is SdkException.Tax -> {
+            is SdkException.MsigDexFormRefused -> {
                 buf.putInt(161)
                 Unit
             }
-            is SdkException.TxExceedsChainLimit -> {
+            is SdkException.ReceiverKindNotAccepted -> {
                 buf.putInt(162)
                 Unit
             }
-            is SdkException.PayIdPaid -> {
+            is SdkException.Tax -> {
                 buf.putInt(163)
                 Unit
             }
-            is SdkException.Ua -> {
+            is SdkException.TxExceedsChainLimit -> {
                 buf.putInt(164)
                 Unit
             }
-            is SdkException.Rpc -> {
+            is SdkException.PayIdPaid -> {
                 buf.putInt(165)
                 Unit
             }
-            is SdkException.PayEnvelopeNoKey -> {
+            is SdkException.RegistrationPqzKeyInUse -> {
                 buf.putInt(166)
+                Unit
+            }
+            is SdkException.Ua -> {
+                buf.putInt(167)
+                Unit
+            }
+            is SdkException.Rpc -> {
+                buf.putInt(168)
+                Unit
+            }
+            is SdkException.PayEnvelopeNoKey -> {
+                buf.putInt(169)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
@@ -55351,7 +55446,7 @@ public object FfiConverterTypeZetherAnonNoteChange: FfiConverterRustBuffer<Zethe
 
 
 /**
- * Which live note a call means.
+ * Which live note a call means, or a note an event tells of.
  */
 sealed class ZetherAnonNoteRef {
     

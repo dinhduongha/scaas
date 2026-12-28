@@ -811,6 +811,29 @@ async fn pq_registration_resumes_the_second_step() {
     assert!(big.sdk.registry_writes.lock().unwrap().is_empty());
 }
 
+/// Spec §7 "One PQZ key, one UA": a registration somebody else submits (§7.1) is refused before its first write as well, in the one
+/// transaction and in the split; the UA's own key is not.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_blob_with_the_pqz_key_of_another_ua_is_refused() {
+    for (block, steps) in [(200_000_000, 1), (120_000_000, 2)] {
+        let t = reg_setup(PQ, block, reg_rows(300_000, 2_000_000)).await;
+        let owned = |by: [u8; 32]| {
+            let sel = keccak_hex(b"keyOwner(bytes32)")[..10].to_string();
+            let mut c = t.chain.lock().unwrap();
+            c.answers.retain(|(_, d, _)| *d != sel);
+            c.answers.push((REGISTRY.into(), sel, hex(&by)));
+        };
+        let ask = || writes(&t.sdk, "local", &t.payer, t.ua, &t.args, None);
+        owned([7; 32]);
+        let e = ask().await.unwrap_err();
+        assert!(matches!(&e, SdkError::RegistrationPqzKeyInUse(by) if *by == hex(&[7; 32])));
+        assert!(t.sdk.registry_writes.lock().unwrap().is_empty());
+        assert!(t.chain.lock().unwrap().sent.is_empty());
+        owned(t.ua);
+        assert_eq!(ask().await.unwrap().len(), steps);
+    }
+}
+
 /// (e) A registration whose regular gas (the table's) is above the cap is refused at its quote, `GasAboveTxCap`, although the
 /// node's estimate (40 M whole, all of it read as regular before) would not tell; the control quotes it at the table's.
 #[tokio::test(flavor = "multi_thread")]

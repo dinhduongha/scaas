@@ -311,7 +311,8 @@ impl super::Confidential {
     /// entry's event holds it, and this call reads no log. It makes no opening for a third party.
     /// `Argument`: no such entry at that block, one without an auditor's copy, one recorded to another auditor or another
     /// epoch than this key's, words that do not hold together, a table size there is none of; `TokenUncatalogued`: no
-    /// Zether token of the chain profile's factory; the pool's codes. Nothing is decrypted before a refusal.
+    /// Zether token of the chain profile's factory; `ChainProfileMismatch`: the token's code names another chain; the pool's
+    /// codes. Nothing is decrypted before a refusal.
     pub async fn zether_audit_read(
         &self,
         r: ZetherAuditReadRequest,

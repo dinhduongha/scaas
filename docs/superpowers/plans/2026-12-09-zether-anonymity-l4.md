@@ -2278,6 +2278,30 @@ ZAP-0059's explicit choice for any self-relayed withdraw.
   A filtered, missing or skipped case fails the gate. Take no timings.
 - [ ] **Step 2:** record `step | commit | rc | counts` and gateway type. Commit `zether-pool L4 T34: local e2e`.
 
+### Task 34a: A public destination; the regular figure on the pool's entries (ZAP-0077)
+
+**Waits for** Step 1 of Task 36a of the [PQZ pool's L4 plan](2026-12-09-pqz-anonymity-l4.md), which changes the
+quote's regular figure in `src/op/` for every entry; this task holds the Zether pool's own cases.
+
+**Files:** Modify `clients/scaas-sdk/src/confidential/pool_withdraw.rs` and its tests.
+
+**Required properties** (SPECIFIED, controller calls 2026-12-27):
+- ZAP-0077 "A public destination is checked before the proof": on each leg of `zether_anon_withdraw` a recipient
+  without its registry record is `ReceiverUnregistered`, and one whose record is of a kind the leg does not accept
+  `ReceiverKindNotAccepted` (the SDK spec's §7.1), before any proof and any send; the hidden-amount withdraw makes no
+  such read.
+- The pool's entries hold [CLI-SDK-0009](../../decisions/CLI-SDK-0009.md)'s regular figure: a withdraw, a
+  hidden-amount withdraw and a ragequit quoted on a chain profile that names the cap pass where their
+  `max(floor, standard)` is under it and are `GasAboveTxCap` one gas over; their gas limit is the whole figure plus
+  half of it, cut to the total cap and never below the whole figure; the taxed fits (ZTX-0030, ZPX-0014) decide on
+  the same figures as the quote of the same payment.
+
+- [ ] **Step 1:** the tests of ZAP-0077's paragraph, both names on both legs, and those of the figures, red; implement
+  the check before the proof; green.
+- [ ] **Step 2: Mutants** (`ZPL4_TASK=34a`): the three of ZAP-0077's paragraph; a record of another kind passing on
+  leg `ZETHER`; the taxed fit keeping a figure of its own; a limit cut below the whole figure.
+- [ ] **Step 3:** G-sdk with `zether-anon`, G-fmt, G-docs. **Commit** `zether-pool L4 T34a: a public destination`.
+
 ### Task 35: The round end ([ARCH-POS-0032](../../decisions/ARCH-POS-0032.md))
 
 - [ ] **Step 1:** check the group records and each task's local mutant record. On the owner's word scan the
@@ -2436,3 +2460,4 @@ None. The default set of `validUntilBlock` offsets was answered on 2026-12-24 (r
 | S4 BCF-0002, -0004, -0007 | — | -0002, -0004 PROPOSED, layers above; -0007 adds nothing |
 | S5 | — | PQZ's; not read |
 | S6 RFP-0004, -0005, -0008 (SDK readers) | 3, 32 | the script: S6's round |
+| ZAP-0077, a public destination; CLI-SDK-0009's Change of 2026-12-27 on the pool's entries | 34a | SPECIFIED; the shared quote code is the PQZ pool's L4 plan's Task 36a |

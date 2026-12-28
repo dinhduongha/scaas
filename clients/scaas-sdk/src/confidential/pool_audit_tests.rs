@@ -83,6 +83,9 @@ fn copy(k: &ZetherKey, v: Fr<B>, r: u64) -> Vec<u8> {
 
 impl A {
     async fn over(name: &str, at: &str) -> A {
+        // a `vectors` build makes no key handle before the test marker is taken
+        #[cfg(feature = "vectors")]
+        scaas_ua::facade::vectors_unlock(scaas_ua::facade::TestOnly);
         let h = history(name);
         let (c, token) = pool_fake(h, at, None).await;
         let url = serve(c.clone()).await;

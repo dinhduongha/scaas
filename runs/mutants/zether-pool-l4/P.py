@@ -53,7 +53,7 @@ TASKS["P"] = [
     ("a-selector-anywhere-is-the-error", [(_PN, "w.get(..10).is_some_and(|h| h.eq_ignore_ascii_case(&id))", "w.contains(id.trim_start_matches(\"0x\"))")], sdk_test(_PW1, POOL)),
     ("a-replaced-transaction-holds", [(_PS, "        tried.is_empty() || read.is_some_and(past)\n", '        tried.is_empty() || (self.detail != "TxReplaced" && read.is_some_and(past))\n')], sdk_test(_PSELF + "holds_its_gateway", POOL), "replaced"),
     ("a-second-own-transaction-reads-as-first", [(_PU, _PC, "    if row.raw.is_none() {\n")], sdk_test(_PSELF + "holds_its_gateway", POOL), "the second one's nonce is free"),
-    ("a-sent-ones-nonce-goes-back", [(_PU, _PC, "    {\n")], sdk_test(_POWN, POOL), "the sent one's nonce"),
+    ("a-sent-ones-nonce-goes-back", [(_PU, _PC, "    {\n")], sdk_test(_POWN, POOL), "the sent one holds it"),
     ("a-given-back-mark-outlives-its-transaction", [(_PU, "                        .remove(&row.op);\n                }\n                send(", "                        .len();\n                }\n                send(")], sdk_test(_POWN, POOL), "nothing took its nonce"),
     ("a-cut-send-keeps-the-refusal", [(_PU, "                row.detail = format!(\"{:?}\", InFlight::Signed);\n                // it ended meanwhile", "                // it ended meanwhile")], sdk_test(_PSELF + "holds_its_gateway", POOL), "is still signed SimRefused"),
     ("a-decided-rows-proof-is-still-held", [(_PR, "(names(why, REJECTED) && (!row.may_land() || holds(row, b)))", "(names(why, REJECTED) && holds(row, b))")], sdk_test(_PB + "ztax_proof_rejected_of_a_decided_row_reads", POOL), "decided"),

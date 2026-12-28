@@ -1161,6 +1161,8 @@ async fn deposit_hidden(
         .paying(r.payee.as_ref(), r.confirmed.as_ref(), r.dummy)
         .await?;
     let (chain_profile, _, _) = evm(sdk, &r.chain)?;
+    // OPL-0005: a debit of the account, held as one and before its words
+    let held = super::hold::debit(sdk, &r.chain, (&at.token, "zether"), &ua, None).await?;
     let t = terms(sdk, &r.chain, at.token, &ua, final_block(&chain_profile)).await?;
     let words = read::zether(sdk, &r.chain, &r.token, Some(&y), ua, &[]).await?;
     let way = match own {
@@ -1179,6 +1181,7 @@ async fn deposit_hidden(
     };
     let reads = Op::reads(sdk, &r.chain, "zether", &signer, None)
         .await?
+        .held_by(held.over(words.block))
         .with_quote(sdk, &r.chain, &signer, at.token)
         .await?;
     // --- and nothing asked from here ---

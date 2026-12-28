@@ -159,10 +159,12 @@ abstract class Confidential implements RustOpaqueInterface {
     required PqzTransferMulti r,
   });
 
-  /// Prepares `UAPqzUnshield` (op 2).
+  /// Prepares `UAPqzUnshield` (op 2). A derived recipient without a record is `ReceiverUnregistered`, one of a kind that does not
+  /// sign `ReceiverKindNotAccepted`, both before the balance is read or anything is proved.
   Future<ArcPrepared> preparePqzUnshield({required PqzUnshield r});
 
-  /// Prepares `UAPqzUnshieldUnwrap` (op 2 with the `Unwrap` leg signed in the struct).
+  /// Prepares `UAPqzUnshieldUnwrap` (op 2 with the `Unwrap` leg signed in the struct). The recipient is checked as
+  /// [`Self::prepare_pqz_unshield`]'s.
   Future<ArcPrepared> preparePqzUnshieldUnwrap({required PqzUnshieldUnwrap r});
 
   /// Prepares `pqz_wrap_shield` (`WrapShield` on a PQZ token).
@@ -233,10 +235,12 @@ abstract class Confidential implements RustOpaqueInterface {
   });
 
   /// Prepares `UAZetherUnshield` (spec §9.1): as [`Self::prepare_zether_transfer`], the proof a burn of `amount` to `recipient`.
+  /// A derived recipient without a record is `ReceiverUnregistered`, one of a kind that does not sign `ReceiverKindNotAccepted`,
+  /// both before the balance is read or anything is proved.
   Future<ArcPrepared> prepareZetherUnshield({required ZetherUnshield r});
 
   /// Prepares `UAZetherUnshieldUnwrap` (spec §9.1): the burn proof of `amount` to the unwrap's `recipient`, the `Unwrap` leg
-  /// signed in the struct.
+  /// signed in the struct. The recipient is checked as [`Self::prepare_zether_unshield`]'s.
   Future<ArcPrepared> prepareZetherUnshieldUnwrap({
     required ZetherUnshieldUnwrap r,
   });
@@ -613,7 +617,8 @@ abstract class Confidential implements RustOpaqueInterface {
   /// entry's event holds it, and this call reads no log. It makes no opening for a third party.
   /// `Argument`: no such entry at that block, one without an auditor's copy, one recorded to another auditor or another
   /// epoch than this key's, words that do not hold together, a table size there is none of; `TokenUncatalogued`: no
-  /// Zether token of the chain profile's factory; the pool's codes. Nothing is decrypted before a refusal.
+  /// Zether token of the chain profile's factory; `ChainProfileMismatch`: the token's code names another chain; the pool's
+  /// codes. Nothing is decrypted before a refusal.
   Future<ZetherAuditRead> zetherAuditRead({required ZetherAuditReadRequest r});
 
   /// The holder's Zether balance on `token` (spec §9.4): the words read at the chain profile's final block under requirements 1 to

@@ -440,7 +440,14 @@ impl Op {
                 let regular = quote.regular_gas.saturating_add(gas - quote.gas_limit);
                 let (chain_profile, _, _) = evm(&sdk, &chain)?;
                 let block = pool.block_gas().await.map_err(sim)?;
-                super::quote::above_caps(&sdk.limits, &chain_profile, regular, gas, block.limit)?;
+                super::quote::above_caps(
+                    &sdk.limits,
+                    &chain_profile,
+                    regular,
+                    gas,
+                    gas,
+                    block.limit,
+                )?;
                 held_to_block_share(&chain_profile, gas, block.limit)?;
                 let cost = super::quote::check_caps(&sdk, gas, fee)?;
                 let mut quote = SubmitQuote {
@@ -451,7 +458,7 @@ impl Op {
                     ..quote.clone()
                 };
                 // plan T38: the chain's L1 data fee of the registration's transaction (none without the chain profile's field)
-                super::quote::with_l1(&sdk, &chain, &mut quote, to, U256::ZERO, &cd).await?;
+                super::quote::with_l1(&sdk, &chain, &mut quote, to, U256::ZERO, &cd, gas).await?;
                 let (raw, id, taken) =
                     super::submit::sign_tx(&sdk, chain_id, &quote, to.into(), U256::ZERO, cd)?;
                 // it goes to the endpoints now, which may keep it whatever they answer

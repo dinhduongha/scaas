@@ -40,7 +40,7 @@ MUTANTS = [
      [(Q, "    if r.psid == PQZL_SPLIT_ID {", "    if false && r.psid == PQZL_SPLIT_ID {")],
      T + "opening_token_refused"),
     ("a recipient key the token would refuse",
-     [(Q, "let ok = (record[11] == 1 || offchain)", "let ok = true || (record[11] == 1 || offchain)")],
+     [(Q, "let held = record[11] == 1 || field(slot0, \"pqzVerifyMode\") == 1;", "let held = true || field(slot0, \"pqzVerifyMode\") == 1 || record[11] == 1;")],
      T + "pqz_transfer_single_pairs"),
 ]
 

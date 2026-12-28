@@ -246,8 +246,10 @@ macro_rules! binding_list {
                 async orders / orders_blocking (chain: String, maker: String) -> String;
                 async prepare_trade_order / prepare_trade_order_blocking (req: TradeOrder) -> Arc<PreparedOrder>;
                 async sign_order / sign_order_blocking (order: Arc<PreparedOrder>) -> SignedOrder;
+                async member_sign_order / member_sign_order_blocking (order: Arc<PreparedOrder>) -> String;
                 async place / place_blocking (order: Arc<PreparedOrder>) -> String;
                 async cancel_all / cancel_all_blocking (req: CancelAll) -> String;
+                async member_sign_cancel_all / member_sign_cancel_all_blocking (req: CancelAll) -> String;
                 async prepare_cancel_order / prepare_cancel_order_blocking (req: CancelOrder) -> Arc<Prepared>;
                 async prepare_cancel_wrap_order / prepare_cancel_wrap_order_blocking (req: CancelWrapOrder) -> Arc<Prepared>;
                 async prepare_wrap_order / prepare_wrap_order_blocking (req: WrapOrder) -> Arc<Prepared>;

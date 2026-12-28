@@ -48,15 +48,15 @@ pub enum Event {
         chain: String,
         items: Vec<crate::wallet::HistoryItem>,
     },
-    /// A scan at a final block found a change of a received note of the pool of `token` (ZAP-0078): `root` its leaf
-    /// position. Ids and public data alone; none for a hidden set, nor for a delivery that is no note of the account. A
+    /// A scan at a final block found a change of a received note of the pool of `token` (ZAP-0078): `note` by its leaf
+    /// position, which its `Debug` leaves out (CLI-SDK-0002). Ids and public data alone; none for a hidden set, nor for a delivery that is no note of the account. A
     /// scan that reads the pool again from its first record repeats the events of what it finds.
     #[cfg(feature = "zether-anon")]
     ZetherAnonNoteChanged {
         account: String,
         chain: String,
         token: String,
-        root: u64,
+        note: crate::confidential::pool_notes::ZetherAnonNoteRef,
         change: ZetherAnonNoteChange,
     },
     /// A scan at a final block found a change of a received note of the PQZ pool of `token` (PQP-0117): `note` its identity.
@@ -238,6 +238,51 @@ impl Subscription {
             Ok(Ok(e)) => Some(e),
             Ok(Err(broadcast::error::RecvError::Lagged(missed))) => Some(Event::Lagged { missed }),
             Ok(Err(broadcast::error::RecvError::Closed)) | Err(_) => None,
+        }
+    }
+}
+
+#[cfg(all(test, any(feature = "zether-anon", feature = "pqz")))]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    /// CLI-SDK-0002: which record of a pool is this wallet's own is in no log line of its event, of either pool.
+    #[test]
+    fn a_note_event_names_no_position() {
+        let of = || ("0xaa".to_owned(), "local".to_owned(), "0xbb".to_owned());
+        let mut all = vec![];
+        #[cfg(feature = "zether-anon")]
+        {
+            let (account, chain, token) = of();
+            all.push(Event::ZetherAnonNoteChanged {
+                account,
+                chain,
+                token,
+                note: crate::confidential::pool_notes::ZetherAnonNoteRef::Root { root: 4_242 },
+                change: ZetherAnonNoteChange::Received,
+            });
+        }
+        #[cfg(feature = "pqz")]
+        for note in [
+            crate::confidential::PqzAnonNoteId::Deposit { deposit_no: 4_242 },
+            crate::confidential::PqzAnonNoteId::Leaf { index: 4_242 },
+        ] {
+            let (account, chain, token) = of();
+            all.push(Event::PqzAnonNoteChanged {
+                account,
+                chain,
+                token,
+                note,
+                change: PqzAnonNoteChange::Received,
+            });
+        }
+        for e in &all {
+            let line = format!("{e:?}");
+            assert!(line.contains("Received"), "control: {line}");
+            assert!(!line.contains("4242"), "a position in a log line: {line}");
+            let app = serde_json::to_string(e).unwrap();
+            assert!(app.contains("4242"), "the app reads it: {app}");
         }
     }
 }

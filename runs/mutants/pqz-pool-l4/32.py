@@ -60,7 +60,7 @@ TASKS["32"] = [
     ),
     (
         "exit-fit-ignores-the-kind",
-        [(_AV, "let key = self.tables(sdk, c).signature(kind, false);", "let key = self.tables(sdk, c).signature(kind, false).map(|(_, f)| (0, f));")],
+        [(_AV, "let key = self.tables(sdk, c).signature(kind);", "let key = self.tables(sdk, c).signature(kind).map(|((_, n), f)| ((0, n), f));")],
         _t32("unfit_exit_refused_for_every_row_of_the_record", "availability::tests"),
         "REFUSED_CAP",
     ),

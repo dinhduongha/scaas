@@ -220,7 +220,9 @@ abstract class Account implements RustOpaqueInterface {
   Future<String> registerTarget({required String chain, required int kind});
 
   /// The receiver's blob (spec §7.1): the registration of `key` (a seed's UA key) as `prepare_register` builds it, named,
-  /// with no secret. `WalletLocked`; `Argument` and `FeatureMissing` as `prepare_register`.
+  /// with no secret. `WalletLocked`; `Argument` and `FeatureMissing` as `prepare_register`. Made offline: nothing is read, so with a
+  /// PQZ key its proof is made here before anyone knows whether another UA holds the key; `prepare_submit_registration`, which
+  /// reads the registry, refuses such a blob before its first write (`RegistrationPqzKeyInUse`).
   Future<RegistrationBlob> registrationBlob({
     required KeyRef key,
     required RegisterAttrs attrs,
@@ -232,7 +234,8 @@ abstract class Account implements RustOpaqueInterface {
     required String ua,
   });
 
-  /// The gap scan (spec §7): returns the rows added (a registered UA already in the list is not added twice).
+  /// The gap scan (spec §7): returns the rows added (a registered UA already in the list is not added twice; one
+  /// whose registration still waits in the pool is not registered).
   /// `ChainUnknown`: no such chain profile; `Argument`: a chain profile with no registry or chain id, `gap` 0 or above 1024.
   Future<List<AccountInfo>> restore({required Restore req});
 

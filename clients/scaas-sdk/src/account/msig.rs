@@ -18,12 +18,11 @@
 //! secure-element row signs a slot through the external flow (M5): a dry run that only refuses, then the device asked for
 //! `uaMessage(kind, member, memberDigest(msig, uaMessage(msig, purpose, digest)))`, then `scaas-ua` verifies its answer.
 //! An exclusion from a pool goes the same way under its own checks ([`Check::Exclusion`]). UNAUDITED.
-use super::register::{
-    keep_signed, slot_signer, writes, writes_by, GasShape, Landed, RegistryWrite,
-};
+use super::register::{keep_signed, writes, writes_by, GasShape, Landed, RegistryWrite};
 use super::review::Blanks;
 use super::Account;
 use crate::line::{call_at, read_line, At, Line};
+use crate::op::gas::slot_signer;
 use crate::op::{evm, hex, key_opened, unhex, Key, KeyRef, MsigSlot};
 pub(crate) use crate::records::decode_structure;
 use crate::{Sdk, SdkError};
@@ -237,6 +236,15 @@ struct View {
 impl View {
     fn active(&self, i: u16) -> bool {
         bit(&self.enabled, i) && bit(&self.accepted, i)
+    }
+
+    /// The weight of the enabled and accepted slots of `current`, its current structure (CTR-UA-0037).
+    fn active_weight(&self, current: &MsigStructure) -> u32 {
+        let slots = (0u16..).zip(&current.members);
+        slots
+            .filter(|(i, _)| self.active(*i))
+            .map(|(_, m)| u32::from(m.weight))
+            .sum()
     }
 }
 
@@ -484,6 +492,65 @@ fn leaves<'a>(
         all.push((views.get(&id).ok_or(SdkError::Argument)?, leaves));
     }
     Ok(all)
+}
+
+/// The kind of every slot that signs `p` where an `msig` signs it, an inner `msig`'s own slots after them all, by the current
+/// structures: what its quote adds up. Empty: another signer.
+pub(crate) async fn signing_kinds(
+    sdk: &Sdk,
+    p: &crate::op::Prepared,
+) -> Result<Vec<u16>, SdkError> {
+    match (p.signer(), &p.t.signed) {
+        (KeyRef::Msig { ua, slots }, _) => slot_kinds(sdk, &p.chain(), &ua, &slots).await,
+        // an operation signed elsewhere: its signature names the slots
+        (KeyRef::Signed { signer }, Some((sig, MSIG))) => {
+            carried_kinds(sdk, &p.chain(), &signer, sig).await
+        }
+        _ => Ok(vec![]),
+    }
+}
+
+/// The kind of every slot the signature `sig` (a `UASig`'s JSON) of the `msig` `ua` carries, as [`signing_kinds`] gives a signer's.
+pub(crate) async fn carried_kinds(
+    sdk: &Sdk,
+    chain: &str,
+    ua: &str,
+    sig: &Value,
+) -> Result<Vec<u16>, SdkError> {
+    let members = sig.get("members").and_then(Value::as_array);
+    let slot = |m: &Value| {
+        let member = m.to_string();
+        let index = member_of(&member)?.index;
+        Ok(MsigSlot::Signed { index, member })
+    };
+    let slots = members.ok_or(SdkError::Argument)?.iter().map(slot);
+    let slots = slots.collect::<Result<Vec<_>, SdkError>>()?;
+    slot_kinds(sdk, chain, ua, &slots).await
+}
+
+/// The kinds of `slots` of the `msig` `ua` in the current structures, an inner `msig`'s own slots after them all.
+pub(crate) async fn slot_kinds(
+    sdk: &Sdk,
+    chain: &str,
+    ua: &str,
+    slots: &[MsigSlot],
+) -> Result<Vec<u16>, SdkError> {
+    let ua = id32(ua)?;
+    let (views, _) = views(sdk, chain, &[ua]).await?;
+    let kind = |s: &MsigStructure, i: u16| {
+        let m = s.members.get(usize::from(i)).ok_or(SdkError::Argument)?;
+        Ok::<_, SdkError>(m.kind)
+    };
+    let outer = structure(&views.get(&ua).ok_or(SdkError::Internal)?.current)?;
+    let own = slots.iter().map(|s| kind(&outer, s.index()));
+    let mut kinds = own.collect::<Result<Vec<_>, _>>()?;
+    for (v, named) in leaves(&views, &outer, slots)? {
+        let inner = structure(&v.current)?;
+        for i in named {
+            kinds.push(kind(&inner, i)?);
+        }
+    }
+    Ok(kinds)
 }
 
 /// Each `msig` slot's leaves enabled and accepted in that inner `msig`, `structure` the outer's (CTR-UA-0037: an inner names
@@ -925,6 +992,20 @@ pub(crate) async fn app_msig(
     )?)
 }
 
+/// The `msig` `ua` authorizes on `chain` now (CTR-UA-0037; CLI-SDK-0041 (3)): `MsigSlotInactive` when its enabled and accepted
+/// slots do not reach its threshold together, the name a signature by them would get; `Argument` when it is no `msig`.
+#[cfg(feature = "dex")]
+pub(crate) async fn authorizes(sdk: &Sdk, chain: &str, ua: &str) -> Result<(), SdkError> {
+    let ua = id32(ua)?;
+    let (views, _) = views(sdk, chain, &[ua]).await?;
+    let v = views.get(&ua).ok_or(SdkError::Internal)?;
+    let s = structure(&v.current)?;
+    if v.active_weight(&s) < u32::from(s.threshold) {
+        return Err(SdkError::MsigSlotInactive);
+    }
+    Ok(())
+}
+
 /// An operation's `UASig` by the `msig` `ua` (`KeyRef::Msig`, spec §13.4): its check first ([`check_first`]: `PolicyRefused`
 /// before any member key signs), then [`uasig`] under the entry's purpose.
 pub(crate) async fn sign_typed(
@@ -971,6 +1052,50 @@ async fn check_first(sdk: &Sdk, slots: &[MsigSlot], check: &Check<'_>) -> Result
     Ok(())
 }
 
+/// The one local slot of a member's call: `Argument` for several slots or one signed elsewhere.
+fn own_slot(slots: &[MsigSlot]) -> Result<&MsigSlot, SdkError> {
+    match slots {
+        [slot] if !matches!(slot, MsigSlot::Signed { .. }) => Ok(slot),
+        _ => Err(SdkError::Argument),
+    }
+}
+
+/// The `MemberSig` JSON of the one local slot in `slots` of the `msig` `ua` over what `check` holds (M1): its check first, then
+/// the slot signs, its keys enabled and accepted. It names what it signed (`ua`, `purpose`, `digest`), for the submitting
+/// device's check (F1). Nothing is sent.
+pub(crate) async fn member_typed(
+    sdk: &Sdk,
+    chain: &str,
+    ua: &str,
+    slots: &[MsigSlot],
+    check: &Check<'_>,
+) -> Result<String, SdkError> {
+    let slot = own_slot(slots)?;
+    check_first(sdk, slots, check).await?;
+    let ua = id32(ua)?;
+    let (views, line) = views(sdk, chain, &[ua]).await?;
+    let v = views.get(&ua).ok_or(SdkError::Internal)?;
+    slots_active(&views, v, slots)?;
+    let d = match has_native(sdk, slot).await? {
+        true => Some(domain(sdk, chain, &line, v)?),
+        false => None,
+    };
+    let asked = Asked::of(sdk, chain, &ua, check).await?;
+    let m = slot_sig(sdk, &views, &v.first, &ua, slot, &asked, d.as_ref()).await?;
+    let td = check.td();
+    let (purpose, digest) = (scaas_purpose(td)?, td.digest()?);
+    let j = members_json(&UASig {
+        members: vec![m],
+        ..Default::default()
+    })?;
+    let mut j = j.get(0).cloned().ok_or(SdkError::Internal)?;
+    let o = j.as_object_mut().ok_or(SdkError::Internal)?;
+    o.insert("ua".into(), Value::from(hex(&ua)));
+    o.insert("purpose".into(), Value::from(hex(&purpose)));
+    o.insert("digest".into(), Value::from(hex(&digest)));
+    serde_json::to_string(&j).map_err(|_| SdkError::Internal)
+}
+
 impl crate::op::Op {
     /// One member's signature of a prepared operation signed by an `msig` (M1, owner 2026-11-19: members on different
     /// devices): `prepared`'s signer is `KeyRef::Msig` with exactly one local slot; the entry's check runs first, then that slot
@@ -987,41 +1112,12 @@ impl crate::op::Op {
                 let KeyRef::Msig { ua, slots } = prepared.signer() else {
                     return Err(SdkError::Argument);
                 };
-                let [slot] = slots.as_slice() else {
-                    return Err(SdkError::Argument);
-                };
-                if matches!(slot, MsigSlot::Signed { .. }) {
-                    return Err(SdkError::Argument);
-                }
+                own_slot(&slots)?;
                 let check = Check::of(&sdk, &prepared).await?;
-                check_first(&sdk, &slots, &check).await?;
                 // a path gone stale since the prepare: a signature of it could only be thrown away
                 #[cfg(all(feature = "admin", any(feature = "zether-anon", feature = "pqz")))]
                 crate::admin::exclusion::fresh(&sdk, &prepared).await?;
-                let ua = id32(&ua)?;
-                let chain = prepared.chain();
-                let (views, line) = views(&sdk, &chain, &[ua]).await?;
-                let v = views.get(&ua).ok_or(SdkError::Internal)?;
-                slots_active(&views, v, &slots)?;
-                let d = match has_native(&sdk, slot).await? {
-                    true => Some(domain(&sdk, &chain, &line, v)?),
-                    false => None,
-                };
-                let asked = Asked::of(&sdk, &chain, &ua, &check).await?;
-                let m = slot_sig(&sdk, &views, &v.first, &ua, slot, &asked, d.as_ref()).await?;
-                let td = check.td();
-                let (purpose, digest) = (scaas_purpose(td)?, td.digest()?);
-                let j = members_json(&UASig {
-                    members: vec![m],
-                    ..Default::default()
-                })?;
-                let mut j = j.get(0).cloned().ok_or(SdkError::Internal)?;
-                // what it signed, for the submitting device's check (F1)
-                let o = j.as_object_mut().ok_or(SdkError::Internal)?;
-                o.insert("ua".into(), Value::from(hex(&ua)));
-                o.insert("purpose".into(), Value::from(hex(&purpose)));
-                o.insert("digest".into(), Value::from(hex(&digest)));
-                serde_json::to_string(&j).map_err(|_| SdkError::Internal)
+                member_typed(&sdk, &prepared.chain(), &ua, &slots, &check).await
             })
             .await
     }
@@ -1094,7 +1190,7 @@ impl Account {
                 let v = v.ok_or(SdkError::Argument)?;
                 let current = structure(&v.current)?;
                 let mut slots = vec![];
-                let mut active_weight = 0u32;
+                let active_weight = v.active_weight(&current);
                 for (i, m) in current.members.iter().enumerate() {
                     let i = u16::try_from(i).map_err(|_| SdkError::Internal)?;
                     let accepted = bit(&v.accepted, i);
@@ -1102,9 +1198,6 @@ impl Account {
                         Some(Some(h)) => hex(h),
                         _ => hex(&[0; 32]),
                     };
-                    if v.active(i) {
-                        active_weight += u32::from(m.weight);
-                    }
                     slots.push(MsigSlotState {
                         kind: m.kind,
                         id: hex(&m.id),

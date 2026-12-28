@@ -29,9 +29,9 @@ pub use handoff::{ImportExpect, SignedOpBlob, HANDOFF_MAX};
 pub use pool_door::ConfirmPayerLink;
 #[cfg(feature = "dex")]
 pub(crate) use prepared::flatten;
-#[cfg(any(feature = "pqz", feature = "zether"))]
-pub(crate) use prepared::Reads;
 pub(crate) use prepared::{domain_name, field, Draft, ExpectFn};
+#[cfg(any(feature = "pqz", feature = "zether"))]
+pub(crate) use prepared::{envelope, Kept, Reads};
 pub use prepared::{Prepared, ReviewField, Source};
 #[cfg(feature = "zether")]
 pub(crate) use quote::Limits;

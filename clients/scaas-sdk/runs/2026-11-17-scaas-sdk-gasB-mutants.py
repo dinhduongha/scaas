@@ -14,7 +14,7 @@ C = "clients/scaas-sdk/src/config.rs"
 R = "clients/scaas-sdk/gas/reference"
 U = "cd clients/scaas-sdk && ../../scripts/capped cargo test --locked --offline -j2 --lib "
 MUTANTS = [
-    ("margin not added", [(G, "                .saturating_add(v.margin)\n", "")], U + "gas_verify_margin"),
+    ("margin not added", [(G, "let gas = v.gas.saturating_add(v.margin);", "let gas = v.gas;")], U + "gas_verify_margin"),
     ("parse: margin dropped", [(C, 'margin: match r.get("margin") {', "margin: match None::<&serde_json::Value> {")],
      U + "gas_verify_margin"),
     ("parse: margin unbounded", [(C, "Some(m) => m.as_u64().filter(|m| (1..=GAS_MARGIN_MAX).contains(m))?,", "Some(m) => m.as_u64()?,")],
