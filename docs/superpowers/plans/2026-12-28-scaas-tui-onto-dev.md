@@ -1,0 +1,252 @@
+# `scaas-tui` onto `dev` Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
+> superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Status:** PLAN, not started (2026-12-28). Not reviewed. Written by reading: branch `scaas-tui` at `b5c5c1fa3`
+(2026-11-30) and `dev` at `17739fc16`; a trial merge was computed with `git merge-tree` and nothing was built or
+run. A statement below about what compiles is therefore a reading, and step S3 is where it is tested. The code
+this plan moves is **UNAUDITED**. Where it stands among the other L7 work: [the order of L7](2026-12-28-l7-order.md).
+
+**Goal:** `clients/scaas-tui` is in `dev`, built against the SDK, the app cores and the user profiles as they are
+there, with every gate it had on its branch green again and its open tasks named. There is **one TUI**: every later
+L7 plan (the pools, the taxed payment, the gas-fee accounts) starts from `dev` after this one and adds to that
+crate; none builds a screen on a copy of it or on the branch.
+
+**What it does not build:** no new screen. The pools' screens, the taxed payment's, the gas-fee accounts' and the
+chat's chain fields are their own plans, after this one.
+
+**Tech stack:** Rust 1.100.1 (the root `rust-toolchain.toml`), ratatui and crossterm at the TUI's pins, Python 3
+stdlib (the docs scripts, the mutant runners), Docker with Synapse and `anvil` for the local gates only.
+
+**Rules read with it:** [scaas-tui.md](../../clients/scaas-tui.md) (CLI-TUI-0001 to CLI-TUI-0019), the TUI's
+[spec](../specs/2026-11-17-scaas-tui.md) and [plan](2026-11-17-scaas-tui.md) (T0 to T14),
+[CLI-UPR-0001](../../decisions/CLI-UPR-0001.md), [CLI-UPR-0002](../../decisions/CLI-UPR-0002.md),
+[CLI-UPR-0016](../../decisions/CLI-UPR-0016.md), [CLI-UPR-0029](../../decisions/CLI-UPR-0029.md) (the user profile
+in a client), [ARCH-POS-0030](../../decisions/ARCH-POS-0030.md) (dependencies),
+[ARCH-POS-0032](../../decisions/ARCH-POS-0032.md) (the round's matrix on CI),
+[ARCH-POS-0023](../../decisions/ARCH-POS-0023.md) (mutants).
+
+## 1. What the branch holds (read 2026-12-28)
+
+| Fact | Value |
+|---|---|
+| Tip | `b5c5c1fa3`, 2026-11-30, pushed (`origin/scaas-tui`) |
+| Merge base with `dev` | `0db2bc1e0` (2026-11-30); 141 commits ahead, 8 of them merges (of `dev`, `deps-bump`, `pqchat-core-confirm`); 4,749 behind |
+| The crate | `clients/scaas-tui`: about 41,000 lines of Rust in `src/` and `tests/`, 103 golden frames, 23 mutant runners with their records, a gate runner and its summary under `runs/` |
+| Outside the crate | 21 files: two CI files; `clients/scaas-sdk/src/vault/{mod,seeds,tests}.rs` and `tests/binding.rs` (the read of a seed's imported keys, which the payer list draws: on the branch only); `clients/pqchat-core/src/{recovery,tree}.rs` with three test files (a tree session listed; the call that builds an Add); nine docs; two scripts |
+| Features | default `zether`, `pqz`, `pqz-set-n2304-kmax4096`, `dex`; `admin`, `pqvault`, `pqchat`, `dev-chain-profiles`, `test-hooks` opt-in |
+| Last gate rows | `tui-test` 343 passed; `tui-min` 142; `tui-vault` 192; `tui-chat` 211; `tui-pty` 13; `tui-e2e` 1 with its confidential step **not run** (no Zether or PQZ token in the pay fixture); `tui-e2e-vault` 1; `tui-b3-chain` 2; `tui-b3-tokens` 1; `tui-group` 1; **`tui-tree-chain` red** (`GasAboveTxCap` at the first PqChat write on anvil 1.9.0) |
+
+**The tasks of the TUI's plan:**
+
+| Task | State on the branch | Left |
+|---|---|---|
+| T0 to T11 | done, each with its mutants record and gate rows | the e2e's confidential step (S6) |
+| T12 docs and summary | done for T0 to T11 and again after T14's parts | again after this merge (S7), in the split register and with four-digit ids |
+| T13 closing review | not done (the controller's) | S10 |
+| T14 part A, the vault | done | nothing |
+| T14 part C, public topics | done | nothing |
+| T14 part B1, the Matrix client | done | nothing |
+| T14 part B2, sessions of `groupMode` 0 | done | nothing |
+| T14 part B2c, tree sessions (`groupMode` 1) | built with its App-level tests; its anvil test `tree_session` red as above | S6: expected green on the merged tree, since the SDK's regular-gas limit is in `dev` (`Limits` has `max_regular_gas`); a red there is a finding |
+| T14 B3a, the multi-PTY harness | done, no node gateway in it | the gateway fixture with the first slice that relays (S9) |
+| T14 B3, the acceptance the owner ruled on 2026-11-28 | built: the seed lifecycle, the node list with a chain switch, a PQ UA's registration, a Normal token's admin and holder sides | S9: activity, relay, Matrix across instances, profiles, the DEX, the vault and the topics, confidential balances |
+| T15, the user profile | not in the TUI's plan; named in the code (`matrix_store_key_temporary`, `MemoryStore` "until T15") and in [the user profiles' plan](2026-11-27-user-profiles.md), wave 2 | S8 |
+
+## 2. What changed under it since (read, not built)
+
+Of the SDK, app-core and profile types and calls the crate names, compared by definition between the two trees:
+
+| Interface | Change in `dev` | What the TUI does with it today |
+|---|---|---|
+| `Limits` | `max_gas` is optional; `max_regular_gas`, `pool_valid_blocks` and `verdict_margin_secs` are new | sets `max_gas` from its caps and draws it on the quote and the settings screen ([CLI-TUI-0012](../../clients/scaas-tui.md#CLI-TUI-0012)) |
+| `Event` | new: a Zether pool note changed, a PQZ pool note changed, the profile's keychain item is stale | matches the variants it knows |
+| `ChainProfile` | new fields: the PQZ signers, the Zether pool's release row | compiles in `chain-profiles/release.json` under a pinned SHA-256 ([CLI-TUI-0011](../../clients/scaas-tui.md#CLI-TUI-0011)) |
+| `GasBase` | two new optional fields | passes the gas rows of the chain profile |
+| `ZetherTransfer`, `PqzTransfer` | the sender's auditor choice and its check on Zether; the rebuild word on both | builds both from its forms |
+| `WrapOrder` | whether the underlying fee is on top | builds it from its form |
+| `RegistryWrite` | one private field | reads its public fields |
+| The SDK's entry table (`ua-rs`) | new rows: the taxed payments, both pools, the public wraps and what else landed since 2026-11-30 | `review_complete_both_ways` asserts that every row is offered or named with why not |
+| The SDK's features | new: `zether-anon`, `user-profile`, `arweave`, `substrate`, the bindings' | `feature_tree` holds the TUI's tree to a list |
+| `Vault::imported_keys`, `ImportedRow` | **on the branch only** | the payer list's imported keys ([CLI-TUI-0013](../../clients/scaas-tui.md#CLI-TUI-0013)) |
+| `pqchat-core` | 24 source files changed (652 lines added); the session's stores can sit on another chain ([CLI-PQC-0033](../../decisions/CLI-PQC-0033.md)) | the types the TUI names are unchanged by definition; `recovery.rs` conflicts with the branch's own edit |
+| `pqvault-core`, `scaas-matrix`, `scaas-rpc` | small changes; the types the TUI names are unchanged by definition | — |
+| The user profile | built in the SDK (`user-profile`, `scaas-profile`) and used by the CLI | the TUI opens none (T15) |
+| The toolchain and pins | Rust 1.100.1, the SDK on alloy 2.6 | `rust-version = "1.97.1"`, a dev-dependency on alloy `~1.6`, its own `Cargo.lock` |
+| Rule ids and the register | four digits; one file per entry under `docs/decisions/` | two digits; entries `CLI-TUI-31` and `CLI-TUI-32` and many Change lines inline in `docs/decisions.md` |
+
+Unchanged by definition, among those the crate names: `SdkConfig`, `OpState`, `ReviewField`, `SubmitPath`,
+`SubmitQuote`, `KeyRef`, `GasRows`, `AccountInfo`, `RegistrationGas`, `SeedInfo`, the wallet's balance and token
+types, the shield, unshield, roll-over and balance requests of both families, the DEX's trade and cancel orders,
+the app-core call types, the chat core's and the vault core's types. A type that kept its fields can still have
+changed its meaning; S3 and S4 test that, this table does not.
+
+## 3. Merge `dev` into the branch; do not replay its commits
+
+**Decided: one merge of `dev` into `scaas-tui`, then the repair as commits on the branch, then the branch into
+`dev` by a merge commit on the owner's word.** Reasons:
+
+1. **The branch's records name its commits.** The gate summary's rows (`step | commit | rc | counts`), the 23
+   mutants records, the plan's status and the register's statuses cite SHAs of the branch. A replay gives every
+   commit a new SHA and leaves each of those records pointing at nothing.
+2. **The branch is pushed.** A replay rewrites pushed history, which needs the owner's word and gains nothing here.
+3. **Its history is not a line.** Eight merges lie in it; a replay either flattens them or repeats them.
+4. **The drift is met once.** The trial merge conflicts in 13 files, seven of them docs, and in one hunk in each of
+   the six code and CI files. A replay meets the changed SDK at each of 133 commits.
+5. **The register's script is made for it:** `scripts/decisions_split.py` is run on a branch's own tree before it
+   merges `dev`, so that an entry of the branch lands in its own file.
+
+A controller call; the owner may override.
+
+## 4. Global constraints
+
+- AGENTS.md in full. Work in the branch's own worktree; `scripts/vendor.sh link <main checkout> core kat research`,
+  then `check`.
+- Heavy commands through `scripts/capped`, foreground, one gate a call; Docker with `--memory` and limited jobs.
+- **No dependency is bumped by this plan.** The lock file follows `dev`'s pins; a pin of the TUI's own that
+  [ARCH-POS-0030](../../decisions/ARCH-POS-0030.md) calls behind is reported and waits for the owner.
+- **A call renamed in the SDK is renamed in the TUI, never wrapped** (the TUI plan's own rule). A field the SDK
+  added is filled from what the user chose on a form or left at the SDK's stated default; the TUI computes no
+  value for it. Where neither exists the form's entry is not offered and is named in `review_complete_both_ways`
+  with its reason.
+- **No pin, bound, golden frame or test is edited to go green.** A golden frame that moves is named old → new in
+  its commit with the SDK change that moved it.
+- A mutant runner is only `check`ed locally (its anchors still load); CI runs the mutants.
+- Commits local, staged by explicit path, `git commit --only -- <paths>` after `git diff --cached --name-only`; no
+  push and no merge into `dev` by an agent.
+
+## 5. Steps, smallest first
+
+Each step ends with the check that shows it; a step whose check is red stops the plan there.
+
+### S1: The register and the ids, on the branch's own tree
+
+- [ ] With `dev`'s copies of `scripts/id_pad.py` and `scripts/decisions_split.py`, run on the branch's tree: ids to
+  four digits, each entry of the branch (`CLI-TUI-0031`, `CLI-TUI-0032`, the Change lines under the entries it
+  touched) into its own file.
+- [ ] **Shows it:** `id_pad.py --check` and `decisions_split.py --check` exit 0 on the branch's tree; `git diff
+  --stat` touches docs and comments only. Commit.
+
+### S2: The merge
+
+- [ ] Merge `dev` into `scaas-tui`. The 13 conflicted files, each by its rule:
+
+| File | Rule |
+|---|---|
+| `docs/clients/scaas-tui.md` (11 hunks) | a rule's text is `dev`'s wherever `dev` changed it after 2026-11-30 (the Change of 2026-12-13 to CLI-TUI-0009; the links to CLI-TUI-0033 and CLI-TUI-0034); status tags and their evidence are the branch's |
+| `docs/decisions.md` | the index is regenerated by `decisions_split.py`; no entry body stays in it |
+| `docs/superpowers/specs/2026-11-17-scaas-tui.md`, `docs/superpowers/plans/2026-11-17-scaas-tui.md` | the branch's status and task text, `dev`'s ids and links |
+| `docs/clients/scaas-sdk.md`, `docs/clients/pqchat-core.md`, `docs/audit/prompts/prompt-scaas-tui.md` | both sides' additions kept |
+| `clients/scaas-sdk/src/vault/seeds.rs`, `clients/scaas-sdk/tests/binding.rs` | both: the branch's read of the imported keys beside `dev`'s key lock; the read is named in the bindings' list as the SDK's rule for a call asks ([CLI-SDK-0012](../../clients/scaas-sdk.md#CLI-SDK-0012)) |
+| `clients/pqchat-core/src/recovery.rs`, `clients/pqchat-core/tests/common/chain.rs` | both, read hunk by hunk: the branch's listing of a tree session over `dev`'s reader |
+| `.github/workflows/ci.yml`, `.github/ci_changes.py` | `dev`'s structure, with the TUI's job and its change filter as the branch has them |
+
+- [ ] **Shows it:** no conflict marker in the tree; `python3 scripts/docs_check.py check` and `paths`;
+  `scripts/decisions_split.py --check`; `scripts/chain_profile_rename_check.py`; `scripts/format.sh --check` over
+  every language. Nothing is built in this step. Commit the merge.
+
+### S3: It compiles
+
+- [ ] The manifest: the toolchain's version, the dev-dependencies at the versions the SDK takes on `dev`, the lock
+  file made again from `dev`'s pins.
+- [ ] §2's rows, one commit each where they are apart: the caps over an optional `max_gas` and the new
+  `max_regular_gas`, both drawn on the quote and the settings screen with the build's values (CLI-TUI-0012: lowered,
+  never raised); the new events matched by name (a pool note's change redraws nothing until the pools' screens
+  exist, and starts no request: [CLI-TUI-0035](../../decisions/CLI-TUI-0035.md) (3), (4)); the stale keychain item
+  as S8 gives it, until then by its code; the chain profiles' file with the new fields and **its pin old → new**;
+  the forms' new fields as §4 says.
+- [ ] **Shows it:** `cargo check --locked` in each cell (the smallest, the default, `pqvault`, `pqchat`, `admin`),
+  then `cargo clippy --locked --all-targets -- -D warnings` in the same cells.
+
+### S4: Its own suites
+
+- [ ] `review_complete_both_ways`: every entry row that `dev` added is assigned, either to the plan that will
+  offer it (the pools' L7 plans, the taxed payment's client plan) or "not offered" with its reason; none is left
+  unassigned and none is offered by this plan.
+- [ ] `feature_tree`: the SDK's new features are in the TUI's tree only where a TUI feature passes them; this plan
+  passes none.
+- [ ] The golden frames, the PTY tests, the secret scans.
+- [ ] **Shows it:** the gate runner's rows `tui-test`, `tui-min`, `tui-vault`, `tui-chat`, `tui-features`,
+  `tui-pty`, `tui-deny`, `sdk-test` (the SDK's own suite with the imported keys' read in it) and
+  `pqchat-core`'s suite, each green, with counts not below §1's unless a commit says which test went and why.
+
+### S5: The mutant runners load
+
+- [ ] Each of the 23 runners' `check` on the merged tree: an anchor that moved is corrected in the runner, with
+  the record's note; a mutant whose target is gone is named in the summary, not dropped silently.
+- [ ] **Shows it:** `mutants-check` green. The mutants themselves run on CI (S7).
+
+### S6: The local chain gates
+
+- [ ] `tui-e2e`, `tui-e2e-vault`, `tui-b3-chain`, `tui-b3-tokens`, `tui-tree-chain`, `tui-group`, each alone (ask
+  the owner before a run if other sessions are busy; no timing is read from them).
+- [ ] The e2e's confidential step: with a Zether and a PQZ token in the pay fixture it runs; without, its `not
+  run` row stays and says why.
+- [ ] **Shows it:** the rows in the summary; `tui-tree-chain` green, or red with its refusal as a finding for the
+  controller.
+
+### S7: CI and the docs
+
+- [ ] T12 again: [scaas-tui.md](../../clients/scaas-tui.md)'s tags to BUILT only where code and tests are, with
+  commits; the register's entries; the plan's status; `docs/superpowers/specs/features.toml`'s row, then
+  `scripts/features_table.py`.
+- [ ] After the owner's word to push (the secret scan of the outgoing diff first, `runs/` and the golden frames
+  included, the hits read, then the push by explicit SHA): `gh workflow run ci.yml --ref scaas-tui -f full=ci-full`.
+- [ ] **Shows it:** the run's conclusion `success` at the branch's head; the mutants' job with every mutant killed.
+
+### S8: T15, the user profile
+
+- [ ] **Required properties** ([CLI-UPR-0002](../../decisions/CLI-UPR-0002.md),
+  [CLI-UPR-0016](../../decisions/CLI-UPR-0016.md), [CLI-UPR-0029](../../decisions/CLI-UPR-0029.md)): the TUI opens
+  a user profile through the SDK's one surface, by name, a hidden one only through a prompt without echo, its name
+  never drawn; a locked profile leaves no view model holding what a seed's lock clears; the chat core's store and
+  the Matrix store key are the profile's sealed items, and the temporary store key and the in-memory store that
+  the code marks "until T15" are gone; the chat client's close is registered with the profile's lock; a switch
+  locks, then opens.
+- [ ] **Tests:** a session accepted before a restart is still accepted after it (today it is pending again); the
+  hidden profile's name in no frame, byte stream or log; the removed temporary key absent from the binary's
+  strings; the secret scans extended with the profile passphrase as a canary. Mutants: the name drawn; the store
+  left in memory; the lock not reaching the chat client.
+- [ ] **Shows it:** the suites of S4 and the new tests green.
+
+### S9: The rest of the acceptance (B3)
+
+- [ ] One slice a commit, on anvil and Synapse through the multi-PTY harness: the activity list; a relayed write
+  through a node gateway (the fixture B3a left out); Matrix between two instances; profiles (after S8); the DEX
+  with a chain switch; the vault and the topics; the confidential balances of both families, Zether and PQZ each
+  on its own view.
+- [ ] **Shows it:** a gate row for each slice; a slice that cannot run writes its own `not run` row with the
+  reason.
+
+### S10: The closing review (T13)
+
+- [ ] A `scaas-review` round on the built tree by reviewers who did not write it: every dimension of
+  [review.md](../../review.md), one area for the client layer, a cross-layer area (the SDK's review, states and
+  refusals against what is drawn), a cryptography area (nothing of its own: that the crate holds none) and an
+  adversarial area (the terminal threat model of the TUI spec's §13: a hostile terminal, scrollback, a pasted
+  escape sequence). Each P0 to P2 verified before it is fixed ([ARCH-POS-0037](../../decisions/ARCH-POS-0037.md)).
+
+### S11: Into `dev`
+
+- [ ] On the owner's word: `dev` merged into the branch once more, S4's rows again, the CI matrix on the final
+  tree, then a pull request and a merge commit. The local branch and its remote stay
+  (they are deleted only when the owner names them).
+
+## 6. Order and what may run beside what
+
+S1 to S5 in order, one agent, no chain. S6 needs the machine's Docker and anvil.
+S8 and S9 may run side by side after S7 except S9's profiles slice. S10 after S9. The pools', the taxed payment's
+and the fee accounts' plans start after S11.
+
+**If S3 shows more drift than §2 lists,** the list is corrected in this plan's own commit before the repair goes
+on, so that the plan stays what was done.
+
+## 7. Open points for the owner
+
+1. **S8 and S9 before the merge into `dev`, or after it.** Planned: before, so that `dev` receives a TUI whose
+   acceptance is whole. The other reading: merge after S7 (the branch is then in `dev` earlier and
+   stops drifting), and S8 to S10 run as their own branches from `dev`. The second is the cheaper against drift;
+   the first is what the TUI's plan says (T13 before the merge word).
+2. **The TUI's own pins** (ratatui 0.30.2, crossterm 0.29.0, vt100, vte) against
+   [ARCH-POS-0030](../../decisions/ARCH-POS-0030.md): read at S3 and reported; no bump here.
