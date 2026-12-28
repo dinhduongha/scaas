@@ -646,9 +646,16 @@ E1 to E7, `src/confidential/{pqz_tax,tax_read,tax_seller}.rs`, `src/tax/`, `test
 - **An invoice.** `pqz_invoice_offer` compares a seller's invoice with the token's classes; it, the fit and the payment each check the
   signature themselves before anything is read: one that fails is refused, an invoice without one is shown as unsigned, and the buyer chooses between classes that both match.
 - **The seller.** `pqz_tax_received` returns the taxed payments that landed for a seller, each with the class of its
-  record, by a read that feeds a decryption; an answer of 256 or more may be cut after a
-  whole block, and the next call goes on from there. `pqz_tax_seller_match` compares one with the invoice, the amount in public
+  record, a payment from the pool among them (its payer is in no state, so `from` is `null`). It is the walk of
+  `pqz_received` below, by its place and its bound of 64 credits a call, so no log is read. `pqz_tax_seller_match` compares one with the invoice, the amount in public
   base units.
+- **What a UA received** ([PFS-0005](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0005); BUILT, UNAUDITED). `zether_received` and `pqz_received` list an account's credits
+  oldest first, at most 64 a call, from contract state alone: each with the amount of the UA's own leg and where it came from: a
+  shield's payer (on PQZ the payers of a slot, up to the caller's `payers`, and how many there are), a transfer's sender, counter
+  and leg, a pool payout's nullifier; a taxed one's class too. The next call goes on from `handled` (on PQZ from
+  `key_version` and `handled`). A word that names no record, or two, is `Unresolved`; a credit that does not open has no amount,
+  never 0. Every request is made before the key is used. On a PQZ token with the sealed opening or the shared key this
+  SDK has no reader of a single credit: such a credit is listed with its origin and `unread` = `NoReader`.
 - **The words a payment landed under** ([PFS-0012](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0012); BUILT, UNAUDITED), on both schemes: `landing` holds the
   class's terms, the least amount, the fee floors (with a fee leg alone) and the public fee charged, from the token's own rows by
   the versions the payment's record keeps, so later changes and the class's retirement do not touch them. No transaction and

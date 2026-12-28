@@ -17,6 +17,7 @@ use crate::{Sdk, SdkError};
 use scaas_ua::facade::zether_tax::{PayRef, Receiver, ZetherCredit};
 use scaas_ua::pay::{meta_pay_id_v3, PayMeta};
 use scaas_ua::tax::{matching_classes, StatedTax, TaxClass};
+use scaas_ua::wallet::PoolAmount;
 
 /// The payment KEM family of the Zether routes.
 const FAMILY: u8 = 1;
@@ -59,8 +60,11 @@ pub struct ZetherTaxReceived {
     pub receiver: ZetherTaxReceiver,
     /// decimal, in shielded units
     pub amount: String,
-    pub from_ua: String,
-    pub entry_ref: String,
+    /// the payer and the payment's reference; `None`: paid from the pool, whose payer no state names
+    pub from_ua: Option<String>,
+    pub entry_ref: Option<String>,
+    /// a payment from the pool: its spend's nullifier
+    pub nullifier: Option<String>,
     /// the class of the payment's record, which the payer named
     pub tax_class: u8,
     /// that class and the other words the payment was held to, as they were when it landed
@@ -149,6 +153,21 @@ fn meta(r: &InvoiceReference) -> Result<PayMeta, SdkError> {
     })
 }
 
+fn receiver(r: Receiver) -> ZetherTaxReceiver {
+    match r {
+        Receiver::Payee => ZetherTaxReceiver::Payee,
+        Receiver::TaxAccount => ZetherTaxReceiver::TaxAccount,
+        Receiver::FeePayee => ZetherTaxReceiver::FeePayee,
+    }
+}
+
+fn shown(r: PayRef) -> InvoiceReference {
+    InvoiceReference {
+        salt: hex(&r.salt),
+        pay_no: hex(&r.pay_no),
+    }
+}
+
 async fn credits(sdk: &Sdk, r: &ZetherTaxCreditsRequest) -> Result<ZetherTaxCredits, SdkError> {
     let kinds = &super::zether_tax_read::TAX_KINDS;
     let walked = walk(sdk, r, kinds, |seed, ua, read| {
@@ -156,12 +175,46 @@ async fn credits(sdk: &Sdk, r: &ZetherTaxCreditsRequest) -> Result<ZetherTaxCred
         for (seq, c, landing) in read {
             let c = match c {
                 Ok(ZetherCredit::Taxed(c)) => c,
+                Ok(ZetherCredit::PoolTaxed(c)) => {
+                    let PoolAmount::Value(amount) = c.amount else {
+                        refused.push(seq);
+                        continue;
+                    };
+                    let reference = match &c.envelope {
+                        Some((version, _)) => {
+                            let kem = seed.wallet.payment_kem_key(*ua, FAMILY, *version)?;
+                            kem.open_pool_envelope(&c)?
+                        }
+                        None => None,
+                    };
+                    credits.push(ZetherTaxReceived {
+                        pending_seq: seq,
+                        receiver: receiver(c.receiver),
+                        amount: amount.to_string(),
+                        from_ua: None,
+                        entry_ref: None,
+                        nullifier: Some(hex(&c.nf)),
+                        tax_class: c.tax_class,
+                        landing: landing.ok_or(SdkError::Internal)?,
+                        pay_id: hex(&c.pay_id),
+                        payee: hex(&c.payee),
+                        tax_account: hex(&c.tax_account),
+                        reference: reference.map(shown),
+                    });
+                    continue;
+                }
                 Ok(ZetherCredit::Unresolved { .. }) | Err(_) => {
                     refused.push(seq);
                     continue;
                 }
-                // a transfer that is no taxed payment, a shield, a payout of the pool
-                Ok(_) => continue,
+                // no taxed payment; every kind by its name, so that a new one is placed here before it builds
+                Ok(
+                    ZetherCredit::Shield { .. }
+                    | ZetherCredit::Transfer { .. }
+                    | ZetherCredit::PoolPublic { .. }
+                    | ZetherCredit::PoolRagequit { .. }
+                    | ZetherCredit::PoolHidden { .. },
+                ) => continue,
             };
             let landing = landing.ok_or(SdkError::Internal)?;
             let k = &c.credit;
@@ -174,23 +227,17 @@ async fn credits(sdk: &Sdk, r: &ZetherTaxCreditsRequest) -> Result<ZetherTaxCred
             };
             credits.push(ZetherTaxReceived {
                 pending_seq: c.pending_seq,
-                receiver: match k.receiver {
-                    Receiver::Payee => ZetherTaxReceiver::Payee,
-                    Receiver::TaxAccount => ZetherTaxReceiver::TaxAccount,
-                    Receiver::FeePayee => ZetherTaxReceiver::FeePayee,
-                },
+                receiver: receiver(k.receiver),
                 amount: k.amount.to_string(),
-                from_ua: hex(&k.from_ua),
-                entry_ref: hex(&k.entry_ref),
+                from_ua: Some(hex(&k.from_ua)),
+                entry_ref: Some(hex(&k.entry_ref)),
+                nullifier: None,
                 tax_class: k.tax_class,
                 landing,
                 pay_id: hex(&k.pay_id),
                 payee: hex(&k.payee),
                 tax_account: hex(&k.tax_account),
-                reference: reference.map(|PayRef { salt, pay_no }| InvoiceReference {
-                    salt: hex(&salt),
-                    pay_no: hex(&pay_no),
-                }),
+                reference: reference.map(shown),
             });
         }
         Ok((credits, refused))
@@ -206,8 +253,8 @@ async fn credits(sdk: &Sdk, r: &ZetherTaxCreditsRequest) -> Result<ZetherTaxCred
 }
 
 impl super::Confidential {
-    /// The taxed payments credited to the account since `handled`, at most 64 credits a call, untaxed ones passed over: its own
-    /// leg's amount, the parties, the class, `payId`, and the reference out of its envelope. A seller compares one with its
+    /// The taxed payments credited to the account since `handled`, from a balance or from the pool, at most 64 credits a call,
+    /// untaxed ones passed over ([`Self::zether_received`]'s walk): its own leg's amount, the parties, the class, `payId`, and the reference out of its envelope. A seller compares one with its
     /// invoice ([`Self::zether_tax_match`]) and records what it handled. `TokenUncatalogued`: no token with tax classes;
     /// `Argument`: `handled` past the account's last credit; the pool's codes.
     pub async fn zether_tax_credits(

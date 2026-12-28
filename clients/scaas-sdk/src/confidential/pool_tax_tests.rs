@@ -21,15 +21,17 @@ use crate::confidential::pool_read::tests::{
 use crate::confidential::pool_read::{since, LookFrom};
 use crate::confidential::pool_receive::tests::code;
 use crate::confidential::pool_srs::load_for_tests;
-use crate::confidential::words::{add, be, rec_slot, W};
+use crate::confidential::read::ns;
+use crate::confidential::words::{add, be, map_slot, rec_slot, W};
 use crate::confidential::{
     ZetherAnonAmount, ZetherAnonNotes, ZetherAnonTaxPayment, ZetherAnonTaxReference,
-    ZetherTaxReceiver, COIN_EVM,
+    ZetherReceivedFrom, ZetherTaxCreditsRequest, ZetherTaxReceiver, COIN_EVM,
 };
 use crate::op::follow::{ended, Ended};
 use crate::op::row::PoolRow;
 use crate::op::unhex;
 use crate::tax::invoice::InvoiceReference;
+use crate::tax::terms;
 use alloy::primitives::B256;
 use alloy::sol_types::{SolCall, SolValue};
 use scaas_ua::facade::tax_read::{
@@ -601,6 +603,92 @@ async fn zpool_tax_recovery_pages_only() {
         of("factory()"),
     ];
     assert!(views.iter().all(|v| known.contains(v)), "{views:?}");
+}
+
+/// PFS-0007, PFS-0012: the seller finds a payment from the pool among its own credits, as one from a balance: its leg's amount, the
+/// spend's nullifier and no payer, the words it landed under by the versions its record keeps, the public fee, its reference.
+#[tokio::test(flavor = "multi_thread")]
+async fn zpool_tax_credited_to_the_seller() {
+    let t = T::new().await;
+    let h = t.handle(t.d.r.ua);
+    let p = t.pay(&h, t.note().await, (500, 50, 5), true, false);
+    t.land(&p);
+    let nf = p.out.nf;
+    let head = keyed("poolTaxRecords[V].taxClass", &nf);
+    let mut w = t.get(&head);
+    // the versions of the class's words, of the least amount and of the fee floors
+    (w[9], w[7], w[5]) = (2, 3, 4);
+    t.put(&head, &w);
+    let answer = |call: Vec<u8>, ret: Vec<u8>| {
+        let mut c = t.d.r.c.lock().unwrap();
+        c.answers.insert(0, (t.token(), hex(&call), hex(&ret)));
+    };
+    let words = terms::TaxTerms {
+        mode: 1,
+        taxRateLo: 80_000,
+        taxFloor: 0,
+        taxRateHi: 100_000,
+        taxCap: 0,
+    };
+    let class = terms::confTaxClassAtCall {
+        taxClass: 1,
+        version: 2,
+    };
+    answer(class.abi_encode(), (words, 5u64).abi_encode());
+    let min = terms::confMinAmtAtCall { version: 3 };
+    answer(min.abi_encode(), (40u64, 5u64).abi_encode());
+    let floors = terms::confFeeFloorsAtCall { version: 4 };
+    answer(floors.abi_encode(), (10_000u32, 1u64, 5u64).abi_encode());
+    // a kind that takes taxed payments, and the credit in the seller's index
+    let mut rec = [0; 32];
+    (rec[29], rec[31]) = (10, 1);
+    put_word(&t.d.r.c, FACTORY, &rec_slot(&t.addr()), &rec);
+    let ua = t.of(PAYEE).ua;
+    let mut counters = [0; 32];
+    counters[23] = 1;
+    let account = map_slot(&ua, &ns("acct[U].accSeq").unwrap());
+    t.put(&add(&account, 4), &counters);
+    let index = map_slot(&ua, &ns("creditRefs[U][3]").unwrap());
+    t.put(&map_slot(&be(1), &index), &nf);
+    t.d.later();
+
+    let r = ZetherTaxCreditsRequest {
+        seed: t.d.r.seed.clone(),
+        account: PAYEE,
+        chain: "local".into(),
+        token: t.d.r.token.clone(),
+        handled: 0,
+        table_bits: Some(18),
+        bound_bits: Some(18),
+    };
+    let api = t.d.r.s.confidential();
+    let got = api.zether_tax_credits(r.clone()).await.unwrap();
+    assert_eq!((got.handled, got.complete, got.refused), (1, true, vec![]));
+    let [x] = got.credits.as_slice() else {
+        panic!("{} credits", got.credits.len())
+    };
+    assert_eq!((x.pending_seq, x.receiver), (1, ZetherTaxReceiver::Payee));
+    assert_eq!((x.amount.as_str(), x.tax_class), ("500", 1));
+    assert_eq!(x.nullifier, Some(hex(&nf)));
+    assert_eq!((&x.from_ua, &x.entry_ref), (&None, &None));
+    assert_eq!(x.payee, hex(&ua));
+    assert_eq!(x.tax_account, hex(&t.of(TAX).ua));
+    assert_eq!(x.reference, Some(opened()));
+    let l = &x.landing;
+    let class = (l.terms.id, l.terms.rate_min_ppm, l.terms.rate_max_ppm);
+    assert_eq!(class, (1, 80_000, 100_000));
+    let rest = (l.min_amt, l.fee_rate_min_ppm, l.fee_floor);
+    assert_eq!((rest, l.fee.as_str()), ((40, 10_000, 1), "5"));
+    // the unfiltered walk names the same spend
+    let all = api.zether_received(r).await.unwrap();
+    let from = ZetherReceivedFrom::Pool {
+        nullifier: hex(&nf),
+        kind: 4,
+        tax_class: 1,
+    };
+    assert_eq!(all.credits.len(), 1);
+    assert_eq!(all.credits[0].amount.as_deref(), Some("500"));
+    assert!(all.credits[0].from == from);
 }
 
 /// ZPX-0012's read rule: a scan's requests are the same for the wallet that owns the taxed spends, for one of the same UA that holds

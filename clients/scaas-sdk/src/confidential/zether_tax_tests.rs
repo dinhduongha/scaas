@@ -16,7 +16,8 @@ mod fake_chain;
 use super::super::words::{add, be, map_slot, pad};
 use super::super::zether_tax_fit::{bounds, TaxForm};
 use super::super::{
-    ZetherTaxCreditsRequest, ZetherTaxInvoiceRequest, ZetherTaxMeant, ZetherTaxReceiver,
+    ZetherReceivedFrom, ZetherTaxCreditsRequest, ZetherTaxInvoiceRequest, ZetherTaxMeant,
+    ZetherTaxReceiver,
 };
 use super::*;
 use crate::op::SubmitPath;
@@ -2408,7 +2409,7 @@ async fn ztax_receivers_credits() {
         let x = &got.credits[0];
         assert_eq!((x.receiver, x.amount.as_str()), (receiver, amount));
         assert_eq!(x.pending_seq, seq);
-        assert_eq!(x.entry_ref, hex(&entry_ref));
+        assert_eq!(x.entry_ref, Some(hex(&entry_ref)));
         assert_eq!(x.reference, read.then(|| reference.clone()));
         // PFS-0012: the words of the landing, by its versions, whatever is in force
         let l = &x.landing;
@@ -2502,6 +2503,54 @@ async fn ztax_receivers_credits() {
     let seqs: Vec<u64> = got.credits.iter().map(|x| x.pending_seq).collect();
     assert_eq!((seqs, got.refused), (vec![2, 6], vec![5]));
     assert_eq!((got.handled, got.complete), (6, true));
+    // PFS-0005: the same walk unfiltered names each by where it came from, with the amount of the account's own leg
+    t.forget();
+    let all = api.zether_received(q(SELLER, 0)).await.unwrap();
+    assert_eq!((all.handled, all.complete, all.credits.len()), (6, true, 6));
+    use ZetherReceivedFrom as F;
+    let transfer = |r: &W, n, tax_class| F::Transfer {
+        entry_ref: hex(r),
+        from_ua: hex(&ua(BUYER)),
+        send_counter: n,
+        leg: 0,
+        tax_class,
+    };
+    let taxed = all.credits[1].from.clone();
+    let F::Transfer { send_counter, .. } = taxed else {
+        panic!("the taxed payment")
+    };
+    let want = [
+        (Some("500"), transfer(&entry_ref, send_counter, 1)),
+        (Some("4"), transfer(&plain, 99, 0)),
+        (
+            Some("6"),
+            F::Pool {
+                nullifier: hex(&[0x31; 32]),
+                kind: 1,
+                tax_class: 0,
+            },
+        ),
+        (
+            None,
+            F::Unresolved {
+                word: hex(&[0x44; 32]),
+                both: false,
+            },
+        ),
+    ];
+    for ((seq, x), (amount, from)) in (2..).zip(&all.credits[1..]).zip(want) {
+        assert_eq!((x.pending_seq, x.amount.as_deref()), (seq, amount), "{seq}");
+        assert!(x.from == from, "{seq}: {:?}", x.from);
+    }
+    assert!(matches!(all.credits[0].from, F::Shield { .. }));
+    let rest = api.zether_received(q(SELLER, 4)).await.unwrap();
+    assert!(rest.credits == all.credits[4..], "a resumed walk");
+    // a taxed payment whose leg is another account's does not open: told in its place, and the walk goes on
+    put(c, TOKEN, &at, &ua(TAX));
+    let one = api.zether_received(q(SELLER, 1)).await.unwrap();
+    assert!(one.credits[0].from == F::Unopened && one.credits[0].amount.is_none());
+    assert_eq!(one.credits.len(), 5);
+    put(c, TOKEN, &at, &ua(BUYER));
     put(c, TOKEN, &nullifier(&entry_ref), &spent);
     let got = api.zether_tax_credits(q(SELLER, 1)).await.unwrap();
     assert_eq!((got.refused, got.credits.len()), (vec![2, 5, 6], 0));

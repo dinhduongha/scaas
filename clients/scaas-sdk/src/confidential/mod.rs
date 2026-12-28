@@ -80,6 +80,8 @@ mod pqz_debit;
 #[cfg(feature = "pqz")]
 pub(crate) mod pqz_pool;
 #[cfg(feature = "pqz")]
+mod pqz_received;
+#[cfg(feature = "pqz")]
 pub use pqz_pool::audit::{
     PqzAnonAudit, PqzAnonAuditAmount, PqzAnonAuditDeposit, PqzAnonAuditLink, PqzAnonAuditRequest,
     PqzAnonAuditSpend,
@@ -155,6 +157,11 @@ pub use pqz::*;
 #[cfg(feature = "pqz")]
 pub use pqz_debit::*;
 #[cfg(feature = "pqz")]
+pub use pqz_received::{
+    PqzReceived, PqzReceivedFrom, PqzReceivedPage, PqzReceivedRequest, PqzReceivedTax,
+    PqzShieldPayer, PqzTaxRole, PqzUnread,
+};
+#[cfg(feature = "pqz")]
 pub use pqz_tax::*;
 #[cfg(feature = "pqz")]
 pub use pqz_tax_sent::*;
@@ -176,6 +183,8 @@ pub use verdict::PqzVerdictRequest;
 pub use zether::*;
 #[cfg(feature = "zether")]
 pub use zether_audit::*;
+#[cfg(feature = "zether")]
+pub use zether_received::{ZetherReceived, ZetherReceivedFrom, ZetherReceivedPage};
 #[cfg(feature = "zether")]
 pub use zether_tax::*;
 #[cfg(feature = "zether")]
@@ -375,14 +384,15 @@ impl Confidential {
 /// T5a property 5 (CLI-SDK-0010, core-l0 X-PQZ-1): in this module no request follows a decrypting facade call in the same
 /// function. A decrypting call takes the opened key (`call(&sdk, key`, `call(sdk, key`, `decrypt(`), is a `PqzKeyHandle` gate
 /// (`.check(`, `open_debit(`, `.prove_`; XPQZ2-3), opens a payment's envelope (`open_pay_envelope(`) lists the
-/// key's own payments (`opened(&words`) or its credits (`.read_credits(`); a request is a pool read, a lane or head read, a
-/// `prepare` that reads, or a verdict request.
+/// key's own payments (`opened(&words`) or its credits (`.read_credits(`, `.amount(sdk`); a request is a pool read, a walk of an
+/// account's credits, a lane or head read, a `prepare` that reads, or a verdict request.
 #[cfg(test)]
 mod order {
-    const SOURCES: [(&str, &str); 17] = [
+    const SOURCES: [(&str, &str); 18] = [
         ("mod.rs", include_str!("mod.rs")),
         ("pqz.rs", include_str!("pqz.rs")),
         ("pqz_debit.rs", include_str!("pqz_debit.rs")),
+        ("pqz_received.rs", include_str!("pqz_received.rs")),
         ("pqz_tax.rs", include_str!("pqz_tax.rs")),
         ("read.rs", include_str!("read.rs")),
         ("tax_read.rs", include_str!("tax_read.rs")),
@@ -398,7 +408,8 @@ mod order {
         ("pqz_tax_sent.rs", include_str!("pqz_tax_sent.rs")),
         ("zether_tax_sent.rs", include_str!("zether_tax_sent.rs")),
     ];
-    const FACADE: [&str; 9] = [
+    const FACADE: [&str; 10] = [
+        ".amount(sdk",
         "call(&sdk, key",
         "call(sdk, key",
         "decrypt(",
@@ -409,7 +420,8 @@ mod order {
         "opened(&words",
         ".read_credits(",
     ];
-    const REQUESTS: [&str; 16] = [
+    const REQUESTS: [&str; 17] = [
+        "walk(",
         "read(",
         "read::",
         "read_all(",

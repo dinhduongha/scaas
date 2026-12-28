@@ -95,7 +95,7 @@ pub(super) fn low_addr(w: &W, byte: usize) -> [u8; 20] {
 }
 
 /// `acct[ua][v]`: `keccak256(v ‖ keccak256(ua ‖ root + 8))`.
-fn acct_base(ua: &W, v: u64) -> W {
+pub(super) fn acct_base(ua: &W, v: u64) -> W {
     map_slot(&be(v), &map_slot(ua, &ns("acct[U][7].pendingCount")))
 }
 
@@ -519,7 +519,7 @@ fn setup(
 }
 
 /// The latest key version a `pqzVersions` word names.
-fn latest_of(versions: &W) -> u64 {
+pub(super) fn latest_of(versions: &W) -> u64 {
     versions
         .get(24..)
         .and_then(|b| b.try_into().ok())
@@ -734,7 +734,7 @@ pub struct PqzBalanceAll {
 }
 
 /// At most this many key versions are summed (`Argument` above it): a bound on the reads one call makes.
-const VERSIONS_MAX: u64 = 64;
+pub(super) const VERSIONS_MAX: u64 = 64;
 
 impl super::Confidential {
     /// The holder's PQZ balance over every key version up to `pqzVersions.latest` (P-T16-5). `key_version` of the request is

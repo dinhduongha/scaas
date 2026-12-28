@@ -25,8 +25,8 @@ use crate::{Sdk, SdkError};
 use alloy::primitives::Address;
 use scaas_rpc::evm::EvmPool;
 use scaas_rpc::pool::ReadError;
-use scaas_ua::facade::zether_tax::{ZetherCredit, CREDITS_MAX};
-use scaas_ua::wallet::Error;
+use scaas_ua::facade::zether_tax::{Receiver, ZetherCredit, CREDITS_MAX};
+use scaas_ua::wallet::{Error, PoolAmount};
 use serde_json::{json, Value};
 use zether_prover::state::pool_map;
 
@@ -42,13 +42,13 @@ mod abi {
 }
 
 /// One credit's words, unchecked.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, PartialEq)]
 struct Credit {
     index: Words2,
     of: Of,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, PartialEq)]
 enum Of {
     Shield([Words2; 2]),
     Named {
@@ -61,7 +61,7 @@ enum Of {
 
 /// What the record that exists leads to; nothing where both or neither does, and for a spend without the feature `zether-anon`,
 /// whose hidden payouts are then refused in their place.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, PartialEq)]
 enum Behind {
     Nothing,
     Transfer {
@@ -84,7 +84,7 @@ enum Behind {
     Taxed(Box<TaxedWords>, TaxLanding),
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, PartialEq)]
 struct Raw {
     rec: W,
     code: Vec<u8>,
@@ -344,6 +344,9 @@ pub(super) type Read = (u64, Result<ZetherCredit, Error>, Option<TaxLanding>);
 /// Where a walk stopped.
 pub(super) struct Walked<T> {
     pub got: T,
+    /// the final block it was read at, and the nodes that served it
+    pub block: u64,
+    pub sources: Vec<String>,
     /// what the next walk takes as `handled`
     pub handled: u64,
     /// the account's last credit is among them
@@ -367,10 +370,11 @@ pub(super) async fn walk<T: Send + 'static>(
     let uid = w32(&chain_profile.chain_uid)?;
     let (p, at) = (&pool, (factory, Address::from(token)));
     let read = |b: At| fetch(p, b, at, &ua, r.handled);
-    let raw = pool
+    let a = pool
         .read_at_block(final_block(&chain_profile), PURPOSE, read)
-        .await?
-        .value;
+        .await?;
+    let sources = pool.read_by(&a.members).sources.into_iter().collect();
+    let raw = a.value;
     // --- nothing is asked of a node past this line ---
     let (class, kind) = class_kind(&raw.rec);
     if class != CLASS_TOKEN || !kinds.contains(&kind) {
@@ -399,6 +403,7 @@ pub(super) async fn walk<T: Send + 'static>(
         words.push(serde_json::to_vec(&v).map_err(|_| SdkError::Internal)?);
     }
     let complete = handled == raw.last;
+    let block = raw.number;
     sdk.heavy(move || {
         let read = key.read_credits(after, &words)?;
         let landed = raw.credits.into_iter().map(Credit::landing);
@@ -406,9 +411,247 @@ pub(super) async fn walk<T: Send + 'static>(
         let credits = credits.map(|((before, c), l)| (before + 1, c, l)).collect();
         Ok(Walked {
             got: each(&seed, &ua, credits)?,
+            block,
+            sources,
             handled,
             complete,
         })
     })
     .await
+}
+
+/// The kinds of the factory record that are Zether tokens.
+const KINDS: [u16; 4] = [2, 3, 10, 11];
+
+/// Where a received Zether credit came from.
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
+pub enum ZetherReceivedFrom {
+    /// a shield or wrap-shield, from the public balance or the underlying of `payer`; no key was used for it
+    Shield { payer: String, block: u64 },
+    /// a transfer: the sender and its counter, and the leg of it that is this account's; `tax_class` 0: not taxed
+    Transfer {
+        entry_ref: String,
+        from_ua: String,
+        send_counter: u64,
+        leg: u32,
+        tax_class: u8,
+    },
+    /// a payout of the pool, by its spend's nullifier: `kind` 1 of a public amount, 3 of a hidden one, 4 a taxed payment, whose
+    /// class is `tax_class`
+    Pool {
+        nullifier: String,
+        kind: u8,
+        tax_class: u8,
+    },
+    /// the account's own deposit back to it
+    Ragequit {
+        nullifier: String,
+        deposit_index: u32,
+        label: String,
+    },
+    /// the word names a transfer and a spend (`both`), or neither: told, never guessed
+    Unresolved { word: String, both: bool },
+    /// its words do not hold together, or its amount does not open with this account's key
+    Unopened,
+}
+
+/// One credit of the account.
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[serde(deny_unknown_fields)]
+pub struct ZetherReceived {
+    pub pending_seq: u64,
+    /// decimal, in shielded units, of the account's own leg; `None`: not read, never 0
+    pub amount: Option<String>,
+    pub from: ZetherReceivedFrom,
+}
+
+/// The credits after `handled`, oldest first.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[serde(deny_unknown_fields)]
+pub struct ZetherReceivedPage {
+    pub credits: Vec<ZetherReceived>,
+    /// what the next call takes as `handled`
+    pub handled: u64,
+    /// the account's last credit is among them
+    pub complete: bool,
+    /// the final block they were read at
+    pub block: u64,
+    /// the nodes that served the read, each by its digest
+    pub sources: Vec<String>,
+}
+
+// CLI-SDK-0002: a log line never holds an amount, nor what tells which records are the wallet's
+crate::text::name_only!(Credit, Of, Behind, Raw, ZetherReceived);
+crate::text::variant_only!(ZetherReceivedFrom {
+    Shield { .. },
+    Transfer { .. },
+    Pool { .. },
+    Ragequit { .. },
+    Unresolved { .. },
+    Unopened,
+});
+
+/// The place of `r` among a taxed payment's legs.
+fn leg(r: Receiver) -> u32 {
+    match r {
+        Receiver::Payee => 0,
+        Receiver::TaxAccount => 1,
+        Receiver::FeePayee => 2,
+    }
+}
+
+/// `c` as the caller sees it: its amount, and where it came from.
+fn shown(c: Result<ZetherCredit, Error>) -> (Option<String>, ZetherReceivedFrom) {
+    use ZetherReceivedFrom as F;
+    let Ok(c) = c else {
+        return (None, F::Unopened);
+    };
+    let pool = |nullifier: W, kind, tax_class| F::Pool {
+        nullifier: hex(&nullifier),
+        kind,
+        tax_class,
+    };
+    let (amount, from) = match c {
+        ZetherCredit::Shield {
+            payer,
+            amount,
+            block,
+        } => {
+            let payer = hex(&payer);
+            (Some(amount), F::Shield { payer, block })
+        }
+        ZetherCredit::Transfer {
+            entry_ref,
+            from_ua,
+            send_counter,
+            leg,
+            amount,
+        } => {
+            let from = F::Transfer {
+                entry_ref: hex(&entry_ref),
+                from_ua: hex(&from_ua),
+                send_counter,
+                leg: leg as u32,
+                tax_class: 0,
+            };
+            (Some(amount), from)
+        }
+        ZetherCredit::Taxed(t) => {
+            let k = &t.credit;
+            let from = F::Transfer {
+                entry_ref: hex(&k.entry_ref),
+                from_ua: hex(&k.from_ua),
+                send_counter: k.send_counter,
+                leg: leg(k.receiver),
+                tax_class: k.tax_class,
+            };
+            (Some(k.amount), from)
+        }
+        ZetherCredit::PoolPublic { nullifier, amount } => (Some(amount), pool(nullifier, 1, 0)),
+        ZetherCredit::PoolHidden { nullifier, amount } => (Some(amount), pool(nullifier, 3, 0)),
+        ZetherCredit::PoolTaxed(t) => {
+            let amount = match t.amount {
+                PoolAmount::Value(n) => Some(n),
+                _ => None,
+            };
+            (amount, pool(t.nf, 4, t.tax_class))
+        }
+        ZetherCredit::PoolRagequit {
+            nullifier,
+            amount,
+            deposit_index,
+            label,
+        } => {
+            let from = F::Ragequit {
+                nullifier: hex(&nullifier),
+                deposit_index,
+                label: hex(&label),
+            };
+            (Some(amount), from)
+        }
+        ZetherCredit::Unresolved { word, both } => {
+            let word = hex(&word);
+            (None, F::Unresolved { word, both })
+        }
+    };
+    (amount.map(|n| n.to_string()), from)
+}
+
+impl super::Confidential {
+    /// The payments the account received after `handled`, oldest first, at most 64 a call (PFS-0005): each with where it came from,
+    /// a transfer's sender, a shield's payer or a pool payout's nullifier, and the amount of the account's own leg. From contract
+    /// state alone: no event and no transaction is asked for. `TokenUncatalogued`: no Zether token; `Argument`: `handled` past the
+    /// account's last credit; the pool's codes.
+    pub async fn zether_received(
+        &self,
+        r: ZetherTaxCreditsRequest,
+    ) -> Result<ZetherReceivedPage, SdkError> {
+        let sdk = self.sdk.clone();
+        self.sdk
+            .spawn(async move {
+                let walked = walk(&sdk, &r, &KINDS, |_, _, read| {
+                    let one = |(pending_seq, c, _): Read| {
+                        let (amount, from) = shown(c);
+                        ZetherReceived {
+                            pending_seq,
+                            amount,
+                            from,
+                        }
+                    };
+                    Ok(read.into_iter().map(one).collect())
+                });
+                let w: Walked<Vec<ZetherReceived>> = walked.await?;
+                Ok(ZetherReceivedPage {
+                    credits: w.got,
+                    handled: w.handled,
+                    complete: w.complete,
+                    block: w.block,
+                    sources: w.sources,
+                })
+            })
+            .await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// CLI-SDK-0002: which nullifier, label or record is the wallet's shows in no log line, read or answered.
+    #[test]
+    fn a_received_credit_prints_no_field() {
+        let w: Words2 = ([0xe7; 32], [0xe7; 32]);
+        let named = || Of::Named {
+            record: [w; 3],
+            nullifier: w,
+            behind: Box::new(Behind::Nothing),
+        };
+        let raw = Raw {
+            rec: [0xe7; 32],
+            code: vec![0xe7],
+            psid: [0xe7; 32],
+            last: 1,
+            credits: vec![Credit {
+                index: w,
+                of: named(),
+            }],
+            number: 1,
+        };
+        let from = ZetherReceivedFrom::Ragequit {
+            nullifier: "e7".into(),
+            deposit_index: 7,
+            label: "e7".into(),
+        };
+        let shown = format!(
+            "{:?} {raw:?} {:?} {:?}",
+            raw.credits,
+            named(),
+            Behind::Nothing
+        );
+        assert_eq!(shown, "[Credit] Raw Of Behind");
+        assert_eq!(format!("{from:?}"), "Ragequit");
+    }
 }

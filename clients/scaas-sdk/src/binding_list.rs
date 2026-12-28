@@ -163,12 +163,14 @@ macro_rules! binding_list {
                 #[cfg(feature = "pqz")] async pqz_tax_reread / pqz_tax_reread_blocking (signer: KeyRef, payment: String, payee: String, fee_payee: Option<String>) -> PqzTaxReread;
                 #[cfg(feature = "pqz")] async pqz_tax_confirm / pqz_tax_confirm_blocking (signer: KeyRef, payment: String, payee: String, confirm: String) -> ();
                 #[cfg(feature = "pqz")] async pqz_tax_sent / pqz_tax_sent_blocking (r: PqzTaxSentRequest) -> PqzTaxSent;
-                #[cfg(feature = "pqz")] async pqz_tax_received / pqz_tax_received_blocking (r: PqzTaxReceivedRequest) -> Vec<TaxReceived>;
+                #[cfg(feature = "pqz")] async pqz_tax_received / pqz_tax_received_blocking (r: PqzReceivedRequest) -> PqzTaxReceivedPage;
+                #[cfg(feature = "pqz")] async pqz_received / pqz_received_blocking (r: PqzReceivedRequest) -> PqzReceivedPage;
                 #[cfg(feature = "pqz")] async pqz_tax_seller_match / pqz_tax_seller_match_blocking (received: TaxReceived, invoice: TaxInvoice, opened: Option<TaxOpened>) -> TaxSellerMatch;
                 #[cfg(feature = "pqz")] async request_verdict / request_verdict_blocking (r: PqzVerdictRequest) -> Value;
                 #[cfg(feature = "zether")] async zether_tax_review / zether_tax_review_blocking (r: ZetherTaxPayment, reported: Option<String>) -> ZetherTaxReview;
                 #[cfg(feature = "zether")] async prepare_zether_tax_payment / prepare_zether_tax_payment_blocking (r: ZetherTaxPayment, confirm: String) -> Arc<Prepared>;
                 #[cfg(feature = "zether")] async zether_tax_credits / zether_tax_credits_blocking (r: ZetherTaxCreditsRequest) -> ZetherTaxCredits;
+                #[cfg(feature = "zether")] async zether_received / zether_received_blocking (r: ZetherTaxCreditsRequest) -> ZetherReceivedPage;
                 #[cfg(feature = "zether")] async zether_tax_sent / zether_tax_sent_blocking (r: ZetherTaxSentRequest) -> ZetherTaxSent;
                 #[cfg(feature = "zether")] async zether_tax_match / zether_tax_match_blocking (credit: ZetherTaxReceived, meant: ZetherTaxMeant) -> ZetherTaxMatch;
                 #[cfg(feature = "zether")] async zether_tax_invoice / zether_tax_invoice_blocking (r: ZetherTaxInvoiceRequest) -> IssuedInvoice;

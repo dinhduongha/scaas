@@ -10,7 +10,7 @@ use alloy::primitives::U256;
 use scaas_ua::tax::{matching_classes, public_fee_floor, StatedTax, TaxClass, TaxWords};
 
 /// A taxed payment to the seller as the chain holds it.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct TaxReceived {
@@ -18,7 +18,8 @@ pub struct TaxReceived {
     pub token: String,
     pub entry_ref: String,
     pub block: u64,
-    pub from: String,
+    /// the payer; `None`: paid from the pool, whose payer no state names
+    pub from: Option<String>,
     pub payee: String,
     pub tax_account: String,
     pub pay_id: String,
@@ -42,8 +43,8 @@ pub struct TaxOpened {
     pub tax: Option<u64>,
 }
 
-// CLI-SDK-0002: a log line never holds the net, the tax or the price
-crate::text::name_only!(TaxOpened, TaxKnown, TaxSellerMatch);
+// CLI-SDK-0002: a log line never holds the net, the tax or the price, nor which entry on chain is the seller's
+crate::text::name_only!(TaxReceived, TaxOpened, TaxKnown, TaxSellerMatch);
 
 /// What the seller knows of the tax paid, in shielded units.
 #[derive(Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

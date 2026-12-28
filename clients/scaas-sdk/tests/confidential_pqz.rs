@@ -18,6 +18,9 @@ mod pqz_world;
 
 use fake_chain::{fake, fake_verifier, serve, uid, Fake, CHAIN_ID};
 use pqz_world::*;
+use scaas_sdk::confidential::{
+    PqzReceivedFrom, PqzReceivedPage, PqzReceivedRequest, PqzShieldPayer, PqzUnread,
+};
 use scaas_sdk::op::KeyRef;
 use scaas_sdk::vault::MemoryStore;
 use scaas_sdk::{ChainProfile, Limits, RuntimeChoice, Sdk, SdkConfig, SdkError};
@@ -4346,4 +4349,243 @@ async fn pqz_rebuild_above_a_cap_refused_before_the_proof() {
 async fn ops_quote(s: &Arc<Sdk>, seed: &str, to: &W) -> scaas_sdk::op::SubmitQuote {
     let p = on_lane(s, seed, to, "1").await.unwrap();
     s.op().quote(p, GATEWAY).await.unwrap()
+}
+
+/// The place, the bound of the payers and the token of a `pqz_received` call.
+fn from(
+    seed: &str,
+    index: u32,
+    (key_version, handled): (u64, u64),
+    payers: u32,
+) -> PqzReceivedRequest {
+    PqzReceivedRequest {
+        signer: signer(seed, index),
+        chain: "local".into(),
+        token: TOKEN.into(),
+        key_version,
+        handled,
+        payers,
+    }
+}
+
+/// The blob of the credit `row` holds first, its receiver `ua` (the rows' own are stand-ins): its address and its code, stored.
+fn sent_to(c: &Fake, row: &Value, ua: &W) -> (String, Vec<u8>) {
+    use scaas_ua::facade::pqz_pack::{PKP, VP};
+    let q = &row["request"];
+    let at = hx(&w(&q["pending"][0]["word"])[..20]);
+    let blobs = q["blobs"].as_array().unwrap();
+    let b = blobs.iter().find(|b| b["address"] == at.as_str()).unwrap();
+    let mut code = unhex(b["code"].as_str().unwrap());
+    let to = 1 + 16 + PKP + VP;
+    assert_eq!(code[to..to + 32], w(&q["ua"]), "one leg, no auditor");
+    code[to..to + 32].copy_from_slice(ua);
+    c.lock().unwrap().code.insert(at.clone(), hx(&code));
+    (at, code)
+}
+
+/// PFS-0005, PFS-0009 on PQZ: the credits of a UA from its pending slots alone, a shield with its payers up to the caller's bound,
+/// a transfer with its sender, a pool payout with its nullifier; a resumed walk repeats none; what does not open is named.
+#[tokio::test(flavor = "multi_thread")]
+async fn pqz_received_from_state_alone() {
+    use scaas_ua::facade::pqz_pack::{PKP, VP};
+    alloy::sol! {
+        function pqzShieldPayers(bytes32 ua, uint64 keyVersion, uint64 index, uint256 from, uint256 max) external view returns (bytes32);
+    }
+    let (s, seed, c, r) = one("B:", 1).await;
+    let ua = ua_of(&s, &seed, 1).await;
+    let api = s.confidential();
+    let get = |at, payers| api.pqz_received(from(&seed, 1, at, payers));
+    let payers = |rows: &[(W, u64)], max: u64| {
+        let call = pqzShieldPayersCall {
+            ua: ua.into(),
+            keyVersion: 0,
+            index: 1,
+            from: alloy::primitives::U256::ZERO,
+            max: alloy::primitives::U256::from(max),
+        };
+        let mut ret = [be(32), be(rows.len() as u64)].concat();
+        for (payer, n) in rows {
+            ret.extend([*payer, be(*n)].concat());
+        }
+        let data = hx(&alloy::sol_types::SolCall::abi_encode(&call));
+        c.lock()
+            .unwrap()
+            .answers
+            .push((TOKEN.into(), data, hx(&ret)));
+    };
+    payers(&[([5; 32], 7)], 4);
+    // the row's receiver is another UA: named by its blob, never opened
+    let got = get((0, 0), 4).await.unwrap();
+    assert!(matches!(
+        got.credits[0].from,
+        PqzReceivedFrom::Unresolved { .. }
+    ));
+    assert_eq!(
+        (&got.credits[0].amount, got.credits[0].unread),
+        (&None, Some(PqzUnread::NotOpened))
+    );
+    let (at, blob) = sent_to(&c, &r, &ua);
+    c.lock().unwrap().requests.clear();
+    let got = get((0, 0), 4).await.unwrap();
+    assert_eq!((got.key_version, got.handled, got.complete), (0, 2, true));
+    assert_eq!((got.credits.len(), got.sources.len()), (2, 1));
+    let id: W = unhex(&uid()).try_into().unwrap();
+    let entry = scaas_ua::facade::pqz_path::entry_ref(CHAIN_ID, &id, &a20(TOKEN), &[0xA1; 32], 0);
+    let x = &got.credits[0];
+    assert_eq!(
+        (x.index, x.block, x.amount.as_deref()),
+        (0, 0x66, Some("250"))
+    );
+    assert!(
+        x.from
+            == PqzReceivedFrom::Transfer {
+                entry_ref: hx(&entry),
+                from_ua: hx(&[0xA1; 32]),
+                send_counter: 0,
+                leg: 0,
+                tax: None,
+            }
+    );
+    let x = &got.credits[1];
+    assert_eq!(
+        (x.index, x.block, x.amount.as_deref()),
+        (1, 0x67, Some("7"))
+    );
+    let payer = |p: u8, n: u64| PqzShieldPayer {
+        payer: hx(&[p; 32]),
+        amount: n.to_string(),
+    };
+    assert!(
+        x.from
+            == PqzReceivedFrom::Shield {
+                payers: vec![payer(5, 7)],
+                total: 1,
+            }
+    );
+    // no log and no transaction is asked for
+    for m in log(&c) {
+        let m = m["method"].as_str().unwrap();
+        assert!(
+            !m.contains("getLogs") && !m.contains("getTransaction"),
+            "{m}"
+        );
+    }
+    // a resumed walk: the rest, none twice; a place past the end is none
+    let rest = get((0, 1), 4).await.unwrap();
+    assert!(rest.credits == got.credits[1..] && rest.complete);
+    assert!(get((0, 2), 4).await.unwrap().credits.is_empty());
+    for past in [(0, 3), (1, 0)] {
+        assert_eq!(code(get(past, 4).await), "Argument", "{past:?}");
+    }
+    assert_eq!(code(get((0, 0), 257).await), "Argument");
+
+    // a slot of three shields: two payers asked for and two read, the third told by the length; none asked, none read
+    let base = map(&be(0), &map(&ua, &add(&root(), 8)));
+    let slot = |i: u64| map(&be(i), &add(&base, 4));
+    let mut merged = w(&r["request"]["pending"][1]["word"]);
+    merged[21] = 2;
+    put(&c, TOKEN, &slot(1), &merged);
+    payers(&[([5; 32], 4), ([6; 32], 2)], 2);
+    let more = |v: PqzReceivedPage| match &v.credits[0].from {
+        PqzReceivedFrom::Shield { payers, total } => (payers.len(), *total),
+        _ => panic!("a shield"),
+    };
+    assert_eq!(more(get((0, 1), 2).await.unwrap()), (2, 3));
+    let calls = |c: &Fake| count(c, "eth_call");
+    c.lock().unwrap().requests.clear();
+    get((0, 1), 2).await.unwrap();
+    let with = calls(&c);
+    c.lock().unwrap().requests.clear();
+    assert_eq!(more(get((0, 1), 0).await.unwrap()), (0, 3));
+    assert_eq!(calls(&c) + 1, with, "no payer read");
+
+    // a payout of the pool: `salt ‖ P(u) ‖ P(v) ‖ to ‖ ownTag 0 ‖ kv ‖ nullifier ‖ 2 ‖ n`
+    let to = 1 + 16 + PKP + VP;
+    let nf = [0x4e; 64];
+    let paid = [&blob[..to + 32], &[0; 32], &[0; 8], &nf, &[2, 1]].concat();
+    c.lock().unwrap().code.insert(at.clone(), hx(&paid));
+    let got = get((0, 0), 0).await.unwrap();
+    assert_eq!(got.credits[0].amount.as_deref(), Some("250"));
+    let PqzReceivedFrom::Pool { nullifier, tax, .. } = &got.credits[0].from else {
+        panic!("a payout")
+    };
+    assert_eq!((nullifier, tax), (&hx(&nf), &None));
+    // the layout before the origin names nothing
+    let bare = [&blob[..blob.len() - 42], &[1]].concat();
+    c.lock().unwrap().code.insert(at.clone(), hx(&bare));
+    let got = get((0, 0), 0).await.unwrap();
+    assert!(matches!(
+        got.credits[0].from,
+        PqzReceivedFrom::Unresolved { .. }
+    ));
+
+    // a credit sealed to another key does not open: told with its place, and the walk goes on
+    let other = row("A v1");
+    let (theirs, _) = sent_to(&c, &other, &ua);
+    let mut e = w(&r["request"]["pending"][0]["word"]);
+    e[..20].copy_from_slice(&a20(&theirs));
+    put(&c, TOKEN, &slot(0), &e);
+    let got = get((0, 0), 0).await.unwrap();
+    assert_eq!(
+        (&got.credits[0].amount, got.credits[0].unread),
+        (&None, Some(PqzUnread::NotOpened))
+    );
+    assert!(matches!(
+        got.credits[0].from,
+        PqzReceivedFrom::Transfer { .. }
+    ));
+    assert_eq!(got.credits[1].amount.as_deref(), Some("7"));
+
+    // a token with the sealed opening: the same list, no amount of a transfer
+    let mut modes = [0u8; 32];
+    modes[31 - 25] = 1;
+    put(&c, TOKEN, &root(), &modes);
+    let got = get((0, 0), 0).await.unwrap();
+    assert_eq!(got.credits[0].unread, Some(PqzUnread::NoReader));
+    assert_eq!(got.credits[1].amount.as_deref(), Some("7"));
+}
+
+/// The read feeds a decryption: a discovered node alone may not serve it, and one lying node of three does not change the answer
+/// under the strict majority.
+#[tokio::test(flavor = "multi_thread")]
+async fn pqz_received_reads_as_a_decryption_does() {
+    for class in [scaas_rpc::Class::Named, scaas_rpc::Class::Discovered] {
+        let c = fake();
+        let mut e = endpoint(&serve(c.clone()).await);
+        e.class = class;
+        let (s, seed) = sdk(chain_profile(vec![e])).await;
+        pqz_state(&c, &ua_of(&s, &seed, 1).await, &row("B:"));
+        let got = s
+            .confidential()
+            .pqz_received(from(&seed, 1, (0, 0), 0))
+            .await;
+        assert_eq!(got.is_ok(), class == scaas_rpc::Class::Named, "{class:?}");
+    }
+    let nodes = [fake(), fake(), fake()];
+    let mut urls = vec![];
+    for c in &nodes {
+        urls.push(endpoint(&serve(c.clone()).await));
+    }
+    let mut p = chain_profile(urls);
+    p.rpc_policy = scaas_rpc::Policy::StrictMajority;
+    let (s, seed) = sdk(p).await;
+    let ua = ua_of(&s, &seed, 1).await;
+    for c in &nodes {
+        pqz_state(c, &ua, &row("B:"));
+        sent_to(c, &row("B:"), &ua);
+    }
+    let base = map(&be(0), &map(&ua, &add(&root(), 8)));
+    let mut lie = w(&row("B:")["request"]["pending"][1]["word"]);
+    lie[19] = 9;
+    put(&nodes[0], TOKEN, &map(&be(1), &add(&base, 4)), &lie);
+    let got = s
+        .confidential()
+        .pqz_received(from(&seed, 1, (0, 0), 0))
+        .await
+        .unwrap();
+    let amounts: Vec<_> = got.credits.iter().map(|x| x.amount.as_deref()).collect();
+    assert_eq!(
+        (amounts, got.sources.len()),
+        (vec![Some("250"), Some("7")], 2)
+    );
 }
