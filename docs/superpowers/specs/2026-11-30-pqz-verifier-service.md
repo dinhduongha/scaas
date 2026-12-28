@@ -274,7 +274,8 @@ multiple of 60, else `REQUEST_EXPIRED`; `now < verdictValidUntil ≤ now + valid
 before any parsing: `body_limit`, set at start from the served sets' largest statement `S`, the served proof systems'
 largest `MAX_PROOF` `P` and the largest signature object `G = 4,064 + 256 · (128 + pad32(sig_max))`, `2·S + P + G + 4 KiB` in ABI and
 twice that plus 8 KiB in JSON (`BODY_TOO_LARGE`, today's bound widened by `G`); a mailbox row adds 1 KiB and, for `signedForm`, 256 B + `G` in ABI and twice that in JSON (one `UAEnvelope` and one `UASig` at VS-0005's maxima). JSON depth is
-checked on the raw bytes before materialising (at most 5 below the request object, 6 in a mailbox row; `JSON_TOO_DEEP`).
+checked on the raw bytes before materialising (at most 5 below the request object, 6 below the row's object in a mailbox
+row; a scan that counts every container, the outermost object too, compares 6 and 7; `JSON_TOO_DEEP`).
 Decoding is strict and bounded before any allocation: a `UASig` at two levels, at most 16 slots each, no `members` on an
 inner slot, `keyData` at most 256 B (the registry's largest, a `bls12381-minsig` key), a version tag at most 8 B
 (CTR-UA-0074) and each leaf signature at most `sig_max` (configuration, at least the longest fixed-length signature of a kind
@@ -684,7 +685,9 @@ deleteResult(writer, requestId)
 ```
 
 **What an adapter guarantees:** it keeps the bytes it was given with their content type; it reads a row within a byte
-bound before parsing it (a request row within VS-0005's row bound, a result row 64 KiB + 1 KiB, JSON depth at most 6)
+bound before parsing it (a request row within VS-0005's row bound, a result row 64 KiB + 1 KiB; its JSON depth, every
+container counted and the row's own object among them, at most 7 for a request row, which is VS-0005's five below
+the request object, the request and the row, and at most 6 for a result row)
 and refuses a row past its `expiresAt`, and a request row whose `expiresAt` is further ahead than `request_max_secs`
 (the store's configured window, at or above the deployment's), never listing one; it never returns a row past its
 `expiresAt` and deletes it after, where the backend can delete (a backend that cannot is permanent, and says so in its
@@ -702,8 +705,22 @@ fetch is unaffected. It may withhold, delay or drop. Every reader bounds what it
 VS-0005, and trusts only what verifies. **A collection reply** (`listRequests`, a multi-row `getResult`) is read
 incrementally, one element at a time within its own bound, at most `list_max` elements per call (configuration), its
 bytes, framing and whitespace included, counted against `list_max` times the element bound plus 1 KiB (a
-`listRequests` element, `(rowId, expiresAt)`, at most 160 B; a `getResult` element a result row's bound); rows beyond
-it wait for earlier ones to expire or be deleted, and the direct transport is unaffected. A signer processes a row
+`listRequests` element, `(rowId, expiresAt)`, at most 160 B; a `getResult` element a result row's bound, or for an
+ABI row twice that and 4 B, the bound a `getResult` reply is counted with). **Every row under the key has a form in a multi-row `getResult`** (controller call
+2026-12-28; owner: no, the owner may override; SPECIFIED): the reply is a JSON array, and an element is the row
+itself where the row is JSON (an object, its bytes as put) and a JSON string where the row is ABI, `0x` and the
+row's bytes in lowercase hex, nothing else in the string. A reader tells the two by the element's first byte, decodes
+a string within the ABI row's bound and reads the result as VS-0034 has it, in either encoding; an element that is
+neither, or a string that is not that hex, is skipped as a row it cannot decode. An adapter leaves no row out for
+its encoding: a row is absent from a reply only where it has expired, was deleted, or lies beyond `list_max`, so a
+reply with no row a reader can verify means "nothing yet" as it does on a store that withholds (the direct
+transport is unaffected), never "the writer published in the other encoding". The string is the carriage of one
+stored document of another content type, kept with its bytes as the adapter must keep them; it is no field of a
+row, and inside a row nothing is carried as bytes (VS-0007). A single-row reply is that row as put, with its
+content type. Any backend that returns the bytes and the content type it was given can serve this: no second call
+and no row id of a result. Not taken: a reply that names the rows it left out and a call to fetch each (a new call
+and an id for a result row, and two requests where one serves). Rows beyond
+`list_max` wait for earlier ones to expire or be deleted, and the direct transport is unaffected. A signer processes a row
 once per store while its mark on `(store, rowId)` is live, the mark kept until the earlier of the row's `expiresAt`
 and the mark's creation plus `request_max_secs` (a row whose `expiresAt` lies beyond that window fails VS-0004 anyway)
 (a byte-identical row in a second store is a repeat that adds that store as a destination, VS-0031); it deletes a
