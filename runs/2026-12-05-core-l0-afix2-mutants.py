@@ -83,7 +83,7 @@ GROUPS = {
             "cx B-7: the test config keeps the default set's label",
             [
                 (
-                    "scaas-pqz-verifier/tests/service.rs",
+                    "scaas-pqz-verifier/tests/common/world.rs",
                     'LazyLock::new(|| CONFIG_AT.replace("n2304-kmax4096", stmt::SET));',
                     "LazyLock::new(|| CONFIG_AT.to_string());",
                 )

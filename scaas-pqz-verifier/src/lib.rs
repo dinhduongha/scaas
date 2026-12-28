@@ -7,11 +7,15 @@
 //! public bytes only and decrypts nothing (ARCH-POS-0013). A refusal is a named error, never a signature.
 
 pub mod abi;
+pub mod auth;
 pub mod chain;
+mod checks;
 pub mod http;
 mod key;
-#[cfg(test)]
-mod lean;
+pub mod lean;
+pub mod mailbox;
+pub mod msig;
+pub mod records;
 #[cfg(test)]
 mod wire;
 
@@ -24,13 +28,18 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use alloy::primitives::hex;
 use alloy::primitives::{keccak256, Address, Bytes, B256, U256};
 use alloy::sol_types::{Eip712Domain, SolCall, SolInterface, SolStruct, SolValue};
+use anyhow::Context;
 use pqz_ffi::stmt::{self, Form};
+use scaas_rpc::verify_store::{Dir, StoreLimits};
 use serde::{Deserialize, Serialize};
 use tokio::sync::Semaphore;
 
 use abi::{
-    IPqzTaxedPayment, IPqzToken, IUARegistry, PqzBurnArgs, PqzMultiArgs, PqzPayWithTaxArgs,
-    PqzTransferArgs, PqzVerdict, TaxedBlobView, UAAuth, Unwrap,
+    IPqzPool, IPqzTaxedPayment, IPqzToken, IUARegistry, PqzBurnArgs, PqzMultiArgs,
+    PqzPayWithTaxArgs, PqzPoolDelivery, PqzPoolDigest, PqzPoolLink, PqzPoolLinkOpen, PqzPoolNoteIn,
+    PqzPoolOutput, PqzPoolPayWithTax, PqzPoolRagequit, PqzPoolTaxOutput, PqzPoolWithdraw,
+    PqzPoolWithdrawHidden, PqzPoolWithdrawStepA, PqzPoolWithdrawStepB, PqzTransferArgs, PqzVerdict,
+    TaxedBlobView, UAAuth, Unwrap,
 };
 use chain::{Block, Chain, ChainError};
 
@@ -168,6 +177,36 @@ pub struct Config {
     pub concurrency: usize,
     pub queue: usize,
     pub rate_per_minute: u32,
+    /// the entries of VS-0003's map this service answers; any other is `OP_NOT_SERVED`
+    pub entries: Vec<String>,
+    /// `expiresAt` is at most this far ahead (VS-0004)
+    #[serde(default = "default_request_max_secs")]
+    pub request_max_secs: u64,
+    /// `verdictValidUntil` is at most this far ahead, 60 to 3,600 (VS-0004)
+    pub valid_max_secs: u64,
+    /// the longest leaf signature of a request's `UASig` (VS-0005)
+    pub sig_max: u32,
+    /// how long a request's answer waits for its final record (VS-0020)
+    #[serde(default = "default_sync_wait_ms")]
+    pub sync_wait_ms: u64,
+    /// how long a record is kept past the later of its two expiries (VS-0023)
+    #[serde(default = "default_result_keep_secs")]
+    pub result_keep_secs: u64,
+    /// the signer's durable record store (VS-0011): a SQLite file, one for all endpoints of the signer
+    pub record_store: PathBuf,
+    /// how many PQZ keys that store holds (VS-0011); at the bound a new key is `KEY_RECORD_FULL`
+    pub key_claims_max: u64,
+    /// how many rows of one listing of a store are read (VS-0036); the ones over it wait
+    pub list_max: u32,
+    /// the pause between two passes over one store, and between two passes of the records (VS-0019)
+    #[serde(default = "default_poll_ms")]
+    pub poll_ms: u64,
+    /// the `msig` verifier this signer is a member of (VS-0050); none by default
+    #[serde(default)]
+    pub msig: Option<msig::MsigConfig>,
+    /// the mailbox (VS-0030): each store by a name of its own, which the records keep as a destination; none by default
+    #[serde(default)]
+    pub mailbox: BTreeMap<String, MailboxConfig>,
     /// release (implementation) address → parameter set
     pub releases: BTreeMap<Address, String>,
     /// CLI-RPC-0012: `failover` (the default: one node answers a whole request, every `rpc_urls` endpoint a node the operator
@@ -175,6 +214,14 @@ pub struct Config {
     /// block, by hash, before the proof is checked)
     #[serde(default)]
     pub rpc_policy: RpcPolicy,
+}
+
+/// A store by its adapter (VS-0036).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(tag = "adapter", rename_all = "snake_case", deny_unknown_fields)]
+pub enum MailboxConfig {
+    /// rows as files in a directory local processes share: its permissions are its only credentials
+    Dir { path: PathBuf },
 }
 
 /// The chain reads' policy (CLI-RPC-0012).
@@ -188,6 +235,22 @@ pub enum RpcPolicy {
 
 fn default_key_kind() -> String {
     "mldsa65".into()
+}
+
+fn default_request_max_secs() -> u64 {
+    600
+}
+
+fn default_sync_wait_ms() -> u64 {
+    2_000
+}
+
+fn default_result_keep_secs() -> u64 {
+    86_400
+}
+
+fn default_poll_ms() -> u64 {
+    2_000
 }
 
 fn default_password_env() -> String {
@@ -279,6 +342,26 @@ impl Config {
         }
     }
 
+    /// The stores of the mailbox, opened. A store takes a request row as far ahead as the service takes a request.
+    pub fn stores(&self) -> anyhow::Result<Vec<mailbox::Store>> {
+        let limits = StoreLimits {
+            request_json: lean::row_limit(lean::Encoding::Json, self.sig_max as usize),
+            request_abi: lean::row_limit(lean::Encoding::Abi, self.sig_max as usize),
+            request_max_secs: self.request_max_secs,
+            clock: Arc::new(system_clock),
+        };
+        let open = |(name, m): (&String, &MailboxConfig)| {
+            let MailboxConfig::Dir { path } = m;
+            let dir = Dir::open(path, limits.clone());
+            let dir = dir.with_context(|| format!("mailbox {name}: {}", path.display()))?;
+            Ok(mailbox::Store {
+                name: name.clone(),
+                at: Arc::new(dir),
+            })
+        };
+        self.mailbox.iter().map(open).collect()
+    }
+
     pub fn parse(s: &str) -> anyhow::Result<Self> {
         let c: Self = toml::from_str(s)?;
         // normal mode (VS-0014): checked here, before the key is read, any RPC asked or the listener bound
@@ -299,6 +382,10 @@ impl Config {
             "chain_id, chain_uid, registry: required, non-zero"
         );
         anyhow::ensure!(
+            c.chain_id < 1 << 53,
+            "chain_id: over 2^53 - 1, which a JSON number does not hold (VS-0007)"
+        );
+        anyhow::ensure!(
             (1..=MAX_GENERATION).contains(&c.registry_generation),
             "registry_generation: 1 to {MAX_GENERATION} (CTR-UA-70)"
         );
@@ -315,6 +402,34 @@ impl Config {
             "need 1 <= concurrency <= queue"
         );
         anyhow::ensure!(c.rate_per_minute >= 1, "rate_per_minute: at least 1");
+        anyhow::ensure!(!c.entries.is_empty(), "entries: at least one");
+        for e in &c.entries {
+            anyhow::ensure!(
+                lean::ENTRIES.contains(&e.as_str())
+                    && (stmt::pool::HAS_POOL || !e.starts_with("mtxPool")),
+                "entries: {e} is no entry this service answers at {}",
+                stmt::SET
+            );
+        }
+        anyhow::ensure!(
+            c.request_max_secs >= 60,
+            "request_max_secs: at least 60 (expiresAt is a multiple of 60)"
+        );
+        anyhow::ensure!(
+            (60..=3_600).contains(&c.valid_max_secs),
+            "valid_max_secs: 60..=3600"
+        );
+        anyhow::ensure!(
+            c.sig_max as usize >= lean::SIG_MAX_LEAST,
+            "sig_max: at least {} (slhdsa128s)",
+            lean::SIG_MAX_LEAST
+        );
+        anyhow::ensure!(c.key_claims_max >= 1, "key_claims_max: at least 1");
+        anyhow::ensure!(c.list_max >= 1, "list_max: at least 1");
+        if let Some(m) = &c.msig {
+            m.check()?;
+        }
+        anyhow::ensure!(c.poll_ms >= 1, "poll_ms: at least 1");
         Ok(c)
     }
 }
@@ -371,7 +486,7 @@ pub async fn check_verifier_ua(
         return Ok(());
     }
     let r = match policy {
-        RpcPolicy::Failover => on_nodes(chain, |at| usable_at(at, signer, registry)).await,
+        RpcPolicy::Failover => on_nodes(chain, false, |at| usable_at(at, signer, registry)).await,
         RpcPolicy::StrictMajority => {
             agree(
                 chain,
@@ -543,12 +658,16 @@ pub async fn check_pins_with(
 pub struct Refusal {
     pub error: &'static str,
     pub detail: String,
+    /// the data of the revert it answers
+    #[serde(skip)]
+    pub(crate) revert: Option<Bytes>,
 }
 
 pub fn refuse(error: &'static str, detail: impl Into<String>) -> Refusal {
     Refusal {
         error,
         detail: detail.into(),
+        revert: None,
     }
 }
 
@@ -700,6 +819,18 @@ impl Chain for Recorder<'_> {
         let r = self.inner.code(node, block, at).await;
         self.keep(true, at, Bytes::new(), r)
     }
+    /// Kept beside the code reads, which name no slot.
+    async fn storage(
+        &self,
+        node: usize,
+        block: Block,
+        at: Address,
+        slot: B256,
+    ) -> Result<B256, ChainError> {
+        let r = self.inner.storage(node, block, at, slot).await;
+        let kept = self.keep(true, at, slot.into(), r.map(Bytes::from))?;
+        Ok(B256::from_slice(&kept))
+    }
 }
 
 /// The second pass of an agreed request: the agreed reads answered from memory; no node is asked.
@@ -727,6 +858,16 @@ impl Chain for Replay {
     }
     async fn code(&self, _: usize, _: Block, at: Address) -> Result<Bytes, ChainError> {
         self.find(true, at, &Bytes::new())
+    }
+    async fn storage(
+        &self,
+        _: usize,
+        _: Block,
+        at: Address,
+        slot: B256,
+    ) -> Result<B256, ChainError> {
+        let kept = self.find(true, at, &slot.into())?;
+        Ok(B256::from_slice(&kept))
     }
 }
 
@@ -827,13 +968,7 @@ pub struct WireSig {
 
 /// The `PqzVerdict` digest in the token's own domain (`"SCaaS PqzToken"`, `"1"`, chainId, the token, salt `chainUid`).
 pub fn verdict_digest(v: &PqzVerdict, chain_uid: B256) -> B256 {
-    let d = Eip712Domain::new(
-        Some("SCaaS PqzToken".into()),
-        Some("1".into()),
-        Some(v.chainId),
-        Some(v.token),
-        Some(chain_uid),
-    );
+    let d = auth::token_domain(v.chainId, v.token, chain_uid);
     v.eip712_signing_hash(&d)
 }
 
@@ -867,6 +1002,7 @@ pub fn verdict_auth_digest(registry: &Eip712Domain, ua: B256, digest: B256) -> B
 
 // One plan per request, moved once: the size difference of the variants (the opening's fields) costs nothing here.
 #[allow(clippy::large_enum_variant)]
+#[derive(Debug)]
 enum Plan {
     Multi(PqzMultiArgs, NamedAuditor),
     Single(PqzTransferArgs, NamedAuditor),
@@ -875,10 +1011,82 @@ enum Plan {
     Disclose(DisclosureArgs),
     /// the taxed payment (op 16, PTX-0031), on the kinds 12 and 13
     Tax(Box<PqzPayWithTaxArgs>, NamedAuditor),
+    /// an entry of the anonymity pool, on the lean routes alone
+    Pool(Pool),
+}
+
+/// A pool entry's `<Args>` (VS-0003, VS-0007): the arguments of its statement view, a hidden deposit's without `binding`.
+#[allow(clippy::large_enum_variant)] // as `Plan`
+#[derive(Debug)]
+enum Pool {
+    Hidden((PqzTransferArgs, PqzPoolDigest, PqzPoolDelivery)),
+    NoteIn((PqzPoolNoteIn,)),
+    Withdraw((PqzPoolWithdraw,)),
+    StepA((PqzPoolWithdrawStepA,)),
+    WithdrawHidden((PqzPoolWithdrawHidden, PqzPoolOutput)),
+    StepB((PqzPoolWithdrawStepB, PqzPoolOutput)),
+    Ragequit((PqzPoolRagequit, PqzPoolOutput)),
+    Link((PqzPoolLinkOpen, PqzPoolLink)),
+    PayWithTax((PqzPoolPayWithTax, PqzPoolTaxOutput)),
+}
+
+impl Pool {
+    /// `abi.encode` of the arguments.
+    fn params(&self) -> Vec<u8> {
+        match self {
+            Pool::Hidden(x) => x.abi_encode_params(),
+            Pool::NoteIn(x) => x.abi_encode_params(),
+            Pool::Withdraw(x) => x.abi_encode_params(),
+            Pool::StepA(x) => x.abi_encode_params(),
+            Pool::WithdrawHidden(x) => x.abi_encode_params(),
+            Pool::StepB(x) => x.abi_encode_params(),
+            Pool::Ragequit(x) => x.abi_encode_params(),
+            Pool::Link(x) => x.abi_encode_params(),
+            Pool::PayWithTax(x) => x.abi_encode_params(),
+        }
+    }
+
+    fn op(&self) -> u8 {
+        match self {
+            Pool::Hidden(_) => stmt::OP_TRANSFER,
+            Pool::NoteIn(_) => stmt::pool::OP_POOL_NOTE_IN,
+            Pool::Withdraw(_) | Pool::StepA(_) => stmt::pool::OP_POOL_WITHDRAW,
+            Pool::WithdrawHidden(_) => stmt::pool::OP_POOL_WITHDRAW_HIDDEN,
+            Pool::StepB(_) => stmt::pool::OP_POOL_NOTE_OUT,
+            Pool::Ragequit(_) => stmt::pool::OP_POOL_RAGEQUIT,
+            Pool::Link(_) => stmt::pool::OP_POOL_LINK,
+            Pool::PayWithTax(_) => stmt::pool::OP_POOL_NOTE_OUT_TAX,
+        }
+    }
+
+    /// The statement view's calldata.
+    fn view(&self, binding: B256) -> Vec<u8> {
+        use IPqzPool as P;
+        let selector = match self {
+            Pool::Hidden((t, commitment, delivery)) => {
+                return P::poolDepositHiddenStatementCall {
+                    t: t.clone(),
+                    commitment: commitment.clone(),
+                    delivery: delivery.clone(),
+                    binding,
+                }
+                .abi_encode()
+            }
+            Pool::NoteIn(_) => P::poolNoteInStatementCall::SELECTOR,
+            Pool::Withdraw(_) => P::poolWithdrawStatementCall::SELECTOR,
+            Pool::StepA(_) => P::poolStepAStatementCall::SELECTOR,
+            Pool::WithdrawHidden(_) => P::poolWithdrawHiddenStatementCall::SELECTOR,
+            Pool::StepB(_) => P::poolStepBStatementCall::SELECTOR,
+            Pool::Ragequit(_) => P::poolRagequitStatementCall::SELECTOR,
+            Pool::Link(_) => P::poolLinkStatementCall::SELECTOR,
+            Pool::PayWithTax(_) => P::poolPayWithTaxStatementCall::SELECTOR,
+        };
+        [&selector[..], &self.params()].concat()
+    }
 }
 
 /// The auditor a payment names (ABS-0001): its UA, its key version and the check flag, as the statement views take them.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 struct NamedAuditor {
     ua: B256,
     key_version: u64,
@@ -990,6 +1198,7 @@ impl Plan {
             Plan::Disclose(d) if d.kind == 0 => stmt::OP_DISCLOSE_SENDER,
             Plan::Disclose(_) => stmt::OP_DISCLOSE_RECEIVER,
             Plan::Tax(..) => stmt::tax::OP_TRANSFER_TAX,
+            Plan::Pool(p) => p.op(),
         }
     }
 
@@ -997,12 +1206,54 @@ impl Plan {
     fn named(&self) -> Option<&NamedAuditor> {
         match self {
             Plan::Multi(_, n) | Plan::Single(_, n) | Plan::Tax(_, n) => Some(n),
-            Plan::Burn(..) | Plan::Unwrap(..) | Plan::Disclose(_) => None,
+            Plan::Burn(..) | Plan::Unwrap(..) | Plan::Disclose(_) | Plan::Pool(_) => None,
         }
     }
 
     fn tax(&self) -> bool {
         matches!(self, Plan::Tax(..))
+    }
+
+    /// The op byte of an entry under the pool's own proof system (VS-0003): every pool entry but the hidden deposit's first step,
+    /// which is a transfer of the token.
+    fn pool_op(&self) -> Option<u8> {
+        match self {
+            Plan::Pool(Pool::Hidden(_)) => None,
+            Plan::Pool(p) => Some(p.op()),
+            _ => None,
+        }
+    }
+
+    /// A debit of a balance: authenticated by `pqzAuth`, its `binding` part of the operation (VS-0003).
+    fn debit(&self) -> bool {
+        matches!(self, Plan::Pool(Pool::Hidden(_)))
+            || !matches!(self, Plan::Pool(_) | Plan::Disclose(_))
+    }
+
+    /// The nullifier a pool entry names.
+    fn nullifier(&self) -> Option<&PqzPoolDigest> {
+        match self {
+            Plan::Pool(p) => match p {
+                Pool::Hidden(_) | Pool::NoteIn(_) => None,
+                Pool::Withdraw((w,)) => Some(&w.nullifier),
+                Pool::StepA((w,)) => Some(&w.nullifier),
+                Pool::WithdrawHidden((w, _)) => Some(&w.nullifier),
+                Pool::StepB((b, _)) => Some(&b.nullifier),
+                Pool::Ragequit((r, _)) => Some(&r.nullifier),
+                Pool::Link((l, _)) => Some(&l.nullifier),
+                Pool::PayWithTax((b, _)) => Some(&b.nullifier),
+            },
+            _ => None,
+        }
+    }
+
+    /// The one signature of a request of this entry (VS-0003): 0 `pqzAuth`, 1 `poolAuth`, 2 `requestSig`.
+    fn auth(&self) -> usize {
+        match self {
+            Plan::Pool(Pool::Ragequit(_)) => 1,
+            p if p.debit() => 0,
+            _ => 2,
+        }
     }
 
     /// The token's statement view for this operation.
@@ -1046,6 +1297,7 @@ impl Plan {
             }
             .abi_encode(),
             Plan::Tax(t, n) => abi::tax_statement_call(t, n.ua, n.key_version, n.check, binding),
+            Plan::Pool(p) => p.view(binding),
         }
     }
 }
@@ -1126,12 +1378,43 @@ pub struct Service {
     chain_uid: B256,
     registry: Address,
     registry_domain: Eip712Domain,
+    member: Option<msig::Member>,
     releases: HashSet<Address>,
     valid_secs: u64,
     work: Semaphore,
     keys: Mutex<Keys>,
     /// `rpc_policy = "strict_majority"`: the crate's pool over the nodes (CLI-RPC-0012)
     strict: Option<scaas_rpc::pool::Pool>,
+    entries: HashSet<String>,
+    request_max_secs: u64,
+    valid_max_secs: u64,
+    clock: Clock,
+    records: Arc<dyn records::RecordStore>,
+    key_claims_max: u64,
+    result_keep_secs: u64,
+    quota: Option<Arc<dyn Quota>>,
+    sig_max: usize,
+    list_max: usize,
+    stores: Vec<mailbox::Store>,
+    passed: mailbox::PassedRows,
+    answers: Mutex<checks::Answers>,
+}
+
+/// The one clock of the service, in Unix seconds; a test sets its own ([`Service::with_clock`]).
+pub type Clock = Arc<dyn Fn() -> u64 + Send + Sync>;
+
+/// A deployment's own bound on the work it does for a subject (VS-0024): asked once per record, by the endpoint that created it.
+#[async_trait::async_trait]
+pub trait Quota: Send + Sync {
+    /// `Err`: the refusal's code, 1 to 64 characters of `A`-`Z`, `0`-`9` and `_`; any other finalises `VERIFIER_FAULT`.
+    async fn quota(&self, subject: &B256, request: &lean::Request, id: &B256)
+        -> Result<(), String>;
+}
+
+fn system_clock() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
 }
 
 /// One pass of checks at one node and block, by its reads (a method, so its borrows outlive the recorder [`agree`] owns).
@@ -1243,19 +1526,20 @@ async fn agree<P: Pass>(
 }
 
 /// ARCH-POS-0015: node by node in the configured order, each at its latest block, every read of one pass from that one
-/// node at that one block; the next node starts over only when an RPC does not answer (a revert is an answer).
-async fn on_nodes<'c, T, F, Fut>(chain: &'c dyn Chain, f: F) -> Result<T, Refusal>
+/// node at that one block; the next node starts over only when an RPC does not answer (a revert is an answer). `by_hash`: the block
+/// is named by its hash, so a node that changes fork under the number answers no further read (the lean routes, VS-0018 step 3).
+async fn on_nodes<'c, T, F, Fut>(chain: &'c dyn Chain, by_hash: bool, f: F) -> Result<T, Refusal>
 where
     F: Fn(At<'c>) -> Fut,
     Fut: std::future::Future<Output = Result<T, Refusal>>,
 {
     let mut last = refuse("RPC_UNAVAILABLE", "no RPC endpoint");
     for node in 0..chain.nodes() {
-        let r = match chain.head(node).await {
+        let r = match latest(chain, node, by_hash).await {
             Ok(block) => {
                 f(At {
                     node,
-                    block: Block::Number(block),
+                    block,
                     chain,
                     reads_only: false,
                 })
@@ -1269,6 +1553,16 @@ where
         }
     }
     Err(last)
+}
+
+/// Node `node`'s latest block, by its number or by its header's hash.
+async fn latest(chain: &dyn Chain, node: usize, by_hash: bool) -> Result<Block, ChainError> {
+    let n = chain.head(node).await?;
+    Ok(if by_hash {
+        Block::Hash(chain.header(node, n).await?)
+    } else {
+        Block::Number(n)
+    })
 }
 
 /// One `eth_call` of `c` to `to` at `at`, decoded.
@@ -1296,7 +1590,10 @@ fn strict_pool(n: usize) -> anyhow::Result<scaas_rpc::pool::Pool> {
 
 fn chain_refusal(what: &str, e: ChainError) -> Refusal {
     match e {
-        ChainError::Revert(d) => refuse("CHAIN_READ_REVERTED", format!("{what}: {d}")),
+        ChainError::Revert(d) => Refusal {
+            revert: Some(d.clone()),
+            ..refuse("CHAIN_READ_REVERTED", format!("{what}: {d}"))
+        },
         ChainError::Rpc(m) => refuse("RPC_UNAVAILABLE", format!("{what}: {m}")),
     }
 }
@@ -1307,11 +1604,12 @@ fn packed() -> (usize, usize) {
     (PK / 32 * group, stmt::V_BYTES / 32 * group)
 }
 
-/// The owner of leg `leg` of an op blob `R ‖ P(v_f) ‖ ownTag ‖ kv(8·n) ‖ [origin] ‖ u8(n)` (group 3h; `PqzCore.rOf`, `_legOf`,
+/// The owner of leg `leg`, and whether the entry has the auditor's copies, of an op blob `R ‖ P(v_f) ‖ ownTag ‖ kv(8·n) ‖ [origin] ‖ u8(n)`
+/// (group 3h; `PqzCore.rOf`, `_legOf`,
 /// `_bundleShape`; packed at `PACK_BITS` = q's bit length): `R = salt ‖ u_0 … u_{G−1} ‖ (v_j ‖ [v_{a,j}] ‖ UA_j)_{j<M}`.
 /// On a token with the sealed opening (`opening`, CTR-PQZ-0040) a transfer's blob is `R ‖ P(u_f) ‖ P(v_f) ‖ O_t ‖ [O_a] ‖
 /// tail`: `R` is cut as `rOf` cuts it, the `n` openings and `P(u_f)` removed (`_vfOf`; a burn, `n = 0`, has no `P(u_f)`).
-fn leg_owner(blob: &[u8], leg: U256, opening: bool) -> Option<B256> {
+fn leg_owner(blob: &[u8], leg: U256, opening: bool) -> Option<(B256, bool)> {
     let (pkp, vp) = packed();
     // the tail `ownTag(32) ‖ kv(8·n) ‖ [origin] ‖ u8(n)` (`_tailLen`), then `P(v_f)`. The origin (PFS-0003), where `n` is not 0: a
     // balance's `fromUA(32) ‖ sendCounter(8) ‖ 1`, a pool payout's nullifier (64) and 2; another kind is no blob of this layout
@@ -1336,14 +1634,18 @@ fn leg_owner(blob: &[u8], leg: U256, opening: bool) -> Option<B256> {
     }
     let g = (r.len() - 16) / pkp;
     let rem = r.len() - 16 - pkp * g;
-    let (m, ls) = [1usize, 0].into_iter().find_map(|a| {
+    let (m, ls, copies) = [1usize, 0].into_iter().find_map(|a| {
         let ls = 32 + vp * (1 + a);
         let m = rem / ls;
-        (m != 0 && m <= 8 && rem == ls * m && stmt::groups(m, a == 1) == g).then_some((m, ls))
+        (m != 0 && m <= 8 && rem == ls * m && stmt::groups(m, a == 1) == g).then_some((
+            m,
+            ls,
+            a == 1,
+        ))
     })?;
     let j = usize::try_from(leg).ok().filter(|&j| j < m)?;
     let end = 16 + pkp * g + ls * (j + 1);
-    Some(B256::from_slice(&r[end - 32..end]))
+    Some((B256::from_slice(&r[end - 32..end]), copies))
 }
 
 impl Service {
@@ -1359,9 +1661,15 @@ impl Service {
             RpcPolicy::StrictMajority => Some(strict_pool(chain.nodes())?),
             RpcPolicy::Failover => None,
         };
+        let member = msig::Member::of(cfg);
+        anyhow::ensure!(
+            member.as_ref().is_none_or(|m| m.ua != signer.ua()),
+            "msig.ua: this signer's own UA"
+        );
         Ok(Self {
             chain: chain.clone(),
             pqz,
+            member,
             ua: signer.ua(),
             signer: Box::new(signer),
             chain_id: cfg.chain_id,
@@ -1378,7 +1686,48 @@ impl Service {
             work: Semaphore::new(cfg.concurrency),
             keys: Mutex::default(),
             strict,
+            entries: cfg.entries.iter().cloned().collect(),
+            request_max_secs: cfg.request_max_secs,
+            valid_max_secs: cfg.valid_max_secs,
+            clock: Arc::new(system_clock),
+            records: Arc::new(records::Sqlite::open(&cfg.record_store)),
+            key_claims_max: cfg.key_claims_max,
+            result_keep_secs: cfg.result_keep_secs,
+            sig_max: cfg.sig_max as usize,
+            list_max: cfg.list_max as usize,
+            stores: Vec::new(),
+            passed: Default::default(),
+            quota: None,
+            answers: Mutex::new(checks::Answers::new(CACHE_MAX)),
         })
+    }
+
+    /// The service over another record store than the configured file.
+    pub fn with_records(mut self, records: Arc<dyn records::RecordStore>) -> Self {
+        self.records = records;
+        self
+    }
+
+    /// The service with the stores `stores` as its mailbox.
+    pub fn with_stores(mut self, stores: Vec<mailbox::Store>) -> Self {
+        self.stores = stores;
+        self
+    }
+
+    pub fn stores(&self) -> &[mailbox::Store] {
+        &self.stores
+    }
+
+    /// The service with a quota; without one every request is admitted.
+    pub fn with_quota(mut self, quota: Arc<dyn Quota>) -> Self {
+        self.quota = Some(quota);
+        self
+    }
+
+    /// The service under another clock.
+    pub fn with_clock(mut self, clock: Clock) -> Self {
+        self.clock = clock;
+        self
     }
 
     /// The verifier UA: the signer's address as a native id (`secp256k1`), else `uaOf(kind, pk)`.
@@ -1402,16 +1751,16 @@ impl Service {
             .map_err(|e| chain_refusal("eth_getCode", e))
     }
 
-    /// pqz-ffi's verdict ([`Service::run`]); a reads-only pass runs no proof and goes on reading as if it passed.
+    /// pqz-ffi's verdict ([`Service::precompile`]); a reads-only pass runs no proof and goes on reading as if it passed.
     async fn proof(&self, at: At<'_>, input: Vec<u8>) -> Result<Word, Refusal> {
         if at.reads_only {
             return Ok(VALID);
         }
-        self.run(input).await
+        self.precompile(input).await
     }
 
     /// pqz-ffi's verdict, off the async workers, at most `concurrency` at once.
-    async fn run(&self, input: Vec<u8>) -> Result<Word, Refusal> {
+    async fn precompile(&self, input: Vec<u8>) -> Result<Word, Refusal> {
         let _slot = self
             .work
             .acquire()
@@ -1499,6 +1848,9 @@ impl Service {
             ));
         }
         let (plan, binding) = Plan::of(&req.op)?;
+        if !self.entries.contains(&req.op.entry) {
+            return Err(refuse("OP_NOT_SERVED", req.op.entry));
+        }
         let st = &req.statement[..];
         // the set from the statement itself: one of its lengths for the entry, then word 32 one of the set's ids for the entry
         // (the tax ids for the taxed payment and for no other, VS-0003)
@@ -1538,7 +1890,7 @@ impl Service {
     /// reads agreed first, then checked from the agreed values: [`agree`]).
     async fn request(&self, req: &Req<'_>) -> Result<Signed, Refusal> {
         match &self.strict {
-            None => on_nodes(&*self.chain, |at| self.request_at(at, req)).await,
+            None => on_nodes(&*self.chain, false, |at| self.request_at(at, req)).await,
             Some(pool) => agree(&*self.chain, pool, self.registry, &OnReq(self, req)).await,
         }
     }
@@ -1638,7 +1990,7 @@ impl Service {
             .named_keys(at, plan, st, &t, scope, cfg.pqzOpening)
             .await?
         {
-            self.check_key(at, ua, scope, version, &st[off..off + PK])
+            self.check_key(at, ua, scope, version, &st[off..off + PK], false)
                 .await?;
         }
         self.sign_at(
@@ -1726,6 +2078,21 @@ impl Service {
         Ok((psid, want))
     }
 
+    /// The token's proof system of the pool op `op`: `poolTaxPsid()` for the taxed payment, else `poolPsid()`, one of this set's
+    /// that serves the op.
+    async fn pool_system(&self, at: At<'_>, t: &Token, op: u8) -> Result<B256, Refusal> {
+        let id = if op == stmt::pool::OP_POOL_NOTE_OUT_TAX {
+            self.read(at, t.at, IPqzPool::poolTaxPsidCall {}).await?
+        } else {
+            self.read(at, t.at, IPqzPool::poolPsidCall {}).await?
+        };
+        if !stmt::pool::id_serves(op, &id.0) {
+            let what = "the token's pool id is none of this set's for the entry";
+            return Err(refuse("PROOF_SYSTEM", what));
+        }
+        Ok(id)
+    }
+
     /// The current version of `ua`'s key: on an `OFFCHAIN` token its scoped record of the token's scope (CTR-UA-0043), else its
     /// registry key.
     async fn current(&self, at: At<'_>, ua: B256, scope: Option<Scope>) -> Result<u64, Refusal> {
@@ -1775,8 +2142,9 @@ impl Service {
     }
 
     /// The key owner of a disclosure of a taxed entry, by its record and PTX-0034's offsets, never by a blob's length: leg 0 the
-    /// payee and leg 1 the tax account in the main blob, leg 2 the fee payee in the fee blob (the code of `other`), only with
-    /// `feeLeg`; for kind 2 the auditor of the landing, only with `auditorOn` (`auditorUAOf` alone answers for an entry that
+    /// payee and leg 1 the tax account in the main blob, leg 2 the fee payee in the fee blob (the code of `other`), or after
+    /// the other two with `feeShared`, only with `feeLeg`; for kind 2 the auditor of the landing, only with `auditorOn`
+    /// (`auditorUAOf` alone answers for an entry that
     /// opted out too). `UNKNOWN_ENTRY` for a leg or an auditor the record lacks.
     async fn taxed_owner(
         &self,
@@ -1800,7 +2168,9 @@ impl Service {
         }
         let (pkp, vp) = packed();
         let leg = vp * (1 + usize::from(r.auditorOn)) + 32; // `P(v) ‖ [P(v_a)] ‖ UA`
-        let (blob, end) = if j == 2 {
+
+        // a fee leg that shares the group (PPX-0063) is in the main blob, and `other` is zero
+        let (blob, end) = if j == 2 && !r.feeShared {
             let code = self.code(at, r.other).await?;
             (code.get(1..).unwrap_or_default().to_vec(), pkp + leg)
         } else {
@@ -1860,9 +2230,11 @@ impl Service {
                         .await?;
                     leg_owner(&blob, d.leg, opening)
                         .ok_or_else(|| refuse("UNKNOWN_ENTRY", "no such leg in the entry"))?
+                        .0
                 };
                 return Ok(vec![(owner, d.key_version, stmt::DISC_WORDS * 32)]);
             }
+            Plan::Pool(_) => return Err(lean::not_served("a pool entry")),
             Plan::Single(a, _) => vec![
                 (a.fromUA, a.keyVersion, HEADER),
                 (a.toUA, self.current(at, a.toUA, scope).await?, HEADER + PK),
@@ -1907,6 +2279,7 @@ impl Service {
         scope: Option<Scope>,
         version: u64,
         pk: &[u8],
+        lean: bool,
     ) -> Result<(), Refusal> {
         let registry = self.registry;
         let h = pqz_key_hash(pk);
@@ -1919,7 +2292,9 @@ impl Service {
                 format!("key {h} is {owner}'s"),
             ));
         }
-        if self.known(ua, scope.map(|s| s.at), version, h)? {
+        // under agreement every node's reads are compared whole: a hit in the middle of them would leave some out
+        let known = self.known(ua, scope.map(|s| s.at), version, h)?;
+        if known && !(lean && self.strict.is_some()) {
             return Ok(());
         }
         let (ptr, pop_hash) = match scope {
@@ -2013,18 +2388,20 @@ impl Service {
             pk,
         ]
         .concat();
-        if self
-            .proof(at, stmt::input(stmt::OP_REGISTER, &rreg, &pop))
-            .await?
-            != VALID
+        if !known
+            && self
+                .proof(at, stmt::input(stmt::OP_REGISTER, &rreg, &pop))
+                .await?
+                != VALID
         {
             return Err(refuse(
                 "POP_INVALID",
                 format!("{ua} version {version}: R_REG does not verify"),
             ));
         }
-        if at.reads_only {
-            return Ok(()); // nothing is remembered from a pass that checked no proof
+        if at.reads_only || lean {
+            // nothing is remembered from a pass that checked no proof; a lean request's key is claimed first (`keys_held`)
+            return Ok(());
         }
         self.remember(ua, scope.map(|s| s.at), version, h)
     }
@@ -2172,9 +2549,6 @@ impl Service {
         proof_hash: B256,
         epoch: u32,
     ) -> Result<Signed, Refusal> {
-        let now = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_or(0, |d| d.as_secs());
         let v = PqzVerdict {
             token: t.at,
             chainId: U256::from(self.chain_id),
@@ -2182,18 +2556,32 @@ impl Service {
             statementHash: statement_hash,
             proofHash: proof_hash,
             pqzVerifierEpoch: epoch,
-            validUntil: now + self.valid_secs,
+            validUntil: (self.clock)() + self.valid_secs,
         };
+        Ok(Signed {
+            pqz_verdict_sig: self.sign_verdict(&v)?,
+            pqz_verdict: v,
+        })
+    }
+
+    fn sign_verdict(&self, v: &PqzVerdict) -> Result<WireSig, Refusal> {
         let sig = self
             .signer
-            .sign_verdict(&self.registry_domain, verdict_digest(&v, self.chain_uid))
+            .sign_verdict(&self.registry_domain, verdict_digest(v, self.chain_uid))
             .map_err(|e| refuse("VERIFIER_FAULT", format!("{e:#}")))?;
-        tracing::info!(token = %t.at, statement_hash = %statement_hash, proof_hash = %proof_hash, epoch,
-            valid_until = v.validUntil, "pqz verdict signed");
-        Ok(Signed {
-            pqz_verdict: v,
-            pqz_verdict_sig: sig,
-        })
+        tracing::info!(token = %v.token, statement_hash = %v.statementHash, proof_hash = %v.proofHash,
+            epoch = v.pqzVerifierEpoch, valid_until = v.validUntil, "pqz verdict signed");
+        Ok(sig)
+    }
+
+    /// The part of the member `m` in the `msig`'s signature of `v` (VS-0051); nothing else of the request is signed.
+    fn sign_part(&self, m: &msig::Member, v: &PqzVerdict) -> Result<Bytes, Refusal> {
+        let md = m.digest(verdict_digest(v, self.chain_uid));
+        let sig = self.signer.sign_member(&m.registry, md);
+        let sig = sig.map_err(|e| refuse("VERIFIER_FAULT", format!("{e:#}")))?;
+        tracing::info!(token = %v.token, statement_hash = %v.statementHash, proof_hash = %v.proofHash,
+            epoch = v.pqzVerifierEpoch, valid_until = v.validUntil, msig = %m.ua, "pqz verdict part signed");
+        Ok(sig)
     }
 }
 
@@ -2210,7 +2598,7 @@ mod tests {
                 "bind = \"127.0.0.1:0\"\nrpc_urls = [\"http://127.0.0.1:1\"]\nchain_id = 22779\n\
                  chain_uid = \"0x{}\"\nregistry = \"0x5CA5000000000000000000000000000000000001\"\n\
                  registry_generation = 1\nkeystore = \"k.json\"\nkey_kind = \"secp256k1\"\nallow_non_post_quantum_key = true\nkeystore_password_env = \"P\"\nvalid_minutes = 5\n\
-                 concurrency = 2\nqueue = 8\nrate_per_minute = 1\n\
+                 concurrency = 2\nqueue = 8\nrate_per_minute = 1\nentries = [\"mtxUnshield\"]\nvalid_max_secs = 1200\nsig_max = 7856\nrecord_store = \"r.sqlite\"\nkey_claims_max = 1\nlist_max = 100\n\
                  [releases]\n\"0x5CA5000000000000000000000000000000000002\" = \"{set}\"\n",
                 "24".repeat(32)
             )

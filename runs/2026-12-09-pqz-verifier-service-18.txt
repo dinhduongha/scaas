@@ -1,0 +1,21 @@
+# Task 18 of docs/superpowers/plans/2026-12-09-pqz-verifier-service.md: the lean routes, parts and the mailbox on a local chain
+# (anvil, set n2304-kmax4096; filler proofs, pqz-ffi faked over its real decoder: no proof is verified here). UNAUDITED.
+# Run 1 was before 8c2afa4a6; the changes after it touch tax_row_lands, its token and the pool test alone.
+step | tree | rc | counts
+clippy --all-targets | 8c2afa4a6 + T15 + T18 | 0 | clean
+anvil, the whole suite, run 1 | before 8c2afa4a6 | 101 | 5 passed, 2 failed (tax_row_lands and Task 15's test, both by the fixture)
+anvil tax_row_lands, run 2 | 8c2afa4a6 + T15 + T18 | 101 | the fixture: the envelope's signature one place late
+anvil tax_row_lands, run 3 | 8c2afa4a6 + T15 + T18 | 0 | 1 passed
+
+case | run | result
+transfer, JSON | 1 | landed, gas used 24,830,982
+transfer, ABI | 1 | landed, gas used 24,531,261
+disclosure | 1 | verifyTransferAmount answers
+strict majority, three nodes | 1 | as expected
+a part under another purpose | 1 | refused
+member parts assembled | 1 | landed, gas used 24,892,803
+mailbox on a dir store, two members | 1 | landed, gas used 24,594,562
+generation-1 msig through generation 2 | 1 | accepted by requireAuthorized
+taxed row, anyone may land it | 3 | landed, gas used 28,037,273
+taxed row, the named relayer alone | 3 | landed, gas used 27,476,258; another caller refused MetaTxUnauthorizedRelayer
+verdict_lands, mldsa65_verdict_lands, verifier_ua_usable, fork_gate | 1 | passed

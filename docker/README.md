@@ -133,6 +133,8 @@ The two keystores:
   guard.
 - The verifier's keystore is never the node's lane keystore, and the node's lane mnemonic is never the verifier's
   seed. They are different files with different owners.
+- The verifier's `record_store` is `/var/lib/scaas-pqz-verifier/records.sqlite`, on its own volume. It holds each
+  request's one answer and which UA each PQZ key was accepted for, so keep the volume when the container is replaced.
 
 The verifier's other key source:
 

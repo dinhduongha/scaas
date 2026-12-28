@@ -1,0 +1,73 @@
+# Task 0 of docs/superpowers/plans/2026-12-09-pqz-verifier-service.md: the entry record (2026-12-28). Inventory, no decision.
+
+## Step 1: the base
+branch verifier-lean at 0af1d8fa7 = dev (PR #210 merged). It holds the second part of the pool's L4 round (PR #197) and not
+Zether L6; nothing of L6 is read by this plan.
+
+artefact | where | first commit
+PqzAuth with proofHash, PqzVerdict | smartcontracts/evm/src/pqz/PqzCore.sol | 2cce490db 2026-11-08
+disclosureStatement and the debits' statement views | smartcontracts/evm/src/pqz/PqzLayer.sol, PqzViewLib.sol | present
+forge's verdict rows | smartcontracts/vectors/pqz/n2304-kmax4096/verdict.json | e3c1ef2ba 2026-11-14
+statement rows with auth_digest (ops 1, 2, 7) | smartcontracts/vectors/pqz/<set>/statement_{transfer,burn,transfer_multi}.json | present
+PqzTaxAuth's row | smartcontracts/vectors/typed/typed_ops.json, ops.PqzTaxAuth | present
+requireAuthorized, keyOwner | smartcontracts/evm/src/ua/IUARegistry.sol | 5bf4265e0 2026-10-12
+msigOf | smartcontracts/evm/src/ua/IUARegistry.sol | 6db728937 2026-10-31
+the node list, strict_majority, the bounded transport | clients/scaas-rpc/src/{evm,pool,http,error}.rs | present
+the verify client and VerifyStore (two calls) | clients/scaas-rpc/src/verify.rs | 02d53f7d9 2026-12-25
+verify_offchain | pqz-core/ffi/offchain/src/lib.rs | fdfd97d61 2026-11-13
+pool rows and max_proof_len | pqz-core/ffi/src/pool.rs | 4bd546296 2026-12-06
+poolPsid | smartcontracts/evm/src/pqz/pool/IPqzPool.sol | 3fb6e0002 2026-12-14
+poolDeposit, poolStepA, poolNullifier, the pool statement views | the same file | 91d8bf879 2026-12-15
+poolTaxPsid, poolPayWithTaxStatement | smartcontracts/evm/src/pqz/pool/IPqzPoolTax.sol | 6e0fa23f9 2026-12-24
+the sink seed and key | smartcontracts/vectors/pqz-pool/<set>/derive.json (bff08a7b6), smartcontracts/evm/script/pqz/PoolSinkKey.sol (3fb6e0002)
+the token's own vectors | smartcontracts/vectors/pqz-pool/<set>/entries-fixture.json | 1212437b9 2026-12-14
+pool requests and digests | smartcontracts/vectors/pqz-pool/<set>/typed-signer.json | 0edb6be1d 2026-12-22
+pool statements and proofs | smartcontracts/vectors/pqz-pool/<set>/{stmts.json,proofs/} | c3e91c3ff 2026-12-06
+the two service files | smartcontracts/vectors/pqz/verdict_wire.json (9fc454a6e), verify_request.json (ed1aa2d7d)
+Nothing is absent: Part F waits for no layer.
+
+## Step 2: inventory
+(a) The codes src/ answers and their status.
+413 BODY_TOO_LARGE; 408 BODY_TIMEOUT; 429 RATE_LIMITED;
+503 BUSY, RPC_UNAVAILABLE, RPC_NO_MAJORITY, VERIFIER_FAULT, KEY_RECORD_FULL;
+400 JSON_TOO_DEEP, BAD_REQUEST, UNKNOWN_ENTRY;
+422 every other: CHAIN_MISMATCH, NOT_THIS_VERIFIER, STATEMENT_LENGTH, STATEMENT_PROOF_SYSTEM, PROOF_SYSTEM, NOT_A_TOKEN,
+UNKNOWN_RELEASE, FOREIGN_REGISTRY, FOREIGN_CHAIN_UID, KEY_MISMATCH, KEY_NOT_STORED, KEY_OWNED_ELSEWHERE, POP_HASH,
+POP_INVALID, POP_NOT_STORED, STATEMENT_VIEW_REVERTED, STATEMENT_MISMATCH, VERDICT_ZERO, AUDITOR_REFUSED, AUDITOR_KEY_MOVED.
+Not named by VS-0018, VS-0020 or VS-0003 (Task 17's backup): NOT_OFFCHAIN, EPOCH_MISMATCH, FEE_WORD_MISMATCH,
+CHAIN_READ_REVERTED, CHAIN_READ_FAILED. The two of a chain read stay in use by the built route.
+At start only, never an answer: VERIFIER_NOT_USABLE.
+(b) No difference between spec and code on a status: VS-0020 names UNKNOWN_ENTRY 400 since 2026-12-27; the built file's header line
+statusDifference is out of date and Task 1 drops it.
+(c) L3's rows: at each of n2048-kmax1024, n2304-kmax4096, n2560-kmax16384, typed-signer.json has verifyRequests 9, verifyIds 11,
+verifyRefusals 3, verifyWire 18, verifyStoreRows 2, verifyFormRefusals 6. scripts/vector_refusals.py: c1ceb4455 2026-12-16, with
+lines for verdict_wire.json.
+(d) sink_seed and sink_key: pqz-core/pqzh/ligero/src/pool/fixture.rs, compiled under test-hooks or ctgrind only; the expansion they
+call, pool::hash::expand, is in every build. Steps of pqz-core/gate.sh that build or test pqzh-ligero: cth,
+cargo, xcheck; pqz-ffi, and pqzh-ligero under it: vectors, ffi, ct-pool, fuzz. The step rust is pqzl's crate alone.
+(e) pqz_ffi::pool::rows() answers (op, pool id, statement length), sorted; pqz_ffi::pool::max_proof_len(op, opTag, psid) the bound,
+None for a pair that names no relation. n2816-kmax65536: no row.
+(f) Open points of the plan: 2, 3, 4, 5, 7, 10, 11 settled. Open, built as reading (a): 1 (the old route's authenticated form waits,
+Task 17, not in this run), 6 (one set per build), 8 (GET /v1/keys not built), 9 (valid_max_secs without a default), 12 (every code
+VS-0020 does not list is 422).
+(g) tests/service.rs. The taxed path: tax_verdict_id, tax_keys_all_checked, tax_request_shape_http,
+tax_disclose_owner_by_record, tax_leg_owner_lookup_refuses. The auditor: named_auditor_refusals, named_auditor_shape,
+named_auditor_key_checked. The tenth lean request row of verdict_wire.json: payWithTax/relayer (mtxPoolPayWithTax).
+
+## "State on 2026-12-27" read again on this base
+Holds, with one correction: verifyWire has 18 rows, not 17: one per entry of VS-0003's map (17 names, the two Compact ones among
+them) and mtxPoolDepositComplete/msig, the same request with a two-level requestSig.
+Task 1's tests of Step 1 that exist under other names, all in src/wire.rs: verdict_wire_file_reads_back (the request, refusal,
+answer and error-body rows with their counts) and verdict_wire_file_is_the_generators (the stale file). Under no name: the closed
+list of VWF-0003's cases as a pin of its own, and one file at every set.
+
+## Step 3: the baseline at 0af1d8fa7, set n2304-kmax4096
+step | rc | counts
+cargo test --offline --locked (whole crate) | 0 | 112 passed, 0 failed, 4 ignored (tests/anvil.rs, opt-in)
+  lib 12, bounds 2, keystore 8, normal_mode 3, pq_key 6, secret_file 6, seed_file 5, service 57, usable 8, verdict_fixture 1, verdict_key 4
+cargo clippy --all-targets -D warnings | 0 |
+cargo deny check -D index-failure | 0 | advisories, bans, licenses, sources ok
+cargo audit | 0 | 6 allowed warnings
+cargo tree -i aws-lc-rs ; -e normal -i alloy-signer-local | absent ; absent
+scripts/format.sh --check | 1 | every part ok but dart: the machine's Dart SDK is not the pinned one; no Dart file is touched here
+Not run: the per-set builds, the anvil tests, the pqz gate.

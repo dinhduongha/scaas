@@ -1,0 +1,377 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! Every pool entry through its verdict on `anvil.rs`'s chain (VS-0080 "Pool"): an `OFFCHAIN` pool token of kind 4 with the auditor's
+//! link and a taxed one of kind 12, the trees hashed in software. UNAUDITED.
+
+use std::collections::HashMap;
+
+use alloy::sol_types::SolStruct;
+use scaas_pqz_verifier::auth::token_domain;
+
+use super::stage::*;
+use super::*;
+
+const HIDDEN: &str = "mtxPoolDepositHidden";
+const PAY_TAX: &str = "mtxPoolPayWithTax";
+
+mod p {
+    alloy::sol! {
+        struct PqzPoolDigest { uint256 w0; uint256 w1; }
+        struct PqzPoolDelivery { uint8 kemScheme; bytes kemCt; bytes sealedNote; bytes creatorMemo; }
+        struct PqzPoolPublicDeposit { bytes32 chainUid; address token; bytes32 depositor; uint64 denomination; uint8 passed;
+            PqzPoolDigest precommitment; bytes16 salt; PqzPoolDelivery delivery; uint256 batch; uint256 nonce; uint64 validUntilBlock; }
+        error PoolWithdrawForm(uint8 form);
+    }
+}
+
+fn no_digest() -> Value {
+    json!({"w0": "0", "w1": "0"})
+}
+
+/// A pool output with the auditor's copy, or the empty one.
+fn output(seed: Option<u64>) -> Value {
+    let f = |i: u64, n: usize| seed.map_or(json!("0x"), |s| packed(&lanes(s + i, n)));
+    json!({"u": f(0, PK), "vRecipient": f(1, V), "vAuditor": f(2, V), "openingTo": no_opening(), "openingAuditor": no_opening()})
+}
+
+const VIEWS: [(&str, &str); 9] = [
+    (HIDDEN, "poolDepositHiddenStatement"),
+    ("mtxPoolDepositComplete", "poolNoteInStatement"),
+    ("mtxPoolWithdraw", "poolWithdrawStatement"),
+    ("mtxPoolWithdrawStepA", "poolStepAStatement"),
+    ("mtxPoolWithdrawHidden", "poolWithdrawHiddenStatement"),
+    ("mtxPoolWithdrawStepB", "poolStepBStatement"),
+    ("mtxPoolRagequit", "poolRagequitStatement"),
+    ("mtxPoolLink", "poolLinkStatement"),
+    (PAY_TAX, "poolPayWithTaxStatement"),
+];
+
+/// The pool entry `entry` with the named arguments `args`.
+fn op(entry: &'static str, args: Value) -> Op {
+    let view = VIEWS.iter().find(|v| v.0 == entry).unwrap().1;
+    // the entries' parameters, each entry's in its own order (the token's ABI does not name them)
+    let names = "t commitment delivery n w b r l out link".split(' ');
+    let call: Vec<Value> = names.filter_map(|n| args.get(n).cloned()).collect();
+    let (mut json, mut view_args) = (json!({"entry": entry, "args": args}), call.clone());
+    if entry == HIDDEN {
+        json["binding"] = json!(B256::ZERO);
+        view_args.push(json!(B256::ZERO));
+    }
+    let field = match entry {
+        HIDDEN => "pqzAuth",
+        "mtxPoolRagequit" => "poolAuth",
+        _ => "requestSig",
+    };
+    Op {
+        entry,
+        json,
+        view,
+        view_args,
+        args: call,
+        field,
+    }
+}
+
+/// The entries that did not land: the others still run, so that one run names them all.
+static FAILED: std::sync::Mutex<Vec<&str>> = std::sync::Mutex::new(vec![]);
+
+/// [`landed`], its panic printed and kept in [`FAILED`].
+async fn land(s: &Stage, t: &Face, entry: &'static str, args: Value, subject: B256, who: &Who<'_>) {
+    use std::future::Future;
+    use std::panic::{catch_unwind, AssertUnwindSafe};
+    use std::task::Poll;
+    let mut run = std::pin::pin!(landed(s, t, entry, args, subject, who));
+    let ok =
+        std::future::poll_fn(
+            |cx| match catch_unwind(AssertUnwindSafe(|| run.as_mut().poll(cx))) {
+                Ok(Poll::Pending) => Poll::Pending,
+                Ok(Poll::Ready(())) => Poll::Ready(true),
+                Err(_) => Poll::Ready(false),
+            },
+        );
+    if !ok.await {
+        eprintln!("FAILED pool_entry_{entry}");
+        FAILED.lock().unwrap().push(entry);
+    }
+}
+
+/// `entry` asked, refused by the token under the other of its two proof systems, then landed.
+async fn landed(
+    s: &Stage,
+    t: &Face,
+    entry: &'static str,
+    args: Value,
+    subject: B256,
+    who: &Who<'_>,
+) {
+    let op = op(entry, args);
+    let (st, q) = s.request(s.svc.ua(), t, &op, subject, who).await;
+    if entry == HIDDEN {
+        // VS-0003 (`step_1_pqz_auth_with_op_byte_1`): signed over a transfer's op byte, which the token holds it to
+        let own = decoded(&q).signed_digest(s.uid).unwrap().1;
+        assert_eq!(own, pqz_auth_digest(1, &st, &PROOF));
+        let mut other = q.clone();
+        let step2 = pqz_auth_digest(8, &st, &PROOF);
+        other["pqzAuth"] = s
+            .sign(who, keccak256(b"scaas.ua.purpose.zether-auth.v1"), step2)
+            .await;
+        let refused = s
+            .svc
+            .run(&decoded(&other), scaas_pqz_verifier::lean::Encoding::Json)
+            .await;
+        assert_eq!(refused.unwrap_err().error, "SUBJECT_SIG_INVALID");
+    }
+    let verdict = s.verdict(&q).await;
+    let other = match entry {
+        HIDDEN | PAY_TAX => "poolPsid",
+        _ => "proofSystemId",
+    };
+    let swapped = s.under(&verdict, t.word(&s.rpc, other, &[]).await);
+    let refused = dry(&s.rpc, t.at, t.data(entry, &op.call(&q, &swapped))).await;
+    let want: Bytes = t::PqzVerdictMismatch { field: 2 }.abi_encode().into();
+    assert_eq!(
+        refused,
+        Err(want),
+        "swapped_id_pair_refused_by_the_token: {entry}"
+    );
+    let gas = s.land(t, &op, &q, &verdict).await;
+    eprintln!("ok pool_entry_{entry}_verdict_accepted_by_the_token: gas {gas}");
+}
+
+/// Every pool entry an `OFFCHAIN` token takes lands with the verdict the service gives for it (its line printed as
+/// `pool_entry_<entry>_verdict_accepted_by_the_token`), and is refused `PqzVerdictMismatch(2)` with the same verdict under the
+/// other of the token's proof systems. The merged hidden withdraw (op 10) has no `OFFCHAIN` token: the token refuses the entry
+/// `PoolWithdrawForm(2)` with a verdict in hand.
+#[tokio::test]
+#[ignore]
+async fn pool_entries_land_with_their_verdicts() {
+    let s = Stage::new().await;
+    let me = deployer().address();
+    let native = me.into_word();
+    let keys: HashMap<&str, Holder> = {
+        let mut m = HashMap::new();
+        for (i, who) in ["alice", "bob", "carol", "aud"].into_iter().enumerate() {
+            let pk = lanes(9_000 + i as u64, PK);
+            m.insert(
+                who,
+                Holder::register(&s.rpc, s.registry, pk, stored_pop()).await,
+            );
+        }
+        m
+    };
+    let mut seed = 9_100;
+    let mut scoped = async |t: &Face| {
+        for h in keys.values() {
+            seed += 1;
+            h.register_scoped(&s.rpc, s.registry, t.at, lanes(seed, PK), stored_pop())
+                .await;
+        }
+    };
+
+    // ---------------------------------------------------------------- kind 4: the auditor and its link
+    let t4 = s
+        .token(4, |c| {
+            c.conf.auditorKey = keys["aud"].ua.abi_encode().into();
+            c.conf.auditorMode = 1; // OPTIONAL
+            c.conf.pqzPool.auditorLink = true;
+        })
+        .await;
+    scoped(&t4).await;
+    let head = json!({"chainUid": s.uid, "token": t4.at});
+    let with = |head: &Value, rest: Value| {
+        let mut h = head.clone();
+        h.as_object_mut()
+            .unwrap()
+            .extend(rest.as_object().unwrap().clone());
+        h
+    };
+    // two public deposits by a holder: no verdict (no proof), the value the public withdraw and the ragequit pay
+    let alice = &keys["alice"];
+    let funds = [json!(alice.ua), json!((2 * D1).to_string())];
+    t4.send(&s.rpc, "transferToUA", &funds).await;
+    for i in 0..2u64 {
+        let d = p::PqzPoolPublicDeposit {
+            chainUid: s.uid,
+            token: t4.at,
+            depositor: alice.ua,
+            denomination: D1,
+            passed: 0,
+            precommitment: p::PqzPoolDigest {
+                w0: U256::from(3_001 + i),
+                w1: U256::from(5),
+            },
+            salt: FixedBytes([3; 16]),
+            delivery: p::PqzPoolDelivery {
+                kemScheme: 0,
+                kemCt: Bytes::new(),
+                sealedNote: Bytes::new(),
+                creatorMemo: Bytes::new(),
+            },
+            batch: U256::ZERO,
+            nonce: t4
+                .word(&s.rpc, "mtxNonce", &[json!(alice.ua), json!(0)])
+                .await
+                .into(),
+            validUntilBlock: s.until().await.parse().unwrap(),
+        };
+        let digest = d.eip712_signing_hash(&token_domain(U256::from(CHAIN_ID), t4.at, s.uid));
+        let auth = s
+            .sign(
+                &Who::Falcon(alice),
+                keccak256(b"scaas.ua.purpose.pqz-pool.v1"),
+                digest,
+            )
+            .await;
+        let d = with(
+            &head,
+            json!({"depositor": alice.ua, "denomination": D1, "passed": 0,
+            "precommitment": {"w0": d.precommitment.w0.to_string(), "w1": "5"}, "salt": d.salt, "delivery": no_delivery(),
+            "batch": "0", "nonce": d.nonce.to_string(), "validUntilBlock": d.validUntilBlock}),
+        );
+        t4.send(&s.rpc, "mtxPoolDepositPublic", &[d, auth]).await;
+    }
+    // step 1, signed by its depositor over op byte 1; step 2 of its deposit, asked by the same depositor
+    let sink = t4.word(&s.rpc, "poolSink", &[]).await;
+    let until = s.until().await;
+    let step1 = json!({"t": {"p": "0", "validUntilBlock": until, "shieldIn": "0", "fromUA": alice.ua, "keyVersion": "0",
+            "toUA": sink, "beneficiaryUA": B256::ZERO, "salt": hx([7; 16]), "ownTag": TAG, "u": hx(lanes(1, PK)),
+            "vTo": hx(lanes(2, V)), "vFrom": hx(lanes(3, V)), "vAuditor": hx(lanes(4, V)), "uFrom": "0x", "sealedMemo": "0x",
+            "openingTo": no_opening(), "openingAuditor": no_opening()},
+        "commitment": digest(3_003), "delivery": no_delivery()});
+    land(&s, &t4, HIDDEN, step1, alice.ua, &Who::Falcon(alice)).await;
+    let step2 = json!({"n": with(&head, json!({"depositNo": "2", "leaf": digest(3_040), "validUntilBlock": until}))});
+    land(
+        &s,
+        &t4,
+        "mtxPoolDepositComplete",
+        step2,
+        alice.ua,
+        &Who::Falcon(alice),
+    )
+    .await;
+
+    // the rest is asked by the relayer each names, the deployer, but for the step A's link
+    let bob = keys["bob"].ua;
+    let spend = |root: Value, nf: u64, rest: Value| {
+        let common = json!({"root": root, "aspRoot": no_digest(), "nullifier": digest(nf), "changeLeaf": digest(nf + 100),
+            "vMemo": no_digest(), "salt": hx([9; 16]), "recipient": bob, "relayer": me, "fee": "0", "feeRecipient": B256::ZERO,
+            "delivery": no_delivery(), "linkCommit": digest(nf + 200), "feeL": "0", "validUntilBlock": until});
+        json!({"w": with(&with(&head, common), rest)})
+    };
+    let link = |nf: u64| {
+        let (u, v) = (packed(&lanes(nf + 1, PK)), packed(&lanes(nf + 2, V)));
+        let mut hash = U256::from(32).to_be_bytes::<32>().to_vec();
+        let bytes = json!({"type": "tuple", "components": [{"name": "u", "type": "bytes"}, {"name": "v", "type": "bytes"}]});
+        let l = json!({"u": u, "v": v});
+        hash.extend(encoded(&bytes, &l).1);
+        json!({"l": with(&head, json!({"nullifier": digest(nf), "linkHash": keccak256(&hash), "relayer": me,
+            "feeRecipient": B256::ZERO, "validUntilBlock": until})), "link": l})
+    };
+    let by = Who::Deployer;
+    let w = spend(
+        s.root(&t4).await,
+        4_000,
+        json!({"recipient": native, "amount": "1000"}),
+    );
+    land(&s, &t4, "mtxPoolWithdraw", w, native, &by).await;
+    land(&s, &t4, "mtxPoolLink", link(4_000), native, &by).await;
+    let a = spend(
+        s.root(&t4).await,
+        5_000,
+        json!({"cw": digest(5_300), "wMemo": hx([1; 8]), "feeB": "0"}),
+    );
+    land(&s, &t4, "mtxPoolWithdrawStepA", a, native, &by).await;
+    // the step's recipient asks: the nullifier's record names none, its step A's does
+    let his = Who::Falcon(&keys["bob"]);
+    land(&s, &t4, "mtxPoolLink", link(5_000), bob, &his).await;
+    let b = with(
+        &head,
+        json!({"nullifier": digest(5_000), "recipientKeyVersion": "0", "openingsHash": B256::ZERO, "relayer": me,
+        "feeRecipient": B256::ZERO, "validUntilBlock": until}),
+    );
+    land(
+        &s,
+        &t4,
+        "mtxPoolWithdrawStepB",
+        json!({"b": b, "out": output(Some(5_400))}),
+        native,
+        &by,
+    )
+    .await;
+    let r = with(
+        &head,
+        json!({"depositor": alice.ua, "depositNo": "0", "leafIndex": 0, "nullifier": digest(6_000), "payout": 1,
+        "amount": D1.to_string(), "keyVersion": "0", "salt": hx([6; 16]), "openingsHash": B256::ZERO, "validUntilBlock": until}),
+    );
+    land(
+        &s,
+        &t4,
+        "mtxPoolRagequit",
+        json!({"r": r, "out": output(None)}),
+        alice.ua,
+        &Who::Falcon(alice),
+    )
+    .await;
+    // op 10: a verdict, and no `OFFCHAIN` token that takes it
+    let mut h = spend(
+        s.root(&t4).await,
+        7_000,
+        json!({"recipientKeyVersion": "0", "openingsHash": B256::ZERO}),
+    )["w"]
+        .take();
+    for f in ["aspRoot", "linkCommit", "feeL"] {
+        h.as_object_mut().unwrap().remove(f);
+    }
+    let h = json!({"w": h, "out": output(Some(7_400))});
+    let hidden = op("mtxPoolWithdrawHidden", h);
+    let (_, q) = s.request(s.svc.ua(), &t4, &hidden, native, &by).await;
+    let call = hidden.call(&q, &s.verdict(&q).await);
+    let refused = dry(&s.rpc, t4.at, t4.data(hidden.entry, &call)).await;
+    assert_eq!(
+        refused,
+        Err(p::PoolWithdrawForm { form: 2 }.abi_encode().into())
+    );
+
+    // ---------------------------------------------------------------- kind 12: op 17, a step A paid taxed
+    let t12 = s.taxed().await;
+    scoped(&t12).await;
+    let carol = keys["carol"].ua;
+    s.tax_terms(&t12, carol).await;
+    let mut a = spend(
+        s.root(&t12).await,
+        8_000,
+        json!({"token": t12.at, "cw": digest(8_300), "wMemo": hx([1; 8]), "feeB": "0"}),
+    );
+    a["w"]["linkCommit"] = no_digest();
+    land(&s, &t12, "mtxPoolWithdrawStepA", a, native, &by).await;
+    let b = json!({"chainUid": s.uid, "token": t12.at, "nullifier": digest(8_000), "salt": hx([8; 16]), "taxAccount": carol,
+        "feePayee": B256::ZERO, "payeeKeyVersion": "0", "taxKeyVersion": "0", "feeKeyVersion": "0", "taxClass": 1,
+        "taxRateLo": 80_000, "taxFloor": "0", "taxRateHi": 80_000, "taxCap": "0", "minAmt": "10", "feeRateLo": 0,
+        "feeFloor": "0", "payId": B256::repeat_byte(0x1d), "openingsHash": B256::ZERO, "relayer": me,
+        "feeRecipient": B256::ZERO, "validUntilBlock": s.until().await});
+    let mut out = json!({"uPay": packed(&lanes(8_401, PK)), "vNet": packed(&lanes(8_402, V)), "vTax": packed(&lanes(8_403, V))});
+    for f in [
+        "vNetAuditor",
+        "vTaxAuditor",
+        "vFee",
+        "vFeeAuditor",
+        "uFee",
+        "envPayee",
+        "envTax",
+        "sealedRef",
+    ] {
+        out[f] = json!("0x");
+    }
+    for f in [
+        "openingPayee",
+        "openingTax",
+        "openingAuditor",
+        "openingFee",
+        "openingFeeAuditor",
+    ] {
+        out[f] = no_opening();
+    }
+    (out["envPayeeKemVersion"], out["envTaxKemVersion"]) = (json!("0"), json!("0"));
+    land(&s, &t12, PAY_TAX, json!({"b": b, "out": out}), native, &by).await;
+    let failed = FAILED.lock().unwrap();
+    assert!(failed.is_empty(), "did not land: {failed:?}");
+}

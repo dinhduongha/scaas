@@ -33,12 +33,23 @@ async fn main() -> anyhow::Result<()> {
     // read by the configured policy (review CX-4)
     scaas_pqz_verifier::check_verifier_ua(&rpc, &*signer, cfg.registry, cfg.rpc_policy).await?;
     let chain_id = cfg.chain_id;
-    let svc = Arc::new(Service::new(
+    let svc = Service::new(
         Arc::new(rpc),
         Arc::new(scaas_pqz_verifier::offchain),
         signer,
         &cfg,
-    )?);
+    )?;
+    let svc = Arc::new(svc.with_stores(cfg.stores()?));
+    // the records' own work (VS-0023), first before it serves: a record store that cannot be opened is no start
+    svc.upkeep().await.context("record_store")?;
+    let pause = std::time::Duration::from_millis(cfg.poll_ms);
+    let records = svc.clone();
+    tokio::spawn(async move { records.keep(pause).await });
+    // each store its own loop (VS-0019)
+    for i in 0..svc.stores().len() {
+        let svc = svc.clone();
+        tokio::spawn(async move { svc.poll(&svc.stores()[i], pause).await });
+    }
     tracing::info!(verifier = %svc.ua(), key = %cfg.start_note(), set = pqz_ffi::stmt::SET, chain_id, registry = %cfg.registry,
         bind = %cfg.bind, "scaas-pqz-verifier");
     let listener = tokio::net::TcpListener::bind(cfg.bind).await?;

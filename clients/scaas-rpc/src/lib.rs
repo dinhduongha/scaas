@@ -45,6 +45,8 @@ pub mod tls;
 pub mod ton;
 #[cfg(feature = "node-client")]
 pub mod verify;
+#[cfg(feature = "node-client")]
+pub mod verify_store;
 
 pub use endpoint::{
     Class, Endpoint, EndpointAuth, Fanout, Label, ListConfig, NodeList, Policy, Purpose, Secret,
