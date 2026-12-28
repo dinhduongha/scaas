@@ -193,6 +193,8 @@ impl World {
             valid_until_block: 1_000,
             envelope: env(),
             payer: None,
+            own_steps: None,
+            own_link: None,
             submitter: false,
             group: None,
             attestation: None,

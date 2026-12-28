@@ -23,7 +23,6 @@ use scaas_rpc::node::{
     pqz_pool_token, zether_pool_token, IntentStatus, NodeClient, SubmitOutcome, ZetherPoolToken,
 };
 use serde_json::Value;
-#[cfg(any(feature = "zether-anon", feature = "pqz"))]
 use std::sync::Arc;
 
 /// A pool entry door A takes, by what its post is bound to.
@@ -70,6 +69,17 @@ pub(crate) fn pool_entry(kind: &str, entry: &str) -> Option<PoolEntry> {
     }
 }
 
+/// Step 1 of a hidden deposit into the PQZ pool: a pool entry for the own account's rule (PQP-0093), and to a gateway a signed operation
+/// like any other, so [`pool_entry`] does not name it.
+fn step_one(kind: &str, entry: &str) -> bool {
+    kind == "pqz" && entry == "mtxPoolDepositHidden"
+}
+
+/// Whether the own account sends the entry only by the user's choice, never by `Auto`.
+pub(super) fn chosen_alone(kind: &str, entry: &str) -> bool {
+    pool_entry(kind, entry).is_some() || step_one(kind, entry)
+}
+
 /// The one gateway the PQZ pool row `r` of `entry` on `token` goes to, once it still names the row's relayer among its lanes and asks
 /// no more than the row's fee. `SubmitPathNone`: it does not, it left the list, or the row was built for none.
 #[cfg(feature = "pqz")]
@@ -98,9 +108,23 @@ async fn bound_to(
     }
 }
 
-/// [`admit`] of a spend of the PQZ pool or what it owes (PQP-0093). From an account of the user's own: the one its proof names, which
-/// the display showed at its prepare, or, for a continuation that names none, the one `link` names. `Argument`: another account, or an
-/// entry built for a gateway: the token takes it from that relayer alone.
+/// [`has_path`] of a spend of the PQZ pool or what it owes: a gateway's goes there alone, one built for the own account from that account
+/// alone, one that names no sender from the account the submit confirms.
+#[cfg(feature = "pqz")]
+fn bound_path(sdk: &Sdk, p: &Prepared, path: &SubmitPath) -> Result<(), SdkError> {
+    let r = p.t.pqz_pool.get().ok_or(SdkError::Argument)?;
+    let ok = match path {
+        SubmitPath::SelfRelay { payer } => {
+            let from = super::quote::payer_address(sdk, payer)?;
+            r.door.is_none() && r.relayer.is_none_or(|a| a == from)
+        }
+        _ => r.door.is_some(),
+    };
+    ok.then_some(()).ok_or(SdkError::Argument)
+}
+
+/// [`admit`] of a spend of the PQZ pool or what it owes, on a path [`bound_path`] took. From an account of the user's own: the one its
+/// proof names, which the display showed at its prepare, or, for a continuation that names none, the one `link` names.
 #[cfg(feature = "pqz")]
 async fn admit_bound(
     sdk: &Sdk,
@@ -110,13 +134,10 @@ async fn admit_bound(
 ) -> Result<Option<String>, SdkError> {
     let row = p.t.pqz_pool.get();
     if let SubmitPath::SelfRelay { payer } = path {
-        let r = row.ok_or(SdkError::Argument)?;
-        let from = super::quote::payer_address(sdk, payer)?;
-        return match (r.relayer, r.door.is_some()) {
-            (Some(a), false) if from == a => Ok(None),
-            (None, false) => ConfirmPayerLink::check(link, sdk, payer).map(|()| None),
-            _ => Err(SdkError::Argument),
-        };
+        if row.is_none_or(|r| r.relayer.is_none()) || link.is_some() {
+            linked(Some(super::quote::payer_address(sdk, payer)?), link)?;
+        }
+        return Ok(None);
     }
     let of = (&p.t.entry_contract(), &*p.entry());
     bound_to(sdk, &p.chain(), of, row).await?;
@@ -131,12 +152,6 @@ async fn admit_bound(
     _: Option<&ConfirmPayerLink>,
 ) -> Result<Option<String>, SdkError> {
     Err(SdkError::FeatureMissing)
-}
-
-/// Whether `Auto`'s payer sends the fee-0 entry of `kind` where no gateway lists it: a signed direct entry of the PQZ pool (PQP-0116
-/// "The paths of the signed direct entries"), none of the Zether pool's, whose own account is only chosen (ZAP-0059).
-pub(super) fn self_relays(kind: &str) -> bool {
-    kind == "pqz"
 }
 
 /// A priced entry, before it is built for a relayer.
@@ -167,6 +182,182 @@ pub(crate) enum Way {
     Own(Address),
 }
 
+/// What every own-account review says, in both pools (PQP-0093, ZAP-0059 "The own account").
+const STANDS: &str = "the account's other transactions stand beside this one for good: an account that sends both a deposit and the \
+     withdrawal of its note ties the two through itself, and the pool then hides nothing for that note";
+
+/// The account a prepared pool entry goes from.
+enum Sender {
+    Gateway,
+    Own(Address),
+    /// none is named before the submit: the path alone is the choice, or the entry names no sender
+    Any,
+}
+
+fn sender(p: &Prepared) -> Sender {
+    if let Some(a) = p.t.own {
+        return Sender::Own(a);
+    }
+    #[cfg(feature = "pqz")]
+    if let Some(r) = p.t.pqz_pool.get().filter(|r| r.door.is_none()) {
+        if pool_entry(p.t.kind, &p.entry()) == Some(PoolEntry::Bound) {
+            return r
+                .relayer
+                .map_or(Sender::Any, |a| Sender::Own(Address::from(a)));
+        }
+    }
+    match chosen_alone(p.t.kind, &p.entry()) && by_path(&p.entry()) {
+        true => Sender::Any,
+        false => Sender::Gateway,
+    }
+}
+
+/// Whether `entry` puts a note into its pool; `None`: neither that nor a withdrawal of one.
+fn deposits(entry: &str) -> Option<bool> {
+    match entry {
+        "mtxPoolDepositPublic" | "mtxPoolDepositHidden" | "mtxPoolDepositComplete" => Some(true),
+        "mtxPoolPostAspRoot" | "mtxPoolSetAspRoot" => None,
+        _ => Some(false),
+    }
+}
+
+/// What this wallet's own rows hold on the other side of the pool `(kind, chain, token)` than `entry`, sent by the account `who`, or by any
+/// of its own: a deposit for a withdrawal, a withdrawal for a deposit. No node is asked, so a restored wallet has none; a hidden set's
+/// row is never named.
+pub(crate) async fn tied(
+    sdk: &Sdk,
+    (kind, chain, token, entry): (&str, &str, &[u8; 20], &str),
+    who: Option<Address>,
+) -> Result<Vec<ReviewField>, SdkError> {
+    let (own, token) = (deposits(entry) == Some(true), super::hex(token));
+    let who = who.map(|a| format!("{a:#x}"));
+    let mut out = vec![];
+    for r in super::state::rows(sdk).await? {
+        let here = r.kind == kind && r.chain == chain && r.contract.eq_ignore_ascii_case(&token);
+        let of = here && r.hidden.is_none() && r.path == "self" && chosen_alone(&r.kind, &r.entry);
+        let Some(payer) = r.payer.filter(|_| of && deposits(&r.entry) == Some(!own)) else {
+            continue;
+        };
+        if who.as_ref().is_none_or(|w| payer.eq_ignore_ascii_case(w)) {
+            let name = match own {
+                true => "own-account.withdrawal",
+                false => "own-account.deposit",
+            };
+            let v = format!("{}, sent by {payer}", r.op);
+            out.push(super::field(name, &v, &v, Source::Derived));
+        }
+    }
+    Ok(out)
+}
+
+/// An attempt at a first spend as its row holds it: its operation, its number there, the last block it may land in.
+fn attempt(row: &Row) -> Option<(&str, u32, Option<u64>)> {
+    #[cfg(feature = "pqz")]
+    if let Some(p) = &row.pqz_pool {
+        let first = p.class == super::row::pqz::Class::FirstSpend;
+        return first.then_some((p.group.as_str(), p.n, p.until));
+    }
+    let p = row.pool.as_ref()?;
+    let a = p.attempt.as_ref()?;
+    Some((&a.group, a.n, Some(p.until)))
+}
+
+/// The prepared pool entry `p` with what its review says of the user's own account, one set of lines for both pools: beside
+/// [`Way::lines`] the rows [`tied`] finds, each earlier attempt that may still land first, and what a gateway given any attempt knows.
+pub(crate) async fn reviewed(sdk: &Sdk, p: Arc<Prepared>) -> Result<Arc<Prepared>, SdkError> {
+    let (from, entry) = (sender(&p), p.entry());
+    let say = |n: &str, v: &str| p.add_review(super::field(n, v, v, Source::Derived));
+    let who = match from {
+        Sender::Gateway => None,
+        Sender::Own(a) => Some(Some(a)),
+        Sender::Any => {
+            say(
+                "self-relay",
+                &format!("an own account that sends it is public beside it: {STANDS}"),
+            );
+            Some(None)
+        }
+    };
+    if let Some(who) = who {
+        let of = (p.t.kind, &*p.chain(), &p.t.entry_contract(), &*entry);
+        for f in tied(sdk, of, who).await? {
+            p.add_review(f);
+        }
+    }
+    let group = p.t.pool.get().and_then(|r| r.attempt.as_ref());
+    let group = group.map(|a| a.group.clone());
+    #[cfg(feature = "pqz")]
+    let group = group.or(p.t.pqz_pool.get().map(|r| r.group.clone()));
+    let Some(group) = group else { return Ok(p) };
+    let first = p.t.pool.get().is_some();
+    #[cfg(feature = "pqz")]
+    let first = {
+        let spend = super::row::pqz::Class::FirstSpend;
+        first || p.t.pqz_pool.get().is_some_and(|r| r.class == spend)
+    };
+    let rows = super::state::rows(sdk).await?;
+    let tried = rows.iter().filter_map(|r| Some((r, attempt(r)?)));
+    let (mut gateway, mut own) = (false, None);
+    for (r, (_, n, until)) in tried.filter(|(_, a)| a.0 == group) {
+        gateway |= !r.posted.is_empty() || r.path == "gateway";
+        own = own.or(r.payer.as_ref().filter(|_| r.path == "self"));
+        if !(first && matches!(from, Sender::Own(_)) && r.may_land()) {
+            continue;
+        }
+        if r.path != "self" {
+            say(
+                &format!("live.{n}.first"),
+                "that attempt's relayer can land it first and take its fee: this account's transaction then fails, costs its gas and \
+                 still shows the account beside the nullifier and the recipient",
+            );
+        }
+        if let Some(b) = until {
+            let v = format!(
+                "{b} is its last block: once that has passed at a final block, neither can happen"
+            );
+            say(&format!("live.{n}.until"), &v);
+        }
+    }
+    match (from, own) {
+        (Sender::Own(_), _) if gateway => say(
+            "own-account.gateway",
+            "a gateway given any attempt of this operation knows its nullifier, and so ties its client to this account",
+        ),
+        (Sender::Gateway, Some(who)) => say(
+            "own-account.gateway",
+            &format!("this gateway sees the nullifier that the own account {who} sent, and so ties its client to that account"),
+        ),
+        _ => {}
+    }
+    Ok(p)
+}
+
+/// `r` on the path of the PQZ pool's entry `entry`, which pays nobody, before a note or a credit is opened and before a proof
+/// (ARCH-POS-0013): the user's own account `own`, for which no announce is read, else the gateways that list it. `SubmitPathNone`: neither.
+#[cfg(feature = "pqz")]
+pub(crate) async fn routed(
+    sdk: &Sdk,
+    r: super::prepared::Reads,
+    (chain, token, entry): (&str, &[u8; 20], &str),
+    own: Option<Address>,
+) -> Result<super::prepared::Reads, SdkError> {
+    Ok(match own {
+        Some(a) => r.by(Way::Own(a)),
+        None => r.with_listing(fee0_gateways(sdk, chain, token, "pqz", entry).await?),
+    })
+}
+
+/// The own account a request names, on the confirmation beside it, before anything is read: [`own`] and [`linked`].
+#[cfg(feature = "pqz")]
+pub(crate) fn chosen(
+    account: Option<&String>,
+    link: Option<&ConfirmPayerLink>,
+) -> Result<Option<Address>, SdkError> {
+    let own = own(account, false)?;
+    linked(own, link)?;
+    Ok(own)
+}
+
 impl Way {
     pub(crate) fn relayer(&self) -> [u8; 32] {
         match self {
@@ -189,6 +380,7 @@ impl Way {
         vec![
             line("own-account", &a.to_string()),
             line("own-account.link", ties),
+            super::field("own-account.stands", STANDS, STANDS, Source::Derived),
         ]
     }
 }
@@ -276,26 +468,24 @@ pub(crate) fn linked(
     }
 }
 
-impl ConfirmPayerLink {
-    /// `ConfirmationMissing`: none, or one that names another account than `payer`.
-    #[cfg(feature = "pqz")]
-    fn check(
-        link: Option<&ConfirmPayerLink>,
-        sdk: &Sdk,
-        payer: &super::KeyRef,
-    ) -> Result<(), SdkError> {
-        linked(Some(super::quote::payer_address(sdk, payer)?), link)
-    }
+/// Whether the path alone is the choice of the own account: nothing of the entry is read, proved or built for a path.
+fn by_path(entry: &str) -> bool {
+    matches!(entry, "mtxPoolDepositPublic" | "mtxPoolPostAspRoot")
 }
 
-/// The public deposit: the one entry whose path alone is the choice, nothing of it being read or built for a path.
-const PUBLIC: &str = "mtxPoolDepositPublic";
-
-/// Whether `path` is one the Zether pool entry `p` has, for the quote and the submit alike; `Ok` for any other operation. The own account
+/// Whether `path` is one the pool entry `p` has, for the quote and the submit alike; `Ok` for any other operation. The own account
 /// is never a default: `Argument` for another path than the one `p` was built for; `SubmitPathNone`: no gateway, and none was chosen.
+/// The ways left then are a gateway that lists the entry, and the own account, chosen for this operation.
 pub(super) fn has_path(sdk: &Sdk, p: &Prepared, path: &SubmitPath) -> Result<(), SdkError> {
-    let e = pool_entry(p.t.kind, &p.entry()).filter(|_| p.t.kind == "zether");
-    let Some(e) = e else { return Ok(()) };
+    let entry = p.entry();
+    if !chosen_alone(p.t.kind, &entry) {
+        return Ok(());
+    }
+    let e = pool_entry(p.t.kind, &entry);
+    #[cfg(feature = "pqz")]
+    if e == Some(PoolEntry::Bound) {
+        return bound_path(sdk, p, path);
+    }
     let SubmitPath::SelfRelay { payer } = path else {
         let gateways = sdk.chain(&p.chain())?.gateways.is_some();
         return match (p.t.own, gateways) {
@@ -308,7 +498,7 @@ pub(super) fn has_path(sdk: &Sdk, p: &Prepared, path: &SubmitPath) -> Result<(),
     match p.t.own {
         Some(a) if a == from => Ok(()),
         // a withdraw built for a gateway keeps its bytes, which still pay that relayer
-        None if e == PoolEntry::Withdraw || p.entry() == PUBLIC => Ok(()),
+        None if e == Some(PoolEntry::Withdraw) || by_path(&entry) => Ok(()),
         _ => Err(SdkError::Argument),
     }
 }
@@ -319,33 +509,46 @@ fn names(row: Option<&PoolRow>, who: Address) -> bool {
     signer.is_some_and(|s| s.eq_ignore_ascii_case(&super::hex(who.into_word().as_slice())))
 }
 
-/// A `resend` of the Zether pool row `row` by the own account `payer`: whether the row's transaction is that account's already, else a
-/// new one of the same call. `ConfirmationMissing`: `link` does not name it; `Argument`: an entry that was built for a gateway and has
-/// no other path.
+/// A `resend` of the pool row `row` by the own account `payer`: whether the row's transaction is that account's already, else a new one
+/// of the same call; `None`: no pool entry, for which this rule says nothing. `Argument`: bytes no confirmation makes go from that
+/// account, a hidden deposit built for a gateway or a spend that names another relayer, whose way is its operation's next attempt on
+/// the own account; `ConfirmationMissing`: `link` does not name it.
 pub(super) fn resent_by(
     sdk: &Sdk,
     row: &Row,
-    e: PoolEntry,
     payer: &super::KeyRef,
     link: Option<&ConfirmPayerLink>,
-) -> Result<bool, SdkError> {
+) -> Result<Option<bool>, SdkError> {
+    if !chosen_alone(&row.kind, &row.entry) {
+        return Ok(None);
+    }
     let from = super::quote::payer_address(sdk, payer)?;
     let own = |p: &String| p.eq_ignore_ascii_case(&format!("{from:#x}"));
     let same = row.path == "self" && row.payer.as_ref().is_some_and(own);
-    let chosen = match e {
-        PoolEntry::DepositHidden => row.door.is_none(),
-        PoolEntry::Fee0 => row.payer.is_some() || row.entry == PUBLIC,
-        _ => true,
+    // whether it goes from that account at all, and whether the account was confirmed when it first sent it or the entry names it
+    let (chosen, told) = match pool_entry(&row.kind, &row.entry) {
+        #[cfg(feature = "pqz")]
+        Some(PoolEntry::Bound) => {
+            let r = row.pqz_pool.as_ref().ok_or(SdkError::Argument)?;
+            let ours = r.door.is_none() && r.relayer == Some(from.into_array());
+            (ours || r.relayer.is_none(), ours || same)
+        }
+        // a deposit, an exit, a root, a step 2: nothing in it names a sender but an envelope's relayer
+        _ if row.kind == "pqz" => (same || !row.relayer_bound, same),
+        e => {
+            // a withdraw that pays its gateway was confirmed for this account when it first sent it
+            let told = same && row.door.is_some() || names(row.pool.as_ref(), from);
+            let built = e == Some(PoolEntry::DepositHidden) && row.door.is_some();
+            (!built, told)
+        }
     };
     if !chosen {
         return Err(SdkError::Argument);
     }
-    // a withdraw that pays its gateway was confirmed for this account when it first sent it
-    let told = same && row.door.is_some() || names(row.pool.as_ref(), from);
     if !told || link.is_some() {
         linked(Some(from), link)?;
     }
-    Ok(same)
+    Ok(Some(same))
 }
 
 /// The posts the ASP ring holds (ZAP-0026).
@@ -463,14 +666,6 @@ pub(crate) async fn fee0_gateways(
     Ok(out)
 }
 
-/// [`fee0_gateways`] for [`super::prepared::Reads::with_listing`], read before a note or a credit is opened: empty where none lists the
-/// entry or none answers, the holder's own account still being a path.
-#[cfg(feature = "pqz")]
-pub(crate) async fn listing(sdk: &Sdk, chain: &str, token: &[u8; 20], entry: &str) -> Vec<u32> {
-    let all = fee0_gateways(sdk, chain, token, "pqz", entry).await;
-    all.unwrap_or_default()
-}
-
 /// The payee the entry `m` binds, a signed (or proved) message or a posted job, and the fee where the entry names it: a
 /// hidden deposit names none, it pays the token's `confidentialFee` to a payee and nothing to a zero one (CTR-ZTH-0005).
 fn bound(e: PoolEntry, m: &Value) -> Option<([u8; 32], Option<u64>)> {
@@ -544,26 +739,27 @@ pub(crate) async fn admit(
     link: Option<&ConfirmPayerLink>,
 ) -> Result<Option<String>, SdkError> {
     let (chain, entry) = (p.chain(), p.entry());
-    let Some(e) = pool_entry(p.t.kind, &entry) else {
-        return Ok(None);
-    };
     has_path(sdk, p, path)?;
-    if e == PoolEntry::Bound {
+    let e = pool_entry(p.t.kind, &entry);
+    if e == Some(PoolEntry::Bound) {
         return admit_bound(sdk, p, path, link).await;
     }
+    if !chosen_alone(p.t.kind, &entry) {
+        return Ok(None);
+    }
     if let SubmitPath::SelfRelay { payer } = path {
-        if p.t.kind == "zether" {
-            let from = super::quote::payer_address(sdk, payer)?;
-            // an entry built for that account was confirmed before it was proved
-            let built = p.t.own.is_some() && e != PoolEntry::Fee0;
-            let told = built || names(p.t.pool.get(), from);
-            if !told || link.is_some() {
-                linked(Some(from), link)?;
-            }
+        let from = super::quote::payer_address(sdk, payer)?;
+        // an entry built for that account was confirmed before it was proved
+        let built = p.t.own.is_some() && (p.t.kind == "pqz" || e != Some(PoolEntry::Fee0));
+        let told = built || names(p.t.pool.get(), from);
+        if !told || link.is_some() {
+            linked(Some(from), link)?;
         }
         // the bytes pay the gateway they were built for: a later post goes there alone
         return Ok(p.t.door.as_ref().map(|d| d.source.clone()));
     }
+    // step 1 goes to a gateway as any signed operation
+    let Some(e) = e else { return Ok(None) };
     match path_of(e, &p.t.message, p.t.door.as_ref())? {
         Some(door) => {
             let (token, paid) = (p.t.entry_contract(), (door.relayer, door.fee));
@@ -672,9 +868,27 @@ fn confirmed(row: &Row, e: PoolEntry) -> Result<([u8; 32], u64), SdkError> {
     Ok((relayer, *fee))
 }
 
+/// Whether the entry of `row`, which names nobody it pays, was built for the user's own account: that account sent it first, by a choice
+/// the path alone does not carry. No gateway is ever given it (ZAP-0059, PQP-0093 "The own account").
+fn own_built(row: &Row) -> bool {
+    if !chosen_alone(&row.kind, &row.entry) || by_path(&row.entry) {
+        return false;
+    }
+    #[cfg(feature = "pqz")]
+    if let Some(r) = &row.pqz_pool {
+        // the path of its first send: a later one leaves it
+        return r.path == super::row::pqz::Path::SelfRelay;
+    }
+    let free = pool_entry(&row.kind, &row.entry) == Some(PoolEntry::Fee0);
+    free && row.path == "self" && row.posted.is_empty()
+}
+
 /// A `resend`'s question before the row is touched: its gateways take it now. The errors are the post's own, so the person is
 /// told why the bytes stay here.
 pub(super) async fn resendable(sdk: &Sdk, row: &Row) -> Result<(), SdkError> {
+    if own_built(row) {
+        return Err(SdkError::Argument);
+    }
     match pool_entry(&row.kind, &row.entry) {
         Some(e) => gateways_of(sdk, row, e).await.map(drop),
         None => Ok(()),

@@ -18,7 +18,7 @@ use super::spend::{modes_of, origin, prove, reader, units, verdict, word};
 use super::tip::Tip;
 use crate::confidential::pqz_debit::no_verdict;
 use crate::confidential::Confidential;
-use crate::op::pool_door::listing;
+use crate::op::pool_door::{chosen, reviewed, routed, ConfirmPayerLink, Way};
 use crate::op::{addr20, evm, final_block, hex, KeyRef, Op, Prepared};
 use crate::{Sdk, SdkError};
 use alloy::primitives::Address;
@@ -45,6 +45,13 @@ pub struct PqzAnonRagequit {
     pub hidden: bool,
     /// the blocks from the head to its `validUntilBlock`
     pub valid_blocks: u64,
+    /// the user's own native account that sends it, in place of a gateway (PQP-0093 "The own account"): the chain shows it beside the
+    /// depositor and this exit for good
+    #[serde(default)]
+    pub own_account: Option<String>,
+    /// the confirmation that names that account
+    #[serde(default)]
+    pub own_link: Option<ConfirmPayerLink>,
 }
 
 /// What each side of a cooperative exit is shown and confirms (PQP-0114).
@@ -99,6 +106,11 @@ pub struct PqzAnonRagequitSign {
     pub handoff: PqzAnonRagequitHandoff,
     /// the value the depositor confirmed
     pub value: String,
+    /// as [`PqzAnonRagequit::own_account`]
+    #[serde(default)]
+    pub own_account: Option<String>,
+    #[serde(default)]
+    pub own_link: Option<ConfirmPayerLink>,
 }
 
 crate::text::name_only!(
@@ -398,6 +410,8 @@ struct Exit<'a> {
     value: u64,
     /// made by the note's owner
     handed: bool,
+    /// the user's own account that sends it
+    own: Option<Address>,
 }
 
 fn exit(x: Exit<'_>) -> Result<Arc<Prepared>, SdkError> {
@@ -448,6 +462,11 @@ fn exit(x: Exit<'_>) -> Result<Arc<Prepared>, SdkError> {
             },
         ),
     ];
+    if let Some(a) = x.own {
+        review.extend(Way::Own(a).lines(
+            "this account sends it: the chain shows it beside the depositor and this exit for good",
+        ));
+    }
     if x.handed {
         review.push(line(
             "proof",
@@ -490,14 +509,15 @@ async fn reads_of(
     chain: &str,
     key: &KeyRef,
     token: [u8; 20],
+    own: Option<Address>,
 ) -> Result<crate::op::Reads, SdkError> {
-    let list = listing(sdk, chain, &token, "mtxPoolRagequit").await;
     let r = Op::reads(sdk, chain, "pqz", key, None).await?;
     let r = r.with_quote(sdk, chain, key, token).await?;
-    Ok(r.with_listing(list))
+    routed(sdk, r, (chain, &token, "mtxPoolRagequit"), own).await
 }
 
 async fn ragequit(sdk: &Arc<Sdk>, r: PqzAnonRagequit) -> Result<Arc<Prepared>, SdkError> {
+    let own = chosen(r.own_account.as_ref(), r.own_link.as_ref())?;
     let by = ua_key(sdk, &r.scan.chain, &r.key).await?;
     let (ua, kind) = (by.ua, by.kind);
     if ua != word(&r.scan.ua)? || r.valid_blocks == 0 {
@@ -511,7 +531,7 @@ async fn ragequit(sdk: &Arc<Sdk>, r: PqzAnonRagequit) -> Result<Arc<Prepared>, S
         Some(fit) => fit,
         None => &Fit::read(sdk, &r.scan.chain, f.at.token, Some(&by)).await?,
     };
-    let reads = reads_of(sdk, &r.scan.chain, &r.key, f.at.token).await?;
+    let reads = reads_of(sdk, &r.scan.chain, &r.key, f.at.token, own).await?;
     // --- no read from here (CLI-SDK-0010) ---
     let lean = sdk.lean(&r.scan.chain);
     let modes = modes_of(&f.t, &f.tip);
@@ -540,6 +560,7 @@ async fn ragequit(sdk: &Arc<Sdk>, r: PqzAnonRagequit) -> Result<Arc<Prepared>, S
         proof: of("proof")?,
         value,
         handed: false,
+        own,
     })
 }
 
@@ -564,6 +585,7 @@ async fn ragequit_prove(
 }
 
 async fn ragequit_sign(sdk: &Arc<Sdk>, r: PqzAnonRagequitSign) -> Result<Arc<Prepared>, SdkError> {
+    let own = chosen(r.own_account.as_ref(), r.own_link.as_ref())?;
     let by = ua_key(sdk, &r.scan.chain, &r.key).await?;
     let (ua, kind) = (by.ua, by.kind);
     if ua != word(&r.scan.ua)? {
@@ -573,7 +595,7 @@ async fn ragequit_sign(sdk: &Arc<Sdk>, r: PqzAnonRagequitSign) -> Result<Arc<Pre
     let h = spend_handle(sdk, &r.scan)?;
     let on = On::of(sdk, &r.scan, &h, Tier::Spend)?;
     let f = front(sdk, &r.scan, &on, (false, Some(&by))).await?;
-    let reads = reads_of(sdk, &r.scan.chain, &r.key, f.at.token).await?;
+    let reads = reads_of(sdk, &r.scan.chain, &r.key, f.at.token, own).await?;
     // --- no read from here: nothing of the handoff was asked of a node ---
     let modes = modes_of(&f.t, &f.tip);
     if let Some(fit) = &f.fit {
@@ -651,6 +673,7 @@ async fn ragequit_sign(sdk: &Arc<Sdk>, r: PqzAnonRagequitSign) -> Result<Arc<Pre
         proof: handoff.proof.into(),
         value,
         handed: true,
+        own,
     })
 }
 
@@ -662,12 +685,13 @@ impl Confidential {
     /// no PQZ key as it stands; `AnonExitUnfit`: this payout does
     /// not fit a transaction for this key, where the public one is a call of its own that nothing starts; `SignerPathUnconfigured`,
     /// `NoFittingPath`: no verdict of an `OFFCHAIN` token's verifier can be asked, or the chain takes none; a hidden one refused so may
-    /// still go as the public one; `GasUnquoted`: no figure prices a hidden one; at `submit`, `SubmitPathNone`.
+    /// still go as the public one; `GasUnquoted`: no figure prices a hidden one. `SubmitPathNone`, nothing proved: no gateway lists the
+    /// entry and `own_account` names no account; `ConfirmationMissing`, nothing read: `own_link` does not name that account.
     pub async fn pqz_anon_ragequit(&self, req: PqzAnonRagequit) -> Result<Arc<Prepared>, SdkError> {
         self.sdk.preview.start();
         let sdk = self.sdk.clone();
         self.sdk
-            .spawn(async move { ragequit(&sdk, req).await })
+            .spawn(async move { reviewed(&sdk, ragequit(&sdk, req).await?).await })
             .await
     }
 
@@ -693,7 +717,7 @@ impl Confidential {
         self.sdk.preview.start();
         let sdk = self.sdk.clone();
         self.sdk
-            .spawn(async move { ragequit_sign(&sdk, req).await })
+            .spawn(async move { reviewed(&sdk, ragequit_sign(&sdk, req).await?).await })
             .await
     }
 }

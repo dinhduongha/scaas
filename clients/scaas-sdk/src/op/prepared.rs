@@ -724,7 +724,7 @@ impl Reads {
     }
 
     /// With the path a relayer-bound pool entry is built for ([`super::pool_door::Way`]).
-    #[cfg(feature = "zether-anon")]
+    #[cfg(any(feature = "zether-anon", feature = "pqz"))]
     pub(crate) fn by(mut self, way: super::pool_door::Way) -> Self {
         match way {
             super::pool_door::Way::Gateway(d) => self.door = Some(d),

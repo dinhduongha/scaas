@@ -22,6 +22,7 @@ use crate::confidential::pqz::{field as slot, holder, read};
 use crate::confidential::pqz_debit::{binding_of, no_verdict, payer_key, salt_of, single_words};
 use crate::confidential::receive::{AnonPayee, AnonPayeeTerms};
 use crate::confidential::Confidential;
+use crate::op::pool_door::{linked, reviewed, ConfirmPayerLink, Way};
 use crate::op::quote::{above_caps, check_cost, payer_address, quote_inputs};
 use crate::op::{
     dec, evm, field, final_block, hex, unhex, Key, KeyRef, Prepared, Reads, ReviewField, Source,
@@ -63,9 +64,17 @@ pub struct PqzAnonDepositHidden {
     pub batch: Option<String>,
     pub valid_until_block: u64,
     pub envelope: Envelope,
-    /// the native key that can send step 2 itself; it counts as a path only where its quote passes both caps
+    /// the user's own native account, a path only of the steps `own_steps` names
     #[serde(default)]
     pub payer: Option<KeyRef>,
+    /// which of the deposit's two transactions the person chose `payer` to send, in place of a gateway (PQP-0093 "The own account"). Of
+    /// step 2 it counts as a path only where its quote passes both caps, and sends it on a new choice in
+    /// [`Confidential::pqz_anon_deposit_complete`]. None: `payer` is no path
+    #[serde(default)]
+    pub own_steps: Option<PqzAnonOwnSteps>,
+    /// the confirmation that names that account, beside `own_steps`
+    #[serde(default)]
+    pub own_link: Option<ConfirmPayerLink>,
     /// the app hands step 2 to a job-API submitter
     #[serde(default)]
     pub submitter: bool,
@@ -75,6 +84,14 @@ pub struct PqzAnonDepositHidden {
     /// of an `msig`: that member's attestation of this deposit ([`Confidential::pqz_anon_custody_attest`])
     #[serde(default)]
     pub attestation: Option<PqzAnonCustodyAttestation>,
+}
+
+/// The transactions of a hidden deposit the user's own account sends.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum PqzAnonOwnSteps {
+    One,
+    Two,
+    Both,
 }
 
 /// What a member's wallet made of its `msig`'s hidden deposit; the rest of the operation is the request's own.
@@ -121,6 +138,25 @@ async fn payer(
     check_cost(sdk, gas, q.max_fee(), q.l1_of(bytes)).map(|_| ())
 }
 
+/// The own account `r` chose for step 1 and for step 2, on the confirmation that names it, before anything is read. `Argument`: steps of
+/// no account, or a step 1 of the own account whose envelope pays or binds a relayer.
+fn sends(sdk: &Sdk, r: &PqzAnonDepositHidden) -> Result<[Option<Address>; 2], SdkError> {
+    let own = match (&r.payer, r.own_steps) {
+        (Some(k), Some(steps)) => Some((payer_address(sdk, k)?, steps)),
+        (None, Some(_)) => return Err(SdkError::Argument),
+        (_, None) => None,
+    };
+    linked(own.map(|o| o.0), r.own_link.as_ref())?;
+    let to = |other| own.filter(|o| o.1 != other).map(|o| o.0);
+    let of = [to(PqzAnonOwnSteps::Two), to(PqzAnonOwnSteps::One)];
+    let e = &r.envelope;
+    let pays = !dec(&json!(e.fee))?.is_zero() || e.relayer.is_some() || e.fee_recipient.is_some();
+    match of[0].is_some() && pays {
+        true => Err(SdkError::Argument),
+        false => Ok(of),
+    }
+}
+
 /// What a hidden deposit's reads give, before anything is proved or a key is asked.
 struct Ready<'a> {
     at: At<'a>,
@@ -144,6 +180,8 @@ struct Ready<'a> {
     /// the debit's terms, as built and as shown
     terms: Value,
     reads: Reads,
+    /// the own account of step 1 and of step 2, where the person chose it
+    sends: [Option<Address>; 2],
 }
 
 /// The reads of the deposit `r` of `by`, whose PQZ key is `pk` in the version the request names.
@@ -158,6 +196,10 @@ async fn ready<'a>(
     let batch = batch_of(r.batch.as_ref())?;
     let ua = by.ua;
     let (chain_profile, _, _) = evm(sdk, &r.chain)?;
+    let [one, two] = sends(sdk, r)?;
+    if one.is_none() && sdk.chain(&r.chain)?.gateways.is_none() {
+        return Err(SdkError::SubmitPathNone);
+    }
 
     // step 2 first: whether it fits, then who takes it
     let f = Fit::of_deposit(sdk, &r.chain, at.token).await?;
@@ -168,12 +210,15 @@ async fn ready<'a>(
     if matches!(later, Availability::Unavailable { .. }) {
         return Err(SdkError::AnonDepositUnavailable);
     }
-    let own_way = match &r.payer {
+    let own_way = match r.payer.as_ref().filter(|_| two.is_some()) {
         Some(k) => Some(payer(sdk, &chain_profile, &r.chain, k, at.token, (&f, &later)).await),
         None => None,
     };
-    // no gateway is configured, or none answers for this chain: another path may be there
-    let gateways = said(sdk, &r.chain, &at.token).await.unwrap_or_default();
+    // no gateway is configured, or none answers for this chain: another path may be there; the own account's asks none
+    let gateways = match two {
+        Some(_) => vec![],
+        None => said(sdk, &r.chain, &at.token).await.unwrap_or_default(),
+    };
     let ways = Ways {
         said: &gateways,
         submitter: r.submitter,
@@ -203,6 +248,10 @@ async fn ready<'a>(
         .held_by(held.over(w.block))
         .with_quote(sdk, &r.chain, &r.key, at.token)
         .await?;
+    let reads = match one {
+        Some(a) => reads.by(Way::Own(a)),
+        None => reads,
+    };
     // its own row and its step 2's: neither is proved for an item that could not take it
     super::public::room(sdk, 2).await?;
     let offchain = slot(&w.slot0, "pqzVerifyMode") == 1;
@@ -242,6 +291,7 @@ async fn ready<'a>(
         binding,
         terms,
         reads,
+        sends: [one, two],
     })
 }
 
@@ -418,6 +468,17 @@ fn assemble(
     if verdict.is_some() {
         review.push(line("commitment", "at-request"));
     }
+    if let Some(a) = y.sends[0] {
+        review.extend(Way::Own(a).lines(
+            "this account sends step 1: the chain shows it beside the depositor and this deposit for good",
+        ));
+    }
+    if let Some(a) = y.sends[1] {
+        let v = format!(
+            "{a} is to send step 2, chosen again then: the chain shows it beside that deposit, and so its depositor, for good"
+        );
+        review.push(line("own-account.step2", &v));
+    }
     review.extend(more);
     let p = finish(Built {
         at: &y.at,
@@ -450,6 +511,7 @@ fn assemble(
 }
 
 async fn deposit(sdk: &Arc<Sdk>, r: PqzAnonDepositHidden) -> Result<Arc<Prepared>, SdkError> {
+    sends(sdk, &r)?;
     let at = At::of(sdk, &r.chain, &r.token)?;
     let mut by = ua_key(sdk, &r.chain, &r.key).await?;
     let Some(key) = by.key.take() else {
@@ -499,6 +561,7 @@ async fn propose(
     r: PqzAnonDepositHidden,
 ) -> Result<PqzAnonGroupDepositHidden, SdkError> {
     proposes(&r.key, r.group.is_some() || r.attestation.is_some())?;
+    sends(sdk, &r)?;
     let at = At::of(sdk, &r.chain, &r.token)?;
     let by = ua_key(sdk, &r.chain, &r.key).await?;
     let own = held(sdk, &r.seed, &by.ua, r.key_version)?;
@@ -692,7 +755,8 @@ impl Confidential {
     /// but on `AnonPayeeDepositUnfit`, `AnonBlockTooSmall` and `GasAboveTxCap`, which look at the call as it is assembled:
     /// `SignerPathUnconfigured` (an `OFFCHAIN` token none of whose verifier's signers the chain profile names an endpoint for),
     /// `AnonDepositUnavailable` (its step 2 would not fit, could not be priced, or is an `OFFCHAIN` token's, which this build does not
-    /// make yet), `SubmitPathNone` (nothing takes its step 2),
+    /// make yet), `SubmitPathNone` (nothing takes its step 1 or its step 2: no gateway, and no own account
+    /// chosen for it by `own_steps`), `ConfirmationMissing` (`own_link` does not name that account: nothing read),
     /// `AnonPayeeDepositUnfit`, `AnonBlockTooSmall`, those of [`Self::pqz_anon_payee_terms`], and a debit's own. An `msig`'s, each of its
     /// members preparing the same step 1 that one of them proved: `UAPqzHolder`: it may hold no PQZ key as it stands;
     /// `CustodyAttestationRefused`; `PreparedStale`: its nonce or its account moved past the build's; `Argument`: without what the
@@ -706,7 +770,7 @@ impl Confidential {
         self.sdk.preview.start();
         let sdk = self.sdk.clone();
         self.sdk
-            .spawn(async move { deposit(&sdk, req).await })
+            .spawn(async move { reviewed(&sdk, deposit(&sdk, req).await?).await })
             .await
     }
 

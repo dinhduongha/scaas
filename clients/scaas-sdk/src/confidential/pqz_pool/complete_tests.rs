@@ -6,15 +6,25 @@ use super::super::handoff::tests::{real, world, UNTIL};
 use super::super::ops::PoolRow;
 use super::super::world::*;
 use super::*;
+use crate::confidential::pool_receive::tests::code;
 use crate::op::state;
 use alloy::primitives::U256;
+use std::sync::atomic::Ordering::SeqCst;
 
 type W = [u8; 32];
 
 impl World {
+    /// By a gateway where the chain profile has one, else by the user's own account, chosen and confirmed.
     async fn step_two(&self, until: u64) -> Result<PqzAnonStepTwo, SdkError> {
+        self.step_two_of(0, until).await
+    }
+    async fn step_two_of(&self, no: u64, until: u64) -> Result<PqzAnonStepTwo, SdkError> {
+        let own = match self.sdk.chain("local").unwrap().gateways {
+            Some(_) => (None, None),
+            None => own_account(&self.sdk, &self.r.seed),
+        };
         let api = self.sdk.confidential();
-        api.pqz_anon_deposit_complete(self.r.clone(), 0, until)
+        api.pqz_anon_deposit_complete(self.r.clone(), no, until, own.0, own.1)
             .await
     }
     async fn ready(&self, until: u64) -> Arc<Prepared> {
@@ -81,8 +91,7 @@ async fn a_new_install_completes_an_own_step_one() {
     assert_eq!(w.step_two(UNTIL).await.unwrap_err().code(), "Argument");
     w.r.signer = r;
     // another deposit
-    let api = w.sdk.confidential();
-    let e = api.pqz_anon_deposit_complete(w.r.clone(), 1, UNTIL).await;
+    let e = w.step_two_of(1, UNTIL).await;
     assert_eq!(e.unwrap_err().code(), "Argument");
 }
 
@@ -234,26 +243,52 @@ async fn a_step_two_goes_where_it_is_listed() {
         g.lock().unwrap().gw_info = json!({"api": 1, "chains": [{"chain": CHAIN_ID, "chain_key": "evm:31337",
             "chain_uid": hex(&token().chain_uid), "family": "evm", "routes": ["ops"], "pool_tokens": [pool]}]});
     };
-    let payer = Some(KeyRef::Native {
-        seed: w.r.seed.clone(),
-        network: "evm".into(),
-        index: 0,
-    });
+    let payer = Some(native(&w.r.seed, 0));
     let op = w.sdk.op();
     // which gateways list it is read by the prepare, before the credit is opened
     let quote = async |path| match op.quote(w.ready(UNTIL).await, path).await {
         Ok(q) => (format!("{:?}", q.path), q.gateways),
         Err(e) => (e.code().to_owned(), vec![]),
     };
-    let none = ("SubmitPathNone".to_owned(), vec![]);
+    // no gateway lists it and no own account is chosen: told at the prepare, before a credit is opened or anything is proved
     lists("mtxPoolRagequit");
-    assert_eq!(quote(SubmitPath::Gateway).await, none);
-    assert_eq!(quote(SubmitPath::Auto { payer: None }).await, none);
-    // by the payer, whose own gas this chain names no figure for
-    let own = SubmitPath::Auto {
+    let before = w.sdk.proofs.load(SeqCst);
+    assert_eq!(code(w.step_two(UNTIL).await), "SubmitPathNone");
+    // the choice without its confirmation, or on one that names another account
+    let (account, link) = own_account(&w.sdk, &w.r.seed);
+    let other = crate::op::ConfirmPayerLink {
+        payer: hex(&[0xab; 20]),
+    };
+    let api = w.sdk.confidential();
+    for link in [None, Some(other)] {
+        traced(&w.node);
+        let r = api.pqz_anon_deposit_complete(w.r.clone(), 0, UNTIL, account.clone(), link);
+        assert_eq!(code(r.await), "ConfirmationMissing");
+        assert!(traced(&w.node).is_empty(), "asked before any read");
+    }
+    assert_eq!(w.sdk.proofs.load(SeqCst), before);
+    // chosen and confirmed: that account's path alone, and no gateway is asked
+    let asked = g.lock().unwrap().gateway_gets;
+    let r = api.pqz_anon_deposit_complete(w.r.clone(), 0, UNTIL, account, link);
+    let PqzAnonStepTwo::Ready { prepared: own } = r.await.unwrap() else {
+        panic!("ready")
+    };
+    assert_eq!(g.lock().unwrap().gateway_gets, asked, "no announce read");
+    let names: Vec<_> = own.review().into_iter().map(|f| f.name).collect();
+    for n in ["own-account", "own-account.link", "own-account.stands"] {
+        assert!(names.iter().any(|x| x == n), "{n} in {names:?}");
+    }
+    let auto = SubmitPath::Auto {
         payer: payer.clone(),
     };
-    assert_eq!(quote(own).await, ("GasUnquoted".to_owned(), vec![]));
+    for path in [SubmitPath::Gateway, auto] {
+        assert_eq!(code(op.quote(own.clone(), path).await), "Argument");
+    }
+    // by the payer, whose own gas this chain names no figure for
+    let path = SubmitPath::SelfRelay {
+        payer: payer.clone().unwrap(),
+    };
+    assert_eq!(code(op.quote(own, path).await), "GasUnquoted");
     lists("mtxPoolDepositComplete");
     let gateway = ("Gateway".to_owned(), vec![0]);
     assert_eq!(quote(SubmitPath::Auto { payer }).await, gateway);

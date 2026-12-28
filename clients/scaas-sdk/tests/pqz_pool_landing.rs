@@ -13,10 +13,10 @@ use scaas_sdk::account::{PaymentKemAttrs, Register, RegisterAttrs};
 use scaas_sdk::confidential::{
     PqzAccountOp, PqzAnonAmount, PqzAnonAuditLink, PqzAnonAuditRequest, PqzAnonCarrier,
     PqzAnonDepositHidden, PqzAnonDepositPublic, PqzAnonNote, PqzAnonNoteId, PqzAnonNoteState,
-    PqzAnonOwed, PqzAnonOwedBy, PqzAnonPayout, PqzAnonRagequit, PqzAnonScanRequest, PqzAnonStepTwo,
-    PqzAnonWithdraw, PqzShield,
+    PqzAnonOwed, PqzAnonOwedBy, PqzAnonOwnSteps, PqzAnonPayout, PqzAnonRagequit,
+    PqzAnonScanRequest, PqzAnonStepTwo, PqzAnonWithdraw, PqzShield,
 };
-use scaas_sdk::op::{KeyRef, OpState, Prepared, SubmitPath};
+use scaas_sdk::op::{ConfirmPayerLink, KeyRef, OpState, Prepared, SubmitPath};
 use scaas_sdk::vault::{ImportWords, MemoryStore};
 use scaas_sdk::wallet::Envelope;
 use scaas_sdk::{
@@ -227,6 +227,12 @@ impl Copy {
         };
         block
     }
+    /// The confirmation of the native key as the own account.
+    fn link(&self) -> ConfirmPayerLink {
+        ConfirmPayerLink {
+            payer: self.holder.clone(),
+        }
+    }
     /// `p` sent by the native key, the gas of its receipt within the quote's. The line is the runner's: it reads the
     /// transaction's own figures by its hash.
     async fn lands(&self, entry: &str, p: Arc<Prepared>) {
@@ -237,7 +243,8 @@ impl Copy {
         let q = self.sdk.op().quote(p.clone(), path).await.unwrap();
         let (limit, regular) = (q.gas_limit, q.regular_gas);
         let from = q.gas_from.clone().unwrap();
-        let op = self.sdk.op().submit(p, q).await.unwrap();
+        let op = self.sdk.op().submit_linked(p, q, self.link());
+        let op = op.await.unwrap();
         let block = format!("{:#x}", self.landed(&op).await);
         let all = cast(&[
             "rpc",
@@ -352,6 +359,8 @@ impl Copy {
             valid_until_block: self.block() + 200,
             envelope: envelope(),
             payer: Some(self.payer()),
+            own_steps: Some(PqzAnonOwnSteps::Both),
+            own_link: Some(self.link()),
             submitter: false,
             group: None,
             attestation: None,
@@ -369,6 +378,8 @@ impl Copy {
             note: n.id,
             hidden,
             valid_blocks: 200,
+            own_account: Some(self.holder.clone()),
+            own_link: Some(self.link()),
         };
         self.sdk.confidential().pqz_anon_ragequit(r).await
     }
@@ -501,7 +512,10 @@ async fn a_hidden_deposit_and_its_step_two_land() {
         signer: Some(c.key()),
         ..c.scan_of(&t)
     };
-    let two = || conf.pqz_anon_deposit_complete(scan(), deposit_no, c.block() + 200);
+    let two = || {
+        let (own, link) = (Some(c.holder.clone()), Some(c.link()));
+        conf.pqz_anon_deposit_complete(scan(), deposit_no, c.block() + 200, own, link)
+    };
     let PqzAnonStepTwo::Ready { prepared } = two().await.unwrap() else {
         panic!("step 2 is owed")
     };

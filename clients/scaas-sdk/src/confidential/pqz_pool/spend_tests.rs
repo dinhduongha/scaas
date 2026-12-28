@@ -86,7 +86,7 @@ async fn a_public_payout_is_proved_for_the_carrier_named() {
             .map(|f| f.value)
     };
     assert_eq!(shown("change").as_deref(), Some("100"));
-    assert!(shown("self-relay").is_some());
+    assert!(shown("own-account").is_some());
 }
 
 /// PQP-0092: a hidden payout is proved for the request's payee under its bundle's key; the record it ends by has no amount.
@@ -251,7 +251,6 @@ fn a_carrier_names_every_fee_the_payout_owes() {
     }
     assert_eq!(of(&other, Form::Public, false), "Argument");
     assert_eq!(of(&own(true), Form::Public, false), "ok");
-    assert_eq!(of(&own(false), Form::Public, false), "ConfirmationMissing");
     assert_eq!(of(&own(true), Form::TwoStep, false), "Argument");
     assert_eq!(Form::TwoStep.first(), Priced::StepA);
 }

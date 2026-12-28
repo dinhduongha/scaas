@@ -170,6 +170,7 @@ async fn pool_ragequit_prepare_requests_equal_for_every_outcome() {
     w.sim.public(400);
     w.land();
     let id = one(&w.scan().await).id;
+    let own = own_account(&w.sdk, &w.r.seed);
     let c = w.sdk.confidential();
     let of = |note| {
         c.pqz_anon_ragequit(PqzAnonRagequit {
@@ -178,10 +179,13 @@ async fn pool_ragequit_prepare_requests_equal_for_every_outcome() {
             note,
             hidden: false,
             valid_blocks: 100,
+            own_account: own.0.clone(),
+            own_link: own.1.clone(),
         })
     };
     let p = alike(&w, || of(NONE), of(id)).await;
-    quoted(&w, &p, SubmitPath::Gateway).await;
+    let payer = native(&w.r.seed, 0);
+    quoted(&w, &p, SubmitPath::SelfRelay { payer }).await;
 
     let mut w = World::payee(false).await;
     w.sim.paid(400, false, (1, 5));
@@ -221,11 +225,15 @@ async fn pool_step_two_prepare_requests_equal_for_every_outcome() {
         w.scan().await;
         traced(&w.node);
         let c = w.sdk.confidential();
-        let r = c.pqz_anon_deposit_complete(w.r.clone(), 0, UNTIL).await;
+        let own = own_account(&w.sdk, &w.r.seed);
+        let r = c
+            .pqz_anon_deposit_complete(w.r.clone(), 0, UNTIL, own.0, own.1)
+            .await;
         asked.push(traced(&w.node));
         match r {
             Ok(PqzAnonStepTwo::Ready { prepared }) if !lying => {
-                quoted(&w, &prepared, SubmitPath::Gateway).await;
+                let payer = native(&w.r.seed, 0);
+                quoted(&w, &prepared, SubmitPath::SelfRelay { payer }).await;
             }
             Err(e) if lying => assert_eq!(e.code(), "Argument"),
             r => panic!("{r:?}"),

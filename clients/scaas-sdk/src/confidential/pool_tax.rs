@@ -29,7 +29,7 @@ use super::zether_tax_read::{
     last_account, pay_name, refresh, Ask, Building, Built, Chosen, Deposits, Kept as Read, Place,
     Record, Slot,
 };
-use crate::op::pool_door::{linked, own as own_account, tax_doors, Job, TaxDoor, Way};
+use crate::op::pool_door::{linked, own as own_account, tax_doors, tied, Job, TaxDoor, Way};
 use crate::op::row::{Counted, Ends, PoolAttempt, PoolRow};
 use crate::op::state;
 use crate::op::{
@@ -603,6 +603,10 @@ async fn plan(
         rest,
     };
     fields.extend(note_side(&choice, &way, k.read.auditor_link, least));
+    if let Way::Own(a) = &way {
+        let of = ("zether", at.chain, &at.token, "mtxPoolPayWithTax");
+        fields.extend(tied(at.sdk, of, Some(*a)).await?);
+    }
     fields.push(own(
         "deposits",
         format!(

@@ -40,12 +40,15 @@ async fn a_public_ragequit_is_proved_and_waits_for_its_key() {
     let note = one(&w.scan().await).id;
     // a hidden payout is sealed to the wallet's own current key
     w.keyed(1);
+    let own = own_account(&w.sdk, &w.r.seed);
     let ask = |hidden: bool| PqzAnonRagequit {
         scan: w.r.clone(),
         key: key.clone(),
         note,
         hidden,
         valid_blocks: 100,
+        own_account: own.0.clone(),
+        own_link: own.1.clone(),
     };
     let c = w.sdk.confidential();
     for (what, edit, e) in [
@@ -121,11 +124,14 @@ async fn signing(
         panic!("a UA's key")
     };
     *seed = own.clone();
+    let to = own_account(sdk, &own);
     PqzAnonRagequitSign {
         scan: request(&own, ua),
         key,
         handoff,
         value: "400".into(),
+        own_account: to.0,
+        own_link: to.1,
     }
 }
 
@@ -257,12 +263,15 @@ async fn an_exit_no_list_of_signers_fits_is_refused_by_name() {
                 *s = seed.clone();
             }
             let before = proofs(&sdk);
+            let to = own_account(&sdk, &seed);
             let r = PqzAnonRagequit {
                 scan: scan.clone(),
                 key,
                 note,
                 hidden: payout,
                 valid_blocks: 100,
+                own_account: to.0,
+                own_link: to.1,
             };
             let got = code(c.pqz_anon_ragequit(r).await);
             assert_eq!(got, want, "own, hidden {payout}, {verdict}");
@@ -302,6 +311,7 @@ async fn unfit_exit_refused_before_any_proof_then_the_public_one_is_its_own_call
         let scan = request(&seed, w.depositors.0);
         let c = sdk.confidential();
         let note = one(&c.pqz_anon_scan(scan.clone()).await.unwrap()).id;
+        let own = own_account(&sdk, &seed);
         let ask = |hidden: bool| PqzAnonRagequit {
             scan: scan.clone(),
             key: KeyRef::Ua {
@@ -313,6 +323,8 @@ async fn unfit_exit_refused_before_any_proof_then_the_public_one_is_its_own_call
             note,
             hidden,
             valid_blocks: 100,
+            own_account: own.0.clone(),
+            own_link: own.1.clone(),
         };
         let _ = traced(&w.node);
         w.node.s.lock().unwrap().moving = true;
@@ -362,7 +374,8 @@ async fn unfit_exit_refused_before_any_proof_then_the_public_one_is_its_own_call
 }
 
 /// OPL-0007, BCF-0001: which gateways list a fee-0 entry is read before anything of the wallet's is opened, none of them too: the quote of
-/// a step 2 or of an exit, own or handed over, asks no gateway, so none learns that the preview opened.
+/// a step 2 or of an exit, own or handed over, asks no gateway, so none learns that the preview opened. Where none lists the entry and no
+/// own account is named, the prepare itself says so, before anything is opened or proved.
 // the fake gateway is the Zether pool tests'
 #[cfg(feature = "zether-anon")]
 #[tokio::test(flavor = "multi_thread")]
@@ -383,15 +396,24 @@ async fn the_quote_of_a_decrypting_preview_asks_no_gateway() {
             "release_margin_blocks": 0, "fee0_entries": e});
         g.lock().unwrap().gw_info = json!({"api": 1, "chains": [{"chain": CHAIN_ID, "chain_key": "evm:31337",
             "chain_uid": hex(&token().chain_uid), "family": "evm", "routes": ["ops"], "pool_tokens": [pool]}]});
-        let quoted = async |sdk: &Arc<Sdk>, p: Arc<Prepared>, what: &str| {
-            assert!(gateway_asked(&g) > 0, "{what}: read by its prepare");
+        let quoted = async |sdk: &Arc<Sdk>, p: Result<Arc<Prepared>, SdkError>, what: &str| {
+            // its prepare reads the announce, and that alone, before anything is opened
+            let (all, announces) = (gateway_asked(&g), g.lock().unwrap().gateway_gets);
+            assert!(announces > 0, "{what}: read by its prepare");
+            assert_eq!(all, announces, "{what}: the announce alone");
+            assert!(g.lock().unwrap().bodies.is_empty(), "{what}");
             forget(&g);
-            let q = sdk.op().quote(p, SubmitPath::Gateway).await;
-            assert_eq!(gateway_asked(&g), 0, "{what}, listed {listed}");
             match listed {
-                true => assert_eq!(q.unwrap().gateways, [0], "{what}"),
-                false => assert_eq!(code(q), "SubmitPathNone", "{what}"),
+                true => {
+                    let q = sdk.op().quote(p.unwrap(), SubmitPath::Gateway).await;
+                    assert_eq!(q.unwrap().gateways, [0], "{what}");
+                }
+                false => {
+                    assert_eq!(code(p), "SubmitPathNone", "{what}");
+                    assert_eq!(proofs(sdk), 0, "{what}: nothing opened or proved");
+                }
             }
+            assert_eq!(gateway_asked(&g), 0, "{what}, listed {listed}");
         };
         let urls = [url.clone()];
 
@@ -400,11 +422,14 @@ async fn the_quote_of_a_decrypting_preview_asks_no_gateway() {
         w.scan().await;
         forget(&g);
         let c = w.sdk.confidential();
-        let r = c.pqz_anon_deposit_complete(w.r.clone(), 0, UNTIL).await;
-        let PqzAnonStepTwo::Ready { prepared } = r.unwrap() else {
-            panic!("ready")
-        };
-        quoted(&w.sdk, prepared, "step 2").await;
+        let r = c
+            .pqz_anon_deposit_complete(w.r.clone(), 0, UNTIL, None, None)
+            .await;
+        let r = r.map(|r| match r {
+            PqzAnonStepTwo::Ready { prepared } => prepared,
+            _ => panic!("ready"),
+        });
+        quoted(&w.sdk, r, "step 2").await;
 
         let (mut w, key) = World::signing(false, KIND).await;
         w.sim.public(400);
@@ -418,8 +443,10 @@ async fn the_quote_of_a_decrypting_preview_asks_no_gateway() {
             note,
             hidden: false,
             valid_blocks: 100,
+            own_account: None,
+            own_link: None,
         };
-        let p = w.sdk.confidential().pqz_anon_ragequit(r).await.unwrap();
+        let p = w.sdk.confidential().pqz_anon_ragequit(r).await;
         quoted(&w.sdk, p, "its own exit").await;
 
         let (depositor, key, owner, prove) = between().await;
@@ -431,10 +458,11 @@ async fn the_quote_of_a_decrypting_preview_asks_no_gateway() {
         let policy = Policy::Failover;
         let by = vec![at(&url, scaas_rpc::Class::Named)];
         let sdk = sdk_over(mem, &node, &named, policy, Default::default(), by).await;
-        let sign = signing(&sdk, depositor.depositors.0, &key, h).await;
+        let mut sign = signing(&sdk, depositor.depositors.0, &key, h).await;
+        (sign.own_account, sign.own_link) = (None, None);
         forget(&g);
         let p = sdk.confidential().pqz_anon_ragequit_sign(sign).await;
-        quoted(&sdk, p.unwrap(), "an exit handed over").await;
+        quoted(&sdk, p, "an exit handed over").await;
     }
 }
 
@@ -474,6 +502,7 @@ async fn a_hidden_exit_is_priced_by_its_depositors_own_precompile() {
         let scan = request(&seed, w.depositors.0);
         let c = sdk.confidential();
         let note = one(&c.pqz_anon_scan(scan.clone()).await.unwrap()).id;
+        let own = own_account(&sdk, &seed);
         let ask = PqzAnonRagequit {
             scan,
             key: KeyRef::Ua {
@@ -485,6 +514,8 @@ async fn a_hidden_exit_is_priced_by_its_depositors_own_precompile() {
             note,
             hidden: true,
             valid_blocks: 100,
+            own_account: own.0.clone(),
+            own_link: own.1.clone(),
         };
         let got = code(c.pqz_anon_ragequit(ask).await);
         let want = [("GasUnquoted", 0), ("ok", 1)][usize::from(on)];

@@ -84,6 +84,10 @@ async fn a_step_b_is_proved_from_the_scan_and_again_after_a_rotation() {
         assert_eq!(row.ends, Ends::Continuation { key, event: 5 });
         assert_eq!((row.class, row.relayer), (Class::Continuation, Some(LANE)));
         assert_eq!(row.door, None);
+        let names: Vec<_> = p.review().into_iter().map(|f| f.name).collect();
+        for n in ["own-account", "own-account.link", "own-account.stands"] {
+            assert!(names.iter().any(|x| x == n), "{n}: {names:?}");
+        }
     }
 }
 
@@ -153,12 +157,9 @@ async fn a_fixed_fee_is_paid_to_the_confirmed_recipient() {
     );
     let shown = p.review().into_iter().find(|f| f.name == "feeRecipient");
     assert_eq!(shown.unwrap().value, hex(&TO));
-    let own = SubmitPath::Gateway;
-    let q = w.sdk.op().quote(p, own).await;
-    assert_eq!(
-        q.map(|q| q.fee_to_relayer).map_err(|e| e.code()),
-        Err("SubmitPathNone")
-    );
+    // PQP-0093 "The own account": built for an own account, never quoted on a gateway's path
+    let q = w.sdk.op().quote(p, SubmitPath::Gateway).await;
+    assert_eq!(code(q), "Argument");
 }
 
 /// A pool that was never scanned here gives nothing to build from.
