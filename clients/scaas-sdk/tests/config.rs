@@ -259,10 +259,11 @@ fn profile_codes_appended() {
         "PayoutBundleRequired",
         "PayoutBundleMismatch",
         "SignerPathUnconfigured",
-        // spec §7.1
-        "ReceiverKindNotAccepted",
         // PFS-0030
         "AuditExportVersion",
+        // CLI-SDK-0041, spec §7.1
+        "MsigDexFormRefused",
+        "ReceiverKindNotAccepted",
     ];
     let at = OWN_CODES.iter().position(|c| *c == "Cancelled").unwrap();
     assert_eq!(&OWN_CODES[at + 1..at + 1 + new.len()], &new[..]);
