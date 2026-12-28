@@ -1950,7 +1950,7 @@ pub fn credit_amount(p: &Prepared, k: &ZetherKey<B>) -> R<Option<u64>> {
         Credited::Unresolved { .. } => return Ok(None),
         Credited::Taxed => return taxed_credit(p, k).map(|c| Some(c.amount)),
         Credited::Transfer { leg: j } => leg(p.entry().ok_or("no words")?.leg(*j)?),
-        Credited::PoolHidden => p.credit().ok_or("no words")?.ct.clone(),
+        Credited::PoolHidden => p.credit().ok_or("no words")?.ct,
         Credited::PoolTaxed => {
             let t = p.pool_taxed().ok_or("no words")?;
             let [c, d, ..] = *t.leg.and_then(|j| t.legs.get(j)).ok_or("no leg")?;
