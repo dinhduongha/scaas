@@ -26,7 +26,7 @@ use scaas_sdk::account::{RegistryWrite, UnsignedRegistration};
 use scaas_sdk::confidential::receive::{
     AnonReceive, AnonReceiveRequest, AnonReceiveStep, AnonReceiveTerm, AnonReceived,
 };
-use scaas_sdk::confidential::Confidential;
+use scaas_sdk::confidential::{Confidential, PqzAnonStepTwo};
 use scaas_sdk::op::{
     ConfirmPayerLink, InFlight, OpState, Prepared, ReviewField, SubmitPath, SubmitQuote,
 };
@@ -166,6 +166,18 @@ impl IntoOp for (Arc<UnsignedRegistration>, Vec<Arc<RegistryWrite>>) {
 impl IntoOp for Receive {
     fn into_op(self) -> Out {
         Out::Receive(self)
+    }
+}
+
+/// Where a hidden deposit's step 2 stands: the SDK's state, no error, or the transaction to ask for.
+impl IntoOp for PqzAnonStepTwo {
+    fn into_op(self) -> Out {
+        let state = match self {
+            PqzAnonStepTwo::Ready { prepared } => return Out::Prepared(prepared),
+            PqzAnonStepTwo::Landed => json!("Landed"),
+            PqzAnonStepTwo::Waits { op } => json!({"Waits": {"op": op}}),
+        };
+        named("step_two", state)
     }
 }
 

@@ -368,7 +368,7 @@ impl Served {
     /// The public deposit of a struct, or of a gateway's job, as the contract writes it: its record, its leaf, and its delivery where
     /// it has one. Its number and leaf index.
     pub fn land(&mut self, args: &Value) -> (u64, u32) {
-        let n = args.get("n").unwrap_or(args);
+        let n = args.get("n").or(args.get("d")).unwrap_or(args);
         let word = word_at;
         let num = |v: &Value| match v.as_u64() {
             Some(n) => n,
@@ -638,6 +638,27 @@ pub fn job(w: &World) -> Value {
     super::withdraw_tests::found(&v, "args").unwrap().clone()
 }
 
+/// `w`'s chain profile changed by `f`, for the runs after it.
+pub fn chain_profile(w: &World, f: impl FnOnce(&mut Value)) {
+    let mut v: Value = serde_json::from_slice(&std::fs::read(&w.base[4]).unwrap()).unwrap();
+    f(&mut v["chain_profiles"][0]);
+    std::fs::write(&w.base[4], v.to_string()).unwrap();
+}
+
+/// `w`'s chain checks every post-quantum kind by a precompile, which the reference table's verify rows are of.
+pub fn precompile(w: &World) {
+    let verifier = [0x5e; 20];
+    let at = |sig: &str| selector(sig);
+    let to = hex(&verifier);
+    answer(
+        w,
+        World::REGISTRY,
+        at("verifierOf(uint16)"),
+        &word_of(&verifier),
+    );
+    answer(w, &to, at("PRECOMPILE()"), &word_of(&[0x12; 20]));
+}
+
 /// Where the seed's PQZ key and the blob of the entry `n` are.
 const KEY_PTR: [u8; 20] = [0x4b; 20];
 fn blob_ptr(no: u64) -> [u8; 20] {
@@ -657,6 +678,17 @@ pub fn holds(w: &World, s: &mut Served, kind: u16, amount: u64) {
     held(w, &s.token, ua, 0, amount);
 }
 
+/// The registry's own words of `ua`'s PQZ key: version 0 at `ptr`, proven.
+fn registered(w: &World, ua: &W, ptr: &[u8; 20]) {
+    let mut record = word_of(ptr);
+    record[11] = 1;
+    let mut versions = [0u8; 32];
+    versions[15] = 1;
+    let at = map_slot(&be(0), &map_slot(ua, &be(2)));
+    put(&w.chain, World::REGISTRY, &at, &record);
+    put(&w.chain, World::REGISTRY, &map_slot(ua, &be(17)), &versions);
+}
+
 /// `ua` has the seed's PQZ key `index` at version 0 and one credit of `amount` of `token`, public.
 pub fn held(w: &World, token: &str, ua: W, index: u32, amount: u64) {
     let pk = super::registry_world::wallet().pqz_key(0, index).unwrap();
@@ -666,26 +698,11 @@ pub fn held(w: &World, token: &str, ua: W, index: u32, amount: u64) {
         w.chain.lock().unwrap().code.insert(hex(&a), b);
     };
     code(ptr, &pk);
-    let mut record = word_of(&ptr);
-    record[11] = 1;
-    let mut versions = [0u8; 32];
-    versions[15] = 1;
+    registered(w, &ua, &ptr);
     let mut credit = [0u8; 32];
     credit[12..20].copy_from_slice(&amount.to_be_bytes());
     credit[31] = 1;
     put(&w.chain, token, &token_row("psid").0, &PQZL_ID);
-    put(
-        &w.chain,
-        World::REGISTRY,
-        &map_slot(&be(0), &map_slot(&ua, &be(2))),
-        &record,
-    );
-    put(
-        &w.chain,
-        World::REGISTRY,
-        &map_slot(&ua, &be(17)),
-        &versions,
-    );
     let account = map_slot(
         &be(0),
         &map_slot(&ua, &token_row("acct[U][7].pendingCount").0),
@@ -784,6 +801,7 @@ pub fn audited(w: &World, s: &mut Served, ua: W) {
     let pk = super::registry_world::wallet().pqz_key(1, 0).unwrap().pk();
     let code = hex(&[&[0u8][..], &pk].concat());
     w.chain.lock().unwrap().code.insert(hex(&AUDITOR_PTR), code);
+    registered(w, &ua, &AUDITOR_PTR);
     s.keys.push((ua, AUDITOR_PTR));
     s.link = true;
 }
@@ -801,13 +819,13 @@ pub fn payout_request(s: &Served, kind: u16, k: u32) -> Value {
             .kem_pk_hash(),
         record: Some(PqzPoolKeyRecord {
             scope: 1,
-            version: 1,
+            version: 0,
             pqz_key_hash: hash,
             open_kem_hash: [0; 32],
         }),
         reads_agreed: true,
     };
-    let bundle = json!({"scope": "0x01", "version": "0x0000000000000001", "pqzKey": hex(&pk), "pqzKeyHash": hex(&hash)});
+    let bundle = json!({"scope": "0x01", "version": "0x0000000000000000", "pqzKey": hex(&pk), "pqzKeyHash": hex(&hash)});
     let h = me(kind);
     h.issue_request(&s.pool_token(), 1, k, &read, Some(&bundle))
         .unwrap()
@@ -834,30 +852,29 @@ pub fn spends(w: &World, s: &mut Served, entry: &str, args: &Value) {
     let raw = |k: &str| unhex(op[k].as_str().unwrap());
     let key: W = scaas_ua::keccak256(&bytes_of(&el("nullifier").unwrap()));
     let mut now = s.spends.iter().rfind(|x| x.key.0 == key).cloned();
-    // the blob of a payout or of a link: words no wallet here reads
-    let blob = |n: usize| {
+    // the blob of a payout or of a link: words no wallet here reads, and last how many versions stand before
+    let blob = |n: usize, versions: u8| {
+        let mut b = vec![0; n];
+        b[n - 1] = versions;
         let ptr: [u8; 20] = scaas_ua::keccak256(&[&key[..], &[n as u8]].concat())[12..]
             .try_into()
             .unwrap();
-        w.chain
-            .lock()
-            .unwrap()
-            .code
-            .insert(hex(&ptr), hex(&vec![0; n]));
+        w.chain.lock().unwrap().code.insert(hex(&ptr), hex(&b));
         ptr
     };
     let r = match entry {
         "mtxPoolLink" => {
             let mut r = now.take().unwrap();
             (r.spendEvent, r.link.linked, r.link.keyVersion) = (4, true, 0);
-            r.link.blob = blob(1 + PKP + VP).into();
+            r.link.blob = blob(1 + PKP + VP, 0).into();
             r
         }
         "mtxPoolWithdrawStepB" => {
             let mut r = now.take().unwrap();
             (r.spendEvent, r.stepA.consumed) = (5, true);
             // `_payoutBlob`: salt, `u`, a copy each for the payee and the auditor, the payee, 32 + VP zeros, their versions
-            r.nullifier.outBlob = blob(1 + 16 + PKP + 2 * VP + 32 + VP + 32 + 16 + 1).into();
+            let n = 1 + 16 + PKP + 2 * VP + 32 + VP + 32 + 16 + 1;
+            r.nullifier.outBlob = blob(n, 2).into();
             r
         }
         _ => {

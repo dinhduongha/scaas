@@ -43,6 +43,8 @@ use scaas_sdk::vault::{
 use scaas_sdk::wallet::*;
 use scaas_sdk::{GasTable, Sdk, SdkError, SecretBytes};
 use serde_json::{json, Map, Value};
+use std::future::Future;
+use std::pin::Pin;
 use std::sync::Arc;
 
 /// SDK calls without a command of their own, each with its reason.
@@ -402,6 +404,7 @@ const PAYMENT_FLAGS: &[(&str, &[&str])] = &[
         "confidential zether-anon-withdraw-hidden",
         &["amount", "change"],
     ),
+    ("confidential pqz-anon-deposit-hidden", &["amount"]),
     ("op revise", &["change", "payout"]),
 ];
 
@@ -512,7 +515,7 @@ macro_rules! calls {
         /// Runs command `cmd` with flags `m`.
         pub async fn dispatch($cx: &mut Cx, cmd: &str, m: Map<String, Value>) -> Result<Out, Fail> {
             match cmd {
-                $( $cli => args!(m, $args, body!($($class)?; $body)), )*
+                $( $cli => apart(move || async move { args!(m, $args, body!($($class)?; $body)) }).await, )*
                 _ => Err(Fail::cli("UnknownCommand", cmd)),
             }
         }
@@ -527,6 +530,14 @@ macro_rules! calls {
             match cmd { $( $cli => vec![$($($s),*)?], )* _ => vec![] }
         }
     };
+}
+
+/// One command's future, on the heap and made in a frame of its own: a build without optimisation gives `dispatch` a place for each
+/// command's at once, which is more than the main thread's stack.
+fn apart<'a, F: Future<Output = Result<Out, Fail>> + 'a>(
+    f: impl FnOnce() -> F,
+) -> Pin<Box<dyn Future<Output = Result<Out, Fail>> + 'a>> {
+    Box::pin(f())
 }
 
 fn sdk(cx: &Cx) -> Result<Arc<Sdk>, Fail> {
@@ -1407,6 +1418,11 @@ calls! { cx;
     "confidential pqz-anon-import-opening" "Confidential::pqz_anon_import_opening" {req: PqzAnonScanRequest, opening: String} => js(sdk(cx)?.confidential().pqz_anon_import_opening(req, opening).await?);
     "confidential pqz-anon-published-request" "Confidential::pqz_anon_published_request" {chain: String, payee: String, token: String} => named("request", sdk(cx)?.confidential().pqz_anon_published_request(chain, payee, token).await?);
     "confidential pqz-anon-versions" "Confidential::pqz_anon_versions" (r: AnonReceiveRequest) => js(sdk(cx)?.confidential().pqz_anon_versions(r).await?);
+    // the PQZ pool's deposits (PQP-0024, PQP-0091): step 2 is a transaction of its own, run again until its answer is `Landed`
+    "confidential pqz-anon-payee-terms" "Confidential::pqz_anon_payee_terms" {chain: String, token: String, payee: AnonPayee} => js(sdk(cx)?.confidential().pqz_anon_payee_terms(chain, token, payee).await?);
+    "confidential pqz-anon-deposit-public" "Confidential::pqz_anon_deposit_public" (r: PqzAnonDepositPublic) @op => sdk(cx)?.confidential().pqz_anon_deposit_public(r).await?;
+    "confidential pqz-anon-deposit-hidden" "Confidential::pqz_anon_deposit_hidden" (r: PqzAnonDepositHidden) @op => sdk(cx)?.confidential().pqz_anon_deposit_hidden(r).await?;
+    "confidential pqz-anon-deposit-complete" "Confidential::pqz_anon_deposit_complete" {req: PqzAnonScanRequest, deposit_no: u64, valid_until_block: u64} @op => sdk(cx)?.confidential().pqz_anon_deposit_complete(req, deposit_no, valid_until_block).await?;
     "confidential pqz-balance" "Confidential::pqz_balance" (r: PqzBalanceRequest) => js(sdk(cx)?.confidential().pqz_balance(r).await?);
     "confidential pqz-balance-all" "Confidential::pqz_balance_all" (r: PqzBalanceRequest) => js(sdk(cx)?.confidential().pqz_balance_all(r).await?);
     "confidential prepare-pqz-tax-payment" "Confidential::prepare_pqz_tax_payment" (r: PqzTaxPayment) @op => sdk(cx)?.confidential().prepare_pqz_tax_payment(r).await?;

@@ -358,15 +358,11 @@ fn every_answer_that_holds_a_salt_has_a_sink() {
 
 /// The PQZ pool's public calls awaiting their command, until its own L6 (PQP-0116): left out of the missing-row check alone,
 /// each by its name; one bound since, or naming no call, fails.
-const PQZ_POOL_UNTIL_L6: [&str; 16] = [
+const PQZ_POOL_UNTIL_L6: [&str; 12] = [
     "Admin::pqz_anon_exclude",
     "Admin::pqz_anon_post_asp_root",
     "Confidential::pqz_anon_audit_export",
     "Confidential::pqz_anon_audit_scan",
-    "Confidential::pqz_anon_deposit_complete",
-    "Confidential::pqz_anon_deposit_hidden",
-    "Confidential::pqz_anon_deposit_public",
-    "Confidential::pqz_anon_payee_terms",
     "Confidential::pqz_anon_ragequit",
     "Confidential::pqz_anon_ragequit_prove",
     "Confidential::pqz_anon_replay",
@@ -3692,7 +3688,8 @@ impl<'de> serde::de::VariantAccess<'de> for Zero {
 #[cfg(feature = "dev-chain-profiles")]
 fn as_flags(v: &Value) -> Vec<String> {
     let mut out = vec![];
-    for (k, x) in v.as_object().unwrap() {
+    // a field without a value is a flag not given
+    for (k, x) in v.as_object().unwrap().iter().filter(|(_, x)| !x.is_null()) {
         out.push(format!("--{}", k.replace('_', "-")));
         out.push(match x {
             Value::String(s) => s.clone(),
@@ -4731,7 +4728,7 @@ fn amount_flags_name_the_process_list() {
             "zether_tax_invoice_check" => vec!["invoice"],
             "zether_tax_invoice" => vec!["amount", "pay_no", "tax_amount"],
             // the amounts the pool hides; a withdraw's own amount is public
-            "zether_anon_deposit_hidden" => vec!["amount"],
+            "zether_anon_deposit_hidden" | "pqz_anon_deposit_hidden" => vec!["amount"],
             "zether_anon_withdraw_hidden" => vec!["amount", "change"],
             "zether_anon_withdraw" => vec!["change"],
             _ if sdk == "Op::revise" => vec!["change", "payout"],
@@ -4759,7 +4756,7 @@ fn amount_flags_name_the_process_list() {
             noted += 1;
         }
     }
-    assert_eq!(noted, 16);
+    assert_eq!(noted, 17);
 }
 
 #[cfg(feature = "dev-chain-profiles")]
@@ -4783,6 +4780,9 @@ mod pool_tax_tests;
 #[cfg(feature = "dev-chain-profiles")]
 #[path = "common/pool_world.rs"]
 mod pool_world;
+#[cfg(feature = "dev-chain-profiles")]
+#[path = "common/pqz_deposit_tests.rs"]
+mod pqz_deposit_tests;
 #[cfg(feature = "dev-chain-profiles")]
 #[path = "common/pqz_read_tests.rs"]
 mod pqz_read_tests;
