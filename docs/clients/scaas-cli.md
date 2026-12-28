@@ -125,8 +125,8 @@ their reason. One table in `src/calls.rs` produces the dispatch, that list and t
   and `op resend-linked`'s, and `op submit` of one not asked yet is `ConfirmationMissing`. With no gateway and no choice,
   `SubmitPathNone` prints both ways; the program takes neither by itself. That refusal and `NoFreeRelayer` name the account by the
   input the command takes it by, `NoFreeRelayer` only where it takes one.
-- **The same in the PQZ pool** (BUILT in a session, where `op quote-with-gas` states the gas; PLANNED as one command, whose
-  quote is refused, `GasUnquoted` or `GasAboveTxCap`, until the pool's entries have a quote of their own;
+- **The same in the PQZ pool** (BUILT as one command where the gas table has a row of the entry in the token's form, else
+  `GasUnquoted`, nothing sent; BUILT in a session, where `op quote-with-gas` states the gas;
   [PQP-0093 "The own account"](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#own-account)): the input is
   the request's own field, with `--path` beside it outside a session: `--by '{"Own": {"account": "<its address>", "linked": false}}'`
   of `pqz-anon-withdraw`, `-withdraw-next` and `-withdraw-owed`, where `linked` is the answer at the prompt and `true` given is
@@ -134,7 +134,8 @@ their reason. One table in `src/calls.rs` produces the dispatch, that list and t
   `pqz-anon-deposit-complete`, which sends step 2 by a choice of its own; `--own-account` of `pqz-anon-ragequit`; `--path` alone of
   `pqz-anon-deposit-public` and `admin pqz-anon-post-asp-root`; `by` in the request of `pqz-anon-tax-review` (with `"fee_b": "0"`) and of
   `pqz-anon-tax-continue`. What a spend owes may be built for `Anyone`: the account of `--path`
-  is asked before the build and again at the submit.
+  is asked before the build and again at the submit. `op resend-linked` of either pool's entry says that whoever was given it before
+  may still land it first; a row whose bytes name another account, the user's own or not, is `Argument` before any question.
 - **An exit from a PQZ pool** (BUILT): `pqz-anon-ragequit --value` is the note's value as the user confirmed it, which the SDK holds
   to the note before it proves; another is `Argument`. The flag is one the process list shows (`scaas commands`).
 - **A payment with tax from a PQZ pool** (BUILT in a session;

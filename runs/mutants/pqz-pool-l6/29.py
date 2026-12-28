@@ -70,4 +70,17 @@ TASKS["29"] = [
         cli_test(f"{_OWN}a_pqz_exit_given_to_a_gateway_is_resent_by_the_account_printed"),
         'left: "Ok"',
     ),
+    (
+        "resend-earlier-not-said",
+        [(_CALLS, ', "earlier": crate::RESENT', "")],
+        cli_test(f"{_OWN}a_pqz_exit_given_to_a_gateway_is_resent_by_the_account_printed"),
+        "called `Option::unwrap()` on a `None` value",
+    ),
+    (
+        # the check of who a row's bytes name, which comes before any question
+        "cli-second-own-account-asked",
+        [(_MAIN, "Some(by) if !by.eq_ignore_ascii_case(payer) =>", "Some(by) if by.is_empty() =>")],
+        cli_test(f"{_OWN}the_next_pqz_attempt_is_the_accounts_when_chosen"),
+        "resend asked",
+    ),
 ]

@@ -60,6 +60,7 @@ op revise | Argument (a job of it read dead) | 1 | withdraw::a_chosen_pqz_change
 p-withdraw | NoFittingPath, VerdictRefused | - | one print; ask_tests, price_tests | -
 p-withdraw | RecipientUnverified, ProofNotValid | - | one print; verifier_tests, handoff_tests | -
 op resend, op resend-imported, op resend-linked by the user's own account | Argument (built for a relayer; nothing asked) | 1 | op::a_pqz_operation_is_sent_again_and_never_taken_back | op resend to its gateway
+op resend, op resend-imported, op resend-linked by a second own account | Argument (built for the first; nothing asked) | 1 | own_account::the_next_pqz_attempt_is_the_accounts_when_chosen | op resend by the first
 op hand-off, op drop-unsent | Argument | 1 | op::a_pqz_operation_is_sent_again_and_never_taken_back | the withdraw sent, and sent again
 
 ## The user's own account
@@ -101,6 +102,7 @@ p-view-key-check-confirm | Argument | 1 | view_key::every_pqz_view_confirm_shows
 ## Issuer and ASP
 admin pqz-anon-exclude | Argument, SubmitPathNone | 1 | issuer::a_pqz_exclusion_is_shown_and_asked_in_both_forms | the valid request
 admin pqz-anon-post-asp-root | Argument, SubmitPathNone | 1 | issuer::a_pqz_asp_root_is_shown_and_asked | the pool's own ASP, its gateway listed
+admin pqz-anon-post-asp-root by the user's own account | SubmitPathNone (not chosen) | 1 | own_account::a_pqz_asp_root_is_sent_by_the_account_printed | the same by --path
 
 ## The taxed payment from the balance
 prepare-pqz-tax-payment | TaxReadUnconfirmed | 1 | tax::a_pqz_reread_waits_for_its_word, tax::a_pqz_tax_payment_is_asked_and_its_salt_is_where_it_was_asked_for | after pqz-tax-confirm

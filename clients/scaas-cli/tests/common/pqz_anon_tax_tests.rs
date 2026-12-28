@@ -19,8 +19,8 @@ use serde_json::json;
 const TAX: u32 = 2;
 const LATER: u32 = 3;
 
-/// The pool of `own` on a regulated token, the seller the seed's UA of [`P256`]. The taxed step B has no row in the reference table yet: the
-/// chain's own rows price it.
+/// The pool of `own` on a regulated token, the seller the seed's UA of [`P256`]. The taxed step B is priced by rows of the chain's own, in
+/// the place of the reference table's: a figure measured again moves nothing here.
 fn paying(tag: &str, fees: &[Value]) -> (Ops, String, String) {
     let (p, path, own) = own(tag, fees);
     let row = |kind: &str, regular: u64, state: u64| json!({"entry": "mtxPoolPayWithTax", "kind": kind, "variant": null, "fresh": true, "gas": regular + state, "regular": regular});

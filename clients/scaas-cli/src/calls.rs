@@ -1078,7 +1078,7 @@ calls! { cx;
     };
     "op resend-linked" "Op::resend_linked" {op: String, quote: H<SubmitQuote>, contract: Option<String>} @sign => {
         cx.sendable(&op, &quote.0).await?;
-        cx.confirm(json!({"resend": op, "quote": quote.0, "contract": contract}))?;
+        cx.confirm(json!({"resend": op, "quote": quote.0, "contract": contract, "earlier": crate::RESENT}))?;
         let link = cx.confirm_link(quote.0.payer.as_ref(), &op)?.ok_or(SdkError::Argument)?;
         let imported = contract.map(|contract| scaas_sdk::op::ConfirmImportedResign { contract });
         sdk(cx)?.op().resend_linked(op.clone(), quote.0, link, imported).await?;

@@ -148,6 +148,9 @@ impl IntoOp for Arc<Prepared> {
 /// What the builder of a group's PQZ pool deposit is told before anything is built (PQP-0090).
 pub const BUILDER_TOLD: &str = "this wallet's seed alone will hold and recover the note's opening, and alone spends a deposit for the group itself";
 
+/// What a pool entry sent again by the user's own account is asked with (PQP-0093, ZAP-0059 "The own account").
+pub const RESENT: &str = "whoever was given this entry before, a gateway among them, may still land it first: this account's transaction then fails, costs its gas and still shows the account beside the call";
+
 /// An attempt of a pool withdraw (ZAP-0059): `of`, the operation it is the next attempt of.
 pub struct Withdraw {
     pub p: Arc<Prepared>,

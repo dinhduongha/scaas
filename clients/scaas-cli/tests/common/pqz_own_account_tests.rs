@@ -3,6 +3,8 @@
 //! the user alone, the account asked by itself before anything is proved for it and the one printed the one passed. UNAUDITED.
 use super::deposit_tests::{prepared, row};
 use super::exit_tests::FAR;
+use super::fake_chain::Gw;
+use super::issuer_tests::run_on;
 use super::own_account_tests::linked;
 use super::pqz_deposit_tests::{asked, key};
 use super::pqz_read_tests::line;
@@ -347,7 +349,14 @@ fn a_pqz_exit_given_to_a_gateway_is_resent_by_the_account_printed() {
         p.session(&quoted(call("deposit-public", &public(&p)), &path, then), a)
     };
     no(&again("resend", "y\ny\n"), "ConfirmationMissing", "resend");
-    no(&again("resend-linked", "n\n"), "NotConfirmed", "the resend");
+    let o = again("resend-linked", "n\n");
+    no(&o, "NotConfirmed", "the resend");
+    let shown = lines(&o).into_iter().find(|l| l["resend"].is_string());
+    let earlier = shown.unwrap()["earlier"].clone();
+    assert!(
+        earlier.as_str().unwrap().contains("a gateway among them"),
+        "{earlier}"
+    );
     let o = again("resend-linked", "y\nn\n");
     no(&o, "NotConfirmed", "the account");
     assert_eq!(linked(&o), std::slice::from_ref(&own));
@@ -357,12 +366,13 @@ fn a_pqz_exit_given_to_a_gateway_is_resent_by_the_account_printed() {
     assert_eq!((p.sent(), p.posts()), (1, vec![1]));
 }
 
-/// Every gateway holds an attempt: the next one is `NoFreeRelayer`, the account named with this command's input and not taken, also where
+/// Every gateway refused its attempt, which may still land: the next one is `NoFreeRelayer`, the account named with this command's input and not taken, also where
 /// `--path` is that account's. Chosen, the account is asked before the build; the attempt is one of the same withdraw, and the same
-/// account sends it again with no second question of its link.
+/// account sends it again with no second question of its link. Another account of the user's cannot: its bytes name the first.
 #[test]
 fn the_next_pqz_attempt_is_the_accounts_when_chosen() {
     let (mut p, path, own) = own("pqz-own-next", &[json!({"fee": "2"})]);
+    p.g[0].lock().unwrap().gw = Gw::Refuse;
     let op = op_of(&p.withdraw(&p.ask("30", &p.by("2")), "y\n"));
     on(&mut p, &path);
     let o = p.session(&[next(&op)], "y\ny\n");
@@ -392,12 +402,87 @@ fn the_next_pqz_attempt_is_the_accounts_when_chosen() {
     }
     assert_eq!((p.sent(), p.posts()), (1, vec![1]));
     assert_eq!(p.state(&op)["attempts"].as_array().unwrap().len(), 2);
-    let then = json!(["op", "resend", "--op", second, "--quote", "q"]);
-    let deposit = call("deposit-public", &public(&p));
-    let o = p.session(&quoted(deposit, &path, then), "y\n");
+    let again = |by: &str, how: &str, more: &[&str], a: &str| {
+        let then = [&["op", how, "--op", &second, "--quote", "q"], more].concat();
+        let deposit = call("deposit-public", &public(&p));
+        p.session(&quoted(deposit, by, json!(then)), a)
+    };
+    let o = again(&path, "resend", &[], "y\n");
     assert_eq!(op_of(&o), second);
     assert!(linked(&o).is_empty(), "asked twice");
     assert_eq!((p.sent(), p.posts()), (2, vec![1]));
+    let other = path.replace("\"index\":0", "\"index\":1");
+    for (how, more) in [
+        ("resend", &[][..]),
+        ("resend-imported", &["--contract", TOKEN]),
+        ("resend-linked", &[]),
+    ] {
+        let o = again(&other, how, more, "y\ny\n");
+        assert!(
+            lines(&o).iter().all(|l| l["resend"].is_null()),
+            "{how} asked"
+        );
+        no(&o, "Argument", how);
+        assert!(
+            err(&o).contains("pqz-anon-withdraw-next"),
+            "{how}: {}",
+            err(&o)
+        );
+    }
+    assert_eq!((p.sent(), p.posts()), (2, vec![1]));
+}
+
+/// One command each, `--path` the account: quoted by the reference table's rows and sent once at a yes to both. The ASP's root names no
+/// account in its request, so its link is asked after the review.
+#[test]
+fn each_pqz_entry_of_the_account_is_one_command() {
+    let (mut p, path, own) = own("pqz-own-one", &[]);
+    on(&mut p, &path);
+    let n = fresh(&p);
+    let spend = [
+        ("note", n["id"].clone()),
+        ("position", n["position"].clone()),
+    ];
+    let steps = [("payer", payer(&p)), ("own_steps", json!("Both"))];
+    let account = [("own_account", json!(own))];
+    for (i, (name, r)) in [
+        ("withdraw", with(&p.ask("30", &by_own(&own)), &spend)),
+        // the reference table has no row of a public one here
+        ("ragequit", with(&exit(&p, true), &account)),
+        ("deposit-hidden", with(&hidden(&p), &steps)),
+        ("deposit-public", public(&p)),
+    ]
+    .iter()
+    .enumerate()
+    {
+        no(&asked(&p.w, name, r, "y\nn\n"), "NotConfirmed", name);
+        assert_eq!(p.sent(), i, "{name}: sent at a no");
+        let o = asked(&p.w, name, r, "y\ny\n");
+        op_of(&o);
+        assert_eq!(linked(&o), std::slice::from_ref(&own), "{name}");
+        assert_eq!(p.sent(), i + 1, "{name}");
+    }
+}
+
+/// The ASP's root from the account of `--path`, on its link after the review; with no gateway that lists it and no such path, none.
+#[test]
+fn a_pqz_asp_root_is_sent_by_the_account_printed() {
+    let (p, path, own) = own("pqz-own-asp", &[]);
+    {
+        let mut s = p.s.lock().unwrap();
+        (s.association, s.asp_ua) = (2, ua(MLDSA65));
+        // the one the reference table measured the entry at
+        s.step = 0;
+    }
+    let root = hex(&[0, 0, 0, 0, 0, 0, 0, 7].repeat(8));
+    let r = json!({"key": key(&p.w), "chain": "local", "token": TOKEN, "root": root, "valid_until_block": FAR});
+    let post = |path: &str, a: &str| run_on(&p.w, path, "pqz-anon-post-asp-root", &r, a);
+    no(&post("Gateway", "y\ny\n"), "SubmitPathNone", "not chosen");
+    let o = post(&path, "y\nn\n");
+    no(&o, "NotConfirmed", "the account");
+    assert_eq!((p.sent(), linked(&o)), (0, vec![own]));
+    op_of(&post(&path, "y\ny\n"));
+    assert_eq!(p.sent(), 1);
 }
 
 /// What a spend owes from the account: bound to it, or to nobody, whose transaction asks the account of `--path` before the build and again
