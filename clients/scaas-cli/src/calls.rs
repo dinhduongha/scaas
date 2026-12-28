@@ -8,6 +8,7 @@ use crate::{
 };
 use scaas_sdk::account::*;
 use scaas_sdk::admin::delay::HolderKind;
+use scaas_sdk::admin::pqz_anon::*;
 use scaas_sdk::admin::zether_anon::*;
 use scaas_sdk::admin::*;
 use scaas_sdk::app_core::*;
@@ -1446,6 +1447,10 @@ calls! { cx;
         cx.ask(json!({"cooperative_exit": r.note, "chain": r.scan.chain, "token": r.scan.token, "depositor": r.confirmed.depositor, "value": r.confirmed.value, "valid_blocks": r.valid_blocks}), "nothing was proved")?;
         js(sdk(cx)?.confidential().pqz_anon_ragequit_prove(r).await?)
     };
+    // the auditor's reads of the PQZ pool, by its own UA key
+    "confidential pqz-anon-audit-scan" "Confidential::pqz_anon_audit_scan" (r: PqzAnonAuditRequest) => js(sdk(cx)?.confidential().pqz_anon_audit_scan(r).await?);
+    // the SDK's bytes are JSON; public data
+    "confidential pqz-anon-audit-export" "Confidential::pqz_anon_audit_export" (r: PqzAnonAuditRequest) => js(serde_json::from_slice::<Value>(&sdk(cx)?.confidential().pqz_anon_audit_export(r).await?)?);
     "confidential pqz-balance" "Confidential::pqz_balance" (r: PqzBalanceRequest) => js(sdk(cx)?.confidential().pqz_balance(r).await?);
     "confidential pqz-balance-all" "Confidential::pqz_balance_all" (r: PqzBalanceRequest) => js(sdk(cx)?.confidential().pqz_balance_all(r).await?);
     "confidential prepare-pqz-tax-payment" "Confidential::prepare_pqz_tax_payment" (r: PqzTaxPayment) @op => sdk(cx)?.confidential().prepare_pqz_tax_payment(r).await?;
@@ -1523,6 +1528,8 @@ calls! { cx;
         sdk(cx)?.admin().zether_anon_set_asp_root(r).await?
     };
     "admin sign-rescue-vault" "Admin::sign_rescue_vault" (r: RescueVault) @sign => { cx.confirm(json!({"sign": r}))?; js(sdk(cx)?.admin().sign_rescue_vault(r).await?) };
+    "admin pqz-anon-exclude" "Admin::pqz_anon_exclude" (r: PqzAnonExclude) @op => sdk(cx)?.admin().pqz_anon_exclude(r).await?;
+    "admin pqz-anon-post-asp-root" "Admin::pqz_anon_post_asp_root" (r: PqzAnonPostAspRoot) @op => sdk(cx)?.admin().pqz_anon_post_asp_root(r).await?;
     "admin sign-pqz-auditor-consent" "Admin::sign_pqz_auditor_consent" (r: AuditorConsent) @sign => { cx.confirm(json!({"sign": r}))?; named("signature", sdk(cx)?.admin().sign_pqz_auditor_consent(r).await?) };
     "admin sign-zether-auditor-consent" "Admin::sign_zether_auditor_consent" (r: AuditorConsent) @sign => { cx.confirm(json!({"sign": r}))?; named("signature", sdk(cx)?.admin().sign_zether_auditor_consent(r).await?) };
     "admin sign-zether-auditor-list-consent" "Admin::sign_zether_auditor_list_consent" (r: AuditorListConsent) @sign => { cx.confirm(json!({"sign": r}))?; named("signature", sdk(cx)?.admin().sign_zether_auditor_list_consent(r).await?) };

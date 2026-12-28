@@ -362,13 +362,7 @@ fn every_answer_that_holds_a_salt_has_a_sink() {
 
 /// The PQZ pool's public calls awaiting their command, until its own L6 (PQP-0116): left out of the missing-row check alone,
 /// each by its name; one bound since, or naming no call, fails.
-const PQZ_POOL_UNTIL_L6: [&str; 5] = [
-    "Admin::pqz_anon_exclude",
-    "Admin::pqz_anon_post_asp_root",
-    "Confidential::pqz_anon_audit_export",
-    "Confidential::pqz_anon_audit_scan",
-    "Confidential::pqz_anon_replay",
-];
+const PQZ_POOL_UNTIL_L6: [&str; 1] = ["Confidential::pqz_anon_replay"];
 
 #[test]
 fn one_command_per_sdk_call_both_ways() {
@@ -4792,6 +4786,9 @@ mod pqz_receive_tests;
 #[cfg(feature = "dev-chain-profiles")]
 #[path = "common/pqz_exit_tests.rs"]
 mod pqz_exit_tests;
+#[cfg(feature = "dev-chain-profiles")]
+#[path = "common/pqz_issuer_tests.rs"]
+mod pqz_issuer_tests;
 #[cfg(feature = "dev-chain-profiles")]
 #[path = "common/pqz_view_key_tests.rs"]
 mod pqz_view_key_tests;
