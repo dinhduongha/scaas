@@ -12,6 +12,7 @@ public enum FfiConverterTypeZetherAnonAuditDeposit implements FfiConverterRustBu
       FfiConverterString.INSTANCE.read(buf),
       FfiConverterLong.INSTANCE.read(buf),
       FfiConverterBoolean.INSTANCE.read(buf),
+      FfiConverterOptionalString.INSTANCE.read(buf),
       FfiConverterTypeZetherAnonAuditAmount.INSTANCE.read(buf)
     );
   }
@@ -24,6 +25,7 @@ public enum FfiConverterTypeZetherAnonAuditDeposit implements FfiConverterRustBu
             FfiConverterString.INSTANCE.allocationSize(value.depositor()) +
             FfiConverterLong.INSTANCE.allocationSize(value.leafIndex()) +
             FfiConverterBoolean.INSTANCE.allocationSize(value.excluded()) +
+            FfiConverterOptionalString.INSTANCE.allocationSize(value.excludeRef()) +
             FfiConverterTypeZetherAnonAuditAmount.INSTANCE.allocationSize(value.amount())
       );
   }
@@ -35,6 +37,7 @@ public enum FfiConverterTypeZetherAnonAuditDeposit implements FfiConverterRustBu
       FfiConverterString.INSTANCE.write(value.depositor(), buf);
       FfiConverterLong.INSTANCE.write(value.leafIndex(), buf);
       FfiConverterBoolean.INSTANCE.write(value.excluded(), buf);
+      FfiConverterOptionalString.INSTANCE.write(value.excludeRef(), buf);
       FfiConverterTypeZetherAnonAuditAmount.INSTANCE.write(value.amount(), buf);
   }
 }

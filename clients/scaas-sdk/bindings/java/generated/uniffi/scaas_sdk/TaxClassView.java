@@ -7,8 +7,8 @@ public class TaxClassView {
     private byte id;
     private boolean retired;
     /**
-     * the mode the issuer set (1 T1 an exact rate, 2 T2 within two rates, 3 T3 above an amount); `None`: read from a landed
-     * payment, whose call carries the words alone
+     * the mode the issuer set (1 T1 an exact rate, 2 T2 within two rates, 3 T3 above an amount); `None`: words handed
+     * alone
      */
     private java.lang.Byte mode;
     private int rateMinPpm;

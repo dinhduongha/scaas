@@ -180,6 +180,30 @@ public class Confidential implements AutoCloseable, ConfidentialInterface {
 
   
     @Override
+    public java.util.concurrent.CompletableFuture<PqzReceivedPage> pqzReceived(PqzReceivedRequest r){
+        return pqzReceived(r, java.util.concurrent.ForkJoinPool.commonPool());
+    }public java.util.concurrent.CompletableFuture<PqzReceivedPage> pqzReceived(PqzReceivedRequest r, java.util.concurrent.Executor uniffiExecutor
+    ){
+        return UniffiAsyncHelpers.uniffiRustCallAsync(
+        uniffiExecutor,
+        callWithHandle(uniffiHandle -> {
+            return UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_received(
+                uniffiHandle,
+                FfiConverterTypePqzReceivedRequest.INSTANCE.lower(r)
+            );
+        }),
+        (future, callback, continuationHandle) -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuationHandle),
+        (_allocator, future, continuation) -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(_allocator, future, continuation),
+        (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // lift function
+        (it) -> FfiConverterTypePqzReceivedPage.INSTANCE.lift(it),
+        // Error FFI converter
+        new SdkExceptionErrorHandler()
+    );
+    }
+
+  
+    @Override
     public java.util.concurrent.CompletableFuture<java.lang.Void> pqzTaxConfirm(KeyRef signer, java.lang.String payment, java.lang.String payee, java.lang.String confirm){
         return pqzTaxConfirm(signer, payment, payee, confirm, java.util.concurrent.ForkJoinPool.commonPool());
     }public java.util.concurrent.CompletableFuture<java.lang.Void> pqzTaxConfirm(KeyRef signer, java.lang.String payment, java.lang.String payee, java.lang.String confirm, java.util.concurrent.Executor uniffiExecutor
@@ -228,23 +252,23 @@ public class Confidential implements AutoCloseable, ConfidentialInterface {
 
   
     @Override
-    public java.util.concurrent.CompletableFuture<java.util.List<TaxReceived>> pqzTaxReceived(PqzTaxReceivedRequest r){
+    public java.util.concurrent.CompletableFuture<PqzTaxReceivedPage> pqzTaxReceived(PqzReceivedRequest r){
         return pqzTaxReceived(r, java.util.concurrent.ForkJoinPool.commonPool());
-    }public java.util.concurrent.CompletableFuture<java.util.List<TaxReceived>> pqzTaxReceived(PqzTaxReceivedRequest r, java.util.concurrent.Executor uniffiExecutor
+    }public java.util.concurrent.CompletableFuture<PqzTaxReceivedPage> pqzTaxReceived(PqzReceivedRequest r, java.util.concurrent.Executor uniffiExecutor
     ){
         return UniffiAsyncHelpers.uniffiRustCallAsync(
         uniffiExecutor,
         callWithHandle(uniffiHandle -> {
             return UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_tax_received(
                 uniffiHandle,
-                FfiConverterTypePqzTaxReceivedRequest.INSTANCE.lower(r)
+                FfiConverterTypePqzReceivedRequest.INSTANCE.lower(r)
             );
         }),
         (future, callback, continuationHandle) -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuationHandle),
         (_allocator, future, continuation) -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(_allocator, future, continuation),
         (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
         // lift function
-        (it) -> FfiConverterSequenceTypeTaxReceived.INSTANCE.lift(it),
+        (it) -> FfiConverterTypePqzTaxReceivedPage.INSTANCE.lift(it),
         // Error FFI converter
         new SdkExceptionErrorHandler()
     );
@@ -2131,6 +2155,30 @@ public class Confidential implements AutoCloseable, ConfidentialInterface {
         (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
         // lift function
         (it) -> FfiConverterSequenceTypeZetherPaymentAuditor.INSTANCE.lift(it),
+        // Error FFI converter
+        new SdkExceptionErrorHandler()
+    );
+    }
+
+  
+    @Override
+    public java.util.concurrent.CompletableFuture<ZetherReceivedPage> zetherReceived(ZetherTaxCreditsRequest r){
+        return zetherReceived(r, java.util.concurrent.ForkJoinPool.commonPool());
+    }public java.util.concurrent.CompletableFuture<ZetherReceivedPage> zetherReceived(ZetherTaxCreditsRequest r, java.util.concurrent.Executor uniffiExecutor
+    ){
+        return UniffiAsyncHelpers.uniffiRustCallAsync(
+        uniffiExecutor,
+        callWithHandle(uniffiHandle -> {
+            return UniffiLib.uniffi_scaas_sdk_fn_method_confidential_zether_received(
+                uniffiHandle,
+                FfiConverterTypeZetherTaxCreditsRequest.INSTANCE.lower(r)
+            );
+        }),
+        (future, callback, continuationHandle) -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuationHandle),
+        (_allocator, future, continuation) -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(_allocator, future, continuation),
+        (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // lift function
+        (it) -> FfiConverterTypeZetherReceivedPage.INSTANCE.lift(it),
         // Error FFI converter
         new SdkExceptionErrorHandler()
     );

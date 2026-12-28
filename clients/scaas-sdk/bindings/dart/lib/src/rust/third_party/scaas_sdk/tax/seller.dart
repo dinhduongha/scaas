@@ -14,7 +14,8 @@ part 'seller.freezed.dart';
 
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
 
-/// `received` against the seller's own `invoice`. `Argument`: another chain, token or payee than the invoice's.
+/// `received` against the seller's own `invoice`. `Argument`: another chain, token or payee than the invoice's, words of another class
+/// than the payment's.
 Future<TaxSellerMatch> sellerMatch({
   required TaxReceived received,
   required TaxInvoice invoice,
@@ -38,7 +39,6 @@ enum TaxDifference {
 
   /// the class of the landing does not match the invoice under the words of the landing
   class_,
-  termsNotRead,
 
   /// the tax the seller read is not the invoice's
   tax,
@@ -58,7 +58,7 @@ sealed class TaxKnown with _$TaxKnown {
   const factory TaxKnown.bound({required BigInt least, required BigInt most}) =
       TaxKnown_Bound;
 
-  /// the terms of the landing or the net were not read
+  /// the net was not read
   const factory TaxKnown.unknown() = TaxKnown_Unknown;
 }
 
@@ -89,7 +89,9 @@ class TaxReceived {
   final String token;
   final String entryRef;
   final BigInt block;
-  final String from;
+
+  /// the payer; `None`: paid from the pool, whose payer no state names
+  final String? from;
   final String payee;
   final String taxAccount;
   final String payId;
@@ -97,8 +99,8 @@ class TaxReceived {
   /// the class the payment's record names
   final int taxClass;
 
-  /// that class with the tax words the landed call carried; `None`: `terms not read`
-  final TaxClassView? terms;
+  /// that class and the other words the payment was held to, as they were when it landed
+  final TaxLanding landing;
 
   /// the reference out of the payee's envelope, `None` without one it can open
   final InvoiceReference? reference;
@@ -111,12 +113,12 @@ class TaxReceived {
     required this.token,
     required this.entryRef,
     required this.block,
-    required this.from,
+    this.from,
     required this.payee,
     required this.taxAccount,
     required this.payId,
     required this.taxClass,
-    this.terms,
+    required this.landing,
     this.reference,
     required this.shieldScale,
   });
@@ -132,7 +134,7 @@ class TaxReceived {
       taxAccount.hashCode ^
       payId.hashCode ^
       taxClass.hashCode ^
-      terms.hashCode ^
+      landing.hashCode ^
       reference.hashCode ^
       shieldScale.hashCode;
 
@@ -150,7 +152,7 @@ class TaxReceived {
           taxAccount == other.taxAccount &&
           payId == other.payId &&
           taxClass == other.taxClass &&
-          terms == other.terms &&
+          landing == other.landing &&
           reference == other.reference &&
           shieldScale == other.shieldScale;
 }
@@ -169,7 +171,9 @@ class TaxSellerMatch {
   /// the invoice's price in shielded units; `None` too where it is no whole number of them (a suggestion a buyer rounds)
   final BigInt? invoiceNet;
   final int taxClass;
-  final TaxClassView? terms;
+
+  /// that class under the words of the landing
+  final TaxClassView terms;
   final TaxKnown tax;
 
   /// the tax the invoice asks of the net paid: its amount, or its rate of that net
@@ -183,7 +187,7 @@ class TaxSellerMatch {
     this.net,
     this.invoiceNet,
     required this.taxClass,
-    this.terms,
+    required this.terms,
     required this.tax,
     this.invoiceTax,
   });

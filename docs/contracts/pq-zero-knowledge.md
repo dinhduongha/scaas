@@ -1753,7 +1753,7 @@ regular gas, state = EIP-8037 state gas; limits regular ≤ 2^24, regular + stat
 | n2560-kmax16384 | PQZH | every form | 2^24 | 21.0–21.5 M regular |
 | n2560-kmax16384 | PQZL | op 7 M = 8, auditor | 60 M, 64 M | 66.8–67.5 M |
 | n2560-kmax16384 | PQZL | op 7 M = 8, no auditor, `mtxExecute` / `uaExecute` | 60 M, 64 M | 64.8 / 64.9 M |
-| n2560-kmax16384 | PQZL | op 7 M = 8, no auditor, **direct** | **LOG: 60 M, 64 M; NONE: 60 M only** | LOG 64,515,226; NONE 63,807,228 (measured again 2026-12-28 after the blob origins, PFS-0003: `smartcontracts/evm/runs/2026-12-27-payment-from-state-pins.txt`) |
+| n2560-kmax16384 | PQZL | op 7 M = 8, no auditor, **direct** | **LOG: 60 M, 64 M; NONE: 60 M only** | LOG 64,515,226; NONE 63,807,228 (measured 2026-12-28 at `d979580ed` with the blob origins, PFS-0003: `smartcontracts/evm/runs/2026-12-27-payment-from-state-pins.txt`; `911ca85a4` made the payment cheaper by hundreds of gas, no verdict moves) |
 | n2816-kmax65536 | PQZL | op 7 M = 8, auditor / no auditor | 60 M, 64 M | 74.0–77.3 M |
 
 Nothing is over 200 M. LOG − NONE regular: PQZL 380 k to 874 k (`n2048-kmax1024`), 419 k to 825 k (`n2304-kmax4096`), 456 k to

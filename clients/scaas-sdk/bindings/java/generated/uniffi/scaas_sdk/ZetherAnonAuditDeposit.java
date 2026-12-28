@@ -9,6 +9,10 @@ public class ZetherAnonAuditDeposit {
     private java.lang.String depositor;
     private long leafIndex;
     private boolean excluded;
+    /**
+     * the reference its exclusion was made with; `None`: not excluded
+     */
+    private java.lang.String excludeRef;
     private ZetherAnonAuditAmount amount;
 
     public ZetherAnonAuditDeposit(
@@ -17,6 +21,7 @@ public class ZetherAnonAuditDeposit {
         java.lang.String depositor, 
         long leafIndex, 
         boolean excluded, 
+        java.lang.String excludeRef, 
         ZetherAnonAuditAmount amount
     ) {
         
@@ -29,6 +34,8 @@ public class ZetherAnonAuditDeposit {
         this.leafIndex = leafIndex;
         
         this.excluded = excluded;
+        
+        this.excludeRef = excludeRef;
         
         this.amount = amount;
     }
@@ -53,6 +60,10 @@ public class ZetherAnonAuditDeposit {
         return this.excluded;
     }
     
+    public java.lang.String excludeRef() {
+        return this.excludeRef;
+    }
+    
     public ZetherAnonAuditAmount amount() {
         return this.amount;
     }
@@ -70,6 +81,9 @@ public class ZetherAnonAuditDeposit {
     }
     public void setExcluded(boolean excluded) {
         this.excluded = excluded;
+    }
+    public void setExcludeRef(java.lang.String excludeRef) {
+        this.excludeRef = excludeRef;
     }
     public void setAmount(ZetherAnonAuditAmount amount) {
         this.amount = amount;
@@ -93,6 +107,8 @@ public class ZetherAnonAuditDeposit {
               
               excluded == t.excluded && 
               
+              java.util.Objects.equals(excludeRef, t.excludeRef) && 
+              
               java.util.Objects.equals(amount, t.amount)
               
             );
@@ -107,6 +123,7 @@ public class ZetherAnonAuditDeposit {
         result = 31 * result + java.util.Objects.hashCode(depositor);
         result = 31 * result + java.lang.Long.hashCode(leafIndex);
         result = 31 * result + java.lang.Boolean.hashCode(excluded);
+        result = 31 * result + java.util.Objects.hashCode(excludeRef);
         result = 31 * result + java.util.Objects.hashCode(amount);
         return result;
     }

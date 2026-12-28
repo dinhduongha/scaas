@@ -17,6 +17,8 @@ public enum FfiConverterTypePublicWrapFacts implements FfiConverterRustBuffer<Pu
       FfiConverterString.INSTANCE.read(buf),
       FfiConverterString.INSTANCE.read(buf),
       FfiConverterString.INSTANCE.read(buf),
+      FfiConverterBoolean.INSTANCE.read(buf),
+      FfiConverterOptionalString.INSTANCE.read(buf),
       FfiConverterString.INSTANCE.read(buf),
       FfiConverterBoolean.INSTANCE.read(buf),
       FfiConverterLong.INSTANCE.read(buf),
@@ -39,6 +41,8 @@ public enum FfiConverterTypePublicWrapFacts implements FfiConverterRustBuffer<Pu
             FfiConverterString.INSTANCE.allocationSize(value.features()) +
             FfiConverterString.INSTANCE.allocationSize(value.rateNum()) +
             FfiConverterString.INSTANCE.allocationSize(value.rateDen()) +
+            FfiConverterBoolean.INSTANCE.allocationSize(value.wrapEnabled()) +
+            FfiConverterOptionalString.INSTANCE.allocationSize(value.disableReason()) +
             FfiConverterString.INSTANCE.allocationSize(value.rescueTo()) +
             FfiConverterBoolean.INSTANCE.allocationSize(value.poolOn()) +
             FfiConverterLong.INSTANCE.allocationSize(value.version()) +
@@ -60,6 +64,8 @@ public enum FfiConverterTypePublicWrapFacts implements FfiConverterRustBuffer<Pu
       FfiConverterString.INSTANCE.write(value.features(), buf);
       FfiConverterString.INSTANCE.write(value.rateNum(), buf);
       FfiConverterString.INSTANCE.write(value.rateDen(), buf);
+      FfiConverterBoolean.INSTANCE.write(value.wrapEnabled(), buf);
+      FfiConverterOptionalString.INSTANCE.write(value.disableReason(), buf);
       FfiConverterString.INSTANCE.write(value.rescueTo(), buf);
       FfiConverterBoolean.INSTANCE.write(value.poolOn(), buf);
       FfiConverterLong.INSTANCE.write(value.version(), buf);

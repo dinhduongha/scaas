@@ -10,9 +10,11 @@ public enum FfiConverterTypeZetherTaxReceived implements FfiConverterRustBuffer<
       FfiConverterLong.INSTANCE.read(buf),
       FfiConverterTypeZetherTaxReceiver.INSTANCE.read(buf),
       FfiConverterString.INSTANCE.read(buf),
-      FfiConverterString.INSTANCE.read(buf),
-      FfiConverterString.INSTANCE.read(buf),
+      FfiConverterOptionalString.INSTANCE.read(buf),
+      FfiConverterOptionalString.INSTANCE.read(buf),
+      FfiConverterOptionalString.INSTANCE.read(buf),
       FfiConverterByte.INSTANCE.read(buf),
+      FfiConverterTypeTaxLanding.INSTANCE.read(buf),
       FfiConverterString.INSTANCE.read(buf),
       FfiConverterString.INSTANCE.read(buf),
       FfiConverterString.INSTANCE.read(buf),
@@ -26,9 +28,11 @@ public enum FfiConverterTypeZetherTaxReceived implements FfiConverterRustBuffer<
             FfiConverterLong.INSTANCE.allocationSize(value.pendingSeq()) +
             FfiConverterTypeZetherTaxReceiver.INSTANCE.allocationSize(value.receiver()) +
             FfiConverterString.INSTANCE.allocationSize(value.amount()) +
-            FfiConverterString.INSTANCE.allocationSize(value.fromUa()) +
-            FfiConverterString.INSTANCE.allocationSize(value.entryRef()) +
+            FfiConverterOptionalString.INSTANCE.allocationSize(value.fromUa()) +
+            FfiConverterOptionalString.INSTANCE.allocationSize(value.entryRef()) +
+            FfiConverterOptionalString.INSTANCE.allocationSize(value.nullifier()) +
             FfiConverterByte.INSTANCE.allocationSize(value.taxClass()) +
+            FfiConverterTypeTaxLanding.INSTANCE.allocationSize(value.landing()) +
             FfiConverterString.INSTANCE.allocationSize(value.payId()) +
             FfiConverterString.INSTANCE.allocationSize(value.payee()) +
             FfiConverterString.INSTANCE.allocationSize(value.taxAccount()) +
@@ -41,9 +45,11 @@ public enum FfiConverterTypeZetherTaxReceived implements FfiConverterRustBuffer<
       FfiConverterLong.INSTANCE.write(value.pendingSeq(), buf);
       FfiConverterTypeZetherTaxReceiver.INSTANCE.write(value.receiver(), buf);
       FfiConverterString.INSTANCE.write(value.amount(), buf);
-      FfiConverterString.INSTANCE.write(value.fromUa(), buf);
-      FfiConverterString.INSTANCE.write(value.entryRef(), buf);
+      FfiConverterOptionalString.INSTANCE.write(value.fromUa(), buf);
+      FfiConverterOptionalString.INSTANCE.write(value.entryRef(), buf);
+      FfiConverterOptionalString.INSTANCE.write(value.nullifier(), buf);
       FfiConverterByte.INSTANCE.write(value.taxClass(), buf);
+      FfiConverterTypeTaxLanding.INSTANCE.write(value.landing(), buf);
       FfiConverterString.INSTANCE.write(value.payId(), buf);
       FfiConverterString.INSTANCE.write(value.payee(), buf);
       FfiConverterString.INSTANCE.write(value.taxAccount(), buf);
