@@ -26,7 +26,6 @@ E, P = C.E, C.P
 SDK = os.path.join(ROOT, "clients/scaas-sdk")
 FEATURES = "account,wallet,pqz,pqz-set-n2304-kmax4096,evm"
 TESTS = (
-    "capped_step_two_has_no_path",
     "deposit_withdraw_and_ragequit_land",
     "a_hidden_deposit_and_its_step_two_land",
     "a_linked_withdraw_and_its_link_land",

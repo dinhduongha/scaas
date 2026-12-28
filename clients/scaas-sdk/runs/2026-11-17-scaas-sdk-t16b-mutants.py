@@ -32,7 +32,7 @@ MUTANTS = [
      T + "verdict_unreachable_sends_nothing"),
     ("the verifier list's policy ignored (T16-a)", [("clients/scaas-sdk/src/lib.rs", "p.verifier_policy,", "scaas_rpc::Policy::Failover,")],
      T + "verdict_verifiers_strict_majority"),
-    ("a PQZ row accepted on a Zether token", [(P, "        if p.t.kind != \"pqz\" {\n            return Err(SdkError::Argument);\n        }\n        Ok(p)", "        Ok(p)")],
+    ("a PQZ row accepted on a Zether token", [(P, "let of = (name, Some(\"pqz\"));", "let of = (name, None);")],
      T + "pqz_plain_pairs"),
     ("UAPqzRollOver signed as its row name", [(O, "            \"UAPqzRollOver\" => \"UARollOver\",\n", "")],
      T + "pqz_plain_pairs"),

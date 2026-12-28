@@ -1850,6 +1850,8 @@ BUNDLE token (the `NONE` form, `mtxConfidentialTransferNoBundle`, is retired: re
 | BLS12-381 | BUNDLE | on | 14 / 14 | 15,622,911 / 15,776,567 | 16,650,761 / 16,812,229 | 44,749,440 / 44,945,280 |
 | BLS12-381 | BUNDLE | out | 16 / 16 | 16,180,347 / 16,349,783 | — / — | 38,482,560 / 38,678,400 |
 
+**The SDK's own check** ([CLI-SDK-0042](../clients/scaas-sdk.md#CLI-SDK-0042)) holds the quote's figure, without a margin, to the caps before the proof. With the reference rows, a regular cap of 2^24 and a block gas limit of 60,000,000 it refuses no transfer up to the rows' largest measured count, 16 legs, in either form; the prover's table above still refuses a BUNDLE with the auditor past 14.
+
 Before, of 2026-12-26 (no origin, no index): the same but BUNDLE with the auditor 15 / 14; a transfer now takes 27 k more regular gas at `M` = 1 and ≈ 12.5 k more per further recipient, and 195,840 + 97,920 per further recipient more state gas. Of 2026-10-27: Compact 8 / 8 with or without the auditor, BUNDLE on 7 / 7, out 8 / 8 (Osaka minimum gas limits, before the regular / state split, not comparable gas-for-gas: Compact on 7 / 7, out 8 / 7, BUNDLE on 6 / 6, out 7 / 6). The largest total transaction (regular + state) is BUNDLE with the auditor, M = 14, relayed: 15.8 M + 44.9 M = 60.7 M. Per `M`, regular and state gas:
 
 <details><summary>Per-<code>M</code> regular and state gas, BLS12-381 (2026-12-28)</summary>

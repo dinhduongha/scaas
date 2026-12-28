@@ -3207,6 +3207,9 @@ fn confirm_class(sdk: &str) -> Option<&'static str> {
         || f.starts_with("pqchat_prepare_")
         || [
             "member_sign",
+            // CLI-SDK-0041: an `msig` member's signature of an order and of a lane's cancel
+            "member_sign_order",
+            "member_sign_cancel_all",
             "hand_off",
             "place",
             "cancel_all",
@@ -3872,8 +3875,10 @@ fn every_signing_command_asks_first() {
                 "wallet soroban-submit-native-send" => zf(&["wallet", "soroban-submit-native-send"], zero::<scaas_sdk::wallet::SorobanNativeQuote>()),
                 "wallet create-public-wraps" => zf(&["wallet", "create-public-wraps"], zero::<scaas_sdk::wallet::CreatePublicWraps>()),
                 "dex sign-order" => Run::Session(vec![order.clone()], json!(["dex", "sign-order", "--order", "o"])),
+                "dex member-sign-order" => Run::Session(vec![order.clone()], json!(["dex", "member-sign-order", "--order", "o"])),
                 "dex place" => Run::Session(vec![order.clone()], json!(["dex", "place", "--order", "o"])),
                 "dex cancel-all" => zf(&["dex", "cancel-all"], zero::<scaas_sdk::dex::CancelAll>()),
+                "dex member-sign-cancel-all" => zf(&["dex", "member-sign-cancel-all"], zero::<scaas_sdk::dex::CancelAll>()),
                 "admin sign-rescue-vault" => zf(&["admin", "sign-rescue-vault"], zero::<scaas_sdk::admin::RescueVault>()),
                 "admin sign-pqz-auditor-consent" => zf(&["admin", "sign-pqz-auditor-consent"], zero::<scaas_sdk::admin::AuditorConsent>()),
                 "admin sign-zether-auditor-consent" => zf(&["admin", "sign-zether-auditor-consent"], zero::<scaas_sdk::admin::AuditorConsent>()),

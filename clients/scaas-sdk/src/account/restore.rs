@@ -82,7 +82,8 @@ impl Account {
             .await
     }
 
-    /// The gap scan (spec §7): returns the rows added (a registered UA already in the list is not added twice).
+    /// The gap scan (spec §7): returns the rows added (a registered UA already in the list is not added twice; one
+    /// whose registration still waits in the pool is not registered).
     /// `ChainUnknown`: no such chain profile; `Argument`: a chain profile with no registry or chain id, `gap` 0 or above 1024.
     pub async fn restore(&self, req: Restore) -> Result<Vec<AccountInfo>, SdkError> {
         let sdk = self.sdk.clone();
@@ -133,7 +134,7 @@ impl Account {
                                 .with_to(registry)
                                 .with_input(Bytes::from(data));
                             let out = pool
-                                .call_tx(tx, alloy::eips::BlockNumberOrTag::Pending)
+                                .call_tx(tx, alloy::eips::BlockNumberOrTag::Latest)
                                 .await
                                 .map_err(rpc_error)?;
                             // one ABI `bool` word, exactly 1 (closing review P3: never a longer or shorter answer's last byte)

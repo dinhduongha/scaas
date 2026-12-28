@@ -120,7 +120,7 @@ fn account(a: u32) -> W {
 }
 
 /// Account `a` holds `amount` of `token`.
-fn fund(c: &Fake, token: &str, a: u32, amount: u64) {
+pub fn fund(c: &Fake, token: &str, a: u32, amount: u64) {
     let q = json!({"curve": "bls12381", "Y": hex(&who(a).1), "amount": amount}).to_string();
     let ct: Value =
         serde_json::from_str(&zether_prover::api::call("encrypt", &q).unwrap()).unwrap();

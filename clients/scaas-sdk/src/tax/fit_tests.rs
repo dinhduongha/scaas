@@ -40,7 +40,8 @@ fn chain() -> GasRows {
     let mut tx = base("evm", 0, 0);
     tx.entry = "transaction".into();
     tx.fresh = false;
-    (tx.gas, tx.regular) = (21_000, None);
+    // the parts' own sums below: a transaction of no cost and no calldata (its own test is `tax_fit_is_a_transactions`)
+    (tx.gas, tx.regular) = (0, None);
     tx.per_byte = Some(crate::GasPerByte {
         input: "calldata".into(),
         gas: 64,
@@ -84,6 +85,7 @@ const FULL: TaxForm = TaxForm {
 fn run(p: &GasRows, f: &TaxForm, cap: Option<u64>, block: u64) -> Result<(), SdkError> {
     let t = Tables {
         entry: ENTRY,
+        calldata: |_| 0,
         rows: p,
         opt_in: &[],
         registry: None,
@@ -200,4 +202,183 @@ fn tax_fit_missing_rows() {
         )),
         "GasUnquoted"
     );
+}
+
+/// Every form of the payment: its opening, hidden fee and auditor's copy, its envelopes and reference.
+fn forms() -> impl Iterator<Item = TaxForm> {
+    let bits = |n: u32| (n & 1 == 1, n & 2 == 2, n & 4 == 4, n & 8 == 8);
+    (0..16).flat_map(move |n| {
+        let (opening, hidden_fee, audited, reference) = bits(n);
+        (0..=2).map(move |envelopes| TaxForm {
+            opening,
+            hidden_fee,
+            audited,
+            reference,
+            envelopes,
+            ..FULL
+        })
+    })
+}
+
+/// The entry's calldata as the builder encodes it, its arguments of the lengths the form gives them.
+fn encoded(f: &TaxForm, proof: usize) -> usize {
+    use scaas_ua::facade::pqz::lengths::{ENVELOPE, SEALED_REF};
+    use scaas_ua::facade::pqz::lengths::{MLKEM_CT, SEALED};
+    use scaas_ua::facade::pqz::{pqz_set, V_BYTES};
+    use serde_json::json;
+    let z = |on: bool, n: usize| crate::op::hex(&vec![0u8; if on { n } else { 0 }]);
+    let (s, fee, a) = (f.opening, f.hidden_fee, f.audited);
+    let (u, w) = (pqz_set().pk_len, z(true, 32));
+    let opening =
+        |on: bool| json!({"mlkemCt": z(on, MLKEM_CT), "x25519Eph": w, "sealedSeed": z(on, SEALED)});
+    let args = json!({
+        "p": "0", "validUntilBlock": "0", "shieldIn": "0", "fromUA": w, "keyVersion": "0", "beneficiaryUA": w,
+        "salt": z(true, 16), "ownTag": w, "vFrom": z(true, V_BYTES), "uFrom": z(s, u),
+        "sealedMemo": z(true, 2 + 40 * (2 + usize::from(fee))), "payee": w, "taxAccount": w, "feePayee": w,
+        "taxClass": "0", "taxRateLo": "0", "taxFloor": "0", "taxRateHi": "0", "taxCap": "0", "minAmt": "0",
+        "feeRateLo": "0", "feeFloor": "0", "payId": w,
+        "envelopePayee": z(f.envelopes > 0, ENVELOPE), "kemVersionPayee": "0",
+        "envelopeTax": z(f.envelopes > 1, ENVELOPE), "kemVersionTax": "0", "sealedRef": z(f.reference, SEALED_REF),
+        "uPay": z(true, u), "vNet": z(true, V_BYTES), "vTax": z(true, V_BYTES),
+        "vNetAuditor": z(a, V_BYTES), "vTaxAuditor": z(a, V_BYTES),
+        "uFee": z(fee, u), "vFee": z(fee, V_BYTES), "vFeeAuditor": z(fee && a, V_BYTES),
+        "openingPayee": opening(s), "openingTax": opening(s), "openingAuditor": opening(s && a),
+        "openingFeePayee": opening(s && fee), "openingFeeAuditor": opening(s && fee && a),
+    });
+    let zero = "0x0000000000000000000000000000000000000000";
+    let message = json!({
+        "from": w, "args": args, "auditorUA": w, "auditorKeyVersion": "0", "auditorCheck": 0, "proof": z(true, proof),
+        "accHint": "0x", "batch": "0", "nonce": "0", "validUntil": "0", "mode": 0, "relayer": zero, "fee": "0",
+        "feeRecipient": zero,
+    });
+    let sig = json!({"keyData": "0x", "signature": "0x", "members": []});
+    let extra = json!({"pqzAuth": sig, "pqzVerdict": crate::confidential::no_verdict()});
+    let built = scaas_ua::wallet::entries::entry(
+        "UAPqzPayWithTax",
+        "pqz",
+        &[1; 20],
+        &message,
+        &extra,
+        &sig,
+    );
+    built.unwrap().calldata.len()
+}
+
+/// CLI-SDK-0009, ruling (d) of 2026-12-27: the length the fit prices is the builder's, for each form and at any proof, the longest
+/// proof the verifier takes at the fit.
+#[test]
+fn tax_fit_calldata_is_the_builders() {
+    use scaas_ua::facade::pqz::lengths::MAX_PROOF_PQZL;
+    for f in forms() {
+        for proof in [0, 1, 70_000, MAX_PROOF_PQZL] {
+            assert_eq!(f.calldata_at(proof), encoded(&f, proof), "{f:?} {proof}");
+        }
+        assert_eq!(f.calldata(), f.calldata_at(MAX_PROOF_PQZL));
+    }
+}
+
+/// The tests' rows with a transaction's own: its intrinsic gas, 64 a byte of the floor and 16 of the standard side.
+fn whole_chain() -> GasRows {
+    let mut p = chain();
+    p.base[0].gas = 21_000;
+    let mut standard = p.base[0].clone();
+    standard.entry = "transaction.standard".into();
+    standard.per_byte.as_mut().unwrap().gas = 16;
+    p.base.push(standard);
+    for v in &mut p.verify {
+        v.sig_bytes = 100;
+    }
+    p
+}
+
+/// CLI-SDK-0009's Change of 2026-12-27: the fit is of the transaction, its calldata at the longest proof: at its own figures it passes,
+/// one gas under either is refused, on each side of the regular figure.
+#[test]
+fn tax_fit_is_a_transactions() {
+    fn t(rows: &GasRows) -> Tables<'_> {
+        Tables {
+            entry: ENTRY,
+            calldata: TaxForm::calldata,
+            rows,
+            opt_in: &[],
+            registry: None,
+            tables: &[],
+            precompiled: &[FNDSA512, MLDSA87],
+        }
+    }
+    // two checks of the buyer's key and two signatures of 100 bytes: its envelope's and its statement's
+    const PAID: TaxForm = TaxForm {
+        signer: MLDSA87,
+        ..FULL
+    };
+    let p = whole_chain();
+    for (light, by_floor) in [(false, false), (true, true)] {
+        let mut p = p.clone();
+        if light {
+            for b in p.base.iter_mut().filter(|b| b.entry == ENTRY) {
+                (b.gas, b.regular) = (b.gas - b.regular.unwrap(), Some(0));
+            }
+        }
+        let n = PAID.calldata() as u64 + 2 * 100;
+        let exec = if light { 0 } else { 13_000_000 } + 2 * 3_000_000;
+        let state = 49_000_000;
+        let (floor, standard) = (21_000 + 64 * n, 21_000 + 16 * n + exec);
+        assert_eq!(floor > standard, by_floor);
+        let regular = floor.max(standard);
+        assert_eq!(t(&p).cost(&PAID).unwrap(), Some((regular, regular + state)));
+        let at = |cap, block| fits(&t(&p), &PAID, Some(cap), block);
+        assert!(at(regular, regular + state).is_ok());
+        let f = refused(at(regular - 1, regular + state));
+        assert_eq!((f.regular_gas, f.regular_cap), (regular, Some(regular - 1)));
+        let f = refused(at(regular, regular + state - 1));
+        assert_eq!(f.total_gas, regular + state);
+    }
+}
+
+/// Equal for equal length, fit >= quote otherwise: the fit before the proof is the quote's own figure at the longest proof, and never
+/// below the quote of the payment as it was built.
+#[test]
+fn tax_fit_is_the_quotes_figure() {
+    use crate::op::gas::{quoted, with_margin, Calldata, OpGas};
+    use scaas_ua::facade::pqz::lengths::MAX_PROOF_PQZL;
+    let mut p = whole_chain();
+    // the quote reads the entry's one row, by the token's kind: here the form's own
+    for f in forms().filter(|f| f.envelopes == 0 && !f.reference) {
+        let form = format!(
+            "pqz.{}{}{}",
+            u8::from(f.opening),
+            u8::from(f.hidden_fee),
+            u8::from(f.audited)
+        );
+        for execution in [0, 9_000_000] {
+            p.base.retain(|b| b.entry != ENTRY);
+            p.base.push(base(&form, execution, 30_000_000));
+            let t = Tables {
+                entry: ENTRY,
+                calldata: TaxForm::calldata,
+                rows: &p,
+                opt_in: &[],
+                registry: None,
+                tables: &[],
+                precompiled: &[],
+            };
+            let fit = t.cost(&f).unwrap().unwrap();
+            for proof in [MAX_PROOF_PQZL, 60_000] {
+                let len = Calldata::Unsigned(f.calldata_at(proof));
+                let key = (ENTRY, form.as_str(), 0, true);
+                let of = OpGas {
+                    statement: crate::op::gas::statement(ENTRY, &form),
+                    ..OpGas::PLAIN
+                };
+                let q = quoted(&p, &[], &[], None, key, len, &of);
+                let q = q.unwrap().unwrap();
+                assert_eq!(q.gas, with_margin(q.whole));
+                if proof == MAX_PROOF_PQZL {
+                    assert_eq!((q.regular, q.whole), fit);
+                } else {
+                    assert!(q.regular < fit.0 && q.whole < fit.1);
+                }
+            }
+        }
+    }
 }

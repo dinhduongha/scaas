@@ -20,6 +20,9 @@ macro_rules! own_codes {
             /// A payment, or its reference, that this wallet has already paid or is paying: built only once the person has confirmed
             /// it. The operations that say so, all of which are handed back (OPL-0010, 8).
             PayIdPaid(Vec<String>),
+            /// The PQZ key a registration carries belongs to another UA, this one (`0x` hex): another kind of the same seed, account
+            /// and index among them. The way out is another account index (spec §7; CTR-UA-0016).
+            RegistrationPqzKeyInUse(String),
             /// A `scaas-ua` wallet error, by its own code.
             Ua(scaas_ua::wallet::Error),
             /// A `scaas-rpc` error, by its own code (its text redacted by `scaas-rpc`, CLI-RPC-0011).
@@ -40,6 +43,7 @@ macro_rules! own_codes {
                     SdkError::Tax(e) => e.name(),
                     SdkError::TxExceedsChainLimit(_) => "TX_EXCEEDS_CHAIN_LIMIT",
                     SdkError::PayIdPaid(_) => "PayIdPaid",
+                    SdkError::RegistrationPqzKeyInUse(_) => "RegistrationPqzKeyInUse",
                     SdkError::Ua(e) => e.code(),
                     SdkError::Rpc(e) => e.code(),
                     SdkError::PayEnvelopeNoKey { .. } => {
@@ -238,9 +242,10 @@ own_codes! {
     /// public wraps (PWR-0005): a send reverted and the next simulation is not complete, three sends left something to make, or a
     /// receipt did not come; the next call reads what landed
     PublicWrapsUnfinished,
-    /// a prepare on the lane and nonce of a confidential operation past its commitment point (its signed bytes left the SDK, or
-    /// may have; OPL-0005): held until a chain fact ends that operation. Another `batch` is another lane; a cancel of the
-    /// lane's nonce ends it. An imported operation holds it until `Op::follow_imported` and then `Op::state` read its end
+    /// a confidential operation past its commitment point (its signed bytes left the SDK, or may have; OPL-0005) keeps this one
+    /// back until a chain fact ends it: one on the same lane and nonce, or one of the same account that would make this one's
+    /// proof or signature stale, or this one its, in any `batch`. A cancel of its nonce ends it. An imported one holds until the
+    /// final block passed its nonce or its deadline, or `Op::follow_imported` and then `Op::state` read its end
     LaneCommitted,
     // the taxed confidential payment (PTX-0015; the names of the QR format's `pay-request`)
     /// a payment request whose fields contradict each other: both tax fields, a tax amount without a price, a present zero
@@ -339,6 +344,12 @@ own_codes! {
     /// PQP-0097 (`pqz_signers`): an `OFFCHAIN` token none of whose verifier's signers the chain profile names an endpoint for: no
     /// verdict of it can be asked, so nothing was built or sent. A setting of the chain profile, never a word on the operation's fit.
     SignerPathUnconfigured,
+    /// An order form an `msig` cannot sign on this DEX (CLI-SDK-0041 (2)): one the DEX itself checks, by an address's signature or
+    /// ERC-1271 (an outside sell token's order, a cancel in the DEX's domain, a liquidity order with an outside input or an
+    /// input position), and an `msig` has no address. Refused before a slot is asked.
+    MsigDexFormRefused,
+    /// A registered derived UA whose kind the entry's receiver rule does not take (spec §7.1; CTR-UA-0027).
+    ReceiverKindNotAccepted,
     /// an export of an auditor's link evidence in another form than this SDK writes (PFS-0030): none of it is read
     AuditExportVersion,
 }

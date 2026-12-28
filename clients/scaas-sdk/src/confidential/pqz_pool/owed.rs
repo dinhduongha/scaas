@@ -22,6 +22,7 @@ use super::tries::{kept, Tries};
 use super::withdraw::{field, nullifier_key, units};
 use crate::confidential::pqz_debit::no_verdict;
 use crate::confidential::Confidential;
+use crate::line::{receiver_accepted, Receiver};
 use crate::op::{addr20, evm, final_block, hex, state, unhex, KeyRef, Op, Prepared, NATIVE_EVM};
 use crate::{Sdk, SdkError};
 use alloy::primitives::Address;
@@ -265,6 +266,18 @@ async fn owed(
         .await?
         .with_quote(sdk, &r.chain, &unsigned, at.token)
         .await?;
+    // the fee recipient the person names by its registry record, whatever the fee (PQP-0116); a relayer's is its gateway's own
+    if let PqzAnonOwedBy::Anyone {
+        fee_recipient: Some(to),
+        ..
+    }
+    | PqzAnonOwedBy::Own {
+        fee_recipient: Some(to),
+        ..
+    } = &by
+    {
+        receiver_accepted(sdk, &r.chain, &word(to)?, Receiver::Payee).await?;
+    }
     // the operation it belongs to, where this install made its first spend
     let of_key = |p: &super::ops::PoolRow| match &p.ends {
         Ends::FirstSpend { key: k, .. } | Ends::Continuation { key: k, .. } => *k == key,

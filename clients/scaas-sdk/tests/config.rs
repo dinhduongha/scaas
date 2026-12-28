@@ -259,6 +259,8 @@ fn profile_codes_appended() {
         "PayoutBundleRequired",
         "PayoutBundleMismatch",
         "SignerPathUnconfigured",
+        // spec §7.1
+        "ReceiverKindNotAccepted",
         // PFS-0030
         "AuditExportVersion",
     ];

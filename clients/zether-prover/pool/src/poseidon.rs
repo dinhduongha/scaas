@@ -52,7 +52,9 @@ pub(crate) fn params() -> &'static Params {
 /// A 32-byte big-endian word as `Fr`, refused (`None`) unless `< r`: the one decoding entry of an input word.
 pub fn fr_from_be32(b: &[u8; 32]) -> Option<Fr> {
     let f = Fr::from_be_bytes_mod_order(b);
-    (f.into_bigint().to_bytes_be().as_slice() == b).then_some(f)
+    // the word may be a key: its copy on the heap is wiped
+    let back = zeroize::Zeroizing::new(f.into_bigint().to_bytes_be());
+    (back.as_slice() == b).then_some(f)
 }
 
 /// `sha256(RC[0..195] ‖ MDS row-major)`, each word 32 bytes big-endian: the digest `poseidon-reference.json` records

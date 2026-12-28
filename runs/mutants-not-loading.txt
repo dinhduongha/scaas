@@ -157,7 +157,6 @@ clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t26-mutants.py | t26 | A-4: a second
 clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t26-mutants.py | t26 | A2-8: sign_scaas takes an ERC-7739 nest | finished round, moved before 2026-12-27
 clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t26-mutants.py | t26 | B-6: a failed send marked sent | finished round, moved before 2026-12-27
 clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t26-mutants.py | t26 | B2-1: an estimated send gets the L1 component again | finished round, moved before 2026-12-27
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t26-mutants.py | t26 | B2-1: the L1 component not added | finished round, moved before 2026-12-27
 clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t26-mutants.py | t26 | B2-3: no half-block share | finished round, moved before 2026-12-27
 clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t4-mutants.py | t4 | open no label vault at a passphrase unlock | finished round, moved before 2026-12-27
 clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t40-mutants.py | t40 | the identity check on block 0 only | finished round, moved before 2026-12-27

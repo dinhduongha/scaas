@@ -15,11 +15,12 @@
 //! whose `validUntil` is before the chain head's time plus `Limits::verdict_margin_secs` (OPL-0003) or of
 //! another epoch than the token's is asked again and attached, with no new holder signature; a self-relay's transaction is
 //! signed at each attach over the new calldata, its payer nonce taken fresh. A row waiting for its verdict keeps its path.
+use super::gas::statement;
 use super::pool_door;
 use super::prepared::{envelope, Prepared};
 use super::quote::{
-    check_caps, check_gateways, door_a, fee_of, figure, kept_gateways, payer_address, payer_nonce,
-    signed_quote, signer_kind, SubmitPath, SubmitQuote,
+    attached_slots, check_caps, check_gateways, door_a, fee_of, figure, kept_gateways, msig_slots,
+    payer_address, payer_nonce, signed_quote, signer_kind, SubmitPath, SubmitQuote,
 };
 use super::state::{self, Row};
 use super::{dec, evm, hex, key, lane_nonce, unhex, InFlight, Op, OpState};
@@ -469,7 +470,8 @@ const PQZ_POOL: [&str; 3] = [
     "mtxPoolPostAspRoot",
 ];
 
-/// OPL-0005: the confidential operations past their commitment point on `lane` and `nonce` that no chain fact has ended (each
+/// OPL-0005: the confidential operations past their commitment point on `lane` and `nonce` that no chain fact has ended (what the
+/// account holds beyond them is [`crate::confidential::hold`]'s; each
 /// followed once, as [`earlier_on_lane`] does): one, or the attempts of one payment (ABS-0007). A Pending row holds nothing. An `imported` row is not read before
 /// [`Op::follow_imported`], so it holds its nonce until then.
 pub(crate) async fn committed(
@@ -593,6 +595,9 @@ impl Op {
                 if let Some(op) = earlier_on_lane(&sdk, &prepared).await? {
                     return Ok(op);
                 }
+                // OPL-0005: one that keeps it back was committed since its prepare
+                #[cfg(any(feature = "pqz", feature = "zether"))]
+                crate::confidential::hold::again(&sdk, &prepared).await?;
                 take(&sdk, &prepared)?;
                 // the signature and the arguments with any statement signed first, kept for an `OFFCHAIN` debit's verdict
                 let signed = match &how {
@@ -630,8 +635,9 @@ impl Op {
                 // G3: a self-relay's gas recomputed from the signed calldata, before anything is written or sent; the signer's
                 // kind and the unsigned calldata's length kept on the row for a later self-relay `resend` (Q5)
                 let kind = signer_kind(&sdk, &prepared).await;
-                let (signer, unsigned_len) =
-                    match unsigned(&prepared).and_then(|u| Ok((kind?, u.calldata.len()))) {
+                let slots = msig_slots(&sdk, &prepared).await;
+                let (signer, slots, unsigned_len) =
+                    match unsigned(&prepared).and_then(|u| Ok((kind?, slots?, u.calldata.len()))) {
                         Ok(v) => v,
                         Err(e) => {
                             put_back(&sdk, &prepared);
@@ -643,7 +649,8 @@ impl Op {
                         match signed_quote(
                             &sdk,
                             &prepared.chain(),
-                            signer,
+                            (signer, statement(&prepared.entry(), prepared.t.kind)),
+                            &slots,
                             unsigned_len,
                             &quote,
                             Address::from(prepared.t.entry_contract()),
@@ -734,6 +741,7 @@ impl Op {
                     signer_kind: Some(signer),
                     unsigned_len: Some(unsigned_len as u64),
                     members: super::bls_multi::members(&prepared.signer()),
+                    slots,
                     ended_at: None,
                     fact: prepared
                         .t
@@ -1103,10 +1111,17 @@ async fn requoted(sdk: &Sdk, row: &Row, quote: &SubmitQuote) -> Result<SubmitQuo
     };
     let unsigned_len = usize::try_from(unsigned_len).map_err(|_| SdkError::Argument)?;
     let c = sdk.chain(&row.chain)?;
+    let attached = attached_slots(sdk, &row.chain, &row.extra, &row.message).await?;
     // review X-1, KP-13: the chain's verify path of each of the row's PQ kinds
-    let precompiled =
-        super::gas::precompiled_for(sdk, &c.chain_profile, signer, &row.extra, &row.message)
-            .await?;
+    let precompiled = super::gas::precompiled_for(
+        sdk,
+        &c.chain_profile,
+        signer,
+        &[row.slots.as_slice(), &attached].concat(),
+        &row.extra,
+        &row.message,
+    )
+    .await?;
     // a pool row's own gas rows, each a fresh lane's
     let variants = row.pool.as_ref().map(|p| match &p.attempt {
         Some(a) => a.variants.as_slice(),
@@ -1116,6 +1131,7 @@ async fn requoted(sdk: &Sdk, row: &Row, quote: &SubmitQuote) -> Result<SubmitQuo
     let variants = variants.or(row.pqz_pool.as_ref().map(|p| p.variants.as_slice()));
     let fresh = row.nonce == "0" || variants.is_some();
     let variants = variants.unwrap_or_default();
+    let signed = unhex(&row.calldata)?;
     let own = figure(
         sdk,
         &c.chain_profile,
@@ -1124,8 +1140,10 @@ async fn requoted(sdk: &Sdk, row: &Row, quote: &SubmitQuote) -> Result<SubmitQuo
         &row.message,
         &fee_of(&row.name, &row.message)?,
         None,
-        unsigned_len,
+        super::gas::Calldata::Signed(signed.len()),
         row.members,
+        &row.slots,
+        &attached,
         &precompiled,
         variants,
     )?;
@@ -1133,11 +1151,12 @@ async fn requoted(sdk: &Sdk, row: &Row, quote: &SubmitQuote) -> Result<SubmitQuo
     signed_quote(
         sdk,
         &row.chain,
-        signer,
+        (signer, statement(&row.entry, &row.kind)),
+        &row.slots,
         unsigned_len,
         quote,
         Address::from(to),
-        &unhex(&row.calldata)?,
+        &signed,
         own,
     )
     .await
@@ -1390,7 +1409,8 @@ async fn sign_self(sdk: &Sdk, row: &mut Row) -> Result<(), SdkError> {
     let mut q = signed_quote(
         sdk,
         &row.chain,
-        signer,
+        (signer, statement(&row.entry, &row.kind)),
+        &row.slots,
         unsigned_len,
         &quote,
         Address::from(to),
@@ -1595,9 +1615,22 @@ async fn send_once(sdk: &Sdk, row: &mut Row) -> Result<(InFlight, Option<String>
     let (_, chain_id, pool) = evm(sdk, &row.chain)?;
     // the row's path decides (review T26 B-5): a self-relayed row `resend` moved to the gateways keeps its old transaction
     if let (Some(raw), false) = (&row.raw, row.path == "gateway") {
+        // sent before and known, in the pool or mined: a simulation over that state would refuse it for having landed
+        let mut known = false;
+        if let Some(id) = &row.tx_id {
+            let id: alloy::primitives::B256 = id.parse().map_err(|_| SdkError::Internal)?;
+            let of = &pool;
+            let read = |at| async move { of.tx_by_hash_at(&at, id).await };
+            use scaas_rpc::pool::BlockChoice;
+            use scaas_rpc::Purpose;
+            let read = pool
+                .read_at_block(BlockChoice::Latest, Purpose::Plain, read)
+                .await?;
+            known = read.value.is_some();
+        }
         // a relayed operation's signed calldata simulated from the payer (ruling 1, after the write ahead: ruling A): a revert,
         // a failed simulation or more gas than the confirmed quote sends nothing
-        if row.kind != "native" {
+        if row.kind != "native" && !known {
             let from: Address = row
                 .payer
                 .as_deref()
@@ -1636,9 +1669,10 @@ async fn send_once(sdk: &Sdk, row: &mut Row) -> Result<(InFlight, Option<String>
             }
             row.tried = noted.tried;
         }
+        // to every endpoint, known or not (ARCH-POS-0015: one may have dropped it); a known one is sent whatever they answer
         let sent = match pool.broadcast(&raw, Fanout::All).await? {
-            BroadcastOutcome::Sent { .. } => InFlight::Sent,
-            BroadcastOutcome::Rejected { .. } => InFlight::BroadcastRejected,
+            BroadcastOutcome::Rejected { .. } if !known => InFlight::BroadcastRejected,
+            _ => InFlight::Sent,
         };
         return Ok((sent, None));
     }
