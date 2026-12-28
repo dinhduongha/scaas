@@ -118,18 +118,17 @@ frozen balances frozen forever.
 
 <a id="forced-transfer"></a>
 <a id="CTR-AS-0004"></a>**CTR-AS-0004** — **Forced transfer only against a recorded order** (owner). `compliance` records
-an **order record** `{subject, beneficiary, maxAmount, freezeUntil}` under `recordId = keccak256(abi.encode(orderId,
+an **order record** `{subject, beneficiary, maxAmount, freezeUntil, orderId, documentHash}` under `recordId = keccak256(abi.encode(orderId,
 subject, beneficiary))` (`orderId` = keccak256 of the authority's canonical order identifier; `documentHash` = hash of
-the order document, kept off chain; both only in the event). `issuer` may force-transfer only (a) against a live
+the order document, kept off chain, 0 when none was given; `orderId` is required). `issuer` may force-transfer only (a) against a live
 record, (b) **from the recorded subject while it is frozen**, (c) **to the recorded beneficiary**, (d) cumulatively ≤
 `maxAmount`. There is **no court-ordered burn** (no `courtOrderBurn`): a burn is a forced transfer to a beneficiary
 that burns (tier 1) or unwraps (wrapper tiers) itself — one power fewer, one audit path fewer, no capability lost.
-**Changed (owner 2026-12-27; SPECIFIED, nothing built):** the record stores `orderId`, `documentHash` when one was
-given (0 means none given and is no longer refused; `orderId` stays required) and the `reasonRef` of its
-revocation, and `order(recordId)` returns them
+**Changed (owner 2026-12-27; BUILT, UNAUDITED):** both words are in the record, no longer in the event alone, and a
+revocation stores its `reasonRef` there; `order(recordId)` returns all three, and a `documentHash` of 0 is not refused
 ([PFS-0020](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0020),
 [PFS-0021](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0021),
-[ARCH-POS-0049](../decisions/ARCH-POS-0049.md)). Until that is built the text above describes the contract.
+[ARCH-POS-0049](../decisions/ARCH-POS-0049.md)).
 
 <a id="freeze"></a>
 <a id="CTR-AS-0005"></a>**CTR-AS-0005** — **Freeze semantics.** A frozen account cannot send (transfer, `transferFrom`,
