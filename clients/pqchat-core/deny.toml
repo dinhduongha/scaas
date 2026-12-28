@@ -27,10 +27,10 @@ ignore = [
   # user's device, so an attacker needs precise per-signature timing of it; no crate outside ua-rs calls FROST yet. Dated
   # accept: remove when ZF publishes a frost-secp256k1 release on k256 >= 0.14 and ua-rs moves to it (deps-weekly.yml
   # reports a new release); review by 2027-02-28.
-  # node-deps review 2026-11-28: crypto-bigint 0.5.5 also reaches the graph through alloy 2.6 (scaas-rpc's `evm`:
+  # node-deps review 2026-11-28: crypto-bigint 0.5.5 also reaches the graph through alloy 2.8 (scaas-rpc's `evm`:
   # alloy-signer / alloy-primitives -> k256 0.13.4); every alloy release still requires k256 ^0.13
-  # (checked on crates.io 2026-11-29: alloy 2.6.1 of 2026-11-16, the newest, and alloy-primitives 1.7.3).
-  { id = "RUSTSEC-2026-0387", reason = "via ZF frost-secp256k1 =3.0.0 (feature signers: the FROST key share and nonces, signed locally; owner 2026-11-28) and alloy 2.6.1 (k256 0.13.4); exit a frost-secp256k1 release on k256 >= 0.14 and alloy on k256 >= 0.14; review by 2027-02-28" },
+  # (checked on crates.io 2026-12-28: alloy 2.9.1 of 2026-12-22, the newest, and alloy-primitives 1.8.1).
+  { id = "RUSTSEC-2026-0387", reason = "via ZF frost-secp256k1 =3.0.0 (feature signers: the FROST key share and nonces, signed locally; owner 2026-11-28) and alloy 2.8.0 (k256 0.13.4); exit a frost-secp256k1 release on k256 >= 0.14 and alloy on k256 >= 0.14; review by 2027-02-28" },
 ]
 
 [licenses]

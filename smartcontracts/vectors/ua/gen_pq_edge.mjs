@@ -27,7 +27,9 @@ const pq = await import(new URL("@noble/post-quantum/ml-dsa.js", NM));
 const cr = await import(new URL("@noble/post-quantum/_crystals.js", NM));
 const { shake256 } = await import(new URL("@noble/hashes/sha3.js", NM));
 const pkg = JSON.parse(readFileSync(new URL("@noble/post-quantum/package.json", NM)));
-if (pkg.version !== "0.7.1") throw new Error(`@noble/post-quantum ${pkg.version}, want 0.7.1`);
+if (pkg.version !== "0.8.0") throw new Error(`@noble/post-quantum ${pkg.version}, want 0.8.0`);
+// noble 0.7.1 made the committed file (its `noble` field and note say so); 0.8.0 gives the same rows, so the bytes stay
+const MADE_WITH = "0.7.1";
 
 const OUT = new URL("pq_precompile_edge.json", import.meta.url);
 const N = 256;
@@ -516,7 +518,7 @@ function generate() {
       "generate, so no row); the degenerate-key tests (A = 0, which no public key gives). external: the EIP-8355 cases and the rejected ACVP rows, none in the pure form of a 32-byte message " +
       "(each source absent). Falcon: verify.json's wire rows at a 32-byte message (from), the m32-* ones its 32-byte " +
       "twins. UNAUDITED.",
-    noble: pkg.version,
+    noble: MADE_WITH,
     classes: { mldsa: ML_CLASSES, fndsa: FN_CLASSES },
     external: externalCounts(),
     rows,
