@@ -107,6 +107,12 @@ def seed_rows(seed=SEED, entries=None):
     return miss, len(want) + 1
 
 
+def declared(kind):
+    """The selectors kind 4, 5, 12 or 13 declares (entries.json): the taxed views are on 12 and 13 alone (CTR-PQZ-0081)."""
+    ks = json.load(open(os.path.join(EVM, "script/modules/entries.json")))["kinds"]
+    return {r["sel"].removeprefix("0x") for r in ks[KINDS[(4, 5, 12, 13).index(kind)]]}
+
+
 def self_test():
     bad = []
 
@@ -167,6 +173,9 @@ def self_test():
         os.utime(bins["pv"], None)
         os.utime(bins["pp"], (old - 10, old - 10))
         want(refused("PQZ_PROVE_STALE", pv=bins["pv"], pp=bins["pp"]), "a stale pqz_prove refused")
+    tax = _kc(b"poolTaxPsid()")[:4].hex()
+    want([tax in declared(k) for k in (4, 5, 12, 13)] == [False, False, True, True], "poolTaxPsid() on 12 and 13 alone")
+    want(all(_kc(b"poolPsid()")[:4].hex() in declared(k) for k in (4, 5, 12, 13)), "poolPsid() on the four kinds")
     mis = "0x" + _kc(b"PqzVerdictMismatch(uint8)")[:4].hex()
     field = lambda i: f'{{"code": -32015, "data": "Reverted {mis}{i:064x}"}}'  # noqa: E731
     v4 = ("PqzVerdictMismatch(uint8)", 4)
@@ -793,9 +802,12 @@ def finals(staged, off):
         neg(t, P.TOK.cd("poolLeaves", 0, 101), ERR["PageTooLarge"], "poolLeaves(0, 101)")
     alice = U[0]["alice"].ua
     for n, k, t in staged:
+        own = declared(k)
         for (nm, ni), f in P.TOK.fs.items():
             sel = E.sel(P.TOK.sig(f)).hex()
             if f.get("stateMutability") != "view" or "pool" not in nm.lower() or (t.lower(), sel) in VIEWED:
+                continue
+            if sel not in own:  # P.TOK holds the entries of all four kinds
                 continue
             args = {0: [], 1: [0], 2: [0, 1]}.get(ni)
             ins = [P.ty(i) for i in f["inputs"]]
