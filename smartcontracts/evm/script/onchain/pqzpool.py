@@ -14,7 +14,7 @@ from their views into a `mktemp -d` directory, Task 9's stage `entries --script`
     PPX-0040: a public fee of the record or a hidden fee leg, with and without an auditor; one more OFFCHAIN), A (each kind that takes NAMED_ASP), O
     (each kind: OFFCHAIN, a verdict per proof); a paid relayer's form on D and R (`+relay` spends: relayer the sender,
     the fee to bob's UA) and step 1's signed twin (a UAEnvelope, fee to the sender) on D;
-  - `cache`: the registry's ML-DSA-65 verifier on the expanded-key cache (no PRECOMPILE()), so CHAIN_DERIVED reads
+  - `cache`: the registry's ML-DSA-65 verifier on the expanded-key cache (MLDSA_PRECOMPILE=off), so CHAIN_DERIVED reads
     poolAssocStep() = 2: kind 12 p2, the step 2s out of order, the exclusions' empty paths.
 Each accepted call alone in its block; its negatives by eth_call before it (the state it met), recorded as the
 on-chain run's negatives (status 2 = refused as expected): one proof byte, one statement input, the old signature
@@ -927,6 +927,8 @@ def phase(net, rpc, ph, reuse=None):
     P.HELPERS = os.environ["POOL_HELPERS_OUT"]
     Q.NET, Q.GROUP = net, f"{GROUP}-{ph}"
     PHASE[0] = ph
+    if ph == "cache":  # a chain of chain-uids.json has the wrappers: without the flag e2e.py's `ml_path` takes them
+        os.environ["MLDSA_PRECOMPILE"] = "off"
     os.makedirs(Q.OUTD, exist_ok=True)
     E.RPC = rpc
     _RPC0[0] = E.rpc
