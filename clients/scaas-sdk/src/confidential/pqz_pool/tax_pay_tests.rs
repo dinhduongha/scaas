@@ -191,7 +191,9 @@ impl Paying {
 
     /// The step A `p` sent and written as the contract writes it, and read by a scan; its nullifier.
     async fn land(&mut self, p: &Prepared) -> String {
-        self.keep(p).await;
+        if p.t.paying.get().is_some() {
+            self.keep(p).await;
+        }
         let row = p.t.pqz_pool.get().unwrap();
         let Ends::FirstSpend {
             key, salt, change, ..
@@ -529,6 +531,31 @@ async fn pool_tax_never_untaxed_silently() {
     };
     let b = ready(p.next(r).await.unwrap());
     assert_eq!((b.entry(), p.proofs()), ("mtxPoolWithdrawStepB".into(), 2));
+}
+
+/// PPX-0060: the plain call says that it may pay a seller without tax where this wallet has no record of the step A; its own row of a
+/// plain one says that there is nothing to say, and one of a taxed one refuses the call.
+#[tokio::test(flavor = "multi_thread")]
+async fn pool_tax_plain_step_b_of_an_unknown_origin_says_so() {
+    let unknown = Paying::stepped(FITS).await;
+    let (plain, _, nf) = submitted_as(false).await;
+    for ((p, nf), want) in [(unknown, true), ((plain, nf), false)] {
+        let by = PqzAnonOwedBy::Own {
+            account: hex(&LANE),
+            linked: true,
+            fee_recipient: None,
+        };
+        let c = p.w.sdk.confidential();
+        let owed = c.pqz_anon_withdraw_owed(p.w.r.clone(), nf, by, 100).await;
+        let PqzAnonOwed::Ready { prepared } = owed.unwrap() else {
+            panic!("to be sent")
+        };
+        assert_eq!(prepared.entry(), "mtxPoolWithdrawStepB");
+        let said = shown(&prepared.review(), "warning.origin_unknown");
+        assert_eq!(said.is_some(), want, "no record: {want}");
+        assert!(said.is_none_or(|v| v.contains("without tax")));
+    }
+    // the third case, a row that says taxed: `pool_tax_never_untaxed_silently`
 }
 
 /// PPX-0060: another split after step A is shown before it is proved; one that is not the amount step A holds is refused.
@@ -1036,6 +1063,11 @@ fn pool_tax_confirmed_relayer_held_until_its_attempt_expired() {
 
 /// [`Paying::stepped`], its step A sent from the own account by `submit`: the payment, that row and the nullifier.
 async fn submitted() -> (Paying, String, String) {
+    submitted_as(true).await
+}
+
+/// The same; not `taxed`: a plain withdraw of the same amount.
+async fn submitted_as(taxed: bool) -> (Paying, String, String) {
     use crate::op::{quote::payer_address, ConfirmPayerLink, SubmitPath};
     let mut p = Paying::new(FITS).await;
     let room = |c: &mut crate::ChainProfile| c.tx_gas_cap = Some(1 << 27);
@@ -1050,7 +1082,29 @@ async fn submitted() -> (Paying, String, String) {
         fee_b: Some("0".into()),
         fee_l: None,
     };
-    let a = p.pay(p.review(ask).await.unwrap(), true).await.unwrap();
+    let a = match taxed {
+        true => p.pay(p.review(ask).await.unwrap(), true).await.unwrap(),
+        false => {
+            // whom the scripted record pays
+            let mut to: Value = serde_json::from_str(&payout_request()).unwrap();
+            to["recipient"] = hex(&OTHER).into();
+            let r = PqzAnonWithdraw {
+                scan: p.w.r.clone(),
+                note: p.note.0,
+                position: p.note.1,
+                payout: PqzAnonPayout::Hidden {
+                    request: to.to_string(),
+                },
+                amount: (NET + DUE).to_string(),
+                by: ask.by,
+                payee: None,
+                confirmed: None,
+                change: None,
+                valid_blocks: 100,
+            };
+            p.w.sdk.confidential().pqz_anon_withdraw(r).await.unwrap()
+        }
+    };
     let op = p.w.sdk.op();
     let q = op.quote(a.clone(), SubmitPath::SelfRelay { payer });
     let q = q.await.unwrap();

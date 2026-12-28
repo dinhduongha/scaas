@@ -211,9 +211,12 @@ fn held(keys: &Keys, space: &KeySpace, ua: &W, opening: bool) -> Option<Current>
     })
 }
 
+/// A restored wallet, or one whose rows were pruned, cannot tell a taxed payment's step A from another's: the chain shows them alike.
+const ORIGIN_UNKNOWN: &str = "this wallet has no record of how this payment was begun; if it was begun as a taxed one, this pays the seller without tax";
+
 /// How the payout of a step A is finished.
 pub(super) enum Finish<'a> {
-    /// by the plain step B; `ConfirmationMissing` where the payment is known as a taxed one
+    /// by the plain step B; `ConfirmationMissing` where the payment is known as a taxed one, [`ORIGIN_UNKNOWN`] where nothing is known
     Plain,
     /// by the plain step B of a taxed payment: the person's own choice
     Untaxed,
@@ -449,10 +452,22 @@ pub(super) async fn owed(
         return Ok(PqzAnonOwed::Landed);
     };
     // nothing lets the amount go to the seller untaxed but the person's own word (PPX-0060)
+    let mut unknown = false;
     if let (Finish::Plain, Tx::StepB) = (&finish_by, tx) {
+        unknown = true;
         for a in tries.iter().flat_map(|t| &t.all) {
-            if a.tried.tx == Tx::First && kept(sdk, &a.row).await?.is_some_and(|c| c.taxed) {
+            if a.tried.tx != Tx::First {
+                continue;
+            }
+            let Some(c) = kept(sdk, &a.row).await? else {
+                continue;
+            };
+            if c.taxed {
                 return Err(SdkError::ConfirmationMissing);
+            }
+            // of this record alone: another attempt on the note says nothing of it
+            if field(&a.row.message, "salt")? == unhex(parent.salt.as_str().unwrap_or_default())? {
+                unknown = false;
             }
         }
     }
@@ -556,6 +571,9 @@ pub(super) async fn owed(
             },
         ),
     ];
+    if unknown {
+        review.push(line("warning.origin_unknown", ORIGIN_UNKNOWN));
+    }
     if !door && o.relayer != [0; 20] {
         review.extend(Way::Own(Address::from(o.relayer)).lines(
             "this account sends it: the chain shows it beside the withdrawal's record, whose recipient is public, for good",

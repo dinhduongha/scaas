@@ -734,6 +734,8 @@ E1 to E7, `src/confidential/{pqz_tax,tax_read,tax_seller}.rs`, `src/tax/`, `test
   what was kept, with no question and no read that names a party.
   - What is no longer what was confirmed (another split, a key the scan saw replaced, another auditor when step A landed) is shown
     again and waits: `pqz_anon_tax_reread`, `pqz_anon_tax_confirm`. The untaxed step B is built on the person's word alone.
+  - `pqz_anon_withdraw_owed` refuses a payment that this wallet's row knows as a taxed one. Without a row of its step A (a restored
+    wallet, a pruned one) it builds the plain step B and says so: `warning.origin_unknown`, it may pay the seller without tax.
   - The review counts the deposits that can have funded the payment, from the scanned pages; one, possibly one or unknown is
     confirmed on its own (`one_deposit`). The count of a step A is kept with it, and after a restore it is unknown.
   - An exit of a note that is the change of a hidden withdraw says that it shows which deposit that payment came from (`warning.change`).
