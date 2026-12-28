@@ -148,6 +148,14 @@ pub(super) fn asked(c: &Fake) -> Vec<(String, Value)> {
     out
 }
 
+/// [`asked`] whatever the order: counters are read together.
+fn all_asked(c: &Fake) -> Vec<String> {
+    let of = |(m, p): (String, Value)| format!("{m} {p}");
+    let mut all: Vec<_> = asked(c).into_iter().map(of).collect();
+    all.sort();
+    all
+}
+
 /// Two payments with an envelope, at counters 1 and 3 of 5, and the reader of them.
 async fn two() -> (T, [Paid; 2], Arc<Sdk>, ZetherTaxSentRequest) {
     let t = T::one().await;
@@ -242,7 +250,7 @@ async fn ztax_sent_requests_before_the_key() {
     list(&s, &q).await;
     asked(c);
     assert_eq!(list(&s, &q).await.payments.len(), 2);
-    let whole = asked(c);
+    let whole = all_asked(c);
     assert!(whole.len() > 20);
     kem_stored(c, SELLER, 1, RELAYER);
     let got = list(&s, &q).await;
@@ -250,7 +258,7 @@ async fn ztax_sent_requests_before_the_key() {
         got.payments[0].payee_reference,
         TaxSentReference::Unavailable
     );
-    assert_eq!(asked(c), whole, "an envelope that does not open");
+    assert_eq!(all_asked(c), whole, "an envelope that does not open");
     // the salt of the first payment's record is another: its memo is not this record's
     let ptr = map_slot(&first.entry_ref, &add(&ROOT, 10));
     let blob = hex(&low20(&get(c, TOKEN, &ptr)));
@@ -260,7 +268,7 @@ async fn ztax_sent_requests_before_the_key() {
         code.replace_range(4..6, if &code[4..6] == "00" { "01" } else { "00" });
     }
     let got = list(&s, &q).await;
-    assert_eq!(asked(c), whole, "one that is refused");
+    assert_eq!(all_asked(c), whole, "one that is refused");
     assert_eq!(got.refused, [first.n]);
     assert_eq!(got.payments[0].send_counter, second.n);
     assert_eq!(
@@ -268,6 +276,77 @@ async fn ztax_sent_requests_before_the_key() {
         (1, 5, true),
         "the refused one hides nothing and does not stop the walk"
     );
+}
+
+/// A payment more costs its own words alone, whatever the count: the payee's and the tax account's key are asked once for all of
+/// them, and only the auditor's, five words of the token's, once for each.
+#[tokio::test(flavor = "multi_thread")]
+async fn ztax_sent_requests_by_payments() {
+    let t = T::one().await;
+    let c = &t.nodes[0];
+    keys_on(c);
+    let (s, q) = restored(&t, 0).await;
+    list(&s, &q).await;
+    let (mut want, mut counts) = (vec![], vec![]);
+    for n in [1, 2, 4] {
+        let r = with_reference(t.pay(&n.to_string()), ZetherTaxSeal::PayeeAndTaxAccount);
+        want.push(paid(&t, n, &r).await.want);
+        at_counter(c, 5);
+        asked(c);
+        assert_eq!(list(&s, &q).await.payments, want);
+        let mut all = all_asked(c);
+        counts.push(all.len());
+        all.retain(|r| r.starts_with("eth_getStorageAt") || r.starts_with("eth_getCode"));
+        let words = all.len();
+        all.dedup();
+        // the shared auditor's key is each payment's own word
+        assert!(words - all.len() <= 5 * (want.len() - 1), "{words}");
+        let kem = |r: &&String| r.contains(&hex(&[0xb0 + SELLER as u8; 20]));
+        assert_eq!(all.iter().filter(kem).count(), 1, "the payee's key");
+    }
+    assert_eq!(counts[2] - counts[1], counts[1] - counts[0], "{counts:?}");
+}
+
+/// The counters are asked for together, as a scan's records: a node that answers no more once one is asked for was asked for 32
+/// of them, and not for the next.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn ztax_sent_asks_counters_together() {
+    let t = T::one().await;
+    let c = &t.nodes[0];
+    at_counter(c, 40);
+    let (s, q) = restored(&t, 0).await;
+    let uid = w32(&uid()).unwrap();
+    let first = crate::confidential::read::ns("entryRecords[V].envelopes").unwrap();
+    let slots: Vec<_> = (0..40)
+        .map(|n| zether_prover::schnorr::entry_ref(CHAIN_ID, &uid, &addr(TOKEN), &ua(BUYER), n))
+        .map(|r| hex(&map_slot(&r, &first)))
+        .collect();
+    let of = move |p: &Value| {
+        let s = p[1].as_str()?.trim_start_matches("0x");
+        let s = format!("0x{s:0>64}");
+        slots.iter().position(|x| *x == s)
+    };
+    let stop = of.clone();
+    c.lock().unwrap().on_rpc = Some(Arc::new(move |cc, r| {
+        cc.stall |= stop(&r["params"]).is_some();
+        None
+    }));
+    let mut seen = std::collections::BTreeSet::new();
+    let ask = async {
+        for _ in 0..6_000 {
+            seen.extend(asked(c).iter().filter_map(|(_, p)| of(p)));
+            if seen.len() >= 32 {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        seen
+    };
+    let got = tokio::select! {
+        _ = list(&s, &q) => panic!("a node that answers nothing"),
+        got = ask => got,
+    };
+    assert_eq!(got, (0..32).collect());
 }
 
 /// Every word is of the final block, which the answer names; the head is past it.

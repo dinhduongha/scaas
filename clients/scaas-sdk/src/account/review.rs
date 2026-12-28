@@ -329,6 +329,10 @@ async fn built(
     match key(sdk, &req.key)? {
         Key::Ua(_, k) => {
             let ua = k.ua().ok_or(SdkError::Argument)?;
+            #[cfg(all(test, any(feature = "zether-anon", feature = "pqz")))]
+            if attrs.pqz_key && with_proof {
+                sdk.proofs.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            }
             let f = k.registration_build(&RegistrationOptions {
                 kem: attrs.kem,
                 pqz: attrs.pqz_key && with_proof,
@@ -942,6 +946,9 @@ async fn review(sdk: &Arc<Sdk>, req: Register) -> Result<Arc<UnsignedRegistratio
     crate::op::ua_kind_enabled(&chain_profile, b.kind)?;
     if req.attrs.pqz_key {
         crate::op::kind_enabled(&chain_profile, "pqz")?;
+        // another UA's key, before its proof is made
+        let pk = super::register::pqz_public(sdk, &req.key)?;
+        crate::line::pqz_key_free(sdk, &req.chain, b.ua, &pk).await?;
     }
     let ua = b.ua;
     let registered = super::register::read_record(&pool, registry, Landed::Registered, &ua).await?;
@@ -969,8 +976,10 @@ async fn review(sdk: &Arc<Sdk>, req: Register) -> Result<Arc<UnsignedRegistratio
             None => registry_call(&w.entry, &w.args)?,
         };
         let (gas, regular) = (w.gas.gas, w.gas.regular_gas);
+        let gas = gas.ok_or(SdkError::Internal)?;
         let fig = Figure {
-            gas: gas.ok_or(SdkError::Internal)?,
+            gas,
+            whole: gas,
             regular: regular.ok_or(SdkError::Internal)?,
             from: w.from.clone(),
         };

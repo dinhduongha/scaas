@@ -179,6 +179,7 @@ fn tried(tx: Tx, door: &str, job: Job, end: End) -> Tried {
         door: Some(door.into()),
         job,
         end,
+        until: Some(100),
     }
 }
 
@@ -196,16 +197,40 @@ fn the_next_attempt_goes_to_the_next_free_relayer() {
     assert_eq!(at(&[t("a", Job::Refused)]), "b");
     assert_eq!(at(&[t("a", Job::Held)]), "b");
     assert_eq!(at(&[t("a", Job::Held), t("b", Job::Held)]), "c");
-    assert_eq!(
-        at(&[t("a", Job::Refused), t("b", Job::Held), t("c", Job::Held)]),
-        "a"
-    );
-    // each holds one: nothing is built
+    // each was given one, whatever it answered: nothing is built
+    let refused = [t("a", Job::Refused), t("b", Job::Held), t("c", Job::Held)];
+    assert_eq!(at(&refused), "NoFreeRelayer");
     let all = [t("a", Job::Held), t("b", Job::Held), t("c", Job::Held)];
     assert_eq!(at(&all), "NoFreeRelayer");
     // one expired there: its relayer holds nothing more
     let gone = tried(Tx::First, "a", Job::Held, End::Expired);
     assert_eq!(at(&[gone, t("b", Job::Held), t("c", Job::Held)]), "a");
+    let gone = tried(Tx::First, "a", Job::Refused, End::Expired);
+    assert_eq!(at(&[gone, t("b", Job::Held), t("c", Job::Held)]), "a");
+    // the refusal names the first block one is free at: a relayer's last attempt, the least of the relayers'
+    let until = |d, until| Tried {
+        until: Some(until),
+        ..t(d, Job::Refused)
+    };
+    let all = [
+        until("a", 90),
+        until("b", 80),
+        until("c", 85),
+        until("a", 70),
+        until("b", 95),
+    ];
+    for (what, tx, sent) in [
+        ("a first spend's", Tx::First, Tx::First),
+        ("a continuation's", Tx::StepB, Tx::StepB),
+        ("a first spend's by its continuations", Tx::First, Tx::StepB),
+    ] {
+        let all = all.clone().map(|t| Tried { tx: sent, ..t });
+        let r = next(tx, &all, &l, Ask::NextRelayer);
+        assert!(
+            matches!(r, Err(SdkError::NoFreeRelayer(Some(86)))),
+            "{what}: {r:?}"
+        );
+    }
     // the user's own account is none of the list, and only on its word
     let own = |linked| next(Tx::First, &all, &l, Ask::Own { linked });
     assert_eq!(own(true).unwrap(), Next::Own);

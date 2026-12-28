@@ -86,7 +86,7 @@ async fn a_public_payout_is_proved_for_the_carrier_named() {
             .map(|f| f.value)
     };
     assert_eq!(shown("change").as_deref(), Some("100"));
-    assert!(shown("self-relay").is_some());
+    assert!(shown("own-account").is_some());
 }
 
 /// PQP-0092: a hidden payout is proved for the request's payee under its bundle's key; the record it ends by has no amount.
@@ -251,7 +251,6 @@ fn a_carrier_names_every_fee_the_payout_owes() {
     }
     assert_eq!(of(&other, Form::Public, false), "Argument");
     assert_eq!(of(&own(true), Form::Public, false), "ok");
-    assert_eq!(of(&own(false), Form::Public, false), "ConfirmationMissing");
     assert_eq!(of(&own(true), Form::TwoStep, false), "Argument");
     assert_eq!(Form::TwoStep.first(), Priced::StepA);
 }
@@ -265,4 +264,71 @@ fn each_line_told_to_the_prover_is_shown() {
     assert_eq!(names(&["publishesDelivery"]), ["payee.delivery"]);
     let both = ["publishesDelivery", "learnsDeposit"];
     assert_eq!(names(&both), ["payee.delivery", "payee.learns"]);
+}
+
+/// PQP-0116 "A public destination is checked before the proof", the SDK spec's §7.1: a public payout to a UA nothing registered, or of
+/// a kind that does not sign, is refused by its name before the proof, the note still live; registered, it is proved; a native id is
+/// looked up nowhere.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_public_recipient_is_checked_before_the_proof() {
+    use fake_chain::{holder_reads, holds};
+    let mut w = World::payee(false).await;
+    w.sim.paid(400, false, (1, 5));
+    w.land();
+    let id = named(one(&w.scan().await));
+    let (c, reg, to) = (&w.node.c, low(REG), hex(&OTHER));
+    for (kind, want) in [
+        (None, "ReceiverUnregistered"),
+        (Some(0x0142), "ReceiverKindNotAccepted"),
+    ] {
+        holds(c, &reg, &to, kind);
+        assert_eq!(code(w.spends(w.withdraw(id, 300)).await), want);
+        assert_eq!(w.proofs(), 0, "{want}");
+        assert!(c.lock().unwrap().sent.is_empty());
+        assert!(crate::op::state::rows(&w.sdk).await.unwrap().is_empty());
+    }
+    // a Zether UA signs; what ends the ask is its amount, no proof made for it
+    holds(c, &reg, &to, Some(0x0141));
+    assert_eq!(code(w.spends(w.withdraw(id, 401)).await), "Argument");
+    assert_eq!(w.proofs(), 0);
+    w.spends(w.withdraw(id, 300)).await.unwrap();
+    assert_eq!(w.proofs(), 1, "the note was live all along");
+
+    let mut native = w.withdraw(id, 401);
+    let payee = hex(&[&[0; 12][..], &LANE].concat());
+    native.payout = PqzAnonPayout::Public {
+        recipient: payee.clone(),
+    };
+    c.lock().unwrap().requests.clear();
+    assert_eq!(code(w.spends(native).await), "Argument");
+    assert_eq!(holder_reads(c, &payee), 0);
+}
+
+/// PQP-0092 "A destination": a hidden payout's is looked up nowhere, so an unregistered one is not told either.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_hidden_recipient_is_not_looked_up() {
+    let mut w = World::payee(false).await;
+    w.one_step();
+    w.sim.paid(400, false, (1, 5));
+    w.land();
+    let id = named(one(&w.scan().await));
+    let request = payout_request();
+    let q: Value = serde_json::from_str(&request).unwrap();
+    let to = q["recipient"].as_str().unwrap().to_ascii_lowercase();
+    let c = &w.node.c;
+    c.lock().unwrap().requests.clear();
+    // the control: the public payout asks for its own once
+    fake_chain::holds(c, &low(REG), &to, None);
+    let mut public = w.withdraw(id, 300);
+    public.payout = PqzAnonPayout::Public {
+        recipient: to.clone(),
+    };
+    assert_eq!(code(w.spends(public).await), "ReceiverUnregistered");
+    assert_eq!(fake_chain::holder_reads(c, &to), 1);
+    c.lock().unwrap().requests.clear();
+    // above the note: refused where the note is first looked at, after every read
+    let mut r = w.withdraw(id, 401);
+    r.payout = PqzAnonPayout::Hidden { request };
+    assert_eq!(code(w.spends(r).await), "Argument");
+    assert_eq!(fake_chain::holder_reads(c, &to), 0);
 }

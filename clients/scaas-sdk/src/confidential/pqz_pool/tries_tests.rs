@@ -303,6 +303,52 @@ async fn first_relayer_refuses_second_build_bound_to_the_second_both_live() {
         .await;
 }
 
+/// PQP-0093, one rule with ZAP-0060: a relayer that refused at its intake was given the whole entry, so it holds the attempt while that
+/// one can still land. With every relayer of the list holding one, nothing is built, named or not, and the refusal says the first
+/// block at which one is free; from that block on the next attempt is its own again.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_refusing_relayer_is_free_after_its_last_block() {
+    let o = Ops::new(false, &[2, 5]).await;
+    o.answers(0, Gw::Refuse);
+    o.answers(1, Gw::Refuse);
+    let a = o.prepare(o.ask(o.by(0, 2))).await.unwrap();
+    let a = o.send(&a).await;
+    // the second one's last block is a later one
+    o.w.later();
+    o.send(&o.next(&a, None).await.unwrap()).await;
+    let last = |st: &PqzAnonWithdrawState| -> Vec<u64> {
+        let of = st.attempts.iter();
+        of.map(|a| a.valid_until_block.unwrap()).collect()
+    };
+    let last = last(&o.state(&a).await);
+    assert!(last[0] < last[1], "{last:?}");
+    let before = o.now().await;
+    let to = |n: u64| {
+        let mut c = o.w.node.c.lock().unwrap();
+        (c.finalized, c.head) = (n, n);
+    };
+    for (what, at, by) in [
+        ("the next one", None, None),
+        ("a named one", None, Some(o.by(0, 2))),
+        ("its last block", Some(last[0]), None),
+    ] {
+        if let Some(n) = at {
+            to(n);
+        }
+        let r = o.next(&a, by).await;
+        let free = last[0] + 1;
+        assert!(
+            matches!(r, Err(SdkError::NoFreeRelayer(Some(n))) if n == free),
+            "{what}: {}",
+            code(r)
+        );
+        assert_eq!(o.now().await, before, "{what}: nothing proved or sent");
+    }
+    to(last[0] + 1);
+    let p = o.next(&a, None).await.unwrap();
+    assert_eq!(text(&p.t.message["relayer"]), hex(&lane(0)));
+}
+
 /// PKR-0006: one false record of the first node of the list costs that node's answer alone. Where it was found at once the next node is
 /// asked on what was kept before, where it was kept since the last scan everything is read once more from position 0; the same
 /// install scans, and withdraws, with no proof spent on the way.
@@ -368,9 +414,20 @@ async fn caller_override_replaces_the_announced_terms() {
     let p = o.next(&a, own(true)).await.unwrap();
     assert_eq!(text(&p.t.message["relayer"]), hex(&LANE));
     assert_eq!(text(&p.t.message["fee"]), "0");
-    assert!(shown(&p, "self-relay").is_some());
-    let q = o.w.sdk.op().quote(p, SubmitPath::Gateway).await;
-    assert_eq!(code(q), "SubmitPathNone", "no gateway's");
+    let who = shown(&p, "own-account").unwrap();
+    assert_eq!(who.to_lowercase(), hex(&LANE));
+    // PQP-0093 "Attempts": the gateway's attempt may still land
+    let first = shown(&p, "live.0.first").unwrap();
+    assert!(first.contains("take its fee"), "{first}");
+    let until = o.w.sdk.op();
+    let row = state::row(&o.w.sdk, &a).await.unwrap();
+    let last = row.pqz_pool.unwrap().until.unwrap().to_string();
+    let said = shown(&p, "live.0.until").unwrap();
+    assert!(said.starts_with(&last), "{said}, {last}");
+    assert!(shown(&p, "own-account.gateway").is_some());
+    assert!(shown(&p, "own-account.stands").is_some());
+    let q = until.quote(p, SubmitPath::Gateway).await;
+    assert_eq!(code(q), "Argument", "no gateway's");
 }
 
 /// PQP-0092 "A job read `dead`": nothing is proved ahead. While the one relayer holds the job, whatever it waits for,
@@ -571,6 +628,90 @@ async fn a_bound_entry_is_self_relayed_by_its_own_account_alone() {
         let r = admit(&o.w.sdk, p, &path, None).await;
         assert_eq!(code(r), want, "{what}");
     }
+}
+
+/// PQP-0093 `resend`, "Which answer, case by case" (a) to (c): a first spend that names a gateway goes from no account of the user's by any
+/// of the three calls; the next attempt on the own account is a row of the same operation, sent again by that account alone and unasked.
+#[tokio::test(flavor = "multi_thread")]
+async fn resend_answers_case_by_case() {
+    use crate::op::{quote::payer_address, ConfirmImportedResign, ConfirmPayerLink, SubmitQuote};
+    let mut o = Ops::new(false, &[2]).await;
+    let urls = o.urls.clone();
+    // no table has a row of this pool's shape (`C` 0), and the calldata of a proof beside an app's figure is over 2^24 alone: a chain
+    // with room, for who may send is asked here and not the gas
+    let rows = priced(0x0131, 100_000, None);
+    let room = |p: &mut crate::ChainProfile| p.tx_gas_cap = Some(1 << 26);
+    o.w.over_edited(&urls, rows, room).await;
+    o.w.node.c.lock().unwrap().block_gas_limit = 1 << 27;
+    o.w.scan().await;
+    let path = |i| SubmitPath::SelfRelay {
+        payer: native(&o.w.r.seed, i),
+    };
+    let link = |i| ConfirmPayerLink {
+        payer: payer_address(&o.w.sdk, &native(&o.w.r.seed, i))
+            .unwrap()
+            .to_string(),
+    };
+    let p = o.prepare(o.ask(o.by(0, 2))).await.unwrap();
+    let a = o.send(&p).await;
+    let own = PqzAnonCarrier::Own {
+        account: link(0).payer,
+        linked: true,
+        fee_b: None,
+        fee_l: None,
+    };
+    let next = o.next(&a, Some(own)).await.unwrap();
+    let op = o.w.sdk.op();
+    let q = op.quote_with_gas(next.clone(), path(0), 8_000_000);
+    let q = q.await.unwrap();
+    let sent = || o.w.node.c.lock().unwrap().sent.len();
+    let imported = ConfirmImportedResign {
+        contract: low(TOKEN),
+    };
+    let of = || (a.clone(), q.clone());
+    let ((a1, q1), (a2, q2), (a3, q3), (a4, q4)) = (of(), of(), of(), of());
+    for (what, r) in [
+        ("generic", op.resend(a1, q1).await),
+        ("imported", op.resend_imported(a2, q2, imported).await),
+        ("linked", op.resend_linked(a3, q3, link(0), None).await),
+        (
+            "a wrong link",
+            op.resend_linked(a4, q4, link(1), None).await,
+        ),
+    ] {
+        assert_eq!(code(r), "Argument", "a gateway's first spend, {what}");
+    }
+    assert_eq!(sent(), 0);
+
+    let b = op.submit(next, q.clone()).await.unwrap();
+    state::when(&o.w.sdk, &b, |r| r.state == "sent").await;
+    let row = async |id: &str| state::row(&o.w.sdk, id).await.unwrap();
+    let (first, second) = (row(&a).await, row(&b).await);
+    let (x, y) = (first.pqz_pool.unwrap(), second.pqz_pool.unwrap());
+    assert_eq!((&x.group, x.n, y.n), (&y.group, 0, 1));
+    let who = y.relayer.map(|r| hex(&r));
+    assert_eq!((who, y.fee), (Some(link(0).payer.to_lowercase()), 0));
+    op.resend(b.clone(), q.clone()).await.unwrap();
+    let again = op.resend_linked(b.clone(), q.clone(), link(0), None);
+    again.await.unwrap();
+    let r = op.resend_linked(b.clone(), q.clone(), link(1), None).await;
+    assert_eq!(code(r), "ConfirmationMissing", "another account named");
+    let other = SubmitQuote {
+        path: path(1),
+        ..q.clone()
+    };
+    let r = op.resend(b.clone(), other.clone()).await;
+    assert_eq!(code(r), "Argument", "a second own account");
+    let r = op.resend_linked(b.clone(), other, link(1), None).await;
+    assert_eq!(code(r), "Argument", "confirmed too: its send is a rebuild");
+    let posts = o.posts();
+    let gateway = SubmitQuote {
+        path: SubmitPath::Gateway,
+        ..q
+    };
+    assert_eq!(code(op.resend(b.clone(), gateway).await), "Argument");
+    assert_eq!(o.posts(), posts, "no gateway is given it");
+    assert_eq!(row(&b).await.payer, second.payer);
 }
 
 /// PQP-0092: a `NAMED_ASP` root that left the window ends nothing. No list at the head includes the label: no new proof whatever

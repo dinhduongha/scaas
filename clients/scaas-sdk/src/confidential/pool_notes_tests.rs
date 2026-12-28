@@ -34,6 +34,9 @@ fn sec(s: &str) -> Arc<SecretBytes> {
 const SPEND: &str = "spend";
 
 async fn bip39_set(s: &Arc<Sdk>) -> String {
+    // a `vectors` build makes no key handle before the test marker is taken
+    #[cfg(feature = "vectors")]
+    scaas_ua::facade::vectors_unlock(scaas_ua::facade::TestOnly);
     let keys = crate::confidential::pool::rows_tests::load("ua/keys.json");
     let m = keys["mnemonics"]
         .as_array()
@@ -204,6 +207,9 @@ impl W1 {
         at: &str,
         account: Option<u32>,
     ) -> W1 {
+        // a `vectors` build makes no key handle before the test marker is taken
+        #[cfg(feature = "vectors")]
+        scaas_ua::facade::vectors_unlock(scaas_ua::facade::TestOnly);
         let h = history(name);
         let (c, token) = pool_fake(h, at, None).await;
         let url = crate::confidential::pool_read::tests::fake_chain::serve(c.clone()).await;
@@ -997,7 +1003,8 @@ async fn entry_above_a_lagging_reads_leaf_count_is_kept() {
 
 /// ZAP-0078's Change of 2026-12-27: a head past the checkpoint (kept while a lagging read did not reach it) whose position the
 /// next read holds another leaf at waits, with no live value, in that scan and in the next, and nothing is read for it: no list
-/// from 0. The control: the leaf there as it was, the line as a fresh wallet finds it.
+/// from 0; the same where a spend record of that read names the head's nullifier. The control: the leaf there as it was, the
+/// line as a fresh wallet finds it.
 #[tokio::test(flavor = "multi_thread")]
 async fn head_contradicted_by_the_read_waits() {
     let over = |at| W1::pq_kat("creator_lines", at, Some(0));
@@ -1014,20 +1021,31 @@ async fn head_contradicted_by_the_read_waits() {
         .map(|(r, _)| *r)
         .collect();
     assert_eq!(roots.len(), 1);
-    for at in ["replaced", "full"] {
+    let nf = st.lines[&roots[0]].nullifier().unwrap();
+    for (at, spent) in [("replaced", false), ("replaced", true), ("full", false)] {
         let w = over("run1").await;
         w.scan().await;
         waits_from_zero(&w, &ahead, &roots).await;
+        let (c, _) = w.ckpt().await;
         w.moves_to(at);
+        if spent {
+            // the first spend after the checkpoint made the head's
+            let first = keyed("spends[U]", &crate::confidential::words::be(c.spend));
+            let was = get_word(&w.c, &w.r.token, &first);
+            let rec = get_word(&w.c, &w.r.token, &keyed("nullifiers[V]", &was));
+            assert_ne!(rec, [0; 32]);
+            put_word(&w.c, &w.r.token, &first, &nf);
+            put_word(&w.c, &w.r.token, &keyed("nullifiers[V]", &nf), &rec);
+        }
         for n in 1..=2 {
             forget(&w.c);
             let got = w.scan().await;
-            assert!(!w.read("leaves[U]", 0), "{at} {n}: read from 0");
-            assert!(!w.read("spends[U]", 0), "{at} {n}: read from 0");
+            assert!(!w.read("leaves[U]", 0), "{at} {n} {spent}: read from 0");
+            assert!(!w.read("spends[U]", 0), "{at} {n} {spent}: read from 0");
             if at == "full" {
                 assert_eq!(got.notes, over(at).await.scan().await.notes);
             } else {
-                assert_eq!(waiting(&got), roots, "{n}");
+                assert_eq!(waiting(&got), roots, "{n}, spent {spent}");
                 let l = got.notes.iter().find(|l| l.root == roots[0]).unwrap();
                 assert_eq!(l.live_value, ZetherAnonAmount::Unknown);
             }
@@ -2361,6 +2379,21 @@ fn a_log_line_holds_no_hidden_value() {
             json!({"salt": secret, "statement": secret, "note": 987_654_321u64}),
         ),
         format!("{:?}{kept:?}{path:?}", kept.entries[0].0),
+        format!("{:?}", {
+            let (root, position, mark) = (987_654_321, 987_654_321, 0);
+            [
+                Name::Entry {
+                    root,
+                    position,
+                    mark,
+                },
+                Name::Unused {
+                    root,
+                    position,
+                    mark,
+                },
+            ]
+        }),
         of::<crate::wallet::PayMeta>(json!({"salt": secret, "pay_no": secret, "save": false,
             "body": "None"})),
         format!("{leg:?}{all:?}{meta:?}"),
@@ -2436,7 +2469,7 @@ fn a_log_line_holds_no_hidden_value_of_pqz() {
 #[test]
 fn a_kept_plaintext_is_in_no_command() {
     /// Its file, what it writes, and why it is public.
-    const PUBLIC: [(&str, &str); 16] = [
+    const PUBLIC: [(&str, &str); 17] = [
         // storage words as the chain holds them
         ("zether_received.rs", "serde_json::to_vec(&v)"),
         ("zether_tax_sent.rs", "serde_json::to_vec(&v)"),
@@ -2461,6 +2494,7 @@ fn a_kept_plaintext_is_in_no_command() {
         ("zether_tax_read.rs", "serde_json::to_string(v)"),
         // not public: the terms a member reads before it attests, which are what the call returns
         ("pool_custody.rs", "serde_json::to_string(&shown)"),
+        ("custody.rs", "serde_json::to_string(&shown)"),
     ];
     let mut dirs = vec![std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/confidential")];
     let mut met = std::collections::BTreeSet::new();

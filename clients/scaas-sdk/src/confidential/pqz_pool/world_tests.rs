@@ -931,13 +931,40 @@ pub(super) async fn sdk_on(store: Arc<dyn SecureStore>, urls: &[&str]) -> Arc<Sd
 
 /// The words' seed in `sdk`'s vault.
 pub(super) async fn words_in(sdk: &Arc<Sdk>, words: &str) -> String {
+    words_as(sdk, "main", words).await
+}
+
+/// [`words_in`] under a label of its own.
+pub(super) async fn words_as(sdk: &Arc<Sdk>, label: &str, words: &str) -> String {
     wallet(words);
     let w = ImportWords {
-        label: "main".into(),
+        label: label.into(),
         words: sec(words),
         vault_passphrase: sec(PASS),
     };
     sdk.vault().import_words(w).await.unwrap().id
+}
+
+/// The first native account of the set `seed`, as a request names it for the own account, and the confirmation of it.
+pub(super) fn own_account(
+    sdk: &Sdk,
+    seed: &str,
+) -> (Option<String>, Option<crate::op::ConfirmPayerLink>) {
+    let a = crate::op::quote::payer_address(sdk, &native(seed, 0)).unwrap();
+    let payer = a.to_string();
+    (
+        Some(payer.clone()),
+        Some(crate::op::ConfirmPayerLink { payer }),
+    )
+}
+
+/// The native account `index` of the set `seed`.
+pub(super) fn native(seed: &str, index: u32) -> crate::op::KeyRef {
+    crate::op::KeyRef::Native {
+        seed: seed.into(),
+        network: "evm".into(),
+        index,
+    }
 }
 
 pub(super) fn request(seed: &str, ua: W) -> PqzAnonScanRequest {
@@ -1106,6 +1133,15 @@ impl World {
         drop(c);
         let mut s = self.node.s.lock().unwrap();
         (s.auditor, s.scope) = (Some(ua), scope);
+    }
+    /// The own-key token of [`World::audited`] has the opening too.
+    pub(super) fn opens(&self) {
+        let (slot, byte, _) = crate::confidential::verdict::slot_of("pqzOpening");
+        let mut c = self.node.c.lock().unwrap();
+        let at = (low(TOKEN), hex::encode_prefixed(slot));
+        let mut w: W = hex::decode(&c.storage[&at]).unwrap().try_into().unwrap();
+        w[31 - byte] = 1;
+        c.storage.insert(at, hex::encode_prefixed(w));
     }
     /// The token's auditor is `ua` from here on: the next epoch, the earlier one's kept under its own.
     pub(super) fn audited_next(&mut self, ua: W) {
@@ -1373,15 +1409,24 @@ impl World {
     }
     /// [`World::over`] with the chain's own gas rows.
     pub(super) async fn over_at(&mut self, urls: &[String], gas: crate::GasRows) {
+        self.over_edited(urls, gas, |_| ()).await;
+    }
+    /// [`World::over_at`], the chain profile edited.
+    pub(super) async fn over_edited(
+        &mut self,
+        urls: &[String],
+        gas: crate::GasRows,
+        edit: impl FnOnce(&mut ChainProfile),
+    ) {
         let (store, node) = (self.store.clone(), self.node.url.clone());
         let named = [Class::Named];
-        self.sdk = sdk_over(
+        self.sdk = sdk_edited(
             store,
-            &[&node],
-            &named,
+            (&[&node], &named),
             Policy::Failover,
             gas,
             urls.iter().map(|u| at(u, Class::Named)).collect(),
+            edit,
         )
         .await;
         let pass = Unlock::Passphrase(sec(PASS));

@@ -20,7 +20,8 @@ use super::records::{open_at, seal_at, Kind, List, Name, Pqz, PqzShelf};
 use crate::confidential::pool_shelf::{
     commit, digits, kept_list, pages_item, stored, stored_for_scan, Commit, Stored, SEGMENT,
 };
-use crate::confidential::words::{PURPOSE, W};
+use crate::confidential::pqz_received::abi::TaxedBlobView;
+use crate::confidential::words::{pad, PURPOSE, W};
 use crate::SdkError;
 use alloy::primitives::{Address, U256};
 use alloy::sol_types::SolValue;
@@ -29,6 +30,7 @@ use scaas_rpc::evm::EvmPool;
 use scaas_ua::facade::pqz_pool::{
     POOL_CREATOR_MEMO, POOL_KEM_CT, POOL_RECORD_MAX, POOL_SEALED_NOTE,
 };
+use scaas_ua::ua_portable::KEM_PK_LENGTH;
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -170,6 +172,20 @@ fn list_words(h: &Held, l: List) -> Vec<W> {
             .flat_map(|s| [word(s.no), s.word, s.auditor])
             .collect(),
         List::Evidence => h.evidence.clone(),
+        List::Taxed => {
+            let row = |(a, r): (&Address, &TaxedBlobView)| {
+                [vec![pad(&a.into_array())], words(&r.abi_encode())].concat()
+            };
+            h.taxed.iter().flat_map(row).collect()
+        }
+        List::Kems => {
+            let row = |((ua, version), k): (&(W, u64), &Vec<u8>)| {
+                let mut k = k.clone();
+                k.resize((l.of().1 - 2) * 32, 0);
+                [vec![*ua, word(*version)], words(&k)].concat()
+            };
+            h.kems.iter().flat_map(row).collect()
+        }
     }
 }
 
@@ -193,6 +209,24 @@ fn take_list(h: &mut Held, l: List, w: Vec<W>) -> Option<()> {
             h.sinks = w.chunks(n).map(sink).collect::<Option<_>>()?;
         }
         List::Evidence => h.evidence = w,
+        List::Taxed => {
+            let row = |c: &[W]| {
+                let (a, r) = c.split_first()?;
+                let r = TaxedBlobView::abi_decode(&r.concat()).ok()?;
+                Some((Address::from_slice(&a[12..]), r))
+            };
+            h.taxed = w.chunks(n).map(row).collect::<Option<_>>()?;
+        }
+        List::Kems => {
+            let row = |c: &[W]| {
+                let [ua, version, k @ ..] = c else {
+                    return None;
+                };
+                let k = k.concat().get(..KEM_PK_LENGTH)?.to_vec();
+                Some(((*ua, number(version)?), k))
+            };
+            h.kems = w.chunks(n).map(row).collect::<Option<_>>()?;
+        }
     }
     Some(())
 }

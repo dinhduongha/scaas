@@ -19,7 +19,7 @@ use crate::line::{malformed, view_at, At, Line};
 use crate::op::{addr20, evm, hex, state, unhex, KeyRef};
 use crate::records::{records, stored_sig, tagged_versions, Rec, Recs};
 use crate::tax::terms::{
-    classes, confFeeFloorsCall, confMinAmtCall, shieldScaleCall, taxAccountOfCall,
+    announced, confFeeFloorsCall, confMinAmtCall, shieldScaleCall, taxAccountOfCall,
 };
 use crate::tax::TaxClassView;
 use crate::vault::OpenSeed;
@@ -117,10 +117,13 @@ pub(crate) struct Kept {
     pub payee: W,
     pub tax_account: W,
     pub auditor_mode: u8,
-    auditor: W,
+    pub auditor: W,
     pub auditor_epoch: u64,
     pub proof_store: u8,
     pub classes: Vec<TaxClassView>,
+    /// `(class, time)` of a change of it announced and not in force at the read
+    #[serde(default)]
+    pub announced: Vec<(u8, u64)>,
     pub min_amt: u64,
     fee_rate_lo: u32,
     fee_floor: u64,
@@ -279,7 +282,7 @@ async fn fetch(
     } else {
         word(pool, at, token, &ns("auditorUA")).await?
     };
-    let classes = classes(pool, at, token).await?;
+    let (classes, announced) = announced(pool, at, token).await?;
     let min = view_at(pool, at, token, confMinAmtCall {}).await?;
     let floors = view_at(pool, at, token, confFeeFloorsCall {}).await?;
     // PTX-0043's batch: every seller by one order that names none of them as the payee, and below every account's keys by one too
@@ -335,6 +338,7 @@ async fn fetch(
         auditor_epoch: f("auditorEpoch"),
         proof_store: small("proofStore")?,
         classes,
+        announced,
         min_amt: min.minAmt,
         fee_rate_lo: floors.feeRateLo,
         fee_floor: floors.feeFloor,
@@ -492,6 +496,24 @@ impl Kept {
         Ok(f(&r))
     }
 
+    /// The auditor with the version of the key read of it; `None`: the token has none.
+    pub(crate) fn auditor_key(&self) -> Option<(W, u64)> {
+        let v = self.key_version(&self.auditor)?;
+        (self.auditor_mode != 0).then_some((self.auditor, v))
+    }
+
+    /// The version of the key read of `ua`; `None`: it was not asked about.
+    pub(crate) fn key_version(&self, ua: &W) -> Option<u64> {
+        self.parties.iter().find(|p| p.ua == *ua).map(|p| p.version)
+    }
+
+    /// What the token's floors make certain of a hidden fee: `feeFloor + feeRateLo * minAmt / 10^6` (PPX-0061).
+    pub(crate) fn fee_floor_at_least(&self) -> u64 {
+        let by_rate = u128::from(self.fee_rate_lo) * u128::from(self.min_amt) / 1_000_000;
+        let least = by_rate.saturating_add(self.fee_floor.into());
+        u64::try_from(least).unwrap_or(u64::MAX)
+    }
+
     pub(crate) fn class(&self) -> TokenKeyClass {
         match (self.verify_mode, self.own_key) {
             (0, _) => TokenKeyClass::Registry,
@@ -612,6 +634,9 @@ pub(crate) struct Record {
     pub answered: usize,
     /// how many `proposed` answers for once it is confirmed
     pub answers: usize,
+    /// of a payment from the pool
+    #[serde(default)]
+    pub pool: Option<super::pqz_pool::tax_pay::Side>,
 }
 
 /// The name of the payment `payment` to `payee`, on its record and on each of its operations: one for every account, chain and token
@@ -705,6 +730,7 @@ impl Record {
             salts: vec![],
             answered: 0,
             answers: 0,
+            pool: None,
         }
     }
 }
@@ -732,6 +758,79 @@ pub struct PqzTaxReread {
     pub confirm: String,
 }
 
+/// [`super::Confidential::pqz_tax_reread`] for the account `ua` of `seed`; `scanned`: the block of the latest scan that showed the pool
+/// payment's landed record, which no whole read may be older than.
+pub(crate) async fn reread(
+    sdk: &Sdk,
+    (seed, ua): (&OpenSeed, W),
+    payment: &str,
+    payee: &str,
+    fee_payee: Option<String>,
+    scanned: u64,
+) -> Result<PqzTaxReread, SdkError> {
+    let to = w32(payee)?;
+    let (mut slot, r) = Slot::load(sdk, (seed, ua), payment, &to).await?;
+    let mut r = r.ok_or(SdkError::Argument)?;
+    // a relayer's keys join what already waits, and answer for no refusal
+    let held = match &fee_payee {
+        Some(_) => r.proposed.clone().unwrap_or_else(|| r.read.clone()),
+        None => r.read.clone(),
+    };
+    let answers = match (&fee_payee, &r.proposed) {
+        (None, _) => r.salts.len(),
+        (Some(_), Some(_)) => r.answers,
+        (Some(_), None) => r.answered,
+    };
+    let token = hex(&held.token);
+    let now = match &fee_payee {
+        Some(ua) => {
+            let ua = w32(ua)?;
+            r.ask.fee_payee = Some(ua);
+            let p = party_read(sdk, &held, ua).await?;
+            held.clone().with_party(p)
+        }
+        None => {
+            let now = build_read(sdk, &held.chain, &token, &r.ask).await?;
+            super::pqz_pool::tax::as_late(&now, scanned)?;
+            now
+        }
+    };
+    let changes = r.read.changes(&now);
+    let confirm = if changes.is_empty() {
+        r.read = now;
+        r.proposed = None;
+        r.answered = answers;
+        String::new()
+    } else {
+        let c = confirm_word(&now)?;
+        r.proposed = Some(now);
+        r.answers = answers;
+        c
+    };
+    slot.keep(sdk, &r).await?;
+    Ok(PqzTaxReread { changes, confirm })
+}
+
+/// [`super::Confidential::pqz_tax_confirm`] for the account `ua` of `seed`.
+pub(crate) async fn confirmed(
+    sdk: &Sdk,
+    (seed, ua): (&OpenSeed, W),
+    payment: &str,
+    payee: &str,
+    confirm: &str,
+) -> Result<(), SdkError> {
+    let to = w32(payee)?;
+    let (mut slot, r) = Slot::load(sdk, (seed, ua), payment, &to).await?;
+    let mut r = r.ok_or(SdkError::Argument)?;
+    let now = r.proposed.take().ok_or(SdkError::Argument)?;
+    if confirm_word(&now)? != confirm {
+        return Err(SdkError::Argument);
+    }
+    r.read = now;
+    r.answered = r.answers;
+    slot.keep(sdk, &r).await
+}
+
 fn confirm_word(k: &Kept) -> Result<String, SdkError> {
     let b = serde_json::to_vec(k).map_err(|_| SdkError::Internal)?;
     Ok(hex(&scaas_ua::keccak256(&b)))
@@ -753,43 +852,7 @@ impl super::Confidential {
         self.sdk
             .spawn(async move {
                 let (ua, seed, ..) = holder_ua(&sdk, &signer)?;
-                let to = w32(&payee)?;
-                let (mut slot, r) = Slot::load(&sdk, (&seed, ua), &payment, &to).await?;
-                let mut r = r.ok_or(SdkError::Argument)?;
-                // a relayer's keys join what already waits, and answer for no refusal
-                let held = match &fee_payee {
-                    Some(_) => r.proposed.clone().unwrap_or_else(|| r.read.clone()),
-                    None => r.read.clone(),
-                };
-                let answers = match (&fee_payee, &r.proposed) {
-                    (None, _) => r.salts.len(),
-                    (Some(_), Some(_)) => r.answers,
-                    (Some(_), None) => r.answered,
-                };
-                let token = hex(&held.token);
-                let now = match &fee_payee {
-                    Some(ua) => {
-                        let ua = w32(ua)?;
-                        r.ask.fee_payee = Some(ua);
-                        let p = party_read(&sdk, &held, ua).await?;
-                        held.clone().with_party(p)
-                    }
-                    None => build_read(&sdk, &held.chain, &token, &r.ask).await?,
-                };
-                let changes = r.read.changes(&now);
-                let confirm = if changes.is_empty() {
-                    r.read = now;
-                    r.proposed = None;
-                    r.answered = answers;
-                    String::new()
-                } else {
-                    let c = confirm_word(&now)?;
-                    r.proposed = Some(now);
-                    r.answers = answers;
-                    c
-                };
-                slot.keep(&sdk, &r).await?;
-                Ok(PqzTaxReread { changes, confirm })
+                reread(&sdk, (&seed, ua), &payment, &payee, fee_payee, 0).await
             })
             .await
     }
@@ -807,16 +870,7 @@ impl super::Confidential {
         self.sdk
             .spawn(async move {
                 let (ua, seed, ..) = holder_ua(&sdk, &signer)?;
-                let to = w32(&payee)?;
-                let (mut slot, r) = Slot::load(&sdk, (&seed, ua), &payment, &to).await?;
-                let mut r = r.ok_or(SdkError::Argument)?;
-                let now = r.proposed.take().ok_or(SdkError::Argument)?;
-                if confirm_word(&now)? != confirm {
-                    return Err(SdkError::Argument);
-                }
-                r.read = now;
-                r.answered = r.answers;
-                slot.keep(&sdk, &r).await
+                confirmed(&sdk, (&seed, ua), &payment, &payee, &confirm).await
             })
             .await
     }

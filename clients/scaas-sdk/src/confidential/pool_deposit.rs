@@ -28,7 +28,7 @@ use super::receive::{AnonPayee, AnonPayeeTerms};
 use super::words::W;
 use super::zether::{auditor_on, ZetherAuditorChoice};
 use super::{read, ZETHER_KIND};
-use crate::op::pool_door::{linked, own, relayers, Door, Priced, Way};
+use crate::op::pool_door::{linked, own, relayers, reviewed, Door, Priced, Way};
 use crate::op::row::{Ends, PoolRow};
 use crate::op::{
     addr20, dec, evm, field, final_block, hex, unhex, ConfirmPayerLink, Draft, Key, KeyRef, Op,
@@ -1161,6 +1161,8 @@ async fn deposit_hidden(
         .paying(r.payee.as_ref(), r.confirmed.as_ref(), r.dummy)
         .await?;
     let (chain_profile, _, _) = evm(sdk, &r.chain)?;
+    // OPL-0005: a debit of the account, held as one and before its words
+    let held = super::hold::debit(sdk, &r.chain, (&at.token, "zether"), &ua, None).await?;
     let t = terms(sdk, &r.chain, at.token, &ua, final_block(&chain_profile)).await?;
     let words = read::zether(sdk, &r.chain, &r.token, Some(&y), ua, &[]).await?;
     let way = match own {
@@ -1179,6 +1181,7 @@ async fn deposit_hidden(
     };
     let reads = Op::reads(sdk, &r.chain, "zether", &signer, None)
         .await?
+        .held_by(held.over(words.block))
         .with_quote(sdk, &r.chain, &signer, at.token)
         .await?;
     // --- and nothing asked from here ---
@@ -1364,7 +1367,7 @@ impl super::Confidential {
     ) -> Result<Arc<Prepared>, SdkError> {
         let sdk = self.sdk.clone();
         self.sdk
-            .spawn(async move { deposit_public(&sdk, req).await })
+            .spawn(async move { reviewed(&sdk, deposit_public(&sdk, req).await?).await })
             .await
     }
 
@@ -1408,7 +1411,7 @@ impl super::Confidential {
         self.sdk.preview.start();
         let sdk = self.sdk.clone();
         self.sdk
-            .spawn(async move { deposit_hidden(&sdk, req).await })
+            .spawn(async move { reviewed(&sdk, deposit_hidden(&sdk, req).await?).await })
             .await
     }
 }

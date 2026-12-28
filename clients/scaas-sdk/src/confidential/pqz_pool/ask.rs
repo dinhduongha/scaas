@@ -5,14 +5,19 @@
 use super::carrier::signed_form;
 use super::price::{counted, Admission, Asked, Encoding, Verifier, Worst, SIG_MAX_FLOOR};
 use super::verifier::{
-    reach, read, renewal, times, About, Action, Life, On, Paths, Phase, Renewal, Side, ENTRIES,
+    reach, read, read_with, renewal, times, About, Action, Life, On, Paths, Phase, Renewal, Side,
+    ENTRIES,
 };
 use crate::config::PqzSignerConfig;
+use crate::op::row::STATEMENT_MOVED;
+use crate::op::state::REFUSAL_MAX;
 use crate::op::{addr20, hex, unhex};
 use crate::{EndpointConfig, Sdk, SdkError};
+use alloy::primitives::Bytes;
+use alloy::sol_types::SolValue;
 use scaas_rpc::verify::VerifyClient;
 use scaas_rpc::NodeList;
-use scaas_ua::facade::pqz_pool::PqzPoolDomain;
+use scaas_ua::facade::pqz_pool::{pqz_statement_calldata, PqzPoolDomain};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
@@ -168,6 +173,14 @@ struct Kept {
     shorter: u32,
     /// a new request is due before this one's end
     renew: bool,
+    /// a signer's endpoint answered that the statement is not the chain's: no new request before the token's view, read at a final block
+    /// above this one, is the statement still (PQP-0100)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    reread: Option<u64>,
+    /// the token's view was read again and is another statement or reverts: the operation's refusal ([`STATEMENT_MOVED`]). Nothing is asked
+    /// over this statement any more; what was asked is read on, since a verdict over it still wins
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    moved: Option<String>,
 }
 
 /// What every request over one proof shares: kept once on the row, not in each.
@@ -180,6 +193,8 @@ pub(crate) struct Ask {
     domain: PqzPoolDomain,
     registry: scaas_ua::Domain,
     head: u64,
+    /// the final block the token was read at
+    at: u64,
     chain: String,
     request: Value,
     kept: Kept,
@@ -219,16 +234,35 @@ impl Ask {
                 .ok_or(SdkError::Internal)
         };
         let lean = sdk.lean(chain).ok_or(SdkError::SignerPathUnconfigured)?;
-        let (side, line) = read(sdk, chain, text("token")?).await?;
+        let mut kept: Kept = match pending.get("asked") {
+            None => Kept::default(),
+            Some(k) => serde_json::from_value(k.clone()).map_err(|_| SdkError::Internal)?,
+        };
+        let view = match kept.reread {
+            Some(at) => {
+                let op = request.get("op").ok_or(SdkError::Internal)?;
+                Some((at, pqz_statement_calldata(op)?.into()))
+            }
+            None => None,
+        };
+        let ((side, at, viewed), line) = read_with(sdk, chain, text("token")?, view).await?;
+        if let Some(v) = viewed {
+            let same = Bytes::from(unhex(text("statement")?)?).abi_encode();
+            kept.reread = None;
+            match v {
+                Ok(b) if b == same => kept.renew = true,
+                Ok(_) => kept.moved = Some(STATEMENT_MOVED.into()),
+                Err(why) => {
+                    let why = format!("{STATEMENT_MOVED}: {why}");
+                    kept.moved = Some(why.chars().take(REFUSAL_MAX).collect());
+                }
+            }
+        }
         let (chain_profile, chain_id, pool) = crate::op::evm(sdk, chain)?;
         let (_, head) = crate::op::head(&pool).await?;
         let uid: W = unhex(&chain_profile.chain_uid)?
             .try_into()
             .map_err(|_| SdkError::Argument)?;
-        let mut kept: Kept = match pending.get("asked") {
-            None => Kept::default(),
-            Some(k) => serde_json::from_value(k.clone()).map_err(|_| SdkError::Internal)?,
-        };
         for l in &mut kept.lives {
             for k in SHARED {
                 let of = l.request.as_object_mut().ok_or(SdkError::Internal)?;
@@ -250,6 +284,7 @@ impl Ask {
             },
             registry: line.domain(None, chain_id, uid),
             head,
+            at,
             chain: chain.into(),
             request: request.clone(),
             lean,
@@ -257,7 +292,8 @@ impl Ask {
             kept,
         };
         let held = ask.on().verdict(&ask.kept.lives, None, |_| true)?.is_some();
-        if !held && (ask.kept.renew || !open) {
+        let waits = ask.kept.reread.is_some() || ask.kept.moved.is_some();
+        if !held && !waits && (ask.kept.renew || !open) {
             match ask.renewed(message, pending, margin)? {
                 Some(l) => {
                     ask.kept.renew = false;
@@ -389,10 +425,17 @@ impl Ask {
             domain,
             registry,
             head,
+            at,
             chain,
             kept,
             ..
         } = self;
+        // past every expiry nothing is put or posted, and what was sent is fetched on
+        let head = if kept.moved.is_some() {
+            u64::MAX
+        } else {
+            *head
+        };
         let on = On {
             domain,
             registry,
@@ -400,7 +443,7 @@ impl Ask {
         };
         let mut said = vec![];
         for (n, l) in kept.lives.iter_mut().enumerate() {
-            let out = l.round(&on, (sdk, chain), &lean.paths, *head).await;
+            let out = l.round(&on, (sdk, chain), &lean.paths, head).await;
             for (ua, a) in out {
                 said.push((n, ua, a, l.encoding(&ua)));
             }
@@ -420,7 +463,8 @@ impl Ask {
                     kept.shorter += 1;
                     kept.renew = true;
                 }
-                Action::NewRequest | Action::ReadChain => kept.renew = true,
+                Action::NewRequest => kept.renew = true,
+                Action::ReadChain => kept.reread = kept.moved.is_none().then_some(*at),
                 Action::SameAgain | Action::NextEndpoint => {}
             }
         }

@@ -45,7 +45,7 @@ MUTANTS = [
     ("P3: a discovered first endpoint is decisive",
      [(f"{OP}/follow.rs", "        || (members == [0] && pool.pool().class(0) != Class::Discovered)", "        || members == [0]")],
      L + "a_non_decisive_read_is_never_terminal"),
-    ("P3: resend ignores a bound relayer", [(f"{OP}/submit.rs", "                        if row.relayer_bound || pool ==", "                        if pool ==")],
+    ("P3: resend ignores a bound relayer", [(f"{OP}/submit.rs", "                        if row.relayer_bound {\n                            return Err(SdkError::Argument);\n                        }\n                        let named", "                        let named")],
      L + "resend_with_a_bound_relayer_is_refused"),
     ("P2-10: a spike call exported again",
      [("clients/scaas-sdk/ffi/src/api/mod.rs", "pub fn api_version() -> u32 {", "pub fn spike_any() {}\n\npub fn api_version() -> u32 {")],

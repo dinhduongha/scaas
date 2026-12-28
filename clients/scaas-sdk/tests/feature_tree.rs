@@ -396,6 +396,42 @@ fn pool_absent_without_pqz() {
     assert!(calls.is_empty(), "pool calls without pqz: {calls:?}");
 }
 
+/// The `pqz` features a manifest's `scaas-sdk = { … }` line takes, in its order.
+fn pqz_linked(manifest: &str) -> Vec<String> {
+    let dep = manifest.split("\nscaas-sdk = {").nth(1).unwrap();
+    entries(dep.split("] }").next().unwrap())
+        .into_iter()
+        .filter(|f| f.starts_with("pqz"))
+        .collect()
+}
+
+/// The PQZ pool's L6 plan, Task 1 (§28.8): the CLI, the reference library and the JS binding link `pqz` with the design set and no
+/// other, and the SDK's defaults, which the library keeps, bring none.
+#[test]
+fn the_three_builds_link_one_pqz_set() {
+    let want = ["pqz", "pqz-set-n2304-kmax4096"];
+    for at in ["../scaas-cli", "ffi", "bindings/js"] {
+        let p = format!("{}/{at}/Cargo.toml", env!("CARGO_MANIFEST_DIR"));
+        assert_eq!(
+            pqz_linked(&std::fs::read_to_string(&p).unwrap()),
+            want,
+            "{at}"
+        );
+    }
+    let sdk = features_of("Cargo.toml");
+    let default = &sdk.iter().find(|(n, _)| n == "default").unwrap().1;
+    assert!(!default.iter().any(|f| f.starts_with("pqz")), "{default:?}");
+    // the control: a second set, and a build without the pool, are seen
+    let of = |f: &str| {
+        pqz_linked(&format!(
+            "\nscaas-sdk = {{ path = \"..\", features = [\n{f}\n] }}\n"
+        ))
+    };
+    let two = of(r#""pqz", "pqz-set-n2304-kmax4096", "pqz-set-n2048-kmax1024", "dex""#);
+    assert_eq!(two.len(), 3, "{two:?}");
+    assert!(of(r#""zether", "dex""#).is_empty());
+}
+
 /// The `fn <plain><pool>*` of `src/` not gated by `feature` (on the item, on the `impl` block it stands in, or on the `mod` line
 /// of its file in the parent), and the count of the other `fn <plain>*` found (the scan's control).
 fn calls_ungated(plain: &str, pool: &str, feature: &str) -> (Vec<String>, usize) {

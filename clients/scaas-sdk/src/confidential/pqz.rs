@@ -53,6 +53,8 @@ const REG_PQZ_VERSIONS_SLOT: u64 = 17;
 /// the records an `OFFCHAIN` token reads (`PqzCore._keyOf`).
 const REG_SCOPED_KEY_SLOT: u64 = 20;
 const REG_SCOPED_VERSIONS_SLOT: u64 = 24;
+/// `scopedOpenKem[ua][scope][v]`: the pointer to a scoped record's opening KEM key.
+const REG_SCOPED_OPEN_KEM_SLOT: u64 = 23;
 /// `PqzCore.INLINE_MAX`, `INLINE_MAX_PQZH` (op 7 of a PQZH token): the facade's window (CTR-PQZ-0006).
 const INLINE_MAX: u64 = 16;
 const INLINE_MAX_PQZH: u64 = 10;
@@ -115,15 +117,26 @@ fn window_end(s0: &W, s1: &W, op7_pqzh: bool) -> (u64, u64) {
     (rolled, count.min(rolled.saturating_add(inline.min(room))))
 }
 
+/// The scope of an `OFFCHAIN` token's PQZ keys, as a word: the token, or 0.
+fn scope_of(slot0: &W, token: &Address) -> W {
+    match field(slot0, "pqzOwnKey") {
+        1 => super::words::pad(&token.into_array()),
+        _ => [0; 32],
+    }
+}
+
+/// Where the pointer to `ua`'s opening KEM key of `version` stands, on an `OFFCHAIN` token.
+pub(super) fn open_kem_slot(slot0: &W, token: &Address, ua: &W, version: u64) -> W {
+    let of = map_slot(ua, &be(REG_SCOPED_OPEN_KEM_SLOT));
+    map_slot(&be(version), &map_slot(&scope_of(slot0, token), &of))
+}
+
 /// The registry maps of `ua`'s key records and versions word under the token's key class (`PqzCore._keyOf`, slot 0
 /// `pqzVerifyMode`, `pqzOwnKey`): `PRECOMPILE` the registry key (`pqzKey`, `pqzVersions`), `OFFCHAIN` the scoped record of
 /// scope 0 (`offchain-shared`) or of the token (`offchain-token`). The record of version `v` is `map_slot(be(v), keys)`.
 pub(super) fn key_maps(slot0: &W, token: &Address, ua: &W) -> (W, W) {
     if field(slot0, "pqzVerifyMode") == 1 {
-        let mut scope = [0u8; 32];
-        if field(slot0, "pqzOwnKey") == 1 {
-            scope[12..].copy_from_slice(token.as_slice());
-        }
+        let scope = scope_of(slot0, token);
         (
             map_slot(&scope, &map_slot(ua, &be(REG_SCOPED_KEY_SLOT))),
             map_slot(&scope, &map_slot(ua, &be(REG_SCOPED_VERSIONS_SLOT))),
@@ -212,6 +225,54 @@ pub(crate) struct PqzRead {
     pub verifier_fee: u64,
 }
 
+/// `ua`'s current key as the token of `slot0` names it (its key class, as `_creditKey`), at its PQZ home on the line of `reg`:
+/// the version, the record and the record's code (empty: no pointer).
+async fn current_key(
+    pool: &EvmPool,
+    at: &ReadAt<B256>,
+    reg: Address,
+    (slot0, token): (&W, &Address),
+    ua: &W,
+) -> Result<(u64, W, Vec<u8>), ReadError> {
+    let (k, v) = key_maps(slot0, token, ua);
+    let (_, home) = held_at(pool, at, reg, ua).await?;
+    let cur = current(&word(pool, at, home, &v).await?);
+    let record = word(pool, at, home, &map_slot(&be(cur), &k)).await?;
+    let ptr = Address::from(low_addr(&record, 0));
+    let code = match ptr.is_zero() {
+        true => vec![],
+        false => code_within(pool, at, ptr, super::pqz_pool::keys::KEY_CODE).await?,
+    };
+    Ok((cur, record, code))
+}
+
+/// Whether `ua`, of kind `kind`, is one the PQZ token `token` credits (`PqzCore._creditKey`): `None`, no key the token reads as usable;
+/// `Some(false)`, a holder of a kind its value proofs do not take. A token of another set than this build's: the length its key must
+/// have and the kinds it takes are not known here, the contract's own check stands.
+pub(crate) async fn credits(
+    pool: &EvmPool,
+    at: &ReadAt<B256>,
+    (reg, token): (Address, Address),
+    (ua, kind): (&W, u16),
+) -> Result<Option<bool>, ReadError> {
+    let slot0 = word(pool, at, token, &ns("disclosureMode")).await?;
+    let psid = word(pool, at, token, &ns("psid")).await?;
+    let (_, record, code) = current_key(pool, at, reg, (&slot0, &token), ua).await?;
+    let (pqzl, pqzh) = set_ids();
+    let own = [Some(pqzl), Some(PQZL_SPLIT_ID), pqzh].contains(&Some(psid));
+    let usable = usable(&slot0, &record, &code, own.then(|| pqz_set().pk_len));
+    Ok(usable.map(|_| Some(psid) != pqzh || scaas_ua::is_pqz_holder(kind)))
+}
+
+/// The key a record names, usable as the token of `slot0` reads it (`PqzCore._usable`): proven, or the token's an `OFFCHAIN` one, and
+/// `0x00 ‖ pk` with a `pk` of `len` bytes (`None`: of any).
+fn usable<'a>(slot0: &W, record: &W, code: &'a [u8], len: Option<usize>) -> Option<&'a [u8]> {
+    let (stop, pk) = code.split_first()?;
+    let held = record[11] == 1 || field(slot0, "pqzVerifyMode") == 1;
+    let whole = *stop == 0 && len.is_none_or(|n| pk.len() == n);
+    (held && whole).then_some(pk)
+}
+
 /// The fixed set at the read's block (R7), nothing checked: the factory record, the token's code and `psid`; for a
 /// catalogued clone of this build's set, the account's words and the codes of the pointers they use. Public data only.
 async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan) -> Result<Raw, ReadError> {
@@ -276,22 +337,7 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan) -> Result<Raw, ReadEr
     }
     let mut keys = Vec::with_capacity(names.len());
     for u in names {
-        let (k, v) = key_maps(&slot0, &p.token, &u);
-        let (_, home) = held_at(pool, at, reg, &u).await?;
-        let cur = current(&word(pool, at, home, &v).await?);
-        let record = word(pool, at, home, &map_slot(&be(cur), &k)).await?;
-        let ptr = low_addr(&record, 0);
-        let code = if ptr == [0; 20] {
-            vec![]
-        } else {
-            code_within(
-                pool,
-                at,
-                Address::from(ptr),
-                super::pqz_pool::keys::KEY_CODE,
-            )
-            .await?
-        };
+        let (cur, record, code) = current_key(pool, at, reg, (&slot0, &p.token), &u).await?;
         keys.push((u, cur, record, code));
     }
     let verifier_fee = if field(&slot0, "pqzVerifyMode") == 1 {
@@ -392,15 +438,8 @@ fn check(
     // and `0x00 ‖ pk` of the set's length), else the recipient is unregistered
     let mut keys = Vec::with_capacity(x.keys.len());
     for (_, _, record, code) in &x.keys {
-        let ok = (record[11] == 1 || offchain)
-            && code.len() == pqz_set().pk_len + 1
-            && code.first() == Some(&0);
-        keys.push(
-            code.get(1..)
-                .filter(|_| ok)
-                .ok_or(SdkError::ReceiverUnregistered)?
-                .to_vec(),
-        );
+        let key = usable(&x.slot0, record, code, Some(pqz_set().pk_len));
+        keys.push(key.ok_or(SdkError::ReceiverUnregistered)?.to_vec());
     }
     let auditor = (x.keys.len() > others && field(&x.slot0, "auditorMode") != 0)
         .then(|| x.keys.last().zip(keys.pop()))
@@ -829,15 +868,11 @@ impl super::Confidential {
         fields: serde_json::Map<String, Value>,
         env: crate::wallet::Envelope,
     ) -> Result<Arc<crate::op::Prepared>, SdkError> {
-        let p = self
-            .sdk
-            .wallet()
-            .plain(name, signer, chain, token, batch, fields, env)
-            .await?;
-        if p.t.kind != "pqz" {
-            return Err(SdkError::Argument);
-        }
-        Ok(p)
+        let wallet = self.sdk.wallet();
+        let of = (name, Some("pqz"));
+        wallet
+            .plain(of, signer, chain, token, batch, fields, env)
+            .await
     }
 
     /// Prepares `pqz_shield` (`UAShield` on a PQZ token; spec §9.2): `ChainProfileMismatch`, `Argument` (not a PQZ token).

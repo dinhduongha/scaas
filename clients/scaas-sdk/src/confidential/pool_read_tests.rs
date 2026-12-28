@@ -30,7 +30,7 @@ const IMPL: &str = "0x5ca00000000000000000000000000000000000d0";
 pub(crate) const FINAL: u64 = 0x1c;
 pub(crate) const HEAD: u64 = 0x20;
 
-fn read_json(path: &str) -> Value {
+pub(crate) fn read_json(path: &str) -> Value {
     let p = format!("{}/../../smartcontracts/{path}", env!("CARGO_MANIFEST_DIR"));
     serde_json::from_str(&std::fs::read_to_string(&p).unwrap()).unwrap()
 }

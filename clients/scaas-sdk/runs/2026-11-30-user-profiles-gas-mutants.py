@@ -109,8 +109,8 @@ MUTANTS = [
         [
             (
                 G,
-                "            _ => self,\n        }\n",
-                "            _ => Figure::whole(self.gas, self.from),\n        }\n",
+                "        if est <= self.gas {\n            return self;\n",
+                "        if est <= self.gas {\n            return Figure::whole(self.gas, self.from);\n",
             )
         ],
         APP,
@@ -120,8 +120,8 @@ MUTANTS = [
         [
             (
                 G,
-                "                gas: est,\n                regular: self.regular",
-                "                gas: self.gas,\n                regular: self.regular",
+                "            gas: est,\n            whole: est,\n",
+                "            gas: self.gas,\n            whole: est,\n",
             )
         ],
         APP,

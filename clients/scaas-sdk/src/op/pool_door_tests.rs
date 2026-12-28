@@ -442,7 +442,8 @@ async fn status_asks_the_gateways_that_got_the_job() {
 }
 
 /// ZAP-0077 (Z2-5): a ragequit no gateway of the wallet lists is `SubmitPathNone`, zero sends; one that lists it gets it.
-/// One prepared for a gateway has no other path, at `submit` or by a `resend` (ZAP-0059 "The own account").
+/// One prepared for a gateway has no other path at `submit`; the row it left goes to the own account by the linked `resend` alone, asked
+/// (ZAP-0059 "The own account").
 #[tokio::test(flavor = "multi_thread")]
 async fn ragequit_with_no_listing_gateway() {
     let without = listing(RECIPIENT, json!({}), &["mtxPoolDepositPublic"]);
@@ -472,8 +473,16 @@ async fn ragequit_with_no_listing_gateway() {
     announce(&g[1], &with);
     let row = sent(&t, &ragequit(&t).await).await;
     assert_eq!(posts(&g), [0, 1], "control");
-    assert_eq!(code(t.sdk.op().resend(row.op, own).await), "Argument");
+    let r = t.sdk.op().resend(row.op.clone(), own.clone()).await;
+    assert_eq!(code(r), "ConfirmationMissing");
     assert!(t.chain.lock().unwrap().sent.is_empty(), "zero sends");
+    let from = crate::op::quote::payer_address(&t.sdk, &payer(&t)).unwrap();
+    let link = pool_door::ConfirmPayerLink {
+        payer: from.to_string(),
+    };
+    let r = t.sdk.op().resend_linked(row.op, own, link, None).await;
+    assert_eq!(code(r), "Ok", "asked");
+    sent_txs(&t, 1).await;
 }
 
 /// ZAP-0090: the id of each of the six entries is its digest in the pool vectors: the signed struct's, a withdraw's whole
@@ -816,12 +825,12 @@ async fn entry_fee_and_relayer_compared_at_the_post() {
 }
 
 /// Every entry of the PQZ pool that a wallet builds has its rule here, or stands on this list: a hidden deposit goes as the debit it is
-/// signed as, a taxed payment from a note is built by no call yet (OPL-0010).
+/// signed as.
 #[cfg(feature = "pqz")]
 #[test]
 fn every_pqz_pool_entry_has_its_rule() {
     use scaas_ua::wallet::entries::{entry_rows, unsigned_rows};
-    const NONE: [&str; 2] = ["mtxPoolDepositHidden", "mtxPoolPayWithTax"];
+    const NONE: [&str; 1] = ["mtxPoolDepositHidden"];
     let signed = entry_rows().into_iter();
     let signed = signed.filter(|r| r.kinds.contains(&"pqz")).map(|r| r.entry);
     let bare = unsigned_rows().into_iter().filter(|r| r.kind == "pqz");

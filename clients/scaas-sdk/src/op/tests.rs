@@ -376,7 +376,7 @@ async fn review_lists_every_named_field_with_its_source() {
         name: "UAMetaTransfer",
         kind: "token",
         contract: addr20(TOKEN).unwrap(),
-        message: json!({"from": ua(), "to": format!("0x{}", "0b".repeat(32)), "value": "250", "entryRef": entry_ref,
+        message: json!({"from": ua(), "to": format!("0x{}{}", "00".repeat(12), "0b".repeat(20)), "value": "250", "entryRef": entry_ref,
             "batch": "9", "nonce": "0", "validUntil": until.to_string(), "mode": 1, "relayer": "0x00000000000000000000000000000000000000ee",
             "fee": "0", "feeRecipient": ZERO}),
         extra: json!({}),
@@ -648,13 +648,30 @@ async fn no_transaction_row_no_figure() {
     let plain = &gas::OpGas::PLAIN;
     let none = crate::GasRows::default();
     assert_eq!(
-        gas::quoted(&none, &[], &[], Some(9), key, 10, plain).unwrap(),
+        gas::quoted(
+            &none,
+            &[],
+            &[],
+            Some(9),
+            key,
+            gas::Calldata::Unsigned(10),
+            plain
+        )
+        .unwrap(),
         None
     );
     let with = gas::with_tx(crate::GasRows::default());
-    assert!(gas::quoted(&with, &[], &[], Some(9), key, 10, plain)
-        .unwrap()
-        .is_some());
+    assert!(gas::quoted(
+        &with,
+        &[],
+        &[],
+        Some(9),
+        key,
+        gas::Calldata::Unsigned(10),
+        plain
+    )
+    .unwrap()
+    .is_some());
     // a gateway quote too: the operation's row alone gives no figure (`gas: None`), never one on a made-up transaction cost
     let t = setup(1, |pr, _| pr.gas.base.retain(|b| b.entry != gas::TX_ENTRY)).await;
     let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
@@ -716,37 +733,37 @@ async fn gas_above_tx_cap() {
     let t = setup(0, |_, _| {}).await;
     let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
     let len = submit::unsigned(&p).unwrap().calldata.len() as u64;
-    // the figure (row + intrinsic + calldata) plus half: 11_184_812 → 16_777_218, above 2^24; 11_184_811 → 2^24
+    // the figure (row + intrinsic + calldata) at the cap and one above it, the limit above it in both
     let row = |total: u64| gas_rows(total - 21_000 - 64 * len);
     // (each SDK kept alive: a dropped wallet revokes the handles of the same seed's wallet)
-    let t1 = setup(0, |p, _| p.gas = row(11_184_812)).await;
+    let t1 = setup(0, |p, _| p.gas = row((1 << 24) + 1)).await;
     let p = prepare(&t1, cancel(&t1, "token", TOKEN, "5", "0")).await;
     let path = SubmitPath::SelfRelay { payer: payer(&t1) };
     assert_eq!(
         code(t1.sdk.op().quote(p.clone(), path.clone()).await),
         "GasAboveTxCap"
     );
-    let t = setup(0, |p, _| p.gas = row(11_184_811)).await;
+    let t = setup(0, |p, _| p.gas = row(1 << 24)).await;
     let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
     let path = SubmitPath::SelfRelay { payer: payer(&t) };
     let q = t.sdk.op().quote(p.clone(), path).await.unwrap(); // control: at the cap
-    assert_eq!(q.gas_limit, 1 << 24);
+    assert_eq!((q.regular_gas, q.gas_limit), (1 << 24, 3 << 23));
     assert!(t.chain.lock().unwrap().sent.is_empty());
 }
 
 /// EIP-8037 (controller call, owner auto-run 2026-11-19): the per-transaction cap (EIP-7825) holds a quote's regular bound, not
-/// its gas limit. Rows of 15,000,000 gas, `regular` set: the regular bound at the cap quotes a gas limit above 2^24 (regular +
-/// state, within the block limit); one more regular gas is `GasAboveTxCap`; the block gas limit still holds the whole limit.
+/// its gas limit. Rows of 17,000,000 gas, `regular` set: the regular bound at the cap quotes a gas limit above 2^24 (regular +
+/// state, within the block limit); one more regular gas is `GasAboveTxCap`; the block gas limit still holds the whole figure.
 #[tokio::test(flavor = "multi_thread")]
 async fn tx_cap_holds_the_regular_part() {
     let t = setup(0, |_, _| {}).await;
     let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
     let len = submit::unsigned(&p).unwrap().calldata.len() as u64;
-    // with the intrinsic cost, the calldata and the margin: 11_184_811 → 2^24
-    let at = 11_184_811 - 21_000 - 64 * len;
+    // with the intrinsic cost and the calldata: 2^24
+    let at = (1 << 24) - 21_000 - 64 * len;
     let split = |regular: u64| {
         move |p: &mut ChainProfile, l: &mut Limits| {
-            p.gas = gas_rows(15_000_000);
+            p.gas = gas_rows(17_000_000);
             for b in &mut p.gas.base {
                 b.regular = Some(regular);
             }
@@ -760,11 +777,11 @@ async fn tx_cap_holds_the_regular_part() {
     assert_eq!(q.regular_gas, 1 << 24, "the regular bound at the cap");
     assert_eq!(
         q.gas_limit,
-        gas::with_margin(15_000_000 + 21_000 + 64 * len)
+        gas::with_margin(17_000_000 + 21_000 + 64 * len)
     );
     assert!(q.gas_limit > 1 << 24, "a gas limit above the cap");
-    // the block gas limit holds the whole gas limit
-    t.chain.lock().unwrap().block_gas_limit = q.gas_limit - 1;
+    // the block gas limit holds the whole figure
+    t.chain.lock().unwrap().block_gas_limit = 17_000_000 + 21_000 + 64 * len - 1;
     assert_eq!(
         code(t.sdk.op().quote(p, path).await),
         "GasAboveTxCap",
@@ -780,9 +797,9 @@ async fn tx_cap_holds_the_regular_part() {
     );
 }
 
-/// ARCH-POS-0033: the default `Limits` hold the regular bound to the chain's per-transaction cap and the whole gas limit
-/// (regular + state) to the block gas limit, never the whole to 2^24; the maximum cost counts the whole. A row of 15 M with
-/// 1 M regular quotes (its gas limit above 2^24); the block gas limit one below the gas limit is `GasAboveTxCap`.
+/// ARCH-POS-0033: the default `Limits` hold the regular bound to the chain's per-transaction cap and the whole figure
+/// (regular + state) to the block gas limit, never the whole to 2^24; the maximum cost counts the gas limit. A row of 15 M with
+/// 1 M regular quotes (its gas limit above 2^24); the block gas limit one below the whole figure is `GasAboveTxCap`.
 #[tokio::test(flavor = "multi_thread")]
 async fn default_limits_hold_the_whole_to_the_block_only() {
     let split = |p: &mut ChainProfile, _: &mut Limits| {
@@ -798,7 +815,8 @@ async fn default_limits_hold_the_whole_to_the_block_only() {
     assert!(q.gas_limit > 1 << 24 && q.regular_gas < 1 << 24, "{q:?}");
     let fee: u128 = q.max_fee_per_gas.parse().unwrap();
     assert_eq!(q.max_cost, (u128::from(q.gas_limit) * fee).to_string());
-    t.chain.lock().unwrap().block_gas_limit = q.gas_limit - 1;
+    let whole = gas::without_margin(q.gas.unwrap());
+    t.chain.lock().unwrap().block_gas_limit = whole - 1;
     assert_eq!(code(t.sdk.op().quote(p, path).await), "GasAboveTxCap");
 }
 
@@ -817,7 +835,7 @@ async fn limits_lower_the_regular_and_the_total_cap() {
     let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
     let path = SubmitPath::SelfRelay { payer: payer(&t) };
     let q = t.sdk.op().quote(p, path).await.unwrap();
-    let (regular, whole) = (q.regular_gas, q.gas_limit);
+    let (regular, whole) = (q.regular_gas, gas::without_margin(q.gas.unwrap()));
     for tx_cap in [Some(1u64 << 24), None] {
         for (d, want) in [(1, "GasAboveTxCap"), (0, "Ok")] {
             for total in [false, true] {
@@ -859,19 +877,15 @@ async fn limits_lower_the_regular_and_the_total_cap() {
 #[tokio::test(flavor = "multi_thread")]
 async fn signed_gas_regular_is_held_to_the_cap() {
     // the tests' UA (0x0101) signs 128 bytes beyond the empty `UASig`, the rows count none
-    let more = gas::with_margin(64 * 128);
+    let more = 64 * 128;
     let t = setup(0, |_, _| {}).await;
     let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
     let len = submit::unsigned(&p).unwrap().calldata.len() as u64;
     for over in [true, false] {
-        // a regular row whose quote is 2^24 - more (+ 1 when over): with_margin(x) = x + x / 2, x = 2·y / 3 at an even y
-        let target = (1u64 << 24) - more + u64::from(over);
-        let x = (0..3)
-            .map(|d| target * 2 / 3 - 1 + d)
-            .find(|x| gas::with_margin(*x) >= target)
-            .unwrap();
+        // a regular row whose quote is 2^24 - more (+ 1 when over)
+        let x = (1u64 << 24) - more + u64::from(over);
         let t = setup(0, |p, l| {
-            p.gas = gas_rows(15_000_000);
+            p.gas = gas_rows(17_000_000);
             for b in &mut p.gas.base {
                 b.regular = Some(x - 21_000 - 64 * len);
             }
@@ -943,10 +957,11 @@ async fn signed_quote_never_lowers_the_regular_bound() {
         .quote(p.clone(), SubmitPath::SelfRelay { payer: payer(&t) })
         .await
         .unwrap();
-    (q.gas_limit, q.regular_gas, q.gas) = (20_000_000, 1_000_000, Some(20_000_000));
+    (q.gas_limit, q.regular_gas, q.gas) = (27_000_000, 1_000_000, Some(27_000_000));
     let own = |regular: u64| {
         Some(gas::Figure {
-            gas: 18_000_000,
+            gas: 27_000_000,
+            whole: 18_000_000,
             regular,
             from: gas::GasSources::both(gas::GasFrom::App),
         })
@@ -958,7 +973,8 @@ async fn signed_quote_never_lowers_the_regular_bound() {
                 super::quote::signed_quote(
                     &t.sdk,
                     "local",
-                    gas::NATIVE_EVM,
+                    (gas::NATIVE_EVM, None),
+                    &[],
                     100,
                     &q,
                     alloy::primitives::Address::ZERO,
@@ -974,7 +990,7 @@ async fn signed_quote_never_lowers_the_regular_bound() {
     assert_eq!(at(q.clone(), None).await, "Ok");
     // the row's own regular bound above the cap, the caller's quote below it: refused
     assert_eq!(at(q.clone(), own(17_000_000)).await, "GasAboveTxCap");
-    // a quote naming no regular part is whole (20 M above the cap): refused, though nothing grew
+    // a quote naming no regular part is whole (18 M above the cap): refused, though nothing grew
     let mut zero = q.clone();
     zero.regular_gas = 0;
     assert_eq!(at(zero, None).await, "GasAboveTxCap");
@@ -1591,10 +1607,10 @@ async fn an_operation_without_a_gas_row_is_gas_unquoted() {
             .unwrap()
             .sig_bytes;
         assert_eq!(sig, 96);
-        assert_eq!(
-            q.gas_limit,
-            gas::with_margin(row.gas + 21_000 + 64 * (len + sig))
-        );
+        let execution = row.regular.unwrap_or(row.gas);
+        let regular = (64 * (len + sig)).max(16 * (len + sig) + execution) + 21_000;
+        assert_eq!(q.regular_gas, regular);
+        assert_eq!(q.gas_limit, gas::with_margin(regular + row.gas - execution));
         assert_eq!(
             (q.gas, q.gas_from),
             (
@@ -1643,10 +1659,10 @@ async fn a_newly_measured_entry_quotes_from_the_reference_table() {
             .find(|v| v.signer == 0)
             .unwrap()
             .sig_bytes;
-        assert_eq!(
-            q.gas_limit,
-            gas::with_margin(row.gas + 21_000 + 64 * (len + sig))
-        );
+        let execution = row.regular.unwrap_or(row.gas);
+        let regular = (64 * (len + sig)).max(16 * (len + sig) + execution) + 21_000;
+        assert_eq!(q.regular_gas, regular);
+        assert_eq!(q.gas_limit, gas::with_margin(regular + row.gas - execution));
         assert_eq!(q.gas_from, Some(GasSources::both(GasFrom::Reference)));
     }
 }
@@ -1973,6 +1989,166 @@ async fn sim_refused_is_written_and_followed() {
     sent_txs(&t, 1).await;
 }
 
+/// The answer of an endpoint that knows `row`'s own transaction, not mined.
+fn known_tx(row: &state::Row) -> Value {
+    json!({"result": {"hash": row.tx_id, "type": "0x2", "chainId": "0x7a69", "nonce": "0x0",
+        "gas": "0x5208", "maxFeePerGas": "0x8", "maxPriorityFeePerGas": "0x1", "gasPrice": "0x8", "to": TOKEN,
+        "value": "0x0", "accessList": [], "input": row.calldata, "r": "0x1", "s": "0x1", "yParity": "0x0", "v": "0x0",
+        "from": row.payer, "blockHash": null, "blockNumber": null, "transactionIndex": null}})
+}
+
+/// A resend looks for its own transaction first: known to an endpoint, it is not simulated over a state that holds it, and the
+/// same bytes go out again. Control: unknown, the simulation refuses it and nothing goes out.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_known_transaction_is_not_simulated_again() {
+    let t = setup(0, |_, _| {}).await;
+    let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
+    let path = SubmitPath::SelfRelay { payer: payer(&t) };
+    let q = t.sdk.op().quote(p.clone(), path).await.unwrap();
+    let op = t.sdk.op().submit(p, q.clone()).await.unwrap();
+    sent_txs(&t, 1).await;
+    let row = state::when(&t.sdk, &op, |r| r.state == "sent").await;
+    t.chain.lock().unwrap().call_revert = true;
+    for (known, detail) in [(false, "SimRefused"), (true, "Sent")] {
+        let tx = known_tx(&row);
+        t.chain.lock().unwrap().on_rpc = Some(Arc::new(move |_, r| {
+            (known && r["method"] == "eth_getTransactionByHash").then(|| tx.clone())
+        }));
+        t.sdk.op().resend(op.clone(), q.clone()).await.unwrap();
+        let row = state::row(&t.sdk, &op).await.unwrap();
+        assert_eq!(row.detail, detail, "{known}");
+    }
+    let sent = sent_txs(&t, 2).await;
+    assert_eq!(sent.len(), 2, "the known one alone goes out again");
+    assert_eq!(sent[0], sent[1], "the same bytes");
+}
+
+/// ARCH-POS-0015: a transaction one endpoint knows still goes to every endpoint, one that dropped it included; and whatever they
+/// answer (mined already, so its nonce is too low), the row is `sent` and holds no refusal.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_known_transaction_still_goes_to_every_endpoint() {
+    let other = fake();
+    let url = serve(other.clone()).await;
+    let t = setup(0, |p, _| p.rpc.push(endpoint(&url))).await;
+    let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
+    let path = SubmitPath::SelfRelay { payer: payer(&t) };
+    let q = t.sdk.op().quote(p.clone(), path).await.unwrap();
+    let op = t.sdk.op().submit(p, q.clone()).await.unwrap();
+    let row = state::when(&t.sdk, &op, |r| r.state == "sent").await;
+    let raw = std::mem::take(&mut other.lock().unwrap().sent);
+    assert_eq!(raw.len(), 1, "the first send reached both");
+    let tx = known_tx(&row);
+    t.chain.lock().unwrap().on_rpc = Some(Arc::new(move |_, r| {
+        (r["method"] == "eth_getTransactionByHash").then(|| tx.clone())
+    }));
+    t.sdk.op().resend(op.clone(), q.clone()).await.unwrap();
+    assert_eq!(other.lock().unwrap().sent, raw, "the one that dropped it");
+    let tx = known_tx(&row);
+    for c in [&t.chain, &other] {
+        let tx = tx.clone();
+        c.lock().unwrap().on_rpc = Some(Arc::new(move |_, r| match r["method"].as_str() {
+            Some("eth_getTransactionByHash") => Some(tx.clone()),
+            Some("eth_sendRawTransaction") => {
+                Some(json!({"error": {"code": -32000, "message": "nonce too low"}}))
+            }
+            _ => None,
+        }));
+    }
+    t.sdk.op().resend(op.clone(), q).await.unwrap();
+    let row = state::row(&t.sdk, &op).await.unwrap();
+    let got = (row.state.as_str(), row.detail.as_str(), &row.refusal);
+    assert_eq!(got, ("sent", "Sent", &None));
+}
+
+/// OPL-0005: an operation in flight without a lane, whatever its entry, holds a debit of its account until its last block has
+/// passed or its own transaction is final, and never makes the debit an error. None of these is prepared by the SDK today, so
+/// each row is made by hand. The word at Zether's counters is moved: read for a PQZ row, it would end it.
+#[cfg(all(feature = "pqz", feature = "zether"))]
+#[tokio::test(flavor = "multi_thread")]
+async fn a_row_without_a_lane_holds_until_its_last_block() {
+    use super::row::{Ends, PoolRow};
+    use crate::confidential::{hold, words};
+    // an entry without a lane that the SDK comes to prepare needs a counter of its own in `hold::counter` first, from PQZ's layout,
+    // and a test that a landed one stops holding
+    let planned = crate::surface::PLANNED.contains(&("PqzRollOver", "pqz"));
+    assert!(planned, "it is prepared now: give it its counter");
+    let t = setup(0, |_, _| {}).await;
+    let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
+    let path = SubmitPath::SelfRelay { payer: payer(&t) };
+    let q = t.sdk.op().quote(p.clone(), path).await.unwrap();
+    let op = t.sdk.op().submit(p, q).await.unwrap();
+    sent_txs(&t, 1).await;
+    let sent = state::when(&t.sdk, &op, |r| r.state == "sent").await;
+    let ua = [0x2a; 32];
+    let account = words::map_slot(&ua, &words::add(&zether_prover::state::ROOT, 8));
+    let counters = (TOKEN.to_lowercase(), hex(&words::add(&account, 4)));
+    t.chain
+        .lock()
+        .unwrap()
+        .storage
+        .insert(counters, hex(&[0xff; 32]));
+    let last = t.chain.lock().unwrap().finalized + 5;
+    let deposit = PoolRow {
+        paid: None,
+        ends: Ends::Deposit {
+            ua: hex(&ua),
+            label: hex(&[1; 32]),
+            leaf: hex(&[2; 32]),
+            hidden: true,
+            counter: 0,
+        },
+        from: (0, 0),
+        until: last,
+        attempt: None,
+        signer: None,
+        variants: vec![],
+    };
+    let (one, until) = (hex(&ua), last.to_string());
+    let roll = serde_json::json!({"ua": one, "keyVersion": "1", "n": "3"});
+    let signed = serde_json::json!({"ua": one, "keyVersion": "1", "n": "3", "skip": [], "validUntilBlock": until});
+    let batch = serde_json::json!({"uas": [one]});
+    for (kind, entry, message, pool, ends) in [
+        ("pqz", "mtxRollOver", &roll, None, false),
+        ("pqz", "mtxRollOverSigned", &signed, None, true),
+        // made by hand: the PQZ pool's own deposit has its UA's lane (tests/confidential_pqz_pool.rs)
+        ("pqz", "mtxPoolDepositHidden", &batch, Some(deposit), true),
+        ("zether", "mtxRollOver", &roll, None, false),
+        ("zether", "mtxRollOverBatch", &batch, None, false),
+    ] {
+        let mut row = sent.clone();
+        (row.kind, row.entry, row.message) = (kind.into(), entry.into(), message.clone());
+        (row.from, row.pool, row.state) = (String::new(), pool, "imported".into());
+        (row.tx_id, row.payer, row.tx_nonce) = (None, None, None);
+        let held = |r: state::Row, at: u64| {
+            let (sdk, chain, ua) = (t.sdk.clone(), t.chain.clone(), ua);
+            async move {
+                {
+                    let mut c = chain.lock().unwrap();
+                    (c.finalized, c.head) = (at, at.max(c.head));
+                }
+                state::put(&sdk, &r).await.unwrap();
+                let token: [u8; 20] = unhex(TOKEN).unwrap().try_into().unwrap();
+                let lane = Some(alloy::primitives::U256::ZERO);
+                let held = hold::debit(&sdk, &r.chain, (&token, &r.kind), &ua, lane).await;
+                held.unwrap().live().0.len() == 1
+            }
+        };
+        assert!(held(row.clone(), last).await, "{kind} {entry}: in flight");
+        let after = held(row.clone(), last + 1).await;
+        assert_eq!(after, !ends, "{kind} {entry}: after its last block");
+        if row.pool.is_none() {
+            (row.tx_id, row.payer) = (sent.tx_id.clone(), sent.payer.clone());
+            row.tx_nonce = sent.tx_nonce;
+            assert!(held(row.clone(), last).await, "{kind} {entry}: sent");
+            let id = sent.tx_id.clone().unwrap();
+            t.chain.lock().unwrap().receipts.insert(id.clone(), true);
+            let after = held(row, last).await;
+            assert!(!after, "{kind} {entry}: its transaction is final");
+            t.chain.lock().unwrap().receipts.remove(&id);
+        }
+    }
+}
+
 /// Reviews R2-B-1, R2-X-1 (EXTRA (l)'s give-back): a refused self-relay's `resend` that is broadcast holds its nonce again;
 /// a broadcast row whose `resend` is refused at its simulation keeps it (it may be in a mempool); a refused row whose nonce
 /// another write took since is not broadcast again (`PreparedStale`). The fake endpoint's pending nonce is always 0, so the
@@ -2290,7 +2466,7 @@ async fn precompiled_for_reads_the_signer_and_the_attached_kind() {
     let of = |signer: u16, extra: Value| {
         let (sdk, chain_profile) = (t.sdk.clone(), chain_profile.clone());
         async move {
-            super::gas::precompiled_for(&sdk, &chain_profile, signer, &extra, &Value::Null)
+            super::gas::precompiled_for(&sdk, &chain_profile, signer, &[], &extra, &Value::Null)
                 .await
                 .unwrap()
         }
@@ -3354,7 +3530,8 @@ async fn signed_gas_is_recomputed_from_the_signature() {
     }
     assert_eq!(sent_with, [12_288, 2_688, 0, 0]);
     // above the cap: refused by name, nothing written or sent, the operation put back; control: at the cap it is sent
-    for (over, max) in [(true, quoted[0] + 12_288 - 1), (false, quoted[0] + 12_288)] {
+    let whole = gas::without_margin(quoted[0]) + 64 * 128;
+    for (over, max) in [(true, whole - 1), (false, whole)] {
         let t = setup(0, |_, l| l.max_gas = Some(max)).await;
         let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
         let q = t
@@ -3363,7 +3540,11 @@ async fn signed_gas_is_recomputed_from_the_signature() {
             .quote(p.clone(), SubmitPath::SelfRelay { payer: payer(&t) })
             .await
             .unwrap();
-        assert_eq!(q.gas_limit, quoted[0], "the same quote");
+        assert_eq!(
+            (q.gas, q.gas_limit),
+            (Some(quoted[0]), max),
+            "the same figure, its limit cut to the cap"
+        );
         let got = t.sdk.op().submit(p.clone(), q.clone()).await;
         if over {
             assert_eq!(code(got), "SignedGasAboveCap");
@@ -3380,13 +3561,14 @@ async fn signed_gas_is_recomputed_from_the_signature() {
     }
 }
 
-/// PR A review, finding 3: `submit`'s re-quote after signing (G3) holds the raised gas to the chain's block gas limit, as the
-/// quote does: one gas above it `GasAboveTxCap`, nothing written or sent, the operation put back; at it, sent.
+/// PR A review, finding 3: `submit`'s re-quote after signing (G3) holds the raised figure to the chain's block gas limit, as the
+/// quote does: one gas above it `GasAboveTxCap`, nothing written or sent, the operation put back; at it, sent, its limit the
+/// block's (CLI-SDK-0009).
 #[tokio::test(flavor = "multi_thread")]
 async fn signed_gas_is_held_to_the_block_limit() {
     // the tests' UA (0x0101) signs 128 bytes beyond the empty `UASig`, the rows count none: the signed gas is the quote's
-    // plus `with_margin(64 × 128)`
-    let more = gas::with_margin(64 * 128);
+    // plus 64 × 128
+    let more = 64 * 128;
     for over in [true, false] {
         let t = setup(0, |_, _| {}).await;
         let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
@@ -3396,7 +3578,8 @@ async fn signed_gas_is_held_to_the_block_limit() {
             .quote(p.clone(), SubmitPath::SelfRelay { payer: payer(&t) })
             .await
             .unwrap();
-        t.chain.lock().unwrap().block_gas_limit = q.gas_limit + more - u64::from(over);
+        let whole = gas::without_margin(q.gas.unwrap()) + more;
+        t.chain.lock().unwrap().block_gas_limit = whole - u64::from(over);
         let got = t.sdk.op().submit(p.clone(), q.clone()).await;
         if over {
             assert_eq!(code(got), "GasAboveTxCap");
@@ -3409,11 +3592,7 @@ async fn signed_gas_is_held_to_the_block_limit() {
         } else {
             let op = got.unwrap();
             let row = state::row(&t.sdk, &op).await.unwrap();
-            assert_eq!(
-                row.gas_limit,
-                Some(q.gas_limit + more),
-                "control: at the limit"
-            );
+            assert_eq!(row.gas_limit, Some(whole), "control: at the limit");
             sent_txs(&t, 1).await;
         }
     }
@@ -3479,7 +3658,7 @@ async fn resend_as_self_relay_takes_the_rows_own_figure() {
             .unwrap();
         assert!(q.gas_limit < own.gas_limit / 10);
         if higher {
-            q.gas_limit = own.gas_limit + 1_000;
+            q.gas_limit = own.gas_limit + 1_500; // a figure 1,000 above
             q.gas = Some(q.gas_limit);
         }
         t.sdk.op().resend(op.clone(), q.clone()).await.unwrap();
@@ -3508,13 +3687,13 @@ async fn resend_as_self_relay_recomputes_the_signed_gas() {
         (Some(-1), "SignedGasAboveCap"),
         (Some(0), "Ok"),
     ] {
-        let more = gas::with_margin(64 * 28);
+        let (more, grown) = (gas::with_margin(64 * 28), 64 * 28);
         let t = setup(1, |p, l| {
             for v in p.gas.verify.iter_mut().filter(|v| v.signer == 0x0101) {
                 v.sig_bytes = 100;
             }
             if let Some(d) = max {
-                l.max_gas = Some((quoted + more as i64 + d) as u64);
+                l.max_gas = Some((quoted + grown + d) as u64);
             }
         })
         .await;
@@ -3535,15 +3714,15 @@ async fn resend_as_self_relay_recomputes_the_signed_gas() {
             submit::unsigned(&p).unwrap().calldata.len(),
             submit::unsigned(&p2).unwrap().calldata.len()
         );
-        quoted = q2.gas_limit as i64;
+        quoted = gas::without_margin(q2.gas.unwrap()) as i64;
         assert_eq!(code(t.sdk.op().resend(op.clone(), q2.clone()).await), want);
         let row = state::row(&t.sdk, &op).await.unwrap();
         if want == "Ok" {
             assert_eq!(row.path, "self");
             assert_eq!(
                 row.gas_limit,
-                Some(q2.gas_limit + more),
-                "raised, never below the quote"
+                Some((q2.gas.unwrap() + more).min(t.sdk.limits.max_gas.unwrap_or(u64::MAX))),
+                "raised, never below the quote, cut to the cap"
             );
             sent_txs(&t, 1).await;
         } else {
@@ -4820,12 +4999,12 @@ async fn a_pool_entry_is_quoted_at_the_row_of_its_variant() {
         t.chain.lock().unwrap().requests.clear();
         let q = t.sdk.op().quote(p.clone(), path.clone()).await.unwrap();
         quote_trace(&t);
-        let want = (gas::with_margin(g + own), gas::with_margin(r + own));
+        let want = (gas::with_margin(g + own), r + own);
         assert_eq!((q.gas_limit, q.regular_gas), want, "{f:?}");
         assert_eq!(q.gas_from, Some(GasSources::both(GasFrom::Chain)));
         // the block holds regular and state together
         for (below, wants) in [(0, "Ok"), (1, "GasAboveTxCap")] {
-            t.chain.lock().unwrap().block_gas_limit = q.gas_limit - below;
+            t.chain.lock().unwrap().block_gas_limit = g + own - below;
             let got = code(t.sdk.op().quote(p.clone(), path.clone()).await);
             assert_eq!(got, wants, "the block {below} below");
         }
@@ -4906,7 +5085,7 @@ async fn a_pool_quote_reads_no_recipient() {
         let own = 21_000 + 64 * submit::unsigned(&p).unwrap().calldata.len() as u64;
         t.chain.lock().unwrap().requests.clear();
         let q = t.sdk.op().quote(p, path.clone()).await.unwrap();
-        let want = (gas::with_margin(g + own), gas::with_margin(r + own));
+        let want = (gas::with_margin(g + own), r + own);
         assert_eq!((q.gas_limit, q.regular_gas), want, "{e:?}");
         let mut m = quote_trace(&t);
         m.sort();
@@ -5281,11 +5460,11 @@ async fn a_held_nonce_takes_its_retry_and_a_cancel_alone() {
         d
     };
     let pay = |value: &str| {
-        let f = json!({"to": format!("0x{}", "77".repeat(32)), "value": value, "entryRef": format!("0x{}", "00".repeat(32))});
+        let f = json!({"to": format!("0x{}{}", "00".repeat(12), "77".repeat(20)), "value": value, "entryRef": format!("0x{}", "00".repeat(32))});
         draft("UAMetaTransfer", f, until)
     };
     let fee = json!({"target": OTHER, "callDataHash": format!("0x{}", "11".repeat(32)),
-        "payee": format!("0x{}", "77".repeat(32)), "value": "1"});
+        "payee": format!("0x{}{}", "00".repeat(12), "77".repeat(20)), "value": "1"});
     // the held row: a shield's, whose retry is the same message under a later `validUntil`
     let p = prepare(&t, pay("4")).await;
     let (done, _) = sent_op(&t).await;
@@ -5536,3 +5715,9 @@ mod committed;
 #[cfg(all(feature = "zether-anon", feature = "account"))]
 #[path = "pool_door_tests.rs"]
 mod pool_door_tests;
+
+#[path = "figure_tests.rs"]
+mod figure;
+
+#[path = "receiver_tests.rs"]
+mod receiver;

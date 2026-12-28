@@ -8,7 +8,6 @@ mod fake_chain;
 use super::*;
 use crate::tax::fit::TaxFitOffer;
 use crate::{GasBase, GasLine, GasRows};
-use scaas_ua::facade::pqz_pack::{PKP, VP};
 use serde_json::json;
 
 fn row(entry: &str, kind: &str, regular: u64, state: u64) -> GasBase {
@@ -31,7 +30,7 @@ fn row(entry: &str, kind: &str, regular: u64, state: u64) -> GasBase {
 fn chain() -> GasRows {
     let mut tx = row("transaction", "evm", 0, 0);
     tx.fresh = false;
-    (tx.gas, tx.regular) = (21_000, None);
+    (tx.gas, tx.regular) = (0, None);
     tx.per_byte = Some(crate::GasPerByte {
         input: "calldata".into(),
         gas: 64,
@@ -82,6 +81,8 @@ fn run(f: &TaxForm, o: &Others, cap: Option<u64>, block: u64) -> Result<bool, Sd
     let rows = chain();
     let t = Tables {
         entry: ENTRY,
+        // its execution alone (its length is `pool_tax_calldata_is_the_builders`)
+        calldata: |_| 0,
         rows: &rows,
         opt_in: &[],
         registry: None,
@@ -183,6 +184,46 @@ fn pool_tax_warns_of_the_ways_out() {
         }
     )
     .is_empty());
+}
+
+/// The length the fit prices is the builder's, for each form and at any proof.
+#[test]
+fn pool_tax_calldata_is_the_builders() {
+    use scaas_ua::facade::pqz::lengths::{ENVELOPE, MLKEM_CT, SEALED, SEALED_REF};
+    let z = |on: bool, n: usize| crate::op::hex(&vec![0u8; if on { n } else { 0 }]);
+    let (w, zero) = (z(true, 32), z(true, 20));
+    let b = json!({"chainUid": w, "token": zero, "nullifier": {"w0": w, "w1": w}, "salt": z(true, 16), "taxAccount": w,
+        "feePayee": w, "payeeKeyVersion": "0", "taxKeyVersion": "0", "feeKeyVersion": "0", "taxClass": 0, "taxRateLo": 0,
+        "taxFloor": "0", "taxRateHi": 0, "taxCap": "0", "minAmt": "0", "feeRateLo": 0, "feeFloor": "0", "payId": w,
+        "openingsHash": w, "relayer": zero, "feeRecipient": w, "validUntilBlock": "0"});
+    for n in 0..48u8 {
+        let [s, fee, a, reference] = [1, 2, 4, 8].map(|m| n & m != 0);
+        let f = TaxForm {
+            opening: s,
+            hidden_fee: fee,
+            audited: a,
+            reference,
+            envelopes: n / 16,
+            ..FULL
+        };
+        let o = |on: bool| json!({"mlkemCt": z(on, MLKEM_CT), "x25519Eph": w, "sealedSeed": z(on, SEALED)});
+        let v = |on: bool| z(on, VP);
+        let out = json!({"uPay": z(true, PKP), "vNet": v(true), "vTax": v(true), "vNetAuditor": v(a), "vTaxAuditor": v(a),
+            "vFee": v(fee), "vFeeAuditor": v(fee && a), "uFee": z(fee, PKP), "openingPayee": o(s), "openingTax": o(s),
+            "openingAuditor": o(s && a), "openingFee": o(s && fee), "openingFeeAuditor": o(s && fee && a),
+            "envPayee": z(f.envelopes > 0, ENVELOPE), "envPayeeKemVersion": "0", "envTax": z(f.envelopes > 1, ENVELOPE),
+            "envTaxKemVersion": "0", "sealedRef": z(reference, SEALED_REF)});
+        for proof in [0, 1, 70_000, MAX_PROOF_PQZL] {
+            let args = json!({"b": b, "out": out, "proof": z(true, proof), "pqzVerdict": crate::confidential::no_verdict()});
+            let e = scaas_ua::wallet::entries::unsigned_entry("PqzPoolPayWithTax", &[0; 20], &args);
+            assert_eq!(
+                calldata_at(&f, proof),
+                e.unwrap().calldata.len(),
+                "{f:?} {proof}"
+            );
+        }
+        assert_eq!(calldata(&f), calldata_at(&f, MAX_PROOF_PQZL));
+    }
 }
 
 fn kept(auditor_epoch: u64, block: u64) -> Kept {

@@ -10,8 +10,7 @@ pub(crate) use super::found::{is_index, is_item};
 /// The fixture words `pq_kat`.
 fn fixture() -> &'static Wallet {
     static W: std::sync::OnceLock<Wallet> = std::sync::OnceLock::new();
-    #[cfg(feature = "vectors")]
-    scaas_ua::facade::vectors_unlock(scaas_ua::facade::TestOnly);
+    crate::vectors_unlock();
     W.get_or_init(|| {
         let keys = crate::confidential::pool::rows_tests::load("ua/keys.json");
         let all = keys["mnemonics"].as_array().unwrap();

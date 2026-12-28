@@ -27,8 +27,9 @@ use scaas_ua::pqz3k::Origin;
 use scaas_ua::tax::TaxClass;
 use serde_json::{json, Value};
 
-mod abi {
+pub(super) mod abi {
     alloy::sol! {
+        #[derive(Debug, Default, PartialEq, Eq)]
         struct TaxedBlobView {
             uint8 part; bool opening; bool auditorOn; bool feeLeg; bool envelope0; bool envelope1; bool sealedRef;
             uint8 taxClass; uint32 auditorEpoch; bytes32 auditorUA; address other; bool pool; bool feeShared;
@@ -262,7 +263,7 @@ struct Plan {
     landings: bool,
 }
 
-fn taxed_blob(v: &abi::TaxedBlobView) -> TaxedBlob {
+pub(super) fn taxed_blob(v: &abi::TaxedBlobView) -> TaxedBlob {
     TaxedBlob {
         part: v.part,
         pool: v.pool,

@@ -84,6 +84,10 @@ async fn a_step_b_is_proved_from_the_scan_and_again_after_a_rotation() {
         assert_eq!(row.ends, Ends::Continuation { key, event: 5 });
         assert_eq!((row.class, row.relayer), (Class::Continuation, Some(LANE)));
         assert_eq!(row.door, None);
+        let names: Vec<_> = p.review().into_iter().map(|f| f.name).collect();
+        for n in ["own-account", "own-account.link", "own-account.stands"] {
+            assert!(names.iter().any(|x| x == n), "{n}: {names:?}");
+        }
     }
 }
 
@@ -153,12 +157,9 @@ async fn a_fixed_fee_is_paid_to_the_confirmed_recipient() {
     );
     let shown = p.review().into_iter().find(|f| f.name == "feeRecipient");
     assert_eq!(shown.unwrap().value, hex(&TO));
-    let own = SubmitPath::Gateway;
-    let q = w.sdk.op().quote(p, own).await;
-    assert_eq!(
-        q.map(|q| q.fee_to_relayer).map_err(|e| e.code()),
-        Err("SubmitPathNone")
-    );
+    // PQP-0093 "The own account": built for an own account, never quoted on a gateway's path
+    let q = w.sdk.op().quote(p, SubmitPath::Gateway).await;
+    assert_eq!(code(q), "Argument");
 }
 
 /// A pool that was never scanned here gives nothing to build from.
@@ -260,4 +261,39 @@ async fn a_step_b_goes_to_the_auditor_of_its_step_a() {
     let nf = one(&w.scan().await).spends[0].nullifier.clone();
     let p = ready(w.owed(&nf, own(true)).await.unwrap());
     assert_eq!(p.entry(), "mtxPoolWithdrawStepB");
+}
+
+/// PQP-0116: the fee recipient the person names is a payee in public units, checked before the pages are matched and whatever the fee;
+/// a native one is looked up nowhere.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_fee_recipient_is_checked_before_the_proof() {
+    use fake_chain::{holder_reads, holds};
+    let (w, nf) = stepped(Some(1)).await;
+    let (c, reg) = (&w.node.c, low(REG));
+    let anyone = || PqzAnonOwedBy::Anyone {
+        linked: true,
+        fee_recipient: Some(hex(&TO)),
+    };
+    // of a spend that is another's the answer is the same: it is told before the pages are matched
+    let another = hex(&[1; 64]);
+    for (kind, want) in [
+        (None, "ReceiverUnregistered"),
+        (Some(0x0142), "ReceiverKindNotAccepted"),
+    ] {
+        holds(c, &reg, &hex(&TO), kind);
+        for by in [own(true), anyone()] {
+            for nf in [&nf, &another] {
+                assert_eq!(code(w.owed(nf, by.clone()).await), want, "{by:?}");
+            }
+        }
+    }
+    assert_eq!(w.owed_proofs(), 0);
+    let native = hex(&[&[0; 12][..], &LANE].concat());
+    let by = PqzAnonOwedBy::Anyone {
+        linked: true,
+        fee_recipient: Some(native.clone()),
+    };
+    c.lock().unwrap().requests.clear();
+    ready(w.owed(&nf, by).await.unwrap());
+    assert_eq!((holder_reads(c, &native), w.owed_proofs()), (0, 1));
 }

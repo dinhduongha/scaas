@@ -14,7 +14,7 @@ use super::words::{
     add, be, bytes_at, class_kind, code_within, held_at, map_slot, pad, payment_kem_at, rec_slot,
     word, Words, CLASS_TOKEN, CODE_MAX, PURPOSE, W,
 };
-use crate::line::At;
+use crate::line::{each, At};
 use crate::op::{addr20, evm, final_block, hex, KeyRef};
 use crate::tax::invoice::{InvoiceReference, TaxSentReference};
 use crate::vault::OpenSeed;
@@ -29,6 +29,7 @@ use scaas_ua::facade::pqz_path;
 use scaas_ua::pqz3k::{Origin, PqzKeyHandle, Refused, Scope};
 use scaas_ua::wallet::Error;
 use std::collections::btree_map::{BTreeMap, Entry};
+use std::collections::BTreeSet;
 
 /// The most counters one call reads.
 const SENT_MAX: usize = 64;
@@ -172,35 +173,45 @@ fn stored(w: &Words) -> Vec<u8> {
 }
 
 /// One reader's place: the pool, the block, the token with its slot 0 and the registry its clone names.
-struct Place<'a> {
-    pool: &'a EvmPool,
-    at: &'a At,
-    token: Address,
-    slot0: W,
-    registry: Address,
+pub(super) struct Place<'a> {
+    pub pool: &'a EvmPool,
+    pub at: &'a At,
+    pub token: Address,
+    pub slot0: W,
+    pub registry: Address,
 }
 
 impl Place<'_> {
-    async fn word(&self, slot: &W) -> Result<W, ReadError> {
+    pub(super) async fn word(&self, slot: &W) -> Result<W, ReadError> {
         word(self.pool, self.at, self.token, slot).await
     }
 
-    async fn code(&self, a: [u8; 20]) -> Result<Vec<u8>, ReadError> {
+    pub(super) async fn code(&self, a: [u8; 20]) -> Result<Vec<u8>, ReadError> {
         code_within(self.pool, self.at, Address::from(a), CODE_MAX).await
     }
 
     /// The record of the blob at `a`; `None`: no taxed payment's.
     async fn record(&self, a: [u8; 20]) -> Result<Option<TaxedBlob>, ReadError> {
+        Ok(self.record_line(a).await?.map(|(r, _)| r))
+    }
+
+    /// [`Self::record`], and whether its auditor is one of the token's list.
+    pub(super) async fn record_line(
+        &self,
+        a: [u8; 20],
+    ) -> Result<Option<(TaxedBlob, bool)>, ReadError> {
         let base = map_slot(&pad(&a), &add(&super::pqz::root(), TAXED_BLOBS));
         let w = self.word(&base).await?;
         if w == [0; 32] {
             return Ok(None);
         }
         let mut r = record_of(&w, [0; 32]);
+        let mut listed = false;
         if r.auditor_on {
             // a listed auditor by its UA, the shared one by its epoch: the landing's, never the token's current one
             r.auditor_ua = self.word(&add(&base, 1)).await?;
-            if r.auditor_ua == [0; 32] {
+            listed = r.auditor_ua != [0; 32];
+            if !listed {
                 let epoch = u64::from(r.auditor_epoch);
                 let slot = match epoch == field(&self.slot0, "auditorEpoch") {
                     true => ns("auditorUA"),
@@ -209,7 +220,7 @@ impl Place<'_> {
                 r.auditor_ua = self.word(&slot).await?;
             }
         }
-        Ok(Some(r))
+        Ok(Some((r, listed)))
     }
 
     /// `ua`'s PQZ key of `version` in the token's key class; empty: none there.
@@ -224,42 +235,37 @@ impl Place<'_> {
         Ok(self.code(ptr).await?.get(1..).unwrap_or_default().to_vec())
     }
 
-    /// The keys the reference of the blob `code` was sealed to, at the versions the blob names: public words alone. `seen` holds
-    /// those this call read.
-    async fn sealed_to(
-        &self,
-        code: &[u8],
-        record: &TaxedBlob,
-        seen: &mut BTreeMap<(bool, W, u64), Vec<u8>>,
-    ) -> Result<[Vec<u8>; 2], ReadError> {
-        let mut out = [vec![], vec![]];
+    /// A key a reference was sealed to; empty: none there.
+    async fn key(&self, (group, ua, version): KeyAt) -> Result<Vec<u8>, ReadError> {
+        if group {
+            return self.pqz_key(&ua, version).await;
+        }
+        let (pool, at, reg) = (self.pool, self.at, self.registry);
+        let k = payment_kem_at(pool, at, reg, &ua, FAMILY, version).await?;
+        Ok(k.unwrap_or_default())
+    }
+}
+
+/// Where a key is: a PQZ key (else a payment KEM one), whose, its version.
+type KeyAt = (bool, W, u64);
+
+impl Sent {
+    /// The keys of the payee and of the tax account the blob's reference was sealed to, at the versions it names: public words
+    /// alone.
+    fn sealed_to(&self) -> [Option<KeyAt>; 2] {
         // refused when it is opened
-        let Ok(b) = MainBlob::parse(code, record) else {
-            return Ok(out);
+        let Ok(b) = MainBlob::parse(&self.code, &self.record) else {
+            return [None, None];
         };
         let group = b.sealed_ref.is_some();
-        let versions = match group {
+        let [payee, tax] = match group {
             true => [b.tail.kv.first().copied(), b.tail.kv.get(1).copied()],
             false => b.envelopes.map(|e| e.map(|e| e.kem_version)),
         };
-        let parties = [b.payee, b.tax_account];
-        for ((out, ua), version) in out.iter_mut().zip(parties).zip(versions) {
-            let Some(v) = version else { continue };
-            let of = (group, ua, v);
-            if let Entry::Vacant(e) = seen.entry(of) {
-                let (pool, at, reg) = (self.pool, self.at, self.registry);
-                let key = match group {
-                    true => self.pqz_key(&ua, v).await?,
-                    false => {
-                        let k = payment_kem_at(pool, at, reg, &ua, FAMILY, v).await?;
-                        k.unwrap_or_default()
-                    }
-                };
-                e.insert(key);
-            }
-            *out = seen.get(&of).cloned().unwrap_or_default();
-        }
-        Ok(out)
+        [
+            payee.map(|v| (group, b.payee, v)),
+            tax.map(|v| (group, b.tax_account, v)),
+        ]
     }
 }
 
@@ -302,17 +308,19 @@ async fn fetch(
         slot0,
         registry,
     };
-    let mut seen = BTreeMap::new();
-    for counter in (from..raw.last).take(SENT_MAX) {
-        raw.next = counter + 1;
+    let t = &t;
+    // the counters by groups, then the keys their references name, each once: what is asked does not depend on who answers first
+    let counters = (from..raw.last).take(SENT_MAX);
+    raw.next = counters.clone().last().map_or(from, |c| c + 1);
+    let read = each(counters, |counter| async move {
         let entry_ref = pqz_path::entry_ref(chain_id, uid, &token.into_array(), ua, counter);
         let ptr = low_addr(&t.word(&map_slot(&entry_ref, &ns("entryPtr[V]"))).await?, 0);
         // another debit than a taxed payment, with an entry or without
         if ptr == [0; 20] {
-            continue;
+            return Ok(None);
         }
         let Some(record) = t.record(ptr).await? else {
-            continue;
+            return Ok(None);
         };
         let code = t.code(ptr).await?;
         let fee = match record.fee_leg {
@@ -330,8 +338,7 @@ async fn fetch(
         let version = pqz_path::record(&w0, &w1, counter)
             .ok()
             .map(|r| r.key_version);
-        let keys = t.sealed_to(&code, &record, &mut seen).await?;
-        raw.sent.push(Sent {
+        Ok(Some(Sent {
             counter,
             entry_ref,
             ptr,
@@ -340,13 +347,21 @@ async fn fetch(
             fee,
             memo,
             version,
-            keys,
-        });
+            keys: [vec![], vec![]],
+        }))
+    });
+    raw.sent = read.await?.into_iter().flatten().collect();
+    let named: Vec<_> = raw.sent.iter().map(Sent::sealed_to).collect();
+    let distinct: BTreeSet<_> = named.iter().flatten().flatten().copied().collect();
+    let read = each(distinct, |of| async move { Ok((of, t.key(of).await?)) });
+    let keys: BTreeMap<_, _> = read.await?.into_iter().collect();
+    for (s, of) in raw.sent.iter_mut().zip(named) {
+        s.keys = of.map(|of| of.and_then(|of| keys.get(&of).cloned()).unwrap_or_default());
     }
     Ok(raw)
 }
 
-fn of_set(psid: &W) -> bool {
+pub(super) fn of_set(psid: &W) -> bool {
     let (pqzl, pqzh) = set_ids();
     *psid == pqzl || Some(*psid) == pqzh || *psid == PQZL_SPLIT_ID
 }

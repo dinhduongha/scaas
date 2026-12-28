@@ -17,6 +17,9 @@ use zeroize::Zeroizing;
 
 /// An account with `last` shields, read after `handled` with a table of `table` bits.
 async fn read(last: u64, handled: u64, table: u32) -> Result<ZetherTaxCredits, SdkError> {
+    // a `vectors` build makes no key handle before the test marker is taken
+    #[cfg(feature = "vectors")]
+    scaas_ua::facade::vectors_unlock(scaas_ua::facade::TestOnly);
     let h = history("link_lineage");
     let (c, token) = pool_fake(h, "final", None).await;
     // of a kind that takes a taxed payment

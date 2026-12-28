@@ -114,6 +114,12 @@ async fn sent(w: &World, p: Arc<Prepared>) -> String {
     op
 }
 
+/// The kept operation as one of another account of the wallet: what a payment's name or reference refuses, apart from what an
+/// account's own operation keeps back (OPL-0005).
+async fn by_another_account(w: &World) {
+    edit(w, |v| v["ops"][0]["from"] = json!(hx(&[9; 32]))).await;
+}
+
 /// `p` sent by the holder's own transaction.
 async fn relay_own(w: &World, p: Arc<Prepared>) -> String {
     let payer = KeyRef::Native {
@@ -553,6 +559,7 @@ async fn tax_fit_before_the_proof() {
         r
     };
     // above the buyer's balance: the proof refuses it, unless the limits do first
+    w.all(|c| c.lock().unwrap().block_gas_limit = 60_000_000);
     assert_eq!(code(pay(&w, over("a")).await), "BALANCE_BELOW_TOTAL");
     w.all(|c| c.lock().unwrap().block_gas_limit = 20_000_000);
     let e = pay(&w, over("b")).await.err().unwrap();
@@ -574,7 +581,9 @@ async fn tax_fit_before_the_proof() {
     w.all(|c| set_auditor(c, &ua(4), 1));
     let a = w.s.confidential().pqz_tax_fit(over("d")).await;
     let a = a.unwrap().fit.unwrap();
-    assert_eq!(a.total_gas, f.total_gas + 26_000_000);
+    // the auditor's copy of two legs in its calldata (CLI-SDK-0009)
+    let copy = 64 * 2 * scaas_ua::facade::pqz::V_BYTES as u64;
+    assert_eq!(a.total_gas, f.total_gas + 26_000_000 + copy);
     // the auditor on, no list (`auditorList`, byte 30 of slot 0): its token writes no word
     w.all(|c| {
         let mut s = slot0(c);
@@ -582,7 +591,7 @@ async fn tax_fit_before_the_proof() {
         put(c, TOKEN, &root(), &s);
     });
     let a = w.s.confidential().pqz_tax_fit(over("e")).await;
-    assert_eq!(a.unwrap().fit.unwrap().total_gas, f.total_gas);
+    assert_eq!(a.unwrap().fit.unwrap().total_gas, f.total_gas + copy);
 }
 
 /// An invoice of 100 at 10 %, its reference `(5a…, 9a…)`, that says of itself that it is signed.
@@ -750,6 +759,7 @@ async fn tax_warns_paid_pay_id() {
     // prepared, never sent: no payment yet
     pay(&w, from_invoice(&w, "b", invoice())).await.unwrap();
     let op = sent(&w, p).await;
+    by_another_account(&w).await;
     let mut r = from_invoice(&w, "c", invoice());
     r.batch = "1".into();
     assert_eq!(paid_by(&w, &r, "one").await, std::slice::from_ref(&op));
@@ -854,6 +864,7 @@ async fn taxpay_reference_compared_at_submit() {
     let free = pay(&w, free).await.unwrap();
     let q = w.s.op().quote(two.clone(), SubmitPath::Gateway).await;
     let op = sent(&w, one).await;
+    by_another_account(&w).await;
     let before = stored(&w).await;
     let late = w.s.op().submit(two, q.unwrap()).await;
     assert_eq!(code(late), "PreparedStale");
@@ -907,8 +918,13 @@ async fn tax_warns_a_payment_on_its_way() {
     let op = w.s.op().submit(p, q).await.unwrap();
     assert_eq!(tried(&w, &op).await["state"], "sent");
     assert_eq!(code(build(&w, again(&w)).await), "LaneCommitted");
+    // another payment of the account waits for its end too (OPL-0005), then is its own
     let mut other = w.pay("b");
     other.batch = "1".into();
+    assert_eq!(code(pay(&w, other.clone()).await), "LaneCommitted");
+    w.all(|c| {
+        c.lock().unwrap().nonces.insert(TOKEN.into(), 1);
+    });
     pay(&w, other).await.unwrap();
 }
 
@@ -1329,6 +1345,7 @@ async fn taxpay_id_is_per_payee() {
     let w = one_node().await;
     w.all(|c| set_tax_account(c, &ua(4), &ua(2)));
     sent(&w, pay(&w, w.pay("1001")).await.unwrap()).await;
+    by_another_account(&w).await;
     let mut other = w.pay("1001");
     other.batch = "1".into();
     if let PqzTaxPay::Amounts { payee, .. } = &mut other.pay {
@@ -1479,11 +1496,9 @@ async fn taxpay_decided_row_is_small() {
         live["extra"]["pqzVerdict"].is_object(),
         "it may land: extra"
     );
-    // the read of another payment is a write of the item
+    // the read of a payment is a write of the item
     let c = w.s.confidential();
-    let mut b = w.pay("b");
-    b.batch = "1".into();
-    c.pqz_tax_fit(b).await.unwrap();
+    c.pqz_tax_fit(w.pay("a")).await.unwrap();
     let held = stored(&w).await;
     assert_eq!(held["ops"][0], live, "it may land");
     for (state, want) in [
@@ -1743,6 +1758,10 @@ async fn tax_received_reads_the_landing_from_state() {
     answer(c, TOKEN, class_at(3), row(70_000, 9));
     let min = |version| confMinAmtAtCall { version };
     answer(c, TOKEN, min(3), (40u64, 5u64).abi_encode());
+    // version 0 has no row, and the token answers zeros for it: a reader that asks for it fails
+    let no_floors = confFeeFloorsAtCall { version: 0 };
+    answer(c, TOKEN, no_floors, vec![0; 96]);
+    answer(c, TOKEN, min(0), vec![0; 64]);
     answer(c, TOKEN, taxedBlobCall { blob: at }, view.concat());
     c.lock()
         .unwrap()

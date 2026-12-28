@@ -1405,6 +1405,19 @@
       }
     },
     {
+      "signer": 288,
+      "gas": 15000,
+      "measured": 14250,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0120_delta",
+      "sig_bytes": 32,
+      "item": "members",
+      "per_item": {
+        "gas": 11443,
+        "base_count": 0,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0120_per_item"
+      }
+    },
+    {
       "signer": 257,
       "gas": 27000,
       "measured": 26108,
