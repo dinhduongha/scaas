@@ -640,19 +640,16 @@ fn lean() -> Value {
         body["requestSig"] = json!({"keyData": "0x", "signature": x(0x77, 65), "members": []});
         let q = request(&body).unwrap_or_else(|e| panic!("{}: {e:?}", r["name"]));
         assert_eq!(json!(q.id), r["requestId"], "clientkeys' own encoding");
-        let mut row = json!({"name": r["name"], "route": VERIFY, "class": r["class"], "requestId": r["requestId"], "body": body});
-        if r["class"] == "poolNoteIn" || r["class"] == "disclose" {
-            row["abi"] = hex(&q.abi()).into();
-        }
-        requests.push(row);
+        requests.push(json!({"name": r["name"], "route": VERIFY, "class": r["class"], "requestId": r["requestId"],
+            "abi": hex(&q.abi()), "body": body}));
     }
     requests.push(tax_row(&requests[0]["body"], |b| {
         request(b).map(|r| (r.abi(), r.id))
     }));
-    // the debits, under the token's own authentication
+    // the debits, under the token's own authentication, and the ragequit under the pool's
     for r in signer["verifyWire"].as_array().unwrap() {
         let (name, auth) = (r["name"].as_str().unwrap(), &r["auth"]);
-        if auth == "requestSig" || name.starts_with("mtxPool") {
+        if auth == "requestSig" {
             continue;
         }
         let mut body = r["request"].clone();
@@ -667,6 +664,7 @@ fn lean() -> Value {
         let class = match name {
             "mtxUnshield" => "burn",
             "mtxUnshieldUnwrap" => "unwrap",
+            "mtxPoolRagequit" => "poolRagequit",
             _ => "transfer",
         };
         requests.push(
@@ -917,7 +915,7 @@ const SECTIONS: [(&str, usize); 4] = [
 
 /// The lean part's sections, as [`SECTIONS`].
 const LEAN_SECTIONS: [(&str, usize); 6] = [
-    ("requests", 17),
+    ("requests", 19),
     ("requestRefusals", 15),
     ("answers", 4),
     ("errorBodies", 40),
@@ -953,8 +951,11 @@ fn lean_request_rows_decode_to_their_values() {
             abis += 1;
         }
     }
-    assert_eq!(fields, [("pqzAuth", 7), ("requestSig", 10)].into());
-    assert_eq!(abis, 11);
+    assert_eq!(
+        fields,
+        [("poolAuth", 1), ("pqzAuth", 8), ("requestSig", 10)].into()
+    );
+    assert_eq!(abis, 19);
 }
 
 /// VS-0018 step 1: each body of the file is refused by its code; the row it differs from is taken.

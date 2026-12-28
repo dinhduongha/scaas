@@ -95,7 +95,7 @@ fn stated(r: &Value) -> PqzResult {
 fn lean_counts_asserted() {
     let l = lean();
     let n = |k: &str| l[k].as_array().unwrap().len();
-    assert_eq!((n("requests"), n("answers"), n("errorBodies")), (17, 4, 40));
+    assert_eq!((n("requests"), n("answers"), n("errorBodies")), (19, 4, 40));
 }
 
 /// Each request row leaves byte for byte, in both encodings where the row has both, under its content type.
@@ -131,7 +131,7 @@ async fn lean_request_equals_a_request_row() {
             abi += 1;
         }
     }
-    assert_eq!(abi, 11);
+    assert_eq!(abi, 19);
 }
 
 #[tokio::test]

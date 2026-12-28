@@ -920,7 +920,7 @@ fn a_request_carries_each_value_under_its_own_name() {
         assert_eq!(hex(&abi), r["abi"], "{}", r["name"]);
         abis += 1;
     }
-    assert_eq!(abis, 11, "the rows with one");
+    assert_eq!(abis, 19, "every row's");
 }
 
 /// PQP-0100, VS-0036: every field of a result is public, so a row with a junk signature is anyone's: it holds nothing, the store is read
