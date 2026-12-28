@@ -515,8 +515,17 @@ pub fn offchain(w: &World, token: &str, by: [u8; 20]) {
 
 /// `token`, audited in mode 2, takes no proof but by a verdict and has its own key without an opening.
 pub fn own_key(w: &World, token: &str) {
+    audited_modes(w, token, &[("pqzVerifyMode", 1), ("pqzOwnKey", 1)]);
+}
+
+/// `token`, audited in mode 2, takes no proof but by a verdict; its keys are the shared scope's.
+pub fn by_verdict(w: &World, token: &str) {
+    audited_modes(w, token, &[("pqzVerifyMode", 1)]);
+}
+
+fn audited_modes(w: &World, token: &str, more: &[(&str, u8)]) {
     let mut word = [0u8; 32];
-    for (label, v) in [("auditorMode", 2), ("pqzVerifyMode", 1), ("pqzOwnKey", 1)] {
+    for &(label, v) in [("auditorMode", 2)].iter().chain(more) {
         let (slot, byte) = token_row(label);
         assert_eq!(slot, token_row("auditorMode").0, "one word: {label}");
         word[31 - byte] = v;
@@ -942,7 +951,7 @@ pub fn spends(w: &World, s: &mut Served, entry: &str, args: &Value) {
     let raw = |k: &str| unhex(op[k].as_str().unwrap());
     let key: W = scaas_ua::keccak256(&bytes_of(&el("nullifier").unwrap()));
     let mut now = s.spends.iter().rfind(|x| x.key.0 == key).cloned();
-    // the blob of a payout or of a link: words no wallet here reads, and what they end with
+    // the blob of a payout, words no wallet here reads and what they end with, or of a link, its ciphertext
     let blob = |n: usize, end: &[u8]| {
         let b = [&vec![0; n][..], end].concat();
         let ptr: [u8; 20] = scaas_ua::keccak256(&[&key[..], &[n as u8]].concat())[12..]
@@ -955,7 +964,10 @@ pub fn spends(w: &World, s: &mut Served, entry: &str, args: &Value) {
         "mtxPoolLink" => {
             let mut r = now.take().unwrap();
             (r.spendEvent, r.link.linked, r.link.keyVersion) = (4, true, 0);
-            r.link.blob = blob(1 + PKP + VP, &[]).into();
+            let of = |k: &str| unhex(args["link"][k].as_str().unwrap());
+            let ct = [of("u"), of("v")].concat();
+            assert_eq!(ct.len(), PKP + VP);
+            r.link.blob = blob(1, &ct).into();
             r
         }
         "mtxPoolWithdrawStepB" => {

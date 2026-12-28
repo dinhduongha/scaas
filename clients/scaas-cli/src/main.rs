@@ -120,6 +120,8 @@ pub struct Globals {
 /// What a call returned: JSON, or an object kept for later calls (a session) or carried through its operation (one command).
 pub enum Out {
     Json(Value),
+    /// why there is no answer yet: printed, whatever sink was named
+    State(Value),
     Prepared(Arc<Prepared>),
     Withdraw(Withdraw),
     Writes(Vec<Arc<RegistryWrite>>),
@@ -1567,7 +1569,7 @@ async fn submitted(cx: &mut Cx, p: Arc<Prepared>, quote: SubmitQuote) -> Result<
 async fn finish(cx: &mut Cx, call: &str, out: Out) -> Result<Value, Fail> {
     let name = cx.g.name.clone();
     match (out, cx.session) {
-        (Out::Json(v), _) => Ok(v),
+        (Out::Json(v) | Out::State(v), _) => Ok(v),
         (Out::Prepared(p), false) => {
             let quote = cx.sdk()?.op().quote(p.clone(), cx.path()?).await?;
             cx.confirm_op(&p, &quote).await?;
@@ -1735,7 +1737,7 @@ fn sink(line: &mut Line) -> Result<(), Fail> {
         (None, false, false) => Sink::Bare,
         (Some(Value::String(f)), false, _) if !config::taken(&f) => Sink::File(f),
         (Some(Value::String(_)), false, _) => return no("--out-file: a new file is asked for"),
-        _ => return no("the answer holds a salt: --out-file <new file> or --stdout"),
+        _ => return no("the answer goes where it is told to: --out-file <new file> or --stdout"),
     };
     Ok(())
 }
@@ -1848,6 +1850,9 @@ async fn ran(cx: &mut Cx, line: Line) -> Result<Value, Fail> {
         })?;
     // the review with its salt goes to the sink asked for, before the question; the answer is the operation's
     let mut to = line.sink;
+    if let Out::State(_) = &out {
+        to = Sink::Print;
+    }
     if let Out::Prepared(p) = &out {
         let whole = json!({"review": review(&p.review())});
         match std::mem::replace(&mut to, Sink::Print) {

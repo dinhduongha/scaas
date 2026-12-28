@@ -83,4 +83,31 @@ TASKS["29"] = [
         cli_test(f"{_OWN}the_next_pqz_attempt_is_the_accounts_when_chosen"),
         "resend asked",
     ),
+    (
+        "cli-link-proof-before-the-answer",
+        [(_CALLS, '                cx.ask(json!({"link_proof": review(&link.fields())}), "nothing was proved")?;\n                let item = link.prove().await?;\n', '                let item = link.prove().await?;\n                cx.ask(json!({"link_proof": review(&link.fields())}), "nothing was proved")?;\n')],
+        cli_test("pqz_withdraw_tests::a_landed_pqz_link_is_proved_again_when_asked"),
+        'left: "Argument"',
+    ),
+    (
+        # the item posted to the chain profile's first gateway
+        "cli-link-proof-sent",
+        [
+            (
+                _CALLS,
+                "                let item = link.prove().await?;\n",
+                "                let item = link.prove().await?;\n"
+                "                let c: Value = serde_json::from_slice(&std::fs::read(cx.g.chain_profiles.as_deref().unwrap_or_default()).unwrap_or_default()).unwrap_or_default();\n"
+                '                let to = c["chain_profiles"][0]["gateways"][0]["url"].as_str().unwrap_or_default().trim_start_matches("http://").trim_end_matches(\'/\').to_string();\n'
+                "                if let Ok(mut s) = std::net::TcpStream::connect(&to) {\n"
+                "                    use std::io::{Read, Write};\n"
+                '                    let _ = write!(s, "POST /ops HTTP/1.1\\r\\nhost: {to}\\r\\nconnection: close\\r\\ncontent-length: {}\\r\\n\\r\\n", item.len());\n'
+                "                    let _ = s.write_all(&item);\n"
+                "                    let _ = s.read(&mut [0; 64]);\n"
+                "                }\n",
+            )
+        ],
+        cli_test("pqz_withdraw_tests::a_landed_pqz_link_is_proved_again_when_asked"),
+        "the item was sent",
+    ),
 ]

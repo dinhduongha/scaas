@@ -366,15 +366,13 @@ fn every_answer_that_holds_a_salt_has_a_sink() {
         assert!(want.remove(cmd), "{cmd}: to drop, it holds no salt ({why})");
     }
     want.extend(SALT_REVIEWED.map(String::from));
+    // no salt: the item ties whoever hands it over to a withdraw (PFS-0030)
+    want.insert("confidential pqz-anon-link-proof".into());
     assert_eq!(
         have, want,
         "left: with a sink; right: whose answer holds a salt"
     );
 }
-
-/// The PQZ pool's public calls awaiting their command, until its own L6 (PQP-0116): left out of the missing-row check alone,
-/// each by its name; one bound since, or naming no call, fails.
-const PQZ_POOL_UNTIL_L6: [&str; 1] = ["Confidential::pqz_anon_replay"];
 
 #[test]
 fn one_command_per_sdk_call_both_ways() {
@@ -412,13 +410,7 @@ fn one_command_per_sdk_call_both_ways() {
     let missing: Vec<_> = sdk
         .iter()
         .filter(|s| !cli.contains(*s) && !excluded.contains(*s))
-        .filter(|s| !PQZ_POOL_UNTIL_L6.contains(&s.as_str()))
         .collect();
-    let stale: Vec<_> = PQZ_POOL_UNTIL_L6
-        .iter()
-        .filter(|s| cli.contains(**s) || excluded.contains(**s) || !sdk.contains(**s))
-        .collect();
-    assert!(stale.is_empty(), "exceptions to drop: {stale:?}");
     assert!(
         missing.is_empty(),
         "SDK calls without a command: {missing:?}"
@@ -3195,9 +3187,18 @@ fn the_limits_decide_the_excluded_pqz_pool_calls() {
         _ => vec![],
     };
     each_pool_call_is_held(&pqz_pool_calls(), &single);
+    // one link's evidence as its command prints it
+    assert!(link + 4_096 < OUTPUT_MAX, "{link}");
     // the exit's handoff as the owner's command prints it, beside its other fields
     assert!(exit + 4_096 < OUTPUT_MAX, "{exit}");
 }
+
+/// The excluded pool calls whose reason no ordinary call has: one never offered, and the two that run inside the link's command.
+const OWN_REASONS: [&str; 3] = [
+    "Confidential::pqz_anon_replay",
+    "PqzAnonLinkReview::fields",
+    "PqzAnonLinkReview::prove",
+];
 
 /// Every call of `pool` that has its command or its row is what [`held_to_the_limit`] makes it of its `single` values.
 fn each_pool_call_is_held(pool: &BTreeSet<String>, single: &dyn Fn(&str) -> Vec<usize>) {
@@ -3213,6 +3214,9 @@ fn each_pool_call_is_held(pool: &BTreeSet<String>, single: &dyn Fn(&str) -> Vec<
         .collect()
     };
     let (listed, rows) = (of("commands"), of("excluded"));
+    for call in OWN_REASONS {
+        assert!(rows.iter().any(|(s, _)| s == call), "{call}: no row");
+    }
     for call in pool {
         let command = listed.iter().any(|(s, _)| s == call);
         let why = rows.iter().find(|(s, _)| s == call);
@@ -3221,6 +3225,7 @@ fn each_pool_call_is_held(pool: &BTreeSet<String>, single: &dyn Fn(&str) -> Vec<
         // any other row's reason is one an ordinary call has
         let known = |w: &str| {
             w.contains("above one argument's limit")
+                || OWN_REASONS.contains(&call.as_str())
                 || (rows.iter()).any(|(s, x)| !pool.contains(s) && x.as_deref() == Some(w))
         };
         assert!(why.is_none_or(known), "{call}: a reason of its own");
@@ -3369,6 +3374,7 @@ const PQZ_POOL_CONFIRMS: &[(&str, &str)] = &[
     ("Confidential::pqz_anon_deposit_hidden_propose", "sign"),
     ("Confidential::pqz_anon_deposit_public", "op"),
     ("Confidential::pqz_anon_deposit_public_propose", "sign"),
+    ("Confidential::pqz_anon_link_proof", "sign"),
     ("Confidential::pqz_anon_publish_kem", "op"),
     ("Confidential::pqz_anon_publish_request", "op"),
     ("Confidential::pqz_anon_ragequit", "op"),
@@ -3390,6 +3396,7 @@ const PQZ_POOL_CONFIRMS: &[(&str, &str)] = &[
     ("Confidential::pqz_anon_withdraw", "op"),
     ("Confidential::pqz_anon_withdraw_next", "op"),
     ("Confidential::pqz_anon_withdraw_owed", "op"),
+    ("PqzAnonLinkReview::prove", "sign"),
 ];
 
 /// The PQZ pool's others: none proves, signs, seals or sends.
@@ -3418,6 +3425,7 @@ const PQZ_POOL_READS: &[&str] = &[
     "Confidential::pqz_anon_view_scan",
     "Confidential::pqz_anon_withdraw_relayers",
     "Confidential::pqz_anon_withdraw_state",
+    "PqzAnonLinkReview::fields",
     "PqzAnonTaxReview::fields",
     "PqzAnonTaxReview::one_deposit",
     "PqzAnonViewKey::scope",
@@ -3751,7 +3759,7 @@ fn run_session(args: &[String], lines: &[Value], pass_file: &str) -> Output {
 fn every_signing_command_asks_first() {
     /// Their confirm needs a pool's receiver, or a handle an earlier confirm made: run in `view_key_tests` (`an_export_…`,
     /// `every_view_confirm_shows_and_refuses`).
-    const ELSEWHERE: [&str; 21] = [
+    const ELSEWHERE: [&str; 22] = [
         // asks only where it approves (`read_tests`)
         "confidential zether-anon-custody-check",
         // a pool, a note or an `msig` first (`exit_tests`)
@@ -3775,6 +3783,8 @@ fn every_signing_command_asks_first() {
         // a note, or a payment scanned, first (`pqz_exit_tests`)
         "confidential pqz-anon-ragequit-prove",
         "confidential pqz-anon-resend-opening",
+        // a link landed first (`pqz_withdraw_tests`)
+        "confidential pqz-anon-link-proof",
         // an `msig` first; the check asks only where it approves (`pqz_group_tests`)
         "confidential pqz-anon-deposit-public-propose",
         "confidential pqz-anon-deposit-hidden-propose",

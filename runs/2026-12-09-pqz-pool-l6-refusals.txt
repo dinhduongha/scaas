@@ -12,7 +12,6 @@
 # OutputTooLarge, Argument, NoTerminal and SecretFdReused are CLI-CMD-0001's, for every command.
 # S6 (RFP-0008): neither the CLI nor a binding reads a refusal list; no line of RFP-0008's table is theirs. What a relayer reported is
 # told as it was given and moves no operation to dead (op::each_end_of_a_pqz_withdraw_is_told_by_its_name).
-# Open cells, each with the task that brings its command: the link proved again (29).
 
 ## Receiving
 p-request | KemDedicationsUnconfirmed | 1 | receive::a_restored_wallets_pqz_request_waits_for_its_dedications | after p-dedications-confirm
@@ -79,6 +78,8 @@ p-ragequit | AnonExitUnfit (an OFFCHAIN token's) | - | one print; price_tests | 
 p-ragequit, p-ragequit-prove | Argument (no such note; other terms) | 1 | exit::a_pqz_exit_is_asked_and_a_refused_one_starts_no_other, exit::a_cooperative_pqz_exit_proves_the_terms_it_shows | the live note, its terms
 p-ragequit | NoFittingPath, SignerPathUnconfigured | - | one print; ragequit_world_tests | -
 p-ragequit-sign, a submitter's handoff | HandoffMismatch | - | no command (question 3): the handoff with its proof is above one argument's limit; handoff_tests, ragequit_tests | -
+p-link-proof | Argument (a token that takes each proof on chain; neither --out-file nor --stdout; a file that is there; a stored ciphertext that is not the wallet's) | 1 | withdraw::a_landed_pqz_link_is_proved_again_when_asked | the landed link's item
+p-link-proof | Argument (no such spend; a link that has not landed), AnonTierRefused (a view handle: the command takes none) | - | one print: link_again_tests | the landed link's item
 p-resend-opening | Argument (before the first scan; no payment of this wallet) | 1 | exit::a_pqz_resend_asks_first_and_sends_nothing | the payment, scanned
 
 ## Reads

@@ -367,6 +367,18 @@ pub const EXCLUDED: &[(&str, &str)] = &[
         "Confidential::pqz_anon_audit_import",
         "an export with one link's proof is above one argument's limit (question 3 of §28.12)",
     ),
+    (
+        "Confidential::pqz_anon_replay",
+        "the user's own reread of the pool from its first record: never offered (the PQZ pool's L6 plan, Task 29)",
+    ),
+    (
+        "PqzAnonLinkReview::fields",
+        "shown inside `confidential pqz-anon-link-proof`, before its confirm",
+    ),
+    (
+        "PqzAnonLinkReview::prove",
+        "run inside `confidential pqz-anon-link-proof`, after the confirm on its review",
+    ),
 ];
 
 /// The record inputs of the taxed commands and of the payments with a `PayMeta`: each also has a file form, `--<name>-file <file>` (`-`: stdin), and an inline value
@@ -443,7 +455,8 @@ const PAYMENT_FLAGS: &[(&str, &[&str])] = &[
 ];
 
 /// The commands whose answer's type holds an invoice's `salt`: written to a new file (`--out-file <file>`) or, asked for by
-/// name, to standard output (`--stdout`). Without either: `true`, `Argument`; `false`, printed without the salt.
+/// name, to standard output (`--stdout`). Without either: `true`, `Argument`; `false`, printed without the salt. So is the item that
+/// ties whoever hands it over to a withdraw.
 pub const SINKS: &[(&str, bool)] = &[
     ("confidential zether-tax-invoice", true),
     ("confidential zether-tax-credits", true),
@@ -476,6 +489,7 @@ pub const SINKS: &[(&str, bool)] = &[
     ("confidential pqz-anon-tax-review", false),
     ("confidential pqz-anon-tax-continue", false),
     ("pqz-anon-tax-review fields", false),
+    ("confidential pqz-anon-link-proof", true),
 ];
 
 fn of(t: &[(&str, &'static [&'static str])], cmd: &str) -> &'static [&'static str] {
@@ -1562,6 +1576,18 @@ calls! { cx;
         let mut by = by;
         cx.pqz_owed_by(&mut by, &nullifier).await?;
         sdk(cx)?.confidential().pqz_anon_withdraw_owed(req, nullifier, by, valid_blocks).await?
+    };
+    // a landed link proved again for its auditor (PFS-0030): the review is asked before the proof, and the item goes where the caller
+    // named and nowhere else
+    "confidential pqz-anon-link-proof" "Confidential::pqz_anon_link_proof" {req: PqzAnonScanRequest, nullifier: String} @sign => {
+        match sdk(cx)?.confidential().pqz_anon_link_proof(req, nullifier).await? {
+            PqzAnonLinkAgain::Waits => Out::State(json!({"link": "Waits"})),
+            PqzAnonLinkAgain::Ready { review: link } => {
+                cx.ask(json!({"link_proof": review(&link.fields())}), "nothing was proved")?;
+                let item = link.prove().await?;
+                js(serde_json::from_slice::<Value>(&item)?)
+            }
+        }
     };
     // the PQZ pool's taxed payment (PPX-0060): its review is an object of this process, and the build takes no other word of it. Every
     // field is asked before a proof is made, the one that shows which deposit paid by itself

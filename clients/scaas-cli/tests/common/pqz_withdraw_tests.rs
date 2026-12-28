@@ -12,7 +12,7 @@ use super::read_tests::{native, only};
 use super::registration_tests::typed;
 use super::registry_world::*;
 use super::withdraw_tests::{found, op_of, payee, quote, review, submit};
-use super::zether_world::hex;
+use super::zether_world::{hex, unhex};
 use super::*;
 use serde_json::json;
 use std::sync::{Arc, Mutex, OnceLock};
@@ -391,4 +391,134 @@ fn what_a_pqz_spend_owes_is_one_transaction_a_command() {
         ],
         "{st}"
     );
+}
+
+/// A landed link proved again (PFS-0030): asked with what handing it over shows, nothing proved, written or sent at a no; at a yes one
+/// item for the auditor, whole in the new file named or on stdout where that is asked for, sent nowhere. A token that takes each proof on chain has none, and a
+/// stored ciphertext that is not the wallet's gives none: that refusal follows the answer, so no proof came before it.
+#[test]
+fn a_landed_pqz_link_is_proved_again_when_asked() {
+    let fees = [json!({"fee": "2", "feeL": "1"})];
+    let mut p = Ops::on("pqz-wd-link", &fees, |w, s| {
+        pqz::audited(w, s, ua(ED25519));
+    });
+    let by = json!({"Relayer": {"relayer": p.relayers(false)[0]}});
+    op_of(&p.withdraw(&p.ask("30", &by), "y\n"));
+    let scan = p.lands(0);
+    let mut notes = scan["notes"].as_array().unwrap().iter();
+    let nf = notes.find_map(|n| n["spends"].get(0)).unwrap()["nullifier"].clone();
+    op_of(&p.owed(&nf, json!("Relayer"), "y\n"));
+    // the profile as it is before the landed link is read
+    let before = ["one", "two"].map(|n| {
+        let to = p.w.dir.join(n).to_str().unwrap().to_string();
+        let mut cp = std::process::Command::new("cp");
+        assert!(cp
+            .args(["-a", &p.w.base[2], &to])
+            .status()
+            .unwrap()
+            .success());
+        to
+    });
+    p.lands(0);
+    let landed = {
+        let body = p.g[0].lock().unwrap().bodies.last().unwrap().clone();
+        let v: Value = serde_json::from_str(&body).unwrap();
+        found(&v, "args").unwrap().clone()
+    };
+    let prove = |p: &Ops, file: Option<&str>, a: &str| {
+        let mut r = json!({"req": p.req(), "nullifier": nf});
+        match file {
+            Some(f) => r["out_file"] = json!(f),
+            None => r["stdout"] = json!(true),
+        }
+        asked(&p.w, "link-proof", &r, a)
+    };
+    let none = |o: &Output, name: &str| {
+        assert_eq!(code(o), name, "{}", err(o));
+        assert!(!out(o).contains("\"links\""), "proved: {}", out(o));
+    };
+    let o = prove(&p, None, "y\n");
+    none(&o, "Argument");
+    assert_eq!(out(&o), "", "asked of a token that has no link to prove");
+    pqz::by_verdict(&p.w, TOKEN);
+
+    let r = json!({"req": p.req(), "nullifier": nf});
+    let o = asked(&p.w, "link-proof", &r, "y\n");
+    none(&o, "Argument");
+    assert_eq!(out(&o), "", "on stdout without being told to");
+    let file = p.w.dir.join("item").to_str().unwrap().to_string();
+    let seen = |p: &Ops| {
+        let g = p.g[0].lock().unwrap();
+        p.w.asked() + g.requests.len() + g.gw_paths.len()
+    };
+    none(&prove(&p, Some(&file), "n\n"), "NotConfirmed");
+    let at = seen(&p);
+    let o = prove(&p, Some(&file), "n\n");
+    let declined = seen(&p) - at;
+    none(&o, "NotConfirmed");
+    let shown = lines(&o);
+    assert_eq!(shown.len(), 1, "{shown:?}");
+    assert_eq!(row(&shown[0]["link_proof"], "auditor"), hex(&ua(ED25519)));
+    assert!(row(&shown[0]["link_proof"], "reveals").contains("tied"));
+    assert!(std::fs::metadata(&file).is_err(), "written at a no");
+
+    let at = seen(&p);
+    let o = prove(&p, Some(&file), "y\n");
+    assert_eq!(code(&o), "Ok", "{}", err(&o));
+    assert_eq!(seen(&p) - at, declined, "the item was sent");
+    assert_eq!(lines(&o).pop().unwrap(), json!({"file": file}));
+    let kept = std::fs::read(&file).unwrap();
+    let o = prove(&p, Some(&file), "y\n");
+    none(&o, "Argument");
+    assert_eq!(
+        (out(&o), std::fs::read(&file).unwrap()),
+        ("".into(), kept.clone())
+    );
+    let o = prove(&p, None, "y\n");
+    assert_eq!(code(&o), "Ok", "{}", err(&o));
+    let items = [
+        serde_json::from_slice(&kept).unwrap(),
+        lines(&o).pop().unwrap(),
+    ];
+    for item in &items {
+        let all = item["links"].as_array().unwrap();
+        assert_eq!(all.len(), 1);
+        let op = &all[0]["op"];
+        assert_eq!(op["linkHash"], landed["l"]["linkHash"]);
+        assert_eq!(op["relayer"], hex(&[0; 20]), "no landing can name it");
+        assert_eq!(op["validUntilBlock"].to_string().trim_matches('"'), "0");
+        assert_ne!(all[0]["proof"], landed["proof"]);
+    }
+    assert_ne!(items[0]["links"][0]["proof"], items[1]["links"][0]["proof"]);
+    assert_eq!((p.posts(), p.sent()), (vec![2], 0));
+
+    // read by a profile that has not read it yet: under an auditor the scan does not hold, a state and no item
+    let [one, two] = before;
+    let epoch = |e: u32| {
+        for x in &mut p.s.lock().unwrap().spends {
+            x.link.auditorEpoch = e;
+        }
+    };
+    epoch(5);
+    p.w.base[2] = one;
+    let late = p.w.dir.join("late").to_str().unwrap().to_string();
+    let o = prove(&p, Some(&late), "y\n");
+    assert_eq!(only(&o), json!({"link": "Waits"}));
+    assert!(
+        std::fs::metadata(&late).is_err(),
+        "a state in the item's file"
+    );
+    epoch(0);
+    // another ciphertext under the landed link
+    let blob = p.s.lock().unwrap().spends.last().unwrap().link.blob;
+    {
+        let mut c = p.w.chain.lock().unwrap();
+        let code = c.code.get_mut(&hex(blob.as_slice())).unwrap();
+        let mut b = unhex(code);
+        b[1] ^= 1;
+        *code = hex(&b);
+    }
+    p.w.base[2] = two;
+    none(&prove(&p, None, "n\n"), "NotConfirmed");
+    none(&prove(&p, None, "y\n"), "Argument");
 }

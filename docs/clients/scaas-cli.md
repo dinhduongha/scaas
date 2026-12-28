@@ -86,7 +86,7 @@ their reason. One table in `src/calls.rs` produces the dispatch, that list and t
   for the send's state. A registration is shown whole
   before its first signature, then each write is quoted, shown and asked once the write before it landed; a pool receive's
   steps go the same way. One that ends early prints what was signed and sent (`registration` or `receive`) and refuses by the
-  step's own code, `WriteNotLanded` for a write that is not on chain. `sign` (81 commands): the command signs with a held key or submits (submits and resends, hand-offs,
+  step's own code, `WriteNotLanded` for a write that is not on chain. `sign` (82 commands): the command signs with a held key or submits (submits and resends, hand-offs,
   `msig` member signatures, BLS parts, consents, the rescue vault, app and PqChat records, DEX place and cancel-all, seed
   removal, and the root's `profile rebuild-index` and `purge-tombstones`, review E-9) and asks before the SDK call. None
   (294 commands): no signature, no submit. The answer is `y` or `yes`; anything
@@ -136,6 +136,12 @@ their reason. One table in `src/calls.rs` produces the dispatch, that list and t
   `pqz-anon-tax-continue`. What a spend owes may be built for `Anyone`: the account of `--path`
   is asked before the build and again at the submit. `op resend-linked` of either pool's entry says that whoever was given it before
   may still land it first; a row whose bytes name another account, the user's own or not, is `Argument` before any question.
+- **A landed PQZ link proved again** (BUILT, UNAUDITED;
+  [the spec](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#link-again)): `pqz-anon-link-proof --nullifier <the spend's>` prints
+  what the item shows of whoever hands it over, asks, and proves only then. The item goes to `--out-file <path>`, a new file of mode
+  `0600`, or to stdout by `--stdout`, and with neither the command is `Argument` before anything is asked; the CLI sends it nowhere.
+  `{"link": "Waits"}`, no file made: the auditor's key is not read yet, run it again later. `pqz_anon_replay` has no command: it is
+  never offered (`EXCLUDED`).
 - **An exit from a PQZ pool** (BUILT): `pqz-anon-ragequit --value` is the note's value as the user confirmed it, which the SDK holds
   to the note before it proves; another is `Argument`. The flag is one the process list shows (`scaas commands`).
 - **A payment with tax from a PQZ pool** (BUILT in a session;
