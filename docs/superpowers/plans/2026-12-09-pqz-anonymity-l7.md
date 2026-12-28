@@ -16,7 +16,7 @@ PLANNED; nothing of the pool is built in any client. Everything cryptographic be
 pool's L7 has [its own plan](2026-12-09-zether-anonymity-l7.md).
 
 **Goal:** build layer L7 of the PQZ anonymity design in this repository: for `scaas-tui`, the pool's screens under
-PQP-0123 with the five tests of §28.15 (every row on screen, a revocable note is not money, the states' names,
+PQP-0123 with the tests of §28.15, its rows (every row on screen, a revocable note is not money, the states' names,
 availability, the view key) and S4's trace test at the client's boundary; for scaas-app, which is another
 repository, only what this repository holds of it: what its view-model contract must carry for a pool screen, as a
 list.
@@ -253,7 +253,7 @@ Roles are the spec's; names are controller call 1.
 | `docs/superpowers/specs/2026-11-30-pqz-anonymity-clients.md` (a new subsection after §28.16) | what a view-model contract must carry for a pool screen, as a list for scaas-app's repository | 1 |
 | `clients/scaas-tui/tests/feature_tree.rs`, `tests/term.rs`, `tests/review.rs` (`review_complete_both_ways`) | the pool only under `pqz`; the SDK's pool entries offered or named | 2 |
 | `clients/scaas-tui/src/vm/` and `src/ui/` (the pool's views beside the PQZ family's; the review, the activity list and the error table only where a pool row needs a line) | the screens | 3–8 |
-| `clients/scaas-tui/tests/` (new files beside `confidential.rs`, `review.rs`, `activity.rs`, `errors.rs`), `tests/golden/` | §28.15's five tests; the trace test; the frames | 3–9 |
+| `clients/scaas-tui/tests/` (new files beside `confidential.rs`, `review.rs`, `activity.rs`, `errors.rs`), `tests/golden/` | §28.15's rows; the trace test; the frames | 3–9 |
 | `clients/scaas-tui/tests/e2e.rs` | the local e2e (ignored tests) | 11 |
 | `docs/clients/scaas-tui.md`, the L7 spec's status line, `docs/superpowers/specs/README.md` | status tags | 12 |
 | `clients/scaas-tui/runs/2026-12-09-pqz-pool-l7-*` | the mutant runner, its records, the summary | 2–13 |
@@ -652,10 +652,13 @@ former points 2, 3 and 5 of this plan are taken as controller calls (the section
 6. **The **(offchain)** steps wait for the verifier-service round**, as the owner's Q14 put it; the rest of Part B
    waits for L6 and the TUI.
 
-What is new for the owner:
+Ruled 2026-12-28 as controller calls (the owner may override): a `SpendableOlderRoot` note is not in the figure;
+the issuer's, the ASP's and the auditor's calls stay off the TUI; when a request may follow a read is
+[CLI-TUI-0037](../../decisions/CLI-TUI-0037.md), built with Task 9's parts (b) and (c) (the spec's §28.15 row "the
+next request's moment"; mutants `live-at-return`, `step-from-return`, `sent-at-boundary`).
 
-1. **Is a `SpendableOlderRoot` note money in the figure?** Taken: no (controller call 1). The other reading: yes,
-   since it can be spent now; it then leaves the figure by itself when a newer root pushes it out.
+**For L4 of the PQZ pool** (the spec's §28.16): the review's line of what an `OFFCHAIN` token's verifier learns
+was not found in the SDK's pool reviews; the screens draw it where the SDK gives it and write none.
 
 ## Appendix — rule → task
 

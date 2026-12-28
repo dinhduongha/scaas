@@ -10,7 +10,8 @@ class only, and confirm is not live before the choice; an invoice that is not si
 confirmed that on the screen that says so. (3) **An invoice is data:** taking one in (from a QR text, a file or a
 chat's payment request) makes no request; the first request is made when the user opens its payment. (4) **Lists on
 request:** the payments a UA received and the payments it sent are read when the user asks on that screen, as a
-pool is scanned ([CLI-TUI-0035](CLI-TUI-0035.md) (3)), and a received payment is not notified (the same, (4)).
+pool is scanned ([CLI-TUI-0035](CLI-TUI-0035.md) (3)), and a received payment is not notified (the same, (4)); when the next page may be asked is
+[CLI-TUI-0037](CLI-TUI-0037.md).
 (5) **Paid is the SDK's word:** a payment is drawn as paying an invoice only where the SDK's match says so, with
 each difference it names otherwise; the client derives none from an amount, a class or a reference. (6) **No act
 after a match:** a match, an opened amount or a reference read from an envelope starts no request, message,

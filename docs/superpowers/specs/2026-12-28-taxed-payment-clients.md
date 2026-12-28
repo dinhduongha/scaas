@@ -9,8 +9,9 @@ of [the PQZ one](2026-12-22-pqz-taxed-payment.md) (§6.6) and [its pool's](2026-
 [its pool's](2026-12-22-zether-pool-taxed-payment.md) (§5's line). It changes no rule of theirs. Everything
 cryptographic below this layer is **UNAUDITED** ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)).
 
-**Rule ids.** One entry, [CLI-TUI-0036](../../decisions/CLI-TUI-0036.md) (controller calls, owner: no); the rest
-is the reading of rules that exist. Its plan: [2026-12-28-taxed-payment-clients](../plans/2026-12-28-taxed-payment-clients.md).
+**Rule ids.** Two entries, both controller calls (owner: no): [CLI-TUI-0036](../../decisions/CLI-TUI-0036.md),
+and [CLI-TUI-0037](../../decisions/CLI-TUI-0037.md) for the moment a request may follow a read; the rest is the
+reading of rules that exist. Its plan: [2026-12-28-taxed-payment-clients](../plans/2026-12-28-taxed-payment-clients.md).
 
 **Layer order** (owner 2026-12-01): L0 core → L1 verification → L2 contract → L3 `ua-rs` → L4 SDK → L5 app cores →
 L6 CLI and bindings → L7 clients; the node a side service.
@@ -23,8 +24,8 @@ L6 CLI and bindings → L7 clients; the node a side service.
 | The taxed payment from a PQZ balance, L4 | `pqz_invoice_offer`, `pqz_tax_fit`, `prepare_pqz_tax_payment`, `pqz_tax_reread`, `pqz_tax_confirm`, `pqz_tax_sent`, `pqz_tax_received`, `pqz_tax_seller_match` | in `dev`, for a holder of a registry key ([part 1](2026-12-22-pqz-taxed-payment.md) §6.5 says what is not) |
 | The taxed payment from a Zether note, L4 | `zether_anon_tax_review`, `zether_anon_tax_pay`; the notes' scan returns the taxed payments made and received | in `dev` |
 | The taxed payment from a PQZ note, L4 | the operation of [PPX-0060](2026-12-22-pqz-pool-taxed-payment.md#PPX-0060) | **not in `dev`**: Task 25 of lane `pqz-pool-l6-s` |
-| The received list from state ([PFS-0005](2026-12-27-payment-from-state.md#PFS-0005)) | `zether_received`, `pqz_received`; `zether_tax_credits` and `pqz_tax_received` as that walk filtered | **not in `dev`**: Task A4 of branch `payment-from-state-readers`. Until it lands `pqz_tax_received` reads a range of blocks and is not the list from state |
-| The carriers | the QR `pay-request` ([CLI-QR-0002](../../decisions/CLI-QR-0002.md)); the chat's [payment request](../../clients/pqchat-core.md#payment-request) | the QR's bytes are built in `ua-rs`; the chat's content type is SPECIFIED, not built. §6 says which SDK calls a client still lacks |
+| The received list from state ([PFS-0005](2026-12-27-payment-from-state.md#PFS-0005)) | `zether_received`, `pqz_received`; `zether_tax_credits` and `pqz_tax_received` as that walk filtered | **not in `dev`**: Task A4 of branch `payment-from-state-readers`. The received list's screen waits for it (§5) |
+| The carriers | the QR `pay-request` ([CLI-QR-0002](../../decisions/CLI-QR-0002.md)); the chat's [payment request](../../clients/pqchat-core.md#payment-request) | of the QR, only the payee's signature over the request's fields is built (`ua-rs`); its wire form and the crate `scaas-qr` are not. The chat's content type is SPECIFIED, not built. The SDK calls a client lacks: §6, made by [the SDK's client calls](../plans/2026-12-28-sdk-client-calls.md) before any screen that needs them |
 | `scaas-tui` | the review, the confirm, the activity list, the error table | branch `scaas-tui`, not in `dev`: [its plan](../plans/2026-12-28-scaas-tui-onto-dev.md) |
 | The second auditor ([SAU-0071](2026-12-27-second-auditor.md#SAU-0071)) | its lines on these same screens | nothing built; not specified here |
 
@@ -51,7 +52,9 @@ the SDK does not give is a finding for the SDK, never a computation of the clien
 | **PP**: from a note of the PQZ pool | route P's | the SDK's operation, when built | route P's | as the SDK gives them, when built |
 
 Each route is offered where its token family and its source are: Z and P with the confidential account of their
-family, ZP and PP on their pool's screens beside the withdraw
+family, ZP and PP on their pool's withdraw screen, built by this text's plan and not by the pool's (which is why the pools'
+specs list these calls under "on none of the five"), behind that screen's own gates: for ZP the reference string
+loaded (`zether_anon_ready`), as for every operation of the Zether pool that proves
 ([Zether pool §23.14a](2026-11-30-zether-anonymity-clients.md), [PQZ pool §28.14a](2026-11-30-pqz-anonymity-clients.md)).
 No form, list or figure holds two routes (CLI-TUI-0036 (1)). The public taxed payment of the regulated kinds
 (`prepare_pay_with_tax`) is no confidential payment and is not this text's: it is an entry of the token's own forms.
@@ -71,6 +74,7 @@ How the rules that exist read; CLI-TUI-0036's points are marked.
 | A payment has one id for every try of it | the client's id of a payment is made once, kept with its row and given again on every retry; a new payment has a new id (CLI-TUI-0036 (7)) |
 | A payment from a note shows, beside a balance payment's lines, the public fee with its relayer, the change and whom it pays, what the chain will show, and at most how many deposits can have funded it ([PPX-0050](2026-12-22-pqz-pool-taxed-payment.md#PPX-0050) for PQZ; the Zether pool spec's §6.2) | those lines are in the review; where the SDK says the wallet waits for the person (`warning.deposits`), confirm is not live until the user answered on that line. The gateway is the default; the user's own account sends only on the confirmation that names the link, which the client never fills ([CLI-TUI-0034](../../decisions/CLI-TUI-0034.md) (8)) |
 | Whether a payment fits is decided at send time ([ZTX-0030](2026-12-22-zether-taxed-payment.md#ZTX-0030), [ZPX-0014](2026-12-22-zether-pool-taxed-payment.md#ZPX-0014)) | a payment that does not fit is the SDK's refusal with its figures, drawn by its name; a client computes no fit and offers no smaller form by itself |
+| Text the client did not write passes its filter before it is drawn ([CLI-TUI-0005](../../clients/scaas-tui.md#CLI-TUI-0005); the pools' specs, the same row) | every field of an invoice is the other party's text, signed or not: a reference, a name, a memo of a chat's request. Each is drawn filtered and bounded as a token's name is; an escape sequence, a bidirectional control or a line break in one changes no other line of the screen and no line of the review |
 | A refusal is shown by its code ([CLI-TUI-0005](../../clients/scaas-tui.md#CLI-TUI-0005)) | the names of the tax rule, of the invoice and of the read (`TAX_…`, `PAY_…`, `Qr…`), `TaxReadUnconfirmed`, `PreparedStale`, `InvoiceUnsigned`, `AuditorNotListed`, `AuditorNotAssigned`, `TokenUncatalogued`, `PqzOpeningUnsupported`, `TX_EXCEEDS_CHAIN_LIMIT`, and the pool's |
 
 ## 4. The seller's match (SPECIFIED)
@@ -86,25 +90,46 @@ How the rules that exist read; CLI-TUI-0036's points are marked.
 
 | Existing rule | For the lists |
 |---|---|
-| One call per scheme lists a UA's received credits from state, oldest first, from a place the caller gives, and says where it stopped and whether it reached the end ([PFS-0005](2026-12-27-payment-from-state.md#PFS-0005)) | the received list is drawn in that order, per scheme, with for each credit what the call gives (its origin, its reference, its leg, its amount or that it did not open, and for a taxed payment its role, `payId` and class); "more" is the user's request for the next call; the list says whether it reached the end and at which block it was read. **Until the calls of PFS-0005 are in `dev`** the Zether list is `zether_tax_credits` (taxed payments alone) and the PQZ list is `pqz_tax_received` over a range of blocks, drawn with that limit said on the screen, not as the whole list |
+| One call per scheme lists a UA's received credits from state, oldest first, from a place the caller gives, and says where it stopped and whether it reached the end ([PFS-0005](2026-12-27-payment-from-state.md#PFS-0005)) | the received list is drawn in that order, per scheme, with for each credit what the call gives (its origin, its reference, its leg, its amount or that it did not open, and for a taxed payment its role, `payId` and class); "more" is the user's request for the next call; the list says whether it reached the end and at which block it was read. The screen is built on the calls of PFS-0005 and waits for them: a list of taxed credits alone, or of a range of blocks, is not drawn in its place (controller call 2026-12-28) |
 | A sender lists its own taxed payments ([ZTX-0033](2026-12-22-zether-taxed-payment.md#ZTX-0033); `pqz_tax_sent`) | the sent list is drawn from the call, per scheme; a payment made from a pool is not in a balance's sent list and is drawn on the pool's screen |
 | Reads that feed a decryption come from the caller's list of nodes, never mixing nodes, a discovered node only under the majority option with three nodes or more ([ARCH-POS-0015](../../decisions/ARCH-POS-0015.md)) | the list draws which nodes served it, as the call answers; a refusal for too few nodes is drawn by its code and the client retries nothing by itself |
-| The time a list takes to read can tell a node how long the amounts took to find (`zether_tax_sent`'s note) | the next page is asked when the user asks, never the moment the last one returns |
+| The time a list takes to read can tell a node how long the amounts took to find (`zether_tax_sent`'s note) | [CLI-TUI-0037](../../decisions/CLI-TUI-0037.md): the next page, the same list again and every other control of the view that asks a node become live one fixed step after the page's request on the device's clock, or at the next multiple of the step where the page took longer; never at its return. The page's rows are drawn when it returns. The same for the received lists, whose amounts their payers chose |
 | A client scans a pool only when the user asks, and notifies no received note ([CLI-TUI-0035](../../decisions/CLI-TUI-0035.md) (3), (4)) | the same for these lists (CLI-TUI-0036 (4)): read on the user's request on that screen; not when the profile or the view opens, not on an interval, not on an event; no notice of a received payment outside the list's own view |
 | No secret on screen, in scrollback, on the clipboard or in a log ([CLI-TUI-0004](../../clients/scaas-tui.md#CLI-TUI-0004)) | an invoice's `salt` and an opened reference are copied only by the user's act and, as amounts, are in no log line |
 
 ## 6. What a client still lacks from the layers below
 
-Found while reading `dev` at `17739fc16`; each is a finding for the layer named, not a rule of this text. A screen
-that needs one is built when it exists and is not approximated before.
+Found while reading `dev` at `17739fc16`. **A screen that needs one waits for it and is not approximated before**
+(controller call 2026-12-28): no invoice as a file in place of its carrier, no class typed in place of the offer.
 
-| Gap | Needed by | Where it would come from |
+| Gap | Needed by | Made by |
 |---|---|---|
-| No SDK call takes a carrier (the QR `pay-request` text, the chat's payment request) and returns the invoice's named fields, or builds the carrier from an issued invoice | taking an invoice in and handing one over, every route | the SDK over `ua-rs`'s `pay_request`; for the chat, `pqchat-core`'s payment request, SPECIFIED |
-| No SDK call issues a seller's invoice for a PQZ token (`zether_tax_invoice` has no PQZ twin) | the seller's invoice, routes P and PP | the PQZ taxed payment's L4 |
-| No SDK call returns the offer of a Zether invoice (the classes it can be paid in, whether untaxed is a choice, the price); `pqz_invoice_offer` has no Zether twin, and the shared function behind it needs the token's classes from its caller | the buyer's choice, routes Z and ZP | the Zether taxed payment's L4 |
+| No code reads or writes a `pay-request`'s wire form (the crate `scaas-qr` of [CLI-QR-0001](../../decisions/CLI-QR-0001.md) does not exist), so no SDK call takes a carrier (the QR's text, the chat's payment request) and returns the invoice's named fields, or builds the carrier from an issued invoice | taking an invoice in and handing one over, every route | [the SDK's client calls](../plans/2026-12-28-sdk-client-calls.md), Part 1 |
+| No SDK call issues a seller's invoice for a PQZ token (`zether_tax_invoice` has no PQZ twin), though [the PQZ taxed payment](2026-12-22-pqz-taxed-payment.md) §6.5 specifies one | the seller's invoice, routes P and PP | the same, Part 2 |
+| No SDK call returns the offer of a Zether invoice (the classes it can be paid in, whether untaxed is a choice, the price); `pqz_invoice_offer` has no Zether twin | the buyer's choice, routes Z and ZP | the same, Part 3 |
 | `zether_received`, `pqz_received` | the received list from state | Task A4 of `payment-from-state-readers` |
 | The taxed payment from a PQZ note | route PP | Task 25 of lane `pqz-pool-l6-s` |
+
+### 6.1 What those calls owe a client (SPECIFIED)
+
+What no spec below states and a client's screens stand on; stated here once, and built by the plan above.
+
+1. **One reader for both carriers.** A chat's payment request carries the canonical bytes of one `pay-request`
+   ([pqchat-core.md](../../clients/pqchat-core.md#payment-request)), so one call reads the QR's text and the chat's
+   parts and answers the same named fields, with the same refusals (the QR format's, by name). It is bounded
+   before it parses ([CLI-QR-0003](../../decisions/CLI-QR-0003.md)'s limits on length, parts and depth), asks no
+   node and no store, signs nothing and keeps nothing; whether a signature holds is the existing check's answer,
+   never the reader's. Its answer says which carrier it read and nothing of the sender beyond the invoice's own
+   fields: a chat's sender is not the invoice's signer.
+2. **Text in an invoice is data.** The reader answers every text field as bytes it bounded and did not interpret;
+   it runs no link, resolves no name and fetches nothing a field names.
+3. **The builder writes only what was issued.** It takes an issued invoice and answers its carrier, the same bytes
+   for the same invoice; the invoice's `salt` is in the carrier only where the QR format puts it, and in no log.
+4. **An offer reveals no more than the review.** The offer of an invoice reads what the payment's review reads
+   (the token's classes and terms) through the same list of nodes under the same policy, and nothing that names
+   the payee, the price or the reference: a node learns that this address read that token's terms, and no more.
+5. **A seller's invoice tells a node nothing of the sale.** The call that makes one, on either family, asks a node
+   nothing that names the buyer, the price or the reference, and sends the invoice nowhere.
 
 ## 7. What a view-model contract carries for these screens (SPECIFIED)
 
@@ -121,7 +146,8 @@ each item is a rule above read for a contract.
    state of the client's own.
 6. The seller's match: the SDK's answer field by field; `paid` only as the SDK's; a bound as a bound.
 7. The lists: per scheme, the SDK's order, where the read stopped, whether it reached the end, the block, the
-   nodes that served it; "more" and "read" as actions of the user; no interval and no read at open.
+   nodes that served it; "more" and "read" as actions of the user, live by CLI-TUI-0037's clock and never at a
+   page's return; no interval and no read at open.
 8. No notification field, channel or payload for a received payment.
 9. No field that a match, an opened amount or an opened reference fills and that a service outside the device
    reads; no action that a match starts.
@@ -143,6 +169,9 @@ with its positive control and one mutant through `scripts/mutant_guard.py`. Name
 | Paid is the SDK's word | a payment is drawn as paid with `paid` false, one case for each difference; a bound of the tax is drawn as one figure; an unopened credit is drawn as an amount or as 0 |
 | Nothing after a match | with every outward client replaced by a recorder: the requests after a list that held a matching payment differ from those after one that held none, or after an envelope that opened and one that did not; a message, a receipt or a write follows a match without the user's act |
 | Lists on request | a list is read when the profile or the view opens, on an interval or on an event; the next page is asked without the user; a received payment writes anything outside the list's view |
-| The limit said | before PFS-0005's calls are built, the PQZ list over a range of blocks or the Zether list of taxed credits is drawn as the whole received list |
+| The next request's moment (CLI-TUI-0037) | on a fake clock, two worlds that differ only in the amounts of the list (and so in how long the fake read takes, both under one step): the moment "more" and "read again" become live differs, or the times of the next requests in the recorder differ; a read longer than one step opens them elsewhere than at the next multiple; a control is live at the return; the client sends a queued request by itself at the boundary. One case each for the sent and the received list of each family |
+| Taking an invoice in (CLI-TUI-0036 (3)) | with every outward client replaced by a recorder: the recorder is not empty after an invoice was taken in from a QR text, a file or a chat's request and before its payment was opened (the opening's read as the control) |
+| What was handled (CLI-TUI-0036 (8)) | the kept file holds a field beyond a place in a list and a mark on an invoice, an amount or a secret among them; with the file removed, the list read from its start does not give the same view; one profile's file is read for another |
+| Hostile text | an invoice field with an escape sequence, a bidirectional control or a line break reaches the terminal unfiltered, moves another line of the screen, or changes a line of the review (a plain field as the control) |
 | No format in the client | the crate holds a parser or a builder of a carrier (the feature tree and a scan of its sources for the carrier's prefix) |
 | Secrets | an invoice's `salt`, an opened reference or an amount is in a log line or, without the user's act, in an OSC 52 sequence |

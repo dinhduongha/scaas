@@ -32,17 +32,16 @@ Read on 2026-12-28 at branch `scaas-tui` `b5c5c1fa3`; nothing run.
 |---|---|---|
 | The payer field: the open seed's native EVM accounts and its EVM imports, each with its balance on the write's chain; the default the first above 0; a changed payer a new review | built ([CLI-TUI-0013](../../clients/scaas-tui.md#CLI-TUI-0013)) | Part A orders it; Part B builds it for a chain |
 | The TUI's own files: bounded, unknown fields refused, a refusal that names no value | built | Part A's lists |
-| A user profile in the TUI (Task T15 of the user profiles' plan) | **not built**, and in no task of the TUI's plan | Part A's §3.4 "apart for each user profile" |
+| A user profile in the TUI (Task T15 of the user profiles' plan) | **not built**; step S8 of [the TUI's plan](2026-12-28-scaas-tui-onto-dev.md) | Part A's §3.4 "apart for each user profile" |
 | The chat's create form: members, name, topic; a session at the chain's newest `PqChat` instance; the count of chain stores a message pays | built | Part B adds the two chain fields |
 | The chat core's `chain` and `chainstore` entries, on a chain other than the session's | in `dev` | Part B |
 
 **Waits for:** `clients/scaas-tui` in `dev` (both parts). Neither part waits for the PQZ pool's L6 or for the
 second auditor. Part B's Task B4 runs on two local chains and needs no public chain.
 
-**§3.4 before T15** (a controller call; the owner may override): Part A is built with the lists in the TUI's own
-configuration, keyed by the user profile where there is one and by the one implicit user where there is none; when
-T15 lands, the key it gives is used and nothing moves into the profile's settings or its export. Part A does not
-wait for T15.
+**§3.4 and T15** (controller call 2026-12-28; the owner may override): T15 is built before the TUI's acceptance
+and before the TUI is in `dev` ([the TUI's plan](2026-12-28-scaas-tui-onto-dev.md), S8), so the lists are keyed by
+the user profile from the start. No implicit user is built.
 
 ## Global constraints
 
@@ -165,9 +164,8 @@ spec read for a contract.
 A1 → A2 → A3 → A4 → A5. B1 → B2 → B3 → B4. The two parts are independent; where both are in, B3's payer field
 reads A's lists. Part C is written here and waits only for its review.
 
-## Open points for the owner
+## Not planned
 
-1. **§3.4 before the TUI has user profiles.** Planned: the lists are keyed by the one implicit user until T15, then
-   by the profile. The other reading: Part A waits for T15.
-2. **A `PqChatStore` on a public chain** is in no plan (the spec's §6). Until one is deployed and pinned, "another
-   chain for the messages" is usable with an instance the user names, or on local chains.
+A `PqChatStore` on a public chain is not planned: its deployment and its pins in the release data are not part of
+L7 (the spec's §6; controller call 2026-12-28). Until one is pinned, another chain for the messages is an instance
+the user names, or a local chain.

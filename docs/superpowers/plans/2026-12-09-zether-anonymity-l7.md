@@ -16,7 +16,7 @@ PLANNED; nothing of the pool is built in any client. Everything cryptographic be
 pool's L7 has [its own plan](2026-12-09-pqz-anonymity-l7.md).
 
 **Goal:** build layer L7 of the Zether anonymity design in this repository: for `scaas-tui`, the pool's screens
-under ZAP-0083 with the four tests of §23.15 (every row on screen, a revocable note is not money, the states'
+under ZAP-0083 with the tests of §23.15, its rows (every row on screen, a revocable note is not money, the states'
 names, the view key) and S4's trace test at the client's boundary; for scaas-app, which is another repository,
 only what this repository holds of it: what its view-model contract must carry for a pool screen, as a list.
 
@@ -75,7 +75,8 @@ the merged tree again and corrects, in the plan's own commit, every name that mo
 | L6 CLI and bindings | in `dev` (pull request 207), but for the web build with the pool |
 | The taxed payment from a note (`zether_anon_tax_review`, `zether_anon_tax_pay`) | in `dev`; its screens are [another plan](2026-12-28-taxed-payment-clients.md)'s |
 | `clients/scaas-tui` | branch `scaas-tui`, not in `dev`: [its plan](2026-12-28-scaas-tui-onto-dev.md) |
-| The count of bytes of the reference string's fetch | **not built**: `zether_anon_load_reference` answers at its end. An SDK task that no plan holds yet; Task 6b draws what exists |
+| The size of the reference string and the bytes received | **not built**: `zether_anon_load_reference` answers at its end and gives no size. [The SDK's client calls](2026-12-28-sdk-client-calls.md), Part 5; Task 6b waits for it |
+| The text of the view-key import's notice | **not built** for this pool. The same plan, Part 4; Task 6's import dialog waits for it |
 
 ### Names
 
@@ -86,7 +87,7 @@ the merged tree again and corrects, in the plan's own commit, every name that mo
 | "no verified witness", "spendable using an older root", "revocable", "excluded" | the states `NoVerifiedWitness`, `SpendableOlderRoot`, `Revocable`, `Excluded`; the full list is the type's, fourteen names, and the notes view has a message for each |
 | `payout: unproven`, `payout: proven` | `ZetherAnonWithdrawState`'s `payout_proven`; beside it `change_proven`, `landed` (more than one attempt: the state does not say which relayer was paid) and `dead` |
 | the export "shows ZAP-0075's row", then the bytes | `zether_anon_view_key_terms` answers what is shown (`check` among it); `zether_anon_view_key_export` takes the `check` the user confirmed |
-| the import "draws ZAP-0087's notice" | the same, and the call takes `told`; without it `ConfirmationMissing` before any read. The SDK returns no notice text for this pool: the words are ZAP-0087's, in the TUI's message table |
+| the import "draws ZAP-0087's notice" | the same, and the call takes `told`; without it `ConfirmationMissing` before any read. The SDK returns no notice text for this pool today: the dialog draws the text of the call the SDK's client calls add (Part 4), and the TUI's message table holds no copy |
 | a list the SDK refuses "drawn as `AspListRefused`" | the scan's answer lists the dropped lists by their place (`asp_refused`); each is drawn by that code |
 | "the paused token's line" | drawn while the scan's answer names a pause's end (`paused_until`) |
 | the refusal codes of ZAP-0077's last column | the spec's §23.14 lists them as built |
@@ -235,7 +236,7 @@ Roles are the spec's; names are controller call 1.
 | `docs/superpowers/specs/2026-11-30-zether-anonymity-clients.md` (a new subsection after §23.16) | what a view-model contract must carry for a pool screen, as a list for scaas-app's repository | 1 |
 | `clients/scaas-tui/Cargo.toml`, `Cargo.lock`, `tests/feature_tree.rs`, `tests/term.rs`, `tests/review.rs` (`review_complete_both_ways`) | feature `zether-anon` passed through; the SDK's pool entries offered or named | 2 |
 | `clients/scaas-tui/src/vm/` and `src/ui/` (the pool's views beside the Zether family's; the review, the activity list and the error table only where a pool row needs a line) | the screens | 3–7 |
-| `clients/scaas-tui/tests/` (new files beside `confidential.rs`, `review.rs`, `activity.rs`, `errors.rs`), `tests/golden/` | §23.15's four tests; the trace test; the frames | 3–8 |
+| `clients/scaas-tui/tests/` (new files beside `confidential.rs`, `review.rs`, `activity.rs`, `errors.rs`), `tests/golden/` | §23.15's rows; the trace test; the frames | 3–8 |
 | `clients/scaas-tui/tests/e2e.rs` | the local e2e (ignored tests) | 10 |
 | `docs/clients/scaas-tui.md`, the L7 spec's status line, `docs/superpowers/specs/README.md` | status tags | 11 |
 | `clients/scaas-tui/runs/2026-12-09-zether-pool-l7-*` | the mutant runner, its records, the summary | 2–12 |
@@ -454,8 +455,10 @@ Order: after Task 2, beside Tasks 3 to 6. Mutants under `ZPL7_TASK=6b`.
 **Required properties:** `zether_anon_load_reference` is called when the user first opens a Zether pool screen of
 a chain in a process and `zether_anon_ready` is false, and at no other moment: not at start, not when the profile
 opens, not after a scan; while it runs every pool screen draws that the reference string is being fetched, with
-its size, and offers no operation that proves; its end is drawn as loaded or by its refusal's code, and a retry is
-the user's; a byte count is drawn only where the SDK reports one, which it does not today.
+its size and the bytes received as the SDK reports them, and offers no operation that proves; its end is drawn as
+loaded or by its refusal's code, and a retry is the user's; the crate holds no size of its own. **Waits for** the
+SDK's client calls, Part 5; it is not built on a stand-in. The taxed payment's form on the withdraw screen
+([its plan](2026-12-28-taxed-payment-clients.md), Task ZP1) stands behind this same gate.
 
 - [ ] **Step 1: tests** over a fake source: the call's place in the recorder's trace (after the opening, before
   any scan; absent when the profile opens; absent a second time once ready); a proving form's confirm not offered
@@ -463,7 +466,7 @@ the user's; a byte count is drawn only where the SDK reports one, which it does 
   retried by a clock advanced past any interval. Red: no call is made.
 - [ ] **Steps 2–4:** the state and its lines; green; G-tui; golden frames.
 - [ ] **Step 5: Mutants:** `reference-at-start`, `reference-after-scan`, `prove-offered-while-fetching`,
-  `reference-retried-by-timer`, `byte-count-invented`, each killed by its test.
+  `reference-retried-by-timer`, `byte-count-invented`, `size-held-in-the-crate`, each killed by its test.
 - [ ] **Step 6: Commit** `zether-pool L7 T6b: the reference string at the first opening of the pool`.
 
 ### Task 7: The pool's refusals by their codes (ZAP-0083's fifth row; CLI-TUI-0005; CLI-SDK-0013)
@@ -489,7 +492,7 @@ The TUI reads no refusal list (S6: no table line of RFP-0008 is its).
 
 **Files:** Test a new file; code only where a test goes red
 
-**Waits also for:** the L4 plan's open points 4 and 7; CLI-TUI-0035 (3) and (4), which parts (b) and (c) build.
+**Builds:** CLI-TUI-0035 (3) and (4) in parts (b) and (c), and [CLI-TUI-0037](../../decisions/CLI-TUI-0037.md)'s clock (the spec's §23.15 row "the next request's moment"; mutants `live-at-return`, `step-from-return`, `sent-at-boundary`). Nothing else is waited for.
 
 **Required properties:** with every outward client of the TUI replaced by a recorder (the SDK's endpoints and
 gateways on the fake chain, the Matrix stack under `pqchat`, any other socket the process opens): **(a)** for each
@@ -596,17 +599,14 @@ spec's status line and §23.13's table, the overview's layer table, `docs/superp
 former points 1 and 3 of this plan are taken as controller calls (the section of 2026-12-28), point 2 is moot (the
 answers came before the build), point 4 is the spec's §23.14a.
 
-What is left for the owner:
+Ruled 2026-12-28 as controller calls (the owner may override): a `SpendableOlderRoot` note is not in the figure;
+the first use is the first opening of the pool's screens; the reference string's size and progress and the import
+notice's text come from the SDK first ([its plan](2026-12-28-sdk-client-calls.md)), and Tasks 6 (the import dialog) and 6b wait for it;
+`zether-anon` joins the TUI's default features with these screens (Task 2).
 
-1. **Is a `SpendableOlderRoot` note money in the figure?** Taken: no (controller call 1). The other reading: yes,
-   since it can be spent now; it then leaves the figure by itself when a newer root pushes it out, without the user
-   having done anything.
-2. **The reference string's byte count.** The ruling asks for the progress shown; the SDK reports none. Taken: the
-   screens draw the fetch as running, with its size, and its end (Task 6b). A count needs an SDK task (the call
-   reporting bytes received); the owner says whether it is wanted before the screens are built or after.
-3. **The owner's order.** The Zether pool's screens need nothing below them but the TUI in `dev`
-   ([the order](2026-12-28-l7-order.md), row 8), while the owner's order puts the L7 code after the PQZ pool's L6
-   and the second auditor. Listed so that the choice is seen; this plan follows the owner's order.
+**The owner's order.** The Zether pool's screens need the TUI in `dev` and those SDK calls
+([the order](2026-12-28-l7-order.md), row 8), while the owner's order puts the L7 code after the PQZ pool's L6 and
+the second auditor. This plan follows the owner's order.
 
 ## Appendix — rule → task
 

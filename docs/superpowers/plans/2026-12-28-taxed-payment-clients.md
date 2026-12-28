@@ -11,8 +11,8 @@ parts, each its own branch and its own tests.
 seller's invoice, the buyer's payment with its class and terms, the seller's match, the lists from state), with
 the tests of the spec's §8; for scaas-app, which is another repository, the list of the spec's §7 handed over.
 
-**What it does not build:** nothing in scaas-app's repository and nothing for the browser; no SDK call (each gap of
-the spec's §6 is a finding for its layer, and the task that needs it waits); no carrier format, parser or builder
+**What it does not build:** nothing in scaas-app's repository and nothing for the browser; no SDK call (the gaps of
+the spec's §6 are made by [the SDK's client calls](2026-12-28-sdk-client-calls.md), first); no carrier format, parser or builder
 in a client; nothing of the second auditor ([SAU-0071](../specs/2026-12-27-second-auditor.md#SAU-0071): its own
 plan, after it is built); the public taxed payment of the regulated kinds, which is a form of the token.
 
@@ -29,19 +29,16 @@ plan, after it is built); the public taxed payment of the regulated kinds, which
 
 | Part | Route | Waits for | Of it, in `dev` today |
 |---|---|---|---|
-| Z | from a Zether balance | `clients/scaas-tui` in `dev` ([its plan](2026-12-28-scaas-tui-onto-dev.md)) | every SDK call but the three gaps below |
-| P | from a PQZ balance | the same | the same |
+| Z | from a Zether balance | `clients/scaas-tui` in `dev` ([its plan](2026-12-28-scaas-tui-onto-dev.md)); [the SDK's client calls](2026-12-28-sdk-client-calls.md), Parts 1 and 3; for Task Z5's received list, Task A4 of `payment-from-state-readers` | every SDK call but the carrier's, the offer's and the received list's |
+| P | from a PQZ balance | the TUI in `dev`; the SDK's client calls, Parts 1 and 2; for Task P5's received list, the same Task A4 | every SDK call but the carrier's, the seller's invoice's and the received list's |
 | ZP | from a note of the Zether pool | Part Z; the Zether pool's screens ([its plan](2026-12-09-zether-anonymity-l7.md)) | its SDK calls |
 | PP | from a note of the PQZ pool | Part P; the PQZ pool's screens ([its plan](2026-12-09-pqz-anonymity-l7.md)); the PQZ pool's L6 with Task 25 of its lane S | nothing of the route |
 
-**The gaps of the spec's §6, by the task that waits for each:** the carrier calls (Tasks Z2, Z3, P2, P3: until they
-exist an invoice enters and leaves as a file of the SDK's own named-field record, the form the CLI's
-`zether-tax-invoice` writes to a new file, and no QR or chat carrier is offered); the PQZ seller's invoice call (Task P2 whole); the Zether offer call (Task Z3's choice
-of class: until it exists the form takes the class the user types and draws the SDK's review of it, and the list
-of classes is not drawn); the received list from state (Tasks Z5, P5: built first on the calls in `dev`, with the
-limit said on the screen, and moved to the state walk when Task A4 of `payment-from-state-readers` is in `dev`).
-A controller call (the owner may override): the parts start on what exists and say on the screen what is missing,
-not wait whole for the gaps.
+**No screen on a stand-in** (controller call 2026-12-28; the spec's §6): a part starts when the SDK calls it draws
+exist in `dev`. No invoice is passed as a file in place of its carrier, no class is typed in place of the offer,
+and no list of taxed credits or of a range of blocks is drawn in place of the received list from state. The sent
+list, the match and the payment's review need none of the missing calls; they are built with the rest of their
+part all the same, so that a part is reviewed and accepted once.
 
 ## Global constraints
 
@@ -50,6 +47,7 @@ not wait whole for the gaps.
   is refused in review.
 - **No decryption oracle:** nothing another party can observe follows from a match, an opened amount, an opened
   reference or a list's content (CLI-TUI-0036 (4), (6)).
+- **The next request's moment** is the client's clock, never a read's return ([CLI-TUI-0037](../../decisions/CLI-TUI-0037.md)).
 - **Routes apart** in files, tests and golden frames.
 - Red first; each negative with its positive control, one change at a time. One mutant runner a part, through
   `scripts/mutant_guard.py`, a list per task; the guard refuses a target that differs from `HEAD`.
@@ -69,17 +67,21 @@ call dropped from the table.
 
 **Required properties:** the form holds the invoice's fields and no class; the made invoice is drawn field by
 field with signed or not signed; signing is the user's choice on the form, through the review; the `salt` is drawn
-on the invoice's own view only and is kept with the invoice for the match; the invoice leaves as the SDK writes it.
-**Tests:** a class field absent; the `salt` in no other frame and no log line; an invoice signed only where chosen.
+on the invoice's own view only and is kept with the invoice for the match; the invoice leaves as the carrier
+the SDK builds (a QR text; a chat's payment request where the chat core takes one), and the TUI builds none.
+**Tests:** a class field absent; the spec's §8 row "no format in the client"; the `salt` in no other frame and no log line; an invoice signed only where chosen.
 Mutants: the `salt` logged; a default class added; signed by default.
 
 ### Task Z3: The buyer's payment (the spec's §3 rows 3 to 8, 10, 11)
 
-**Required properties:** the signature state from `zether_tax_invoice_check`, a wrong one refused with nothing
+**Required properties:** an invoice is taken in through the SDK's reader of a carrier, which makes no request, and
+its text fields are drawn filtered; the classes, the untaxed choice and the price are the SDK's offer of that
+invoice; the signature state from `zether_tax_invoice_check`, a wrong one refused with nothing
 read; the unsigned invoice's confirmation as its own step; no choice pre-selected; the review complete, with each
 change of a new read drawn before confirm is live, and the payment prepared with the drawn review's `confirm`
 word; what is already paid or may still land drawn as the SDK names it; one id for every try. **Tests:** the
-spec's §8 rows "no choice made", "every line and every change", "what may still land". Mutants: a class
+spec's §8 rows "taking an invoice in", "hostile text", "no choice made", "every line and every change", "what
+may still land". Mutants: a request at the take-in; an invoice field drawn unfiltered; a class
 pre-selected; confirm live with a change undrawn; another `confirm` word passed; a retry with a new id; a live row
 drawn as failed.
 
@@ -92,12 +94,12 @@ request added after a match; an unopened credit drawn as 0.
 
 ### Task Z5: The lists (the spec's §5)
 
-**Required properties:** the sent list from `zether_tax_sent` and the received list from `zether_tax_credits`,
-each read on the user's request, page by page on the user's request, with where it stopped, whether it reached
-the end and its block; the limit of the received list said while it is the taxed credits alone; moved to
-`zether_received` when that call is in `dev`, in a commit of its own that removes the limit's line. **Tests:** §8
-rows "lists on request", "the limit said". Mutants: a read at open; the next page asked by itself; the limit's
-line dropped before the state walk is used.
+**Required properties:** the sent list from `zether_tax_sent` and the received list from `zether_received`, each
+read on the user's request, page by page on the user's request, with where it stopped, whether it reached the end
+and its block; "more", "read again" and every other control of the view that asks a node live by CLI-TUI-0037's
+clock; what was handled kept as the spec's §4 says. **Tests:** §8 rows "lists on request", "the next request's
+moment", "what was handled". Mutants: a read at open; the next page asked by itself; "more" live at the return;
+the step counted from the return; an amount in the handled file.
 
 ### Task Z6: The local end-to-end, the docs, the part's end
 
@@ -112,22 +114,23 @@ watches the seller's client for a reaction, a seller's invoice with hostile text
 Tasks P1 to P6 are Part Z's, read for PQZ, with these differences and nothing shared in code beyond what the TUI
 already shares between its two confidential families:
 
-- **P2** waits whole for the SDK's call that issues a PQZ seller's invoice.
+- **P2:** the invoice is made by the SDK's PQZ call (the SDK's client calls, Part 2).
 - **P3:** the offer is `pqz_invoice_offer`'s, so the list of classes is drawn from the start; the fit is
   `pqz_tax_fit`'s, drawn before the proof; a changed value is `pqz_tax_reread`'s list, and no build follows it
   before `pqz_tax_confirm`; the word that a reference is already paid is taken on the line that names its
   operations. Mutants added: a build after a reread without the confirm; the fit computed in the client.
 - **P4:** the match is `pqz_tax_seller_match`'s: each difference by name, the landing's class with its terms, the
   tax under its name. Mutants added: a bound drawn as one figure; "terms not read" drawn as a match.
-- **P5:** the received list is `pqz_tax_received` over a range of blocks, the range said on the screen, until
-  `pqz_received` is in `dev`.
+- **P5:** the sent list is `pqz_tax_sent`'s and the received list `pqz_received`'s.
 - **P6:** on the local PQZ chain, not anvil (anvil has no PQZ precompile).
 
 ## Part ZP: from a note of the Zether pool
 
 ### Task ZP1: The payment on the pool's withdraw screen
 
-**Required properties:** offered beside the withdraw, for a note the pool's view draws as `Spendable`; Part Z's
+**Required properties:** offered on the pool's withdraw screen, by this plan and not by the pool's, for a note the
+pool's view draws as `Spendable`, and only while the reference string is loaded (`zether_anon_ready`: the
+pool's Task 6b gate, as for every operation that proves); Part Z's
 Task Z3 holds for the invoice, the choice and the review, read with `zether_anon_tax_review` and
 `zether_anon_tax_pay`; the review's lines of the note's side all drawn (the public fee and its relayer, the
 change and whom it pays, what the chain will show, at most how many deposits can have funded it); where the SDK
@@ -158,13 +161,9 @@ with the auditor link: each owed step drawn as owed and started by the user, as 
 
 Written: the spec's §7. Left: its review, and the handover as the TUI spec's Q-T3 hands such lists.
 
-## Open points for the owner
+## Ruled 2026-12-28 (controller calls; the owner may override)
 
-1. **Start on what exists, or wait for the gaps.** Planned: start, with the missing part said on the screen (an
-   invoice as a file until the carrier calls exist; the received list with its limit until the state walk). The
-   other reading: Parts Z and P wait for the three SDK gaps and for Task A4, and no screen is built twice.
-2. **The three SDK gaps of the spec's §6** (the carrier calls, the PQZ seller's invoice, the Zether offer) are in
-   no plan. They belong to L4 of the two taxed payments; the owner says who takes them and when.
-3. **A seller's receipt.** CLI-TUI-0036 (6) lets nothing follow a match by itself. A seller that wants a receipt
-   sent to the buyer sends it by its own act. If an automatic receipt is wanted, it is a rule to write with its
-   own analysis of what it tells the buyer, not a client's default.
+1. **The spec wins: no interim screens.** The missing SDK calls are made first, in a round of their own
+   ([the SDK's client calls](2026-12-28-sdk-client-calls.md)); Parts Z and P wait for it, and their received lists for Task A4.
+2. **An automatic receipt stays refused.** CLI-TUI-0036 (6) lets nothing follow a match by itself; a seller sends
+   a receipt by its own act.

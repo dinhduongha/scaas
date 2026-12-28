@@ -13,7 +13,8 @@ there, with every gate it had on its branch green again and its open tasks named
 L7 plan (the pools, the taxed payment, the gas-fee accounts) starts from `dev` after this one and adds to that
 crate; none builds a screen on a copy of it or on the branch.
 
-**What it does not build:** no new screen. The pools' screens, the taxed payment's, the gas-fee accounts' and the
+**What it does not build:** no new screen but one: the registration's review, which `dev`'s SDK puts before the
+signature (§2, S3). The pools' screens, the taxed payment's, the gas-fee accounts' and the
 chat's chain fields are their own plans, after this one.
 
 **Tech stack:** Rust 1.100.1 (the root `rust-toolchain.toml`), ratatui and crossterm at the TUI's pins, Python 3
@@ -33,8 +34,8 @@ in a client), [ARCH-POS-0030](../../decisions/ARCH-POS-0030.md) (dependencies),
 |---|---|
 | Tip | `b5c5c1fa3`, 2026-11-30, pushed (`origin/scaas-tui`) |
 | Merge base with `dev` | `0db2bc1e0` (2026-11-30); 141 commits ahead, 8 of them merges (of `dev`, `deps-bump`, `pqchat-core-confirm`); 4,749 behind |
-| The crate | `clients/scaas-tui`: about 41,000 lines of Rust in `src/` and `tests/`, 103 golden frames, 23 mutant runners with their records, a gate runner and its summary under `runs/` |
-| Outside the crate | 21 files: two CI files; `clients/scaas-sdk/src/vault/{mod,seeds,tests}.rs` and `tests/binding.rs` (the read of a seed's imported keys, which the payer list draws: on the branch only); `clients/pqchat-core/src/{recovery,tree}.rs` with three test files (a tree session listed; the call that builds an Add); nine docs; two scripts |
+| The crate | `clients/scaas-tui`: about 41,000 lines of Rust in `src/` and `tests/`, 103 golden frames, 25 mutant runners with their records, a gate runner and its summary under `runs/` |
+| Outside the crate | 21 files: two CI files; `clients/scaas-sdk/src/vault/{mod,seeds,tests}.rs` and `tests/binding.rs` (the read of a seed's imported keys, which the payer list draws: on the branch only); `clients/pqchat-core/src/{recovery,tree}.rs` with three test files (a tree session listed; the call that builds an Add); eight docs; two scripts |
 | Features | default `zether`, `pqz`, `pqz-set-n2304-kmax4096`, `dex`; `admin`, `pqvault`, `pqchat`, `dev-chain-profiles`, `test-hooks` opt-in |
 | Last gate rows | `tui-test` 343 passed; `tui-min` 142; `tui-vault` 192; `tui-chat` 211; `tui-pty` 13; `tui-e2e` 1 with its confidential step **not run** (no Zether or PQZ token in the pay fixture); `tui-e2e-vault` 1; `tui-b3-chain` 2; `tui-b3-tokens` 1; `tui-group` 1; **`tui-tree-chain` red** (`GasAboveTxCap` at the first PqChat write on anvil 1.9.0) |
 
@@ -67,6 +68,9 @@ Of the SDK, app-core and profile types and calls the crate names, compared by de
 | `ZetherTransfer`, `PqzTransfer` | the sender's auditor choice and its check on Zether; the rebuild word on both | builds both from its forms |
 | `WrapOrder` | whether the underlying fee is on top | builds it from its form |
 | `RegistryWrite` | one private field | reads its public fields |
+| `prepare_register` | takes the registration as `review_register` returned it, reviewed; no longer the request itself ([CLI-TUI-0009](../../clients/scaas-tui.md#CLI-TUI-0009), its Change of 2026-12-13). **A change of flow, not of a name** | prepares from the form's request, with no review of the SDK's before it |
+| `quote_registry_write` | answers a quote or none; none where what the write stores is on chain already (CLI-SDK-0030's Change of 2026-12-13): there is no transaction to send | takes a quote as always present |
+| `SdkError` | new codes: the pools', the taxed payments', the profile's and what else landed since 2026-11-30 | its table has one message a code ([CLI-TUI-0005](../../clients/scaas-tui.md#CLI-TUI-0005)), over the codes of 2026-11-30 |
 | The SDK's entry table (`ua-rs`) | new rows: the taxed payments, both pools, the public wraps and what else landed since 2026-11-30 | `review_complete_both_ways` asserts that every row is offered or named with why not |
 | The SDK's features | new: `zether-anon`, `user-profile`, `arweave`, `substrate`, the bindings' | `feature_tree` holds the TUI's tree to a list |
 | `Vault::imported_keys`, `ImportedRow` | **on the branch only** | the payer list's imported keys ([CLI-TUI-0013](../../clients/scaas-tui.md#CLI-TUI-0013)) |
@@ -87,7 +91,7 @@ changed its meaning; S3 and S4 test that, this table does not.
 **Decided: one merge of `dev` into `scaas-tui`, then the repair as commits on the branch, then the branch into
 `dev` by a merge commit on the owner's word.** Reasons:
 
-1. **The branch's records name its commits.** The gate summary's rows (`step | commit | rc | counts`), the 23
+1. **The branch's records name its commits.** The gate summary's rows (`step | commit | rc | counts`), the 25
    mutants records, the plan's status and the register's statuses cite SHAs of the branch. A replay gives every
    commit a new SHA and leaves each of those records pointing at nothing.
 2. **The branch is pushed.** A replay rewrites pushed history, which needs the owner's word and gains nothing here.
@@ -104,7 +108,11 @@ A controller call; the owner may override.
 - AGENTS.md in full. Work in the branch's own worktree; `scripts/vendor.sh link <main checkout> core kat research`,
   then `check`.
 - Heavy commands through `scripts/capped`, foreground, one gate a call; Docker with `--memory` and limited jobs.
-- **No dependency is bumped by this plan.** The lock file follows `dev`'s pins; a pin of the TUI's own that
+- **The pins follow the repository's; no version is raised without the owner's word** (controller call 2026-12-28).
+  Where `dev` pins a crate newer than the branch does, the TUI takes `dev`'s, as read on 2026-12-28:
+  `rust-version` 1.97.1 → 1.100.1; `alloy` `~1.6` → `~2.6` (a dev-dependency); `toml` 0.9 → 1.2; `base64` 0.22 →
+  0.23. S3 reads the list again and corrects it here. A crate only the TUI names (ratatui `=0.30.2`, crossterm
+  `=0.29.0`, vt100 `=0.18.1`, vte `=0.15.0`, rustix, unicode-width, icu_properties) keeps the branch's pin; one that
   [ARCH-POS-0030](../../decisions/ARCH-POS-0030.md) calls behind is reported and waits for the owner.
 - **A call renamed in the SDK is renamed in the TUI, never wrapped** (the TUI plan's own rule). A field the SDK
   added is filled from what the user chose on a form or left at the SDK's stated default; the TUI computes no
@@ -156,6 +164,17 @@ Each step ends with the check that shows it; a step whose check is red stops the
   exist, and starts no request: [CLI-TUI-0035](../../decisions/CLI-TUI-0035.md) (3), (4)); the stale keychain item
   as S8 gives it, until then by its code; the chain profiles' file with the new fields and **its pin old → new**;
   the forms' new fields as §4 says.
+- [ ] **The registration, review first** (CLI-TUI-0009's Change of 2026-12-13; its own commit): the form's request
+  goes to `review_register`; every write of that review is drawn with its rows and its quote before confirm is
+  live; after confirm the device signs `prepare_register` of the reviewed value and of nothing else; each write is
+  then quoted and confirmed on its own; a cancel or an error after the signatures returns to the review with the
+  signatures made, the writes sent as their rows, and "signed on this device, not sent" for the writes dropped. The
+  old flow is not wrapped (§4). A write for which `quote_registry_write` answers no quote is drawn as stored
+  already, with no transaction and no confirm of its own, never as a quote of 0. Tests, red first: every line drawn before confirm; the signed value is the
+  reviewed one (`PreparedUnknown` for another, drawn by its code); the third outcome's frame after a cancel between
+  two writes; "nothing was signed" only where the writes carried no signature; a write stored meanwhile. Mutants:
+  prepared before the review's confirm; "nothing was signed" drawn after signatures; a write stored meanwhile drawn as
+  a quote of 0 and sent.
 - [ ] **Shows it:** `cargo check --locked` in each cell (the smallest, the default, `pqvault`, `pqchat`, `admin`),
   then `cargo clippy --locked --all-targets -- -D warnings` in the same cells.
 
@@ -164,6 +183,8 @@ Each step ends with the check that shows it; a step whose check is red stops the
 - [ ] `review_complete_both_ways`: every entry row that `dev` added is assigned, either to the plan that will
   offer it (the pools' L7 plans, the taxed payment's client plan) or "not offered" with its reason; none is left
   unassigned and none is offered by this plan.
+- [ ] The error table: every code `dev`'s `SdkError` holds has its message, and the table holds no code the SDK
+  lacks (the TUI's own test of CLI-TUI-0005, both ways).
 - [ ] `feature_tree`: the SDK's new features are in the TUI's tree only where a TUI feature passes them; this plan
   passes none.
 - [ ] The golden frames, the PTY tests, the secret scans.
@@ -173,7 +194,7 @@ Each step ends with the check that shows it; a step whose check is red stops the
 
 ### S5: The mutant runners load
 
-- [ ] Each of the 23 runners' `check` on the merged tree: an anchor that moved is corrected in the runner, with
+- [ ] Each of the 25 runners' `check` on the merged tree: an anchor that moved is corrected in the runner, with
   the record's note; a mutant whose target is gone is named in the summary, not dropped silently.
 - [ ] **Shows it:** `mutants-check` green. The mutants themselves run on CI (S7).
 
@@ -236,17 +257,19 @@ Each step ends with the check that shows it; a step whose check is red stops the
 ## 6. Order and what may run beside what
 
 S1 to S5 in order, one agent, no chain. S6 needs the machine's Docker and anvil.
-S8 and S9 may run side by side after S7 except S9's profiles slice. S10 after S9. The pools', the taxed payment's
+S8 after S7 and before S9 (controller call 2026-12-28): the acceptance runs over a TUI that opens a user profile, and
+the fee-account lists are keyed by the real user from the start. S10 after S9. The pools', the taxed payment's
 and the fee accounts' plans start after S11.
 
 **If S3 shows more drift than §2 lists,** the list is corrected in this plan's own commit before the repair goes
 on, so that the plan stays what was done.
 
-## 7. Open points for the owner
+## 7. Ruled 2026-12-28 (controller calls; the owner may override)
 
-1. **S8 and S9 before the merge into `dev`, or after it.** Planned: before, so that `dev` receives a TUI whose
-   acceptance is whole. The other reading: merge after S7 (the branch is then in `dev` earlier and
-   stops drifting), and S8 to S10 run as their own branches from `dev`. The second is the cheaper against drift;
-   the first is what the TUI's plan says (T13 before the merge word).
-2. **The TUI's own pins** (ratatui 0.30.2, crossterm 0.29.0, vt100, vte) against
-   [ARCH-POS-0030](../../decisions/ARCH-POS-0030.md): read at S3 and reported; no bump here.
+1. **The order:** `dev` into the branch first (S1 to S7); T15 (S8) after it and before the acceptance (S9); the
+   closing review (S10); then the branch into `dev` on the owner's word (S11).
+2. **The pins** follow the repository's (§4): `dev`'s where it is newer, the branch's for a crate only the TUI
+   names, and no version raised without the owner's word.
+3. **The default features** gain `zether-anon` when the Zether pool's screens are built, as `pqz` carries the PQZ
+   pool: that is [the Zether pool's plan](2026-12-09-zether-anonymity-l7.md), not this one (S4: this plan passes no
+   new feature).

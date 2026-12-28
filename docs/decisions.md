@@ -1643,6 +1643,7 @@ The rules are in [clients/scaas-tui.md](clients/scaas-tui.md); the design is the
 | [CLI-TUI-0034](decisions/CLI-TUI-0034.md) | The means of gas-fee accounts: two lists of key references in the client's own configuration, the payer field's order, one payer an operation | current | no |
 | [CLI-TUI-0035](decisions/CLI-TUI-0035.md) | The anonymity pools in the end-user clients: five screens, one figure of spendable notes, scans on the user's request, no notification | current | yes |
 | [CLI-TUI-0036](decisions/CLI-TUI-0036.md) | The taxed confidential payment in the end-user clients: four routes on their own screens, no choice made for the user, lists read on request, no act after a match | current | no |
+| [CLI-TUI-0037](decisions/CLI-TUI-0037.md) | A request that follows a read opens on the client's clock, never at the read's return | current | no |
 
 ## 43. Clients — chat app core (`pqchat-core`)
 
