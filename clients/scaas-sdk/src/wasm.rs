@@ -186,7 +186,7 @@ thread_local! {
     pub(crate) static OPAQUE_REFUSED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
-#[cfg(feature = "zether-anon")]
+#[cfg(any(feature = "zether-anon", feature = "pqz"))]
 #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
 mod custody;
 #[cfg(target_arch = "wasm32")]
