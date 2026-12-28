@@ -1052,7 +1052,9 @@ fn credits_over_two_pages() {
     let one = w.credits(SELLER, "0");
     assert_eq!(
         keys(&one),
-        keys(&json!({"credits": 0, "refused": 0, "handled": 0, "complete": 0}))
+        keys(
+            &json!({"credits": 0, "refused": 0, "handled": 0, "complete": 0, "block": 0, "sources": 0})
+        )
     );
     assert_eq!(each(&one["credits"], "pending_seq"), [1, 2]);
     assert_eq!(
@@ -1127,7 +1129,7 @@ fn one_payment_read_by_each_receiver() {
     ] {
         let v = w.credits(a, "0");
         let want = json!({"pending_seq": 1, "receiver": receiver, "amount": amount, "from_ua": hex(&ua(BUYER)),
-            "entry_ref": hex(&entry), "tax_class": 1, "pay_id": pay_id(salt, no), "payee": hex(&ua(SELLER)),
+            "entry_ref": hex(&entry), "nullifier": null, "tax_class": 1, "pay_id": pay_id(salt, no), "payee": hex(&ua(SELLER)),
             "tax_account": hex(&ua(TAX)), "reference": if opens { reference.clone() } else { Value::Null },
             "landing": {"terms": {"id": 1, "retired": false, "mode": 1, "rate_min_ppm": 100_000, "floor": 0,
                 "rate_max_ppm": 100_000, "cap": 0}, "min_amt": 0, "fee_rate_min_ppm": 10_000, "fee_floor": 0, "fee": "0"}});
