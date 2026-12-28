@@ -162,7 +162,7 @@ pub fn fork_gate(rpc: &str) -> Result<String, String> {
     Err(format!("{line}; the deploy key's nonce: {nonce}"))
 }
 
-/// One forge that sends at a time: [`deploy`]'s, [`create`]'s.
+/// One forge that sends at a time: [`deploy`]'s, [`create_contract`]'s.
 static FORGE: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 /// The contracts' own `script/Deploy.s.sol` on `rpc` with `env`; its book (`deployments/<name>.json`, removed after reading).
@@ -202,7 +202,7 @@ pub fn deploy(rpc: &str, name: &str, env: &[(&str, &str)]) -> serde_json::Value 
 
 /// A contract of the tests' own, `what` as `<path>:<name>`, that the deployer creates over `args` on `rpc`, an [`anvil`]'s, whose
 /// gate it passed; its address.
-pub fn create(rpc: &str, what: &str, args: &[&str]) -> String {
+pub fn create_contract(rpc: &str, what: &str, args: &[&str]) -> String {
     let _one = FORGE
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);

@@ -4397,7 +4397,7 @@ async fn e2e_msig_orders_on_anvil() {
 
     // a liquidity order: 50,000 of each into a pair, its LP token to the holder
     let mock = "test/liquidity/LiquidityMocks.sol:MockV2LiquidityPair";
-    let pair = create(rpc, mock, &[&a, &b]);
+    let pair = create_contract(rpc, mock, &[&a, &b]);
     let line = |token: &str, amount: &str| LiquidityToken {
         token: token.into(),
         amount: amount.into(),
