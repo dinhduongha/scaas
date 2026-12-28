@@ -117,25 +117,69 @@ mod tests {
     use super::*;
     use alloy::sol_types::SolCall;
 
+    fn words(of: &[u64]) -> Vec<u8> {
+        of.iter()
+            .flat_map(|x| alloy::primitives::U256::from(*x).to_be_bytes::<32>())
+            .collect()
+    }
+    fn seen(t: &TaxTerms) -> (u8, u32, u64, u32, u64) {
+        (t.mode, t.taxRateLo, t.taxFloor, t.taxRateHi, t.taxCap)
+    }
+
     /// `confTaxClasses()` as the contract writes it, 14 words a class (`IRegulatedToken.ConfTaxClass`), from plain words: a world
     /// that answers by the reader's own struct cannot see a field the struct lacks. Two classes at different versions, for the
-    /// first class alone reads the same without its last field.
+    /// first class alone reads the same without its last field; two rates in a class, for equal ones hide an exchange.
     #[test]
     fn two_classes_at_their_own_versions() {
-        let class = |id: u64, rate: u64, version: u64| {
-            [id, 1, rate, 0, rate, 0, 2, 3, 4, 5, 6, 7, 8, version]
+        let class = |id: u64, (lo, hi): (u64, u64), version: u64| {
+            [id, 1, lo, 11, hi, 12, 2, 3, 4, 5, 6, 7, 8, version]
         };
-        let words = [class(1, 100_000, 2), class(2, 50_000, 7)].concat();
-        let ret: Vec<u8> = [&[32, 2], &words[..]]
-            .concat()
-            .iter()
-            .flat_map(|x| alloy::primitives::U256::from(*x).to_be_bytes::<32>())
-            .collect();
+        let rows = [
+            class(1, (80_000, 100_000), 2),
+            class(2, (50_000, 60_000), 7),
+        ];
+        let ret = words(&[&[32, 2], &rows.concat()[..]].concat());
         let all = confTaxClassesCall::abi_decode_returns(&ret).unwrap();
-        let of = |c: &ConfTaxClass| (c.taxClass, c.terms.taxRateHi, c.pending.taxCap, c.version);
+        let of = |c: &ConfTaxClass| (c.taxClass, seen(&c.terms), seen(&c.pending), c.version);
         let got: Vec<_> = all.iter().map(of).collect();
-        assert_eq!(got, [(1, 100_000, 6, 2), (2, 50_000, 6, 7)]);
+        let pending = (2, 3, 4, 5, 6);
+        let one = (1, 80_000, 11, 100_000, 12);
+        let two = (1, 50_000, 11, 60_000, 12);
+        assert_eq!(got, [(1, one, pending, 2), (2, two, pending, 7)]);
         let times: Vec<_> = all.iter().map(|c| (c.eta, c.retiresAt)).collect();
         assert_eq!(times, [(7, 8); 2]);
+    }
+
+    /// The three views by version against the contract's signatures and words, both written here: every world answers them by the
+    /// file that asks.
+    #[test]
+    fn views_by_version_from_plain_words() {
+        let ask = |signature: &str, args: &[u64]| {
+            [
+                &scaas_ua::keccak256(signature.as_bytes())[..4],
+                &words(args),
+            ]
+            .concat()
+        };
+        let class = confTaxClassAtCall {
+            taxClass: 2,
+            version: 7,
+        };
+        let want = ask("confTaxClassAt(uint8,uint16)", &[2, 7]);
+        assert_eq!(class.abi_encode(), want);
+        let ret = words(&[1, 80_000, 11, 100_000, 12, 9]);
+        let c = confTaxClassAtCall::abi_decode_returns(&ret).unwrap();
+        assert_eq!(seen(&c.terms), (1, 80_000, 11, 100_000, 12));
+        assert_eq!(c.inForceFrom, 9);
+
+        let want = ask("confMinAmtAt(uint16)", &[7]);
+        assert_eq!(confMinAmtAtCall { version: 7 }.abi_encode(), want);
+        let m = confMinAmtAtCall::abi_decode_returns(&words(&[40, 9])).unwrap();
+        assert_eq!((m.minAmt, m.inForceFrom), (40, 9));
+
+        let want = ask("confFeeFloorsAt(uint16)", &[7]);
+        assert_eq!(confFeeFloorsAtCall { version: 7 }.abi_encode(), want);
+        let f = confFeeFloorsAtCall::abi_decode_returns(&words(&[10_000, 5, 9])).unwrap();
+        assert_eq!((f.feeRateLo, f.feeFloor, f.inForceFrom), (10_000, 5, 9));
     }
 }

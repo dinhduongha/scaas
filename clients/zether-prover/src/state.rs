@@ -1328,7 +1328,7 @@ fn read_by(v: &Value, e: &Entry, y: &G<B>, sink: &G<B>) -> R<ReadBy> {
 }
 
 /// What a receiver's credit is, from public words alone (PFS-0001, PFS-0007, PFS-0008).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub enum Credited {
     /// A shield or wrap-shield: the id whose public balance or underlying paid it, in shielded units; `block` 0: not kept.
     Shield { payer: W, amount: u64, block: u64 },
@@ -1351,6 +1351,22 @@ pub enum Credited {
     PoolTaxed,
     /// The token has a transfer and the pool a spend under the index's word (`both`), or neither has.
     Unresolved { word: W, both: bool },
+}
+
+/// The variant alone: a nullifier or a label says which record of the pool is the reader's (CLI-SDK-0002).
+impl core::fmt::Debug for Credited {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str(match self {
+            Credited::Shield { .. } => "Shield",
+            Credited::Transfer { .. } => "Transfer",
+            Credited::Taxed => "Taxed",
+            Credited::PoolPublic { .. } => "PoolPublic",
+            Credited::PoolRagequit { .. } => "PoolRagequit",
+            Credited::PoolHidden => "PoolHidden",
+            Credited::PoolTaxed => "PoolTaxed",
+            Credited::Unresolved { .. } => "Unresolved",
+        })
+    }
 }
 
 /// The words a credit's request may hold beside its location and its index, by what the credit is.
@@ -2180,6 +2196,38 @@ pub fn call_with_key<Rn: RngCore + CryptoRng>(
 
 #[cfg(test)]
 mod tests {
+    /// CLI-SDK-0002: a credit prints its kind, never the nullifier, label or word that says which record is the reader's.
+    #[test]
+    fn a_credit_prints_its_kind_alone() {
+        use super::Credited;
+        let (w, amount) = ([0xe7; 32], 7);
+        let of = [
+            Credited::Shield {
+                payer: w,
+                amount,
+                block: 7,
+            },
+            Credited::PoolPublic {
+                nullifier: w,
+                amount,
+            },
+            Credited::PoolRagequit {
+                nullifier: w,
+                amount,
+                deposit_index: 7,
+                label: w,
+            },
+            Credited::Unresolved {
+                word: w,
+                both: true,
+            },
+        ];
+        assert_eq!(
+            format!("{of:?}"),
+            "[Shield, PoolPublic, PoolRagequit, Unresolved]"
+        );
+    }
+
     #[test]
     fn b64url_decodes() {
         assert_eq!(super::b64url("AQIDBA").unwrap(), [1, 2, 3, 4]);

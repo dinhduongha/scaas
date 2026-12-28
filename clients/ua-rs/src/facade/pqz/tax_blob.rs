@@ -79,9 +79,10 @@ impl TaxedBlob {
     }
 }
 
-/// The seven words a pool payout landed under (PPX-0043); the class's id is the record's.
+/// The seven words a taxed payment landed under; the class's id is the record's. A pool payout's stand in its blob (PPX-0043), a
+/// payment's from a balance in the token's rows, by the versions its pointer word records (PFS-0012).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct PoolTerms {
+pub struct LandedTerms {
     pub words: TaxWords,
     pub min_amt: u64,
     /// 0 without a fee leg, as the floor.
@@ -118,7 +119,7 @@ pub struct MainBlob<'a> {
     pub fee: Option<SharedFee<'a>>,
     pub pay_id: Word,
     /// Of a pool payout alone.
-    pub terms: Option<PoolTerms>,
+    pub terms: Option<LandedTerms>,
     /// By role: the payee's, the tax account's.
     pub envelopes: [Option<StoredEnvelope<'a>>; 2],
     pub sealed_ref: Option<&'a [u8]>,
@@ -174,11 +175,11 @@ impl<'a> Cut<'a> {
         on.then(|| self.take(n)).transpose()
     }
     /// The terms at their own widths: `be4 ‖ be8 ‖ be4 ‖ be8 ‖ be8 ‖ be4 ‖ be8`.
-    fn terms(&mut self) -> BlobResult<PoolTerms> {
+    fn terms(&mut self) -> BlobResult<LandedTerms> {
         let (rate_lo, floor) = (self.arr()?, self.arr()?);
         let (rate_hi, cap, min_amt) = (self.arr()?, self.arr()?, self.arr()?);
         let (fee_rate_lo, fee_floor) = (self.arr()?, self.arr()?);
-        Ok(PoolTerms {
+        Ok(LandedTerms {
             words: TaxWords {
                 rate_lo: u32::from_be_bytes(rate_lo),
                 floor: u64::from_be_bytes(floor),

@@ -60,8 +60,7 @@ TASKS["D8"] = [
             (
                 _REBUILD,
                 "match (rec.proof_store, &self.header) {",
-                "match (match &self.header { HeaderFrom::Log(_) => 1, HeaderFrom::Call(_, LandedFee::State { .. }) => 2, "
-                "_ => 0u8 }, &self.header) {",
+                "match (match &self.header { HeaderFrom::Log(_) => 1, HeaderFrom::Call(_) => 0u8 }, &self.header) {",
             )
         ],
         _tax("tax_rebuild_fee_source"),

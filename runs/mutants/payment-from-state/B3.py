@@ -4,6 +4,7 @@
 it is served" has no line to change: no reader asks for a transaction any more."""
 
 TERMS = "clients/scaas-sdk/src/tax/terms.rs"
+REBUILD = "clients/ua-rs/src/facade/pqz/tax_rebuild.rs"
 PROVEN = "clients/ua-rs/src/facade/pqz/proven.rs"
 RECORD = "clients/ua-rs/src/facade/pqz_path.rs"
 ZSTATE = "clients/zether-prover/src/state.rs"
@@ -11,6 +12,7 @@ ZETHER_SDK = "vault,account,wallet,zether,zether-anon"
 FEES = "offchain_none_tries_the_fee_rows"
 ONE = "received_credit_refuses_one_change"
 CREDITS = "ztax_receivers_credits"
+LOGGED = "tax_statement_from_log_after_terms_changed"
 
 TASKS["B3"] = [
     (
@@ -24,6 +26,19 @@ TASKS["B3"] = [
         ],
         sdk(ZETHER_SDK, CREDITS),
         CREDITS,
+    ),
+    (
+        "a-logged-word-not-held-to-the-landings",
+        [
+            (
+                REBUILD,
+                "x == block && fee_word",
+                "(x.payee, x.tax_account, x.fee_payee, x.pay_id, x.env_hash)\n                    "
+                "== (b.payee, b.tax_account, fee_payee, b.pay_id, env_hash)\n                    && fee_word",
+            )
+        ],
+        ua("--test tax_build", LOGGED),
+        LOGGED,
     ),
     (
         "the-floors-row-read-without-a-fee-leg",

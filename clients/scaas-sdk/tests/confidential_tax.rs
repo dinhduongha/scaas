@@ -1727,11 +1727,12 @@ async fn tax_received_reads_the_landing_from_state() {
     let entry = alloy::primitives::B256::from(entry);
     let view = [1, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0].map(word);
     // the versions 2, 3 and, with no fee leg, 0; no public fee
-    let entry_is = |terms: u8, min: u8, floors: u8| {
-        let landing = [terms, min, floors, 0, 0].map(word);
+    let entry_of = |terms: u8, min: u8, floors: u8, fee: u8| {
+        let landing = [terms, min, floors, fee, 0].map(word);
         let parts = [&at.into_word()[..], &view.concat(), &landing.concat()];
         answer(c, TOKEN, taxedEntryCall { entryRef: entry }, parts.concat());
     };
+    let entry_is = |terms, min, floors| entry_of(terms, min, floors, 0);
     entry_is(2, 3, 0);
     let class_at = |version| confTaxClassAtCall {
         taxClass: 1,
@@ -1810,6 +1811,15 @@ async fn tax_received_reads_the_landing_from_state() {
     entry_is(4, 0, 0);
     answer(c, TOKEN, class_at(4), row(0, 0));
     assert!(w.s.confidential().pqz_tax_received(ask(0)).await.is_err());
+    entry_is(2, 3, 0);
+    // the public fee is the statement's figure, in shielded units, whatever a unit is worth: the scale stands beside it
+    let scale = |n: u64| answer(c, TOKEN, shieldScaleCall {}, (n,).abi_encode());
+    scale(1_000_000_000_000);
+    entry_of(2, 3, 0, 7);
+    let scaled = read().await;
+    let shown = (scaled.landing.fee.as_str(), scaled.shield_scale.as_str());
+    assert_eq!(shown, ("7", "1000000000000"));
+    scale(1);
     entry_is(2, 3, 0);
     // a blob that is not its record's is no answer, never a payment passed over
     let set_code = |b: &[u8]| {

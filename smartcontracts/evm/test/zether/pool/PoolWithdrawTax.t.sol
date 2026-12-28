@@ -1261,6 +1261,7 @@ contract PoolWithdrawTaxTest is PoolTaxTestBase {
             assertEq(abi.encodePacked(t.splitMemo), c.splitMemo);
             assertEq(t.taxClass, 1, "the class id of the landing");
             assertEq(t.payId, c.p.payId);
+            _readsTerms(t, c.p);
             assertEq(x[i].envelopes, _envelopeData(c));
             // the payee, the tax account's holder, the fee's payee: the leg under its own key
             _readsLeg(x[i].creditRecord, 0, bob, NET);
@@ -1274,6 +1275,22 @@ contract PoolWithdrawTaxTest is PoolTaxTestBase {
             }
             assertEq(x[i].auditorKey, ZetherKeys.pub(X_AUD, bls));
         }
+    }
+
+    /// The words of the landing, by the versions its record keeps, are the call's (PFS-0012).
+    function _readsTerms(ZetherPoolTypes.ZetherPoolTaxRecord memory t, ZetherPoolTypes.ZetherPoolPayWithTax memory p)
+        private
+        view
+    {
+        (IConfidentialTax.TaxTerms memory w,) = IConfidentialTax(t10).confTaxClassAt(t.taxClass, t.termsVersion);
+        assertEq(
+            abi.encode(w.taxRateLo, w.taxFloor, w.taxRateHi, w.taxCap),
+            abi.encode(p.taxRateLo, p.taxFloor, p.taxRateHi, p.taxCap),
+            "the class's words"
+        );
+        (uint64 least,) = IConfidentialTax(t10).confMinAmtAt(t.minAmtVersion);
+        (uint32 rate, uint64 floor,) = IConfidentialTax(t10).confFeeFloorsAt(t.feeFloorsVersion);
+        assertEq(abi.encode(least, rate, floor), abi.encode(p.minAmt, p.feeRateLo, p.feeFloor), "the least amounts");
     }
 
     function _readsLeg(bytes memory rec, uint256 j, User memory u, uint256 v) private view {

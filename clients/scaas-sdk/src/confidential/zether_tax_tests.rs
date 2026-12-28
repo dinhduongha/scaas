@@ -2342,6 +2342,13 @@ fn land(c: &Fake, p: &Prepared, receivers: &[u32]) -> W {
     };
     let row = (terms_of(100_000), 9u64).abi_encode();
     answer(c, TOKEN, class, Some(row));
+    // the class's next version has other words, so that a reader of another row than the record's sees them
+    let next = confTaxClassAtCall {
+        taxClass: w[11],
+        version: 4,
+    };
+    let row = (terms_of(70_000), 12u64).abi_encode();
+    answer(c, TOKEN, next, Some(row));
     let min = confMinAmtAtCall { version: 2 };
     answer(c, TOKEN, min, Some((40u64, 9u64).abi_encode()));
     if fee_leg {
@@ -2355,6 +2362,39 @@ fn land(c: &Fake, p: &Prepared, receivers: &[u32]) -> W {
         credited(c, *who, &r);
     }
     r
+}
+
+/// PFS-0012, CLI-RPC-0006: the walk of an account's credits feeds a decryption, so a list with no named node serves none of it,
+/// under either policy.
+#[tokio::test(flavor = "multi_thread")]
+async fn ztax_credits_not_from_a_discovered_node_alone() {
+    for (n, class, policy, want) in [
+        (1, Class::Named, Policy::Failover, "Ok"),
+        (1, Class::Discovered, Policy::Failover, "NoTrustedEndpoint"),
+        (3, Class::Discovered, Policy::Failover, "NoTrustedEndpoint"),
+        (
+            3,
+            Class::Discovered,
+            Policy::StrictMajority,
+            "NoTrustedEndpoint",
+        ),
+    ] {
+        let t = T::over(n, class, policy, vec![]).await;
+        let r = ZetherTaxCreditsRequest {
+            seed: t.seed.clone(),
+            account: SELLER,
+            chain: "local".into(),
+            token: TOKEN.into(),
+            handled: 0,
+            table_bits: Some(18),
+            bound_bits: Some(18),
+        };
+        let api = t.s.confidential();
+        let got = api.zether_tax_credits(r.clone()).await;
+        assert_eq!(code(got), want, "{class:?}, {n} nodes");
+        let got = api.zether_received(r).await;
+        assert_eq!(code(got), want, "{class:?}, {n} nodes");
+    }
 }
 
 /// ZTX-0023, ZTX-0003: each receiver finds its own leg by its own counter, untaxed credits passed over; the seller compares the

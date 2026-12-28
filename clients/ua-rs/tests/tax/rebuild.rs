@@ -5,8 +5,8 @@ use super::reading::{land, slot_of, Landed, FINAL};
 use super::*;
 use pqz_chain::pack;
 use scaas_ua::facade::pqz::{
-    HeaderFrom, KeyAt, LandedFee, LoggedHeader, MainBlob, PendingAt, Predecessor, RebuildRefusal,
-    Rebuilt, TaxCall, TaxRebuild,
+    HeaderFrom, KeyAt, LandedFee, LandedTerms, LoggedHeader, MainBlob, PendingAt, Predecessor,
+    RebuildRefusal, Rebuilt, TaxCall, TaxRebuild,
 };
 use scaas_ua::facade::pqz_pack::{PKP, VP};
 use scaas_ua::pqz3k::{AuditorKeys, Checked, LandingAuditor, LegKeys, Own, TaxCredit, WindowEntry};
@@ -24,19 +24,24 @@ fn record(prev: bool, p: u64, dp: u16, mode: u8, shield: u64, version: u64) -> [
     b[8..16].copy_from_slice(&version.to_be_bytes());
     [a, b]
 }
-/// The call of the payment, every word of it the test's own terms.
-fn call<'a>(l: &'a Landed, beneficiary_ua: Word, binding: Word) -> TaxCall<'a> {
+/// The words of the landing, as the token's rows of the versions of the payment give them.
+fn landed_terms() -> LandedTerms {
     let t = terms();
+    LandedTerms {
+        words: t.classes[0].words,
+        min_amt: t.min_amt,
+        fee_rate_lo: t.fee_rate_lo,
+        fee_floor: t.fee_floor,
+    }
+}
+/// The call of the payment.
+fn call<'a>(l: &'a Landed, beneficiary_ua: Word, binding: Word) -> TaxCall<'a> {
     TaxCall {
         beneficiary_ua,
         valid_until_block: 5000,
         binding,
         mode: Mode::Hash,
         sealed_memo: &l.memo,
-        tax: t.classes[0].words,
-        min_amt: t.min_amt,
-        fee_rate_lo: t.fee_rate_lo,
-        fee_floor: t.fee_floor,
     }
 }
 /// The keys of `read()`'s parties at version 1 and the sender's at `version`.
@@ -110,6 +115,7 @@ fn rebuild_first<'a>(
         send_counter: 0,
         header,
         landed: LandedFee { fee, verifier_fee },
+        terms: landed_terms(),
         record: record(false, 0, 0, mode, 5000, 0),
         predecessor: None,
         window: &[],
@@ -155,14 +161,12 @@ fn tax_statement_from_log_after_terms_changed() {
     same(of(logged), &p);
     assert_eq!(of(&logged[..HEADER_BYTES]), Err(RebuildRefusal::Header));
     assert_eq!(of(&logged[..1023]), Err(RebuildRefusal::Header));
-    // the words in force now in place of the logged ones
-    let mut now = logged.to_vec();
-    now[HEADER_BYTES + 32 * 7 + 30] ^= 1;
-    another(
-        "minAmt of today",
-        &rebuild_first(&l, b.ua, &k, HeaderFrom::Log(&now), (9, 7)),
-        &p,
-    );
+    // the logged block is held to the words state has of the landing, each of the seven
+    for i in 3..10 {
+        let mut now = logged.to_vec();
+        now[HEADER_BYTES + 32 * i + 31] ^= 1;
+        assert_eq!(of(now.leak()), Err(RebuildRefusal::Header), "word {i}");
+    }
     // a log of another debit, or of another payment's blobs
     for i in [H_SALT, st::H_SEND_COUNTER, 20, 21, 22, 30, 31] {
         let mut x = logged.to_vec();
@@ -347,6 +351,15 @@ fn tax_statement_rebuild_chain() {
         ..base
     };
     another("the sender's current key", &x, &p1);
+    // the terms in force now in place of the landing's
+    let mut now = landed_terms();
+    now.min_amt += 1;
+    let x = TaxRebuild { terms: now, ..base };
+    another("minAmt of today", &x, &p1);
+    let mut now = landed_terms();
+    now.words.rate_hi += 1;
+    let x = TaxRebuild { terms: now, ..base };
+    another("the class's rate of today", &x, &p1);
 
     // inputs that do not fit the record or are not there rebuild nothing
     let refused = |e, x: TaxRebuild| assert_eq!(x.build().unwrap_err(), e);

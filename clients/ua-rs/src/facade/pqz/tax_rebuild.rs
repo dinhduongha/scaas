@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! A past taxed statement out of history and state (PTX-0034 "Rebuilding a past taxed statement: the complete inputs"): its six
-//! inputs and nothing else, public data only. The fee words are the landing's, which the token's state keeps by version
-//! (PFS-0015: `taxedEntry`), under every mode; the fee in force is no input. UNAUDITED.
-use super::tax_blob::{BlobRefusal, FeeBlob, MainBlob, TaxedBlob};
+//! inputs and nothing else, public data only. The fee and the terms' words are the landing's, which the token's state keeps by
+//! version (PFS-0015, PFS-0012: `taxedEntry` and the rows its versions name), under every mode; what is in force now, or what a
+//! call carried, is no input. UNAUDITED.
+use super::tax_blob::{BlobRefusal, FeeBlob, LandedTerms, MainBlob, TaxedBlob};
 use super::*;
 use crate::facade::pqz_pack::{unpack, PKP, VP};
 use crate::facade::pqz_path::{record, tail, Record};
@@ -10,7 +11,6 @@ use crate::pqz3k::{
     opening_blob, opening_memo_hash, slot_marked, slot_trivial, Debit as Sum, Origin, Own,
     PqzKeyHandle, WindowEntry, LAYOUT,
 };
-use crate::tax::TaxWords;
 use pqz_ffi::stmt::tax::{Tax, TaxBlock, OP_TAG_TRANSFER_TAX, OP_TRANSFER_TAX, TAX_BLOCK_BYTES};
 use pqz_ffi::stmt::{HEADER_BYTES, H_AUDITOR_ON, H_ID, H_OPTAG};
 
@@ -21,9 +21,9 @@ pub enum RebuildRefusal {
     Record,
     /// The record's mode names another source of the header than the one given: 1 the log, 0 the call.
     Source,
-    /// A logged header that is not a taxed payment's 1,024 bytes of this debit, these blobs and the landing's fee.
+    /// A logged header that is not a taxed payment's 1,024 bytes of this debit, these blobs, the landing's fee and its terms.
     Header,
-    /// The call or the fee of the landing do not fit together.
+    /// The call, the fee and the terms of the landing do not fit together.
     Call,
     Blob(BlobRefusal),
     /// The predecessor's or a pending credit's blob.
@@ -74,7 +74,7 @@ impl LoggedHeader {
     }
 }
 
-/// The named arguments of the payment's call that no blob holds.
+/// The named arguments of the payment's call that neither a blob nor the token's state holds.
 #[derive(Clone, Copy, Debug)]
 pub struct TaxCall<'a> {
     pub beneficiary_ua: Word,
@@ -84,10 +84,6 @@ pub struct TaxCall<'a> {
     pub mode: Mode,
     /// The memo's sealed bytes; empty under [`Mode::Bundle`].
     pub sealed_memo: &'a [u8],
-    pub tax: TaxWords,
-    pub min_amt: u64,
-    pub fee_rate_lo: u32,
-    pub fee_floor: u64,
 }
 
 /// The fee words of the payment's landing, `taxedEntry(entryRef)`'s: the public fee charged and the verifier's part of it, by the
@@ -142,6 +138,8 @@ pub struct TaxRebuild<'a> {
     pub send_counter: u64,
     pub header: HeaderFrom<'a>,
     pub landed: LandedFee,
+    /// The words the payment was proven against, by the versions its pointer word records.
+    pub terms: LandedTerms,
     /// The two words of `debitRec[fromUA][sendCounter]`.
     pub record: [Word; 2],
     pub predecessor: Option<Predecessor<'a>>,
@@ -318,6 +316,21 @@ impl<'a> TaxRebuild<'a> {
         let fee_payee = f.map_or([0; 32], |f| f.fee_payee);
         let env_hash = env_hash(b);
         let LandedFee { fee, verifier_fee } = self.landed;
+        let t = &self.terms;
+        let block = TaxBlock {
+            payee: b.payee,
+            tax_account: b.tax_account,
+            fee_payee,
+            tax_rate_lo: t.words.rate_lo.into(),
+            tax_floor: t.words.floor,
+            tax_rate_hi: t.words.rate_hi.into(),
+            tax_cap: t.words.cap,
+            min_amt: t.min_amt,
+            fee_rate_lo: t.fee_rate_lo.into(),
+            fee_floor: t.fee_floor,
+            pay_id: b.pay_id,
+            env_hash,
+        };
         let call = match (rec.proof_store, &self.header) {
             (1, HeaderFrom::Log(h)) => {
                 let Some(LoggedHeader {
@@ -345,10 +358,8 @@ impl<'a> TaxRebuild<'a> {
                 .iter()
                 .all(|i| h.get(*i) == own.get(*i));
                 let salt = h.get(H_SALT).is_some_and(|w| w.ends_with(&b.salt));
-                let parties = (x.payee, x.tax_account, x.fee_payee, x.pay_id, x.env_hash)
-                    == (b.payee, b.tax_account, fee_payee, b.pay_id, env_hash);
                 let fee_word = h.get(H_FEE) == Some(&u64_word(fee));
-                if !(same && salt && parties && fee_word) {
+                if !(same && salt && x == block && fee_word) {
                     return Err(R::Header);
                 }
                 return Ok((h, x));
@@ -399,20 +410,6 @@ impl<'a> TaxRebuild<'a> {
         for (i, w) in [(H_SALT, salt), (H_MEMO_HASH, memo_hash)] {
             *hd.get_mut(i).ok_or(R::Header)? = w;
         }
-        let block = TaxBlock {
-            payee: b.payee,
-            tax_account: b.tax_account,
-            fee_payee,
-            tax_rate_lo: call.tax.rate_lo.into(),
-            tax_floor: call.tax.floor,
-            tax_rate_hi: call.tax.rate_hi.into(),
-            tax_cap: call.tax.cap,
-            min_amt: call.min_amt,
-            fee_rate_lo: call.fee_rate_lo.into(),
-            fee_floor: call.fee_floor,
-            pay_id: b.pay_id,
-            env_hash,
-        };
         // the ranges, and the fee words' 0 without a fee leg
         TaxBlock::from_words(&block.words()).map_err(|_| R::Call)?;
         Ok((hd, block))

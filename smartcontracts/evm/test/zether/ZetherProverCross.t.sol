@@ -11,6 +11,7 @@ import {IZetherToken} from "../../src/zether/IZetherToken.sol";
 import {ZetherTypes} from "../../src/zether/ZetherTypes.sol";
 import {MetaTxLib} from "../../src/common/MetaTxLib.sol";
 import {IZetherTaxToken} from "../../src/zether/IZetherTaxToken.sol";
+import {IConfidentialTax} from "../../src/regulated/IRegulatedToken.sol";
 import {ZetherTaxCli} from "./helpers/ZetherTaxFixture.sol";
 import {IMetaTx} from "../../src/metatx/IMetaTx.sol";
 import {IGovernance} from "../../src/governance/IGovernance.sol";
@@ -814,6 +815,12 @@ abstract contract ZetherProverCrossTaxSuite is ZetherTaxCli {
         _retire(2);
         assertEq(_readAll(t), first, "no read depends on the words in force");
         assertEq(_c().confTaxClass(1).terms.taxRateLo, 100_000, "the class view: the words in force");
+        IZetherTaxToken.TaxedEntry memory e = _x().taxedEntry(tok.creditAt(bob.ua, 1));
+        (IConfidentialTax.TaxTerms memory w,) = _c().confTaxClassAt(e.taxClass, e.termsVersion);
+        assertEq(
+            abi.encode(w.taxRateLo, w.taxRateHi), abi.encode(t.taxRateLo, t.taxRateHi), "the words it landed under"
+        );
+        assertEq(w.taxRateLo, 80_000);
         assertEq(_c().confTaxClass(2).terms.mode, 3, "a retired class, by its id");
     }
 
@@ -823,10 +830,20 @@ abstract contract ZetherProverCrossTaxSuite is ZetherTaxCli {
             abi.encode(h, _credit(taxU, 1, 1, "taxAccount", "tax", 80), _credit(taxU, 2, 2, "taxAccount", "tax", 7))
         );
         h = keccak256(abi.encode(h, _credit(dave, 1, 1, "feePayee", "relayFee", 5)));
+        h = keccak256(abi.encode(h, _landed(tok.creditAt(bob.ua, 1)), _landed(tok.creditAt(bob.ua, 2))));
         _envelope(bob, 0, t.envelopePayee, 3);
         _envelope(taxU, 1, t.envelopeTax, 4);
         _sender();
         _auditor();
+    }
+
+    /// The words the payment `ref` landed under, by the versions its record keeps (PFS-0012).
+    function _landed(bytes32 ref) internal view returns (bytes memory) {
+        IZetherTaxToken.TaxedEntry memory e = _x().taxedEntry(ref);
+        (IConfidentialTax.TaxTerms memory w,) = _c().confTaxClassAt(e.taxClass, e.termsVersion);
+        (uint64 least,) = _c().confMinAmtAt(e.minAmtVersion);
+        (uint32 rate, uint64 floor,) = _c().confFeeFloorsAt(e.feeFloorsVersion);
+        return abi.encode(w, least, rate, floor);
     }
 
     /// Credit `seq` of `u`: the index, the record, the production reader.

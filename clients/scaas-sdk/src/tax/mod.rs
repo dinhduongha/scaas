@@ -29,7 +29,7 @@ pub struct TaxClassView {
 }
 
 /// The words a landed taxed payment was held to (PFS-0011, PFS-0012), read from state by the versions its record keeps: what
-/// was in force in its own block, whatever changed since. Amounts in shielded units but the fee.
+/// was in force in its own block, whatever changed since. Every amount is in shielded units, the public fee too.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
@@ -41,7 +41,7 @@ pub struct TaxLanding {
     /// a hidden fee's least rate and least amount; 0 and 0 without a hidden fee
     pub fee_rate_min_ppm: u32,
     pub fee_floor: u64,
-    /// the public fee its statement holds, decimal, public base units
+    /// the public fee as its statement holds it, decimal, in shielded units: the token pays `fee * shieldScale` public base units
     pub fee: String,
 }
 

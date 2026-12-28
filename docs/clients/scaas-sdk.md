@@ -657,7 +657,7 @@ E1 to E7, `src/confidential/{pqz_tax,tax_read,tax_seller}.rs`, `src/tax/`, `test
   never 0. Every request is made before the key is used. On a PQZ token with the sealed opening or the shared key this
   SDK has no reader of a single credit: such a credit is listed with its origin and `unread` = `NoReader`.
 - **The words a payment landed under** ([PFS-0012](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0012); BUILT, UNAUDITED), on both schemes: `landing` holds the
-  class's terms, the least amount, the fee floors (with a fee leg alone) and the public fee charged, from the token's own rows by
+  class's terms, the least amount, the fee floors (with a fee leg alone) and the public fee charged, every amount in shielded units, from the token's own rows by
   the versions the payment's record keeps, so later changes and the class's retirement do not touch them. No transaction and
   no log is a source of them. `zether_tax_match` compares the rate, and the tax where the invoice says it, with these words.
 - **What a holder paid** ([PTX-0045](../superpowers/specs/2026-12-22-pqz-taxed-payment.md#PTX-0045)). `pqz_tax_sent` is the

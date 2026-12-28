@@ -15,7 +15,7 @@ use super::derive::Elem;
 use super::request::PqzPoolToken;
 use super::slot::Leased;
 use super::{PqzPoolFull, PqzPoolSpend};
-use crate::facade::pqz::{sender_amount, FeeBlob, MainBlob, PoolTerms, Reference, TaxedBlob};
+use crate::facade::pqz::{sender_amount, FeeBlob, LandedTerms, MainBlob, Reference, TaxedBlob};
 use crate::facade::pqz_pack::unpack;
 use crate::pqz3k::Origin;
 use crate::wallet::{Error, Result};
@@ -59,7 +59,7 @@ pub struct PqzPoolTaxPaid {
     /// 0 without a fee leg.
     pub hidden_fee: u64,
     pub class: u8,
-    pub terms: PoolTerms,
+    pub terms: LandedTerms,
     pub pay_id: Word,
     /// `salt ‖ payNo`; `None`: the payment carries none, or it does not reopen with the keys given. It decides nothing else.
     pub reference: Option<Reference>,
