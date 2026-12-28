@@ -279,8 +279,8 @@ chain's path (the precompile, or in Solidity) is in both figures twice; a debit'
 quote. The base rows of the PQZ token hold no check: the pinned measurement less the pinned check it contained, both named in the
 row's source (`gas/generate.py` `without_check`). A PQZ taxed payment, from the balance or from the pool, has a row a form (`pqz.<S><F><A>`:
 the opening, the hidden fee, the auditor's copy) and a row a part a payment may have besides; the fit before the proof and the
-quote read one sum of them (`src/tax/fit.rs` `execution`; BUILT for the payment from the balance, UNAUDITED; the pool payment's
-quote PLANNED, its rows measured). A row of a form with openings holds the off-chain verdict of one native signature; a verifier of
+quote read one sum of them (`src/tax/fit.rs` `execution`; BUILT for both, UNAUDITED; from the pool it is
+the taxed step B's). A row of a form with openings holds the off-chain verdict of one native signature; a verifier of
 another kind adds its own kind's verify row. A kind with no row on the chain's path is `GasUnquoted`; for a hidden deposit both
 checks are held to the caps before step 1's proof. By default the total cap is the block gas limit as the
 answering endpoint reports it (the `latest` header, under the chain profile's read policy): `strict_majority` or a

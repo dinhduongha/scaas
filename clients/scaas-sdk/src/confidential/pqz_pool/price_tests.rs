@@ -181,7 +181,9 @@ fn flat_16_eoa_priced_by_its_abi() {
 #[test]
 fn each_side_by_its_own_list() {
     let v = msig(2, &[(1, 0x0108), (1, 0x0108), (2, 0x0133)]);
-    let verify = |k: u16| Some(if k == 0x0133 { 10 } else { 1_000_000 });
+    // each member's own check, and 500 of the list's
+    let one = |k: &u16| if *k == 0x0133 { 10 } else { 1_000_000 };
+    let verify = |l: &[u16]| Some(500 + l.iter().map(one).sum::<u64>());
     let tx = Tx {
         regular: 5_000_000,
         ..step2(N2048)
@@ -195,8 +197,8 @@ fn each_side_by_its_own_list() {
     assert_eq!(w.floor, tx.sides(&CHAIN, (288 + long, 0)).0);
     assert_eq!(
         w.standard,
-        15_000 + 16 * (tx.bytes + 576) + 5_000_000 + 2_000_000,
-        "the two light members' checks"
+        15_000 + 16 * (tx.bytes + 576) + 5_000_000 + 2_000_500,
+        "the two light members' checks and their list's"
     );
     // the standard side refuses what the floor admits
     let dear = Tx {
@@ -427,8 +429,8 @@ fn a_verdict_over_the_cap_is_no_fitting_path() {
             },
             verdict: true,
         }];
-        continuations(&k, Some(&v), &reach_of(&v), &ASKED, &CHAIN, |_| {
-            Some(verify)
+        continuations(&k, Some(&v), &reach_of(&v), &ASKED, &CHAIN, |l| {
+            Some(verify * l.len() as u64)
         })
     };
     let names = |a: &Availability| {

@@ -613,7 +613,14 @@ impl Fit {
             margin: sdk.limits.verdict_margin_secs,
         };
         let verifier = self.side.as_ref().map(|s| &s.verifier);
-        let verify = |kind| t.signature(kind).map(|((g, _), _)| g);
+        let alone = matches!(verifier, Some(super::price::Verifier::Single(_)));
+        let verify = |kinds: &[u16]| {
+            let of = match kinds {
+                [k] if alone => t.signature(*k),
+                k => t.msig(k),
+            };
+            of.map(|((g, _), _)| g)
+        };
         Ok(continuations(
             all, verifier, &reached, &asked, &chain, verify,
         ))

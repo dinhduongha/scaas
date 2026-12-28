@@ -51,9 +51,13 @@ fn row(kind: &str, regular: u64, state: u64) -> GasBase {
     }
 }
 
-/// The pool's rows with the taxed step B's form at `form` gas.
-fn rows(form: (u64, u64)) -> GasRows {
+/// The reference table's rows, the taxed step B's among them; `form`: at that gas in their place.
+fn rows(form: Option<(u64, u64)>) -> GasRows {
     let mut g = two_steps();
+    let Some(form) = form else {
+        return g;
+    };
+    g.base.retain(|b| b.entry != ENTRY);
     g.base.push(row("pqz.000", form.0, form.1));
     g.base.push(row("pqz.001", form.0, form.1));
     g.base.push(row("pqz.epoch", 5_000, 100_000));
@@ -67,7 +71,7 @@ struct Paying {
 
 impl Paying {
     /// A payee's note of [`V`] on a token with one class of exactly 10 %, every account's key at version 1.
-    async fn new(form: (u64, u64)) -> Paying {
+    async fn new(form: Option<(u64, u64)>) -> Paying {
         let mut w = World::payee(false).await;
         w.keyed(1);
         // the tax account's key is not the seller's
@@ -246,7 +250,7 @@ impl Paying {
     }
 
     /// Reviewed, confirmed, proved and landed.
-    async fn stepped(form: (u64, u64)) -> (Paying, String) {
+    async fn stepped(form: Option<(u64, u64)>) -> (Paying, String) {
         let mut p = Paying::new(form).await;
         let r = p.review(p.ask()).await.unwrap();
         let a = p.pay(r, true).await.unwrap();
@@ -255,7 +259,8 @@ impl Paying {
     }
 }
 
-const FITS: (u64, u64) = (14_400_000, 22_300_000);
+/// The measured rows fit.
+const FITS: Option<(u64, u64)> = None;
 
 fn terms(net: u64, tax: u64) -> PqzAnonTaxTerms {
     PqzAnonTaxTerms {
@@ -498,14 +503,16 @@ async fn pool_tax_feasible_set_warning() {
 /// control is the first test's.
 #[tokio::test(flavor = "multi_thread")]
 async fn pool_tax_operation_fit_before_step_a() {
-    let p = Paying::new((17_000_000, 22_300_000)).await;
+    let p = Paying::new(Some((17_000_000, 22_300_000))).await;
     let e = p.review(p.ask()).await.unwrap_err();
     let SdkError::TxExceedsChainLimit(f) = e else {
         panic!("{e:?}")
     };
     assert_eq!((f.regular_cap, f.fits), (Some(1 << 24), vec![]));
     let mut w = p;
-    w.w.over_at(&[], two_steps()).await;
+    let mut bare = two_steps();
+    bare.base.retain(|b| b.entry != ENTRY);
+    w.w.over_at(&[], bare).await;
     assert_eq!(code(w.review(w.ask()).await), "GasUnquoted");
     assert_eq!(w.proofs(), 0);
 }
@@ -1113,6 +1120,35 @@ async fn submitted_as(taxed: bool) -> (Paying, String, String) {
     state::when(&p.w.sdk, &id, |r| r.state == "sent").await;
     let nf = p.land(&a).await;
     (p, id, nf)
+}
+
+/// CLI-SDK-0009: the taxed step B is quoted over its form's rows, the ones its fit was held to.
+#[tokio::test(flavor = "multi_thread")]
+async fn pool_tax_step_b_is_quoted_over_its_forms_rows() {
+    use crate::op::SubmitPath;
+    let (p, _, nf) = submitted().await;
+    let b = ready(p.next(p.on(&nf)).await.unwrap());
+    let n = crate::op::submit::unsigned(&b).unwrap().calldata.len() as u64;
+    let (c, ..) = evm(&p.w.sdk, "local").unwrap();
+    // the form without an opening, a hidden fee or an auditor's copy, as the reference table has it
+    let form = c
+        .gas
+        .base
+        .iter()
+        .find(|b| b.key() == (ENTRY, "pqz.000", true));
+    let form = form.unwrap();
+    let execution = form.regular.unwrap();
+    assert_eq!((form.gas, execution), (30_802_000, 8_674_000));
+    let tx = crate::op::gas::tx_gas(&c.gas, &[], &[]).unwrap();
+    // the native reference's own bytes, which every row was measured with
+    let regular = tx.regular(n + 96, execution);
+    let payer = native(&p.w.r.seed, 0);
+    let op = p.w.sdk.op();
+    let q = op.quote(b, SubmitPath::SelfRelay { payer });
+    let q = q.await.unwrap();
+    assert_eq!(q.regular_gas, regular);
+    let whole = regular + form.gas - execution;
+    assert_eq!(q.gas, Some(whole + whole / 2));
 }
 
 /// The same in the call itself: a step B row of the confirmed relayer that can still land ends it before a proof; with the row expired

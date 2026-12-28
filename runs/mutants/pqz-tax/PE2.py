@@ -13,6 +13,25 @@ def _op(test):
 
 TASKS["PE2"] = [
     (
+        "step-b-without-its-own-quote",
+        [(_PAY, "        reads.quoted_over(Some((sum, from)))\n", "        reads.quoted_over(Some((sum, from))).and(reads.quoted_over(None))\n")],
+        _op("pool_tax_step_b_is_quoted_over_its_forms_rows"),
+        "GasUnquoted",
+    ),
+    (
+        "msig-verifier-without-its-own-check",
+        [
+            (
+                f"{_AT}/availability.rs",
+                "                k => t.msig(k),\n            };\n            of.map(|((g, _), _)| g)\n",
+                "                k => return k.iter().map(|k| t.signature(crate::op::gas::slot_signer(*k)).map(|v| v.0 .0)).sum(),\n"
+                "            };\n            of.map(|((g, _), _)| g)\n",
+            )
+        ],
+        _op("a_verdict_is_priced_as_the_registry_checks_it"),
+        "1 of 1 EOA",
+    ),
+    (
         "keys-read-again-at-step-b",
         [(_PAY, "(&mut slot, kept), r.terms.is_some(), stale)", "(&mut slot, None), true, stale)")],
         _op("pool_tax_one_confirmation"),

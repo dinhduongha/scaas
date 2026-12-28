@@ -476,18 +476,22 @@ impl Taxed<'_> {
         Ok(tax::lines(fits, v))
     }
 
-    /// The taxed step B alone, before one is built after step A.
+    /// The taxed step B alone, before one is built after step A; its quote is then over the same rows.
     fn step_b_fits(
         &self,
         c: (&Sdk, &ChainProfile),
         (fit, modes): (&Fit, &Modes),
-        reads: &Reads,
+        reads: &mut Reads,
     ) -> Result<(), SdkError> {
         let l = reads.limits(c.0, c.1)?;
         let t = tables(c, &l.precompiled, fit.verdict(c)?);
         let f = self.form(fit, modes);
-        t.cost(&f)?.ok_or(SdkError::GasUnquoted)?;
-        crate::tax::fit::fits(&t, &f, l.regular, l.block)
+        let sum = crate::tax::fit::execution(t.rows, t.opt_in, t.tables, t.entry, &f)?;
+        let ((regular, whole), from) = sum.ok_or(SdkError::GasUnquoted)?;
+        crate::tax::fit::fits(&t, &f, l.regular, l.block)?;
+        let v = t.verdict.0;
+        let sum = (regular.saturating_add(v), whole.saturating_add(v));
+        reads.quoted_over(Some((sum, from)))
     }
 
     /// The deposits that may have funded a spend made now, from the pages at hand and never from a read made for it.
@@ -1240,7 +1244,7 @@ async fn next(sdk: &Arc<Sdk>, r: PqzAnonTaxContinue) -> Result<PqzAnonTaxNext, S
     let signer = KeyRef::Signed {
         signer: hex(&payee),
     };
-    let reads = Op::reads(sdk, &r.scan.chain, "pqz", &signer, None)
+    let mut reads = Op::reads(sdk, &r.scan.chain, "pqz", &signer, None)
         .await?
         .with_quote(sdk, &r.scan.chain, &signer, at.token)
         .await?;
@@ -1253,7 +1257,7 @@ async fn next(sdk: &Arc<Sdk>, r: PqzAnonTaxContinue) -> Result<PqzAnonTaxNext, S
         terms: &terms,
     };
     let modes = modes_of(&t);
-    x.step_b_fits((sdk, &chain_profile), (&fit, &modes), &reads)?;
+    x.step_b_fits((sdk, &chain_profile), (&fit, &modes), &mut reads)?;
     let tried = tries.as_ref().map(Tries::tried).unwrap_or_default();
     let by = match (&r.by, &step) {
         (Some(by), _) => {

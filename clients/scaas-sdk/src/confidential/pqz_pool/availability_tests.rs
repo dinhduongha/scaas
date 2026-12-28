@@ -104,25 +104,22 @@ async fn unfit_exit_refused_for_every_row_of_the_record() {
     assert_eq!(n(false, "fits"), 5);
 }
 
-/// PQP-0098: every transaction of the pool that carries a verdict, at its longest proof and the dearest list of the signers with a path:
-/// a list the chain does not take is `NoFittingPath`, and the same one with a cheaper check goes on.
-#[tokio::test(flavor = "multi_thread")]
 #[cfg(feature = "pqz-set-n2304-kmax4096")]
-async fn a_list_the_chain_refuses_is_named_for_every_entry() {
+const MLDSA65: u16 = 0x0131;
+
+/// Signers of `kinds`, one a slot, each of weight 1; the client `w` has a path to them all.
+#[cfg(feature = "pqz-set-n2304-kmax4096")]
+fn reached(w: &World, kinds: &[u16]) -> Vec<super::super::price::Signer> {
     use super::super::ask::Lean;
-    use super::super::price::{Signer, Verifier};
+    use super::super::price::Signer;
     use super::super::verifier::Paths;
-    use crate::records::Recs;
-    const MLDSA65: u16 = 0x0131;
-    let w = World::owner(false).await;
-    let (chain_profile, ..) = evm(&w.sdk, "local").unwrap();
-    let slot = |index: u16| Signer {
+    let slot = |(index, kind): (u16, &u16)| Signer {
         index,
         ua: [index as u8 + 1; 32],
-        kind: MLDSA65,
+        kind: *kind,
         weight: 1,
     };
-    let slots: Vec<Signer> = (0..3).map(slot).collect();
+    let slots: Vec<Signer> = (0..).zip(kinds).map(slot).collect();
     let e = scaas_rpc::Endpoint::new("http://127.0.0.1:9", scaas_rpc::Class::Named, None, None);
     let list = scaas_rpc::NodeList::new(
         vec![e.unwrap()],
@@ -142,12 +139,13 @@ async fn a_list_the_chain_refuses_is_named_for_every_entry() {
     };
     let mut lock = w.sdk.lean.lock().unwrap();
     lock.insert("local".into(), Arc::new(lean));
-    drop(lock);
-    let modes = Modes {
-        offchain: true,
-        ..Modes::default()
-    };
-    let fit = |limit| Fit {
+    slots
+}
+
+/// What is read of an `OFFCHAIN` token whose verdicts are `verifier`'s.
+#[cfg(feature = "pqz-set-n2304-kmax4096")]
+fn offchain(verifier: super::super::price::Verifier, limit: u64) -> Fit {
+    Fit {
         side: Some(Side {
             ua: [9; 32],
             epoch: 7,
@@ -155,27 +153,118 @@ async fn a_list_the_chain_refuses_is_named_for_every_entry() {
             pool_psid: [0x1a; 32],
             tax_psid: None,
             pool_tax_psid: None,
-            verifier: Verifier::Msig {
-                version: 0,
-                threshold: 2,
-                slots: slots.clone(),
-            },
-            recs: Recs::of_list(vec![]),
+            verifier,
+            recs: crate::records::Recs::of_list(vec![]),
         }),
-        modes,
+        modes: Modes {
+            offchain: true,
+            ..Modes::default()
+        },
         known: Known {
             rooted: true,
             ..Known::default()
         },
         limit,
         precompiled: vec![],
+    }
+}
+
+/// What a verdict adds to a taxed payment is what the registry's check of it costs: a single key's row, an `msig`'s own with its reached
+/// members', the dearest list; an EOA is the native reference in either.
+#[tokio::test(flavor = "multi_thread")]
+#[cfg(feature = "pqz-set-n2304-kmax4096")]
+async fn a_verdict_is_priced_as_the_registry_checks_it() {
+    use super::super::price::Verifier;
+    let w = World::owner(false).await;
+    let (mut c, ..) = evm(&w.sdk, "local").unwrap();
+    c.gas = with_tx(GasTable::parse(reference_file()).unwrap().rows);
+    let of = |v: Verifier| offchain(v, 1 << 27).verdict((&w.sdk, &c));
+    let msig = |kinds: &[u16], threshold| Verifier::Msig {
+        version: 0,
+        threshold,
+        slots: reached(&w, kinds),
+    };
+    let one = |kind| Verifier::Single(reached(&w, &[kind]).remove(0));
+    // the reference table's rows: 174,000 a check; the `msig` 15,000 and 11,443 a member, and the memory of its bytes
+    let memory = |bytes: u64| bytes * bytes / 32_768;
+    assert_eq!(of(one(0)).unwrap(), (0, 96), "an EOA");
+    assert_eq!(of(one(MLDSA65)).unwrap(), (174_000, 3_328));
+    let eoa = 15_000 + 11_443 + memory(288);
+    assert_eq!(of(msig(&[1], 1)).unwrap(), (eoa, 288), "1 of 1 EOA");
+    let two = 15_000 + 2 * (11_443 + 174_000) + memory(7_040);
+    let v = msig(&[1, MLDSA65, MLDSA65], 2);
+    assert_eq!(of(v).unwrap(), (two, 7_040), "the dearest two of three");
+    // a member without a path is in no list; below the threshold there is none
+    let mut v = msig(&[1, MLDSA65], 1);
+    reached(&w, &[1]);
+    assert_eq!(of(v.clone()).unwrap(), (eoa, 288), "the EOA alone");
+    if let Verifier::Msig { threshold, .. } = &mut v {
+        *threshold = 2;
+    }
+    let code = |r: Result<_, SdkError>| r.err().map_or("ok", |e| e.code());
+    assert_eq!(code(of(v)), "NoFittingPath");
+    let mut bare = c.clone();
+    bare.gas.verify.retain(|v| v.signer != MLDSA65);
+    let f = offchain(one(MLDSA65), 1 << 27);
+    assert_eq!(code(f.verdict((&w.sdk, &bare))), "GasUnquoted");
+    let none = Fit { side: None, ..f };
+    assert_eq!(none.verdict((&w.sdk, &c)).unwrap(), (0, 0), "no verifier");
+
+    // the look ahead of a payout, by the same lists: a cap that the members' checks alone would pass
+    let modes = Modes {
+        offchain: true,
+        ..Modes::default()
+    };
+    let row = c.gas.base.iter().find(|b| b.entry == Entry::StepB.name());
+    let mut row = row.unwrap().clone();
+    // its execution binds, not the floor of its calldata
+    (row.gas, row.regular) = (30_000_000, Some(13_000_000));
+    row.variant = Some(Entry::StepB.variant(&modes));
+    c.gas.base.retain(|b| b.entry != row.entry);
+    c.gas.base.push(row);
+    c.tx_gas_cap = Some(1 << 40);
+    let at = |c: &ChainProfile, v: &Verifier| {
+        let r = offchain(v.clone(), 1 << 40).cost((&w.sdk, c), &modes, (Entry::StepB, 0));
+        r.unwrap().0
+    };
+    // beside an EOA alone: the group's own check, and the words of a member in its list
+    let (alone, group) = (one(0), msig(&[1], 1));
+    let words = 16 * (288 - 96);
+    assert_eq!(at(&c, &group) - at(&c, &alone), eoa + words);
+    let least = at(&c, &group);
+    for (cap, want) in [(least, "ok"), (least - 1, "NoFittingPath")] {
+        c.tx_gas_cap = Some(cap);
+        let r = offchain(group.clone(), 1 << 40).takes((&w.sdk, &c), &modes, Entry::StepB, 0);
+        assert_eq!(code(r.map(|_| (0, 0))), want, "a cap of {cap}");
+    }
+}
+
+/// PQP-0098: every transaction of the pool that carries a verdict, at its longest proof and the dearest list of the signers with a path:
+/// a list the chain does not take is `NoFittingPath`, and the same one with a cheaper check goes on.
+#[tokio::test(flavor = "multi_thread")]
+#[cfg(feature = "pqz-set-n2304-kmax4096")]
+async fn a_list_the_chain_refuses_is_named_for_every_entry() {
+    use super::super::price::Verifier;
+    let w = World::owner(false).await;
+    let (chain_profile, ..) = evm(&w.sdk, "local").unwrap();
+    let slots = reached(&w, &[MLDSA65; 3]);
+    let modes = Modes {
+        offchain: true,
+        ..Modes::default()
+    };
+    let fit = |limit| {
+        let v = Verifier::Msig {
+            version: 0,
+            threshold: 2,
+            slots: slots.clone(),
+        };
+        offchain(v, limit)
     };
     let priced = |check: u64| {
         let mut c = chain_profile.clone();
         c.gas = with_tx(GasTable::parse(reference_file()).unwrap().rows);
-        c.gas.verify.retain(|v| v.signer == MLDSA65);
-        c.gas.verify.truncate(1);
-        for v in &mut c.gas.verify {
+        c.gas.verify.retain(|v| [MLDSA65, MSIG].contains(&v.signer));
+        for v in c.gas.verify.iter_mut().filter(|v| v.signer == MLDSA65) {
             (v.gas, v.margin, v.line) = (check, 0, Default::default());
         }
         c
