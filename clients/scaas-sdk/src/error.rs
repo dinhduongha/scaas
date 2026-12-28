@@ -20,6 +20,9 @@ macro_rules! own_codes {
             /// A payment, or its reference, that this wallet has already paid or is paying: built only once the person has confirmed
             /// it. The operations that say so, all of which are handed back (OPL-0010, 8).
             PayIdPaid(Vec<String>),
+            /// The PQZ key a registration carries belongs to another UA, this one (`0x` hex): another kind of the same seed, account
+            /// and index among them. The way out is another account index (spec §7; CTR-UA-0016).
+            RegistrationPqzKeyInUse(String),
             /// A `scaas-ua` wallet error, by its own code.
             Ua(scaas_ua::wallet::Error),
             /// A `scaas-rpc` error, by its own code (its text redacted by `scaas-rpc`, CLI-RPC-0011).
@@ -40,6 +43,7 @@ macro_rules! own_codes {
                     SdkError::Tax(e) => e.name(),
                     SdkError::TxExceedsChainLimit(_) => "TX_EXCEEDS_CHAIN_LIMIT",
                     SdkError::PayIdPaid(_) => "PayIdPaid",
+                    SdkError::RegistrationPqzKeyInUse(_) => "RegistrationPqzKeyInUse",
                     SdkError::Ua(e) => e.code(),
                     SdkError::Rpc(e) => e.code(),
                     SdkError::PayEnvelopeNoKey { .. } => {
@@ -344,6 +348,8 @@ own_codes! {
     /// ERC-1271 (an outside sell token's order, a cancel in the DEX's domain, a liquidity order with an outside input or an
     /// input position), and an `msig` has no address. Refused before a slot is asked.
     MsigDexFormRefused,
+    /// A registered derived UA whose kind the entry's receiver rule does not take (spec §7.1; CTR-UA-0027).
+    ReceiverKindNotAccepted,
 }
 
 /// Own codes that are also a lower layer's code, with the same meaning (the test holds every other own code apart from theirs).

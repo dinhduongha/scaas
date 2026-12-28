@@ -889,3 +889,36 @@ async fn liquidity_order_signs_under_its_check() {
     // not placed by the venue route: its job is the planner's
     assert_eq!(code(dex.place(p).await), "Argument");
 }
+
+/// Spec §7.1: what a signed order credits is asked of its registry before the order is signed, as every credit in public units is: an order
+/// to a UA that no generation holds, or of a kind that does not sign, would fill never. The signer's own (0), a native id and a UA that
+/// signs pass.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_orders_receiver_is_checked_before_it_is_signed() {
+    const REG: &str = "0x5ca00000000000000000000000000000000000d4";
+    let t = setup_with(1, 0, |p| p.registry = Some(REG.into())).await;
+    let ua = format!("0x{}", "c7".repeat(32));
+    let native = format!("0x{}", word(RELAYER));
+    for (to, kind, want) in [
+        (Some(&ua), None, "ReceiverUnregistered"),
+        (Some(&ua), Some(0x0140), "ReceiverKindNotAccepted"),
+        (Some(&ua), Some(0x0141), "Ok"),
+        (Some(&ua), Some(0x0101), "Ok"),
+        (Some(&native), None, "Ok"),
+        (None, None, "Ok"),
+    ] {
+        fake_chain::holds(&t.chain, REG, &ua, kind);
+        let trade = TradeOrder {
+            destination: to.cloned(),
+            ..order(&t, TOKEN, DEX)
+        };
+        let got = code(t.sdk.dex().prepare_trade_order(trade).await);
+        assert_eq!(got, want, "a trade to {to:?} of {kind:?}");
+        let pool = LiquidityOrder {
+            recipient: to.cloned(),
+            ..liquidity(&t, DEX)
+        };
+        let got = code(t.sdk.dex().prepare_liquidity_order(pool).await);
+        assert_eq!(got, want, "a position to {to:?} of {kind:?}");
+    }
+}

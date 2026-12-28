@@ -29,6 +29,7 @@ mod abi {
         function uaPage(uint16 kind, uint256 start, uint256 n) external view returns (bytes32[]);
         function pqzKeyOf(bytes32 ua) external view returns (uint64 version, address ptr, bytes32 pqzPopHash, bool proven);
         function verifierOf(uint16 kind) external view returns (address);
+        function keyOwner(bytes32 keyHash) external view returns (bytes32);
         function PRECOMPILE() external view returns (address);
     }
 }
@@ -340,7 +341,7 @@ impl Line {
     }
 
     /// The generations, oldest first.
-    #[cfg(all(feature = "pqz", feature = "wallet"))]
+    #[cfg(any(feature = "account", all(feature = "pqz", feature = "wallet")))]
     pub(crate) fn gens(&self) -> &[Address] {
         &self.gens
     }
@@ -542,17 +543,123 @@ pub(crate) async fn decoy_lists(
     lists.ok_or(SdkError::Argument)
 }
 
-/// `ReceiverUnregistered` (spec §7.1, owner 2026-11-19 R3; T26 B2-9): `to` a derived UA (not a native id: its top 12 bytes
-/// not all zero) that no generation of the chain profile's line holds (one `holderOf(to)` on the bound registry by [`read_line`]:
-/// one endpoint, one block), or a chain profile naming no registry (fail closed); a native id passes. Every payment prepare calls
-/// it, in every build with `evm`.
-pub(crate) async fn receiver_registered(
+/// Spec §7 "One PQZ key, one UA": the PQZ key `pk` a registration of `ua` carries belongs to no other UA in any generation of the
+/// line, one read. `RegistrationPqzKeyInUse`, naming the UA that holds it. A key without a proof has no owner.
+#[cfg(feature = "account")]
+pub(crate) async fn pqz_key_free(
+    sdk: &Sdk,
+    chain: &str,
+    ua: [u8; 32],
+    pk: &[u8],
+) -> Result<(), SdkError> {
+    let hash = scaas_ua::key_hash_of(PQZ_MLWE, pk)
+        .ok()
+        .flatten()
+        .ok_or(SdkError::Argument)?;
+    let (held, _) = read_line(
+        sdk,
+        chain,
+        BlockChoice::Latest,
+        Purpose::Plain,
+        |pool, at, line| async move {
+            for g in line.gens() {
+                let c = keyOwnerCall {
+                    keyHash: hash.into(),
+                };
+                let owner = view_at(&pool, &at, *g, c).await?;
+                if owner != ua && !owner.is_zero() {
+                    return Ok(Some(owner.0));
+                }
+            }
+            Ok(None)
+        },
+    )
+    .await?;
+    match held {
+        Some(by) => Err(SdkError::RegistrationPqzKeyInUse(
+            alloy::hex::encode_prefixed(by),
+        )),
+        None => Ok(()),
+    }
+}
+
+/// What an entry takes as its receiver (spec §7.1).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Receiver {
+    /// a payee in public units: a native id, or a UA of a kind that signs, a Zether UA among them (CTR-UA-0027)
+    Payee,
+    /// a UA's credit in public units (CTR-UA-0028): as a payee, a native id not taken
+    Derived,
+    /// the credit of a Zether account: a record of the token's Zether kind (ZAP-0020), which no native id has
+    #[cfg(feature = "zether")]
+    ZetherAccount,
+    /// the credit of an account of this PQZ token: a key the token reads as usable, of a holder kind its value proofs take
+    /// (`PqzCore._creditKey`)
+    #[cfg(feature = "pqz")]
+    PqzAccount(Address),
+}
+
+/// The receiver a struct signed as `name` in a domain of `kind` credits: its field in the message, and what the entry of `contract`
+/// asks of it, no more (read from the contracts, one line an entry). `None`: it credits no UA, or it carries a proof and its receiver
+/// is checked before that is made (`tests::every_receiver_is_classified` names each). An order's 0 is its signer, which passes as the
+/// native id it is written as.
+pub(crate) fn credited(
+    name: &str,
+    kind: &str,
+    contract: [u8; 20],
+) -> Option<(&'static str, Receiver)> {
+    let _ = (kind, contract);
+    Some(match name {
+        "UAMetaTransfer" | "UAOperatorTransfer" => ("/to", Receiver::Payee),
+        "UAPayWithTax" | "UAPayeeFee" => ("/payment/to", Receiver::Payee),
+        "UAPayUnderMandate" | "UARelayFee" => ("/payee", Receiver::Payee),
+        "UAWrapOrder" | "UATradeOrder" => ("/destination", Receiver::Payee),
+        "LiquidityOrder" => ("/recipient", Receiver::Payee),
+        "WrapToUA" | "UAUnwrapToUA" | "UAMintToUA" => ("/to", Receiver::Derived),
+        #[cfg(feature = "zether")]
+        "UAShield" | "WrapShield" if kind == "zether" => ("/toUA", Receiver::ZetherAccount),
+        #[cfg(feature = "pqz")]
+        "UAShield" | "WrapShield" if kind == "pqz" => {
+            ("/toUA", Receiver::PqzAccount(contract.into()))
+        }
+        _ => return None,
+    })
+}
+
+/// [`receiver_accepted`] of the receiver `message` credits ([`credited`]), before it is signed.
+pub(crate) async fn credit_accepted(
+    sdk: &Sdk,
+    chain: &str,
+    (name, kind, contract): (&str, &str, [u8; 20]),
+    message: &serde_json::Value,
+) -> Result<(), SdkError> {
+    let Some((at, of)) = credited(name, kind, contract) else {
+        return Ok(());
+    };
+    let to = message.pointer(at).and_then(serde_json::Value::as_str);
+    let to: [u8; 32] = crate::op::unhex(to.ok_or(SdkError::Argument)?)?
+        .try_into()
+        .map_err(|_| SdkError::Argument)?;
+    receiver_accepted(sdk, chain, &to, of).await
+}
+
+/// The receiver check of a credit and of a pool's public payout (spec §7.1, owner 2026-11-19 R3; T26 B2-9; PQP-0116, ZAP-0077),
+/// before anything is proved, signed or sent. `ReceiverUnregistered`: `to` a derived UA that no generation of the chain profile's
+/// line holds (one `holderOf(to)` on the bound registry by [`read_line`]: one endpoint, one block), or a chain profile naming no
+/// registry (fail closed), or a native id (its top 12 bytes all zero) where `of` takes a UA alone, or a UA with no key the PQZ token
+/// reads as usable. `ReceiverKindNotAccepted`: its record is of a kind `of` does not take. A native id passes as a payee with nothing
+/// read.
+pub(crate) async fn receiver_accepted(
     sdk: &Sdk,
     chain: &str,
     to: &[u8; 32],
+    of: Receiver,
 ) -> Result<(), SdkError> {
-    if to.get(..12).is_some_and(|h| h.iter().all(|b| *b == 0)) {
-        return Ok(());
+    if scaas_ua::in_native_space(to) {
+        return match of {
+            Receiver::Payee => Ok(()),
+            _ => Err(SdkError::ReceiverUnregistered),
+        };
     }
     let (chain_profile, _, _) = crate::op::evm(sdk, chain)?;
     if chain_profile.registry.is_none() {
@@ -564,10 +671,28 @@ pub(crate) async fn receiver_registered(
         chain,
         BlockChoice::Latest,
         Purpose::Plain,
-        |pool, at, line| async move { Ok(line.holder(&pool, &at, to).await?.is_some()) },
+        |pool, at, line| async move {
+            let Some((_, kind, _)) = line.holder_of(&pool, &at, to).await? else {
+                return Ok(None);
+            };
+            Ok(match of {
+                Receiver::Payee | Receiver::Derived => Some(scaas_ua::is_signing(kind)),
+                #[cfg(feature = "zether")]
+                Receiver::ZetherAccount => Some(scaas_ua::is_zether(kind)),
+                #[cfg(feature = "pqz")]
+                Receiver::PqzAccount(token) => {
+                    let at_token = (line.bound(), token);
+                    crate::confidential::pqz::credits(&pool, &at, at_token, (&to, kind)).await?
+                }
+            })
+        },
     )
     .await?;
-    held.then_some(()).ok_or(SdkError::ReceiverUnregistered)
+    match held {
+        None => Err(SdkError::ReceiverUnregistered),
+        Some(false) => Err(SdkError::ReceiverKindNotAccepted),
+        Some(true) => Ok(()),
+    }
 }
 
 /// The ERC-7201 root of `scaas.pqz`: `keccak256(abi.encode(uint256(keccak256(id)) − 1)) & ~0xff`.

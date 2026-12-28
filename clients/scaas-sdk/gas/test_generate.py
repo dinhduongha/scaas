@@ -7,6 +7,7 @@ verify delta; I1 part 2 / K2: `per_item` keyed by `<kind>:<entry>` only (Zether'
 has), the new items `env_items` and `orders` taken, an unknown one refused, an overshoot pinned by the harness stated as an
 assumption; the registry line's verify rows (CTR-UA-0065). Run: python3 clients/scaas-sdk/gas/test_generate.py"""
 
+import json
 import os
 import sys
 
@@ -197,6 +198,36 @@ def main():
     r = table(c2, kinds=("account",), entries=("reg",), per_item={"account:reg": "members"})[("account", "reg", True)]
     assert "regular" not in r and "regular" not in r["per_item"], "no points: none"
     assert "measured_max" not in r["per_item"], "no counted points: no bound"
+    # CLI-SDK-0009's Change of 2026-12-27: a named row loses the holder's check it was measured with, in both figures and in its
+    # sources; the row and the check, each rounded up apart, are never under the measurement; another row is as it was
+    hc = {"key": V, "entries": ["pqz:debit"], "note": "less the check"}
+    for total, check in ((10_000, 1_000), (10_400, 1_300), (10_999, 1_001)):
+        rows = [
+            {
+                "kind": kind,
+                "entry": "debit",
+                "gas": generate.ceil1000(total),
+                "measured": total,
+                "source": "m.json#a,b",
+                "stand_in": "si",
+                "regular": {"gas": 9_000, "measured": total - 2_000, "source": "m.json#a_regular,b_regular"},
+            }
+            for kind in ("pqz", "zether")
+        ]
+        kept = json.dumps(rows[1])
+        generate.without_check({"holder_check": hc}, {V: check}, rows)
+        assert json.dumps(rows[1]) == kept, "a row that is not named"
+        r = rows[0]
+        assert (r["measured"], r["regular"]["measured"]) == (total - check, total - 2_000 - check), r
+        for part, was in ((r, total), (r["regular"], total - 2_000)):
+            assert was <= part["gas"] + generate.ceil1000(check) < was + 2_000, r
+        assert (r["source"], r["stand_in"]) == (f"m.json#a-{V},b-{V}", "si; less the check"), r
+        assert r["regular"]["source"] == f"m.json#a_regular-{V},b_regular-{V}", r
+    small = [{"kind": "pqz", "entry": "debit", "measured": 1_000, "regular": {"measured": 1_000}}]
+    assert refused(lambda: generate.without_check({"holder_check": hc}, {V: 1_000}, small)), (
+        "a figure that holds no check"
+    )
+    assert refused(lambda: generate.without_check({"holder_check": hc}, {V: 1}, [])), "a named row that is not there"
     # a fresh-only group (the registry writes): its fresh rows alone, no used lane asked for; the control refuses it
     f = {"kem_register_fresh_full": 2_000, "kem_register_fresh_full_regular": 50}
     nat = {"kinds": [], "entries": ["register"]}
@@ -218,8 +249,6 @@ def main():
     assert refused(lambda: table(u, kinds=("app",), entries=("createSession",), native=nat))
     # review R2-B-5: the committed measurement's points inside the createSession grid are under the row's regular line; one
     # raised above it refuses the table (the control: as measured, it builds)
-    import json
-
     with open(os.path.join(generate.ROOT, "clients", "scaas-sdk", "gas", "inputs.json")) as f:
         inputs = json.load(f)
     real = generate.load_measurements(os.path.join(generate.ROOT, inputs["measurements"]))

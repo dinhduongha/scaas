@@ -530,11 +530,11 @@ pub(crate) fn draft(
 
 impl Wallet {
     /// A plain row: `from`, the struct's fields, the envelope; checked under `Expect::Op`; the fields `token` and `underlying`
-    /// listed as tokens touched.
+    /// listed as tokens touched. `of`: the one domain kind its caller takes, another is `Argument`.
     #[allow(clippy::too_many_arguments)]
     pub(crate) async fn plain(
         &self,
-        name: &'static str,
+        (name, of): (&'static str, Option<&'static str>),
         signer: KeyRef,
         chain: String,
         contract: String,
@@ -548,7 +548,7 @@ impl Wallet {
                 let contract = addr20(&contract.to_ascii_lowercase())?;
                 let kind = kind_of(&sdk, &chain, name, contract).await?;
                 // the router's rows are `admin`'s (its `UACancelNonce` too): one entry point per pair
-                if kind == "gov_router" {
+                if kind == "gov_router" || of.is_some_and(|k| k != kind) {
                     return Err(SdkError::Argument);
                 }
                 let mut m = Map::new();
@@ -601,7 +601,7 @@ macro_rules! plain_ops {
                     #[allow(unused_mut)]
                     let mut fields = Map::new();
                     $( fields.insert($json.into(), json!(req.$field)); )*
-                    self.plain($name, req.signer, req.chain, req.contract, req.batch, fields, req.envelope).await
+                    self.plain(($name, None), req.signer, req.chain, req.contract, req.batch, fields, req.envelope).await
                 }
             )*
         }
@@ -735,8 +735,6 @@ impl Wallet {
         self.sdk
             .spawn(async move {
                 let token = addr20(&req.token.to_ascii_lowercase())?;
-                // a derived UA the line does not hold: refused before anything is prepared (spec §7.1, R16; T26 B2-9)
-                crate::line::receiver_registered(&sdk, &req.chain, &id32(&req.to)?).await?;
                 let kind = kind_of(&sdk, &req.chain, "UAMetaTransfer", token).await?;
                 let mut m = Map::new();
                 m.insert(
@@ -770,8 +768,6 @@ impl Wallet {
         self.sdk
             .spawn(async move {
                 let token = addr20(&req.token.to_ascii_lowercase())?;
-                // a derived UA the registry does not hold: refused before anything is prepared (spec §7.1, R16)
-                crate::line::receiver_registered(&sdk, &req.chain, &id32(&req.to)?).await?;
                 let kind = kind_of(&sdk, &req.chain, "UAMetaTransfer", token).await?;
                 let from = from_of(&sdk, &req.signer, "UAMetaTransfer").await?;
                 let (mj, entry_ref, ua, review) = meta(
@@ -819,8 +815,6 @@ impl Wallet {
         self.sdk
             .spawn(async move {
                 let token = addr20(&req.token.to_ascii_lowercase())?;
-                // a derived UA the line does not hold: refused before anything is prepared (spec §7.1, R16; T26 B2-9)
-                crate::line::receiver_registered(&sdk, &req.chain, &id32(&req.to)?).await?;
                 let kind = kind_of(&sdk, &req.chain, "UAPayWithTax", token).await?;
                 let from = from_of(&sdk, &req.signer, "UAMetaTransfer").await?;
                 let tax_mode = req.tax_mode.to_string();
@@ -929,8 +923,6 @@ impl Wallet {
         self.sdk
             .spawn(async move {
                 let wallet = addr20(&req.wallet.to_ascii_lowercase())?;
-                // a derived UA the line does not hold: refused before anything is prepared (spec §7.1, R16; T26 B2-9)
-                crate::line::receiver_registered(&sdk, &req.chain, &id32(&req.payee)?).await?;
                 let kind = kind_of(&sdk, &req.chain, "UAPayUnderMandate", wallet).await?;
                 let token = addr20(&req.token.to_ascii_lowercase())?;
                 let from = from_of(&sdk, &req.signer, "UAPayUnderMandate").await?;
@@ -961,7 +953,9 @@ impl Wallet {
     }
 
     /// `UARelayFee`: a fee bound to the relayed call by its hash; the review lists the call's target and length. A call that
-    /// is an `imported` operation not yet followed ([`crate::op::Op::follow_imported`]) is `Argument` (review B-1).
+    /// is an `imported` operation not yet followed ([`crate::op::Op::follow_imported`]) is `Argument` (review B-1). The payee is under
+    /// the receiver rule of every payment in public units (`mtxRelayFee` runs it, spec §7.1), read now: a payee that only the relayed
+    /// call itself would register is refused here, though the router, which runs the call first, would pay it.
     pub async fn prepare_relay_fee(&self, req: RelayFee) -> Result<Arc<Prepared>, SdkError> {
         let sdk = self.sdk.clone();
         self.sdk

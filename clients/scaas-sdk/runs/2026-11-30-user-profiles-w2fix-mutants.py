@@ -46,8 +46,8 @@ MUTANTS = [
         [
             (
                 G,
-                "                regular: self.regular.saturating_add(more).min(est),\n",
-                "                regular: self.regular,\n",
+                "            regular: self.regular.saturating_add(more).min(est),\n",
+                "            regular: self.regular,\n",
             )
         ],
         APP,
@@ -57,15 +57,15 @@ MUTANTS = [
         [
             (
                 G,
-                "                regular: self.regular.saturating_add(more).min(est),\n",
-                "                regular: self.regular,\n",
+                "            regular: self.regular.saturating_add(more).min(est),\n",
+                "            regular: self.regular,\n",
             )
         ],
         lib("registry_write_estimate_above_the_rows_raises_the_regular_bound"),
     ),
     (
         "B-2: the second count (wraps) not added",
-        [(G, "        g = g.saturating_add(items(&b.per_item_also, reg, op.count)?);\n", "")],
+        [(G, "for p in [&b.per_item, &b.per_item_also] {", "for p in [&b.per_item] {")],
         lib("second_count_adds_its_part"),
     ),
     (
@@ -330,7 +330,7 @@ MUTANTS += [
     ),
     (
         "R2-E-2: a regular gas of 0 not read as the gas limit",
-        [(QU, "    let regular = if regular == 0 { gas } else { regular };\n", "")],
+        [(QU, "    let regular = if regular == 0 { whole } else { regular };\n", "")],
         APP,
     ),
     (
@@ -355,7 +355,7 @@ MUTANTS += [
     ),
     (
         "R2-B-3: an estimate above the rows keeps the rows' base",
-        [(G, "                    base: GasFrom::Estimate,\n                    verify: self.from.verify,\n", "                    base: self.from.base,\n                    verify: self.from.verify,\n")],
+        [(G, "                base: GasFrom::Estimate,\n                verify: self.from.verify,\n", "                base: self.from.base,\n                verify: self.from.verify,\n")],
         lib("with_estimate_adds_the_excess_to_the_regular_bound"),
     ),
     (
@@ -460,7 +460,7 @@ MUTANTS += [
     ),
     (
         "TC-a: a measured figure's regular bound the whole figure",
-        [(G, "            gas: t.saturating_add(t.div_ceil(20)),\n            regular,\n", "            gas: t.saturating_add(t.div_ceil(20)),\n            regular: t,\n")],
+        [(G, "            whole: gas,\n            regular,\n            from: GasSources::both(GasFrom::App),\n", "            whole: gas,\n            regular: t,\n            from: GasSources::both(GasFrom::App),\n")],
         APP,
     ),
     (

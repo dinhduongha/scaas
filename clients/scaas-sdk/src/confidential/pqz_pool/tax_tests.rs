@@ -31,7 +31,7 @@ fn row(entry: &str, kind: &str, regular: u64, state: u64) -> GasBase {
 fn chain() -> GasRows {
     let mut tx = row("transaction", "evm", 0, 0);
     tx.fresh = false;
-    (tx.gas, tx.regular) = (21_000, None);
+    (tx.gas, tx.regular) = (0, None);
     tx.per_byte = Some(crate::GasPerByte {
         input: "calldata".into(),
         gas: 64,
@@ -82,6 +82,8 @@ fn run(f: &TaxForm, o: &Others, cap: Option<u64>, block: u64) -> Result<bool, Sd
     let rows = chain();
     let t = Tables {
         entry: ENTRY,
+        // the pool's entry has no builder of the SDK's yet: its execution alone
+        calldata: |_| 0,
         rows: &rows,
         opt_in: &[],
         registry: None,

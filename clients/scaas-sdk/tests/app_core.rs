@@ -600,26 +600,49 @@ fn hexs(b: &[u8]) -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
 }
 
+/// The app cores and the Matrix SDK's crates (by the start of a name) that the text of a `Cargo.lock` names.
+fn app_cores_named(lock: &str) -> Vec<&str> {
+    lock.lines()
+        .filter_map(|l| l.strip_prefix("name = \""))
+        .map(|l| l.trim_end_matches('"'))
+        .filter(|n| APP_CORES.iter().any(|bad| n.starts_with(bad)))
+        .collect()
+}
+
+const APP_CORES: &[&str] = &[
+    "pqchat-core",
+    "pqvault-core",
+    "matrix-sdk",
+    "app-core-rust",
+    "app-matrix",
+];
+
 /// Spec §12.1: the SDK depends on no app core and on no Matrix SDK (its lock file names none; the control: it names scaas-ua).
+/// With both anonymity pools built in (Zether: ZAP-0096; PQZ: PQP-0138): the lock holds every feature's crates, the pools' too.
 #[test]
 fn no_app_core_below_the_sdk() {
     let lock =
         std::fs::read_to_string(format!("{}/Cargo.lock", env!("CARGO_MANIFEST_DIR"))).unwrap();
-    let names: Vec<&str> = lock
-        .lines()
-        .filter_map(|l| l.strip_prefix("name = \""))
-        .map(|l| l.trim_end_matches('"'))
-        .collect();
-    assert!(names.contains(&"scaas-ua"));
-    for bad in [
+    for c in ["scaas-ua", "zether-pool", "pqz-ffi"] {
+        assert!(lock.contains(&format!("name = \"{c}\"\n")), "{c}");
+    }
+    assert_eq!(app_cores_named(&lock), Vec::<&str>::new());
+    // a positive control per name: the lock with one such package added. The names again, not `APP_CORES`: one dropped there is
+    // not seen here
+    let mut unseen = Vec::new();
+    for f in [
         "pqchat-core",
         "pqvault-core",
         "matrix-sdk",
         "app-core-rust",
         "app-matrix",
     ] {
-        assert!(!names.iter().any(|n| n.starts_with(bad)), "{bad}");
+        let added = format!("{lock}\n[[package]]\nname = \"{f}\"\nversion = \"0.1.0\"\n");
+        if app_cores_named(&added) != [f] {
+            unseen.push(f);
+        }
     }
+    assert!(unseen.is_empty(), "not seen: {unseen:?}");
 }
 
 // --- part 4b on the fake chain (tests/common/fake_chain.rs): the KEM wrap to a UA, record verification, the factory-class
@@ -1625,10 +1648,8 @@ async fn prepare_app_call_takes_the_rows_regular_bound() {
     let calldata: u64 = 4 + 32 * 8;
     let fixed = 21_000 + calldata * 64;
     // the rows' figure and regular bound: base (or its regular) + verify (with its signature bytes) + the transaction row
-    let fig = |b: u64| {
-        let g = b + 300_000 + 1000 * 64 + fixed;
-        g + g / 2
-    };
+    let whole = |b: u64| b + 300_000 + 1000 * 64 + fixed;
+    let fig = |b: u64| whole(b) + whole(b) / 2;
     chain.lock().unwrap().gas = 20_000_000;
     let q = prep("putNote").await.unwrap().quote.quote;
     assert_eq!(
@@ -1637,7 +1658,7 @@ async fn prepare_app_call_takes_the_rows_regular_bound() {
     );
     assert_eq!(
         q.regular_gas,
-        fig(100_000) + 20_000_000 - fig(9_000_000),
+        whole(100_000) + 20_000_000 - whole(9_000_000),
         "the rows' regular bound plus the estimate's excess (B-1)"
     );
     assert_eq!(
@@ -1646,7 +1667,7 @@ async fn prepare_app_call_takes_the_rows_regular_bound() {
     );
     assert!(q.regular_gas < 1 << 24 && q.gas_limit > 1 << 24);
     // an excess that takes the regular bound over the cap is refused (B-1)
-    chain.lock().unwrap().gas = fig(9_000_000) + (1 << 24);
+    chain.lock().unwrap().gas = whole(9_000_000) + (1 << 24);
     assert_eq!(code(prep("putNote").await), "GasAboveTxCap");
     chain.lock().unwrap().gas = 1_000_000;
     let q = prep("putNote").await.unwrap().quote.quote;
@@ -1655,7 +1676,7 @@ async fn prepare_app_call_takes_the_rows_regular_bound() {
         fig(9_000_000),
         "the rows' figure, above the estimate"
     );
-    assert_eq!(q.regular_gas, fig(100_000), "the rows' regular bound");
+    assert_eq!(q.regular_gas, whole(100_000), "the rows' regular bound");
     // the twin without the entry's row: the estimate whole, above the cap
     chain.lock().unwrap().gas = 20_000_000;
     assert_eq!(code(prep("putOther").await), "GasAboveTxCap");

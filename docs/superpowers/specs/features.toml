@@ -489,7 +489,14 @@ b = "–"
 a = "–"
 
 [[feature.part]]
-name = "L5 to L7 app, CLI and bindings, clients"
+name = "L5 app cores (dependency tests)"
+s = "F◐C◐"
+p = "F–C◐"
+b = "branch pools-l5"
+a = "–"
+
+[[feature.part]]
+name = "L6 and L7 CLI and bindings, clients"
 s = "F◐C◐"
 p = "F–C◐"
 b = "–"
@@ -519,12 +526,12 @@ a = "–"
 name = "Second auditor on a confidential payment"
 specs = ["2026-12-27-second-auditor.md"]
 plans = ["2026-12-27-second-auditor.md"]
-note = "A payer may add a third party with its own copy on chain to one payment: one payee, taxed, several payees, pool payout; Zether and PQZ apart; payments with one auditor unchanged (CTR-GOV-0039). Nothing built"
+note = "A payer may add a third party with its own copy on chain to one payment: one payee, taxed, several payees, pool payout, taxed pool payout; Zether and PQZ apart; payments with one auditor unchanged (CTR-GOV-0039). S, P: Fable and Codex read the four first forms; the taxed pool payout's revision and its fixes were read by Fable alone (two reviewers, approve), the last P3 fixes not read again. Nothing built"
 
 [[feature.part]]
 name = "PQZ and Zether tokens"
-s = "F–C–"
-p = "–"
+s = "F◐C◐"
+p = "F◐C◐"
 b = "–"
 a = "–"
 
@@ -532,32 +539,32 @@ a = "–"
 name = "PQZ taxed confidential payment"
 specs = ["2026-12-22-pqz-taxed-payment.md", "2026-12-22-pqz-pool-taxed-payment.md"]
 plans = ["2026-12-22-pqz-taxed-payment.md"]
-note = "Part 1: the shared rule block and `R_TX_TAX` (from the confidential balance). Part 2: `R_NOTE_OUT_TAX`, the taxed step B of the PQZ pool; sizes at `n2304-kmax4096` measured by a research spike, nothing else. Nothing built"
+note = "Part 1: the shared rule block and `R_TX_TAX` (from the confidential balance). Part 2: `R_NOTE_OUT_TAX`, the taxed step B of the PQZ pool; sizes at `n2304-kmax4096` measured by a research spike. Code and tests of both parts are in `dev`, from the core up to the SDK; each spec's status line says what is built and measured"
 
 [[feature.part]]
 name = "from the confidential balance (`R_TX_TAX`)"
 s = "F◐C✓"
 p = "F◐C✓"
-b = "–"
+b = "dev◐"
 a = "–"
 
 [[feature.part]]
 name = "from the PQZ pool (`R_NOTE_OUT_TAX`)"
 s = "F◐C✓"
 p = "F◐C✓"
-b = "–"
+b = "dev◐"
 a = "–"
 
 [[feature]]
 name = "Zether taxed confidential payment"
 specs = ["2026-12-22-zether-taxed-payment.md", "2026-12-22-zether-pool-taxed-payment.md"]
 plans = ["2026-12-22-zether-taxed-payment.md"]
-note = "Part 1: `Z_TX_TAX` (from the confidential balance) on kinds 10 and 11; the shared rules are the PQZ spec's, taken by id. Part 2: the pool route `Z_POOL_OUT_TAX`, the hidden withdraw's circuit unchanged. Nothing built or measured"
+note = "Part 1: `Z_TX_TAX` (from the confidential balance) on kinds 10 and 11; the shared rules are the PQZ spec's, taken by id. Part 2: the pool route `Z_POOL_OUT_TAX`, the hidden withdraw's circuit unchanged. Code and tests of both parts are in `dev`, from `zether-prover` up to the SDK; the specs' figures are not that code's measured rows unless a section says so, and their section tags follow the code with its writers"
 
 [[feature.part]]
 s = "F◐C✓"
 p = "F◐C✓"
-b = "–"
+b = "dev◐"
 a = "–"
 
 [[feature]]
@@ -615,7 +622,14 @@ b = "–"
 a = "–"
 
 [[feature.part]]
-name = "L5 to L7 app, CLI and bindings, clients"
+name = "L5 app cores (dependency tests)"
+s = "F◐C◐"
+p = "F–C◐"
+b = "branch pools-l5"
+a = "–"
+
+[[feature.part]]
+name = "L6 and L7 CLI and bindings, clients"
 s = "F◐C◐"
 p = "F–C◐"
 b = "–"
@@ -646,6 +660,18 @@ name = "liquidity"
 s = "F◐C–"
 p = "–"
 b = "dev"
+a = "–"
+
+[[feature]]
+name = "A payment is found from contract state"
+specs = ["2026-12-27-payment-from-state.md"]
+plans = ["2026-12-27-payment-from-state.md"]
+note = "Owner 2026-12-27 (ARCH-POS-0049): every credit leads to its payment (Zether index for every transfer, PQZ origin in the blob), old tax terms kept by version, the order record stores its order, the verifier fee by version (`NONE_FEE` removed), a pool link's proof hash in state on an `OFFCHAIN` token, a shield's payer in state, the latest reference of each administrative act. Nothing built; reviewed 2026-12-27 (two Fable areas, findings verified), the fixes are in the text"
+
+[[feature.part]]
+s = "F–C–"
+p = "F–C–"
+b = "–"
 a = "–"
 
 [[feature]]

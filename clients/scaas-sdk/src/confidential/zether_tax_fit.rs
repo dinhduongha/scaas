@@ -119,6 +119,7 @@ impl TaxForm {
             fee: self.paid_relayer,
             attached: None,
             attached_slots: &[],
+            statement: None,
             holder: false,
             registry: chain.registry.as_deref(),
             precompiled,
@@ -136,10 +137,6 @@ impl TaxForm {
             variant: Some(&form),
             ..op
         };
-        let of = gas::measured(rows, opt_in, tables, key, self.calldata(), &op)?;
-        let Some(mut sum) = of else {
-            return Ok(None);
-        };
         let held = |kind| {
             Ok::<_, SdkError>(
                 gas::base_gas(rows, opt_in, tables, self.entry, kind, 0)?
@@ -147,16 +144,19 @@ impl TaxForm {
             )
         };
         let (point, counters) = (held(POINT_HELD)?, held(COUNTERS_HELD)?);
+        let mut saved = (0u64, 0u64);
         for c in self.credits.iter().flatten() {
-            for (row, n) in [
+            for ((regular, total), n) in [
                 (point, u64::from(c.points)),
                 (counters, u64::from(c.counters)),
             ] {
-                sum.0 = sum.0.saturating_sub(row.0.saturating_mul(n));
-                sum.1 = sum.1.saturating_sub(row.1.saturating_mul(n));
+                let state = total.saturating_sub(regular);
+                saved.0 = saved.0.saturating_add(regular.saturating_mul(n));
+                saved.1 = saved.1.saturating_add(state.saturating_mul(n));
             }
         }
-        Ok(Some(sum))
+        let of = gas::measured(rows, opt_in, tables, key, self.calldata(), &op, saved)?;
+        Ok(of.map(|f| (f.regular, f.whole)))
     }
 
     /// `TxExceedsChainLimit` where the payment's regular gas is above the chain's cap or its regular and state gas together

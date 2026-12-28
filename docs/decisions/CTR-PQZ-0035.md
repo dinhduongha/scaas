@@ -7,3 +7,14 @@
 **Cost if wrong.** A LOG token can hold a large debit in the node's queue (`PROOF_STORE_OVER_LANE_CAP`, NODE-JOB-0024) until the issuer sets NONE or the job expires.
 **Source.** Owner rulings O3, O9, O11, O13 (2026-11-07); controller calls C7, C8 and the rulings of 2026-11-09; spec `superpowers/specs/2026-11-06-pqz-proof-path.md` §5, §12, Appendix A; matrix `smartcontracts/evm/runs/2026-11-08-ua-mtx-merge-proofpath-matrix.txt`.
 Change (owner 2026-12-22; the taxed confidential payment, [PTX-0034](../superpowers/specs/2026-12-22-pqz-taxed-payment.md#PTX-0034); status: SPECIFIED, nothing built): `proofStore` gains the value 2 `NONE_FEE`. Old: 0 NONE, 1 LOG, 2 and above `ProofStoreInvalid`. New: 2 is valid, 3 and above refused; under 2 no proof is logged, as under NONE, and a taxed confidential payment writes the fee of its landing (`fee`, `verifierFee`) into state, one word per payment, read by `taxedFeeOf(entryRef)`. Same byte of slot 0, same field of the debit record, same setter under bit 24 and the same typed op; off by default; read at landing, so a later change alters no earlier payment; every built debit behaves under 2 as under NONE, and nothing changes under LOG. Why: under NONE the verifier fee of a past payment has no source once the admin changed it, and the fee is a word of the statement a rebuild needs; a token that does not set 2 takes it from the payment's event. Every built reader that refuses a value above 1 admits 2 with the contract and refuses 3: the range check at `init` and in `setProofStore`, `ua-rs`'s debit-record decoder and the release check of `pqz-read`, and the SDK's token check; the node's lane-cap rule compares with LOG only and takes NONE's branch for 2, `clientkeys` reads the field unchecked, the kinds without PQZ still refuse any non-zero value, and no vector row moves (PTX-0034 lists them with their tests).
+
+Change (owner 2026-12-27; owner: yes; status: SPECIFIED, nothing built; it changes R28 of 2026-12-22): `proofStore`
+value 2 `NONE_FEE` is removed, with the mapping of fees behind it and the view `taxedFeeOf`; their code moves to
+`legacy/`. Old: 0 `NONE`, 1 `LOG`, 2 `NONE_FEE`, 3 and above `ProofStoreInvalid`. New: 0 `NONE`, 1 `LOG`, 2 and above
+`ProofStoreInvalid`. The fee of a taxed payment's landing comes from state on every token instead: `verifierFee` keeps
+a version per change and the payment records its version in the word it already writes
+([PFS-0015](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0015)). One source for one fact. Every built
+reader that admits 2 refuses it again with the contract (the list is PFS-0015's); no typehash and no vector row moves.
+The rebuild of a debit that is no taxed payment (ops 1, 2 and 7) takes the verifier-fee word from the fee's rows, and
+the proof decides which ([PFS-0016](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0016), a controller call
+the owner may override): no word a debit.

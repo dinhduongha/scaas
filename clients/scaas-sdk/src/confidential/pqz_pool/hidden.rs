@@ -19,11 +19,12 @@ use crate::confidential::pqz::{field as slot, holder, read};
 use crate::confidential::pqz_debit::{binding_of, no_verdict, single_words};
 use crate::confidential::receive::{AnonPayee, AnonPayeeTerms};
 use crate::confidential::Confidential;
-use crate::op::quote::{above_caps, check_cost, payer_address, quote_inputs};
+use crate::op::gas::{with_margin, Figure, GasFrom, GasSources};
+use crate::op::quote::{payer_address, quote_inputs, self_relay};
 use crate::op::{dec, evm, field, final_block, hex, unhex, KeyRef, Prepared, Source};
 use crate::wallet::{put_envelope, Envelope};
 use crate::{ChainProfile, Sdk, SdkError};
-use alloy::primitives::Address;
+use alloy::primitives::{Address, U256};
 use scaas_rpc::pool::BlockChoice;
 use scaas_ua::facade::pqz_pool::PqzPoolHandles;
 use scaas_ua::wallet::Expect;
@@ -66,8 +67,8 @@ pub struct PqzAnonDepositHidden {
 
 crate::text::name_only!(PqzAnonDepositHidden);
 
-/// The payer's own quote of a step 2 at its budget, margin included (CLI-SDK-0009): `GasAboveTxCap`, `FeeAboveCap`.
-async fn payer(
+/// The payer's own quote of a step 2 at its budget, by the function that quotes it (CLI-SDK-0009): `GasAboveTxCap`, `FeeAboveCap`.
+pub(super) async fn payer(
     sdk: &Sdk,
     c: &ChainProfile,
     chain: &str,
@@ -85,10 +86,30 @@ async fn payer(
         Address::from(token),
     )
     .await?;
-    let (regular, gas, bytes) = f.step_two_figure(sdk, c, later)?;
-    above_caps(&sdk.limits, c, regular, gas, q.limits(sdk, c).block)?;
-    let bytes = usize::try_from(bytes).map_err(|_| SdkError::Internal)?;
-    check_cost(sdk, gas, q.max_fee(), q.l1_of(bytes)).map(|_| ())
+    let (regular, whole, bytes) = f.step_two_figure(sdk, c, later)?;
+    let figure = Figure {
+        gas: with_margin(whole),
+        whole,
+        regular,
+        from: GasSources::both(GasFrom::Chain),
+    };
+    let data = vec![0; usize::try_from(bytes).map_err(|_| SdkError::Internal)?];
+    let (to, fee) = (Address::from(token), "0".into());
+    let (data, figure) = (data.into(), Some(figure));
+    self_relay(
+        sdk,
+        chain,
+        key,
+        to,
+        U256::ZERO,
+        data,
+        fee,
+        true,
+        figure,
+        Some(&q),
+    )
+    .await?;
+    Ok(())
 }
 
 async fn deposit(sdk: &Arc<Sdk>, r: PqzAnonDepositHidden) -> Result<Arc<Prepared>, SdkError> {
@@ -101,7 +122,7 @@ async fn deposit(sdk: &Arc<Sdk>, r: PqzAnonDepositHidden) -> Result<Arc<Prepared
     let (chain_profile, _, _) = evm(sdk, &r.chain)?;
 
     // step 2 first: whether it fits, then who takes it
-    let f = Fit::of_deposit(sdk, &r.chain, at.token).await?;
+    let f = Fit::of_deposit(sdk, &r.chain, at.token, Some(kind)).await?;
     super::ask::pathed(sdk, &r.chain, f.side.as_ref())?;
     let sig = signature_len(kind, false).ok_or(SdkError::Argument)?.0;
     let lean = sdk.lean(&r.chain);
@@ -145,6 +166,9 @@ async fn deposit(sdk: &Arc<Sdk>, r: PqzAnonDepositHidden) -> Result<Arc<Prepared
         .held_by(held.over(w.block))
         .with_quote(sdk, &r.chain, &r.key, at.token)
         .await?;
+    // step 1 with both checks of its signer's key, no calldata yet: what is over here is over whatever its proof's length
+    let own_step = (request.is_some(), w.auditor.is_some());
+    f.step_one((sdk, &chain_profile), (0, kind), own_step, &later)?;
     // its own row and its step 2's: neither is proved for an item that could not take it
     super::public::room(sdk, 2).await?;
     // --- no read from here (CLI-SDK-0010) ---
@@ -325,7 +349,7 @@ async fn deposit(sdk: &Arc<Sdk>, r: PqzAnonDepositHidden) -> Result<Arc<Prepared
     let bytes = crate::op::submit::unsigned(&p)?.calldata.len() as u64;
     f.step_one(
         (sdk, &chain_profile),
-        bytes,
+        (bytes, kind),
         (for_other, w.auditor.is_some()),
         &later,
     )?;

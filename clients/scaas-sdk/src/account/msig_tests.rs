@@ -1785,6 +1785,7 @@ async fn msig_quote_counts_its_signing_slots() {
             ..gas::OpGas::PLAIN
         };
         let len = crate::op::submit::unsigned(&p).unwrap().calldata.len();
+        let len = gas::Calldata::Unsigned(len);
         let key = ("mtxCancelNonce", "token", MSIG, true);
         let own = gas::quoted_over(
             &c.gas,
@@ -1904,6 +1905,7 @@ async fn an_attached_msig_signature_counts_the_slots_it_carries() {
             ..gas::OpGas::PLAIN
         };
         let len = crate::op::submit::unsigned(&p).unwrap().calldata.len();
+        let len = gas::Calldata::Unsigned(len);
         let key = ("mtxSetAuditorUA", "gov_router", gas::NATIVE_EVM, true);
         let tables = &t.sdk.gas_tables;
         let own = gas::quoted_over(&c.gas, &c.gas_opt_in, tables, None, key, &[], len, &of);
@@ -1922,7 +1924,7 @@ async fn an_attached_msig_signature_counts_the_slots_it_carries() {
         (row.extra, row.message["newAuditor"]) = (p.t.extra.clone(), json!(hex(&ua)));
         assert!(state::put(&t.sdk, &row).await.unwrap());
         let key = ("mtxCancelNonce", "token", gas::NATIVE_EVM, true);
-        let len = row.unsigned_len.unwrap().try_into().unwrap();
+        let len = gas::Calldata::Unsigned(row.unsigned_len.unwrap().try_into().unwrap());
         let own = gas::quoted_over(&c.gas, &c.gas_opt_in, tables, None, key, &[], len, &of);
         op.resend(id.clone(), low(&q)).await.unwrap();
         let row = state::row(&t.sdk, &id).await.unwrap();

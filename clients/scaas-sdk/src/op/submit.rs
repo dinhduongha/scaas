@@ -15,6 +15,7 @@
 //! whose `validUntil` is before the chain head's time plus `Limits::verdict_margin_secs` (OPL-0003) or of
 //! another epoch than the token's is asked again and attached, with no new holder signature; a self-relay's transaction is
 //! signed at each attach over the new calldata, its payer nonce taken fresh. A row waiting for its verdict keeps its path.
+use super::gas::statement;
 use super::pool_door;
 use super::prepared::{envelope, Prepared};
 use super::quote::{
@@ -648,7 +649,7 @@ impl Op {
                         match signed_quote(
                             &sdk,
                             &prepared.chain(),
-                            signer,
+                            (signer, statement(&prepared.entry(), prepared.t.kind)),
                             &slots,
                             unsigned_len,
                             &quote,
@@ -1131,6 +1132,7 @@ async fn requoted(sdk: &Sdk, row: &Row, quote: &SubmitQuote) -> Result<SubmitQuo
     let variants = variants.or(row.pqz_pool.as_ref().map(|p| p.variants.as_slice()));
     let fresh = row.nonce == "0" || variants.is_some();
     let variants = variants.unwrap_or_default();
+    let signed = unhex(&row.calldata)?;
     let own = figure(
         sdk,
         &c.chain_profile,
@@ -1139,7 +1141,7 @@ async fn requoted(sdk: &Sdk, row: &Row, quote: &SubmitQuote) -> Result<SubmitQuo
         &row.message,
         &fee_of(&row.name, &row.message)?,
         None,
-        unsigned_len,
+        super::gas::Calldata::Signed(signed.len()),
         row.members,
         &row.slots,
         &attached,
@@ -1150,12 +1152,12 @@ async fn requoted(sdk: &Sdk, row: &Row, quote: &SubmitQuote) -> Result<SubmitQuo
     signed_quote(
         sdk,
         &row.chain,
-        signer,
+        (signer, statement(&row.entry, &row.kind)),
         &row.slots,
         unsigned_len,
         quote,
         Address::from(to),
-        &unhex(&row.calldata)?,
+        &signed,
         own,
     )
     .await
@@ -1408,7 +1410,7 @@ async fn sign_self(sdk: &Sdk, row: &mut Row) -> Result<(), SdkError> {
     let mut q = signed_quote(
         sdk,
         &row.chain,
-        signer,
+        (signer, statement(&row.entry, &row.kind)),
         &row.slots,
         unsigned_len,
         &quote,

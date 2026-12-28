@@ -732,7 +732,10 @@ async fn pqz_plain_pairs() {
         cc.domains
             .insert(TOKEN.into(), ("SCaaS PqzToken".into(), uid()));
     }
-    let ua = hx(&ua_of(&s, &seed, 1).await);
+    let ua = ua_of(&s, &seed, 1).await;
+    pqz_state(&c, &ua, &row("B:"));
+    let ua = hx(&ua);
+    fake_chain::holds(&c, REGISTRY, &ua, Some(KIND));
     let cf = s.confidential();
     let acct = |value: &str| PqzAccountOp {
         signer: signer(&seed, 1),
@@ -2061,6 +2064,31 @@ async fn debit(
                 envelope: env(),
             })
             .await
+        }
+    }
+}
+
+/// Spec §7.1: an unshield's recipient and an unwrap leg's are under the receiver rule the token runs, checked before the balance is
+/// read (an amount above it answers the same) and before the proof; a signing kind passes.
+#[tokio::test(flavor = "multi_thread")]
+async fn pqz_unshield_to_a_derived_recipient() {
+    let (s, seed, c, a, _, _) = debit_setup(false).await;
+    let to = hx(&[3u8; 32]);
+    for (kind, want) in [
+        (None, "ReceiverUnregistered"),
+        (Some(0x0142), "ReceiverKindNotAccepted"),
+        (Some(0x0140), "ReceiverKindNotAccepted"),
+        (Some(0x0102), "Ok"),
+        (Some(0x0141), "Ok"),
+    ] {
+        fake_chain::holds(&c, REGISTRY, &to, kind);
+        for op in [2, 3] {
+            let r = debit(&s, &seed, &a, op, "100").await;
+            assert_eq!(code(r), want, "{op}: {kind:?}");
+            if want != "Ok" {
+                let r = debit(&s, &seed, &a, op, "258").await;
+                assert_eq!(code(r), want, "{op}: {kind:?}, above the balance");
+            }
         }
     }
 }
@@ -4209,7 +4237,7 @@ async fn pending_state_names_drop_unsent_and_deadline() {
     assert_eq!(code(s.op().deadline(op).await), "Argument");
 }
 
-/// The multi transfer's row of the two tests below: with one leg, no byte counted and the margin, `GAS` whole and `REG` regular.
+/// The multi transfer's row of the two tests below: with one leg, no byte and no margin counted, `GAS` whole and `REG` regular.
 fn leg_row(b: &mut scaas_sdk::GasBase) {
     if b.entry == "mtxConfidentialTransfer" {
         b.regular = Some(50_000);
@@ -4221,8 +4249,8 @@ fn leg_row(b: &mut scaas_sdk::GasBase) {
         });
     }
 }
-const GAS: u64 = (100_000 + 1_000_000 + 21_000) * 3 / 2;
-const REG: u64 = (50_000 + 400_000 + 21_000) * 3 / 2;
+const GAS: u64 = 100_000 + 1_000_000 + 21_000;
+const REG: u64 = 50_000 + 400_000 + 21_000;
 
 /// [`debit_setup`] on [`leg_row`]'s table, the chain profile edited by `edit`, the block's limit out of the way.
 async fn capped_setup(

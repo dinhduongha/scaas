@@ -96,7 +96,7 @@ TASKS["TABLE"] = [
     ),
 ]
 
-_CAPS = "super::quote::above_caps(&sdk.limits, &chain_profile, f.regular, f.gas, l.block)"
+_CAPS = "super::quote::above_caps(&sdk.limits, c, f.regular, f.whole, f.gas, l.block)"
 _NONE = "Ok(None) | Err(SdkError::GasCountUnknown) => Ok(()),"
 _PQZ = '                reads.fits(&sdk, &d.chain, (d.name, "pqz"), &d.signer, &shape, &[])?;\n'
 _PQZ_PROOF = "                let proved = call(&sdk, key, cmd, &req).await?;\n"
@@ -134,8 +134,8 @@ TASKS["PREPARE"] = [
         NO_ROW,
         "no row",
     ),
-    ("regular-gas-alone", [(PREPARED, _CAPS, _CAPS.replace("f.gas", "f.regular"))], PQZ, "block, 100"),
-    ("the-whole-gas-as-regular", [(PREPARED, _CAPS, _CAPS.replace("f.regular", "f.gas"))], PQZ, '"Ok"'),
+    ("regular-gas-alone", [(PREPARED, _CAPS, _CAPS.replace("f.whole", "f.regular"))], PQZ, "block, 100"),
+    ("the-whole-gas-as-regular", [(PREPARED, _CAPS, _CAPS.replace("f.regular", "f.whole"))], PQZ, '"Ok"'),
     ("the-legs-not-counted", [(CONF + "zether.rs", "vec![(); r.ys.len()]", "vec![(); 1]")], PLAIN, "regular, 3"),
     (
         "a-count-past-the-row-refused",

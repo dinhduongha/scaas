@@ -558,6 +558,7 @@ async fn tax_fit_before_the_proof() {
         r
     };
     // above the buyer's balance: the proof refuses it, unless the limits do first
+    w.all(|c| c.lock().unwrap().block_gas_limit = 60_000_000);
     assert_eq!(code(pay(&w, over("a")).await), "BALANCE_BELOW_TOTAL");
     w.all(|c| c.lock().unwrap().block_gas_limit = 20_000_000);
     let e = pay(&w, over("b")).await.err().unwrap();
@@ -579,7 +580,9 @@ async fn tax_fit_before_the_proof() {
     w.all(|c| set_auditor(c, &ua(4), 1));
     let a = w.s.confidential().pqz_tax_fit(over("d")).await;
     let a = a.unwrap().fit.unwrap();
-    assert_eq!(a.total_gas, f.total_gas + 26_000_000);
+    // the auditor's copy of two legs in its calldata (CLI-SDK-0009)
+    let copy = 64 * 2 * scaas_ua::facade::pqz::V_BYTES as u64;
+    assert_eq!(a.total_gas, f.total_gas + 26_000_000 + copy);
     // the auditor on, no list (`auditorList`, byte 30 of slot 0): its token writes no word
     w.all(|c| {
         let mut s = slot0(c);
@@ -587,7 +590,7 @@ async fn tax_fit_before_the_proof() {
         put(c, TOKEN, &root(), &s);
     });
     let a = w.s.confidential().pqz_tax_fit(over("e")).await;
-    assert_eq!(a.unwrap().fit.unwrap().total_gas, f.total_gas);
+    assert_eq!(a.unwrap().fit.unwrap().total_gas, f.total_gas + copy);
 }
 
 /// An invoice of 100 at 10 %, its reference `(5a…, 9a…)`, that says of itself that it is signed.

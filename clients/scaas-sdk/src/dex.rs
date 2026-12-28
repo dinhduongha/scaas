@@ -630,6 +630,8 @@ impl Dex {
                 let (_, uid) = ids(&sdk, &req.chain)?;
                 let (td, wire) = if ua {
                     let kind = kind_of(&sdk, &req.chain, "CancelUAOrder", sell).await?;
+                    let of = ("UATradeOrder", kind, sell);
+                    crate::line::credit_accepted(&sdk, &req.chain, of, &order).await?;
                     let td = scaas_typed_data(
                         "UATradeOrder",
                         Some(domain_name(kind)?),
@@ -987,6 +989,8 @@ impl Dex {
                     "fee": req.fee, "relayer": req.relayer.to_ascii_lowercase(), "flags": req.flags,
                     "batch": req.batch, "nonce": req.nonce, "validUntil": req.valid_until.to_string(),
                 });
+                let of = ("LiquidityOrder", "dex", dex);
+                crate::line::credit_accepted(&sdk, &req.chain, of, &order).await?;
                 let (_, uid) = ids(&sdk, &req.chain)?;
                 let td = liquidity_order_typed_data(&dex, chain_id, &uid, &order)?;
                 let mut scaas_tokens = vec![];

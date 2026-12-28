@@ -896,7 +896,7 @@ async fn zether_transfer_single_pair() {
         "LegKeyMismatch"
     );
     c.lock().unwrap().code.insert(KEYPTR2.into(), good);
-    // a record of another kind: a key mismatch; no record at all: the recipient is unregistered (owner 2026-11-19, P2)
+    // a record of another kind: not one the entry credits (spec §7.1); no record at all: unregistered (owner 2026-11-19, P2)
     let slot = map(&unhex(&k2.ua).try_into().unwrap(), &be(0));
     let rec: W = unhex(
         &c.lock()
@@ -913,7 +913,7 @@ async fn zether_transfer_single_pair() {
     put(&c, REGISTRY, &slot, &r);
     assert_eq!(
         code(s.confidential().prepare_zether_transfer(t("3")).await),
-        "LegKeyMismatch"
+        "ReceiverKindNotAccepted"
     );
     put(&c, REGISTRY, &slot, &[0; 32]);
     assert_eq!(
@@ -1224,6 +1224,9 @@ async fn zether_plain_pairs() {
         ZetherRollOver, ZetherRollOverBatch, ZetherShield, ZetherWrapShield,
     };
     let (s, seed, c, k, k2) = pairs_setup().await;
+    for ua in [&k.ua, &k2.ua] {
+        fake_chain::holds(&c, REGISTRY, ua, Some(0x0141));
+    }
     let cf = s.confidential();
     let ps = [
         cf.prepare_zether_shield(ZetherShield {
@@ -1412,6 +1415,67 @@ async fn zether_unshield_unwrap_pair() {
         signed_by_zether(&c, 0, &p.id(), &k).await["op"]["entry"],
         "mtxUnshieldUnwrap"
     );
+}
+
+/// Spec §7.1: an unshield's recipient and an unwrap leg's are under the receiver rule the token runs, checked before the balance is
+/// read (an amount above it answers the same) and before the proof; a signing kind passes, a Zether UA among them.
+#[tokio::test(flavor = "multi_thread")]
+async fn zether_unshield_to_a_derived_recipient() {
+    use scaas_sdk::confidential::{ZetherUnshield, ZetherUnshieldUnwrap};
+    let (s, seed, c, _, _) = pairs_setup().await;
+    let cf = s.confidential();
+    let to = format!("0x{}", "5a".repeat(32));
+    let codes = |amount: &'static str| {
+        let burn = ZetherUnshield {
+            seed: seed.clone(),
+            account: 0,
+            chain: "local".into(),
+            token: TOKEN.into(),
+            batch: "0".into(),
+            recipient: to.clone(),
+            amount: amount.into(),
+            valid_until_block: 1000,
+            envelope: env(),
+            table_bits: Some(18),
+            bound_bits: Some(18),
+        };
+        let unwrap = ZetherUnshieldUnwrap {
+            seed: seed.clone(),
+            account: 0,
+            chain: "local".into(),
+            token: TOKEN.into(),
+            batch: "0".into(),
+            underlying: UNDERLYING.into(),
+            recipient: to.clone(),
+            amount: amount.into(),
+            min_out: "1".into(),
+            valid_until_block: 1000,
+            envelope: env(),
+            table_bits: Some(18),
+            bound_bits: Some(18),
+        };
+        let cf = &cf;
+        async move {
+            [
+                code(cf.prepare_zether_unshield(burn).await),
+                code(cf.prepare_zether_unshield_unwrap(unwrap).await),
+            ]
+        }
+    };
+    for (kind, want) in [
+        (None, "ReceiverUnregistered"),
+        (Some(0x0142), "ReceiverKindNotAccepted"),
+        (Some(0x0140), "ReceiverKindNotAccepted"),
+    ] {
+        fake_chain::holds(&c, REGISTRY, &to, kind);
+        for amount in ["2", "4000000"] {
+            assert_eq!(codes(amount).await, [want; 2], "{kind:?} {amount}");
+        }
+    }
+    for kind in [0x0102, 0x0141] {
+        fake_chain::holds(&c, REGISTRY, &to, Some(kind));
+        assert_eq!(codes("2").await, ["Ok"; 2], "{kind:#06x}");
+    }
 }
 
 /// M13 (review 2026-11-20), F19: a long `0x0141` list is sampled, not read whole: with 5,000 entries listed, a transfer of
@@ -3086,9 +3150,9 @@ async fn zether_payment_rebuilt_on_its_nonce_only() {
 #[tokio::test(flavor = "multi_thread")]
 async fn zether_multi_above_a_cap_refused_before_the_proof() {
     use scaas_sdk::confidential::{ZetherLeg, ZetherTransferMulti};
-    // two legs, no byte counted, the margin
-    const GAS: u64 = (100_000 + 2 * 1_000_000 + 21_000) * 3 / 2;
-    const REG: u64 = (50_000 + 2 * 400_000 + 21_000) * 3 / 2;
+    // two legs, no byte and no margin counted
+    const GAS: u64 = 100_000 + 2 * 1_000_000 + 21_000;
+    const REG: u64 = 50_000 + 2 * 400_000 + 21_000;
     let (s, seed, c, k, k2, mut base) = pairs_on(&[0x0141], MemoryStore::new()).await;
     let k3 = s.confidential().zether_key(seed, 2).await.unwrap();
     register(&c, &k3, KEYPTR3);

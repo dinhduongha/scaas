@@ -211,6 +211,14 @@ impl PqzSet {
 /// opening tokens' `proofSystemId` (CTR-PQZ-0038) and a ciphertext part `v`'s length (a statement's offsets).
 pub use pqz_ffi::stmt::{K_MAX, PQZL_SPLIT_ID, V_BYTES};
 
+/// The byte lengths of a taxed payment's parts and of the longest proof the verifier takes: what a caller counts a calldata by before a
+/// proof is made.
+pub mod lengths {
+    pub use pqz_ffi::opening::{MLKEM_CT, SEALED};
+    pub use pqz_ffi::stmt::MAX_PROOF_PQZL;
+    pub use pqz_ffi::tax::{ENVELOPE, SEALED_REF};
+}
+
 /// This build's parameter set.
 pub fn pqz_set() -> PqzSet {
     PqzSet {

@@ -29,6 +29,7 @@ use crate::confidential::receive::{AnonPayee, AnonPayeeTerms};
 use crate::confidential::words::W;
 use crate::confidential::Confidential;
 use crate::events::InFlight;
+use crate::line::{receiver_accepted, Receiver};
 use crate::op::{
     addr20, dec, evm, field, final_block, hex, state, unhex, KeyRef, Op, OpState, Prepared,
     ReviewField, Source, NATIVE_EVM,
@@ -289,6 +290,10 @@ async fn withdraw(
         }
     };
     // --- every read first (CLI-SDK-0010, BCF-0003): the same ones whatever the note ---
+    // a public recipient by its registry record (PQP-0116); a hidden payout's is not looked up (PQP-0092)
+    if let Err(to) = &payout {
+        receiver_accepted(sdk, &r.scan.chain, &word(to)?, Receiver::Payee).await?;
+    }
     let (chain_profile, _, pool) = evm(sdk, &r.scan.chain)?;
     let from = at.terms(final_block(&chain_profile)).await?.from;
     let t = at.terms(BlockChoice::Latest).await?;
