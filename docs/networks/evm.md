@@ -56,11 +56,13 @@ chain in *italics*.
 **Change (owner 2026-12-05; SPECIFIED):** TRON moves out of the EVM tiers into its own non-EVM family TRON (TVM)
 ([networks/README.md §1.2](README.md#families-non-evm)).
 
-Anvil (31337) is a test tool, not a tier. A chain moves tier when its facts change (a fork, a new block gas limit, a measurement).
+Anvil (31337) is a test tool, not a tier; so are the two local chains of [NET-EVM-0022](#NET-EVM-0022). A chain moves
+tier when its facts change (a fork, a new block gas limit, a measurement).
 
 | Chain | Chain id | Foundry profile | Gas | Finality gate | Status |
 |---|---|---|---|---|---|
 | **SCaaS testnet** (private reference chain; tier 1) | 22779 | `scaas-testnet` (Solidity `amsterdam`, [NET-EVM-0006](#NET-EVM-0006)) | free (base fee 0) | depth 1, quorum 1 | BUILT, first target |
+| `scaas-testnet-pre`; `scaas-testnet-noprecompile` (local test chains, no tier; [NET-EVM-0022](#NET-EVM-0022)) | 22780; 22781 | the SCaaS testnet's contracts and genesis parameters; the second without the plugin | free (base fee 0) | depth 1, quorum 1 | SPECIFIED |
 | Anvil (tests) | 31337 (also 1337) | — | — | depth | BUILT (dev only) |
 | *Gnosis Chain* (tier 3) | 100 | `gnosis` (`amsterdam`; Pectra since 2025-04-30, then Fusaka; deploy after its Glamsterdam fork) | native xDAI (stable value) | `tag finalized` (~160–240 s), quorum ≥ 2 independent RPCs | seeded `draft` until the operator gate passes |
 | *Celo* (tier 3) | 42220 | `celo` (`amsterdam`; `prague` by the probe of 2026-11-22, runtime 65,536 B, block 30 M: `mldsa44`, `mldsa65`, `mldsa87` and PQZ disabled, owner 2026-11-22, decisions CLI-SDK-0032; deploy after its Glamsterdam fork) | CELO; fee currencies optional | `l1_batch` (PLANNED) | seeded `draft` |
@@ -190,6 +192,42 @@ future mainnet, chain id 22777, will be `scaas-mainnet`.
 <a id="NET-EVM-0003"></a>**NET-EVM-0003** — **The first target chain is the private PoA chain; public chains follow, and
 CI builds the `scaas-testnet` profile.** Owner decision. Gas is free there, so gas is not a constraint for the first
 deployments (confidential payments run there first), and precompile measurements need no faucet.
+
+<a id="NET-EVM-0022"></a>**NET-EVM-0022** — **Two long-lived local chains: `scaas-testnet-pre` (22780) and
+`scaas-testnet-noprecompile` (22781).** Owner ruling 2026-12-17 ([entry](../decisions/NET-EVM-0022.md)). Status:
+SPECIFIED; the kit that makes and runs them is on branch `local-test-chains` (`3e4789540`, no chain started yet), and
+nothing here is BUILT before it is in `dev`.
+
+| Chain | Chain id | Node | What runs on it |
+|---|---|---|---|
+| `scaas-testnet-pre` | 22780 (`0x58fc`) | Nethermind with the PQZ and pool plugin | the dry run before a reset of the SCaaS testnet; the `PRECOMPILE` runs |
+| `scaas-testnet-noprecompile` | 22781 (`0x58fd`) | the stock pinned Nethermind, no plugin | the software path of [ARCH-POS-0018](../decisions/ARCH-POS-0018.md); `OFFCHAIN` tokens; the node and the verifier service together |
+
+- **Long-lived.** A chain's data stays between runs, on the machine's home volume and outside every work tree. A run
+  ends by stopping the chain, never by wiping it.
+- **Agents may reset them.** They are not the live SCaaS testnet stack, which no agent touches. A reset is the restore
+  of a kept state: the chain is stopped and put back to the copy taken after its first start (`clean`), with the same
+  genesis, chain id and `chain_uid`. That is enough: test signatures of an earlier run may replay after it, and no
+  value stands on these chains. A new genesis is a new chain ([NET-ALL-0025](README.md#NET-ALL-0025)): a new
+  `extraData` nonce and a new row.
+- **Own chain ids.** Nothing signed for one of them replays on the SCaaS testnet, on the SCaaS mainnet or on the other
+  one; `chain_uid` binds each besides ([NET-ALL-0022](README.md#NET-ALL-0022)). 22780 and 22781 were free on
+  chainid.network on 2026-12-27.
+- **They replace the throwaway copies.** A run that built a copy of the SCaaS testnet and removed it (a copy keeps the
+  SCaaS testnet's chain id and differs in its genesis hash only) uses one of the two instead.
+- **Test chains only**, like every chain today: no value, public test keys as signers and deployers, never exposed.
+  Neither is a tier, a deploy target of a release or a row of the support table. Each is a test row of
+  [`chain-uids.json`](../../smartcontracts/evm/chain-uids.json) (`network` `testnet`, `private`), so its genesis and
+  its `chain_uid` are the same on every machine.
+- **The SCaaS testnet's genesis, two differences.** Each genesis is the SCaaS testnet's next reset's with its own
+  name, chain ids, signer and `extraData` nonce; `scaas-testnet-noprecompile` also leaves out the PQZ engine. So both
+  carry the `RescueVault` of the genesis `alloc` ([NET-EVM-0014](#NET-EVM-0014): admin test key 1, rescuer test key
+  2), and both are `amsterdam` without a chain profile file, as the SCaaS testnet is.
+- **Precompiles.** The row of `scaas-testnet-pre` lists the SCaaS testnet's own precompiles at the same addresses. The
+  row of `scaas-testnet-noprecompile` lists none: every PQ verify kind takes its software path and a PQZ token is
+  `OFFCHAIN`; a `PRECOMPILE` run is refused there by name.
+- **Memory.** A run against one of the two broadcasts in a 3 GB scope (`MATRIX_REMOTE_MEM`), because the pool's
+  provers run in it; every other remote target keeps 1 GB. One chain at a time beside builds.
 
 <a id="NET-EVM-0004"></a>**NET-EVM-0004** — **A single-signer PoA chain is named honestly.** With one Clique signer the
 chain is not a decentralized blockchain in any sense — it is a hashed, signed database: fine for demos and internal
@@ -356,8 +394,10 @@ so a transaction priced at 1 wei is never mined; clients price at least `baseFee
   - **Other precompiles.** The same shape for every other primitive with a precompile is PLANNED, each in its own
     round (the spec's §9); until then the `PQZ` self-test, the P-256 probe and `eip2537` decide as built.
   - **What each listed chain declares today** (BUILT data, read at `b4a7b17ca`; `eip2537` and `disabledKinds` are in
-    `src/chains/<key>/chain-profile.json`). No row declares `pqPaths`; `scaas-testnet`'s alone lists
-    the Falcon precompiles (2026-12-26, with the genesis of its next reset).
+    `src/chains/<key>/chain-profile.json`). No row declares `pqPaths`; `scaas-testnet`'s alone lists the Falcon
+    precompiles (2026-12-26, with the genesis of its next reset). The rows of the two local chains come with their kit
+    ([NET-EVM-0022](#NET-EVM-0022)): `scaas-testnet-pre` lists what `scaas-testnet` lists,
+    `scaas-testnet-noprecompile` nothing.
 
     | Chains | PQ verify kinds: the row | Path of each kind, the rule's result | `eip2537` (a record; no deploy code reads it) |
     |---|---|---|---|
@@ -479,9 +519,10 @@ precompiles before a release is PLANNED (with `forkcheck.py`'s checks).
 `smartcontracts/evm/runs/2026-12-22-pq-kind-path-copy.txt`; UNAUDITED;
 [spec](../superpowers/specs/2026-12-21-pq-kind-path.md) §7): every EVM deploy target runs Amsterdam, and the deploy
 checks on the live chain that EIP-2537 and EIP-8037 are active; without either it is refused.**
-- **The declared fork is not enough.** The built gate (`script/forkcheck.py set-gate`, `FORKCHECK_SET_FORK`) reads
-  the chain profile's `evmFork` only and passes `scaas-testnet` and `local-…-testnet` without a chain profile file. A chain can
-  declare Amsterdam and lack one of its EIPs: the SCaaS testnet runs Amsterdam without EIP-7954.
+- **The declared fork is not enough.** The built gate (`script/forkcheck.py set-gate`, `FORKCHECK_SET_FORK`) reads the
+  chain profile's `evmFork` only and passes `scaas-testnet`, the two local chains of [NET-EVM-0022](#NET-EVM-0022)
+  (with their kit) and `local-…-testnet` without a chain profile file. A chain can declare Amsterdam and lack one of
+  its EIPs: the SCaaS testnet runs Amsterdam without EIP-7954.
 - **Two live checks, before any transaction of the run**, by zero-send calls at one pinned block over the node
   list ([ARCH-POS-0015](../decisions/ARCH-POS-0015.md)). Both always run, and a refusal names each that failed.
   - EIP-2537 (BLS12-381): the BLS12-381 rows of `script/UAPrecompileProbe.sol`, by an `eth_call` with no `to`; not
@@ -572,7 +613,8 @@ precompile means [ARCH-POS-0018](../decisions/ARCH-POS-0018.md)'s software path,
 SCaaS set still waits for the chain's Amsterdam fork. Design: the [spec](../superpowers/specs/2026-11-21-avax-polkadot-arweave.md) §4.5.
 How it is built (controller calls, ARCH-POS-0020 Change of T4): a chain profile states its fork and caps in
 `smartcontracts/evm/src/chains/<key>/chain-profile.json` (`evmFork`, `codeSizeLimit`, `initCodeSizeLimit`, `txGasCap` (null: none) and
-the recorded `blockGasLimit`; a key without the file is refused by name, `FORKCHECK_PROFILE`, except the reset chain `scaas-testnet`
+the recorded `blockGasLimit`; a key without the file is refused by name, `FORKCHECK_PROFILE`, except the reset chain `scaas-testnet`,
+the two local chains of [NET-EVM-0022](#NET-EVM-0022) (with their kit)
 and a local anvil `local-…-testnet`, which are `amsterdam`; `avalanche-mainnet` and `avalanche-testnet` are `cancun`, 24,576 B and
 49,152 B, no transaction cap), and `deploy.sh` refuses a whole set on any other fork (`FORKCHECK_SET_FORK`); a contract declares its precompiles in
 `smartcontracts/evm/release-data/<Contract>.json` (`precompiles`: address, input, known output; a file without the list is
@@ -840,7 +882,9 @@ BUILT on branch `ua-mtx-merge`, UNAUDITED).
   [`chain-uids.json`](../../smartcontracts/evm/chain-uids.json) has the key `<chain>-mainnet` or `<chain>-testnet`
   (`ethereum-mainnet`, `ethereum-testnet` = Sepolia, `polygon-testnet` = Amoy, `avalanche-testnet` = Fuji, …); a second testnet
   keeps its own name (`ethereum-hoodi`); the full name stays in `name` ("Polygon Amoy"); every row carries
-  `"network": "mainnet" | "testnet"`; `scaas-testnet` stays and 22777 will be `scaas-mainnet`. `src/chains/<key>/` uses the
+  `"network": "mainnet" | "testnet"`; `scaas-testnet` stays and 22777 will be `scaas-mainnet`;
+  the two local chains keep that name with a suffix for what differs, `scaas-testnet-pre` and
+  `scaas-testnet-noprecompile` ([NET-EVM-0022](#NET-EVM-0022)), and each has its own book `deployments/<key>.json`, a name no companion of `scaas-testnet` takes. `src/chains/<key>/` uses the
   same keys. **Books (BUILT, branch `ua-mtx-3q`):** `deployments/<key>.json` replaces `deployments/<chainid>.json`: `<key>.json` is the chain's
   book and a companion is `<key>-<what>.json` (`scaas-testnet.json`, `scaas-testnet-t66b-releases.json`,
   `scaas-testnet-zether-e2e.json`, `scaas-testnet-pqz.json`); a Hedera chain's book is its `<key>.json` too
