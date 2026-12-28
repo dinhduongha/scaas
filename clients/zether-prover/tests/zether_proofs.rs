@@ -753,7 +753,7 @@ fn multi_decoy_fee_bls12_381() {
         prove(header(300), u64::MAX / 2, &rs).is_err(),
         "txFee + M · d >= 2^64"
     );
-    // the decoy payout's gas: bls12-381 BUNDLE without the auditor, direct, fits M = 15 without a decoy fee (15.0 M regular), at most 14 with one;
+    // the decoy payout's gas: bls12-381 BUNDLE without the auditor, direct, fits M = 15 without a decoy fee (15.2 M regular), at most 14 with one;
     // a leg costs 116,698 under Amsterdam (F185 ZetherDecoyFee.test_gas_decoyFeePerLeg; 28,663 on Osaka)
     const {
         assert!(
@@ -990,7 +990,7 @@ fn gas_table_edges_bn254() {
 
 #[test]
 fn gas_table_edges_bls12_381() {
-    gas_table_edges::<Bls12381>(false, [[16, 16], [15, 16]]);
+    gas_table_edges::<Bls12381>(false, [[16, 16], [14, 16]]);
     gas_table_edges::<Bls12381>(true, [[16, 16], [14, 16]]);
 }
 

@@ -365,7 +365,7 @@ def merge(group):
 if __name__ == "__main__":
     mode = sys.argv[1] if len(sys.argv) > 1 else "check"
     every = [m for g in GROUPS.values() for m in g]
-    if mode == "check":
+    if mode == "check" and not sys.argv[2:]:
         bad = mutants_lib.check(every)
         print("\n".join(bad) or f"{len(every)} mutants load")
         sys.exit(1 if bad else 0)

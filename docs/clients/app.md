@@ -643,7 +643,7 @@ As built: order fields (`dex.rs:540-580`): `taker` 0 (public book); amounts in `
 market fee by default; `relayer` = `/v1/gateway` `dex.relayer` (home-bound), or 0 on `unbound` markets (resting GTC only);
 relayer fee `feeMode` 0 by default, otherwise within `/v1/gateway` `dex.relayer_fee_policy` (`feeMode ≤ 2`, ppm cap 10 000);
 ≤ `MAX_OPEN_PER_MAKER` (50) open orders per maker. The review shows the relayer fee separately from the market fee. Funding:
-`approve(dex)` per [CLI-APP-0023](#CLI-APP-0023) (configured DEX only, exact amount); `checkOrder` runs after signing. Wording:
+`approve(dex)` per [CLI-APP-0023](#CLI-APP-0023) (configured DEX only, exact amount); the venue checks the signed order at its [intake](../node/dex-venue.md#intake). Wording:
 an unbound order says "anyone may execute within your limit; cancel binds only when mined"; cancel signatures have no
 expiry, and the review says so. Prices are the node's decimal strings, never a float division.
 

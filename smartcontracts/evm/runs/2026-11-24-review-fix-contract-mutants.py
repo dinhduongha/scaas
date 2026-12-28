@@ -192,6 +192,7 @@ M = [
     ("A-1 PqVault: requirePortableApp takes any tag of an msig", [(U, "            ok = auth.keyData.length == 0 && UAStore.verOk(auth.signature, d)\n                && _msig(ua, md, typedDigest, false,", "            ok = auth.keyData.length == 0\n                && _msig(ua, md, typedDigest, false,")], "pqvault"),
 ]
 
+guard.takes(("check",), span=len(M))
 if sys.argv[1:] == ["check"]:
     for name, reps, *_ in M:
         for f, a, _ in reps:

@@ -354,3 +354,45 @@ transfer_wrappedPqz | 1 | -64 .. -64 | transfer_wrappedPqz: 50,592 -> 50,528
 transfer_wrappedZether | 1 | -44 .. -44 | transfer_wrappedZether: 50,615 -> 50,571
 uaExecuteTransfer_normalZether | 1 | -22 .. -22 | uaExecuteTransfer_normalZether: 139,587 -> 139,565
 uaExecuteTransfer_wrappedZether | 1 | -22 .. -22 | uaExecuteTransfer_wrappedZether: 139,533 -> 139,511
+
+## test/vectors/pqz-pool-gas/n2048-kmax1024.json: 193 of 392 values moved, by CI job pqz-pool-gas-write; per entry: rows, least and largest change of regular + state, the largest row old -> new
+gov_router_mtxPqzPoolExclude | 2 | +110,100 .. +110,100 | gov_router_mtxPqzPoolExclude_fresh_pqzpool1271_k12_precompile_mds_chain_A1C1L0U1: 1,061,510 -> 1,171,610
+pqz_pool_createToken | 4 | -88 .. +2,081 | pqz_pool_createToken_fresh_k5: 10,572,169 -> 10,574,250
+pqz_pool_forge | 1 | +45 .. +45 | pqz_pool_forge_rest_standard: 9,483,148 -> 9,483,193
+pqz_pool_mtxPoolDepositComplete | 8 | -22 .. +67 | pqz_pool_mtxPoolDepositComplete_k12_precompile_mds_chain_A1C1L0U1: 6,705,295 -> 6,705,362
+pqz_pool_mtxPoolDepositHidden | 16 | +63,714 .. +63,778 | pqz_pool_mtxPoolDepositHidden_k12_precompile_mds_chain_A1C1L0U1: 27,494,500 -> 27,558,278
+pqz_pool_mtxPoolDepositPublic | 12 | -16 .. +22 | pqz_pool_mtxPoolDepositPublic_k12_precompile_mds_chain_A1C1L0U1: 3,170,655 -> 3,170,677
+pqz_pool_mtxPoolLink | 3 | +305 .. +320 | pqz_pool_mtxPoolLink_k4_precompile_mds_named_A1C1L1U1: 22,673,699 -> 22,674,019
+pqz_pool_mtxPoolPostAspRoot | 2 | -22 .. -22 | pqz_pool_mtxPoolPostAspRoot_k4_precompile_mds_named_A1C1L1U1: 569,167 -> 569,145
+pqz_pool_mtxPoolRagequit | 4 | +23 .. +90,956 | pqz_pool_mtxPoolRagequit_k4_precompile_mds_all_A0C0L0U1: 26,412,480 -> 26,503,436
+pqz_pool_mtxPoolWithdraw | 6 | -67 .. -65 | pqz_pool_mtxPoolWithdraw_k4_precompile_mds_named_A1C1L1U1: 10,419,183 -> 10,419,116
+pqz_pool_mtxPoolWithdrawHidden | 1 | +90,897 .. +90,897 | pqz_pool_mtxPoolWithdrawHidden_k4_precompile_mds_all_A0C1L0U1: 28,494,527 -> 28,585,424
+pqz_pool_mtxPoolWithdrawStepA | 5 | +44 .. +45 | pqz_pool_mtxPoolWithdrawStepA_firstInsert_index0: 7,158,248 -> 7,158,293
+pqz_pool_mtxPoolWithdrawStepB | 1 | +91,007 .. +91,007 | pqz_pool_mtxPoolWithdrawStepB_k12_precompile_mds_chain_A1C1L1U1: 23,434,307 -> 23,525,314
+pqz_pool_poolExclude | 1 | +110,098 .. +110,098 | pqz_pool_poolExclude_k12_precompile_mds_chain_A1C1L0U1: 870,210 -> 980,308
+pqz_pool_release | 1 | +155 .. +155 | pqz_pool_release_rest_standard: 9,486,741 -> 9,486,896
+
+## test/vectors/pqz-pool-gas/n2304-kmax4096.json: 1 of 746 values moved, by CI job pqz-pool-gas-write; per entry: rows, least and largest change of regular + state, the largest row old -> new
+pqz_pool_release | 1 | +155 .. +155 | pqz_pool_release_rest_standard: 9,700,775 -> 9,700,930
+
+## test/vectors/pqz-pool-gas/n2560-kmax16384.json: 194 of 398 values moved, by CI job pqz-pool-gas-write; per entry: rows, least and largest change of regular + state, the largest row old -> new
+gov_router_mtxPqzPoolExclude | 2 | +110,100 .. +110,100 | gov_router_mtxPqzPoolExclude_fresh_pqzpool1271_k12_precompile_mds_chain_A1C1L0U1: 1,087,026 -> 1,197,126
+pqz_pool_createToken | 4 | -88 .. +2,081 | pqz_pool_createToken_fresh_k5: 10,541,325 -> 10,543,406
+pqz_pool_forge | 1 | +45 .. +45 | pqz_pool_forge_rest_standard: 10,358,601 -> 10,358,646
+pqz_pool_mtxPoolDepositComplete | 8 | -22 .. +67 | pqz_pool_mtxPoolDepositComplete_k12_precompile_mds_chain_A1C1L0U1: 6,868,398 -> 6,868,465
+pqz_pool_mtxPoolDepositHidden | 16 | +63,698 .. +63,762 | pqz_pool_mtxPoolDepositHidden_k12_precompile_mds_chain_A1C1L0U1: 35,777,451 -> 35,841,213
+pqz_pool_mtxPoolDepositPublic | 12 | -16 .. +22 | pqz_pool_mtxPoolDepositPublic_k12_precompile_mds_chain_A1C1L0U1: 3,233,235 -> 3,233,257
+pqz_pool_mtxPoolLink | 3 | +315 .. +329 | pqz_pool_mtxPoolLink_k4_precompile_mds_named_A1C1L1U1: 31,255,500 -> 31,255,829
+pqz_pool_mtxPoolPostAspRoot | 2 | -22 .. -22 | pqz_pool_mtxPoolPostAspRoot_k4_precompile_mds_named_A1C1L1U1: 569,167 -> 569,145
+pqz_pool_mtxPoolRagequit | 4 | +23 .. +83,368 | pqz_pool_mtxPoolRagequit_k4_precompile_mds_all_A0C1L0U1: 33,634,613 -> 33,717,981
+pqz_pool_mtxPoolWithdraw | 6 | -67 .. -65 | pqz_pool_mtxPoolWithdraw_k4_precompile_mds_named_A1C1L1U1: 10,511,136 -> 10,511,069
+pqz_pool_mtxPoolWithdrawStepA | 6 | +44 .. +45 | pqz_pool_mtxPoolWithdrawStepA_firstInsert_index0: 7,490,699 -> 7,490,744
+pqz_pool_mtxPoolWithdrawStepB | 2 | +83,419 .. +83,419 | pqz_pool_mtxPoolWithdrawStepB_k12_precompile_mds_chain_A1C1L0U1: 32,251,463 -> 32,334,882
+pqz_pool_poolExclude | 1 | +110,098 .. +110,098 | pqz_pool_poolExclude_k12_precompile_mds_chain_A1C1L0U1: 895,726 -> 1,005,824
+pqz_pool_release | 1 | +155 .. +155 | pqz_pool_release_rest_standard: 10,362,182 -> 10,362,337
+
+## the prover's `gas_limits` (clients/zether-prover/src/zether.rs), after the merge of dev 016a91b6a: runs/2026-12-28-zether-gas-probe.txt
+# regular gas of a transfer to M recipients, BLS12-381, against runs/2026-12-26-zether-gas-probe.txt; state + 195,840 at M = 1, + 97,920 per further one
+compact, auditor on or out, direct or relayed | + 27,348 at M = 1 .. + 215,067 at M = 16 | M = 16, on, relayed: 14,129,469 -> 14,344,535
+bundle, auditor on or out, direct or relayed | + 27,017 at M = 1 .. + 214,637 at M = 16 | M = 15, on, relayed: 16,610,100 -> 16,812,229
+largest M of the bundle with the auditor, direct / relayed | 15 / 14 -> 14 / 14 (at 15 direct 16,448,632 -> 16,650,761, over 16,609,444); the other forms 16 / 16

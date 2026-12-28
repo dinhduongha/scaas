@@ -4,7 +4,7 @@
 One line per mutant: `mutant | red tests | rc` (rc 1 = killed). Resumes: a mutant already in `<runs>/mutants.txt` is skipped. Full
 output in git-ignored `.log` files under `<runs>/mutants/`. The runner is script/wraplimit/mutants.py's.
 
-usage (from smartcontracts/evm): python3 script/ua/msig-mutants.py <runs dir> [name ...]   UNAUDITED tooling."""
+usage (from smartcontracts/evm): python3 script/ua/msig-mutants.py <existing runs dir> [name ...]   UNAUDITED tooling."""
 
 import os
 import sys
@@ -181,6 +181,7 @@ M = [
 
 
 def main():
+    runner.guard.takes([a for a in sys.argv[1:2] if os.path.isdir(a)], [m[0] for m in M])
     runs = sys.argv[1]
     os.makedirs(os.path.join(runs, "mutants"), exist_ok=True)
     only = set(sys.argv[2:])

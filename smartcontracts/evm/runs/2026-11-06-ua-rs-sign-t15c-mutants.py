@@ -57,6 +57,10 @@ M = [
     ("ua-rs `vectors` without zether-prover's `hazmat`", [(RT, ", \"zether-prover?/hazmat\"]", "]")], ZETHER_VEC),
 ]
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../scripts"))
+import mutant_guard  # noqa: E402
+
+mutant_guard.takes(("check",), span=len(M))
 if sys.argv[1:] == ["check"]:
     for name, reps, _ in M:
         for f, a, _ in reps:
