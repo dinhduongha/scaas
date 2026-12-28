@@ -574,7 +574,8 @@ fn warning(w: PqzPoolTaxWarning) -> (&'static str, &'static str) {
             "the hidden fee is above the token's public floor, and no quote says why",
         ),
         PqzPoolTaxWarning::PaidPayId => (
-            "warning.paid",
+            // the operations themselves are the review's own row, `warning.paid`
+            "warning.reference",
             "another payment of this wallet carries this reference",
         ),
         PqzPoolTaxWarning::BundleDiffers => (

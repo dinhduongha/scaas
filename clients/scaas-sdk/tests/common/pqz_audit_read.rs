@@ -98,7 +98,10 @@ fn transfer_with_openings(class: Class, (to, n): (u32, u64), auditor: Option<u32
 /// `code` as the op blob of the buyer's entry at `n`, recorded in the auditor's `epoch`.
 fn land_transfer(c: &Fake, n: u64, code: &[u8], epoch: u32) {
     let ptr = blobs(n)[0];
-    code_at(c, &ptr, &code[1..]);
+    // PFS-0003: `… ‖ kv ‖ fromUA ‖ be8(sendCounter) ‖ 1 ‖ n`, where there is a reader
+    let (count, body) = code[1..].split_last().unwrap();
+    let origin = [&ua(BUYER)[..], &n.to_be_bytes(), &[1]].concat();
+    code_at(c, &ptr, &[body, &origin, &[*count]].concat());
     put(c, TOKEN, &at(9, &[entry_ref(n)]), &pad(&ptr));
     put(c, TOKEN, &at(26, &[entry_ref(n)]), &be(epoch.into()));
 }

@@ -78,14 +78,20 @@ impl Paying {
         w.node.s.lock().unwrap().keyed_apart = Some((TAX, ptr));
         w.sim.paid(V, false, (1, 5));
         w.land();
+        // the entry's calldata and its state are above the fake's 30 M (CLI-SDK-0009): the block of `zether_tax_tests`
+        w.node.c.lock().unwrap().block_gas_limit = 60_000_000;
         w.over_at(&[], rows(form)).await;
         let p = Paying {
             note: named(one(&w.scan().await)),
             w,
         };
         p.class(100_000, 100_000);
-        p.answer(TOKEN, confMinAmtCall {}, (0u64, 0u64, 0u64).abi_encode());
-        let floors = (0u32, 0u64, 0u32, 0u64, 0u64).abi_encode();
+        p.answer(
+            TOKEN,
+            confMinAmtCall {},
+            (0u64, 0u64, 0u64, 0u16).abi_encode(),
+        );
+        let floors = (0u32, 0u64, 0u32, 0u64, 0u64, 0u16).abi_encode();
         p.answer(TOKEN, confFeeFloorsCall {}, floors);
         p.answer(TOKEN, shieldScaleCall {}, U256::from(1).abi_encode());
         for seller in [OTHER, TAX] {
@@ -338,8 +344,7 @@ async fn pool_tax_one_confirmation() {
         (hex(&LANE), "1".into())
     );
     // landed: nothing is owed
-    p.w.spends.push((key, 6));
-    p.w.land();
+    p.land_taxed(&b, &nf);
     p.w.scan().await;
     let n = p.next(p.on(&nf)).await.unwrap();
     let landed = matches!(n, PqzAnonTaxNext::Owed(PqzAnonOwed::Landed));
@@ -434,7 +439,7 @@ async fn pool_tax_read_trace_payer_equals_nonpayer() {
 
 /// PPX-0062: an event this release does not know stops the scan by name, never as an empty page.
 #[tokio::test(flavor = "multi_thread")]
-async fn pool_scan_unknown_spend_event_refused() {
+async fn pool_scan_stops_at_an_unknown_spend_event() {
     let (mut p, nf) = Paying::stepped(FITS).await;
     p.w.scan().await;
     p.w.spends.push((nullifier_key(&unhex(&nf).unwrap()), 7));
@@ -447,6 +452,9 @@ async fn pool_scan_unknown_spend_event_refused() {
 #[tokio::test(flavor = "multi_thread")]
 async fn pool_tax_feasible_set_warning() {
     let mut p = Paying::new(FITS).await;
+    // the class takes 10 % of at least this: a spend that is a payment gave up `NET + DUE`
+    let least = (NET, 0u64, 0u64, 0u16).abi_encode();
+    p.answer(TOKEN, confMinAmtCall {}, least);
     let warned = |r: &PqzAnonTaxReview| shown(&r.fields(), "warning.deposit");
     let r = p.review(p.ask()).await.unwrap();
     assert!(warned(&r).unwrap().starts_with("one feasible deposit"));
@@ -487,7 +495,7 @@ async fn pool_tax_feasible_set_warning() {
 /// PPX-0060, PPX-0046: a taxed step B over the chain's limit, or of no known figure, refuses before step A, with nothing proved. The
 /// control is the first test's.
 #[tokio::test(flavor = "multi_thread")]
-async fn pool_tax_fit_before_step_a() {
+async fn pool_tax_operation_fit_before_step_a() {
     let p = Paying::new((17_000_000, 22_300_000)).await;
     let e = p.review(p.ask()).await.unwrap_err();
     let SdkError::TxExceedsChainLimit(f) = e else {
@@ -503,7 +511,8 @@ async fn pool_tax_fit_before_step_a() {
 /// PPX-0060: nothing lets the amount go to the seller untaxed but the person's own word, given to the payment's own call.
 #[tokio::test(flavor = "multi_thread")]
 async fn pool_tax_never_untaxed_silently() {
-    let (p, nf) = Paying::stepped(FITS).await;
+    // known as a taxed one by its step A's row
+    let (p, _, nf) = submitted().await;
     let by = PqzAnonOwedBy::Own {
         account: hex(&LANE),
         linked: true,
@@ -922,6 +931,22 @@ async fn pool_tax_invoice_nothing_onchain() {
     assert_ne!(b.t.message["payId"], json!(hex(&[0; 32])));
 }
 
+/// A row is looked up by its name: no warning of the builder takes another's, nor `warning.paid`, which names the operations.
+#[test]
+fn pool_tax_warnings_have_names_of_their_own() {
+    use PqzPoolTaxWarning::*;
+    let all = [
+        FeeAboveQuote,
+        FeeAboveFloor,
+        PaidPayId,
+        BundleDiffers,
+        CreatorRecognizes,
+    ];
+    let names: std::collections::BTreeSet<_> = all.map(|w| warning(w).0).into();
+    assert_eq!(names.len(), 5);
+    assert!(!names.contains("warning.paid"), "{names:?}");
+}
+
 /// OPL-0010, 2c on this route: of two attempts over one note the one that landed is what paid; the other, ended by it, spent nothing and
 /// is not named. The control is a row on a nonce of its own: nobody can say that it did not pay.
 #[tokio::test(flavor = "multi_thread")]
@@ -1009,10 +1034,8 @@ fn pool_tax_confirmed_relayer_held_until_its_attempt_expired() {
     }
 }
 
-/// The same in the call itself: a step B row of the confirmed relayer that can still land ends it before a proof; with the row expired
-/// it is built.
-#[tokio::test(flavor = "multi_thread")]
-async fn pool_tax_step_b_not_given_twice_to_one_relayer() {
+/// [`Paying::stepped`], its step A sent from the own account by `submit`: the payment, that row and the nullifier.
+async fn submitted() -> (Paying, String, String) {
     use crate::op::{quote::payer_address, ConfirmPayerLink, SubmitPath};
     let mut p = Paying::new(FITS).await;
     let room = |c: &mut crate::ChainProfile| c.tx_gas_cap = Some(1 << 27);
@@ -1035,6 +1058,14 @@ async fn pool_tax_step_b_not_given_twice_to_one_relayer() {
     let id = op.submit_linked(a.clone(), q, link).await.unwrap();
     state::when(&p.w.sdk, &id, |r| r.state == "sent").await;
     let nf = p.land(&a).await;
+    (p, id, nf)
+}
+
+/// The same in the call itself: a step B row of the confirmed relayer that can still land ends it before a proof; with the row expired
+/// it is built.
+#[tokio::test(flavor = "multi_thread")]
+async fn pool_tax_step_b_not_given_twice_to_one_relayer() {
+    let (p, id, nf) = submitted().await;
     let b = ready(p.next(p.on(&nf)).await.unwrap());
     // the confirmed sender as a gateway's relayer, and its step B sent there
     {

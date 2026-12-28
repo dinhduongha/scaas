@@ -6,7 +6,6 @@
 macro_rules! own_codes {
     ($($(#[$m:meta])* $v:ident $(($t:ty))?,)*) => {
         /// An SDK error. `Display` is the code; no variant carries an input, a URL, a body, a key or a ciphertext.
-        #[derive(Debug)]
         #[non_exhaustive]
         // a binding sees each variant by name, its message the code (`Ua` / `Rpc`: the layer's own code)
         #[cfg_attr(feature = "uniffi", derive(uniffi::Error), uniffi(flat_error))]
@@ -29,6 +28,23 @@ macro_rules! own_codes {
             Rpc(scaas_rpc::RpcError),
             /// `PAY_ENVELOPE_NO_KEY`: the UA (`0x` hex) an envelope of the payment is for has published no payment key.
             PayEnvelopeNoKey { ua: String },
+        }
+
+        /// An own code is its bare name, whatever it carries: a value is read from the variant, never from a text.
+        impl std::fmt::Debug for SdkError {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                let (name, of): (_, &dyn std::fmt::Debug) = match self {
+                    $(SdkError::$v { .. } => return f.write_str(stringify!($v)),)*
+                    SdkError::Tax(e) => ("Tax", e),
+                    SdkError::TxExceedsChainLimit(e) => ("TxExceedsChainLimit", e),
+                    SdkError::PayIdPaid(e) => ("PayIdPaid", e),
+                    SdkError::RegistrationPqzKeyInUse(e) => ("RegistrationPqzKeyInUse", e),
+                    SdkError::Ua(e) => ("Ua", e),
+                    SdkError::Rpc(e) => ("Rpc", e),
+                    SdkError::PayEnvelopeNoKey { ua } => ("PayEnvelopeNoKey", ua),
+                };
+                f.debug_tuple(name).field(of).finish()
+            }
         }
 
         /// The SDK's own codes, in declaration order.

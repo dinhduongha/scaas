@@ -503,8 +503,11 @@ fn paid_by(l: &Linked, event: u8, blob: Address, epoch: u32) -> Vec<Spend> {
     all
 }
 
-/// The origin of a payout of the spend with the nullifier `nf` (PFS-0003).
-const PAYOUT_OF: [u8; 65] = [2; 65];
+/// The origin of the payout of `l`'s spend: its nullifier and the pool's kind (PFS-0003).
+fn payout_of(l: &Linked) -> Vec<u8> {
+    let of = |k: &str| crate::text::unhex(l.built.op["nullifier"][k].as_str().unwrap()).unwrap();
+    [of("w0"), of("w1"), vec![2]].concat()
+}
 
 /// PQP-0035: a hidden payout on an opening token is read by the opening in its blob, a 0 too, and by nothing else: one whose opening
 /// is another's is `Refused` though its copy is under the auditor's key, one whose copy is not the leg's is too, and the pool's other
@@ -528,17 +531,18 @@ async fn pqz_anon_audit_scan_reads_an_opening_payout() {
     // the payee's key is one of its own, its opening KEM key the fake registry's one
     l.w.node.s.lock().unwrap().keyed_apart = Some((OTHER, AT_OTHER));
     put(&l, AT_OTHER, &[&[0u8][..], &theirs].concat());
+    let origin = payout_of(&l);
     let blob = |n| {
         op_one(
             n,
             (&OTHER, &theirs, &kem, 1),
             (&ua, &own[1..], &kem),
-            (0x71, &PAYOUT_OF),
+            (0x71, &origin),
         )
     };
     let good = blob(70);
     // `… ‖ O_t ‖ O_a ‖ ownTag ‖ kv ‖ origin ‖ n`
-    let end = good.len() - (32 + 8 * 2 + PAYOUT_OF.len() + 1);
+    let end = good.len() - (32 + 8 * 2 + origin.len() + 1);
     let mut opening = good.clone();
     opening[end - OPENING..end].copy_from_slice(&blob(71)[end - OPENING..end]);
     let mut copy = good.clone();
@@ -586,7 +590,7 @@ fn hidden_too(l: &mut Linked, ua: &W) {
         71,
         (&OTHER, &theirs, &kem, 1),
         (ua, &own[1..], &kem),
-        (0x71, &PAYOUT_OF),
+        (0x71, &payout_of(l)),
     );
     {
         let mut c = l.w.node.c.lock().unwrap();

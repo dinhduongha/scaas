@@ -4317,11 +4317,14 @@ mod tests {
         };
         let by = |signer, slots: &[u16]| of(signer, slots, None);
         assert_eq!(by(MSIG, &[1, 1]), 1_000 + 32 + 2 * (192 + 96));
-        // a debit's statement is signed by the same slots: twice, once where the unsigned calldata has it already
+        // a statement is signed by the same slots, after the call is prepared: twice, whatever a single key's calldata has
         let two = 2 * (32 + 2 * (192 + 96));
         assert_eq!(of(MSIG, &[1, 1], Some(false)), 1_000 + two);
-        assert_eq!(of(MSIG, &[1, 1], Some(true)), 1_000 + two / 2);
+        assert_eq!(of(MSIG, &[1, 1], Some(true)), 1_000 + two);
         assert_eq!(by(NATIVE_EVM, &[]), 1_000 + 96, "control: another signer");
+        assert_eq!(of(NATIVE_EVM, &[], Some(false)), 1_000 + 2 * 96);
+        let signed = of(NATIVE_EVM, &[], Some(true));
+        assert_eq!(signed, 1_000 + 96, "control: its statement is signed first");
     }
 
     /// bls-multi Task 17: an attached signature of unknown kind may be a `bls12381-multi` group's, whose n the SDK does not read:

@@ -42,11 +42,16 @@ fn name(s: &str) -> &str {
     &s[..end.unwrap_or(s.len())]
 }
 
-/// The calls of PQP-0116 that no build has yet, named there as not built.
-const NOT_BUILT: [&str; 3] = [
-    "pqz_anon_custody_attest",
-    "pqz_anon_custody_check",
-    "pqz_anon_resend_opening",
+/// The call of PQP-0116 that no build has yet: a landed link proved again (L6 Task 28).
+const NOT_BUILT: [&str; 1] = ["pqz_anon_link_proof"];
+/// The taxed payment's calls (PE3): PPX-0030's one confirmation before step A, its step B after it, and PPX-0013's read taken anew. They
+/// are the pool's by their name and another spec's by their rule, so PQP-0116 has no row of them.
+const TAXED: [&str; 5] = [
+    "pqz_anon_tax_confirm",
+    "pqz_anon_tax_continue",
+    "pqz_anon_tax_pay",
+    "pqz_anon_tax_reread",
+    "pqz_anon_tax_review",
 ];
 
 #[test]
@@ -72,9 +77,11 @@ fn surface_is_exactly_pqp_0116() {
         assert!(listed.contains(f), "{f}: no row");
         assert!(!built.contains(f), "{f}: built since, take it off the list");
     }
+    assert!(TAXED.iter().all(|f| !listed.contains(f)), "a row since");
     let want: BTreeSet<&str> = listed
         .into_iter()
         .filter(|f| !NOT_BUILT.contains(f))
+        .chain(TAXED)
         .collect();
     let gone: Vec<_> = want.difference(&built).collect();
     let more: Vec<_> = built.difference(&want).collect();
@@ -97,7 +104,11 @@ fn view_handle_keeps_exactly_the_listed_calls() {
         let part = |w: &str| w[..1].to_uppercase() + &w[1..];
         f.split('_').map(part).collect()
     };
-    let refused: BTreeSet<String> = quoted(refused)
+    let all: Vec<&str> = quoted(refused).collect();
+    assert_eq!(all.len(), 13);
+    let refused: BTreeSet<String> = all
+        .into_iter()
+        .filter(|f| !NOT_BUILT.contains(f))
         .map(|f| camel(f.strip_prefix("pqz_anon_").unwrap()))
         .collect();
     let door = read("src/confidential/pqz_pool/door.rs");
@@ -110,7 +121,6 @@ fn view_handle_keeps_exactly_the_listed_calls() {
         .map(|v| v.trim().to_owned())
         .filter(|v| !v.is_empty())
         .collect();
-    assert_eq!(refused.len(), 12);
     assert_eq!(refused, gate);
 }
 
@@ -182,6 +192,11 @@ const REFUSALS: &[(&str, &str, &str)] = &[
         "a_cosigner_reads_who_holds_a_deposit",
     ),
     (
+        "FeeAboveCap",
+        "an_own_account_is_refused_as_any_self_relay",
+        "a_row_sent_by_its_payer_takes_its_own_figure",
+    ),
+    (
         "GasUnquoted",
         "availability_names_what_does_not_fit",
         "continuation_prices_reachable_slots",
@@ -227,6 +242,11 @@ const REFUSALS: &[(&str, &str, &str)] = &[
         "replacement_opening_merged",
     ),
     (
+        "PayerDelegated",
+        "an_own_account_is_refused_as_any_self_relay",
+        "a_row_sent_by_its_payer_takes_its_own_figure",
+    ),
+    (
         "PayoutBundleMismatch",
         "a_hidden_payout_asks_a_bundle_and_the_held_key",
         "a_hidden_payout_is_proved_for_the_key_its_bundle_names",
@@ -252,6 +272,11 @@ const REFUSALS: &[(&str, &str, &str)] = &[
         "a_matching_handoff_is_signed",
     ),
     (
+        "ReceiverUnregistered",
+        "a_public_recipient_is_checked_before_the_proof",
+        "a_public_payout_is_proved_for_the_carrier_named",
+    ),
+    (
         "SignerPathUnconfigured",
         "pqz_signers_absent_is_named",
         "a_new_install_completes_an_own_step_one",
@@ -274,6 +299,8 @@ const REFUSALS: &[(&str, &str, &str)] = &[
 ];
 /// Named in that column and no refusal of the SDK's: the registry's own error, which passes through.
 const THE_CONTRACTS: [&str; 1] = ["UAKemVersion"];
+/// Named in that column and no refusal: the submit path `SubmitPathNone` never falls back to.
+const A_PATH: &str = "Auto";
 /// Told beside the notes of a scan that goes on, by a list's place, never as an error (PQP-0092): its test asserts that field.
 const TOLD_BESIDE: [(&str, &str); 1] = [("AspListRefused", "asp_refused")];
 
@@ -290,6 +317,7 @@ fn every_refusal_of_pqp_0116_has_a_negative_and_a_control() {
         };
         of.extend(quoted(last.unwrap()).filter(code));
     }
+    assert!(of.remove(A_PATH), "no longer named");
     let named: BTreeSet<&str> = REFUSALS.iter().map(|r| r.0).chain(THE_CONTRACTS).collect();
     assert_eq!(named.len(), REFUSALS.len() + THE_CONTRACTS.len());
     assert_eq!(of, named);

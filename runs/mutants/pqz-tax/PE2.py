@@ -84,6 +84,12 @@ TASKS["PE2"] = [
         _op("pool_tax_step_b_not_given_twice_to_one_relayer"),
         "pool_tax_step_b_not_given_twice_to_one_relayer",
     ),
+    (
+        "shared-reference-row-named-as-the-paid-operations",
+        [(_PAY, '"warning.reference",', '"warning.paid",')],
+        _op("pool_tax_warnings_have_names_of_their_own"),
+        "warning.paid",
+    ),
 ]
 TASKS["PE3"] = [
     (

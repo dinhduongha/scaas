@@ -861,6 +861,30 @@ async fn a_row_sent_by_its_payer_takes_its_own_figure() {
     assert_eq!(state::row(&r.s, &op).await.unwrap().payer, to);
 }
 
+/// PQP-0093 "The own account": its send is CLI-SDK-0009's self-relay, so an account that runs another's code and a fee above the
+/// caps are refused by name, zero sends; each beside the same quote once the chain is as it was.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_own_account_is_refused_as_any_self_relay() {
+    let p = Pub::new(&[]).await;
+    let (r, api) = (&p.d.r, p.d.r.api());
+    let a = api.pqz_anon_deposit_public(p.deposit(1_000)).await.unwrap();
+    let own = SubmitPath::SelfRelay { payer: p.payer() };
+    let quote = async || code(r.s.op().quote(a.clone(), own.clone()).await);
+    assert_eq!(quote().await, "Ok");
+    let who = p.link().payer.to_ascii_lowercase();
+    let designator = format!("0xef0100{}", "33".repeat(20));
+    r.c.lock().unwrap().code.insert(who.clone(), designator);
+    assert_eq!(quote().await, "PayerDelegated");
+    r.c.lock().unwrap().code.remove(&who);
+    assert_eq!(quote().await, "Ok");
+    // the SDK's own cap is 10^12 wei per gas
+    let fee = std::mem::replace(&mut r.c.lock().unwrap().base_fee, 1_000_000_000_001);
+    assert_eq!(quote().await, "FeeAboveCap");
+    r.c.lock().unwrap().base_fee = fee;
+    assert_eq!(quote().await, "Ok");
+    assert!(r.c.lock().unwrap().sent.is_empty());
+}
+
 /// PQP-0093 "What every own-account review says": a withdrawal's side names the deposit this wallet's own rows hold as sent by the
 /// account, a deposit's the withdrawal; no node is asked for it, and another account's or another pool's row is not named.
 #[tokio::test(flavor = "multi_thread")]

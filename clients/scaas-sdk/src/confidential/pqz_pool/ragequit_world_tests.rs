@@ -4,6 +4,7 @@
 #![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
 use super::super::ask::tests::{path_to, told, verifier};
 use super::super::ops::Ends;
+use super::super::scan::PqzAnonAmount;
 use super::super::world::*;
 use super::*;
 use crate::vault::MemoryStore;
@@ -551,7 +552,9 @@ async fn pool_tax_ragequit_change_warns() {
         let (mut w, key) = World::signing(false, KIND).await;
         let a = w.sim.public(400);
         if let Some(h) = how {
-            let of = wallet(OWNER).pqz_pool_spend(w.depositors.0).unwrap();
+            // a wallet's drop revokes its keys
+            let owner = wallet(OWNER);
+            let of = owner.pqz_pool_spend(w.depositors.0).unwrap();
             w.sim.spend(&of, &a, 300, h, Change::Kept);
         }
         w.land();
@@ -559,12 +562,17 @@ async fn pool_tax_ragequit_change_warns() {
         w.node.c.lock().unwrap().block_gas_limit = 1 << 27;
         w.over_at(&[], priced(KIND, 100_000, None)).await;
         let left = w.scan().await;
+        let PqzAnonAmount::Value { amount } = one(&left).live_value.clone() else {
+            panic!("{left:?}")
+        };
+        // of 400: 300 paid out, and the fees of the script's withdraw
+        assert_eq!(amount == "400", how.is_none(), "{amount}");
         let own = own_account(&w.sdk, &w.r.seed);
         let r = PqzAnonRagequit {
             scan: w.r.clone(),
             key,
             note: named(one(&left)).0,
-            value: if how.is_some() { "100" } else { "400" }.into(),
+            value: amount,
             hidden,
             valid_blocks: 100,
             own_account: own.0,
