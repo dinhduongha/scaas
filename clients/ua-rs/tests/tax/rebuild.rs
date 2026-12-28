@@ -333,7 +333,7 @@ fn tax_statement_rebuild_chain() {
     another("shieldIn left out", &x, &p1);
     // `u_f` of the predecessor's blob replaced by its `u_pay`
     let mut u_pay = l0.main.clone();
-    let from = l0.main.len() - (1 + 24 + 32) - 3 * pqz_ffi::opening::OPENING - VP - PKP;
+    let from = l0.main.len() - (1 + 41 + 24 + 32) - 3 * pqz_ffi::opening::OPENING - VP - PKP;
     assert_eq!(&l0.main[from..from + PKP], m0.pu_f.unwrap());
     u_pay[from..from + PKP].copy_from_slice(m0.pu_pay);
     let x = TaxRebuild {
@@ -400,6 +400,15 @@ fn tax_statement_rebuild_chain() {
     );
     let e = TaxRebuild { fee: None, ..base }.build().unwrap_err();
     assert_eq!(e.name(), "TAX_BLOB_MALFORMED");
+    // the blob of the payer's debit before this one, or after it
+    let mut moved = l1.main.clone();
+    let counter = moved.len() - 3;
+    moved[counter] ^= 1;
+    let moved = TaxRebuild {
+        main: (&moved, &l1.rec),
+        ..base
+    };
+    assert_eq!(moved.build().unwrap_err().name(), "TAX_BLOB_ORIGIN");
     let swapped = TaxRebuild {
         main: (&l1.fee, &l1.fee_rec),
         ..base

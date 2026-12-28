@@ -819,7 +819,10 @@ async fn audit(
     let asked: Vec<(u64, W)> = named
         .filter_map(|s| {
             let d = w.deposit(s.no)?;
-            Some((s.no, map_slot(&d.entryRef.0, &ns("entryAuditorEpoch[V]"))))
+            Some((
+                s.no,
+                map_slot(&d.entryRef.0, &ns("entryAuditorMeta[V].epoch")),
+            ))
         })
         .collect();
     let mut epochs: BTreeMap<u64, W> = BTreeMap::new();

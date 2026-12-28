@@ -35,6 +35,7 @@ use alloy::sol_types::SolCall;
 use scaas_rpc::evm::{BatchCall, EvmPool};
 use scaas_rpc::pool::{BlockChoice, ReadBy, ReadError, Source};
 use scaas_ua::facade::pqz_pack::{PKP, VP};
+use scaas_ua::facade::pqz_path;
 use scaas_ua::facade::pqz_pool::{
     PqzPoolHandles, POOL_CREATOR_MEMO, POOL_KEM_CT, POOL_SEALED_NOTE,
 };
@@ -456,20 +457,12 @@ pub(super) fn whole<T>(at: &At, r: Vec<T>, n: u64) -> Result<Vec<T>, ReadError> 
     }
 }
 
-/// The key versions an op blob records (its tail, op 1's layout): the recipient's, then the auditor's.
+/// The key versions an op blob records (its tail, op 1's layout): the recipient's, then the auditor's. `None`: a blob without the
+/// origin of its payment (PFS-0003) too, whose tail says something else.
 pub(crate) fn blob_versions(code: &[u8]) -> Option<Vec<u64>> {
-    let n = usize::from(*code.last()?);
-    let from = code.len().checked_sub(1 + 8 * n)?;
-    let least = 1 + 16 + PKP + VP + 32;
-    ((1..=2).contains(&n) && from > least).then_some(())?;
-    let v = code.get(from..code.len() - 1)?;
-    Some(
-        v.as_chunks::<8>()
-            .0
-            .iter()
-            .map(|b| u64::from_be_bytes(*b))
-            .collect(),
-    )
+    let t = pqz_path::tail(code.get(1..)?).ok()?;
+    let least = 16 + PKP + VP + 32;
+    ((1..=2).contains(&t.kv.len()) && t.r_len >= least).then_some(t.kv)
 }
 
 /// Whom the payout of the spend `s` is for, `code` its blob's: a step A's record names it; a merged or a ragequit's hidden payout
@@ -1103,7 +1096,7 @@ impl Reader<'_> {
         recs: &[Deposit],
         form: (bool, bool),
     ) -> Result<(Vec<Sink>, Vec<Vec<u8>>), SdkError> {
-        let (pool, token, most) = (self.pool, self.token, op_blob(form));
+        let (pool, token, most) = (self.pool, self.token, op_blob(form) + 32 + 8 + 1);
         let hidden: Vec<(u64, B256)> = (from..)
             .zip(recs)
             .filter(|(_, d)| d.source == HIDDEN)
@@ -1198,7 +1191,7 @@ impl Reader<'_> {
             });
             let recs = l.await?.concat();
             let mut seen = BTreeSet::new();
-            let payout = op_blob(form).max(taxed_blob(form));
+            let payout = op_blob(form).max(taxed_blob(form)) + 64 + 1;
             let named = recs
                 .iter()
                 .flat_map(|s| [(s.nullifier.outBlob, payout), (s.link.blob, 1 + PKP + VP)]);
@@ -1356,7 +1349,7 @@ impl Reader<'_> {
 
 /// The code of the longest op blob of a token's `(opening, auditor)`, a step 1's or a payout's (`_transferBlob`, `_payoutBlob`): the salt,
 /// `u`, a `v` for each reader, whom it is for, the sender's `v`, on an opening token its own `u` and an opening for each reader, the own
-/// tag, the versions, their count.
+/// tag, the versions, their count; the origin (PFS-0003) is the caller's to add, 41 bytes of a step 1, 65 of a payout.
 fn op_blob((opening, auditor): (bool, bool)) -> usize {
     let n = 1 + usize::from(auditor);
     let open = usize::from(opening) * (PKP + n * OPENING);

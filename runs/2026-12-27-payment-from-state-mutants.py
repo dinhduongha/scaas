@@ -22,8 +22,30 @@ def forge(path, name):
     return f"cd {EVM} && {CAPPED}forge test --match-path '{path}' --match-test '^{name}\\('"
 
 
+def cargo(crate, features, target, name):
+    """The tests `name` of one target of a client crate."""
+    crate = f"cd clients/{crate} && CARGO_INCREMENTAL=0 {CAPPED}cargo test --locked"
+    return f"{crate} --features {features} {target} -- {name}"
+
+
+def ua(target, name):
+    return cargo("ua-rs", "vectors", target, name)
+
+
+def zp(target, name):
+    return cargo("zether-prover", "hazmat,test-hooks", f"--test {target}", name)
+
+
+def sdk(features, name):
+    return cargo("scaas-sdk", features, "--lib", name)
+
+
+def node(path):
+    return f"cd clients/clientkeys && {CAPPED}node --test {path}"
+
+
 TASKS = {}
-ORDER = ["C1", "B1", "A1", "A2", "A1p", "A1s", "A2s", "B2", "B4", "C3", "E1"]
+ORDER = ["C1", "B1", "A1", "A2", "A1p", "A1s", "A2s", "B2", "B4", "C3", "E1", "A3"]
 DEFS = Path(__file__).parent / "mutants" / "payment-from-state"
 for _task in ORDER:
     _path = DEFS / f"{_task}.py"

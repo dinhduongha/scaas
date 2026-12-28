@@ -156,8 +156,14 @@ pub(super) fn without(w: &W, label: &str) -> Result<W, SdkError> {
 }
 
 /// The slot of mapping `label` at `key`, `inner` slots into the value.
-fn slot_of(label: &str, key: &W) -> Result<W, SdkError> {
+pub(super) fn slot_of(label: &str, key: &W) -> Result<W, SdkError> {
     Ok(add(&map_slot(key, &ns(label)?), lay(label)?.1))
+}
+
+/// The slot of the label at `index` of the pool's list of deposits.
+pub(super) fn deposit_label_slot(index: u64) -> Result<W, SdkError> {
+    let data = scaas_ua::keccak256(&ns("depositLabels.length")?);
+    Ok(add(&data, index))
 }
 
 /// A ring's 30 slots from its first row `label`.
@@ -270,7 +276,7 @@ pub(crate) const Y_LEN: usize = 128;
 const LEG: usize = 5 * Y_LEN;
 const SEALED_LEN: usize = zether_prover::tax_build::ENVELOPE_LEN + 8;
 
-async fn taxed_at(
+pub(super) async fn taxed_at(
     pool: &EvmPool,
     at: &ReadAt<B256>,
     token: Address,
@@ -454,7 +460,7 @@ async fn transfer_at(
     })
 }
 
-async fn credit_at(
+pub(super) async fn credit_at(
     pool: &EvmPool,
     at: &ReadAt<B256>,
     token: Address,

@@ -57,11 +57,11 @@
 //!
 //! **`balanceProven`** (no-oracle spec §4.14.11; ua-rs-sign T20d8): path (B)'s words (`provenOpen`: the account, `lastRecord` =
 //! `debitRec[--ua][lastDebit − 1]` at slot 19, the window `[p_last, p)`, the key's and `accBlob`'s codes, `auditorUA`), and for
-//! each credit of the window its history and its sender's state: the debit `(fromUA, k)` from the one `PqzDebitProof` log of the
-//! slot's blob (LOG: its `blob` topic; its data decoded here into `header` and P, Fable P3-1) or from the `Credited` log of
-//! `(--ua, index)` and its transaction (NONE: a direct or relayed call of a PQZ transfer entry to the token, decoded by its ABI,
-//! the relayed one's envelope binding recomputed; `k` the sender counter whose `entryRef` the log names; a call through another
-//! contract is refused by name, it needs a trace); its record, the sender's window and the keys by the tail's `kv`, every code
+//! each credit of the window its history and its sender's state: the debit `(fromUA, k)` from the origin of the slot's blob
+//! (PFS-0003; a payout of the pool has none and is refused by name), its P from the one `PqzDebitProof` log of that blob (LOG: its
+//! `blob` topic; its data decoded here into `header` and P, Fable P3-1) or from the transaction whose `Credited` log names
+//! `(--ua, index)` and that entry (NONE: a direct or relayed call of a PQZ transfer entry to the token, decoded by its ABI, the
+//! relayed one's envelope binding recomputed; a call through another contract is refused by name, it needs a trace); its record, the sender's window and the keys by the tail's `kv`, every code
 //! once. History (`eth_getLogs`, `eth_getTransactionByHash`) comes from the same named nodes at the read block (R4's one
 //! extension: a viewing's words may come from any source, §4.14.6). Then `provenOpen`, one `provenAdd`, `balanceProven`: a credit
 //! refused is reported (take path (A) under R1–R6, or stop).
@@ -96,6 +96,7 @@ use pqz_ffi::stmt::{K_MAX, PQZH_ID};
 use scaas_ua::facade::pqz::{envelope_binding, PqzEnvelope, Verification, STATE_LAYOUT};
 use scaas_ua::facade::pqz_pack::{ACC_WORDS, PKP, VP};
 use scaas_ua::keccak256;
+use scaas_ua::pqz3k::Origin;
 use serde_json::{json, Value};
 use zeroize::{Zeroize, Zeroizing};
 
@@ -798,11 +799,11 @@ fn read(a: &Args, url: &str, block_at: Option<u64>, pk: Option<&[u8]>) -> Result
         let mode = tok("auditorMode")?;
         let entry_epoch = r.word(
             &a.token,
-            &keccak256(&[entry_ref, add(&root, at("entryAuditorEpoch[V]")?.0)].concat()),
+            &keccak256(&[entry_ref, add(&root, at("entryAuditorMeta[V].epoch")?.0)].concat()),
         )?;
         let (current, epoch) = (
             field(&mode, "auditorEpoch")?,
-            field(&entry_epoch, "entryAuditorEpoch[V]")?,
+            field(&entry_epoch, "entryAuditorMeta[V].epoch")?,
         );
         let aud_slot = if epoch == current {
             add(&root, at("auditorUA")?.0)
@@ -1128,8 +1129,6 @@ const AUD: &str = "bytes32,uint64,uint8";
 const UA_ENV: &str = "(bytes32,uint256,uint256,uint256,uint32,address,uint256,address)";
 const UA_SIG: &str = "(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])";
 const VERDICT: &str = "((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))";
-/// The longest search of a NONE credit's `sendCounter` by its `entryRef` (one hash per earlier counter of the sender).
-const MAX_COUNTER_SEARCH: u64 = 1 << 20;
 
 /// A PQZ transfer entry: op 7 or op 1, `Compact` (HASH on every token), relayed (the `UAEnvelope` first).
 #[derive(Clone, Copy)]
@@ -1458,10 +1457,10 @@ fn last_record(
 }
 
 /// The token's words of `balanceProven`'s credits (§4.14.11), read at the block `r` names: for pending index `i` of `--ua`'s
-/// window (its slot word `e`), the debit `(fromUA, k)` (LOG: the one `PqzDebitProof` of the slot's blob, by its `blob` topic;
-/// NONE: the `Credited` log of `(--ua, i)`, its transaction's call, a direct call or a relayed one to the token, `k` the counter
-/// whose `entryRef` the log names), then from state its record, the sender's window, the keys by the tail's `kv` (the holder's own
-/// leg left out) and their codes.
+/// window (its slot word `e`), the debit `(fromUA, k)` by the origin the slot's blob ends with (PFS-0003), its P from history
+/// (LOG: the one `PqzDebitProof` of the blob, by its `blob` topic; NONE: the call of the transaction whose `Credited` log names
+/// `(--ua, i)` and this entry, a direct call or a relayed one to the token), then from state its record, the sender's window, the
+/// keys by the tail's `kv` (the holder's own leg left out) and their codes.
 #[allow(clippy::too_many_arguments)]
 fn credit(
     a: &Args,
@@ -1479,6 +1478,22 @@ fn credit(
     let r = codes.r;
     let v = a.key_version.ok_or("--key-version")?;
     let ptr = low_addr(e, 12);
+    let d = codes
+        .get(&ptr)?
+        .get(1..)
+        .ok_or("an empty op blob")?
+        .to_vec();
+    let tail = scaas_ua::facade::pqz_path::tail(&d).map_err(|_| "an op blob's tail")?;
+    let Some(Origin::Balance {
+        from_ua: from,
+        send_counter: k,
+    }) = tail.origin
+    else {
+        return Err(format!(
+            "pending index {i} is no payment from a balance (take path (A))"
+        ));
+    };
+    let entry_ref = entry_ref_of(a, &from, k);
     let to = format!("0x{block:x}");
     let logs = rpc(
         url,
@@ -1487,7 +1502,7 @@ fn credit(
         "topics": [hx(&keccak256(EV_PROOF.as_bytes())), hx(&addr_word(&ptr))]}]),
     )?;
     let logs = logs.as_array().ok_or("eth_getLogs: not a list")?;
-    let (from, k, multi, how): (Word, u64, bool, Value) = match logs.as_slice() {
+    let (multi, how): (bool, Value) = match logs.as_slice() {
         [l] => {
             let t = l["topics"].as_array().ok_or("LOG: topics")?;
             let word = |j: usize| -> Result<Word, String> {
@@ -1498,10 +1513,10 @@ fn credit(
             };
             let (header, proof) = proof_log(&unhex(l["data"].as_str().ok_or("LOG: data")?)?)?;
             let multi = header.first() == Some(&pqz_ffi::stmt::OP_TAG_TRANSFER_MULTI);
-            let k = u64::from_be_bytes(word(3)?[24..].try_into().map_err(|_| "LOG")?);
+            if [word(2)?, word(3)?] != [from, be(k)] {
+                return Err("LOG: the log names another debit than the blob's origin".into());
+            }
             (
-                word(2)?,
-                k,
                 multi,
                 json!({"proof": hx(&proof), "header": header.iter().map(|w| hx(w)).collect::<Vec<_>>()}),
             )
@@ -1517,7 +1532,11 @@ fn credit(
                 return Err(format!("NONE: no single Credited log of pending index {i}"));
             };
             let data = unhex(l["data"].as_str().ok_or("NONE: data")?)?;
-            let entry_ref = aw(&data, 32)?;
+            if aw(&data, 32)? != entry_ref {
+                return Err(
+                    "NONE: the Credited log names another entry than the blob's origin".into(),
+                );
+            }
             let tx = rpc(
                 url,
                 "eth_getTransactionByHash",
@@ -1531,15 +1550,9 @@ fn credit(
                 &unhex(tx["input"].as_str().ok_or("NONE: input")?)?,
                 compact,
             )?;
-            let er = |n: u64| entry_ref_of(a, &c.from, n);
-            let counter = field(
-                &r.word(&a.token, &counter_slot(root, &c.from)?)?,
-                "sendCounter[U]",
-            )?;
-            let k = (counter.saturating_sub(MAX_COUNTER_SEARCH)..counter)
-                .rev()
-                .find(|n| er(*n) == entry_ref)
-                .ok_or("NONE: no sendCounter of the call's fromUA gives the Credited entryRef")?;
+            if c.from != from {
+                return Err("NONE: the call is of another sender than the blob's origin".into());
+            }
             let fee = call_fee(&c.beneficiary, fee, c.m, c.decoy_fee, ver).ok_or("fee")?;
             let (vm, vf) = match ver {
                 Verification::Precompile => ("PRECOMPILE", 0),
@@ -1550,12 +1563,7 @@ fn credit(
             if c.hash {
                 call["sealedMemo"] = json!(hx(&c.sealed_memo));
             }
-            (
-                c.from,
-                k,
-                c.multi,
-                json!({"proof": hx(&c.proof), "call": call}),
-            )
+            (c.multi, json!({"proof": hx(&c.proof), "call": call}))
         }
         _ => {
             return Err(format!(
@@ -1592,12 +1600,6 @@ fn credit(
         window.push(json!({"index": x, "word": hx(&w)}));
     }
     // the keys: the sender's at its version, every other leg's and the auditor's by `kv`
-    let d = codes
-        .get(&ptr)?
-        .get(1..)
-        .ok_or("an empty op blob")?
-        .to_vec();
-    let tail = scaas_ua::facade::pqz_path::tail(&d).map_err(|_| "an op blob's tail")?;
     let (g, m, aud) = scaas_ua::facade::pqz_path::bundle_shape(tail.r_len, PKP, VP)
         .map_err(|_| "an op blob's shape")?;
     let mut keys = vec![(from, rec.key_version)];
@@ -1616,12 +1618,11 @@ fn credit(
     // slot (7 for the token's current `auditorEpoch`, `auditorUAs[epoch]` at 25 otherwise), never the current one for an older entry
     let mut auditor = None;
     if aud {
-        let entry_ref = entry_ref_of(a, &from, k);
         let ew = r.word(
             &a.token,
-            &keccak256(&[entry_ref, add(root, at("entryAuditorEpoch[V]")?.0)].concat()),
+            &keccak256(&[entry_ref, add(root, at("entryAuditorMeta[V].epoch")?.0)].concat()),
         )?;
-        let epoch = field(&ew, "entryAuditorEpoch[V]")?;
+        let epoch = field(&ew, "entryAuditorMeta[V].epoch")?;
         let slot = if epoch == field(mode, "auditorEpoch")? {
             add(root, at("auditorUA")?.0)
         } else {

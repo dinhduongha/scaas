@@ -1774,7 +1774,7 @@ fn own_tag_of_every_debit() {
     // the settled blobs carry the facade's tag (`World::pay` feeds it to the model)
     let e = wd.pay(&A, &BOB, 300, true);
     let blob = &wd.c.blobs[&wd.c.entries[&e].ptr];
-    let at = blob.len() - 1 - 8 * *blob.last().unwrap() as usize;
+    let at = blob.len() - 1 - 41 - 8 * *blob.last().unwrap() as usize;
     assert_eq!(
         &blob[at - 32..at],
         &wd.c.own_tag[..],
@@ -2447,7 +2447,14 @@ fn pool_payout_state_row() {
     c.register(AUD, &be(&pk_a));
     c.auditor = Some(AUD);
     let (u, v_r, v_a) = (be(&u), be(&v_r), be(&v_a));
-    let ptr = c.put_payout(&r.depositor, &h(&a["salt"]), &u, &[&v_r, &v_a], &[0, 0]);
+    let ptr = c.put_payout(
+        &r.nf,
+        &r.depositor,
+        &h(&a["salt"]),
+        &u,
+        &[&v_r, &v_a],
+        &[0, 0],
+    );
     let key = scaas_ua::keccak256(&be(&r.nf));
     assert_eq!(
         be(&r.nf),

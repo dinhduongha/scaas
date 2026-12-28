@@ -957,6 +957,13 @@ impl World {
         // untaxed ones between, which a read passes over
         self.counters(BUYER, 0..8, 64);
         self.counters(SELLER, 16..24, 64);
+        // each a shield, as the token records it (PFS-0001): 1 unit at block 7, another payer
+        let shields = map_slot(&ua(SELLER), &add(&ROOT, 25));
+        let mut w = [0xa5; 32];
+        w[..12].copy_from_slice(&[0, 0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 1]);
+        for seq in 3..=64 {
+            put(&self.chain, TOKEN, &map_slot(&be(seq), &shields), &w);
+        }
         let third = self.landed(&sealed("c", "2", "HandedOver"), &[SELLER, TAX]);
         (invoice, [first, second, third])
     }

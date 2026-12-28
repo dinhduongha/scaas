@@ -15,8 +15,9 @@ mod pool_sink;
 mod pool_sink_credit;
 mod pqz_chain;
 use pool_link::{auditor, mode_word, nf_key, Page, Spender, AUD, DOMAIN, NO, VERSION};
-use pqz_chain::{hx, merge, pool_record_slot, slot, Chain, REG};
+use pqz_chain::{hx, merge, pool_record_slot, slot, Chain, REG, TOKEN, UID};
 use scaas_ua::facade::pqz::{enc, PqzKey};
+use scaas_ua::facade::pqz_path::pool_entry_ref;
 #[cfg(feature = "vectors")]
 use scaas_ua::pqz3k::Refused;
 use scaas_ua::wallet::{Error, Wallet};
@@ -103,7 +104,7 @@ struct Payees {
 }
 const TO: [u8; 32] = [0xB0; 32];
 const AUDS: [[u8; 32]; 2] = [AUD, [0xAE; 32]];
-const NF_KEY: [[u8; 32]; 2] = [[0x4E; 32], [0x4F; 32]];
+const NF: [[u64; 8]; 2] = [[0x4E, 1, 2, 3, 4, 5, 6, 7], [0x4F, 1, 2, 3, 4, 5, 6, 7]];
 const PAID: [u64; 2] = [4_300_000_000_000, 77];
 
 /// Two payouts to `TO`, one per auditor epoch: their pointers.
@@ -125,7 +126,7 @@ fn payees() -> (Payees, [[u8; 20]; 2]) {
     let mut at = [[0; 20]; 2];
     for i in 0..2 {
         let (u, vs) = enc(&[to.pk(), aud[i].pk()], &[PAID[i], PAID[i]]).unwrap();
-        at[i] = c.put_payout(&TO, &[i as u8; 16], &u, &[&vs[0], &vs[1]], &[0, 0]);
+        at[i] = c.put_payout(&NF[i], &TO, &[i as u8; 16], &u, &[&vs[0], &vs[1]], &[0, 0]);
     }
     c.replace_auditor(AUDS[1]);
     (Payees { _w: w, c, to, aud }, at)
@@ -145,7 +146,8 @@ impl Payees {
     fn audit(&self, ptr: [u8; 20], i: usize, a: usize, at: u32) -> Value {
         merge(
             merge(
-                self.c.payout_entry(ptr, &NF_KEY[i], i as u32, &AUDS[a]),
+                self.c
+                    .payout_entry(ptr, &nf_key(&NF[i]), i as u32, &AUDS[a]),
                 self.c.payout_auditor(at, 0),
             ),
             json!({"ua": hx(&AUDS[a]), "leg": 0}),
@@ -179,7 +181,7 @@ fn fresh_auditor_reads_a_payout_from_the_pages() {
     };
     no(
         "another nullifier key",
-        json!({"nullifierKey": hx(&NF_KEY[0])}),
+        json!({"nullifierKey": hx(&nf_key(&NF[0]))}),
     );
     no("another slot", json!({"spendSlot": hx(&slot(9))}));
     no(
@@ -210,11 +212,15 @@ fn fresh_auditor_reads_a_payout_from_the_pages() {
         "no slot"
     );
     assert_eq!(key_uses(), before, "the key unused");
-    // the recipient's handle finds its payout the same way (its disclosure, op 5)
+    // the recipient's handle finds its payout the same way (its disclosure, op 5), under the reference of the blob's nullifier
     let rx = merge(
-        w.c.payout_entry(at[0], &NF_KEY[0], 0, &TO),
-        json!({"ua": hx(&TO), "leg": 0, "kind": "RECEIVER_X", "registry": hx(&REG), "entryRef": hx(&[7; 32])}),
+        w.c.payout_entry(at[0], &nf_key(&NF[0]), 0, &TO),
+        json!({"ua": hx(&TO), "leg": 0, "kind": "RECEIVER_X", "registry": hx(&REG),
+            "entryRef": hx(&pool_entry_ref(&UID, &TOKEN, &NF[0]))}),
     );
+    let other = merge(rx.clone(), json!({"entryRef": hx(&[7; 32])}));
+    let e = call(&w.to, "proveDisclose", &other).err();
+    assert_eq!(e, Some(Error::Argument), "another payment's reference");
     assert_eq!(
         call(&w.to, "proveDisclose", &rx).unwrap()["amount"],
         PAID[0]
@@ -228,7 +234,7 @@ fn offchain_payout_never_reaches_the_registry_key() {
     let (w, at) = payees();
     let read = w.audit(at[1], 1, 1, 1);
     let to = merge(
-        w.c.payout_entry(at[0], &NF_KEY[0], 0, &TO),
+        w.c.payout_entry(at[0], &nf_key(&NF[0]), 0, &TO),
         json!({"ua": hx(&TO), "leg": 0, "kind": "RECEIVER_X", "registry": hx(&REG), "entryRef": hx(&[7; 32])}),
     );
     let disclose = merge(

@@ -953,11 +953,16 @@ pub(super) fn credit_words(v: &mut Value, c: &CreditWords) -> Result<(), SdkErro
     Ok(())
 }
 
-/// A taxed payment's records in the words request `v` (`poolTaxed`, `poolTaxedCopies`).
+/// The records of the taxed payment `nf` in the words request `v` (`poolTaxed`, `poolTaxedCopies`).
 pub(super) fn taxed_words(v: &mut Value, nf: &W, t: &TaxedWords) -> Result<(), SdkError> {
+    super::set(v, "nf", json!(crate::text::hex(nf)))?;
+    taxed_records(v, t)
+}
+
+/// A taxed payment's records in `v`.
+pub(super) fn taxed_records(v: &mut Value, t: &TaxedWords) -> Result<(), SdkError> {
     let x = |b: &[u8]| crate::text::hex(b);
     let blob = |w: &[u8], code: &[u8]| json!({"address": x(w), "code": x(code)});
-    super::set(v, "nf", json!(x(nf)))?;
     super::set(v, "creditWords", words_json([&t.credit]))?;
     super::set(v, "blob", blob(&t.credit.1[12..], &t.record))?;
     super::set(v, "taxWords", words_json(&t.tax))?;

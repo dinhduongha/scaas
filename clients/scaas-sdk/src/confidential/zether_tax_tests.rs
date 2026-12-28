@@ -161,6 +161,44 @@ fn fund(c: &Fake, a: u32, at: u64, amount: u64) {
     // `accSeq`, or `pendingSeq` above it
     w[if at == 0 { 31 } else { 23 }] += 1;
     put(c, TOKEN, &add(&base, 4), &w);
+    if at != 0 {
+        shielded(c, a, u64::from(w[23]), amount);
+    }
+}
+
+/// The shield that made the credit `seq` of account `a`, as the token records it: paid by another id, at block 7 (PFS-0001).
+fn shielded(c: &Fake, a: u32, seq: u64, amount: u64) {
+    let of = map_slot(&be(seq), &map_slot(&ua(a), &add(&ROOT, 25)));
+    let mut w = pad(&[0xa5; 20]);
+    w[5..12].copy_from_slice(&amount.to_be_bytes()[1..]);
+    w[4] = 7;
+    put(c, TOKEN, &of, &w);
+}
+
+/// The record of a transfer that is no taxed payment (PFS-0002).
+fn record_origin(c: &Fake, entry_ref: &W, n: u64, from: &W) {
+    let at = map_slot(entry_ref, &add(&ROOT, 18));
+    let mut w = [0u8; 32];
+    w[2..10].copy_from_slice(&n.to_be_bytes());
+    put(c, TOKEN, &at, &w);
+    put(c, TOKEN, &add(&at, 1), from);
+}
+
+/// The word of a pointer with the versions in force: the fee floors 1, the least amounts 2, the terms 3 (PFS-0011).
+fn versioned(blob: &[u8; 20]) -> W {
+    let mut w = pad(blob);
+    w[6..12].copy_from_slice(&[0, 1, 0, 2, 0, 3]);
+    w
+}
+
+/// The next `pendingSeq` of account `a` names `r`.
+fn credited(c: &Fake, a: u32, r: &W) {
+    let counters = add(&account(a), 4);
+    let mut w = get(c, TOKEN, &counters);
+    w[23] += 1;
+    put(c, TOKEN, &counters, &w);
+    let of = map_slot(&ua(a), &add(&ROOT, 19));
+    put(c, TOKEN, &map_slot(&be(u64::from(w[23])), &of), r);
 }
 
 fn register(c: &Fake, a: u32) {
@@ -2278,16 +2316,11 @@ fn land(c: &Fake, p: &Prepared, receivers: &[u32]) -> W {
         &w32(a["payId"].as_str().unwrap()).unwrap(),
     );
     let ptr = map_slot(&r, &add(&ROOT, 10));
-    put(c, TOKEN, &ptr, &pad(&blob));
+    put(c, TOKEN, &ptr, &versioned(&blob));
     let memo = [x(&a["salt"]), x(&a["sealedMemo"])].concat();
     put_bytes(c, &map_slot(&r, &add(&ROOT, 11)), &memo);
     for who in receivers {
-        let counters = add(&account(*who), 4);
-        let mut w = get(c, TOKEN, &counters);
-        w[23] += 1;
-        put(c, TOKEN, &counters, &w);
-        let of = map_slot(&ua(*who), &add(&ROOT, 19));
-        put(c, TOKEN, &map_slot(&be(u64::from(w[23])), &of), &r);
+        credited(c, *who, &r);
     }
     r
 }
@@ -2388,6 +2421,30 @@ async fn ztax_receivers_credits() {
     let got = api.zether_tax_credits(q(SELLER, 0)).await.unwrap();
     assert_eq!((got.refused, got.credits.len()), (vec![2], 0));
     assert_eq!(sent(c), good);
+    put(c, TOKEN, &at, &ua(BUYER));
+
+    // PFS-0007: a transfer that is no taxed payment and a payout of the pool are passed over by the record that exists; a word
+    // of neither, or of both, is told
+    let id = w32(&uid()).unwrap();
+    let plain = zether_prover::schnorr::entry_ref(CHAIN_ID, &id, &addr(TOKEN), &ua(BUYER), 99);
+    let [to, blind] = cipher(SELLER, 4);
+    let entry = [&[7; 16][..], &who(SELLER).1, &to, &blind, &[0; 128]].concat();
+    put_bytes(c, &map_slot(&plain, &add(&ROOT, 9)), &entry);
+    record_origin(c, &plain, 99, &ua(BUYER));
+    let nullifier = |nf: &W| zether_prover::state::pool_map(nf, "nullifiers[V]").unwrap();
+    let mut spent = [0u8; 32];
+    (spent[31], spent[26]) = (1, 6);
+    put(c, TOKEN, &nullifier(&[0x31; 32]), &spent);
+    for of in [plain, [0x31; 32], [0x44; 32], entry_ref] {
+        credited(c, SELLER, &of);
+    }
+    let got = api.zether_tax_credits(q(SELLER, 0)).await.unwrap();
+    let seqs: Vec<u64> = got.credits.iter().map(|x| x.pending_seq).collect();
+    assert_eq!((seqs, got.refused), (vec![2, 6], vec![5]));
+    assert_eq!((got.handled, got.complete), (6, true));
+    put(c, TOKEN, &nullifier(&entry_ref), &spent);
+    let got = api.zether_tax_credits(q(SELLER, 1)).await.unwrap();
+    assert_eq!((got.refused, got.credits.len()), (vec![2, 5, 6], 0));
 }
 
 /// Every form a payment can take has its row in the reference table, and the table no row of another: each tax mode by each fee

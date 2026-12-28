@@ -7,8 +7,8 @@ use super::*;
 use crate::facade::pqz_pack::{unpack, PKP, VP};
 use crate::facade::pqz_path::{record, tail, Record};
 use crate::pqz3k::{
-    opening_blob, opening_memo_hash, slot_marked, slot_trivial, Debit as Sum, Own, PqzKeyHandle,
-    WindowEntry, LAYOUT,
+    opening_blob, opening_memo_hash, slot_marked, slot_trivial, Debit as Sum, Origin, Own,
+    PqzKeyHandle, WindowEntry, LAYOUT,
 };
 use crate::tax::TaxWords;
 use pqz_ffi::stmt::tax::{Tax, TaxBlock, OP_TAG_TRANSFER_TAX, OP_TRANSFER_TAX, TAX_BLOCK_BYTES};
@@ -262,6 +262,13 @@ impl<'a> TaxRebuild<'a> {
         let (code, tb) = self.main;
         let b = MainBlob::parse(code, tb).map_err(R::Blob)?;
         let pv_f = b.pv_f.ok_or(R::Blob(BlobRefusal::PoolBlob))?;
+        let own = Origin::Balance {
+            from_ua: self.from_ua,
+            send_counter: self.send_counter,
+        };
+        if b.tail.origin != Some(own) {
+            return Err(R::Blob(BlobRefusal::Origin));
+        }
         let f = match (self.fee, tb.fee_leg) {
             (Some((code, r)), true) => {
                 let same = (r.opening, r.auditor_on, r.auditor_ua)
@@ -269,7 +276,11 @@ impl<'a> TaxRebuild<'a> {
                 if !same {
                     return Err(R::Blob(BlobRefusal::Malformed));
                 }
-                Some(FeeBlob::parse(code, r).map_err(R::Blob)?)
+                let f = FeeBlob::parse(code, r).map_err(R::Blob)?;
+                if f.origin != own {
+                    return Err(R::Blob(BlobRefusal::Origin));
+                }
+                Some(f)
             }
             (None, false) => None,
             _ => return Err(R::Blob(BlobRefusal::Malformed)),

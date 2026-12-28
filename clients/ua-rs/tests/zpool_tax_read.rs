@@ -24,9 +24,7 @@ use ztax::*;
 fn slot(nf: &Word, at: u8, inner: u8) -> Word {
     let mut base = POOL_ROOT;
     base[31] += at;
-    let mut s = scaas_ua::keccak256(&[&nf[..], &base].concat());
-    s[31] = s[31].checked_add(inner).unwrap();
-    s
+    plus(scaas_ua::keccak256(&[&nf[..], &base].concat()), inner)
 }
 fn word(s: Word, w: &[u8]) -> Value {
     json!({"slot": hw(&s), "word": hw(w)})
@@ -57,6 +55,8 @@ fn words(x: &World, k: &ZetherKey, p: &PoolTaxPayment) -> Value {
     }
     let mut t = [0u8; 32];
     (t[31], t[30]) = (s.tax_class, flags);
+    // the versions of the fee floors 1, of the least amounts 2, of the terms 3 (PFS-0011)
+    t[4..10].copy_from_slice(&[0, 1, 0, 2, 0, 3]);
     if !data.is_empty() {
         t[10..30].copy_from_slice(&env_at);
     }
@@ -624,4 +624,195 @@ fn zpool_tax_device_fault_is_no_answer() {
     assert_eq!(transferred(99), Some(Error::Argument), "nor for a transfer");
     assert_eq!(vectors_key_uses(), before);
     assert_eq!((credit(18), transferred(18)), (None, None), "control");
+}
+
+/// `{fields}` of `v`, an object of its own.
+fn part(v: &Value, fields: &[&str]) -> Value {
+    let o = fields.iter().filter_map(|k| Some((*k, v.get(k)?.clone())));
+    o.collect::<std::collections::BTreeMap<_, _>>()
+        .into_iter()
+        .collect()
+}
+/// The request of `k`'s credit `seq` whose index names the spend `s`, `spend` the words its kind leads to.
+fn payout(x: &World, k: &ZetherKey, seq: u64, s: &PoolSpendRecord, spend: Option<Value>) -> Value {
+    let zero = [0u8; 32];
+    let none: Vec<Value> = (0..3).map(|i| word(slot_at(&s.nf, 18, i), &zero)).collect();
+    let mut v = credit_words(x, k, seq, &json!({"entryRef": hw(&s.nf), "taxWords": none}));
+    v["nullifierWords"] = spend_word(&s.nf, &s.record);
+    if let Some(w) = spend {
+        v["spend"] = w;
+    }
+    v
+}
+
+/// PFS-0007: a receiver's one walk finds the pool's payouts by the nullifier its index holds: a public amount, a hidden one, its
+/// leg of a taxed payment, and its own ragequit with the deposit it was of. The key is used for a hidden amount alone, and
+/// a word that has a record of the token beside the spend's is told, never read as either.
+#[test]
+fn zpool_credits_from_the_index() {
+    use zether_prover::curve::{decode_point, encode_point, Bls12381, Fr};
+    use zether_prover::pool::{label, DepositSource};
+    let x = world();
+    let sp = spend(&x);
+    let l = deposit(&x, &sp, 7, false);
+    let p = pay(&sp, &l, false, &x.read(), &sealed_payment(&x)).unwrap();
+    let bob = &x.bob.k;
+    let credit = |k: &ZetherKey, v: &Value| {
+        let seq = v["pendingSeq"].as_u64().unwrap();
+        let r = k.read_credits(seq - 1, &[v.to_string().into_bytes()]);
+        r.unwrap().remove(0)
+    };
+    let uses = |v: &Value| {
+        let before = vectors_key_uses();
+        let c = credit(bob, v);
+        (c, vectors_key_uses() - before)
+    };
+    // the taxed payment, each receiver its own leg
+    let four = spend_record(p.out.nf, 4, 1, 0, p.statement.fee, p.out.wmemo);
+    let fields = ["creditWords", "blob", "taxWords", "envelopeBlob"];
+    let mut amounts = Vec::new();
+    for h in [&x.bob, &x.dave] {
+        let v = payout(
+            &x,
+            &h.k,
+            5,
+            &four,
+            Some(part(&words(&x, &h.k, &p), &fields)),
+        );
+        let Ok(ZetherCredit::PoolTaxed(c)) = credit(&h.k, &v) else {
+            panic!("the taxed payment")
+        };
+        assert_eq!(
+            (c.nf, c.payee, c.tax_account),
+            (p.out.nf, x.bob.ua, x.dave.ua)
+        );
+        amounts.push((c.receiver, c.amount));
+    }
+    let q = sealed_payment(&x);
+    assert!(
+        amounts
+            == [
+                (Receiver::Payee, PoolAmount::Value(q.net as u64)),
+                (Receiver::TaxAccount, PoolAmount::Value(q.tax as u64)),
+            ]
+    );
+    // a public amount
+    let nf = [0x31; 32];
+    let one = payout(&x, bob, 6, &spend_record(nf, 1, 9, 77, 3, [0; 32]), None);
+    let (c, n) = uses(&one);
+    assert!(
+        c == Ok(ZetherCredit::PoolPublic {
+            nullifier: nf,
+            amount: 77
+        })
+    );
+    assert_eq!(n, 0);
+    // a hidden one, behind its pointer
+    let nf = [0x33; 32];
+    let y = decode_point::<Bls12381>(&x.bob.y).unwrap();
+    let ct = zether_prover::elgamal::encrypt(&y, 41, &Fr::<Bls12381>::from(5u64)).unwrap();
+    let o = zether_prover::curve::G::<Bls12381>::default();
+    let record: Vec<u8> = [&y, &ct.c, &ct.d, &o, &o]
+        .iter()
+        .flat_map(|p| encode_point(p))
+        .collect();
+    let mut w = [0u8; 32];
+    w[12..].fill(0xC3);
+    let words3 = json!({
+        "creditWords": [word(slot(&nf, 170, 0), &w), word(slot(&nf, 170, 1), &[0; 32])],
+        "blob": blob(&[0xC3; 20], &record),
+    });
+    let hidden = payout(
+        &x,
+        bob,
+        7,
+        &spend_record(nf, 3, 9, 0, 3, [0; 32]),
+        Some(words3),
+    );
+    let (c, n) = uses(&hidden);
+    assert!(
+        c == Ok(ZetherCredit::PoolHidden {
+            nullifier: nf,
+            amount: 41
+        })
+    );
+    assert_eq!(n, 1);
+    // bob's own hidden deposit, the pool's third, back to it
+    let nf = [0x32; 32];
+    let lab = label(
+        &x.chain_uid(),
+        &x.token(),
+        &x.bob.ua,
+        DepositSource::Hidden,
+        4,
+    );
+    let mut list = POOL_ROOT;
+    list[31] += 73;
+    let at = plus(scaas_ua::keccak256(&list), 2);
+    let mut w2 = [0u8; 32];
+    (w2[31], w2[27], w2[23], w2[21]) = (8, 2, 1, 4);
+    let mut s = spend_record(nf, 2, 0, 600, 0, [0; 32]);
+    s.record[10] = 2;
+    let words2 = json!({
+        "labelWords": [word(at, &lab)],
+        "depositWords": [word(slot(&lab, 72, 0), &x.bob.ua), word(slot(&lab, 72, 1), &[7; 32]), word(slot(&lab, 72, 2), &w2)],
+    });
+    let back = payout(&x, bob, 8, &s, Some(words2));
+    let (c, n) = uses(&back);
+    let want = ZetherCredit::PoolRagequit {
+        nullifier: nf,
+        amount: 600,
+        deposit_index: 2,
+        label: lab,
+    };
+    assert!(c == Ok(want));
+    assert_eq!(n, 0);
+
+    let before = vectors_key_uses();
+    let bad = |what: &str, k: &ZetherKey, v: Value| {
+        assert_eq!(credit(k, &v).err(), Some(Error::Argument), "{what}");
+    };
+    let with = |v: &Value, p: &str, to: Value| {
+        let mut v = v.clone();
+        *v.pointer_mut(p).unwrap() = to;
+        v
+    };
+    let record = |v: &Value, at: usize, to: u8| {
+        let mut w = h_word(&v["nullifierWords"][0]["word"]);
+        w[at] = to;
+        with(v, "/nullifierWords/0/word", json!(hw(&w)))
+    };
+    bad("a public amount's words", bob, {
+        let mut v = one.clone();
+        v["spend"] = hidden["spend"].clone();
+        v
+    });
+    bad("a kind past the last", bob, record(&one, 31, 5));
+    bad("a deposit's index of a withdraw", bob, record(&one, 10, 1));
+    bad("a high bit", bob, record(&one, 0, 1));
+    bad("a ragequit's change", bob, record(&back, 30, 1));
+    bad("another deposit", bob, record(&back, 10, 3));
+    bad("an amount of a hidden one", bob, record(&hidden, 26, 1));
+    bad("no words", bob, with(&hidden, "/spend", Value::Null));
+    let mut own = spend_record([0x32; 32], 2, 0, 600, 0, [0; 32]);
+    own.record[10] = 2;
+    let not_mine = payout(&x, &x.dave.k, 8, &own, Some(back["spend"].clone()));
+    bad("another's deposit", &x.dave.k, not_mine);
+    let theirs = payout(
+        &x,
+        &x.auditor.k,
+        5,
+        &four,
+        Some(part(&words(&x, &x.auditor.k, &p), &fields)),
+    );
+    bad("no leg", &x.auditor.k, theirs);
+    // both records; and a word that no record of either holds
+    let sender = json!(hw(&x.alice.ua()));
+    let both = with(&one, "/taxWords/1/word", sender);
+    let neither = record(&one, 31, 0);
+    for (v, both) in [(both, true), (neither, false)] {
+        let word = [0x31; 32];
+        assert!(credit(bob, &v) == Ok(ZetherCredit::Unresolved { word, both }));
+    }
+    assert_eq!(vectors_key_uses(), before);
 }

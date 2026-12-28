@@ -330,6 +330,12 @@ pub fn entry(c: &Fake, n: u64, kind: &str, legs: &[(u32, u64)]) {
         };
         record.extend(parts.concat());
     }
+    // every transfer's record; a taxed one's says more
+    let at = slot(18);
+    let mut w = [0u8; 32];
+    w[2..10].copy_from_slice(&n.to_be_bytes());
+    put(c, TOKEN, &at, &w);
+    put(c, TOKEN, &add(&at, 1), &ua(BUYER));
     if kind != "Taxed" {
         return put_bytes(c, TOKEN, &slot(9), &record);
     }
@@ -341,12 +347,8 @@ pub fn entry(c: &Fake, n: u64, kind: &str, legs: &[(u32, u64)]) {
     let mut memo = vec![3; zether_prover::zether::memo_len(legs.len())];
     memo[..16].copy_from_slice(&record[..16]);
     put_bytes(c, TOKEN, &slot(11), &memo);
-    let mut w = [0u8; 32];
-    w[2..10].copy_from_slice(&n.to_be_bytes());
     (w[10], w[11]) = (2 | u8::from(legs.len() == 3), 1);
-    let at = slot(18);
     put(c, TOKEN, &at, &w);
-    put(c, TOKEN, &add(&at, 1), &ua(BUYER));
     put(c, TOKEN, &add(&at, 2), &[7; 32]);
 }
 

@@ -5,26 +5,16 @@
 //!
 //! The credits are read as every read that feeds a decryption (spec §9.4), a set of words chosen by public ones; the envelope
 //! is opened after the last request. A tax account's credit names no net and no rate. UNAUDITED.
-use super::read::{field, ns};
-use super::words::{
-    add, be, bytes_at, class_kind, code_within, map_slot, pointed, rec_slot, word, Words,
-    CLASS_TOKEN, CODE_MAX, PURPOSE, W,
-};
+use super::zether_received::walk;
 use super::zether_tax::{num, w32};
-use super::{handle, set, ZETHER_KIND};
-use crate::line::{malformed, At};
-use crate::op::{addr20, evm, final_block, hex};
+use super::{handle, ZETHER_KIND};
+use crate::op::{evm, hex};
 use crate::tax::invoice::{
     request, CheckedInvoice, InvoiceReference, InvoiceSigned, IssuedInvoice, TaxInvoice,
 };
 use crate::{Sdk, SdkError};
-use alloy::primitives::Address;
-use scaas_rpc::evm::EvmPool;
-use scaas_rpc::pool::ReadError;
-use scaas_ua::facade::zether_tax::{PayRef, Receiver, TAXED_CREDITS_MAX};
+use scaas_ua::facade::zether_tax::{PayRef, Receiver, ZetherCredit};
 use scaas_ua::pay::{meta_pay_id_v3, PayMeta};
-use scaas_ua::wallet::Error;
-use serde_json::{json, Value};
 
 /// The payment KEM family of the Zether routes.
 const FAMILY: u8 = 1;
@@ -139,118 +129,6 @@ pub struct ZetherTaxInvoiceRequest {
 // CLI-SDK-0002: a log line never holds the hidden amounts, the reference or its salt
 crate::text::name_only!(ZetherTaxReceived, ZetherTaxMeant, ZetherTaxInvoiceRequest);
 
-type Words2 = (W, W);
-
-/// One credit's words, unchecked.
-#[derive(Clone, Debug, PartialEq)]
-struct Credit {
-    index: Words2,
-    taxed: Option<Taxed>,
-}
-
-#[derive(Clone, Debug, PartialEq)]
-struct Taxed {
-    record: [Words2; 3],
-    envelopes: Option<([u8; 20], Vec<u8>)>,
-    entry: Words,
-    ptr: W,
-    /// a taxed payment's record is behind its pointer, its memo in `memos`
-    memo: Words,
-    blob: Option<([u8; 20], Vec<u8>)>,
-}
-
-#[derive(Clone, Debug, PartialEq)]
-struct Raw {
-    rec: W,
-    code: Vec<u8>,
-    psid: W,
-    last: u64,
-    credits: Vec<Credit>,
-    number: u64,
-}
-
-fn low20(w: &W) -> [u8; 20] {
-    let mut a = [0; 20];
-    a.copy_from_slice(&w[12..]);
-    a
-}
-
-/// The credits after `handled` at the read's block: which words are read follows from public words alone.
-async fn fetch(
-    pool: &EvmPool,
-    at: At,
-    (factory, token): (Address, Address),
-    ua: &W,
-    handled: u64,
-) -> Result<Raw, ReadError> {
-    let at = &at;
-    let slot = |l: &str| ns(l).map_err(|_| malformed(at, "the token's layout"));
-    let rec = word(pool, at, factory, &rec_slot(&token.into_array())).await?;
-    let code = code_within(pool, at, token, CODE_MAX).await?;
-    let psid = word(pool, at, token, &slot("psid")?).await?;
-    let counters = add(&map_slot(ua, &slot("acct[U].accSeq")?), 4);
-    let counters = word(pool, at, token, &counters).await?;
-    let last = field(&counters, "acct[U].pendingSeq").map_err(|_| malformed(at, "layout"))?;
-    let of = map_slot(ua, &slot("taxedCredits[U][3]")?);
-    let mut credits = vec![];
-    for before in (handled..last).take(TAXED_CREDITS_MAX) {
-        let seq = before + 1;
-        let s = map_slot(&be(seq), &of);
-        let entry_ref = word(pool, at, token, &s).await?;
-        let index = (s, entry_ref);
-        if entry_ref == [0; 32] {
-            credits.push(Credit { index, taxed: None });
-            continue;
-        }
-        let r = map_slot(&entry_ref, &slot("taxedEntries[V].envelopes")?);
-        let mut record = [([0; 32], [0; 32]); 3];
-        for (i, x) in (0..).zip(&mut record) {
-            let s = add(&r, i);
-            *x = (s, word(pool, at, token, &s).await?);
-        }
-        let envelopes = pointed(pool, at, &record[0].1).await?;
-        let entry = map_slot(&entry_ref, &slot("entries[V]")?);
-        let ptr = word(
-            pool,
-            at,
-            token,
-            &map_slot(&entry_ref, &slot("entryPtrs[V]")?),
-        )
-        .await?;
-        let memo = map_slot(&entry_ref, &slot("memos[V]")?);
-        let taxed = Taxed {
-            memo: bytes_at(pool, at, token, memo).await?,
-            envelopes: envelopes.map(|c| (low20(&record[0].1), c)),
-            record,
-            entry: bytes_at(pool, at, token, entry).await?,
-            blob: pointed(pool, at, &ptr).await?.map(|c| (low20(&ptr), c)),
-            ptr,
-        };
-        credits.push(Credit {
-            index,
-            taxed: Some(taxed),
-        });
-    }
-    Ok(Raw {
-        rec,
-        code,
-        psid,
-        last,
-        credits,
-        number: at.number,
-    })
-}
-
-fn slots(w: &[Words2]) -> Value {
-    w.iter()
-        .map(|(s, w)| json!({"slot": hex(s), "word": hex(w)}))
-        .collect()
-}
-
-fn blob((address, code): &([u8; 20], Vec<u8>)) -> Value {
-    json!({"address": hex(address), "code": hex(code)})
-}
-
 /// `meta` as a commitment's input.
 fn meta(r: &InvoiceReference) -> Result<PayMeta, SdkError> {
     Ok(PayMeta {
@@ -263,87 +141,28 @@ fn meta(r: &InvoiceReference) -> Result<PayMeta, SdkError> {
 }
 
 async fn credits(sdk: &Sdk, r: &ZetherTaxCreditsRequest) -> Result<ZetherTaxCredits, SdkError> {
-    let (seed, key) = handle(sdk, &r.seed, r.account)?;
-    let ua = key.ua();
-    let (chain_profile, chain_id, pool) = evm(sdk, &r.chain)?;
-    let factory = chain_profile.factory.clone().ok_or(SdkError::Argument)?;
-    let factory = Address::from(addr20(&factory.to_ascii_lowercase())?);
-    let token = addr20(&r.token.to_ascii_lowercase())?;
-    let uid = w32(&chain_profile.chain_uid)?;
-    let (p, at) = (&pool, (factory, Address::from(token)));
-    let read = |b: At| fetch(p, b, at, &ua, r.handled);
-    let raw = pool
-        .read_at_block(final_block(&chain_profile), PURPOSE, read)
-        .await?
-        .value;
-    // --- nothing is asked of a node past this line ---
-    let (class, kind) = class_kind(&raw.rec);
-    if class != CLASS_TOKEN || !super::zether_tax_read::TAX_KINDS.contains(&kind) {
-        return Err(SdkError::TokenUncatalogued);
-    }
-    let (_, env) = scaas_ua::factory::clone_env(&raw.code).ok_or(SdkError::TokenUncatalogued)?;
-    if env.chain_uid != uid {
-        return Err(SdkError::ChainProfileMismatch);
-    }
-    if r.handled > raw.last {
-        return Err(SdkError::Argument);
-    }
-    let handled = r.handled + raw.credits.len() as u64;
-    let mut words = vec![];
-    // up to the last one read, which the counter's own end may be
-    for (before, c) in (r.handled..handled).zip(&raw.credits) {
-        let seq = before + 1;
-        let mut v = json!({"family": "evm", "chainId": chain_id, "chainUid": hex(&uid), "token": hex(&token),
-            "block": raw.number, "psid": hex(&raw.psid), "ua": hex(&ua), "pendingSeq": seq,
-            "indexWords": slots(&[c.index])});
-        for (k, b) in [("tableBits", r.table_bits), ("boundBits", r.bound_bits)] {
-            if let Some(b) = b {
-                set(&mut v, k, json!(b))?;
-            }
-        }
-        if let Some(t) = &c.taxed {
-            set(&mut v, "taxWords", slots(&t.record))?;
-            set(&mut v, "entryWords", slots(&t.entry))?;
-            set(&mut v, "entryPtr", json!(hex(&t.ptr)))?;
-            set(&mut v, "memoWords", slots(&t.memo))?;
-            if let Some(b) = &t.envelopes {
-                set(&mut v, "envelopeBlob", blob(b))?;
-            }
-            if let Some(b) = &t.blob {
-                set(&mut v, "blob", blob(b))?;
-            }
-        }
-        words.push(serde_json::to_vec(&v).map_err(|_| SdkError::Internal)?);
-    }
-    let after = r.handled;
-    sdk.heavy(move || {
-        let mut out = ZetherTaxCredits {
-            credits: vec![],
-            refused: vec![],
-            handled,
-            complete: handled == raw.last,
-        };
-        for (before, c) in (after..handled).zip(key.read_taxed_credits(after, &words)?) {
-            let seq = before + 1;
+    let kinds = &super::zether_tax_read::TAX_KINDS;
+    let walked = walk(sdk, r, kinds, |seed, ua, read| {
+        let (mut credits, mut refused) = (vec![], vec![]);
+        for (seq, c) in read {
             let c = match c {
-                Ok(Some(c)) => c,
-                Ok(None) => continue,
-                // one that does not hold together hides no other; a fault that read nothing is the call's
-                Err(Error::Argument) => {
-                    out.refused.push(seq);
+                Ok(ZetherCredit::Taxed(c)) => c,
+                Ok(ZetherCredit::Unresolved { .. }) | Err(_) => {
+                    refused.push(seq);
                     continue;
                 }
-                Err(e) => return Err(e.into()),
+                // a transfer that is no taxed payment, a shield, a payout of the pool
+                Ok(_) => continue,
             };
             let k = &c.credit;
             let reference = match &c.envelope {
                 Some((version, _)) => {
-                    let kem = seed.wallet.payment_kem_key(ua, FAMILY, *version)?;
+                    let kem = seed.wallet.payment_kem_key(*ua, FAMILY, *version)?;
                     kem.open_zether_envelope(&c)?
                 }
                 None => None,
             };
-            out.credits.push(ZetherTaxReceived {
+            credits.push(ZetherTaxReceived {
                 pending_seq: c.pending_seq,
                 receiver: match k.receiver {
                     Receiver::Payee => ZetherTaxReceiver::Payee,
@@ -363,9 +182,16 @@ async fn credits(sdk: &Sdk, r: &ZetherTaxCreditsRequest) -> Result<ZetherTaxCred
                 }),
             });
         }
-        Ok(out)
+        Ok((credits, refused))
     })
-    .await
+    .await?;
+    let (credits, refused) = walked.got;
+    Ok(ZetherTaxCredits {
+        credits,
+        refused,
+        handled: walked.handled,
+        complete: walked.complete,
+    })
 }
 
 impl super::Confidential {

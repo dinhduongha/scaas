@@ -569,7 +569,9 @@ ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed
   it was handed over, with the signature, and checks that itself before anything is read (`QrSignatureInvalid`; none: shown as not
   signed): no field says for the caller that it is valid. `zether_tax_invoice_check` gives the verdict alone, to show the invoice
   (`CheckedInvoice.signed`).
-  `zether_tax_credits` lists an account's taxed credits by its own `pendingSeq`, with the reference out of its envelope;
+  `zether_tax_credits` lists an account's taxed credits by its own `pendingSeq`, with the reference out of its envelope: each
+  credit's own word in state names its transfer or its pool payout, or it is a shield with its payer's record
+  ([PFS-0007](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0007)); no log is read. A credit whose word has no record, or two, is in `refused` with its place;
   a table size there is none of (`Argument`) or a device out of memory (`InternalFault`) refuses the call, never a credit, and `handled` stays;
   `zether_tax_match` compares one with what the invoice meant. An envelope is sealed to the version published last: where that
   one is dedicated to a token, `ZetherAnonVersions::taxed_envelopes` and `ZetherAnonViewExport::taxed_envelopes` say so

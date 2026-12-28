@@ -19,8 +19,8 @@ use scaas_ua::facade::pqz_pool::{
     PqzPoolRules, PqzPoolTaxAt, PqzPoolTaxBuilt, PqzPoolTaxKey, PqzPoolTaxPaid,
 };
 use scaas_ua::pqz3k::{
-    AuditorKeys, Checked, Credit, LandingAuditor, LegKeys, PqzKeyHandle, Reads, Refused, RollEntry,
-    RollOver, RollShown, Scope, TaxChecked, TaxCredit,
+    AuditorKeys, Checked, Credit, LandingAuditor, LegKeys, Origin, PqzKeyHandle, Reads, Refused,
+    RollEntry, RollOver, RollShown, Scope, TaxChecked, TaxCredit,
 };
 use scaas_ua::ua_portable::{payment_kem_record_digest, purpose_payment_kem, UASig};
 use scaas_ua::wallet::{ua_sig, Error, UaKey, Wallet};
@@ -45,10 +45,13 @@ fn num(v: &Value) -> u64 {
 /// PPX-0043's blobs of the call `(args, out)` to `payee`, as the code of each: written here from the spec.
 fn blobs(args: &Value, payee: &[u8; 32], out: &Value, r: &TaxedBlob, kv_a: u64) -> [Vec<u8>; 2] {
     let g = |k: &str| h(&out[k]);
+    let nf = digest(&args["nullifier"]);
     let kv = |vs: &[(bool, u64)]| {
         let vs: Vec<u64> = vs.iter().filter(|v| v.0).map(|v| v.1).collect();
         let mut b: Vec<u8> = vs.iter().flat_map(|v| v.to_be_bytes()).collect();
-        b.push(vs.len() as u8);
+        // PFS-0003: the nullifier and the kind 2
+        b.extend(nf.iter().flat_map(|w| w.to_be_bytes()));
+        b.extend([2, vs.len() as u8]);
         b
     };
     let opening = |k: &str| {
@@ -286,6 +289,16 @@ fn pool_tax_blobs_read_by_their_record() {
         ] {
             assert_eq!(num(&args[k]), v, "{k}");
         }
+        let nf = digest(&args["nullifier"]);
+        assert_eq!(b.tail.origin, Some(Origin::Pool { nullifier: nf }));
+        let (uid, token) = (
+            w32(&args["chainUid"]),
+            h(&args["token"]).try_into().unwrap(),
+        );
+        assert_eq!(
+            b.tail.origin.unwrap().entry_ref(1, &uid, &token),
+            w32(&o["entryRef"])
+        );
         let legs = 2 + usize::from(r.fee_shared) + usize::from(r.auditor_on);
         assert_eq!(b.tail.kv.len(), legs);
         assert_eq!(b.fee.is_some(), r.fee_shared);
@@ -301,13 +314,15 @@ fn pool_tax_blobs_read_by_their_record() {
             let f = FeeBlob::parse(&fee, &f_rec).unwrap();
             assert_eq!((f.pu_fee, f.pv), (&out("uFee")[..], &out("vFee")[..]));
             assert_eq!(f.fee_payee, w32(&args["feePayee"]));
+            assert_eq!(f.origin, Origin::Pool { nullifier: nf });
         }
+        // the built layout, which had no origin
+        let n = main.len();
+        let bare = [&main[..n - 66], &main[n - 1..]].concat();
+        assert_eq!(MainBlob::parse(&bare, &r).err(), Some(BlobRefusal::Origin));
 
         type Flag = fn(&mut TaxedBlob);
-        let flags: [(&str, Flag); 5] = [
-            ("not the pool's", |r| {
-                (r.pool, r.fee_shared) = (false, false)
-            }),
+        let flags: [(&str, Flag); 4] = [
             ("the fee leg elsewhere", |r| r.fee_shared = !r.fee_shared),
             ("the auditor", |r| r.auditor_on = !r.auditor_on),
             ("the opening", |r| r.opening = !r.opening),
@@ -319,6 +334,17 @@ fn pool_tax_blobs_read_by_their_record() {
             let e = MainBlob::parse(&main, &x).err();
             assert_eq!(e, Some(BlobRefusal::Malformed), "{what}");
         }
+        let x = TaxedBlob {
+            pool: false,
+            fee_shared: false,
+            ..r
+        };
+        let e = MainBlob::parse(&main, &x).err();
+        let want = match r.fee_shared {
+            true => BlobRefusal::Malformed, // the count of its legs
+            false => BlobRefusal::Origin,
+        };
+        assert_eq!(e, Some(want), "not the pool's");
         assert_eq!(FeeBlob::parse(&main, &r).err(), Some(BlobRefusal::MainBlob));
         assert_eq!(
             MainBlob::parse(&main, &f_rec).err(),
@@ -538,12 +564,36 @@ fn pool_tax_payer_reads_by_reencryption() {
             let got = w.h.read_tax_payment(&w.t, &at(&mixed, &k));
             assert_eq!(got, no, "another payment's fee blob");
         }
-        assert_eq!(bent(&|l| l.nf[0] ^= 1), None, "another nullifier");
+        // another nullifier, in the record and in the blobs' origin (PFS-0003): `.. ‖ nullifier(64) ‖ 2 ‖ n`
+        let other_nf = |l: &mut Landed| {
+            l.nf[0] ^= 1;
+            for code in [&mut l.main, &mut l.fee] {
+                if let Some(at) = code.len().checked_sub(66) {
+                    code[at + 7] ^= 1;
+                }
+            }
+        };
+        assert_eq!(bent(&other_nf), None, "another nullifier");
 
         // a page that is not whole is read again, never taken for another payer's
         let argument = |at: &PqzPoolTaxAt| {
             assert_eq!(w.h.read_tax_payment(&w.t, at), Err(Error::Argument));
         };
+        let nf = |f: &dyn Fn(&mut [u64; 8])| {
+            let mut nf = l.nf;
+            f(&mut nf);
+            nf
+        };
+        // a blob whose origin is not the nullifier it was read under
+        argument(&at(
+            &Landed {
+                main: l.main.clone(),
+                fee: l.fee.clone(),
+                nf: nf(&|n| n[0] ^= 1),
+                ..l
+            },
+            &k,
+        ));
         for i in 2..k.len() {
             let mut less = k.clone();
             less.remove(i);

@@ -338,6 +338,7 @@ async fn audit_scan_taxed_spend_is_no_read() {
     for v in [1, VERSION] {
         blob.extend(v.to_be_bytes());
     }
+    blob.extend([[0; 64].as_slice(), &[2]].concat()); // a pool payout's origin (PFS-0003)
     blob.push(2);
     l.w.node
         .c
@@ -422,6 +423,7 @@ async fn unread_credit(scope: Option<Address>) -> Linked {
     for v in [1, VERSION] {
         blob.extend(v.to_be_bytes());
     }
+    blob.extend([[0; 40].as_slice(), &[1]].concat()); // a step 1's origin (PFS-0003)
     blob.push(2);
     l.w.node.s.lock().unwrap().sunk_for = l.w.depositors.0;
     let at = low(blob_ptr(n.no.into()));
@@ -622,6 +624,7 @@ fn step_one(amount: u64, ua: &W, pk: &[u8], kem: &[u8], seed: u8) -> Vec<u8> {
     b.extend([0x0e; 32]);
     b.extend(0u64.to_be_bytes());
     b.extend(VERSION.to_be_bytes());
+    b.extend([[0; 40].as_slice(), &[1]].concat()); // a step 1's origin (PFS-0003)
     b.push(2);
     b
 }

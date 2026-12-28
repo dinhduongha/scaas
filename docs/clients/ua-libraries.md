@@ -829,7 +829,8 @@ parts it checked itself, before the key is used, so path (B)'s words may come fr
 - **How each part is checked.** A credit by its sender's debit proof P, which the library verifies (`pqz_ffi::precompile`, the
   chain's own function) over the statement it rebuilds with **its own key** in the leg the credit names, the leg paired with
   its own group's `u` as the relation defines; the sender's `T` from the debit's record, its predecessor blob, its pending
-  window and `Trivial(shieldIn)`; the header from the `PqzDebitProof` log (LOG) or from the call's named fields (NONE), as the
+  window and `Trivial(shieldIn)`; which debit that is, from the origin the credit's own blob ends with
+  ([PFS-0003](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0003)), a blob without one refused; the header from the `PqzDebitProof` log (LOG) or from the call's named fields (NONE), as the
   record's `proofStore` says. The holder's own `v_f` by `ownTag` (a MAC keyed from the seed). A migration credit by
   re-encryption from the debited version's seed, or by its P when the handle's store holds no seed of that version. A TRIVIAL
   entry from its public amount. A crafted `(u, v)` has no valid P and no tag, so it is refused with the key unused.

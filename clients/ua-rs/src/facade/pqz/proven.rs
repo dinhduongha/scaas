@@ -476,12 +476,16 @@ struct Leg {
     v_off: usize,
 }
 
-/// Step 1 of §4.14.4: the tail, the one shape, the leg to `(ua, v)` (op 1 `toUA` and `kv[0]`; op 7 the one `j` with `UA_j == ua`
+/// Step 1 of §4.14.4: the tail, the origin `of` (the payment whose record and proof are read with it), the one shape, the leg to `(ua, v)` (op 1 `toUA` and `kv[0]`; op 7 the one `j` with `UA_j == ua`
 /// and `kv[j] == v`) and the pairing `(u_{g(j)}, v_j)` the relation defines, derived from `j`; the slot's offsets must be those.
-fn leg(d: &[u8], multi: bool, ua: &Word, v: u64, slot: &Slot) -> Result<Leg> {
+fn leg(d: &[u8], c: &Credit, ua: &Word, v: u64, slot: &Slot) -> Result<Leg> {
     let (t, e) = shape(d)?;
     let (m, aud) = (e.m, e.aud);
-    if !multi && m != 1 {
+    let of = Origin::Balance {
+        from_ua: c.from_ua,
+        send_counter: c.k,
+    };
+    if t.origin != Some(of) || !c.multi && m != 1 {
         return Err(Error::Argument);
     }
     let mut js = (0..m).filter(|j| e.owner(*j).is_ok_and(|w| w == *ua) && t.kv.get(*j) == Some(&v));
@@ -766,7 +770,7 @@ impl PqzKey {
         blobs: &mut Blobs,
     ) -> Result<Vec<u8>> {
         let d = blobs.data(&slot.ptr)?.to_vec();
-        let l = leg(&d, false, &o.ua, o.v, slot)?;
+        let l = leg(&d, c, &o.ua, o.v, slot)?;
         let ct = load(&d, l.u_off, l.v_off)?;
         let salt: [u8; 16] = d
             .get(..16)
@@ -856,7 +860,7 @@ fn verified(
         return Err(Error::Argument);
     }
     let d = blobs.data(&slot.ptr)?.to_vec();
-    let l = leg(&d, c.multi, &o.ua, o.v, slot)?;
+    let l = leg(&d, c, &o.ua, o.v, slot)?;
     let ct = load(&d, l.u_off, l.v_off)?;
     if !coeffs_ok(&ct) {
         return Err(Error::Argument);
@@ -1828,6 +1832,7 @@ mod tests {
                 r_len: 0,
                 own_tag: w(&r["ownTag"]),
                 kv: vec![],
+                origin: None,
             };
             let k = n(&r["sendCounter"]);
             let fee = |m: u64| {

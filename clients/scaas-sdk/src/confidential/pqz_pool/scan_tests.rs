@@ -161,7 +161,7 @@ async fn pointer_one_byte_over_refused_and_failed_over() {
     w.sim.hidden(70);
     w.sim.paid(V, false, (1, 5));
     w.land();
-    let max = written::payout_blob([0; 16], &[0; PKP], &[&[0; VP]], OTHER, &[1]).len();
+    let max = written::payout_blob(&El::ZERO, [0; 16], &[0; PKP], &[&[0; VP]], OTHER, &[1]).len();
     w.node.s.lock().unwrap().blob = Some(max + 1);
     assert_eq!(code(w.try_scan().await), "EndpointAllFailed");
     let good = w.second().await;
@@ -1015,6 +1015,7 @@ fn step_one_alone(amount: u64) -> (Vec<u8>, [u8; 32]) {
     ]
     .concat();
     b.extend(0u64.to_be_bytes());
+    b.extend([&[0x0c; 32][..], &[0; 8], &[1]].concat()); // its origin (PFS-0003)
     b.push(1);
     (b, s.seed_leg)
 }

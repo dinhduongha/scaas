@@ -1208,7 +1208,7 @@ async fn signs_real_split_proof() {
 
 #[tokio::test]
 async fn disclosure_names_the_leg_owner() {
-    // an op blob `salt ‖ u_0 ‖ (v_j ‖ UA_j)_{j<2} ‖ P(v_f) ‖ ownTag ‖ kv(8·2) ‖ u8(2)`, packed at PACK_BITS = q's bit length
+    // an op blob `salt ‖ u_0 ‖ (v_j ‖ UA_j)_{j<2} ‖ P(v_f) ‖ ownTag ‖ kv(8·2) ‖ origin ‖ u8(2)`, packed at PACK_BITS = q's bit length
     // (group 3h: PqzCore.rOf, _legOf)
     let group = (u64::BITS - stmt::Q.leading_zeros()) as usize / 2;
     let (pkp, vp) = (PK / 32 * group, stmt::V_BYTES / 32 * group);
@@ -1222,6 +1222,7 @@ async fn disclosure_names_the_leg_owner() {
         &vec![0; vp],
         TAG.as_slice(),
         &[0; 16],
+        &[&[0xF0; 40][..], &[1]].concat(), // the origin of a payment from a balance (PFS-0003)
         &[2],
     ]
     .concat();
@@ -1262,7 +1263,7 @@ async fn disclosure_names_the_leg_owner() {
     // kind 2 with the auditor's own vector (cx B-8: a statement of the requested kind), the auditor's key
     let (sta, proofa) = vector("DISCLOSE-AUDITOR", None);
     let mut w = world(&sta, &[]);
-    w.blob = blob;
+    w.blob = blob.clone();
     w.keys.insert(
         (AUD, 0),
         key(
@@ -1276,6 +1277,23 @@ async fn disclosure_names_the_leg_owner() {
         keccak256(&sta),
         keccak256(&proofa),
     );
+    // PFS-0003: a pool payout's origin beside; a blob of the built layout, which had none, and an unknown kind name no leg
+    let end = blob.len() - 42;
+    let with = |origin: &[u8]| [&blob[..end], origin, &[2]].concat();
+    let (pool, unknown) = (
+        [&[0xF0; 64][..], &[2]].concat(),
+        [&[0xF0; 40][..], &[3]].concat(),
+    );
+    for (origin, known) in [(&pool[..], true), (&[], false), (&unknown, false)] {
+        let mut w = world(&st, &[]);
+        w.blob = with(origin);
+        w.keys.insert((D, 0), disclosed.clone());
+        let v = verdict(&service(w, real_op()), &request(op(1, 1), &st, &proof)).await;
+        match known {
+            true => assert_signed(&v, keccak256(&st), keccak256(&proof)),
+            false => assert_refused(&v, "UNKNOWN_ENTRY"),
+        }
+    }
     // a disclosure is direct: a binding is not its field
     let mut bad = request(op(1, 1), &st, &proof);
     bad["op"]["binding"] = json!(B256::repeat_byte(1));
@@ -1341,6 +1359,7 @@ async fn disclosure_names_the_leg_owner_on_an_opening_token() {
             &vec![0; n * OPEN],
             TAG.as_slice(),
             &vec![0; 8 * n],
+            &[&[0xF0; 40][..], &[1]].concat(), // the origin of a payment from a balance (PFS-0003)
             &[n as u8],
         ]
         .concat();
@@ -2961,6 +2980,7 @@ fn tax_entry(opening: bool, fee: bool, aud: bool) -> (TaxedBlobView, Vec<u8>, Ve
         &x(s * pkp + vp + s * 1648 * (2 + a)),
         TAG.as_slice(),
         &x(8 * (2 + a)),
+        &[&[0xF0; 40][..], &[1]].concat(), // the origin of a payment from a balance (PFS-0003)
         &[2 + a as u8],
     ]
     .concat();
@@ -2968,6 +2988,7 @@ fn tax_entry(opening: bool, fee: bool, aud: bool) -> (TaxedBlobView, Vec<u8>, Ve
         &x(pkp + (1 + a) * vp)[..],
         LEGS[2].as_slice(),
         &x(s * 1648 * (1 + a) + 8 * (1 + a)),
+        &[&[0xF0; 40][..], &[1]].concat(),
         &[1 + a as u8],
     ]
     .concat();
@@ -3067,6 +3088,7 @@ async fn tax_disclose_owner_by_record() {
         &vec![0x5e; vp],
         TAG.as_slice(),
         &[0; 16],
+        &[&[0xF0; 40][..], &[1]].concat(), // the origin of a payment from a balance (PFS-0003)
         &[2],
     ]
     .concat();

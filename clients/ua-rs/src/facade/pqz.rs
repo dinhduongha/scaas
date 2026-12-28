@@ -57,6 +57,8 @@
 )]
 
 use super::pqz_pack::{unpack, ACC_WORDS, CTP, PKP, VP};
+use super::pqz_path::pool_entry_ref;
+use crate::pqz3k::Origin;
 use crate::wallet::{
     aead_open, aead_seal, bounded, from_hex, hkdf_sha256, store_seal, to_hex, Alg, Error, Handle,
     KeyId, Result, SecretStore,
@@ -424,7 +426,7 @@ pub const STATE_LAYOUT: &[(&str, u64, u64, usize, usize)] = &[
     // set-auditor (CTR-PQZ-0043): the token's auditor epoch, an earlier epoch's auditor, the entry's epoch
     ("auditorEpoch", 0, 0, 26, 4),
     ("auditorUAs[E]", 25, 0, 0, 32),
-    ("entryAuditorEpoch[V]", 26, 0, 0, 4),
+    ("entryAuditorMeta[V].epoch", 26, 0, 0, 4),
     // scaas-sdk T16 (owner 2026-11-19, T16-b): `proofStore` (NONE 0 / LOG 1) read as a storage word, never by `eth_call`; the
     // verifier UA and its epoch a verdict is checked against (spec §9.3)
     ("proofStore", 0, 0, 23, 1),
@@ -1297,23 +1299,8 @@ fn own(f: &Fields<'_>, op7: bool, debit: bool) -> Result<(Word, Own)> {
     ))
 }
 
-/// `entryRef = keccak256(abi.encode(TAG_ENTRY, chainId, chainUid, token, fromUA, sendCounter))` (`PqzCore.entryRefOf`).
-fn entry_ref(chain_id: u64, chain_uid: &Word, token: &[u8; 20], from: &Word, counter: u64) -> Word {
-    let tag = crate::keccak256(b"SCAAS-PQZ-ENTRY-V1");
-    crate::keccak256(
-        &[
-            tag,
-            u64_word(chain_id),
-            *chain_uid,
-            addr(token),
-            *from,
-            u64_word(counter),
-        ]
-        .concat(),
-    )
-}
-
-/// An old entry, located by its sender's `fromUA` and `sendCounter` (the request's `entryRef` must recompute from them):
+/// An old entry, located by its sender's `fromUA` and `sendCounter` (the request's `entryRef` must recompute from them, and from
+/// the origin the blob holds, PFS-0003):
 /// `R` of its op blob (3h: the data before `P(v_f)` and the tail, [`super::pqz_path::tail`]) and the blob's shape `(G, M,
 /// auditorOn)`.
 struct Entry {
@@ -1364,30 +1351,49 @@ fn entry(f: &Fields<'_>, blobs: &mut Blobs) -> Result<Entry> {
         if f.word("entryPtr")? != ptr {
             return Err(Error::Argument);
         }
-        // the pages name no `entryRef` (the disclosure takes the caller's: the token holds the proof to it)
-        let mut e = entry_at(&ptr, f.opt_word("entryRef")?, blobs)?;
+        // the pages name no `entryRef`: the blob's nullifier gives it, the one of this spend's key and of the caller's word
+        let (chain_uid, token) = (f.word("chainUid")?, f.arr("token")?);
+        let key = f.word("nullifierKey")?;
+        let said = f.has("entryRef").then(|| f.word("entryRef")).transpose()?;
+        let mut e = entry_at(&ptr, blobs, |o| {
+            let er = paid_ref(o, &key, &chain_uid, &token)?;
+            said.is_none_or(|x| x == er).then_some(er)
+        })?;
         e.epoch = Some(epoch);
         return Ok(e);
     }
     let (chain_uid, token) = (f.word("chainUid")?, f.arr("token")?);
-    let er = entry_ref(
-        f.u64("chainId")?,
-        &chain_uid,
-        &token,
-        &f.word("fromUA")?,
-        f.u64("sendCounter")?,
-    );
+    let of = Origin::Balance {
+        from_ua: f.word("fromUA")?,
+        send_counter: f.u64("sendCounter")?,
+    };
+    let er = of.entry_ref(f.u64("chainId")?, &chain_uid, &token);
     if er != f.word("entryRef")? {
         return Err(Error::Argument);
     }
-    entry_at(&f.word("entryPtr")?, er, blobs)
+    entry_at(&f.word("entryPtr")?, blobs, |o| (*o == of).then_some(er))
 }
 
-fn entry_at(ptr: &Word, entry_ref: Word, blobs: &mut Blobs) -> Result<Entry> {
+/// The reference of the pool payout of `o`, the spend whose nullifier's key is `key`; `None` for another origin.
+fn paid_ref(o: &Origin, key: &Word, chain_uid: &Word, token: &[u8; 20]) -> Option<Word> {
+    let Origin::Pool { nullifier } = o else {
+        return None;
+    };
+    let nf: Vec<u8> = nullifier.iter().flat_map(|w| w.to_be_bytes()).collect();
+    (crate::keccak256(&nf) == *key).then(|| pool_entry_ref(chain_uid, token, nullifier))
+}
+
+/// The entry of the blob at `ptr`, `entry_ref` its reference from the blob's origin; `None`: the blob is another payment's.
+fn entry_at(
+    ptr: &Word,
+    blobs: &mut Blobs,
+    entry_ref: impl FnOnce(&Origin) -> Option<Word>,
+) -> Result<Entry> {
     only_low(ptr, 20)?;
     let d = blobs.data(&lo_addr(ptr, 0)?)?;
     let t = super::pqz_path::tail(d)?;
-    entry_of(d, t.r_len, &t, entry_ref)
+    let er = t.origin.as_ref().and_then(entry_ref);
+    entry_of(d, t.r_len, &t, er.ok_or(Error::Argument)?)
 }
 
 /// The entry of the op blob's data `d` whose `R` is `r_len` long and whose tail is `t`.
@@ -1533,9 +1539,18 @@ pub(super) struct PaidLeg {
 }
 
 impl PaidLeg {
+    /// The payout's reference, from its blob's nullifier.
+    pub(super) fn entry_ref(&self) -> &Word {
+        &self.e.entry_ref
+    }
+}
+
+impl PaidLeg {
     /// `key`, `slot` and `word`: the nullifier key, the slot of its spend record and the word there; `code` the SSTORE2 code read
-    /// at that word's pointer; `mode` the token's slot 0; `at` and `auditor` the auditor's slot and UA, read only with the copies.
+    /// at that word's pointer, whose origin must be the nullifier of `key`; `mode` the token's slot 0; `at` and `auditor` the
+    /// auditor's slot and UA, read only with the copies.
     pub(super) fn of(
+        (chain_uid, token): (&Word, &[u8; 20]),
         [key, slot, word]: [&Word; 3],
         code: &[u8],
         mode: &Word,
@@ -1554,6 +1569,8 @@ impl PaidLeg {
         };
         let (offchain, own_key, opening) = (flag(22)?, flag(24)?, flag(25)?);
         let t = super::pqz_path::tail(d)?;
+        let of = |o| paid_ref(o, key, chain_uid, token);
+        let er = t.origin.as_ref().and_then(of).ok_or(Error::Argument)?;
         // `PqzCore.rOf`: an opening token keeps `P(u_f)` and one opening per reader beside `P(v_f)`
         let more = if opening {
             PKP + t.kv.len() * crate::pqz3k::OPENING
@@ -1561,7 +1578,7 @@ impl PaidLeg {
             0
         };
         let r_len = t.r_len.checked_sub(more).ok_or(Error::Argument)?;
-        let e = entry_of(d, r_len, &t, [0; 32])?;
+        let e = entry_of(d, r_len, &t, er)?;
         if e.m != 1 {
             return Err(Error::Argument);
         }

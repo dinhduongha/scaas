@@ -169,6 +169,7 @@ abstract contract ZetherProverCrossSuite is ZetherFixture {
         assertEq(ref, out.readBytes32(".entryRef"), "entryRef");
         for (uint256 j; j < 3; ++j) {
             assertTrue(_holds(t, rs[j], amts[j], false), "recipient pending");
+            assertEq(t.creditAt(rs[j].ua, 1), ref, "the recipient's credit names the entry (PFS-0001)");
         }
         assertTrue(_holds(t, alice, B - 1277 - FEE - 3 * dFee, true), "sender acc");
         for (uint256 j; j < 3; ++j) {
@@ -191,8 +192,14 @@ abstract contract ZetherProverCrossSuite is ZetherFixture {
         internal
         returns (string memory)
     {
+        (bytes32 from, uint64 counter) = t.entryOrigin(ref);
+        assertEq(from, ZetherTypes.UA.unwrap(alice.ua), "the payer, from state (PFS-0002)");
         string memory q = string.concat(
-            _base(t), ',"sendCounter":0,"tableBits":18,"boundBits":24,', _q("entry", vm.toString(e))
+            _base(t),
+            ',"sendCounter":',
+            vm.toString(uint256(counter)),
+            ',"tableBits":18,"boundBits":24,',
+            _q("entry", vm.toString(e))
         );
         string memory ya = _yAud(t).length == 0 ? "null" : string.concat('"', vm.toString(_yAud(t)), '"');
         if (tm == ZetherTypes.TransferMode.BUNDLE) {
@@ -707,6 +714,7 @@ abstract contract ZetherProverCrossSuite is ZetherFixture {
         assertEq(ref, out.readBytes32(".entryRef"));
         assertEq(t.transferEntry(ref), out.readBytes(".record"), "single record");
         assertTrue(_holds(t, rs[0], 1200, false));
+        assertEq(t.creditAt(rs[0].ua, 1), ref, "the recipient's credit names the entry");
         assertEq(
             _recover(t, ref, t.transferEntry(ref), ZetherTypes.TransferMode.BUNDLE).readBytes32(".s"),
             out.readBytes32(".witness.s")

@@ -7,6 +7,7 @@ use super::opening::Sender;
 use super::*;
 use crate::facade::pqz_pack::{unpack, PKP, VP};
 use crate::facade::pqz_path::Tail;
+use crate::pqz3k::Origin;
 use crate::tax::TaxWords;
 use pqz_ffi::tax::{
     open_own_envelope, EnvelopeAt, RefContext, Reference, ENVELOPE, FAMILY_PQZ, SEALED_REF,
@@ -23,6 +24,9 @@ pub enum BlobRefusal {
     MainBlob,
     /// A payout of the pool, which is nobody's own debit: no sender object, a zero `ownTag`.
     PoolBlob,
+    /// The bytes before the count are no origin of the kind the record says (PFS-0003): none, another kind, a pool payout's on a
+    /// payment from a balance or the reverse.
+    Origin,
     /// The bytes are not what the record says.
     Malformed,
 }
@@ -33,6 +37,7 @@ impl BlobRefusal {
             Self::FeeBlob => "TAX_FEE_BLOB",
             Self::MainBlob => "TAX_MAIN_BLOB",
             Self::PoolBlob => "TAX_POOL_BLOB",
+            Self::Origin => "TAX_BLOB_ORIGIN",
             Self::Malformed => "TAX_BLOB_MALFORMED",
         }
     }
@@ -136,15 +141,25 @@ pub struct FeeBlob<'a> {
     /// The fee payee's, `[the auditor's]`.
     pub openings: Vec<&'a [u8]>,
     pub kv: Vec<u64>,
+    pub origin: Origin,
 }
 
 /// The data of a blob's code, read from its start.
 struct Cut<'a>(&'a [u8]);
 impl<'a> Cut<'a> {
-    fn of(code: &'a [u8]) -> BlobResult<Self> {
-        match code.split_first() {
-            Some((0, d)) => Ok(Self(d)),
-            _ => Err(BlobRefusal::Malformed),
+    /// The data before the blob's origin, and the origin, which is of the pool where `r` says so; `n`: the key versions it names.
+    fn of(code: &'a [u8], r: &TaxedBlob, n: usize) -> BlobResult<(Self, Origin)> {
+        let Some((0, d)) = code.split_first() else {
+            return Err(BlobRefusal::Malformed);
+        };
+        let d = match d.split_last() {
+            Some((count, d)) if usize::from(*count) == n => d,
+            _ => return Err(BlobRefusal::Malformed),
+        };
+        let (d, origin) = Origin::split(d).ok_or(BlobRefusal::Origin)?;
+        match (&origin, r.pool) {
+            (Origin::Balance { .. }, false) | (Origin::Pool { .. }, true) => Ok((Self(d), origin)),
+            _ => Err(BlobRefusal::Origin),
         }
     }
     fn take(&mut self, n: usize) -> BlobResult<&'a [u8]> {
@@ -180,12 +195,12 @@ impl<'a> Cut<'a> {
             .map(|_| self.take(pqz_ffi::opening::OPENING))
             .collect()
     }
-    /// `kv(8·n) ‖ u8(n)`, and nothing after it.
+    /// `kv(8·n)`, and nothing after it.
     fn versions(&mut self, n: usize) -> BlobResult<Vec<u64>> {
         let kv = (0..n)
             .map(|_| self.arr().map(u64::from_be_bytes))
             .collect::<BlobResult<_>>()?;
-        if self.0 != [n as u8] {
+        if !self.0.is_empty() {
             return Err(BlobRefusal::Malformed);
         }
         Ok(kv)
@@ -204,7 +219,7 @@ impl<'a> MainBlob<'a> {
         }
         r.formed()?;
         let n = 2 + usize::from(r.fee_shared) + usize::from(r.auditor_on);
-        let mut c = Cut::of(code)?;
+        let (mut c, origin) = Cut::of(code, r, n)?;
         let len = c.0.len();
         let (salt, pu_pay) = (c.arr()?, c.take(PKP)?);
         let leg = |c: &mut Cut<'a>| -> BlobResult<_> {
@@ -257,7 +272,12 @@ impl<'a> MainBlob<'a> {
             pu_f,
             pv_f,
             openings,
-            tail: Tail { r_len, own_tag, kv },
+            tail: Tail {
+                r_len,
+                own_tag,
+                kv,
+                origin: Some(origin),
+            },
         })
     }
 
@@ -291,7 +311,7 @@ impl<'a> FeeBlob<'a> {
             return Err(BlobRefusal::Malformed);
         }
         let n = 1 + usize::from(r.auditor_on);
-        let mut c = Cut::of(code)?;
+        let (mut c, origin) = Cut::of(code, r, n)?;
         Ok(Self {
             pu_fee: c.take(PKP)?,
             pv: c.take(VP)?,
@@ -299,6 +319,7 @@ impl<'a> FeeBlob<'a> {
             fee_payee: c.arr()?,
             openings: c.openings(if r.opening { n } else { 0 })?,
             kv: c.versions(n)?,
+            origin,
         })
     }
 }
@@ -356,6 +377,13 @@ impl SentAt<'_> {
     /// `ownTag` that is not this key's for this counter; then nothing was decrypted.
     pub(crate) fn open(&self, seed32: &[u8; 32], own_key: impl FnOnce()) -> Result<SentTax> {
         let b = MainBlob::parse(self.code, self.record).map_err(|_| Error::Argument)?;
+        let own = Origin::Balance {
+            from_ua: self.from_ua,
+            send_counter: self.send_counter,
+        };
+        if b.tail.origin != Some(own) {
+            return Err(Error::Argument);
+        }
         let part = |p: &[u8]| unpack(p).ok_or(Error::Argument);
         let pv_f = b.pv_f.ok_or(Error::Argument)?;
         let (u, v_f) = (part(b.pu_f.unwrap_or(b.pu_pay))?, part(pv_f)?);

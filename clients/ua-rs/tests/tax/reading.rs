@@ -10,7 +10,7 @@ use scaas_ua::facade::pqz::{
 use scaas_ua::facade::pqz_pack::{PKP, VP};
 use scaas_ua::facade::pqz_path;
 use scaas_ua::pqz3k::{
-    AuditorKeys, Checked, LandingAuditor, LegKeys, Reads, RollEntry, RollOver, RollShown,
+    AuditorKeys, Checked, LandingAuditor, LegKeys, Origin, Reads, RollEntry, RollOver, RollShown,
     TaxChecked, TaxCredit, WindowEntry, NOT_CHECKED,
 };
 
@@ -40,6 +40,9 @@ pub(super) fn land(p: &ProvenTax, versions: [u64; 4]) -> Landed {
     let kv = |v: &[u64]| {
         let v = &v[..v.len() - usize::from(!aud)];
         let mut b: Vec<u8> = v.iter().flat_map(|x| x.to_be_bytes()).collect();
+        // PFS-0003: `fromUA ‖ be8(sendCounter) ‖ 1`
+        b.extend(word(p.stmt(), H_FROM));
+        b.extend([&word(p.stmt(), H_SEND_COUNTER)[24..], &[1]].concat());
         b.push(v.len() as u8);
         b
     };
@@ -269,7 +272,7 @@ fn tax_credit_checked_on_its_own_leg() {
         assert_eq!(audit(0, &l.main).err(), Some(Refused::NotThisHandle));
         // the auditor's own opening does not open: unreadable
         let mut bad = l.main.clone();
-        let at = bad.len() - 1 - 3 * 8 - 32 - 1;
+        let at = bad.len() - 1 - 41 - 3 * 8 - 32 - 1; // before the origin (PFS-0003)
         bad[at] ^= 1;
         assert_eq!(audit(3, &bad), Ok(None));
         // PTX-0034: and the hidden fee, in its own blob
@@ -280,7 +283,7 @@ fn tax_credit_checked_on_its_own_leg() {
         assert_eq!((a.legs, a.reference), (vec![(Some(13), true)], None));
         assert_eq!(fee(2, &l.fee, &[of(2)]).err(), Some(Refused::NotThisHandle));
         let mut bad = l.fee.clone();
-        let at = bad.len() - 1 - 2 * 8 - 1;
+        let at = bad.len() - 1 - 41 - 2 * 8 - 1;
         bad[at] ^= 1;
         assert_eq!(fee(3, &bad, &[of(2)]), Ok(None));
         for keys in [&[][..], &[of(2), of(2)]] {
@@ -636,13 +639,38 @@ fn tail_reader_refuses_fee_blob() {
     let none = TaxedBlob { part: 0, ..l.rec };
     assert_eq!(MainBlob::parse(&l.main, &none), Err(BlobRefusal::NotTaxed));
     assert_eq!(FeeBlob::parse(&l.fee, &none), Err(BlobRefusal::NotTaxed));
+    // the payment's sender and counter, of each blob (PFS-0003)
+    let of = |o: &Origin| o.entry_ref(CHAIN_ID, &UID, &TOKEN);
+    let from = word(p.stmt(), H_FROM);
+    let own = pqz_path::entry_ref(CHAIN_ID, &UID, &TOKEN, &from, 0);
+    assert_eq!([of(&m.tail.origin.unwrap()), of(&f.origin)], [own; 2]);
     // every cut and one byte more
     for n in [0, 1, 16, 17 + PKP, l.main.len() - 1] {
-        let e = MainBlob::parse(&l.main[..n], &l.rec);
-        assert_eq!(e, Err(BlobRefusal::Malformed), "{n}");
+        assert!(MainBlob::parse(&l.main[..n], &l.rec).is_err(), "{n}");
+    }
+    // the built layout, which had none, another kind, and the pool's on a payment from a balance: by name, whoever reads it
+    for (code, rec) in [(&l.main, &l.rec), (&l.fee, &l.fee_rec)] {
+        let read = |code: &[u8]| match rec.part {
+            1 => MainBlob::parse(code, rec).err(),
+            _ => FeeBlob::parse(code, rec).err(),
+        };
+        let (n, count) = (code.len(), code[code.len() - 1]);
+        let with = |origin: &[u8]| [&code[..n - 42], origin, &[count]].concat();
+        let pool = [&[0x4e; 64][..], &[2]].concat();
+        let other = [&code[n - 42..n - 2], &[3]].concat();
+        // none: the last key version, 1, is taken for the kind and the length then refuses it
+        let none = read(&with(&[]));
+        assert_eq!(none, Some(BlobRefusal::Malformed), "no origin");
+        for x in [&pool[..], &other] {
+            let e = read(&with(x)).unwrap();
+            assert_eq!((e, e.name()), (BlobRefusal::Origin, "TAX_BLOB_ORIGIN"));
+        }
+        assert_eq!(read(&with(&code[n - 42..n - 1])), None, "the control");
     }
     for (code, rec) in [(&l.main, &l.rec), (&l.fee, &l.fee_rec)] {
-        let long = [&code[..], &[code[code.len() - 1]]].concat();
+        // one byte more after the key versions
+        let at = code.len() - 42;
+        let long = [&code[..at], &[0], &code[at..]].concat();
         let e = match rec.part {
             1 => MainBlob::parse(&long, rec).err(),
             _ => FeeBlob::parse(&long, rec).err(),
@@ -713,7 +741,16 @@ fn tax_restore_after_key_rotation() {
         ..at
     };
     assert_eq!(old.read_sent_tax(&next), argument);
-    let tail = l.main.len() - 1 - 24;
+    // the counter is under the tag too: the blob's own origin moved with the request
+    let mut moved = land_again(&l);
+    let at_counter = l.main.len() - 3;
+    moved.main[at_counter] = 1;
+    let x = SentAt {
+        send_counter: 1,
+        ..sent(&moved, ua, keys)
+    };
+    assert_eq!(old.read_sent_tax(&x), argument);
+    let tail = l.main.len() - 1 - 41 - 24;
     for back in [1, 33 + 3 * pqz_ffi::opening::OPENING] {
         let mut x = land_again(&l);
         x.main[tail - back] ^= 1;

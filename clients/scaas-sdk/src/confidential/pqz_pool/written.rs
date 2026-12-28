@@ -5,7 +5,7 @@
 #![allow(dead_code)]
 use super::door::W;
 use super::pages::abi::PqzPoolLinkRecord as Link;
-use super::pages::{Deposit, Digest, Spend, HIDDEN, LANDED, SUNK};
+use super::pages::{Deposit, Digest, El, Spend, HIDDEN, LANDED, SUNK};
 use alloy::primitives::Address;
 use scaas_ua::facade::pqz_pack::{PKP, VP};
 
@@ -120,8 +120,9 @@ pub(super) fn ragequit_hidden(key: W, salt: [u8; 16], blob: Address, epoch: u32)
 }
 
 /// The code of a payout's blob (`_payoutBlob`, op 1's layout) on a token without openings: `u` and each `v` packed, `versions` the
-/// payee's key version and, with the auditor's copy, the auditor's.
+/// payee's key version and, with the auditor's copy, the auditor's; its origin (PFS-0003) the nullifier `nf`.
 pub(super) fn payout_blob(
+    nf: &El,
     salt: [u8; 16],
     u: &[u8],
     vs: &[&[u8]],
@@ -132,7 +133,7 @@ pub(super) fn payout_blob(
     let mut b = [&[0u8][..], &salt, u, &vs.concat(), &to].concat();
     b.extend([0; VP + 32]);
     versions.iter().for_each(|v| b.extend(v.to_be_bytes()));
-    b.push(versions.len() as u8);
+    b.extend(nf.iter().chain(&[2, versions.len() as u8]));
     b
 }
 

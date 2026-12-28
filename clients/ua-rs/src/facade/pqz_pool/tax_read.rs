@@ -17,6 +17,7 @@ use super::slot::Leased;
 use super::{PqzPoolFull, PqzPoolSpend};
 use crate::facade::pqz::{sender_amount, FeeBlob, MainBlob, PoolTerms, Reference, TaxedBlob};
 use crate::facade::pqz_pack::unpack;
+use crate::pqz3k::Origin;
 use crate::wallet::{Error, Result};
 use pqz_ffi::pqzl::{try_enc_win, PK_BYTES};
 use pqz_ffi::tax::{open_own_envelope, EnvelopeAt, FAMILY_PQZ};
@@ -140,6 +141,12 @@ impl Leased<'_> {
         let (code, r) = at.main;
         let b = MainBlob::parse(code, r).map_err(no)?;
         let terms = b.terms.ok_or(Error::Argument)?;
+        let own = Origin::Pool {
+            nullifier: at.nullifier,
+        };
+        if b.tail.origin != Some(own) {
+            return Err(Error::Argument);
+        }
         let fee_blob = match (at.fee, r.fee_leg && !r.fee_shared) {
             (Some((code, f)), true) => {
                 // the two blobs of one payment say the same of it
@@ -155,7 +162,8 @@ impl Leased<'_> {
                 if of(f) != of(r) {
                     return Err(Error::Argument);
                 }
-                Some(FeeBlob::parse(code, f).map_err(no)?)
+                let f = FeeBlob::parse(code, f).map_err(no)?;
+                Some((f.origin == own).then_some(f).ok_or(Error::Argument)?)
             }
             (None, false) => None,
             _ => return Err(Error::Argument),

@@ -154,13 +154,22 @@ test("state.json (four sets, T-41): release 3h; every debit record decodes from 
   }
 });
 
-test("state.json (four sets, T-41): every op blob's tail ownTag ‖ kv ‖ u8(n), read from the last byte, and R before P(v_f)", () => {
+test("state.json (four sets, T-41): every op blob's tail ownTag ‖ kv ‖ origin ‖ u8(n), read from the last byte, and R before P(v_f)", () => {
   for (const st of STATES) {
     const ns = new Set();
     for (const t of st.tails) {
       const x = pqzBlobTailOf(t.code);
       assert.deepEqual([x.ownTag, x.kv.map(String), x.n], [t.ownTag, t.kv.map(String), t.n], `${st.set} ${t.name}`);
       assert.equal(x.dataLen - x.tailLen - t.vp, t.rLen, `${st.set} ${t.name}: R ends where P(v_f) starts`);
+      // PFS-0003: the debit the blob's entry is of; a blob that credits nobody has none, and a code without it is refused
+      const e = st.entries.find((e) => e.entryPtr.slice(-40) === t.blob.slice(2));
+      assert.equal(x.origin === null, t.n === 0, `${st.set} ${t.name}`);
+      // one tail (the rotated leg's) is of no entry row
+      if (e) {
+        const of = { kind: 1, fromUA: e.fromUA, sendCounter: BigInt(e.sendCounter), length: 41 };
+        assert.deepEqual(x.origin, of, `${st.set} ${t.name}`);
+        assert.throws(() => pqzBlobTailOf(t.code.slice(0, -84) + t.code.slice(-2)), /BLOB_ORIGIN/);
+      }
       ns.add(t.n);
     }
     assert.ok(ns.has(0) && ns.has(1) && ns.has(2), `${st.set}: a burn (n 0), op 1 with and without the auditor`);
@@ -178,7 +187,10 @@ test("state.json (four sets, T-41): every op blob's tail ownTag ‖ kv ‖ u8(n)
 test("tail_reader_refuses_fee_blob: only the record's part tells a taxed payment's fee blob from an op blob", () => {
   const [U, V, O] = [160, 16, 1648];
   const fill = (n, b) => new Uint8Array(n).fill(b);
-  const kv = (...v) => Uint8Array.from([...v.flatMap((x) => [0, 0, 0, 0, 0, 0, 0, x]), v.length]);
+  const kv = (...v) => {
+    const origin = concatBytes(fill(32, 0xbb), Uint8Array.of(0, 0, 0, 0, 0, 0, 0, 6, 1));
+    return concatBytes(...v.map((x) => Uint8Array.of(0, 0, 0, 0, 0, 0, 0, x)), origin, Uint8Array.of(v.length));
+  };
   for (const opening of [false, true]) {
     // salt, u_pay, two legs with the auditor's copies and their UA, payId, [u_f], v_f, [openings], ownTag, the versions
     const main = concatBytes(
@@ -193,6 +205,7 @@ test("tail_reader_refuses_fee_blob: only the record's part tells a taxed payment
     const fee = concatBytes(fill(1, 0), fill(U + 2 * V + 32 + (opening ? 2 * O : 0), 5), kv(4, 3));
     const t = pqzBlobTailOf(main, { opening, part: 1 });
     assert.deepEqual([t.ownTag, t.kv, t.n], ["0x" + "aa".repeat(32), [1n, 2n, 3n], 3]);
+    assert.deepEqual([t.origin.fromUA, t.origin.sendCounter], ["0x" + "bb".repeat(32), 6n]);
     assert.equal(1 + t.vfEnd, main.length - t.tailLen - (opening ? 3 * O : 0));
     assert.equal(pqzBlobTailOf(fee, { opening }).n, 2, "without the record it reads as a tail");
     for (const part of [2, 2n]) assert.throws(() => pqzBlobTailOf(fee, { opening, part }), /TAX_FEE_BLOB/);
