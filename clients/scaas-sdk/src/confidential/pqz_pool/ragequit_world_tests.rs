@@ -618,7 +618,11 @@ async fn an_exit_above_the_cap_is_refused_before_the_pages() {
             w.asked();
             let got = code(w.sdk.confidential().pqz_anon_ragequit(ask(hidden)).await);
             assert_eq!((got, proofs(&w.sdk)), want, "hidden {hidden}, {cap}");
-            assert_eq!(w.paged().is_empty(), want.1 == 0, "hidden {hidden}, {cap}");
+            assert_eq!(
+                w.paged().is_empty(),
+                want.1 == 0,
+                "hidden {hidden}, {cap}: the pages"
+            );
         }
     }
 }
@@ -631,6 +635,9 @@ async fn a_handed_exit_above_the_cap_is_refused_before_the_pages() {
     let (depositor, key, mut owner, prove) = between().await;
     let holders = By::any_holder();
     let all = holders.kinds();
+    // a page the owner has not read, for the scan of an exit that is proved
+    owner.sim.public(7);
+    owner.land();
     for (cap, dear) in [(LOW, &[][..]), (1 << 24, all)] {
         owner.capped(&[], cap, dear).await;
         owner.asked();
@@ -644,8 +651,12 @@ async fn a_handed_exit_above_the_cap_is_refused_before_the_pages() {
     for dear in [&[KIND][..], &others] {
         owner.capped(&[], 1 << 24, dear).await;
         let c = owner.sdk.confidential();
+        owner.asked();
         handed.push(c.pqz_anon_ragequit_prove(prove.clone()).await.unwrap());
         assert_eq!(proofs(&owner.sdk), 1, "one kind sends it");
+        if handed.len() == 1 {
+            assert!(!owner.paged().is_empty(), "the pages of one that is proved");
+        }
     }
     let h = handed.remove(0);
     for (dear, want) in [(&[KIND][..], "GasAboveTxCap"), (&others, "ok")] {

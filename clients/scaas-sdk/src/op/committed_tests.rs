@@ -3,7 +3,7 @@
 //! signature, against a store double that keeps what it was handed and what `sdk.state` held at that moment. The holder's proof is no
 //! part of it: statement and proof are bytes. The control of every rule is the same burn `at-send`.
 use super::*;
-use crate::confidential::pqz_pool::ask::{stored, Lean};
+use crate::confidential::pqz_pool::ask::{stored, Ask, Lean};
 use scaas_rpc::verify::{self, StoreFuture, StoreReply, VerifyClient, VerifyStore};
 use scaas_rpc::FailureKind;
 use std::sync::Mutex;
@@ -485,6 +485,11 @@ async fn a_moved_statement_is_asked_of_nobody_again() {
         assert!(!crate::op::row::refused(&row), "a refusal opens nothing");
         // the signer would grant now
         *d.no.lock().unwrap() = None;
+        let lives = |r: &state::Row| {
+            let v = &r.verdict.as_ref().unwrap()["asked"]["lives"];
+            v.as_array().unwrap().len()
+        };
+        assert_eq!(lives(&row), 1);
         for _ in 0..3 {
             later(&t, 120, 1);
             assert_eq!(t.sdk.op().resume().await.unwrap(), 0, "{why}");
@@ -492,10 +497,33 @@ async fn a_moved_statement_is_asked_of_nobody_again() {
             assert_eq!(t.sdk.op().state(op.clone()).await.unwrap(), COMMITTED);
             let said = t.sdk.op().refusal(op.clone()).await.unwrap().unwrap();
             assert_eq!(said, why);
+            let row = state::row(&t.sdk, &op).await.unwrap();
+            assert!(lives(&row) < 2, "a new request kept: {why}");
         }
         let row = state::row(&t.sdk, &op).await.unwrap();
         assert!(crate::op::row::refused(&row), "{why}");
         assert!(t.chain.lock().unwrap().bodies.is_empty(), "nothing sent");
+    }
+}
+
+/// PQP-0100: over a statement that moved, a request still open is not posted again to a signer that never answered it (one of a group's,
+/// whose other said so). The control: the same row before the statement moved.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_open_request_over_a_moved_statement_is_not_posted_again() {
+    for (moved, posts) in [(false, 2), (true, 1)] {
+        let (t, _, d) = Direct::world(false).await;
+        *d.no.lock().unwrap() = Some("BUSY");
+        let op = submitted(&t, true).await;
+        assert_eq!(d.posts(), 1);
+        let row = state::row(&t.sdk, &op).await.unwrap();
+        let mut pending = row.verdict.clone().unwrap();
+        if moved {
+            pending["asked"]["moved"] = "StatementMoved".into();
+        }
+        let a = Ask::open(&t.sdk, &row.chain, &row.message, &pending);
+        let mut a = a.await.unwrap();
+        assert!(a.round(&t.sdk).await.unwrap().is_none());
+        assert_eq!(d.posts(), posts, "moved: {moved}");
     }
 }
 

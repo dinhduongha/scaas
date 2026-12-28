@@ -105,7 +105,7 @@ fn exported_async() -> BTreeSet<(String, String)> {
 
 /// The PQZ pool's public calls, and an auditor's read of a PQZ balance entry (ABS-0017), awaiting their binding, until the pool's
 /// own L6 (PQP-0116): left out of the missing-row check alone, each by its name; one bound since, or naming no call, fails.
-const PQZ_POOL_UNTIL_L6: [(&str, &str); 57] = [
+const PQZ_POOL_UNTIL_L6: [(&str, &str); 56] = [
     ("Admin", "pqz_anon_exclude"),
     ("Admin", "pqz_anon_post_asp_root"),
     ("Confidential", "pqz_anon_audit_export"),
@@ -162,7 +162,6 @@ const PQZ_POOL_UNTIL_L6: [(&str, &str); 57] = [
     ("Confidential", "pqz_anon_withdraw_relayers"),
     ("Confidential", "pqz_anon_withdraw_state"),
     ("Confidential", "pqz_audit_read"),
-    ("PqzAnonLinkReview", "prove"),
 ];
 
 #[test]

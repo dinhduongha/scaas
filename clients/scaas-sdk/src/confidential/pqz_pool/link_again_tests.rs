@@ -62,9 +62,9 @@ async fn a_landed_link_is_proved_again_after_a_restore() {
         let of = |n: &str| fields.iter().find(|f| f.name == n).unwrap().value.clone();
         assert_eq!(of("auditor"), hex(&l.w.depositors.0));
         assert!(of("reveals").contains("tied"));
-        l.w.asked();
+        traced(&l.w.node);
         let (a, b) = (review.prove().await.unwrap(), review.prove().await.unwrap());
-        assert_eq!(l.w.asked(), Vec::<String>::new());
+        assert_eq!(traced(&l.w.node), Vec::<Value>::new());
         assert_eq!(proofs(&sdk), 2);
         let (x, y) = (item(&a), item(&b));
         assert_ne!(x.proof, y.proof);

@@ -174,9 +174,9 @@ async fn pqz_anon_resend_uses_the_kept_key() {
     w.node.s.lock().unwrap().kems.push((2, later));
     w.land();
     w.scan().await;
-    w.asked();
+    traced(&w.node);
     let opening = resent(&w, deposit(0)).await.unwrap();
-    assert_eq!(w.asked(), Vec::<String>::new());
+    assert_eq!(traced(&w.node), Vec::<Value>::new(), "a node was asked");
     let v: Value = serde_json::from_str(&opening).unwrap();
     assert_eq!(v["kemVersion"], "0x0000000000000001");
     let p = payee_of(w, &[1, 2]).await;
