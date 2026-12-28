@@ -478,7 +478,9 @@ export function verifyCard(ua, card, sig, publicKey, name = "mldsa65") {
   } catch {
     return false;
   }
-  return verifyUA(name, bytes(publicKey), PURPOSE_PQCHAT, typed("PqChatCard", card), bytes(sig.signature));
+  const { signature } = sig;
+  if (!(signature instanceof Uint8Array) && !/^(0x)?([0-9a-f]{2})*$/i.test(signature)) return false;
+  return verifyUA(name, bytes(publicKey), PURPOSE_PQCHAT, typed("PqChatCard", card), bytes(signature));
 }
 
 // ------------------------------------------------------------------ the `file` content (§6.4.1, its 2026-11-21 Change; T10b)
