@@ -5,6 +5,7 @@
 
 pub use std::collections::{HashMap, HashSet};
 pub use std::net::SocketAddr;
+use std::path::PathBuf;
 pub use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
 pub use std::sync::{Arc, LazyLock, Mutex, OnceLock};
 
@@ -190,6 +191,8 @@ pub struct World {
     pub statement: Vec<u8>,
     pub keys: HashMap<(B256, u64), Key>,
     pub current: HashMap<B256, u64>,
+    /// the pointer a version's record gives where it is not [`ptr`]'s; no code stands there
+    pub moved: HashMap<(B256, u64), Address>,
     pub owner: HashMap<B256, B256>,
     /// `uaMessage(0x0142, purpose, digest)` answers set by a test (the real `R_REG` row's message)
     pub message: HashMap<(B256, B256), B256>,
@@ -497,6 +500,7 @@ impl Chain for Fake {
         }
         let st = || Bytes::from(w.statement.clone());
         let at = |ua: B256, v: u64| w.keys.get(&(ua, v)).cloned().unwrap_or_default();
+        let to_key = |ua, v| w.moved.get(&(ua, v)).copied().unwrap_or(ptr(ua, v));
         if to == TOKEN {
             if let (Some(r), true) = (
                 &w.record,
@@ -638,7 +642,7 @@ impl Chain for Fake {
                     R::pqzKeyOfReturn { version: v, ptr: ptr(c.ua, v), pqzPopHash: at(c.ua, v).pop_hash, proven: false }
                 },
                 R::pqzKeyAtCall => |c| match w.keys.get(&(c.ua, c.version)) {
-                    Some(k) => R::pqzKeyAtReturn { ptr: ptr(c.ua, c.version), pqzPopHash: k.pop_hash, proven: false },
+                    Some(k) => R::pqzKeyAtReturn { ptr: to_key(c.ua, c.version), pqzPopHash: k.pop_hash, proven: false },
                     None => R::pqzKeyAtReturn { ptr: Address::ZERO, pqzPopHash: B256::ZERO, proven: false },
                 },
                 R::pqzPopOfCall => |c| Bytes::from(at(c.ua, c.version).pop),
@@ -648,7 +652,7 @@ impl Chain for Fake {
                     R::pqzScopedKeyOfReturn { version: v, ptr: ptr(c.ua, v), pqzPopHash: at(c.ua, v).pop_hash, proven: false }
                 },
                 R::pqzScopedKeyAtCall => |c| match w.keys.get(&(c.ua, c.version)) {
-                    Some(k) => R::pqzScopedKeyAtReturn { ptr: ptr(c.ua, c.version), pqzPopHash: k.pop_hash, proven: false },
+                    Some(k) => R::pqzScopedKeyAtReturn { ptr: to_key(c.ua, c.version), pqzPopHash: k.pop_hash, proven: false },
                     None => R::pqzScopedKeyAtReturn { ptr: Address::ZERO, pqzPopHash: B256::ZERO, proven: false },
                 },
                 R::pqzScopedPopOfCall => |c| Bytes::from(at(c.ua, c.version).pop),
@@ -718,9 +722,35 @@ pub fn all_valid() -> Pqz {
     Arc::new(|_: &[u8]| Ok(VALID))
 }
 
+/// A directory of the test's own, gone with it.
+pub struct Dir(pub PathBuf);
+
+impl Dir {
+    pub fn new() -> Self {
+        static MADE: AtomicUsize = AtomicUsize::new(0);
+        let name = format!(
+            "pqzv-lean-{}-{}",
+            std::process::id(),
+            MADE.fetch_add(1, SeqCst)
+        );
+        let d = std::env::temp_dir().join(name);
+        std::fs::create_dir_all(&d).unwrap();
+        Dir(d)
+    }
+}
+
+impl Drop for Dir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
 pub struct Svc {
     pub app: axum::Router,
     pub fake: Arc<Fake>,
+    pub svc: Arc<Service>,
+    /// its store's
+    pub dir: Arc<Dir>,
 }
 
 impl Svc {
@@ -735,12 +765,30 @@ pub fn service(w: World, pqz: Pqz) -> Svc {
 
 /// [`service`] with the verdict key `key` (the signing seam, VS-0014).
 pub fn service_with(w: World, pqz: Pqz, key: impl VerdictSigner + 'static) -> Svc {
+    service_at(&Arc::new(Dir::new()), w, pqz, key, &CONFIG)
+}
+
+/// [`service`] on the store in `dir`.
+pub fn service_in(dir: &Arc<Dir>, w: World, pqz: Pqz) -> Svc {
+    service_at(dir, w, pqz, signer(), &CONFIG)
+}
+
+pub fn service_at(
+    dir: &Arc<Dir>,
+    w: World,
+    pqz: Pqz,
+    key: impl VerdictSigner + 'static,
+    config: &str,
+) -> Svc {
     let fake = Arc::new(Fake(Mutex::new(w)));
-    let cfg = Config::parse(&CONFIG).unwrap();
+    let mut cfg = Config::parse(config).unwrap();
+    cfg.record_store = dir.0.join("records.sqlite");
     let svc = Arc::new(Service::new(fake.clone(), pqz, key, &cfg).unwrap());
     Svc {
-        app: http::router(svc, &cfg),
+        app: http::router(svc.clone(), &cfg),
         fake,
+        svc,
+        dir: dir.clone(),
     }
 }
 
@@ -871,17 +919,13 @@ pub fn assert_refused(r: &(u16, Value), error: &str) {
 
 /// The service over three fake nodes that answer by hash only, under `strict_majority`.
 pub fn strict_service(w: World, pqz: Pqz) -> Svc {
-    let fake = Arc::new(Fake(Mutex::new(World {
+    let w = World {
         nodes: 3,
         by_hash: true,
         ..w
-    })));
-    let cfg = Config::parse(&strict_config()).unwrap();
-    let svc = Arc::new(Service::new(fake.clone(), pqz, signer(), &cfg).unwrap());
-    Svc {
-        app: http::router(svc, &cfg),
-        fake,
-    }
+    };
+    let dir = Arc::new(Dir::new());
+    service_at(&dir, w, pqz, signer(), &strict_config())
 }
 
 pub fn strict_config() -> String {

@@ -375,8 +375,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         for round in 0..40 {
             let path = dir.join(format!("{round}.sqlite"));
-            let handles =
-                [(); 3].map(|()| Arc::new((Sqlite::open(&path), Kept::at(&path, Some(1 << 20)))));
+            let handles = [(); 3].map(|()| Arc::new((Sqlite::open(&path), Kept::at(&path))));
             let mut calls = tokio::task::JoinSet::new();
             for i in 0..12u8 {
                 let h = handles[i as usize % 3].clone();

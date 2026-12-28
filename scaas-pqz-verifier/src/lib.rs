@@ -1362,11 +1362,28 @@ struct Token {
     at: Address,
 }
 
+/// A key by whose it is, where and which: never by `ua` alone (3g KV-12); the scope since the three-key model, `None` the registry
+/// key: what is known of it never stands for another scope's record (Fable's forward note on the round review).
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+struct KeyOf {
+    ua: B256,
+    scope: Option<Address>,
+    version: u64,
+    /// `pqzKeyHash`
+    h: B256,
+}
+
+/// The words of a version's record that a key passed under: a record of others is not proven by it (VS-0027).
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+struct Proven {
+    ptr: Address,
+    pop_hash: B256,
+}
+
 #[derive(Default)]
 struct Keys {
-    /// `(ua, scope, version, pqzKeyHash)` that passed spec §6 (3g KV-12: never keyed by `ua` alone; the scope since the three-key
-    /// model, `None` the registry key: a hit never stands for another scope's record, Fable's forward note on the round review)
-    ok: HashSet<(B256, Option<Address>, u64, B256)>,
+    /// the keys that passed spec §6, each with the record it passed under
+    ok: HashSet<(KeyOf, Proven)>,
     /// `pqzKeyHash` → the one `(ua, version)` this verifier accepted it for (single ownership across UAs and versions)
     owner: HashMap<B256, (B256, u64)>,
 }
@@ -1377,13 +1394,8 @@ impl Keys {
     /// one (Fable C-5).
     // ponytail: the ownership record lives in memory and is lost on restart; persist it if one verifier must keep
     // refusing a key reused across UAs after a restart, or past OWNER_MAX keys
-    fn record(
-        &mut self,
-        ua: B256,
-        scope: Option<Address>,
-        version: u64,
-        h: B256,
-    ) -> Result<(), Refusal> {
+    fn record(&mut self, of: KeyOf, record: Proven) -> Result<(), Refusal> {
+        let KeyOf { ua, version, h, .. } = of;
         Service::elsewhere(self, ua, version, h)?;
         if !self.owner.contains_key(&h) && self.owner.len() >= OWNER_MAX {
             return Err(refuse(
@@ -1394,7 +1406,7 @@ impl Keys {
         if self.ok.len() >= CACHE_MAX {
             self.ok.clear();
         }
-        self.ok.insert((ua, scope, version, h));
+        self.ok.insert((of, record));
         self.owner.insert(h, (ua, version));
         Ok(())
     }
@@ -2302,9 +2314,11 @@ impl Service {
     }
 
     /// Spec §6 and 3g KV-12 for key `pk` of `(ua, version)`: one owner (the registry's `keyOwner`, and this verifier's
-    /// own record across UAs and versions); then once per `(ua, version, pqzKeyHash)`: the record holds `pk`, its `pqzPop`
-    /// bytes are stored and hash to its `pqzPopHash` (a hash-only record is refused), and they verify as `R_REG` over
-    /// that version's message.
+    /// own record across UAs and versions); the version's record, on every request; then once per `(ua, scope, version,
+    /// pqzKeyHash)` and that record: it holds `pk`, its `pqzPop` bytes are stored and hash to its `pqzPopHash` (a
+    /// hash-only record is refused), and they verify as `R_REG` over that version's message. That a key passed is known
+    /// from the memory or the kept item (VS-0027), and stands only while the record gives the same pointer and hash.
+    /// `Ok`: that record, and whether the key had passed before.
     async fn check_key(
         &self,
         at: At<'_>,
@@ -2313,7 +2327,7 @@ impl Service {
         version: u64,
         pk: &[u8],
         lean: bool,
-    ) -> Result<(), Refusal> {
+    ) -> Result<(Proven, bool), Refusal> {
         let registry = self.registry;
         let h = pqz_key_hash(pk);
         let owner = self
@@ -2325,11 +2339,7 @@ impl Service {
                 format!("key {h} is {owner}'s"),
             ));
         }
-        // under agreement every node's reads are compared whole: a hit in the middle of them would leave some out
-        let known = self.known(ua, scope.map(|s| s.at), version, h)?;
-        if known && !(lean && self.strict.is_some()) {
-            return Ok(());
-        }
+        Self::elsewhere(&self.keys.lock().unwrap(), ua, version, h)?;
         let (ptr, pop_hash) = match scope {
             Some(s) => {
                 let r = self
@@ -2354,6 +2364,22 @@ impl Service {
         };
         if ptr == Address::ZERO {
             return Err(refuse("KEY_NOT_STORED", format!("{ua} version {version}")));
+        }
+        let record = Proven { ptr, pop_hash };
+        let of = KeyOf {
+            ua,
+            scope: scope.map(|s| s.at),
+            version,
+            h,
+        };
+        let known = self.keys.lock().unwrap().ok.contains(&(of, record));
+        let passed = known || self.kept.has_pqz_key(&self.key_id(&of), &record, pk).await;
+        // under agreement every node's reads are compared whole: a hit in the middle of them would leave some out
+        if passed && self.strict.is_none() {
+            if !known && !lean {
+                self.remember(of, record)?;
+            }
+            return Ok((record, true));
         }
         if self.code(at, ptr).await?.get(1..) != Some(pk) {
             return Err(refuse(
@@ -2421,7 +2447,7 @@ impl Service {
             pk,
         ]
         .concat();
-        if !known
+        if !passed
             && self
                 .proof(at, stmt::input(stmt::OP_REGISTER, &rreg, &pop))
                 .await?
@@ -2432,11 +2458,14 @@ impl Service {
                 format!("{ua} version {version}: R_REG does not verify"),
             ));
         }
-        if at.reads_only || lean {
-            // nothing is remembered from a pass that checked no proof; a lean request's key is claimed first (`keys_held`)
-            return Ok(());
+        // nothing is remembered from a pass that checked no proof; a lean request's key is claimed first (`keys_held`)
+        if !(at.reads_only || lean) {
+            self.remember(of, record)?;
+            if !passed {
+                self.kept.pqz_key(&self.key_id(&of), &record, pk);
+            }
         }
-        self.remember(ua, scope.map(|s| s.at), version, h)
+        Ok((record, passed))
     }
 
     fn elsewhere(k: &Keys, ua: B256, version: u64, h: B256) -> Result<(), Refusal> {
@@ -2449,26 +2478,14 @@ impl Service {
         }
     }
 
-    fn known(
-        &self,
-        ua: B256,
-        scope: Option<Address>,
-        version: u64,
-        h: B256,
-    ) -> Result<bool, Refusal> {
-        let k = self.keys.lock().unwrap();
-        Self::elsewhere(&k, ua, version, h)?;
-        Ok(k.ok.contains(&(ua, scope, version, h)))
+    fn remember(&self, of: KeyOf, record: Proven) -> Result<(), Refusal> {
+        self.keys.lock().unwrap().record(of, record)
     }
 
-    fn remember(
-        &self,
-        ua: B256,
-        scope: Option<Address>,
-        version: u64,
-        h: B256,
-    ) -> Result<(), Refusal> {
-        self.keys.lock().unwrap().record(ua, scope, version, h)
+    /// What a kept PQZ key stands under (VS-0027): a registry key's scope is the registry.
+    fn key_id(&self, of: &KeyOf) -> Vec<u8> {
+        let scope = of.scope.unwrap_or(self.registry);
+        [&of.ua[..], &scope[..], &of.version.to_be_bytes(), &of.h[..]].concat()
     }
 
     /// The `R_REG` message of `(ua, version)`, as `storePqzPop` checks it, by the registry's own digest views: v ≥ 1 over
@@ -2622,12 +2639,8 @@ impl Service {
 mod tests {
     use super::*;
 
-    /// CPZ-7: a build serves the set of its own `set-<set>` feature: a release of that set is accepted, of another
-    /// refused by name.
-    #[test]
-    fn config_serves_the_builds_set() {
-        let cfg = |set: &str| {
-            format!(
+    fn config(set: &str) -> String {
+        format!(
                 "bind = \"127.0.0.1:0\"\nrpc_urls = [\"http://127.0.0.1:1\"]\nchain_id = 22779\n\
                  chain_uid = \"0x{}\"\nregistry = \"0x5CA5000000000000000000000000000000000001\"\n\
                  registry_generation = 1\nkeystore = \"k.json\"\nkey_kind = \"secp256k1\"\nallow_non_post_quantum_key = true\nkeystore_password_env = \"P\"\nvalid_minutes = 5\n\
@@ -2635,7 +2648,13 @@ mod tests {
                  [releases]\n\"0x5CA5000000000000000000000000000000000002\" = \"{set}\"\n",
                 "24".repeat(32)
             )
-        };
+    }
+
+    /// CPZ-7: a build serves the set of its own `set-<set>` feature: a release of that set is accepted, of another
+    /// refused by name.
+    #[test]
+    fn config_serves_the_builds_set() {
+        let cfg = config;
         assert!(Config::parse(&cfg(stmt::SET)).is_ok(), "{}", stmt::SET);
         let other = if stmt::SET == "n2304-kmax4096" {
             "n2560-kmax16384"
@@ -2654,15 +2673,153 @@ mod tests {
         k.owner
             .extend((0..OWNER_MAX as u64).map(|i| (B256::from(U256::from(i)), (ua, 0))));
         let h = B256::repeat_byte(0xee);
+        let of = |h| KeyOf {
+            ua,
+            scope: None,
+            version: 0,
+            h,
+        };
+        let record = Proven {
+            ptr: Address::ZERO,
+            pop_hash: h,
+        };
         assert_eq!(
-            k.record(ua, None, 0, h).unwrap_err().error,
+            k.record(of(h), record).unwrap_err().error,
             "KEY_RECORD_FULL"
         );
         assert!(!k.owner.contains_key(&h) && k.ok.is_empty());
         assert!(
-            k.record(ua, None, 0, B256::from(U256::from(7u8))).is_ok(),
+            k.record(of(B256::from(U256::from(7u8))), record).is_ok(),
             "a recorded key"
         );
         assert_eq!(k.owner.len(), OWNER_MAX);
+    }
+
+    /// A registry that holds one key of its own scope at version 1, and what was asked of it.
+    struct Registry {
+        pk: Vec<u8>,
+        record: Mutex<Proven>,
+        seen: Mutex<Vec<[u8; 4]>>,
+    }
+
+    #[async_trait::async_trait]
+    impl Chain for Registry {
+        fn nodes(&self) -> usize {
+            1
+        }
+        async fn head(&self, _: usize) -> Result<u64, ChainError> {
+            unreachable!()
+        }
+        async fn header(&self, _: usize, _: u64) -> Result<B256, ChainError> {
+            unreachable!()
+        }
+        async fn call(
+            &self,
+            _: usize,
+            _: Block,
+            _: Address,
+            data: Bytes,
+        ) -> Result<Bytes, ChainError> {
+            let sel: [u8; 4] = data[..4].try_into().unwrap();
+            self.seen.lock().unwrap().push(sel);
+            let r = *self.record.lock().unwrap();
+            Ok(match sel {
+                IUARegistry::pqzKeyAtCall::SELECTOR => {
+                    (r.ptr, r.pop_hash, false).abi_encode().into()
+                }
+                IUARegistry::pqzPopOfCall::SELECTOR => {
+                    Bytes::from_static(b"pop").abi_encode().into()
+                }
+                _ => vec![0; 32].into(),
+            })
+        }
+        async fn code(&self, _: usize, _: Block, _: Address) -> Result<Bytes, ChainError> {
+            self.seen.lock().unwrap().push([0; 4]);
+            Ok([&[0], &self.pk[..]].concat().into())
+        }
+        async fn storage(
+            &self,
+            _: usize,
+            _: Block,
+            _: Address,
+            _: B256,
+        ) -> Result<B256, ChainError> {
+            unreachable!()
+        }
+    }
+
+    /// A registry's own key, which no route asks for today, by VS-0027's rule: its record is read each time, and one that left or gives
+    /// another word is no hit, by the memory and by the item alike.
+    #[tokio::test]
+    async fn a_registrys_own_key_stands_by_its_record() {
+        let dir = std::env::temp_dir().join(format!("pqzv-{}-own-key", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut cfg = Config::parse(&config(stmt::SET)).unwrap();
+        cfg.record_store = dir.join("records.sqlite");
+        let good = Proven {
+            ptr: Address::repeat_byte(1),
+            pop_hash: keccak256(b"pop"),
+        };
+        let chain = Arc::new(Registry {
+            pk: vec![7; PK],
+            record: Mutex::new(good),
+            seen: Mutex::default(),
+        });
+        let checks = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let start = || {
+            let (n, key) = (checks.clone(), zeroize::Zeroizing::new(vec![1; 32]));
+            let pqz: Pqz = Arc::new(move |_: &[u8]| {
+                n.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                Ok(VALID)
+            });
+            let signer = VerdictKey::from_secret(key).unwrap();
+            Service::new(chain.clone(), pqz, signer, &cfg).unwrap()
+        };
+        // the end, how many reads, how many registration proofs checked
+        let ask = async |s: &Service, record: Proven| {
+            *chain.record.lock().unwrap() = record;
+            chain.seen.lock().unwrap().clear();
+            checks.store(0, std::sync::atomic::Ordering::SeqCst);
+            let at = At {
+                node: 0,
+                block: Block::Number(1),
+                chain: &*chain,
+                reads_only: false,
+            };
+            let ua = B256::repeat_byte(9);
+            let r = s.check_key(at, ua, None, 1, &chain.pk, false).await;
+            s.settled().await;
+            let reads = chain.seen.lock().unwrap().len();
+            let checks = checks.load(std::sync::atomic::Ordering::SeqCst);
+            (r.map(|_| ()).map_err(|e| e.error), reads, checks)
+        };
+        let first = start();
+        // the owner, the record, the code, the proof, the digest, the message
+        assert_eq!(ask(&first, good).await, (Ok(()), 6, 1));
+        for s in [&first, &start()] {
+            assert_eq!(ask(s, good).await, (Ok(()), 2, 0));
+        }
+        let absent = Proven {
+            ptr: Address::ZERO,
+            ..good
+        };
+        let hash = Proven {
+            pop_hash: B256::ZERO,
+            ..good
+        };
+        let pointer = Proven {
+            ptr: Address::repeat_byte(2),
+            ..good
+        };
+        for (record, end) in [
+            (absent, (Err("KEY_NOT_STORED"), 2, 0)),
+            (hash, (Err("POP_HASH"), 4, 0)),
+            (pointer, (Ok(()), 6, 1)),
+        ] {
+            assert_eq!(ask(&start(), record).await, end, "from the item");
+            assert_eq!(ask(&first, record).await, end, "from memory");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

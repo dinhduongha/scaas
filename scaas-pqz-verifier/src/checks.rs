@@ -21,7 +21,8 @@ use crate::msig::Member;
 use crate::records::{Claim, Record};
 use crate::{
     agree, auditor_refusal, chain_refusal, leg_owner, on_nodes, pqz_key_hash, refuse, At,
-    DisclosureArgs, Pass, Plan, Pool, Refusal, Scope, Service, Token, Word, READS_DONE, VALID,
+    DisclosureArgs, KeyOf, Pass, Plan, Pool, Refusal, Scope, Service, Token, Word, READS_DONE,
+    VALID,
 };
 
 /// `expiresAt` is a multiple of this (VS-0004).
@@ -635,7 +636,7 @@ impl Service {
                 }
             };
             let checked = self.check_key(at, ua, scope, version, pk, true);
-            checked.await.map_err(&named)?;
+            let (record, passed) = checked.await.map_err(&named)?;
             if at.reads_only {
                 continue;
             }
@@ -643,10 +644,21 @@ impl Service {
             let claim = self.records.claim(&h, &ua, version, max).await;
             match claim.map_err(store_fault)? {
                 // passed and claimed: known from here on, and to the old route too; the bound is the claims' own
-                Claim::Held => match self.remember(ua, Some(t.scope().at), version, h) {
-                    Err(e) if e.error != "KEY_RECORD_FULL" => return Err(e),
-                    _ => {}
-                },
+                Claim::Held => {
+                    let of = KeyOf {
+                        ua,
+                        scope: Some(t.scope().at),
+                        version,
+                        h,
+                    };
+                    match self.remember(of, record) {
+                        Err(e) if e.error != "KEY_RECORD_FULL" => return Err(e),
+                        _ => {}
+                    }
+                    if !passed {
+                        self.kept.pqz_key(&self.key_id(&of), &record, pk);
+                    }
+                }
                 Claim::Elsewhere(u, v) => {
                     let what = format!("key {h} is {u}'s version {v} here");
                     return Err(refuse("KEY_OWNED_ELSEWHERE", what));

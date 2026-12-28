@@ -283,6 +283,8 @@ async fn seen(w: World, q: &Value, pqz: Pqz) -> Seen {
     let s = Svc {
         app: http::router(l.svc.clone(), &Config::parse(&SERVED).unwrap()),
         fake: l.fake.clone(),
+        svc: l.svc.clone(),
+        dir: l.dir.clone(),
     };
     let ((status, v), log) = logged(post(&s, "/v1/pqz-verify", q.to_string())).await;
     // its keeping ends with it, not in the next one's log
