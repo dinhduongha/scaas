@@ -1641,6 +1641,7 @@ The rules are in [clients/scaas-tui.md](clients/scaas-tui.md); the design is the
 | [CLI-TUI-0030](decisions/CLI-TUI-0030.md) | Owner rulings of the TUI spec, 2026-11-09 to 2026-11-17 | current | yes |
 | [CLI-TUI-0033](decisions/CLI-TUI-0033.md) | Gas-fee accounts: native accounts the user names to pay the gas of the user's transactions; optional, several a chain, one list for a chain family | current | yes |
 | [CLI-TUI-0034](decisions/CLI-TUI-0034.md) | The means of gas-fee accounts: two lists of key references in the client's own configuration, the payer field's order, one payer an operation | current | no |
+| [CLI-TUI-0035](decisions/CLI-TUI-0035.md) | The anonymity pools in the end-user clients: five screens, one figure of spendable notes, scans on the user's request, no notification | current | yes |
 
 ## 43. Clients — chat app core (`pqchat-core`)
 
