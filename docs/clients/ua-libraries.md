@@ -237,7 +237,10 @@ appended with ABI 8 kept:
   records rebuild, or a step 2 of another deposit or leaf
   ([PQP-0104](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0104)); nothing signed;
 - 58 `ProofNotValid`: a PQZ verifier request whose proof is empty, longer than its relation's bound, or does not verify; nothing
-  signed.
+  signed;
+- 59 `PqzFeeUnmatched` (appended with ABI 9 kept): a debit of an `OFFCHAIN` token whose statement, rebuilt under each verifier
+  fee given, never has the statement hash of its call's verdict
+  ([PFS-0016](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0016)); nothing guessed.
 
 A fault of the library itself (a caught panic, a worker or memory fault) is `Internal` (10) in every binding.
 `scaas_ua_features()` returns the build's bits: 0 `wallet`, 1 `pq`, 2 `falcon`, 3 `zether`, 4 `pqz`,
@@ -629,7 +632,9 @@ T15g, T15i, T15l):
 3. <a id="CLI-UAL-0022"></a>**CLI-UAL-0022 — Leg and role bound to the handle (both).** Before the key is used: the handle's key equals the registered key the words
    carry (PQZ: the registry's `pqzKey[ua][v]` record of the key version read, `proven`, its SSTORE2 code; Zether: the leg's `Y_t` or the token's auditor
    key); the selected leg's owner is the reader; an auditor read needs the token's auditor mode not NONE and an auditor copy
-   on that leg. These checks stop a careless caller; they never make words authentic.
+   on that leg. These checks stop a careless caller; they never make words authentic. On a taxed payment's
+   entry (op 16) `auditRead`, `proveDisclose` and `openMemo` are not built: its legs are found by its record
+   ([PTX-0034](../superpowers/specs/2026-12-22-pqz-taxed-payment.md#PTX-0034)), and the `Argument` they answer does not say that the entry is damaged.
 4. <a id="CLI-UAL-0023"></a>**CLI-UAL-0023 — One refusal before the key (both).** Every refusal before the key is used is `Argument` (C: `SCAAS_UA_ERR_ARGUMENT`)
    with no detail; PQZ's `psid` of another set is `PqzSetMismatch` (a fact of the build, compared before anything is parsed).
    After the key only `KeyRevoked` (the wallet locked or freed), `Aead` (the standalone balance-cache box calls
@@ -838,7 +843,11 @@ parts it checked itself, before the key is used, so path (B)'s words may come fr
   is `Argument`). A session: `provenOpen` (path (A)'s `balance` words, `lastRecord`, the window `[p_last, p)`, the token's
   `auditorUA`, `chainId`, `registry`) answers `{session, p, sendCounter, need, unsealed}`; `provenAdd` (`session`, `blobs`,
   `credits`, each with its `record`, `senderPending`, `keyRecords`, `proof` and `header` or `call`) answers `{accepted, refused}`,
-  a refused credit refused alone with the session kept; `provenCancel`; `balanceProven` answers `{value, p, sendCounter, parts,
+  a refused credit refused alone with the session kept. On an `OFFCHAIN` token a `call` gives `verifierFees`, every fee the
+  token's rows hold with the one in force at the call's block first and 0 where no row precedes, and `statementHash`, its
+  verdict's: one hash a fee, then one full verification of the statement that fits; the credits none fits are listed in
+  `feeUnmatched` as well ([PFS-0016](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0016)), and nothing is tried on a
+  `PRECOMPILE` token or for a logged debit; `provenCancel`; `balanceProven` answers `{value, p, sendCounter, parts,
   unsealed, sealAdvised}` only once every `need` index is accepted (`need` is the slot range `provenOpen` fixed). One session per
   handle, in its memory only: a second `provenOpen` replaces it, `lock()` drops it. The debits `proveTransferProven`,
   `proveTransferMultiProven`, `proveBurnProven`, `proveRefreshProven` are path (A)'s builders over the session's `T`. An MPC

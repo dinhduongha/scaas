@@ -3,9 +3,9 @@
 //! the auditor of the landing, the sender's own debit after its key moved on. The blobs are laid out here from the built payment,
 //! not by the code under test. UNAUDITED.
 use super::*;
-use pqz_chain::pack;
+use pqz_chain::{pack, Ent};
 use scaas_ua::facade::pqz::{
-    BlobRefusal, FeeBlob, MainBlob, ReferenceKeys, SentAt, SentTax, TaxedBlob,
+    BlobRefusal, FeeBlob, MainBlob, PqzCmd, ReferenceKeys, SentAt, SentTax, TaxedBlob,
 };
 use scaas_ua::facade::pqz_pack::{PKP, VP};
 use scaas_ua::facade::pqz_path;
@@ -677,6 +677,73 @@ fn tail_reader_refuses_fee_blob() {
         };
         assert_eq!(e, Some(BlobRefusal::Malformed));
     }
+}
+
+/// `auditRead`, `proveDisclose` and `openMemo` on a leg of a taxed payment are NOT BUILT in `ua-rs`: they take an entry's legs from
+/// its blob's length, which an op 16 blob's never fits (`payId` stands after the legs; its legs are found by its record, PTX-0034).
+/// The entry is sound: its record's reader takes it, and `Argument` here says nothing of the blob. The pointer word is read right
+/// (PFS-0011: the numbers of the landing above the address): the control, the same blob without `payId` under the same word, is
+/// taken by each of the three, and the payee's leg opens.
+#[test]
+fn taxed_entry_commands_are_not_built() {
+    let (mut b, seller) = (buyer(5000), wallet(SELLER));
+    let ua = ua_of(&seller.ua_key(KIND, 0, 0).unwrap());
+    let k = seller.pqz_key(0, 0).unwrap();
+    let mut r = read(TokenKeyClass::Registry);
+    r.parties[0] = PartyRead {
+        key: Some(k.pk()),
+        ..party(ua, 0x60, 0)
+    };
+    let of = TaxPayment {
+        payee: ua,
+        ..payment()
+    };
+    let p = b.pay(&r, &of).unwrap();
+    let l = land(&p, [0; 4]);
+    assert_eq!(MainBlob::parse(&l.main, &l.rec).unwrap().payee, ua);
+    b.c.register(ua, &k.pk());
+    b.c.auditor = Some(AUD);
+    let at = 1 + 16 + PKP + 2 * (2 * VP + 32);
+    assert_eq!(l.main[at..at + 32], p.shown().pay_id);
+    let without = [&l.main[..at], &l.main[at + 32..]].concat();
+    let er = pqz_chain::entry_ref(&b.ua, 0);
+    let mut words = |main: &[u8]| {
+        let (ptr, from) = (b.c.put(main[1..].to_vec()), b.ua);
+        let e = Ent {
+            ptr,
+            from,
+            ctr: 0,
+            memo: vec![],
+        };
+        b.c.entries.insert(er, e);
+        let mut word = [0u8; 32];
+        // the public fee's flag, then the four numbers, the address
+        word[3..12].copy_from_slice(&[1, 0, 4, 0, 3, 0, 2, 0, 1]);
+        word[12..].copy_from_slice(&ptr);
+        merge(b.c.entry(&er, &ua), json!({"entryPtr": hx(&word)}))
+    };
+    let (taxed, plain) = (words(&l.main), words(&without));
+    let leg = json!({"ua": hx(&ua), "leg": 0});
+    let mut memo = l.main[1..17].to_vec();
+    memo.resize(pqz_ffi::memo::memo_len(2), 0);
+    let disclose = json!({"kind": "RECEIVER_X", "registry": hx(&REG)});
+    let audit = merge(b.c.auditor_words(2), json!({"ua": hx(&AUD), "leg": 0}));
+    for (cmd, more) in [
+        ("auditRead", audit),
+        ("proveDisclose", merge(leg.clone(), disclose.clone())),
+        ("openMemo", json!({"memo": hx(&memo)})),
+    ] {
+        let of = |v: &Value| {
+            let v = merge(v.clone(), more.clone()).to_string();
+            PqzCmd::from_json(cmd, v.as_bytes()).map(|_| ())
+        };
+        assert_eq!(of(&taxed), Err(Error::Argument), "{cmd}: not built");
+        assert_eq!(of(&plain), Ok(()), "{cmd}: the control");
+    }
+    let v = merge(merge(plain, leg), disclose).to_string();
+    let got = k.call("proveDisclose", v.as_bytes()).unwrap();
+    let got: Value = serde_json::from_str(&got).unwrap();
+    assert_eq!(got["amount"], 1000);
 }
 
 // ------------------------------------------------------------------------------------------------ the sender

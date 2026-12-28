@@ -12,9 +12,11 @@ use crate::op::{evm, hex};
 use crate::tax::invoice::{
     request, CheckedInvoice, InvoiceReference, InvoiceSigned, IssuedInvoice, TaxInvoice,
 };
+use crate::tax::TaxLanding;
 use crate::{Sdk, SdkError};
 use scaas_ua::facade::zether_tax::{PayRef, Receiver, ZetherCredit};
 use scaas_ua::pay::{meta_pay_id_v3, PayMeta};
+use scaas_ua::tax::{matching_classes, StatedTax, TaxClass};
 
 /// The payment KEM family of the Zether routes.
 const FAMILY: u8 = 1;
@@ -61,6 +63,8 @@ pub struct ZetherTaxReceived {
     pub entry_ref: String,
     /// the class of the payment's record, which the payer named
     pub tax_class: u8,
+    /// that class and the other words the payment was held to, as they were when it landed
+    pub landing: TaxLanding,
     pub pay_id: String,
     pub payee: String,
     pub tax_account: String,
@@ -82,13 +86,16 @@ pub struct ZetherTaxCredits {
     pub complete: bool,
 }
 
-/// What a seller's invoice meant: the net it states, in shielded units, the class it sells under, the reference it gave.
+/// What a seller's invoice meant: the net it states, in shielded units, the class it sells under, the tax it states as a rate or
+/// as an amount in shielded units, or neither, and the reference it gave.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherTaxMeant {
     pub net: String,
     pub class: u8,
+    pub tax_rate_ppm: Option<u32>,
+    pub tax_amount: Option<String>,
     pub reference: InvoiceReference,
 }
 
@@ -99,6 +106,8 @@ pub struct ZetherTaxMeant {
 pub struct ZetherTaxMatch {
     pub net: bool,
     pub class: bool,
+    /// the words of the landing match the tax the invoice states; true where it states none
+    pub tax: bool,
     pub reference: bool,
     pub paid: bool,
 }
@@ -144,7 +153,7 @@ async fn credits(sdk: &Sdk, r: &ZetherTaxCreditsRequest) -> Result<ZetherTaxCred
     let kinds = &super::zether_tax_read::TAX_KINDS;
     let walked = walk(sdk, r, kinds, |seed, ua, read| {
         let (mut credits, mut refused) = (vec![], vec![]);
-        for (seq, c) in read {
+        for (seq, c, landing) in read {
             let c = match c {
                 Ok(ZetherCredit::Taxed(c)) => c,
                 Ok(ZetherCredit::Unresolved { .. }) | Err(_) => {
@@ -154,6 +163,7 @@ async fn credits(sdk: &Sdk, r: &ZetherTaxCreditsRequest) -> Result<ZetherTaxCred
                 // a transfer that is no taxed payment, a shield, a payout of the pool
                 Ok(_) => continue,
             };
+            let landing = landing.ok_or(SdkError::Internal)?;
             let k = &c.credit;
             let reference = match &c.envelope {
                 Some((version, _)) => {
@@ -173,6 +183,7 @@ async fn credits(sdk: &Sdk, r: &ZetherTaxCreditsRequest) -> Result<ZetherTaxCred
                 from_ua: hex(&k.from_ua),
                 entry_ref: hex(&k.entry_ref),
                 tax_class: k.tax_class,
+                landing,
                 pay_id: hex(&k.pay_id),
                 payee: hex(&k.payee),
                 tax_account: hex(&k.tax_account),
@@ -207,9 +218,10 @@ impl super::Confidential {
         self.sdk.spawn(async move { credits(&sdk, &r).await }).await
     }
 
-    /// `credit` against what the seller's invoice meant, line by line: the net, the class of the record, the reference its
-    /// `payId` commits to. A payment in another class is one the seller does not deliver against, as one of a wrong amount.
-    /// `Argument`: a tax account's or a fee payee's credit. Asks nothing.
+    /// `credit` against what the seller's invoice meant, line by line: the net, the class of the record, the tax it
+    /// states against the class's words at the landing, the reference its `payId` commits to. A payment in another class or
+    /// under another rate is one the seller does not deliver against, as one of a wrong amount. `Argument`: a tax account's or a
+    /// fee payee's credit, words of another class than the credit's, a tax stated as a rate and as an amount. Asks nothing.
     pub async fn zether_tax_match(
         &self,
         credit: ZetherTaxReceived,
@@ -219,16 +231,31 @@ impl super::Confidential {
             return Err(SdkError::Argument);
         }
         let id = meta_pay_id_v3(&meta(&meant.reference)?).map_err(|_| SdkError::Argument)?;
-        let (net, class) = (
+        let landed = TaxClass::from(&credit.landing.terms);
+        if landed.id != credit.tax_class {
+            return Err(SdkError::Argument);
+        }
+        let stated = match (meant.tax_rate_ppm, &meant.tax_amount) {
+            (Some(rate), None) => StatedTax::Rate(rate),
+            (None, Some(tax)) => StatedTax::Amount {
+                net: num(&credit.amount)?,
+                tax: num(tax)?,
+            },
+            (None, None) => StatedTax::Nothing,
+            _ => return Err(SdkError::Argument),
+        };
+        let (net, class, tax) = (
             num(&credit.amount)? == num(&meant.net)?,
             credit.tax_class == meant.class,
+            !matching_classes(&[landed], stated).is_empty(),
         );
         let reference = w32(&credit.pay_id)? == id;
         Ok(ZetherTaxMatch {
             net,
             class,
+            tax,
             reference,
-            paid: net && class && reference,
+            paid: net && class && tax && reference,
         })
     }
 

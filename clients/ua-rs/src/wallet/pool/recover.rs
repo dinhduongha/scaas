@@ -343,6 +343,9 @@ pub struct PoolTaxCredit {
     pub pay_id: Word,
     /// The envelope sealed to this receiver with its payment KEM version: [`PaymentKemKey::open_pool_envelope`]'s.
     pub envelope: Option<(u64, Vec<u8>)>,
+    /// The versions of the class's terms, of the least amounts and of the fee floors (0 without a fee leg) its landing was held to
+    /// (PFS-0011).
+    pub versions: [u16; 3],
     chain_uid: Word,
     token: [u8; 20],
 }
@@ -385,6 +388,7 @@ impl PoolTaxCredit {
             tax_class: t.tax_class,
             pay_id: t.pay_id,
             envelope: t.envelopes.get(leg).cloned().flatten(),
+            versions: t.versions,
             chain_uid: p.chain_uid(),
             token: p.token(),
         })

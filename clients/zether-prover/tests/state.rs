@@ -254,7 +254,12 @@ fn received_credits_are_the_contracts() {
         // no answer of the command's through the general door
         assert!(call("receivedCredit", v, &k).is_err());
     }
-    assert_eq!((shields, transfers, taxed), (2, 8, 3));
+    assert_eq!((shields, transfers, taxed), (2, 9, 4));
+    // PFS-0017: one of the payments took the public fee, bit 16 of its record's flags
+    let charged = rows["credits"].as_array().unwrap().iter();
+    let charged = charged.filter(|r| r["answer"]["taxClass"] == 1);
+    let charged = charged.filter(|r| h(&r["request"]["taxWords"][0]["word"])[10] & 16 != 0);
+    assert_eq!(charged.count(), 1);
 }
 
 /// PFS-0007's rule and every word of a credit: one change at a time refused before the key; a word with no record or with two is
@@ -314,6 +319,32 @@ fn received_credit_refuses_one_change() {
     w[11] = 1;
     v["entryPtr"] = json!(hw(&w));
     refused("versions", "receivedCredit", &v, kh);
+    // PFS-0011: a payment without a fee leg has no version of the fee floors
+    let at = |v: &Value, i: usize| h(&v["taxWords"][0]["word"])[i];
+    let bare = all
+        .iter()
+        .find(|(r, _)| r["answer"]["taxClass"] == 1 && at(&r["request"], 10) & 1 == 0);
+    let (bare, kb) = bare.map(|(r, k)| (r["request"].clone(), k)).unwrap();
+    refused(
+        "the floors' version",
+        "receivedCredit",
+        &flip(&bare, "/entryPtr", 7),
+        kb,
+    );
+    // PFS-0017: the flags hold the public fee's bit, 16, and none above it
+    let flag = |by: u8| {
+        let mut v = bare.clone();
+        let mut w = h(&v["taxWords"][0]["word"]);
+        w[10] = at(&bare, 10) & 15 | by;
+        v["taxWords"][0]["word"] = json!(hw(&w));
+        v
+    };
+    for by in [0, 16] {
+        assert!(state::prepare("receivedCredit", &flag(by), &kb.y).is_ok());
+    }
+    for by in [32, 64, 128] {
+        refused("a flag above", "receivedCredit", &flag(by), kb);
+    }
     for (v, k, more) in [
         (&plain, k, "shieldWords"),
         (&plain, k, "envelopeBlob"),

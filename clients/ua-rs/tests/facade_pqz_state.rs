@@ -1266,6 +1266,27 @@ fn entry_and_role_negatives_refused_before_the_key() {
         },
         Error::Argument,
     );
+    // PFS-0011, PFS-0015: the four numbers of a landing and its public fee's flag stand above the address; the flag is 0 or 1
+    refused(
+        "a public fee flag of 2",
+        kb,
+        "proveDisclose",
+        &{
+            let mut x = rx.clone();
+            set_word(&mut x, &["entryPtr"], |w| w[3] = 2);
+            x
+        },
+        Error::Argument,
+    );
+    let mut numbered = rx.clone();
+    set_word(&mut numbered, &["entryPtr"], |w| {
+        w[3..12].copy_from_slice(&[1, 0xff, 1, 0, 2, 0, 3, 0, 4])
+    });
+    assert!(
+        kb.call("proveDisclose", numbered.to_string().as_bytes())
+            .is_ok(),
+        "the numbers of a landing"
+    );
     refused(
         "the entry blob missing",
         kb,

@@ -55,8 +55,8 @@ fn words(x: &World, k: &ZetherKey, p: &PoolTaxPayment) -> Value {
     }
     let mut t = [0u8; 32];
     (t[31], t[30]) = (s.tax_class, flags);
-    // the versions of the fee floors 1, of the least amounts 2, of the terms 3 (PFS-0011)
-    t[4..10].copy_from_slice(&[0, 1, 0, 2, 0, 3]);
+    // the versions of the fee floors 1 (0 without a fee leg), of the least amounts 2, of the terms 3 (PFS-0011)
+    t[4..10].copy_from_slice(&[0, flags & 1, 0, 2, 0, 3]);
     if !data.is_empty() {
         t[10..30].copy_from_slice(&env_at);
     }
@@ -249,6 +249,7 @@ fn zpool_tax_recovery_pages_only() {
                 (receiver, PoolAmount::Value(amount))
             );
             assert_eq!((c.payee, c.pay_id), (x.bob.ua, p.shown.pay_id));
+            assert_eq!(c.versions, [3, 2, 1], "the landing's words, by number");
             match kem {
                 Some(i) => {
                     let got = who.kem[i].open_pool_envelope(c).unwrap();
@@ -539,6 +540,25 @@ fn zpool_tax_words_refused() {
     ];
     for (what, v) in bad {
         let got = pool.read(&own, &x.bob.k, true, &[v]).err();
+        assert_eq!(got, Some(Error::Argument), "{what}");
+    }
+    assert_eq!(vectors_key_uses(), before, "a refusal used a key");
+    // PFS-0011, PFS-0017: no fee leg, no version of the fee floors; and the balance payment's flag 16 is none of the pool's
+    let mut bare = sealed_payment(&x);
+    bare.hidden_fee = None;
+    let bare = pay(&sp, &l, false, &x.read(), &bare).unwrap();
+    let mut one = Pool::new(&x, &l, false);
+    one.paid(&bare);
+    let good_bare = words(&x, &x.bob.k, &bare);
+    let out = one.read(&own, &x.bob.k, true, std::slice::from_ref(&good_bare));
+    assert_eq!(out.unwrap().taxed[0].versions, [3, 2, 0]);
+    let before = vectors_key_uses();
+    for (what, at, by) in [("the floors' version", 5, 1), ("flag 16", 30, 16)] {
+        let mut v = good_bare.clone();
+        let mut w = h_word(&v["taxWords"][0]["word"]);
+        w[at] ^= by;
+        v["taxWords"][0]["word"] = json!(hw(&w));
+        let got = one.read(&own, &x.bob.k, true, &[v]).err();
         assert_eq!(got, Some(Error::Argument), "{what}");
     }
     // the record of a kind-4 spend read as a kind-3 credit

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! A past taxed statement out of history and state (PTX-0034 "Rebuilding a past taxed statement: the complete inputs"): its six
-//! inputs and nothing else, public data only. Every fee word has a source of the landing, which the answer names; the token's
-//! state in force is no input. UNAUDITED.
+//! inputs and nothing else, public data only. The fee words are the landing's, which the token's state keeps by version
+//! (PFS-0015: `taxedEntry`), under every mode; the fee in force is no input. UNAUDITED.
 use super::tax_blob::{BlobRefusal, FeeBlob, MainBlob, TaxedBlob};
 use super::*;
 use crate::facade::pqz_pack::{unpack, PKP, VP};
@@ -19,11 +19,9 @@ use pqz_ffi::stmt::{HEADER_BYTES, H_AUDITOR_ON, H_ID, H_OPTAG};
 pub enum RebuildRefusal {
     /// The debit record: none, malformed, or its predecessor and window are not the ones given.
     Record,
-    /// The record's mode names another source than the one given: 1 the log, 2 `taxedFeeOf`, 0 the event.
+    /// The record's mode names another source of the header than the one given: 1 the log, 0 the call.
     Source,
-    /// Mode 0 and no receipt: the fee of the landing is in no state and no calldata.
-    NoReceipt,
-    /// A logged header that is not a taxed payment's 1,024 bytes of this debit and these blobs.
+    /// A logged header that is not a taxed payment's 1,024 bytes of this debit, these blobs and the landing's fee.
     Header,
     /// The call or the fee of the landing do not fit together.
     Call,
@@ -38,29 +36,11 @@ impl RebuildRefusal {
         match self {
             Self::Record => "TAX_REBUILD_RECORD",
             Self::Source => "TAX_REBUILD_SOURCE",
-            Self::NoReceipt => "TAX_REBUILD_NO_RECEIPT",
             Self::Header => "TAX_REBUILD_HEADER",
             Self::Call => "TAX_REBUILD_CALL",
             Self::Blob(b) => b.name(),
             Self::Window => "TAX_REBUILD_WINDOW",
             Self::Key => "TAX_REBUILD_KEY",
-        }
-    }
-}
-
-/// Where the fee words of a rebuilt statement come from.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FeeSource {
-    Log,
-    State,
-    Event,
-}
-impl FeeSource {
-    pub fn name(self) -> &'static str {
-        match self {
-            Self::Log => "log",
-            Self::State => "state",
-            Self::Event => "event",
         }
     }
 }
@@ -110,20 +90,12 @@ pub struct TaxCall<'a> {
     pub fee_floor: u64,
 }
 
-/// The fee in force when a payment without a log landed. The token's `verifierFee` now is no source: it has a setter.
+/// The fee words of the payment's landing, `taxedEntry(entryRef)`'s: the public fee charged and the verifier's part of it, by the
+/// versions its pointer word records. The token's `verifierFee` now is no source: it has a setter.
 #[derive(Clone, Copy, Debug)]
-pub enum LandedFee {
-    /// `taxedFeeOf(entryRef)`, mode 2; `stored` is set.
-    State { fee: u64, verifier_fee: u64 },
-    /// The payment's own `ConfidentialPaymentTaxed`, mode 0: its `fee` and `beneficiary`, with the token's `confidentialFee`,
-    /// a creation word without a setter.
-    Event {
-        fee: u64,
-        beneficiary: Word,
-        confidential_fee: u64,
-    },
-    /// Mode 0 and no receipt to read.
-    Unavailable,
+pub struct LandedFee {
+    pub fee: u64,
+    pub verifier_fee: u64,
 }
 
 /// Input 1: the header and the block.
@@ -131,7 +103,7 @@ pub enum LandedFee {
 pub enum HeaderFrom<'a> {
     /// The `header` of the debit's `PqzDebitProof`.
     Log(&'a [u8]),
-    Call(TaxCall<'a>, LandedFee),
+    Call(TaxCall<'a>),
 }
 
 /// The blob of the account's last debit before this one: its code and, of a taxed payment, its record.
@@ -169,6 +141,7 @@ pub struct TaxRebuild<'a> {
     pub from_ua: Word,
     pub send_counter: u64,
     pub header: HeaderFrom<'a>,
+    pub landed: LandedFee,
     /// The two words of `debitRec[fromUA][sendCounter]`.
     pub record: [Word; 2],
     pub predecessor: Option<Predecessor<'a>>,
@@ -178,18 +151,14 @@ pub struct TaxRebuild<'a> {
     pub fee: Option<(&'a [u8], &'a TaxedBlob)>,
 }
 
-/// A rebuilt statement and where its fee words come from.
+/// A rebuilt statement.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Rebuilt {
     stmt: Vec<u8>,
-    source: FeeSource,
 }
 impl Rebuilt {
     pub fn stmt(&self) -> &[u8] {
         &self.stmt
-    }
-    pub fn source(&self) -> FeeSource {
-        self.source
     }
     /// Input 6: whether `proof`, the log's or the calldata's, is of this statement. `InternalFault`: the check did not run.
     pub fn proves(&self, proof: &[u8]) -> Result<bool> {
@@ -289,7 +258,7 @@ impl<'a> TaxRebuild<'a> {
         if tb.opening && !self.offchain {
             return Err(R::Call);
         }
-        let (header, block, source) = self.header(&rec, &b, f.as_ref())?;
+        let (header, block) = self.header(&rec, &b, f.as_ref())?;
         let sigma = self.sigma(&rec, tb.opening)?;
         let key = |ua: &Word, version: Option<&u64>| {
             self.keys
@@ -334,21 +303,22 @@ impl<'a> TaxRebuild<'a> {
         }
         .encode()
         .map_err(|_| R::Key)?;
-        Ok(Rebuilt { stmt, source })
+        Ok(Rebuilt { stmt })
     }
 
-    /// Input 1, with the source its mode names. The mode is the record's own, never the token's in force.
+    /// Input 1, from where the record's own mode says, never the token's in force.
     fn header(
         &self,
         rec: &Record,
         b: &MainBlob,
         f: Option<&FeeBlob>,
-    ) -> Rebuild<([Word; 20], TaxBlock, FeeSource)> {
+    ) -> Rebuild<([Word; 20], TaxBlock)> {
         use RebuildRefusal as R;
         let tb = self.main.1;
         let fee_payee = f.map_or([0; 32], |f| f.fee_payee);
         let env_hash = env_hash(b);
-        let (call, fee, verifier_fee, source) = match (rec.proof_store, &self.header) {
+        let LandedFee { fee, verifier_fee } = self.landed;
+        let call = match (rec.proof_store, &self.header) {
             (1, HeaderFrom::Log(h)) => {
                 let Some(LoggedHeader {
                     header: h,
@@ -377,39 +347,21 @@ impl<'a> TaxRebuild<'a> {
                 let salt = h.get(H_SALT).is_some_and(|w| w.ends_with(&b.salt));
                 let parties = (x.payee, x.tax_account, x.fee_payee, x.pay_id, x.env_hash)
                     == (b.payee, b.tax_account, fee_payee, b.pay_id, env_hash);
-                if !(same && salt && parties) {
+                let fee_word = h.get(H_FEE) == Some(&u64_word(fee));
+                if !(same && salt && parties && fee_word) {
                     return Err(R::Header);
                 }
-                return Ok((h, x, FeeSource::Log));
+                return Ok((h, x));
             }
-            (2, HeaderFrom::Call(c, LandedFee::State { fee, verifier_fee })) => {
-                (c, *fee, *verifier_fee, FeeSource::State)
-            }
-            (
-                0,
-                HeaderFrom::Call(
-                    c,
-                    LandedFee::Event {
-                        fee,
-                        beneficiary,
-                        confidential_fee,
-                    },
-                ),
-            ) => {
-                if *beneficiary != c.beneficiary_ua {
-                    return Err(R::Call);
-                }
-                let tx_fee = if *beneficiary == [0; 32] {
-                    0
-                } else {
-                    *confidential_fee
-                };
-                let verifier_fee = fee.checked_sub(tx_fee).ok_or(R::Call)?;
-                (c, *fee, verifier_fee, FeeSource::Event)
-            }
-            (0, HeaderFrom::Call(_, LandedFee::Unavailable)) => return Err(R::NoReceipt),
+            (0, HeaderFrom::Call(c)) => c,
             _ => return Err(R::Source),
         };
+        // the token's part of the fee is charged only with a beneficiary, the verifier's only on `OFFCHAIN`
+        let public = fee.checked_sub(verifier_fee).ok_or(R::Call)?;
+        if (public != 0 && call.beneficiary_ua == [0; 32]) || (verifier_fee != 0 && !self.offchain)
+        {
+            return Err(R::Call);
+        }
         let verification = if self.offchain {
             Verification::Offchain { verifier_fee }
         } else {
@@ -463,7 +415,7 @@ impl<'a> TaxRebuild<'a> {
         };
         // the ranges, and the fee words' 0 without a fee leg
         TaxBlock::from_words(&block.words()).map_err(|_| R::Call)?;
-        Ok((hd, block, source))
+        Ok((hd, block))
     }
 
     /// The header words of the token, the debit and its record.

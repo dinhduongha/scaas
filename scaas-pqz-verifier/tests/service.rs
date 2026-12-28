@@ -435,7 +435,11 @@ impl Chain for Fake {
                 X::taxedEntryCall => |_| {
                     let record = w.record.clone().unwrap();
                     let blob = if record.part == 0 { Address::ZERO } else { ROGUE };
-                    X::taxedEntryReturn { blob, record }
+                    X::taxedEntryReturn {
+                        blob,
+                        record,
+                        landing: Default::default(),
+                    }
                 },
                 T::transferStatementCall => |_| st(),
                 T::transferSingleStatementCall => |_| st(),

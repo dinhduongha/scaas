@@ -516,6 +516,9 @@ pub enum Error {
     /// A verifier request whose proof is empty, longer than its relation's bound, or does not verify over its statement (PQP-0104).
     /// Nothing signed.
     ProofNotValid,
+    /// A debit of an `OFFCHAIN` token whose statement, rebuilt under each verifier fee given, never hashes to the statement hash of
+    /// its call's verdict (PFS-0016): the fee's rows or the call's fields are not that debit's. Nothing is guessed or summed.
+    PqzFeeUnmatched,
     /// A fault of this process that says nothing of the inputs (a worker thread or its context missing; outside the PQZL prover
     /// also memory and a caught panic): no verdict on the inputs, nothing returned. A PQZL prove that runs out of memory or
     /// panics is `Argument` (ARCH-POS-0013: whether it does can depend on what the statement's ciphertext decrypts to).
@@ -591,6 +594,7 @@ impl Error {
             Error::PqzSinkCreditNeeded => "PqzSinkCreditNeeded",
             Error::HandoffMismatch => "HandoffMismatch",
             Error::ProofNotValid => "ProofNotValid",
+            Error::PqzFeeUnmatched => "PqzFeeUnmatched",
             Error::InternalFault => "InternalFault",
             #[cfg(feature = "app-core")]
             Error::Tree(e) => e.code(),

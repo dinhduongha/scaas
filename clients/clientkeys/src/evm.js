@@ -2719,6 +2719,23 @@ export function pqzOriginOf(data) {
   return refuse("BLOB_ORIGIN: the blob does not name the payment it credits (PFS-0003)");
 }
 
+/** PFS-0011, PFS-0015: a PQZ entry's pointer word (`entryPtr[entryRef]`, slot 9 of `scaas.pqz`): the blob's address in the low 20
+ *  bytes and, of a taxed payment, the versions of its landing above it, 2 bytes each (0: that subject was never set), then
+ *  whether the public fee was charged. Any other bit set is refused as `ENTRY_PTR`. */
+export function pqzEntryPtrOf(word) {
+  const w = BigInt(word);
+  const version = (byte) => Number((w >> BigInt(8 * byte)) & 0xffffn);
+  if (w >> 225n) refuse("ENTRY_PTR: bits above the public fee's flag");
+  return {
+    blob: "0x" + (w & ((1n << 160n) - 1n)).toString(16).padStart(40, "0"),
+    termsVersion: version(20),
+    minAmtVersion: version(22),
+    feeFloorsVersion: version(24),
+    verifierFeeVersion: version(26),
+    publicFee: w >> 224n === 1n,
+  };
+}
+
 /** Group 3h (spec §3.2): the tail of a PQZ op blob, read from its last byte: `… ‖ P(v_f) ‖ ownTag(32) ‖ be64 kv[0..n) ‖ [origin] ‖
  *  u8(n)`, `origin` (`pqzOriginOf`; null here for a blob that credits nobody) where `n` is not 0.
  *  `code` is the SSTORE2 pointer's code (a STOP byte, then the data); `R` is the data before `P(v_f)`. On a token with the

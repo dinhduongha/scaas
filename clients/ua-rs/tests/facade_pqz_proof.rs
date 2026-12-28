@@ -10,7 +10,7 @@ mod pqz_chain;
 
 use pqz_chain::*;
 use pqz_ffi::stmt::{self as st, Word};
-use scaas_ua::facade::pqz::PqzKey;
+use scaas_ua::facade::pqz::{bind_mode, Mode, PqzKey, Verification};
 use scaas_ua::facade::pqz_pack::{unpack, PKP, VP};
 use scaas_ua::wallet::{Error, Wallet};
 use serde_json::{json, Value};
@@ -76,6 +76,8 @@ struct World {
     c: Chain,
     /// The token's proof system (`psid` of every request).
     psid: Word,
+    /// The verifier fee in force on an `OFFCHAIN` token; `None`: `PRECOMPILE`.
+    off: Option<u64>,
 }
 
 impl World {
@@ -101,6 +103,7 @@ impl World {
             k,
             c,
             psid: st::PQZL_ID,
+            off: None,
         }
     }
     fn key(&self, ua: &Word) -> &PqzKey {
@@ -121,7 +124,11 @@ impl World {
             .unwrap()
     }
     fn open(&self, ua: &Word, v: u64) -> Value {
-        merge(self.c.proven_open(ua, v), json!({"psid": hx(&self.psid)}))
+        let mode = u8::from(self.off.is_some());
+        merge(
+            self.c.proven_open(ua, v),
+            json!({"psid": hx(&self.psid), "pqzVerifyMode": mode}),
+        )
     }
     /// A words debit of `ua` at version `v` with `o`'s binding and `shieldIn`; the NONE call fields a reader takes from it.
     fn debit(&self, ua: &Word, v: u64, mode: &str, o: Opt, extra: Value) -> (Value, Value) {
@@ -132,8 +139,22 @@ impl World {
         d["psid"] = json!(hx(&self.psid));
         d["envelopeBinding"] = json!(hx(&bind(&o.binding, mode)));
         d["shieldIn"] = json!(o.shield_in);
-        let call = json!({"fee": 0, "validUntilBlock": d["validUntilBlock"], "mode": mode, "binding": hx(&o.binding),
-            "verificationMode": "PRECOMPILE", "verifierFee": 0});
+        let mut call = json!({"fee": 0, "validUntilBlock": d["validUntilBlock"], "mode": mode, "binding": hx(&o.binding),
+            "verificationMode": "PRECOMPILE"});
+        if let Some(vf) = self.off {
+            let (m, v) = (
+                if mode == "HASH" {
+                    Mode::Hash
+                } else {
+                    Mode::Bundle
+                },
+                Verification::Offchain { verifier_fee: vf },
+            );
+            d["fee"] = json!(vf);
+            d["envelopeBinding"] = json!(hx(&bind_mode(&o.binding, m, v)));
+            call["verificationMode"] = json!("OFFCHAIN");
+            call["verifierFees"] = json!([vf]);
+        }
         (d, call)
     }
     /// Notes P and settles; `op` 1 or 7.
@@ -142,6 +163,9 @@ impl World {
         assert!(verify(op, &stmt, &proof), "the debit verifies");
         if let Some(m) = p.get("memo") {
             call["sealedMemo"] = json!(hx(&h(m)[16..]));
+        }
+        if self.off.is_some() {
+            call["statementHash"] = json!(hx(&scaas_ua::keccak256(&stmt)));
         }
         self.c.proof_store = o.log as u8;
         self.c.own_tag = h(&p["ownTag"]).try_into().unwrap();
@@ -239,7 +263,8 @@ impl World {
         };
         d["envelopeBinding"] = json!(hx(&env));
         let recipient = if amount == 0 { [0; 32] } else { [3; 32] };
-        let mut cl = json!({"fee": 0, "amount": amount, "recipient": hx(&recipient), "validUntilBlock": d["validUntilBlock"], "binding": hx(&o.binding)});
+        let mut cl = json!({"fee": 0, "amount": amount, "recipient": hx(&recipient), "validUntilBlock": d["validUntilBlock"], "binding": hx(&o.binding),
+            "verificationMode": if self.off.is_some() { "OFFCHAIN" } else { "PRECOMPILE" }});
         if let Some((u, min)) = unwrap {
             cl["underlying"] = json!(hx(&u));
             cl["minOut"] = json!(min);
@@ -256,6 +281,10 @@ impl World {
         .unwrap();
         let (stmt, proof) = (h(&p["stmt"]), h(&p["proof"]));
         assert!(verify(2, &stmt, &proof));
+        if let Some(vf) = self.off {
+            cl["verifierFees"] = json!([vf]);
+            cl["statementHash"] = json!(hx(&scaas_ua::keccak256(&stmt)));
+        }
         self.c.proof_store = o.log as u8;
         self.c.own_tag = h(&p["ownTag"]).try_into().unwrap();
         self.c.note_proof(2, &stmt, &proof, cl);
@@ -1439,6 +1468,144 @@ fn verifies() -> usize {
     return scaas_ua::facade::pqz::vectors_verifies();
     #[cfg(not(feature = "vectors"))]
     0
+}
+
+/// PFS-0016: on an `OFFCHAIN` token the fee word of a NONE debit is one of the fee's rows, or 0 before the first, and the verdict's
+/// statement hash decides: a transfer before the first fee, a bundle and a relayed one after it, a burn, each read under the four fees
+/// the token has had, with one full verification a debit. No fee that fits is said by name, with no verification and the key unused.
+/// A call of the other mode than the token's is refused, and no fee is tried on `PRECOMPILE`.
+#[test]
+fn offchain_none_tries_the_fee_rows() {
+    let mut wd = World::new(0);
+    wd.c.shield(&A, 1000);
+    wd.off = Some(0);
+    wd.pay(&A, &BOB, 300, false, "BUNDLE", NONE);
+    wd.off = Some(7);
+    wd.pay_multi(&A, &[(BOB, 20), (Y, 1)], true, "BUNDLE", NONE);
+    wd.off = Some(9);
+    let relayed = Opt {
+        binding: [0x5a; 32],
+        ..NONE
+    };
+    wd.pay(&A, &BOB, 3, false, "HASH", relayed);
+    wd.off = Some(12); // two more changes than the first payment saw
+    let kb = wd.w.pqz_key(1, 0).unwrap();
+    let rows = |cs: &mut [Cred], fees: &[u64]| {
+        for c in cs {
+            c.0["call"]["verifierFees"] = json!(fees);
+        }
+    };
+    // `Some(n)` full verifications, counted under feature `vectors`
+    let ran = |n: usize, before: usize, what: &str| {
+        if cfg!(feature = "vectors") {
+            assert_eq!(verifies() - before, n, "{what}: full verifications");
+        }
+    };
+    let o = call(&kb, "provenOpen", &wd.open(&BOB, 0)).unwrap();
+    let add = |cs: &[Cred]| call(&kb, "provenAdd", &wd.c.add_request(&o["session"], cs)).unwrap();
+    let good = {
+        let mut cs = wd.credits(&BOB, 0, &o["need"]);
+        rows(&mut cs, &[12, 9, 7, 0]);
+        cs
+    };
+    let uses = key_uses();
+    // no fee that fits: by name, per credit, nothing verified
+    let mut cs = good.clone();
+    rows(&mut cs, &[12, 7]);
+    let n = verifies();
+    assert_eq!(
+        add(&cs),
+        json!({"accepted": [o["need"][1]], "refused": [o["need"][0], o["need"][2]],
+            "feeUnmatched": [o["need"][0], o["need"][2]]}),
+        "the fee 0 and the fee 9 are not given"
+    );
+    ran(1, n, "the bundle alone");
+    let refused = |what: &str, change: &dyn Fn(&mut Value), unmatched: bool, full: usize| {
+        let mut c = good[0].clone();
+        change(&mut c.0);
+        let n = verifies();
+        let mut want = json!({"accepted": [], "refused": [o["need"][0]]});
+        if unmatched {
+            want["feeUnmatched"] = json!([o["need"][0]]);
+        }
+        assert_eq!(add(&[c]), want, "{what}");
+        ran(full, n, what);
+    };
+    let other = json!(hx(&[0x11; 32]));
+    refused(
+        "a verdict of another statement",
+        &|c| c["call"]["statementHash"] = other.clone(),
+        true,
+        0,
+    );
+    refused(
+        "another field of the call",
+        &|c| c["call"]["validUntilBlock"] = json!(1),
+        true,
+        0,
+    );
+    let foreign = good[2].0["proof"].clone();
+    refused(
+        "the statement fits, its P does not verify",
+        &|c| c["proof"] = foreign.clone(),
+        false,
+        1,
+    );
+    refused(
+        "a PRECOMPILE call on an OFFCHAIN token",
+        &|c| {
+            let call = c["call"].as_object_mut().unwrap();
+            call.remove("verifierFees");
+            call.remove("statementHash");
+            call.insert("verificationMode".into(), json!("PRECOMPILE"));
+        },
+        false,
+        0,
+    );
+    // the rest of the credits, each verified once under four fees
+    let n = verifies();
+    assert_eq!(
+        add(&[good[0].clone(), good[2].clone()]),
+        json!({"accepted": [o["need"][0], o["need"][2]], "refused": []})
+    );
+    ran(2, n, "two credits, four fees");
+    assert_eq!(key_uses(), uses, "no key used by a check");
+    assert_eq!(
+        call(&kb, "balanceProven", &json!({"session": o["session"]})).unwrap()["value"],
+        323
+    );
+    // the same words handed as a PRECOMPILE token's: nothing is tried
+    wd.off = None;
+    let o = call(&kb, "provenOpen", &wd.open(&BOB, 0)).unwrap();
+    let n = verifies();
+    let r = call(
+        &kb,
+        "provenAdd",
+        &wd.c.add_request(&o["session"], &good[..1]),
+    )
+    .unwrap();
+    assert_eq!(r, json!({"accepted": [], "refused": [o["need"][0]]}));
+    ran(0, n, "an OFFCHAIN call on a PRECOMPILE token");
+    // the quorum's own burn under the fee 12, read after another change
+    wd.off = Some(12);
+    wd.burn(&kb, &BOB, 5, None, NONE);
+    let pk = h(&json!(wd.pk(&BOB)));
+    let mut own = wd.c.proven_own(&BOB, 0);
+    let req = |own: &Cred| {
+        merge(
+            wd.c.check_request(&BOB, 0, &pk, Some(own), &[]),
+            json!({"pqzVerifyMode": 1}),
+        )
+    };
+    own.0["call"]["verifierFees"] = json!([15, 12, 9, 7, 0]);
+    let n = verifies();
+    assert_eq!(
+        check(&req(&own)).unwrap()["sum"],
+        packed_sum(&[own_ct(&wd.c, &BOB, 0)])
+    );
+    ran(1, n, "the burn");
+    own.0["call"]["verifierFees"] = json!([15, 9, 7, 0]);
+    assert_eq!(check(&req(&own)).err(), Some(Error::PqzFeeUnmatched));
 }
 
 /// Every bound refused before any proof is checked (feature `vectors`: the verification counter unchanged): more than `K_MAX`

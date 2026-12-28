@@ -22,6 +22,10 @@ use super::*;
 use crate::op::SubmitPath;
 use crate::tax::fit::TaxFitOffer;
 use crate::tax::invoice::{request, InvoiceReference, InvoiceSigned, TaxChoice, TaxInvoice};
+use crate::tax::terms::{
+    confFeeFloorsAtCall, confFeeFloorsCall, confMinAmtAtCall, confMinAmtCall, confTaxClassAtCall,
+    confTaxClassesCall, shieldScaleCall, taxAccountOfCall, ConfTaxClass, TaxTerms,
+};
 use crate::vault::{ImportWords, MemoryStore, Unlock};
 use crate::{
     ChainProfile, EndpointConfig, Family, Finality, GasBase, GasPerByte, GasRows, GasVerify,
@@ -39,19 +43,15 @@ use zeroize::Zeroizing;
 use zether_prover::state::ROOT;
 
 alloy::sol! {
-    struct TaxTerms { uint8 mode; uint32 taxRateLo; uint64 taxFloor; uint32 taxRateHi; uint64 taxCap; }
-    struct ConfTaxClass { uint8 taxClass; TaxTerms terms; TaxTerms pending; uint64 eta; uint64 retiresAt; }
     struct KemKey { uint8 scheme; bytes mlkemEk; bytes32 x25519; }
-    function confTaxClasses() external view returns (ConfTaxClass[] memory);
-    function confMinAmt() external view returns (uint64, uint64, uint64);
-    function confFeeFloors() external view returns (uint32, uint64, uint32, uint64, uint64);
-    function taxAccountOf(bytes32 seller) external view returns (bytes32);
-    function shieldScale() external view returns (uint256);
+    function taxedEntry(bytes32 entryRef) external view returns (uint256[13] memory);
     function paymentKemLatest(bytes32 ua, uint8 family) external view returns (uint64);
     function paymentKemCount(bytes32 ua, uint8 family) external view returns (uint256);
     function paymentKemAt(bytes32 ua, uint8 family, uint64 version) external view returns (KemKey kem, bytes32 kemPkHash, bytes sig);
 }
 
+/// `confidentialFee` of a landing whose call named a beneficiary.
+const PUBLIC_FEE: u64 = 3;
 const PASS: &str = "river-otter-7";
 const REPO: &str = "bench hurt jump file august wise shallow faculty impulse spring exact slush thunder author capable act festival slice deposit sauce coconut afford frown better";
 const TOKEN: &str = "0x5ca00000000000000000000000000000000000c1";
@@ -184,10 +184,11 @@ fn record_origin(c: &Fake, entry_ref: &W, n: u64, from: &W) {
     put(c, TOKEN, &add(&at, 1), from);
 }
 
-/// The word of a pointer with the versions in force: the fee floors 1, the least amounts 2, the terms 3 (PFS-0011).
-fn versioned(blob: &[u8; 20]) -> W {
+/// The word of a pointer with the versions in force: the fee floors 1, 0 without a fee leg, the least amounts 2, the terms 3
+/// (PFS-0011).
+fn versioned(blob: &[u8; 20], fee_leg: bool) -> W {
     let mut w = pad(blob);
-    w[6..12].copy_from_slice(&[0, 1, 0, 2, 0, 3]);
+    w[6..12].copy_from_slice(&[0, u8::from(fee_leg), 0, 2, 0, 3]);
     w
 }
 
@@ -238,6 +239,7 @@ fn set_classes(c: &Fake, classes: &[(u8, TaxTerms, bool)]) {
             pending: terms(0, 0, 0, 0),
             eta: 0,
             retiresAt: u64::from(*retired),
+            version: 1,
         })
         .collect();
     answer(c, TOKEN, confTaxClassesCall {}, Some(v.abi_encode()));
@@ -438,9 +440,9 @@ fn state_on(c: &Fake) {
         c,
         TOKEN,
         confMinAmtCall {},
-        Some((0u64, 0u64, 0u64).abi_encode()),
+        Some((0u64, 0u64, 0u64, 0u16).abi_encode()),
     );
-    let floors = (10_000u32, 0u64, 0u32, 0u64, 0u64).abi_encode();
+    let floors = (10_000u32, 0u64, 0u32, 0u64, 0u64, 1u16).abi_encode();
     answer(c, TOKEN, confFeeFloorsCall {}, Some(floors));
     let one = alloy::primitives::U256::from(1).abi_encode();
     answer(c, TOKEN, shieldScaleCall {}, Some(one));
@@ -1040,7 +1042,7 @@ async fn ztax_missing_payment_key_is_read_again() {
         // the seller's key, and beside it other words than the first read had
         t.all(|c| {
             publish(c, SELLER, &[1], SELLER);
-            let min = (501u64, 0u64, 0u64).abi_encode();
+            let min = (501u64, 0u64, 0u64, 1u16).abi_encode();
             answer(c, TOKEN, confMinAmtCall {}, Some(min));
             set_classes(c, &[(1, terms(50_000, 0, 50_000, 0), false)]);
             set_tax_account(c, SELLER, RELAYER2);
@@ -2276,6 +2278,8 @@ fn land(c: &Fake, p: &Prepared, receivers: &[u32]) -> W {
     let copies = point(&a["net"]["cAud"]).iter().any(|b| *b != 0);
     w[10] = (u8::from(copies) << 1) | u8::from(receivers.len() == 3);
     w[11] = dec(&a["taxClass"]).unwrap().to::<u8>();
+    let public = x(&a["beneficiaryUA"]).iter().any(|b| *b != 0);
+    w[10] |= u8::from(public) << 4;
     // each payment's own pointers
     let ptr = |of: u8| {
         let mut p = [of; 20];
@@ -2316,7 +2320,34 @@ fn land(c: &Fake, p: &Prepared, receivers: &[u32]) -> W {
         &w32(a["payId"].as_str().unwrap()).unwrap(),
     );
     let ptr = map_slot(&r, &add(&ROOT, 10));
-    put(c, TOKEN, &ptr, &versioned(&blob));
+    let fee_leg = receivers.len() == 3;
+    put(c, TOKEN, &ptr, &versioned(&blob, fee_leg));
+    // the token's view of it, and the rows its versions name
+    let view = [
+        &from[..],
+        &be(n),
+        &be(w[11].into()),
+        &[0; 32 * 6],
+        &be(3),
+        &be(2),
+        &be(fee_leg.into()),
+        &be(if public { PUBLIC_FEE } else { 0 }),
+    ];
+    let entry = taxedEntryCall { entryRef: r.into() };
+    answer(c, TOKEN, entry, Some(view.concat()));
+    let class = confTaxClassAtCall {
+        taxClass: w[11],
+        version: 3,
+    };
+    let row = (terms_of(100_000), 9u64).abi_encode();
+    answer(c, TOKEN, class, Some(row));
+    let min = confMinAmtAtCall { version: 2 };
+    answer(c, TOKEN, min, Some((40u64, 9u64).abi_encode()));
+    if fee_leg {
+        let floors = confFeeFloorsAtCall { version: 1 };
+        let row = (10_000u32, 0u64, 9u64).abi_encode();
+        answer(c, TOKEN, floors, Some(row));
+    }
     let memo = [x(&a["salt"]), x(&a["sealedMemo"])].concat();
     put_bytes(c, &map_slot(&r, &add(&ROOT, 11)), &memo);
     for who in receivers {
@@ -2379,6 +2410,12 @@ async fn ztax_receivers_credits() {
         assert_eq!(x.pending_seq, seq);
         assert_eq!(x.entry_ref, hex(&entry_ref));
         assert_eq!(x.reference, read.then(|| reference.clone()));
+        // PFS-0012: the words of the landing, by its versions, whatever is in force
+        let l = &x.landing;
+        let words = (l.terms.id, l.terms.rate_min_ppm, l.terms.rate_max_ppm);
+        assert_eq!((words, l.terms.mode), ((1, 100_000, 100_000), Some(1)));
+        let rest = (l.min_amt, l.fee_rate_min_ppm, l.fee_floor);
+        assert_eq!((rest, l.fee.as_str()), ((40, 10_000, 0), "0"));
         let none = api.zether_tax_credits(q(a, seq)).await.unwrap();
         assert!(none.credits.is_empty() && none.complete);
         assert_eq!(
@@ -2388,17 +2425,28 @@ async fn ztax_receivers_credits() {
         let meant = |net: &str, class, salt: &str| ZetherTaxMeant {
             net: net.into(),
             class,
+            tax_rate_ppm: Some(100_000),
+            tax_amount: None,
             reference: InvoiceReference {
                 salt: salt.into(),
                 pay_no: hex(&[9; 32]),
             },
         };
         let s = reference.salt.as_str();
+        let taxed = |rate, tax: Option<&str>| ZetherTaxMeant {
+            tax_rate_ppm: rate,
+            tax_amount: tax.map(Into::into),
+            ..meant("500", 1, s)
+        };
         for (m, want) in [
-            (meant("500", 1, s), [true, true, true]),
-            (meant("499", 1, s), [false, true, true]),
-            (meant("500", 2, s), [true, false, true]),
-            (meant("500", 1, &hex(&[1; 32])), [true, true, false]),
+            (meant("500", 1, s), [true, true, true, true]),
+            (meant("499", 1, s), [false, true, true, true]),
+            (meant("500", 2, s), [true, false, true, true]),
+            (taxed(Some(80_000), None), [true, true, false, true]),
+            (taxed(None, Some("50")), [true, true, true, true]),
+            (taxed(None, Some("40")), [true, true, false, true]),
+            (taxed(None, None), [true, true, true, true]),
+            (meant("500", 1, &hex(&[1; 32])), [true, true, true, false]),
         ] {
             let got = api.zether_tax_match(x.clone(), m).await;
             if a != SELLER {
@@ -2406,13 +2454,25 @@ async fn ztax_receivers_credits() {
                 continue;
             }
             let got = got.unwrap();
-            assert_eq!([got.net, got.class, got.reference], want);
-            assert_eq!(got.paid, want == [true; 3]);
+            assert_eq!([got.net, got.class, got.tax, got.reference], want);
+            assert_eq!(got.paid, want == [true; 4]);
         }
+        let both = taxed(Some(100_000), Some("50"));
+        assert_eq!(
+            code(api.zether_tax_match(x.clone(), both).await),
+            "Argument"
+        );
+        let mut other = x.clone();
+        other.landing.terms.id = 2;
+        let m = meant("500", 1, s);
+        assert_eq!(code(api.zether_tax_match(other, m).await), "Argument");
     }
+    // the class changed twice and retired since: a node that serves no history gives the same words
+    t.all(|c| set_classes(c, &[(1, terms_of(70_000), true)]));
     // the requests say nothing of what the words hold
     t.forget();
-    api.zether_tax_credits(q(SELLER, 0)).await.unwrap();
+    let again = api.zether_tax_credits(q(SELLER, 0)).await.unwrap();
+    assert_eq!(again.credits[0].landing.terms.rate_min_ppm, 100_000);
     let sent = |c: &Fake| c.lock().unwrap().requests.len();
     let good = sent(c);
     let at = add(&map_slot(&entry_ref, &add(&ROOT, 18)), 1);

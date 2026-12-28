@@ -392,8 +392,8 @@ pub fn landed(x: &World, b: &ZetherProvenTax) -> Value {
         "entryRef": hw(&entry_ref),
         "taxWords": [word(&at(0), &w), word(&at(1), &from), word(&at(2), &h(&a["payId"]))],
         "entryWords": [word(&slot_at(&entry_ref, 9, 0), &[0; 32])],
-        // the versions of the fee floors 1, of the least amounts 2, of the terms 3 (PFS-0011)
-        "entryPtr": hw(&[&[0, 0, 0, 0, 0, 0, 0, 1, 0, 2, 0, 3][..], &record_at].concat()),
+        // the versions of the fee floors 1 (0 without a fee leg), of the least amounts 2, of the terms 3 (PFS-0011)
+        "entryPtr": hw(&[&[0, 0, 0, 0, 0, 0, 0, flags & 1, 0, 2, 0, 3][..], &record_at].concat()),
         "blob": blob(&record_at, &r),
         "memoWords": bytes_words(&slot_at(&entry_ref, 11, 0), &memo),
     });

@@ -9,7 +9,8 @@ import { hkdf } from "@noble/hashes/hkdf.js";
 import { hmac } from "@noble/hashes/hmac.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { keccak_256 } from "@noble/hashes/sha3.js";
-import { pqzOwnTag, pqzMemoHash, pqzDebitRecordOf, pqzBlobTailOf, pqzDebitProofOf, TYPED_OPS } from "../src/evm.js";
+import { pqzOwnTag, pqzMemoHash, pqzDebitRecordOf,
+  pqzEntryPtrOf, pqzBlobTailOf, pqzDebitProofOf, TYPED_OPS } from "../src/evm.js";
 import { pqzKeySeed } from "../src/pq.js";
 import { seedFromWords } from "../src/seed.js";
 import { hex, fromHex, utf8ToBytes, concatBytes } from "../src/bytes.js";
@@ -182,6 +183,22 @@ test("state.json (four sets, T-41): every op blob's tail ownTag ‖ kv ‖ origi
       `${st.set}: a non-zero ownTag`,
     );
   }
+});
+
+test("entry_pointer_numbers: the versions of a landing above the blob's address, and nothing above the fee's flag", () => {
+  const zero = { termsVersion: 0, minAmtVersion: 0, feeFloorsVersion: 0, verifierFeeVersion: 0, publicFee: false };
+  for (const st of STATES) {
+    for (const e of st.entries) {
+      const blob = "0x" + e.entryPtr.slice(-40);
+      assert.deepEqual(pqzEntryPtrOf(e.entryPtr), { blob, ...zero }, `${st.set} ${e.name}: no taxed payment`);
+    }
+  }
+  const blob = "0x" + "5b".repeat(20);
+  const word = (flag) => "0x000000" + flag + "0004" + "0003" + "0002" + "0101" + blob.slice(2);
+  const want = { blob, termsVersion: 257, minAmtVersion: 2, feeFloorsVersion: 3, verifierFeeVersion: 4 };
+  assert.deepEqual(pqzEntryPtrOf(word("01")), { ...want, publicFee: true });
+  assert.deepEqual(pqzEntryPtrOf(word("00")), { ...want, publicFee: false });
+  for (const bad of [word("02"), "0x01" + word("01").slice(4)]) assert.throws(() => pqzEntryPtrOf(bad), /ENTRY_PTR/);
 });
 
 test("tail_reader_refuses_fee_blob: only the record's part tells a taxed payment's fee blob from an op blob", () => {

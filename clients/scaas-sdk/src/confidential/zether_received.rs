@@ -5,7 +5,9 @@
 #[cfg(feature = "zether-anon")]
 use super::pool_notes::{credit_words, taxed_records};
 #[cfg(feature = "zether-anon")]
-use super::pool_read::{credit_at, deposit_label_slot, slot_of, taxed_at, CreditWords, TaxedWords};
+use super::pool_read::{
+    credit_at, deposit_label_slot, field as pool_field, slot_of, taxed_at, CreditWords, TaxedWords,
+};
 use super::read::{field, ns};
 use super::words::{
     add, be, bytes_at, class_kind, code_within, map_slot, pointed, rec_slot, word, Words,
@@ -14,8 +16,10 @@ use super::words::{
 use super::zether_tax::w32;
 use super::zether_tax_sent::{code_of, slots, tax_record_at, Words2};
 use super::{handle, set, ZetherTaxCreditsRequest};
-use crate::line::{malformed, At};
+use crate::line::{malformed, view_at, At};
 use crate::op::{addr20, evm, final_block, hex};
+use crate::tax::terms::landing;
+use crate::tax::TaxLanding;
 use crate::vault::OpenSeed;
 use crate::{Sdk, SdkError};
 use alloy::primitives::Address;
@@ -25,6 +29,17 @@ use scaas_ua::facade::zether_tax::{ZetherCredit, CREDITS_MAX};
 use scaas_ua::wallet::Error;
 use serde_json::{json, Value};
 use zether_prover::state::pool_map;
+
+mod abi {
+    alloy::sol! {
+        struct TaxedEntry {
+            bytes32 fromUA; uint64 sendCounter; uint8 taxClass; bool feeLeg; bool auditorOn; bool envelopePayee;
+            bool envelopeTax; bytes32 payId; address envelopeData; uint16 termsVersion; uint16 minAmtVersion;
+            uint16 feeFloorsVersion; uint256 fee;
+        }
+        function taxedEntry(bytes32 entryRef) external view returns (TaxedEntry memory);
+    }
+}
 
 /// One credit's words, unchecked.
 #[derive(Clone, Debug, PartialEq)]
@@ -40,7 +55,7 @@ enum Of {
         /// the word's record on the token, and its record on the pool
         record: [Words2; 3],
         nullifier: Words2,
-        behind: Behind,
+        behind: Box<Behind>,
     },
 }
 
@@ -55,6 +70,8 @@ enum Behind {
         ptr: W,
         memo: Words,
         blob: Option<Vec<u8>>,
+        /// a taxed payment's
+        landing: Option<TaxLanding>,
     },
     #[cfg(feature = "zether-anon")]
     Ragequit {
@@ -64,7 +81,7 @@ enum Behind {
     #[cfg(feature = "zether-anon")]
     Hidden(CreditWords),
     #[cfg(feature = "zether-anon")]
-    Taxed(TaxedWords),
+    Taxed(Box<TaxedWords>, TaxLanding),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -114,9 +131,54 @@ async fn spend_at(
             }
         }
         3 => Behind::Hidden(credit_at(pool, at, token, nf).await?),
-        4 => Behind::Taxed(taxed_at(pool, at, token, nf).await?),
+        4 => {
+            let t = taxed_at(pool, at, token, nf).await?;
+            let w = &t.tax[0].1;
+            let of = |l: &str| {
+                let v = pool_field(w, &format!("poolTaxRecords[V].{l}"));
+                v.map(|v| v as u16).map_err(|_| malformed(at, "layout"))
+            };
+            let versions = [
+                of("termsVersion")?,
+                of("minAmtVersion")?,
+                of("feeFloorsVersion")?,
+            ];
+            // the spend's own public fee, in its record
+            let fee = n[11..19].iter().fold(0u64, |a, x| (a << 8) | u64::from(*x));
+            let l = landing(pool, at, token, w[31], versions, fee.to_string()).await?;
+            Behind::Taxed(Box::new(t), l)
+        }
         _ => Behind::Nothing,
     })
+}
+
+/// The words the taxed payment `entry_ref` of `class` landed under, by the versions beside its pointer `ptr`, and its public
+/// fee, which the token's view gives (PFS-0012, PFS-0017).
+async fn landed_at(
+    pool: &EvmPool,
+    at: &At,
+    token: Address,
+    entry_ref: &W,
+    (class, ptr): (u8, &W),
+) -> Result<TaxLanding, ReadError> {
+    let of = |l: &str| {
+        let v = field(ptr, &format!("entryPtrs[V].{l}"));
+        v.map(|v| v as u16).map_err(|_| malformed(at, "layout"))
+    };
+    let versions = [
+        of("termsVersion")?,
+        of("minAmtVersion")?,
+        of("feeFloorsVersion")?,
+    ];
+    let c = abi::taxedEntryCall {
+        entryRef: entry_ref.into(),
+    };
+    let e = view_at(pool, at, token, c).await?;
+    let said = [e.termsVersion, e.minAmtVersion, e.feeFloorsVersion];
+    if (e.taxClass, said) != (class, versions) {
+        return Err(malformed(at, "a view of another payment than its record"));
+    }
+    landing(pool, at, token, class, versions, e.fee.to_string()).await
 }
 
 /// The words of the transfer `entry_ref` whose record's first word is `record`.
@@ -132,7 +194,13 @@ async fn transfer_at(
         Ok::<_, ReadError>(map_slot(entry_ref, &s))
     };
     let ptr = word(pool, at, token, &slot("entryPtrs[V]")?).await?;
+    let class = field(record, "entryRecords[V].taxClass");
+    let landing = match class.map_err(|_| malformed(at, "layout"))? as u8 {
+        0 => None,
+        class => Some(landed_at(pool, at, token, entry_ref, (class, &ptr)).await?),
+    };
     Ok(Behind::Transfer {
+        landing,
         envelopes: pointed(pool, at, record).await?,
         entry: bytes_at(pool, at, token, slot("entries[V]")?).await?,
         memo: bytes_at(pool, at, token, slot("memos[V]")?).await?,
@@ -180,7 +248,7 @@ async fn fetch(
             Of::Named {
                 record,
                 nullifier,
-                behind,
+                behind: Box::new(behind),
             }
         };
         credits.push(Credit {
@@ -212,7 +280,7 @@ impl Credit {
         };
         set(v, "taxWords", slots(record))?;
         set(v, "nullifierWords", slots(&[*nullifier]))?;
-        match behind {
+        match &**behind {
             Behind::Nothing => Ok(()),
             Behind::Transfer {
                 envelopes,
@@ -220,6 +288,7 @@ impl Credit {
                 ptr,
                 memo,
                 blob,
+                ..
             } => {
                 set(v, "entryWords", slots(entry))?;
                 set(v, "entryPtr", json!(hex(ptr)))?;
@@ -245,14 +314,32 @@ impl Credit {
                 set(v, "spend", words)
             }
             #[cfg(feature = "zether-anon")]
-            Behind::Taxed(t) => {
+            Behind::Taxed(t, _) => {
                 let mut words = json!({});
                 taxed_records(&mut words, t)?;
                 set(v, "spend", words)
             }
         }
     }
+
+    /// The words of a taxed payment's landing.
+    fn landing(self) -> Option<TaxLanding> {
+        let Of::Named { behind, .. } = self.of else {
+            return None;
+        };
+        match *behind {
+            Behind::Transfer { landing, .. } => landing,
+            #[cfg(feature = "zether-anon")]
+            Behind::Taxed(_, l) => Some(l),
+            #[cfg(feature = "zether-anon")]
+            Behind::Ragequit { .. } | Behind::Hidden(_) => None,
+            Behind::Nothing => None,
+        }
+    }
 }
+
+/// A credit by its `pendingSeq`, and of a taxed payment the words it landed under.
+pub(super) type Read = (u64, Result<ZetherCredit, Error>, Option<TaxLanding>);
 
 /// Where a walk stopped.
 pub(super) struct Walked<T> {
@@ -269,9 +356,7 @@ pub(super) async fn walk<T: Send + 'static>(
     sdk: &Sdk,
     r: &ZetherTaxCreditsRequest,
     kinds: &'static [u16],
-    each: impl FnOnce(&OpenSeed, &W, Vec<(u64, Result<ZetherCredit, Error>)>) -> Result<T, SdkError>
-        + Send
-        + 'static,
+    each: impl FnOnce(&OpenSeed, &W, Vec<Read>) -> Result<T, SdkError> + Send + 'static,
 ) -> Result<Walked<T>, SdkError> {
     let (seed, key) = handle(sdk, &r.seed, r.account)?;
     let ua = key.ua();
@@ -316,10 +401,9 @@ pub(super) async fn walk<T: Send + 'static>(
     let complete = handled == raw.last;
     sdk.heavy(move || {
         let read = key.read_credits(after, &words)?;
-        let credits = (after..handled)
-            .map(|before| before + 1)
-            .zip(read)
-            .collect();
+        let landed = raw.credits.into_iter().map(Credit::landing);
+        let credits = (after..handled).zip(read).zip(landed);
+        let credits = credits.map(|((before, c), l)| (before + 1, c, l)).collect();
         Ok(Walked {
             got: each(&seed, &ua, credits)?,
             handled,

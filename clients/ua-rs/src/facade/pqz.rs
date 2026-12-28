@@ -130,8 +130,8 @@ pub use tax_read::{
     AuditorRead, BuildRead, KeyCache, KeyEntry, KeyRecord, PartyRead, TaxError, TokenKeyClass,
 };
 pub use tax_rebuild::{
-    FeeSource, HeaderFrom, KeyAt, LandedFee, LoggedHeader, PendingAt, Predecessor, RebuildRefusal,
-    Rebuilt, TaxCall, TaxRebuild,
+    HeaderFrom, KeyAt, LandedFee, LoggedHeader, PendingAt, Predecessor, RebuildRefusal, Rebuilt,
+    TaxCall, TaxRebuild,
 };
 pub use token_key::{AcceptTokenKeyExposure, PqzTokenKey};
 
@@ -313,7 +313,9 @@ pub fn enc(pks: &[Vec<u8>], values: &[u64]) -> Result<(Vec<u8>, Vec<Vec<u8>>)> {
 ///   re-derivation (else `Argument` before any leg is tried: another version of the sender, try the next), then each listed
 ///   key is tried on its own, so a sender with `n` versions and a leg UA with `m` costs `n + m` tries, never `n · m`
 ///   (op 4 `SENDER_S`, the amount the entry's own);
-/// - `openMemo {chainId, entryRef, fromUA, sendCounter, entryPtr, memo}` on the sender's handle → `{auditorOn, legs}`;
+/// - `openMemo {chainId, entryRef, fromUA, sendCounter, entryPtr, memo}` on the sender's handle → `{auditorOn, legs}`. On an op 16 entry
+///   `auditRead`, `proveDisclose` and `openMemo` are not built: its legs are found by its record (PTX-0034), not by the blob's
+///   length, and `Argument` there does not say that the entry is damaged;
 /// - `pickDecoys {candidates, exclude, count, weights?, recipient?}` → `{decoys}`, with `recipient` `{decoys, legs}` (`legs` the
 ///   shuffled leg order to use) (T15n, CTR-UA-0029: [`super::decoys`]; op 7's decoy legs; the handle's key is not used).
 ///
@@ -322,8 +324,11 @@ pub fn enc(pks: &[Vec<u8>], values: &[u64]) -> Result<(Vec<u8>, Vec<Vec<u8>>)> {
 ///   1]`, absent exactly when `lastDebit = 0`; `pending` exactly `[p_last, p)`; `blobs` the key's and `accBlob`'s codes) →
 ///   `{session, p, sendCounter, need}`: the own `v_f` checked by its `ownTag` (`K_v` from the seed, never `s`);
 /// - `provenAdd {session, blobs, credits}` (each credit `{index, fromUA, sendCounter, form, record, senderPending?,
-///   keyRecords?, proof?, header? | call?}`, the codes once per request) → `{accepted, refused}`: each credit checked on its own,
-///   keyless (P over the rebuilt statement with the handle's `pk` at its leg, a migration credit by re-encryption, else by P);
+///   keyRecords?, proof?, header? | call?}`, the codes once per request) → `{accepted, refused, feeUnmatched?}`: each credit checked
+///   on its own, keyless (P over the rebuilt statement with the handle's `pk` at its leg, a migration credit by re-encryption, else
+///   by P); on an `OFFCHAIN` token a `call` gives `verifierFees` (the fee's rows, 0 where none precedes) and the verdict's
+///   `statementHash`, which decides the fee word before the one verification (PFS-0016): `feeUnmatched` names the refused credits
+///   that fit none, and is absent where there are none;
 /// - `provenCancel {session}` → `{}`; `balanceProven {session}` → `{value, p, sendCounter, parts}` once every `need` index is
 ///   accepted (the key's one use);
 /// - `proveTransferProven`, `proveTransferMultiProven`, `proveBurnProven`, `proveRefreshProven` (T20d5) `{session, chainId,
@@ -414,6 +419,12 @@ pub const STATE_LAYOUT: &[(&str, u64, u64, usize, usize)] = &[
     ("acct[U][7].pending[3]", 8, 4, 0, 32),
     ("acct[U][7].accWords[0]", 8, 5, 0, 32),
     ("entryPtr[V]", 9, 0, 0, 20),
+    // PFS-0011, PFS-0015: the numbers of a taxed payment's landing in its pointer word, all 0 on any other entry
+    ("entryPtr[V].termsVersion", 9, 0, 20, 2),
+    ("entryPtr[V].minAmtVersion", 9, 0, 22, 2),
+    ("entryPtr[V].feeFloorsVersion", 9, 0, 24, 2),
+    ("entryPtr[V].verifierFeeVersion", 9, 0, 26, 2),
+    ("entryPtr[V].publicFee", 9, 0, 28, 1),
     ("memos[V]", 10, 0, 0, 32),
     ("sendCounter[U]", 12, 0, 0, 8),
     // the proof path (T20d4, T20d8): a NONE header's fee, a debit's record `debitRec[ua][k]` (`w0`, `w1`)
@@ -421,6 +432,10 @@ pub const STATE_LAYOUT: &[(&str, u64, u64, usize, usize)] = &[
     // the token's verification (T21 L83): `PRECOMPILE` 0 / `OFFCHAIN` 1, and `OFFCHAIN`'s fee in the fee word (round 3t)
     ("pqzVerifyMode", 0, 0, 22, 1),
     ("verifierFee", 20, 0, 0, 8),
+    // PFS-0015: the version of the verifier fee in force and a row per version (from 1), `fee ‖ fromBlock ‖ inForceFrom`
+    ("verifierFeeVersion", 22, 0, 16, 2),
+    ("verifierFeeRows[E].fee", 28, 0, 0, 8),
+    ("verifierFeeRows[E].fromBlock", 28, 0, 8, 8),
     ("debitRec[U][7].w0", 19, 0, 0, 32),
     ("debitRec[U][7].w1", 19, 1, 0, 32),
     // set-auditor (CTR-PQZ-0043): the token's auditor epoch, an earlier epoch's auditor, the entry's epoch
@@ -1389,7 +1404,11 @@ fn entry_at(
     blobs: &mut Blobs,
     entry_ref: impl FnOnce(&Origin) -> Option<Word>,
 ) -> Result<Entry> {
-    only_low(ptr, 20)?;
+    // PFS-0011, PFS-0015: four versions above the address, then the flag of the public fee
+    only_low(ptr, 29)?;
+    if lo_u64(ptr, 28, 1)? > 1 {
+        return Err(Error::Argument);
+    }
     let d = blobs.data(&lo_addr(ptr, 0)?)?;
     let t = super::pqz_path::tail(d)?;
     let er = t.origin.as_ref().and_then(entry_ref);
@@ -2644,7 +2663,7 @@ fn with_tag(mut v: Value, tag: &Word) -> Value {
 /// `burn`, `refresh`, `unwrap`), `blobs` and `credits` (as `provenAdd`'s) → `{parts, sum}`: the own last debit and each credit by
 /// its P with `pk` at the quorum's leg and as the own debit's `pk_f` (a source names no key the check certifies against: a
 /// `keyRecords` entry of the quorum at the version checked is `Argument`; an older version's key is a sender key), the stored
-/// form of the parts' sum mod `q`; any failure is `Argument` (no parts). The bounds of [`PqzKey::call`]: [`CMD_MAX`],
+/// form of the parts' sum mod `q`; any failure is `Argument` (no parts), a debit no verifier fee given fits `PqzFeeUnmatched`. The bounds of [`PqzKey::call`]: [`CMD_MAX`],
 /// [`CMD_DEPTH`], at most `K_MAX` parts. Decrypts nothing, uses no key.
 pub fn check_proven(request_json: &[u8]) -> Result<String> {
     let Value::Object(v) = bounded::json(request_json, CMD_MAX, CMD_DEPTH)? else {
