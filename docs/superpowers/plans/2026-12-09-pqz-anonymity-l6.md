@@ -808,7 +808,9 @@ named input: a listed relayer with its fees as shown or the caller's own figures
 with the person's choice of the link; "the relayer and fee as the caller's override" above reads so. Public or hidden
 is the payout's form in the same call. Another relayer is not a second call of the withdraw: `pqz_anon_withdraw_next`
 takes the operation's id and prepares its next attempt, for a relayer the caller names or for the next of the list
-that holds no job of it, the earlier attempts that can still land beside it in the review (`NoFreeRelayer`: every one
+that holds no job of it and no attempt of it that can still land (after Task 27 one it refused at its intake among
+them: until then the code frees such a relayer at once, and this task's test of the list gone round moves with Task
+27, old → new), the earlier attempts that can still land beside it in the review (`NoFreeRelayer`: every one
 holds one; `Argument`: a job of it read `dead`, it ended, or a chosen change the new fees do not leave, where `op
 revise` is the path; `WalletLocked`: the wallet's pool was not opened in this session). Where the text above says "a
 rebuild for another relayer", read that call's command. `pqz_anon_withdraw_state` tells the withdraw over all its
@@ -1007,15 +1009,20 @@ is never printed as failed or cancelled and never exits with a code that reads a
 gateway's status or waiting reason is never printed as an end; the CLI offers no cancel for a pool operation: the
 commands that cancel or hand off an operation answer what the SDK answers for a pool row and send nothing;
 `op resume` on a pool row does what the SDK's `resume` does and nothing more (the step-2 retry and the renewal are
-the SDK's steps of `resume`, the L4 plan's controller call 3; the CLI runs no loop). `op resend` and `op
-resend-imported` on a pool withdraw row (a self-relay by the generic `resend`, PQP-0093) print the SDK's line that
-names the link and ask; answered `n`, zero sends (review Z-4's twin).
+the SDK's steps of `resume`, the L4 plan's controller call 3; the CLI runs no loop). `op resend`, `op
+resend-imported` and `op resend-linked` on a pool withdraw row built for a gateway, with the user's own account as
+the path, print the SDK's `Argument` by name with its detail and send nothing: the CLI asks nothing first, since no
+answer could send those bytes from that account (the spec's
+["The own account"](../specs/2026-11-30-pqz-anonymity-sdk.md#own-account), `resend`, case (a); controller call
+2026-12-28).
 
-**As drafted (2026-12-26).** The link's line is not on `op resend` or `op resend-imported`: on a pool withdraw the
-user's own account sends, those answer the SDK's `ConfirmationMissing` and send nothing, and `op resend-linked` (the
-command of `Op::resend_linked`, which also takes the imported case's confirmation) prints the payer beside the
-withdrawal, asks, and sends on `y`. Step 1's resend cases read so: `op resend` and `op resend-imported` refused by
-name with zero sends; `op resend-linked` answered `n` (zero sends) and `y` (the control). A withdraw's state over its
+**As built (`612cb727b`), and what was drafted.** The draft of 2026-12-26 expected `ConfirmationMissing` from `op
+resend` and `op resend-imported` and a send on `y` from `op resend-linked`. That is the Zether pool's withdraw, whose
+bytes any account can send; a PQZ withdraw names its relayer and the token takes it from that address alone
+(PQP-0026), so the built answer, `Argument` with nothing sent, is the right one and this task's test holds it for the
+three commands. The own account comes by the next attempt (`pqz_anon_withdraw_next`, Task 7's command) and by the
+option of Task 29, and the resends that do ask (an entry that names no sender, case (d)) are Task 29's tests, after
+Task 27 has the SDK take them. A withdraw's state over its
 attempts is `pqz_anon_withdraw_state`'s answer, printed by its own command beside `op state`: each attempt with the
 contract function it calls (the first spend's, step B's, the link's), its state by a chain fact alone, its relayer and
 fee, and what its gateway reports as a hint; `dead` with the SDK's line that a new withdraw is a new call. What `op
@@ -1023,14 +1030,16 @@ resume` does on a pool row is read from the merged `resume`: at the draft a spen
 `pqz_anon_withdraw_owed` (Task 7) and step 2 by `pqz_anon_deposit_complete` (Task 6), each a call of its own; the test
 pins what `resume` does, and the CLI adds no loop over those two.
 
-- [ ] **Step 1: tests** on the fake chain: `op resend` and `op resend-imported` on a pool withdraw row answered `n`
-  (zero sends) and `y` (the control), the link line in the printed review; one per terminal fact; the live row after 30 s; two attempts of one
+- [ ] **Step 1: tests** on the fake chain: `op resend`, `op resend-imported` and `op resend-linked` on a pool withdraw
+  row built for a gateway, on the own account's path: `Argument` by name, no prompt printed, zero sends (the control:
+  the same row resent to its own gateway is sent); one per terminal fact; the live row after 30 s; two attempts of one
   withdraw both printed live until one lands; a three-transaction withdraw as three rows of one group; the cancel
   commands on a pool row. Red where the shared path prints a word of its own.
 - [ ] **Steps 2–4:** fix what is red; G-cli.
 - [ ] **Step 5: Mutants** (`POOL_TASK=11`): `op-timeout-as-failed` (the state after the wait printed as an
-  error), `op-consumed-as-landed`, `op-waiting-reason-as-end`, `resend-link-not-printed` (the link line dropped from
-  the resend's review), each killed by its test.
+  error), `op-consumed-as-landed`, `op-waiting-reason-as-end`, `resend-bound-row-asked` (the CLI prompts for the link
+  before the SDK's answer on a row built for a gateway; it replaces `resend-link-not-printed`, which is Task 29's
+  with the resends that ask), each killed by its test.
 - [ ] **Step 6: Commit** `pqz-pool L6 T11: pool operations through op state`.
 
 **Closes:** §28.9's send row for the pool; OPL-0008's wording at the CLI.
@@ -1628,6 +1637,9 @@ moves, their tests and mutants are this task's, at the SDK. Read at
 4. A first spend refuses a missing display only after its scan (`pqz_pool/spend.rs`).
 5. The linked `resend` is the Zether pool's alone, and the generic `Op::resend` moves step 2, a public deposit, a
    ragequit and an ASP's root from a gateway to a payer's account with no question.
+   For a row that names its relayer `Op::resend` answers `Argument` on the own account's path, which stands; but a PQZ
+   row on the self path is taken as its own sender's whatever account asks (`resend_with`'s `same` is true for every
+   row that is not the Zether pool's), so a second own account is not told apart from the first (read at `465271619`).
 6. CLI-SDK-0042's check before the pages is built for no entry of this pool, on any path: no call of `Reads::fits`
    under `pqz_pool/`; the spec's table says, entry by entry, where today's check stands (`Fit::takes`, `fit.exit`:
    after the scan or the notes, mostly on an `OFFCHAIN` token alone, none in the holder's half).
@@ -1635,6 +1647,9 @@ moves, their tests and mutants are this task's, at the SDK. Read at
    `SubmitPathNone` at the submit.
 8. The own-account review has two builders: `pool_door::Way::lines` for the Zether pool, a `self-relay` line of its
    own in the PQZ pool's withdraw; neither holds the spec's lines.
+9. A relayer that refused an attempt at its intake is free for the next one at once (`pqz_pool/relay.rs` `next`:
+   `Job::Refused` holds nothing; read at `465271619`), and the list is gone round to it again while that attempt
+   can still land.
 
 **Required properties:**
 
@@ -1657,13 +1672,29 @@ moves, their tests and mutants are this task's, at the SDK. Read at
   where it does not, the reason is in the task's record.
 - **The gas check before the pages,** as the spec's paragraph has it, for a first spend, the ragequit, both halves of
   a cooperative exit, what a spend owes and step 2, on a gateway's path and on the own account's: `GasAboveTxCap`,
-  zero proofs, nothing opened. The figure on a gateway's path is the row without its margin, as `Fit` computes it; on
-  the own account's path the quote's. On an `OFFCHAIN` token the entry's built `Fit` check moves before the pages
+  zero proofs, nothing opened. The figure is the row without its margin on every path, as `Fit` computes it and as
+  CLI-SDK-0009's Change of 2026-12-27 has the quote hold it; a row under the cap whose figure with the margin is
+  above it is built on both paths and lands self-relayed (the code of that Change comes with branch
+  `pool-quote-fix`: Step 0 notes whether it is in the task's base, and the test is red until it is). On an `OFFCHAIN` token the entry's built `Fit` check moves before the pages
   under its own name and nothing is asked twice; step 2 takes the figure step 1's look ahead priced. The row's shape
   from the request, the key and the token's words read before the pages; the owed step from the public record in the
   committed pages or the wallet's own row; never a note, never a read keyed by a nullifier or a deposit number. The
   check stands after the "landed" and "waits" answers. An owed link, step B or step 2 refused so stays owed and the
   refusal says it. This is the one thing that moves on a gateway's path.
+- **The resend's answers are the spec's four cases** (`resend`, "Which answer, case by case"), for the generic, the
+  imported and the linked resend, at the quote as at the submit. What is built for it: `Op::resend_linked` takes a
+  PQZ pool row. An entry that names no sender (step 2, the public deposit, the ragequit, the ASP's root, a
+  continuation at `relayer = 0`) is sent on the confirmation that names the account, and without it, or by the
+  generic resend from a gateway's row or from another own account's, is `ConfirmationMissing`. A row that names the
+  asking account as its relayer is sent again, by either call, with nothing more asked. A row that names another
+  relayer, a gateway or another own account, is `Argument` from each of the three calls, before anything is asked or
+  signed, its detail naming the next attempt. `pool_door::resent_by` is the Zether pool's form of the same decision:
+  one function for both pools where the code allows it, else the reason in the task's record.
+- **A relayer given an attempt holds it while that attempt can still land** (the spec's rule beside PQP-0093's
+  relayers, one with ZAP-0060): `relay::next` takes no relayer that was sent an attempt of the operation which is
+  still live, one it refused at its intake among them; with none, `NoFreeRelayer`, its detail naming the first block
+  at which one is free and the own account as the other way. The Zether pool's `Group::free` has the rule and does
+  not move. Task 7's test of the list gone round after refusals moves, old → new in the commit.
 - **The Zether pool's resend takes the PQZ form:** a ragequit or an ASP root given to a gateway is resent by the own
   account through the linked resend, asked (one arm of `pool_door::resent_by`, `Argument` today; its test old → new).
   Where Step 0 finds that more than that arm moves, the difference is stated in both specs and is a row for the
@@ -1679,13 +1710,16 @@ moves, their tests and mutants are this task's, at the SDK. Read at
 
 - [ ] **Step 0:** read the review builders of both pools and, for each row of the gas table, the reads its shape
   needs; record what is reused. A row whose shape needs a word the spec does not name, and any departure outside the
-  eight above, is a row for the controller.
+  nine above, is a row for the controller.
 - [ ] **Step 1: tests,** red first: the spec's (1) to (8) and (10) on the SDK tests' fake chain with a `PRECOMPILE`
   token, (1) without the taxed payout, which is Task 25's; (5) and (10) for the Zether pool too; (9) runs with Task
   16's `OFFCHAIN` steps and is recorded as waiting where they are not in the round. Red: `Auto` with a payer sends
   each of the five entries; a hidden deposit names a payer and step 1 goes out with no choice; an own-account withdraw
   without its display is refused after the pool's pages were read; a ragequit given to a gateway is resent by a
-  payer's account unasked; each of the five kinds above the cap is refused only after its scan or its notes, or not at
+  payer's account unasked; the linked resend of a continuation at `relayer = 0` and of a ragequit is `Argument`; a
+  second own account's resend of an own-account first spend is sent as the first's; every relayer of the list
+  refused an attempt that can still land and the next attempt is built for the first again; each of the five kinds
+  above the cap is refused only after its scan or its notes, or not at
   all. The gas paragraph's tests, per kind, on both paths.
 - [ ] **Steps 2–4:** the code; green, the Zether pool's own-account tests among them (those that read a review move
   with its new lines, old → new in the commit); G-low.
@@ -1693,9 +1727,10 @@ moves, their tests and mutants are this task's, at the SDK. Read at
   `own-account-after-none`, `step-two-payer-unchosen`, `own-account-link-not-asked`, `own-account-link-after-scan`,
   `own-account-reads-an-announce`, `own-account-pays-a-fee`, `first-spend-at-relayer-zero`, `own-account-quote-only`,
   `proof-before-path-none`, `own-account-resend-not-asked`, `own-account-next-review-silent`,
-  `own-account-review-without-the-tie`; the gas paragraph's, one a kind: `gas-after-scan-first-spend`,
+  `own-account-review-without-the-tie`, `linked-resend-of-a-bound-row`, `second-own-account-as-the-sender`,
+  `refused-relayer-free-at-once`; the gas paragraph's, one a kind: `gas-after-scan-first-spend`,
   `gas-after-scan-ragequit`, `gas-after-scan-ragequit-sign`, `gas-after-scan-ragequit-prove`, `gas-after-notes-owed`,
-  `gas-after-credit-step-two`, `owed-dropped-on-gas`, `gas-margin-on-gateway`, `gas-before-landed`; each killed by its
+  `gas-after-credit-step-two`, `owed-dropped-on-gas`, `gas-margin-on-a-path` (the margin added on either path), `gas-before-landed`; each killed by its
   test.
 - [ ] **Step 6: Commit** `pqz-pool L6 T27: the own account sends every pool entry`.
 
@@ -1879,12 +1914,19 @@ the payment-from-state plan's Tasks E1 to E3 in the round's base; where Task 28 
   option lands after `y` at the account's prompt and sends nothing after `n`; the address passed is the printed one;
   the SDK's review lines are printed whole before the prompt; without the option `SubmitPathNone` by name, the two
   ways printed, zero sends and zero proofs; the option beside a relayer, `Argument`; a hidden deposit with the account
-  chosen for step 2 alone; a ragequit given to a gateway and resent on the own account, asked again; under `--json`
-  the same codes. The link's command (`T29-1`): `n`, zero proofs and no output; `y`, the item, which the audit
+  chosen for step 2 alone; a ragequit and a continuation at `relayer = 0` given to a gateway and resent on the own
+  account: `op resend` answers `ConfirmationMissing` and sends nothing, `op resend-linked` prints the SDK's line that
+  names the account, asks, sends nothing after `n` and sends after `y`; a withdraw built for a gateway: the three
+  resend commands answer `Argument` unasked (Task 11's test, kept), and `withdraw-next` with the option makes the
+  own account's attempt after `y`, which `op resend` then sends again with no prompt; every listed gateway refused
+  an attempt that can still land: `withdraw-next` without the option answers `NoFreeRelayer` with the SDK's detail
+  and the CLI does not go to the own account; under `--json` the same codes.
+  The link's command (`T29-1`): `n`, zero proofs and no output; `y`, the item, which the audit
   import's command reads; a view handle and a link not landed, each by its name.
 - [ ] **Steps 2–4:** the code; green; G-cli.
 - [ ] **Step 5: Mutants** (`POOL_TASK=29`): `cli-own-account-not-the-printed-one`, `cli-own-account-on-none` (the CLI
-  adds the option itself after `SubmitPathNone`), `cli-own-account-prompt-skipped`,
+  adds the option itself after `SubmitPathNone` or `NoFreeRelayer`), `cli-own-account-prompt-skipped`,
+  `resend-link-not-printed` (the link line dropped from a linked resend's review; from Task 11),
   `cli-link-proof-before-the-answer`, `cli-link-proof-sent`, each killed by its test.
 - [ ] **Step 6: Commits** `pqz-pool L6 T29-0: the own account's option`, `T29-1: the link's command`.
 

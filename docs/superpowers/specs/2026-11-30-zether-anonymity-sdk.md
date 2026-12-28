@@ -452,7 +452,7 @@ to do, and the rule below ends it for every entry.
   gateway stays `Argument`: its bytes pay that gateway.
 - **Gas.** [CLI-SDK-0042](../../decisions/CLI-SDK-0042.md) holds as on the gateway path, on the row of the entry's
   shape at a fee of 0, before the scan opens anything; a taxed payment keeps ZPX-0014. Without a row the proof is made
-  and the own account's quote decides as for every self-relay (CLI-SDK-0009): the two caps with the margin,
+  and the own account's quote decides as for every self-relay: the two caps as CLI-SDK-0009 holds them,
   `FeeAboveCap` on the native cost, `PayerDelegated`, and with no figure from any source `GasUnquoted`, zero sends
   ("Quotes" in ZAP-0077).
 - **The quote and the submit agree.** For every pool entry and every path they give one answer: what the quote prices
@@ -521,8 +521,22 @@ proved ahead and held unsent** (the part of controller call 306 that stands, rep
 2026-12-14, Z-R11, Z-R12): a proved attempt is a Ready row, which `resume` sends
 ([the lifecycle's §5](2026-12-08-confidential-op-lifecycle.md)), and the roots read now may be gone when the job
 ends. The wait is for an admitted job only: an intake refusal (`POOL_ROOT_STALE` among them) queues nothing and
-leaves no job ([NODE-GW-0003](../../node/gateway.md#NODE-GW-0003)), so the next attempt goes to the same relayer at
-once (round-2 review Z-6).
+leaves no job ([NODE-GW-0003](../../node/gateway.md#NODE-GW-0003)). **But the relayer was given the attempt, and
+holds it while it can still land, whatever it answered** (controller call 2026-12-28, correcting "so the next
+attempt goes to the same relayer at once" of round-2 review Z-6; owner: no, the owner may override; BUILT,
+`pool_withdraw.rs` `Group::free`, UNAUDITED; one rule with the PQZ pool, PQP-0093). A refusal is the gateway's
+word: it has the bytes, and any account can send them while both of the proof's roots are in the head's windows
+and the attempt's last block has not passed. So after an intake refusal the same relayer is taken again at once
+only where that proof can no longer land: a root of it has left the window, the stale-root case above, which is
+then a re-proof for the same relayer. With both roots still held the refusal is the relayer's own (ZAP-0059): the
+next attempt goes to the next relayer of the list, and that relayer is free again when the refused attempt has
+expired at its last block or a root of it has left the window; with no other, `NoFreeRelayer`. What a second
+attempt would give the relayer that refused: no new link, since the nullifier is the one it has, but a second
+landable proof and, where the fee moved, the choice between two fees; and its refusals would decide how often the
+wallet proves for it. A stated limit: an association root that left the window can be posted again
+([NODE-JOB-0031](../../node/job-api.md#NODE-JOB-0031)), so a freed relayer may hold two attempts that can land; one
+nullifier, at most one does. The hidden withdraw and the taxed payment take the same rule by the same code (the
+taxed payment's attempt also holds its relayer after a revert, while it may still land, OPL-0010).
 **A job read `dead` ends the SDK's work on that attempt** (controller call 308, replacing call 307's build after a
 `dead` job, call 306's reading of one and the rule of the Codex full read's B-23; fix re-read 4 of 2026-12-14, Z-R20
 to Z-R22; the mechanism's review did not converge in four rounds, so it is removed). Whatever the job's error

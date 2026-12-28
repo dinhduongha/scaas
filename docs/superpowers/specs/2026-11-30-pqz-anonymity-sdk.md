@@ -861,13 +861,37 @@ every entry (ZAP's exception for a signer that is the account itself has no case
   the account's transaction then fails, costs its gas and still shows the account beside the call. Both pools take
   this form (Task 27 moves the Zether pool's fee-0 entries to it). For an entry that names the first account another
   account's send is a rebuild. An entry built for the own account is never posted to a gateway and never quoted on
-  another path: `Argument`. As built at `2977dd645`: `Op::resend_linked` refuses a PQZ row, and the generic
-  `Op::resend` moves step 2, a public deposit, a ragequit and an ASP's root from a gateway to a payer's account with
-  no question.
+  another path: `Argument`.
+  **Which answer, case by case** (controller call 2026-12-28; owner: no, the owner may override; SPECIFIED, Task 27,
+  except where a line says built). The name says what would make the send go: `ConfirmationMissing` where the
+  confirmation that names the account is all that is missing, `Argument` where no confirmation can make these bytes
+  go from that account. Both pools answer so; they differ only where their entries do.
+  (a) *The first attempt named a gateway* (a first spend of any form, a continuation that names a relayer): the own
+  account cannot land it, since the token takes those bytes from that relayer's address alone (PQP-0026). `Op::resend`,
+  `Op::resend_imported` and `Op::resend_linked` on the own account's path each answer `Argument`, zero sends, at the
+  quote as at the submit, and the linked one before it asks for anything a display would have to show; the detail
+  names the way, the next attempt on the own account (`pqz_anon_withdraw_next`). Built for the first two
+  (`op/submit.rs`); the linked one answers `Argument` for every PQZ row today. The Zether pool's withdraw is not this
+  case: its proof binds who is paid and not who sends, so its own account sends the kept bytes through the linked
+  resend, and the fee still goes to that relayer (ZAP-0059). Its twin of this case is a hidden deposit built for a
+  gateway: `Argument`.
+  (b) *The first attempt named the own account* (`relayer` the account, `fee = 0`): that account's `Op::resend` sends
+  the same bytes again with nothing asked (built), and `Op::resend_linked` naming that account does the same; a
+  confirmation naming another account is `ConfirmationMissing`; any other account, own or not, is `Argument` (its
+  send is a rebuild); a gateway is `Argument`.
+  (c) *The next attempt switched to the own account*: this is no resend. `pqz_anon_withdraw_next` with the account as
+  its carrier makes a new proof at `relayer` the account and `fee = 0` ("Attempts" above); without the confirmation
+  that names the account it is `ConfirmationMissing` before the scan, zero proofs, the pool's pages not read. The row
+  it writes is case (b)'s from then on, and the gateway's row stays case (a)'s.
+  (d) *An entry that names no sender* (step 2, the public deposit, the ragequit, the ASP's root, a continuation at
+  `relayer = 0`), given to a gateway or sent by another own account: the generic `Op::resend` on the own account is
+  `ConfirmationMissing`, and `Op::resend_linked` on its confirmation sends.
+  As built at `2977dd645`: `Op::resend_linked` refuses every PQZ row, and the generic `Op::resend` moves step 2, a
+  public deposit, a ragequit and an ASP's root from a gateway to a payer's account with no question.
 - **Gas.** [CLI-SDK-0042](../../decisions/CLI-SDK-0042.md) holds before the scan opens anything, on the own-account
   path as on a gateway's: ["The gas check before the pages"](#gas-before-pages) below says for each entry where its
   row comes from and what is built. Then the own account's quote decides as for every self-relay (CLI-SDK-0009): the
-  two caps with the margin, `FeeAboveCap`, `PayerDelegated`, and with no figure `GasUnquoted`, zero sends.
+  two caps as CLI-SDK-0009 holds them, `FeeAboveCap`, `PayerDelegated`, and with no figure `GasUnquoted`, zero sends.
 - **The quote and the submit agree** for every pool entry and every path: what the quote prices the submit takes, and
   what the submit refuses the quote refuses under the same name.
 - **What a consumer of `Auto { payer }` changes.** Where a gateway takes the entry, nothing but the gas check before
@@ -900,7 +924,12 @@ failed, the operation landed once; past that block at a final block the review h
 `resend` by the account that sent: sent, nothing asked; a ragequit from a second own account on its confirmation:
 sent, and without it `ConfirmationMissing`; a ragequit and a step 2 first given to a gateway, then resent on the
 own-account path: by the generic `resend` `ConfirmationMissing` and zero sends, by the linked one on its confirmation
-sent; an own-account entry to a gateway: `Argument`, zero posts. (7) Every pool entry on each path: the quote and the
+sent; an own-account entry to a gateway: `Argument`, zero posts; a first spend built for a gateway, on the own
+account's path: `Argument` from the generic, the imported and the linked resend alike, zero sends, nothing asked,
+the detail naming the next attempt; then `pqz_anon_withdraw_next` with the account, confirmed: a second row of the
+group at `relayer` the account, which that account's `resend` sends again unasked and a second own account's answers
+`Argument`; a continuation at `relayer = 0` given to a gateway: as the ragequit.
+(7) Every pool entry on each path: the quote and the
 submit answer alike. (8) No row and no figure: `GasUnquoted`, zero sends; the tests of "The gas check before the
 pages" run on the own account's path as on a gateway's. (9) With the `OFFCHAIN` steps (the L6 plan's Task 16; at
 `2977dd645` a first spend on an `OFFCHAIN` token is `VerdictRefused` whoever carries it, `spend::verdict`): an
@@ -911,7 +940,9 @@ each: the own account taken where `SubmitPath::Auto` names a payer; taken after 
 payer counted as step 2's path unchosen; the confirmation not asked, or asked after the scan; an announce read on the
 own-account path; a relayer's fee above 0 in an own-account first spend or in step 1's envelope; a first spend built
 at `relayer = 0`; the quote accepting what the submit refuses; a proof made where the answer is `SubmitPathNone`; the
-generic `resend` taking an entry from a gateway to the own account unasked; the lines of an attempt that may still
+generic `resend` taking an entry from a gateway to the own account unasked; the linked `resend` signing a
+transaction for a first spend that names a gateway; a second own account taken as the one that sent; a relayer that
+refused at its intake taken again while that attempt can still land; the lines of an attempt that may still
 land dropped; the line on a deposit and its withdrawal dropped.
 
 <a id="gas-before-pages"></a>**The gas check before the pages** ([CLI-SDK-0042](../../decisions/CLI-SDK-0042.md) in
@@ -925,14 +956,16 @@ words, read from the token before the pages: never from a note, and never by a r
 number of the wallet's own (the **Privacy** rule of PQP-0092). A landed link proved again makes no transaction and has
 no row.
 
-**Which figure.** On a gateway's path the row without its margin: what the chain takes, as the pool's `Fit` computes
-it (regular gas to the cap, regular + state to the block gas limit). On the own account's path the quote's figure, the
-row with its margin, since that path's quote would refuse the rest anyway. The reason: a withdraw cannot be split as a
-multi transfer can, so the margin must not end it ([ARCH-POS-0018](../../decisions/ARCH-POS-0018.md)). With the
+**Which figure.** On every path, a gateway's and the own account's, the row without its margin: the figure
+[CLI-SDK-0009](../../decisions/CLI-SDK-0009.md) holds to the caps since its Change of 2026-12-27, regular gas to the
+regular cap and regular + state to the total cap, which is also what the pool's `Fit` computes. The margin is on the
+gas limit alone, which is cut to the total cap, so no margin decides a refusal. The reason: a withdraw cannot be split
+as a multi transfer can, so the margin must not end it ([ARCH-POS-0018](../../decisions/ARCH-POS-0018.md)). With the
 reference rows and a regular cap of 2^24 = 16,777,216 the row `mtxPoolWithdraw`,
-`A=1,C=1,L=1,hashMatrix=p2,delivery=empty,path=precompile`, has regular gas 11,446,000, which the chain takes, and
-17,169,000 with the margin [computed from the reference table at `2977dd645`]; it is the one pool row of the PQZ
-token's table between the cap / 1.5 and the cap. The name is `GasAboveTxCap`. On an `OFFCHAIN` token the pool's built
+`A=1,C=1,L=1,hashMatrix=p2,delivery=empty,path=precompile`, has regular gas 11,446,000, which the chain takes: it is
+built on both paths and lands self-relayed. With the margin it was 17,169,000 [computed from the reference table at
+`2977dd645`], the one pool row of the PQZ token's table between the cap / 1.5 and the cap, refused on the own
+account's path before that Change. The name is `GasAboveTxCap`. On an `OFFCHAIN` token the pool's built
 `Fit` check of the same entry is the check: it moves before the pages, keeps its own name (`NoFittingPath`,
 `AnonExitUnfit`, `AnonContinuationUnfit`) and the entry is not checked twice. A taxed payout's step B keeps its own
 rule (PTX-0041).
@@ -955,8 +988,8 @@ dropped, `pqz_anon_withdraw_owed` and `pqz_anon_deposit_complete` answer it agai
 **Tests** (required properties; a `PRECOMPILE` token; an entry that is sent, on a gateway's path and on the own
 account's). For each of the five rows, the cap lowered under the path's figure: `GasAboveTxCap`, zero proofs, the
 calls that open a note or a credit counted at zero and, for the kinds that scan, no page request in the trace. A row
-under the cap whose figure with the margin is above it: built on a gateway's path, `GasAboveTxCap` on the own
-account's (the reference row above at a cap of 2^24 is one). On an `OFFCHAIN` token the entry's `Fit` refusal comes
+under the cap whose figure with the margin is above it: built on both paths, and on the own account's it lands
+self-relayed with a gas limit at most the total cap (the reference row above at a cap of 2^24 is one). On an `OFFCHAIN` token the entry's `Fit` refusal comes
 before the pages under its own name, and `GasAboveTxCap` is not asked beside it. The holder's half: refused where the
 shortest signature's row is above the cap, proved where only a longer kind's is. An owed link, an owed step B and a
 pending step 2 refused so are answered again by their calls and land after the cap is raised; the refusal's detail
@@ -964,7 +997,7 @@ says the step stays owed; a landed link and a landed step 2 whose rows are above
 look ahead and step 2's check give one answer for one cap. The check's own reads are the token's words alone: no read
 keyed by a nullifier or by a deposit number. Mutants, one change each: the check after the scan in a first spend, in
 the ragequit, in the depositor's half and in the holder's half; after the notes are read in the owed call; after the
-credit is opened in step 2; an owed step dropped on the refusal; the margin added on a gateway's path; the check put
+credit is opened in step 2; an owed step dropped on the refusal; the margin added on either path; the check put
 before the "landed" answer.
 
 ## 20. Client behaviour toward the verifier service (SPECIFIED)
@@ -1219,7 +1252,21 @@ below) and assembles parts (PQP-0099). A relayer-bound withdraw, step A, step B 
 verdict: its `poolNoteOut` request is the bound relayer's (PQP-0102), which checks the proof itself at intake and obtains the
 verdict after it, before its first simulation ([PQP-0170](2026-12-08-pqz-anonymity-node.md#PQP-0170); reachability, PQP-0133), a dependent child's only once its parent's record is canonical (NODE-JOB-0032); a state refusal the
 simulation names (a root out of the window) is then read as the job's `reason` (PQP-0131), not as the intake's answer; the
-wallet shows the node's refusal by name and builds again for another relayer (PQP-0093). While such a job waits at its relayer, the SDK builds the next attempt for another
+wallet shows the node's refusal by name and builds again for another relayer (PQP-0093).
+**A relayer that was given an attempt holds it while that attempt can still land, whatever it answered** (one rule
+for both pools, ZAP-0060; controller call 2026-12-28; owner: no, the owner may override; SPECIFIED, the L6 plan's
+Task 27: `pqz_pool/relay.rs` `next` frees a relayer on an intake refusal at once today). A refusal at the intake is
+the gateway's word: it was given the whole entry, and here it is the one address that can land it (PQP-0026), so a
+refused attempt is live until its last block has passed at a final block, as every attempt is. The next attempt
+therefore goes to the next relayer of the list that holds no such attempt, a refusing one among them, and with none
+`NoFreeRelayer`, whose detail names the first block at which a relayer is free again and the own account as the
+other way. What a second attempt would give the relayer that refused: no new link, since the nullifier is the one
+it has, but a second proof it alone can land, with a fresh salt and, where the fee moved, the choice between two
+fees; and its refusals would decide how often the wallet proves for it. In this pool no intake answer is a stale
+root (a root out of the window is a job's `reason` after admission, above), so the Zether pool's case of a proof
+that can no longer land before its last block does not arise at the intake. The same for every form of a first
+spend (public, hidden, a taxed payout's step A) and for a continuation that names its relayer.
+While such a job waits at its relayer, the SDK builds the next attempt for another
 relayer ([PQP-0170](2026-12-08-pqz-anonymity-node.md#PQP-0170)'s stated limit and
 [NODE-JOB-0030](../../node/job-api.md#NODE-JOB-0030) hold the node's admission rule, restated nowhere here; fix re-reads 6
 and 7, P-R38, P-R41), or builds nothing when the list has no other (`Op::revise` then answers `NoFreeRelayer` with zero proofs and posts,

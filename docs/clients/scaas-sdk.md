@@ -945,21 +945,21 @@ known then, so it is refused only where both of its rows are above a cap. The ow
   built bytes tell (the length of the proof and of the signature, an L1 part) is not estimated here. So the figure is
   never above the quote's: on a self-relay every operation refused here is one that the quote refuses by the same
   name, and the quote stays the authority for the rest.
-- **The figure is the quote's: the row with its margin** (controller call 2026-12-27 on review row A-3; owner: no,
-  the owner may override). `prepare` and the quote hold one figure, so nothing passes here to be refused by its own
-  quote. **What follows:** the SDK builds fewer legs than a chain takes. Computed from the rows, with the reference
-  rows and a regular cap of 2^24 a Zether multi transfer is built to 10 legs as a bundle and to 12 in the compact
-  form. The rows' regular gas is 1,714,000 + 876,186 a leg (bundle) and 1,737,000 + 734,987 a leg (compact), the
-  signer's part on top, and half of the sum is added: the eleventh leg of a bundle (17,028,069 before the signer's
-  part) and the thirteenth of the compact form (16,937,746) are above 16,777,216. The total, regular + state, is held
-  to the block gas limit by the same figure: at a limit of 60,000,000, 12 legs in either form. The prover's own table,
-  measured without that margin, goes to 14 to 16 legs within the cap less 1 %
-  ([zether.md](../contracts/zether.md#CTR-ZTH-0034)), and a chain takes those. Between the two counts the refusal
-  means that the quote's figure is above a cap, not that no block takes the operation. The holder splits the list into
-  transfers within the count.
+- **The figure is the quote's: the row without its margin, on every path** (controller call 2026-12-27 on review row
+  A-3, rewritten 2026-12-28 on [CLI-SDK-0009](#CLI-SDK-0009)'s Change of 2026-12-27; owner: no, the owner may
+  override; SPECIFIED on this branch, where `Reads::fits` still adds the half; BUILT on branch `pool-quote-fix`).
+  `prepare` and the quote hold one figure, regular gas to the regular cap and regular + state to the total cap, so
+  nothing passes here to be refused by its own quote. The margin is on the gas limit alone, which is cut to the total
+  cap: no margin decides a refusal. **What follows:** the SDK no longer builds fewer legs than a chain takes. With the
+  half on the rows, the reference rows and a regular cap of 2^24, a Zether multi transfer was built to 10 legs as a
+  bundle and to 12 in the compact form (1,714,000 + 876,186 a leg and 1,737,000 + 734,987 a leg, the signer's part on
+  top, then half of the sum), under the prover's own table, which goes to 14 to 16 legs within the cap less 1 %
+  ([zether.md](../contracts/zether.md#CTR-ZTH-0034)). Without the half the check does not cut that range
+  ([CLI-SDK-0042](../decisions/CLI-SDK-0042.md)'s Change on row A-3 has the figures). A list above the count a block
+  takes is still split by the holder.
 - **Every path**, a gateway's too, so that one operation is built or refused whichever path it takes. A relayer's
-  transaction is under the same limits of the chain but not under the quote's margin: a node sets its limit from its
-  own estimate, so in the range above a gateway could carry what is refused here. The gateway quote reports the gas
+  transaction is under the same limits of the chain, and the figure held here is the one on both paths. The gateway
+  quote reports the gas
   and refuses nothing for it ([CLI-SDK-0009](#CLI-SDK-0009)), so there this check is the SDK's only one, and the node
   holds the job to the limits by its own read.
 - **A kind with a rule of its own keeps it** and is not refused a second time here: a taxed payment
