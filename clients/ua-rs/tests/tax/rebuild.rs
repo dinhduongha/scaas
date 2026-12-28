@@ -5,7 +5,7 @@ use super::reading::{land, slot_of, Landed, FINAL};
 use super::*;
 use pqz_chain::pack;
 use scaas_ua::facade::pqz::{
-    FeeSource, HeaderFrom, KeyAt, LandedFee, LoggedHeader, MainBlob, PendingAt, Predecessor,
+    HeaderFrom, KeyAt, LandedFee, LandedTerms, LoggedHeader, MainBlob, PendingAt, Predecessor,
     RebuildRefusal, Rebuilt, TaxCall, TaxRebuild,
 };
 use scaas_ua::facade::pqz_pack::{PKP, VP};
@@ -24,19 +24,24 @@ fn record(prev: bool, p: u64, dp: u16, mode: u8, shield: u64, version: u64) -> [
     b[8..16].copy_from_slice(&version.to_be_bytes());
     [a, b]
 }
-/// The call of the payment, every word of it the test's own terms.
-fn call<'a>(l: &'a Landed, beneficiary_ua: Word, binding: Word) -> TaxCall<'a> {
+/// The words of the landing, as the token's rows of the versions of the payment give them.
+fn landed_terms() -> LandedTerms {
     let t = terms();
+    LandedTerms {
+        words: t.classes[0].words,
+        min_amt: t.min_amt,
+        fee_rate_lo: t.fee_rate_lo,
+        fee_floor: t.fee_floor,
+    }
+}
+/// The call of the payment.
+fn call<'a>(l: &'a Landed, beneficiary_ua: Word, binding: Word) -> TaxCall<'a> {
     TaxCall {
         beneficiary_ua,
         valid_until_block: 5000,
         binding,
         mode: Mode::Hash,
         sealed_memo: &l.memo,
-        tax: t.classes[0].words,
-        min_amt: t.min_amt,
-        fee_rate_lo: t.fee_rate_lo,
-        fee_floor: t.fee_floor,
     }
 }
 /// The keys of `read()`'s parties at version 1 and the sender's at `version`.
@@ -97,8 +102,9 @@ fn rebuild_first<'a>(
     from_ua: Word,
     keys: &'a [KeyAt<'a>],
     header: HeaderFrom<'a>,
-    mode: u8,
+    (fee, verifier_fee): (u64, u64),
 ) -> TaxRebuild<'a> {
+    let mode = u8::from(matches!(header, HeaderFrom::Log(_)));
     TaxRebuild {
         chain_id: CHAIN_ID,
         chain_uid: UID,
@@ -108,6 +114,8 @@ fn rebuild_first<'a>(
         from_ua,
         send_counter: 0,
         header,
+        landed: LandedFee { fee, verifier_fee },
+        terms: landed_terms(),
         record: record(false, 0, 0, mode, 5000, 0),
         predecessor: None,
         window: &[],
@@ -117,7 +125,7 @@ fn rebuild_first<'a>(
     }
 }
 /// The rebuilt statement is `p`'s and the proof is of it.
-fn same(r: Result<Rebuilt, RebuildRefusal>, p: &ProvenTax, source: FeeSource) {
+fn same(r: Result<Rebuilt, RebuildRefusal>, p: &ProvenTax) {
     let r = r.unwrap();
     let off = r.stmt().chunks(32).zip(p.stmt().chunks(32));
     let off: Vec<_> = off.enumerate().filter(|(_, (a, b))| a != b).collect();
@@ -126,7 +134,7 @@ fn same(r: Result<Rebuilt, RebuildRefusal>, p: &ProvenTax, source: FeeSource) {
         r.stmt() == p.stmt(),
         "the verified statement: words {off:?}"
     );
-    assert_eq!((r.source(), r.proves(p.proof())), (source, Ok(true)));
+    assert_eq!(r.proves(p.proof()), Ok(true));
 }
 /// Another statement: the proof does not fit it.
 fn another(what: &str, r: &TaxRebuild, p: &ProvenTax) {
@@ -149,24 +157,25 @@ fn tax_statement_from_log_after_terms_changed() {
     let mut k = keys(&r, b.ua, 0, h.pk());
     k.push(([0x7E; 32], 1, vec![1; st::PK_BYTES])); // the auditor now
     let k = at(&k);
-    let of = |header| rebuild_first(&l, b.ua, &k, HeaderFrom::Log(header), 1).build();
-    same(of(logged), &p, FeeSource::Log);
+    let of = |header| rebuild_first(&l, b.ua, &k, HeaderFrom::Log(header), (9, 7)).build();
+    same(of(logged), &p);
     assert_eq!(of(&logged[..HEADER_BYTES]), Err(RebuildRefusal::Header));
     assert_eq!(of(&logged[..1023]), Err(RebuildRefusal::Header));
-    // the words in force now in place of the logged ones
-    let mut now = logged.to_vec();
-    now[HEADER_BYTES + 32 * 7 + 30] ^= 1;
-    another(
-        "minAmt of today",
-        &rebuild_first(&l, b.ua, &k, HeaderFrom::Log(&now), 1),
-        &p,
-    );
+    // the logged block is held to the words state has of the landing, each of the seven
+    for i in 3..10 {
+        let mut now = logged.to_vec();
+        now[HEADER_BYTES + 32 * i + 31] ^= 1;
+        assert_eq!(of(now.leak()), Err(RebuildRefusal::Header), "word {i}");
+    }
     // a log of another debit, or of another payment's blobs
     for i in [H_SALT, st::H_SEND_COUNTER, 20, 21, 22, 30, 31] {
         let mut x = logged.to_vec();
         x[32 * i + 31] ^= 1;
         assert_eq!(of(x.leak()), Err(RebuildRefusal::Header), "{i}");
     }
+    // the fee of another landing
+    let other = rebuild_first(&l, b.ua, &k, HeaderFrom::Log(logged), (4, 2)).build();
+    assert_eq!(other, Err(RebuildRefusal::Header), "the fee in force now");
     // the two lengths of a log
     let taxed = LoggedHeader::parse(logged).unwrap();
     assert_eq!(taxed.block, Some(parse_tax(p.stmt()).unwrap().block));
@@ -276,16 +285,9 @@ fn tax_statement_rebuild_chain() {
     let mut k = keys(&r, b.ua, 0, h.pk());
     k.push((b.ua, 1, now.pk()));
     let k = at(&k);
-    let event = |l| {
-        let fee = LandedFee::Event {
-            fee: 7,
-            beneficiary: [0; 32],
-            confidential_fee: 2,
-        };
-        HeaderFrom::Call(call(l, [0; 32], [0; 32]), fee)
-    };
-    let r0 = rebuild_first(&l0, b.ua, &k, event(&l0), 0);
-    same(r0.build(), &p0, FeeSource::Event);
+    let direct_call = |l| HeaderFrom::Call(call(l, [0; 32], [0; 32]));
+    let r0 = rebuild_first(&l0, b.ua, &k, direct_call(&l0), (7, 7));
+    same(r0.build(), &p0);
 
     let pending = |index: u64, slot| PendingAt {
         index,
@@ -309,9 +311,9 @@ fn tax_statement_rebuild_chain() {
         window: &state,
         main: (&l1.main, &l1.rec),
         fee: Some((&l1.fee, &l1.fee_rec)),
-        ..rebuild_first(&l1, b.ua, &k, event(&l1), 0)
+        ..rebuild_first(&l1, b.ua, &k, direct_call(&l1), (7, 7))
     };
-    same(base.build(), &p1, FeeSource::Event);
+    same(base.build(), &p1);
 
     // one input wrong at a time
     let empty = TaxRebuild {
@@ -333,7 +335,7 @@ fn tax_statement_rebuild_chain() {
     another("shieldIn left out", &x, &p1);
     // `u_f` of the predecessor's blob replaced by its `u_pay`
     let mut u_pay = l0.main.clone();
-    let from = l0.main.len() - (1 + 24 + 32) - 3 * pqz_ffi::opening::OPENING - VP - PKP;
+    let from = l0.main.len() - (1 + 41 + 24 + 32) - 3 * pqz_ffi::opening::OPENING - VP - PKP;
     assert_eq!(&l0.main[from..from + PKP], m0.pu_f.unwrap());
     u_pay[from..from + PKP].copy_from_slice(m0.pu_pay);
     let x = TaxRebuild {
@@ -349,6 +351,15 @@ fn tax_statement_rebuild_chain() {
         ..base
     };
     another("the sender's current key", &x, &p1);
+    // the terms in force now in place of the landing's
+    let mut now = landed_terms();
+    now.min_amt += 1;
+    let x = TaxRebuild { terms: now, ..base };
+    another("minAmt of today", &x, &p1);
+    let mut now = landed_terms();
+    now.words.rate_hi += 1;
+    let x = TaxRebuild { terms: now, ..base };
+    another("the class's rate of today", &x, &p1);
 
     // inputs that do not fit the record or are not there rebuild nothing
     let refused = |e, x: TaxRebuild| assert_eq!(x.build().unwrap_err(), e);
@@ -400,6 +411,15 @@ fn tax_statement_rebuild_chain() {
     );
     let e = TaxRebuild { fee: None, ..base }.build().unwrap_err();
     assert_eq!(e.name(), "TAX_BLOB_MALFORMED");
+    // the blob of the payer's debit before this one, or after it
+    let mut moved = l1.main.clone();
+    let counter = moved.len() - 3;
+    moved[counter] ^= 1;
+    let moved = TaxRebuild {
+        main: (&moved, &l1.rec),
+        ..base
+    };
+    assert_eq!(moved.build().unwrap_err().name(), "TAX_BLOB_ORIGIN");
     let swapped = TaxRebuild {
         main: (&l1.fee, &l1.fee_rec),
         ..base
@@ -425,10 +445,6 @@ fn tax_statement_rebuild_chain_without_the_opening() {
     let k = keys(&r, b.ua, 0, b.k.pk());
     let k = at(&k);
     // the model's chain pays a public fee of 7 to a beneficiary
-    let fee = LandedFee::State {
-        fee: 7,
-        verifier_fee: 0,
-    };
     let word = |i| u64::from_be_bytes(word(p0.stmt(), i)[24..].try_into().unwrap());
     let from = |l| TaxCall {
         valid_until_block: word(st::H_VALID_UNTIL),
@@ -445,11 +461,11 @@ fn tax_statement_rebuild_chain_without_the_opening() {
     }];
     let base = TaxRebuild {
         offchain: false,
-        record: record(false, 1, 1, 2, 0, 0),
+        record: record(false, 1, 1, 0, 0, 0),
         window: &window,
-        ..rebuild_first(&l0, b.ua, &k, HeaderFrom::Call(from(&l0), fee), 2)
+        ..rebuild_first(&l0, b.ua, &k, HeaderFrom::Call(from(&l0)), (7, 0))
     };
-    same(base.build(), &p0, FeeSource::State);
+    same(base.build(), &p0);
 
     let t = parse_tax(p0.stmt()).unwrap();
     let mut raw = raw;
@@ -479,14 +495,14 @@ fn tax_statement_rebuild_chain_without_the_opening() {
     let base = TaxRebuild {
         offchain: false,
         send_counter: 1,
-        record: record(true, 1, 0, 2, 0, 0),
+        record: record(true, 1, 0, 0, 0, 0),
         predecessor: Some(Predecessor {
             code: &l0.main,
             record: Some(&l0.rec),
         }),
-        ..rebuild_first(&l1, b.ua, &k, HeaderFrom::Call(from(&l1), fee), 2)
+        ..rebuild_first(&l1, b.ua, &k, HeaderFrom::Call(from(&l1)), (7, 0))
     };
-    same(base.build(), &p1, FeeSource::State);
+    same(base.build(), &p1);
     let u_fee = pack(t.u_fee.unwrap());
     let mut wrong = l0.main.clone();
     wrong[17..17 + PKP].copy_from_slice(&u_fee);
@@ -500,7 +516,7 @@ fn tax_statement_rebuild_chain_without_the_opening() {
     another("another u of the predecessor", &x, &p1);
 }
 /// `NONE` on an offchain token at a verifier fee of 7, then `setVerifierFee(2)`: a direct payment with a beneficiary and a
-/// relayed one without come back from their receipts' `fee`; the fee in force now gives another statement.
+/// relayed one without come back from the landing's fee words in state; the fee in force now gives another statement.
 #[test]
 fn tax_statement_rebuild_none_after_fee_change() {
     let b = buyer(1);
@@ -511,38 +527,36 @@ fn tax_statement_rebuild_none_after_fee_change() {
         let t = terms_of(0, 0, beneficiary, binding);
         let p = prove(&h, &first(5000), &t, &r, &payment());
         let l = land(&p, [1; 4]);
-        let of = |mode, landed| {
+        let of = |fees| {
             let c = call(&l, beneficiary, binding);
-            rebuild_first(&l, b.ua, &k, HeaderFrom::Call(c, landed), mode)
+            rebuild_first(&l, b.ua, &k, HeaderFrom::Call(c), fees)
         };
-        let event = |fee, beneficiary| LandedFee::Event {
-            fee,
-            beneficiary,
-            confidential_fee: 2,
-        };
-        same(of(0, event(fee, beneficiary)).build(), &p, FeeSource::Event);
-        let state = |fee, verifier_fee| LandedFee::State { fee, verifier_fee };
-        same(of(2, state(fee, 7)).build(), &p, FeeSource::State);
-        another(
-            "the fee in force now",
-            &of(0, event(fee - 5, beneficiary)),
-            &p,
-        );
-        if binding == [0; 32] {
-            // the direct form folds the verifier fee in: `verifierFee = fee` is not it with a beneficiary
-            another("verifierFee = fee", &of(2, state(fee, fee)), &p);
-        }
-        let e = of(0, event(fee, [1; 32])).build();
-        assert_eq!(e, Err(RebuildRefusal::Call), "another payment's event");
+        same(of((fee, 7)).build(), &p);
+        another("the fee in force now", &of((fee - 5, 2)), &p);
         if beneficiary != [0; 32] {
-            let e = of(0, event(1, beneficiary)).build();
-            assert_eq!(e, Err(RebuildRefusal::Call), "a fee below the relayer's");
+            // the direct form folds the verifier fee in: `verifierFee = fee` is not it with a beneficiary
+            another("verifierFee = fee", &of((fee, fee)), &p);
+        } else {
+            let e = of((fee + 2, 7)).build();
+            assert_eq!(
+                e,
+                Err(RebuildRefusal::Call),
+                "no public fee without a beneficiary"
+            );
         }
+        let e = of((fee, fee + 1)).build();
+        assert_eq!(e, Err(RebuildRefusal::Call), "a fee below the verifier's");
+        let precompile = TaxRebuild {
+            offchain: false,
+            ..of((fee, 7))
+        };
+        let e = precompile.build();
+        assert_eq!(e, Err(RebuildRefusal::Call), "a verifier fee on PRECOMPILE");
     }
 }
 
-/// R28: the debit record's mode names the source and the answer repeats it; a source of another mode is refused, whatever the
-/// token's mode is now; under mode 0 without a receipt nothing is rebuilt, and the answer says why.
+/// PFS-0015: under either mode the fee words are the landing's from state; the debit record's mode names where the header is, a
+/// source of the other mode is refused, and a record of `proofStore` 2 is none.
 #[test]
 fn tax_rebuild_fee_source() {
     let b = buyer(1);
@@ -554,48 +568,23 @@ fn tax_rebuild_fee_source() {
     let k = at(&k);
     let c = call(&l, [0; 32], [0; 32]);
     let sources = [
-        (
-            FeeSource::Event,
-            HeaderFrom::Call(
-                c,
-                LandedFee::Event {
-                    fee: 7,
-                    beneficiary: [0; 32],
-                    confidential_fee: 2,
-                },
-            ),
-        ),
-        (
-            FeeSource::Log,
-            HeaderFrom::Log(&p.stmt()[..HEADER_BYTES + TAX_BLOCK_BYTES]),
-        ),
-        (
-            FeeSource::State,
-            HeaderFrom::Call(
-                c,
-                LandedFee::State {
-                    fee: 7,
-                    verifier_fee: 7,
-                },
-            ),
-        ),
+        HeaderFrom::Call(c),
+        HeaderFrom::Log(&p.stmt()[..HEADER_BYTES + TAX_BLOCK_BYTES]),
     ];
     for mode in 0..3u8 {
-        for (i, (source, header)) in sources.iter().enumerate() {
-            let x = rebuild_first(&l, b.ua, &k, *header, mode).build();
-            if i == usize::from(mode) {
-                same(x, &p, *source);
-            } else {
-                assert_eq!(x, Err(RebuildRefusal::Source), "{mode}: {source:?}");
+        for (i, header) in (0u8..).zip(sources) {
+            let x = TaxRebuild {
+                record: record(false, 0, 0, mode, 5000, 0),
+                ..rebuild_first(&l, b.ua, &k, header, (7, 7))
+            }
+            .build();
+            match mode {
+                2 => assert_eq!(x, Err(RebuildRefusal::Record), "proofStore 2"),
+                _ if i == mode => same(x, &p),
+                _ => assert_eq!(x, Err(RebuildRefusal::Source), "{mode}: source {i}"),
             }
         }
     }
-    let names = sources.map(|(s, _)| s.name());
-    assert_eq!(names, ["event", "log", "state"]);
-    let none = HeaderFrom::Call(c, LandedFee::Unavailable);
-    let e = rebuild_first(&l, b.ua, &k, none, 0).build().unwrap_err();
-    assert_eq!(e, RebuildRefusal::NoReceipt);
-    assert_eq!(e.name(), "TAX_REBUILD_NO_RECEIPT");
     for x in [
         TaxCall {
             sealed_memo: &l.memo[1..],
@@ -606,15 +595,7 @@ fn tax_rebuild_fee_source() {
             ..c
         },
     ] {
-        let header = HeaderFrom::Call(
-            x,
-            LandedFee::Event {
-                fee: 7,
-                beneficiary: [0; 32],
-                confidential_fee: 2,
-            },
-        );
-        let e = rebuild_first(&l, b.ua, &k, header, 0).build();
+        let e = rebuild_first(&l, b.ua, &k, HeaderFrom::Call(x), (7, 7)).build();
         assert_eq!(e, Err(RebuildRefusal::Call));
     }
 }

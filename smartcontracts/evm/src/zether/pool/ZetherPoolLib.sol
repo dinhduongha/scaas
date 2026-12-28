@@ -233,8 +233,8 @@ library ZetherPoolLib {
     /// ZAP-0010, ZAP-0066: the record of `label` by named fields (all zero when none).
     function poolDeposit(bytes32 label) public view returns (ZetherPoolTypes.ZetherPoolDepositRecord memory r) {
         ZetherPoolStore.Deposit storage d = ZetherPoolStore.$().deposits[label];
-        (r.depositor, r.leafIndex, r.depositIndex, r.source, r.excluded, r.sendCounter) =
-        (d.depositor, d.leafIndex, d.depositIndex, d.source, d.excluded, d.sendCounter);
+        (r.depositor, r.leafIndex, r.depositIndex, r.source, r.excluded, r.sendCounter, r.excludeRef) =
+        (d.depositor, d.leafIndex, d.depositIndex, d.source, d.excluded, d.sendCounter, d.excludeRef);
         if (d.source == ZetherPoolTypes.SOURCE_PUBLIC) {
             (r.denomination, r.salt) = (uint64(uint256(d.ref) >> 192), bytes16(d.ref << 64));
         } else {
@@ -285,7 +285,7 @@ library ZetherPoolLib {
         if (d.source == 0) revert IZetherPool.LabelUnknown();
         if (d.excluded) revert IZetherPool.LabelExcluded();
         _assocZero(d.depositIndex, label, siblings);
-        d.excluded = true;
+        (d.excluded, d.excludeRef) = (true, ref);
         emit IZetherPool.PoolLabelExcluded(label, ref);
     }
 
@@ -441,7 +441,7 @@ library ZetherPoolLib {
         uint64 sendCounter
     ) private {
         l.deposits[label] = ZetherPoolStore.Deposit(
-            depositor, ref, leafIndex, uint32(l.depositLabels.length), source, false, sendCounter
+            depositor, ref, leafIndex, uint32(l.depositLabels.length), source, false, sendCounter, 0
         );
         l.depositLabels.push(label);
     }
@@ -656,6 +656,7 @@ library ZetherPoolLib {
         ZetherPoolStore.Layout storage l = ZetherPoolStore.$();
         uint256 x = l.nullifiers[nf];
         (r.kind, r.changeIndex, r.amount, r.fee) = (uint8(x), uint32(x >> 8), uint64(x >> 40), uint64(x >> 104));
+        r.depositIndex = uint32(x >> 168);
         r.withdrawMemo = l.withdrawMemos[nf];
     }
 

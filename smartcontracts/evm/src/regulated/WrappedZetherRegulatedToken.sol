@@ -499,6 +499,7 @@ interface IWrappedZetherRegulatedTokenAbi {
     error UAKeyNotCached(bytes32 ua);
     error UAVerifyGas();
     error ComplianceRegistryRouterMismatch(address complianceRegistry, address got);
+    error VersionsExhausted();
     error NotAllowed(bytes32 account);
     error Denied(bytes32 account);
     error ListBatchInvalid(uint256 length);
@@ -512,6 +513,7 @@ interface IWrappedZetherRegulatedTokenAbi {
     error PoolSinkKey();
     error BadSigma();
     error PageTooLarge(uint256 n);
+    error NullifierZero();
     error BadProof();
     error PrecompileMissing();
     error ConfTaxClassUnknown(uint8 taxClass);
@@ -859,7 +861,7 @@ contract WrappedZetherRegulatedToken is WrappedZetherRegulatedTokenCore, IWrappe
     function legOf(address)
         external
         view
-        returns (uint96 num, uint96 den, uint256 reserve, uint8 decimals_, bool wrapEnabled)
+        returns (uint96 num, uint96 den, uint256 reserve, uint8 decimals_, bool wrapEnabled, bytes32 disableReason)
     {
         _forwardView(_MW);
         assembly ("memory-safe") { revert(0, 0) }
@@ -1374,6 +1376,11 @@ contract WrappedZetherRegulatedToken is WrappedZetherRegulatedTokenCore, IWrappe
         assembly ("memory-safe") { revert(0, 0) }
     }
 
+    function operatorRefOf(bytes32) external view returns (bytes32 _p0) {
+        _forwardView(_MR);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
     function operatorTransfer(bytes32, bytes32, uint256, bytes32, bytes32) external {
         _forward(_MR);
     }
@@ -1719,6 +1726,11 @@ contract WrappedZetherRegulatedToken is WrappedZetherRegulatedTokenCore, IWrappe
         assembly ("memory-safe") { revert(0, 0) }
     }
 
+    function taxRateAt(uint16) external view returns (uint32 ratePpm, uint64 inForceFrom) {
+        _forwardView(_MP);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
     function totalShielded() external view returns (uint256 _p0) {
         _forwardView(_MZ);
         assembly ("memory-safe") { revert(0, 0) }
@@ -1739,6 +1751,21 @@ contract WrappedZetherRegulatedToken is WrappedZetherRegulatedTokenCore, IWrappe
     }
 
     function transferEntry(bytes32) external view returns (bytes memory _p0) {
+        _forwardView(_MZ);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function creditAt(ZetherTypes.UA, uint64) external view returns (bytes32 _p0) {
+        _forwardView(_MZ);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function shieldAt(ZetherTypes.UA, uint64) external view returns (bytes32 payer, uint64 amount, uint64 blockNumber) {
+        _forwardView(_MZ);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function entryOrigin(bytes32) external view returns (bytes32 fromUA, uint64 counter) {
         _forwardView(_MZ);
         assembly ("memory-safe") { revert(0, 0) }
     }
@@ -1866,6 +1893,15 @@ contract WrappedZetherRegulatedToken is WrappedZetherRegulatedTokenCore, IWrappe
         assembly ("memory-safe") { revert(0, 0) }
     }
 
+    function confTaxClassAt(uint8, uint16)
+        external
+        view
+        returns (IConfidentialTax.TaxTerms memory terms, uint64 inForceFrom)
+    {
+        _forwardView(_MR);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
     function liveTaxClassCount() external view returns (uint256 _p0) {
         _forwardView(_MR);
         assembly ("memory-safe") { revert(0, 0) }
@@ -1875,7 +1911,12 @@ contract WrappedZetherRegulatedToken is WrappedZetherRegulatedTokenCore, IWrappe
         _forward(_MR);
     }
 
-    function confMinAmt() external view returns (uint64 minAmt, uint64 pendingMinAmt, uint64 eta) {
+    function confMinAmt() external view returns (uint64 minAmt, uint64 pendingMinAmt, uint64 eta, uint16 version) {
+        _forwardView(_MR);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function confMinAmtAt(uint16) external view returns (uint64 minAmt, uint64 inForceFrom) {
         _forwardView(_MR);
         assembly ("memory-safe") { revert(0, 0) }
     }
@@ -1887,8 +1928,20 @@ contract WrappedZetherRegulatedToken is WrappedZetherRegulatedTokenCore, IWrappe
     function confFeeFloors()
         external
         view
-        returns (uint32 feeRateLo, uint64 feeFloor, uint32 pendingFeeRateLo, uint64 pendingFeeFloor, uint64 eta)
+        returns (
+            uint32 feeRateLo,
+            uint64 feeFloor,
+            uint32 pendingFeeRateLo,
+            uint64 pendingFeeFloor,
+            uint64 eta,
+            uint16 version
+        )
     {
+        _forwardView(_MR);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function confFeeFloorsAt(uint16) external view returns (uint32 feeRateLo, uint64 feeFloor, uint64 inForceFrom) {
         _forwardView(_MR);
         assembly ("memory-safe") { revert(0, 0) }
     }
@@ -1937,11 +1990,6 @@ contract WrappedZetherRegulatedToken is WrappedZetherRegulatedTokenCore, IWrappe
     }
 
     function payEnvelope(bytes32, uint8) external view returns (bytes memory envelope, uint64 kemVersion) {
-        _forwardView(_MZ);
-        assembly ("memory-safe") { revert(0, 0) }
-    }
-
-    function taxedCreditAt(bytes32, uint64) external view returns (bytes32 _p0) {
         _forwardView(_MZ);
         assembly ("memory-safe") { revert(0, 0) }
     }

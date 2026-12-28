@@ -1,27 +1,35 @@
 package uniffi.scaas_sdk;
 
 /**
- * The seller's incoming taxed payments between two blocks.
+ * The received payments of `signer`'s UA on `token` to list, from a place on.
  */
-public class PqzTaxReceivedRequest {
+public class PqzReceivedRequest {
     /**
-     * the seller's UA key
+     * the UA's key (`KeyRef::Ua`)
      */
     private KeyRef signer;
     private java.lang.String chain;
-    private java.lang.String token;
-    private long fromBlock;
     /**
-     * `None`: the final block; at most 10,000 blocks from `from_block`
+     * `0x` + 40 hex
      */
-    private java.lang.Long toBlock;
+    private java.lang.String token;
+    /**
+     * the place to go on from: the key version, and how many of its credits are handled; 0 and 0: the first
+     */
+    private long keyVersion;
+    private long handled;
+    /**
+     * how many payers of a shield slot to read, at most 256
+     */
+    private int payers;
 
-    public PqzTaxReceivedRequest(
+    public PqzReceivedRequest(
         KeyRef signer, 
         java.lang.String chain, 
         java.lang.String token, 
-        long fromBlock, 
-        java.lang.Long toBlock
+        long keyVersion, 
+        long handled, 
+        int payers
     ) {
         
         this.signer = signer;
@@ -30,9 +38,11 @@ public class PqzTaxReceivedRequest {
         
         this.token = token;
         
-        this.fromBlock = fromBlock;
+        this.keyVersion = keyVersion;
         
-        this.toBlock = toBlock;
+        this.handled = handled;
+        
+        this.payers = payers;
     }
     
     public KeyRef signer() {
@@ -47,12 +57,16 @@ public class PqzTaxReceivedRequest {
         return this.token;
     }
     
-    public long fromBlock() {
-        return this.fromBlock;
+    public long keyVersion() {
+        return this.keyVersion;
     }
     
-    public java.lang.Long toBlock() {
-        return this.toBlock;
+    public long handled() {
+        return this.handled;
+    }
+    
+    public int payers() {
+        return this.payers;
     }
     public void setSigner(KeyRef signer) {
         this.signer = signer;
@@ -63,11 +77,14 @@ public class PqzTaxReceivedRequest {
     public void setToken(java.lang.String token) {
         this.token = token;
     }
-    public void setFromBlock(long fromBlock) {
-        this.fromBlock = fromBlock;
+    public void setKeyVersion(long keyVersion) {
+        this.keyVersion = keyVersion;
     }
-    public void setToBlock(java.lang.Long toBlock) {
-        this.toBlock = toBlock;
+    public void setHandled(long handled) {
+        this.handled = handled;
+    }
+    public void setPayers(int payers) {
+        this.payers = payers;
     }
 
     
@@ -75,8 +92,8 @@ public class PqzTaxReceivedRequest {
     
     @Override
     public boolean equals(java.lang.Object other) {
-        if (other instanceof PqzTaxReceivedRequest) {
-            PqzTaxReceivedRequest t = (PqzTaxReceivedRequest) other;
+        if (other instanceof PqzReceivedRequest) {
+            PqzReceivedRequest t = (PqzReceivedRequest) other;
             return (
               java.util.Objects.equals(signer, t.signer) && 
               
@@ -84,9 +101,11 @@ public class PqzTaxReceivedRequest {
               
               java.util.Objects.equals(token, t.token) && 
               
-              fromBlock == t.fromBlock && 
+              keyVersion == t.keyVersion && 
               
-              java.util.Objects.equals(toBlock, t.toBlock)
+              handled == t.handled && 
+              
+              payers == t.payers
               
             );
         };
@@ -98,8 +117,9 @@ public class PqzTaxReceivedRequest {
         result = 31 * result + java.util.Objects.hashCode(signer);
         result = 31 * result + java.util.Objects.hashCode(chain);
         result = 31 * result + java.util.Objects.hashCode(token);
-        result = 31 * result + java.lang.Long.hashCode(fromBlock);
-        result = 31 * result + java.util.Objects.hashCode(toBlock);
+        result = 31 * result + java.lang.Long.hashCode(keyVersion);
+        result = 31 * result + java.lang.Long.hashCode(handled);
+        result = 31 * result + java.lang.Integer.hashCode(payers);
         return result;
     }
 

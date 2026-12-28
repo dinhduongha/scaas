@@ -5,7 +5,8 @@
 //   ownTagOpening    ownTag over P(u_f) ‖ P(v_f) of an opening token's op 1, class 2 and class 3;
 //   entries          h(i) of a credit, a skip-marked credit and a TRIVIAL entry, and one entriesHash;
 //   scopedKeyRecords the UAPqzScopedKey / UAPqzScopedKeyRecord digests and both messages, class 2 and 3, with and without openKem;
-//   openingBlob      one opening op 1 blob with the auditor (n = 2) at n2304-kmax4096 and its field offsets.
+//   openingBlob      one opening op 1 blob with the auditor (n = 2) at n2304-kmax4096, its origin (PFS-0003) and its field offsets;
+//   mergedShield     a TRIVIAL entry of three merged shields (PFS-0009), read and hashed.
 // The scoped seeds are derived here independently of the library (the handle keeps them); forge checks the record digests
 // and h(i) against UAKinds / the token's encoding (test/pqz/PqzClientRows.t.sol), ua-rs and clientkeys read every row.
 //   node scripts/pqz3k-vectors.mjs [--check]
@@ -133,6 +134,10 @@ out.entries = {
 };
 out.entries.entriesHash = hex(pqzEntriesHash(out.entries.rows.map((r) => unhex(r.h))));
 
+// PFS-0009: the slot three shields share, the number of its payer records less one in the offset field: the hash takes it whole
+const merged = "0x" + ((350n << 96n) | (2n << 80n) | 9n).toString(16).padStart(64, "0");
+out.mergedShield = { index: 6, slot: merged, amount: 350, block: 9, payers: 3, h: hex(pqzEntryHash(6, merged)) };
+
 const pqzKeyHash = hex(kat("pqz key hash"));
 const pqzPopHash = hex(kat("pqz pop hash"));
 const openKemHash = hex(kat("open kem hash"));
@@ -183,8 +188,17 @@ const pieces = parts.map(([name, n]) => {
   return name === "toUA" ? unhex(UA) : bytesOf(`blob ${name}`, n);
 });
 at.kv = p;
-const data = concatBytes(...pieces, be(8, 0), be(8, 2), Uint8Array.of(2));
-out.openingBlob = { n: 2, kv: [0, 2], code: hex(concatBytes(Uint8Array.of(0), data)), at, dataLen: data.length };
+at.origin = p + 16;
+// PFS-0003: the payment of `UA`'s debit 5
+const origin = { kind: 1, fromUA: UA, sendCounter: 5 };
+const data = concatBytes(
+  ...pieces,
+  ...[be(8, 0), be(8, 2)],
+  ...[unhex(origin.fromUA), be(8, origin.sendCounter), Uint8Array.of(origin.kind)],
+  Uint8Array.of(2),
+);
+const blobCode = hex(concatBytes(Uint8Array.of(0), data));
+out.openingBlob = { n: 2, kv: [0, 2], origin, code: blobCode, at, dataLen: data.length };
 
 const path = new URL("../../../smartcontracts/vectors/ua/pqz3k_kat.json", import.meta.url);
 const text = JSON.stringify(out, null, 1) + "\n";

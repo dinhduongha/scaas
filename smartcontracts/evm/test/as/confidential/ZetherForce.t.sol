@@ -3,6 +3,7 @@ pragma solidity ^0.8.24;
 
 import {Vm, VmSafe} from "forge-std/Vm.sol";
 import {ZetherRegFixture} from "./ZetherRegFixture.sol";
+import {OrderState} from "../helpers/OrderState.sol";
 import {IZetherToken} from "../../../src/zether/IZetherToken.sol";
 import {ZetherTypes} from "../../../src/zether/ZetherTypes.sol";
 import {nid} from "../../helpers/Ids.sol";
@@ -13,7 +14,7 @@ import {EnvKit} from "../../helpers/EnvKit.sol";
 /// its public balance moves to the beneficiary, and the call reads and writes no slot of `scaas.zether` (the fields, the
 /// subject's `Account`), by state diff; the account state, `totalShielded` and the pool are unchanged. Control: a shield to
 /// the subject touches its `Account` slots, so the diff sees them.
-abstract contract ZetherForceSuite is ZetherRegFixture {
+abstract contract ZetherForceSuite is ZetherRegFixture, OrderState {
     uint256 internal constant PUBLIC = 50_000;
     address internal constant BENEFICIARY = address(0xBEE);
     /// keccak256(abi.encode(uint256(keccak256("scaas.zether")) - 1)) & ~bytes32(uint256(0xff))
@@ -96,6 +97,11 @@ abstract contract ZetherForceSuite is ZetherRegFixture {
         assertEq(tok.totalShielded(), shielded);
         assertEq(tok.balanceOf(SHIELD_POOL_), pool);
         assertTrue(_holds(tok, alice, 300, true), "the shielded balance");
+    }
+
+    /// PFS-0020, PFS-0021: what an order named is in state on this kind too.
+    function test_orderFromState() public {
+        _orderFromState(_r(), compliance, issuer, aId, nid(BENEFICIARY), REF);
     }
 }
 

@@ -22,7 +22,8 @@ Change (2026-12-22, the third Codex closing check of the spec, run Z8, each find
 
 Change (2026-12-25; controller's call, owner: no, the owner may override; status: BUILT in the SDK, UNAUDITED). The wallet's part of ZTX-0003 to ZTX-0005 and ZTX-0030 is built ([scaas-sdk.md](../clients/scaas-sdk.md)): the person's confirmation is one word over everything the review shows, and a payment is built only for the word of what it would build; a payment built before is built again on its own nonce ([CTR-GOV-0037](CTR-GOV-0037.md), ABS-0007). The node's fee decision (ZTX-0031) waits for the node round.
 
-Change (owner 2026-12-27; owner: yes; status: SPECIFIED, nothing built): a payment is found from contract state
+Change (owner 2026-12-27; owner: yes; status: BUILT, UNAUDITED, tests `smartcontracts/evm/test/zether/ZetherCreditIndex.t.sol`, `zether/ZetherTaxEffects.t.sol`,
+`as/confidential/ConfTaxSuite.sol`; the SDK's `ztax_receivers_credits`): a payment is found from contract state
 ([ARCH-POS-0049](ARCH-POS-0049.md), [spec](../superpowers/specs/2026-12-27-payment-from-state.md)). (1) **The ruling
 of 2026-12-22 that the terms of an earlier payment are not kept in state after its class changed (the spec's Z-R13) is
 reversed:** every word a tax setter can change (a class's terms, `minAmt`, the fee floors) keeps its versions in

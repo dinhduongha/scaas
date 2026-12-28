@@ -1944,6 +1944,30 @@ public class Admin implements AutoCloseable, AdminInterface {
 
   
     @Override
+    public java.util.concurrent.CompletableFuture<FreezeRecord> freezeRecord(java.lang.String chain, java.lang.String token, java.lang.String account){
+        return freezeRecord(chain, token, account, java.util.concurrent.ForkJoinPool.commonPool());
+    }public java.util.concurrent.CompletableFuture<FreezeRecord> freezeRecord(java.lang.String chain, java.lang.String token, java.lang.String account, java.util.concurrent.Executor uniffiExecutor
+    ){
+        return UniffiAsyncHelpers.uniffiRustCallAsync(
+        uniffiExecutor,
+        callWithHandle(uniffiHandle -> {
+            return UniffiLib.uniffi_scaas_sdk_fn_method_admin_freeze_record(
+                uniffiHandle,
+                FfiConverterString.INSTANCE.lower(chain), FfiConverterString.INSTANCE.lower(token), FfiConverterString.INSTANCE.lower(account)
+            );
+        }),
+        (future, callback, continuationHandle) -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuationHandle),
+        (_allocator, future, continuation) -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(_allocator, future, continuation),
+        (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // lift function
+        (it) -> FfiConverterTypeFreezeRecord.INSTANCE.lift(it),
+        // Error FFI converter
+        new SdkExceptionErrorHandler()
+    );
+    }
+
+  
+    @Override
     public java.util.concurrent.CompletableFuture<java.util.List<DelaySentence>> governanceDelay(java.lang.String chain, java.lang.String token, short bit, HolderKind holder){
         return governanceDelay(chain, token, bit, holder, java.util.concurrent.ForkJoinPool.commonPool());
     }public java.util.concurrent.CompletableFuture<java.util.List<DelaySentence>> governanceDelay(java.lang.String chain, java.lang.String token, short bit, HolderKind holder, java.util.concurrent.Executor uniffiExecutor
@@ -1961,6 +1985,78 @@ public class Admin implements AutoCloseable, AdminInterface {
         (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
         // lift function
         (it) -> FfiConverterSequenceTypeDelaySentence.INSTANCE.lift(it),
+        // Error FFI converter
+        new SdkExceptionErrorHandler()
+    );
+    }
+
+  
+    @Override
+    public java.util.concurrent.CompletableFuture<java.lang.String> operatorRef(java.lang.String chain, java.lang.String token, java.lang.String account){
+        return operatorRef(chain, token, account, java.util.concurrent.ForkJoinPool.commonPool());
+    }public java.util.concurrent.CompletableFuture<java.lang.String> operatorRef(java.lang.String chain, java.lang.String token, java.lang.String account, java.util.concurrent.Executor uniffiExecutor
+    ){
+        return UniffiAsyncHelpers.uniffiRustCallAsync(
+        uniffiExecutor,
+        callWithHandle(uniffiHandle -> {
+            return UniffiLib.uniffi_scaas_sdk_fn_method_admin_operator_ref(
+                uniffiHandle,
+                FfiConverterString.INSTANCE.lower(chain), FfiConverterString.INSTANCE.lower(token), FfiConverterString.INSTANCE.lower(account)
+            );
+        }),
+        (future, callback, continuationHandle) -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuationHandle),
+        (_allocator, future, continuation) -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(_allocator, future, continuation),
+        (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // lift function
+        (it) -> FfiConverterOptionalString.INSTANCE.lift(it),
+        // Error FFI converter
+        new SdkExceptionErrorHandler()
+    );
+    }
+
+  
+    @Override
+    public java.util.concurrent.CompletableFuture<OrderRecord> orderRecord(java.lang.String chain, java.lang.String token, java.lang.String recordId){
+        return orderRecord(chain, token, recordId, java.util.concurrent.ForkJoinPool.commonPool());
+    }public java.util.concurrent.CompletableFuture<OrderRecord> orderRecord(java.lang.String chain, java.lang.String token, java.lang.String recordId, java.util.concurrent.Executor uniffiExecutor
+    ){
+        return UniffiAsyncHelpers.uniffiRustCallAsync(
+        uniffiExecutor,
+        callWithHandle(uniffiHandle -> {
+            return UniffiLib.uniffi_scaas_sdk_fn_method_admin_order_record(
+                uniffiHandle,
+                FfiConverterString.INSTANCE.lower(chain), FfiConverterString.INSTANCE.lower(token), FfiConverterString.INSTANCE.lower(recordId)
+            );
+        }),
+        (future, callback, continuationHandle) -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuationHandle),
+        (_allocator, future, continuation) -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(_allocator, future, continuation),
+        (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // lift function
+        (it) -> FfiConverterOptionalTypeOrderRecord.INSTANCE.lift(it),
+        // Error FFI converter
+        new SdkExceptionErrorHandler()
+    );
+    }
+
+  
+    @Override
+    public java.util.concurrent.CompletableFuture<PauseRecord> pauseRecord(java.lang.String chain, java.lang.String token){
+        return pauseRecord(chain, token, java.util.concurrent.ForkJoinPool.commonPool());
+    }public java.util.concurrent.CompletableFuture<PauseRecord> pauseRecord(java.lang.String chain, java.lang.String token, java.util.concurrent.Executor uniffiExecutor
+    ){
+        return UniffiAsyncHelpers.uniffiRustCallAsync(
+        uniffiExecutor,
+        callWithHandle(uniffiHandle -> {
+            return UniffiLib.uniffi_scaas_sdk_fn_method_admin_pause_record(
+                uniffiHandle,
+                FfiConverterString.INSTANCE.lower(chain), FfiConverterString.INSTANCE.lower(token)
+            );
+        }),
+        (future, callback, continuationHandle) -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuationHandle),
+        (_allocator, future, continuation) -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(_allocator, future, continuation),
+        (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // lift function
+        (it) -> FfiConverterTypePauseRecord.INSTANCE.lift(it),
         // Error FFI converter
         new SdkExceptionErrorHandler()
     );
@@ -2081,6 +2177,30 @@ public class Admin implements AutoCloseable, AdminInterface {
         (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
         // lift function
         (it) -> FfiConverterString.INSTANCE.lift(it),
+        // Error FFI converter
+        new SdkExceptionErrorHandler()
+    );
+    }
+
+  
+    @Override
+    public java.util.concurrent.CompletableFuture<LegRecord> wrapLeg(java.lang.String chain, java.lang.String token, java.lang.String underlying){
+        return wrapLeg(chain, token, underlying, java.util.concurrent.ForkJoinPool.commonPool());
+    }public java.util.concurrent.CompletableFuture<LegRecord> wrapLeg(java.lang.String chain, java.lang.String token, java.lang.String underlying, java.util.concurrent.Executor uniffiExecutor
+    ){
+        return UniffiAsyncHelpers.uniffiRustCallAsync(
+        uniffiExecutor,
+        callWithHandle(uniffiHandle -> {
+            return UniffiLib.uniffi_scaas_sdk_fn_method_admin_wrap_leg(
+                uniffiHandle,
+                FfiConverterString.INSTANCE.lower(chain), FfiConverterString.INSTANCE.lower(token), FfiConverterString.INSTANCE.lower(underlying)
+            );
+        }),
+        (future, callback, continuationHandle) -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuationHandle),
+        (_allocator, future, continuation) -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(_allocator, future, continuation),
+        (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // lift function
+        (it) -> FfiConverterTypeLegRecord.INSTANCE.lift(it),
         // Error FFI converter
         new SdkExceptionErrorHandler()
     );

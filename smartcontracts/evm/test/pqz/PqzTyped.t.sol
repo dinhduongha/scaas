@@ -746,7 +746,7 @@ contract PqzExplicitStatementTest is PqzNamedBase {
     /// blob byte for byte (op 1, op 7, auditor on and off, both forms), the memo, the pending ciphertexts, a burn's `acc`.
     function test_pqzStoredCiphertextUnchanged() public {
         bytes memory pl = _sPl(tok, alice, true, "", 21);
-        bytes memory blob = ref_.blobSingle(pl, false);
+        bytes memory blob = ref_.blobSingle(pl, false, tok.pqzAccount(alice, 0).sendCounter);
         bytes32 ref = tok.mtxConfidentialTransferSingle(_ts(pl), hex"01", _pqAuth(), "", noVerdict());
         assertEq(tok.pqzEntryBlob(ref), blob, "op 1 BUNDLE auditor");
         assertEq(
@@ -761,7 +761,7 @@ contract PqzExplicitStatementTest is PqzNamedBase {
         );
 
         pl = _sPl(tok, alice, false, _memo(), 22);
-        blob = ref_.blobSingle(pl, true);
+        blob = ref_.blobSingle(pl, true, tok.pqzAccount(alice, 0).sendCounter);
         ref = tok.mtxConfidentialTransferSingleCompact(_ts(pl), hex"01", _pqAuth(), "", noVerdict());
         assertEq(tok.pqzEntryBlob(ref), blob, "op 1 HASH");
         bytes memory r = _slice(blob, 0, blob.length - PqzCt.VP - PqzCore._tailLen(1)); // group 3h: R ends before v_f and the tail
@@ -771,7 +771,7 @@ contract PqzExplicitStatementTest is PqzNamedBase {
             uint256 m = k < 2 ? 2 : 8;
             (bool aud, bool hash) = (k & 1 == 0, k >= 2);
             pl = _mPl(tok, alice, _legsN(m), aud, hash ? _mem(m) : bytes(""), 30 + k);
-            blob = ref_.blobMulti(pl, hash);
+            blob = ref_.blobMulti(pl, hash, tok.pqzAccount(alice, 0).sendCounter);
             ref = hash
                 ? tok.mtxConfidentialTransferCompact(_ms(pl), hex"01", _pqAuth(), "", noVerdict())
                 : tok.mtxConfidentialTransfer(_ms(pl), hex"01", _pqAuth(), "", noVerdict());

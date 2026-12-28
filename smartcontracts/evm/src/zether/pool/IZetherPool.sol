@@ -90,6 +90,8 @@ interface IZetherPool {
     error UnknownAspRoot();
     /// ZAP-0020 (5): the nullifier is spent.
     error NullifierSpent();
+    /// PFS-0007: no spend has the nullifier 0, so a credit's index word 0 is a shield's and nothing else.
+    error NullifierZero();
     /// ZAP-0020 (6): a non-empty delivery under `ragequitMode = LINEAGE`.
     error DeliveryForbidden();
     /// ZAP-0020 (6): an auditor link that is not the all-zero form where the token takes none.

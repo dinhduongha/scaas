@@ -569,7 +569,9 @@ ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed
   it was handed over, with the signature, and checks that itself before anything is read (`QrSignatureInvalid`; none: shown as not
   signed): no field says for the caller that it is valid. `zether_tax_invoice_check` gives the verdict alone, to show the invoice
   (`CheckedInvoice.signed`).
-  `zether_tax_credits` lists an account's taxed credits by its own `pendingSeq`, with the reference out of its envelope;
+  `zether_tax_credits` lists an account's taxed credits by its own `pendingSeq`, with the reference out of its envelope: each
+  credit's own word in state names its transfer or its pool payout, or it is a shield with its payer's record
+  ([PFS-0007](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0007)); no log is read. A credit whose word has no record, or two, is in `refused` with its place;
   a table size there is none of (`Argument`) or a device out of memory (`InternalFault`) refuses the call, never a credit, and `handled` stays;
   `zether_tax_match` compares one with what the invoice meant. An envelope is sealed to the version published last: where that
   one is dedicated to a token, `ZetherAnonVersions::taxed_envelopes` and `ZetherAnonViewExport::taxed_envelopes` say so
@@ -644,15 +646,46 @@ E1 to E7, `src/confidential/{pqz_tax,tax_read,tax_seller}.rs`, `src/tax/`, `test
 - **An invoice.** `pqz_invoice_offer` compares a seller's invoice with the token's classes; it, the fit and the payment each check the
   signature themselves before anything is read: one that fails is refused, an invoice without one is shown as unsigned, and the buyer chooses between classes that both match.
 - **The seller.** `pqz_tax_received` returns the taxed payments that landed for a seller, each with the class of its
-  record and the tax words of the landed call, by a read that feeds a decryption; an answer of 256 or more may be cut after a
-  whole block, and the next call goes on from there. `pqz_tax_seller_match` compares one with the invoice, the amount in public
-  base units. Without the landed call the terms are not read and nothing matches.
+  record, a payment from the pool among them (its payer is in no state, so `from` is `null`). It is the walk of
+  `pqz_received` below, by its place and its bound of 64 credits a call, so no log is read. `pqz_tax_seller_match` compares one with the invoice, the amount in public
+  base units.
+- **What a UA received** ([PFS-0005](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0005); BUILT, UNAUDITED). `zether_received` and `pqz_received` list an account's credits
+  oldest first, at most 64 a call, from contract state alone: each with the amount of the UA's own leg and where it came from: a
+  shield's payer (on PQZ the payers of a slot, up to the caller's `payers`, and how many there are), a transfer's sender, counter
+  and leg, a pool payout's nullifier; a taxed one's class too. The next call goes on from `handled` (on PQZ from
+  `key_version` and `handled`). A word that names no record, or two, is `Unresolved`; a credit that does not open has no amount,
+  never 0. Every page says the final block it was read at and the nodes that served it. A place past the credits of the node asked
+  may only mean that this node is behind the one that gave it: the next node is asked. `Argument` says that every node of the list
+  ends below the place at one block; where they do not all say so the refusal is `EndpointAllFailed`, its last failure of the kind
+  `BehindHead`. With one node in the list `Argument` may therefore mean that it is behind. Every request is made before the key is used. On a PQZ token with the sealed opening or the shared key this
+  SDK has no reader of a single credit: such a credit is listed with its origin and `unread` = `NoReader`.
+- **The words a payment landed under** ([PFS-0012](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0012); BUILT, UNAUDITED), on both schemes: `landing` holds the
+  class's terms, the least amount, the fee floors (with a fee leg alone) and the public fee charged, every amount in shielded units, from the token's own rows by
+  the versions the payment's record keeps, so later changes and the class's retirement do not touch them. No transaction and
+  no log is a source of them. `zether_tax_match` compares the rate, and the tax where the invoice says it, with these words.
 - **What a holder paid** ([PTX-0045](../superpowers/specs/2026-12-22-pqz-taxed-payment.md#PTX-0045)). `pqz_tax_sent` is the
   same list on a PQZ token, under the same limits as `zether_tax_sent`. The token's creation words choose the key that reads:
   the registry's, or the scoped handle where it keeps sealed openings; a debit's record names the key version. A token with its own
   key and no opening is `PqzOpeningUnsupported`, as its payment is: only the holder accepts that key's exposure, and no call takes
   the acceptance yet. The
   amounts are absent on a token without a memo; the reference is `Unavailable` where the key it was sealed to is another now.
+- **An order record** ([PFS-0021](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0021); BUILT, UNAUDITED). `Admin::order_record` reads what a regulated token keeps of a
+  recorded order: its parties, limits, `order_id`, `document_hash` and, once revoked, `reason_ref`; `null` is "none given",
+  never a hash of zeros, and no record is `null` whole. The document hash of `mtxRecordOrder` may be left out: it is signed as 0
+  and the review says "none given". Command `admin order-record`.
+- **The latest reference of an administrative act** ([PFS-0023](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0023), [PFS-0024](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0024); BUILT, UNAUDITED), from
+  state, never from an event: `freeze_record` and `pause_record` with the act it is of (`AdminAct`), `operator_ref` of an account
+  debited by an operator transfer, `wrap_leg` with a disabled leg's reason, `Wallet::public_wraps`' `wrap_enabled` and
+  `disable_reason`, and `exclude_ref` of an excluded deposit in both pools' audits. An earlier act's reference is in its event only.
+- **The PQZ pool's auditor** ([PFS-0030](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0030), [PFS-0031](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0031); BUILT, UNAUDITED). On an `OFFCHAIN` token
+  `pqz_anon_audit_scan` knows a link's landed proof by the hash its record keeps, compared at each read and never stored as a mark.
+  A proof of the landing transaction with another hash is discarded unverified; one the caller imports is verified whole before
+  the key is used and shown as a `replacement`, never kept over the landed one. Once a replacement is kept no later audit looks
+  for the landed proof, so an invalid one is then not reported: that a node still serves its bytes is not a promise.
+  `LandedProofRefused` is a report of the verifier's misconduct, made only when the landed proof does not verify and the
+  statement rebuilt from the landing call is the one the landed verdict names in its receipt; it names the verifier of the
+  link's epoch (`verifierAt`). Anything less is `Mismatched`
+  or `HistoryUnavailable`, which blame nobody. An export of an older form is `AuditExportVersion`.
 - **The configuration.** Six calls of `admin` set a class, retire one, set the least amount, the fee floors, the token's tax
   account and one payee's; the warning on a least amount that hides too little comes before the signature.
 - **A payment from the pool** ([PPX-0060](../superpowers/specs/2026-12-22-pqz-pool-taxed-payment.md#PPX-0060)): only its rules

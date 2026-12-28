@@ -7,9 +7,10 @@ public interface ConfidentialInterface {
     public java.util.concurrent.CompletableFuture<PqzBalance> pqzBalance(PqzBalanceRequest r) ;
     public java.util.concurrent.CompletableFuture<PqzBalanceAll> pqzBalanceAll(PqzBalanceRequest r) ;
     public java.util.concurrent.CompletableFuture<InvoiceOffer> pqzInvoiceOffer(java.lang.String chain, java.lang.String buyer, IssuedInvoice invoice) ;
+    public java.util.concurrent.CompletableFuture<PqzReceivedPage> pqzReceived(PqzReceivedRequest r) ;
     public java.util.concurrent.CompletableFuture<java.lang.Void> pqzTaxConfirm(KeyRef signer, java.lang.String payment, java.lang.String payee, java.lang.String confirm) ;
     public java.util.concurrent.CompletableFuture<PqzTaxReview> pqzTaxFit(PqzTaxPayment r) ;
-    public java.util.concurrent.CompletableFuture<java.util.List<TaxReceived>> pqzTaxReceived(PqzTaxReceivedRequest r) ;
+    public java.util.concurrent.CompletableFuture<PqzTaxReceivedPage> pqzTaxReceived(PqzReceivedRequest r) ;
     public java.util.concurrent.CompletableFuture<PqzTaxReread> pqzTaxReread(KeyRef signer, java.lang.String payment, java.lang.String payee, java.lang.String feePayee) ;
     public java.util.concurrent.CompletableFuture<TaxSellerMatch> pqzTaxSellerMatch(TaxReceived received, TaxInvoice invoice, TaxOpened opened) ;
     public java.util.concurrent.CompletableFuture<PqzTaxSent> pqzTaxSent(PqzTaxSentRequest r) ;
@@ -88,6 +89,7 @@ public interface ConfidentialInterface {
     public java.util.concurrent.CompletableFuture<ZetherBalance> zetherBalance(ZetherBalanceRequest req) ;
     public java.util.concurrent.CompletableFuture<ZetherKeyInfo> zetherKey(java.lang.String seed, int account) ;
     public java.util.concurrent.CompletableFuture<java.util.List<ZetherPaymentAuditor>> zetherPaymentAuditors(ZetherPaymentAuditors r) ;
+    public java.util.concurrent.CompletableFuture<ZetherReceivedPage> zetherReceived(ZetherTaxCreditsRequest r) ;
     public java.util.concurrent.CompletableFuture<ZetherTaxCredits> zetherTaxCredits(ZetherTaxCreditsRequest r) ;
     public java.util.concurrent.CompletableFuture<IssuedInvoice> zetherTaxInvoice(ZetherTaxInvoiceRequest r) ;
     public java.util.concurrent.CompletableFuture<CheckedInvoice> zetherTaxInvoiceCheck(java.lang.String chain, IssuedInvoice i) ;

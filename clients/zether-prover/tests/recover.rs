@@ -311,10 +311,10 @@ fn gas_cap_message() {
         "EIP-7825",
         "16777216",
         "M = 15",
-        "16610100",
+        "16812229",
         "at most 14 recipients",
         "bls12381 bundle with the auditor, relayed",
-        "compact with the auditor (~13322194)",
+        "compact with the auditor (~13524745)",
     ] {
         assert!(e.contains(part), "{part}: {e}");
     }
@@ -335,7 +335,7 @@ fn gas_cap_message() {
 }
 
 /// Review2 C3-2: a relayed build names how it is relayed, so the gas check never takes the `mtxExecute` figures for a
-/// `uaExecute` relay. A BLS12-381 bundle with the auditor at M = 14 is 15.6 M regular gas relayed through `mtxExecute`, 18.1 M
+/// `uaExecute` relay. A BLS12-381 bundle with the auditor at M = 14 is 15.8 M regular gas relayed through `mtxExecute`, 18.3 M
 /// through an `fndsa512` UA.
 #[test]
 fn a_relayed_build_names_its_signer_kind() {
@@ -355,7 +355,7 @@ fn a_relayed_build_names_its_signer_kind() {
     );
     req["uaSigner"] = json!("ecdsa");
     ok("proveTransferMulti", &req);
-    // the other accounts.md kinds: 15.59 M relayed + the cap builds under 16.78 M for the light kinds (ed25519 0.21 M,
+    // the other accounts.md kinds: 15.78 M relayed + the cap builds under 16.78 M for the light kinds (ed25519 0.21 M,
     // p256 / webauthn-p256 0.4 M), is refused for the heavy ones (slhdsa128s 1.4 M, mldsa44 4.25 M)
     for k in ["ed25519", "p256", "webauthn-p256"] {
         req["uaSigner"] = json!(k);

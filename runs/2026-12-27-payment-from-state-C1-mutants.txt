@@ -1,0 +1,7 @@
+# C1 mutants at commit a08a7379a (name | outcome | test)
+a-word-for-no-document | killed | ../../scripts/capped forge test --match-path 'test/as/Record.t.sol' --match-test '^test_orderFromState\('
+order-id-optional | killed | ../../scripts/capped forge test --match-path 'test/as/Record.t.sol' --match-test '^test_orderFromState\('
+the-hash-of-another-record | killed | ../../scripts/capped forge test --match-path 'test/as/Record.t.sol' --match-test '^test_orderFromState\('
+the-reason-at-the-creation | killed | ../../scripts/capped forge test --match-path 'test/as/Record.t.sol' --match-test '^test_orderFromState\('
+the-reason-not-kept | killed | ../../scripts/capped forge test --match-path 'test/as/Record.t.sol' --match-test '^test_orderFromState\('
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded

@@ -1258,7 +1258,8 @@ the bindings not built; UNAUDITED. Mandatory in `clientkeys`, `ua-rs` (the only 
     exposure of [CTR-PQZ-0037](../contracts/pq-zero-knowledge.md#CTR-PQZ-0037)). The KAT reads the handle's
     `seedCommitment = keccak256(seed32)`.
   - `check(credit)` reads the blob itself (`pqzOpeningBlobOf` / `pqz3k::opening_blob`), refuses a slot whose offsets are not an op
-    1 credit's (`uOff = 16`, `vOff = 16 + P(u)`, as the contract writes them), a credit of another token (class 3), recipient or
+    1 credit's (`uOff = 16`, `vOff = 16 + P(u)`, as the contract writes them), a blob that does not end with the origin of a payment
+    from a balance ([PFS-0003](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0003); one written before the origin included), a credit of another token (class 3), recipient or
     key version, and builds both `aad`s from the blob's own bytes; `clientkeys` runs steps 2–4, 8 and the
     auditor's opening of step 9 itself, the binding's check (pqz-ffi `opening::check_recipient`) the PQZ arithmetic of steps
     5–7 and `v_a`; `ua-rs` runs pqz-ffi `opening::check_recipient` itself on the blob's bytes, its own `pk` and opening KEM key

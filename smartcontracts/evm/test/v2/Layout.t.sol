@@ -86,7 +86,7 @@ contract NamespaceProbe is UAMetaTxBase {
         WrappedLib.WrappedStorage storage w = WrappedLib.$();
         WrappedLib.Leg storage l = w.legs[1];
         (l.token, l.decimals, l.wrapEnabled, l.adjustable, l.capped) = (A, 0x91, true, true, true);
-        (l.num, l.den, l.reserve) = (0x92, 0x93, 0x94);
+        (l.num, l.den, l.reserve, l.disableReason) = (0x92, 0x93, 0x94, bytes32(uint256(0x3d)));
         w.legIndex[A] = 0x95;
         w.pending = WrappedLib.PendingRate(0x96, 0x97, 0x98, 0x99);
         (w.legCount, w.rateDelay, w.maxRateStepBps, w.maxSupply) = (0x9a, 0x9b, 0x9c, 0x9d);
@@ -107,23 +107,33 @@ contract NamespaceProbe is UAMetaTxBase {
         RegulatedLib.RegulatedStorage storage r = RegulatedLib.$();
         (r.complianceRegistry, r.controls, r.pausedUntil) = (B, 0xc1, 0xc2);
         (r.requiredFlags, r.deniedFlags, r.pauseCooldownUntil, r.termsHash) = (0xc3, 0xc4, 0xc5, bytes32(uint256(0xc6)));
-        r.freezes[U] = IRegulatedToken.FreezeState(0xc7, 0xc8, 0xc9, true, V);
-        r.orders[U] = IRegulatedToken.OrderRecord(V, U, 0xca, true, 0xcb, 0xcc);
+        r.freezes[U] = RegulatedLib.FreezeRecord(0xc7, 0xc8, 0xc9, true, 0x3e, V, bytes32(uint256(0x3f)));
+        (r.pauseAct, r.pauseRef, r.operatorRefs[U]) = (0x40, bytes32(uint256(0x41)), bytes32(uint256(0x42)));
+        r.orders[U] = IRegulatedToken.OrderRecord(
+            V, U, 0xca, true, 0xcb, 0xcc, bytes32(uint256(0x38)), bytes32(uint256(0x39)), bytes32(uint256(0x3a))
+        );
         // pay-meta-tax T39 (spec §6.2): +5 `taxRecipient`, +6 `TaxRate`
-        (r.taxRecipient, r.taxRate) = (bytes32(uint256(0xc0)), IRegulatedToken.TaxRate(0xbd, 0xbe, 0xbf));
+        (r.taxRecipient, r.taxRate) = (bytes32(uint256(0xc0)), IRegulatedToken.TaxRate(0xbd, 0xbe, 0xbf, 0x3b));
         r.listFlags[U] = 0xce; // round 3s (spec 2026-11-10-token-lists.md §4.1, §8): +7 `listFlags`, appended
         // the taxed confidential payment (PTX-0005 to PTX-0008): +8 .. +12, appended
         r.taxClasses[3] = RegulatedLib.TaxClassState(
             IConfidentialTax.TaxTerms(0x21, 0x22, 0x23, 0x24, 0x25),
             IConfidentialTax.TaxTerms(0x26, 0x27, 0x28, 0x29, 0x2a),
             0x2b,
-            0x2c
+            0x2c,
+            0x3c
         );
         (r.usedTaxClasses, r.minAmt, r.pendingMinAmt, r.minAmtEta) = (0x2d, 0x2e, 0x2f, 0x30);
         (r.feeRateLo, r.feeFloor, r.pendingFeeRateLo, r.pendingFeeFloor, r.feeFloorsEta) =
         (0x31, 0x32, 0x33, 0x34, 0x35);
         r.defaultTaxAccount = bytes32(uint256(0x36));
         r.taxAccounts[U] = bytes32(uint256(0x37));
+        // the versions of the tax words (PFS-0013): the numbers in free bytes, +13 .. +16 appended
+        (r.minAmtVersion, r.feeFloorsVersion) = (0x3d, 0x3e);
+        r.taxClassRows[3][5] = RegulatedLib.ClassRow(0x3f, 0x40, 0x41, 0x42, 0x43, 0x44);
+        r.minAmtRows[5] = RegulatedLib.MinAmtRow(0x45, 0x46);
+        r.feeFloorsRows[5] = RegulatedLib.FeeFloorsRow(0x47, 0x48, 0x49);
+        r.taxRateRows[5] = RegulatedLib.TaxRateRow(0x4a, 0x4b);
         // plan T19c (no-decryption-oracle spec §4.4, §4.7): `scaas.pqz` and `scaas.zether`, read by `ua-rs` from the pin
         PqzCore.PqzStorage storage q = PqzCore.$();
         (q.pqz, q.disclosureMode, q.auditorMode, q.verifier) =
@@ -156,14 +166,26 @@ contract NamespaceProbe is UAMetaTxBase {
         q.taxedBlobs[A] = PqzCore.TaxedRecord(
             PqzCore.TaxedBlob(B, 0xa1a8, 0x0c, 2, true, true, true, true, true, true), bytes32(uint256(0xa1ab))
         );
-        q.taxedFees[V] = PqzCore.TaxedFee(0xa1a9, 0xa1aa, true);
+        q.verifierFeeVersion = 0xa1a9;
+        q.verifierFeeRows[7] = PqzCore.VerifierFeeRow(0xa1aa, 0xa1b6, 0xa1b7);
         // the auditor by sender (ABS-0003, ABS-0004, ABS-0008): byte 30 of slot 0, the meta word in place, the rest appended
         q.auditorList = true;
         q.listedAuditors[U] = PqzCore.ListedAuditor(true, true, 0xa1ac, 0xa1ad);
         (q.auditorKeyOwner[V], q.uaAuditors[U]) = (bytes32(uint256(0xa1ae)), bytes32(uint256(0xa1af)));
         (q.uaGroups[U], q.groupAuditors[7]) = (0xa1b0, bytes32(uint256(0xa1b1)));
         q.entryAuditorUA[V] = bytes32(uint256(0xa1b2));
-        q.entryPtr[V] = A;
+        // PFS-0009, PFS-0031
+        q.shieldPayers[U][7][9][2] = PqzCore.ShieldRecord(B, 0xa1b9);
+        q.shieldPayerUAs[U][7][9][2] = bytes32(uint256(0xa1ba));
+        q.verifierUAs[7] = bytes32(uint256(0xa1bb));
+        q.entryPtr[V] = PqzCore.EntryPtr({
+            blob: A,
+            verifierFeeVersion: 0xa1b8,
+            publicFee: true,
+            termsVersion: 0xa1b3,
+            minAmtVersion: 0xa1b4,
+            feeFloorsVersion: 0xa1b5
+        });
         (q.memos[V], q.memos[U]) = (NamespaceProbeIds.blob(58), NamespaceProbeIds.blob(21));
         ZetherLib.ZetherStorage storage z = ZetherLib.$();
         (z.verifier, z.disclosureMode, z.auditorMode) =
@@ -176,7 +198,8 @@ contract NamespaceProbe is UAMetaTxBase {
         (za.accSeq, za.pendingSeq, za.lastRolledPendingSeq, za.sendCounter) = (0xf8, 0xf9, 0xfa, 0xfb);
         (za.modeNonce, za.mode) = (0xfc, ZetherTypes.RollOverMode.OWNER_ONLY);
         z.entries[V] = NamespaceProbeIds.blob(200);
-        z.entryPtrs[V] = B;
+        z.entryPtrs[V] =
+            ZetherLib.EntryPtr({ptr: B, termsVersion: 0xf9ae, minAmtVersion: 0xf9af, feeFloorsVersion: 0xf9b0});
         (z.memos[V], z.memos[U]) = (NamespaceProbeIds.blob(33), NamespaceProbeIds.blob(20));
         // set-auditor A2 (spec §6, CTR-ZTH-0095): the epoch at byte 22 of slot 0, the proposal and the history appended
         (z.auditorEpoch, z.auditorEta, z.auditorProposerRoleEpoch) = (0xf9a1, 0xf9a2, 0xf9a3);
@@ -188,8 +211,9 @@ contract NamespaceProbe is UAMetaTxBase {
         (z.uaAuditors[U], z.uaGroups[U]) = (bytes32(uint256(0xf9aa)), 0xf9ab);
         (z.groupAuditors[7], z.entryAuditorUA[V]) = (bytes32(uint256(0xf9ac)), bytes32(uint256(0xf9ad)));
         // the taxed payment (ZTX-0023): the record and the credit index, appended
-        z.taxedEntries[V] = ZetherLib.TaxRecord(A, 0xf9, 0xfa, 0xf9a7, U, bytes32(uint256(0xf9a8)));
-        z.taxedCredits[ZetherTypes.UA.wrap(U)][3] = V;
+        z.entryRecords[V] = ZetherLib.EntryRecord(A, 0xf9, 0xfa, 0xf9a7, U, bytes32(uint256(0xf9a8)));
+        z.creditRefs[ZetherTypes.UA.wrap(U)][3] = V;
+        z.shieldRecords[ZetherTypes.UA.wrap(U)][5] = ZetherLib.ShieldRecord(A, 0xf9b1, 0xf9b2, bytes32(uint256(0xf9b3)));
     }
 
     /// zether-pool L2 Task 4 (ZAP-0004): every field of `scaas.zether.pool`, a mapping at the probe's keys.
@@ -207,7 +231,9 @@ contract NamespaceProbe is UAMetaTxBase {
         (z.leaves[uint256(U)], z.nullifiers[V], z.withdrawMemos[V]) =
         (bytes32(uint256(0x1d)), 0x1e, bytes32(uint256(0x1f)));
         z.spends[uint256(U)] = bytes32(uint256(0x20));
-        z.deposits[V] = ZetherPoolStore.Deposit(U, bytes32(uint256(0x21)), 0x22, 0x23, 2, true, 0x3132333435363738);
+        z.deposits[V] = ZetherPoolStore.Deposit(
+            U, bytes32(uint256(0x21)), 0x22, 0x23, 2, true, 0x3132333435363738, bytes32(uint256(0x43))
+        );
         z.depositLabels.push(bytes32(uint256(0x31)));
         z.depositLabels.push(bytes32(uint256(0x32)));
         z.poolNonce[U] = 0x24;
@@ -221,7 +247,17 @@ contract NamespaceProbe is UAMetaTxBase {
         // ZPX-0012: the two appended maps
         z.poolTaxCredits[V] = ZetherPoolStore.TaxCredit(B, 0x33);
         z.poolTaxRecords[V] = ZetherPoolStore.TaxRecord(
-            0x34, 0x35, A, U, V, bytes32(uint256(0x36)), bytes32(uint256(0x37)), bytes24(uint192(0x38))
+            0x34,
+            0x35,
+            A,
+            0x39,
+            0x3a,
+            0x3b,
+            U,
+            V,
+            bytes32(uint256(0x36)),
+            bytes32(uint256(0x37)),
+            bytes24(uint192(0x38))
         );
     }
 
@@ -293,6 +329,7 @@ contract PqzPoolProbe {
         d.source = 2;
         d.status = 1;
         d.excluded = true;
+        d.excludeRef = bytes32(uint256(0x44));
         l.depositsOf[U].push(1);
         l.depositsOf[U].push(2);
         l.depositsOf[U].push(3);
@@ -330,6 +367,7 @@ contract PqzPoolProbe {
         k.auditorEpoch = 0xa4;
         k.linked = true;
         k.keyVersion = 0xa5;
+        (k.pqzVerifierEpoch, k.proofHash) = (0xa6, bytes32(uint256(0xa7)));
         l.assoc.nextIndex = 0xb1;
         l.assoc.frontier[0].w0 = 0xb2;
         l.assoc.roots[0].w0 = 0xb3;
@@ -531,6 +569,7 @@ contract LayoutTest is V2Fixture {
         f = _more(f, F("pendingMaxWrapSupply.value", 0, 0, 0xa7, 32));
         f = _more(f, F("pendingMaxWrapSupply.eta", 0, 0, 0xa8, 8));
         f = _more(f, F("pendingMaxWrapSupply.generation", 0, 0, 0xa9, 4));
+        f = _more(f, F("legs[1].disableReason", 1, 0, 0x3d, 32)); // PFS-0023: appended
         _ns(address(p), "underlying", "scaas.underlying", f);
         _wrapLimitPinned(address(p), u);
         f = new F[](2);
@@ -565,7 +604,7 @@ contract LayoutTest is V2Fixture {
         f = _more(f, F("taxRate.pendingPpm", 0, 0, 0xbe, 4));
         f = _more(f, F("taxRate.eta", 0, 0, 0xbf, 8));
         f = _more(f, F("listFlags[A]", u, 0, 0xce, 1)); // round 3s: appended, slots +0..+6 unmoved
-        f = _confTaxPinned(f, u);
+        f = _fromStatePinned(_confTaxPinned(f, u), u);
         _ns(address(p), "regulated", "scaas.regulated", f);
         // plan T19c: a `bytes` row's value is its length; a `mapping` row's `k2` is the key of the struct member's mapping
         f = new F[](29);
@@ -637,9 +676,9 @@ contract LayoutTest is V2Fixture {
         f = _more(f, F("taxedBlobs[A].envelope0", a, 0, 1, 1));
         f = _more(f, F("taxedBlobs[A].envelope1", a, 0, 1, 1));
         f = _more(f, F("taxedBlobs[A].sealedRef", a, 0, 1, 1));
-        f = _more(f, F("taxedFees[V].fee", v, 0, 0xa1a9, 8));
-        f = _more(f, F("taxedFees[V].verifierFee", v, 0, 0xa1aa, 8));
-        f = _more(f, F("taxedFees[V].stored", v, 0, 1, 1));
+        f = _more(f, F("verifierFeeRows[E].fee", 7, 0, 0xa1aa, 8));
+        f = _more(f, F("verifierFeeRows[E].fromBlock", 7, 0, 0xa1b6, 8));
+        f = _more(f, F("verifierFeeRows[E].inForceFrom", 7, 0, 0xa1b7, 8));
         f = _more(f, F("auditorList", 0, 0, 1, 1));
         f = _more(f, F("entryAuditorMeta[V].auditorCheck", v, 0, 2, 1));
         f = _more(f, F("entryAuditorMeta[V].shared", v, 0, 1, 1));
@@ -653,6 +692,17 @@ contract LayoutTest is V2Fixture {
         f = _more(f, F("uaGroups[U]", u, 0, 0xa1b0, 4));
         f = _more(f, F("groupAuditors[E]", 7, 0, 0xa1b1, 32));
         f = _more(f, F("entryAuditorUA[V]", v, 0, 0xa1b2, 32));
+        // payment from state (PFS-0009, PFS-0011, PFS-0015, PFS-0031): free bytes and appended words
+        f = _more(f, F("verifierFeeVersion", 0, 0, 0xa1a9, 2));
+        f = _more(f, F("entryPtr[V].termsVersion", v, 0, 0xa1b3, 2));
+        f = _more(f, F("entryPtr[V].minAmtVersion", v, 0, 0xa1b4, 2));
+        f = _more(f, F("entryPtr[V].feeFloorsVersion", v, 0, 0xa1b5, 2));
+        f = _more(f, F("entryPtr[V].verifierFeeVersion", v, 0, 0xa1b8, 2));
+        f = _more(f, F("entryPtr[V].publicFee", v, 0, 1, 1));
+        f = _more(f, F("shieldPayers[U][7][9][2].payer", u, 9, b, 20));
+        f = _more(f, F("shieldPayers[U][7][9][2].amount", u, 9, 0xa1b9, 8));
+        f = _more(f, F("shieldPayerUAs[U][7][9][2]", u, 9, 0xa1ba, 32));
+        f = _more(f, F("verifierUAs[E]", 7, 0, 0xa1bb, 32));
         _ns(address(p), "pqz", "scaas.pqz", f);
         f = new F[](25);
         f[0] = F("verifier", 0, 0, a, 20);
@@ -687,13 +737,13 @@ contract LayoutTest is V2Fixture {
         f = _more(f, F("pendingAuditorKeyHash", 0, 0, 0xf9a5, 32));
         f = _more(f, F("auditorKeys[E]", 7, 0, 129, 32));
         f = _more(f, F("entryAuditorEpoch[V]", v, 0, 0xf9a6, 4));
-        f = _more(f, F("taxedEntries[V].envelopes", v, 0, a, 20));
-        f = _more(f, F("taxedEntries[V].taxClass", v, 0, 0xf9, 1));
-        f = _more(f, F("taxedEntries[V].flags", v, 0, 0xfa, 1));
-        f = _more(f, F("taxedEntries[V].sendCounter", v, 0, 0xf9a7, 8));
-        f = _more(f, F("taxedEntries[V].fromUA", v, 0, u, 32));
-        f = _more(f, F("taxedEntries[V].payId", v, 0, 0xf9a8, 32));
-        f = _more(f, F("taxedCredits[U][3]", u, 3, v, 32));
+        f = _more(f, F("entryRecords[V].envelopes", v, 0, a, 20));
+        f = _more(f, F("entryRecords[V].taxClass", v, 0, 0xf9, 1));
+        f = _more(f, F("entryRecords[V].flags", v, 0, 0xfa, 1));
+        f = _more(f, F("entryRecords[V].sendCounter", v, 0, 0xf9a7, 8));
+        f = _more(f, F("entryRecords[V].fromUA", v, 0, u, 32));
+        f = _more(f, F("entryRecords[V].payId", v, 0, 0xf9a8, 32));
+        f = _more(f, F("creditRefs[U][3]", u, 3, v, 32));
         f = _more(f, F("auditorList", 0, 0, 1, 1));
         f = _more(f, F("entryAuditorMeta[V].auditorCheck", v, 0, 2, 1));
         f = _more(f, F("entryAuditorMeta[V].shared", v, 0, 1, 1));
@@ -704,6 +754,14 @@ contract LayoutTest is V2Fixture {
         f = _more(f, F("uaGroups[U]", u, 0, 0xf9ab, 4));
         f = _more(f, F("groupAuditors[G]", 7, 0, 0xf9ac, 32));
         f = _more(f, F("entryAuditorUA[V]", v, 0, 0xf9ad, 32));
+        // payment from state (PFS-0008, PFS-0011): free bytes and an appended map
+        f = _more(f, F("entryPtrs[V].termsVersion", v, 0, 0xf9ae, 2));
+        f = _more(f, F("entryPtrs[V].minAmtVersion", v, 0, 0xf9af, 2));
+        f = _more(f, F("entryPtrs[V].feeFloorsVersion", v, 0, 0xf9b0, 2));
+        f = _more(f, F("shieldRecords[U][5].payer", u, 5, a, 20));
+        f = _more(f, F("shieldRecords[U][5].amount", u, 5, 0xf9b1, 7));
+        f = _more(f, F("shieldRecords[U][5].blockNumber", u, 5, 0xf9b2, 5));
+        f = _more(f, F("shieldRecords[U][5].payerUA", u, 5, 0xf9b3, 32));
         _ns(address(p), "zether", "scaas.zether", f);
         // zether-pool L2 Task 4 (ZAP-0004): `scaas.zether.pool`, every field
         f = new F[](45);
@@ -763,6 +821,11 @@ contract LayoutTest is V2Fixture {
         f = _more(f, F("poolTaxRecords[V].feePayee", v, 0, 0x36, 32));
         f = _more(f, F("poolTaxRecords[V].payId", v, 0, 0x37, 32));
         f = _more(f, F("poolTaxRecords[V].splitMemo", v, 0, 0x38, 24));
+        // payment from state (PFS-0011, PFS-0023): appended, and free bytes
+        f = _more(f, F("deposits[V].excludeRef", v, 0, 0x43, 32));
+        f = _more(f, F("poolTaxRecords[V].termsVersion", v, 0, 0x39, 2));
+        f = _more(f, F("poolTaxRecords[V].minAmtVersion", v, 0, 0x3a, 2));
+        f = _more(f, F("poolTaxRecords[V].feeFloorsVersion", v, 0, 0x3b, 2));
         _ns(address(p), "zetherPool", "scaas.zether.pool", f);
         AdminProbe ap = new AdminProbe();
         ap.poke();
@@ -925,6 +988,36 @@ contract LayoutTest is V2Fixture {
         return f;
     }
 
+    /// PFS-0010, PFS-0013, PFS-0014, PFS-0020, PFS-0023: free bytes and appended words, no row above moved.
+    function _fromStatePinned(F[] memory f, uint256 u) internal pure returns (F[] memory) {
+        f = _more(f, F("pauseAct", 0, 0, 0x40, 1));
+        f = _more(f, F("pauseRef", 0, 0, 0x41, 32));
+        f = _more(f, F("operatorRefs[A]", u, 0, 0x42, 32));
+        f = _more(f, F("freezes[A].refAct", u, 0, 0x3e, 1));
+        f = _more(f, F("freezes[A].ref", u, 0, 0x3f, 32));
+        f = _more(f, F("orders[A].orderId", u, 0, 0x38, 32));
+        f = _more(f, F("orders[A].documentHash", u, 0, 0x39, 32));
+        f = _more(f, F("orders[A].reasonRef", u, 0, 0x3a, 32));
+        f = _more(f, F("taxRate.version", 0, 0, 0x3b, 2));
+        f = _more(f, F("taxClasses[3].version", 3, 0, 0x3c, 2));
+        f = _more(f, F("minAmtVersion", 0, 0, 0x3d, 2));
+        f = _more(f, F("feeFloorsVersion", 0, 0, 0x3e, 2));
+        f = _more(f, F("taxClassRows[3][5].mode", 3, 5, 0x3f, 1));
+        f = _more(f, F("taxClassRows[3][5].taxRateLo", 3, 5, 0x40, 4));
+        f = _more(f, F("taxClassRows[3][5].taxFloor", 3, 5, 0x41, 8));
+        f = _more(f, F("taxClassRows[3][5].taxRateHi", 3, 5, 0x42, 4));
+        f = _more(f, F("taxClassRows[3][5].taxCap", 3, 5, 0x43, 8));
+        f = _more(f, F("taxClassRows[3][5].inForceFrom", 3, 5, 0x44, 6));
+        f = _more(f, F("minAmtRows[5].minAmt", 5, 0, 0x45, 8));
+        f = _more(f, F("minAmtRows[5].inForceFrom", 5, 0, 0x46, 8));
+        f = _more(f, F("feeFloorsRows[5].feeRateLo", 5, 0, 0x47, 4));
+        f = _more(f, F("feeFloorsRows[5].feeFloor", 5, 0, 0x48, 8));
+        f = _more(f, F("feeFloorsRows[5].inForceFrom", 5, 0, 0x49, 8));
+        f = _more(f, F("taxRateRows[5].ratePpm", 5, 0, 0x4a, 4));
+        f = _more(f, F("taxRateRows[5].inForceFrom", 5, 0, 0x4b, 8));
+        return f;
+    }
+
     function _more(F[] memory f, F memory x) internal pure returns (F[] memory g) {
         g = new F[](f.length + 1);
         for (uint256 i; i < f.length; ++i) {
@@ -957,7 +1050,11 @@ contract LayoutTest is V2Fixture {
         q.ver = vm.keyExistsJson(pin, string.concat(k, ".keyVersions"))
             ? pin.readUintArray(string.concat(k, ".keyVersions"))
             : new uint256[](f.length);
+        q.last = vm.keyExistsJson(pin, string.concat(k, ".lastKeys"))
+            ? pin.readUintArray(string.concat(k, ".lastKeys"))
+            : new uint256[](f.length);
         assertEq(q.ver.length, f.length, id);
+        assertEq(q.last.length, f.length, id);
         if (vm.keyExistsJson(pin, string.concat(k, ".encodings"))) {
             q.enc = pin.readStringArray(string.concat(k, ".encodings"));
             uint256[] memory widths = pin.readUintArray(string.concat(k, ".widths"));
@@ -978,6 +1075,7 @@ contract LayoutTest is V2Fixture {
         uint256[] at;
         string[] enc;
         uint256[] ver; // group 3g: `keyVersions`, the version key hashed after the first key (0 = none)
+        uint256[] last; // PFS-0009: `lastKeys`, a fourth key, hashed after `k2` (0 = none)
     }
 
     function _field(address p, uint256 root, Pin memory q, uint256 i, F memory f, string memory id) internal view {
@@ -987,6 +1085,7 @@ contract LayoutTest is V2Fixture {
         if (f.k1 != 0 || f.k2 != 0) s = uint256(keccak256(abi.encode(f.k1, s)));
         if (q.ver[i] != 0) s = uint256(keccak256(abi.encode(q.ver[i], s)));
         if (f.k2 != 0 && !member) s = uint256(keccak256(abi.encode(f.k2, s)));
+        if (q.last[i] != 0) s = uint256(keccak256(abi.encode(q.last[i], s)));
         s += q.inner[i];
         if (member) s = uint256(keccak256(abi.encode(f.k2, s)));
         uint256 word = uint256(vm.load(p, bytes32(s)));
@@ -1115,6 +1214,10 @@ contract LayoutTest is V2Fixture {
         f[80] = F("config.hashMatrix", 0, 0, 0xe6, 1);
         f[81] = F("config.hashKind", 0, 0, 0xe7, 1);
         f[82] = F("config.ragequitMode", 0, 0, 0xe8, 1);
+        // payment from state (PFS-0023, PFS-0031): appended, and free bytes
+        f = _more(f, F("deposits[7].excludeRef", 7, 0, 0x44, 32));
+        f = _more(f, F("links[U].pqzVerifierEpoch", u, 0, 0xa6, 4));
+        f = _more(f, F("links[U].proofHash", u, 0, 0xa7, 32));
         _ns(address(p), "pqzPool", "scaas.pqz.pool", f);
     }
 

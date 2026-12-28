@@ -694,7 +694,7 @@ def psent(name):
 
 _REFUSED = "(1, 1, 0) => Err(SdkError::PqzOpeningUnsupported),"
 PFAULT = sdk("--lib", "confidential::pqz_tax_sent::tests::tax_sent_fault_ends_the_call")
-_NONE = "        if record.iter().all(|(_, w)| *w == [0; 32]) {\n            continue;"
+_NONE = "            == 0\n        {\n            continue;"
 _OTHER = "        let Some(record) = t.record(ptr).await? else {\n            continue;"
 _HEAVY = "    sdk.heavy(move || {"
 _END = "    .await\n}\n\nimpl super::Confidential {"

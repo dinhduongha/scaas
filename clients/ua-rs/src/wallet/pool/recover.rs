@@ -320,6 +320,9 @@ pub struct PoolTaxCredit {
     pub pay_id: Word,
     /// The envelope sealed to this receiver with its payment KEM version: [`PaymentKemKey::open_pool_envelope`]'s.
     pub envelope: Option<(u64, Vec<u8>)>,
+    /// The versions of the class's terms, of the least amounts and of the fee floors (0 without a fee leg) its landing was held to
+    /// (PFS-0011).
+    pub versions: [u16; 3],
     chain_uid: Word,
     token: [u8; 20],
 }
@@ -351,6 +354,34 @@ name_alone!(
     PoolTaxPaid,
     RecoverOut
 );
+
+impl PoolTaxCredit {
+    /// The reader's leg, of `amount`, of the pool's taxed payment `p` names; `None`: no leg of it is the reader's.
+    pub(crate) fn of(p: &state::Prepared, amount: PoolAmount) -> Option<Self> {
+        let t = p.pool_taxed()?;
+        let (leg, [payee, tax_account, fee @ ..]) = (t.leg?, t.parties.as_slice()) else {
+            return None;
+        };
+        Some(PoolTaxCredit {
+            nf: t.nf,
+            receiver: match leg {
+                0 => Receiver::Payee,
+                1 => Receiver::TaxAccount,
+                _ => Receiver::FeePayee,
+            },
+            amount,
+            payee: *payee,
+            tax_account: *tax_account,
+            fee_payee: fee.first().copied(),
+            tax_class: t.tax_class,
+            pay_id: t.pay_id,
+            envelope: t.envelopes.get(leg).cloned().flatten(),
+            versions: t.versions,
+            chain_uid: p.chain_uid(),
+            token: p.token(),
+        })
+    }
+}
 
 impl PaymentKemKey {
     /// The reference in the envelope of `c`, under [`PaymentKemKey::open_zether_envelope`]'s rules.
@@ -1073,32 +1104,15 @@ pub(super) trait Recover: Reader {
         }
         // a taxed payment's leg by the Zether key alone: the spend's `w` is the sum of the legs, never one of them
         for p in &taxed {
-            let t = p.pool_taxed().ok_or(Error::Argument)?;
-            let (Some(leg), [payee, tax_account, fee @ ..]) = (t.leg, t.parties.as_slice()) else {
+            if p.pool_taxed().ok_or(Error::Argument)?.leg.is_none() {
                 continue;
-            };
+            }
             let amount = match hidden {
                 Some(k) => hidden_value(k, p, "/amount")?,
                 None => PoolAmount::Unknown,
             };
-            let receiver = match leg {
-                0 => Receiver::Payee,
-                1 => Receiver::TaxAccount,
-                _ => Receiver::FeePayee,
-            };
-            out.taxed.push(PoolTaxCredit {
-                nf: t.nf,
-                receiver,
-                amount,
-                payee: *payee,
-                tax_account: *tax_account,
-                fee_payee: fee.first().copied(),
-                tax_class: t.tax_class,
-                pay_id: t.pay_id,
-                envelope: t.envelopes.get(leg).cloned().flatten(),
-                chain_uid: p.chain_uid(),
-                token: p.token(),
-            });
+            out.taxed
+                .push(PoolTaxCredit::of(p, amount).ok_or(Error::Argument)?);
         }
         // the heads no line reached this run: returned as handed
         for h in heads.iter().filter(|h| !h.used) {

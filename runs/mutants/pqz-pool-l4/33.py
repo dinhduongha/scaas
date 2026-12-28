@@ -50,15 +50,15 @@ TASKS["33"] = [
         [
             (
                 _AU,
-                "Unread::HistoryUnavailable => PqzAnonAuditLink::HistoryUnavailable,",
-                "Unread::HistoryUnavailable => PqzAnonAuditLink::Deposit { deposit_no: 0 },",
+                "=> {\n                            PqzAnonAuditLink::HistoryUnavailable\n",
+                "=> {\n                            PqzAnonAuditLink::Deposit { deposit_no: 0, replacement: false }\n",
             )
         ],
         "each_unread_case_shown_as_unread",
     ),
     _m33(
         "batched-call-blamed",
-        [(_AU, "direct && i == 0", "direct || i > 0")],
+        [(_AU, "verdicts.contains(&(statement, *hash))", "verdicts.len() < 2")],
         "each_unread_case_shown_as_unread",
     ),
     _m33(
@@ -84,7 +84,7 @@ TASKS["33"] = [
     ),
     _m33(
         "kept-evidence-asked-again",
-        [(_AU, "            had.insert(k);\n", "            had.insert([0; 32]);\n")],
+        [(_AU, "            had.insert(k, e.clone());\n", "            had.insert([0; 32], e.clone());\n")],
         "auditor_reads_a_linked_withdraw",
     ),
     _m33(
@@ -92,9 +92,14 @@ TASKS["33"] = [
         [
             (
                 _AU,
-                "                            Link::Unread(u) => why = u,\n",
-                "                            Link::Unread(_) => return Ok((PqzAnonAuditLink::Mismatched, Some(e))),\n",
-            )
+                "        why = Unread::Mismatched;\n        // the hash alone",
+                "        return Ok((Link::Unread(Unread::Mismatched), Some(e)));\n        // the hash alone",
+            ),
+            (
+                _AU,
+                "Unread::Mismatched) => PqzAnonAuditLink::Mismatched,",
+                "Unread::Mismatched) => return Ok((PqzAnonAuditLink::Mismatched, e)),",
+            ),
         ],
         "exported_evidence_is_verified_then_kept",
     ),

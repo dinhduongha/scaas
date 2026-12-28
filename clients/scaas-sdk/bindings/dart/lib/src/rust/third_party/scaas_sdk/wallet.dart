@@ -1257,6 +1257,12 @@ class PublicWrapFacts {
   final String rateNum;
   final String rateDen;
 
+  /// whether the leg takes a wrap: false for good once a guardian disabled it
+  final bool wrapEnabled;
+
+  /// the reason it was disabled with (PFS-0023); `None`: none given, or not disabled
+  final String? disableReason;
+
   /// `rescueTo()`: a surplus on this wrap is swept by anyone to this address
   final String rescueTo;
 
@@ -1282,6 +1288,8 @@ class PublicWrapFacts {
     required this.features,
     required this.rateNum,
     required this.rateDen,
+    required this.wrapEnabled,
+    this.disableReason,
     required this.rescueTo,
     required this.poolOn,
     required this.version,
@@ -1302,6 +1310,8 @@ class PublicWrapFacts {
       features.hashCode ^
       rateNum.hashCode ^
       rateDen.hashCode ^
+      wrapEnabled.hashCode ^
+      disableReason.hashCode ^
       rescueTo.hashCode ^
       poolOn.hashCode ^
       version.hashCode ^
@@ -1324,6 +1334,8 @@ class PublicWrapFacts {
           features == other.features &&
           rateNum == other.rateNum &&
           rateDen == other.rateDen &&
+          wrapEnabled == other.wrapEnabled &&
+          disableReason == other.disableReason &&
           rescueTo == other.rescueTo &&
           poolOn == other.poolOn &&
           version == other.version &&

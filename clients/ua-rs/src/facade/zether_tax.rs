@@ -23,13 +23,13 @@ use super::tax_read::{
 use super::zether::{prover_error, run_error, ZetherKey, CMD_DEPTH, CMD_MAX};
 use crate::pay::meta_pay_id_v3;
 use crate::tax::{payment_class, FeeLeg, StatedTax, TaxClass, TaxRefusal, TaxedAmounts};
-use crate::wallet::{bounded, to_hex, Error, PaymentKemKey, Result};
+use crate::wallet::{bounded, to_hex, Error, PaymentKemKey, PoolAmount, PoolTaxCredit, Result};
 use rand_core::OsRng;
 use serde_json::{json, Value};
 use zether_prover::bulletproofs::Gens;
 use zether_prover::curve::{decode_point, encode_point, Bls12381, G};
 use zether_prover::envelope::NamedAuditor;
-use zether_prover::state;
+use zether_prover::state::{self, Credited};
 use zether_prover::tax::{Block, TaxStatement};
 use zether_prover::tax_build::{Envelope, EnvelopeTo, FAMILY_ZETHER_POOL};
 use zether_prover::tax_proof;
@@ -42,8 +42,8 @@ pub use zether_prover::tax_state::{Receiver, TaxedCredit, TaxedEntry};
 
 type Word = [u8; 32];
 const KIND: u16 = 0x0141;
-/// The most credits one [`ZetherKey::read_taxed_credits`] takes.
-pub const TAXED_CREDITS_MAX: usize = 64;
+/// The most credits one [`ZetherKey::read_credits`] takes.
+pub const CREDITS_MAX: usize = 64;
 
 /// Why a taxed payment is not built.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -546,6 +546,9 @@ pub struct ZetherTaxCredit {
     pub credit: TaxedCredit,
     /// The envelope sealed to this receiver, with its payment KEM version: [`PaymentKemKey::open_zether_envelope`]'s.
     pub envelope: Option<(u64, Vec<u8>)>,
+    /// The versions of the class's terms, of the least amounts and of the fee floors (0 without a fee leg) its landing was held to
+    /// (PFS-0011).
+    pub versions: [u16; 3],
     chain_uid: Word,
     token: [u8; 20],
 }
@@ -554,6 +557,54 @@ impl core::fmt::Debug for ZetherTaxCredit {
         f.debug_struct("ZetherTaxCredit")
             .field("pending_seq", &self.pending_seq)
             .finish_non_exhaustive()
+    }
+}
+
+/// One credit of an account, from the contract's state alone (PFS-0001, PFS-0002, PFS-0007, PFS-0008).
+#[derive(Clone, PartialEq, Eq)]
+pub enum ZetherCredit {
+    /// A shield or wrap-shield: the id whose public balance or underlying paid it, in shielded units; `block` 0: not kept.
+    Shield {
+        payer: Word,
+        amount: u64,
+        block: u64,
+    },
+    /// A transfer that is no taxed payment, and the leg of it that is this account's.
+    Transfer {
+        entry_ref: Word,
+        from_ua: Word,
+        send_counter: u64,
+        leg: usize,
+        amount: u64,
+    },
+    Taxed(ZetherTaxCredit),
+    /// The pool's withdraw of a public amount.
+    PoolPublic {
+        nullifier: Word,
+        amount: u64,
+    },
+    /// The account's own hidden deposit back to it.
+    PoolRagequit {
+        nullifier: Word,
+        amount: u64,
+        deposit_index: u32,
+        label: Word,
+    },
+    /// The pool's withdraw of a hidden amount.
+    PoolHidden {
+        nullifier: Word,
+        amount: u64,
+    },
+    PoolTaxed(PoolTaxCredit),
+    /// The index's word names a transfer and a spend (`both`), or neither: told, never guessed.
+    Unresolved {
+        word: Word,
+        both: bool,
+    },
+}
+impl core::fmt::Debug for ZetherCredit {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str("ZetherCredit { .. }")
     }
 }
 
@@ -606,19 +657,18 @@ impl PaymentKemKey {
 }
 
 impl ZetherKey {
-    /// This receiver's own credits after `handled`, the last `pendingSeq` it handled: `words` one request a `pendingSeq`, in order
-    /// and without a gap, at most [`TAXED_CREDITS_MAX`] (`Argument`), each with its `indexWords` and, where that names a payment,
-    /// its tax record, its entry and its envelopes ([`zether_prover::state`]). The answer has one item a request: `None` for any
-    /// other credit, `Argument` for words that are not this receiver's payment, or whose amount is above the device's bound, which
-    /// hide no other credit. A fault of the device or of the key, and a table size there is none of, is the whole call's: nothing
-    /// was read, and the caller's `handled` stays.
-    pub fn read_taxed_credits(
+    /// This account's own credits after `handled`, the last `pendingSeq` it handled: `words` one `receivedCredit` request a
+    /// `pendingSeq`, in order and without a gap, at most [`CREDITS_MAX`] (`Argument`), each with its `indexWords` and the words
+    /// that index leads to ([`zether_prover::state`]). The answer has one item a request: `Argument` for words that are not this
+    /// account's credit, or whose amount is above the device's bound, which hide no other credit. A fault of the device or of the
+    /// key, and a table size there is none of, is the whole call's: nothing was read, and the caller's `handled` stays.
+    pub fn read_credits(
         &self,
         handled: u64,
         words: &[Vec<u8>],
-    ) -> Result<Vec<Result<Option<ZetherTaxCredit>>>> {
+    ) -> Result<Vec<Result<ZetherCredit>>> {
         let read = u64::try_from(words.len()).map_err(|_| Error::Argument)?;
-        if words.len() > TAXED_CREDITS_MAX {
+        if words.len() > CREDITS_MAX {
             return Err(Error::Argument);
         }
         // the counter ends at its last value: a request past it is refused, never read as one before it
@@ -631,36 +681,85 @@ impl ZetherKey {
             if v.get("pendingSeq").and_then(Value::as_u64) != Some(seq) {
                 return Err(Error::Argument);
             }
-            parsed.push((seq, self.prepared("taxedCredit", w)));
+            parsed.push((seq, self.prepared("receivedCredit", w)));
         }
         parsed
             .into_iter()
-            .map(|(pending_seq, p)| {
-                let p = p?;
-                let Some(t) = p.taxed() else {
-                    return Ok(None);
-                };
-                let credit = self
-                    .with_key(|k| state::taxed_credit(&p, k).map_err(run_error))?
-                    .ok_or(Error::InternalFault)?;
-                let role = match credit.receiver {
-                    Receiver::Payee => t.envelopes.first(),
-                    Receiver::TaxAccount => t.envelopes.get(1),
-                    Receiver::FeePayee => None,
-                };
-                Ok(Some(ZetherTaxCredit {
-                    pending_seq,
-                    credit,
-                    envelope: role.cloned().flatten(),
-                    chain_uid: p.chain_uid(),
-                    token: p.token(),
-                }))
-            })
+            .map(|(seq, p)| self.credit_of(seq, &p?))
             .map(|r| match r {
                 Ok(_) | Err(Error::Argument) => Ok(r),
                 Err(e) => Err(e),
             })
             .collect()
+    }
+
+    /// The credit `pending_seq` whose words are `p`: the key is used for a hidden amount alone.
+    fn credit_of(&self, pending_seq: u64, p: &state::Prepared) -> Result<ZetherCredit> {
+        let of = p.credited().ok_or(Error::InternalFault)?;
+        let opened = || {
+            self.with_key(|k| state::credit_amount(p, k).map_err(run_error))?
+                .ok_or(Error::InternalFault)
+        };
+        Ok(match *of {
+            Credited::Shield {
+                payer,
+                amount,
+                block,
+            } => ZetherCredit::Shield {
+                payer,
+                amount,
+                block,
+            },
+            Credited::Transfer { leg } => {
+                let e = p.entry().ok_or(Error::InternalFault)?;
+                ZetherCredit::Transfer {
+                    entry_ref: e.entry_ref,
+                    from_ua: e.from,
+                    send_counter: e.send_counter,
+                    leg,
+                    amount: opened()?,
+                }
+            }
+            Credited::Taxed => {
+                let t = p.taxed().ok_or(Error::InternalFault)?;
+                let credit = self.with_key(|k| state::taxed_credit(p, k).map_err(run_error))?;
+                let role = match credit.receiver {
+                    Receiver::Payee => t.envelopes.first(),
+                    Receiver::TaxAccount => t.envelopes.get(1),
+                    Receiver::FeePayee => None,
+                };
+                ZetherCredit::Taxed(ZetherTaxCredit {
+                    pending_seq,
+                    credit,
+                    envelope: role.cloned().flatten(),
+                    versions: p.entry().ok_or(Error::InternalFault)?.versions,
+                    chain_uid: p.chain_uid(),
+                    token: p.token(),
+                })
+            }
+            Credited::PoolPublic { nullifier, amount } => {
+                ZetherCredit::PoolPublic { nullifier, amount }
+            }
+            Credited::PoolRagequit {
+                nullifier,
+                amount,
+                deposit_index,
+                label,
+            } => ZetherCredit::PoolRagequit {
+                nullifier,
+                amount,
+                deposit_index,
+                label,
+            },
+            Credited::PoolHidden => ZetherCredit::PoolHidden {
+                nullifier: p.credit().ok_or(Error::InternalFault)?.nf,
+                amount: opened()?,
+            },
+            Credited::PoolTaxed => ZetherCredit::PoolTaxed(
+                PoolTaxCredit::of(p, PoolAmount::Value(opened()?)).ok_or(Error::InternalFault)?,
+            ),
+            Credited::Unresolved { word, both } => ZetherCredit::Unresolved { word, both },
+        })
     }
 
     /// The sender's own payment, from `words` (`recoverTransfer`'s with the tax record's) and this key alone: every amount and party,

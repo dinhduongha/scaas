@@ -2098,6 +2098,8 @@ fn every_call_of_a_handle_and_a_key_checks_the_store() {
     const NONE: &str = "";
     // (file, call, the function that checks, the check)
     const CALLS: &[(&str, &str, &str, &str)] = &[
+        // the auditor's handle alone, and of it the public key: no second store to compare
+        ("cmd.rs", "pqz_pool_link_statement", NONE, NONE),
         (
             "custody.rs",
             "custody_attest",

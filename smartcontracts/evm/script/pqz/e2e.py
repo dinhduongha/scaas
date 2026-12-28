@@ -576,11 +576,36 @@ def require_pinned(name, a, libs):
 PROVEN = []  # group 3h T65: (op, statement, proof) of every proof this run made, in order
 
 
+def origin_of(blob):
+    """PFS-0003: an op blob's origin with its kind byte, before the count: `fromUA(32) ‖ sendCounter(8) ‖ 1` of a payment from a
+    balance, a pool payout's nullifier (64) and 2, empty for a blob that credits nobody; another kind is refused."""
+    if blob[-1] == 0:
+        return b""
+    size = {1: 41, 2: 65}.get(blob[-2])
+    if size is None or len(blob) <= size:
+        raise SystemExit(f"BLOB_ORIGIN: the blob names no payment (kind {blob[-2]})")
+    return blob[-1 - size : -1]
+
+
 def tail_of(blob):
-    """Group 3h C5: an op blob's tail `ownTag(32) ‖ kv(8·n) ‖ u8(n)`, read from its last byte: (the bytes before it, ownTag, kv)."""
+    """Group 3h C5: an op blob's tail `ownTag(32) ‖ kv(8·n) ‖ [origin] ‖ u8(n)`, read from its last byte: (the bytes before it,
+    ownTag, kv); the origin is `origin_of`'s."""
     n = blob[-1]
-    kv = [int.from_bytes(blob[len(blob) - 1 - 8 * (n - i) : len(blob) - 1 - 8 * (n - i - 1)], "big") for i in range(n)]
-    return blob[: len(blob) - 33 - 8 * n], blob[len(blob) - 33 - 8 * n : len(blob) - 1 - 8 * n], kv
+    at = len(blob) - tail_len(blob)
+    kv = [int.from_bytes(blob[at + 32 + 8 * i : at + 40 + 8 * i], "big") for i in range(n)]
+    return blob[:at], blob[at : at + 32], kv
+
+
+def tail_len(blob):
+    return 33 + 8 * blob[-1] + len(origin_of(blob))
+
+
+def entry_of(tok, blob):
+    """`PqzCore.entryRefOf` of the payment from a balance the blob's origin names, on `tok` of this run's chain."""
+    o = origin_of(blob)
+    if o[-1] != 1:
+        raise SystemExit("BLOB_ORIGIN: not a payment from a balance")
+    return kc(kc("SCAAS-PQZ-ENTRY-V1"), W(CTX[0]), W(CTX[1]), pad(tok), o[:32], bytes(24), o[32:40])
 
 
 UNWRAP_F = "underlying recipient amount minOut".split()
@@ -3194,8 +3219,11 @@ def transfer(pq, s, C, frm, to, ben, v, aud_on, what, binding=ZERO32, send=True,
     blob = dec_bytes(call(tok, cd("pqzEntryBlob(bytes32)", ["w"], ref)))
     head, tag, kv = tail_of(blob)
     check(
-        head == bundle + pack(vs[1]) and tag == OWN_TAG and len(kv) == 1 + (1 if aud_on else 0),
-        f"{C.name} pqzEntryBlob(ref) = R ‖ v_f ‖ ownTag ‖ kv {kv} ‖ n as built, packed ({len(blob):,} B)",
+        head == bundle + pack(vs[1])
+        and tag == OWN_TAG
+        and len(kv) == 1 + (1 if aud_on else 0)
+        and entry_of(tok, blob) == ref,
+        f"{C.name} pqzEntryBlob(ref) = R ‖ v_f ‖ ownTag ‖ kv {kv} ‖ the origin of ref ‖ n as built, packed ({len(blob):,} B)",
     )
     return rc, ref, bundle, (r_, e1, e2)
 
@@ -3333,8 +3361,11 @@ def transfer_multi(pq, s, C, frm, legs, ben, aud_on, what, signed=None, at=None,
     blob = dec_bytes(call(tok, cd("pqzEntryBlob(bytes32)", ["w"], ref)))
     head, tag, kv = tail_of(blob)
     check(
-        head == bundle + pack(e["v_f"]) and tag == OWN_TAG and len(kv) == len(legs) + (1 if aud_on else 0),
-        f"{C.name} pqzEntryBlob(ref) = R ‖ v_f ‖ ownTag ‖ kv {kv} ‖ n as built, packed ({len(blob):,} B)",
+        head == bundle + pack(e["v_f"])
+        and tag == OWN_TAG
+        and len(kv) == len(legs) + (1 if aud_on else 0)
+        and entry_of(tok, blob) == ref,
+        f"{C.name} pqzEntryBlob(ref) = R ‖ v_f ‖ ownTag ‖ kv {kv} ‖ the origin of ref ‖ n as built, packed ({len(blob):,} B)",
     )
     return rc, ref, bundle, e
 
@@ -3473,7 +3504,7 @@ def key_code(ua, v):
 
 def r_len(d):
     """`rOf`'s length of an op blob's data: before `P(v_f)` and the tail."""
-    return len(d) - (33 + 8 * d[-1]) - psize(K.V_BYTES)
+    return len(d) - tail_len(d) - psize(K.V_BYTES)
 
 
 def acc_of(d):

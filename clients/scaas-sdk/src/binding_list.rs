@@ -163,12 +163,14 @@ macro_rules! binding_list {
                 #[cfg(feature = "pqz")] async pqz_tax_reread / pqz_tax_reread_blocking (signer: KeyRef, payment: String, payee: String, fee_payee: Option<String>) -> PqzTaxReread;
                 #[cfg(feature = "pqz")] async pqz_tax_confirm / pqz_tax_confirm_blocking (signer: KeyRef, payment: String, payee: String, confirm: String) -> ();
                 #[cfg(feature = "pqz")] async pqz_tax_sent / pqz_tax_sent_blocking (r: PqzTaxSentRequest) -> PqzTaxSent;
-                #[cfg(feature = "pqz")] async pqz_tax_received / pqz_tax_received_blocking (r: PqzTaxReceivedRequest) -> Vec<TaxReceived>;
+                #[cfg(feature = "pqz")] async pqz_tax_received / pqz_tax_received_blocking (r: PqzReceivedRequest) -> PqzTaxReceivedPage;
+                #[cfg(feature = "pqz")] async pqz_received / pqz_received_blocking (r: PqzReceivedRequest) -> PqzReceivedPage;
                 #[cfg(feature = "pqz")] async pqz_tax_seller_match / pqz_tax_seller_match_blocking (received: TaxReceived, invoice: TaxInvoice, opened: Option<TaxOpened>) -> TaxSellerMatch;
                 #[cfg(feature = "pqz")] async request_verdict / request_verdict_blocking (r: PqzVerdictRequest) -> Value;
                 #[cfg(feature = "zether")] async zether_tax_review / zether_tax_review_blocking (r: ZetherTaxPayment, reported: Option<String>) -> ZetherTaxReview;
                 #[cfg(feature = "zether")] async prepare_zether_tax_payment / prepare_zether_tax_payment_blocking (r: ZetherTaxPayment, confirm: String) -> Arc<Prepared>;
                 #[cfg(feature = "zether")] async zether_tax_credits / zether_tax_credits_blocking (r: ZetherTaxCreditsRequest) -> ZetherTaxCredits;
+                #[cfg(feature = "zether")] async zether_received / zether_received_blocking (r: ZetherTaxCreditsRequest) -> ZetherReceivedPage;
                 #[cfg(feature = "zether")] async zether_tax_sent / zether_tax_sent_blocking (r: ZetherTaxSentRequest) -> ZetherTaxSent;
                 #[cfg(feature = "zether")] async zether_tax_match / zether_tax_match_blocking (credit: ZetherTaxReceived, meant: ZetherTaxMeant) -> ZetherTaxMatch;
                 #[cfg(feature = "zether")] async zether_tax_invoice / zether_tax_invoice_blocking (r: ZetherTaxInvoiceRequest) -> IssuedInvoice;
@@ -261,6 +263,11 @@ macro_rules! binding_list {
                 #[cfg(feature = "zether-anon")] async zether_anon_exclude / zether_anon_exclude_blocking (req: ZetherAnonExclude) -> AnonExclusion;
                 #[cfg(feature = "zether-anon")] async zether_anon_set_asp_root / zether_anon_set_asp_root_blocking (req: ZetherAnonSetAspRoot) -> Arc<Prepared>;
                 async governance_delay / governance_delay_blocking (chain: String, token: String, bit: u16, holder: Option<HolderKind>) -> Vec<DelaySentence>;
+                async order_record / order_record_blocking (chain: String, token: String, record_id: String) -> Option<OrderRecord>;
+                async freeze_record / freeze_record_blocking (chain: String, token: String, account: String) -> FreezeRecord;
+                async pause_record / pause_record_blocking (chain: String, token: String) -> PauseRecord;
+                async operator_ref / operator_ref_blocking (chain: String, token: String, account: String) -> Option<String>;
+                async wrap_leg / wrap_leg_blocking (chain: String, token: String, underlying: String) -> LegRecord;
                 async power_sentences / power_sentences_blocking (bit: u16) -> Vec<String>;
                 async admin_ua_grant_role / admin_ua_grant_role_blocking (req: UaGrantRole) -> Arc<Prepared>;
                 async admin_ua_revoke_role / admin_ua_revoke_role_blocking (req: UaRevokeRole) -> Arc<Prepared>;

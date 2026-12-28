@@ -15,6 +15,8 @@ use alloy::sol_types::SolCall;
 use scaas_rpc::evm::EvmPool;
 use scaas_rpc::pool::{BlockChoice, ReadAt, ReadError};
 use scaas_rpc::{EndpointFailure, FailureKind, Purpose};
+#[cfg(any(feature = "zether", feature = "pqz"))]
+use scaas_rpc::{Policy, RpcError};
 use std::sync::Arc;
 
 /// The registry views the line reads (a private module: the generated call types stay out of the bindings' surface).
@@ -228,6 +230,56 @@ pub(crate) fn malformed(at: &At, why: &str) -> ReadError {
         FailureKind::AnswerMalformed,
         why,
     ))
+}
+
+/// The nodes at whose block a walk's place is past the account's credits. Such a node may only be behind the one that gave the place, so
+/// it has not answered: the next one is asked.
+#[cfg(any(feature = "zether", feature = "pqz"))]
+#[derive(Default)]
+pub(crate) struct Short(
+    std::sync::Mutex<std::collections::BTreeMap<usize, (u64, alloy::primitives::B256)>>,
+);
+
+#[cfg(any(feature = "zether", feature = "pqz"))]
+impl Short {
+    pub(crate) fn at(&self, at: &At) -> ReadError {
+        if let Ok(mut m) = self.0.lock() {
+            m.insert(at.endpoint, (at.number, at.hash));
+        }
+        ReadError::Failure(Self::failure(at.endpoint))
+    }
+
+    fn failure(endpoint: usize) -> EndpointFailure {
+        let why = "the account's credits end below the place asked for";
+        EndpointFailure::new(endpoint, FailureKind::BehindHead, why)
+    }
+
+    /// The refusal of a read that failed with `e`: `Argument` where every node of `pool` said so of one block, else, where any did, that
+    /// this node is behind.
+    pub(crate) fn refusal(self, pool: &EvmPool, purpose: Purpose, e: RpcError) -> SdkError {
+        let m = self.0.into_inner().unwrap_or_default();
+        let Some((&first, block)) = m.first_key_value() else {
+            return e.into();
+        };
+        let asked = match pool.pool().policy() {
+            Policy::Failover => pool.pool().usable(purpose).map_or(0, |v| v.len()),
+            Policy::StrictMajority => pool.pool().len(),
+        };
+        if m.len() == asked && m.values().all(|b| b == block) {
+            return SdkError::Argument;
+        }
+        match e {
+            RpcError::EndpointAllFailed {
+                failover_revert, ..
+            } => RpcError::EndpointAllFailed {
+                last: Some(Self::failure(first)),
+                failover_revert,
+            }
+            .into(),
+            // the kinds of its failures say it
+            e => e.into(),
+        }
+    }
 }
 
 /// `eth_call` of `sig(args…)` on `to` at the read's block.

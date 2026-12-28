@@ -276,8 +276,8 @@ abstract contract PoolTaxEntryBase is PoolHiddenBase {
 
     function _termsOf(string memory s, TRow memory r) private view returns (string memory) {
         IConfidentialTax.TaxTerms memory w = IConfidentialTax(r.t).confTaxClass(r.class).terms;
-        (uint64 minAmt,,) = IConfidentialTax(r.t).confMinAmt();
-        (uint32 rate, uint64 floor,,,) = IConfidentialTax(r.t).confFeeFloors();
+        (uint64 minAmt,,,) = IConfidentialTax(r.t).confMinAmt();
+        (uint32 rate, uint64 floor,,,,) = IConfidentialTax(r.t).confFeeFloors();
         if (r.f == 0) (rate, floor) = (0, 0);
         s = _j(s, "taxClass", _s(r.class));
         s = _j(s, "taxRateLo", _s(w.taxRateLo));

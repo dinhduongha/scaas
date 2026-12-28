@@ -169,8 +169,8 @@ fn auditor_read_refuses_one_change() {
         ("a fee leg", byte(&taxed, "/taxWords/0/word", 10, 3)),
         ("no copies", byte(&taxed, "/taxWords/0/word", 10, 0)),
         (
-            "a flag past the four",
-            byte(&taxed, "/taxWords/0/word", 10, 18),
+            "a flag past the five",
+            byte(&taxed, "/taxWords/0/word", 10, 34),
         ),
         ("a high byte", byte(&taxed, "/taxWords/0/word", 0, 1)),
         ("a payId alone", byte(&plain, "/taxWords/2/word", 31, 1)),
@@ -188,6 +188,204 @@ fn auditor_read_refuses_one_change() {
     let mut swapped = taxed.clone();
     swapped["taxWords"].as_array_mut().unwrap().swap(0, 1);
     refused("the words out of order", "auditorRead", &swapped, &aud);
+}
+
+/// PFS-0002: a transfer without its record, and a record that names another sender, are refused; none stands for a deposit into
+/// the pool.
+#[test]
+fn auditor_read_needs_the_origin_of_a_transfer() {
+    let rows = rows();
+    let aud = key("auditor");
+    let plain = &rows["auditorRead"][1]["request"];
+    let mut none = plain.clone();
+    for i in 0..3 {
+        none["taxWords"][i]["word"] = json!(hw(&[0; 32]));
+    }
+    refused("no record", "auditorRead", &none, &aud);
+    let mut other = plain.clone();
+    other["taxWords"][1]["word"] = json!(hw(&key("bob").ua()));
+    refused("another sender", "auditorRead", &other, &aud);
+}
+
+/// The credits of the forge rows: `(row, prepared, key)`, each amount, sender and reference the contract's own.
+fn credits(rows: &Value) -> Vec<(Value, K)> {
+    let all = rows["credits"].as_array().unwrap();
+    all.iter()
+        .map(|r| (r.clone(), key(r["key"].as_str().unwrap())))
+        .collect()
+}
+
+/// PFS-0001, PFS-0002, PFS-0008: every credit of a receiver from its key and the token's words: the sender, the counter, the
+/// reference and its own leg's amount for a transfer in each storage form, the payer, amount and block of a shield.
+#[test]
+fn received_credits_are_the_contracts() {
+    use state::{credit_amount, taxed_credit, Credited};
+    let rows = rows();
+    let (mut shields, mut transfers, mut taxed) = (0, 0, 0);
+    for (r, k) in credits(&rows) {
+        let (v, want) = (&r["request"], &r["answer"]);
+        let p = state::prepare("receivedCredit", v, &k.y).unwrap();
+        let amount = credit_amount(&p, &k).unwrap().unwrap();
+        assert_eq!(amount.to_string(), want["amount"].as_str().unwrap());
+        match p.credited().unwrap() {
+            Credited::Shield { payer, block, .. } => {
+                shields += 1;
+                assert_eq!(hw(payer), want["payer"]);
+                assert_eq!(*block, want["block"].as_u64().unwrap());
+                assert!(taxed_credit(&p, &k).is_err());
+            }
+            of @ (Credited::Transfer { .. } | Credited::Taxed) => {
+                let e = p.entry().unwrap();
+                assert_eq!(hw(&e.entry_ref), want["entryRef"]);
+                assert_eq!(hw(&e.from), want["fromUA"]);
+                assert_eq!(e.send_counter, want["sendCounter"].as_u64().unwrap());
+                let class = p.taxed().map_or(0, |t| t.entry.tax_class);
+                assert_eq!(u64::from(class), want["taxClass"].as_u64().unwrap());
+                assert_eq!(*of == Credited::Taxed, class != 0);
+                // the world set its class once, no least amount and no fee floors
+                assert_eq!(e.versions, [u16::from(class != 0), 0, 0]);
+                assert_eq!(taxed_credit(&p, &k).is_ok(), class != 0);
+                transfers += 1;
+                taxed += usize::from(class != 0);
+                assert!(e.memo.is_some() || class == 0);
+            }
+            of => panic!("{of:?}"),
+        }
+        // no answer of the command's through the general door
+        assert!(call("receivedCredit", v, &k).is_err());
+    }
+    assert_eq!((shields, transfers, taxed), (2, 9, 4));
+    // PFS-0017: one of the payments took the public fee, bit 16 of its record's flags
+    let charged = rows["credits"].as_array().unwrap().iter();
+    let charged = charged.filter(|r| r["answer"]["taxClass"] == 1);
+    let charged = charged.filter(|r| h(&r["request"]["taxWords"][0]["word"])[10] & 16 != 0);
+    assert_eq!(charged.count(), 1);
+}
+
+/// PFS-0007's rule and every word of a credit: one change at a time refused before the key; a word with no record or with two is
+/// told as such and is never an amount.
+#[test]
+fn received_credit_refuses_one_change() {
+    use state::{credit_amount, Credited};
+    let rows = rows();
+    let all = credits(&rows);
+    let of = |f: &dyn Fn(&Value) -> bool| {
+        let (r, k) = all.iter().find(|(r, _)| f(&r["answer"])).unwrap();
+        (r["request"].clone(), k)
+    };
+    let (plain, k) = of(&|a| a["taxClass"] == 0);
+    let (taxed, kt) = of(&|a| a["taxClass"] == 1);
+    let (shield, ks) = of(&|a| a["taxClass"].is_null());
+    let alice = key("alice");
+    let flip = |v: &Value, at: &str, i: usize| {
+        let mut v = v.clone();
+        let mut w = h(v.pointer(at).unwrap());
+        w[i] ^= 1;
+        *v.pointer_mut(at).unwrap() = json!(hw(&w));
+        v
+    };
+    for (what, v, k) in [
+        ("the index slot", flip(&plain, "/indexWords/0/slot", 31), k),
+        ("the word", flip(&plain, "/indexWords/0/word", 31), k),
+        ("the sender", flip(&plain, "/taxWords/1/word", 31), k),
+        ("the counter", flip(&plain, "/taxWords/0/word", 9), k),
+        ("a payId alone", flip(&plain, "/taxWords/2/word", 31), k),
+        ("a class alone", flip(&plain, "/taxWords/0/word", 11), k),
+        ("a flag alone", flip(&plain, "/taxWords/0/word", 10), k),
+        ("a high byte", flip(&plain, "/taxWords/0/word", 0), k),
+        (
+            "the spend's slot",
+            flip(&plain, "/nullifierWords/0/slot", 31),
+            k,
+        ),
+        ("no class", flip(&taxed, "/taxWords/0/word", 11), kt),
+        (
+            "the shield's slot",
+            flip(&shield, "/shieldWords/0/slot", 31),
+            ks,
+        ),
+        ("a payer's UA", flip(&shield, "/shieldWords/1/word", 0), ks),
+        ("another reader", plain.clone(), &alice),
+    ] {
+        refused(what, "receivedCredit", &v, k);
+    }
+    // the versions of a taxed payment are no ordinary transfer's
+    let hash = all
+        .iter()
+        .find(|(r, _)| r["answer"]["taxClass"] == 0 && !r["request"]["blob"].is_null());
+    let (hash, kh) = hash.map(|(r, k)| (r["request"].clone(), k)).unwrap();
+    let mut v = hash.clone();
+    let mut w = h(&v["entryPtr"]);
+    w[11] = 1;
+    v["entryPtr"] = json!(hw(&w));
+    refused("versions", "receivedCredit", &v, kh);
+    // PFS-0011: a payment without a fee leg has no version of the fee floors
+    let at = |v: &Value, i: usize| h(&v["taxWords"][0]["word"])[i];
+    let bare = all
+        .iter()
+        .find(|(r, _)| r["answer"]["taxClass"] == 1 && at(&r["request"], 10) & 1 == 0);
+    let (bare, kb) = bare.map(|(r, k)| (r["request"].clone(), k)).unwrap();
+    refused(
+        "the floors' version",
+        "receivedCredit",
+        &flip(&bare, "/entryPtr", 7),
+        kb,
+    );
+    // PFS-0017: the flags hold the public fee's bit, 16, and none above it
+    let flag = |by: u8| {
+        let mut v = bare.clone();
+        let mut w = h(&v["taxWords"][0]["word"]);
+        w[10] = at(&bare, 10) & 15 | by;
+        v["taxWords"][0]["word"] = json!(hw(&w));
+        v
+    };
+    for by in [0, 16] {
+        assert!(state::prepare("receivedCredit", &flag(by), &kb.y).is_ok());
+    }
+    for by in [32, 64, 128] {
+        refused("a flag above", "receivedCredit", &flag(by), kb);
+    }
+    for (v, k, more) in [
+        (&plain, k, "shieldWords"),
+        (&plain, k, "envelopeBlob"),
+        (&plain, k, "spend"),
+        (&shield, ks, "taxWords"),
+        (&shield, ks, "nullifierWords"),
+        (&shield, ks, "entryWords"),
+    ] {
+        let with_it = with(v.clone(), &json!({more: taxed["taxWords"]}));
+        refused(more, "receivedCredit", &with_it, k);
+    }
+    for (v, k, less) in [
+        (&plain, k, "taxWords"),
+        (&plain, k, "nullifierWords"),
+        (&plain, k, "entryWords"),
+        (&shield, ks, "shieldWords"),
+    ] {
+        let mut v = v.clone();
+        v.as_object_mut().unwrap().remove(less);
+        refused(less, "receivedCredit", &v, k);
+    }
+    // no shield where the index is 0
+    let mut none = shield.clone();
+    none["shieldWords"][0]["word"] = json!(hw(&[0; 32]));
+    refused("no shield", "receivedCredit", &none, ks);
+    // both records, or neither
+    let mut both = plain.clone();
+    let mut spent = [0; 32];
+    spent[31] = 1;
+    both["nullifierWords"][0]["word"] = json!(hw(&spent));
+    let mut neither = plain.clone();
+    for i in 0..3 {
+        neither["taxWords"][i]["word"] = json!(hw(&[0; 32]));
+    }
+    for (v, want) in [(both, true), (neither, false)] {
+        let p = state::prepare("receivedCredit", &v, &k.y).unwrap();
+        let word = h(&plain["indexWords"][0]["word"]).try_into().unwrap();
+        let of = Credited::Unresolved { word, both: want };
+        assert_eq!(p.credited(), Some(&of));
+        assert_eq!(credit_amount(&p, k), Ok(None));
+    }
 }
 
 /// `auditorRead`: a leg above the caller's bound is reported beside the others and has no amount.

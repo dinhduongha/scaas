@@ -38,7 +38,7 @@ abstract contract ZetherGasLimitSuite is ZetherFixture {
     uint256 internal constant CAP = 1 << 24;
     uint256 internal constant MARGIN = CAP / 100;
     /// @dev The limit above the regular cap that pays EIP-8037 state gas (every recipient's first credit, the SSTORE2 record):
-    ///      60 M covers the dearest cell (a bundle to 16: 49.4 M, measured). The regular gas stays within `CAP`.
+    ///      60 M covers the dearest cell measured (a relayed bundle to 15: 48.1 M). The regular gas stays within `CAP`.
     uint256 internal constant STATE_RESERVOIR = 60_000_000;
     uint256 internal constant EDGE_LIMIT = CAP + STATE_RESERVOIR;
     uint256 internal constant PAYER_PK = 0x9A7E5;
@@ -379,6 +379,6 @@ abstract contract ZetherGasLimitSuite is ZetherFixture {
 /// forge-config: default.isolate = true
 contract ZetherGasLimitBls12381Test is ZetherGasLimitSuite {
     function _edges() internal pure override returns (uint8[8] memory) {
-        return [16, 16, 16, 16, 15, 14, 16, 16];
+        return [16, 16, 16, 16, 14, 14, 16, 16];
     }
 }

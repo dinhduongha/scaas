@@ -247,7 +247,7 @@ class Tax:
             rc = self.sd.send(tok, self.call(b, proof, auth, sv), what)
         C.commit()
         ref = E.sent_ref(rc, tok, EVENT)
-        w = self.num("taxedEntry(bytes32)", ["w"], ref, n=16)
+        w = self.num("taxedEntry(bytes32)", ["w"], ref, n=19)
         blob, r = (
             "0x" + w[0].to_bytes(20, "big").hex(),
             dict(

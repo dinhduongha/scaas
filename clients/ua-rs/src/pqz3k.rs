@@ -195,7 +195,7 @@ fn slot_block(slot: &[u8; 32]) -> u64 {
 pub fn slot_marked(slot: &[u8; 32]) -> bool {
     slot_block(slot) & SKIP != 0
 }
-/// The slot is a TRIVIAL entry (`vOff == 0`, no blob).
+/// The slot is a TRIVIAL entry (`vOff == 0`, no blob): a shield's.
 pub fn slot_trivial(slot: &[u8; 32]) -> bool {
     slot[22] == 0 && slot[23] == 0
 }
@@ -203,6 +203,27 @@ fn slot_unmarked(slot: &[u8; 32]) -> [u8; 32] {
     let mut s = *slot;
     s[24] &= 0x7f;
     s
+}
+
+/// A shield slot's amount, its block (0-based word fields, the mark read past) and how many records of payers stand under it
+/// (PFS-0009: `uOff` holds the number less one); `None` for a slot that names a blob, and for no slot.
+pub fn slot_shield(slot: &[u8; 32]) -> Option<ShieldSlot> {
+    if !slot_trivial(slot) || *slot == [0; 32] {
+        return None;
+    }
+    let be = |b: &[u8]| b.iter().fold(0u64, |a, x| a << 8 | u64::from(*x));
+    Some(ShieldSlot {
+        amount: be(&slot[12..20]),
+        block: slot_block(slot) & !SKIP,
+        payers: 1 + be(&slot[20..22]) as u32,
+    })
+}
+/// What a shield slot's word says ([`slot_shield`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ShieldSlot {
+    pub amount: u64,
+    pub block: u64,
+    pub payers: u32,
 }
 
 /// CTR-PQZ-0041 `h(i) = keccak256(abi.encode(i, slot with the mark cleared, keccak256(code) or 0 for a TRIVIAL entry))`, `code` the
@@ -237,8 +258,51 @@ impl Layout {
     }
 }
 
+/// The payment a stored blob is of (PFS-0003), the field before the blob's count byte: `body ‖ kind(1)`. Every blob with a
+/// reader's key version has one. The payment's reference is recomputed from it (`Origin::entry_ref`, feature `pqz`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Origin {
+    /// Kind 1, a payment from a balance, `fromUA(32) ‖ be8(sendCounter)`: the counter before its increment.
+    Balance {
+        from_ua: [u8; 32],
+        send_counter: u64,
+    },
+    /// Kind 2, a payout of the pool: the spend's nullifier.
+    Pool { nullifier: [u64; 8] },
+}
+
+impl Origin {
+    /// The origin `d` ends with and what stands before it. `None` for another kind, and for a body longer than `d`.
+    pub(crate) fn split(d: &[u8]) -> Option<(&[u8], Self)> {
+        let (kind, d) = d.split_last()?;
+        match kind {
+            1 => {
+                let (d, counter) = d.split_last_chunk()?;
+                let (d, from_ua) = d.split_last_chunk()?;
+                let send_counter = u64::from_be_bytes(*counter);
+                Some((
+                    d,
+                    Self::Balance {
+                        from_ua: *from_ua,
+                        send_counter,
+                    },
+                ))
+            }
+            2 => {
+                let (d, body) = d.split_last_chunk::<64>()?;
+                let mut nullifier = [0; 8];
+                for (w, b) in nullifier.iter_mut().zip(body.as_chunks().0) {
+                    *w = u64::from_be_bytes(*b);
+                }
+                Some((d, Self::Pool { nullifier }))
+            }
+            _ => None,
+        }
+    }
+}
+
 /// An opening token's op 1 blob (CTR-PQZ-0040): `salt(16) ‖ P(u) ‖ P(v_t) ‖ [P(v_a)] ‖ toUA ‖ P(u_f) ‖ P(v_f) ‖ O_t ‖ [O_a] ‖ ownTag ‖
-/// be64 kv[0..n) ‖ u8(n)`, `n` 1 (no auditor) or 2; `kv[0]` the recipient's key version, `kv[1]` the auditor's.
+/// be64 kv[0..n) ‖ origin ‖ u8(n)`, `n` 1 (no auditor) or 2; `kv[0]` the recipient's key version, `kv[1]` the auditor's.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OpeningBlob<'a> {
     pub salt: &'a [u8],
@@ -252,13 +316,16 @@ pub struct OpeningBlob<'a> {
     pub o_a: Option<&'a [u8]>,
     pub own_tag: [u8; 32],
     pub kv: Vec<u64>,
+    pub origin: Origin,
 }
 
-/// The fields of an opening blob's data (the code after its STOP byte); `None` for any other length or `n`.
+/// The fields of an opening blob's data (the code after its STOP byte); `None` for any other length, `n` or origin.
 pub fn opening_blob(data: &[u8], l: Layout) -> Option<OpeningBlob<'_>> {
-    let n = *data.last()? as usize;
+    let (n, data) = data.split_last()?;
+    let n = usize::from(*n);
+    let (data, origin) = Origin::split(data)?;
     if n != 1 && n != 2
-        || data.len() != 16 + 2 * l.pkp + (n + 1) * l.vp + 32 + n * OPENING + 33 + 8 * n
+        || data.len() != 16 + 2 * l.pkp + (n + 1) * l.vp + 32 + n * OPENING + 32 + 8 * n
     {
         return None;
     }
@@ -289,6 +356,7 @@ pub fn opening_blob(data: &[u8], l: Layout) -> Option<OpeningBlob<'_>> {
         o_a,
         own_tag,
         kv,
+        origin,
     })
 }
 

@@ -20,6 +20,9 @@ public class TaxSellerMatch {
      */
     private java.lang.Long invoiceNet;
     private byte taxClass;
+    /**
+     * that class under the words of the landing
+     */
     private TaxClassView terms;
     private TaxKnown tax;
     /**

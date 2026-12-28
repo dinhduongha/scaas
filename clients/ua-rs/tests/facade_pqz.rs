@@ -519,7 +519,7 @@ fn base_request(k: &PqzKey, cmd: &str) -> Value {
 
 /// A words command's minimal well-formed request for `k` (T15e): `k` is the holder `0xA1…` of a chain with one TRIVIAL entry
 /// and one op 1 entry (zero ciphertexts, the auditor copy on, a commit-reveal memo) of which `k` is sender, receiver and auditor;
-/// the blob ends with 3h's tail `ownTag ‖ kv ‖ u8(n)` (zero tag, both keys at version 0, `n` = 2).
+/// the blob ends with 3h's tail `ownTag ‖ kv ‖ origin ‖ u8(n)` (zero tag, both keys at version 0, `n` = 2).
 fn words_request(k: &PqzKey, cmd: &str) -> Value {
     use pqz_chain::*;
     let ua = [0xA1; 32];
@@ -533,6 +533,7 @@ fn words_request(k: &PqzKey, cmd: &str) -> Value {
         ua.to_vec(),
         vec![0u8; pqz_pack::VP],
         vec![0u8; 32 + 16],
+        of_balance(&ua, 0),
         vec![2],
     ]
     .concat();

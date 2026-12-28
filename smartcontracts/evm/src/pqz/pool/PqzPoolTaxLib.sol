@@ -292,7 +292,7 @@ library PqzPoolTaxLib {
             keccak256(abi.encode("SCAAS-PQZ-POOL-ENTRY-V1", ChainEnvCode.chainUid(), address(this), b.nullifier));
         _credits(b, f, r.recipient, main, feeBlob, ref);
         PqzCore.PqzStorage storage c = PqzCore.$();
-        c.entryPtr[ref] = main;
+        c.entryPtr[ref].blob = main;
         if (f.aud) PqzCore._recordShared(ref, r.auditorEpoch, 0); // ABS-0009: the shared auditor of step A's epoch
         _records(b, out, f, r.auditorEpoch, main, feeBlob);
         (l.spends[k].outBlob, l.spends[k].auditorEpoch) = (main, c.entryAuditorMeta[ref].epoch);
@@ -354,7 +354,7 @@ library PqzPoolTaxLib {
         PqzCore.$().taxedBlobs[feeBlob].w = r;
     }
 
-    /// @dev `R ‖ [openings] ‖ ownTag (zero) ‖ kv ‖ u8(n)`, `R = salt ‖ P(u_pay) ‖ legs ‖ payId ‖ terms ‖ [envelopes] ‖
+    /// @dev `R ‖ [openings] ‖ ownTag (zero) ‖ kv ‖ origin ‖ u8(n)`, `R = salt ‖ P(u_pay) ‖ legs ‖ payId ‖ terms ‖ [envelopes] ‖
     ///      [sealedRef]`: the parts as received, which are the stored form. No object of a sender.
     function _mainBlob(
         PqzPoolPayWithTax calldata b,
@@ -374,7 +374,8 @@ library PqzPoolTaxLib {
         m = bytes.concat(m, b.payId, _terms(b));
         if (o.envPayee.length != 0) m = abi.encodePacked(m, o.envPayee, o.envPayeeKemVersion);
         if (o.envTax.length != 0) m = abi.encodePacked(m, o.envTax, o.envTaxKemVersion);
-        return abi.encodePacked(m, o.sealedRef, _openings(o, f), bytes32(0), kv, uint8(kv.length / 8));
+        return
+            abi.encodePacked(m, o.sealedRef, _openings(o, f), bytes32(0), PqzPoolWithdrawLib._tailOf(kv, b.nullifier));
     }
 
     /// @dev PPX-0043: the seven words the payment landed under (44 bytes); state keeps only those in force.
@@ -382,7 +383,7 @@ library PqzPoolTaxLib {
         return abi.encodePacked(b.taxRateLo, b.taxFloor, b.taxRateHi, b.taxCap, b.minAmt, b.feeRateLo, b.feeFloor);
     }
 
-    /// @dev PTX-0034's fee blob: `P(u_fee) ‖ P(v_F) ‖ [P(v_aF)] ‖ feePayee ‖ [openings] ‖ kv ‖ u8(n)`.
+    /// @dev PTX-0034's fee blob: `P(u_fee) ‖ P(v_F) ‖ [P(v_aF)] ‖ feePayee ‖ [openings] ‖ kv ‖ origin ‖ u8(n)`.
     function _feeBlob(PqzPoolPayWithTax calldata b, PqzPoolTaxOutput calldata o, Form memory f, uint64 va)
         private
         pure
@@ -391,7 +392,7 @@ library PqzPoolTaxLib {
         bytes memory kv = abi.encodePacked(b.feeKeyVersion);
         if (f.aud) kv = abi.encodePacked(kv, va);
         bytes memory r = bytes.concat(o.uFee, o.vFee, o.vFeeAuditor, b.feePayee);
-        return abi.encodePacked(r, _feeOpenings(o, f), kv, uint8(kv.length / 8));
+        return abi.encodePacked(r, _feeOpenings(o, f), PqzPoolWithdrawLib._tailOf(kv, b.nullifier));
     }
 
     // ------------------------------------------------------------------ the reader (PPX-0044)
@@ -399,7 +400,7 @@ library PqzPoolTaxLib {
     /// @notice `R` of `ref`'s main blob, its length from the record's flags, never from the blob's; empty for an entry whose
     ///         blob is no taxed pool payout's.
     function entryR(bytes32 ref) public view returns (bytes memory) {
-        address p = PqzCore.$().entryPtr[ref];
+        address p = PqzCore.$().entryPtr[ref].blob;
         PqzCore.TaxedBlob memory t = PqzCore.$().taxedBlobs[p].w;
         if (t.part & PqzCore.PART_POOL == 0) return "";
         uint256 leg = 32 + PqzCt.VP * (t.auditorOn ? 2 : 1);

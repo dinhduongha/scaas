@@ -6,13 +6,16 @@
 use super::*;
 use crate::confidential::pool::rows_tests::load;
 use crate::confidential::pool_read::tests::{history, pool_fake, put, sdk_with, serve, FACTORY};
+use crate::confidential::read::ns;
+use crate::confidential::words::{add, be, map_slot, rec_slot};
+use crate::op::addr20;
 use crate::vault::{ImportWords, MemoryStore};
 use scaas_ua::facade::zether::USE_CONF;
 use scaas_ua::wallet::SecretBytes;
 use std::sync::Arc;
 use zeroize::Zeroizing;
 
-/// An account with `last` untaxed credits, read after `handled` with a table of `table` bits.
+/// An account with `last` shields, read after `handled` with a table of `table` bits.
 async fn read(last: u64, handled: u64, table: u32) -> Result<ZetherTaxCredits, SdkError> {
     let h = history("link_lineage");
     let (c, token) = pool_fake(h, "final", None).await;
@@ -41,6 +44,10 @@ async fn read(last: u64, handled: u64, table: u32) -> Result<ZetherTaxCredits, S
     let mut counters = [0; 32];
     counters[16..24].copy_from_slice(&last.to_be_bytes());
     put(&c, &token, &add(&account, 4), &counters);
+    let of = map_slot(&ua, &ns("shieldRecords[U][5].payer").unwrap());
+    for seq in (handled..last).take(65).map(|n| n + 1) {
+        put(&c, &token, &map_slot(&be(seq), &of), &[7; 32]);
+    }
     let r = ZetherTaxCreditsRequest {
         seed,
         account: 0,

@@ -474,3 +474,7 @@ Hedera children, `OpenFactoryV2`) and the old `ZetherToken` with `ZetherMetaTx`,
   had no caller since both pools were built (zether-pool L2 T14 `bacf66124`, pqz-pool L2 T6 `0f68ffadd`): each token's
   init now checks its pool field itself (`PqzStateLib.init`, `ZetherPoolLib.init`, `PqzPoolInitLib.resolve`). Removed from
   `src/` on the owner's word (backup, not delete); the removal leaves every contract's bytecode unchanged. Not built.
+- `pqz-none-fee/`: `proofStore` value 2 `NONE_FEE` (PTX-0034), its storage `taxedFees`, its view `taxedFeeOf` and their tests, as
+  excerpts of the files at `422e03b0d`. Replaced by the versions of the verifier fee (PFS-0015,
+  `docs/superpowers/specs/2026-12-27-payment-from-state.md`): the fee of every landing comes from state on every token, so no
+  option is needed for it. Not built.
