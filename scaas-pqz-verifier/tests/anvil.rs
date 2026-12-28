@@ -38,6 +38,11 @@ use scaas_pqz_verifier::{
 #[path = "../../scaas-node/tests/fork_gate/mod.rs"]
 mod fork_gate;
 
+#[path = "common/anvil_pool.rs"]
+mod pool;
+#[path = "common/anvil_stage.rs"]
+mod stage;
+
 const CHAIN_ID: u64 = 31961;
 /// anvil's first test account (its well-known key): the deployer, owner and the transfer's sender.
 const DEPLOYER: &str = "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80";
@@ -291,6 +296,11 @@ async fn deploy_code(rpc: &str, code: Vec<u8>) -> Address {
 
 /// The repo's deploy script on the anvil (the node e2e's way): its book `deployments/local-<id>-testnet.json`.
 fn deploy(rpc: &str) -> Value {
+    deploy_with(rpc, &[])
+}
+
+/// The same with `env` set for the script.
+fn deploy_with(rpc: &str, env: &[(&str, &str)]) -> Value {
     let name = format!("local-{CHAIN_ID}-testnet");
     let status = Command::new("forge")
         .current_dir(sc())
@@ -313,6 +323,7 @@ fn deploy(rpc: &str) -> Value {
         // owner X1: the registry's txGasCap, the deploy book's value; a local anvil applies EIP-7825's 2^24
         .env("TX_GAS_CAP", "16777216")
         .env("DEPLOY_NAME", &name)
+        .envs(env.iter().copied())
         .status()
         .expect("forge in PATH");
     assert!(status.success(), "forge script failed");
@@ -553,6 +564,12 @@ impl Holder {
 
     /// The Falcon signature over the registry's `uaMessage(fndsa512, purpose, digest)`.
     async fn sign(&self, rpc: &str, registry: Address, purpose: &[u8], digest: B256) -> Vec<u8> {
+        self.sign_tag(rpc, registry, keccak256(purpose), digest)
+            .await
+    }
+
+    /// The same under the purpose's tag.
+    async fn sign_tag(&self, rpc: &str, registry: Address, tag: B256, digest: B256) -> Vec<u8> {
         use pqcrypto_falcon::falconpadded512 as falcon;
         use pqcrypto_traits::sign::DetachedSignature as _;
         let m = view(
@@ -560,7 +577,7 @@ impl Holder {
             registry,
             IUARegistry::uaMessageCall {
                 kind: UA_FNDSA512,
-                purposeTag: keccak256(purpose),
+                purposeTag: tag,
                 digest,
             },
         )
@@ -785,6 +802,15 @@ fn selectors_in_built_abi() {
             );
         }
     }
+}
+
+/// The proof bytes a registration stores, unchecked.
+fn stored_pop() -> Vec<u8> {
+    let p = read_json(&format!("{}/../vectors/ua/portable.json", sc()));
+    let name = format!("mldsa65/{}", pqz_ffi::stmt::SET);
+    let mut rows = p["registrations"].as_array().unwrap().iter();
+    let row = rows.find(|r| r["name"] == *name).unwrap();
+    alloy::hex::decode(row["pqzPop"].as_str().unwrap()).unwrap()
 }
 
 async fn post(app: &axum::Router, path: &str, body: String) -> (u16, Value) {
