@@ -258,13 +258,20 @@ Storage (namespace `scaas.regulated`, ERC-7201, pinned in `test/v2/layout/namesp
 
 | Slot | Content |
 |---|---|
-| +0, hot | `complianceRegistry (20) ‖ controls u8 (bits 5–10 of features, shifted) ‖ pausedUntil u64` |
+| +0, hot | `complianceRegistry (20) ‖ controls u8 (bits 5–10 of features, shifted) ‖ pausedUntil u64 ‖ pauseAct u8` (1 the latest act was a pause, 2 an unpause) |
 | +1 | `requiredFlags u64 ‖ deniedFlags u64 ‖ pauseCooldownUntil u64` |
 | +2 | `termsHash` |
-| +3 | `mapping(bytes32 account ⇒ FreezeState)`: slot a `until u64 ‖ episodeStart u64 ‖ issuerCooldownUntil u64 ‖ recordBacked bool`, slot b `recordId` (the hot path reads slot a only) |
+| +3 | `mapping(bytes32 account ⇒ FreezeState)`: slot a `until u64 ‖ episodeStart u64 ‖ issuerCooldownUntil u64 ‖ recordBacked bool ‖ refAct u8`, slot b `recordId`, slot c `ref`, the latest act's (the hot path reads slot a only) |
 | +4 | `mapping(bytes32 recordId ⇒ OrderRecord)`: `subject`, `beneficiary`, `freezeUntil u64 ‖ revoked`, `maxAmount`, `executed`, `orderId`, `documentHash` (written only when one was given), `reasonRef` (written by the revocation) |
 | +5, +6 | `taxRecipient`; `TaxRate {ratePpm, pendingPpm, eta, version}` ([CTR-AS-0019](#CTR-AS-0019)) |
+| +7 | `mapping(bytes32 account ⇒ listFlags u8)` |
+| +8 | `mapping(uint8 taxClass ⇒ class)`: the terms in force, the pending ones, `eta u64 ‖ retiresAt u64 ‖ version u16` |
+| +9 | `usedTaxClasses u32 ‖ minAmt u64 ‖ pendingMinAmt u64 ‖ minAmtEta u64 ‖ feeRateLo u32` |
+| +10 | `feeFloor u64 ‖ pendingFeeRateLo u32 ‖ pendingFeeFloor u64 ‖ feeFloorsEta u64 ‖ minAmtVersion u16 ‖ feeFloorsVersion u16` |
+| +11, +12 | `defaultTaxAccount`; `mapping(bytes32 seller ⇒ bytes32 taxAccount)` |
 | +13 to +16 | a row per version: a tax class's words, `minAmt`, the fee floors, the public rate, each with the time from which it is in force ([PFS-0010](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0010)) |
+| +17 | `pauseRef`, the `ref` of the latest pause or unpause ([PFS-0023](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0023)) |
+| +18 | `mapping(bytes32 account ⇒ bytes32 operatorRef)`, the `ref` of the latest `operatorTransfer` out of it (PFS-0023) |
 
 ### 2.3 Interface
 

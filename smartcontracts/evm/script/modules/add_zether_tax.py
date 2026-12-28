@@ -43,7 +43,6 @@ ROWS = [
     ("mtxConfidentialPayWithTax", [T, "bytes calldata proof"], "bytes32 _p0", "nonReentrant"),
     ("taxedEntry", ["bytes32 entryRef"], "IZetherTaxToken.TaxedEntry memory _p0", ""),
     ("payEnvelope", ["bytes32 entryRef", "uint8 role"], "bytes memory envelope, uint64 kemVersion", ""),
-    ("taxedCreditAt", ["bytes32 ua", "uint64 pendingSeq"], "bytes32 _p0", ""),
     ("proofSystemIdTax", [], "bytes32 _p0", ""),
     ("taxStatement", [T, "bytes32 envelopeBinding"], "bytes memory _p0", ""),
 ]
