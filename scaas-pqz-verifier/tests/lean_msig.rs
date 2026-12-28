@@ -299,46 +299,56 @@ async fn three_of_five_two_quorums_share_a_member_second_ua_below_three_parts() 
 
 // ------------------------------------------------------------------ through a mailbox
 
-/// VS-0055 and VS-0036: one row serves every member, each publishing under its own name, and stays until it expires.
+/// VS-0055 and VS-0036: one row serves every member, each publishing under its own name, and stays until it expires:
+/// in a store that lets a member delete it too, so the member itself must not ask.
 #[tokio::test]
 async fn msig_row_read_by_two_members_row_stays_both_parts_published() {
     let q = payment(B).0;
-    let store = Memory::with_credentials(StoreLimits {
+    let limits = || StoreLimits {
         request_json: row_limit(Encoding::Json, SIG_MAX_LEAST),
         request_abi: row_limit(Encoding::Abi, SIG_MAX_LEAST),
         request_max_secs: 600,
         clock: Arc::new(|| NOW),
-    });
+    };
     let row = json!({"v": 1, "verifier": MSIG, "expiresAt": q["expiresAt"], "request": q});
     let row = row.to_string();
-    let put = store.put_request(row.as_bytes(), Encoding::Json);
-    put.await.unwrap();
     let id = decoded(&q).unwrap().id;
-    for i in [1, 4] {
-        let ua = member(i).ua();
-        let at = Arc::new(store.signer(ua.0));
-        let name = "shared".to_string();
-        let l = Lean::at(
-            &Arc::new(Dir::new()),
-            payment(B).1,
-            all_valid(),
-            &config(i, ""),
-            member(i),
-            |s| s.with_stores(vec![Store { name, at }]),
-        );
-        l.svc.pass(&l.svc.stores()[0]).await.unwrap();
-        l.svc.publish().await.unwrap();
-        let asked = l.asked();
-        l.svc.pass(&l.svc.stores()[0]).await.unwrap();
-        assert_eq!(l.asked(), asked, "the row is marked");
-        assert_eq!(listed(&store, &MSIG.0, 9).await.unwrap().len(), 1);
-        let found = results(&store, &ua.0, &id.0, 9).await.unwrap();
-        let [r] = &found[..] else { panic!("{found:?}") };
-        let PqzOutcome::Part { index, sig, .. } = &r.outcome else {
-            panic!("{r:?}")
-        };
-        assert_eq!((*index, r.writer), (i, ua.0));
-        assert!(signed_by(sig, md(&q), &pinned(), ua));
+    for (open, store) in [
+        (true, Memory::new(limits())),
+        (false, Memory::with_credentials(limits())),
+    ] {
+        let put = store.put_request(row.as_bytes(), Encoding::Json);
+        put.await.unwrap();
+        for i in [1, 4] {
+            let ua = member(i).ua();
+            let at = Arc::new(if open {
+                store.clone()
+            } else {
+                store.signer(ua.0)
+            });
+            let name = "shared".to_string();
+            let l = Lean::at(
+                &Arc::new(Dir::new()),
+                payment(B).1,
+                all_valid(),
+                &config(i, ""),
+                member(i),
+                |s| s.with_stores(vec![Store { name, at }]),
+            );
+            l.svc.pass(&l.svc.stores()[0]).await.unwrap();
+            l.svc.publish().await.unwrap();
+            let asked = l.asked();
+            l.svc.pass(&l.svc.stores()[0]).await.unwrap();
+            assert_eq!(l.asked(), asked, "the row is marked");
+            assert_eq!(listed(&store, &MSIG.0, 9).await.unwrap().len(), 1);
+            let found = results(&store, &ua.0, &id.0, 9).await.unwrap();
+            let [r] = &found[..] else { panic!("{found:?}") };
+            let PqzOutcome::Part { index, sig, .. } = &r.outcome else {
+                panic!("{r:?}")
+            };
+            assert_eq!((*index, r.writer), (i, ua.0));
+            assert!(signed_by(sig, md(&q), &pinned(), ua));
+        }
     }
 }
 
