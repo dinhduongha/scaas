@@ -38,7 +38,7 @@ pub struct PqzAnonAskedSigner {
 }
 
 /// What a submitter kept of its step-2 job and hands the depositor (PQP-0094): public data, none of it trusted.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct PqzAnonHandoff {
@@ -60,6 +60,8 @@ pub struct PqzAnonHandoff {
     /// the submitter's own name of its job, given back as it is
     pub origin: String,
 }
+
+crate::text::name_only!(PqzAnonHandoff);
 
 /// The five fields the submitter attaches to its job, with the job's name.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

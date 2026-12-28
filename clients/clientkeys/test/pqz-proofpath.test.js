@@ -9,8 +9,15 @@ import { hkdf } from "@noble/hashes/hkdf.js";
 import { hmac } from "@noble/hashes/hmac.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { keccak_256 } from "@noble/hashes/sha3.js";
-import { pqzOwnTag, pqzMemoHash, pqzDebitRecordOf,
-  pqzEntryPtrOf, pqzBlobTailOf, pqzDebitProofOf, TYPED_OPS } from "../src/evm.js";
+import {
+  pqzOwnTag,
+  pqzMemoHash,
+  pqzDebitRecordOf,
+  pqzEntryPtrOf,
+  pqzBlobTailOf,
+  pqzDebitProofOf,
+  TYPED_OPS,
+} from "../src/evm.js";
 import { pqzKeySeed } from "../src/pq.js";
 import { seedFromWords } from "../src/seed.js";
 import { hex, fromHex, utf8ToBytes, concatBytes } from "../src/bytes.js";

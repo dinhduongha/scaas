@@ -666,6 +666,23 @@ E1 to E7, `src/confidential/{pqz_tax,tax_read,tax_seller}.rs`, `src/tax/`, `test
   key and no opening is `PqzOpeningUnsupported`, as its payment is: only the holder accepts that key's exposure, and no call takes
   the acceptance yet. The
   amounts are absent on a token without a memo; the reference is `Unavailable` where the key it was sealed to is another now.
+- **An order record** ([PFS-0021](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0021); BUILT, UNAUDITED). `Admin::order_record` reads what a regulated token keeps of a
+  recorded order: its parties, limits, `order_id`, `document_hash` and, once revoked, `reason_ref`; `null` is "none given",
+  never a hash of zeros, and no record is `null` whole. The document hash of `mtxRecordOrder` may be left out: it is signed as 0
+  and the review says "none given". Command `admin order-record`.
+- **The latest reference of an administrative act** ([PFS-0023](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0023), [PFS-0024](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0024); BUILT, UNAUDITED), from
+  state, never from an event: `freeze_record` and `pause_record` with the act it is of (`AdminAct`), `operator_ref` of an account
+  debited by an operator transfer, `wrap_leg` with a disabled leg's reason, `Wallet::public_wraps`' `wrap_enabled` and
+  `disable_reason`, and `exclude_ref` of an excluded deposit in both pools' audits. An earlier act's reference is in its event only.
+- **The PQZ pool's auditor** ([PFS-0030](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0030), [PFS-0031](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0031); BUILT, UNAUDITED). On an `OFFCHAIN` token
+  `pqz_anon_audit_scan` knows a link's landed proof by the hash its record keeps, compared at each read and never stored as a mark.
+  A proof of the landing transaction with another hash is discarded unverified; one the caller imports is verified whole before
+  the key is used and shown as a `replacement`, never kept over the landed one. Once a replacement is kept no later audit looks
+  for the landed proof, so an invalid one is then not reported: that a node still serves its bytes is not a promise.
+  `LandedProofRefused` is a report of the verifier's misconduct, made only when the landed proof does not verify and the
+  statement rebuilt from the landing call is the one the landed verdict names in its receipt; it names the verifier of the
+  link's epoch (`verifierAt`). Anything less is `Mismatched`
+  or `HistoryUnavailable`, which blame nobody. An export of an older form is `AuditExportVersion`.
 - **The configuration.** Six calls of `admin` set a class, retire one, set the least amount, the fee floors, the token's tax
   account and one payee's; the warning on a least amount that hides too little comes before the signature.
 - **A payment from the pool** ([PPX-0060](../superpowers/specs/2026-12-22-pqz-pool-taxed-payment.md#PPX-0060)): only its rules

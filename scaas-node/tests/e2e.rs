@@ -7214,9 +7214,9 @@ async fn zether_taxed_payment_on_anvil() {
 }
 
 /// Group 3h (pqz-proof-path spec §3.2, §10, T63), on anvil (the 3f `OFFCHAIN` stack: no PQZ precompile here): a PQZ debit job
-/// naming a non-zero `ownTag` goes through the node and is mined; the op blob's tail is `ownTag ‖ kv ‖ u8(n)` with that tag and
-/// the receiver's version 0; the token is on `NONE` and the debit's record is a narrow first one; no `PqzDebitProof` log is
-/// emitted and no such row is indexed. UNAUDITED.
+/// naming a non-zero `ownTag` goes through the node and is mined; the op blob's tail is `ownTag ‖ kv ‖ origin ‖ u8(n)` with that
+/// tag, the receiver's version 0 and the debit it is of (PFS-0003); the token is on `NONE` and the debit's record is a narrow
+/// first one; no `PqzDebitProof` log is emitted and no such row is indexed. UNAUDITED.
 #[tokio::test]
 #[ignore]
 async fn pqz_debit_with_own_tag_on_anvil() {
@@ -7261,11 +7261,18 @@ async fn pqz_debit_with_own_tag_on_anvil() {
     let d = &code[1..]; // SSTORE2: a STOP byte, then the data
     let n = usize::from(d[d.len() - 1]);
     assert_eq!(n, 1, "op 1 without the auditor: one key version");
-    let at = d.len() - 1 - 8 * n - 32;
+    // `PqzCore._tailLen`: `ownTag(32) ‖ kv(8·n) ‖ origin(41) ‖ u8(n)`
+    let at = d.len() - (33 + 8 * n + 41);
     assert_eq!(
         (&d[at..at + 32], &d[at + 32..at + 40]),
         (tag.as_slice(), &[0u8; 8][..]),
         "ownTag, then the receiver's version 0"
+    );
+    let origin = [st.from.ua.as_slice(), &0u64.to_be_bytes(), &[1]].concat();
+    assert_eq!(
+        &d[at + 40..d.len() - 1],
+        origin,
+        "the origin: the sender, its counter before this first debit, a payment from a balance"
     );
     assert_eq!(
         view(

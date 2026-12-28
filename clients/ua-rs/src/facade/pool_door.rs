@@ -13,8 +13,9 @@
 use crate::json::{members_json, sig_json};
 use crate::ua_portable::{Inner, MsigAt, PaymentRequestRecord};
 use crate::wallet::{
-    from_hex, to_hex, CustodyAttestation, CustodyMember, DepositSignature, Error, KemVersionShown,
-    NotOwnSeed, PaymentKemRecord, RecordSigner, RequestShown, Result, Signer, Slot,
+    from_hex, to_hex, CheckedExclusion, CustodyAttestation, CustodyMember, DepositSignature, Error,
+    KemVersionShown, NotOwnSeed, PaymentKemRecord, RecordCustody, RecordSigner, RequestShown,
+    Result, Signer, Slot,
 };
 use crate::Domain;
 use serde_json::{json, Map, Value};
@@ -352,10 +353,86 @@ impl Msig<'_> {
     }
 }
 
-/// `by` of a payment record: `{group: {signer, keyData}}` or `{msig: {first, structures, inner, slot}}`.
+/// `poolSignExclude`'s signature of `x`: without `by`, signer 0's `UASig`; with `by` = `{msig: {first, structures, inner, slot,
+/// registry}}`, that slot's `{member}` (CTR-GOV-0038). `Argument`, nothing signed: a `registry` of another chain than the
+/// exclusion's (a native member signs in that domain).
+pub(crate) fn sign_exclusion(
+    h: &[&dyn Signer],
+    by: Option<&Value>,
+    x: &CheckedExclusion,
+    chain_uid: &Word,
+) -> Result<Value> {
+    let Some(by) = by else {
+        return Ok(sig_json(&x.sign(*h.first().ok_or(Error::Argument)?)?));
+    };
+    let m = of(by, &["msig"])?.obj(
+        "msig",
+        &["first", "structures", "inner", "slot", "registry"],
+    )?;
+    let ms = msig(h, &m)?;
+    let registry = m.opt("registry").map(registry_domain).transpose()?;
+    if registry.as_ref().is_some_and(|r| r.chain_uid != *chain_uid) {
+        return Err(Error::Argument);
+    }
+    let s = x.sign_slot(
+        &ms.first,
+        &ms.at(),
+        &ms.inner(),
+        registry.as_ref(),
+        &ms.slot,
+    )?;
+    Ok(deposit_sig_json(&DepositSignature::Member(s)))
+}
+
+/// `custody` of a KEM version. A published request's adds `kept` (null: none kept), and the PQZ pool's `readsAgreed`: each
+/// family's door names its own list.
+pub(crate) const KEM_CUSTODY: &[&str] = &["attestation", "members", "member"];
+
+/// The attestation an `msig` member signs a payment record over ([`RecordCustody`]) with the `msig`'s structures: `custody` of the
+/// fields `list`.
+fn with_record_custody<T>(
+    v: &Value,
+    list: &[&str],
+    first: &[u8],
+    current: &MsigAt<'_>,
+    f: impl FnOnce(RecordCustody<'_>) -> Result<T>,
+) -> Result<T> {
+    let c = of(v, list)?;
+    let members = c
+        .list("members", MEMBERS_MAX)?
+        .iter()
+        .map(custody_member)
+        .collect::<Result<Vec<_>>>()?;
+    let kept = c.opt("kept").map(attestation).transpose()?;
+    f(RecordCustody {
+        first,
+        current,
+        members: &members,
+        attestation: &attestation(c.v("attestation")?)?,
+        member: c.word("member")?,
+        kept: kept.as_ref(),
+        reads_agreed: list.contains(&"readsAgreed") && c.bool("readsAgreed")?,
+    })
+}
+
+/// `msig` of `poolCosignPaymentRequest`: `{first, structures, custody}`, `custody` of the fields `list`.
+pub(crate) fn with_request_custody<T>(
+    v: &Value,
+    list: &[&str],
+    f: impl FnOnce(&RecordCustody<'_>) -> Result<T>,
+) -> Result<T> {
+    let m = of(v, &["first", "structures", "custody"])?;
+    let (first, ss) = (m.hex("first")?, structures(&m)?);
+    let at = at_of(&ss);
+    with_record_custody(m.v("custody")?, list, &first, &at, |c| f(&c))
+}
+
+/// `by` of a payment record: `{group: {signer, keyData}}` or `{msig: {first, structures, inner, slot, custody}}`, `custody` of
+/// the fields `list`.
 pub(crate) fn with_record_signer<T>(
     h: &[&dyn Signer],
     v: &Value,
+    list: &[&str],
     f: impl FnOnce(&RecordSigner<'_>) -> Result<T>,
 ) -> Result<T> {
     let b = of(v, &["group", "msig"])?;
@@ -370,14 +447,15 @@ pub(crate) fn with_record_signer<T>(
             key_data: &key_data,
         });
     }
-    let m = b.obj("msig", &["first", "structures", "inner", "slot"])?;
+    let m = b.obj("msig", &["first", "structures", "inner", "slot", "custody"])?;
     let ms = msig(h, &m)?;
     let (at, inner) = (ms.at(), ms.inner());
-    f(&RecordSigner::Msig {
-        first: &ms.first,
-        current: &at as &MsigAt,
-        inner: &inner as &Inner,
-        slot: &ms.slot,
+    with_record_custody(m.v("custody")?, list, &ms.first, &at, |custody| {
+        f(&RecordSigner::Msig {
+            custody,
+            inner: &inner as &Inner,
+            slot: &ms.slot,
+        })
     })
 }
 

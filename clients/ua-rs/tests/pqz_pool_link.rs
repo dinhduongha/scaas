@@ -54,7 +54,7 @@ fn link_located_by_nullifier_key() {
     no("a longer code", &|p| p.code.push(0));
     no("not landed", &|p| p.words[3][31] = 0);
     no("another key version", &|p| p.words[3][30] ^= 1);
-    no("a byte above the record's fields", &|p| p.words[3][0] = 1);
+    no("a byte above the record's fields", &|p| p.words[3][18] = 1);
     no("a PRECOMPILE token's mode", &|p| {
         p.auditor.mode = mode_word(1, false)
     });
@@ -77,6 +77,14 @@ fn link_located_by_nullifier_key() {
         Ok(NO),
         "control: feeL alone changed"
     );
+    // PFS-0031: the verdict's epoch stands above the key version, whatever it is
+    let mut p = page.clone();
+    p.words[3][19..23].copy_from_slice(&u32::MAX.to_be_bytes());
+    assert_eq!(
+        k.pool_link_read(&AUD, &p.view(&s.t), &DOMAIN, &b.op, &b.proof),
+        Ok(NO),
+        "control: another verifier epoch"
+    );
     // a replaced auditor still reads the link of its own epoch
     let mut p = page.clone();
     p.auditor.mode = mode_word(2, true);
@@ -93,6 +101,42 @@ fn link_located_by_nullifier_key() {
         "another holder's handle"
     );
     assert_eq!(other.secret_loads(), 0);
+}
+
+/// PFS-0031: a link's record holds the hash of its proof, and none on an `OFFCHAIN` token is no landed link; the statement's hash
+/// is told without the key, over the body of the read; and two proofs of one statement by the shipped prover have two hashes.
+#[test]
+fn a_links_proof_hash_and_its_statement() {
+    use scaas_ua::facade::pqz_pool::pqz_pool_link_statement;
+    let s = Spender::new();
+    let k = auditor(&s.w, AUD, VERSION);
+    let rec = s.withdraw();
+    let (b, again) = (s.link(&rec, &k.pk(), 0xAB), s.link(&rec, &k.pk(), 0xAB));
+    assert_eq!((&b.stmt, &b.u, &b.v), (&again.stmt, &again.u, &again.v));
+    let hash = scaas_ua::keccak256;
+    assert_ne!(hash(&b.proof), hash(&again.proof));
+    let mut page = Page::of(&rec, &b, true);
+    let body = |p: &Page, op: &Value| {
+        json!({"ua": hx(&AUD), "op": op, "proof": "0x00",
+            "domain": {"contract": hx(&DOMAIN.contract), "chainId": DOMAIN.chain_id, "chainUid": hx(&DOMAIN.chain_uid)},
+            "words": {"token": {"chainUid": hx(&s.t.chain_uid), "token": hx(&s.t.token), "set": s.t.set.name(),
+                "hashMatrix": 0, "poolPsid": hx(&s.t.pool_psid)}, "nullifierKey": hx(&p.key), "slot": hx(&p.slot),
+                "words": p.words.map(|w| hx(&w)), "pointer": hx(&p.pointer), "code": hx(&p.code), "readsAgreed": true,
+                "auditor": {"mode": hx(&p.auditor.mode), "uaSlot": hx(&p.auditor.ua_slot), "ua": hx(&p.auditor.ua)}}})
+        .to_string()
+    };
+    let told = |p: &Page, op: &Value| pqz_pool_link_statement(body(p, op).as_bytes(), &k);
+    assert_eq!(told(&page, &b.op), Ok(hash(&b.stmt)));
+    let mut op = b.op.clone();
+    op["validUntilBlock"] = 901.into();
+    assert!(told(&page, &op).is_ok_and(|h| h != hash(&b.stmt)));
+    page.words[4] = [0; 32];
+    assert_eq!(told(&page, &b.op), Err(Error::Argument));
+    assert_eq!(
+        k.pool_link_read(&AUD, &page.view(&s.t), &DOMAIN, &b.op, &b.proof),
+        Err(Error::Argument)
+    );
+    assert_eq!(k.secret_loads(), 0, "the key unused");
 }
 
 /// The holders of a pool payout: the recipient, the auditor of epoch 0 and the one that replaced it, their key versions equal.

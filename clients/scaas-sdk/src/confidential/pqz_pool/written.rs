@@ -94,10 +94,13 @@ pub(super) fn step_b(s: &mut Spend, event: u8, blob: Address) {
     s.stepA.consumed = true;
 }
 
-/// `mtxPoolLink`: `version` the key version of its epoch's auditor.
-pub(super) fn link(s: &mut Spend, blob: Address, version: u64) {
+/// `mtxPoolLink`: `of` the landed record, its `keyVersion` that of its epoch's auditor, its proof's hash and verifier epoch
+/// those of the verdict on an `OFFCHAIN` token (PFS-0031).
+pub(super) fn link(s: &mut Spend, of: &Link) {
     s.spendEvent = 4;
-    (s.link.blob, s.link.keyVersion, s.link.linked) = (blob, version, true);
+    let l = &mut s.link;
+    (l.blob, l.keyVersion, l.linked) = (of.blob, of.keyVersion, true);
+    (l.proofHash, l.pqzVerifierEpoch) = (of.proofHash, of.pqzVerifierEpoch);
 }
 
 /// `mtxPoolRagequit` paid out in public.
@@ -129,11 +132,29 @@ pub(super) fn payout_blob(
     to: W,
     versions: &[u64],
 ) -> Vec<u8> {
+    credit_blob(&[&nf[..], &[2]].concat(), salt, u, vs, to, versions)
+}
+
+/// The origin of the payment `counter` of `from`'s balance, a step 1 among them (`PqzCore._origin`, PFS-0003).
+pub(super) fn from_balance(from: &W, counter: u64) -> Vec<u8> {
+    [&from[..], &counter.to_be_bytes(), &[1]].concat()
+}
+
+/// The code of op 1's blob on a token without openings (`PqzCore._transferBlob`, `_putTail`): the salt, `u`, a `v` for each reader, whom
+/// it is for, the sender's `v` and the own tag, here 0 as a payout's are, the versions, the origin, their count.
+pub(super) fn credit_blob(
+    origin: &[u8],
+    salt: [u8; 16],
+    u: &[u8],
+    vs: &[&[u8]],
+    to: W,
+    versions: &[u64],
+) -> Vec<u8> {
     assert!(u.len() == PKP && vs.iter().all(|v| v.len() == VP) && vs.len() == versions.len());
     let mut b = [&[0u8][..], &salt, u, &vs.concat(), &to].concat();
     b.extend([0; VP + 32]);
     versions.iter().for_each(|v| b.extend(v.to_be_bytes()));
-    b.extend(nf.iter().chain(&[2, versions.len() as u8]));
+    b.extend(origin.iter().chain(&[versions.len() as u8]));
     b
 }
 

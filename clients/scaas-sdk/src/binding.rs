@@ -25,7 +25,7 @@
 #[allow(unused_imports)]
 use crate::account::{msig::*, smart::*, *};
 #[cfg(feature = "admin")]
-use crate::admin::{delay::*, *};
+use crate::admin::{delay::*, records::*, *};
 #[cfg(all(feature = "admin", feature = "zether-anon"))]
 use crate::admin::{exclusion::*, zether_anon::*};
 #[cfg(any(feature = "zether", feature = "pqz"))]

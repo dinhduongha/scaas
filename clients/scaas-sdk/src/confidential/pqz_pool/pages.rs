@@ -57,6 +57,7 @@ pub(crate) mod abi {
         struct PqzPoolDepositRecord {
             bytes32 depositor; bytes32 entryRef; PqzPoolDigest commitment; bytes16 salt; uint64 sendCounter; uint64 keyVersion;
             uint64 denomination; uint32 leafIndex; uint8 source; uint8 status; bool excluded;
+            bytes32 excludeRef;
         }
         #[derive(Debug, Default, PartialEq, Eq)]
         struct PqzPoolNullifierRecord {
@@ -70,6 +71,7 @@ pub(crate) mod abi {
         #[derive(Debug, Default, PartialEq, Eq)]
         struct PqzPoolLinkRecord {
             PqzPoolDigest linkCommit; address blob; uint64 feeL; uint32 auditorEpoch; bool linked; uint64 keyVersion;
+            bytes32 proofHash; uint32 pqzVerifierEpoch;
         }
         #[derive(Debug, Default, PartialEq, Eq)]
         struct PqzPoolSpendRecord {
@@ -1255,6 +1257,7 @@ impl Reader<'_> {
                     leafIndex: old.leafIndex,
                     status: old.status,
                     excluded: old.excluded,
+                    excludeRef: old.excludeRef,
                     ..new.clone()
                 };
                 if same != *old || new.status < old.status {

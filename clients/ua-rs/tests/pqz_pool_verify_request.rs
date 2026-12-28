@@ -793,7 +793,7 @@ fn spends() -> &'static Spends {
             link: (l.op, l.stmt, l.proof, json!({"u": hx(&l.u), "v": hx(&l.v)})),
             link_words: PqzPoolRecordWords {
                 slot: page.slot,
-                words: page.words,
+                words: page.words[..4].try_into().unwrap(),
             },
             spend_words: PqzPoolRecordWords {
                 slot: pool_record_slot(&nf, 129),

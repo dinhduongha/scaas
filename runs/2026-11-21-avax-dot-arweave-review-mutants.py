@@ -35,7 +35,7 @@ MUTANTS = [
     ),
     (
         "P1-1 any local- key amsterdam without a profile",
-        [(F, 're.compile(r"scaas-testnet|local(-[a-z0-9-]+)?-testnet")', 're.compile(r"scaas-testnet|local-[a-z0-9-]+")')],
+        [(F, '?|local(-[a-z0-9-]+)?-testnet")', '?|local-[a-z0-9-]+")')],
         T + "profile_and_set_gate",
         "FAIL profile_and_set_gate",
     ),

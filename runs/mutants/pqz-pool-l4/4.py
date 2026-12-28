@@ -19,6 +19,24 @@ TASKS["4"] = [
         "stored_payer_tx_calldata_equals_the_rows_after_each_attach",
     ),
     (
+        "a-debits-own-transaction-reads-as-its-job",
+        [(_S, "    carry(row, (&raw, id), &q, from);", "    let was = row.state.clone();\n    carry(row, (&raw, id), &q, from);\n    row.state = was;")],
+        sdk_test(_PQZ + "stored_payer_tx_calldata_equals_the_rows_after_each_attach"),
+        "never signed/SimRefused",
+    ),
+    (
+        "a-debits-cut-send-keeps-the-refusal",
+        [
+            (
+                _S,
+                "                    row.detail = format!(\"{:?}\", InFlight::Signed);\n                    if !keep(",
+                "                    if !keep(",
+            )
+        ],
+        sdk_test(_PQZ + "stored_payer_tx_calldata_equals_the_rows_after_each_attach"),
+        "never signed/Signed",
+    ),
+    (
         "submit-leaves-earlier-pending",
         [(_S, "state::put_new(&sdk, &row, beside, paying).await {", "state::put(&sdk, &row).await {")],
         sdk_test(_PQZ + "submit_removes_the_pending_row_of_its_lane_and_nonce"),

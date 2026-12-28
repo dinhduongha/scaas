@@ -634,7 +634,12 @@ pub(crate) fn flatten(prefix: &str, v: &Value, out: &mut Vec<ReviewField>) {
                 flatten(&format!("{prefix}[{i}]"), x, out);
             }
         }
-        Value::String(s) => out.push(field(prefix, s, s, Source::Signed)),
+        Value::String(s) => {
+            // PFS-0021, PFS-0024: a reference that may be left out is signed as 0, never shown as a hash
+            let none = matches!(prefix, "documentHash" | "reason") && *s == super::hex(&[0; 32]);
+            let shown = if none { "none given" } else { s };
+            out.push(field(prefix, s, shown, Source::Signed));
+        }
         other => {
             let s = other.to_string();
             out.push(field(prefix, &s, &s, Source::Signed));

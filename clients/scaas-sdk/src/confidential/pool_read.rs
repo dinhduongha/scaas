@@ -548,7 +548,7 @@ struct Raw {
     asp: Option<(W, Vec<W>)>,
     /// a final read's deposit records from `deposit_from`: each label, `depositor`, `ref` and the record's third word
     deposit_from: u64,
-    deposits: Vec<([W; 4], Option<TransferWords>)>,
+    deposits: Vec<([W; 5], Option<TransferWords>)>,
     /// the `depositLabels` position the read stands at after these
     deposit_to: u64,
     /// a final read's spend records from the cursor's: each `nf`, `nullifiers[nf]` and `withdrawMemos[nf]`
@@ -807,7 +807,12 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan<'_>) -> Result<Got, Re
         } else {
             None
         };
-        Ok::<_, ReadError>(([label, d, r, w2], t))
+        // PFS-0024: an excluded one's reference, as public as the flag that says it is there
+        let x = match field(&w2, "deposits[V].excluded").map_err(internal)? {
+            0 => [0; 32],
+            _ => w(slot_of("deposits[V].excludeRef", &label).map_err(internal)?).await?,
+        };
+        Ok::<_, ReadError>(([label, d, r, w2, x], t))
     };
     let labelled = |i: u64| async move {
         let label = w(add(&data, i)).await?;
@@ -1478,6 +1483,8 @@ pub(crate) struct DepositRow {
     /// 1 hidden, 2 public
     pub source: u8,
     pub excluded: bool,
+    /// the reference of its exclusion (PFS-0023)
+    pub exclude_ref: Option<W>,
     /// a hidden deposit's transfer
     pub transfer: Option<TransferWords>,
 }
@@ -1781,7 +1788,7 @@ fn pages(
     let deposits = r
         .deposits
         .into_iter()
-        .map(|([label, depositor, reference, w2], transfer)| {
+        .map(|([label, depositor, reference, w2, x], transfer)| {
             Ok(DepositRow {
                 label,
                 depositor,
@@ -1791,6 +1798,7 @@ fn pages(
                 source: u8::try_from(field(&w2, "deposits[V].source")?)
                     .map_err(|_| SdkError::Internal)?,
                 excluded: field(&w2, "deposits[V].excluded")? != 0,
+                exclude_ref: (x != [0; 32]).then_some(x),
                 transfer,
             })
         })
@@ -1916,7 +1924,7 @@ pub(crate) async fn final_scan(
 }
 
 /// A head read: a proof's roots, nothing to decapsulate or show.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub(crate) struct HeadRoots {
     pub block: u64,
     /// the newest note root, and the leaf's path to it that [`HeadRoots::follow`] was asked for
@@ -1934,6 +1942,8 @@ pub(crate) struct HeadRoots {
     /// under `NAMED_ASP`: `aspSeq` and the ASP ring as read (a held list must rebuild one of its roots, Task 8)
     pub asp: Option<(u64, Vec<W>)>,
 }
+
+crate::text::name_only!(HeadRoots);
 
 impl HeadRoots {
     /// The ASP roots the contract still takes, the newest first; none without a list.
@@ -1981,7 +1991,7 @@ impl HeadRoots {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub(crate) struct HeadAssoc {
     pub root: W,
     pub path: Option<[W; DEPTH]>,
@@ -1990,6 +2000,8 @@ pub(crate) struct HeadAssoc {
     /// the deposits read, from 0 at another epoch; a final read's are [`FinalAssoc::deposits`]
     pub positions: Vec<DepositPosition>,
 }
+
+crate::text::name_only!(HeadAssoc);
 
 /// The pool's roots at the head for a proof from the final checkpoint `from` (ZAP-0056 "Which block"): the leaf pages
 /// since it, rebuilt and checked against the newest note root; under `CHAIN_DERIVED` the deposit pages since it (from 0 at

@@ -138,6 +138,7 @@ pub(super) struct Served {
     /// the link records by nullifier key, and the transactions it serves by hash
     pub links: BTreeMap<W, PqzPoolLinkRecord>,
     pub txs: BTreeMap<String, Value>,
+    pub receipts: BTreeMap<String, Value>,
 }
 
 pub(super) type Log = Arc<Mutex<Vec<String>>>;
@@ -378,6 +379,8 @@ impl Served {
         let of = |call: &str| sel == scaas_ua::keccak256(call.as_bytes())[..4];
         Some(match sel {
             poolOnCall::SELECTOR => poolOnCall::abi_encode_returns(&true),
+            // the verifier of an epoch: the epoch in its last byte
+            _ if of("verifierAt(uint32)") => [&[0xe0; 31][..], &d[35..36]].concat(),
             poolConfigCall::SELECTOR => poolConfigCall::abi_encode_returns(&PqzPoolConfig {
                 ragequitMode: if self.creator { 1 } else { 2 },
                 associationMode: self.association,
@@ -670,6 +673,10 @@ pub(super) async fn node(s: Served) -> Node {
                     note("transaction".into());
                     let t = s.txs.get(p[0].as_str()?).cloned();
                     Some(json!({"result": t}))
+                }
+                "eth_getTransactionReceipt" if !s.txs.is_empty() => {
+                    let r = s.receipts.get(p[0].as_str()?).cloned();
+                    Some(json!({"result": r}))
                 }
                 "eth_call" => {
                     let d = p[0]["input"].as_str().or(p[0]["data"].as_str())?;
@@ -1174,6 +1181,9 @@ impl World {
                     }
                 };
                 r.excluded = self.excluded.contains(no);
+                if r.excluded {
+                    r.excludeRef = B256::repeat_byte(0x5e);
+                }
                 r
             })
             .collect();
@@ -1225,7 +1235,7 @@ impl World {
     ) -> PqzPoolSpendRecord {
         if let Some(mut r) = was {
             match event {
-                4 => written::link(&mut r, link.unwrap().blob, link.unwrap().keyVersion),
+                4 => written::link(&mut r, link.unwrap()),
                 _ => written::step_b(&mut r, event, payout_ptr(key)),
             }
             return r;

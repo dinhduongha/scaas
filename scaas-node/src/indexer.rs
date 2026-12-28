@@ -750,7 +750,8 @@ fn regulated_event(log: &Log, topic0: B256, v: &mut Value) -> bool {
         (v["max_amount"], v["freeze_until"], v["document_hash"]) = (
             json!(e.maxAmount.to_string()),
             json!(e.freezeUntil),
-            h(e.documentHash),
+            // PFS-0021: 0 is none given, never shown as a hash
+            json!((!e.documentHash.is_zero()).then(|| h(e.documentHash))),
         );
     } else if topic0 == R::OrderRevoked::SIGNATURE_HASH {
         let Ok(e) = log.log_decode::<R::OrderRevoked>() else {
@@ -1735,6 +1736,19 @@ mod tests {
             );
         }
         assert_eq!(alerts[1]["until"].as_u64(), Some(9));
+        // PFS-0021: an order without a document says so, never a hash of zeros
+        let bare = enc(R::OrderRecorded {
+            recordId: r,
+            orderId: a,
+            subject: a,
+            beneficiary: r,
+            maxAmount: U256::from(5),
+            freezeUntil: 9,
+            documentHash: B256::ZERO,
+        }
+        .encode_log_data());
+        assert_eq!(bare.get("document_hash"), Some(&json!(null)));
+        assert_eq!(alerts[0]["document_hash"], json!(format!("{r:#x}")));
         let quiet = [
             enc(R::AccountUnfrozen {
                 account: a,

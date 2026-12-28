@@ -100,18 +100,21 @@ export const counts = (s, controls, now) =>
 export const frozen = (s, controls, now) => (controls & C_FREEZE) !== 0 && counts(s, controls, now);
 
 /** One call of §3.3 on an account's `FreezeState` (`until`, `episodeStart`, `issuerCooldownUntil` as decimal strings,
- *  `recordBacked`, `recordId`): `{after}` or `{error: {sig, args}}`. `call.fn` is `freeze`, `unfreeze` or `revokeOrder`
+ *  `recordBacked`, `recordId`, and the latest act's `ref` with its byte `refAct`: 1 a freeze, 2 an unfreeze, 3 ended by a
+ *  revoked order, PFS-0023): `{after}` or `{error: {sig, args}}`. `call.fn` is `freeze`, `unfreeze` or `revokeOrder`
  *  (`record`: the order `call.recordId` names, `{subject, freezeUntil, revoked}`, or null). The role gate (`use`) is the
  *  contract's and not modelled. */
 export function freezeStep(before, { fn, account, ref, recordId: rid, reasonRef }, { now, controls, token, record }) {
   const s = { ...before };
   const t = BigInt(now);
-  const end = () =>
+  const end = (by, refAct) =>
     Object.assign(s, {
       until: String(t),
       recordBacked: false,
       recordId: ZERO,
       issuerCooldownUntil: String(t + FREEZE_COOLDOWN),
+      ref: by,
+      refAct,
     });
   const on = counts(s, controls, now);
   const live = () => {
@@ -140,26 +143,26 @@ export function freezeStep(before, { fn, account, ref, recordId: rid, reasonRef 
         s.until = String(n);
       }
       s.issuerCooldownUntil = String(BigInt(s.until) + FREEZE_COOLDOWN);
-      return { after: s };
+      return { after: Object.assign(s, { ref, refAct: 1 }) };
     }
     const no = live();
     if (no) return no;
     if (record.subject !== account || BigInt(record.freezeUntil) <= t) return refused("OrderInactive(bytes32)", rid);
     if (on && BigInt(record.freezeUntil) < BigInt(s.until)) return refused("RecordFreezeShorter(uint64)", s.until);
-    Object.assign(s, { until: String(record.freezeUntil), recordBacked: true, recordId: rid });
+    Object.assign(s, { until: String(record.freezeUntil), recordBacked: true, recordId: rid, ref, refAct: 1 });
     return { after: s };
   }
   if (fn === "unfreeze") {
     if (ref === ZERO) return refused("RefRequired()");
     if (!on) return refused("NotFrozen(bytes32)", account);
-    end();
+    end(ref, 2);
     return { after: s };
   }
   if (fn === "revokeOrder") {
     if (reasonRef === ZERO) return refused("RefRequired()");
     if (!record) return refused("OrderUnknown(bytes32)", rid);
     if (record.revoked) return refused("OrderInactive(bytes32)", rid);
-    if (s.recordId === rid && on) end();
+    if (s.recordId === rid && on) end(reasonRef, 3);
     return { after: s };
   }
   throw new Error(`no transition ${fn}`);

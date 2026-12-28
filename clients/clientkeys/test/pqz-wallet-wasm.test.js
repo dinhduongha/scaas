@@ -526,6 +526,7 @@ for (const set of SETS) {
         filled(32, 6),
         be8(0),
         be8(0),
+        concatBytes(filled(32, 7), be8(9), Uint8Array.of(1)), // the origin (PFS-0003): fromUA, be8(sendCounter), its kind
         Uint8Array.of(2),
       );
     const credit = (code, more = {}) => ({

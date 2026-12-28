@@ -768,8 +768,8 @@ impl PqzKey {
             }
         }
         let mut out = json!({"accepted": accepted, "refused": refused});
-        if !unmatched.is_empty() {
-            out["feeUnmatched"] = json!(unmatched);
+        if let (false, Some(o)) = (unmatched.is_empty(), out.as_object_mut()) {
+            o.insert("feeUnmatched".into(), json!(unmatched));
         }
         Ok(out)
     }

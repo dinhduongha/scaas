@@ -563,7 +563,8 @@ pub enum PqzPoolVerifyOf<'a> {
         auditor: Option<PqzPoolReaderKey<'a>>,
         step_a: PqzPoolRecordWords<4>,
     },
-    /// The auditor link: the nullifier record's five words and the link record's four.
+    /// The auditor link: the nullifier record's five words and the link record's first four; its fifth, the proof's hash (PFS-0031), is
+    /// written by the call this request is for.
     Link {
         rules: PqzPoolRules,
         auditor: PqzPoolReaderKey<'a>,

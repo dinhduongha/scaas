@@ -512,7 +512,8 @@ impl Venue {
 
     /// The SCaaS legs that answer `type(IRegulatedToken).interfaceId` (M-10), each with its `pausedUntil`; for each, the venue's
     /// own eligibility, alerted by name, never assumed: the registry admin attests the DEX and its puller `ELIGIBLE_CONTRACT`
-    /// (an operator step, owner 2026-11-06); until then intake refuses `VENUE_NOT_ELIGIBLE` on a listed leg.
+    /// (an operator step, owner 2026-11-06); until then intake refuses `VENUE_NOT_ELIGIBLE` on a listed leg. A leg of a regulated
+    /// kind by the factory that does not answer that id is never taken for a plain one: halted, alerted, refused at intake.
     async fn load_regulated(&self, tokens: Vec<Address>) -> Result<()> {
         for t in tokens {
             let call = IERC165::supportsInterfaceCall {
@@ -524,6 +525,14 @@ impl Venue {
                 Err(SimError::Transport(e)) => bail!("supportsInterface of {t:#x}: {e}"),
             };
             if !regulated {
+                let token = crate::abi::IOpenFactory::versionOfCall { token: t };
+                let kind = view(&self.chain, self.factory, token).await?.kind;
+                if REGULATED_KINDS.contains(&kind) {
+                    // halted and not loaded: its records may have another shape, so none is read ([`Venue::precheck`] refuses)
+                    self.set_list_halt(t, true);
+                    warn!(chain = self.chain.number, token = %t, kind, alert = "REGULATED_INTERFACE_UNKNOWN",
+                        "a regulated leg does not answer this node's IRegulatedToken: its markets are halted; run a node of its release");
+                }
                 continue;
             }
             let c = view(&self.chain, t, IRegulatedToken::regulatedConfigCall {}).await?;
@@ -697,6 +706,9 @@ impl Venue {
         let at = now();
         for t in [sell, o.receiveToken] {
             if !self.is_regulated(t) {
+                if self.halted(t, at).is_some() {
+                    return Err(bad(format!("REGULATED_INTERFACE_UNKNOWN: {t:#x} is of a regulated kind and does not answer this node's IRegulatedToken")));
+                }
                 continue;
             }
             let c = view(&self.chain, t, IRegulatedToken::regulatedConfigCall {})
@@ -2316,6 +2328,9 @@ fn clone_code(implementation: Address) -> Vec<u8> {
     .concat()
 }
 
+/// The regulated kinds of the factory's `TokenKind` (NORMAL_REGULATED to WRAPPED_PQZ_REGULATED).
+const REGULATED_KINDS: std::ops::RangeInclusive<u8> = 8..=13;
+
 async fn view<C: SolCall>(chain: &Chain, to: Address, call: C) -> Result<C::Return> {
     chain.call_view(to, call).await.map_err(|e| anyhow!("{e}"))
 }
@@ -3186,6 +3201,8 @@ mod tests {
         features: Option<U256>,
         listed: HashSet<(Address, Address)>,
         made: HashSet<Address>,
+        /// `versionOf` answers the kind of a regulated token for these.
+        regulated_kind: HashSet<Address>,
         /// Fable N-3: `versionOf` of these tokens answers a transport error.
         version_down: HashSet<Address>,
     }
@@ -3431,6 +3448,8 @@ mod tests {
                                     termsHash: B256::ZERO,
                                     pausedUntil: paused,
                                     pauseCooldownUntil: 0,
+                                    pauseRef: B256::ZERO,
+                                    pauseAct: 0,
                                 },
                             ),
                         ))
@@ -3483,7 +3502,11 @@ mod tests {
                             );
                         }
                         Ok(hexs(
-                            &(U256::ZERO, U256::from(u64::from(w.made.contains(&t)))).abi_encode(),
+                            &(
+                                U256::from(if w.regulated_kind.contains(&t) { 8 } else { 0 }),
+                                U256::from(u64::from(w.made.contains(&t))),
+                            )
+                                .abi_encode(),
                         ))
                     } else {
                         panic!("unexpected eth_call {}", alloy::hex::encode(sel))
@@ -4005,6 +4028,29 @@ mod tests {
         world.lock().unwrap().lists.insert(a, 3);
         round(list("DeniedSet", a, true)).await;
         assert!(!in_book(&v.rows().await, &ask), "the live flag refuses it");
+    }
+
+    /// PFS-0024 (D-1): a token of a regulated kind that does not answer this build's `IRegulatedToken` is no plain leg: its markets
+    /// halt and intake refuses it by name, its records unread; a plain token beside it is none of that.
+    #[tokio::test]
+    async fn an_unknown_regulated_interface_is_refused_by_name() {
+        let t = PrivateKeySigner::random();
+        let of = |regulated_kind| World {
+            regulated_kind,
+            ..Default::default()
+        };
+        let (v, _) = venue(of(HashSet::new()), vec![]).await;
+        v.load_regulated(v.scaas_tokens()).await.unwrap();
+        assert_eq!(v.halted(BASE, now()), None);
+        take(&v, &t, 30, 10, 1).await.unwrap();
+        let (v, _) = venue(of([BASE].into()), vec![]).await;
+        v.load_regulated(v.scaas_tokens()).await.unwrap();
+        assert!(v.halted(BASE, now()).is_some() && v.halted(QUOTE, now()).is_none());
+        let err = take(&v, &t, 30, 10, 1).await.unwrap_err();
+        assert!(
+            matches!(&err, VenueError::Bad(e) if e.starts_with("REGULATED_INTERFACE_UNKNOWN")),
+            "{err}"
+        );
     }
 
     /// Fable P2-2: a list event whose leg cannot be read fails the watcher round BEFORE the client ingests the range (the cursor
