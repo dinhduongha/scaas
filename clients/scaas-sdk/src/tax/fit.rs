@@ -77,7 +77,7 @@ pub(crate) use chain::*;
 #[cfg(feature = "pqz")]
 mod chain {
     use super::{decide, TaxFitOffer};
-    use crate::op::gas::{self, GasFrom, GasSources};
+    use crate::op::gas::{self, GasSources};
     use crate::{GasRows, GasTable, SdkError};
     use scaas_ua::facade::pqz::lengths::{ENVELOPE, MAX_PROOF_PQZL, MLKEM_CT, SEALED, SEALED_REF};
     use scaas_ua::facade::pqz::{pqz_set, V_BYTES};
@@ -120,7 +120,7 @@ mod chain {
         tables: &[GasTable],
         entry: &str,
         f: &TaxForm,
-    ) -> Result<Option<((u64, u64), GasFrom)>, SdkError> {
+    ) -> Result<Option<gas::Sum>, SdkError> {
         let row =
             |kind: &str, fee, ua| gas::plain_gas(rows, opt_in, tables, (entry, kind), fee, ua);
         let derived = f.signer != gas::NATIVE_EVM;
