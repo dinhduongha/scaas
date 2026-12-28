@@ -6,7 +6,7 @@
 # own log; a case whose pass the record holds is skipped on a resume.
 #   bash runs/2026-12-05-pqz-pool-l2-U5-copy.sh [case ...]      (from the repository root; default: every case in order)
 # Cases:
-#   on       chain 1337, the run-time profile (copy.sh profile: keyed to the copy, the five addresses and their activation),
+#   on       chain 1337, the run-time chain profile (copy.sh chain-profile: keyed to the copy, the five addresses and their activation),
 #            deploy.sh evm with both flags on: every kind on its precompile; chain/e2e.py pqkinds (register, requireAuthorized,
 #            verify.json's ua / typed rows on the Falcon wrappers)
 #   alt      the opposite-mode run of on's deploy (mldsaalt.sh: both flags off, a throwaway registry, the five kinds)
@@ -102,7 +102,7 @@ run_case() {
     case $c in
         on)
             copy 1337
-            sh "$CS/copy.sh" profile "$MO_COPY/genesis.pqz0.json" "$RPC" "$TMP/p.json" | sed 's/^/[u5-copy] /'
+            sh "$CS/copy.sh" chain-profile "$MO_COPY/genesis.pqz0.json" "$RPC" "$TMP/p.json" | sed 's/^/[u5-copy] /'
             dep on local-u5on-testnet PQ_TEST_PROFILE="$TMP/p.json" || fail on "deploy rc $?"
             j=deployments/local-u5on-testnet.json
             p=$(paths "$j")
@@ -136,7 +136,7 @@ run_case() {
         pqz-on | pqz-off)
             copy 22779
             if [ "$c" = pqz-on ]; then
-                sh "$CS/copy.sh" profile "$MO_COPY/genesis.pqz0.json" "$RPC" "$TMP/p22779.json" | sed 's/^/[u5-copy] /'
+                sh "$CS/copy.sh" chain-profile "$MO_COPY/genesis.pqz0.json" "$RPC" "$TMP/p22779.json" | sed 's/^/[u5-copy] /'
                 export PQ_TEST_PROFILE_JSON="$(cat "$TMP/p22779.json")"
             else
                 unset PQ_TEST_PROFILE_JSON

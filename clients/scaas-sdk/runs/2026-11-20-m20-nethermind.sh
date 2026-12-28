@@ -109,10 +109,10 @@ NAME=local-31990-testnet
 # the PQZ releases included (DEPLOY_PQZ); its book and logs moved out of the tree after. TX_GAS_CAP is the book's owner-set
 # value deploy.sh's probe takes where it finds no cap (smartcontracts/evm/script/tx_gas_cap.py): the copy accepts an empty
 # eth_call up to its block limit, so the copy's book names EIP-7825's 2^24, its Amsterdam rule (plan T39, 2026-11-22)
-# the run-time profile of a test chain names its own ML-DSA precompiles (fndsa-precompile FP-9): without it the registry checks
+# the run-time chain profile of a test chain names its own ML-DSA precompiles (fndsa-precompile FP-9): without it the registry checks
 # them on its cache, a path the reference gas table has no row of, and the SDK's quote is GasUnquoted
-sh "$CH/copy.sh" profile "$COPY/genesis.pqz0.json" "$RPC" "$COPY/profile.json" >>"$LOG" 2>&1
-(cd smartcontracts && PQ_TEST_PROFILE_JSON=$(cat "$COPY/profile.json") PRIVATE_KEY=$PK TX_GAS_CAP=16777216 FOUNDRY_PROFILE=scaas-testnet DEPLOY_NAME=$NAME CHAIN_CODE_LIMIT=131072 DEPLOY_PQZ=1 VERIFY=none VERIFY_REASON="a throwaway local copy" \
+sh "$CH/copy.sh" chain-profile "$COPY/genesis.pqz0.json" "$RPC" "$COPY/chain-profile.json" >>"$LOG" 2>&1
+(cd smartcontracts && PQ_TEST_PROFILE_JSON=$(cat "$COPY/chain-profile.json") PRIVATE_KEY=$PK TX_GAS_CAP=16777216 FOUNDRY_PROFILE=scaas-testnet DEPLOY_NAME=$NAME CHAIN_CODE_LIMIT=131072 DEPLOY_PQZ=1 VERIFY=none VERIFY_REASON="a throwaway local copy" \
 DEPLOY_LOG=$COPY/deploy.log "$W/scripts/capped" bash scripts/deploy.sh evm "$RPC") >>"$LOG" 2>&1
 BOOK=$W/smartcontracts/evm/deployments/$NAME.json
 cp "$BOOK" "$COPY/book.json"
