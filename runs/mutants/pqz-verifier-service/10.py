@@ -97,4 +97,11 @@ TASKS["10"] = [
         "a_row_of_another_id_is_refused",
         _V,
     ),
+    _m(
+        "abi-row-left-out-of-a-reply",
+        "                Some(rows) => array(rows.iter().map(|(_, r)| element(&r.0, r.1)).collect()),\n",
+        "                Some(rows) => {\n                    let json = rows.iter().filter(|r| r.1 .1 == Encoding::Json);\n"
+        "                    array(json.map(|(_, r)| element(&r.0, r.1)).collect())\n                }\n",
+        "rows_of_both_encodings_come_back_in_one_reply",
+    ),
 ]

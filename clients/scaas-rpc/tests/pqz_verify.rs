@@ -386,20 +386,80 @@ async fn collection_reply_read_element_by_element() {
     );
 }
 
-/// VS-0034's row in ABI: `(v, requestId, writer, expiresAt, result)` over an answer row's own bytes; one word changed is no row.
-#[tokio::test]
-async fn an_abi_row_is_read() {
-    let r = &lean()["answers"][2];
-    let (_, w, id) = part();
+/// VS-0034's row in ABI: `(v, requestId, writer, expiresAt, result)` over the third answer row's own bytes.
+fn abi_row(v: u64, by: [u8; 32]) -> Vec<u8> {
     let n = |x: u64| {
         let mut b = [0u8; 32];
         b[24..].copy_from_slice(&x.to_be_bytes());
         b
     };
-    let row = |v: u64, by: [u8; 32]| {
-        let head = [n(32), n(v), id, by, n(1_800_003_600), n(160)].concat();
-        [head, unhex(&r["abi"])[32..].to_vec()].concat()
+    let head = [n(32), n(v), part().2, by, n(1_800_003_600), n(160)].concat();
+    [head, unhex(&lean()["answers"][2]["abi"])[32..].to_vec()].concat()
+}
+
+/// VS-0036: in a reply of several an ABI row is a JSON string of its bytes in lowercase hex, read as the row on its own is; any other
+/// string is passed over alone.
+#[tokio::test]
+async fn an_abi_row_among_several_is_read() {
+    let r = &lean()["answers"][2];
+    let (v, w, id) = part();
+    let text = String::from_utf8(element(&abi_row(1, w), Encoding::Abi)).unwrap();
+    let json = row(v).to_string();
+    let read = |s: String, list_max: usize| {
+        let s = shelf(s.into_bytes(), 1);
+        async move { results(&s, &w, &id, list_max).await.unwrap() }
     };
+    assert_eq!(read(format!("[{text}]"), 5).await, [stated(r)]);
+    let both = format!("[{json},\n{text}, {text}]");
+    assert_eq!(
+        read(both.clone(), 5).await,
+        [stated(r), stated(r), stated(r)]
+    );
+    assert_eq!(read(both, 2).await.len(), 2, "the third waits");
+    let upper = format!("\"0x{}\"", text[3..text.len() - 1].to_uppercase());
+    let hex_of = |b: &[u8]| String::from_utf8(element(b, Encoding::Abi)).unwrap();
+    for other in [
+        upper,
+        text.replacen("0x", "", 1),
+        text.replacen("0x0", "0x", 1),
+        text.replacen("0x0", "0x\\u0030", 1),
+        text.replacen("0x", "0x ", 1),
+        hex_of(json.as_bytes()),
+        hex_of(&abi_row(1, [0xee; 32])),
+        "\"\"".into(),
+    ] {
+        let rows = read(format!("[{other},{json}]"), 5).await;
+        assert_eq!(rows, [stated(r)], "{}", &other[..other.len().min(12)]);
+    }
+    assert_eq!(read(text, 5).await, [], "a row on its own is its bytes");
+}
+
+/// VS-0036: a string is read to twice a result row's bound and 4 B, any other element to the row's bound; over it the reading ends.
+#[tokio::test]
+async fn an_element_is_read_to_the_bound_of_its_kind() {
+    let (v, w, id) = part();
+    let row = row(v).to_string();
+    let max = RESULT_MAX + 1_024;
+    let text = |n: usize| format!("\"{}\"", "a".repeat(n - 2));
+    let object = |n: usize| format!("{{\"a\":\"{}\"}}", "a".repeat(n - 8));
+    for (junk, rows) in [
+        (text(2 * max + 4), 1),
+        (text(2 * max + 5), 0),
+        (object(max), 1),
+        (object(max + 1), 0),
+    ] {
+        let s = shelf(format!("[{junk},{row}]").into_bytes(), 1);
+        let got = results(&s, &w, &id, 5).await.unwrap().len();
+        assert_eq!(got, rows, "{} B", junk.len());
+    }
+}
+
+/// One word changed is no row.
+#[tokio::test]
+async fn an_abi_row_is_read() {
+    let r = &lean()["answers"][2];
+    let (_, w, id) = part();
+    let row = abi_row;
     let read = |b: Vec<u8>| async move { results(&shelf(b, 1), &w, &id, 5).await.unwrap() };
     assert_eq!(read(row(1, w)).await, [stated(r)]);
     assert_eq!(read(row(2, w)).await, [], "another version");

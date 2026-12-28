@@ -15,6 +15,8 @@ pub const VERIFY_ROUTE: &str = "/v1/pqz-verify";
 /// VS-0034: a result's bound, and what frames it in an answer or a store's row.
 pub const RESULT_MAX: usize = 64 << 10;
 pub(crate) const FRAMING: usize = 1 << 10;
+/// A result row in ABI as an element of a store's reply: a JSON string of `0x` and its hex (VS-0036).
+const ABI_ELEMENT: usize = 2 * (RESULT_MAX + FRAMING) + 4;
 /// An element of a listing of request rows (VS-0036).
 const LISTED_MAX: usize = 160;
 /// The most a result's JSON nests (VS-0036).
@@ -97,7 +99,7 @@ mod json {
     use super::*;
     use serde::de::Error;
 
-    fn bytes<'d, D: serde::Deserializer<'d>>(d: D) -> Result<Vec<u8>, D::Error> {
+    pub fn bytes<'d, D: serde::Deserializer<'d>>(d: D) -> Result<Vec<u8>, D::Error> {
         let s = String::deserialize(d)?;
         let h = s.strip_prefix("0x").filter(|h| h.len() % 2 == 0);
         let h = h.ok_or_else(|| D::Error::custom("no 0x hex"))?.as_bytes();
@@ -589,12 +591,41 @@ pub fn whole(body: Vec<u8>) -> StoreReply {
     Box::pin(futures::stream::iter([Ok(body)]))
 }
 
+/// The result row `row` as an element of a reply of several (VS-0036): a JSON row as it was put, an ABI row a JSON string of `0x`
+/// and its bytes in lowercase hex.
+pub fn element(row: &[u8], as_: Encoding) -> Vec<u8> {
+    match as_ {
+        Encoding::Json => row.to_vec(),
+        Encoding::Abi => {
+            let hex: String = row.iter().map(|b| format!("{b:02x}")).collect();
+            format!(r#""0x{hex}""#).into_bytes()
+        }
+    }
+}
+
+/// The row an element of a reply is, as [`element`] wrote it; `None`: a string that is no ABI row's, which a reader skips.
+fn row_of(element: &[u8]) -> Option<Vec<u8>> {
+    if element.first() != Some(&b'"') {
+        return Some(element.to_vec());
+    }
+    // lowercase hex and nothing else: an escape is another spelling
+    if element
+        .iter()
+        .any(|b| b.is_ascii_uppercase() || *b == b'\\')
+    {
+        return None;
+    }
+    let row = json::bytes(&mut serde_json::Deserializer::from_slice(element)).ok()?;
+    (encoding(&row) == Encoding::Abi).then_some(row)
+}
+
 /// A store of requests and results as a client uses it (VS-0036): every backend is an adapter of it and none is named here. It may
 /// withhold, delay or drop; nothing it returns is trusted.
 pub trait VerifyStore: Send + Sync {
     /// Puts a request row, its bytes kept as they are.
     fn put_request<'a>(&'a self, row: &'a [u8], encoding: Encoding) -> StoreFuture<'a, ()>;
-    /// The rows under `(writer, requestId)`: one row, or a JSON array of rows (a store that cannot tell its writers apart).
+    /// The rows under `(writer, requestId)`: one row as it was put, or a JSON array of every row, whatever its encoding, each as
+    /// [`element`] writes it (a store that cannot tell its writers apart).
     fn results<'a>(&'a self, writer: &'a W, id: &'a W) -> StoreFuture<'a, StoreReply>;
 }
 
@@ -637,7 +668,12 @@ pub async fn listed(
             expires_at: r.expires_at,
         }));
     };
-    elements(reply, Rows::new(list_max, LISTED_MAX), &mut take).await?;
+    elements(
+        reply,
+        Rows::new(list_max, LISTED_MAX, LISTED_MAX),
+        &mut take,
+    )
+    .await?;
     Ok(out)
 }
 
@@ -697,8 +733,9 @@ pub async fn results(
 ) -> Result<Vec<PqzResult>, FailureKind> {
     let reply = store.results(writer, id).await?;
     let mut out = vec![];
-    let mut take = |b: &[u8]| out.extend(read_row(b, writer, id));
-    elements(reply, Rows::new(list_max, RESULT_MAX + FRAMING), &mut take).await?;
+    let mut take = |b: &[u8]| out.extend(row_of(b).and_then(|b| read_row(&b, writer, id)));
+    let rows = Rows::new(list_max, RESULT_MAX + FRAMING, ABI_ELEMENT);
+    elements(reply, rows, &mut take).await?;
     Ok(out)
 }
 
@@ -721,8 +758,9 @@ async fn elements(
 /// The elements of a collection reply cut out of its bytes as they arrive, never held whole: at most one element is kept.
 struct Rows {
     left: usize,
-    /// the most bytes of one element
+    /// the most bytes of one element, and of one that is a string
     element: usize,
+    text: usize,
     /// bytes still accepted: every element's bound and 1 KiB of framing
     budget: usize,
     held: Vec<u8>,
@@ -733,11 +771,14 @@ struct Rows {
 }
 
 impl Rows {
-    fn new(list_max: usize, element: usize) -> Self {
+    fn new(list_max: usize, element: usize, text: usize) -> Self {
         Rows {
             left: list_max,
             element,
-            budget: list_max.saturating_mul(element).saturating_add(FRAMING),
+            text,
+            budget: list_max
+                .saturating_mul(element.max(text))
+                .saturating_add(FRAMING),
             held: vec![],
             array: None,
             depth: 0,
@@ -768,7 +809,7 @@ impl Rows {
                 match b {
                     // the collection's end, or a close nothing opened
                     b']' | b'}' => return false,
-                    // what no brace closed is no row
+                    // what no brace or quote closed is no row
                     b',' => {
                         self.held.clear();
                         continue;
@@ -777,37 +818,52 @@ impl Rows {
                     _ => {}
                 }
             }
-            if self.held.len() == self.element {
+            let text = array && self.held.first() == Some(&b'"');
+            if self.held.len() == if text { self.text } else { self.element } {
                 return false; // the element is over its bound: dropped unparsed, and nothing after it is read
             }
             self.held.push(b);
             if !array {
                 continue;
             }
-            match b {
-                _ if self.escaped => self.escaped = false,
-                b'\\' if self.string => self.escaped = true,
-                b'"' => self.string = !self.string,
-                b'{' | b'[' if !self.string => self.depth += 1,
+            let closes = match b {
+                _ if self.escaped => {
+                    self.escaped = false;
+                    false
+                }
+                b'\\' if self.string => {
+                    self.escaped = true;
+                    false
+                }
+                b'"' => {
+                    self.string = !self.string;
+                    !self.string
+                }
+                b'{' | b'[' if !self.string => {
+                    self.depth += 1;
+                    false
+                }
                 b'}' | b']' if !self.string => {
                     self.depth -= 1;
-                    if self.depth == 0 {
-                        take(&self.held);
-                        self.held.clear();
-                        self.left = self.left.saturating_sub(1);
-                        if self.left == 0 {
-                            return false;
-                        }
-                    }
+                    true
                 }
-                _ => {}
+                _ => false,
+            };
+            if closes && self.depth == 0 {
+                take(&self.held);
+                self.held.clear();
+                self.left = self.left.saturating_sub(1);
+                if self.left == 0 {
+                    return false;
+                }
             }
         }
         true
     }
 
     fn end(self, take: &mut impl FnMut(&[u8])) {
-        if self.array == Some(false) {
+        // a row on its own is its bytes as put, never a string
+        if self.array == Some(false) && self.held.first() != Some(&b'"') {
             take(&self.held);
         }
     }

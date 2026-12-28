@@ -7,8 +7,8 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use crate::error::FailureKind;
 use crate::verify::{
-    encoding, nested_within, request_head, result_head, whole, Encoding, Mailbox, StoreFuture,
-    StoreReply, VerifyStore, DEPTH, FRAMING, REQUEST_DEPTH, RESULT_MAX,
+    element, encoding, nested_within, request_head, result_head, whole, Encoding, Mailbox,
+    StoreFuture, StoreReply, VerifyStore, DEPTH, FRAMING, REQUEST_DEPTH, RESULT_MAX,
 };
 
 type W = [u8; 32];
@@ -182,11 +182,7 @@ impl VerifyStore for Memory {
             Ok(match rows.map(Vec::as_slice) {
                 None => array(vec![]),
                 Some([(_, (row, _))]) => whole(row.clone()),
-                // a collection reply is JSON: a row of the other encoding has no form in it
-                Some(rows) => {
-                    let json = rows.iter().filter(|r| r.1 .1 == Encoding::Json);
-                    array(json.map(|r| r.1 .0.clone()).collect())
-                }
+                Some(rows) => array(rows.iter().map(|(_, r)| element(&r.0, r.1)).collect()),
             })
         })
     }

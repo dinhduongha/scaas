@@ -425,6 +425,28 @@ async fn get_result_returns_every_row_of_a_backend_without_writer_auth() {
     assert_eq!(results(&s, &VERIFIER, &ID, 1).await.unwrap().len(), 1);
 }
 
+/// VS-0036: no row is left out for its encoding: a reply of several has the JSON row as it was put and the ABI row as its hex.
+#[tokio::test]
+async fn rows_of_both_encodings_come_back_in_one_reply() {
+    let (a, b) = (
+        result_json(VERIFIER, ID, NOW + 60, "a"),
+        result_abi(VERIFIER, ID, NOW + 60),
+    );
+    for s in backends() {
+        for (row, as_) in [(&a, Encoding::Json), (&b, Encoding::Abi)] {
+            s.store.put_result(row, as_).await.unwrap();
+        }
+        let got = raw(&*s.store, &VERIFIER, &ID).await;
+        if s.name == "memory" {
+            let both = [b"[", &a[..], b",\"", hex(&b).as_bytes(), b"\"]"].concat();
+            assert_eq!(got, both);
+        } else {
+            // one row a key: the first, as it was put
+            assert_eq!(got, a, "{}", s.name);
+        }
+    }
+}
+
 // ------------------------------------------------------------------ a store that lies
 
 /// Any reply, for every call; how much of it was taken.
@@ -529,7 +551,7 @@ async fn leading_whitespace_past_the_reply_bound_refused_before_any_element() {
     assert_eq!(Liar::listed(spaced(bound, element(0)), 1).await, 1);
     assert_eq!(Liar::listed(spaced(bound + 1, element(0)), 1).await, 0);
     let row = String::from_utf8(result_json(VERIFIER, ID, NOW + 60, "a")).unwrap();
-    let bound = RESULT_MAX + 1_024 + 1_024;
+    let bound = 2 * (RESULT_MAX + 1_024) + 4 + 1_024;
     for (len, rows) in [(bound, 1), (bound + 1, 0)] {
         let s = Liar::new(vec![spaced(len, row.clone()).into_bytes()]);
         let got = results(&s, &VERIFIER, &ID, 1).await.unwrap();

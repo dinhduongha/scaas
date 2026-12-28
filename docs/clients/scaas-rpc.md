@@ -322,7 +322,9 @@ put a result row, delete one. `verify::listed` and `verify::request_row` read a 
 store sends: an element of a listing is at most 160 B, a reply at most `list_max` elements and 1 KiB, a row whose bytes are not its
 id's is `AnswerMalformed`. A credential belongs to a handle: a delete or a result row on a handle without it is `NoCredential`;
 listing, reading and putting a request take none. A row past its `expiresAt`, or a request row further ahead than the store's
-window, is `RowExpiry`. Two adapters stand in `verify_store`: `Memory`, one process's own rows, for tests, with or without
+window, is `RowExpiry`. Where several result rows stand under one key, the reply is a JSON array of all of them, whatever their
+encoding (`verify::element`): a JSON row as it was put, an ABI row a JSON string of `0x` and its bytes in lowercase hex, read to
+133,124 B; `verify::results` passes over any other string. Two adapters stand in `verify_store`: `Memory`, one process's own rows, for tests, with or without
 credentials; `Dir` (feature `verify-dir`, not on wasm32), rows as files in a directory that processes of one machine share, which
 has no credentials but the directory's permissions and deletes what has expired. A later adapter passes the same suite.
 
