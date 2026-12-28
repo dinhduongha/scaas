@@ -144,6 +144,9 @@ impl IntoOp for Arc<Prepared> {
     }
 }
 
+/// What the builder of a group's PQZ pool deposit is told before anything is built (PQP-0090).
+pub const BUILDER_TOLD: &str = "this wallet's seed alone will hold and recover the note's opening, and alone spends a deposit for the group itself";
+
 /// An attempt of a pool withdraw (ZAP-0059): `of`, the operation it is the next attempt of.
 pub struct Withdraw {
     pub p: Arc<Prepared>,
@@ -858,14 +861,6 @@ fn salted(v: &Value) -> bool {
 /// `--yes` answers (`NoTerminal`, before the record is read).
 fn records(cx: &mut Cx, line: &mut Line) -> Result<(), Fail> {
     let no = |n: &str, why: &str| Fail::cli("Argument", format!("--{n}: {why}"));
-    // at the top, or in the one request given as JSON
-    let given = |m: &serde_json::Map<String, Value>, n: &str| m.contains_key(n);
-    let inner = line.map.get("req").and_then(Value::as_object);
-    for n in calls::own(&line.cmd) {
-        if given(&line.map, n) || inner.is_some_and(|m| given(m, n)) {
-            return Err(no(n, "not an input: the account that sends is named by its own flag and confirmed at its prompt"));
-        }
-    }
     let names = calls::records(&line.cmd);
     for n in names {
         match line.map.get(*n) {
@@ -891,12 +886,20 @@ fn records(cx: &mut Cx, line: &mut Line) -> Result<(), Fail> {
             if calls::confirms(&line.cmd) && !cx.g.yes {
                 terminal()?;
             }
-            config::bounded(&mut cx.stdin, "stdin")?
+            config::bounded(&mut cx.stdin, config::RECORD_MAX, "stdin")?
         } else {
             config::read_private(&f)?
         };
         let v = serde_json::from_str(&text).map_err(|_| no(n, "the file is not JSON"))?;
         line.map.insert(n.to_string(), v);
+    }
+    // at the top, or in the one request given as JSON or as a file
+    let given = |m: &serde_json::Map<String, Value>, n: &str| m.contains_key(n);
+    let inner = line.map.get("req").and_then(Value::as_object);
+    for n in calls::own(&line.cmd) {
+        if given(&line.map, n) || inner.is_some_and(|m| given(m, n)) {
+            return Err(no(n, "not an input: the account that sends is named by its own flag and confirmed at its prompt"));
+        }
     }
     Ok(())
 }

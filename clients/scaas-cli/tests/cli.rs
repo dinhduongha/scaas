@@ -300,10 +300,14 @@ fn scan_sdk() -> Scan {
 }
 
 /// The commands whose answer's type holds a salt and which print it whole, each with why.
-const SALT_PRINTED: [(&str, &str); 2] = [
+const SALT_PRINTED: [(&str, &str); 3] = [
     (
         "confidential zether-anon-deposit-propose",
         "the deposit's own salt, which the signers rebuild it from and the chain shows",
+    ),
+    (
+        "confidential pqz-anon-deposit-public-propose",
+        "the deposit's own salt, a field of the struct the signers sign and the chain shows",
     ),
     (
         "confidential pqz-anon-ragequit-prove",
@@ -364,11 +368,7 @@ fn every_answer_that_holds_a_salt_has_a_sink() {
 
 /// The PQZ pool's public calls awaiting their command, until its own L6 (PQP-0116): left out of the missing-row check alone,
 /// each by its name; one bound since, or naming no call, fails.
-const PQZ_POOL_UNTIL_L6: [&str; 7] = [
-    "Confidential::pqz_anon_custody_attest",
-    "Confidential::pqz_anon_custody_check",
-    "Confidential::pqz_anon_deposit_hidden_propose",
-    "Confidential::pqz_anon_deposit_public_propose",
+const PQZ_POOL_UNTIL_L6: [&str; 3] = [
     "Confidential::pqz_anon_replay",
     "Confidential::pqz_anon_resend_opening",
     "Confidential::pqz_audit_read",
@@ -3741,7 +3741,7 @@ fn run_session(args: &[String], lines: &[Value], pass_file: &str) -> Output {
 fn every_signing_command_asks_first() {
     /// Their confirm needs a pool's receiver, or a handle an earlier confirm made: run in `view_key_tests` (`an_export_…`,
     /// `every_view_confirm_shows_and_refuses`).
-    const ELSEWHERE: [&str; 16] = [
+    const ELSEWHERE: [&str; 20] = [
         // asks only where it approves (`read_tests`)
         "confidential zether-anon-custody-check",
         // a pool, a note or an `msig` first (`exit_tests`)
@@ -3764,6 +3764,11 @@ fn every_signing_command_asks_first() {
         "confidential pqz-anon-view-dedications-confirm",
         // a note first (`pqz_exit_tests`)
         "confidential pqz-anon-ragequit-prove",
+        // an `msig` first; the check asks only where it approves (`pqz_group_tests`)
+        "confidential pqz-anon-deposit-public-propose",
+        "confidential pqz-anon-deposit-hidden-propose",
+        "confidential pqz-anon-custody-attest",
+        "confidential pqz-anon-custody-check",
     ];
     use fake_chain::{fake, keccak_hex, serve, CHAIN_ID};
     use serde_json::json;
@@ -4728,7 +4733,7 @@ fn salt_never_in_a_flag() {
                 "a file others can read",
             );
         }
-        let f = w.file("big", &format!("{text}{}", " ".repeat(64 * 1024)), 0o600);
+        let f = w.file("big", &format!("{text}{}", " ".repeat(OUTPUT_MAX)), 0o600);
         refused(
             run(&[], &[&file, &f], ""),
             "FileTooLarge",
@@ -4807,10 +4812,16 @@ fn amount_flags_name_the_process_list() {
             "zether_tax_invoice_check" => vec!["invoice"],
             "zether_tax_invoice" => vec!["amount", "pay_no", "tax_amount"],
             // the amounts the pool hides; a withdraw's own amount is public
-            "zether_anon_deposit_hidden" | "pqz_anon_deposit_hidden" => vec!["amount"],
+            "zether_anon_deposit_hidden" => vec!["amount"],
+            "pqz_anon_deposit_hidden" => vec!["amount", "group"],
+            "zether_anon_ragequit_sign" => vec!["handoff"],
             "zether_anon_withdraw_hidden" | "pqz_anon_withdraw" => vec!["amount", "change"],
             "zether_anon_withdraw" => vec!["change"],
             "prepare_pqz_tax_payment" | "pqz_tax_fit" => vec!["hidden_fee", "pay", "reference"],
+            // a group's deposit in the request, its amount or its denomination and payee
+            "pqz_anon_deposit_hidden_propose"
+            | "pqz_anon_custody_attest"
+            | "pqz_anon_custody_check" => vec!["req"],
             "pqz_invoice_offer" => vec!["invoice"],
             "pqz_tax_seller_match" => vec!["invoice", "opened", "received"],
             _ if sdk.starts_with("Wallet::prepare_pay") => vec!["meta"],
@@ -4847,7 +4858,7 @@ fn amount_flags_name_the_process_list() {
             noted += 1;
         }
     }
-    assert_eq!(noted, 33);
+    assert_eq!(noted, 38);
 }
 
 #[cfg(feature = "dev-chain-profiles")]
@@ -4884,6 +4895,9 @@ mod pqz_receive_tests;
 #[cfg(feature = "dev-chain-profiles")]
 #[path = "common/pqz_exit_tests.rs"]
 mod pqz_exit_tests;
+#[cfg(feature = "dev-chain-profiles")]
+#[path = "common/pqz_group_tests.rs"]
+mod pqz_group_tests;
 #[cfg(feature = "dev-chain-profiles")]
 #[path = "common/pqz_issuer_tests.rs"]
 mod pqz_issuer_tests;

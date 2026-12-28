@@ -120,8 +120,8 @@ TASKS["4"] = [
         [
             (
                 _CALLS,
-                "        if req.approve {\n            cx.ask(",
-                "        if false {\n            cx.ask(",
+                "Arc<ZetherAnonViewKey>>>} @sign => {\n        if req.approve {",
+                "Arc<ZetherAnonViewKey>>>} @sign => {\n        if false {",
             )
         ],
         cli_test("read_tests::a_custody_check_names_a_member_or_none"),

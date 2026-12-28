@@ -22,7 +22,7 @@ const FILE_MAX: u64 = 64 * 1024;
 /// A file of at most [`FILE_MAX`] bytes, as text.
 pub fn read_bounded(path: &str) -> Result<String, Fail> {
     let f = std::fs::File::open(path).map_err(|_| Fail::cli("FileUnreadable", path))?;
-    bounded(f, path)
+    bounded(f, FILE_MAX, path)
 }
 
 /// The bytes of the file `path`, at most `max`.
@@ -38,22 +38,25 @@ pub fn read_bytes(path: &str, max: u64) -> Result<Vec<u8>, Fail> {
     }
 }
 
-/// What `r` still holds, at most [`FILE_MAX`] bytes, as text; `name` for its refusals.
-pub fn bounded(r: impl std::io::Read, name: &str) -> Result<String, Fail> {
+/// What `r` still holds, at most `max` bytes, as text; `name` for its refusals.
+pub fn bounded(r: impl std::io::Read, max: u64, name: &str) -> Result<String, Fail> {
     use std::io::Read;
     let mut s = String::new();
-    r.take(FILE_MAX + 1)
+    r.take(max + 1)
         .read_to_string(&mut s)
         .map_err(|_| Fail::cli("FileUnreadable", name))?;
-    if s.len() as u64 > FILE_MAX {
+    if s.len() as u64 > max {
         return Err(Fail::cli("FileTooLarge", name));
     }
     Ok(s)
 }
 
-/// [`read_bounded`] of a file that holds a `salt`, held to the owner as [`private`] says.
+/// The largest record given as a file or on stdin: what a command prints at most, a proof in hex among it.
+pub const RECORD_MAX: u64 = crate::OUTPUT_MAX as u64;
+
+/// A record's file, of at most [`RECORD_MAX`] bytes, held to the owner as [`private`] says: it may hold a `salt`.
 pub fn read_private(path: &str) -> Result<String, Fail> {
-    bounded(private(path)?, path)
+    bounded(private(path)?, RECORD_MAX, path)
 }
 
 /// The file `path` opened: one that group or others can open is refused before a byte is read, on the opened file.

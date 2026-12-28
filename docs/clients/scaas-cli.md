@@ -86,7 +86,7 @@ their reason. One table in `src/calls.rs` produces the dispatch, that list and t
   for the send's state. A registration is shown whole
   before its first signature, then each write is quoted, shown and asked once the write before it landed; a pool receive's
   steps go the same way. One that ends early prints what was signed and sent (`registration` or `receive`) and refuses by the
-  step's own code, `WriteNotLanded` for a write that is not on chain. `sign` (76 commands): the command signs with a held key or submits (submits and resends, hand-offs,
+  step's own code, `WriteNotLanded` for a write that is not on chain. `sign` (80 commands): the command signs with a held key or submits (submits and resends, hand-offs,
   `msig` member signatures, BLS parts, consents, the rescue vault, app and PqChat records, DEX place and cancel-all, seed
   removal, and the root's `profile rebuild-index` and `purge-tombstones`, review E-9) and asks before the SDK call. None
   (281 commands): no signature, no submit. The answer is `y` or `yes`; anything
@@ -110,6 +110,10 @@ their reason. One table in `src/calls.rs` produces the dispatch, that list and t
 - **A group's pool deposit** is built by one member (`confidential zether-anon-deposit-propose`, which first says that this
   member's seed alone will hold and recover the note), attested and checked (`zether-anon-custody-attest`,
   `zether-anon-custody-check`), then signed by `zether-anon-deposit-public` with the proposal as `--group`.
+  In a PQZ pool: `pqz-anon-deposit-public-propose` or `pqz-anon-deposit-hidden-propose`, `pqz-anon-custody-attest`,
+  `pqz-anon-custody-check`, then `op member-sign` over `pqz-anon-deposit-public` or `-hidden` with the proposal as
+  `--group` and the attestation as `--attestation`. A record that holds a salt or a proof goes by its file:
+  `--group-file` of `-hidden`, `--req-file` of the two custody commands.
 - **A pool entry sent by the user's own account** (BUILT;
   [ZAP-0059 "The own account"](../superpowers/specs/2026-11-30-zether-anonymity-sdk.md#own-account))
   is chosen for one operation: `--path` with a `SelfRelay` of that account, and `--own-account <its address>` where the command has

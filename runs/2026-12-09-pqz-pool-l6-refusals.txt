@@ -12,8 +12,7 @@
 # OutputTooLarge, Argument, NoTerminal and SecretFdReused are CLI-CMD-0001's, for every command.
 # S6 (RFP-0008): neither the CLI nor a binding reads a refusal list; no line of RFP-0008's table is theirs. What a relayer reported is
 # told as it was given and moves no operation to dead (op::each_end_of_a_pqz_withdraw_is_told_by_its_name).
-# Open cells, each with the task that brings its command: custody (Task 20: CustodyAttestationRefused), the payer's resend (21), the balance entry's read (23), a taxed
-# payout (25), the link proved again (29).
+# Open cells, each with the task that brings its command: the payer's resend (21), the balance entry's read (23), a taxed payout (25), the link proved again (29).
 
 ## Receiving
 p-request | KemDedicationsUnconfirmed | 1 | receive::a_restored_wallets_pqz_request_waits_for_its_dedications | after p-dedications-confirm
@@ -36,6 +35,14 @@ p-deposit-hidden | AnonDepositUnavailable (step 2 over the block) | 1 | deposit:
 p-deposit-hidden | PqzSetMismatch | 1 | deposit::a_hidden_pqz_deposit_is_refused_before_its_step_one | the token's own set
 p-deposit-hidden | AnonPayeeDepositUnfit, AnonBlockTooSmall | - | one print; price_tests | -
 p-deposit-complete | Argument (no scan names it; no such deposit) | 1 | deposit::a_hidden_pqz_deposit_is_asked_step_by_step | the deposit landed and scanned
+
+## A group's records
+p-deposit-public-propose, p-deposit-hidden-propose | NotConfirmed (its builder not told; nothing read or built) | 1 | group::a_pqz_msigs_deposit_goes_from_its_builder_to_its_signers, group::a_hidden_pqz_proposal_is_told_and_asked_first | the yes
+p-deposit-hidden-propose | Argument (`own_link` given as an input; a wallet without the group's PQZ key) | 1 | group::a_hidden_pqz_proposal_is_told_and_asked_first | one print; cosign_tests
+p-custody-attest | CustodyAttestationRefused (a record of another seed; a text not the one shown) | 1 | group::a_pqz_attestation_shows_the_record_and_asks | the member's own record, as shown
+p-custody-check | CustodyAttestationRefused (the attestation of another record) | 1 | group::a_pqz_custody_check_names_a_member_or_none, group::a_pqz_msigs_deposit_goes_from_its_builder_to_its_signers | the record's own
+p-custody-check | no member (exit 0): no attestation of the version is kept | 0 | group::a_pqz_custody_check_names_a_member_or_none | after one was approved
+op member-sign of an `msig`'s deposit | CustodyAttestationRefused (changed since it was attested; nothing signed) | 1 | group::a_pqz_msigs_deposit_goes_from_its_builder_to_its_signers | the deposit as attested
 
 ## Withdraws
 p-withdraw | PayoutBundleRequired | 1 | refusal::a_pqz_withdraws_refusals_keep_their_names | the request with its payout key

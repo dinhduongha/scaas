@@ -57,4 +57,17 @@ TASKS["6"] = [
         _STEPS,
         "WriteNotLanded",
     ),
+    (
+        "proposal-told-without-the-answer",
+        [
+            (
+                _CALLS,
+                'cx.ask(json!({"propose": {"chain": req.chain, "token": req.token, "denomination": req.denomination, "payee": req.confirmed,\n'
+                '            "valid_until_block": req.valid_until_block}, "told": crate::BUILDER_TOLD}), "nothing was built")?;',
+                "",
+            )
+        ],
+        cli_test("pqz_group_tests::a_pqz_msigs_deposit_goes_from_its_builder_to_its_signers"),
+        'right: "NotConfirmed"',
+    ),
 ]

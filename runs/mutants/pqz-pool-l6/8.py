@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-# Task 8 (the ragequit). The resend's and the custody attestation's rows come with their commands (Tasks 21, 20).
+# Task 8 (the ragequit, the custody attestation). The resend's row comes with its command (Task 21).
 _CALLS = f"{CLI}/src/calls.rs"
 _EXIT = "pqz_exit_tests::"
 _TWO = cli_test(f"{_EXIT}a_cooperative_pqz_exit_proves_the_terms_it_shows")
@@ -37,5 +37,20 @@ TASKS["8"] = [
         [(_CALLS, '"depositor": r.confirmed.depositor, "value": r.confirmed.value, "valid_blocks"', '"depositor": r.scan.ua, "value": r.confirmed.value, "valid_blocks"')],
         _TWO,
         "left: ",
+    ),
+    (
+        "custody-attest-signs-before-the-answer",
+        [
+            (
+                _CALLS,
+                "pqz_anon_custody_attest(req.clone(), from.clone()).await?.shown;\n",
+                "pqz_anon_custody_attest(req.clone(), from.clone()).await?.shown;\n"
+                "        req.confirmed = Some(shown.clone());\n"
+                "        let made = sdk(cx)?.confidential().pqz_anon_custody_attest(req.clone(), from.clone()).await?;\n"
+                "        crate::print_out(&cx.g, &serde_json::to_value(made.attestation).unwrap_or_default())?;\n",
+            )
+        ],
+        cli_test("pqz_group_tests::a_pqz_attestation_shows_the_record_and_asks"),
+        "signed before the answer",
     ),
 ]
