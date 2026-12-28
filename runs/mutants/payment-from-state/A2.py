@@ -45,7 +45,7 @@ TASKS["A2"] = [
             )
         ],
         OP1,
-        "R does not move",
+        "a known kind",
     ),
     (
         "none-in-the-fee-blob",
@@ -58,5 +58,11 @@ TASKS["A2"] = [
         [(CORE, "        return len - _tailLen(n) - PqzCt.VP", "        return len - (33 + 8 * n) - PqzCt.VP")],
         OP1,
         "R does not move",
+    ),
+    (
+        "every-leg-in-the-first-legs-version",
+        [(CORE, "            _credit(o.rec[j], o.vers[j], ptr,", "            _credit(o.rec[j], o.vers[0], ptr,")],
+        forge("test/pqz/PqzKeyVersionsToken.t.sol", "test_decoys_landOnCurrent"),
+        "the leg in its own account's version",
     ),
 ]

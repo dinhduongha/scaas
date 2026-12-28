@@ -71,7 +71,7 @@ TASKS["B2"] = [
                 "        address blob;\n        uint16 termsVersion;",
                 "        uint16 termsVersion;\n        address blob;",
             ),
-            (PQZ_CORE, "EntryPtr(ptr, 0, 0, 0);", "EntryPtr(0, ptr, 0, 0);"),
+            (PQZ_CORE, "EntryPtr(ptr, 0, 0, 0, 0, false);", "EntryPtr(0, ptr, 0, 0, 0, false);"),
         ],
         forge("test/v2/Layout.t.sol", "test_namespaceRootsAndOffsetsArePinned"),
         "entryPtr[V]",

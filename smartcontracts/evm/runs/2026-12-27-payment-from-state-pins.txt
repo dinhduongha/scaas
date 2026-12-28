@@ -396,3 +396,13 @@ pqz_pool_release | 1 | +155 .. +155 | pqz_pool_release_rest_standard: 10,362,182
 compact, auditor on or out, direct or relayed | + 27,348 at M = 1 .. + 215,067 at M = 16 | M = 16, on, relayed: 14,129,469 -> 14,344,535
 bundle, auditor on or out, direct or relayed | + 27,017 at M = 1 .. + 214,637 at M = 16 | M = 15, on, relayed: 16,610,100 -> 16,812,229
 largest M of the bundle with the auditor, direct / relayed | 15 / 14 -> 14 / 14 (at 15 direct 16,448,632 -> 16,650,761, over 16,609,444); the other forms 16 / 16
+
+## docs/contracts/pq-zero-knowledge.md `pqz-unsupported`: n2560-kmax16384, PQZL, op 7 M = 8, no auditor, direct (limit 64,000,000)
+# test/research/PqzProofStoreGas.t.sol test_proofStoreMatrix_pqzl at that set, 1 passed; regular + state; old: runs/2026-11-08-ua-mtx-merge-proofpath-matrix.txt
+NONE | 63,577,647 -> 63,807,228 (10,895,238 + 52,911,990) | still fits, 192,772 under
+LOG | 64,285,883 -> 64,515,226 (11,603,236 + 52,911,990) | still over
+
+## src/pqz/PqzWrappedLib.sol: PWR-0013's reserve of a kind 5 creation at the other three sets (measured x 1.25 rounded up to 1,000), from test13_reserve_pin in CI run 52201580927; vectors/factory/public_wrap_config.json by its test
+n2048-kmax1024 | GAS_N2048 13,415,000 -> 13,416,000 | measured 10,731,523 -> 10,732,222
+n2560-kmax16384 | GAS_N2560 13,376,000 -> 13,377,000 | measured 10,700,724 -> 10,701,423
+n2816-kmax65536 | GAS_N2816 9,107,000 -> 9,110,000 | measured 7,285,567 -> 7,287,366 (no pool: the least limit that reaches PublicWrapNeedsPool)

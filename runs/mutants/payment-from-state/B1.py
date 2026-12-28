@@ -22,7 +22,9 @@ STALE = "the version in force"
 SHOWN = "no words"
 
 TASKS["B1"] = [
-    _rule("a-row-written-again-in-force", "row = store + 1;", "row = store == 0 ? 1 : store;", "the version in force"),
+    _rule(
+        "a-row-written-again-in-force", "row = store + 1;", "row = store == 0 ? 1 : store;", "the words of a version"
+    ),
     _rule(
         "a-matured-change-keeps-the-number", "store = inForce(stored, eta);", "store = stored;", "the version in force"
     ),

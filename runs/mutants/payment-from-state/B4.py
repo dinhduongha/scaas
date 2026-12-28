@@ -47,8 +47,12 @@ TASKS["B4"] = [
         [
             (
                 f"{EVM}/src/pqz/IPqzToken.sol",
-                "        bool pqzOwnKey; // the three-key",
-                "        uint16 more;\n        bool pqzOwnKey; // the three-key",
+                # behind the two words the UA registry reads by position: before them the fixture's own keys are refused
+                "        bool pqzOpening; // word 12, read by the UA registry for a class `offchain-token` record (CTR-UA-0043)\n",
+                (
+                    "        bool pqzOpening; // word 12, read by the UA registry for a class `offchain-token` record (CTR-UA-0043)\n"
+                    "        uint16 more;\n"
+                ),
             )
         ],
         forge("test/pqz/PqzVerifierFee.t.sol", "test_verifyConfig_thirteenWords"),
