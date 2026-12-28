@@ -1163,6 +1163,57 @@ abstract contract PqzPoolTaxBase is PqzPoolTaxFixture {
         );
         tok.mtxBatch(ms, sigs);
     }
+
+    /// Every view `PqzPoolViewLib` answers, through the token's face and decoded by its ABI: a module entry of such a view
+    /// declares no return value (`script/modules/gen_faces.py`), so one whose body no longer ends in the library's answer
+    /// would answer empty, and its call here would revert. The records' values: `PqzPoolViews.t.sol`.
+    function test_everyPoolView_decodesThroughTheFace() public {
+        string[] memory cut = vm.split(vm.readFile("src/pqz/pool/PqzPoolLayer.sol"), "_view(PqzPoolViewLib.");
+        assertEq(cut.length - 1, 25, "a pool view this test does not call");
+        IPqzPool p = _pool();
+        uint64 n = p.poolNextIndex(); // 1
+        _stepA(2, 0);
+        assertEq(p.poolNextIndex(), n + 1, "poolNextIndex");
+        _landP(_pp(false, true, true, 2));
+        PqzPoolDigest memory nf = _nf(2);
+
+        assertTrue(p.poolOn(), "poolOn"); // 2
+        assertEq(p.poolConfig().maxFee, 100, "poolConfig"); // 3
+        assertTrue(p.poolConstant()[5] != 0, "poolConstant"); // 4
+        (bytes32 sink, address key, bytes32 seed) = p.poolSink(); // 5
+        assertTrue(sink == POOL_SINK && key.code.length != 0 && seed != 0, "poolSink");
+        assertTrue(p.poolPsid() != 0, "poolPsid"); // 6
+        assertTrue(p.poolWithdrawForm() != 0, "poolWithdrawForm"); // 7
+        assertEq(p.poolAssocStep(), 0, "poolAssocStep"); // 8
+        (PqzPoolDigest[30] memory ring, uint64 c) = p.poolRoots(); // 9
+        assertTrue(c != 0 && ring[(c - 1) % 30].w0 != 0, "poolRoots");
+        assertEq(p.poolLeaves(0, n + 1).length, n + 1, "poolLeaves"); // 10
+        assertEq(p.poolReservedLeaves(), 0, "poolReservedLeaves"); // 11
+        assertEq(p.poolNullifier(nf).kind, 3, "poolNullifier"); // 12
+        assertTrue(p.poolStepA(nf).consumed, "poolStepA"); // 13
+        assertFalse(p.poolLink(nf).linked, "poolLink"); // 14
+        assertEq(p.poolDepositCount(), 0, "poolDepositCount"); // 15
+        uint256 s = uint256(keccak256(abi.encode(bob, uint256(PqzPoolStore.SLOT) + 128))); // depositsOf[bob] = [5]
+        vm.store(address(tok), bytes32(s), bytes32(uint256(1)));
+        vm.store(address(tok), keccak256(abi.encode(s)), bytes32(uint256(5)));
+        assertEq(p.poolDepositCount(bob), 1, "poolDepositCount of an account"); // 16
+        assertEq(p.poolDeposit(0).depositor, 0, "poolDeposit"); // 17
+        assertEq(p.poolDepositAt(bob, 0), 5, "poolDepositAt"); // 18
+        assertEq(p.poolDeposits(0, 1).length, 0, "poolDeposits"); // 19
+        assertEq(p.poolDeliveryCount(), 0, "poolDeliveryCount"); // 20
+        assertEq(p.poolDeliveries(0, 1).length, 0, "poolDeliveries"); // 21
+        (, c,) = p.poolAssocRoots(); // 22
+        assertEq(c, 0, "poolAssocRoots");
+        (, c) = p.poolAspRoots(); // 23
+        assertEq(c, 0, "poolAspRoots");
+        uint64[] memory done;
+        (done, c) = p.poolCompletions(0, 1); // 24
+        assertTrue(done.length == 0 && c == 0, "poolCompletions");
+        PqzPoolSpendRecord[] memory spends;
+        (spends, c) = p.poolSpends(0, 100); // 25
+        assertTrue(c == 2 && spends.length == 2, "poolSpends");
+        assertEq(abi.encode(spends[0].stepA), abi.encode(p.poolStepA(nf)), "the log's record is the view's");
+    }
 }
 
 /// Kind 12, with the token's own deny list (bit 9).

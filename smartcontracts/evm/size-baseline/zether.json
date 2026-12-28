@@ -10,13 +10,13 @@
     "ZetherTaxInnerProductVerifierBls12381": "plain",
     "ZetherTaxVerifierBls12381": "plain"
   },
-  "NormalZetherToken": 20867,
+  "NormalZetherToken": 21190,
   "NormalZetherTokenP": 25448,
-  "WrappedZetherToken": 28165,
+  "WrappedZetherToken": 28528,
   "WrappedZetherTokenP": 25995,
-  "WrappedZetherTokenW": 27509,
-  "WrappedZetherTokenZ": 28778,
-  "ZetherLib": 32258,
+  "WrappedZetherTokenW": 27527,
+  "WrappedZetherTokenZ": 29481,
+  "ZetherLib": 32756,
   "ZetherTaxInnerProductVerifierBls12381": 11166,
   "ZetherTaxVerifierBls12381": 11517
 }

@@ -1,0 +1,356 @@
+# Payment from state, Task M (plan 2026-12-27-payment-from-state.md): every pin the round moved, old -> new, measured at the
+# default set n2304-kmax4096 (Foundry 1.9.0, solc 0.8.38, the legacy pipeline unless named). UNAUDITED. The rows of the JSON pin
+# files are in this commit's diff of those files; here each entry's count, least and largest change and its largest row.
+
+## storage layout: test/v2/layout/namespaces.json, test/v2/Layout.t.sol
+# (first slot, inner slot, byte, width, encoding), recomputed from solc's storageLayout; no row above moved. "->" a label renamed
+# or its width widened in place, "new" an appended row.
+underlying.legs[1].disableReason new (0, 3, 0, 32, 'inplace')
+regulated.pauseAct new (0, 0, 29, 1, 'inplace')
+regulated.pauseRef new (17, 0, 0, 32, 'inplace')
+regulated.operatorRefs[A] new (18, 0, 0, 32, 'inplace')
+regulated.freezes[A].refAct new (3, 0, 25, 1, 'inplace')
+regulated.freezes[A].ref new (3, 2, 0, 32, 'inplace')
+regulated.orders[A].orderId new (4, 5, 0, 32, 'inplace')
+regulated.orders[A].documentHash new (4, 6, 0, 32, 'inplace')
+regulated.orders[A].reasonRef new (4, 7, 0, 32, 'inplace')
+regulated.taxRate.version new (6, 0, 16, 2, 'inplace')
+regulated.taxClasses[3].version new (8, 2, 16, 2, 'inplace')
+regulated.minAmtVersion new (10, 0, 28, 2, 'inplace')
+regulated.feeFloorsVersion new (10, 0, 30, 2, 'inplace')
+regulated.taxClassRows[3][5].mode new (13, 0, 0, 1, 'inplace')
+regulated.taxClassRows[3][5].taxRateLo new (13, 0, 1, 4, 'inplace')
+regulated.taxClassRows[3][5].taxFloor new (13, 0, 5, 8, 'inplace')
+regulated.taxClassRows[3][5].taxRateHi new (13, 0, 13, 4, 'inplace')
+regulated.taxClassRows[3][5].taxCap new (13, 0, 17, 8, 'inplace')
+regulated.taxClassRows[3][5].inForceFrom new (13, 0, 25, 6, 'inplace')
+regulated.minAmtRows[5].minAmt new (14, 0, 0, 8, 'inplace')
+regulated.minAmtRows[5].inForceFrom new (14, 0, 8, 8, 'inplace')
+regulated.feeFloorsRows[5].feeRateLo new (15, 0, 0, 4, 'inplace')
+regulated.feeFloorsRows[5].feeFloor new (15, 0, 4, 8, 'inplace')
+regulated.feeFloorsRows[5].inForceFrom new (15, 0, 12, 8, 'inplace')
+regulated.taxRateRows[5].ratePpm new (16, 0, 0, 4, 'inplace')
+regulated.taxRateRows[5].inForceFrom new (16, 0, 4, 8, 'inplace')
+pqz.taxedFees[V].fee (28, 0, 0, 8, 'inplace') -> verifierFeeRows[E].fee (28, 0, 0, 8, 'inplace')
+pqz.taxedFees[V].verifierFee (28, 0, 8, 8, 'inplace') -> verifierFeeRows[E].fromBlock (28, 0, 8, 8, 'inplace')
+pqz.taxedFees[V].stored (28, 0, 16, 1, 'inplace') -> verifierFeeRows[E].inForceFrom (28, 0, 16, 8, 'inplace')
+pqz.verifierFeeVersion new (22, 0, 16, 2, 'inplace')
+pqz.entryPtr[V].termsVersion new (9, 0, 20, 2, 'inplace')
+pqz.entryPtr[V].minAmtVersion new (9, 0, 22, 2, 'inplace')
+pqz.entryPtr[V].feeFloorsVersion new (9, 0, 24, 2, 'inplace')
+pqz.entryPtr[V].verifierFeeVersion new (9, 0, 26, 2, 'inplace')
+pqz.entryPtr[V].publicFee new (9, 0, 28, 1, 'inplace')
+pqz.shieldPayers[U][7][9][2].payer new (35, 0, 0, 20, 'inplace')
+pqz.shieldPayers[U][7][9][2].amount new (35, 0, 20, 8, 'inplace')
+pqz.shieldPayerUAs[U][7][9][2] new (36, 0, 0, 32, 'inplace')
+pqz.verifierUAs[E] new (37, 0, 0, 32, 'inplace')
+zether.taxedEntries[V].envelopes (18, 0, 0, 20, 'inplace') -> entryRecords[V].envelopes (18, 0, 0, 20, 'inplace')
+zether.taxedEntries[V].taxClass (18, 0, 20, 1, 'inplace') -> entryRecords[V].taxClass (18, 0, 20, 1, 'inplace')
+zether.taxedEntries[V].flags (18, 0, 21, 1, 'inplace') -> entryRecords[V].flags (18, 0, 21, 1, 'inplace')
+zether.taxedEntries[V].sendCounter (18, 0, 22, 8, 'inplace') -> entryRecords[V].sendCounter (18, 0, 22, 8, 'inplace')
+zether.taxedEntries[V].fromUA (18, 1, 0, 32, 'inplace') -> entryRecords[V].fromUA (18, 1, 0, 32, 'inplace')
+zether.taxedEntries[V].payId (18, 2, 0, 32, 'inplace') -> entryRecords[V].payId (18, 2, 0, 32, 'inplace')
+zether.taxedCredits[U][3] (19, 0, 0, 32, 'mapping') -> creditRefs[U][3] (19, 0, 0, 32, 'inplace')
+zether.entryPtrs[V].termsVersion new (10, 0, 20, 2, 'inplace')
+zether.entryPtrs[V].minAmtVersion new (10, 0, 22, 2, 'inplace')
+zether.entryPtrs[V].feeFloorsVersion new (10, 0, 24, 2, 'inplace')
+zether.shieldRecords[U][5].payer new (25, 0, 0, 20, 'inplace')
+zether.shieldRecords[U][5].amount new (25, 0, 20, 7, 'inplace')
+zether.shieldRecords[U][5].blockNumber new (25, 0, 27, 5, 'inplace')
+zether.shieldRecords[U][5].payerUA new (25, 1, 0, 32, 'inplace')
+zetherPool.deposits[V].excludeRef new (72, 3, 0, 32, 'inplace')
+zetherPool.poolTaxRecords[V].termsVersion new (172, 0, 22, 2, 'inplace')
+zetherPool.poolTaxRecords[V].minAmtVersion new (172, 0, 24, 2, 'inplace')
+zetherPool.poolTaxRecords[V].feeFloorsVersion new (172, 0, 26, 2, 'inplace')
+pqzPool.deposits[7].excludeRef new (127, 6, 0, 32, 'inplace')
+pqzPool.links[U].pqzVerifierEpoch new (135, 3, 9, 4, 'inplace')
+pqzPool.links[U].proofHash new (135, 4, 0, 32, 'inplace')
+
+## DELEGATECALL sites: test/v2/module-opcodes.json (count per module) and LinkClosure's table of libraries
+# read from the artifacts' link references: each new site's target is a linked library of the kind's closure, never an address
+# the caller gives; the second figure (sites without a closure PUSH20) is unchanged everywhere.
+B1 a08a7379a, `confTaxClassAt`, `confMinAmtAt`, `confFeeFloorsAt` -> ConfTaxLib: NormalZetherRegulatedTokenR 16 -> 19, WrappedZetherRegulatedTokenR 18 -> 21, NormalPqzRegulatedTokenR 23 -> 26, WrappedPqzRegulatedTokenR 25 -> 28
+A2s 7ef45c9bc, `pqzShieldPayers` -> PqzStateLib: NormalPqzTokenQ 21 -> 22, WrappedPqzTokenS 10 -> 11, NormalPqzRegulatedTokenS 12 -> 13, WrappedPqzRegulatedTokenS 12 -> 13
+B2 422e03b0d, `ConfTaxLib.versionsNow`: ZetherTaxLib 5 -> 6, ZetherPoolTaxLib 5 -> 6, PqzTaxLib 2 -> 3
+
+## module sizes, release build: bytes free under the 35,570 B line
+WrappedPqzRegulatedTokenR | 35,222 | 348 free
+NormalPqzTokenQ | 34,851 | 719 free
+NormalPqzRegulatedTokenR | 34,390 | 1,180 free
+WrappedPqzRegulatedTokenO | 33,528 | 2,042 free
+NormalPqzRegulatedTokenO | 33,514 | 2,056 free
+WrappedPqzRegulatedTokenQ | 33,377 | 2,193 free
+WrappedZetherRegulatedTokenZ | 32,990 | 2,580 free
+WrappedPqzRegulatedTokenP | 32,283 | 3,287 free
+WrappedPqzTokenQ | 32,209 | 3,361 free
+WrappedZetherRegulatedTokenP | 31,686 | 3,884 free
+NormalPqzRegulatedTokenP | 31,677 | 3,893 free
+NormalZetherRegulatedTokenP | 31,124 | 4,446 free
+NormalPqzRegulatedTokenA | 30,436 | 5,134 free
+WrappedRegulatedTokenP | 30,393 | 5,177 free
+WrappedPqzRegulatedTokenW | 30,215 | 5,355 free
+NormalPqzTokenP | 30,150 | 5,420 free
+WrappedZetherRegulatedTokenW | 30,001 | 5,569 free
+NormalRegulatedTokenP | 29,943 | 5,627 free
+WrappedZetherRegulatedTokenO | 29,645 | 5,925 free
+NormalZetherRegulatedTokenO | 29,609 | 5,961 free
+WrappedZetherTokenZ | 29,481 | 6,089 free
+WrappedPqzTokenO | 29,409 | 6,161 free
+NormalPqzTokenO | 29,388 | 6,182 free
+WrappedRegulatedTokenW | 28,943 | 6,627 free
+NormalPqzTokenA | 28,255 | 7,315 free
+WrappedPqzTokenW | 27,773 | 7,797 free
+WrappedTokenW | 27,701 | 7,869 free
+WrappedZetherTokenW | 27,527 | 8,043 free
+NormalZetherRegulatedTokenZ | 27,524 | 8,046 free
+NormalPqzRegulatedTokenQ | 27,451 | 8,119 free
+NormalRegulatedTokenA | 26,622 | 8,948 free
+WrappedPqzTokenP | 26,613 | 8,957 free
+(the other modules have 9,000 B or more free; every baseline row moved is in size-baseline/_comment.json, 49 rows)
+
+## public wraps, PWR-0013 (measured x 1.25, rounded up to 1,000)
+kind 3 PUBLIC_WRAP_GAS | measured 6,291,858 -> 6,292,470 (2,118,630 regular + 4,173,840 state) | 7,865,000 -> 7,866,000
+kind 5 GAS_N2304 | measured 9,833,246 -> 9,833,945 (5,849,825 regular + 3,984,120 state) | 12,292,000 -> 12,293,000
+kind 5 GAS_N2048, GAS_N2560, GAS_N2816 | not measured here: from CI's log of test13_reserve_pin at each set
+
+## single figures
+PoolWithdraw GAS_WITHDRAW | 3,352,806 -> 3,352,831
+PoolAuditorLink GAS_LINKED | 3,629,653 -> 3,629,678
+PoolWithdrawHidden GAS_HIDDEN | 4,123,900 -> 4,136,464
+PoolDepositHidden GAS_DEPOSIT_HIDDEN | 6,058,879 -> 6,062,223
+PoolExclude GAS_EXCLUDE | 5,015,501 -> 5,027,654
+PoolRagequit GAS_RAGEQUIT | 673,557 -> 673,745
+PqzPoolLink GAS_PIN | 22,023,323 -> 22,121,243
+PqzPoolWithdrawHidden GAS_PIN | 23,492,425 -> 23,556,420
+RegulatedGas PLAIN, LISTS, KYC, KYC_LIST | 55,836 -> 55,814, 60,472 -> 60,450, 64,849 -> 64,827, 69,457 -> 69,435
+RegulatedGas MTX_LISTS, MTX_FEE_LISTS | 100,281 -> 100,304, 123,754 -> 123,777
+GovHolderLevel grantRole proposed at level 0, 1 (an msig), 2 (a contract) | 94,097 -> 94,075, 89,950 -> 89,928, 87,208 -> 87,186
+
+## taxed payments: regular, state
+PoolWithdrawTaxGas c8_t3 | 6,195,256 -> 6,244,050 | 5,374,890 -> 5,570,730
+PoolWithdrawTaxGas c8_t3_c | 6,928,627 -> 6,996,753 | 7,529,130 -> 7,822,890
+PoolWithdrawTaxGas c8_t3_d | 8,665,450 -> 8,733,836 | 7,529,130 -> 7,822,890
+PoolWithdrawTaxGas c8_t2 | 7,916,828 -> 7,965,590 | 5,374,890 -> 5,570,730
+PoolWithdrawTaxGas c8_t2_c | 8,665,339 -> 8,733,511 | 7,529,130 -> 7,822,890
+PoolWithdrawTaxGas c8_t2_d | 9,349,053 -> 9,417,357 | 7,529,130 -> 7,822,890
+PoolWithdrawTaxGas c8_t1 | 7,069,846 -> 7,118,591 | 5,374,890 -> 5,570,730
+PoolWithdrawTaxGas c8_t1_c | 7,809,553 -> 7,877,702 | 7,529,130 -> 7,822,890
+PoolWithdrawTaxGas c8_t1_d | 9,570,639 -> 9,639,049 | 7,529,130 -> 7,822,890
+PoolWithdrawTaxGas c8_t2_bounds | 8,596,421 -> 8,645,273 | 5,374,890 -> 5,570,730
+PoolWithdrawTaxGas c8_t2_bounds_c | 9,348,837 -> 9,417,141 | 7,529,130 -> 7,822,890
+PoolWithdrawTaxGas c8_t2_bounds_d | 10,036,065 -> 10,104,499 | 7,529,130 -> 7,822,890
+PoolWithdrawTaxGas c8_t1_env1 | 7,127,633 -> 7,176,379 | 8,240,580 -> 8,436,420
+PoolWithdrawTaxGas c8_t1_c_env1 | 7,867,608 -> 7,935,759 | 10,394,820 -> 10,688,580
+PoolWithdrawTaxGas c8_t2_bounds_d_env2 | 10,129,621 -> 10,198,059 | 12,977,460 -> 13,271,220
+PoolWithdrawTaxGas c15_t3 | 6,587,593 -> 6,636,411 | 9,195,300 -> 9,391,140
+PoolWithdrawTaxGas c15_t3_c | 7,320,542 -> 7,388,692 | 11,349,540 -> 11,643,300
+PoolWithdrawTaxGas c15_t3_d | 9,056,833 -> 9,125,243 | 11,349,540 -> 11,643,300
+PoolWithdrawTaxGas c15_t2 | 8,308,443 -> 8,357,229 | 9,195,300 -> 9,391,140
+PoolWithdrawTaxGas c15_t2_c | 9,056,650 -> 9,124,846 | 11,349,540 -> 11,643,300
+PoolWithdrawTaxGas c15_t2_d | 9,740,132 -> 9,808,460 | 11,349,540 -> 11,643,300
+PoolWithdrawTaxGas c15_t1 | 7,461,254 -> 7,510,023 | 9,195,300 -> 9,391,140
+PoolWithdrawTaxGas c15_t1_c | 8,200,561 -> 8,268,734 | 11,349,540 -> 11,643,300
+PoolWithdrawTaxGas c15_t1_d | 9,961,157 -> 10,029,591 | 11,349,540 -> 11,643,300
+PoolWithdrawTaxGas c15_t2_bounds | 8,987,821 -> 9,036,697 | 9,195,300 -> 9,391,140
+PoolWithdrawTaxGas c15_t2_bounds_c | 9,739,724 -> 9,808,052 | 11,349,540 -> 11,643,300
+PoolWithdrawTaxGas c15_t2_bounds_d | 10,426,627 -> 10,495,085 | 11,349,540 -> 11,643,300
+PoolWithdrawTaxGas c15_t1_env1 | 7,519,182 -> 7,567,952 | 12,060,990 -> 12,256,830
+PoolWithdrawTaxGas c15_t1_c_env1 | 8,258,614 -> 8,326,789 | 14,215,230 -> 14,508,990
+PoolWithdrawTaxGas c15_t2_bounds_d_env2 | 10,520,470 -> 10,588,932 | 16,797,870 -> 17,091,630
+PqzTaxGas S0F0A0 env 0 | 7,294,190 -> 7,300,703 | 22,200,300 -> 22,263,030
+PqzTaxGas S0F0A1 env 0 | 7,696,776 -> 7,703,295 | 22,494,060 -> 22,556,790
+PqzTaxGas S0F0A1 env 1 | 7,732,456 -> 7,738,977 | 25,076,700 -> 25,139,430
+PqzTaxGas S0F0A1 env 2 | 7,767,891 -> 7,774,410 | 27,659,340 -> 27,722,070
+PqzTaxGas S0F1A0 env 0 | 10,193,726 -> 10,199,026 | 43,152,120 -> 43,277,580
+PqzTaxGas S0F1A1 env 0 | 10,236,829 -> 10,242,128 | 43,598,880 -> 43,724,340
+PqzTaxGas S0F1A1 env 1 | 10,275,679 -> 10,280,980 | 46,181,520 -> 46,306,980
+PqzTaxGas S0F1A1 env 2 | 10,323,021 -> 10,329,394 | 48,764,160 -> 48,889,620
+PqzTaxGas S1F0A0 env 0 | 7,240,600 -> 7,240,600 | 47,512,620 -> 47,575,350
+PqzTaxGas S1F0A1 env 0 | 7,408,536 -> 7,408,536 | 50,327,820 -> 50,390,550
+PqzTaxGas S1F0A1 env 1 | 7,414,680 -> 7,414,680 | 50,450,220 -> 50,512,950
+PqzTaxGas S1F1A0 env 0 | 9,481,112 -> 9,481,112 | 70,985,880 -> 71,111,340
+PqzTaxGas S1F1A1 env 0 | 9,782,168 -> 9,782,168 | 76,475,520 -> 76,600,980
+PqzTaxGas S1F1A1 env 1 | 9,788,312 -> 9,788,312 | 76,597,920 -> 76,723,380
+PqzPoolTaxGas S0F0A1 env 0 | 14,375,832 (the floor) | 22,224,780 -> 22,324,230
+PqzPoolTaxGas S0F0A1 env 2 | 14,592,920 (the floor) | 27,390,060 -> 27,489,510
+PqzPoolTaxGas S0F1A1 env 0 | 14,433,176 (the floor) | 22,665,420 -> 22,764,870
+PqzPoolTaxGas S0F1A1 env 2 | 14,650,264 (the floor) | 27,830,700 -> 27,930,150
+PqzPoolTaxGas S0F0A0 env 0 | 14,363,544 (the floor) | 21,931,020 -> 22,030,470
+PqzPoolTaxGas S0F1A0 env 0 | 14,414,744 (the floor) | 22,230,900 -> 22,330,350
+PqzPoolTaxGas S1F0A1 env 0 | 14,695,320 (the floor) | 29,789,100 -> 29,888,550
+PqzPoolTaxGas S1F0A1 env 1 | 14,701,464 (the floor) | 29,911,500 -> 30,010,950
+PqzPoolTaxGas S1F1A1 env 0 | 18,437,016 (the floor) | 55,838,880 -> 56,037,780
+PqzPoolTaxGas S1F1A1 env 1 | 18,443,160 (the floor) | 55,961,280 -> 56,160,180
+
+## test/vectors/sdk_gas/Token.json: 220 of 778 values moved (sum, regular and state counted apart); per entry: rows, least and largest change of regular + state, the largest row old -> new
+token_mtxAddReserve | 4 | -22 .. -22 | token_mtxAddReserve_fee_wrapped_reg: 368,872 -> 368,850
+token_mtxBurn | 4 | -44 .. -44 | token_mtxBurn_fee_normal_reg: 319,916 -> 319,872
+token_mtxCancelNonce | 8 | +44 .. +89 | token_mtxCancelNonce_fee_wrapped_reg: 399,576 -> 399,665
+token_mtxCancelOrder | 12 | -22 .. -22 | token_mtxCancelOrder_fresh_normal_reg: 136,714 -> 136,692
+token_mtxExecuteTransfer | 8 | +23 .. +85 | token_mtxExecuteTransfer_fee_wrapped_reg: 405,728 -> 405,813
+token_mtxInvalidateNonces | 6 | -44 .. -22 | token_mtxInvalidateNonces_fresh_wrapped_reg: 131,993 -> 131,949
+token_mtxPay | 14 | -44 .. -21 | token_mtxPay_body1024_normal_reg: 630,687 -> 630,643
+token_mtxPayWithPayeeFee | 14 | -22 .. +23 | token_mtxPayWithPayeeFee_body1024_normal_reg: 775,152 -> 775,175
+token_mtxPayWithTax | 7 | -22 .. -22 | token_mtxPayWithTax_body1024_normal_reg: 770,394 -> 770,372
+token_mtxRelayFee | 6 | -22 .. +44 | token_mtxRelayFee_fresh_normal_reg: 288,928 -> 288,972
+token_mtxUnwrap | 4 | +42 .. +42 | token_mtxUnwrap_fee_wrapped_reg: 490,403 -> 490,445
+token_mtxUnwrapLeg | 4 | +67 .. +67 | token_mtxUnwrapLeg_fee_wrapped_reg: 491,241 -> 491,308
+token_mtxUnwrapToUA | 4 | -66 .. -66 | token_mtxUnwrapToUA_fee_wrapped_reg: 625,780 -> 625,714
+token_mtxWrap | 4 | +156 .. +156 | token_mtxWrap_fee_wrapped_reg: 408,028 -> 408,184
+token_mtxWrapLeg | 4 | -44 .. -44 | token_mtxWrapLeg_fee_wrapped_reg: 408,841 -> 408,797
+token_mtxWrapOrder | 3 | -22 .. -22 | token_mtxWrapOrder_fresh_wrapped_reg: 762,912 -> 762,890
+token_mtxWrapToUA | 4 | -22 .. -22 | token_mtxWrapToUA_fee_wrapped_reg: 641,001 -> 640,979
+
+## test/vectors/sdk_gas/ZetherToken.json: 1847 of 2600 values moved (sum, regular and state counted apart); per entry: rows, least and largest change of regular + state, the largest row old -> new
+zether_createToken | 1 | -22 .. -22 | zether_createToken_fresh_pool: 5,300,676 -> 5,300,654
+zether_mtxAddReserve | 8 | -89 .. -44 | zether_mtxAddReserve_fee_wrapped_reg: 371,199 -> 371,110
+zether_mtxBurn | 8 | -22 .. -21 | zether_mtxBurn_fee_normal: 297,393 -> 297,371
+zether_mtxCancelNonce | 16 | -22 .. +45 | zether_mtxCancelNonce_fee_wrapped_reg: 399,444 -> 399,489
+zether_mtxCancelOrder | 18 | -22 .. +1 | zether_mtxCancelOrder_fresh_normal: 136,692 -> 136,670
+zether_mtxConfidentialPayWithTax | 82 | +3,754 .. +5,581 | zether_mtxConfidentialPayWithTax_fresh_t1_zero_env2_listed: 15,362,246 -> 15,367,827
+zether_mtxConfidentialTransfer | 100 | +110,428 .. +1,879,391 | zether_mtxConfidentialTransfer_n16_fee_normal_reg: 52,297,553 -> 54,176,944
+zether_mtxConfidentialTransferCompact | 104 | -98 .. +1,879,743 | zether_mtxConfidentialTransferCompact_n16_fee_wrapped: 49,161,547 -> 51,041,290
+zether_mtxConfidentialTransferSingle | 16 | +222,787 .. +222,809 | zether_mtxConfidentialTransferSingle_fee_normal_reg: 5,624,170 -> 5,846,979
+zether_mtxExecuteTransfer | 16 | -22 .. +84 | zether_mtxExecuteTransfer_fee_wrapped_reg: 405,473 -> 405,557
+zether_mtxInvalidateNonces | 3 | -44 .. -44 | zether_mtxInvalidateNonces_fresh_normal_reg: 131,994 -> 131,950
+zether_mtxPay | 28 | -88 .. +45 | zether_mtxPay_body1024_normal: 611,790 -> 611,702
+zether_mtxPayWithPayeeFee | 21 | -44 .. +44 | zether_mtxPayWithPayeeFee_body1024_normal_reg: 773,360 -> 773,316
+zether_mtxPayWithTax | 7 | -22 .. -22 | zether_mtxPayWithTax_body1024_normal_reg: 768,556 -> 768,534
+zether_mtxPoolDepositHidden | 4 | +3,344 .. +3,629 | zether_mtxPoolDepositHidden_fresh_compact_first: 11,585,977 -> 11,589,606
+zether_mtxPoolDepositPublic | 4 | +3,338 .. +3,350 | zether_mtxPoolDepositPublic_fresh_chain_derived: 6,388,914 -> 6,392,264
+zether_mtxPoolPayWithTax | 83 | +225,974 .. +335,067 | zether_mtxPoolPayWithTax_fresh_c15_t1_zero_c_ref2: 24,355,894 -> 24,690,961
+zether_mtxPoolRagequit | 3 | +188 .. +188 | zether_mtxPoolRagequit_fresh_creator: 823,841 -> 824,029
+zether_mtxPoolWithdraw | 4 | +25 .. +110,450 | zether_mtxPoolWithdraw_fresh_zether_first_credit: 4,471,285 -> 4,581,735
+zether_mtxPoolWithdrawHidden | 8 | +110,462 .. +110,484 | zether_mtxPoolWithdrawHidden_fresh_all: 7,770,836 -> 7,881,320
+zether_mtxRelayFee | 9 | -22 .. +65 | zether_mtxRelayFee_fresh_wrapped: 264,247 -> 264,312
+zether_mtxRollOver | 16 | -98 .. -32 | zether_mtxRollOver_fee_wrapped: 1,051,250 -> 1,051,152
+zether_mtxRollOverBatch | 80 | -54 .. +101 | zether_mtxRollOverBatch_fee_wrapped: 289,053 -> 289,154
+zether_mtxRollOverSigned | 16 | -9 .. +142 | zether_mtxRollOverSigned_fee_wrapped_reg: 1,142,878 -> 1,143,020
+zether_mtxSetRollOverMode | 16 | +12 .. +44 | zether_mtxSetRollOverMode_fee_normal_reg: 488,899 -> 488,943
+zether_mtxShield | 16 | +110,242 .. +220,523 | zether_mtxShield_ua_wrapped_reg: 930,996 -> 1,151,519
+zether_mtxUnshield | 16 | -32 .. +22 | zether_mtxUnshield_fee_wrapped: 2,010,962 -> 2,010,930
+zether_mtxUnshieldUnwrap | 8 | +12 .. +57 | zether_mtxUnshieldUnwrap_fee_wrapped: 2,085,506 -> 2,085,563
+zether_mtxUnwrap | 8 | -87 .. +44 | zether_mtxUnwrap_fee_wrapped: 468,060 -> 467,973
+zether_mtxUnwrapLeg | 8 | -66 .. +89 | zether_mtxUnwrapLeg_fee_wrapped: 468,790 -> 468,879
+zether_mtxUnwrapToUA | 8 | +354 .. +355 | zether_mtxUnwrapToUA_fee_wrapped_reg: 632,431 -> 632,786
+zether_mtxWrap | 8 | -66 .. -44 | zether_mtxWrap_fee_wrapped_reg: 410,287 -> 410,221
+zether_mtxWrapLeg | 8 | +22 .. +22 | zether_mtxWrapLeg_fee_wrapped: 381,342 -> 381,364
+zether_mtxWrapOrder | 6 | +134 .. +178 | zether_mtxWrapOrder_fresh_wrapped_reg: 762,865 -> 763,043
+zether_mtxWrapShield | 6 | +110,358 .. +110,446 | zether_mtxWrapShield_fee_wrapped_reg: 1,125,119 -> 1,235,565
+zether_mtxWrapToUA | 4 | +89 .. +89 | zether_mtxWrapToUA_fee_wrapped: 611,502 -> 611,591
+zether_poolExclude | 1 | +110,073 .. +110,073 | zether_poolExclude_direct: 4,982,973 -> 5,093,046
+
+## test/vectors/sdk_gas/PqzToken.json: 1161 of 1856 values moved (sum, regular and state counted apart); per entry: rows, least and largest change of regular + state, the largest row old -> new
+pqz_mtxAddReserve | 8 | -22 .. +130 | pqz_mtxAddReserve_fee_wrapped: 346,911 -> 347,041
+pqz_mtxBurn | 8 | -45 .. +22 | pqz_mtxBurn_fee_normal: 297,574 -> 297,529
+pqz_mtxCancelNonce | 12 | -22 .. +45 | pqz_mtxCancelNonce_fee_normal: 375,302 -> 375,347
+pqz_mtxCancelOrder | 24 | -110 .. +22 | pqz_mtxCancelOrder_fresh_normal: 136,781 -> 136,671
+pqz_mtxConfidentialTransferSingle | 16 | +63,777 .. +63,906 | pqz_mtxConfidentialTransferSingle_fee_normal: 27,924,219 -> 27,988,125
+pqz_mtxConfidentialTransferSingleCompact | 16 | +63,755 .. +63,866 | pqz_mtxConfidentialTransferSingleCompact_fee_normal: 28,255,486 -> 28,319,352
+pqz_mtxExecuteTransfer | 12 | -63 .. +22 | pqz_mtxExecuteTransfer_fee_normal: 375,050 -> 374,987
+pqz_mtxInvalidateNonces | 6 | -22 .. +22 | pqz_mtxInvalidateNonces_fresh_normal: 132,016 -> 132,038
+pqz_mtxPay | 21 | -22 .. +23 | pqz_mtxPay_body1024_wrapped_reg: 629,096 -> 629,119
+pqz_mtxPayWithPayeeFee | 21 | -66 .. +22 | pqz_mtxPayWithPayeeFee_body1024_normal_reg: 773,404 -> 773,338
+pqz_mtxPayWithTax | 14 | -22 .. +88 | pqz_mtxPayWithTax_body1024_wrapped_reg: 768,535 -> 768,623
+pqz_mtxPrepareAcc | 24 | -89 .. +22 | pqz_mtxPrepareAcc_fee_normal_reg: 23,440,786 -> 23,440,697
+pqz_mtxRelayFee | 12 | -64 .. +132 | pqz_mtxRelayFee_fresh_wrapped_reg: 287,104 -> 287,236
+pqz_mtxRollOver | 128 | -16 .. +28 | pqz_mtxRollOver_fee_normal: 5,860,028 -> 5,860,056
+pqz_mtxShield | 16 | +110,973 .. +221,810 | pqz_mtxShield_ua_wrapped_reg: 476,736 -> 698,546
+pqz_mtxUnshield | 16 | +41 .. +218 | pqz_mtxUnshield_fee_wrapped: 26,006,204 -> 26,006,422
+pqz_mtxUnshieldUnwrap | 8 | +108 .. +193 | pqz_mtxUnshieldUnwrap_fee_wrapped: 26,080,660 -> 26,080,853
+pqz_mtxUnwrap | 8 | -22 .. -22 | pqz_mtxUnwrap_fee_wrapped: 468,353 -> 468,331
+pqz_mtxUnwrapLeg | 8 | -67 .. +44 | pqz_mtxUnwrapLeg_fee_wrapped_reg: 494,608 -> 494,541
+pqz_mtxUnwrapToUA | 8 | +73 .. +159 | pqz_mtxUnwrapToUA_fee_wrapped_reg: 629,233 -> 629,392
+pqz_mtxWrap | 8 | -22 .. +67 | pqz_mtxWrap_fee_wrapped: 380,617 -> 380,684
+pqz_mtxWrapLeg | 8 | -23 .. +22 | pqz_mtxWrapLeg_fee_wrapped: 381,471 -> 381,448
+pqz_mtxWrapOrder | 6 | +23 .. +67 | pqz_mtxWrapOrder_fresh_wrapped_reg: 762,876 -> 762,943
+pqz_mtxWrapShield | 6 | +110,841 .. +110,930 | pqz_mtxWrapShield_fee_wrapped: 643,472 -> 754,402
+pqz_pool_createToken | 4 | -88 .. +2,081 | pqz_pool_createToken_fresh_k5: 9,674,221 -> 9,676,302
+pqz_pool_mtxPoolDepositComplete | 16 | -22 .. +67 | pqz_pool_mtxPoolDepositComplete_k12_precompile_mds_chain_A1C1L0U1: 8,222,004 -> 8,222,071
+pqz_pool_mtxPoolDepositHidden | 32 | +63,696 .. +63,760 | pqz_pool_mtxPoolDepositHidden_k12_precompile_mds_chain_A1C1L0U1: 29,132,959 -> 29,196,719
+pqz_pool_mtxPoolDepositPublic | 20 | -16 .. +22 | pqz_pool_mtxPoolDepositPublic_k12_precompile_mds_chain_A1C1L0U1: 3,220,957 -> 3,220,979
+pqz_pool_mtxPoolLink | 5 | +308 .. +323 | pqz_pool_mtxPoolLink_k4_precompile_mds_all_A0C1L1U1: 27,076,158 -> 27,076,481
+pqz_pool_mtxPoolPostAspRoot | 3 | -22 .. -22 | pqz_pool_mtxPoolPostAspRoot_k4_precompile_mds_named_A1C0L0U1: 569,167 -> 569,145
+pqz_pool_mtxPoolRagequit | 4 | +23 .. +87,613 | pqz_pool_mtxPoolRagequit_k4_precompile_mds_all_A0C0L0U1: 29,830,158 -> 29,917,771
+pqz_pool_mtxPoolWithdraw | 6 | -67 .. -65 | pqz_pool_mtxPoolWithdraw_k4_precompile_p2_named_A1C1L1U1: 13,012,210 -> 13,012,143
+pqz_pool_mtxPoolWithdrawHidden | 2 | +87,542 .. +94,391 | pqz_pool_mtxPoolWithdrawHidden_k4_precompile_mds_all_A0C0L0U0: 32,545,894 -> 32,640,285
+pqz_pool_mtxPoolWithdrawStepA | 13 | +44 .. +45 | pqz_pool_mtxPoolWithdrawStepA_firstInsert_index0: 7,284,221 -> 7,284,266
+pqz_pool_mtxPoolWithdrawStepB | 9 | +87,660 .. +94,466 | pqz_pool_mtxPoolWithdrawStepB_k4_offchain_mds_all_A0C0L0U0: 22,483,674 -> 22,578,140
+pqz_pool_poolExclude | 2 | +110,098 .. +110,098 | pqz_pool_poolExclude_k12_precompile_mds_chain_A1C1L0U1: 919,052 -> 1,029,150
+
+## test/vectors/sdk_gas/GovernanceRouter.json: 366 of 1201 values moved (sum, regular and state counted apart); per entry: rows, least and largest change of regular + state, the largest row old -> new
+gov_router_mtxCancelGrant | 3 | -22 .. -22 | gov_router_mtxCancelGrant_fresh_regulated: 197,365 -> 197,343
+gov_router_mtxCreateToken | 15 | +1 .. +17,151 | gov_router_mtxCreateToken_n8_fresh_wrapped: 8,488,359 -> 8,505,510
+gov_router_mtxDisableAuditor | 3 | +22 .. +22 | gov_router_mtxDisableAuditor_fresh_zether: 169,236 -> 169,258
+gov_router_mtxDisableWrap | 3 | +110,052 .. +110,052 | gov_router_mtxDisableWrap_fresh_wrapped: 178,115 -> 288,167
+gov_router_mtxEnableAuditor | 3 | -22 .. -22 | gov_router_mtxEnableAuditor_fresh_zether: 278,795 -> 278,773
+gov_router_mtxEnableFeature | 3 | +66 .. +66 | gov_router_mtxEnableFeature_fresh_regulated: 287,008 -> 287,074
+gov_router_mtxEnrolAuditorKey | 3 | -44 .. -44 | gov_router_mtxEnrolAuditorKey_fresh_zether: 922,312 -> 922,268
+gov_router_mtxForceTransfer | 3 | +21 .. +21 | gov_router_mtxForceTransfer_fresh_regulated: 421,702 -> 421,723
+gov_router_mtxFreeze | 3 | +110,212 .. +110,212 | gov_router_mtxFreeze_fresh_regulated: 392,403 -> 502,615
+gov_router_mtxGrantRole | 3 | -22 .. -22 | gov_router_mtxGrantRole_fresh_regulated: 514,020 -> 513,998
+gov_router_mtxOperatorTransfer | 3 | +110,075 .. +110,075 | gov_router_mtxOperatorTransfer_fresh_regulated: 298,704 -> 408,779
+gov_router_mtxPause | 3 | +110,030 .. +110,030 | gov_router_mtxPause_fresh_regulated: 287,142 -> 397,172
+gov_router_mtxPqzCancelVerifier | 3 | -65 .. -65 | gov_router_mtxPqzCancelVerifier_fresh_pqz: 164,408 -> 164,343
+gov_router_mtxPqzPoolExclude | 4 | +110,100 .. +110,100 | gov_router_mtxPqzPoolExclude_fresh_pqzpool1271_k12_precompile_mds_chain_A1C1L0U1: 1,110,352 -> 1,220,452
+gov_router_mtxPqzRevokeVerifier | 3 | -22 .. -22 | gov_router_mtxPqzRevokeVerifier_fresh_pqz: 303,062 -> 303,040
+gov_router_mtxPqzSetVerifier | 3 | +110,110 .. +110,110 | gov_router_mtxPqzSetVerifier_fresh_pqz: 309,148 -> 419,258
+gov_router_mtxRecordOrder | 3 | +220,047 .. +220,047 | gov_router_mtxRecordOrder_fresh_regulated: 607,530 -> 827,577
+gov_router_mtxRenounceAdmin | 3 | -22 .. -22 | gov_router_mtxRenounceAdmin_fresh_regulated: 188,454 -> 188,432
+gov_router_mtxRenounceRole | 3 | -22 .. -22 | gov_router_mtxRenounceRole_fresh_regulated: 303,882 -> 303,860
+gov_router_mtxRetireConfTaxClass | 3 | -97,937 .. -97,937 | gov_router_mtxRetireConfTaxClass_fresh_pqz_reg: 281,466 -> 183,529
+gov_router_mtxRevokeOrder | 3 | +122,252 .. +122,252 | gov_router_mtxRevokeOrder_fresh_regulated: 207,527 -> 329,779
+gov_router_mtxSetAllowed | 15 | -44 .. -44 | gov_router_mtxSetAllowed_fresh_regulated: 160,225 -> 160,181
+gov_router_mtxSetAuditorKey | 3 | -22 .. -22 | gov_router_mtxSetAuditorKey_fresh_zether: 892,652 -> 892,630
+gov_router_mtxSetAuditorUA | 3 | -45 .. -45 | gov_router_mtxSetAuditorUA_fresh_pqz: 483,560 -> 483,515
+gov_router_mtxSetConfFeeFloors | 3 | +112,108 .. +112,108 | gov_router_mtxSetConfFeeFloors_fresh_pqz_reg: 285,962 -> 398,070
+gov_router_mtxSetConfMinAmt | 3 | +113,592 .. +113,592 | gov_router_mtxSetConfMinAmt_fresh_pqz_reg: 281,584 -> 395,176
+gov_router_mtxSetConfTaxAccount | 3 | +23 .. +23 | gov_router_mtxSetConfTaxAccount_fresh_pqz_reg: 294,306 -> 294,329
+gov_router_mtxSetConfTaxClass | 3 | +220,699 .. +220,699 | gov_router_mtxSetConfTaxClass_fresh_pqz_reg: 397,272 -> 617,971
+gov_router_mtxSetDenied | 15 | +89 .. +89 | gov_router_mtxSetDenied_fresh_regulated: 160,153 -> 160,242
+gov_router_mtxSetGrant | 3 | +63 .. +63 | gov_router_mtxSetGrant_fresh_regulated: 422,790 -> 422,853
+gov_router_mtxSetGroupAuditor | 3 | -22 .. -22 | gov_router_mtxSetGroupAuditor_fresh_zether: 270,227 -> 270,205
+gov_router_mtxSetProofStore | 3 | -44 .. -44 | gov_router_mtxSetProofStore_fresh_pqz: 174,344 -> 174,300
+gov_router_mtxSetTaxAccountOf | 3 | +61 .. +61 | gov_router_mtxSetTaxAccountOf_fresh_pqz_reg: 296,601 -> 296,662
+gov_router_mtxSetTaxRate | 3 | +111,093 .. +111,093 | gov_router_mtxSetTaxRate_fresh_regulated: 276,543 -> 387,636
+gov_router_mtxSetTaxRecipient | 3 | -44 .. -44 | gov_router_mtxSetTaxRecipient_fresh_regulated: 179,454 -> 179,410
+gov_router_mtxSetUaAuditor | 3 | +67 .. +67 | gov_router_mtxSetUaAuditor_fresh_zether: 270,058 -> 270,125
+gov_router_mtxSetUaAuditorGroup | 3 | -22 .. -22 | gov_router_mtxSetUaAuditorGroup_fresh_zether: 267,778 -> 267,756
+gov_router_mtxSetVerifierFee | 3 | +219,649 .. +219,649 | gov_router_mtxSetVerifierFee_fresh_pqz: 183,344 -> 402,993
+gov_router_mtxTransferAdmin | 3 | -22 .. -22 | gov_router_mtxTransferAdmin_fresh_regulated: 269,668 -> 269,646
+gov_router_mtxUnfreeze | 3 | +2,108 .. +2,108 | gov_router_mtxUnfreeze_fresh_regulated: 181,015 -> 183,123
+gov_router_mtxUnpause | 3 | +2,145 .. +2,145 | gov_router_mtxUnpause_fresh_regulated: 187,994 -> 190,139
+gov_router_mtxZetherPoolExclude | 2 | +110,073 .. +110,073 | gov_router_mtxZetherPoolExclude_fresh_zetherpool1271: 5,157,529 -> 5,267,602
+
+## test/vectors/pqz-pool-gas/n2304-kmax4096.json: 370 of 746 values moved (sum, regular and state counted apart); per entry: rows, least and largest change of regular + state, the largest row old -> new
+gov_router_mtxPqzPoolExclude | 4 | +110,100 .. +110,100 | gov_router_mtxPqzPoolExclude_fresh_pqzpool1271_k12_precompile_mds_chain_A1C1L0U1: 1,110,352 -> 1,220,452
+pqz_pool_createToken | 4 | -88 .. +2,081 | pqz_pool_createToken_fresh_k5: 9,674,221 -> 9,676,302
+pqz_pool_forge | 1 | +45 .. +45 | pqz_pool_forge_rest_standard: 9,697,254 -> 9,697,299
+pqz_pool_mtxPoolDepositComplete | 16 | -22 .. +67 | pqz_pool_mtxPoolDepositComplete_k12_precompile_mds_chain_A1C1L0U1: 8,222,004 -> 8,222,071
+pqz_pool_mtxPoolDepositHidden | 32 | +63,696 .. +63,760 | pqz_pool_mtxPoolDepositHidden_k12_precompile_mds_chain_A1C1L0U1: 29,132,959 -> 29,196,719
+pqz_pool_mtxPoolDepositPublic | 20 | -16 .. +22 | pqz_pool_mtxPoolDepositPublic_k12_precompile_mds_chain_A1C1L0U1: 3,220,957 -> 3,220,979
+pqz_pool_mtxPoolLink | 5 | +308 .. +323 | pqz_pool_mtxPoolLink_k4_precompile_mds_all_A0C1L1U1: 27,076,158 -> 27,076,481
+pqz_pool_mtxPoolPostAspRoot | 3 | -22 .. -22 | pqz_pool_mtxPoolPostAspRoot_k4_precompile_mds_named_A1C0L0U1: 569,167 -> 569,145
+pqz_pool_mtxPoolRagequit | 4 | +23 .. +87,613 | pqz_pool_mtxPoolRagequit_k4_precompile_mds_all_A0C0L0U1: 29,830,158 -> 29,917,771
+pqz_pool_mtxPoolWithdraw | 6 | -67 .. -65 | pqz_pool_mtxPoolWithdraw_k4_precompile_p2_named_A1C1L1U1: 13,012,210 -> 13,012,143
+pqz_pool_mtxPoolWithdrawHidden | 2 | +87,542 .. +94,391 | pqz_pool_mtxPoolWithdrawHidden_k4_precompile_mds_all_A0C0L0U0: 32,545,894 -> 32,640,285
+pqz_pool_mtxPoolWithdrawStepA | 13 | +44 .. +45 | pqz_pool_mtxPoolWithdrawStepA_firstInsert_index0: 7,284,221 -> 7,284,266
+pqz_pool_mtxPoolWithdrawStepB | 9 | +87,660 .. +94,466 | pqz_pool_mtxPoolWithdrawStepB_k4_offchain_mds_all_A0C0L0U0: 22,483,674 -> 22,578,140
+pqz_pool_poolExclude | 2 | +110,098 .. +110,098 | pqz_pool_poolExclude_k12_precompile_mds_chain_A1C1L0U1: 919,052 -> 1,029,150
+pqz_verifier_eoa | 1 | +112,843 .. +112,843 | pqz_verifier_eoa_createToken: 3,477,141 -> 3,589,984
+pqz_verifier_msig16 | 3 | +1 .. +112,843 | pqz_verifier_msig16_createToken: 3,753,783 -> 3,866,626
+
+## test/vectors/plus_zero_gas.json: 13 of 26 values moved (sum, regular and state counted apart); per entry: rows, least and largest change of regular + state, the largest row old -> new
+mtxTransfer_normalPqz | 1 | -22 .. -22 | mtxTransfer_normalPqz: 83,898 -> 83,876
+mtxTransfer_wrappedPqz | 1 | -22 .. -22 | mtxTransfer_wrappedPqz: 83,899 -> 83,877
+mtxTransfer_wrappedZether | 1 | -22 .. -22 | mtxTransfer_wrappedZether: 83,876 -> 83,854
+transferToUA_normalPqz | 1 | +51 .. +51 | transferToUA_normalPqz: 69,637 -> 69,688
+transferToUA_normalZether | 1 | +88 .. +88 | transferToUA_normalZether: 73,217 -> 73,305
+transferToUA_wrappedPqz | 1 | +22 .. +22 | transferToUA_wrappedPqz: 73,499 -> 73,521
+transferToUA_wrappedZether | 1 | -44 .. -44 | transferToUA_wrappedZether: 73,262 -> 73,218
+transfer_normalPqz | 1 | +22 .. +22 | transfer_normalPqz: 46,463 -> 46,485
+transfer_normalZether | 1 | -22 .. -22 | transfer_normalZether: 50,548 -> 50,526
+transfer_wrappedPqz | 1 | -64 .. -64 | transfer_wrappedPqz: 50,592 -> 50,528
+transfer_wrappedZether | 1 | -44 .. -44 | transfer_wrappedZether: 50,615 -> 50,571
+uaExecuteTransfer_normalZether | 1 | -22 .. -22 | uaExecuteTransfer_normalZether: 139,587 -> 139,565
+uaExecuteTransfer_wrappedZether | 1 | -22 .. -22 | uaExecuteTransfer_wrappedZether: 139,533 -> 139,511

@@ -51,7 +51,7 @@
       "kind": "pqz",
       "fresh": true,
       "gas": 290000,
-      "measured": 289359,
+      "measured": 289382,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPay_fresh_normal,pqz_mtxPay_fresh_normal_reg,pqz_mtxPay_fresh_wrapped,pqz_mtxPay_fresh_wrapped_reg",
       "per_byte": {
         "input": "meta.body",
@@ -75,7 +75,7 @@
       },
       "regular": {
         "gas": 94000,
-        "measured": 93519,
+        "measured": 93542,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPay_fresh_normal_regular,pqz_mtxPay_fresh_normal_reg_regular,pqz_mtxPay_fresh_wrapped_regular,pqz_mtxPay_fresh_wrapped_reg_regular"
       }
     },
@@ -84,7 +84,7 @@
       "kind": "pqz",
       "fresh": false,
       "gas": 192000,
-      "measured": 191439,
+      "measured": 191462,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPay_used_normal,pqz_mtxPay_used_normal_reg,pqz_mtxPay_used_wrapped,pqz_mtxPay_used_wrapped_reg",
       "per_byte": {
         "input": "meta.body",
@@ -108,7 +108,7 @@
       },
       "regular": {
         "gas": 94000,
-        "measured": 93519,
+        "measured": 93542,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPay_used_normal_regular,pqz_mtxPay_used_normal_reg_regular,pqz_mtxPay_used_wrapped_regular,pqz_mtxPay_used_wrapped_reg_regular"
       }
     },
@@ -117,7 +117,7 @@
       "kind": "pqz",
       "fresh": true,
       "gas": 434000,
-      "measured": 433642,
+      "measured": 433620,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPayWithPayeeFee_fresh_normal,pqz_mtxPayWithPayeeFee_fresh_normal_reg,pqz_mtxPayWithPayeeFee_fresh_wrapped,pqz_mtxPayWithPayeeFee_fresh_wrapped_reg",
       "per_byte": {
         "input": "meta.body",
@@ -140,7 +140,7 @@
       },
       "regular": {
         "gas": 140000,
-        "measured": 139882,
+        "measured": 139860,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPayWithPayeeFee_fresh_normal_regular,pqz_mtxPayWithPayeeFee_fresh_normal_reg_regular,pqz_mtxPayWithPayeeFee_fresh_wrapped_regular,pqz_mtxPayWithPayeeFee_fresh_wrapped_reg_regular"
       }
     },
@@ -149,7 +149,7 @@
       "kind": "pqz",
       "fresh": false,
       "gas": 336000,
-      "measured": 335722,
+      "measured": 335700,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPayWithPayeeFee_used_normal,pqz_mtxPayWithPayeeFee_used_normal_reg,pqz_mtxPayWithPayeeFee_used_wrapped,pqz_mtxPayWithPayeeFee_used_wrapped_reg",
       "per_byte": {
         "input": "meta.body",
@@ -172,7 +172,7 @@
       },
       "regular": {
         "gas": 140000,
-        "measured": 139882,
+        "measured": 139860,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPayWithPayeeFee_used_normal_regular,pqz_mtxPayWithPayeeFee_used_normal_reg_regular,pqz_mtxPayWithPayeeFee_used_wrapped_regular,pqz_mtxPayWithPayeeFee_used_wrapped_reg_regular"
       }
     },
@@ -181,7 +181,7 @@
       "kind": "pqz",
       "fresh": true,
       "gas": 429000,
-      "measured": 428858,
+      "measured": 428880,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPayWithTax_fresh_normal_reg,pqz_mtxPayWithTax_fresh_wrapped_reg",
       "per_byte": {
         "input": "meta.body",
@@ -205,7 +205,7 @@
       },
       "regular": {
         "gas": 136000,
-        "measured": 135098,
+        "measured": 135120,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPayWithTax_fresh_normal_reg_regular,pqz_mtxPayWithTax_fresh_wrapped_reg_regular"
       }
     },
@@ -214,7 +214,7 @@
       "kind": "pqz",
       "fresh": false,
       "gas": 331000,
-      "measured": 330938,
+      "measured": 330960,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPayWithTax_used_normal_reg,pqz_mtxPayWithTax_used_wrapped_reg",
       "per_byte": {
         "input": "meta.body",
@@ -238,7 +238,7 @@
       },
       "regular": {
         "gas": 136000,
-        "measured": 135098,
+        "measured": 135120,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPayWithTax_used_normal_reg_regular,pqz_mtxPayWithTax_used_wrapped_reg_regular"
       }
     },
@@ -247,7 +247,7 @@
       "kind": "pqz",
       "fresh": true,
       "gas": 288000,
-      "measured": 287280,
+      "measured": 287236,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxRelayFee_fresh_normal,pqz_mtxRelayFee_fresh_normal_reg,pqz_mtxRelayFee_fresh_wrapped,pqz_mtxRelayFee_fresh_wrapped_reg",
       "ua_extra": {
         "gas": 15000,
@@ -256,7 +256,7 @@
       },
       "regular": {
         "gas": 92000,
-        "measured": 91440,
+        "measured": 91396,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxRelayFee_fresh_normal_regular,pqz_mtxRelayFee_fresh_normal_reg_regular,pqz_mtxRelayFee_fresh_wrapped_regular,pqz_mtxRelayFee_fresh_wrapped_reg_regular"
       }
     },
@@ -265,7 +265,7 @@
       "kind": "pqz",
       "fresh": false,
       "gas": 190000,
-      "measured": 189360,
+      "measured": 189316,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxRelayFee_used_normal,pqz_mtxRelayFee_used_normal_reg,pqz_mtxRelayFee_used_wrapped,pqz_mtxRelayFee_used_wrapped_reg",
       "ua_extra": {
         "gas": 15000,
@@ -274,7 +274,7 @@
       },
       "regular": {
         "gas": 92000,
-        "measured": 91440,
+        "measured": 91396,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxRelayFee_used_normal_regular,pqz_mtxRelayFee_used_normal_reg_regular,pqz_mtxRelayFee_used_wrapped_regular,pqz_mtxRelayFee_used_wrapped_reg_regular"
       }
     },
@@ -283,7 +283,7 @@
       "kind": "pqz",
       "fresh": true,
       "gas": 250000,
-      "measured": 249874,
+      "measured": 249852,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxCancelNonce_fresh_normal,pqz_mtxCancelNonce_fresh_normal_reg,pqz_mtxCancelNonce_fresh_wrapped,pqz_mtxCancelNonce_fresh_wrapped_reg",
       "fee_extra": {
         "gas": 150000,
@@ -297,7 +297,7 @@
       },
       "regular": {
         "gas": 55000,
-        "measured": 54034,
+        "measured": 54012,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxCancelNonce_fresh_normal_regular,pqz_mtxCancelNonce_fresh_normal_reg_regular,pqz_mtxCancelNonce_fresh_wrapped_regular,pqz_mtxCancelNonce_fresh_wrapped_reg_regular"
       }
     },
@@ -306,7 +306,7 @@
       "kind": "pqz",
       "fresh": false,
       "gas": 152000,
-      "measured": 151954,
+      "measured": 151932,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxCancelNonce_used_normal,pqz_mtxCancelNonce_used_normal_reg,pqz_mtxCancelNonce_used_wrapped,pqz_mtxCancelNonce_used_wrapped_reg",
       "fee_extra": {
         "gas": 150000,
@@ -320,7 +320,7 @@
       },
       "regular": {
         "gas": 55000,
-        "measured": 54034,
+        "measured": 54012,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxCancelNonce_used_normal_regular,pqz_mtxCancelNonce_used_normal_reg_regular,pqz_mtxCancelNonce_used_wrapped_regular,pqz_mtxCancelNonce_used_wrapped_reg_regular"
       }
     },
@@ -329,7 +329,7 @@
       "kind": "pqz",
       "fresh": true,
       "gas": 190000,
-      "measured": 189039,
+      "measured": 189061,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxBurn_fresh_normal,pqz_mtxBurn_fresh_normal_reg",
       "fee_extra": {
         "gas": 134000,
@@ -343,7 +343,7 @@
       },
       "regular": {
         "gas": 92000,
-        "measured": 91119,
+        "measured": 91141,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxBurn_fresh_normal_regular,pqz_mtxBurn_fresh_normal_reg_regular"
       }
     },
@@ -352,7 +352,7 @@
       "kind": "pqz",
       "fresh": false,
       "gas": 92000,
-      "measured": 91119,
+      "measured": 91141,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxBurn_used_normal,pqz_mtxBurn_used_normal_reg",
       "fee_extra": {
         "gas": 134000,
@@ -366,7 +366,7 @@
       },
       "regular": {
         "gas": 92000,
-        "measured": 91119,
+        "measured": 91141,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxBurn_used_normal_regular,pqz_mtxBurn_used_normal_reg_regular"
       }
     },
@@ -375,7 +375,7 @@
       "kind": "pqz",
       "fresh": true,
       "gas": 772000,
-      "measured": 771571,
+      "measured": 771549,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxWrap_fresh_wrapped,pqz_mtxWrap_fresh_wrapped_reg",
       "fee_extra": {
         "gas": 129000,
@@ -384,7 +384,7 @@
       },
       "regular": {
         "gas": 185000,
-        "measured": 184051,
+        "measured": 184029,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxWrap_fresh_wrapped_regular,pqz_mtxWrap_fresh_wrapped_reg_regular"
       }
     },
@@ -393,7 +393,7 @@
       "kind": "pqz",
       "fresh": false,
       "gas": 674000,
-      "measured": 673651,
+      "measured": 673629,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxWrap_used_wrapped,pqz_mtxWrap_used_wrapped_reg",
       "fee_extra": {
         "gas": 129000,
@@ -402,7 +402,7 @@
       },
       "regular": {
         "gas": 185000,
-        "measured": 184051,
+        "measured": 184029,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxWrap_used_wrapped_regular,pqz_mtxWrap_used_wrapped_reg_regular"
       }
     },
@@ -411,7 +411,7 @@
       "kind": "pqz",
       "fresh": true,
       "gas": 773000,
-      "measured": 772383,
+      "measured": 772405,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxWrapLeg_fresh_wrapped,pqz_mtxWrapLeg_fresh_wrapped_reg",
       "fee_extra": {
         "gas": 129000,
@@ -420,7 +420,7 @@
       },
       "regular": {
         "gas": 185000,
-        "measured": 184863,
+        "measured": 184885,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxWrapLeg_fresh_wrapped_regular,pqz_mtxWrapLeg_fresh_wrapped_reg_regular"
       }
     },
@@ -429,7 +429,7 @@
       "kind": "pqz",
       "fresh": false,
       "gas": 675000,
-      "measured": 674463,
+      "measured": 674485,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxWrapLeg_used_wrapped,pqz_mtxWrapLeg_used_wrapped_reg",
       "fee_extra": {
         "gas": 129000,
@@ -438,7 +438,7 @@
       },
       "regular": {
         "gas": 185000,
-        "measured": 184863,
+        "measured": 184885,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxWrapLeg_used_wrapped_regular,pqz_mtxWrapLeg_used_wrapped_reg_regular"
       }
     },
@@ -447,7 +447,7 @@
       "kind": "pqz",
       "fresh": true,
       "gas": 418000,
-      "measured": 417745,
+      "measured": 417723,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxAddReserve_fresh_wrapped,pqz_mtxAddReserve_fresh_wrapped_reg",
       "fee_extra": {
         "gas": 150000,
@@ -456,7 +456,7 @@
       },
       "regular": {
         "gas": 124000,
-        "measured": 123985,
+        "measured": 123963,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxAddReserve_fresh_wrapped_regular,pqz_mtxAddReserve_fresh_wrapped_reg_regular"
       }
     },
@@ -465,7 +465,7 @@
       "kind": "pqz",
       "fresh": false,
       "gas": 320000,
-      "measured": 319825,
+      "measured": 319803,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxAddReserve_used_wrapped,pqz_mtxAddReserve_used_wrapped_reg",
       "fee_extra": {
         "gas": 150000,
@@ -474,7 +474,7 @@
       },
       "regular": {
         "gas": 124000,
-        "measured": 123985,
+        "measured": 123963,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxAddReserve_used_wrapped_regular,pqz_mtxAddReserve_used_wrapped_reg_regular"
       }
     },
@@ -519,7 +519,7 @@
       "kind": "pqz",
       "fresh": true,
       "gas": 360000,
-      "measured": 359868,
+      "measured": 359846,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxUnwrap_fresh_wrapped,pqz_mtxUnwrap_fresh_wrapped_reg",
       "fee_extra": {
         "gas": 134000,
@@ -533,7 +533,7 @@
       },
       "regular": {
         "gas": 165000,
-        "measured": 164028,
+        "measured": 164006,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxUnwrap_fresh_wrapped_regular,pqz_mtxUnwrap_fresh_wrapped_reg_regular"
       }
     },
@@ -542,7 +542,7 @@
       "kind": "pqz",
       "fresh": false,
       "gas": 262000,
-      "measured": 261948,
+      "measured": 261926,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxUnwrap_used_wrapped,pqz_mtxUnwrap_used_wrapped_reg",
       "fee_extra": {
         "gas": 134000,
@@ -556,7 +556,7 @@
       },
       "regular": {
         "gas": 165000,
-        "measured": 164028,
+        "measured": 164006,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxUnwrap_used_wrapped_regular,pqz_mtxUnwrap_used_wrapped_reg_regular"
       }
     },
@@ -565,7 +565,7 @@
       "kind": "pqz",
       "fresh": true,
       "gas": 361000,
-      "measured": 360669,
+      "measured": 360602,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxUnwrapLeg_fresh_wrapped,pqz_mtxUnwrapLeg_fresh_wrapped_reg",
       "fee_extra": {
         "gas": 134000,
@@ -579,7 +579,7 @@
       },
       "regular": {
         "gas": 165000,
-        "measured": 164829,
+        "measured": 164762,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxUnwrapLeg_fresh_wrapped_regular,pqz_mtxUnwrapLeg_fresh_wrapped_reg_regular"
       }
     },
@@ -588,7 +588,7 @@
       "kind": "pqz",
       "fresh": false,
       "gas": 263000,
-      "measured": 262749,
+      "measured": 262682,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxUnwrapLeg_used_wrapped,pqz_mtxUnwrapLeg_used_wrapped_reg",
       "fee_extra": {
         "gas": 134000,
@@ -602,7 +602,7 @@
       },
       "regular": {
         "gas": 165000,
-        "measured": 164829,
+        "measured": 164762,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxUnwrapLeg_used_wrapped_regular,pqz_mtxUnwrapLeg_used_wrapped_reg_regular"
       }
     },
@@ -611,7 +611,7 @@
       "kind": "pqz",
       "fresh": true,
       "gas": 496000,
-      "measured": 495294,
+      "measured": 495453,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxUnwrapToUA_fresh_wrapped,pqz_mtxUnwrapToUA_fresh_wrapped_reg",
       "fee_extra": {
         "gas": 134000,
@@ -625,7 +625,7 @@
       },
       "regular": {
         "gas": 202000,
-        "measured": 201534,
+        "measured": 201693,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxUnwrapToUA_fresh_wrapped_regular,pqz_mtxUnwrapToUA_fresh_wrapped_reg_regular"
       }
     },
@@ -634,7 +634,7 @@
       "kind": "pqz",
       "fresh": false,
       "gas": 398000,
-      "measured": 397374,
+      "measured": 397533,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxUnwrapToUA_used_wrapped,pqz_mtxUnwrapToUA_used_wrapped_reg",
       "fee_extra": {
         "gas": 134000,
@@ -648,7 +648,7 @@
       },
       "regular": {
         "gas": 202000,
-        "measured": 201534,
+        "measured": 201693,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxUnwrapToUA_used_wrapped_regular,pqz_mtxUnwrapToUA_used_wrapped_reg_regular"
       }
     },
@@ -709,7 +709,7 @@
       "kind": "pqz",
       "fresh": true,
       "gas": 763000,
-      "measured": 762876,
+      "measured": 762943,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxWrapOrder_fresh_wrapped,pqz_mtxWrapOrder_fresh_wrapped_reg",
       "ua_extra": {
         "gas": 140000,
@@ -718,7 +718,7 @@
       },
       "regular": {
         "gas": 176000,
-        "measured": 175356,
+        "measured": 175423,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxWrapOrder_fresh_wrapped_regular,pqz_mtxWrapOrder_fresh_wrapped_reg_regular"
       }
     },
@@ -727,7 +727,7 @@
       "kind": "pqz",
       "fresh": false,
       "gas": 763000,
-      "measured": 762876,
+      "measured": 762943,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxWrapOrder_used_wrapped,pqz_mtxWrapOrder_used_wrapped_reg",
       "ua_extra": {
         "gas": 140000,
@@ -736,7 +736,7 @@
       },
       "regular": {
         "gas": 176000,
-        "measured": 175356,
+        "measured": 175423,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxWrapOrder_used_wrapped_regular,pqz_mtxWrapOrder_used_wrapped_reg_regular"
       }
     },
@@ -744,8 +744,8 @@
       "entry": "mtxShield",
       "kind": "pqz",
       "fresh": true,
-      "gas": 452000,
-      "measured": 451235,
+      "gas": 563000,
+      "measured": 562338,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxShield_fresh_normal,pqz_mtxShield_fresh_normal_reg,pqz_mtxShield_fresh_wrapped,pqz_mtxShield_fresh_wrapped_reg",
       "fee_extra": {
         "gas": 134000,
@@ -753,13 +753,13 @@
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxShield_fee_normal-pqz_mtxShield_fresh_normal,pqz_mtxShield_fee_normal_reg-pqz_mtxShield_fresh_normal_reg,pqz_mtxShield_fee_wrapped-pqz_mtxShield_fresh_wrapped,pqz_mtxShield_fee_wrapped_reg-pqz_mtxShield_fresh_wrapped_reg"
       },
       "ua_extra": {
-        "gas": 12000,
-        "measured": 11736,
+        "gas": 123000,
+        "measured": 122443,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxShield_ua_normal-pqz_mtxShield_fresh_normal-verify_0x0108_delta,pqz_mtxShield_ua_normal_reg-pqz_mtxShield_fresh_normal_reg-verify_0x0108_delta,pqz_mtxShield_ua_wrapped-pqz_mtxShield_fresh_wrapped-verify_0x0108_delta,pqz_mtxShield_ua_wrapped_reg-pqz_mtxShield_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
-        "gas": 158000,
-        "measured": 157475,
+        "gas": 171000,
+        "measured": 170658,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxShield_fresh_normal_regular,pqz_mtxShield_fresh_normal_reg_regular,pqz_mtxShield_fresh_wrapped_regular,pqz_mtxShield_fresh_wrapped_reg_regular"
       }
     },
@@ -767,8 +767,8 @@
       "entry": "mtxShield",
       "kind": "pqz",
       "fresh": false,
-      "gas": 354000,
-      "measured": 353315,
+      "gas": 465000,
+      "measured": 464418,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxShield_used_normal,pqz_mtxShield_used_normal_reg,pqz_mtxShield_used_wrapped,pqz_mtxShield_used_wrapped_reg",
       "fee_extra": {
         "gas": 134000,
@@ -776,13 +776,13 @@
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxShield_fee_normal-pqz_mtxShield_fresh_normal,pqz_mtxShield_fee_normal_reg-pqz_mtxShield_fresh_normal_reg,pqz_mtxShield_fee_wrapped-pqz_mtxShield_fresh_wrapped,pqz_mtxShield_fee_wrapped_reg-pqz_mtxShield_fresh_wrapped_reg"
       },
       "ua_extra": {
-        "gas": 12000,
-        "measured": 11736,
+        "gas": 123000,
+        "measured": 122443,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxShield_ua_normal-pqz_mtxShield_fresh_normal-verify_0x0108_delta,pqz_mtxShield_ua_normal_reg-pqz_mtxShield_fresh_normal_reg-verify_0x0108_delta,pqz_mtxShield_ua_wrapped-pqz_mtxShield_fresh_wrapped-verify_0x0108_delta,pqz_mtxShield_ua_wrapped_reg-pqz_mtxShield_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
-        "gas": 158000,
-        "measured": 157475,
+        "gas": 171000,
+        "measured": 170658,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxShield_used_normal_regular,pqz_mtxShield_used_normal_reg_regular,pqz_mtxShield_used_wrapped_regular,pqz_mtxShield_used_wrapped_reg_regular"
       }
     },
@@ -790,8 +790,8 @@
       "entry": "mtxWrapShield",
       "kind": "pqz",
       "fresh": true,
-      "gas": 525000,
-      "measured": 524087,
+      "gas": 635000,
+      "measured": 634928,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxWrapShield_fresh_wrapped,pqz_mtxWrapShield_fresh_wrapped_reg",
       "fee_extra": {
         "gas": 146000,
@@ -799,8 +799,8 @@
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxWrapShield_fee_wrapped-pqz_mtxWrapShield_fresh_wrapped,pqz_mtxWrapShield_fee_wrapped_reg-pqz_mtxWrapShield_fresh_wrapped_reg"
       },
       "regular": {
-        "gas": 231000,
-        "measured": 230327,
+        "gas": 244000,
+        "measured": 243248,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxWrapShield_fresh_wrapped_regular,pqz_mtxWrapShield_fresh_wrapped_reg_regular"
       }
     },
@@ -808,8 +808,8 @@
       "entry": "mtxWrapShield",
       "kind": "pqz",
       "fresh": false,
-      "gas": 427000,
-      "measured": 426167,
+      "gas": 538000,
+      "measured": 537008,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxWrapShield_used_wrapped,pqz_mtxWrapShield_used_wrapped_reg",
       "fee_extra": {
         "gas": 146000,
@@ -817,8 +817,8 @@
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxWrapShield_fee_wrapped-pqz_mtxWrapShield_fresh_wrapped,pqz_mtxWrapShield_fee_wrapped_reg-pqz_mtxWrapShield_fresh_wrapped_reg"
       },
       "regular": {
-        "gas": 231000,
-        "measured": 230327,
+        "gas": 244000,
+        "measured": 243248,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxWrapShield_used_wrapped_regular,pqz_mtxWrapShield_used_wrapped_reg_regular"
       }
     },
@@ -827,7 +827,7 @@
       "kind": "pqz",
       "fresh": true,
       "gas": 23292000,
-      "measured": 23291586,
+      "measured": 23291564,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPrepareAcc_fresh_normal,pqz_mtxPrepareAcc_fresh_normal_half1,pqz_mtxPrepareAcc_fresh_normal_reg,pqz_mtxPrepareAcc_fresh_normal_reg_half1,pqz_mtxPrepareAcc_fresh_wrapped,pqz_mtxPrepareAcc_fresh_wrapped_half1,pqz_mtxPrepareAcc_fresh_wrapped_reg,pqz_mtxPrepareAcc_fresh_wrapped_reg_half1",
       "fee_extra": {
         "gas": 150000,
@@ -836,7 +836,7 @@
       },
       "regular": {
         "gas": 2631000,
-        "measured": 2630466,
+        "measured": 2630444,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPrepareAcc_fresh_normal_regular,pqz_mtxPrepareAcc_fresh_normal_half1_regular,pqz_mtxPrepareAcc_fresh_normal_reg_regular,pqz_mtxPrepareAcc_fresh_normal_reg_half1_regular,pqz_mtxPrepareAcc_fresh_wrapped_regular,pqz_mtxPrepareAcc_fresh_wrapped_half1_regular,pqz_mtxPrepareAcc_fresh_wrapped_reg_regular,pqz_mtxPrepareAcc_fresh_wrapped_reg_half1_regular"
       }
     },
@@ -845,7 +845,7 @@
       "kind": "pqz",
       "fresh": false,
       "gas": 23194000,
-      "measured": 23193666,
+      "measured": 23193644,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPrepareAcc_used_normal,pqz_mtxPrepareAcc_used_normal_half1,pqz_mtxPrepareAcc_used_normal_reg,pqz_mtxPrepareAcc_used_normal_reg_half1,pqz_mtxPrepareAcc_used_wrapped,pqz_mtxPrepareAcc_used_wrapped_half1,pqz_mtxPrepareAcc_used_wrapped_reg,pqz_mtxPrepareAcc_used_wrapped_reg_half1",
       "fee_extra": {
         "gas": 150000,
@@ -854,7 +854,7 @@
       },
       "regular": {
         "gas": 2631000,
-        "measured": 2630466,
+        "measured": 2630444,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPrepareAcc_used_normal_regular,pqz_mtxPrepareAcc_used_normal_half1_regular,pqz_mtxPrepareAcc_used_normal_reg_regular,pqz_mtxPrepareAcc_used_normal_reg_half1_regular,pqz_mtxPrepareAcc_used_wrapped_regular,pqz_mtxPrepareAcc_used_wrapped_half1_regular,pqz_mtxPrepareAcc_used_wrapped_reg_regular,pqz_mtxPrepareAcc_used_wrapped_reg_half1_regular"
       }
     },
@@ -863,7 +863,7 @@
       "kind": "pqz",
       "fresh": true,
       "gas": 5736000,
-      "measured": 5735368,
+      "measured": 5735352,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxRollOver_fresh_normal,pqz_mtxRollOver_fresh_normal_reg,pqz_mtxRollOver_fresh_wrapped,pqz_mtxRollOver_fresh_wrapped_reg",
       "fee_extra": {
         "gas": 150000,
@@ -885,7 +885,7 @@
       },
       "regular": {
         "gas": 5540000,
-        "measured": 5539528,
+        "measured": 5539512,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxRollOver_fresh_normal_reg_regular,pqz_mtxRollOver_fresh_normal_regular,pqz_mtxRollOver_fresh_wrapped_reg_regular,pqz_mtxRollOver_fresh_wrapped_regular,pqz_mtxRollOver_n16_fresh_normal_reg_regular,pqz_mtxRollOver_n16_fresh_normal_regular,pqz_mtxRollOver_n16_fresh_wrapped_reg_regular,pqz_mtxRollOver_n16_fresh_wrapped_regular,pqz_mtxRollOver_n16_ua_normal_reg_regular,pqz_mtxRollOver_n16_ua_normal_regular,pqz_mtxRollOver_n16_ua_wrapped_reg_regular,pqz_mtxRollOver_n16_ua_wrapped_regular,pqz_mtxRollOver_n16_used_normal_reg_regular,pqz_mtxRollOver_n16_used_normal_regular,pqz_mtxRollOver_n16_used_wrapped_reg_regular,pqz_mtxRollOver_n16_used_wrapped_regular,pqz_mtxRollOver_n1_fresh_normal_reg_regular,pqz_mtxRollOver_n1_fresh_normal_regular,pqz_mtxRollOver_n1_fresh_wrapped_reg_regular,pqz_mtxRollOver_n1_fresh_wrapped_regular,pqz_mtxRollOver_n1_ua_normal_reg_regular,pqz_mtxRollOver_n1_ua_normal_regular,pqz_mtxRollOver_n1_ua_wrapped_reg_regular,pqz_mtxRollOver_n1_ua_wrapped_regular,pqz_mtxRollOver_n1_used_normal_reg_regular,pqz_mtxRollOver_n1_used_normal_regular,pqz_mtxRollOver_n1_used_wrapped_reg_regular,pqz_mtxRollOver_n1_used_wrapped_regular,pqz_mtxRollOver_n2_fresh_normal_reg_regular,pqz_mtxRollOver_n2_fresh_normal_regular,pqz_mtxRollOver_n2_fresh_wrapped_reg_regular,pqz_mtxRollOver_n2_fresh_wrapped_regular,pqz_mtxRollOver_n2_ua_normal_reg_regular,pqz_mtxRollOver_n2_ua_normal_regular,pqz_mtxRollOver_n2_ua_wrapped_reg_regular,pqz_mtxRollOver_n2_ua_wrapped_regular,pqz_mtxRollOver_n2_used_normal_reg_regular,pqz_mtxRollOver_n2_used_normal_regular,pqz_mtxRollOver_n2_used_wrapped_reg_regular,pqz_mtxRollOver_n2_used_wrapped_regular,pqz_mtxRollOver_n32_fresh_normal_reg_regular,pqz_mtxRollOver_n32_fresh_normal_regular,pqz_mtxRollOver_n32_fresh_wrapped_reg_regular,pqz_mtxRollOver_n32_fresh_wrapped_regular,pqz_mtxRollOver_n32_ua_normal_reg_regular,pqz_mtxRollOver_n32_ua_normal_regular,pqz_mtxRollOver_n32_ua_wrapped_reg_regular,pqz_mtxRollOver_n32_ua_wrapped_regular,pqz_mtxRollOver_n32_used_normal_reg_regular,pqz_mtxRollOver_n32_used_normal_regular,pqz_mtxRollOver_n32_used_wrapped_reg_regular,pqz_mtxRollOver_n32_used_wrapped_regular,pqz_mtxRollOver_n4_fresh_normal_reg_regular,pqz_mtxRollOver_n4_fresh_normal_regular,pqz_mtxRollOver_n4_fresh_wrapped_reg_regular,pqz_mtxRollOver_n4_fresh_wrapped_regular,pqz_mtxRollOver_n4_ua_normal_reg_regular,pqz_mtxRollOver_n4_ua_normal_regular,pqz_mtxRollOver_n4_ua_wrapped_reg_regular,pqz_mtxRollOver_n4_ua_wrapped_regular,pqz_mtxRollOver_n4_used_normal_reg_regular,pqz_mtxRollOver_n4_used_normal_regular,pqz_mtxRollOver_n4_used_wrapped_reg_regular,pqz_mtxRollOver_n4_used_wrapped_regular,pqz_mtxRollOver_n64_fresh_normal_reg_regular,pqz_mtxRollOver_n64_fresh_normal_regular,pqz_mtxRollOver_n64_fresh_wrapped_reg_regular,pqz_mtxRollOver_n64_fresh_wrapped_regular,pqz_mtxRollOver_n64_ua_normal_reg_regular,pqz_mtxRollOver_n64_ua_normal_regular,pqz_mtxRollOver_n64_ua_wrapped_reg_regular,pqz_mtxRollOver_n64_ua_wrapped_regular,pqz_mtxRollOver_n64_used_normal_reg_regular,pqz_mtxRollOver_n64_used_normal_regular,pqz_mtxRollOver_n64_used_wrapped_reg_regular,pqz_mtxRollOver_n64_used_wrapped_regular,pqz_mtxRollOver_n8_fresh_normal_reg_regular,pqz_mtxRollOver_n8_fresh_normal_regular,pqz_mtxRollOver_n8_fresh_wrapped_reg_regular,pqz_mtxRollOver_n8_fresh_wrapped_regular,pqz_mtxRollOver_n8_ua_normal_reg_regular,pqz_mtxRollOver_n8_ua_normal_regular,pqz_mtxRollOver_n8_ua_wrapped_reg_regular,pqz_mtxRollOver_n8_ua_wrapped_regular,pqz_mtxRollOver_n8_used_normal_reg_regular,pqz_mtxRollOver_n8_used_normal_regular,pqz_mtxRollOver_n8_used_wrapped_reg_regular,pqz_mtxRollOver_n8_used_wrapped_regular"
       }
     },
@@ -894,7 +894,7 @@
       "kind": "pqz",
       "fresh": false,
       "gas": 5638000,
-      "measured": 5637448,
+      "measured": 5637432,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxRollOver_used_normal,pqz_mtxRollOver_used_normal_reg,pqz_mtxRollOver_used_wrapped,pqz_mtxRollOver_used_wrapped_reg",
       "fee_extra": {
         "gas": 150000,
@@ -916,7 +916,7 @@
       },
       "regular": {
         "gas": 5540000,
-        "measured": 5539528,
+        "measured": 5539512,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxRollOver_n16_fresh_normal_reg_regular,pqz_mtxRollOver_n16_fresh_normal_regular,pqz_mtxRollOver_n16_fresh_wrapped_reg_regular,pqz_mtxRollOver_n16_fresh_wrapped_regular,pqz_mtxRollOver_n16_ua_normal_reg_regular,pqz_mtxRollOver_n16_ua_normal_regular,pqz_mtxRollOver_n16_ua_wrapped_reg_regular,pqz_mtxRollOver_n16_ua_wrapped_regular,pqz_mtxRollOver_n16_used_normal_reg_regular,pqz_mtxRollOver_n16_used_normal_regular,pqz_mtxRollOver_n16_used_wrapped_reg_regular,pqz_mtxRollOver_n16_used_wrapped_regular,pqz_mtxRollOver_n1_fresh_normal_reg_regular,pqz_mtxRollOver_n1_fresh_normal_regular,pqz_mtxRollOver_n1_fresh_wrapped_reg_regular,pqz_mtxRollOver_n1_fresh_wrapped_regular,pqz_mtxRollOver_n1_ua_normal_reg_regular,pqz_mtxRollOver_n1_ua_normal_regular,pqz_mtxRollOver_n1_ua_wrapped_reg_regular,pqz_mtxRollOver_n1_ua_wrapped_regular,pqz_mtxRollOver_n1_used_normal_reg_regular,pqz_mtxRollOver_n1_used_normal_regular,pqz_mtxRollOver_n1_used_wrapped_reg_regular,pqz_mtxRollOver_n1_used_wrapped_regular,pqz_mtxRollOver_n2_fresh_normal_reg_regular,pqz_mtxRollOver_n2_fresh_normal_regular,pqz_mtxRollOver_n2_fresh_wrapped_reg_regular,pqz_mtxRollOver_n2_fresh_wrapped_regular,pqz_mtxRollOver_n2_ua_normal_reg_regular,pqz_mtxRollOver_n2_ua_normal_regular,pqz_mtxRollOver_n2_ua_wrapped_reg_regular,pqz_mtxRollOver_n2_ua_wrapped_regular,pqz_mtxRollOver_n2_used_normal_reg_regular,pqz_mtxRollOver_n2_used_normal_regular,pqz_mtxRollOver_n2_used_wrapped_reg_regular,pqz_mtxRollOver_n2_used_wrapped_regular,pqz_mtxRollOver_n32_fresh_normal_reg_regular,pqz_mtxRollOver_n32_fresh_normal_regular,pqz_mtxRollOver_n32_fresh_wrapped_reg_regular,pqz_mtxRollOver_n32_fresh_wrapped_regular,pqz_mtxRollOver_n32_ua_normal_reg_regular,pqz_mtxRollOver_n32_ua_normal_regular,pqz_mtxRollOver_n32_ua_wrapped_reg_regular,pqz_mtxRollOver_n32_ua_wrapped_regular,pqz_mtxRollOver_n32_used_normal_reg_regular,pqz_mtxRollOver_n32_used_normal_regular,pqz_mtxRollOver_n32_used_wrapped_reg_regular,pqz_mtxRollOver_n32_used_wrapped_regular,pqz_mtxRollOver_n4_fresh_normal_reg_regular,pqz_mtxRollOver_n4_fresh_normal_regular,pqz_mtxRollOver_n4_fresh_wrapped_reg_regular,pqz_mtxRollOver_n4_fresh_wrapped_regular,pqz_mtxRollOver_n4_ua_normal_reg_regular,pqz_mtxRollOver_n4_ua_normal_regular,pqz_mtxRollOver_n4_ua_wrapped_reg_regular,pqz_mtxRollOver_n4_ua_wrapped_regular,pqz_mtxRollOver_n4_used_normal_reg_regular,pqz_mtxRollOver_n4_used_normal_regular,pqz_mtxRollOver_n4_used_wrapped_reg_regular,pqz_mtxRollOver_n4_used_wrapped_regular,pqz_mtxRollOver_n64_fresh_normal_reg_regular,pqz_mtxRollOver_n64_fresh_normal_regular,pqz_mtxRollOver_n64_fresh_wrapped_reg_regular,pqz_mtxRollOver_n64_fresh_wrapped_regular,pqz_mtxRollOver_n64_ua_normal_reg_regular,pqz_mtxRollOver_n64_ua_normal_regular,pqz_mtxRollOver_n64_ua_wrapped_reg_regular,pqz_mtxRollOver_n64_ua_wrapped_regular,pqz_mtxRollOver_n64_used_normal_reg_regular,pqz_mtxRollOver_n64_used_normal_regular,pqz_mtxRollOver_n64_used_wrapped_reg_regular,pqz_mtxRollOver_n64_used_wrapped_regular,pqz_mtxRollOver_n8_fresh_normal_reg_regular,pqz_mtxRollOver_n8_fresh_normal_regular,pqz_mtxRollOver_n8_fresh_wrapped_reg_regular,pqz_mtxRollOver_n8_fresh_wrapped_regular,pqz_mtxRollOver_n8_ua_normal_reg_regular,pqz_mtxRollOver_n8_ua_normal_regular,pqz_mtxRollOver_n8_ua_wrapped_reg_regular,pqz_mtxRollOver_n8_ua_wrapped_regular,pqz_mtxRollOver_n8_used_normal_reg_regular,pqz_mtxRollOver_n8_used_normal_regular,pqz_mtxRollOver_n8_used_wrapped_reg_regular,pqz_mtxRollOver_n8_used_wrapped_regular,pqz_mtxRollOver_used_normal_reg_regular,pqz_mtxRollOver_used_normal_regular,pqz_mtxRollOver_used_wrapped_reg_regular,pqz_mtxRollOver_used_wrapped_regular"
       }
     },
@@ -924,8 +924,8 @@
       "entry": "mtxConfidentialTransferSingle",
       "kind": "pqz",
       "fresh": true,
-      "gas": 27805000,
-      "measured": 27804724,
+      "gas": 27869000,
+      "measured": 27868501,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransferSingle_fresh_normal,pqz_mtxConfidentialTransferSingle_fresh_normal_reg,pqz_mtxConfidentialTransferSingle_fresh_wrapped,pqz_mtxConfidentialTransferSingle_fresh_wrapped_reg",
       "fee_extra": {
         "gas": 148000,
@@ -933,8 +933,8 @@
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransferSingle_fee_normal-pqz_mtxConfidentialTransferSingle_fresh_normal,pqz_mtxConfidentialTransferSingle_fee_normal_reg-pqz_mtxConfidentialTransferSingle_fresh_normal_reg,pqz_mtxConfidentialTransferSingle_fee_wrapped-pqz_mtxConfidentialTransferSingle_fresh_wrapped,pqz_mtxConfidentialTransferSingle_fee_wrapped_reg-pqz_mtxConfidentialTransferSingle_fresh_wrapped_reg"
       },
       "regular": {
-        "gas": 5997000,
-        "measured": 5996104,
+        "gas": 5998000,
+        "measured": 5997151,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransferSingle_fresh_normal_regular,pqz_mtxConfidentialTransferSingle_fresh_normal_reg_regular,pqz_mtxConfidentialTransferSingle_fresh_wrapped_regular,pqz_mtxConfidentialTransferSingle_fresh_wrapped_reg_regular"
       },
       "stand_in": "the PQZ precompile a GasBurner at the set's calibrated row (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows, TRANSFER raised 2026-12-26: TRANSFER 4,716,000 + 3 a word of its 140,015-byte input = 4,729,128, the worse of TRANSFER and TRANSFER0) and the holder's ML-DSA-65 authorization a GasBurner at 151,718 (PqzStateGas._precompiles), each less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the row's 46,698 bytes"
@@ -943,8 +943,8 @@
       "entry": "mtxConfidentialTransferSingle",
       "kind": "pqz",
       "fresh": false,
-      "gas": 27707000,
-      "measured": 27706804,
+      "gas": 27771000,
+      "measured": 27770581,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransferSingle_used_normal,pqz_mtxConfidentialTransferSingle_used_normal_reg,pqz_mtxConfidentialTransferSingle_used_wrapped,pqz_mtxConfidentialTransferSingle_used_wrapped_reg",
       "fee_extra": {
         "gas": 148000,
@@ -952,8 +952,8 @@
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransferSingle_fee_normal-pqz_mtxConfidentialTransferSingle_fresh_normal,pqz_mtxConfidentialTransferSingle_fee_normal_reg-pqz_mtxConfidentialTransferSingle_fresh_normal_reg,pqz_mtxConfidentialTransferSingle_fee_wrapped-pqz_mtxConfidentialTransferSingle_fresh_wrapped,pqz_mtxConfidentialTransferSingle_fee_wrapped_reg-pqz_mtxConfidentialTransferSingle_fresh_wrapped_reg"
       },
       "regular": {
-        "gas": 5997000,
-        "measured": 5996104,
+        "gas": 5998000,
+        "measured": 5997151,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransferSingle_used_normal_regular,pqz_mtxConfidentialTransferSingle_used_normal_reg_regular,pqz_mtxConfidentialTransferSingle_used_wrapped_regular,pqz_mtxConfidentialTransferSingle_used_wrapped_reg_regular"
       },
       "stand_in": "the PQZ precompile a GasBurner at the set's calibrated row (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows, TRANSFER raised 2026-12-26: TRANSFER 4,716,000 + 3 a word of its 140,015-byte input = 4,729,128, the worse of TRANSFER and TRANSFER0) and the holder's ML-DSA-65 authorization a GasBurner at 151,718 (PqzStateGas._precompiles), each less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the row's 46,698 bytes"
@@ -962,8 +962,8 @@
       "entry": "mtxConfidentialTransferSingleCompact",
       "kind": "pqz",
       "fresh": true,
-      "gas": 28137000,
-      "measured": 28136096,
+      "gas": 28200000,
+      "measured": 28199851,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransferSingleCompact_fresh_normal,pqz_mtxConfidentialTransferSingleCompact_fresh_normal_reg,pqz_mtxConfidentialTransferSingleCompact_fresh_wrapped,pqz_mtxConfidentialTransferSingleCompact_fresh_wrapped_reg",
       "fee_extra": {
         "gas": 148000,
@@ -971,8 +971,8 @@
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransferSingleCompact_fee_normal-pqz_mtxConfidentialTransferSingleCompact_fresh_normal,pqz_mtxConfidentialTransferSingleCompact_fee_normal_reg-pqz_mtxConfidentialTransferSingleCompact_fresh_normal_reg,pqz_mtxConfidentialTransferSingleCompact_fee_wrapped-pqz_mtxConfidentialTransferSingleCompact_fresh_wrapped,pqz_mtxConfidentialTransferSingleCompact_fee_wrapped_reg-pqz_mtxConfidentialTransferSingleCompact_fresh_wrapped_reg"
       },
       "regular": {
-        "gas": 6034000,
-        "measured": 6033716,
+        "gas": 6035000,
+        "measured": 6034741,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransferSingleCompact_fresh_normal_regular,pqz_mtxConfidentialTransferSingleCompact_fresh_normal_reg_regular,pqz_mtxConfidentialTransferSingleCompact_fresh_wrapped_regular,pqz_mtxConfidentialTransferSingleCompact_fresh_wrapped_reg_regular"
       },
       "stand_in": "the PQZ precompile a GasBurner at the set's calibrated row (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows, TRANSFER raised 2026-12-26: TRANSFER 4,716,000 + 3 a word of its 140,015-byte input = 4,729,128, the worse of TRANSFER and TRANSFER0) and the holder's ML-DSA-65 authorization a GasBurner at 151,718 (PqzStateGas._precompiles), each less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the row's 46,698 bytes"
@@ -981,8 +981,8 @@
       "entry": "mtxConfidentialTransferSingleCompact",
       "kind": "pqz",
       "fresh": false,
-      "gas": 28039000,
-      "measured": 28038176,
+      "gas": 28102000,
+      "measured": 28101931,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransferSingleCompact_used_normal,pqz_mtxConfidentialTransferSingleCompact_used_normal_reg,pqz_mtxConfidentialTransferSingleCompact_used_wrapped,pqz_mtxConfidentialTransferSingleCompact_used_wrapped_reg",
       "fee_extra": {
         "gas": 148000,
@@ -990,8 +990,8 @@
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransferSingleCompact_fee_normal-pqz_mtxConfidentialTransferSingleCompact_fresh_normal,pqz_mtxConfidentialTransferSingleCompact_fee_normal_reg-pqz_mtxConfidentialTransferSingleCompact_fresh_normal_reg,pqz_mtxConfidentialTransferSingleCompact_fee_wrapped-pqz_mtxConfidentialTransferSingleCompact_fresh_wrapped,pqz_mtxConfidentialTransferSingleCompact_fee_wrapped_reg-pqz_mtxConfidentialTransferSingleCompact_fresh_wrapped_reg"
       },
       "regular": {
-        "gas": 6034000,
-        "measured": 6033716,
+        "gas": 6035000,
+        "measured": 6034741,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransferSingleCompact_used_normal_regular,pqz_mtxConfidentialTransferSingleCompact_used_normal_reg_regular,pqz_mtxConfidentialTransferSingleCompact_used_wrapped_regular,pqz_mtxConfidentialTransferSingleCompact_used_wrapped_reg_regular"
       },
       "stand_in": "the PQZ precompile a GasBurner at the set's calibrated row (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows, TRANSFER raised 2026-12-26: TRANSFER 4,716,000 + 3 a word of its 140,015-byte input = 4,729,128, the worse of TRANSFER and TRANSFER0) and the holder's ML-DSA-65 authorization a GasBurner at 151,718 (PqzStateGas._precompiles), each less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the row's 46,698 bytes"
@@ -1001,7 +1001,7 @@
       "kind": "pqz",
       "fresh": true,
       "gas": 25899000,
-      "measured": 25898593,
+      "measured": 25898724,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxUnshield_fresh_normal,pqz_mtxUnshield_fresh_normal_reg,pqz_mtxUnshield_fresh_wrapped,pqz_mtxUnshield_fresh_wrapped_reg",
       "fee_extra": {
         "gas": 141000,
@@ -1010,7 +1010,7 @@
       },
       "regular": {
         "gas": 4666000,
-        "measured": 4665253,
+        "measured": 4665384,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxUnshield_fresh_normal_regular,pqz_mtxUnshield_fresh_normal_reg_regular,pqz_mtxUnshield_fresh_wrapped_regular,pqz_mtxUnshield_fresh_wrapped_reg_regular"
       },
       "stand_in": "the PQZ precompile a GasBurner at the set's calibrated row (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows, BURN raised 2026-12-13: BURN 3,502,000 + 3 a word of its 102,035-byte input = 3,511,567) and the holder's ML-DSA-65 authorization a GasBurner at 151,718 (PqzStateGas._precompiles), each less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the row's 45,838 bytes"
@@ -1020,7 +1020,7 @@
       "kind": "pqz",
       "fresh": false,
       "gas": 25801000,
-      "measured": 25800673,
+      "measured": 25800804,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxUnshield_used_normal,pqz_mtxUnshield_used_normal_reg,pqz_mtxUnshield_used_wrapped,pqz_mtxUnshield_used_wrapped_reg",
       "fee_extra": {
         "gas": 141000,
@@ -1029,7 +1029,7 @@
       },
       "regular": {
         "gas": 4666000,
-        "measured": 4665253,
+        "measured": 4665384,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxUnshield_used_normal_regular,pqz_mtxUnshield_used_normal_reg_regular,pqz_mtxUnshield_used_wrapped_regular,pqz_mtxUnshield_used_wrapped_reg_regular"
       },
       "stand_in": "the PQZ precompile a GasBurner at the set's calibrated row (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows, BURN raised 2026-12-13: BURN 3,502,000 + 3 a word of its 102,035-byte input = 3,511,567) and the holder's ML-DSA-65 authorization a GasBurner at 151,718 (PqzStateGas._precompiles), each less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the row's 45,838 bytes"
@@ -1039,7 +1039,7 @@
       "kind": "pqz",
       "fresh": true,
       "gas": 25962000,
-      "measured": 25961093,
+      "measured": 25961201,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxUnshieldUnwrap_fresh_wrapped,pqz_mtxUnshieldUnwrap_fresh_wrapped_reg",
       "fee_extra": {
         "gas": 148000,
@@ -1048,7 +1048,7 @@
       },
       "regular": {
         "gas": 4728000,
-        "measured": 4727753,
+        "measured": 4727861,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxUnshieldUnwrap_fresh_wrapped_regular,pqz_mtxUnshieldUnwrap_fresh_wrapped_reg_regular"
       },
       "stand_in": "the PQZ precompile a GasBurner at the set's calibrated row (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows, BURN raised 2026-12-13: BURN 3,502,000 + 3 a word of its 102,035-byte input = 3,511,567) and the holder's ML-DSA-65 authorization a GasBurner at 151,718 (PqzStateGas._precompiles), each less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the row's 45,838 bytes"
@@ -1058,7 +1058,7 @@
       "kind": "pqz",
       "fresh": false,
       "gas": 25864000,
-      "measured": 25863173,
+      "measured": 25863281,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxUnshieldUnwrap_used_wrapped,pqz_mtxUnshieldUnwrap_used_wrapped_reg",
       "fee_extra": {
         "gas": 148000,
@@ -1067,7 +1067,7 @@
       },
       "regular": {
         "gas": 4728000,
-        "measured": 4727753,
+        "measured": 4727861,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxUnshieldUnwrap_used_wrapped_regular,pqz_mtxUnshieldUnwrap_used_wrapped_reg_regular"
       },
       "stand_in": "the PQZ precompile a GasBurner at the set's calibrated row (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows, BURN raised 2026-12-13: BURN 3,502,000 + 3 a word of its 102,035-byte input = 3,511,567) and the holder's ML-DSA-65 authorization a GasBurner at 151,718 (PqzStateGas._precompiles), each less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the row's 45,838 bytes"
@@ -1077,12 +1077,12 @@
       "kind": "pqz",
       "variant": "op1=pqzl,U=1,delivery=empty,step=1,path=precompile",
       "fresh": true,
-      "gas": 29450000,
-      "measured": 29449680,
+      "gas": 29514000,
+      "measured": 29513376,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositHidden_UAEnvelope_k12_precompile_mds_chain_A1C1L0U1,pqz_pool_mtxPoolDepositHidden_UAEnvelope_k12_precompile_mds_chain_A1C1L1U1",
       "regular": {
-        "gas": 6564000,
-        "measured": 6563940,
+        "gas": 6565000,
+        "measured": 6564906,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositHidden_UAEnvelope_k12_precompile_mds_chain_A1C1L0U1_regular,pqz_pool_mtxPoolDepositHidden_UAEnvelope_k12_precompile_mds_chain_A1C1L1U1_regular"
       },
       "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
@@ -1092,12 +1092,12 @@
       "kind": "pqz",
       "variant": "op1=pqzl,U=1,delivery=empty,step=2,path=precompile",
       "fresh": true,
-      "gas": 28589000,
-      "measured": 28588662,
+      "gas": 28653000,
+      "measured": 28652358,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositHidden_UAEnvelope_k12_precompile_p2_chain_A1C1L0U1",
       "regular": {
-        "gas": 6095000,
-        "measured": 6094602,
+        "gas": 6096000,
+        "measured": 6095568,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositHidden_UAEnvelope_k12_precompile_p2_chain_A1C1L0U1_regular"
       },
       "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
@@ -1107,12 +1107,12 @@
       "kind": "pqz",
       "variant": "op1=pqzl,U=0,delivery=empty,step=0,path=offchain",
       "fresh": true,
-      "gas": 23688000,
-      "measured": 23687585,
+      "gas": 23752000,
+      "measured": 23751287,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_offchain_mds_all_A0C0L0U0",
       "regular": {
-        "gas": 1347000,
-        "measured": 1346525,
+        "gas": 1348000,
+        "measured": 1347497,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_offchain_mds_all_A0C0L0U0_regular"
       },
       "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
@@ -1122,12 +1122,12 @@
       "kind": "pqz",
       "variant": "op1=pqzl,U=1,delivery=empty,step=0,path=offchain",
       "fresh": true,
-      "gas": 23889000,
-      "measured": 23888609,
+      "gas": 23953000,
+      "measured": 23952309,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_offchain_mds_all_A0C1L0U1",
       "regular": {
-        "gas": 1395000,
-        "measured": 1394549,
+        "gas": 1396000,
+        "measured": 1395519,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_offchain_mds_all_A0C1L0U1_regular"
       },
       "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
@@ -1137,12 +1137,12 @@
       "kind": "pqz",
       "variant": "op1=pqzl,U=0,delivery=empty,step=0,path=precompile",
       "fresh": true,
-      "gas": 27679000,
-      "measured": 27678079,
+      "gas": 27742000,
+      "measured": 27741781,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_mds_all_A0C0L0U0,pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_mds_all_A0C1L0U0",
       "regular": {
         "gas": 5338000,
-        "measured": 5337019,
+        "measured": 5337991,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_mds_all_A0C0L0U0_regular,pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_mds_all_A0C1L0U0_regular"
       },
       "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
@@ -1152,12 +1152,12 @@
       "kind": "pqz",
       "variant": "op1=pqzl,U=1,delivery=empty,step=0,path=precompile",
       "fresh": true,
-      "gas": 28574000,
-      "measured": 28573893,
+      "gas": 28638000,
+      "measured": 28637593,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_mds_all_A0C0L0U1,pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_mds_all_A0C0L1U1,pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_mds_all_A0C1L0U1,pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_mds_all_A0C1L1U1,pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_mds_named_A1C0L0U1,pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_mds_named_A1C0L1U1,pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_p2_all_A0C0L0U1,pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_p2_all_A0C1L0U1,pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_p2_named_A1C1L1U1",
       "regular": {
-        "gas": 6080000,
-        "measured": 6079833,
+        "gas": 6081000,
+        "measured": 6080803,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_mds_all_A0C0L0U1_regular,pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_mds_all_A0C0L1U1_regular,pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_mds_all_A0C1L0U1_regular,pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_mds_all_A0C1L1U1_regular,pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_mds_named_A1C0L0U1_regular,pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_mds_named_A1C0L1U1_regular,pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_p2_all_A0C0L0U1_regular,pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_p2_all_A0C1L0U1_regular,pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_p2_named_A1C1L1U1_regular"
       },
       "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
@@ -1168,11 +1168,11 @@
       "variant": "hashMatrix=mds,step=1,path=precompile",
       "fresh": true,
       "gas": 8223000,
-      "measured": 8222378,
+      "measured": 8222445,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositComplete_k12_precompile_mds_chain_A1C1L0U1,pqz_pool_mtxPoolDepositComplete_k12_precompile_mds_chain_A1C1L1U1",
       "regular": {
-        "gas": 7537000,
-        "measured": 7536938,
+        "gas": 7538000,
+        "measured": 7537005,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositComplete_k12_precompile_mds_chain_A1C1L0U1_regular,pqz_pool_mtxPoolDepositComplete_k12_precompile_mds_chain_A1C1L1U1_regular"
       },
       "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
@@ -1183,11 +1183,11 @@
       "variant": "hashMatrix=p2,step=2,path=precompile",
       "fresh": true,
       "gas": 16875000,
-      "measured": 16874564,
+      "measured": 16874631,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositComplete_k12_precompile_p2_chain_A1C1L0U1",
       "regular": {
         "gas": 9531000,
-        "measured": 9530564,
+        "measured": 9530631,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositComplete_k12_precompile_p2_chain_A1C1L0U1_regular"
       },
       "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
@@ -1198,11 +1198,11 @@
       "variant": "hashMatrix=mds,step=0,path=offchain",
       "fresh": true,
       "gas": 6600000,
-      "measured": 6599045,
+      "measured": 6599023,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositComplete_k4_offchain_mds_all_A0C0L0U0,pqz_pool_mtxPoolDepositComplete_k4_offchain_mds_all_A0C1L0U1",
       "regular": {
         "gas": 5914000,
-        "measured": 5913605,
+        "measured": 5913583,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositComplete_k4_offchain_mds_all_A0C0L0U0_regular,pqz_pool_mtxPoolDepositComplete_k4_offchain_mds_all_A0C1L0U1_regular"
       },
       "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
@@ -1213,11 +1213,11 @@
       "variant": "hashMatrix=mds,step=0,path=precompile",
       "fresh": true,
       "gas": 8223000,
-      "measured": 8222240,
+      "measured": 8222218,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositComplete_k4_precompile_mds_all_A0C0L0U0,pqz_pool_mtxPoolDepositComplete_k4_precompile_mds_all_A0C0L0U1,pqz_pool_mtxPoolDepositComplete_k4_precompile_mds_all_A0C0L1U1,pqz_pool_mtxPoolDepositComplete_k4_precompile_mds_all_A0C1L0U0,pqz_pool_mtxPoolDepositComplete_k4_precompile_mds_all_A0C1L0U1,pqz_pool_mtxPoolDepositComplete_k4_precompile_mds_all_A0C1L1U1,pqz_pool_mtxPoolDepositComplete_k4_precompile_mds_named_A1C0L0U1,pqz_pool_mtxPoolDepositComplete_k4_precompile_mds_named_A1C0L1U1",
       "regular": {
         "gas": 7537000,
-        "measured": 7536800,
+        "measured": 7536778,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositComplete_k4_precompile_mds_all_A0C0L0U0_regular,pqz_pool_mtxPoolDepositComplete_k4_precompile_mds_all_A0C0L0U1_regular,pqz_pool_mtxPoolDepositComplete_k4_precompile_mds_all_A0C0L1U1_regular,pqz_pool_mtxPoolDepositComplete_k4_precompile_mds_all_A0C1L0U0_regular,pqz_pool_mtxPoolDepositComplete_k4_precompile_mds_all_A0C1L0U1_regular,pqz_pool_mtxPoolDepositComplete_k4_precompile_mds_all_A0C1L1U1_regular,pqz_pool_mtxPoolDepositComplete_k4_precompile_mds_named_A1C0L0U1_regular,pqz_pool_mtxPoolDepositComplete_k4_precompile_mds_named_A1C0L1U1_regular"
       },
       "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
@@ -1228,11 +1228,11 @@
       "variant": "hashMatrix=p2,step=0,path=precompile",
       "fresh": true,
       "gas": 8753000,
-      "measured": 8752837,
+      "measured": 8752815,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositComplete_k4_precompile_p2_all_A0C0L0U1,pqz_pool_mtxPoolDepositComplete_k4_precompile_p2_all_A0C1L0U1,pqz_pool_mtxPoolDepositComplete_k4_precompile_p2_named_A1C1L1U1",
       "regular": {
         "gas": 8068000,
-        "measured": 8067397,
+        "measured": 8067375,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositComplete_k4_precompile_p2_all_A0C0L0U1_regular,pqz_pool_mtxPoolDepositComplete_k4_precompile_p2_all_A0C1L0U1_regular,pqz_pool_mtxPoolDepositComplete_k4_precompile_p2_named_A1C1L1U1_regular"
       },
       "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
@@ -1243,11 +1243,11 @@
       "variant": "step=1,delivery=empty,path=precompile",
       "fresh": true,
       "gas": 3221000,
-      "measured": 3220957,
+      "measured": 3220979,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositPublic_k12_precompile_mds_chain_A1C1L0U1,pqz_pool_mtxPoolDepositPublic_k12_precompile_mds_chain_A1C1L1U1",
       "regular": {
         "gas": 1655000,
-        "measured": 1654237,
+        "measured": 1654259,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositPublic_k12_precompile_mds_chain_A1C1L0U1_regular,pqz_pool_mtxPoolDepositPublic_k12_precompile_mds_chain_A1C1L1U1_regular"
       },
       "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
@@ -1258,11 +1258,11 @@
       "variant": "step=2,delivery=empty,path=precompile",
       "fresh": true,
       "gas": 4034000,
-      "measured": 4033959,
+      "measured": 4033981,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositPublic_k12_precompile_p2_chain_A1C1L0U1",
       "regular": {
         "gas": 2468000,
-        "measured": 2467239,
+        "measured": 2467261,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositPublic_k12_precompile_p2_chain_A1C1L0U1_regular"
       },
       "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
@@ -1273,11 +1273,11 @@
       "variant": "step=0,delivery=empty,path=offchain",
       "fresh": true,
       "gas": 7154000,
-      "measured": 7153980,
+      "measured": 7153964,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositPublic_k4_offchain_mds_all_A0C0L0U0,pqz_pool_mtxPoolDepositPublic_k4_offchain_mds_all_A0C1L0U1",
       "regular": {
         "gas": 5979000,
-        "measured": 5978940,
+        "measured": 5978924,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositPublic_k4_offchain_mds_all_A0C0L0U0_regular,pqz_pool_mtxPoolDepositPublic_k4_offchain_mds_all_A0C1L0U1_regular"
       },
       "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
@@ -1288,11 +1288,11 @@
       "variant": "step=0,delivery=empty,path=precompile",
       "fresh": true,
       "gas": 2362000,
-      "measured": 2361294,
+      "measured": 2361278,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositPublic_k4_precompile_mds_all_A0C0L0U0,pqz_pool_mtxPoolDepositPublic_k4_precompile_mds_all_A0C0L0U1,pqz_pool_mtxPoolDepositPublic_k4_precompile_mds_all_A0C0L1U1,pqz_pool_mtxPoolDepositPublic_k4_precompile_mds_all_A0C1L0U0,pqz_pool_mtxPoolDepositPublic_k4_precompile_mds_all_A0C1L0U1,pqz_pool_mtxPoolDepositPublic_k4_precompile_mds_all_A0C1L1U1,pqz_pool_mtxPoolDepositPublic_k4_precompile_mds_named_A1C0L0U1,pqz_pool_mtxPoolDepositPublic_k4_precompile_mds_named_A1C0L1U1,pqz_pool_mtxPoolDepositPublic_k4_precompile_p2_all_A0C0L0U1,pqz_pool_mtxPoolDepositPublic_k4_precompile_p2_all_A0C1L0U1,pqz_pool_mtxPoolDepositPublic_k4_precompile_p2_named_A1C1L1U1",
       "regular": {
         "gas": 1187000,
-        "measured": 1186254,
+        "measured": 1186238,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositPublic_k4_precompile_mds_all_A0C0L0U0_regular,pqz_pool_mtxPoolDepositPublic_k4_precompile_mds_all_A0C0L0U1_regular,pqz_pool_mtxPoolDepositPublic_k4_precompile_mds_all_A0C0L1U1_regular,pqz_pool_mtxPoolDepositPublic_k4_precompile_mds_all_A0C1L0U0_regular,pqz_pool_mtxPoolDepositPublic_k4_precompile_mds_all_A0C1L0U1_regular,pqz_pool_mtxPoolDepositPublic_k4_precompile_mds_all_A0C1L1U1_regular,pqz_pool_mtxPoolDepositPublic_k4_precompile_mds_named_A1C0L0U1_regular,pqz_pool_mtxPoolDepositPublic_k4_precompile_mds_named_A1C0L1U1_regular,pqz_pool_mtxPoolDepositPublic_k4_precompile_p2_all_A0C0L0U1_regular,pqz_pool_mtxPoolDepositPublic_k4_precompile_p2_all_A0C1L0U1_regular,pqz_pool_mtxPoolDepositPublic_k4_precompile_p2_named_A1C1L1U1_regular"
       },
       "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
@@ -1303,11 +1303,11 @@
       "variant": "A=0,C=1,L=0,hashMatrix=mds,delivery=empty,path=precompile",
       "fresh": true,
       "gas": 8378000,
-      "measured": 8377164,
+      "measured": 8377099,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_precompile_mds_all_A0C1L0U1",
       "regular": {
         "gas": 7105000,
-        "measured": 7104204,
+        "measured": 7104139,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_precompile_mds_all_A0C1L0U1_regular"
       },
       "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
@@ -1318,11 +1318,11 @@
       "variant": "A=1,C=1,L=1,hashMatrix=p2,delivery=empty,path=precompile",
       "fresh": true,
       "gas": 13013000,
-      "measured": 13012210,
+      "measured": 13012143,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_precompile_p2_named_A1C1L1U1",
       "regular": {
         "gas": 11446000,
-        "measured": 11445490,
+        "measured": 11445423,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_precompile_p2_named_A1C1L1U1_regular"
       },
       "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
@@ -1332,12 +1332,12 @@
       "kind": "pqz",
       "variant": "C=0,U=0,hashMatrix=mds,delivery=empty,path=precompile",
       "fresh": true,
-      "gas": 32546000,
-      "measured": 32545894,
+      "gas": 32641000,
+      "measured": 32640285,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawHidden_k4_precompile_mds_all_A0C0L0U0",
       "regular": {
-        "gas": 10205000,
-        "measured": 10204834,
+        "gas": 10200000,
+        "measured": 10199775,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawHidden_k4_precompile_mds_all_A0C0L0U0_regular"
       },
       "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
@@ -1347,12 +1347,12 @@
       "kind": "pqz",
       "variant": "C=1,U=1,hashMatrix=mds,delivery=empty,path=precompile",
       "fresh": true,
-      "gas": 33225000,
-      "measured": 33224497,
+      "gas": 33313000,
+      "measured": 33312039,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawHidden_k4_precompile_mds_all_A0C1L0U1",
       "regular": {
-        "gas": 10633000,
-        "measured": 10632517,
+        "gas": 10621000,
+        "measured": 10620609,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawHidden_k4_precompile_mds_all_A0C1L0U1_regular"
       },
       "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
@@ -1363,11 +1363,11 @@
       "variant": "A=1,C=1,L=0,U=1,hashMatrix=mds,path=precompile,delivery=empty",
       "fresh": true,
       "gas": 10925000,
-      "measured": 10924820,
+      "measured": 10924865,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepA_k12_precompile_mds_chain_A1C1L0U1",
       "regular": {
         "gas": 9359000,
-        "measured": 9358100,
+        "measured": 9358145,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepA_k12_precompile_mds_chain_A1C1L0U1_regular"
       },
       "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
@@ -1378,11 +1378,11 @@
       "variant": "A=1,C=1,L=1,U=1,hashMatrix=mds,path=precompile,delivery=empty",
       "fresh": true,
       "gas": 10946000,
-      "measured": 10945401,
+      "measured": 10945445,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepA_k12_precompile_mds_chain_A1C1L1U1",
       "regular": {
         "gas": 9183000,
-        "measured": 9182841,
+        "measured": 9182885,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepA_k12_precompile_mds_chain_A1C1L1U1_regular"
       },
       "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
@@ -1393,11 +1393,11 @@
       "variant": "A=1,C=1,L=0,U=1,hashMatrix=p2,path=precompile,delivery=empty",
       "fresh": true,
       "gas": 12713000,
-      "measured": 12712102,
+      "measured": 12712147,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepA_k12_precompile_p2_chain_A1C1L0U1",
       "regular": {
         "gas": 11146000,
-        "measured": 11145382,
+        "measured": 11145427,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepA_k12_precompile_p2_chain_A1C1L0U1_regular"
       },
       "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
@@ -1408,11 +1408,11 @@
       "variant": "A=0,C=0,L=0,U=0,hashMatrix=mds,path=offchain,delivery=empty",
       "fresh": true,
       "gas": 7099000,
-      "measured": 7098405,
+      "measured": 7098450,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepA_k4_offchain_mds_all_A0C0L0U0",
       "regular": {
         "gas": 5630000,
-        "measured": 5629605,
+        "measured": 5629650,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepA_k4_offchain_mds_all_A0C0L0U0_regular"
       },
       "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
@@ -1423,11 +1423,11 @@
       "variant": "A=0,C=1,L=0,U=1,hashMatrix=mds,path=offchain,delivery=empty",
       "fresh": true,
       "gas": 7232000,
-      "measured": 7231315,
+      "measured": 7231360,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepA_k4_offchain_mds_all_A0C1L0U1",
       "regular": {
         "gas": 5665000,
-        "measured": 5664595,
+        "measured": 5664640,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepA_k4_offchain_mds_all_A0C1L0U1_regular"
       },
       "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
@@ -1438,11 +1438,11 @@
       "variant": "A=0,C=0,L=1,U=1,hashMatrix=mds,path=precompile,delivery=empty",
       "fresh": true,
       "gas": 10240000,
-      "measured": 10239880,
+      "measured": 10239924,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepA_k4_precompile_mds_all_A0C0L1U1",
       "regular": {
         "gas": 8576000,
-        "measured": 8575240,
+        "measured": 8575284,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepA_k4_precompile_mds_all_A0C0L1U1_regular"
       },
       "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
@@ -1453,11 +1453,11 @@
       "variant": "A=0,C=1,L=1,U=1,hashMatrix=mds,path=precompile,delivery=empty",
       "fresh": true,
       "gas": 10388000,
-      "measured": 10387938,
+      "measured": 10387982,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepA_k4_precompile_mds_all_A0C1L1U1",
       "regular": {
         "gas": 8626000,
-        "measured": 8625378,
+        "measured": 8625422,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepA_k4_precompile_mds_all_A0C1L1U1_regular"
       },
       "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
@@ -1468,11 +1468,11 @@
       "variant": "A=1,C=0,L=0,U=1,hashMatrix=mds,path=precompile,delivery=empty",
       "fresh": true,
       "gas": 10936000,
-      "measured": 10935574,
+      "measured": 10935619,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepA_k4_precompile_mds_named_A1C0L0U1",
       "regular": {
         "gas": 9467000,
-        "measured": 9466774,
+        "measured": 9466819,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepA_k4_precompile_mds_named_A1C0L0U1_regular"
       },
       "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
@@ -1483,11 +1483,11 @@
       "variant": "A=1,C=0,L=1,U=1,hashMatrix=mds,path=precompile,delivery=empty",
       "fresh": true,
       "gas": 10933000,
-      "measured": 10932130,
+      "measured": 10932174,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepA_k4_precompile_mds_named_A1C0L1U1",
       "regular": {
         "gas": 9268000,
-        "measured": 9267490,
+        "measured": 9267534,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepA_k4_precompile_mds_named_A1C0L1U1_regular"
       },
       "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
@@ -1497,12 +1497,12 @@
       "kind": "pqz",
       "variant": "A=1,C=1,L=0,U=1,hashMatrix=mds,path=precompile",
       "fresh": true,
-      "gas": 28761000,
-      "measured": 28760090,
+      "gas": 28848000,
+      "measured": 28847754,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepB_k12_precompile_mds_chain_A1C1L0U1",
       "regular": {
-        "gas": 7246000,
-        "measured": 7245230,
+        "gas": 7234000,
+        "measured": 7233444,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepB_k12_precompile_mds_chain_A1C1L0U1_regular"
       },
       "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
@@ -1512,12 +1512,12 @@
       "kind": "pqz",
       "variant": "A=1,C=1,L=1,U=1,hashMatrix=mds,path=precompile",
       "fresh": true,
-      "gas": 28762000,
-      "measured": 28761229,
+      "gas": 28849000,
+      "measured": 28848893,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepB_k12_precompile_mds_chain_A1C1L1U1",
       "regular": {
-        "gas": 7247000,
-        "measured": 7246369,
+        "gas": 7235000,
+        "measured": 7234583,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepB_k12_precompile_mds_chain_A1C1L1U1_regular"
       },
       "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
@@ -1527,12 +1527,12 @@
       "kind": "pqz",
       "variant": "A=1,C=1,L=0,U=1,hashMatrix=p2,path=precompile",
       "fresh": true,
-      "gas": 29250000,
-      "measured": 29249675,
+      "gas": 29338000,
+      "measured": 29337339,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepB_k12_precompile_p2_chain_A1C1L0U1",
       "regular": {
-        "gas": 7735000,
-        "measured": 7734815,
+        "gas": 7724000,
+        "measured": 7723029,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepB_k12_precompile_p2_chain_A1C1L0U1_regular"
       },
       "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
@@ -1542,12 +1542,12 @@
       "kind": "pqz",
       "variant": "A=0,C=0,L=0,U=0,hashMatrix=mds,path=offchain",
       "fresh": true,
-      "gas": 22484000,
-      "measured": 22483674,
+      "gas": 22579000,
+      "measured": 22578140,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepB_k4_offchain_mds_all_A0C0L0U0",
       "regular": {
-        "gas": 1122000,
-        "measured": 1121814,
+        "gas": 1117000,
+        "measured": 1116830,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepB_k4_offchain_mds_all_A0C0L0U0_regular"
       },
       "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
@@ -1557,12 +1557,12 @@
       "kind": "pqz",
       "variant": "A=0,C=1,L=0,U=1,hashMatrix=mds,path=offchain",
       "fresh": true,
-      "gas": 22803000,
-      "measured": 22802989,
+      "gas": 22891000,
+      "measured": 22890649,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepB_k4_offchain_mds_all_A0C1L0U1",
       "regular": {
-        "gas": 1289000,
-        "measured": 1288129,
+        "gas": 1277000,
+        "measured": 1276339,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepB_k4_offchain_mds_all_A0C1L0U1_regular"
       },
       "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
@@ -1572,12 +1572,12 @@
       "kind": "pqz",
       "variant": "A=0,C=0,L=1,U=1,hashMatrix=mds,path=precompile",
       "fresh": true,
-      "gas": 28761000,
-      "measured": 28760798,
+      "gas": 28849000,
+      "measured": 28848458,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepB_k4_precompile_mds_all_A0C0L1U1",
       "regular": {
-        "gas": 7246000,
-        "measured": 7245938,
+        "gas": 7235000,
+        "measured": 7234148,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepB_k4_precompile_mds_all_A0C0L1U1_regular"
       },
       "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
@@ -1587,12 +1587,12 @@
       "kind": "pqz",
       "variant": "A=0,C=1,L=1,U=1,hashMatrix=mds,path=precompile",
       "fresh": true,
-      "gas": 28756000,
-      "measured": 28755740,
+      "gas": 28844000,
+      "measured": 28843400,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepB_k4_precompile_mds_all_A0C1L1U1",
       "regular": {
-        "gas": 7241000,
-        "measured": 7240880,
+        "gas": 7230000,
+        "measured": 7229090,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepB_k4_precompile_mds_all_A0C1L1U1_regular"
       },
       "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
@@ -1602,12 +1602,12 @@
       "kind": "pqz",
       "variant": "A=1,C=0,L=0,U=1,hashMatrix=mds,path=precompile",
       "fresh": true,
-      "gas": 28751000,
-      "measured": 28750255,
+      "gas": 28838000,
+      "measured": 28837915,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepB_k4_precompile_mds_named_A1C0L0U1",
       "regular": {
-        "gas": 7236000,
-        "measured": 7235395,
+        "gas": 7224000,
+        "measured": 7223605,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepB_k4_precompile_mds_named_A1C0L0U1_regular"
       },
       "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
@@ -1617,12 +1617,12 @@
       "kind": "pqz",
       "variant": "A=1,C=0,L=1,U=1,hashMatrix=mds,path=precompile",
       "fresh": true,
-      "gas": 28758000,
-      "measured": 28757700,
+      "gas": 28846000,
+      "measured": 28845360,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepB_k4_precompile_mds_named_A1C0L1U1",
       "regular": {
-        "gas": 7243000,
-        "measured": 7242840,
+        "gas": 7232000,
+        "measured": 7231050,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepB_k4_precompile_mds_named_A1C0L1U1_regular"
       },
       "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
@@ -1632,12 +1632,12 @@
       "kind": "pqz",
       "variant": "A=1,C=1,L=1,U=1,hashMatrix=mds,path=precompile",
       "fresh": true,
-      "gas": 27080000,
-      "measured": 27079907,
+      "gas": 27081000,
+      "measured": 27080215,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolLink_k12_precompile_mds_chain_A1C1L1U1",
       "regular": {
-        "gas": 6093000,
-        "measured": 6092897,
+        "gas": 6094000,
+        "measured": 6093205,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolLink_k12_precompile_mds_chain_A1C1L1U1_regular"
       },
       "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
@@ -1648,11 +1648,11 @@
       "variant": "A=0,C=0,L=1,U=1,hashMatrix=mds,path=precompile",
       "fresh": true,
       "gas": 27077000,
-      "measured": 27076388,
+      "measured": 27076710,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolLink_k4_precompile_mds_all_A0C0L1U1",
       "regular": {
         "gas": 6090000,
-        "measured": 6089378,
+        "measured": 6089700,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolLink_k4_precompile_mds_all_A0C0L1U1_regular"
       },
       "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
@@ -1663,11 +1663,11 @@
       "variant": "A=0,C=1,L=1,U=1,hashMatrix=mds,path=precompile",
       "fresh": true,
       "gas": 27077000,
-      "measured": 27076158,
+      "measured": 27076481,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolLink_k4_precompile_mds_all_A0C1L1U1",
       "regular": {
         "gas": 6090000,
-        "measured": 6089148,
+        "measured": 6089471,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolLink_k4_precompile_mds_all_A0C1L1U1_regular"
       },
       "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
@@ -1678,11 +1678,11 @@
       "variant": "A=1,C=0,L=1,U=1,hashMatrix=mds,path=precompile",
       "fresh": true,
       "gas": 27075000,
-      "measured": 27074323,
+      "measured": 27074646,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolLink_k4_precompile_mds_named_A1C0L1U1",
       "regular": {
         "gas": 6088000,
-        "measured": 6087313,
+        "measured": 6087636,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolLink_k4_precompile_mds_named_A1C0L1U1_regular"
       },
       "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
@@ -1693,11 +1693,11 @@
       "variant": "A=1,C=1,L=1,U=1,hashMatrix=p2,path=precompile",
       "fresh": true,
       "gas": 27658000,
-      "measured": 27657087,
+      "measured": 27657410,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolLink_k4_precompile_p2_named_A1C1L1U1",
       "regular": {
         "gas": 6671000,
-        "measured": 6670077,
+        "measured": 6670400,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolLink_k4_precompile_p2_named_A1C1L1U1_regular"
       },
       "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
@@ -1707,12 +1707,12 @@
       "kind": "pqz",
       "variant": "payout=hidden,C=0,U=1,hashMatrix=mds,path=precompile",
       "fresh": true,
-      "gas": 29831000,
-      "measured": 29830158,
+      "gas": 29918000,
+      "measured": 29917771,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolRagequit_k4_precompile_mds_all_A0C0L0U1",
       "regular": {
-        "gas": 8022000,
-        "measured": 8021538,
+        "gas": 8010000,
+        "measured": 8009701,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolRagequit_k4_precompile_mds_all_A0C0L0U1_regular"
       },
       "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
@@ -1723,11 +1723,11 @@
       "variant": "payout=public,C=1,U=0,hashMatrix=mds,path=precompile",
       "fresh": true,
       "gas": 4110000,
-      "measured": 4109916,
+      "measured": 4109939,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolRagequit_k4_precompile_mds_all_A0C1L0U0",
       "regular": {
         "gas": 3327000,
-        "measured": 3326556,
+        "measured": 3326579,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolRagequit_k4_precompile_mds_all_A0C1L0U0_regular"
       },
       "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
@@ -1738,11 +1738,11 @@
       "variant": "payout=public,C=0,U=1,hashMatrix=p2,path=precompile",
       "fresh": true,
       "gas": 4257000,
-      "measured": 4256095,
+      "measured": 4256118,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolRagequit_k4_precompile_p2_all_A0C0L0U1",
       "regular": {
         "gas": 3473000,
-        "measured": 3472735,
+        "measured": 3472758,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolRagequit_k4_precompile_p2_all_A0C0L0U1_regular"
       },
       "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
@@ -1752,12 +1752,12 @@
       "kind": "pqz",
       "variant": "payout=hidden,C=1,U=1,hashMatrix=p2,path=precompile",
       "fresh": true,
-      "gas": 29576000,
-      "measured": 29575907,
+      "gas": 29664000,
+      "measured": 29663520,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolRagequit_k4_precompile_p2_all_A0C1L0U1",
       "regular": {
-        "gas": 7768000,
-        "measured": 7767287,
+        "gas": 7756000,
+        "measured": 7755450,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolRagequit_k4_precompile_p2_all_A0C1L0U1_regular"
       },
       "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
@@ -1768,11 +1768,11 @@
       "variant": "step=0",
       "fresh": true,
       "gas": 570000,
-      "measured": 569167,
+      "measured": 569145,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolPostAspRoot_k4_precompile_mds_named_A1C0L0U1,pqz_pool_mtxPoolPostAspRoot_k4_precompile_mds_named_A1C0L1U1,pqz_pool_mtxPoolPostAspRoot_k4_precompile_p2_named_A1C1L1U1",
       "regular": {
         "gas": 276000,
-        "measured": 275407,
+        "measured": 275385,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolPostAspRoot_k4_precompile_mds_named_A1C0L0U1_regular,pqz_pool_mtxPoolPostAspRoot_k4_precompile_mds_named_A1C0L1U1_regular,pqz_pool_mtxPoolPostAspRoot_k4_precompile_p2_named_A1C1L1U1_regular"
       },
       "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
@@ -1782,12 +1782,12 @@
       "kind": "pqz",
       "variant": "step=1",
       "fresh": true,
-      "gas": 920000,
-      "measured": 919052,
+      "gas": 1030000,
+      "measured": 1029150,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_poolExclude_k12_precompile_mds_chain_A1C1L0U1",
       "regular": {
-        "gas": 920000,
-        "measured": 919052,
+        "gas": 932000,
+        "measured": 931230,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_poolExclude_k12_precompile_mds_chain_A1C1L0U1_regular"
       },
       "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
@@ -1797,12 +1797,12 @@
       "kind": "pqz",
       "variant": "step=2",
       "fresh": true,
-      "gas": 1299000,
-      "measured": 1298855,
+      "gas": 1409000,
+      "measured": 1408953,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_poolExclude_k12_precompile_p2_chain_A1C1L0U1",
       "regular": {
-        "gas": 1299000,
-        "measured": 1298855,
+        "gas": 1312000,
+        "measured": 1311033,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_poolExclude_k12_precompile_p2_chain_A1C1L0U1_regular"
       },
       "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"

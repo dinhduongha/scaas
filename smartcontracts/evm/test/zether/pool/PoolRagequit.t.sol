@@ -31,7 +31,7 @@ contract PoolRagequitTest is PoolRagequitBase {
     /// Schnorr signature (≈ 0.7 M regular with it).
     /// 673,601 -> 673,579 (the registry's dispatch with CTR-UA-0078's views)
     /// The role-holder level's entries in the token's dispatch (CTR-GOV-0038): 673,579 -> 673,557.
-    uint256 constant GAS_RAGEQUIT = 673_557;
+    uint256 constant GAS_RAGEQUIT = 673_745;
     uint256 constant R = ZetherPoolTypes.R;
     /// `ZetherPoolStore.Layout`'s word of the four counters and the `deposits` mapping
     uint256 constant COUNTERS = 5;
