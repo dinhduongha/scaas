@@ -594,9 +594,12 @@ async fn a_taxed_payout_is_no_read_in_any_form() {
         let rows = taxed_rows(scope.is_some());
         assert!(!rows.is_empty());
         for (main, ..) in rows {
-            let mut c = l.w.node.c.lock().unwrap();
-            c.code.insert(low(BLOB), hex(&main));
-            drop(c);
+            l.w.node
+                .c
+                .lock()
+                .unwrap()
+                .code
+                .insert(low(BLOB), hex(&main));
             l.w.node.s.lock().unwrap().spends = l.paid_after(6, BLOB);
             let (sdk, r) = l.fresh().await;
             let got = sdk.confidential().pqz_anon_audit_scan(r).await.unwrap();
