@@ -1743,6 +1743,10 @@ async fn tax_received_reads_the_landing_from_state() {
     answer(c, TOKEN, class_at(3), row(70_000, 9));
     let min = |version| confMinAmtAtCall { version };
     answer(c, TOKEN, min(3), (40u64, 5u64).abi_encode());
+    // version 0 has no row, and the token answers zeros for it: a reader that asks for it fails
+    let no_floors = confFeeFloorsAtCall { version: 0 };
+    answer(c, TOKEN, no_floors, vec![0; 96]);
+    answer(c, TOKEN, min(0), vec![0; 64]);
     answer(c, TOKEN, taxedBlobCall { blob: at }, view.concat());
     c.lock()
         .unwrap()
