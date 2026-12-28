@@ -72,8 +72,8 @@ interface ISdkGasPqz {
 /// P2 (owner 2026-11-19): the multi transfers (`mtxConfidentialTransfer`, `…Compact`, `test_sdkGas_pqzConfMulti…`) counted by
 /// their legs at 1, 2, 4 and 8 (every count the token takes, decoys counted), auditor on, each receiver holding nothing before,
 /// the same stand-ins, the `PQZ` precompile at the count's own calibrated row (`M<legs>-on`) and the proof of that row's
-/// length. The price steps with the auditor's randomness groups, so one line over the legs lies above some points
-/// (`sgLineLoose`); its excess is pinned and stated.
+/// length. The price steps with the auditor's randomness groups, and one line over the four counts would refuse a transfer that
+/// fits, so each entry has a line a band of the legs, keyed `<entry>_le2` (1 and 2) and `<entry>_le8` (4 and 8).
 contract SdkGasConfPqzTest is SdkGasPqzBase {
     /// The SDK's gas table (`test/vectors/sdk_gas/`, `clients/scaas-sdk/gas/reference/`) is measured at the committed
     /// set, the one every generated `PqzSet.sol` names ("The committed one is <set>;", `gen_set.py`). At another set
@@ -267,23 +267,27 @@ contract SdkGasConfPqzTest is SdkGasPqzBase {
             }
         }
         (address t, string memory v) = _pToken(wrapped, reg);
-        string memory entry = compact ? "mtxConfidentialTransferCompact" : "mtxConfidentialTransfer";
+        string memory entry = compact ? "mtxConfidentialTransferCompact_le" : "mtxConfidentialTransfer_le";
+        _pMultiBand(compact, string.concat(entry, "2"), v, t, 1);
+        _pMultiBand(compact, string.concat(entry, "8"), v, t, 4);
+    }
+
+    /// The counts `lo` and `2 lo`, and the line through them.
+    function _pMultiBand(bool compact, string memory entry, string memory v, address t, uint256 lo) internal {
         bytes32 from = _sgFrom();
-        uint256[] memory counts = new uint256[](4);
-        string[] memory tags = new string[](4);
-        for (uint256 i; i < 4; ++i) {
-            counts[i] = 1 << i;
+        uint256[] memory counts = new uint256[](2);
+        string[] memory tags = new string[](2);
+        for (uint256 i; i < 2; ++i) {
+            counts[i] = lo << i;
             tags[i] = string.concat("n", vm.toString(counts[i]), "_");
         }
-        for (uint256 i; i < 4; ++i) {
+        for (uint256 i; i < 2; ++i) {
             _pStandIns(string.concat("M", vm.toString(counts[i]), "-on"));
             (sgCount, sgPoint, sgCountTag) = (counts[i], i, tags[i]);
             _both("pqz", entry, v, t, from, compact ? _pMultiCompact : _pMultiFull);
         }
         (sgCount, sgPoint, sgCountTag) = (0, 0, "");
-        sgLineLoose = true;
-        if (!_sgPinned()) return; // no line at another build than the table's
-        _sgLine("pqz", entry, v, counts, tags);
+        if (_sgPinned()) _sgLine("pqz", entry, v, counts, tags); // no line at another build than the table's
     }
 
     function test_sdkGas_pqzConfMulti() public {

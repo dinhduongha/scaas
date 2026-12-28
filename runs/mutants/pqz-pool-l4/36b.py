@@ -9,6 +9,7 @@ _T36 = "clients/scaas-sdk/gas/reference/PqzToken.json"
 _GEN36 = "clients/scaas-sdk/gas/generate.py"
 _SOL36 = "smartcontracts/evm/test/gas/SdkGasPoolPqzTax.t.sol"
 _LAST = "op::gas::tests::the_pqz_debits_measured_last_are_quoted"
+_EXACT = "op::gas::tests::a_multi_transfers_figure_is_its_measurement_at_each_count"
 _COVER = "op::gas::tests::reference_table_covers_every_quotable_key"
 _WHOLE = "tax::fit::tests::tax_fit_is_a_transactions"
 _FORMS = "tax_quote_is_over_the_forms_rows"
@@ -47,4 +48,10 @@ TASKS["36b"] = [
     _gen36("the-first-variant-for-the-worst", "            x = max(m[k] for k in keys)\n            return {\"gas\": ceil1000(x), \"measured\": x, \"source\": f\"{src}#{','.join(keys)}\"}\n\n        split", "            x = m[keys[-1]]\n            return {\"gas\": ceil1000(x), \"measured\": x, \"source\": f\"{src}#{','.join(keys)}\"}\n\n        split", "AssertionError"),
     _slot36("the-spend-logs-word-in-use", "        _fullLog();\n", ""),
     _slot36("the-obligations-word-in-use", "        if (hiddenFee) a.wMemo = 0;\n", ""),
+    # a row a band of the legs
+    _m36b("the-first-band-for-every-count", _G36, "bands.iter().position(reaches).unwrap_or(0)", "bands.iter().position(reaches).unwrap_or(0) * 0", _EXACT),
+    _m36b("the-last-band-for-every-count", _G36, "bands.iter().position(reaches).unwrap_or(0)", "bands.iter().rposition(reaches).unwrap_or(0)", _EXACT),
+    _m36b("a-bands-line-below-its-first-point", _G36, "n.max(first)", "n.max(first.min(0))", _EXACT),
+    _gen36("a-bands-row-under-its-own-name", "        row[\"entry\"] = name\n", "", "AssertionError"),
+    _gen36("a-band-first-measured-elsewhere-passes", "first != 2 * tops[key]", "first < tops[key]", "AssertionError"),
 ]

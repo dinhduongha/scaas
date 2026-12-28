@@ -864,8 +864,10 @@
         "mtxWrapShield",
         "mtxPrepareAcc",
         "mtxRollOver",
-        "mtxConfidentialTransfer",
-        "mtxConfidentialTransferCompact",
+        "mtxConfidentialTransfer_le2",
+        "mtxConfidentialTransfer_le8",
+        "mtxConfidentialTransferCompact_le2",
+        "mtxConfidentialTransferCompact_le8",
         "mtxConfidentialTransferSingle",
         "mtxConfidentialTransferSingleCompact",
         "mtxUnshield",
@@ -1795,12 +1797,20 @@
     "305": "ML-DSA-65 on a GasBurner standing in for its precompile (0x...5caa0013) at the calibrated 151,712 + 6 a message word; a chain without the precompile runs the registry's cached path, far dearer",
     "308": "ML-DSA-87 on a GasBurner standing in for its precompile (0x...5caa0014) at the calibrated 203,712 + 6 a message word; the kind is enabled only where a precompile verifies it (CTR-UA-39)"
   },
+  "bands": {
+    "mtxConfidentialTransfer_le2": "mtxConfidentialTransfer",
+    "mtxConfidentialTransfer_le8": "mtxConfidentialTransfer",
+    "mtxConfidentialTransferCompact_le2": "mtxConfidentialTransferCompact",
+    "mtxConfidentialTransferCompact_le8": "mtxConfidentialTransferCompact"
+  },
   "per_item": {
     "zether:mtxConfidentialTransfer": "legs",
     "zether:mtxConfidentialTransferCompact": "legs",
     "zether:mtxRollOverBatch": "accounts",
-    "pqz:mtxConfidentialTransfer": "legs",
-    "pqz:mtxConfidentialTransferCompact": "legs",
+    "pqz:mtxConfidentialTransfer_le2": "legs",
+    "pqz:mtxConfidentialTransfer_le8": "legs",
+    "pqz:mtxConfidentialTransferCompact_le2": "legs",
+    "pqz:mtxConfidentialTransferCompact_le8": "legs",
     "pqz:mtxRollOver": "entries",
     "gov_router:mtxSetWrapLimits": "legs",
     "gov_router:mtxSetAllowed": "accounts",
@@ -1823,8 +1833,10 @@
     "app_3:createSession": "wraps"
   },
   "base_stand_in": {
-    "pqz:mtxConfidentialTransfer": "the PQZ precompile a GasBurner at the set's calibrated row of the count (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows: M1-on 4,190,000 + 3 a word of its 140,018-byte input = 4,203,128, a proof of 46,701 bytes; M2-on 4,477,000 + 3 a word of its 159,505-byte input = 4,491,955, a proof of 47,500 bytes; M4-on 5,864,000 + 3 a word of its 231,700-byte input = 5,885,723, a proof of 63,887 bytes; M8-on 8,838,000 + 3 a word of its 341,318-byte input = 8,870,001, a proof of 80,321 bytes) and the holder's ML-DSA-65 authorization a GasBurner at 151,718 (PqzStateGas._precompiles), each less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the row's length",
-    "pqz:mtxConfidentialTransferCompact": "the PQZ precompile a GasBurner at the set's calibrated row of the count (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows: M1-on 4,190,000 + 3 a word of its 140,018-byte input = 4,203,128, a proof of 46,701 bytes; M2-on 4,477,000 + 3 a word of its 159,505-byte input = 4,491,955, a proof of 47,500 bytes; M4-on 5,864,000 + 3 a word of its 231,700-byte input = 5,885,723, a proof of 63,887 bytes; M8-on 8,838,000 + 3 a word of its 341,318-byte input = 8,870,001, a proof of 80,321 bytes) and the holder's ML-DSA-65 authorization a GasBurner at 151,718 (PqzStateGas._precompiles), each less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the row's length",
+    "pqz:mtxConfidentialTransfer_le2": "the PQZ precompile a GasBurner at the set's calibrated row of the count (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows: M1-on 4,190,000 + 3 a word of its 140,018-byte input = 4,203,128, a proof of 46,701 bytes; M2-on 4,477,000 + 3 a word of its 159,505-byte input = 4,491,955, a proof of 47,500 bytes; M4-on 5,864,000 + 3 a word of its 231,700-byte input = 5,885,723, a proof of 63,887 bytes; M8-on 8,838,000 + 3 a word of its 341,318-byte input = 8,870,001, a proof of 80,321 bytes) and the holder's ML-DSA-65 authorization a GasBurner at 151,718 (PqzStateGas._precompiles), each less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the row's length",
+    "pqz:mtxConfidentialTransfer_le8": "the PQZ precompile a GasBurner at the set's calibrated row of the count (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows: M1-on 4,190,000 + 3 a word of its 140,018-byte input = 4,203,128, a proof of 46,701 bytes; M2-on 4,477,000 + 3 a word of its 159,505-byte input = 4,491,955, a proof of 47,500 bytes; M4-on 5,864,000 + 3 a word of its 231,700-byte input = 5,885,723, a proof of 63,887 bytes; M8-on 8,838,000 + 3 a word of its 341,318-byte input = 8,870,001, a proof of 80,321 bytes) and the holder's ML-DSA-65 authorization a GasBurner at 151,718 (PqzStateGas._precompiles), each less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the row's length",
+    "pqz:mtxConfidentialTransferCompact_le2": "the PQZ precompile a GasBurner at the set's calibrated row of the count (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows: M1-on 4,190,000 + 3 a word of its 140,018-byte input = 4,203,128, a proof of 46,701 bytes; M2-on 4,477,000 + 3 a word of its 159,505-byte input = 4,491,955, a proof of 47,500 bytes; M4-on 5,864,000 + 3 a word of its 231,700-byte input = 5,885,723, a proof of 63,887 bytes; M8-on 8,838,000 + 3 a word of its 341,318-byte input = 8,870,001, a proof of 80,321 bytes) and the holder's ML-DSA-65 authorization a GasBurner at 151,718 (PqzStateGas._precompiles), each less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the row's length",
+    "pqz:mtxConfidentialTransferCompact_le8": "the PQZ precompile a GasBurner at the set's calibrated row of the count (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows: M1-on 4,190,000 + 3 a word of its 140,018-byte input = 4,203,128, a proof of 46,701 bytes; M2-on 4,477,000 + 3 a word of its 159,505-byte input = 4,491,955, a proof of 47,500 bytes; M4-on 5,864,000 + 3 a word of its 231,700-byte input = 5,885,723, a proof of 63,887 bytes; M8-on 8,838,000 + 3 a word of its 341,318-byte input = 8,870,001, a proof of 80,321 bytes) and the holder's ML-DSA-65 authorization a GasBurner at 151,718 (PqzStateGas._precompiles), each less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the row's length",
     "pqz:mtxConfidentialTransferSingle": "the PQZ precompile a GasBurner at the set's calibrated row (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows, TRANSFER raised 2026-12-26: TRANSFER 4,716,000 + 3 a word of its 140,015-byte input = 4,729,128, the worse of TRANSFER and TRANSFER0) and the holder's ML-DSA-65 authorization a GasBurner at 151,718 (PqzStateGas._precompiles), each less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the row's 46,698 bytes",
     "pqz:mtxConfidentialTransferSingleCompact": "the PQZ precompile a GasBurner at the set's calibrated row (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows, TRANSFER raised 2026-12-26: TRANSFER 4,716,000 + 3 a word of its 140,015-byte input = 4,729,128, the worse of TRANSFER and TRANSFER0) and the holder's ML-DSA-65 authorization a GasBurner at 151,718 (PqzStateGas._precompiles), each less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the row's 46,698 bytes",
     "pqz:mtxUnshield": "the PQZ precompile a GasBurner at the set's calibrated row (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows, BURN raised 2026-12-13: BURN 3,502,000 + 3 a word of its 102,035-byte input = 3,511,567) and the holder's ML-DSA-65 authorization a GasBurner at 151,718 (PqzStateGas._precompiles), each less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the row's 45,838 bytes",
@@ -1838,8 +1850,10 @@
   "holder_check": {
     "key": "verify_0x0131_delta",
     "entries": [
-      "pqz:mtxConfidentialTransfer",
-      "pqz:mtxConfidentialTransferCompact",
+      "pqz:mtxConfidentialTransfer_le2",
+      "pqz:mtxConfidentialTransfer_le8",
+      "pqz:mtxConfidentialTransferCompact_le2",
+      "pqz:mtxConfidentialTransferCompact_le8",
       "pqz.000:mtxConfidentialPayWithTax",
       "pqz.001:mtxConfidentialPayWithTax",
       "pqz.010:mtxConfidentialPayWithTax",

@@ -234,12 +234,34 @@ def regular(m, src, kind, entry, lane, keys, counted):
     return {"gas": ceil1000(x), "measured": x, "source": f"{src}#{','.join(used)}"}, s
 
 
-def measured_max(m, kind, entry, lane):
-    """M18 (merged-tree review, 2026-11-20): the largest count `N` a counted row's own lane was measured at
-    (`<kind>_<entry>_n<N>_<lane>_<variant>`); a quote above it is refused, the line never extrapolated past its points."""
+def measured(m, kind, entry, lane):
+    """The counts `N` a counted row's own lane was measured at (`<kind>_<entry>_n<N>_<lane>_<variant>`)."""
     pat = re.compile(rf"^{re.escape(kind)}_{re.escape(entry)}_n(\d+)_{lane}_")
-    ns = [int(hit[1]) for k in m if (hit := pat.match(k))]
-    return max(ns) if ns else None
+    return [int(hit[1]) for k in m if (hit := pat.match(k))]
+
+
+def measured_max(m, kind, entry, lane):
+    """M18 (merged-tree review, 2026-11-20): the largest of them; a quote above it is refused, the line never extrapolated
+    past its points."""
+    return max(measured(m, kind, entry, lane), default=None)
+
+
+def bands(inputs, m, base):
+    """A counted entry whose cost steps (`inputs`' `bands`, the measured name -> the entry): a row a band of the count, in
+    rising order, the first whose `measured_max` reaches a count read. A count between two bands is priced at the upper one's
+    first point, never on its line below it: the reader takes that point for twice the lower band's `measured_max`, so a band
+    first measured elsewhere is refused."""
+    tops = {}
+    for row in base:
+        name = inputs.get("bands", {}).get(row["entry"])
+        if name is None:
+            continue
+        key, lane = (name, row["kind"], row["fresh"]), "fresh" if row["fresh"] else "used"
+        first = min(measured(m, row["kind"], row["entry"], lane))
+        if key in tops and first != 2 * tops[key]:
+            raise SystemExit(f"{row['kind']} {row['entry']}: first measured at {first}, not at twice {tops[key]}")
+        tops[key] = row["per_item"]["measured_max"]
+        row["entry"] = name
 
 
 def overshoots(m, base):
@@ -454,6 +476,7 @@ def table(inputs, m):
             row["stand_in"] = inputs["stand_in"][str(signer)]
         verify.append(row)
     verify += line_rows(inputs, m, src)
+    bands(inputs, m, base)
     return {
         "format": "scaas.gas-table",
         "v": 2,

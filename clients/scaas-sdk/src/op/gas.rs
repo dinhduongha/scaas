@@ -757,10 +757,24 @@ fn lookup_in(
     let own = |p: &Option<GasPerItem>| items(p, false, op.count).map(|x| x.0);
     let attached = |p: &Option<GasPerItem>| items(p, false, &|_| None).map(|x| x.0);
     let row = |r: &GasRows| {
-        let b = r
+        let bands = r
             .base
             .iter()
-            .find(|b| b.key() == (entry, kind, fresh) && b.variant.as_deref() == op.variant)?;
+            .filter(|b| b.key() == (entry, kind, fresh) && b.variant.as_deref() == op.variant)
+            .collect::<Vec<_>>();
+        // a counted row a band of its count, in rising order: the first that reaches the operation's (none: refused below)
+        let reaches = |b: &&crate::GasBase| {
+            b.per_item.as_ref().is_none_or(|p| {
+                (op.count)(&p.item).is_some_and(|n| p.measured_max.is_none_or(|m| n <= m))
+            })
+        };
+        let at = bands.iter().position(reaches).unwrap_or(0);
+        let b = *bands.get(at)?;
+        // a band's line is not taken below its first point, twice the last of the band before (gas/generate.py holds it)
+        let last = |b: &crate::GasBase| b.per_item.as_ref().and_then(|p| p.measured_max);
+        let first = at.checked_sub(1).and_then(|i| last(bands.get(i)?));
+        let first = first.map_or(0, |n| n.saturating_mul(2).min(last(b).unwrap_or(n)));
+        let count = |i: &str| (op.count)(i).map(|n| n.max(first));
         // the parts of both alike
         let mut g = 0u64;
         if let Some(p) = &b.per_byte {
@@ -779,8 +793,11 @@ fn lookup_in(
         }
         let (mut total, mut regular) = (b.gas, b.regular.unwrap_or(b.gas));
         // review B-2: a second count of the same call (a creation's wraps beside its members)
-        for p in [&b.per_item, &b.per_item_also] {
-            let (whole, part) = items(p, b.regular.is_some(), op.count)?;
+        for (p, n) in [
+            (&b.per_item, &count as &dyn Fn(&str) -> Option<u64>),
+            (&b.per_item_also, op.count),
+        ] {
+            let (whole, part) = items(p, b.regular.is_some(), n)?;
             total = total.saturating_add(whole);
             regular = regular.saturating_add(part);
         }
@@ -2242,6 +2259,30 @@ mod tests {
         );
     }
 
+    /// One key twice is refused but as bands of one count, each with a `measured_max` above the one before.
+    #[test]
+    fn gas_table_bands_parse() {
+        let row = |item: &str, max: &str| {
+            let p = format!(
+                r#","source":"s","item":"{item}","per_item":{{"gas":100,"base_count":0,"source":"s"{max}}}}}"#
+            );
+            b(98_000, 97_947).replace(r#","source":"s"}"#, &p)
+        };
+        let max = |n: u8| format!(r#","measured_max":{n}"#);
+        let parses = |rows: [String; 2]| GasTable::parse(&file(&rows.join(","), "")).is_ok();
+        assert!(parses([row("legs", &max(2)), row("legs", &max(8))]));
+        for bad in [
+            [row("legs", &max(8)), row("legs", &max(2))],
+            [row("legs", &max(8)), row("legs", &max(8))],
+            [row("legs", &max(2)), row("members", &max(8))],
+            [row("legs", &max(2)), row("legs", "")],
+            [row("legs", ""), row("legs", &max(8))],
+            [b(98_000, 97_947), row("legs", &max(8))],
+        ] {
+            assert!(!parses(bad.clone()), "{bad:?}");
+        }
+    }
+
     /// EIP-8037: a base row's `regular` (held like a figure) and its `per_item`'s `regular` are read; on a counted row they come
     /// together; never on a verify row; a `regular` part with a key outside the format is `GasFieldUnknown`.
     #[test]
@@ -2676,6 +2717,46 @@ mod tests {
         }
     }
 
+    /// ARCH-POS-0018: a multi transfer's figure is its measurement at every count of legs the token takes, in both parts, so a cap refuses
+    /// none that fits: two legs of the dearest holder's kind are under 2^24, where one line over the four counts was above it.
+    #[cfg(feature = "pqz")]
+    #[test]
+    fn a_multi_transfers_figure_is_its_measurement_at_each_count() {
+        const DEAREST: u16 = 0x0135;
+        let tables = [GasTable::parse(reference_file()).unwrap()];
+        let opt_in = all(&[REFERENCE]);
+        let m = sdk_gas_pins();
+        let check = m["verify_0x0131_delta"].as_u64().unwrap();
+        for entry in ["mtxConfidentialTransfer", "mtxConfidentialTransferCompact"] {
+            // 3 legs, between the bands (the token takes 1, 2, 4 and 8): the upper one's first point, not its line below it
+            for (legs, band, at) in [(1, 2, 1), (2, 2, 2), (3, 8, 4), (4, 8, 4), (8, 8, 8)] {
+                let pin = |part: &str| {
+                    let v = ["normal", "normal_reg", "wrapped", "wrapped_reg"];
+                    let pre = format!("pqz_{entry}_le{band}_n{at}_fresh");
+                    let of = |v| m[format!("{pre}_{v}{part}")].as_u64().unwrap();
+                    v.map(of).into_iter().max().unwrap() - check
+                };
+                let op = OpGas {
+                    count: &|i| (i == "legs").then_some(legs),
+                    statement: statement(entry, "pqz"),
+                    ..OpGas::PLAIN
+                };
+                let key = (entry, "pqz", DEAREST, true);
+                let x = lookup_in(&GasRows::default(), &opt_in, &tables, None, key, &op);
+                let x = x.unwrap().unwrap();
+                let v = tables[0].rows.verify.iter().find(|v| v.signer == DEAREST);
+                let checks = v.map(|v| 2 * (v.gas + v.margin)).unwrap();
+                for (got, want) in [(x.total, pin("")), (x.regular, pin("_regular"))] {
+                    let over = (got - checks).checked_sub(want);
+                    assert!(over.is_some_and(|o| o < 2_000), "{entry} {legs}: {over:?}");
+                }
+                // the calldata's standard side: 80,000 bytes are more than two legs have
+                let fits = x.regular + 21_000 + 80_000 * 16 <= 1 << 24;
+                assert_eq!(fits, legs <= 2, "{entry} {legs}: {}", x.regular);
+            }
+        }
+    }
+
     /// Each signature the entry has checked, at this chain's check for its key: a debit's two are its holder's kind's row twice, on
     /// whichever path the chain checks it, in both figures; the bytes of the ones the unsigned calldata has not.
     #[test]
@@ -2812,6 +2893,12 @@ mod tests {
                 }
                 None => (kind, String::new()),
             };
+            // a band's row, its pins named by it
+            let bands = inputs["bands"].as_object().unwrap();
+            let mut names = bands.iter().filter(|(_, e)| *e == entry).map(|b| b.0);
+            let cited = r["source"].as_str().unwrap();
+            let named = |b: &&String| kind == "pqz" && cited.contains(&format!("_{b}_"));
+            let entry = names.find(named).map_or(entry, String::as_str);
             let fresh = vars(&format!("{kind}_{entry}_fresh_{tag}"));
             let ua = vars(&format!("{kind}_{entry}_ua_{tag}"));
             let x = r.get("ua_extra");

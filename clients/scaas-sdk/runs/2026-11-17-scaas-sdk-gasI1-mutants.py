@@ -20,7 +20,7 @@ PARSE = U + "gas_table_per_item_parse"
 QUOTE = U + "a_counted_row_quotes_its_count_or_refuses"
 MUTANTS = [
     # the quote: gas + per_item × count
-    ("base per_item not added", [(G, "for p in [&b.per_item, &b.per_item_also] {", "for p in [&b.per_item_also] {")], ADD),
+    ("base per_item not added", [(G, "            (&b.per_item, &count as &dyn Fn(&str) -> Option<u64>),\n            (&b.per_item_also, op.count),\n", "            (&b.per_item_also, op.count),\n")], ADD),
     ("verify per_item not added", [(G, "Some((gas.saturating_add(items(&v.per_item)?), v.sig_bytes))", "Some((gas, v.sig_bytes))")], ADD),
     ("the signer's verify row reads no count", [(G, "        op.precompiled,\n        &own,\n", "        op.precompiled,\n        &attached,\n")], ADD),
     ("an attached signature's count read as the operation's",

@@ -887,10 +887,21 @@ impl GasTable {
             {
                 return None;
             }
+            // a key twice only as bands of one count, each reaching further than the one before (its first point twice that
+            // one's `measured_max`: `op::gas` prices a count between them there)
+            let top = |b: &GasBase| {
+                b.per_item
+                    .as_ref()
+                    .map(|p| (p.item.clone(), p.measured_max))
+            };
+            let after = |o: &GasBase| match (top(o), top(&row)) {
+                (Some((i, Some(m))), Some((j, Some(n)))) => i == j && m < n,
+                _ => false,
+            };
             if rows
                 .base
                 .iter()
-                .any(|o| o.key() == row.key() && o.variant == row.variant)
+                .any(|o| o.key() == row.key() && o.variant == row.variant && !after(o))
             {
                 return None;
             }

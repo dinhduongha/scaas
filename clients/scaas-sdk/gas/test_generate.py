@@ -59,6 +59,34 @@ def table(
     return t if full else {(r["kind"], r["entry"], r["fresh"]): r for r in t["base"][1:]}
 
 
+def bands():
+    """A counted entry whose cost steps: a row a band of the count, under the entry's own name, in rising order."""
+
+    def pins(upper):
+        m = {"verify_native_sig_bytes": 96}
+        for band, points in (("send_le2", {1: 100, 2: 110}), ("send_le8", upper)):
+            m.update({**lanes("pqz", band, "normal", 5_000), f"pqz_{band}_per_item_normal": 10})
+            for n, g in points.items():
+                m.update({f"pqz_{band}_n{n}_{lane}_normal": g for lane in ("fresh", "used")})
+        return m
+
+    inputs = {
+        "bands": {"send_le2": "send", "send_le8": "send"},
+        "per_item": {"pqz:send_le2": "legs", "pqz:send_le8": "legs"},
+        "measurements": "m.json",
+        **{"name": "t", "family": "evm", "assumptions": [], "ua_signer": 0x0108, "transaction": TX},
+        "ua_native": {"kinds": ["pqz"], "entries": []},
+        **{"per_byte": {}, "save": [], "verify": [], "margin": {}, "stand_in": {}},
+        "base": [{"kinds": ["pqz"], "entries": ["send_le2", "send_le8"]}],
+    }
+    rows = generate.table(inputs, pins({4: 900, 8: 1_000}))["base"]
+    got = [(r["entry"], r["per_item"]["measured_max"]) for r in rows if r["kind"] == "pqz" and r["fresh"]]
+    assert got == [("send", 2), ("send", 8)], got
+    # the reader prices a count between two bands at twice the lower one's last: the upper one's first point, or no table
+    for first in (3, 5):
+        assert refused(lambda n=first: generate.table(inputs, pins({n: 900, 8: 1_000}))), first
+
+
 def lanes(kind, entry, variant, fresh):
     return {f"{kind}_{entry}_fresh_{variant}": fresh, f"{kind}_{entry}_used_{variant}": fresh - 100}
 
@@ -72,6 +100,7 @@ def refused(f):
 
 
 def main():
+    bands()
     m = {**lanes("token", "mtxPay", "normal", 10_000), **lanes("token", "mtxPay", "normal_reg", 12_000)}
     m.update(lanes("zether", "mtxPay", "normal", 10_000))
     m["token_mtxPay_ua_normal"] = 15_000  # 15,000 - 10,000 - 1,000 = 4,000
