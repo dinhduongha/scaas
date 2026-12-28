@@ -249,6 +249,7 @@ def spec_sites_gated():
     for p in (
         "clients/scaas-sdk/tests/public_wraps.rs",
         "clients/scaas-sdk/tests/common/fake_chain.rs",
+        "clients/scaas-cli/tests/common/registry_world.rs",
         "clients/scaas-rpc/tests/evm_fakes.rs",
         "smartcontracts/evm/script/test_pq_verifiers.py",
         "smartcontracts/evm/script/forkcheck.py",

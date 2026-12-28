@@ -260,7 +260,7 @@ fn publish(c: &Fake, a: u32, versions: &[u64], signer: u32) {
     }
     let n = alloy::primitives::U256::from(versions.len()).abi_encode();
     answer(c, REGISTRY, paymentKemCountCall { ua: id, family }, Some(n));
-    let last = versions.last().unwrap().abi_encode();
+    let last = versions.last().unwrap_or(&0).abi_encode();
     answer(
         c,
         REGISTRY,
@@ -947,6 +947,101 @@ async fn ztax_unusable_kem_key_is_refused() {
         assert_eq!(code(t.both(&r).await), want, "bad: {bad}");
         assert_eq!(t.sends(), 0);
         assert!(state::rows(&t.s).await.unwrap().is_empty());
+    }
+}
+
+/// A payee, or its tax account, with no payment key is named, by the review; the build, which asks nothing, waits for one. While the
+/// payment has no operation each review looks for the missing version again: by the first read's own requests in their order, the batch
+/// of `read_with` among them, and of the answer it takes the missing versions alone, no other term and no other tax account. Beside an
+/// operation it asks nothing. What was confirmed before the version came is no word for it.
+#[tokio::test(flavor = "multi_thread")]
+async fn ztax_missing_payment_key_is_read_again() {
+    let missing = |r: Result<ZetherTaxReview, SdkError>| match r {
+        Err(e @ SdkError::PayEnvelopeNoKey { .. }) => {
+            assert_eq!(e.code(), "PAY_ENVELOPE_NO_KEY");
+            let SdkError::PayEnvelopeNoKey { ua } = e else {
+                panic!()
+            };
+            ua
+        }
+        r => panic!("{}", code(r)),
+    };
+    let asked = |t: &T| -> Vec<Value> {
+        let all = std::mem::take(&mut t.nodes[0].lock().unwrap().requests);
+        let all = all.iter().map(|r| serde_json::from_str(r).unwrap());
+        all.map(|r: Value| json!([r["method"], r["params"]]))
+            .collect()
+    };
+    for built in [false, true] {
+        let t = T::one().await;
+        t.all(|c| {
+            for a in [SELLER, TAX, RELAYER] {
+                publish(c, a, &[], a);
+            }
+            set_tax_account(c, RELAYER, TAX);
+        });
+        let mut r = t.pay("a");
+        r.read_with = vec![hex(&ua(RELAYER))];
+        let plain = t.review(&r).await.unwrap().confirm;
+        if built {
+            t.submit(t.prepare(&r, &plain).await.unwrap()).await;
+        }
+        r.reference.seal = ZetherTaxSeal::PayeeAndTaxAccount;
+        t.forget();
+        assert_eq!(missing(t.review(&r).await), hex(&ua(SELLER)));
+        let first = asked(&t);
+        assert_eq!(missing(t.review(&r).await), hex(&ua(SELLER)));
+        let again = asked(&t);
+        assert!(!first.is_empty());
+        assert!(
+            built || again == first,
+            "other requests than the first read's"
+        );
+        assert_eq!(code(t.prepare(&r, &plain).await), "TaxReadUnconfirmed");
+        assert!(built || asked(&t).is_empty(), "a build asked");
+        // the seller's key, and beside it other words than the first read had
+        t.all(|c| {
+            publish(c, SELLER, &[1], SELLER);
+            let min = (501u64, 0u64, 0u64).abi_encode();
+            answer(c, TOKEN, confMinAmtCall {}, Some(min));
+            set_classes(c, &[(1, terms(50_000, 0, 50_000, 0), false)]);
+            set_tax_account(c, SELLER, RELAYER2);
+            publish(c, RELAYER2, &[1], RELAYER2);
+        });
+        t.forget();
+        let next = if built { SELLER } else { TAX };
+        assert_eq!(
+            missing(t.review(&r).await),
+            hex(&ua(next)),
+            "built: {built}"
+        );
+        assert_eq!(t.asked::<confTaxClassesCall>(), usize::from(!built));
+        t.all(|c| {
+            set_tax_account(c, SELLER, TAX);
+            publish(c, TAX, &[1], TAX);
+        });
+        let v = t.review(&r).await;
+        if built {
+            assert_eq!(missing(v), hex(&ua(SELLER)));
+            assert_eq!(t.asked::<confTaxClassesCall>(), 0, "beside an operation");
+            continue;
+        }
+        let v = v.unwrap();
+        for who in ["payee", "taxAccount"] {
+            let version = of(&v, &format!("envelope.{who}.kemVersion"));
+            assert_eq!(version, Some("1".into()), "{who}");
+        }
+        let items: Vec<_> = v.changes.iter().map(|c| c.item.as_str()).collect();
+        assert!(
+            items.iter().all(|i| i.starts_with("payment key ")),
+            "{items:?}"
+        );
+        assert_eq!(items.len(), 2);
+        assert_eq!(code(t.prepare(&r, &plain).await), "TaxReadUnconfirmed");
+        t.forget();
+        t.prepare(&r, &v.confirm).await.unwrap();
+        t.review(&r).await.unwrap();
+        assert_eq!(t.asked::<confTaxClassesCall>(), 0, "found once, then kept");
     }
 }
 
@@ -1755,6 +1850,26 @@ async fn ztax_warns_paid_pay_id_and_changed_account() {
             "{end}: another reference"
         );
     }
+}
+
+/// OPL-0010, 8: a reference that another account of the seed paid is warned of, while that payment's row is kept and once its stub is
+/// all that is left.
+#[tokio::test(flavor = "multi_thread")]
+async fn ztax_warns_reference_paid_from_another_account() {
+    let t = T::one().await;
+    t.all(|c| fund(c, RELAYER2, 0, 1_000));
+    let first = ZetherTaxPayment {
+        account: RELAYER2,
+        ..t.invoiced("a", 7)
+    };
+    let second = t.invoiced("b", 7);
+    let warned = async || of(&t.review(&second).await.unwrap(), "warning.paid");
+    assert_eq!(warned().await, None, "nothing is paid yet");
+    let op = t.submit(t.both(&first).await.unwrap()).await;
+    let said = warned().await.expect("another account's row");
+    assert!(said.ends_with(&format!(": {op}")), "{said}");
+    t.ended_long_ago(&op, "landed").await;
+    warned().await.expect("another account's stub");
 }
 
 /// OPL-0010, 8: the name of a reference is of its chain, its token and its `payId`, under the seed: no payment's name, and none
@@ -3458,5 +3573,7 @@ async fn taxpay_guarantee_is_per_store() {
     assert_eq!(code(built), "LaneCommitted", "its own payment binds");
 }
 
+#[path = "zether_audit_tests.rs"]
+mod audit;
 #[path = "zether_tax_sent_tests.rs"]
 mod sent;

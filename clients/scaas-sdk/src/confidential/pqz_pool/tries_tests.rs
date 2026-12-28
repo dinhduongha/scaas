@@ -175,7 +175,7 @@ impl Ops {
     ) -> Result<Arc<Prepared>, SdkError> {
         let text = |x: Option<u64>| x.map(|x| x.to_string());
         let o = self.w.sdk.op();
-        o.revise(op.to_owned(), text(q), text(w)).await
+        o.revise(op.to_owned(), text(q), text(w), None, None).await
     }
     /// `p` sent through its gateway: its operation id once the gateway answered.
     async fn send(&self, p: &Arc<Prepared>) -> String {

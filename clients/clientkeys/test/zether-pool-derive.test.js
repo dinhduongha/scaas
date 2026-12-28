@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import { createHash, hkdfSync } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { browserVectors } from "../scripts/zether-pool-browser-vectors.mjs";
 import { deriveVectors } from "../scripts/zether-pool-derive-vectors.mjs";
 import * as zp from "../src/zether-pool.js";
 import { ekModulusOk } from "../src/kem.js";
@@ -24,6 +25,22 @@ const R = 0x73eda753299d7d483339d80809a1d80553bda402fffe5bfeffffffff00000001n;
 
 test("derivation vectors regenerate byte for byte", () => {
   assert.deepEqual(file, JSON.parse(JSON.stringify(deriveVectors())));
+});
+
+test("browser.json regenerates, its genuine and altered keys import under their own checks", () => {
+  const f = V("zether-pool/browser.json");
+  assert.deepEqual(f, JSON.parse(JSON.stringify(browserVectors())));
+  const named = { ua: B(f.ua), chainUid: B(f.chainUid), token: B(f.token), tier: 1, scope: 0, version: null };
+  const word = (v) => "0x" + v.toString(16).padStart(64, "0");
+  const slots = Object.entries(f.storage);
+  const records = [f.sharedVersion, f.ownVersion].map((v) => {
+    const i = slots.findIndex(([, x]) => x === word(v));
+    return { version: BigInt(v), kemPkHash: B(slots[i + 1][1]) };
+  });
+  assert.equal(slots[0][1], word(2), "two versions listed");
+  const check = (h) => hex(zp.viewKeyImport(B(h), named, records).check);
+  assert.equal(check(f.genuine), f.shared.check);
+  assert.notEqual(check(f.altered), f.shared.check);
 });
 
 test("Poseidon reads poseidon.json, hash2.json and notes.json's key chain (ZAP-0027, ZAP-0028)", () => {

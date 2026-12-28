@@ -127,8 +127,8 @@ async fn dedications_confirmed_and_kept() {
     assert_eq!(
         none.uses(&uid, &listed[&uid]),
         [
-            (1, ZetherAnonVersionUse::Shared),
-            (2, ZetherAnonVersionUse::Shared)
+            is(1, ZetherAnonVersionUse::Shared),
+            is(2, ZetherAnonVersionUse::Shared)
         ]
     );
 }
@@ -229,18 +229,18 @@ fn dedication_decides_the_issuance() {
     assert_eq!(
         h.uses(&A, &later[&A]),
         [
-            (1, Use::Shared),
-            (2, dedicated(&T, None, &[1])),
-            (7, Use::Unconfirmed)
+            is(1, Use::Shared),
+            is(2, dedicated(&T, None, &[1])),
+            is(7, Use::Unconfirmed)
         ]
     );
-    assert_eq!(h.uses(&B, &listed[&B])[1], (2, Use::DedicatedElsewhere));
+    assert_eq!(h.uses(&B, &listed[&B])[1], is(2, Use::DedicatedElsewhere));
     let seen = h.confirm(&[e(&A, &U, 7)], &later).unwrap();
     seen.may_issue(&A, &U, 7).unwrap();
     assert_eq!(code(seen.may_issue(&A, &U, 1)), "KemVersionDedicated");
     // version 1 is confirmed as shared: an entry for it later is not added
     let same = h.confirm(&[e(&A, &U, 1)], &listed).unwrap();
-    assert_eq!(same.uses(&A, &listed[&A])[0], (1, Use::Shared));
+    assert_eq!(same.uses(&A, &listed[&A])[0], is(1, Use::Shared));
     same.may_issue(&A, &[0x33; 20], 1).unwrap();
 }
 
@@ -257,7 +257,7 @@ fn dedication_point_is_display_data() {
     for (h, l, point) in [(&with, &logged, Some(900)), (&without, &bare, None)] {
         assert_eq!(
             h.uses(&A, &l[&A])[2],
-            (
+            is(
                 2,
                 ZetherAnonVersionUse::Dedicated {
                     token: hex(&T),
@@ -292,9 +292,31 @@ fn dedicated_version_keeps_the_earlier_shared_ones() {
     let got = held.dedicate(7, &pairs, false, &orders).unwrap();
     for (chain, listed, want) in [(A, &[1, 2, 3, 7][..], vec![1, 3]), (B, &[3, 7], vec![3])] {
         let uses = got.uses(&chain, &on(&[(chain, listed)])[&chain]);
-        let Some((7, ZetherAnonVersionUse::Dedicated { earlier, .. })) = uses.last() else {
+        let Some(ZetherAnonVersion {
+            version: 7,
+            used: ZetherAnonVersionUse::Dedicated { earlier, .. },
+        }) = uses.last()
+        else {
             panic!("{uses:?}");
         };
         assert_eq!(*earlier, want);
     }
+}
+
+fn is(version: u64, used: ZetherAnonVersionUse) -> ZetherAnonVersion {
+    ZetherAnonVersion { version, used }
+}
+
+/// A version and what it is for are shown under their names, never as a pair by position.
+#[test]
+fn a_version_is_shown_by_named_fields() {
+    let held = Held::default()
+        .confirm(&[e(&A, &T, 2)], &on(&[(A, &[1, 2])]))
+        .unwrap();
+    let shown = serde_json::to_value(held.uses(&A, &on(&[(A, &[1, 2])])[&A])).unwrap();
+    let dedicated = json!({"token": hex(&T), "point": null, "earlier": [1]});
+    assert_eq!(
+        shown,
+        json!([{"version": 1, "used": "Shared"}, {"version": 2, "used": {"Dedicated": dedicated}}])
+    );
 }

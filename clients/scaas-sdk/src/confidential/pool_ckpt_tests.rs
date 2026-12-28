@@ -513,7 +513,7 @@ async fn replay_rechecks_kept_openings() {
 
 /// Which write of a store fails, and how.
 #[derive(Clone, Copy, PartialEq, Debug)]
-enum Fault {
+pub(crate) enum Fault {
     /// the `n`-th entry item written fails (nothing written)
     Entry(usize),
     /// the scope's index (the checkpoint's publication) fails, nothing written
@@ -546,7 +546,7 @@ impl Faulty {
             on_get: Mutex::default(),
         })
     }
-    fn arm(&self, f: Fault) {
+    pub(crate) fn arm(&self, f: Fault) {
         self.entries.store(0, Ordering::SeqCst);
         *self.fault.lock().unwrap() = Some(f);
     }
@@ -793,7 +793,7 @@ async fn checkpoint_survives_store_failure() {
 /// the checkpoint's publication; then the anchor write fails after the manifest is published: the new revision stands,
 /// and after the same-session retry, before any reopen or other write, the file anchor matches the surviving manifest
 /// (CLI-UPR-0028).
-#[cfg(feature = "user-profile")]
+#[cfg(feature = "test-hooks")]
 #[tokio::test(flavor = "multi_thread")]
 async fn checkpoint_survives_profile_failure() {
     use scaas_profile::{Core, CoreOpen, Head, PoolTree, ProfilePart};

@@ -12,7 +12,7 @@
 )]
 
 use serde_json::{Map, Value};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
 use std::process::{Command, Output, Stdio};
 
@@ -37,6 +37,11 @@ fn run(args: &[&str], stdin: &str, env: &[(&str, &str)]) -> Output {
 /// Runs `scaas <args>` with `stdin`, no terminal, `fds` on descriptors 3, 4, … (one line each), and `XDG_DATA_HOME` and
 /// `XDG_CONFIG_HOME` fresh (no run reaches the user's own root or overlay; `env` may set them).
 fn run_fds(args: &[&str], stdin: &str, env: &[(&str, &str)], fds: &[&str]) -> Output {
+    run_by("", args, stdin, env, fds)
+}
+
+/// [`run_fds`] through the program `by` (`setsid -w `: no controlling terminal; empty: none).
+fn run_by(by: &str, args: &[&str], stdin: &str, env: &[(&str, &str)], fds: &[&str]) -> Output {
     static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
     let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let t = std::env::temp_dir().join(format!("scaas-cli-run-{}-{n}", std::process::id()));
@@ -50,7 +55,7 @@ fn run_fds(args: &[&str], stdin: &str, env: &[(&str, &str)], fds: &[&str]) -> Ou
         c.env(format!("SCAAS_TEST_FD{}", i + 3), &f);
     }
     c.arg("-c")
-        .arg(format!("exec \"$0\" \"$@\"{redirect}"))
+        .arg(format!("exec {by}\"$0\" \"$@\"{redirect}"))
         .arg(BIN)
         .args(args)
         .env("XDG_DATA_HOME", t.join("data"))
@@ -110,9 +115,58 @@ fn commands() -> Value {
 /// the macro-made entries of `surface::ENTRY_POINTS`; the test feature's entries (`vectors`) and the binding adapters (`frb`,
 /// `binding`, `binding_list`, `sync_cpp`, `wasm`, `profile_binding`) excepted.
 fn sdk_calls() -> BTreeSet<String> {
+    scan_sdk().calls.into_keys().collect()
+}
+
+/// The Zether pool's calls among [`sdk_calls`], by the SDK's source and never by a name: the call, or the module its file is, is
+/// declared under a gate the feature `zether-anon` opens, alone or as one of the two pools'.
+fn pool_calls() -> BTreeSet<String> {
+    scan_sdk().pool
+}
+
+/// Whether the attribute `l` is a gate that `zether-anon` opens: `any(..)` of it and `pqz` holds a call both pools share.
+fn pool_gate(l: &str) -> bool {
+    l.starts_with("#[cfg(") && l.contains("feature = \"zether-anon\"") && !l.contains("not(")
+}
+
+/// Whether the module of `file` is declared under a [`pool_gate`] in its parent (`mod.rs` of its directory, or `<directory>.rs`).
+fn pool_module(file: &std::path::Path) -> bool {
+    let dir = file.parent().unwrap();
+    let parent = [dir.join("mod.rs"), dir.with_extension("rs")]
+        .into_iter()
+        .find(|p| p.exists() && p != file);
+    let Some(text) = parent.and_then(|p| std::fs::read_to_string(p).ok()) else {
+        return false;
+    };
+    let decl = format!("pub mod {};", file.file_stem().unwrap().to_string_lossy());
+    text.lines()
+        .zip(text.lines().skip(1))
+        .any(|(gate, l)| pool_gate(gate) && l == decl)
+}
+
+/// What the SDK's source says of its public calls and types.
+#[derive(Default)]
+struct Scan {
+    /// [`sdk_calls`], each with the words of its answer's type (none for a macro-made entry, which makes an operation)
+    calls: BTreeMap<String, BTreeSet<String>>,
+    /// [`pool_calls`]
+    pool: BTreeSet<String>,
+    /// each public type at a file's top level with the words of its fields
+    types: BTreeMap<String, BTreeSet<String>>,
+}
+
+/// The words of the code `l`, its comment left out.
+fn code_words(l: &str) -> impl Iterator<Item = String> + '_ {
+    let code = l.split("//").next().unwrap();
+    code.split(|c: char| !c.is_alphanumeric() && c != '_')
+        .filter(|w| !w.is_empty())
+        .map(str::to_owned)
+}
+
+fn scan_sdk() -> Scan {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../scaas-sdk/src");
     let mut files = vec![root.clone()];
-    let mut out = BTreeSet::new();
+    let (mut out, mut pool, mut types) = (BTreeMap::new(), BTreeSet::new(), BTreeMap::new());
     while let Some(p) = files.pop() {
         if p.is_dir() {
             files.extend(std::fs::read_dir(&p).unwrap().map(|e| e.unwrap().path()));
@@ -132,12 +186,28 @@ fn sdk_calls() -> BTreeSet<String> {
             continue;
         }
         let stem = name.trim_end_matches(".rs").to_string();
+        let pool_file = pool_module(&p);
         // (type, the impl's indentation)
         let mut ty: Option<(String, String)> = None;
-        for l in std::fs::read_to_string(&p).unwrap().lines() {
+        let mut above = "";
+        let text = std::fs::read_to_string(&p).unwrap();
+        for (i, l) in text.lines().enumerate() {
+            let gated = pool_file || pool_gate(std::mem::replace(&mut above, l).trim_start());
             // the unit tests at the end of a file
             if l.starts_with("mod tests {") {
                 break;
+            }
+            if let Some(s) = ["pub struct ", "pub enum "]
+                .iter()
+                .find_map(|k| l.strip_prefix(k))
+            {
+                let end = |l: &&str| **l == *"}" || l.ends_with(';') && !l.starts_with(' ');
+                let whole = text.lines().skip(i);
+                let last = whole.clone().position(|l| end(&l)).unwrap();
+                let name = code_words(s).next().unwrap();
+                let fields = whole.take(last + 1).flat_map(code_words).skip(3);
+                let of: &mut BTreeSet<String> = types.entry(name).or_default();
+                of.extend(fields);
             }
             let body = l.trim_start();
             let indent = &l[..l.len() - body.len()];
@@ -173,88 +243,106 @@ fn sdk_calls() -> BTreeSet<String> {
                     .or_else(|| s.strip_prefix("pub async fn "))
                     .map(|s| (t.clone(), s))
             });
-            if let Some((t, s)) = method {
-                out.insert(format!("{t}::{}", f(s)));
+            let call = if let Some((t, s)) = method {
+                format!("{t}::{}", f(s))
             } else if let Some(s) = l
                 .strip_prefix("pub fn ")
                 .or_else(|| l.strip_prefix("pub async fn "))
             {
-                out.insert(format!("{stem}::{}", f(s)));
+                format!("{stem}::{}", f(s))
+            } else {
+                continue;
+            };
+            if gated {
+                pool.insert(call.clone());
             }
+            let head = text.lines().skip(i);
+            let last = head
+                .clone()
+                .position(|l| l.ends_with(['{', ';', '}']))
+                .unwrap();
+            let head: String = head.take(last + 1).collect();
+            let answer = head.rsplit_once(" -> ").map_or("", |(_, t)| t);
+            let of: &mut BTreeSet<String> = out.entry(call).or_default();
+            of.extend(code_words(answer));
         }
     }
     for e in scaas_sdk::surface::ENTRY_POINTS {
         let mut m = e.module.chars();
         let t: String = m.next().unwrap().to_uppercase().chain(m).collect();
-        out.insert(format!("{t}::{}", e.function));
+        let call = format!("{t}::{}", e.function);
+        if e.feature == "zether-anon" {
+            pool.insert(call.clone());
+        }
+        out.entry(call).or_default();
     }
-    out.retain(|c| !c.contains("vectors"));
-    out
+    out.retain(|c, _| !c.contains("vectors"));
+    Scan {
+        calls: out,
+        pool,
+        types,
+    }
 }
 
-/// The Zether pool's public calls awaiting their binding and their command (L6 Tasks 2 and 13; the L4 plan's "Coverage until
-/// L6"): left out of the missing-row check alone, each by its name; one bound since, or naming no call, fails.
-const ZETHER_POOL_UNTIL_L6: [&str; 56] = [
-    // the auditor list (ABS-0012): its command and binding rows are PLANNED
-    "Admin::sign_zether_auditor_list_consent",
-    "Confidential::zether_payment_auditors",
-    "Admin::zether_anon_exclude",
-    "Admin::zether_anon_set_asp_root",
-    "Confidential::zether_anon_audit_scan",
-    "Confidential::zether_anon_dedications_confirm",
-    "Confidential::zether_anon_deposit_hidden",
-    "Confidential::zether_anon_deposit_public",
-    "Confidential::zether_anon_import_opening",
-    "Confidential::zether_anon_load_reference",
-    "Confidential::zether_anon_notes",
-    "Confidential::zether_anon_payee_terms",
-    "Confidential::zether_anon_publish_kem",
-    "Confidential::zether_anon_publish_request",
-    "Confidential::zether_anon_published_request",
-    "Confidential::zether_anon_ragequit",
-    "Confidential::zether_anon_ragequit_prove",
-    "Confidential::zether_anon_ragequit_sign",
-    "Confidential::zether_anon_ready",
-    "Confidential::zether_anon_receive_next",
-    "Confidential::zether_anon_receive_owed",
-    "Confidential::zether_anon_receive_quote",
-    "Confidential::zether_anon_receive_resume",
-    "Confidential::zether_anon_receive_submit",
-    "Confidential::zether_anon_relayers",
-    "Confidential::zether_anon_replay",
-    "Confidential::zether_anon_request",
-    "Confidential::zether_anon_resend_opening",
-    "Confidential::zether_anon_scan",
-    "Confidential::zether_anon_tax_pay",
-    "Confidential::zether_anon_tax_review",
-    "Confidential::zether_anon_versions",
-    "Confidential::zether_anon_view_dedications_confirm",
-    "Confidential::zether_anon_view_import_opening",
-    "Confidential::zether_anon_view_key_check_confirm",
-    "Confidential::zether_anon_view_key_export",
-    "Confidential::zether_anon_view_key_import",
-    "Confidential::zether_anon_view_key_terms",
-    "Confidential::zether_anon_view_notes",
-    "Confidential::zether_anon_view_request",
-    "Confidential::zether_anon_view_scan",
-    "Confidential::zether_anon_withdraw",
-    "Confidential::zether_anon_withdraw_hidden",
-    "Confidential::zether_anon_withdraw_next",
-    "Confidential::zether_anon_withdraw_relayers",
-    "Confidential::zether_anon_withdraw_state",
-    "Op::resend_linked",
-    "Op::revise",
-    "Op::submit_linked",
-    "AnonReceive::call",
-    "AnonReceive::group",
-    "AnonReceive::review",
-    "AnonReceive::steps",
-    "AnonReceive::terms",
-    "ZetherAnonViewKey::scope",
-    "ZetherAnonViewKey::shown",
+/// The commands whose answer's type holds a salt and which print it whole, each with why.
+const SALT_PRINTED: [(&str, &str); 3] = [
+    (
+        "confidential zether-anon-deposit-propose",
+        "the deposit's own salt, which the signers rebuild it from and the chain shows",
+    ),
+    ("confidential pqz-tax-received", "PQZ's own L6"),
+    ("confidential pqz-tax-sent", "PQZ's own L6"),
 ];
 
-/// The PQZ pool's, in the same place until its own L6 (PQP-0116).
+/// The L6 plan's Part E, and Task 23's rule that a salt is never on standard output by default: every command whose answer holds an
+/// invoice's salt has `--out-file` and `--stdout`. By the SDK's types, so a new command or a new field is not forgotten: a type
+/// holds a salt where a field of it, however deep, has that name; `ZetherTaxReview`'s is the value of a row it names.
+#[test]
+fn every_answer_that_holds_a_salt_has_a_sink() {
+    let sdk = scan_sdk();
+    let mut holds: BTreeSet<String> = ["salt", "ZetherTaxReview"].map(String::from).into();
+    loop {
+        let more =
+            |(t, w): &(&String, &BTreeSet<String>)| !holds.contains(*t) && !w.is_disjoint(&holds);
+        let more: Vec<_> = sdk
+            .types
+            .iter()
+            .filter(more)
+            .map(|(t, _)| t.clone())
+            .collect();
+        if more.is_empty() {
+            break;
+        }
+        holds.extend(more);
+    }
+    for t in ["IssuedInvoice", "ZetherAnonNotes", "ZetherTaxSent"] {
+        assert!(holds.contains(t), "{t}: the control");
+    }
+    let (mut want, mut have) = (BTreeSet::new(), BTreeSet::new());
+    for x in commands()["commands"].as_array().unwrap() {
+        let cmd = x["command"].as_str().unwrap().to_owned();
+        if !sdk.calls[x["sdk"].as_str().unwrap()].is_disjoint(&holds) {
+            want.insert(cmd.clone());
+        }
+        let flags = x["flags"].as_array().unwrap();
+        if ["out_file", "stdout"]
+            .iter()
+            .all(|f| flags.contains(&Value::from(*f)))
+        {
+            have.insert(cmd);
+        }
+    }
+    for (cmd, why) in SALT_PRINTED {
+        assert!(want.remove(cmd), "{cmd}: to drop, it holds no salt ({why})");
+    }
+    assert_eq!(
+        have, want,
+        "left: with a sink; right: whose answer holds a salt"
+    );
+}
+
+/// The PQZ pool's public calls awaiting their command, until its own L6 (PQP-0116): left out of the missing-row check alone,
+/// each by its name; one bound since, or naming no call, fails.
 const PQZ_POOL_UNTIL_L6: [&str; 46] = [
     "Admin::pqz_anon_exclude",
     "Admin::pqz_anon_post_asp_root",
@@ -340,12 +428,10 @@ fn one_command_per_sdk_call_both_ways() {
     let missing: Vec<_> = sdk
         .iter()
         .filter(|s| !cli.contains(*s) && !excluded.contains(*s))
-        .filter(|s| !ZETHER_POOL_UNTIL_L6.contains(&s.as_str()))
         .filter(|s| !PQZ_POOL_UNTIL_L6.contains(&s.as_str()))
         .collect();
-    let stale: Vec<_> = ZETHER_POOL_UNTIL_L6
+    let stale: Vec<_> = PQZ_POOL_UNTIL_L6
         .iter()
-        .chain(&PQZ_POOL_UNTIL_L6)
         .filter(|s| cli.contains(**s) || excluded.contains(**s) || !sdk.contains(**s))
         .collect();
     assert!(stale.is_empty(), "exceptions to drop: {stale:?}");
@@ -365,6 +451,41 @@ fn one_command_per_sdk_call_both_ways() {
     let o = run(&["wallet", "prepare-vectors"], "", &[]);
     assert_eq!(o.status.code(), Some(2));
     assert!(err(&o).contains("UnknownCommand"));
+}
+
+/// §23.11 "The feature" (ZAP-0077; the L6 plan's open point 1, reading A): the CLI's build has the SDK's bit of the pool, and a
+/// command or an `EXCLUDED` row of a pool call is listed only by a build that has it. A build of the SDK without the feature is
+/// `clients/scaas-sdk/tests/feature_tree.rs`'s.
+#[test]
+fn pool_commands_follow_the_feature_bit() {
+    assert_ne!(
+        scaas_sdk::features() & scaas_sdk::bits::ZETHER_ANON,
+        0,
+        "the CLI's build has no pool"
+    );
+    let pool = pool_calls();
+    // the scan by the source finds a pool call of each kind, whatever its name, and no other Zether call
+    for c in [
+        "Confidential::zether_anon_scan",
+        "Admin::zether_anon_exclude",
+        "Op::resend_linked",
+        // of both pools: a call's own gate, and its module's
+        "Op::revise",
+        "Op::submit_linked",
+        "AnonReceive::steps",
+    ] {
+        assert!(pool.contains(c), "{c}: not a pool call by its source");
+    }
+    let sdk = sdk_calls();
+    for c in [
+        "Confidential::zether_balance",
+        "Confidential::pqz_anon_scan",
+    ] {
+        assert!(sdk.contains(c) && !pool.contains(c), "{c}: control");
+    }
+    // none that has the pool's name leaves the set unseen
+    let left = |c: &&String| c.contains("::zether_anon_") && !pool.contains(*c);
+    assert_eq!(sdk.iter().find(left), None, "not a pool call by its source");
 }
 
 #[test]
@@ -412,6 +533,35 @@ fn no_secret_flag_exists() {
     );
     assert!(!o.status.success());
     assert!(err(&o).contains("Argument"), "{}", err(&o));
+    // nor is it quoted in the refusal, in either form: `=` for a space, no flag before it, before the command and after it
+    let given = format!("--passphrase={PASS}");
+    let fd = format!("--passphrase={PASS}-fd");
+    let own = format!("--vault-passphrase={PASS}");
+    let lines: [(&[&str], &str); 8] = [
+        (&[&given, "vault", "seeds"], "UnknownFlag"),
+        (&[&fd, "3", "vault", "seeds"], "UnknownFlag"),
+        (&["--passphrase", PASS, "vault", "seeds"], "UnknownFlag"),
+        (&["vault", "generate", "--label", "a", &own], "Argument"),
+        (&["vault", "generate", "--label", "a", PASS], "Argument"),
+        (&["vault", "generate", PASS], "Argument"),
+        (&["--yes", PASS, "vault", "seeds"], "UnknownCommand"),
+        (&["vault", PASS], "UnknownCommand"),
+    ];
+    for (line, want) in lines {
+        for form in [&["--data-dir", dd][..], &["--data-dir", dd, "--json"]] {
+            let o = run(&[form, line].concat(), "", &[]);
+            let said = out(&o) + &err(&o);
+            assert!(!o.status.success() && said.contains(want), "{said}");
+            assert!(!said.contains("river-otter"), "a secret is quoted: {said}");
+        }
+    }
+    let line = serde_json::json!(PASS).to_string() + "\n";
+    let o = run(&["--data-dir", dd, "--json", "session"], &line, &[]);
+    let said = out(&o) + &err(&o);
+    assert!(
+        said.contains("Argument") && !said.contains("river-otter"),
+        "{said}"
+    );
     protect(dd);
     let o = run(
         &[
@@ -461,6 +611,57 @@ fn secret_never_from_environment() {
         "nothing was made"
     );
     std::fs::remove_dir_all(&d).unwrap();
+}
+
+/// CLI-CMD-0001: a session's refused step names its command beside the code, the SDK's refusal, the CLI's own and a parse's alike, and
+/// no argument of it; a line that names no command is not repeated, nor the step before it; one command alone has no such field.
+#[test]
+fn a_refused_step_names_its_command() {
+    let d = data_dir("step");
+    let dd = d.to_str().unwrap();
+    protect(dd);
+    let base = ["--json", "--data-dir", dd, "--profile-passphrase-fd", "3"];
+    let said = |last: &[&str], input: &str| -> Value {
+        let o = run(&[&base[..], last].concat(), input, &[]);
+        assert!(!o.status.success(), "{input}");
+        serde_json::from_str(err(&o).lines().last().unwrap()).unwrap()
+    };
+    let good = r#"["keystore","is-uuid4","--s","typed"]"#;
+    for (line, code, command) in [
+        (
+            r#"["keystore","parse","--bytes","0x7b"]"#,
+            "VaultFormat",
+            Some("keystore parse"),
+        ),
+        (
+            r#"["keystore","is-uuid4"]"#,
+            "Argument",
+            Some("keystore is-uuid4"),
+        ),
+        (
+            r#"["keystore","is-uuid4","typed"]"#,
+            "Argument",
+            Some("keystore is-uuid4"),
+        ),
+        (r#"["keystore","typed"]"#, "UnknownCommand", None),
+        (r#"["keystore"]"#, "UnknownCommand", None),
+        ("typed", "Argument", None),
+    ] {
+        let v = said(&["session"], &format!("{good}\n{line}\n"));
+        assert_eq!(v["error"], code, "{line}: {v}");
+        assert_eq!(
+            v.get("command").and_then(Value::as_str),
+            command,
+            "{line}: {v}"
+        );
+        let named = v["command"].to_string();
+        assert!(!named.contains("typed"), "{line}: {v}");
+    }
+    let v = said(&["keystore", "is-uuid4"], "");
+    assert!(
+        v["error"] == "Argument" && v.get("command").is_none(),
+        "{v}"
+    );
 }
 
 #[test]
@@ -2913,6 +3114,85 @@ fn review_and_quote_before_submit() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// Linux's `MAX_ARG_STRLEN`: one command-line argument, its closing zero byte in it.
+const ARG_MAX: usize = 131_072;
+
+/// §23.9 "Two fixed limits" for one call: `values` the largest size of each single value its rule bounds, `command` whether it is a
+/// command, `why` its `EXCLUDED` reason. A row the limit makes names question 4 of §23.12.
+fn held_to_the_limit(values: &[usize], command: bool, why: Option<&str>) -> Result<(), String> {
+    let over = values.iter().any(|v| *v > ARG_MAX);
+    match (over, command, why) {
+        (true, true, _) => Err("a command, and a value of it cannot pass".into()),
+        (true, false, None) => Err("neither a command nor a row, and a value cannot pass".into()),
+        (false, _, Some(w)) if w.contains("question 4") => {
+            Err("excluded by the limit, and every value passes".into())
+        }
+        _ => Ok(()),
+    }
+}
+
+/// Whether a pool call is a command or an `EXCLUDED` row: the limit decides on a single value, and a list is one flag repeated, an entry
+/// an argument (`flex.rs`), so a dedication's own size counts and never the 1,024 together.
+#[test]
+fn the_limit_decides_the_excluded_pool_calls() {
+    let largest = scaas_sdk::confidential::receive::AnonDedication {
+        chain_uid: format!("0x{}", "ff".repeat(32)),
+        token: format!("0x{}", "ff".repeat(20)),
+        version: u64::MAX,
+    };
+    let entry = serde_json::to_string(&largest).unwrap().len() + 1;
+    println!(
+        "one dedication {entry} B, {} of them {} B",
+        scaas_ua::wallet::POOL_DEDICATIONS_MAX,
+        entry * scaas_ua::wallet::POOL_DEDICATIONS_MAX
+    );
+    let single = |call: &str| match call.trim_start_matches("Confidential::zether_anon_") {
+        "dedications_confirm"
+        | "view_dedications_confirm"
+        | "publish_kem"
+        | "request"
+        | "publish_request" => vec![entry],
+        // no list and no value of a length a rule sets above a word's
+        _ => vec![],
+    };
+    let c = commands();
+    let of = |k: &str| -> Vec<(String, Option<String>)> {
+        let all = c[k].as_array().unwrap().iter();
+        all.map(|x| {
+            (
+                x["sdk"].as_str().unwrap().into(),
+                x["why"].as_str().map(Into::into),
+            )
+        })
+        .collect()
+    };
+    let (listed, rows) = (of("commands"), of("excluded"));
+    let pool = pool_calls();
+    for call in &pool {
+        let command = listed.iter().any(|(s, _)| s == call);
+        let why = rows.iter().find(|(s, _)| s == call);
+        let why = why.and_then(|(_, w)| w.as_deref());
+        held_to_the_limit(&single(call), command, why).unwrap_or_else(|e| panic!("{call}: {e}"));
+        // any other row's reason is one an ordinary call has
+        let known =
+            |w: &str| (rows.iter()).any(|(s, x)| !pool.contains(s) && x.as_deref() == Some(w));
+        assert!(why.is_none_or(known), "{call}: a reason of its own");
+    }
+    // the rule's own controls: a call no argument carries, and one that passes
+    let command = false;
+    let row = Some("its value is above one argument's limit (question 4)");
+    assert_eq!(held_to_the_limit(&[ARG_MAX + 1], command, row), Ok(()));
+    assert!(
+        held_to_the_limit(&[ARG_MAX + 1], true, None).is_err(),
+        "a command for a value above the limit"
+    );
+    assert_eq!(held_to_the_limit(&[ARG_MAX], true, None), Ok(()));
+    assert!(
+        held_to_the_limit(&[ARG_MAX], false, row).is_err(),
+        "a row for a value that passes"
+    );
+}
+
 /// The confirm a command must have, from its SDK call's name alone (not from the CLI's table): a call that signs or submits
 /// asks first (`sign`); a `prepare_*` or `admin_ua_*` call's operation is submitted only after its review and quote are
 /// confirmed (`op`: the CLI's one confirm of an operation object); any other call neither signs nor submits (the removal of
@@ -2949,6 +3229,8 @@ fn confirm_class(sdk: &str) -> Option<&'static str> {
             "soroban_submit_native_send",
             // public wraps plan A8 (PWR-0015): the payer's own transactions, signed and sent in the call
             "create_public_wraps",
+            // Zether pool L6 T20-0: signed with the account's Zether key, which also spends
+            "zether_tax_invoice",
         ]
         .contains(&f)
         || sdk == "Vault::remove"
@@ -2964,14 +3246,108 @@ fn confirm_class(sdk: &str) -> Option<&'static str> {
     }
 }
 
+/// The Zether pool's calls (and the auditor list's two) that need a confirm, each with its class, whatever its name (§23.11 row 2;
+/// ZAP-0082; the L6 plan's controller call 2): a call that can prove, sign, seal or send on any path, a first receive's
+/// included, and one that shows a row and acts on the answer. `op`: the CLI's confirm of what the call returns, before it is
+/// submitted; `sign`: asked before the SDK call. An `EXCLUDED` call is here too, with the class its command would have.
+const POOL_CONFIRMS: [(&str, &str); 32] = [
+    ("Admin::sign_zether_auditor_list_consent", "sign"),
+    ("Admin::zether_anon_exclude", "op"),
+    ("Admin::zether_anon_set_asp_root", "op"),
+    ("Confidential::zether_anon_dedications_confirm", "sign"),
+    ("Confidential::zether_anon_custody_attest", "sign"),
+    // with `approve` it seals what it approved
+    ("Confidential::zether_anon_custody_check", "sign"),
+    ("Confidential::zether_anon_deposit_hidden", "op"),
+    ("Confidential::zether_anon_deposit_propose", "sign"),
+    ("Confidential::zether_anon_deposit_public", "op"),
+    ("Confidential::zether_anon_publish_kem", "op"),
+    ("Confidential::zether_anon_publish_request", "op"),
+    ("Confidential::zether_anon_ragequit", "op"),
+    ("Confidential::zether_anon_ragequit_prove", "sign"),
+    ("Confidential::zether_anon_ragequit_sign", "op"),
+    ("Confidential::zether_anon_receive_next", "op"),
+    ("Confidential::zether_anon_receive_resume", "sign"),
+    ("Confidential::zether_anon_receive_submit", "sign"),
+    ("Confidential::zether_anon_request", "op"),
+    ("Confidential::zether_anon_resend_opening", "sign"),
+    ("Confidential::zether_anon_tax_pay", "op"),
+    ("Confidential::zether_anon_view_dedications_confirm", "sign"),
+    ("Confidential::zether_anon_view_key_check_confirm", "sign"),
+    ("Confidential::zether_anon_view_key_export", "sign"),
+    ("Confidential::zether_anon_view_key_import", "sign"),
+    ("Confidential::zether_anon_view_request", "sign"),
+    ("Confidential::zether_anon_withdraw", "op"),
+    ("Confidential::zether_anon_withdraw_hidden", "op"),
+    ("Confidential::zether_anon_withdraw_next", "op"),
+    ("Op::resend_linked", "sign"),
+    ("Op::revise", "op"),
+    ("Op::submit_bls_multi_linked", "sign"),
+    ("Op::submit_linked", "sign"),
+];
+
+/// The others: none proves, signs, seals or sends, so its command asks nothing.
+const POOL_READS: [&str; 28] = [
+    "Confidential::zether_anon_audit_scan",
+    "Confidential::zether_anon_import_opening",
+    "Confidential::zether_anon_load_reference",
+    "Confidential::zether_anon_notes",
+    "Confidential::zether_anon_payee_terms",
+    "Confidential::zether_anon_published_request",
+    "Confidential::zether_anon_ready",
+    "Confidential::zether_anon_receive_owed",
+    "Confidential::zether_anon_receive_quote",
+    "Confidential::zether_anon_relayers",
+    "Confidential::zether_anon_replay",
+    "Confidential::zether_anon_scan",
+    "Confidential::zether_anon_tax_review",
+    "Confidential::zether_anon_versions",
+    "Confidential::zether_anon_view_import_opening",
+    "Confidential::zether_anon_view_key_terms",
+    "Confidential::zether_anon_view_notes",
+    "Confidential::zether_anon_view_scan",
+    "Confidential::zether_anon_withdraw_relayers",
+    "Confidential::zether_anon_withdraw_state",
+    "Confidential::zether_payment_auditors",
+    "AnonReceive::call",
+    "AnonReceive::group",
+    "AnonReceive::review",
+    "AnonReceive::steps",
+    "AnonReceive::terms",
+    "ZetherAnonViewKey::scope",
+    "ZetherAnonViewKey::shown",
+];
+
+/// The confirm of the command of `sdk`: the lists' for a pool call, else by the call's name ([`confirm_class`]).
+fn expected_class(sdk: &str) -> Option<&'static str> {
+    if let Some((_, class)) = POOL_CONFIRMS.iter().find(|(c, _)| *c == sdk) {
+        return Some(class);
+    }
+    if POOL_READS.contains(&sdk) {
+        return None;
+    }
+    confirm_class(sdk)
+}
+
 /// `scaas commands` names each command's confirm, and it is the one its SDK call asks for (both ways): a signing command
-/// listed without its confirm, or a reading one listed with one, fails here.
+/// listed without its confirm, or a reading one listed with one, fails here. Every pool call is on one side of the two lists.
 #[test]
 fn every_command_declares_its_confirm_class() {
+    let confirms: BTreeSet<&str> = POOL_CONFIRMS.iter().map(|(c, _)| *c).collect();
+    let reads: BTreeSet<&str> = POOL_READS.into_iter().collect();
+    let sides = |c: &str| usize::from(confirms.contains(c)) + usize::from(reads.contains(c));
+    for call in pool_calls() {
+        assert_eq!(sides(&call), 1, "{call}: a pool call is on one side");
+    }
+    let sdk = sdk_calls();
+    for call in confirms.iter().chain(&reads) {
+        assert_eq!(sides(call), 1, "{call}: on both sides");
+        assert!(sdk.contains(*call), "{call}: no SDK call");
+    }
     let c = commands();
     let (mut sign, mut op) = (0, 0);
     for x in c["commands"].as_array().unwrap() {
-        let want = confirm_class(x["sdk"].as_str().unwrap());
+        let want = expected_class(x["sdk"].as_str().unwrap());
         assert_eq!(
             x["confirm"].as_str(),
             want,
@@ -3237,7 +3613,7 @@ fn run_session(args: &[String], lines: &[Value], pass_file: &str) -> Output {
     p.wait_with_output().unwrap()
 }
 
-/// Every signing command of `scaas commands` (its SDK call signs or submits, [`confirm_class`]) shows what it signs and asks
+/// Every signing command of `scaas commands` (its SDK call signs or submits, [`expected_class`]) shows what it signs and asks
 /// before anything is signed or sent: one run each, answered `n` (a session's confirm, with no terminal, refuses by name),
 /// against the fake chain and gateway, which receive nothing. A command without its run here fails the test; so does one
 /// that signs or sends without asking. Then each operation object (a prepared operation, registry writes, an order, a native
@@ -3245,6 +3621,25 @@ fn run_session(args: &[String], lines: &[Value], pass_file: &str) -> Output {
 #[cfg(feature = "dev-chain-profiles")]
 #[test]
 fn every_signing_command_asks_first() {
+    /// Their confirm needs a pool's receiver, or a handle an earlier confirm made: run in `view_key_tests` (`an_export_…`,
+    /// `every_view_confirm_shows_and_refuses`).
+    const ELSEWHERE: [&str; 11] = [
+        // asks only where it approves (`read_tests`)
+        "confidential zether-anon-custody-check",
+        // a pool, a note or an `msig` first (`exit_tests`)
+        "confidential zether-anon-custody-attest",
+        "confidential zether-anon-ragequit-prove",
+        "confidential zether-anon-resend-opening",
+        // a withdraw's own (`withdraw_tests`)
+        "op submit-linked",
+        "op resend-linked",
+        // a group's key (`deposit_tests`)
+        "confidential zether-anon-deposit-propose",
+        "confidential zether-anon-view-key-export",
+        "confidential zether-anon-view-key-check-confirm",
+        "confidential zether-anon-view-request",
+        "confidential zether-anon-view-dedications-confirm",
+    ];
     use fake_chain::{fake, keccak_hex, serve, CHAIN_ID};
     use serde_json::json;
     const WORDS: &str = "bench hurt jump file august wise shallow faculty impulse spring exact slush thunder author capable act festival slice deposit sauce coconut afford frown better";
@@ -3462,6 +3857,7 @@ fn every_signing_command_asks_first() {
                 "op hand-off" => Run::Session(prepared(), json!(["op", "hand-off", "--prepared", "p"])),
                 "op bls-multi-part" => Run::Session(prepared(), json!(["op", "bls-multi-part", "--prepared", "p", "--member", sg])),
                 "op submit-bls-multi" => Run::Session(prepared(), json!(["op", "submit-bls-multi", "--prepared", "p", "--quote", "q", "--parts", "[]", "--surplus", "false"])),
+                "op submit-bls-multi-linked" => Run::Session(prepared(), json!(["op", "submit-bls-multi-linked", "--prepared", "p", "--quote", "q", "--parts", "[]", "--surplus", "false"])),
                 "op bls-multi-pop-part" => Run::One(s(&["op", "bls-multi-pop-part", "--member", &sg])),
                 "op register-bls-multi" => Run::Session(prepared(), json!(["op", "register-bls-multi", "--chain", "local", "--key-data", "0x00", "--parts", "[]", "--quote", "q"])),
                 "account submit-registry-write" => {
@@ -3481,6 +3877,28 @@ fn every_signing_command_asks_first() {
                 "admin sign-rescue-vault" => zf(&["admin", "sign-rescue-vault"], zero::<scaas_sdk::admin::RescueVault>()),
                 "admin sign-pqz-auditor-consent" => zf(&["admin", "sign-pqz-auditor-consent"], zero::<scaas_sdk::admin::AuditorConsent>()),
                 "admin sign-zether-auditor-consent" => zf(&["admin", "sign-zether-auditor-consent"], zero::<scaas_sdk::admin::AuditorConsent>()),
+                "admin sign-zether-auditor-list-consent" => zf(&["admin", "sign-zether-auditor-list-consent"], zero::<scaas_sdk::admin::AuditorListConsent>()),
+                "confidential zether-anon-receive-submit" => {
+                    let plan = json!(["--as", "r", "confidential", "zether-anon-publish-kem", "--seed", seed, "--key", ua, "--chain", "local",
+                        "--token", token, "--version", "1", "--payer", nk]);
+                    let quote = json!(["--as", "q", "confidential", "zether-anon-receive-quote", "--plan", "r"]);
+                    Run::Session(vec![plan, quote], json!(["confidential", "zether-anon-receive-submit", "--plan", "r", "--quote", "q"]))
+                }
+                "confidential zether-anon-receive-resume" => {
+                    let req = json!({"seed": seed, "key": ua_key, "chain": "local", "token": token, "version": 1});
+                    Run::One(s(&["--unlock", &seed, "--passphrase-fd", "0", "confidential", "zether-anon-receive-resume", "--req", &req.to_string(),
+                        "--group", "g"]))
+                }
+                "confidential zether-anon-dedications-confirm" => zf(&["confidential", "zether-anon-dedications-confirm"],
+                    json!({"req": zero::<scaas_sdk::confidential::receive::AnonReceiveRequest>(), "entries": []})),
+                // asked before the file is opened
+                "confidential zether-anon-view-key-import" => zf(&["confidential", "zether-anon-view-key-import"],
+                    json!({"scope": {"seed": seed, "ua": ua_id, "chain": "local", "token": token, "tier": "Incoming"}, "file": "none"})),
+                "confidential zether-tax-invoice" => {
+                    let mut a = s(&["confidential", "zether-tax-invoice", "--stdout"]);
+                    a.extend(as_flags(&zero::<scaas_sdk::confidential::ZetherTaxInvoiceRequest>()));
+                    Run::One(a)
+                }
                 "app-core prepare-app-record" => {
                     // T26 A-5: the SDK prepares (its review) before the confirm, so the request is a record of the scope
                     let rec = json!({"types": {"EIP712Domain": [{"name": "name", "type": "string"}, {"name": "version", "type": "string"},
@@ -3555,10 +3973,13 @@ fn every_signing_command_asks_first() {
         let mut ran = 0;
         let mut failures = vec![];
         for x in commands()["commands"].as_array().unwrap() {
-            if confirm_class(x["sdk"].as_str().unwrap()) != Some("sign") {
+            if expected_class(x["sdk"].as_str().unwrap()) != Some("sign") {
                 continue;
             }
             let cmd = x["command"].as_str().unwrap();
+            if ELSEWHERE.contains(&cmd) {
+                continue;
+            }
             let Some(f) = fixture(cmd) else {
                 failures.push(format!("{cmd}: no confirm run (add one here)"));
                 continue;
@@ -3726,4 +4147,844 @@ fn signed_op_blob_commands() {
         "{}",
         err(&o)
     );
+}
+
+/// A user profile with the seed [`WORDS`] on the chain profile "local" of one fake chain (its node and its gateway).
+#[cfg(feature = "dev-chain-profiles")]
+struct World {
+    // the fake chain is served on it
+    _rt: tokio::runtime::Runtime,
+    chain: fake_chain::Fake,
+    dir: std::path::PathBuf,
+    base: Vec<String>,
+    seed: String,
+}
+
+#[cfg(feature = "dev-chain-profiles")]
+impl World {
+    fn new(tag: &str) -> World {
+        World::with(tag, |_| ())
+    }
+
+    /// [`Self::new`] on a chain profile changed by `f`.
+    fn with(tag: &str, f: impl FnOnce(&mut Value)) -> World {
+        use serde_json::json;
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let chain = fake_chain::fake();
+        {
+            let mut c = chain.lock().unwrap();
+            c.gw_info["chains"][0]["chain_uid"] = json!(fake_chain::uid());
+            let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+            c.timestamp = now.unwrap().as_secs();
+        }
+        let (rpc, gw) = rt.block_on(async {
+            (
+                fake_chain::serve(chain.clone()).await,
+                fake_chain::serve(chain.clone()).await,
+            )
+        });
+        let dir = data_dir(tag);
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("chain_profiles.json");
+        let mut chains = json!({"chain_profiles": [{"key": "local", "family": "Evm", "chain_id": fake_chain::CHAIN_ID,
+            "chain_uid": fake_chain::uid(), "rpc": [{"url": rpc}], "gateways": [{"url": gw}], "finality": "Finalized",
+            "tx_gas_cap": 16777216, "registry": World::REGISTRY, "factory": World::FACTORY, "router": null, "max_valid_secs": null}]});
+        f(&mut chains["chain_profiles"][0]);
+        std::fs::write(&file, chains.to_string()).unwrap();
+        let root = dir.join("root").to_str().unwrap().to_string();
+        protect(&root);
+        let base = [
+            "--json",
+            "--data-dir",
+            &root,
+            "--chain-profiles",
+            file.to_str().unwrap(),
+            "--profile-passphrase-fd",
+            "3",
+        ];
+        let mut w = World {
+            _rt: rt,
+            chain,
+            dir,
+            base: base.map(String::from).to_vec(),
+            seed: String::new(),
+        };
+        let import = "vault import-words --label m --words-fd 0 --vault-passphrase-fd 4";
+        let o = w.by(
+            &[],
+            &import.split(' ').collect::<Vec<_>>(),
+            &format!("{WORDS}\n"),
+        );
+        assert!(o.status.success(), "{}", err(&o));
+        w.seed = lines(&o)[0]["id"].as_str().unwrap().into();
+        w
+    }
+
+    const REGISTRY: &'static str = "0x5ca00000000000000000000000000000000000e0";
+    const FACTORY: &'static str = "0x5ca00000000000000000000000000000000000f0";
+
+    /// `scaas <options> <args>` with no terminal, the profile's passphrase on descriptor 3 and the seed's on 4.
+    fn by(&self, options: &[&str], args: &[&str], stdin: &str) -> Output {
+        let mut a: Vec<&str> = self.base.iter().map(String::as_str).collect();
+        a.extend(options);
+        a.extend(args);
+        run_by("setsid -w ", &a, stdin, &[], &[PPASS, PASS])
+    }
+
+    /// [`Self::by`] with the seed open.
+    fn run(&self, args: &[&str], stdin: &str) -> Output {
+        self.by(
+            &["--unlock", &self.seed, "--passphrase-fd", "4"],
+            args,
+            stdin,
+        )
+    }
+
+    /// How many requests the chain's node and gateway were sent.
+    fn asked(&self) -> usize {
+        let c = self.chain.lock().unwrap();
+        c.requests.len() + c.gw_paths.len()
+    }
+
+    /// A file of `mode` with `text`: its path.
+    fn file(&self, name: &str, text: &str, mode: u32) -> String {
+        use std::os::unix::fs::PermissionsExt;
+        let f = self.dir.join(name);
+        std::fs::write(&f, text).unwrap();
+        std::fs::set_permissions(&f, std::fs::Permissions::from_mode(mode)).unwrap();
+        f.to_str().unwrap().into()
+    }
+}
+
+#[cfg(feature = "dev-chain-profiles")]
+impl Drop for World {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+/// The code of a refusal, `Ok` without one.
+#[cfg(feature = "dev-chain-profiles")]
+fn code(o: &Output) -> String {
+    if o.status.success() {
+        return "Ok".into();
+    }
+    let e = err(o);
+    // a prompt answered before it is on the same line
+    let l = e.lines().last().unwrap();
+    let v: Value = serde_json::from_str(&l[l.find('{').unwrap()..]).unwrap();
+    v["error"].as_str().unwrap().into()
+}
+
+#[cfg(feature = "dev-chain-profiles")]
+const TOKEN: &str = "0x5ca00000000000000000000000000000000000c1";
+
+/// A receive request of the seed's UA (kind `0x0101`, account 0) for [`TOKEN`].
+#[cfg(feature = "dev-chain-profiles")]
+fn receive_request(seed: &str, version: u64) -> Value {
+    serde_json::json!({"seed": seed, "key": {"Ua": {"seed": seed, "kind": 0x0101, "account": 0, "index": 0}}, "chain": "local",
+        "token": TOKEN, "version": version})
+}
+
+/// The registry of `w` lists `versions` as the payment KEM versions of the seed's UA, at the storage layout's pinned rows.
+#[cfg(feature = "dev-chain-profiles")]
+fn list_versions(w: &World, versions: impl Iterator<Item = u64>) {
+    use alloy::primitives::U256;
+    let hex = |b: &[u8]| -> String {
+        let h: String = b.iter().map(|x| format!("{x:02x}")).collect();
+        format!("0x{h}")
+    };
+    let be = |n: u64| U256::from(n).to_be_bytes::<32>();
+    let map = |key: &[u8; 32], base: &[u8; 32]| scaas_ua::keccak256(&[&key[..], base].concat());
+    let pins = format!(
+        "{}/../../smartcontracts/evm/test/v2/layout/namespaces.json",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let pins: Value = serde_json::from_str(&std::fs::read_to_string(pins).unwrap()).unwrap();
+    let pins = &pins["uaStore"];
+    let base = |label: &str| {
+        let mut labels = pins["labels"].as_array().unwrap().iter();
+        let i = labels.position(|l| l == label).unwrap();
+        be(pins["slots"][i].as_u64().unwrap())
+    };
+    let wallet = scaas_ua::wallet::Wallet::from_mnemonic(WORDS, "").unwrap();
+    let ua = wallet.ua_key(0x0101, 0, 0).unwrap().ua().unwrap();
+    let of = |label: &str| map(&be(1), &map(&ua, &base(label)));
+    let (list, hash) = (of("payKemList[U][1].length"), of("payKemHash[U][1][7]"));
+    let first = U256::from_be_bytes(scaas_ua::keccak256(&list));
+    let mut c = w.chain.lock().unwrap();
+    let mut put = |slot: [u8; 32], word: [u8; 32]| {
+        let at = (World::REGISTRY.to_string(), hex(&slot));
+        c.storage.insert(at, hex(&word));
+    };
+    put(map(&ua, &base("records[U].kind")), be(0x0101));
+    let mut n = 0;
+    for v in versions {
+        put((first + U256::from(n)).to_be_bytes(), be(v));
+        put(map(&be(v), &hash), be(v));
+        n += 1;
+    }
+    put(list, be(n));
+}
+
+/// A wallet restored through the CLI confirms its dedications (ZAP-0087), each entry one `--entries` flag: the most the rule allows
+/// pass at their largest size. The confirm says how many there are, and nothing is read before its answer.
+#[cfg(feature = "dev-chain-profiles")]
+#[test]
+fn dedications_confirmed_by_repeated_flags() {
+    const MOST: u64 = scaas_ua::wallet::POOL_DEDICATIONS_MAX as u64;
+    let w = World::new("dedications");
+    list_versions(&w, u64::MAX - MOST..=u64::MAX);
+    let req = receive_request(&w.seed, 1).to_string();
+    let entries: Vec<String> = (0..=MOST)
+        .map(|i| {
+            serde_json::json!({"chain_uid": fake_chain::uid(), "token": format!("0xffffffff{:032x}", u128::MAX - u128::from(i)),
+                "version": u64::MAX - i})
+            .to_string()
+        })
+        .collect();
+    let confirm = |n: usize, answer: &str| {
+        let mut a = vec![
+            "confidential",
+            "zether-anon-dedications-confirm",
+            "--req",
+            &req,
+        ];
+        for e in &entries[..n] {
+            a.extend(["--entries", e]);
+        }
+        w.run(&a, answer)
+    };
+    let most = MOST as usize;
+    let before = w.asked();
+    let o = confirm(most, "n\n");
+    assert_eq!(code(&o), "NotConfirmed", "{}", err(&o));
+    assert_eq!(w.asked(), before, "something was read before the answer");
+    let shown = lines(&o);
+    assert_eq!(shown.len(), 1);
+    assert_eq!(shown[0]["dedications"], MOST, "{}", shown[0]);
+    assert!(out(&o).len() < 2_000, "the entries are not listed");
+    let o = confirm(most, "y\n");
+    assert_eq!(code(&o), "Ok", "{}", err(&o));
+    let versions = lines(&o)[1]["versions"].as_array().unwrap().clone();
+    let own = |v: &&Value| v["used"]["Dedicated"].is_object();
+    assert_eq!(versions.iter().filter(own).count(), most);
+    assert_eq!(versions.len(), most + 1, "one listed version is shared");
+    // one entry above the most is the SDK's refusal; a flag given once is a list of one
+    let o = confirm(most + 1, "y\n");
+    assert_eq!(code(&o), "Argument", "{}", err(&o));
+    let o = confirm(1, "y\n");
+    assert_eq!(code(&o), "Ok", "{}", err(&o));
+}
+
+/// The salt of every taxed record here: in no output, and in no flag.
+#[cfg(feature = "dev-chain-profiles")]
+const SALT: &str = "0x5a17e5a17e5a17e5a17e5a17e5a17e5a17e5a17e5a17e5a17e5a17e5a17e5a17";
+
+/// The taxed commands' records that hold a [`SALT`]: `(the command, the record's flag, the record, the command's other flags)`.
+#[cfg(feature = "dev-chain-profiles")]
+fn salted_records(w: &World) -> Vec<(Vec<&'static str>, &'static str, Value, Vec<String>)> {
+    use serde_json::json;
+    let word = |b: &str| format!("0x{}", b.repeat(32));
+    let reference = json!({"salt": SALT, "pay_no": word("07")});
+    let issued = json!({"signed": null, "invoice": {"chain_uid": fake_chain::uid(), "token": format!("0x{}", "c1".repeat(20)),
+        "to": word("ab"), "payer": null, "amount": "100", "tax_rate_ppm": 100_000, "tax_amount": null, "reference": reference,
+        "valid_until": null}});
+    let payment = json!({"seed": w.seed, "account": 0, "chain": "local", "token": format!("0x{}", "c1".repeat(20)), "batch": "1",
+        "payment": "p-1", "pay": {"Invoice": {"invoice": issued, "choice": {"price": null, "pay": {"Class": {"id": 1}},
+        "unsigned_confirmed": true}}}, "hidden_fee": null, "relayers": [], "auditor": null, "auditor_of": null,
+        "auditor_check": 0, "reference": {"pay_no": null, "seal": "Payee", "without": false}, "valid_until_block": 1000,
+        "envelope": {"valid_until": 4_000_000_000u64, "mode": 0, "relayer": null, "fee": "0", "fee_recipient": null},
+        "read_with": [], "table_bits": null, "bound_bits": null});
+    let credit = json!({"pending_seq": 1, "receiver": "Payee", "amount": "100", "from_ua": word("cd"), "entry_ref": word("01"),
+        "tax_class": 1, "pay_id": word("02"), "payee": word("ab"), "tax_account": word("03"), "reference": reference});
+    let meant = json!({"net": "100", "class": 1, "reference": reference});
+    let other = |n: &str, v: &Value| vec![format!("--{n}-file"), w.file(n, &v.to_string(), 0o600)];
+    let c = "confidential";
+    let pool = json!({"scan": {"seed": w.seed, "ua": word("ab"), "chain": "local", "token": format!("0x{}", "c1".repeat(20))},
+        "note": {"Root": {"root": 0}}, "payment": "p-2", "pay": payment["pay"], "valid_blocks": 128});
+    vec![
+        (
+            vec![c, "zether-tax-review"],
+            "payment",
+            payment.clone(),
+            vec![],
+        ),
+        (
+            vec![c, "prepare-zether-tax-payment"],
+            "payment",
+            payment,
+            ["--confirm", "a word"].map(String::from).to_vec(),
+        ),
+        (
+            vec![c, "zether-tax-match"],
+            "credit",
+            credit.clone(),
+            other("meant", &meant),
+        ),
+        (
+            vec![c, "zether-tax-match"],
+            "meant",
+            meant,
+            other("credit", &credit),
+        ),
+        (
+            vec![c, "zether-tax-invoice-check"],
+            "invoice",
+            issued,
+            ["--chain", "local"].map(String::from).to_vec(),
+        ),
+        (
+            vec![c, "zether-anon-tax-review"],
+            "req",
+            pool.clone(),
+            vec![],
+        ),
+        (
+            vec![c, "zether-anon-tax-pay"],
+            "req",
+            pool,
+            ["--confirm", "a word"].map(String::from).to_vec(),
+        ),
+    ]
+}
+
+/// The L6 plan's Part E, "A `salt` is never a flag's value": a taxed record that holds one comes from a file its owner alone
+/// can open or from stdin; inline it is refused before anything is read, and no refusal quotes it.
+#[cfg(feature = "dev-chain-profiles")]
+#[test]
+fn salt_never_in_a_flag() {
+    let w = World::new("salt");
+    // its first digits: a refusal's text is cut, so the whole salt is in none
+    let digits = &SALT[2..10];
+    let quiet = |o: &Output, what: &str| {
+        let said = out(o) + &err(o);
+        assert!(!said.contains(digits), "{what}: the salt is shown: {said}");
+    };
+    for (cmd, name, record, other) in salted_records(&w) {
+        let what = format!("{} --{name}", cmd.join(" "));
+        let (flag, file) = (format!("--{name}"), format!("--{name}-file"));
+        let text = record.to_string();
+        let run = |pre: &[&str], extra: &[&str], stdin: &str| {
+            let mut a: Vec<&str> = cmd.clone();
+            a.extend(other.iter().map(String::as_str));
+            a.extend(extra);
+            let mut o = vec!["--unlock", &w.seed, "--passphrase-fd", "4"];
+            o.extend(pre);
+            w.by(&o, &a, stdin)
+        };
+        // the record reached the SDK's call: its answer, or for a payment what the call read of the chain
+        let ran = |o: &Output, before: usize| {
+            quiet(o, &what);
+            match name {
+                // never shown: its prepare is refused over the SDK's kept record alone
+                "payment" if cmd[1].starts_with("prepare") => {
+                    assert_eq!(code(o), "TaxReadUnconfirmed", "{what}: {}", err(o))
+                }
+                "payment" => {
+                    assert_eq!(code(o), "TokenUncatalogued", "{what}: {}", err(o));
+                    assert!(w.asked() > before, "{what}: nothing read");
+                }
+                // this chain names no source of the reference string: both stop there
+                "req" => assert_eq!(code(o), "PoolTranscript", "{what}: {}", err(o)),
+                _ => assert_eq!(code(o), "Ok", "{what}: {}", err(o)),
+            }
+        };
+        let refused = |o: Output, want: &str, before: usize, how: &str| {
+            quiet(&o, &what);
+            assert_eq!(code(&o), want, "{what}, {how}: {}", err(&o));
+            assert_eq!(w.asked(), before, "{what}, {how}: something was read");
+        };
+        let before = w.asked();
+        refused(run(&[], &[&flag, &text], ""), "Argument", before, "inline");
+        refused(
+            run(&[], &[&flag, &format!(" {text}")], ""),
+            "Argument",
+            before,
+            "inline as text",
+        );
+        refused(
+            run(&[], &[&format!("{flag}.a.b.salt"), SALT], ""),
+            "Argument",
+            before,
+            "a nested flag",
+        );
+        for mode in [0o640, 0o604] {
+            let f = w.file("open", &text, mode);
+            refused(
+                run(&[], &[&file, &f], ""),
+                "FileUnreadable",
+                before,
+                "a file others can read",
+            );
+        }
+        let f = w.file("big", &format!("{text}{}", " ".repeat(64 * 1024)), 0o600);
+        refused(
+            run(&[], &[&file, &f], ""),
+            "FileTooLarge",
+            before,
+            "too large",
+        );
+        let f = w.file("own", &text, 0o600);
+        ran(&run(&[], &[&file, &f], ""), before);
+        let before = w.asked();
+        ran(&run(&["--yes"], &[&file, "-"], &text), before);
+        // a value of another type is not quoted, from a file or inline, nor is a word that no flag names
+        let field = match name {
+            "payment" => "account",
+            "credit" => "tax_class",
+            "meant" => "class",
+            "req" => "valid_blocks",
+            _ => "signed",
+        };
+        let mut bad = record.clone();
+        bad[field] = SALT.into();
+        let bad = w.file("bad", &bad.to_string(), 0o600);
+        let inline = format!("{flag}.{field}");
+        for extra in [&[&file[..], &bad][..], &[&inline, SALT], &[SALT]] {
+            let o = run(&[], extra, "");
+            quiet(&o, &what);
+            assert_eq!(code(&o), "Argument", "{what}: {}", err(&o));
+        }
+        // the form for a person says no more than the JSON one
+        let plain: Vec<&str> = (w.base.iter().map(String::as_str))
+            .filter(|a| *a != "--json")
+            .chain(cmd.iter().copied())
+            .chain([&flag[..], &text])
+            .collect();
+        let o = run_by("setsid -w ", &plain, "", &[], &[]);
+        quiet(&o, &what);
+        let want = format!("error: Argument --{name}: holds a salt");
+        assert!(err(&o).contains(&want), "{what}: {}", err(&o));
+        // stdin that gave the record answers no confirm, and in a session it carries the commands
+        let before = w.asked();
+        if cmd[1].starts_with("prepare") || cmd[1].ends_with("-pay") {
+            let o = run(&[], &[&file, "-"], &format!("{text}\ny\n"));
+            refused(o, "NoTerminal", before, "stdin, no terminal");
+        }
+        let mut line = cmd.clone();
+        line.extend(other.iter().map(String::as_str));
+        line.extend([&file[..], "-"]);
+        let line = serde_json::json!(line).to_string() + "\n";
+        let o = w.by(&[], &["session"], &(line + &text));
+        refused(o, "Argument", before, "stdin in a session");
+        let o = w.by(
+            &["--unlock", &w.seed, "--passphrase-fd", "0"],
+            &{
+                let mut a = cmd.clone();
+                a.extend(other.iter().map(String::as_str));
+                a.extend([&file[..], "-"]);
+                a
+            },
+            &text,
+        );
+        refused(o, "Argument", before, "stdin gives a passphrase");
+    }
+}
+
+/// The L6 plan's Part E: `scaas commands` says of every flag of the taxed Zether commands whose value names a payment that the
+/// process list shows it, and of no other; a record's file form is listed beside its flag.
+#[test]
+fn amount_flags_name_the_process_list() {
+    let want = |sdk: &str| -> Vec<&str> {
+        match sdk.strip_prefix("Confidential::").unwrap_or_default() {
+            "zether_tax_review" | "prepare_zether_tax_payment" => vec!["payment"],
+            "zether_anon_tax_review" | "zether_anon_tax_pay" => vec!["req"],
+            "zether_tax_match" => vec!["credit", "meant"],
+            "zether_tax_invoice_check" => vec!["invoice"],
+            "zether_tax_invoice" => vec!["amount", "pay_no", "tax_amount"],
+            // the amounts the pool hides; a withdraw's own amount is public
+            "zether_anon_deposit_hidden" => vec!["amount"],
+            "zether_anon_withdraw_hidden" => vec!["amount", "change"],
+            "zether_anon_withdraw" => vec!["change"],
+            _ if sdk == "Op::revise" => vec!["change", "payout"],
+            _ => vec![],
+        }
+    };
+    let c = commands();
+    let mut noted = 0;
+    for x in c["commands"].as_array().unwrap() {
+        let sdk = x["sdk"].as_str().unwrap();
+        let notes = x["notes"].as_object().unwrap();
+        let mut got: Vec<&str> = notes.keys().map(String::as_str).collect();
+        got.sort_unstable();
+        assert_eq!(got, want(sdk), "{sdk}");
+        let flags: Vec<&str> = (x["flags"].as_array().unwrap().iter())
+            .map(|f| f.as_str().unwrap())
+            .collect();
+        for (f, note) in notes {
+            assert!(flags.contains(&f.as_str()), "{sdk}: no flag {f}");
+            assert!(note.as_str().unwrap().contains("process list"), "{sdk}");
+            let file = format!("{f}_file");
+            let record =
+                !["change", "payout", "amount", "pay_no", "tax_amount"].contains(&f.as_str());
+            assert_eq!(flags.contains(&file.as_str()), record, "{sdk}: {file}");
+            noted += 1;
+        }
+    }
+    assert_eq!(noted, 16);
+}
+
+#[cfg(feature = "dev-chain-profiles")]
+#[path = "common/audit_tests.rs"]
+mod audit_tests;
+#[cfg(feature = "dev-chain-profiles")]
+#[path = "common/deposit_tests.rs"]
+mod deposit_tests;
+#[cfg(feature = "dev-chain-profiles")]
+#[path = "common/exit_tests.rs"]
+mod exit_tests;
+#[cfg(feature = "dev-chain-profiles")]
+#[path = "common/issuer_tests.rs"]
+mod issuer_tests;
+#[cfg(feature = "dev-chain-profiles")]
+#[path = "common/own_account_tests.rs"]
+mod own_account_tests;
+#[cfg(feature = "dev-chain-profiles")]
+#[path = "common/pool_tax_tests.rs"]
+mod pool_tax_tests;
+#[cfg(feature = "dev-chain-profiles")]
+#[path = "common/pool_world.rs"]
+mod pool_world;
+#[cfg(feature = "dev-chain-profiles")]
+#[path = "common/read_tests.rs"]
+mod read_tests;
+#[cfg(feature = "dev-chain-profiles")]
+#[path = "common/receive_tests.rs"]
+mod receive_tests;
+#[cfg(feature = "dev-chain-profiles")]
+#[path = "common/registration_tests.rs"]
+mod registration_tests;
+#[cfg(feature = "dev-chain-profiles")]
+#[path = "common/registry_world.rs"]
+mod registry_world;
+#[cfg(feature = "dev-chain-profiles")]
+#[path = "common/view_key_tests.rs"]
+mod view_key_tests;
+#[cfg(feature = "dev-chain-profiles")]
+#[path = "common/withdraw_tests.rs"]
+mod withdraw_tests;
+#[cfg(feature = "dev-chain-profiles")]
+#[path = "common/zether_world.rs"]
+mod zether_world;
+
+/// `cmd` with `flags`, each `--name value`.
+#[cfg(feature = "dev-chain-profiles")]
+fn taxed<'a>(cmd: &'a str, flags: &[&'a str]) -> Vec<&'a str> {
+    [&["confidential", cmd], flags].concat()
+}
+
+/// The L6 plan's controller call of 2026-12-26: `zether-tax-invoice` signs with the key that also spends, so it asks at every call;
+/// answered `n` there is no invoice anywhere.
+#[cfg(feature = "dev-chain-profiles")]
+#[test]
+fn signed_invoice_asks_first() {
+    let w = World::new("invoice-asks");
+    let no = format!("0x{}", "07".repeat(32));
+    for sign in ["true", "false"] {
+        let run = |options: &[&str], name: &str, answer: &str| {
+            let f = w.dir.join(format!("{sign}-{name}"));
+            let path = f.to_str().unwrap().to_string();
+            let a = taxed(
+                "zether-tax-invoice",
+                &[
+                    "--seed",
+                    &w.seed,
+                    "--account",
+                    "1",
+                    "--chain",
+                    "local",
+                    "--token",
+                    TOKEN,
+                    "--amount",
+                    "100",
+                    "--pay-no",
+                    &no,
+                    "--sign",
+                    sign,
+                    "--out-file",
+                    &path,
+                ],
+            );
+            let open = ["--unlock", &w.seed, "--passphrase-fd", "4"];
+            (w.by(&[&open, options].concat(), &a, answer), f)
+        };
+        let (o, f) = run(&[], "n", "n\n");
+        assert_eq!(code(&o), "NotConfirmed", "{}", err(&o));
+        assert!(!f.exists(), "a file without the answer");
+        assert!(
+            !(out(&o) + &err(&o)).contains("salt"),
+            "an invoice before the answer"
+        );
+        let shown = lines(&o);
+        assert_eq!(shown.len(), 1);
+        assert_eq!(shown[0]["invoice"]["amount"], "100");
+        assert!(shown[0]["key"].as_str().unwrap().contains("also spends"));
+        for (options, name, answer) in [(&[][..], "y", "y\n"), (&["--yes"][..], "yes", "")] {
+            let (o, f) = run(options, name, answer);
+            assert_eq!(code(&o), "Ok", "{}", err(&o));
+            let v: Value = serde_json::from_slice(&std::fs::read(&f).unwrap()).unwrap();
+            assert_eq!(v["invoice"]["reference"]["pay_no"], no);
+            assert_eq!(v["signed"].is_object(), sign == "true", "{v}");
+        }
+    }
+}
+
+/// A taxed payment refused for a missing payment key says whose, and what then: the same payment id goes on once the key is there.
+#[cfg(feature = "dev-chain-profiles")]
+#[test]
+fn a_missing_payment_key_names_its_account() {
+    use zether_world::{publish, ua, unpublished, SELLER, TAX};
+    let w = World::with("no-key", |p| p["gas"] = zether_world::gas());
+    zether_world::state(&w.chain);
+    let until = w.chain.lock().unwrap().timestamp + 3_600;
+    let pay = zether_world::payment(&w.seed, "p-1", until).to_string();
+    let a = [
+        "confidential",
+        "zether-tax-review",
+        "--payment",
+        &pay,
+        "--stdout",
+    ];
+    let review = || w.run(&a, "");
+    for a in [SELLER, TAX] {
+        unpublished(&w.chain, a);
+    }
+    for a in [SELLER, TAX] {
+        let o = review();
+        let said: Value = serde_json::from_str(err(&o).lines().last().unwrap()).unwrap();
+        assert_eq!(said["error"], "PAY_ENVELOPE_NO_KEY");
+        let detail = said["detail"].as_str().unwrap();
+        assert!(
+            detail.starts_with(&zether_world::hex(&ua(a))),
+            "whose: {detail}"
+        );
+        assert!(detail.contains("no envelope to it") && detail.contains("a new payment id"));
+        publish(&w.chain, a);
+    }
+    assert_eq!(code(&review()), "Ok");
+}
+
+/// Every confirm over a prepared operation shows `review_op`'s rows: a taxed payment's salt is in none of the signers' own (the
+/// hand-off, an `msig` member's, a BLS group's part), and no command that takes a prepared operation prints another review of it.
+#[cfg(feature = "dev-chain-profiles")]
+#[test]
+fn a_signers_confirm_shows_no_salt() {
+    use serde_json::json;
+    let w = World::with("signers", |p| p["gas"] = zether_world::gas());
+    zether_world::state(&w.chain);
+    let until = w.chain.lock().unwrap().timestamp + 3_600;
+    let pay = zether_world::payment(&w.seed, "p-1", until).to_string();
+    let c = "confidential";
+    let o = w.run(&[c, "zether-tax-review", "--payment", &pay, "--stdout"], "");
+    assert_eq!(code(&o), "Ok", "{}", err(&o));
+    let shown = lines(&o).pop().unwrap();
+    let of = |v: &Value, name: &str| -> String {
+        let rows = v.as_array().unwrap();
+        let row = rows.iter().find(|f| f["name"] == name).unwrap();
+        row["value"].as_str().unwrap().into()
+    };
+    let clear = of(&shown["fields"], "reference.salt");
+    assert!(clear.starts_with("0x"), "the control: there is one");
+    let word = shown["confirm"].as_str().unwrap();
+    let build = json!([
+        "--as",
+        "p",
+        c,
+        "prepare-zether-tax-payment",
+        "--payment",
+        pay,
+        "--confirm",
+        word
+    ]);
+    let member = json!({"Ua": {"seed": w.seed, "kind": 256, "account": 0, "index": 0}}).to_string();
+    for signs in [
+        json!(["op", "hand-off", "--prepared", "p"]),
+        json!(["op", "member-sign", "--prepared", "p"]),
+        json!([
+            "op",
+            "bls-multi-part",
+            "--prepared",
+            "p",
+            "--member",
+            member
+        ]),
+    ] {
+        let options = ["--unlock", &w.seed, "--passphrase-fd", "4", "--yes"];
+        let o = w.by(&options, &["session"], &format!("{build}\n{signs}\n"));
+        let all = lines(&o);
+        let asked = all.iter().rev().find(|l| l["sign"].is_string());
+        let asked = asked.unwrap_or_else(|| panic!("{signs}: {}", err(&o)));
+        assert!(
+            of(&asked["review"], "reference.salt").contains("has a salt"),
+            "{signs}"
+        );
+        assert!(
+            of(&asked["review"], "reference.payNo").starts_with("0x"),
+            "{signs}"
+        );
+        assert!(
+            !(out(&o) + &err(&o)).contains(&clear[2..]),
+            "{signs}: the salt"
+        );
+    }
+    let rows = include_str!("../src/calls.rs").split("\n    \"");
+    let of: Vec<&str> = rows.filter(|r| r.contains("H<Arc<Prepared>>")).collect();
+    assert!(of.len() > 9, "the table's rows are read");
+    for r in of {
+        let named = r.split('"').next().unwrap();
+        assert!(
+            !r.replace("review_op(&", "").contains("review(&"),
+            "{named}: not by `review_op`"
+        );
+    }
+}
+
+/// The L6 plan's Part E, "An answer that holds a `salt` is written as the invoice is": the invoice, the seller's credits and the
+/// payer's list go to a new file of the owner's alone or, asked for by name, to standard output; without either nothing is asked,
+/// read or signed. A review, and the confirm of the payment it is of, say that the reference has a salt and show it only there.
+#[cfg(feature = "dev-chain-profiles")]
+#[test]
+fn invoice_goes_to_an_owner_only_file() {
+    use std::os::unix::fs::{symlink, PermissionsExt};
+    let w = World::with("sinks", |p| p["gas"] = zether_world::gas());
+    zether_world::state(&w.chain);
+    let until = w.chain.lock().unwrap().timestamp + 3_600;
+    let pay = zether_world::payment(&w.seed, "p-1", until).to_string();
+    // the salt of the payment's reference, as the review wrote it where it was told to
+    let mut n = 0;
+    let mut path = |w: &World| {
+        n += 1;
+        w.dir.join(format!("new-{n}")).to_str().unwrap().to_string()
+    };
+    let salt_of = |f: &str| {
+        let v: Value = serde_json::from_slice(&std::fs::read(f).unwrap()).unwrap();
+        let fields = v["fields"].as_array().unwrap().clone();
+        let field = fields.iter().find(|f| f["name"] == "reference.salt");
+        let salt = field.unwrap()["value"].as_str().unwrap().to_string();
+        assert_eq!(salt.len(), 66);
+        (v["confirm"].as_str().unwrap().to_string(), salt)
+    };
+    let review = taxed("zether-tax-review", &["--payment", &pay]);
+    let whole = path(&w);
+    let o = w.run(&[&review[..], &["--out-file", &whole]].concat(), "");
+    assert_eq!(code(&o), "Ok", "{}", err(&o));
+    let (word, salt) = salt_of(&whole);
+    let said = |o: &Output| (out(o) + &err(o)).contains(&salt[2..]);
+    assert!(!said(&o), "the review's file is named, not its salt");
+    let o = w.run(&review, "");
+    assert_eq!(code(&o), "Ok", "{}", err(&o));
+    assert!(!said(&o), "a review shows the salt unasked");
+    assert!(out(&o).contains("the reference has a salt"));
+    let o = w.run(&[&review[..], &["--stdout"]].concat(), "");
+    assert!(said(&o), "control: asked for by name");
+    let build = taxed(
+        "prepare-zether-tax-payment",
+        &["--payment", &pay, "--confirm", &word],
+    );
+    let open = [
+        "--unlock",
+        &w.seed,
+        "--passphrase-fd",
+        "4",
+        "--path",
+        "Gateway",
+    ];
+    let o = w.by(&open, &build, "n\n");
+    assert_eq!(code(&o), "NotConfirmed", "{}", err(&o));
+    assert!(!said(&o), "the confirm shows the salt");
+    assert!(out(&o).contains("the reference has a salt") && out(&o).contains("reference.payNo"));
+    assert!(w.chain.lock().unwrap().bodies.is_empty(), "sent on n");
+    let o = w.by(&open, &build, "y\n");
+    assert_eq!(code(&o), "Ok", "{}", err(&o));
+    let body = w.chain.lock().unwrap().bodies.pop().unwrap();
+    let body: Value = serde_json::from_str(&body).unwrap();
+    let args = &body["op"]["args"]["args"];
+    zether_world::land(&w.chain, args, &[zether_world::SELLER, zether_world::TAX]);
+
+    let no = format!("0x{}", "07".repeat(32));
+    let own = |account: &'static str| {
+        vec![
+            "--seed",
+            w.seed.as_str(),
+            "--account",
+            account,
+            "--chain",
+            "local",
+            "--token",
+            TOKEN,
+        ]
+    };
+    let small = ["--table-bits", "18", "--bound-bits", "18"];
+    let cases = [
+        taxed(
+            "zether-tax-invoice",
+            &[
+                &own("1")[..],
+                &["--amount", "100", "--pay-no", &no, "--sign", "true"],
+            ]
+            .concat(),
+        ),
+        taxed(
+            "zether-tax-credits",
+            &[&own("1")[..], &["--handled", "0"], &small].concat(),
+        ),
+        taxed(
+            "zether-tax-sent",
+            &[&own("0")[..], &["--from", "0"], &small].concat(),
+        ),
+    ];
+    for cmd in &cases {
+        let what = cmd[1];
+        let with = |sink: &[&str]| w.run(&[&cmd[..], sink].concat(), "y\n");
+        let before = w.asked();
+        let refused = |o: &Output, how: &str| {
+            assert_eq!(code(o), "Argument", "{what}, {how}: {}", err(o));
+            assert_eq!(out(o), "", "{what}, {how}: something was asked");
+            assert_eq!(w.asked(), before, "{what}, {how}: something was read");
+        };
+        refused(&with(&[]), "no sink");
+        refused(&with(&["--stdout", "--out-file", &path(&w)]), "both sinks");
+        let there = w.file("there", "as it was", 0o644);
+        let (link, nowhere) = (path(&w), path(&w));
+        symlink(&there, &link).unwrap();
+        symlink(w.dir.join("nothing"), &nowhere).unwrap();
+        for f in [&there, &link, &nowhere] {
+            refused(&with(&["--out-file", f]), "an existing path");
+        }
+        assert_eq!(std::fs::read_to_string(&there).unwrap(), "as it was");
+        let mode = |f: &str| std::fs::metadata(f).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode(&there), 0o644);
+        assert!(!w.dir.join("nothing").exists());
+        // to a file: there alone, and the answer names it
+        let f = path(&w);
+        let o = with(&["--out-file", &f]);
+        assert_eq!(code(&o), "Ok", "{what}: {}", err(&o));
+        assert_eq!(mode(&f), 0o600, "{what}");
+        let text = std::fs::read_to_string(&f).unwrap();
+        let key = "\"salt\":\"0x";
+        let at = text.find(key).unwrap_or_else(|| panic!("{what}: {text}")) + key.len();
+        let its = &text[at..at + 64];
+        assert!(!(out(&o) + &err(&o)).contains(its), "{what}: the salt");
+        let answer = lines(&o).pop().unwrap();
+        assert_eq!(answer, serde_json::json!({ "file": f }), "{what}");
+        if what != "zether-tax-invoice" {
+            assert_eq!(its, &salt[2..], "{what}: the payment's own reference");
+        }
+        // asked for by name: there
+        let o = with(&["--stdout"]);
+        assert_eq!(code(&o), "Ok", "{what}: {}", err(&o));
+        assert!(out(&o).contains(key), "{what}: {}", out(&o));
+    }
+    // the match's answer holds no salt: printed as every other
+    let (_, _, credit, other) = salted_records(&w).swap_remove(2);
+    let f = w.file("credit", &credit.to_string(), 0o600);
+    let mut a = taxed("zether-tax-match", &["--credit-file", &f]);
+    a.extend(other.iter().map(String::as_str));
+    let o = w.run(&a, "");
+    assert_eq!(code(&o), "Ok", "{}", err(&o));
+    let answer = lines(&o).pop().unwrap();
+    for k in ["net", "class", "reference", "paid"] {
+        assert!(answer[k].is_boolean(), "{answer}");
+    }
 }

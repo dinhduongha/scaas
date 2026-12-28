@@ -37,7 +37,7 @@ use zether_prover::state::{LAYOUT, ROOT, TAX_LAYOUT};
 
 /// The Zether kinds (`IOpenFactory.TokenKind`: NORMAL_ZETHER, WRAPPED_ZETHER, NORMAL_ZETHER_REGULATED,
 /// WRAPPED_ZETHER_REGULATED) of the factory record (R5).
-const ZETHER_KINDS: [u16; 4] = [2, 3, 10, 11];
+pub(super) const ZETHER_KINDS: [u16; 4] = [2, 3, 10, 11];
 /// `UAStore.Layout.records` (registry slot 0): `kind(16) ‖ registeredAt(40) ‖ keyPtr(160) ‖ index(40)` from the low end.
 const REG_RECORDS_SLOT: u64 = 0;
 const ZETHER_UA_KIND: u16 = 0x0141;

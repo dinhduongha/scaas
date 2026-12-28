@@ -5,8 +5,8 @@ scripts/mutant_guard.py: baseline first, every file restored byte for byte, a ta
   python3 runs/2026-12-03-chain-uid-derived-review-mutants.py check | run [name ...]
 The record's test column is the command that kills the mutant. D-1's, F-1's and A-4's are each one line of the CI step
 "script tests" (.github/workflows/ci.yml), so a mutant killed there is killed on CI. R1-1's is the anvil runner (a local
-run, not on CI). C-1's and R2-4's mutants cannot fail by result (`Argument` either way): their tests do not return, and
-the deadline of mutant_guard.py (10 min at least) counts them as killed."""
+run, not on CI). C-1's and R2-4's mutants cannot fail by result (`Argument` either way): their tests fail when the call
+has not returned in a minute, by their own words."""
 
 import sys
 from pathlib import Path
@@ -171,6 +171,7 @@ MUTANTS = [
             )
         ],
         SDK,
+        "an identity decoded before its length",
     ),
     (
         "R2-4: the Solana key decode without its length guard",
@@ -182,6 +183,7 @@ MUTANTS = [
             )
         ],
         SOLANA,
+        "an address decoded before its length",
     ),
     (
         "C-3: pqz-read's R2 compares the raw block 0",

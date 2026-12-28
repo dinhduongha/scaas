@@ -6,7 +6,8 @@
 //! reaches the dispatch. The largest command (a run of `POOL_RUN_PAGES` pages, its delivery records at the largest code,
 //! `POOL_KEPT_MAX` entries) is read under `CMD_MAX`; one page more and one entry more are refused before any entry is
 //! parsed. A set of commands answers as the call it names does, and the same body with one field more is refused.
-//! UNAUDITED.
+//! Zether pool L6 Task 14: seven commands no other test sends a valid body to, by name; the auditor's two reads beside
+//! their words, `zether_pool_link_read.rs`. UNAUDITED.
 use scaas_ua::facade::zether::CMD_MAX;
 use scaas_ua::facade::zether_pool::cmd::{
     pool_call, pool_commands_json, pool_view_import, PoolCommand, PoolHandles, FREE, FULL,
@@ -18,6 +19,10 @@ use scaas_ua::wallet::{
     POOL_KNOWN_VERSIONS_MAX,
 };
 use serde_json::{json, Value};
+
+#[path = "support/pool_body.rs"]
+mod pool_body;
+use pool_body::decoded;
 
 type Word = [u8; 32];
 
@@ -140,7 +145,7 @@ fn parsed() -> usize {
 #[test]
 fn the_command_list() {
     let names: Vec<&str> = POOL_COMMANDS.iter().map(|c| c.name).collect();
-    assert_eq!(names.len(), 54, "{names:?}");
+    assert_eq!(names.len(), 55, "{names:?}");
     let mut sorted = names.clone();
     sorted.sort_unstable();
     sorted.dedup();
@@ -650,4 +655,324 @@ fn asp_rows_through_the_door() {
         }
     }
     assert_eq!(refused, 1);
+}
+
+/// `poolAssociationTree`: `trees.json`'s exclusion, appended to the state of the first label.
+#[test]
+fn association_tree_by_name() {
+    let t = load("zether-pool/trees.json");
+    let (a, x) = (&t["association"], &t["association"]["exclusion"]);
+    let label = |i: usize| a["leaves"][i]["label"].clone();
+    assert_eq!(
+        (a["leaves"].as_array().unwrap().len(), &x["index"]),
+        (3, &json!(1))
+    );
+    let call = |b: &[u8]| pool_call("poolAssociationTree", b, &PoolHandles::default());
+    let first = json!({"pages": [[{"label": label(0), "excluded": false}]]});
+    let first: Value = serde_json::from_str(&call(first.to_string().as_bytes()).unwrap()).unwrap();
+    let body = json!({"from": first["state"], "follow": 1, "pages":
+        [[{"label": label(1), "excluded": true}], [{"label": label(2), "excluded": false}]]});
+    let got = decoded(
+        "poolAssociationTree",
+        &body,
+        &["", "/from", "/pages/0/0"],
+        &["from", "follow"],
+        call,
+    );
+    assert_eq!(
+        (&got["root"], &got["path"]),
+        (&x["rootAfter"], &x["siblings"])
+    );
+    assert_eq!(got["state"]["next"], 3);
+}
+
+/// `poolSealDelivery` and `poolDummyDelivery` draw their randomness: the sealed note is opened by its payee and its salt
+/// rebuilds the leaf from the counter; the dummy is the typed call's by its lengths and its leaf's memo. `poolKeptRead`
+/// answers as the typed call over the entry of that note.
+#[test]
+fn deliveries_and_kept_entries_by_name() {
+    use scaas_ua::wallet::{DeliveryRecord, PoolPages, ResendFrom};
+    let d = doors();
+    let (h, r) = (&d.spend, rows());
+    let seed = &r["seeds"][0];
+    let hash = b32(&seed["versions"][0]["kemPkHash"]);
+    let request = h.issue_request(1, 1, &hash).unwrap();
+    // the label of this UA's public deposit 4
+    let of = json!({"domain": {"contract": r["fixture"]["token"], "chainId": 1, "chainUid": r["fixture"]["chainUid"]},
+        "depositor": seed["ua"], "denomination": 5, "rightPair": hx(&[0; 32]), "nonce": 4});
+    let of = on(&d, FREE, "poolDepositLeaf", of.to_string().as_bytes()).unwrap();
+    let label = serde_json::from_str::<Value>(&of).unwrap()["label"].clone();
+    let body = json!({"request": request, "v": "5", "label": label, "passed": true, "source": 2, "nonce": 4,
+        "creator": true});
+    let s = decoded("poolSealDelivery", &body, &["", "/request"], &[], |b| {
+        on(&d, SPEND, "poolSealDelivery", b)
+    });
+    let (sealed, leaf) = (&s["delivery"], b32(&s["leaf"]));
+    let (ct, note) = (bytes(&sealed["kemCt"]), bytes(&sealed["sealedNote"]));
+    let o = h.open_delivery(1, 3, &leaf, &ct, &note).unwrap();
+    assert_eq!((o.v, o.label, o.passed, o.k), (5, b32(&label), true, 1));
+    let page = [[1; 32], leaf];
+    let pages = PoolPages {
+        start: 2,
+        leaves: &page,
+        next_index: 4,
+        deliveries: &[] as &[DeliveryRecord<'_>],
+    };
+    let from = ResendFrom::Deposit {
+        v: 5,
+        source: 2,
+        nonce: 4,
+        salt: bytes(&s["salt"]).try_into().unwrap(),
+    };
+    h.pool_resend(&request, &hash, &from, 3, &pages, true)
+        .expect("the salt, the source and the counter rebuild the leaf");
+
+    let typed = h.dummy_delivery(&leaf, true).unwrap();
+    // the payee's memo names its own address, the dummy's this handle's
+    assert_eq!(
+        bytes(&sealed["creatorMemo"]).len(),
+        typed.creator_memo.len(),
+        "a creator memo"
+    );
+    for creator in [true, false] {
+        let body = json!({"leaf": hx(&leaf), "creator": creator});
+        let g = decoded("poolDummyDelivery", &body, &[""], &[], |b| {
+            on(&d, SPEND, "poolDummyDelivery", b)
+        });
+        let memo = if creator {
+            hx(&typed.creator_memo)
+        } else {
+            "0x".into()
+        };
+        assert_eq!(g["creatorMemo"], memo, "creator {creator}");
+        assert_eq!(
+            (bytes(&g["kemCt"]).len(), bytes(&g["sealedNote"]).len()),
+            (typed.kem_ct.len(), typed.sealed_note.len())
+        );
+    }
+
+    // position 3 named and read; position 9, past the pages, kept as it was; one not named, kept
+    let entries = [3, 9].map(|i| h.open_delivery(1, i, &leaf, &ct, &note).unwrap().entry);
+    let body = json!({"positions": [3], "entries": entries, "start": 2, "pages": [[hx(&[1; 32]), hx(&leaf)]],
+        "nextIndex": 4});
+    let got = decoded("poolKeptRead", &body, &[""], &[], |b| {
+        on(&d, SPEND, "poolKeptRead", b)
+    });
+    let k = h.kept_read(&[3], &entries, 2, &page, Some(4)).unwrap();
+    assert_eq!((k.notes.len(), k.kept.len(), k.stale.len()), (1, 2, 0));
+    let n = &k.notes[0];
+    assert_eq!(
+        got,
+        json!({"notes": [{"position": n.position, "mark": n.mark, "v": n.v, "label": hx(&n.label),
+            "passed": n.passed, "k": n.k}], "kept": k.kept, "stale": k.stale})
+    );
+}
+
+/// A cosigner's calls: `poolCosignDepositPublic` by an `msig`'s slot over the builder's attestation, with the payee's
+/// terms; `poolSignGroupKemRecord` by a `bls12381-multi` participant; `poolOutgoingName` for that deposit's entry. Each as
+/// the typed call (both signatures are deterministic).
+#[test]
+fn group_signatures_and_the_outgoing_name_by_name() {
+    use scaas_ua::derive_ua;
+    use scaas_ua::facade::zether_pool::{
+        typed::PayeeTerms, typed::PoolDomain, wire::request_check,
+    };
+    use scaas_ua::ua_portable::{MsigMember, MsigStructure};
+    use scaas_ua::wallet::{
+        cosign_deposit_public, sign_group_kem_record, CustodyMember, CustodyRecord, CustodyShown,
+        DepositShown, DepositSignature, DepositSigner, KemVersionShown, PaymentKemRecord,
+        PublicDepositArgs, RecordSigner, Slot, UaKey,
+    };
+    let w = wallet();
+    let ua_of = |k: &UaKey| derive_ua(k.kind(), &k.key_data(), false).unwrap();
+    let (uid, token): (Word, [u8; 20]) = ([0x22; 32], [0x33; 20]);
+    let keys = [0, 1].map(|i| w.ua_key(0x0108, i, 0).unwrap());
+    let mut members = keys.each_ref().map(|k| MsigMember {
+        kind: 0x0108,
+        id: ua_of(k),
+        weight: 1,
+    });
+    members.sort_by_key(|m| m.id);
+    let index = |k: &UaKey| members.iter().position(|m| m.id == ua_of(k)).unwrap() as u16;
+    let first = MsigStructure {
+        threshold: 2,
+        members: members.to_vec(),
+    }
+    .key_data();
+    let h = w
+        .zether_pool_spend(derive_ua(0x0120, &first, false).unwrap(), uid, token)
+        .unwrap();
+    let to = ua_of(&keys[1]);
+    let hash = w.payment_kem_key(to, 1, 1).unwrap().kem_pk_hash();
+    let payee = w.zether_pool_spend(to, uid, token).unwrap();
+    let req = request_check(&payee.issue_request(1, 1, &hash).unwrap(), &uid, &token).unwrap();
+    let terms = PayeeTerms {
+        recipient: req.recipient(),
+        kem_version: req.kem_version(),
+        kem_pk_hash: req.kem_pk_hash(),
+        k: req.k(),
+        a_k: req.a_k(),
+    };
+    let domain = PoolDomain {
+        contract: token,
+        chain_id: 22779,
+        chain_uid: uid,
+    };
+    let mut shown = DepositShown {
+        amount: 1_000_000,
+        fee: 0,
+        auditor: false,
+        payee: Some(terms),
+        group_terms: false,
+        attesting: None,
+    };
+    let args = PublicDepositArgs {
+        domain: &domain,
+        denomination: 1_000_000,
+        payee: Some(&req),
+        nonce: 4,
+        valid_until_block: 998_000,
+        creator: false,
+        dummy: false,
+    };
+    let p = h.deposit_public(&args, &shown, None).unwrap();
+
+    let entry = p.outgoing.expect("an outgoing entry").entry;
+    let named = decoded(
+        "poolOutgoingName",
+        &json!({"entry": entry}),
+        &[""],
+        &[],
+        |b| h.pool_call("poolOutgoingName", b, &PoolHandles::default()),
+    );
+    assert_eq!(
+        named,
+        json!({"label": hx(&p.label), "leaf": hx(&p.leaf)}),
+        "the outgoing entry's names"
+    );
+
+    // the builder is keys[0]; keys[1] signs its slot over the attestation
+    let deposit = p.typed.to_value()["message"].clone();
+    let record = CustodyRecord::Deposit {
+        domain: &domain,
+        deposit: &deposit,
+        payee: Some(&terms),
+        delivery: &p.fields["delivery"],
+        creator: false,
+    };
+    let told = CustodyShown {
+        msig: h.ua(),
+        member: ua_of(&keys[0]),
+        role: 1,
+    };
+    let confirmed = h.custody_decode(record).unwrap();
+    let att = h
+        .custody_attest(&keys[0], record, &told, &confirmed)
+        .unwrap()
+        .attestation;
+    shown.attesting = Some(att.member);
+    let body = json!({
+        "domain": {"contract": hx(&token), "chainId": 22779, "chainUid": hx(&uid)},
+        "deposit": deposit,
+        "shown": {"amount": shown.amount, "fee": 0, "auditor": false, "groupTerms": false,
+            "payee": {"recipient": hx(&terms.recipient), "kemVersion": terms.kem_version,
+                "kemPkHash": hx(&terms.kem_pk_hash), "k": terms.k, "aK": hx(&terms.a_k)},
+            "attesting": hx(&att.member)},
+        "by": {"msig": {"first": hx(&first), "structures": [], "inner": [],
+            "slot": {"index": index(&keys[1]), "signer": 0},
+            "attestation": {"msig": hx(&att.msig), "member": hx(&att.member), "role": att.role,
+                "recordDigest": hx(&att.record_digest), "signature": hx(&att.signature)},
+            "members": keys.each_ref().map(|k|
+                json!({"kind": 0x0108, "id": hx(&ua_of(k)), "keyData": hx(&k.key_data())}))}},
+    });
+    let signers = PoolHandles {
+        signers: &[&keys[1]],
+        ..PoolHandles::default()
+    };
+    let got = decoded(
+        "poolCosignDepositPublic",
+        &body,
+        &[
+            "",
+            "/domain",
+            "/shown",
+            "/shown/payee",
+            "/by",
+            "/by/msig",
+            "/by/msig/slot",
+            "/by/msig/attestation",
+            "/by/msig/members/0",
+        ],
+        &[],
+        |b| pool_call("poolCosignDepositPublic", b, &signers),
+    );
+    let slot = Slot::Member {
+        index: index(&keys[1]),
+        key: &keys[1],
+    };
+    let by = DepositSigner::Msig {
+        first: &first,
+        current: &|_, _| None,
+        inner: &|_| None,
+        slot: &slot,
+        registry: None,
+        attestation: &att,
+        members: &keys.each_ref().map(|k| CustodyMember {
+            kind: 0x0108,
+            id: ua_of(k),
+            key_data: k.key_data(),
+        }),
+    };
+    let Ok(DepositSignature::Member(m)) = cosign_deposit_public(&domain, &deposit, &shown, &by)
+    else {
+        panic!("no slot signature")
+    };
+    assert_eq!(
+        got,
+        json!({"member": {"index": m.index, "members": [], "sig": hx(&m.sig)}})
+    );
+
+    let bls = [0, 1].map(|i| w.ua_key(0x0121, i, 0).unwrap());
+    let pks = bls.each_ref().map(|k| k.key_data().try_into().unwrap());
+    let (kd, _) = scaas_ua::bls_multi::build_key_data_unweighted(&pks, 2).unwrap();
+    let ua = derive_ua(0x0121, &kd, false).unwrap();
+    let kem = w.payment_kem_key(ua, 1, 1).unwrap();
+    let rec = PaymentKemRecord {
+        ua,
+        family: 1,
+        version: 1,
+        kem_pk: kem.kem_pk(),
+        kem_pk_hash: kem.kem_pk_hash(),
+    };
+    let hash = hx(&rec.kem_pk_hash);
+    let body = json!({
+        "record": {"ua": hx(&ua), "family": 1, "version": 1, "kemPk": hx(&rec.kem_pk), "kemPkHash": hash},
+        "shown": {"family": 1, "version": 1, "kemPkHash": hash, "custodyTerms": true},
+        "by": {"group": {"signer": 0, "keyData": hx(&kd)}},
+    });
+    let signers = PoolHandles {
+        signers: &[&bls[0]],
+        ..PoolHandles::default()
+    };
+    let got = decoded(
+        "poolSignGroupKemRecord",
+        &body,
+        &["", "/record", "/shown", "/by", "/by/group"],
+        &[],
+        |b| pool_call("poolSignGroupKemRecord", b, &signers),
+    );
+    let terms = KemVersionShown {
+        family: 1,
+        version: 1,
+        kem_pk_hash: rec.kem_pk_hash,
+        custody_terms: true,
+    };
+    let by = RecordSigner::Group {
+        key: &bls[0],
+        key_data: &kd,
+    };
+    let Ok(DepositSignature::Partial(part)) = sign_group_kem_record(&rec, &terms, &by) else {
+        panic!("no partial")
+    };
+    assert_eq!(got, json!({"partial": hx(&part)}));
 }

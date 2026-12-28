@@ -8,10 +8,12 @@ one mutant at a time, runs its test command from the worktree root (through scri
 byte for byte, and records the outcome in the task's `-mutants.txt` (the whole list's run replaces it, a run of named mutants
 adds its batch below): `killed` (the test failed), `survived` (it passed),
 `not loaded` (the text is missing or the mutant does not compile), `not run (...)` (red with no failed test in the output, or
-ended by a signal: no kill, `verdict`). Each distinct command runs its baseline once per run, never once per mutant. Inside a capped scope (a session:
+ended by a signal: no kill, `verdict`). The console and the log name what matters of a run that is no clean kill, a red
+baseline's too, below its verdict (`why`). Each distinct command runs its baseline once per run, never once per mutant. Inside a capped scope (a session:
 pqz-core/nethermind/test-session.sh run, owner 2026-12-16 "D") a selected command naming scripts/capped is refused (rc 2,
-nothing written): the session holds the slot. A run, baseline or mutant, that ran no test
-(scripts/mutant_guard.py `ran_nothing`) refuses the whole run (rc 2, nothing written). A mutant's output with a line starting `[mutants] ABORT` (test-session.sh:
+nothing written): the session holds the slot. A baseline that ran no test (scripts/mutant_guard.py `ran_nothing`) fails the
+rows of its own command, `not run (its baseline ran no test)`, and the others run; a mutant's green run of no test refuses
+the whole run (rc 2, nothing written). A mutant's output with a line starting `[mutants] ABORT` (test-session.sh:
 its session could not be kept clean) stops the run there (rc 2, nothing written, the files restored; review RR1-3). Last line: `N mutants, K killed, S survived, L not loaded`.
 A hung run is `killed (timeout N s)`: each command first runs once unmutated (it must pass), and a mutant's run past 3 x
 that baseline (at least 10 min, or `--timeout N`) has its whole process group killed; it counts as killed. A target file that
@@ -67,9 +69,45 @@ def verdict(p, text, ex):
     return "killed" if want in text else "killed elsewhere"
 
 
-def bucket(outcome):
-    """The summary's count a row's outcome goes to"""
-    return "not run" if outcome.startswith("not run (") else G.counted(outcome)
+# in the lines of `why`: a failed test's name alone (cargo), the lines a message starts at, a compile error (rustc, solc, python)
+NAME = re.compile(r"^test .* FAILED$")
+MESSAGE = re.compile(FAILED.pattern.replace("^error: test failed|", ""))
+COMPILE = re.compile(r"^\s*error(?:\[E\d+\])?: (?!could not compile|test failed|aborting)|^Error \(\d+\)|SyntaxError")
+ANSI = re.compile(r"\x1b\[[0-9;]*m")
+PROGRESS = re.compile(r"^\s*(?:Compiling|Checking|Finished|Running|Fresh|Download(?:ed|ing)|Blocking) |^\[capped\]")
+
+
+def clean(outcome):
+    """a row whose outcome needs no reading: a kill (by its deadline too), a control that survived"""
+    return outcome in ("killed", "survived (expected)") or outcome.startswith("killed (timeout")
+
+
+def why(p, ex=()):
+    """What a run that is no clean kill printed that matters, for the lines below its verdict (CI's log shows no more):
+    the row's expected text, then the failed tests' names (10) and their messages, or the first compile errors; the last
+    lines of stdout and stderr where the output has neither. Read from the whole output, at most 40 lines of 200
+    characters, each behind `    | ` (no line of a test's is a runner's own or a workflow command)."""
+    out, err = (
+        [y for y in ANSI.sub("", x or "").splitlines() if y.strip() and not PROGRESS.search(y)] for x in (p.stdout, p.stderr)
+    )
+    lines = out + err
+    got = [f"expected: {ex[0]!r}"] if ex and ex[0] else []
+    if p.returncode != 0:
+        if any(m in x for x in lines for m in NOT_COMPILED):
+            names, start, more = [], COMPILE, 12
+        else:
+            names, start, more = [x for x in lines if NAME.search(x)], MESSAGE, 8
+        got += names[:10] + ([f"... and {len(names) - 10} more failed tests"] if len(names) > 10 else [])
+        found, end = [], 0
+        for i, x in enumerate(lines):
+            if start.search(x) and not NAME.search(x):
+                end = i + more
+            if i < end and not NAME.search(x):
+                found.append(x)
+        got += found
+        if names or found:
+            return "".join(f"    | {x[:200]}\n" for x in got[:40])
+    return "".join(f"    | {x[:200]}\n" for x in got + out[-12:] + err[-12:])
 
 
 def check(mutants):
@@ -113,22 +151,23 @@ def run(task, mutants, only=None, prefix="2026-11-21-avax-dot-arweave"):
                 f"\n## baseline\n$ {cmd}\nrc={p.returncode} in {p.seconds:.0f} s\n{(p.stdout + p.stderr)[-6000:]}\n"
             )
             if p.returncode != 0:
-                print(f"[mutants] {task}: FAIL baseline red (rc={p.returncode}), nothing written: {cmd}")
+                print(f"[mutants] {task}: FAIL baseline red (rc={p.returncode}), nothing written: {cmd}\n{why(p)}", end="")
                 return 2
             if G.ran_nothing(p.stdout + p.stderr):
-                print(f"[mutants] {task}: FAIL baseline ran no test, nothing written: {cmd}")
-                return 2
+                print(f"[mutants] {task}: FAIL baseline ran no test, its rows are not run: {cmd}", flush=True)
+                base[cmd] = None
+                continue
             base[cmd] = p.seconds
         for k, (name, edits, cmd, *ex) in enumerate(mutants, 1):
             if only and name not in only:
                 continue
             files = {ROOT / f: (ROOT / f).read_bytes() for f, _, _ in edits}
-            outcome = None
+            outcome, detail = G.NO_BASE if base[cmd] is None else None, ""
             try:
-                for f, old, new in edits:
+                for f, old, new in edits if outcome is None else ():
                     text = (ROOT / f).read_text()
-                    if text.count(old) != 1:
-                        outcome = "not loaded"
+                    if (n := text.count(old)) != 1:
+                        outcome, detail = "not loaded", f"    | {f}: the text occurs {n} times\n"
                         break
                     (ROOT / f).write_text(text.replace(old, new, 1))
                 if outcome is None:
@@ -144,7 +183,7 @@ def run(task, mutants, only=None, prefix="2026-11-21-avax-dot-arweave"):
                     if not p.timeout and p.returncode == 0 and G.ran_nothing(text):
                         print(f"[mutants] {task}: FAIL {name}: its run ran no test, nothing written: {cmd}")
                         return 2
-                    outcome = verdict(p, text, ex)
+                    outcome, detail = verdict(p, text, ex), why(p, ex)
             finally:
                 G.restore(files)
             if ex[1:2] == ["survives"]:  # a control, not scored
@@ -157,9 +196,11 @@ def run(task, mutants, only=None, prefix="2026-11-21-avax-dot-arweave"):
                 if outcome in controls:
                     controls[outcome] += 1
             else:
-                counts[bucket(outcome)] += 1
+                counts[G.counted(outcome)] += 1
             rows.append(f"{name} | {outcome} | {cmd.split('&&')[-1].strip()}")
-            print(f"[mutants] {task} {name}: {outcome}", flush=True)
+            said = f"[mutants] {task} {name}: {outcome}\n" + ("" if clean(outcome) else detail)
+            lg.write(said)
+            print(said, end="", flush=True)
     total = sum(counts.values())
     summary = (f"{total} mutants, {counts['killed']} killed, {counts['survived'] + counts['killed elsewhere']} survived"
                f" ({counts['killed elsewhere']} killed elsewhere), {counts['not loaded']} not loaded")
@@ -229,7 +270,7 @@ def is_control(m):
 
 def run_lanes(task, mutants, only, prefix, lanes, jobs):
     """`run`'s contract (the same rows in list order, the same summary and return codes) with `jobs` workers, one lane
-    each (`Lanes`). The baseline runs once per distinct command per lane; a red or empty baseline, or a mutant run that
+    each (`Lanes`). The baseline runs once per distinct command per lane; a red baseline, or a mutant run that
     ran no test, stops every worker and writes nothing (rc 2). On a signal the main thread kills the running groups;
     each worker restores its lane's files in its `finally`."""
     import queue
@@ -296,13 +337,14 @@ def run_lanes(task, mutants, only, prefix, lanes, jobs):
             note(f"\n## baseline (lane {w})\n$ {cmd}\nrc={p.returncode} in {p.seconds:.0f} s\n{text[-6000:]}\n")
             if stop.is_set():
                 return
-            if p.returncode != 0 or G.ran_nothing(text):
-                fatal.append(
-                    f"baseline {f'red (rc={p.returncode})' if p.returncode else 'ran no test'} in lane {w}: {cmd}"
-                )
+            if p.returncode != 0:
+                note(said := why(p))
+                fatal.append(f"baseline red (rc={p.returncode}) in lane {w}: {cmd}\n{said}")
                 stop.set()
                 return
-            base[cmd] = p.seconds
+            if none := G.ran_nothing(text):
+                print(f"[mutants] {task}: FAIL baseline ran no test, its rows are not run: {cmd}", flush=True)
+            base[cmd] = None if none else p.seconds
         while not stop.is_set():
             try:
                 k, (name, edits, cmd, *ex) = todo.get_nowait()
@@ -314,12 +356,12 @@ def run_lanes(task, mutants, only, prefix, lanes, jobs):
                     fatal.append(f"lane mutants-{w}: {f} differs from the work tree")
                     stop.set()
                     return
-            outcome = None
+            outcome, detail = G.NO_BASE if base[cmd] is None else None, ""
             try:
-                for f, old, new in edits:
+                for f, old, new in edits if outcome is None else ():
                     text = (lane / f).read_text()
-                    if text.count(old) != 1:
-                        outcome = "not loaded"
+                    if (n := text.count(old)) != 1:
+                        outcome, detail = "not loaded", f"    | {f}: the text occurs {n} times\n"
                         break
                     (lane / f).write_text(text.replace(old, new, 1))
                 if outcome is None:
@@ -337,12 +379,14 @@ def run_lanes(task, mutants, only, prefix, lanes, jobs):
                         fatal.append(f"{name}: its run ran no test: {cmd}")
                         stop.set()
                         return
-                    outcome = verdict(p, text, ex)
+                    outcome, detail = verdict(p, text, ex), why(p, ex)
             finally:
                 G.restore(files)
             with lock:
                 results[k] = (name, outcome, cmd)
-            print(f"[mutants] {task} {name}: {outcome}", flush=True)
+            said = f"[mutants] {task} {name}: {outcome}\n" + ("" if clean(outcome) else detail)
+            note(said)
+            print(said, end="", flush=True)
 
     # Each worker sets its own event on exit. The main thread never joins a worker: on Python 3.12 a signal that interrupts
     # Thread.join (or is_alive) marks a running thread stopped (bpo-45274's handler), and the interpreter would then exit
@@ -372,13 +416,14 @@ def run_lanes(task, mutants, only, prefix, lanes, jobs):
     with log.open("w") as lg:
         lg.write(f"# {task} mutants at commit {sha}, {jobs} lane(s)\n" + "".join(logs))
     if fatal:
-        print(f"[mutants] {task}: FAIL {fatal[0]}, nothing written")
+        first, _, said = fatal[0].partition("\n")
+        print(f"[mutants] {task}: FAIL {first}, nothing written\n{said}", end="")
         return 2
     counts = {"killed": 0, "survived": 0, "killed elsewhere": 0, "not loaded": 0, "not run": 0}
     rows = []
     for k, _ in sel:
         name, outcome, cmd = results[k]
-        counts[bucket(outcome)] += 1
+        counts[G.counted(outcome)] += 1
         rows.append(f"{name} | {outcome} | {cmd.split('&&')[-1].strip()}")
     total = sum(counts.values())
     summary = (
@@ -395,6 +440,7 @@ def run_lanes(task, mutants, only, prefix, lanes, jobs):
 
 
 def main(task, mutants, prefix="2026-11-21-avax-dot-arweave", lanes=None, local_only=()):
+    G.takes(("check", "run"), [m[0] for m in mutants])
     mode = sys.argv[1] if len(sys.argv) > 1 else "check"
     if blank := [m[0] for m in mutants if m[3:4] == ("",) and not is_control(m)]:  # any failure at all would hold it
         print(f"[mutants] {task}: FAIL an empty expected text, nothing written: {' '.join(blank)}")

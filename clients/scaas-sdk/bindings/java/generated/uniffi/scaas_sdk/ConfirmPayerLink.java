@@ -1,8 +1,8 @@
 package uniffi.scaas_sdk;
 
 /**
- * The confirmation a withdraw's self-relay asks (ZAP-0059): the account that will send it, as the display showed it beside
- * the withdrawal. The account is public, so the chain ties it to the withdrawal.
+ * The confirmation a pool entry's self-relay asks (ZAP-0059): the account that will send it, as the display showed it beside
+ * the entry. The account is public, so the chain ties it to the entry.
  */
 public class ConfirmPayerLink {
     /**

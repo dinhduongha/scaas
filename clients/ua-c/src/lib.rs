@@ -3553,7 +3553,7 @@ pub extern "C" fn scaas_ua_zether_public(
 
 /// zether-prover's command `cmd` (encrypt, pop, ownerAuth, uaSig, shieldCalldata, envelope, typedDigest, namedCall, and the
 /// words commands balance, pendingBalance, checkBalance, proveTransfer, proveTransferMulti, proveBurn, openMemo,
-/// recoverTransfer, openDisclosure; pickDecoys: decoys, no key, T15n) on `request_json` (named fields, at most 1 MiB, depth 8) with the handle's key: its JSON
+/// recoverTransfer, openDisclosure, auditorRead; pickDecoys: decoys, no key, T15n) on `request_json` (named fields, at most 1 MiB, depth 8) with the handle's key: its JSON
 /// answer into `out_json`. Every field is checked against the command's allow-list: a `key` object, `revealSecret`,
 /// `includeWitness`, an unknown field or another curve is SCAAS_UA_ERR_ARGUMENT, and so is a refusal of the prover (no
 /// detail: it could name a request value). A size query runs the command again (a proof is made again, with new randomness).

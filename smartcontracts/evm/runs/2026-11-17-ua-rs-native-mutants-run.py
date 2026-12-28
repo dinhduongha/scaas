@@ -26,6 +26,7 @@ def edits(a, b):
 
 def main(M):
     assert len({m[0] for m in M}) == len(M), "mutant names must be unique"
+    G.takes(("check",), span=len(M))
     if sys.argv[1:] == ["check"]:
         for name, f, a, b, _cmd, _cwd in M:
             src = open(f, encoding="utf-8").read()

@@ -96,6 +96,113 @@ fn named(y: &Value) -> Value {
     json!({"yAud": y, "auditorUA": format!("0x{}", hex::encode(ua)), "auditorCheck": 0})
 }
 
+/// ABS-0016, ZTX-0032: `auditorRead` over the forge rows. Every audited form gives the amounts paid, the recorded auditor and
+/// the tax record's public parts, and nothing else (no opening); every refused row is refused by `prepare`, which has no key.
+#[test]
+fn auditor_read_answers_or_refuses_its_rows() {
+    let rows = rows();
+    let by = |r: &Value| key(r["key"].as_str().unwrap());
+    let accepted = rows["auditorRead"].as_array().unwrap();
+    assert_eq!(accepted.len(), 11);
+    for r in accepted {
+        let out = call("auditorRead", &r["request"], &by(r)).unwrap();
+        assert_eq!(out, r["answer"], "{}", r["name"]);
+    }
+    for r in rows["auditorReadRefused"].as_array().unwrap() {
+        let twin = accepted.iter().find(|a| a["name"] == r["twin"]).unwrap();
+        assert!(state::prepare("auditorRead", &twin["request"], &by(twin).y).is_ok());
+        let what = r["name"].as_str().unwrap();
+        refused(what, "auditorRead", &r["request"], &by(r));
+    }
+}
+
+/// `auditorRead`: one change at a time of a taxed payment's request, and of an ordinary transfer's, that are read.
+#[test]
+fn auditor_read_refuses_one_change() {
+    let rows = rows();
+    let all = rows["auditorRead"].as_array().unwrap();
+    let aud = key("auditor");
+    let taxed = all.iter().find(|r| !r["answer"]["tax"].is_null()).unwrap()["request"].clone();
+    let plain = all[1]["request"].clone(); // two legs, on the token without a list
+    for v in [&taxed, &plain] {
+        assert!(call("auditorRead", v, &aud).is_ok(), "the control");
+        for f in [
+            "taxWords",
+            "modes",
+            "entryAuditorMeta",
+            "entryAuditorUA",
+            "auditorKeyWords",
+            "entryWords",
+            "entryPtr",
+        ] {
+            let mut x = v.clone();
+            x.as_object_mut().unwrap().remove(f);
+            refused(f, "auditorRead", &x, &aud);
+        }
+        for (f, to) in [
+            ("sendCounter", json!(9)),
+            ("fromUA", json!(hw(&key("bob").ua()))),
+            ("ua", json!(hw(&key("bob").ua()))),
+            ("index", json!(0)),
+            ("kind", json!("auditor")),
+            ("envelopeBlob", v["blob"].clone()),
+            ("kemPkPayee", json!("0x00")),
+        ] {
+            refused(f, "auditorRead", &with(v.clone(), &json!({f: to})), &aud);
+        }
+    }
+    let byte = |v: &Value, at: &str, i: usize, to: u8| {
+        let mut v = v.clone();
+        let mut w = h(v.pointer(at).unwrap());
+        assert_ne!(w[i], to, "{at}: a change");
+        w[i] = to;
+        *v.pointer_mut(at).unwrap() = json!(hw(&w));
+        v
+    };
+    for (what, v) in [
+        ("auditorMode NONE", byte(&taxed, "/modes", 10, 0)),
+        ("no class", byte(&taxed, "/taxWords/0/word", 11, 0)),
+        (
+            "a class past the last",
+            byte(&taxed, "/taxWords/0/word", 11, 255),
+        ),
+        ("a fee leg", byte(&taxed, "/taxWords/0/word", 10, 3)),
+        ("no copies", byte(&taxed, "/taxWords/0/word", 10, 0)),
+        (
+            "a flag past the four",
+            byte(&taxed, "/taxWords/0/word", 10, 18),
+        ),
+        ("a high byte", byte(&taxed, "/taxWords/0/word", 0, 1)),
+        ("a payId alone", byte(&plain, "/taxWords/2/word", 31, 1)),
+        (
+            "a record on a transfer",
+            byte(&plain, "/taxWords/0/word", 11, 1),
+        ),
+        ("another slot", byte(&plain, "/taxWords/1/slot", 0, 1)),
+    ] {
+        refused(what, "auditorRead", &v, &aud);
+    }
+    let mut two = taxed.clone();
+    two["taxWords"].as_array_mut().unwrap().pop();
+    refused("two words", "auditorRead", &two, &aud);
+    let mut swapped = taxed.clone();
+    swapped["taxWords"].as_array_mut().unwrap().swap(0, 1);
+    refused("the words out of order", "auditorRead", &swapped, &aud);
+}
+
+/// `auditorRead`: a leg above the caller's bound is reported beside the others and has no amount.
+#[test]
+fn auditor_read_reports_a_leg_above_the_bound() {
+    let rows = rows();
+    let all = rows["auditorRead"].as_array().unwrap();
+    let r = all.iter().find(|r| !r["answer"]["tax"].is_null()).unwrap();
+    let low = with(r["request"].clone(), &json!({"boundBits": 9})); // the net is 1000
+    let out = call("auditorRead", &low, &key("auditor")).unwrap();
+    let mut want = r["answer"].clone();
+    want["legs"][0] = json!({"toUA": want["legs"][0]["toUA"], "aboveBound": true});
+    assert_eq!(out, want);
+}
+
 fn rng() -> ChaCha20Rng {
     ChaCha20Rng::seed_from_u64(7)
 }

@@ -74,3 +74,15 @@ state key and the hash of its proof, which the link's record holds (VS-0027 of t
 for a proof only, never a ciphertext. The option promises nothing: whether it is on, what is kept and whether it is
 lost is the operator's own matter, none is a normal answer, and the reader trusts no store and verifies against state
 before its key is used. The retention of records (VS-0023) does not change.
+
+Change (2026-12-27; status: SPECIFIED; the spec brought to the built code, no behaviour of a contract changes): the
+map of [VS-0003](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0003) holds the row of `mtxPoolPayWithTax`
+(op 17, `poolPayWithTaxStatement`, `poolTaxPsid()`) and names op 16's views (`taxStatement`, `proofSystemIdTax()`). An
+entry outside the map is `UNKNOWN_ENTRY`, status 400, on every route, as the built route answers it; before, the spec
+said `BAD_REQUEST`. Two controller calls (owner: no, the owner may override): `verify_request.json` has one writer,
+`clientkeys`' vector script, and the service reads and checks it (VS-0080); reading and listing a store's rows take no
+credential, since a limit on who lists would rest on the store's word, and credentials restrict writes and deletes
+only (VS-0036; it settles the difference with VS-0030 that the core audit left open); of the writes, putting a request
+is the one exception by name: a stranger writes the mailbox with no credential, bounded by the row's size, the window
+on its expiry and the number of rows a listing returns; a signer reads a store in passes, `poll_ms` apart, default
+2,000 (VS-0019). The service's own signers are VS-0014's kinds, `mldsa65` the default, as built (VS-0010).

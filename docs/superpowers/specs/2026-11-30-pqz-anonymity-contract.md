@@ -813,39 +813,41 @@ struct PqzPoolWithdrawStepB {
 Its `hashStruct` is op 11's `ctx` (review F-3, A-7, E-8: a copied step B with other openings no longer verifies, and a
 proof is tied to its nullifier). Checks, after the common ones: the step-A record exists and is not consumed
 (`PoolStepAUnknown()`, `PoolStepAConsumed()`); with the link, its link record has landed (`PoolLinkPending()`: the
-payout is released only after the link transaction, PQP-0036); `relayer ≠ 0` ⇒ `msg.sender == relayer`; the fee rules on `feeB` with
-this struct's `feeRecipient` (§6); on kinds 12 / 13 the recipient's receiver check (`_regReceiver`, §6) at payout (ruling 16: a
-denied, unfrozen recipient reverts `PoolRecipientRefused(ua)` with nothing consumed; a frozen one receives, CTR-AS-0005);
-`recipientKeyVersion` the recipient's **current** version at the token's scope
+payout is released only after the link transaction, PQP-0036); `relayer ≠ 0` ⇒ `msg.sender == relayer`; the fee rules
+on `feeB` with this struct's `feeRecipient` (§6); on kinds 12 / 13 the recipient's receiver check (`_regReceiver`, §6)
+at payout (ruling 16: a denied, unfrozen recipient reverts `PoolRecipientRefused(ua)` with nothing consumed; a frozen
+one receives, CTR-AS-0005); `recipientKeyVersion` the recipient's **current** version at the token's scope
 (`StaleKeyVersion`; the key is read at step B, so a rotation between the steps is met by re-proving step B at the new
-version, review F-8); `pk_a` the current key of the record's epoch auditor (the auditor UA of `auditorEpoch` by `auditorUAOf`'s rule, as
-step A, at the token's scope; the blob's `kv` tail records its version and `entryAuditorEpoch[entryRef]` the epoch, as op 1 writes them); of
-op 1's credit checks only those over the ciphertext and the keys actually used (`ZeroU`; `KeyReused` when `pk_R` and
-`pk_a` are the same bytes, op 1's guard, which the recipient clears by rotating its own key; a stated limit on an
-`OFFCHAIN` token on a chain without the `0x0142` verifier: `pk_a` is the **recorded** epoch's auditor's, so replacing that
-auditor does not end its power over the epoch's pending step B: it may store a scoped version equal to the recipient's new
-key each time the recipient rotates, and the recipient wins by landing step B first, not by the replacement (the Fable
-review's E-2; CTR-PQZ-0043's accepted risk); registration and
-`AuditorAsParty` were decided at step A, so a step B waits only on what can change back: a key rotation, met by
-re-proving, and the receiver check, met by the issuer's allow or freeze: R-5, ruling 16; on `OFFCHAIN` a recipient
-key the verifier refuses (CTR-PQZ-0030: a scoped key stored `CHECKED_NONE` whose proof fails, or a key another UA
-holds), met by the recipient's rotation and re-proving (the verifier checks the recipient's key already for step A,
-[VS-0018](2026-11-30-pqz-verifier-service.md#VS-0018) step 7, **at the block it pinned for step A's verdict**, and
-op 9's statement binds neither that key's version nor the auditor's, so the case arises by a rotation after that
-block, before step A lands as well as after it: a step A whose verdict was signed before the rotation still lands,
-the token checking the recipient's registration only, and its step B then waits as above; the same interval holds
-for the epoch auditor's key, whose remedy is S-3's, with the owner. Test: on `OFFCHAIN`, the verdict for step A
+version, review F-8); `pk_a` the current key of the record's epoch auditor (the auditor UA of `auditorEpoch` by
+`auditorUAOf`'s rule, as step A, at the token's scope; the blob's `kv` tail records its version and
+`entryAuditorEpoch[entryRef]` the epoch, as op 1 writes them); of op 1's credit checks only those over the ciphertext
+and the keys actually used (`ZeroU`; `KeyReused` when `pk_R` and `pk_a` are the same bytes, op 1's guard, which the
+recipient clears by rotating its own key; a stated limit on an `OFFCHAIN` token on a chain without the `0x0142`
+verifier: `pk_a` is the **recorded** epoch's auditor's, so replacing that auditor does not end its power over the
+epoch's pending step B: it may store a scoped version equal to the recipient's new key each time the recipient
+rotates, and the recipient wins by landing step B first, not by the replacement (the Fable review's E-2;
+CTR-PQZ-0043's accepted risk); registration and `AuditorAsParty` were decided at step A, so a step B waits only on
+what can change back: a key rotation, met by re-proving, and the receiver check, met by the issuer's allow or freeze:
+R-5, ruling 16; on `OFFCHAIN` a recipient key the verifier refuses (CTR-PQZ-0030: a scoped key stored `CHECKED_NONE`
+whose proof fails, or a key another UA holds), met by the recipient's rotation and re-proving (the verifier checks the
+recipient's key already for step A, [VS-0018](2026-11-30-pqz-verifier-service.md#VS-0018) step 7, **at the block it
+pinned for step A's verdict**, and op 9's statement binds neither that key's version nor the auditor's, so the case
+arises by a rotation after that block, before step A lands as well as after it: a step A whose verdict was signed
+before the rotation still lands, the token checking the recipient's registration only, and its step B then waits as
+above; the same interval holds for the epoch auditor's key: step B waits until the auditor of the **recorded** epoch
+has rotated to a valid key, and the withdrawer's wallet then proves step B again and anyone sends it; replacing that
+auditor does not help, since step B reads the auditor of the recorded epoch, and a step A that lands after a
+replacement records the new epoch, whose auditor's key no verdict checked. Test: on `OFFCHAIN`, the verdict for step A
 signed, the recipient rotated to another version, step A landing with that verdict; step B at the old version
-`StaleKeyVersion`; step B at the new version landing with a verdict over the new key, the record consumed once;
-the control, no rotation, step B at the first version landing. The verifier's half, the refused key and the zero
-verdict, is VS-0018's pin; review of 2026-12-13, S-4, re-review R-3); and on `OFFCHAIN` a verifier
-quorum raised after step A whose assembled verdict no longer fits 2^24, met by the issuer's setting a fitting quorum
-again, §18 Q9 = (a), a stated limit: the step-A record stays, no deadline, and re-proving does not help); `out`'s lengths,
-`openingsHash`; the statement from
-the record and the struct (§7.5), the proof; then the credit as PQP-0027, `feeB` to `feeRecipient` out of `SHIELD_POOL`,
-`consumed`, and the spend log entry (event 5).
-Open under `PAUSE` (the note is already spent). `wMemo = w XOR first 8 bytes of HKDF(fvkSeed, "SCAAS-PQZ-POOL-WMEMO-V1" ‖
-chainUid ‖ token ‖ nf ‖ salt)` (`fvkSeed` the full view branch, PQP-0090) lets a wallet stopped between the steps recover `w` (checked against `cw`).
+`StaleKeyVersion`; step B at the new version landing with a verdict over the new key, the record consumed once; the
+control, no rotation, step B at the first version landing. The verifier's half, the refused key and the zero verdict,
+is VS-0018's pin; review of 2026-12-13, S-4, re-review R-3); and on `OFFCHAIN` a verifier quorum raised after step A
+whose assembled verdict no longer fits 2^24, met by the issuer's setting a fitting quorum again, §18 Q9 = (a), a
+stated limit: the step-A record stays, no deadline, and re-proving does not help); `out`'s lengths, `openingsHash`;
+the statement from the record and the struct (§7.5), the proof; then the credit as PQP-0027, `feeB` to `feeRecipient`
+out of `SHIELD_POOL`, `consumed`, and the spend log entry (event 5). Open under `PAUSE` (the note is already spent).
+`wMemo = w XOR first 8 bytes of HKDF(fvkSeed, "SCAAS-PQZ-POOL-WMEMO-V1" ‖ chainUid ‖ token ‖ nf ‖ salt)` (`fvkSeed`
+the full view branch, PQP-0090) lets a wallet stopped between the steps recover `w` (checked against `cw`).
 
 **Change (owner 2026-12-22; SPECIFIED, nothing built): a taxed step B.** A step-A record can also be consumed by
 `mtxPoolPayWithTax`, the taxed confidential payment from the pool, under its own pool id and op 17

@@ -22,6 +22,7 @@ def main():
     spec = importlib.util.spec_from_file_location("t", os.path.join(HERE, f"task{task}.py"))
     t = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(t)
+    runner.guard.takes([task], [m[0] for m in t.M])
     os.makedirs(os.path.join(HERE, "mutants"), exist_ok=True)
     only = set(sys.argv[2:])
     out = os.path.join(HERE, f"task{task}-mutants.txt")
