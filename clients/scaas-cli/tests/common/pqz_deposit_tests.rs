@@ -107,8 +107,10 @@ fn a_public_pqz_deposit_pays_the_confirmed_terms() {
     assert_eq!(line(&got, no)["value"], amount, "the payee's: {got}");
 }
 
-/// A pool without association, whose hidden deposit and step 2 the reference table prices.
-fn plain(s: &Mutex<Served>) {
+/// A pool without association on a chain with the precompiles, whose hidden deposit, its signer's checks and step 2 the reference
+/// table prices: it has no row of an ML-DSA check in software, and a step 1 without one is `GasUnquoted` (CLI-SDK-0009).
+fn plain(w: &World, s: &Mutex<Served>) {
+    pqz::precompile(w);
     let mut s = s.lock().unwrap();
     (s.association, s.step) = (0, 0);
 }
@@ -126,7 +128,7 @@ pub fn hidden(w: &World) -> Value {
 #[test]
 fn a_hidden_pqz_deposit_is_refused_before_its_step_one() {
     let (w, s) = taking("pqz-dep-refused", &[STEP_ONE]);
-    plain(&s);
+    plain(&w, &s);
     pqz::holds(&w, &mut s.lock().unwrap(), MLDSA65, 5000);
     let no = |what: &str, r: &Value, name: &str| {
         let o = asked(&w, "deposit-hidden", r, "y\n");
@@ -160,7 +162,7 @@ fn a_hidden_pqz_deposit_is_refused_before_its_step_one() {
 #[test]
 fn a_hidden_pqz_deposit_is_asked_step_by_step() {
     let (w, s) = taking("pqz-dep-hidden", &[STEP_ONE, STEP_TWO]);
-    plain(&s);
+    plain(&w, &s);
     pqz::holds(&w, &mut s.lock().unwrap(), MLDSA65, 5000);
     let r = hidden(&w);
     let o = asked(&w, "deposit-hidden", &r, "n\n");
