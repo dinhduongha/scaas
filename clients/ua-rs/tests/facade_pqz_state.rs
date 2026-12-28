@@ -1049,50 +1049,32 @@ fn entry_and_role_negatives_refused_before_the_key() {
     let mut wd = World::new();
     wd.c.shield(&A, 1000);
     let e1 = wd.pay(&A, &BOB, 300, true);
-    // an unaudited op 1 entry, structurally valid (zero ciphertexts; nothing here decrypts it)
-    let mut blob = vec![0x5a; 16];
-    blob.extend(vec![0u8; PKP + VP]);
-    blob.extend(Z);
-    blob.extend(vec![0u8; VP]);
-    let ptr = wd.c.put(blob);
-    let e0 = entry_ref(&Z, 77);
-    wd.c.entries.insert(
-        e0,
-        Ent {
+    // entries of `Z` whose ciphertexts are zero (they open to 0), small UA words, every field canonical and a true tail with its
+    // origin: op 1's one leg and op 7's two, each without and with the auditor's copies, which are the only difference
+    let ua1 = st::u64_word(1);
+    let mut bare = |ctr: u64, legs: usize, aud: bool| {
+        let leg = [vec![0u8; VP * (1 + usize::from(aud))], ua1.to_vec()].concat();
+        let kv = vec![0; legs + usize::from(aud)];
+        let blob = [
+            vec![0x5a; 16],
+            vec![0u8; PKP],
+            leg.repeat(legs),
+            vec![0u8; VP],
+            wd.c.tail(&kv, &of_balance(&Z, ctr)),
+        ];
+        let ptr = wd.c.put(blob.concat());
+        let er = entry_ref(&Z, ctr);
+        let e = Ent {
             ptr,
             from: Z,
-            ctr: 77,
+            ctr,
             memo: vec![],
-        },
-    );
-    // the same on an unaudited op 7 entry of two legs, where `v_j`'s auditor offset still lies inside `R` (zero ciphertexts,
-    // small UA words: every field canonical)
-    let ua1 = {
-        let mut u = [0u8; 32];
-        u[31] = 1;
-        u
+        };
+        wd.c.entries.insert(er, e);
+        er
     };
-    let blob7 = [
-        vec![0x5a; 16],
-        vec![0u8; PKP],
-        vec![0u8; VP],
-        ua1.to_vec(),
-        vec![0u8; VP],
-        ua1.to_vec(),
-        vec![0u8; VP],
-    ]
-    .concat();
-    let ptr7 = wd.c.put(blob7);
-    let e7 = entry_ref(&Z, 78);
-    wd.c.entries.insert(
-        e7,
-        Ent {
-            ptr: ptr7,
-            from: Z,
-            ctr: 78,
-            memo: vec![],
-        },
-    );
+    let (e0, e0a) = (bare(77, 1, false), bare(79, 1, true));
+    let (e7, e7a) = (bare(78, 2, false), bare(80, 2, true));
     let rx = merge(
         wd.c.entry(&e1, &BOB),
         json!({"ua": hx(&BOB), "leg": 0, "kind": "RECEIVER_X", "registry": hx(&REG)}),
@@ -1210,28 +1192,24 @@ fn entry_and_role_negatives_refused_before_the_key() {
         &merge(au.clone(), wd.c.auditor_words(3)),
         Error::Argument,
     );
-    let au0 = merge(
-        merge(wd.c.entry(&e0, &AUD), wd.c.auditor_words(2)),
-        json!({"ua": hx(&AUD), "leg": 0}),
-    );
-    refused(
-        "an auditor read of an entry without auditor copies",
-        ka,
-        "auditRead",
-        &au0,
-        Error::Argument,
-    );
-    let au7 = merge(
-        merge(wd.c.entry(&e7, &AUD), wd.c.auditor_words(2)),
-        json!({"ua": hx(&AUD), "leg": 0}),
-    );
-    refused(
-        "an auditor read of an op 7 entry without auditor copies",
-        ka,
-        "auditRead",
-        &au7,
-        Error::Argument,
-    );
+    for (what, without, with) in [("an entry", e0, e0a), ("an op 7 entry", e7, e7a)] {
+        let read = |er: &Word| {
+            let v = merge(wd.c.entry(er, &AUD), wd.c.auditor_words(2));
+            merge(v, json!({"ua": hx(&AUD), "leg": 0}))
+        };
+        assert_eq!(
+            call(ka, "auditRead", &read(&with)).unwrap()["amount"],
+            0,
+            "positive control: {what} with auditor copies"
+        );
+        refused(
+            &format!("an auditor read of {what} without auditor copies"),
+            ka,
+            "auditRead",
+            &read(&without),
+            Error::Argument,
+        );
+    }
     refused(
         "the auditor words on a receiver read",
         kb,

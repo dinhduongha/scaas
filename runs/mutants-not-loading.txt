@@ -131,7 +131,6 @@ clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t13e-mutants.py | t13e | 1: no windo
 clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t13m-mutants.py | t13m | M1: a Signed slot under another index | finished round, moved before 2026-12-27
 clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t13m-mutants.py | t13m | M5: the device asked over another member digest | finished round, moved before 2026-12-27
 clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t13msig-mutants.py | t13msig | a stale structure signed (the first, not the current) | finished round, moved before 2026-12-27
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t16a-mutants.py | t16a | proofStore not checked (T16-b) | finished round, moved before 2026-12-27
 clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t16b-mutants.py | t16b | attach an unchecked verdict | finished round, moved before 2026-12-27
 clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t16b-mutants.py | t16b | the epoch not compared | finished round, moved before 2026-12-27
 clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t16b-mutants.py | t16b | the signature not verified | finished round, moved before 2026-12-27

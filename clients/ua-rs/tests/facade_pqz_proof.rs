@@ -768,7 +768,19 @@ fn session_rules_and_open_negatives() {
     assert!(call(&kb, "provenOpen", &ok).is_ok(), "positive control");
     let acc = wd.c.accts[&(BOB, 0)].acc_blob;
     let mut code = wd.c.blobs[&acc].clone();
-    let n = code.len() - 1 - 32 - 8 * *code.last().unwrap() as usize;
+    // a refresh has no reader, so its blob has no origin (PFS-0003): `P(v_f) ‖ ownTag ‖ 0`
+    let n = code.len() - 1 - 32;
+    assert_eq!(code.last(), Some(&0), "no version, no origin");
+    assert_eq!(
+        n,
+        1 + wd.c.accts[&(BOB, 0)].acc_v as usize + VP,
+        "P(v_f) ends below the tag"
+    );
+    assert_eq!(
+        code[n..n + 32],
+        wd.c.own_tag,
+        "the tag as the debit gave it"
+    );
     code[n] ^= 1;
     let mut forged = ok.clone();
     for b in forged["blobs"].as_array_mut().unwrap() {

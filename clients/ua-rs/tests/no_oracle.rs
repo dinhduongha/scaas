@@ -771,6 +771,17 @@ fn proof_path_negatives() {
     let mut code = c.blobs[&acc].clone();
     // `ownTag ‖ kv ‖ origin(41) ‖ n`: a payment's blob has its origin (PFS-0003)
     let t = code.len() - 1 - 41 - 32 - 8 * *code.last().unwrap() as usize;
+    assert_eq!(
+        t,
+        1 + c.accts[&(A, 0)].acc_v as usize + VP,
+        "P(v_f) ends below the tag"
+    );
+    let after = t + 32 + 8 * *code.last().unwrap() as usize;
+    assert_eq!(
+        code[after..after + 32],
+        A,
+        "the origin after the tag and the versions"
+    );
     code[t] ^= 1;
     let mut forged = ok.clone();
     for b in forged["blobs"].as_array_mut().unwrap() {

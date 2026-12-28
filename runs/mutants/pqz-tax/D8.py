@@ -47,8 +47,8 @@ TASKS["D8"] = [
         [
             (
                 _REBUILD,
-                "fee.checked_sub(tx_fee).ok_or(R::Call)?",
-                "fee.checked_sub(tx_fee).map(|_| *fee).ok_or(R::Call)?",
+                "            Verification::Offchain { verifier_fee }\n",
+                "            Verification::Offchain { verifier_fee: fee }\n",
             )
         ],
         _tax("tax_statement_rebuild_none_after_fee_change"),
