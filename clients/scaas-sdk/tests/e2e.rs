@@ -3691,7 +3691,7 @@ async fn pool_self_relay(sdk: &Arc<Sdk>, seed: &str, p: Arc<scaas_sdk::op::Prepa
 /// Zether anonymity L4 Task 34, over [`PoolGate`]: on a regulated token under `CHAIN_DERIVED`, whose `FREEZE` holder is an
 /// `msig` UA (CTR-GOV-0038: any holder may be given the role at level 0), the holder excludes a deposit's label through the router; the depositor's
 /// scan shows the note excluded, and its ragequit lands. UNAUDITED.
-#[cfg(all(feature = "zether-anon", feature = "account"))]
+#[cfg(all(feature = "zether-anon", feature = "account", feature = "admin"))]
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[ignore = "needs anvil, forge, cast and smartcontracts/evm/lib (gate sdk-e2e)"]
 async fn zether_anon_exclusion_then_ragequit_on_anvil() {
@@ -3851,7 +3851,8 @@ async fn zether_anon_exclusion_then_ragequit_on_anvil() {
 /// tax account, three Zether UAs registered through the SDK, the seller and the tax account with their payment KEM key. The buyer
 /// shields 2000 and pays 500 with 50 of tax, the reference sealed to both receivers. The seller and the tax account read their own
 /// credit and its reference, the balances are 1450, 500 and 50, and the buyer's list by its send counter holds the payment.
-#[cfg(all(feature = "zether", feature = "account"))]
+/// The payment KEM key is the Zether pool's, so it needs `zether-anon`.
+#[cfg(all(feature = "zether-anon", feature = "account"))]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[ignore = "needs anvil, forge, cast and smartcontracts/evm/lib (gate sdk-e2e)"]
 async fn e2e_zether_tax_payment_on_anvil() {
