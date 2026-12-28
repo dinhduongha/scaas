@@ -406,3 +406,33 @@ LOG | 64,285,883 -> 64,515,226 (11,603,236 + 52,911,990) | still over
 n2048-kmax1024 | GAS_N2048 13,415,000 -> 13,416,000 | measured 10,731,523 -> 10,732,222
 n2560-kmax16384 | GAS_N2560 13,376,000 -> 13,377,000 | measured 10,700,724 -> 10,701,423
 n2816-kmax65536 | GAS_N2816 9,107,000 -> 9,110,000 | measured 7,285,567 -> 7,287,366 (no pool: the least limit that reaches PublicWrapNeedsPool)
+
+# The product commit 911ca85a4 (an entry's pointer written alone, the blob's tail in one step) against 8547cca76, default set but
+# where named; state gas unmoved in every row. Per entry: rows, least and largest change of regular + state, the largest row
+## test/vectors/sdk_gas/ZetherToken.json: 198 of 2600 values moved
+zether_mtxConfidentialTransferCompact | 100 | -383 .. +98 | zether_mtxConfidentialTransferCompact_n16_fee_normal: 51,041,230 -> 51,040,847
+zether_mtxPoolDepositHidden | 1 | -285 .. -285 | zether_mtxPoolDepositHidden_fresh_compact_first: 11,589,606 -> 11,589,321
+## test/vectors/sdk_gas/PqzToken.json: 176 of 1856 values moved
+pqz_mtxConfidentialTransferSingle | 16 | -757 .. -757 | pqz_mtxConfidentialTransferSingle_fee_normal: 27,988,125 -> 27,987,368
+pqz_mtxConfidentialTransferSingleCompact | 16 | -757 .. -757 | pqz_mtxConfidentialTransferSingleCompact_fee_normal: 28,319,352 -> 28,318,595
+pqz_mtxUnshield | 16 | -8 .. -8 | pqz_mtxUnshield_fee_normal: 26,006,173 -> 26,006,165
+pqz_mtxUnshieldUnwrap | 8 | -8 .. -8 | pqz_mtxUnshieldUnwrap_fee_wrapped: 26,080,853 -> 26,080,845
+pqz_pool_mtxPoolDepositHidden | 32 | -757 .. -757 | pqz_pool_mtxPoolDepositHidden_UAEnvelope_k12_precompile_mds_chain_A1C1L0U1: 29,513,376 -> 29,512,619
+## test/vectors/pqz-pool-gas/n2304-kmax4096.json: 92 of 746 values moved
+pqz_pool_mtxPoolDepositHidden | 32 | -757 .. -757 | pqz_pool_mtxPoolDepositHidden_UAEnvelope_k12_precompile_mds_chain_A1C1L0U1: 29,513,376 -> 29,512,619
+# of the Zether rows +98: the four `overshoot` rows, the gas a limit needs above the use (605,583 -> 605,681)
+
+## test/vectors/pqz-pool-gas/n2048-kmax1024.json, n2560-kmax16384.json: 48 of 392 and 48 of 398 values moved
+pqz_pool_mtxPoolDepositHidden | -757 in every row; these two files, n2304-kmax4096.json and sdk_gas/PqzToken.json's pool rows are CI's (gas-write job of run 52224172358)
+
+## test/as/confidential/PqzTaxGas.t.sol: the eight rows without the opening, regular
+S0F0A0 7,300,703 -> 7,299,873 | S0F0A1 7,703,295 -> 7,702,462, one envelope 7,738,977 -> 7,738,144, two 7,774,410 -> 7,773,577
+S0F1A0 10,199,026 -> 10,198,196 | S0F1A1 10,242,128 -> 10,241,295, one 10,280,980 -> 10,280,147, two 10,329,394 -> 10,328,024
+
+## release sizes (runtime): PqzBurnLib 14,287 -> 14,278, PqzTaxLib 30,488 -> 30,377, PqzTransferLib 25,750 -> 25,586,
+## PqzPoolDepositLib 33,530 -> 33,366, ZetherLib 32,756 -> 32,644
+
+## verifier_rest_measured_gas (4,665,000, unmoved), the costliest verdict entry at n2816-kmax65536 (op 1 compact, opening token,
+## auditor on, LOG), that set's lane: 4,666,021 -> 4,665,244 (the pointer) -> 4,664,599 (the tail); floor and state unmoved
+
+## kind 5's reserves (PWR-0013): unmoved; a creation writes no entry. Default set measured again: 9,833,945, 12,293,000
