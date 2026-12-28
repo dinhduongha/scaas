@@ -109,7 +109,7 @@ fn put_bytes(c: &Fake, token: &str, slot: &W, b: &[u8]) {
     }
 }
 
-fn answer<C: SolCall>(c: &Fake, to: &str, call: C, ret: Vec<u8>) {
+pub fn answer<C: SolCall>(c: &Fake, to: &str, call: C, ret: Vec<u8>) {
     let data = hex(&call.abi_encode());
     let mut c = c.lock().unwrap();
     c.answers.retain(|(t, d, _)| !(t == to && *d == data));

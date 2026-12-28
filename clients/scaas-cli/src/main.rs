@@ -56,9 +56,7 @@ const PROCESS_LIST: &str =
     "the machine's process list shows this flag's value while the command runs";
 /// What stands where a review's salt would.
 const SALT_HELD: &str =
-    "the reference has a salt, not shown: the command that reads it writes it to `--out-file <new file>`";
-/// The Zether key's UA kind (CTR-UA-0001).
-const ZETHER_KIND: u16 = 0x0141;
+    "the reference has a salt, not shown: its command writes it to `--out-file <new file>`";
 /// The secrets that are bytes (a key, a signature), read as `0x` + hex.
 const BINARY_SECRETS: &[&str] = &["secret", "key", "sig", "signature1", "signature2"];
 /// The longest secret line read from a descriptor or the terminal.
@@ -854,15 +852,9 @@ fn native_shown(rows: &[ReviewField], q: &scaas_sdk::wallet::NativeQuote) -> Val
     v
 }
 
-/// The review of `p`; a Zether payment's without its salt, which its own review command writes where the user names.
+/// The review of `p` without a salt, which a sink of its command's own takes ([`calls::SINKS`]).
 pub fn review_op(p: &Prepared) -> Value {
-    let r = review(&p.review());
-    match p.signer() {
-        scaas_sdk::op::KeyRef::Ua { kind, .. } if kind == ZETHER_KIND => without_salt(r),
-        // the pool's operations, whose note signs
-        scaas_sdk::op::KeyRef::Signed { .. } => without_salt(r),
-        _ => r,
-    }
+    without_salt(review(&p.review()))
 }
 
 /// `v` with every record's `salt` and the value of every reviewed field `reference.salt` left out, each saying so.
@@ -1686,17 +1678,34 @@ async fn run_one(cx: &mut Cx, line: Line) -> Result<Value, Fail> {
             }
             f => f,
         })?;
+    // the review with its salt goes to the sink asked for, before the question; the answer is the operation's
+    let mut to = line.sink;
+    if let Out::Prepared(p) = &out {
+        let whole = json!({"review": review(&p.review())});
+        match std::mem::replace(&mut to, Sink::Print) {
+            Sink::File(f) => written(&f, &whole)?,
+            Sink::Print if calls::SINKS.iter().any(|(c, _)| *c == line.cmd) => {
+                print_out(&cx.g, &whole)?
+            }
+            Sink::Print | Sink::Bare => {}
+        }
+    }
     let v = finish(cx, &line.call, out).await?;
     cx.fds.clear();
-    match line.sink {
+    match to {
         Sink::Print => Ok(v),
         Sink::Bare => Ok(without_salt(v)),
         Sink::File(f) => {
-            let text = serde_json::to_vec(&v).map_err(|_| Fail::cli("Internal", "output"))?;
-            config::write_new(&f, &text)?;
+            written(&f, &v)?;
             Ok(json!({ "file": f }))
         }
     }
+}
+
+/// `v` in the new file `f`, which only its owner opens.
+fn written(f: &str, v: &Value) -> Result<(), Fail> {
+    let text = serde_json::to_vec(v).map_err(|_| Fail::cli("Internal", "output"))?;
+    config::write_new(f, &text)
 }
 
 /// The options before the command, and the rest.
@@ -2038,6 +2047,7 @@ fn main() {
             ),
             // the two ways, by name; this program takes neither by itself (ZAP-0059 "The own account")
             Fail::Sdk(SdkError::SubmitPathNone) => "no gateway of the chain profile takes it. Two ways: a gateway that lists the entry, or an account of your own, chosen: `--path` with a `SelfRelay` of it, and `--own-account <its address>` where the command has that flag".into(),
+            Fail::Sdk(SdkError::PayIdPaid(ops)) => format!("already paid or being paid by {}", ops.join(", ")),
             Fail::Sdk(_) => String::new(),
         };
         if json {

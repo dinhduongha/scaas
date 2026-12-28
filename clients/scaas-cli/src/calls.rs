@@ -369,7 +369,7 @@ pub const EXCLUDED: &[(&str, &str)] = &[
     ),
 ];
 
-/// The taxed Zether commands' record inputs: each also has a file form, `--<name>-file <file>` (`-`: stdin), and an inline value
+/// The record inputs of the taxed commands and of the payments with a `PayMeta`: each also has a file form, `--<name>-file <file>` (`-`: stdin), and an inline value
 /// that holds a `salt` is refused (the L6 plan's Part E: another user reads the process list).
 pub const RECORDS: &[(&str, &[&str])] = &[
     ("confidential zether-tax-review", &["payment"]),
@@ -378,6 +378,17 @@ pub const RECORDS: &[(&str, &[&str])] = &[
     ("confidential zether-tax-invoice-check", &["invoice"]),
     ("confidential zether-anon-tax-review", &["req"]),
     ("confidential zether-anon-tax-pay", &["req"]),
+    ("confidential prepare-pqz-tax-payment", &["pay"]),
+    ("confidential pqz-tax-fit", &["pay"]),
+    ("confidential pqz-invoice-offer", &["invoice"]),
+    (
+        "confidential pqz-tax-seller-match",
+        &["received", "invoice", "opened"],
+    ),
+    ("wallet prepare-pay", &["meta"]),
+    ("wallet prepare-pay-with-tax", &["meta"]),
+    ("wallet prepare-payee-fee", &["meta"]),
+    ("wallet prepare-pay-under-mandate", &["meta"]),
 ];
 
 /// The fields of a request this program fills itself, never an input (ZAP-0059 "The own account"): the confirmation of the account
@@ -407,6 +418,11 @@ const PAYMENT_FLAGS: &[(&str, &[&str])] = &[
     ),
     ("confidential pqz-anon-deposit-hidden", &["amount"]),
     ("confidential pqz-anon-withdraw", &["amount", "change"]),
+    (
+        "confidential prepare-pqz-tax-payment",
+        &["hidden_fee", "reference"],
+    ),
+    ("confidential pqz-tax-fit", &["hidden_fee", "reference"]),
     ("op revise", &["change", "payout"]),
 ];
 
@@ -425,6 +441,11 @@ pub const SINKS: &[(&str, bool)] = &[
     ("confidential zether-anon-notes", false),
     ("confidential zether-anon-view-scan", false),
     ("confidential zether-anon-view-notes", false),
+    ("confidential pqz-tax-received", true),
+    ("confidential pqz-tax-sent", true),
+    // the salt its reference is made with, in its review
+    ("confidential prepare-pqz-tax-payment", false),
+    ("prepared review", false),
 ];
 
 fn of(t: &[(&str, &'static [&'static str])], cmd: &str) -> &'static [&'static str] {
@@ -1056,7 +1077,7 @@ calls! { cx;
     "prepared id" "Prepared::id" {prepared: H<Arc<Prepared>>} => named("id", prepared.0.id());
     "prepared chain" "Prepared::chain" {prepared: H<Arc<Prepared>>} => named("chain", prepared.0.chain());
     "prepared entry" "Prepared::entry" {prepared: H<Arc<Prepared>>} => named("entry", prepared.0.entry());
-    "prepared review" "Prepared::review" {prepared: H<Arc<Prepared>>} => named("review", crate::review_op(&prepared.0));
+    "prepared review" "Prepared::review" {prepared: H<Arc<Prepared>>} => named("review", crate::review(&prepared.0.review()));
     "prepared opaque" "Prepared::opaque" {prepared: H<Arc<Prepared>>} => named("opaque", prepared.0.opaque());
     "prepared signer" "Prepared::signer" {prepared: H<Arc<Prepared>>} => named("signer", prepared.0.signer());
     "prepared expires-at" "Prepared::expires_at" {prepared: H<Arc<Prepared>>} => named("expires_at", prepared.0.expires_at());

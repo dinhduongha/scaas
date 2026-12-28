@@ -300,7 +300,7 @@ fn scan_sdk() -> Scan {
 }
 
 /// The commands whose answer's type holds a salt and which print it whole, each with why.
-const SALT_PRINTED: [(&str, &str); 4] = [
+const SALT_PRINTED: [(&str, &str); 2] = [
     (
         "confidential zether-anon-deposit-propose",
         "the deposit's own salt, which the signers rebuild it from and the chain shows",
@@ -309,9 +309,10 @@ const SALT_PRINTED: [(&str, &str); 4] = [
         "confidential pqz-anon-ragequit-prove",
         "the exit's own salt, a field of the statement the depositor signs and the chain shows",
     ),
-    ("confidential pqz-tax-received", "PQZ's own L6"),
-    ("confidential pqz-tax-sent", "PQZ's own L6"),
 ];
+
+/// The commands whose prepared operation holds a salt in a row of its review, by name: no type says so.
+const SALT_REVIEWED: [&str; 2] = ["confidential prepare-pqz-tax-payment", "prepared review"];
 
 /// The L6 plan's Part E, and Task 23's rule that a salt is never on standard output by default: every command whose answer holds an
 /// invoice's salt has `--out-file` and `--stdout`. By the SDK's types, so a new command or a new field is not forgotten: a type
@@ -354,6 +355,7 @@ fn every_answer_that_holds_a_salt_has_a_sink() {
     for (cmd, why) in SALT_PRINTED {
         assert!(want.remove(cmd), "{cmd}: to drop, it holds no salt ({why})");
     }
+    want.extend(SALT_REVIEWED.map(String::from));
     assert_eq!(
         have, want,
         "left: with a sink; right: whose answer holds a salt"
@@ -4530,7 +4532,63 @@ fn salted_records(w: &World) -> Vec<(Vec<&'static str>, &'static str, Value, Vec
     let c = "confidential";
     let pool = json!({"scan": {"seed": w.seed, "ua": word("ab"), "chain": "local", "token": format!("0x{}", "c1".repeat(20))},
         "note": {"Root": {"root": 0}}, "payment": "p-2", "pay": payment["pay"], "valid_blocks": 128});
+    let mut tax = pqz_tax_tests::of_invoice(w, 0, "a");
+    let pay = tax.as_object_mut().unwrap().remove("pay").unwrap();
+    let received = json!({"chain_uid": fake_chain::uid(), "token": format!("0x{}", "c1".repeat(20)), "entry_ref": word("01"),
+        "block": 1, "from": word("cd"), "payee": word("ab"), "tax_account": word("03"), "pay_id": word("02"), "tax_class": 1,
+        "terms": null, "reference": reference, "shield_scale": "1"});
+    let invoice = issued["invoice"].clone();
+    let meta = json!({"salt": SALT, "pay_no": null, "save": false, "body": "None"});
+    let public = |more: Value| {
+        let mut p = json!({"signer": tax["signer"], "chain": "local", "token": tax["token"]});
+        p.as_object_mut()
+            .unwrap()
+            .extend(more.as_object().unwrap().clone());
+        as_flags(&p)
+    };
+    let of = json!({"to": word("ab"), "value": "5", "envelope": tax["envelope"]});
+    let mut taxed = of.clone();
+    (taxed["tax_mode"], taxed["tax"]) = (1.into(), "1".into());
+    let relayer = format!("0x{}", "11".repeat(20));
+    let fee = json!({"payment": {"from": word("ab"), "to": word("cd"), "value": "5", "valid_until": 4_000_000_000u64, "relayer": relayer},
+        "payer_auth": {"key_data": "0x", "signature": "0x"}, "fee": "1", "fee_recipient": word("cd"), "valid_until": 4_000_000_000u64});
+    let mandate = json!({"wallet": relayer, "payee": word("cd"), "amount": "5", "epoch": "0", "batch": "0",
+        "envelope": tax["envelope"]});
+    let paid = |call: &'static str, more: Value| {
+        (vec!["wallet", call], "meta", meta.clone(), public(more))
+    };
     vec![
+        paid("prepare-pay", of),
+        paid("prepare-pay-with-tax", taxed),
+        paid("prepare-payee-fee", fee),
+        paid("prepare-pay-under-mandate", mandate),
+        (
+            vec![c, "prepare-pqz-tax-payment"],
+            "pay",
+            pay.clone(),
+            as_flags(&tax),
+        ),
+        (vec![c, "pqz-tax-fit"], "pay", pay, as_flags(&tax)),
+        (
+            vec![c, "pqz-invoice-offer"],
+            "invoice",
+            issued.clone(),
+            ["--chain", "local", "--buyer", &word("cd")]
+                .map(String::from)
+                .to_vec(),
+        ),
+        (
+            vec![c, "pqz-tax-seller-match"],
+            "received",
+            received.clone(),
+            other("invoice", &invoice),
+        ),
+        (
+            vec![c, "pqz-tax-seller-match"],
+            "invoice",
+            invoice,
+            other("received", &received),
+        ),
         (
             vec![c, "zether-tax-review"],
             "payment",
@@ -4605,10 +4663,22 @@ fn salt_never_in_a_flag() {
             quiet(o, &what);
             match name {
                 // never shown: its prepare is refused over the SDK's kept record alone
-                "payment" if cmd[1].starts_with("prepare") => {
+                "payment" | "pay" if cmd[1].starts_with("prepare") => {
                     assert_eq!(code(o), "TaxReadUnconfirmed", "{what}: {}", err(o))
                 }
-                "payment" => {
+                // the token names no kind of ours: refused once its domain was read
+                "meta" => {
+                    assert_eq!(code(o), "Argument", "{what}: {}", err(o));
+                    assert!(w.asked() > before, "{what}: nothing read");
+                }
+                // nothing here answers the token's own view of its tax classes
+                "invoice" if cmd[1] == "pqz-invoice-offer" => {
+                    assert_eq!(code(o), "EndpointAllFailed", "{what}: {}", err(o));
+                    assert!(w.asked() > before, "{what}: nothing read");
+                }
+                "payment" | "pay" | "invoice"
+                    if !["zether-tax-invoice-check", "pqz-tax-seller-match"].contains(&cmd[1]) =>
+                {
                     assert_eq!(code(o), "TokenUncatalogued", "{what}: {}", err(o));
                     assert!(w.asked() > before, "{what}: nothing read");
                 }
@@ -4662,6 +4732,9 @@ fn salt_never_in_a_flag() {
             "credit" => "tax_class",
             "meant" => "class",
             "req" => "valid_blocks",
+            "pay" => "Amounts",
+            "meta" => "save",
+            "received" => "tax_class",
             _ => "signed",
         };
         let mut bad = record.clone();
@@ -4724,6 +4797,10 @@ fn amount_flags_name_the_process_list() {
             "zether_anon_deposit_hidden" | "pqz_anon_deposit_hidden" => vec!["amount"],
             "zether_anon_withdraw_hidden" | "pqz_anon_withdraw" => vec!["amount", "change"],
             "zether_anon_withdraw" => vec!["change"],
+            "prepare_pqz_tax_payment" | "pqz_tax_fit" => vec!["hidden_fee", "pay", "reference"],
+            "pqz_invoice_offer" => vec!["invoice"],
+            "pqz_tax_seller_match" => vec!["invoice", "opened", "received"],
+            _ if sdk.starts_with("Wallet::prepare_pay") => vec!["meta"],
             _ if sdk == "Op::revise" => vec!["change", "payout"],
             _ => vec![],
         }
@@ -4743,13 +4820,21 @@ fn amount_flags_name_the_process_list() {
             assert!(flags.contains(&f.as_str()), "{sdk}: no flag {f}");
             assert!(note.as_str().unwrap().contains("process list"), "{sdk}");
             let file = format!("{f}_file");
-            let record =
-                !["change", "payout", "amount", "pay_no", "tax_amount"].contains(&f.as_str());
+            let record = ![
+                "change",
+                "payout",
+                "amount",
+                "pay_no",
+                "tax_amount",
+                "hidden_fee",
+                "reference",
+            ]
+            .contains(&f.as_str());
             assert_eq!(flags.contains(&file.as_str()), record, "{sdk}: {file}");
             noted += 1;
         }
     }
-    assert_eq!(noted, 19);
+    assert_eq!(noted, 33);
 }
 
 #[cfg(feature = "dev-chain-profiles")]
@@ -4795,6 +4880,9 @@ mod pqz_op_tests;
 #[cfg(feature = "dev-chain-profiles")]
 #[path = "common/pqz_preview_tests.rs"]
 mod pqz_preview_tests;
+#[cfg(feature = "dev-chain-profiles")]
+#[path = "common/pqz_tax_tests.rs"]
+mod pqz_tax_tests;
 #[cfg(feature = "dev-chain-profiles")]
 #[path = "common/pqz_view_key_tests.rs"]
 mod pqz_view_key_tests;
@@ -4991,6 +5079,11 @@ fn a_signers_confirm_shows_no_salt() {
     assert!(of.len() > 9, "the table's rows are read");
     for r in of {
         let named = r.split('"').next().unwrap();
+        // whole here, for the sink it names: `run_one` takes the salt out of what it prints without one
+        if named == "prepared review" {
+            assert!(r.contains("named(\"review\", crate::review("));
+            continue;
+        }
         assert!(
             !r.replace("review_op(&", "").contains("review(&"),
             "{named}: not by `review_op`"
