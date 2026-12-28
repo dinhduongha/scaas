@@ -1519,6 +1519,11 @@ calls! { cx;
         }
         js(sdk(cx)?.confidential().pqz_anon_custody_check(req, from.map(|f| f.0)).await?)
     };
+    // the bytes are for a channel of the payer's own: nothing is sent
+    "confidential pqz-anon-resend-opening" "Confidential::pqz_anon_resend_opening" {req: PqzAnonScanRequest, at: PqzAnonNoteId} @sign => {
+        cx.ask(json!({"resend_opening": at, "chain": req.chain, "token": req.token}), "no opening was made")?;
+        named("opening", sdk(cx)?.confidential().pqz_anon_resend_opening(req, at).await?)
+    };
     // the PQZ pool's withdraws (PQP-0092, PQP-0093): one attempt a command, and what the first spend owes, one transaction a command
     "confidential pqz-anon-withdraw-relayers" "Confidential::pqz_anon_withdraw_relayers" {req: PqzAnonScanRequest, hidden: bool} => js(sdk(cx)?.confidential().pqz_anon_withdraw_relayers(req, hidden).await?);
     "confidential pqz-anon-withdraw" "Confidential::pqz_anon_withdraw" (mut r: PqzAnonWithdraw) @op => {

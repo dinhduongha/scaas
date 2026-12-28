@@ -12,7 +12,7 @@
 # OutputTooLarge, Argument, NoTerminal and SecretFdReused are CLI-CMD-0001's, for every command.
 # S6 (RFP-0008): neither the CLI nor a binding reads a refusal list; no line of RFP-0008's table is theirs. What a relayer reported is
 # told as it was given and moves no operation to dead (op::each_end_of_a_pqz_withdraw_is_told_by_its_name).
-# Open cells, each with the task that brings its command: the payer's resend (21), the balance entry's read (23), a taxed payout (25), the link proved again (29).
+# Open cells, each with the task that brings its command: the balance entry's read (23), a taxed payout (25), the link proved again (29).
 
 ## Receiving
 p-request | KemDedicationsUnconfirmed | 1 | receive::a_restored_wallets_pqz_request_waits_for_its_dedications | after p-dedications-confirm
@@ -76,6 +76,7 @@ p-ragequit | AnonExitUnfit | 1 | exit::a_pqz_exit_is_asked_and_a_refused_one_sta
 p-ragequit, p-ragequit-prove | Argument (no such note; other terms) | 1 | exit::a_pqz_exit_is_asked_and_a_refused_one_starts_no_other, exit::a_cooperative_pqz_exit_proves_the_terms_it_shows | the live note, its terms
 p-ragequit | NoFittingPath, SignerPathUnconfigured | - | one print; ragequit_world_tests | -
 p-ragequit-sign, a submitter's handoff | HandoffMismatch | - | no command (question 3): the handoff with its proof is above one argument's limit; handoff_tests, ragequit_tests | -
+p-resend-opening | Argument (before the first scan; no payment of this wallet) | 1 | exit::a_pqz_resend_asks_first_and_sends_nothing | the payment, scanned
 
 ## Reads
 p-scan with --asp-file | AspListRefused | 1 | read::a_pqz_asp_list_file_is_refused_alone | the root's own list

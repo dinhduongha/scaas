@@ -368,9 +368,8 @@ fn every_answer_that_holds_a_salt_has_a_sink() {
 
 /// The PQZ pool's public calls awaiting their command, until its own L6 (PQP-0116): left out of the missing-row check alone,
 /// each by its name; one bound since, or naming no call, fails.
-const PQZ_POOL_UNTIL_L6: [&str; 3] = [
+const PQZ_POOL_UNTIL_L6: [&str; 2] = [
     "Confidential::pqz_anon_replay",
-    "Confidential::pqz_anon_resend_opening",
     "Confidential::pqz_audit_read",
 ];
 
@@ -3741,7 +3740,7 @@ fn run_session(args: &[String], lines: &[Value], pass_file: &str) -> Output {
 fn every_signing_command_asks_first() {
     /// Their confirm needs a pool's receiver, or a handle an earlier confirm made: run in `view_key_tests` (`an_export_…`,
     /// `every_view_confirm_shows_and_refuses`).
-    const ELSEWHERE: [&str; 20] = [
+    const ELSEWHERE: [&str; 21] = [
         // asks only where it approves (`read_tests`)
         "confidential zether-anon-custody-check",
         // a pool, a note or an `msig` first (`exit_tests`)
@@ -3762,8 +3761,9 @@ fn every_signing_command_asks_first() {
         "confidential pqz-anon-view-key-check-confirm",
         "confidential pqz-anon-view-request",
         "confidential pqz-anon-view-dedications-confirm",
-        // a note first (`pqz_exit_tests`)
+        // a note, or a payment scanned, first (`pqz_exit_tests`)
         "confidential pqz-anon-ragequit-prove",
+        "confidential pqz-anon-resend-opening",
         // an `msig` first; the check asks only where it approves (`pqz_group_tests`)
         "confidential pqz-anon-deposit-public-propose",
         "confidential pqz-anon-deposit-hidden-propose",
