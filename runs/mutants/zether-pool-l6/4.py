@@ -2,7 +2,7 @@
 # Task 4 (the pool's reading commands).
 _CALLS = f"{CLI}/src/calls.rs"
 _CONFIG = f"{CLI}/src/config.rs"
-_READ = "let mut v = serde_json::to_value(notes).unwrap_or(Value::Null);\n"
+_READ = "    fn put(mut self, mut v: Value, dropped: &[u32], older: bool) -> Value {\n"
 _WAITS = cli_test("read_tests::a_line_that_does_not_read_waits_and_says_no_more")
 _ASP = cli_test("read_tests::an_asp_list_file_is_refused_alone")
 _WORDS = cargo_test(
@@ -81,7 +81,7 @@ TASKS["4"] = [
     (
         "waiting-line-offers-replay",
         _shown(
-            "        if notes.notes.iter().any(|n| n.state == ZetherAnonNoteState::Waiting) {\n"
+            '        if v.pointer("/notes").is_some_and(|n| n.to_string().contains("Waiting")) {\n'
             '            crate::set(&mut v, "waiting", "read it whole with `confidential zether-anon-replay`".into());\n'
             "        }\n"
         ),

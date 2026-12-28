@@ -17,7 +17,7 @@
 #   copy.sh wipe                       empty both data dirs (through alpine:3: the files belong to the container user)
 #   copy.sh rpc <method> [params-json] JSON-RPC to the follower through nginx
 #   copy.sh signer-rpc <method> [params-json]  JSON-RPC to the signer inside the network (curl container)
-#   copy.sh profile <genesis file> <rpc> <out>   the run-time test profile (fndsa-precompile FP-9; pool L2 plan U5): keyed to
+#   copy.sh chain-profile <genesis file> <rpc> <out>   the run-time test chain profile (fndsa-precompile FP-9; pool L2 plan U5): keyed to
 #                                      the node's chain id and block-zero hash, the five PQ addresses each with the timestamp of
 #                                      the first engine.Pqz schedule that prices it (its activation); written outside the repo
 # Env (pool L2 plan Task 28, 2026-12-17: two copies side by side): COPY the data directory, COPY_PROJECT the compose project
@@ -119,7 +119,7 @@ PY
             --data "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"$1\",\"params\":${2:-[]}}" "http://$COPY_SUBNET.10:8545"
         echo
         ;;
-    profile)
+    chain-profile)
         G0=$(curl -s -H 'content-type: application/json' --data '{"jsonrpc":"2.0","id":1,"method":"eth_getBlockByNumber","params":["0x0",false]}' "$2")
         python3 -I - "$1" "$G0" "$3" <<'PY'
 import json, sys

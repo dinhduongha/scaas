@@ -158,9 +158,9 @@ fn an_account_the_path_does_not_name_is_refused_first() {
     for named in ["Gateway", &other] {
         *p.w.base.last_mut().unwrap() = named.into();
         let first = |o: Output, call: &str| {
+            assert!(linked(&o).is_empty(), "{call} {named}: asked");
             assert_eq!(code(&o), "Argument", "{call} {named}: {}", err(&o));
             assert!(err(&o).contains("--path"), "{call} {named}: {}", err(&o));
-            assert!(linked(&o).is_empty(), "{call} {named}: asked");
         };
         for (call, r) in &all {
             first(once(&p.w, call, r, "y\ny\n"), call);

@@ -53,8 +53,8 @@ TASKS["36Z"] = [
     _lib(
         "N-2-a-version-another-source-named",
         f"{_P}/scan.rs",
-        "if again && matches!(stop, Stop::Whole(_)) && !st.pos.recorded.is_empty() {",
-        "if again && matches!(stop, Stop::Spent(_)) && !st.pos.recorded.is_empty() {",
+        "if again && matches!(stop, Stop::Whole(_)) && st.pos.lacks() {",
+        "if again && matches!(stop, Stop::Spent(_)) && st.pos.lacks() {",
         _LEFT,
         "blob true: what the first node left was never read again",
     ),

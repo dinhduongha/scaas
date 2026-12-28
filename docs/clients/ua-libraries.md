@@ -791,8 +791,9 @@ but the rules both share (the payment KEM record, the published request, a group
 - **The reading calls** (PQP-0112; [no-decryption-oracle](#CLI-UAL-0020)): `poolScan` and the kept entries (T16 `46903f5a1`),
   `poolRecover` (T17 `76982d36c`), `poolImport` (T18 `18357f43d`), `poolLinkRead` and a pool payout's location (T19 `b8fdfd6f1`):
   the auditor's `OFFCHAIN` key is used only after the link's proof is verified here over the words read, the record's five:
-  the fourth holds the verifier's epoch above the key version, the fifth the hash of the proof, never 0 on an `OFFCHAIN` token; `pqz_pool_link_statement` gives the
-  hash of the statement a call's arguments make, with no use of the key ([PFS-0031](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0031)).
+  the fourth holds the verifier's epoch above the key version, the fifth the hash of the proof, never 0 on an `OFFCHAIN` token; `pqz_pool_link_statement`, under
+  a token's own key without the opening `pqz_pool_token_link_statement`, gives the hash of the statement a call's arguments make, with
+  no use of the key ([PFS-0031](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0031)).
   The auditor's read of a hidden deposit's sink credit is `PqzKeyHandle::read_sink_credit`: digits only when the stored `O_a` opens and
   rebuilds the stored ciphertext (`check_auditor_sink`), one "unreadable" answer for everything else. The caller asks only for a
   credit of the auditor epoch its key belongs to: two epochs' auditors can hold equal versions, and the other's good credit
@@ -923,10 +924,12 @@ rule from `scaas-rpc` ([CLI-RPC-0005](scaas-rpc.md#CLI-RPC-0005), [CLI-RPC-0006]
 requirements 1 to 7 stay the reading layer's.
 
 **Requirement 7 covers the next run too** (Change 2026-12-27; controller call; owner: no, the owner may override;
-SPECIFIED; under [ARCH-POS-0013](../decisions/ARCH-POS-0013.md)): a refusal after a key was used is final for that run
-and never the ground for a request, in that run or a later one; a flag, a list or a checkpoint kept in the store that
-changes what is asked next counts as a request. In `ua-rs` the public checks are a call that takes no key, whose failure
-may lead to a request, and after the key there is one refusal. The pools' rules:
+BUILT, UNAUDITED for the Zether pool's reads, `tests/zether_pool_recover.rs`
+`change_index_not_above_the_spent_one_waits` and `root_entry_of_an_unlisted_version_refuses_no_run`; SPECIFIED for the
+PQZ pool's, whose code is on its own branch; under [ARCH-POS-0013](../decisions/ARCH-POS-0013.md)): a refusal after a
+key was used is final for that run and never the ground for a request, in that run or a later one; a flag, a list or a
+checkpoint kept in the store that changes what is asked next counts as a request. In `ua-rs` the public checks are a
+call that takes no key, whose failure may lead to a request, and after the key there is one refusal. The pools' rules:
 [PQP-0117](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0117) and
 [ZAP-0078](../superpowers/specs/2026-11-30-zether-anonymity-sdk.md#ZAP-0078), their Changes of that day.
 

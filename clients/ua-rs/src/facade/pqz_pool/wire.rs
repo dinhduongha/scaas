@@ -14,7 +14,7 @@
 use super::derive::q_of;
 use crate::wallet::{from_hex, Error, Result};
 use pqz_ffi::pool::hash::PoolSet;
-use serde_json::{Map, Value};
+use serde_json::{json, Map, Value};
 
 /// A canonical family-2 KEM public key (`0x01 ‖ ek ‖ x25519`, controller call 64); an opening key has the same form.
 pub(super) const KEM_PK: usize = 1_601;
@@ -262,6 +262,14 @@ impl PqzPoolResend {
             kem_ct: ct?,
             sealed_note: note?,
         })
+    }
+    /// Its named fields: what [`PqzPoolResend::read`] reads.
+    pub fn fields(&self) -> Value {
+        let to_hex = crate::wallet::to_hex;
+        json!({"chainUid": to_hex(&self.chain_uid), "token": to_hex(&self.token),
+            "depositNo": to_hex(&self.deposit_no.to_be_bytes()), "leafIndex": to_hex(&self.leaf_index.to_be_bytes()),
+            "kemVersion": to_hex(&self.kem_version.to_be_bytes()), "kemCt": to_hex(&self.kem_ct),
+            "sealedNote": to_hex(&self.sealed_note)})
     }
     pub fn deposit_no(&self) -> u64 {
         self.deposit_no

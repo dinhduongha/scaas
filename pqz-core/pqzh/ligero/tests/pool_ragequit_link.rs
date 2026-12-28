@@ -66,6 +66,29 @@ fn link_positive() {
     assert!(prove_ok(OP_LN, f.make()));
 }
 
+/// PFS-0030 (pqz-pool L6 T28-1): a landed link proved again shares its witness with the landed proof, so one random seed under
+/// two context words must give unrelated first commitments (the proof's first 32 bytes): the statement is in the hedge.
+#[test]
+fn link_context_word_moves_the_first_commitment() {
+    let (stmt, wit) = Ln::new().make();
+    let mut other = pqz_stmt::pool::decode_pool(OP_LN, &stmt).expect("decodes");
+    other.header.ctx[31] ^= 1;
+    let other = other.encode().expect("a canonical statement");
+    let p = Params::proven();
+    let root = |stmt: &[u8]| {
+        let pf = rel::prove(OP_LN, stmt, &wit, [3; 32], &p).expect("the honest prover");
+        assert!(rel::verify(OP_LN, stmt, &pf, &p));
+        pf[..32].to_vec()
+    };
+    let first = root(&stmt);
+    assert_eq!(
+        first,
+        root(&stmt),
+        "the control: one statement, one commitment"
+    );
+    assert_ne!(first, root(&other), "another context word");
+}
+
 /// `C0` and `C1` statements of the same lengths (`PUB` 480 B, `HID` `600 + 16N` / `728 + 24N` B), the opTags apart
 #[test]
 fn ragequit_c0_c1_same_length() {

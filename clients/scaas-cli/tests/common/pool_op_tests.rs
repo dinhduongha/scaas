@@ -148,7 +148,7 @@ fn each_end_of_a_withdraw_is_told_by_its_name() {
     assert!(!listed(&all[1]), "{}", all[1]);
     let told = with_key(&all[2], "change").unwrap_or_else(|| panic!("{}", all[2]));
     assert_eq!(
-        (&told["root"], &told["change"]),
+        (&told["note"]["Root"]["root"], &told["change"]),
         (&json!(given.at), &json!("Revoked"))
     );
     assert!(op_state(&p, &made[2])["Consumed"].is_object());

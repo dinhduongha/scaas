@@ -16,7 +16,7 @@ TASKS["salt"] = [
     ),
     (
         "review-op-keeps-the-salt",
-        [(f"{CLI}/src/main.rs", "if kind == ZETHER_KIND => without_salt(r),", "if kind == ZETHER_KIND => r,")],
+        [(f"{CLI}/src/main.rs", "without_salt(review(&p.review()))", "review(&p.review())")],
         _SALT,
         '["op","hand-off"',
     ),

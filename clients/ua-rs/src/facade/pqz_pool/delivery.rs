@@ -228,6 +228,15 @@ fn memo_aad(chain_uid: &[u8; 32], token: &[u8; 20], id: &MemoId) -> Vec<u8> {
     [&chain_uid[..], token, &id.bytes()].concat()
 }
 
+/// An encapsulation's `m` and `e` from the OS generator.
+#[allow(clippy::type_complexity)]
+fn drawn() -> Result<(Zeroizing<[u8; 32]>, Zeroizing<[u8; 32]>)> {
+    let (mut m, mut e) = (Zeroizing::new([0u8; 32]), Zeroizing::new([0u8; 32]));
+    OsRng.try_fill_bytes(&mut m[..]).map_err(|_| Error::Rng)?;
+    OsRng.try_fill_bytes(&mut e[..]).map_err(|_| Error::Rng)?;
+    Ok((m, e))
+}
+
 impl Leased<'_> {
     /// The creator memo key of `id` (PQP-0090's line, on `fvkSeed`: `Argument` on an incoming slot).
     fn memo_key(
@@ -311,10 +320,30 @@ impl Leased<'_> {
         m: &[u8; 32],
         e: &[u8; 32],
     ) -> Result<PqzPoolDelivery> {
+        let beta = note.beta;
+        let (kem_ct, sealed_note) = self.seal_note(req, t, note, anchor, m, e)?;
+        let creator_memo = self.memo_seal(&t.chain_uid, &t.token, id, &req.a_k, beta)?;
+        Ok(PqzPoolDelivery {
+            kem_ct,
+            sealed_note,
+            creator_memo,
+        })
+    }
+
+    /// `note` sealed to the checked request `req` for the anchor `anchor`: `(kemCt, sealedNote)`.
+    fn seal_note(
+        &self,
+        req: &PqzPoolRequest,
+        t: &PqzPoolToken,
+        note: Note,
+        anchor: &Elem,
+        m: &[u8; 32],
+        e: &[u8; 32],
+    ) -> Result<(Vec<u8>, Vec<u8>)> {
         req.payer_check(t, &PqzPoolPayout::Note)?;
         canonical(anchor)?;
         let note = Note { k: req.k, ..note };
-        let (kem_ct, sealed_note) = kdf::seal(
+        let sealed = kdf::seal(
             FAMILY,
             &req.kem_pk,
             m,
@@ -325,12 +354,19 @@ impl Leased<'_> {
             &note.plain(),
         )?;
         self.at(PqzPoolUse::Seal);
-        let creator_memo = self.memo_seal(&t.chain_uid, &t.token, id, &req.a_k, note.beta)?;
-        Ok(PqzPoolDelivery {
-            kem_ct,
-            sealed_note,
-            creator_memo,
-        })
+        Ok(sealed)
+    }
+
+    /// The payer's resend ([`super::resend`]): [`Leased::seal`]'s first two fields for a note already on chain, no creator memo.
+    pub(super) fn seal_again(
+        &self,
+        req: &PqzPoolRequest,
+        t: &PqzPoolToken,
+        note: Note,
+        anchor: &Elem,
+    ) -> Result<(Vec<u8>, Vec<u8>)> {
+        let (m, e) = drawn()?;
+        self.seal_note(req, t, note, anchor, &m, &e)
     }
 
     /// The payee's open (module doc): the note. Nothing kept, the version's KEM key neither: the record names the version, and
@@ -377,9 +413,7 @@ impl Leased<'_> {
         anchor: &Elem,
         id: &MemoId,
     ) -> Result<PqzPoolDelivery> {
-        let (mut m, mut e) = (Zeroizing::new([0u8; 32]), Zeroizing::new([0u8; 32]));
-        OsRng.try_fill_bytes(&mut m[..]).map_err(|_| Error::Rng)?;
-        OsRng.try_fill_bytes(&mut e[..]).map_err(|_| Error::Rng)?;
+        let (m, e) = drawn()?;
         self.seal_with(req, t, note, anchor, id, &m, &e)
     }
 }

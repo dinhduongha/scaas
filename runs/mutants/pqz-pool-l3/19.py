@@ -12,7 +12,7 @@ def _t19(name, target="pqz_pool_link"):
 TASKS["19"] = [
     (
         "link-skips-proof-on-offchain",
-        [(_L19, "        verified(14, &stmt, proof)?;\n", "        let _ = verified(14, &stmt, proof);\n")],
+        [(_L19, "        verified(14, &stmt, proof)?;\n        let n = self.proven_link(&ct)", "        let _ = verified(14, &stmt, proof);\n        let n = self.proven_link(&ct)")],
         _t19("pool_link_read::link_crafted_uv_no_proof_refused", "no_oracle"),
         "a crafted (u, v) reached the key",
     ),

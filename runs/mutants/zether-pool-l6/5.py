@@ -68,7 +68,7 @@ TASKS["5"] = [
     ),
     (
         "republication-n-warning-dropped",
-        [(_MAIN, "of.is_some_and(|n| n.pending);", "of.is_some_and(|n| n.pending && n.published.is_some());")],
+        [(_MAIN, "    if pending {\n", "    if pending && of.is_none_or(|n| n.published.is_some()) {\n")],
         _rx("a_declined_republication_says_what_was_sent"),
         "called `Option::unwrap()` on a `None` value",
     ),
@@ -156,8 +156,8 @@ TASKS["5"] = [
         [
             (
                 _MAIN,
-                ".zether_anon_receive_submit(r.plan.clone(), quote, terms.clone())",
-                ".zether_anon_receive_submit(r.plan.clone(), quote, terms.iter().skip(1).cloned().collect())",
+                ".submit(&c, r.plan.clone(), quote, terms.clone())",
+                ".submit(&c, r.plan.clone(), quote, terms.iter().skip(1).cloned().collect())",
             )
         ],
         _rx("a_declined_republication_says_what_was_sent"),
@@ -165,7 +165,7 @@ TASKS["5"] = [
     ),
     (
         "receive-submit-exits-before-its-send",
-        [(_CALLS, "receive_submit(plan.0, quote, terms).await?;\n        cx.received(did).await", "receive_submit(plan.0, quote, terms).await?;\n        js(did)")],
+        [(_CALLS, "zether_anon_receive_submit(plan.0, quote, terms).await?;\n        cx.received(did).await", "zether_anon_receive_submit(plan.0, quote, terms).await?;\n        js(did)")],
         _rx("a_sessions_receive_goes_on_by_its_own_confirmation"),
         "how its send went",
     ),

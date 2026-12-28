@@ -34,7 +34,7 @@ TASKS["Q"] = [
     ("prepare-from-a-note-writes-what-it-saw", [(_QW, "follow::attempts(sdk, &all, write)", "follow::attempts(sdk, &all, write || true)")], sdk_test(_QP + "taxpay_prepare_writes_nothing", POOL)),
     ("prepare-from-a-note-keeps-the-dead-job", [(_QW, "                    if write {\n", "                    if write || dead {\n")], sdk_test(_QP + "taxpay_prepare_writes_nothing", POOL)),
     ("prepare-from-a-note-keeps-the-refusal", [(_QA, "        (Some(why), Some(k)) if fresh => k.report(sdk, &tries.rows, &why).await?,", "        (Some(why), Some(k)) if fresh || !why.is_empty() => k.report(sdk, &tries.rows, &why).await?,")], sdk_test(_QP + "taxpay_prepare_writes_nothing", POOL)),
-    ("pqz-prepare-writes-what-it-saw", [(_QX, "follow::attempts(sdk, own, fresh)", "follow::attempts(sdk, own, fresh || true)")], sdk_test(_QQ + "taxpay_prepare_writes_nothing", POOL)),
+    ("pqz-prepare-writes-what-it-saw", [(_QX, "follow::attempts(sdk, own, write)", "follow::attempts(sdk, own, write || true)")], sdk_test(_QQ + "taxpay_prepare_writes_nothing", POOL)),
     ("unwritten-expiry-frees", [(_QS, "super::OpState::Expired { .. } => Some(End::Expired),", "super::OpState::Expired { .. } => None,")], sdk_test(_QB + "taxpay_prepare_writes_nothing", POOL), "failed: passed"),
     ("unwritten-landing-is-built-beside", [(_QS, "super::OpState::Landed { .. } => Some(End::Landed),", "super::OpState::Landed { .. } => None,")], sdk_test(_QB + "taxpay_prepare_writes_nothing", POOL), "on another lane"),
     # F1-1, F1-2: of several operations a landing decides, whichever is looked at first

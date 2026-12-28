@@ -43,7 +43,7 @@ TASKS["RL4"] = [
         *_rl4(
             "--test confidential_tax",
             "tax_warns_paid_pay_id",
-            [(_O, 'r.end() != Some(End::Expired) && r.term("payId")', 'r.state == "landed" && r.term("payId")')],
+            [(_O, "r.end() != Some(End::Expired) && (named", "r.state == \"landed\" && (named")],
         ),
     ),
     (

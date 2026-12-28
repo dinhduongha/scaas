@@ -83,8 +83,8 @@ TASKS["AL2"] = [
         [
             (
                 STATE,
-                "r.end() != Some(End::Expired) && r.term",
-                "!matches!(r.end(), Some(End::Expired | End::Consumed)) && r.term",
+                "r.end() != Some(End::Expired) && (named",
+                "!matches!(r.end(), Some(End::Expired | End::Consumed)) && (named",
             )
         ],
         WRITE,
@@ -92,7 +92,7 @@ TASKS["AL2"] = [
     ),
     (
         "one-that-waits-for-its-verdict-is-not-counted",
-        [(STATE, "r.end() != Some(End::Expired) && r.term", "r.end() != Some(End::Expired) && !r.pending() && r.term")],
+        [(STATE, "r.end() != Some(End::Expired) && (named", "r.end() != Some(End::Expired) && !r.pending() && (named")],
         WRITE,
         "waits",
     ),
@@ -269,10 +269,10 @@ DEX = "clients/scaas-sdk/src/dex.rs"
 
 TASKS["DEX"] = [
     (
-        "an-msig-is-shown-an-order",
-        [(DEX, "KeyRef::BlsMulti { .. } | KeyRef::Msig { .. })", "KeyRef::BlsMulti { .. })")],
+        "a-group-is-shown-an-order",
+        [(DEX, "    if matches!(signer, KeyRef::BlsMulti { .. }) {", "    if false {")],
         sdk("--test dex", "a_group_is_no_order_signer"),
-        "msig: liquidity",
+        "Argument",
     ),
 ]
 
@@ -656,9 +656,9 @@ TASKS["S13"] = [
 LANDED = sdk("--test confidential_tax", "taxpay_landing_outlives_a_spent_nonce")
 _SPENT = "over && !landed.iter().any(|l| l.same_nonce(x))"
 TASKS["SPENT"] = [
-    ("a-spent-one-is-not-named", [(PTAX, _SPENT, _SPENT + " && false")], LANDED, "its own nonce"),
+    ("a-spent-one-is-not-named", [(PTAX, "over && !x.spends_note() && !landed.iter().any(|l| l.same_nonce(x))", "over && !x.spends_note() && !landed.iter().any(|l| l.same_nonce(x)) && false")], LANDED, "its own nonce"),
     ("nonces-compared-by-number", [(PTAX, "l.same_nonce(x)", "l.nonce == x.nonce")], LANDED, "another account"),
-    ("one-on-the-landed-ones-nonce-is-named", [(PTAX, _SPENT, "over")], LANDED, "first"),
+    ("one-on-the-landed-ones-nonce-is-named", [(PTAX, "over && !x.spends_note() && !landed.iter().any(|l| l.same_nonce(x))", "over && !x.spends_note()")], LANDED, "first"),
     (
         "a-stub-beside-a-row-is-not-named",
         [(PTAX, "all.pruned() || paid.is_empty()", "paid.is_empty()")],
@@ -694,8 +694,7 @@ def psent(name):
 
 _REFUSED = "(1, 1, 0) => Err(SdkError::PqzOpeningUnsupported),"
 PFAULT = sdk("--lib", "confidential::pqz_tax_sent::tests::tax_sent_fault_ends_the_call")
-_NONE = "            == 0\n        {\n            continue;"
-_OTHER = "        let Some(record) = t.record(ptr).await? else {\n            continue;"
+_TAXED = "read.await?.into_iter().flatten().collect();"
 _HEAVY = "    sdk.heavy(move || {"
 _END = "    .await\n}\n\nimpl super::Confidential {"
 _AGAIN = """    .await;
@@ -754,7 +753,7 @@ TASKS["SENT"] = [
     ),
     (
         "zether-the-walk-stops-at-another-payment",
-        [(ZSENT, _NONE, _NONE.replace("continue", "break"))],
+        [(ZSENT, _TAXED, _TAXED.replace("flatten()", "map_while(|s| s)"))],
         zsent("walks_the_counter"),
         "the first call",
     ),
@@ -784,7 +783,7 @@ TASKS["SENT"] = [
     ("zether-the-words-are-the-heads", [(ZSENT, _FINAL, _HEAD)], zsent("final_block_only"), "the final block"),
     (
         "pqz-the-walk-stops-at-another-debit",
-        [(PSENT, _OTHER, _OTHER.replace("continue", "break"))],
+        [(PSENT, _TAXED, _TAXED.replace("flatten()", "map_while(|s| s)"))],
         psent("walks_the_counter"),
         "Registry",
     ),
@@ -883,7 +882,7 @@ TASKS["SENT"] = [
     ),
     (
         "pqz-a-listed-auditor-is-not-looked-for",
-        [(PSENT, "            if r.auditor_ua == [0; 32] {", "            if r.auditor_on {")],
+        [(PSENT, "            if !listed {", "            if r.auditor_on {")],
         psent("walks_the_counter"),
         "Opening",
     ),

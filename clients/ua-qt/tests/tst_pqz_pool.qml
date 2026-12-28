@@ -40,7 +40,7 @@ TestCase {
         for (let m = re.exec(src); m !== null; m = re.exec(src))
             names.push(m[1])
         eq(JSON.parse(UaWallet.pqzPoolCommands()).map(c => c.name), names, "the list")
-        eq(names.length, 57, "count")
+        eq(names.length, 58, "count")
     }
 
     function test_refusals_at_the_door() {

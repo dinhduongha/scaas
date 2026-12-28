@@ -34,9 +34,11 @@ TASKS["23"] = [
         [
             (
                 _CALLS,
-                "let mut v = serde_json::to_value(notes).unwrap_or(Value::Null);",
-                'let text = serde_json::to_string(notes).unwrap_or_default().replace("Unverified", "Value");\n'
-                "        let mut v: Value = serde_json::from_str(&text).unwrap_or(Value::Null);",
+                "let older = ZetherAnonNoteState::SpendableOlderRoot;\n        let older = notes.notes.iter().any(|n| n.state == older);\n"
+                "        self.put(json!(notes),",
+                "let older = ZetherAnonNoteState::SpendableOlderRoot;\n        let older = notes.notes.iter().any(|n| n.state == older);\n"
+                '        let text = serde_json::to_string(notes).unwrap_or_default().replace("Unverified", "Value");\n'
+                "        self.put(serde_json::from_str(&text).unwrap_or(Value::Null),",
             )
         ],
         cli_test("pool_tax_tests::restart::a_payment_landed_is_replayed_after_a_restore"),

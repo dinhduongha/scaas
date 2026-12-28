@@ -78,6 +78,11 @@ impl World {
     }
     /// The payer's public deposit of `V` to the request `(version, k)`, landed on the history: its `(depositNo, leafIndex)`.
     fn pay(&mut self, version: u64, k: u32, creator: bool) -> (u64, u32) {
+        let (no, i, _) = self.pay_salted(version, k, creator);
+        (no, i)
+    }
+    /// [`World::pay`], with the salt of the deposit's record.
+    fn pay_salted(&mut self, version: u64, k: u32, creator: bool) -> (u64, u32, [u8; 16]) {
         let q = self.request(version, k);
         let t = self.t();
         let domain = PqzPoolDomain {
@@ -120,12 +125,13 @@ impl World {
             .deposit;
         let x = |k: &str| history_hex(&d["delivery"][k]);
         let p = history_digest(&d["precommitment"]);
-        self.hist.public_deposit(
+        let (no, i) = self.hist.public_deposit(
             p,
             V,
             creator,
             Some((x("kemCt"), x("sealedNote"), x("creatorMemo"))),
-        )
+        );
+        (no, i, history_hex(&d["salt"]).try_into().unwrap())
     }
     fn versions(&self) -> Vec<(u64, [u8; 32])> {
         vec![(1, self.hash(1)), (2, self.hash(2))]

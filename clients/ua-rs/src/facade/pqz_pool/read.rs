@@ -331,7 +331,13 @@ impl Words {
 
     /// The entry `e`, keyed by `id`, rebuilt against these words (module doc, "rebuild"); a head of unknown value, which no
     /// leaf is rebuilt from, by its deposit's record, or keyed by its leaf by the leaf word it holds.
-    fn placed(&self, l: &Leased<'_>, h: &Hash, e: &Entry, id: PqzPoolIdentity) -> Result<Match> {
+    pub(super) fn placed(
+        &self,
+        l: &Leased<'_>,
+        h: &Hash,
+        e: &Entry,
+        id: PqzPoolIdentity,
+    ) -> Result<Match> {
         // the counts decide before any word is read (X5-3)
         if e.deposit_no >= self.deposit_count {
             return Ok(Match::Unmatched);

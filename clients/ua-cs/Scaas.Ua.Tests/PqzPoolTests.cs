@@ -85,7 +85,7 @@ public partial class PoolTests
         block = block[..block.IndexOf("\n];")];
         var names = Regex.Matches(block, @"\bc\(\s*""([A-Za-z]+)"",").Select(m => m.Groups[1].Value).ToList();
         Assert.Equal(names, Rows(JsonNode.Parse(PqzPool.Commands())).Select(c => S(c!["name"])).ToList());
-        Assert.Equal(57, names.Count);
+        Assert.Equal(58, names.Count);
     }
 
     [Fact]

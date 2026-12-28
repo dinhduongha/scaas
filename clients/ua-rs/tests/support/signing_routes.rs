@@ -144,6 +144,7 @@ pub const ROUTES: &[(&str, &str, &str, &str)] = &[
     ("wallet/uasig.rs", "msig_sig_current", "a", "as msig_sig: the two payment records and both families' custody records refused by type; told a purpose, refuses payment-kem, zether-pool, pqz-pool and pqz-verify-request"),
     ("wallet/uasig.rs", "msig_update_typed_data", "-", "not a route: no key signs (a digest, encoder, verifier, parser or counter)"),
     ("wallet/uasig.rs", "msig_slot_sig_current", "a", "as msig_sig: the two payment records and both families' custody records refused by type; told a purpose, refuses payment-kem, zether-pool, pqz-pool and pqz-verify-request"),
+    ("wallet/uasig.rs", "msig_holds_pqz", "-", "not a route: no key signs (a digest, encoder, verifier, parser or counter)"),
     ("wallet/uasig.rs", "msig_combine", "-", "not a route: no key signs (a digest, encoder, verifier, parser or counter)"),
     ("wallet/uasig.rs", "membership_sig", "b'", "membership"),
     ("wallet/uasig.rs", "membership_sig_current", "b'", "membership"),

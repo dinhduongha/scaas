@@ -556,7 +556,7 @@ native transaction.
 | `drop_unsent` | — | `Argument`: only a Pending row can be dropped | `Argument` | `Argument` | `Argument` |
 | cancel of the lane's nonce | — | — for every pool entry: none has a lane nonce of the user's, and no pool operation has a cancel (ZAP-0077). The relayed exclusion alone keeps the table's cell, on the router's lane (CLI-SDK-0018, whose facts ZAP-0077 keeps for it) | the same | the same | — |
 | `revise` | — | either withdraw: the row above. Every other class: `Argument` | as Ready | as Ready | `Argument` |
-| the next attempt (a call of the page's; its name is the build's, §9 point 4) | — | either withdraw or a hidden deposit, after a relayer's refusal, a timeout or a stale-root answer, while no job of the operation has read `dead` and no attempt has landed: one attempt for the next relayer of the list that holds no live job of the operation, a new row of the same group. A withdraw: `ctx` bound to that relayer and its fee, a new proof against the newest roots, from the terms kept with the operation. A hidden deposit: re-signed at the same `sendCounter` with a fresh `t.salt`. A new fee is shown and confirmed again, unless the first confirmation covered the whole list at one fee; the attempt is sent once built, never held (ZAP-0059, ZAP-0060). No such relayer: `NoFreeRelayer`, zero proofs and posts. A job of the operation read `dead`, or an attempt landed: `Argument`, nothing built; a further attempt is the caller's new call, a new operation and group (ZAP-0060). A chosen change the new fee does not leave: `Argument` before any proof (`revise`). Every other class: `Argument` | as Ready | as Ready | `Argument` |
+| the next attempt (a call of the page's; its name is the build's, §9 point 4) | — | either withdraw or a hidden deposit, after a relayer's refusal, a timeout or a stale-root answer, while no job of the operation has read `dead` and no attempt has landed: one attempt for the next relayer of the list that holds no live job of the operation and no attempt of it that can still land (one it refused at its intake holds it until that attempt expires or a root of its proof leaves the window: ZAP-0060's Change of 2026-12-28), a new row of the same group. A withdraw: `ctx` bound to that relayer and its fee, a new proof against the newest roots, from the terms kept with the operation. A hidden deposit: re-signed at the same `sendCounter` with a fresh `t.salt`. A new fee is shown and confirmed again, unless the first confirmation covered the whole list at one fee; the attempt is sent once built, never held (ZAP-0059, ZAP-0060). No such relayer: `NoFreeRelayer`, zero proofs and posts. A job of the operation read `dead`, or an attempt landed: `Argument`, nothing built; a further attempt is the caller's new call, a new operation and group (ZAP-0060). A chosen change the new fee does not leave: `Argument` before any proof (`revise`). Every other class: `Argument` | as Ready | as Ready | `Argument` |
 
 An Imported pool row is as the list below says; its `resend` to a self-relay takes `Op::resend_imported`, naming
 the displayed contract. OPL-0005's hold after the commitment point is stated for a lane and nonce: an attempt of
@@ -587,7 +587,7 @@ that field of the entry, never on the row field `relayer_bound`, which is false 
 | `drop_unsent` | — | the row is removed, the table's cell | `Argument`. For an unsigned entry [OPL-0001](#OPL-0001)'s Change writes this cell "—", which OPL-0002 answers by a named error; the plan's Task 26 names `Argument` | `Argument` | `Argument` | `Argument` |
 | cancel of the lane's nonce | — | step 1: the table's cell. A Committed ragequit: "—", as Ready | step 1, a public deposit, an ASP root and the relayed exclusion: the table's cell, each on its own lane: allowed, and the row ends `consumed` (CLI-SDK-0018; a public deposit's and an ASP root's `(batch, nonce)` is consumed from the UA ledger's nonce map as every UA signature's, [PQP-0024](2026-11-30-pqz-anonymity-contract.md#PQP-0024) for a deposit, [PQP-0038](2026-11-30-pqz-anonymity-contract.md#PQP-0038) for an ASP root, which is §4's `consumed`: the nonce used with the record absent). An entry without a lane (step 2, every withdraw transaction, a ragequit, the registry writes): "—", answered as `drop_unsent`'s cell (OPL-0001's Change; PQP-0116's "no pool operation has a cancel" is said of these) | the same | the same | — |
 | `revise` | — | — | a withdraw: the table's row, and the next attempt's row below. Every other class: `Argument` | as Ready | as Ready | `Argument` |
-| the next attempt: `revise` with the terms kept ([PQP-0101](2026-11-30-pqz-anonymity-sdk.md#PQP-0101) has `Op::revise` answer for it) | — | — | a `prepare` that decrypts: §4 step 1's order and [OPL-0007](#OPL-0007)'s paired traces hold for every such build. A first spend, after a relayer's refusal or a timeout, or on a stale root, in an operation none of whose jobs has read `dead`: one attempt for the next relayer of the list, a new row of the group, with a fresh salt, `ctx` bound to that relayer and its fee and a new proof at the newest root, from the terms and the request kept with the operation; a dependent child built again from the new parent's bound and that relayer's `release_margin_blocks`. A step B or a link: with its record's salt ([PQP-0064](2026-11-30-pqz-anonymity-ua-rs.md#PQP-0064)). A new fee is shown and confirmed again unless the first confirmation covered the whole list at one fee; a chosen change the new fee does not leave: `Argument` before any proof (`revise`). On an `OFFCHAIN` token an attempt that waits at its relayer holds its nullifier's claim there: the next attempt is for another relayer, and with none nothing is built, zero proofs and zero posts (`revise` answers `NoFreeRelayer`). Once a job of the operation has read `dead`: no further attempt of its first spend by the SDK; one more is the caller's new call, a new operation and group (PQP-0092, PQP-0093, PQP-0101). A self-relay: the same call with the user's own address as `relayer` and fee 0, only on the user's explicit choice after the display names the link (PQP-0093; controller call 2026-12-25, §9 point P). The self-relay takes the row's other gates (a job of the operation read `dead`, or an attempt landed: `Argument`, nothing built, by PQP-0092 and PQP-0093), but the user's own address is no relayer of the list: `NoFreeRelayer` is not answered for it, and it is built while listed relayers hold live jobs of the operation (the same controller call: no rule decides it; one nullifier, so at most one attempt lands, and a self-sent transaction that loses reverts at its payer's cost, which the display says). Every other class: `Argument` | as Ready | as Ready | `Argument` |
+| the next attempt: `revise` with the terms kept ([PQP-0101](2026-11-30-pqz-anonymity-sdk.md#PQP-0101) has `Op::revise` answer for it) | — | — | a `prepare` that decrypts: §4 step 1's order and [OPL-0007](#OPL-0007)'s paired traces hold for every such build. A first spend, after a relayer's refusal or a timeout, or on a stale root, in an operation none of whose jobs has read `dead`: one attempt for the next relayer of the list that holds no attempt of the operation which can still land (one it refused at its intake holds it until that attempt's last block has passed at a final block: [PQP-0093](2026-11-30-pqz-anonymity-sdk.md#PQP-0093)'s rule of 2026-12-28, one with ZAP-0060; SPECIFIED, the code frees it at once), a new row of the group, with a fresh salt, `ctx` bound to that relayer and its fee and a new proof at the newest root, from the terms and the request kept with the operation; a dependent child built again from the new parent's bound and that relayer's `release_margin_blocks`. A step B or a link: with its record's salt ([PQP-0064](2026-11-30-pqz-anonymity-ua-rs.md#PQP-0064)). A new fee is shown and confirmed again unless the first confirmation covered the whole list at one fee; a chosen change the new fee does not leave: `Argument` before any proof (`revise`). On an `OFFCHAIN` token an attempt that waits at its relayer holds its nullifier's claim there: the next attempt is for another relayer, and with none nothing is built, zero proofs and zero posts (`revise` answers `NoFreeRelayer`). Once a job of the operation has read `dead`: no further attempt of its first spend by the SDK; one more is the caller's new call, a new operation and group (PQP-0092, PQP-0093, PQP-0101). A self-relay: the same call with the user's own address as `relayer` and fee 0, only on the user's explicit choice after the display names the link (PQP-0093; controller call 2026-12-25, §9 point P). The self-relay takes the row's other gates (a job of the operation read `dead`, or an attempt landed: `Argument`, nothing built, by PQP-0092 and PQP-0093), but the user's own address is no relayer of the list: `NoFreeRelayer` is not answered for it, and it is built while listed relayers hold live jobs of the operation (the same controller call: no rule decides it; one nullifier, so at most one attempt lands, and a self-sent transaction that loses reverts at its payer's cost, which the display says). Every other class: `Argument` | as Ready | as Ready | `Argument` |
 
 An Imported pool row is as the list above says. [OPL-0005](#OPL-0005)'s hold after the commitment point is stated
 for a lane and nonce: step 1 holds its UA lane as the PQZ debit it is, an entry without a lane holds nothing, and
@@ -750,6 +750,115 @@ its `validUntil` passed or the nonce is spent, and which attempt landed is read 
 lands neither. (4) One rebuild is open at a time, and no verdict and no request of the earlier attempt is used for the
 new one. (a) stands and comes first: a Pending row that a verifier refused by one of these names has sent no signed
 byte, holds nothing and is removed by the next `submit`; it is no earlier attempt of this Change.
+
+**Change (controller call, 2026-12-27; owner: no, the owner may override; BUILT, UNAUDITED: `clients/scaas-sdk`
+`src/confidential/hold.rs` and the tests named below, in `tests/confidential.rs` for Zether and
+`tests/confidential_pqz.rs` for PQZ, the hidden deposit's in `src/confidential/pool_deposit_tests.rs`; the PQZ half of
+`a_retry_a_rebuild_and_a_cancel_pass_the_hold` has a retry and a cancel alone, as no PQZ request of the SDK names an
+operation it rebuilds): the hold is the account's, and it is found by the state the proof is made over.** Before it,
+at `1fb3756e8`, the hold was found by one equality: the lane's nonce, read in the pending state, against a row's
+nonce. An own confidential operation at nonce `n` that waited in the pool, or was mined and not yet in the final
+block, made that read answer `n + 1`. No row was found, and a second operation was proved over the final block's
+state, which did not hold the first; it landed after the first, was refused, and its gas was lost. (1) **The rule.**
+`prepare` of a confidential operation answers `LaneCommitted`, before anything is decrypted or proved, while an own
+confidential row of the same account that holds it by (6) is past its commitment point and no chain fact has ended it
+([CLI-SDK-0018](../../clients/scaas-sdk.md#CLI-SDK-0018), at the final block). Such a row's nonce is at or above its
+lane's nonce in the block the account's state is read at; a row below it is one that a chain fact ends, and it is
+followed to that end before the answer. A row that a follow does not decide (an imported one, an endpoint without an
+answer) stops holding once its nonce or its deadline is passed in the final block that the new proof's words are read
+at, read from the same source. A roll-over that its owner sends directly has no meta-transaction nonce: it is ended by
+its own transaction (its receipt in the final block, or the payer account's transaction nonce there above its own),
+else by its last block; `accSeq` or `rolled` having moved is the last fallback only, because another person's
+roll-over moves it too. (2) **The account, not the lane.** The account is the chain, the contract and `from`; a
+roll-over's is the UA it rolls (each one of a batch), taken from its message, not `from`. `batch` does not narrow it:
+the proof is bound to the account's own words, which no batch divides. Read in the contracts: a Zether debit proves
+over `accSeq` and `sendCounter` of `acct[from]` and is `StaleSendCounter` after another debit, `StaleAccSeq` after a
+roll-over (`ZetherLib._checkSeqs`); a PQZ debit's statement takes `sendCounter[from]`, one per UA, and the settled
+account from state (`PqzCore`), so a debit proved before another landed does not verify. A held operation in another
+batch makes the same stale proof. (3) **The class** is the one the hold has today, the debits of both families and the
+confidential calls without a proof, and one more: **a pool's hidden deposit**, which debits the account under its
+`sendCounter`. "No lane" is true of the Zether pool's alone: its signed struct carries that counter and no nonce, so
+its mark is the counter in place of a nonce (built for the Zether pool, where no such check stands). The PQZ pool's
+step 1 (`mtxPoolDepositHidden`) is signed on its UA's lane as a PQZ debit is (§3's table), and that lane's nonce ends
+its hold (built: `src/confidential/pqz_pool/hidden.rs`, test `a_hidden_deposit_holds_and_is_held` of
+`tests/confidential_pqz_pool.rs`). Each holds and is held as any debit is (6). A pool's withdraw and ragequit keep
+their own check by the note. Which member holds which is (6). (4) **What stands.** The nonce an operation signs is
+read as today, in the pending state. An operation that is not confidential is built as today, at that nonce. Today's
+refusal by equal nonce stands for the whole class, a shield included: two operations at one signed nonce of one lane
+land at most once. "Held by nothing" in (6) speaks of the account's words alone. The exceptions stand: the row's own
+retry (the same message), a rebuild that names the refused operation (the Change of 2026-12-25) and a cancel. (a)
+stands: a Pending row holds nothing. (5) **What it does not see:** an operation of the account that another wallet
+sent is no row here, and the contract's refusal stays its guard. (6) **Which pair holds.** A row holds a preparation
+only where one of the two would make the other's proof or signature stale. Read in the contracts at `1fb3756e8`, for
+each member of the class: (a) the words of the account that its landing changes; (b) the words that its proof or its
+signature is made over. A held row holds a preparation when the row's (a) meets the preparation's (b). Where no nonce
+orders the two (they are on different lanes, or one of them has none), it holds also when the preparation's (a) meets
+the row's (b): the preparation could land first, and the row's proof would be lost. Every other pair is built side by
+side, and a pair that the contracts do not settle holds. | Family | Member | (a) its landing changes | (b) it is made
+over | |---|---|---|---| | Zether | a debit: a transfer of any form, a taxed payment, an unshield, a pool's hidden
+deposit | `sendCounter`, the settled `acc` | `accSeq`, `sendCounter`, `acc` (the proof) | | Zether | `mtxRollOver`,
+`mtxRollOverBatch` | `accSeq` and `acc`, with a credit pending; else nothing | nothing | | Zether |
+`mtxRollOverSigned` | the same | `accSeq` (the signature); `expectedPendingSeq` stays good with a credit more | |
+Zether | `mtxShield`, `mtxWrapShield` | `pending` and `pendingSeq` of the UA credited | nothing | | PQZ | a debit, the
+same forms | `sendCounter`, `acc`, `rolled = floor = p` | `sendCounter`, `T` at its `p` (the proof) | | PQZ |
+`mtxRollOver` | `rolled`, by up to `ROLL_MAX`, and `floor` behind it; `T` stays | nothing | | PQZ |
+`mtxRollOverSigned` | the same, `rollSeq`, and a skip mark, which takes its credit out of `T` | `rollSeq`, `rolled`,
+the entries' hash (the signature) | | PQZ | `mtxShield`, `mtxWrapShield` | one pending entry more, or the TRIVIAL tail
+of the landing block | nothing | | PQZ | `mtxPrepareAcc` | the marks of the `acc` slots, not `T` | nothing | Zether
+has no `mtxPrepareAcc`, and no member of the class changes a key version (a PQZ debit names its own, and an older
+version stays debitable). So: **a debit and a debit** hold each other. **A held roll-over holds a debit:** on Zether
+by `accSeq` (`StaleAccSeq`); on PQZ the contract rebuilds the same `T`
+([CTR-PQZ-0008](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0008)), but its range rule refuses a debit whose `p` lies
+more than `INLINE_MAX` (16; 10 for op 7 under PQZH) below the new `rolled` (`PendingRange`, `InlineTooFar`; above the
+old one, when a reorganisation undoes a roll-over the debit was proved after), and one roll-over takes up to
+`ROLL_MAX` entries (32 to 80 by set), so the contracts do not settle the pair; a signed one that marks a skip changes
+`T` itself. **A held debit holds a signed PQZ roll-over** (`rolled` is signed) **and any roll-over on another lane;**
+on the debit's own lane a Zether roll-over of either form and a public PQZ one are built beside it and land after it.
+A held roll-over holds a signed roll-over (`accSeq`; `rollSeq` and `rolled`) and, on its own lane, no public one. **A
+shield and a `wrapShield` hold nothing and are held by nothing,** to the account's own UA too: the credit goes to
+`pending`, over which no proof is made. A PQZ shield merges only into a TRIVIAL entry of its own landing block, which
+no proof made on an earlier block has in its window (`PqzCore._trivial`), and a signed Zether roll-over's
+`expectedPendingSeq` passes with a credit more. A roll-over that anyone sends after the shield is that roll-over's,
+and no row here (5). **`mtxPrepareAcc` holds nothing and is held by nothing:** it marks the slots that the first
+roll-over rewrites; a roll-over needs it landed (`AccNotPrepared`), which the lane's nonce orders and which costs no
+proof. (7) **Asked again at `submit`.** `submit` asks the hold in its checks (§4, step 5), from the store alone, by
+the table of (6): an operation of the account that passed its commitment point since the `prepare` and holds this one
+answers `PreparedStale`, nothing signed, nothing sent. The row's own retry, the named rebuild and a cancel are exempt.
+Residual, stated: another operation of the account that passes its commitment point between this one's step 5 and its
+step 10, or while a written row waits for the restart's send, is not seen; the contract refuses the later one and its
+gas is lost, never funds. A refusal after the signature would remove a written row, against the write-ahead rule, to
+save gas in a race of two submits. **Cost:** two operations of one account that hold each other by (6) are a final
+block apart, whatever their batch, which is what the rule above already meant for one lane; a shield, a first use and
+the other pairs of (6) wait for nothing. **Tests,** on the SDK's fake chain with the pending, the latest and the final
+state told apart, per family: `a_pooled_confidential_operation_holds_its_account` (the first at nonce `n` in the pool:
+the second's `prepare` is `LaneCommitted`, nothing decrypted, no proof started);
+`a_mined_operation_holds_until_the_final_block` (the same with the first mined above the final block, and its control:
+once the final block holds it, the second is built at `n + 1` over the new state);
+`an_operation_in_another_batch_holds_the_account`; `another_account_or_contract_is_not_held` (the control, each
+alone); `a_hidden_pool_deposit_holds_and_is_held` (both ways); `a_retry_a_rebuild_and_a_cancel_pass_the_hold`;
+`a_public_operation_is_built_beside_a_held_one`; and one on a local chain, the first part of
+`e2e_zether_hold_on_anvil` (`tests/e2e.rs`, ignored: it needs anvil): a second `Sdk` over an empty store, which has no
+row of the first, proves over the same final state while the first waits, and the token refuses its operation
+(`StaleSendCounter` on Zether), which shows what the hold prevents and what (5) leaves. For (6), one pair that runs
+side by side in each family, prepared both ways and landed on a local chain in both orders, neither refused: on Zether
+the second part of `e2e_zether_hold_on_anvil` (a shield to the account's own UA beside a held debit), on PQZ the end
+of `e2e_pqz_debit_on_a_node` (`tests/e2e.rs`, ignored: it needs a local node with the PQZ precompile; `mtxPrepareAcc`
+and a shield to the account's own UA). Their controls: `a_held_roll_over_holds_a_debit` (both families; beside it one
+contract test, a PQZ debit whose `p` a roll-over that lands before it passes by more than `INLINE_MAX` is
+`PendingRange`) and `a_roll_over_is_held_from_another_lane_only` (a debit is held: a Zether roll-over or a public PQZ
+one on its lane is built, one in another batch is `LaneCommitted`); and `a_roll_over_holds_the_account_it_rolls` (a
+store that rolls another UA's account: that UA's debit is `LaneCommitted`, a debit of `from`'s own account is built).
+For (7), `two_prepared_before_either_is_submitted`: two debits of one account are prepared, the first is submitted,
+and the second's `submit` is `PreparedStale` with no signature made and no request; its control, a shield prepared
+second, is sent. **Mutants:** `hold-by-equal-nonce` (the compare of today), `hold-by-lane` (the batch compared again),
+`hold-ended-at-the-head` (a row taken as ended by a receipt above the final block), `hold-after-the-proof` (the
+refusal moved behind the decryption), `hidden-deposit-outside-the-hold`, `hold-refuses-its-own-retry`,
+`hold-over-another-account`, each killed by the test of its name above; and for (6) `shield-holds-the-account` (the
+class taken by prefix, as today; killed by the two side-by-side tests), `roll-over-holds-nothing` (killed by
+`a_held_roll_over_holds_a_debit`) `other-lane-roll-over-built` (killed by
+`a_roll_over_is_held_from_another_lane_only`) and `roll-over-account-from-the-sender` (killed by
+`a_roll_over_holds_the_account_it_rolls`), and for (7) `hold-not-asked-at-submit` (killed by
+`two_prepared_before_either_is_submitted`).
 
 <a id="OPL-0006"></a>**OPL-0006 — Each interruption point has a test.** For each row of §5's crash table, a test
 stops the SDK at that point (a store that fails the next write, or a fresh `Sdk` over the same store), calls

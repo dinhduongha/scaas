@@ -10,7 +10,7 @@ TASKS["21"] = [
         "tax-pay-refused-list-unnamed",
         [(_CALLS, "        files.told(cx)?;\n", "        let _ = files;\n")],
         cli_test(f"{_TAX}a_refused_asp_list_of_a_payment_is_named_first"),
-        "asp_files_refused",
+        'right: Array [Object {"code": String("FileUnreadable")',
     ),
     (
         "pooltax-pay-fetches-the-word",
