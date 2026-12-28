@@ -24,6 +24,7 @@ _FIRST = _t("pqz_pool::tries::tests::a_first_spend_above_the_cap_is_refused_befo
 _EXIT = _t("pqz_pool::ragequit::world_tests::an_exit_above_the_cap_is_refused_before_the_pages")
 _HALF = _t("pqz_pool::ragequit::world_tests::a_handed_exit_above_the_cap_is_refused_before_the_pages")
 _OWED = _t("pqz_pool::owed::tests::what_is_owed_above_the_cap_is_refused_and_stays_owed")
+_ANY = _t("pqz_pool::availability::tests::an_exit_of_an_unknown_depositor_is_told_over_all_kinds")
 _TWO_CAP = _t("pqz_pool::complete::tests::a_step_two_above_the_cap_is_refused_and_stays_owed")
 
 TASKS["27"] = [
@@ -266,6 +267,12 @@ TASKS["27"] = [
         ],
         _HALF,
         "1000000: no page",
+    ),
+    (
+        "first-kind-answers-for-the-unknown-depositor",
+        [(f"{_P}/availability.rs", "r if !unfit(&r) => said = r,", "r if !unfit(&r) => return r,")],
+        _ANY,
+        "without a row [130]",
     ),
     (
         "gas-after-notes-owed",

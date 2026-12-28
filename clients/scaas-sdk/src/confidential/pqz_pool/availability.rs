@@ -488,9 +488,16 @@ impl Fit {
             Some(by) => of(by, modes.offchain),
             None => {
                 let any = By::any_holder();
-                let mut all = any.kinds().iter().map(|k| of(&By::holder(*k), false));
-                all.find(|r| !unfit(r))
-                    .unwrap_or(Err(SdkError::AnonExitUnfit))
+                let mut said = Err(SdkError::AnonExitUnfit);
+                for k in any.kinds() {
+                    match of(&By::holder(*k), false) {
+                        Ok(()) => return Ok(()),
+                        // a kind without a figure leaves it open, one that is over says nothing of the others
+                        r if !unfit(&r) => said = r,
+                        _ => {}
+                    }
+                }
+                said
             }
         };
         match got {

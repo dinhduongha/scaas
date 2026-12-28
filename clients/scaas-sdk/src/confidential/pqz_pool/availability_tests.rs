@@ -457,3 +457,44 @@ async fn every_measured_withdraw_and_exit_fits_a_cap_of_two_to_the_24() {
     assert!(n.iter().all(|n| *n > 0), "{n:?}");
     assert_eq!(over, [""; 0]);
 }
+
+/// CLI-SDK-0042: an exit whose depositor is not known yet is refused only where no kind of key sends it, whichever kind comes first; it is
+/// unquoted where none is known to and one has no row.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_exit_of_an_unknown_depositor_is_told_over_all_kinds() {
+    use super::super::world::every_shape;
+    let w = World::owner(false).await;
+    let (mut c, ..) = evm(&w.sdk, "local").unwrap();
+    c.tx_gas_cap = Some(1 << 24);
+    let any = By::any_holder();
+    let (first, rest) = any.kinds().split_first().unwrap();
+    let modes = Modes::default();
+    let mut said = |rowless: &[u16], dear: &[u16]| {
+        c.gas = every_shape(dear);
+        c.gas.verify.retain(|v| !rowless.contains(&v.signer));
+        let fit = Fit {
+            side: None,
+            modes,
+            known: Known::default(),
+            limit: 1 << 27,
+            precompiled: crate::line::PQ_VERIFY.to_vec(),
+        };
+        let r = fit.exits((w.sdk.as_ref(), &c), &modes, true, None);
+        r.err().map_or("ok", |e| e.code())
+    };
+    let last = &rest[rest.len() - 1..];
+    for (rowless, dear, want) in [
+        (&[*first][..], &[][..], "ok"),
+        (last, &[], "ok"),
+        (&[], &any.kinds()[..rest.len()], "ok"),
+        (&[*first], rest, "GasUnquoted"),
+        (last, &any.kinds()[..rest.len()], "GasUnquoted"),
+        (&[], any.kinds(), "GasAboveTxCap"),
+    ] {
+        assert_eq!(
+            said(rowless, dear),
+            want,
+            "without a row {rowless:x?}, dear {dear:x?}"
+        );
+    }
+}
