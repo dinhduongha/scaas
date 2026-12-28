@@ -367,6 +367,9 @@ const GROUP: &str = "registerBlsMulti";
 /// The entry whose inner call the app prices (owner 2026-11-19, ruling 5).
 pub(crate) const EXECUTE: &str = "mtxExecute";
 
+/// An execution `(regular, regular + state)` and the coarsest source among its rows.
+pub(crate) type Sum = ((u64, u64), GasFrom);
+
 /// What a quote reads of the operation besides its key (owner 2026-11-19, ruling B and rulings 1-4).
 pub(crate) struct OpGas<'a> {
     /// the length of a per-byte part's input (ruling B); `None`: the operation has none
@@ -399,6 +402,8 @@ pub(crate) struct OpGas<'a> {
     pub slots: &'a [u16],
     /// a pool entry's variant (PQP-0118, ZAP-0078: `confidential::pool_gas`, `confidential::pqz_pool::gas`)
     pub variant: Option<&'a str>,
+    /// the execution where it is a sum of rows its caller made (`tax::fit::execution`), in place of the key's one base row
+    pub sum: Option<&'a Sum>,
 }
 
 impl OpGas<'_> {
@@ -406,6 +411,7 @@ impl OpGas<'_> {
     #[cfg(test)]
     pub(crate) const PLAIN: OpGas<'static> = OpGas {
         variant: None,
+        sum: None,
         statement: None,
         len: &|_| Some(0),
         count: &|_| None,
@@ -777,7 +783,7 @@ fn lookup_in(
     };
     let own = |p: &Option<GasPerItem>| items(p, false, op.count).map(|x| x.0);
     let attached = |p: &Option<GasPerItem>| items(p, false, &|_| None).map(|x| x.0);
-    let base = part(chain, opt_in, tables, |r| {
+    let row = |r: &GasRows| {
         let b = r
             .base
             .iter()
@@ -806,7 +812,11 @@ fn lookup_in(
             regular = regular.saturating_add(part);
         }
         Some((total.saturating_add(g), regular.saturating_add(g)))
-    });
+    };
+    let base = match op.sum {
+        Some(((regular, total), from)) => Some(((*total, *regular), from.clone())),
+        None => part(chain, opt_in, tables, row),
+    };
     let verify = match signer {
         MSIG => msig_part(
             chain,

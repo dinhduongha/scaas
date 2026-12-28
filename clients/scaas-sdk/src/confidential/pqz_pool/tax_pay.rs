@@ -222,7 +222,6 @@ struct StepB {
     from: super::facts::From,
     reads: Reads,
     modes: Modes,
-    entry: Entry,
     place: Place,
     until: u64,
     payee: W,
@@ -402,7 +401,12 @@ pub(super) struct TaxedDraft {
     pub deposits: Candidates,
 }
 
-fn tables<'a>(sdk: &'a Sdk, c: &'a ChainProfile, precompiled: &'a [u16]) -> Tables<'a> {
+/// `verdict`: what the signatures of the token's verifier add ([`Fit::verdict`]).
+fn tables<'a>(
+    (sdk, c): (&'a Sdk, &'a ChainProfile),
+    precompiled: &'a [u16],
+    verdict: (u64, u64),
+) -> Tables<'a> {
     Tables {
         entry: ENTRY,
         calldata,
@@ -411,6 +415,7 @@ fn tables<'a>(sdk: &'a Sdk, c: &'a ChainProfile, precompiled: &'a [u16]) -> Tabl
         registry: c.registry.as_deref(),
         tables: &sdk.gas_tables,
         precompiled,
+        verdict,
     }
 }
 
@@ -435,18 +440,8 @@ impl Taxed<'_> {
             signer: NATIVE_EVM,
             credits: 0,
             materialised: false,
-            verdicts: fit.verdicts(),
             // its fee is step A's, paid from the pool
             public_fee: false,
-        }
-    }
-
-    fn entry(&self, fit: &Fit, modes: &Modes) -> Entry {
-        let f = self.form(fit, modes);
-        Entry::PayWithTax {
-            hidden_fee: f.hidden_fee,
-            envelopes: f.envelopes,
-            reference: f.reference,
         }
     }
 
@@ -476,7 +471,7 @@ impl Taxed<'_> {
             untaxed_step_b: fit.cost(c, modes, (Entry::StepB, fresh_slots(b)))?,
         };
         let l = reads.limits(c.0, c.1)?;
-        let t = tables(c.0, c.1, &l.precompiled);
+        let t = tables(c, &l.precompiled, fit.verdict(c)?);
         let fits = tax::operation_fits(&t, &self.form(fit, modes), &o, l.regular, l.block)?;
         Ok(tax::lines(fits, v))
     }
@@ -484,12 +479,13 @@ impl Taxed<'_> {
     /// The taxed step B alone, before one is built after step A.
     fn step_b_fits(
         &self,
-        (sdk, c): (&Sdk, &ChainProfile),
+        c: (&Sdk, &ChainProfile),
         (fit, modes): (&Fit, &Modes),
         reads: &Reads,
     ) -> Result<(), SdkError> {
-        let l = reads.limits(sdk, c)?;
-        let (t, f) = (tables(sdk, c, &l.precompiled), self.form(fit, modes));
+        let l = reads.limits(c.0, c.1)?;
+        let t = tables(c, &l.precompiled, fit.verdict(c)?);
+        let f = self.form(fit, modes);
         t.cost(&f)?.ok_or(SdkError::GasUnquoted)?;
         crate::tax::fit::fits(&t, &f, l.regular, l.block)
     }
@@ -1080,7 +1076,7 @@ async fn step_b(sdk: &Arc<Sdk>, b: StepB, one_deposit: bool) -> Result<Arc<Prepa
         ends: Ends::Continuation { key, event: 6 },
         until: b.until,
         from: b.from,
-        entry: b.entry,
+        entry: Entry::PayWithTax,
         modes: b.modes,
         place: b.place,
         verdict: None,
@@ -1258,7 +1254,6 @@ async fn next(sdk: &Arc<Sdk>, r: PqzAnonTaxContinue) -> Result<PqzAnonTaxNext, S
     };
     let modes = modes_of(&t);
     x.step_b_fits((sdk, &chain_profile), (&fit, &modes), &reads)?;
-    let entry = x.entry(&fit, &modes);
     let tried = tries.as_ref().map(Tries::tried).unwrap_or_default();
     let by = match (&r.by, &step) {
         (Some(by), _) => {
@@ -1395,7 +1390,6 @@ async fn next(sdk: &Arc<Sdk>, r: PqzAnonTaxContinue) -> Result<PqzAnonTaxNext, S
         from,
         reads,
         modes,
-        entry,
         place,
         until,
         payee,

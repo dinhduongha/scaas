@@ -8,7 +8,7 @@ use super::gas::{Entry, Modes, Tables};
 use super::pages::{Known, Reader, Refusal, CREATOR};
 use super::price::{
     continuations, fresh_slots, key_data_len, max_proof, pad32, Asked, Availability, Chain,
-    Continuation, Later, Tx, Unfit,
+    Continuation, Later, Tx, Unfit, Worst,
 };
 use super::public::By;
 use super::verifier::{reach, side_at, Side};
@@ -430,34 +430,48 @@ impl Fit {
         if !modes.offchain {
             return Ok(tx.gas(&chain, None));
         }
-        let lean = sdk.lean(&c.key);
+        // above every limit: the caller's own comparison says so
+        let worst = self.worst((sdk, c), entry, tx)?;
+        Ok(worst.map_or((u64::MAX, u64::MAX), |w| tx.gas(&chain, Some(&w))))
+    }
+
+    /// The dearest verdict of the token's verifier over `tx`; `None`: with one the transaction is above a limit. `NoFittingPath`: no
+    /// list of the signers this configuration reaches gives one; `GasUnquoted`: no verify row for one's kind.
+    fn worst(
+        &self,
+        (sdk, c): (&Sdk, &ChainProfile),
+        entry: Entry,
+        tx: Tx,
+    ) -> Result<Option<Worst>, SdkError> {
         let all = [Continuation {
             entry,
             tx,
             verdict: true,
         }];
-        let a = self.admitted((sdk, c), lean.as_deref(), &UNSIGNED, sdk.now(), &all)?;
-        match &a {
+        let lean = sdk.lean(&c.key);
+        match self.admitted((sdk, c), lean.as_deref(), &UNSIGNED, sdk.now(), &all)? {
             Availability::Available(all) => {
-                let worst = all.first().and_then(|a| a.as_ref()).map(|a| &a.worst);
-                Ok(tx.gas(&chain, worst))
+                let first = all.into_iter().next().flatten();
+                Ok(Some(first.ok_or(SdkError::Internal)?.worst))
             }
-            // above every limit: the caller's own comparison says so
-            Availability::Unavailable {
-                why: Some(super::price::Unfit::Over { .. }),
-                ..
-            } => Ok((u64::MAX, u64::MAX)),
-            Availability::Unavailable {
-                why: Some(super::price::Unfit::Unquoted),
-                ..
-            } => Err(SdkError::GasUnquoted),
-            Availability::Unavailable { .. } => Err(SdkError::NoFittingPath),
+            Availability::Unavailable { why, .. } => match why {
+                Some(Unfit::Over { .. }) => Ok(None),
+                Some(Unfit::Unquoted) => Err(SdkError::GasUnquoted),
+                _ => Err(SdkError::NoFittingPath),
+            },
         }
     }
 
-    /// The signatures a verdict of the token's verifier holds, 0 without one.
-    pub(crate) fn verdicts(&self) -> u64 {
-        self.side.as_ref().map_or(0, |s| s.verifier.threshold())
+    /// What the signatures of the token's verifier add to a taxed payment, `(gas, calldata bytes)`, each the dearest list's over the
+    /// signers this configuration reaches; `(0, 0)`: a token without a verifier. Errors as [`Self::worst`]'s.
+    // ponytail: a member of no fixed length counts here where the lists of one transaction could still leave it out
+    pub(crate) fn verdict(&self, c: (&Sdk, &ChainProfile)) -> Result<(u64, u64), SdkError> {
+        if self.side.is_none() {
+            return Ok((0, 0));
+        }
+        let none = Tx::default();
+        let w = self.worst(c, Entry::PayWithTax, none)?;
+        Ok(w.map_or((u64::MAX, u64::MAX), |w| (w.gas, w.bytes)))
     }
 
     /// The gas check of an exit before the pages (CLI-SDK-0042, PQP-0116). `by`: the depositor that signs it; none: any, so that it is

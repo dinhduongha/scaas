@@ -262,7 +262,7 @@ impl Chain {
 
 /// A transaction with its longest proof and without the verdict's signatures: the bytes of its calldata, its execution's regular and
 /// state gas, the new slots its landing may create beyond them.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Tx {
     pub bytes: u64,
     pub regular: u64,
@@ -418,6 +418,9 @@ pub(crate) struct Worst {
     pub lists: u32,
     pub floor: u64,
     pub standard: u64,
+    /// the most a list's signatures add: their checks' gas, their calldata's bytes
+    pub gas: u64,
+    pub bytes: u64,
 }
 
 /// §10's one predicate for a continuation, kept for its requests and its assembly: the signers asked, by index, and in which encoding.
@@ -486,12 +489,15 @@ pub(crate) fn admit(
     asked.retain(|(i, _)| !out.contains(i));
     let (mut worst, mut fits) = (Worst::default(), true);
     lists(&costs, threshold, &mut |l| {
-        let (floor, standard) = tx.sides(c, sum(l));
+        let (bytes, gas) = sum(l);
+        let (floor, standard) = tx.sides(c, (bytes, gas));
         fits &= !over(l);
         worst = Worst {
             lists: worst.lists + 1,
             floor: worst.floor.max(floor),
             standard: worst.standard.max(standard),
+            gas: worst.gas.max(gas),
+            bytes: worst.bytes.max(bytes),
         };
     });
     if worst.lists == 0 {

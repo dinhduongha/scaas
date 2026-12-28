@@ -782,10 +782,11 @@ impl Reads {
         self
     }
 
-    /// `TxExceedsChainLimit` unless a taxed payment of form `f` fits the limits read ([`crate::tax::fit`]).
+    /// `TxExceedsChainLimit` unless a taxed payment of form `f` fits the limits read ([`crate::tax::fit`]); its quote is then over
+    /// the same rows.
     #[cfg(feature = "pqz")]
     pub(crate) fn tax_fits(
-        &self,
+        &mut self,
         sdk: &Sdk,
         chain_profile: &crate::ChainProfile,
         f: &crate::tax::fit::TaxForm,
@@ -799,8 +800,12 @@ impl Reads {
             registry: chain_profile.registry.as_deref(),
             tables: &sdk.gas_tables,
             precompiled: &l.precompiled,
+            verdict: (0, 0),
         };
-        crate::tax::fit::fits(&t, f, l.regular, l.block)
+        crate::tax::fit::fits(&t, f, l.regular, l.block)?;
+        let sum = crate::tax::fit::execution(t.rows, t.opt_in, t.tables, t.entry, f)?;
+        self.quote.as_mut().ok_or(SdkError::Internal)?.sum = sum;
+        Ok(())
     }
 
     #[cfg(any(feature = "pqz", feature = "zether"))]
@@ -871,6 +876,7 @@ impl Reads {
             &[],
             &l.precompiled,
             variants,
+            None,
         );
         match f {
             Ok(Some(f)) => {
