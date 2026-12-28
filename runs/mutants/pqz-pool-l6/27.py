@@ -33,9 +33,9 @@ TASKS["27"] = [
         "own-account-by-auto",
         [
             (
-                f"{_S}/op/quote.rs",
-                "                        if super::pool_door::chosen_alone(prepared.t.kind, &entry) =>\n",
-                "                        if false && super::pool_door::chosen_alone(prepared.t.kind, &entry) =>\n",
+                _D,
+                "            (None, false) => Err(SdkError::SubmitPathNone),\n",
+                "            (None, false) => Ok(()),\n",
             )
         ],
         _ALONE,

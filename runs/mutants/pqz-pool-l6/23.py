@@ -59,14 +59,14 @@ TASKS["23"] = [
             (
                 _A,
                 "    sdk.heavy(move || {\n        let key = reader.key(class, parts.version, accepted)?;",
-                "    let out = sdk.heavy(move || {\n        let key = reader.key(class, parts.version, accepted)?;",
+                "    let held = *key;\n    let out = sdk.heavy(move || {\n        let key = reader.key(class, parts.version, accepted)?;",
             ),
             (
                 _A,
                 "            block_hash: hex(&raw.hash),\n        })\n    })\n    .await\n",
                 "            block_hash: hex(&raw.hash),\n        })\n    })\n    .await;\n"
                 "    if out.as_ref().is_ok_and(|o| o.legs.iter().any(|l| l.amount.is_none())) {\n"
-                "        let again = |b: At| fetch(p, b, at, key);\n"
+                "        let again = |b: At| fetch(p, b, at, &held);\n"
                 "        let _ = pool.read_at_block(final_block(&chain_profile), PURPOSE, again).await;\n"
                 "    }\n"
                 "    out\n",

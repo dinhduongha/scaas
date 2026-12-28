@@ -35,6 +35,13 @@ TASKS["24r"] = [
         "moved-statement-asked-again",
         [(_A, "ask.kept.reread.is_some() || ask.kept.moved.is_some()", "ask.kept.reread.is_some()")],
         _MOVED,
-        "StatementMoved",
+        "a new request kept",
+    ),
+    (
+        # the guard on what is open already
+        "moved-statement-posted-again",
+        [(_A, "            u64::MAX\n        } else {", "            *head\n        } else {")],
+        _t("an_open_request_over_a_moved_statement_is_not_posted_again"),
+        "moved: true",
     ),
 ]

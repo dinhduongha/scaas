@@ -490,7 +490,7 @@ async fn audit_scan_own_key_token_refused() {
             true => c.pqz_anon_audit_import(l.request(), none.clone()).await,
         };
         assert_eq!(code(got), "TokenKeyExposureNotAccepted");
-        assert_eq!(l.w.asked(), Vec::<String>::new());
+        assert_eq!(l.w.asked(), Vec::<String>::new(), "no page");
         assert_eq!(l.w.node.s.lock().unwrap().left, Some(100 - CONFIG));
     }
     assert_eq!(kems.load(std::sync::atomic::Ordering::SeqCst), 0);
@@ -1131,9 +1131,9 @@ async fn exported_evidence_is_verified_then_kept() {
     assert!(go(&b).await.unwrap() == l.read());
     assert_eq!(transactions(&l.w), 0);
     assert_eq!(c.pqz_anon_audit_export(r.clone()).await.unwrap(), b);
-    l.w.asked();
+    traced(&l.w.node);
     assert_eq!(code(go(&b[1..]).await), "Argument");
-    assert_eq!(l.w.asked(), Vec::<String>::new());
+    assert_eq!(traced(&l.w.node), Vec::<Value>::new());
 }
 
 /// PFS-0030, PFS-0031: evidence without a landing place reads the link. A proof the withdrawer's wallet made again, after the
@@ -1210,11 +1210,11 @@ async fn pool_handle_refused_for_an_audit_call() {
         from_block: 1,
         accept_token_key_exposure: false,
     };
-    w.asked();
+    traced(&w.node);
     let c = w.sdk.confidential();
     assert_eq!(code(c.pqz_anon_audit_scan(r.clone()).await), "Argument");
     assert_eq!(code(c.pqz_anon_audit_export(r.clone()).await), "Argument");
-    assert_eq!(w.asked(), Vec::<String>::new());
+    assert_eq!(traced(&w.node), Vec::<Value>::new());
     let good = PqzAnonAuditRequest { signer: key, ..r };
     let mut v = serde_json::to_value(&good).unwrap();
     assert!(serde_json::from_value::<PqzAnonAuditRequest>(v.clone()).is_ok());

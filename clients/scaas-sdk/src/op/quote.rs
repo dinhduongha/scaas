@@ -1133,12 +1133,6 @@ impl Op {
                     }
                     SubmitPath::Gateway => return Err(SdkError::SubmitPathNone),
                     SubmitPath::Auto { payer: None } => return Err(SdkError::SubmitPathNone),
-                    // a pool entry's own account is no default
-                    SubmitPath::Auto { .. }
-                        if super::pool_door::chosen_alone(prepared.t.kind, &entry) =>
-                    {
-                        return Err(SdkError::SubmitPathNone)
-                    }
                     SubmitPath::Auto { payer: Some(p) } | SubmitPath::SelfRelay { payer: p } => p,
                 };
                 self_relay(

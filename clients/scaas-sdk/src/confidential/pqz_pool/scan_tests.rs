@@ -251,11 +251,13 @@ async fn discovered_nodes_need_a_majority_of_three() {
     let (b, c) = (w.second().await, w.second().await);
     let urls = [&w.node.url[..], &b.url, &c.url];
     let all = [Class::Discovered];
+    _ = [&w.node, &b, &c].map(traced);
     for policy in [Policy::Failover, Policy::StrictMajority] {
         let sdk = sdk_of(MemoryStore::new(), &urls, &all, policy).await;
         assert_eq!(code(w.by(&sdk, PAYEE).await), "NoTrustedEndpoint");
     }
-    assert!(w.asked().is_empty());
+    let asked = [&w.node, &b, &c].map(traced);
+    assert_eq!(asked, [const { Vec::<Value>::new() }; 3]);
     let one = [Class::Named, Class::Discovered, Class::Discovered];
     let sdk = sdk_of(MemoryStore::new(), &urls, &one, Policy::StrictMajority).await;
     assert_eq!(w.by(&sdk, PAYEE).await.unwrap().notes.len(), 1);
@@ -285,7 +287,11 @@ async fn incremental_read_at_one_block() {
     w.later();
     let again = w.scan().await;
     assert_eq!(again.notes, got.notes);
-    assert_eq!((w.asked(), trials(&w)), (vec![], 0), "a quiet scan");
+    assert_eq!(
+        (w.asked(), trials(&w)),
+        (vec![], 0),
+        "a quiet scan reads no page"
+    );
     // step 2 lands: its deposit's page, one leaf, one completion
     let n = w.sim.completed(&sunk);
     w.land();
@@ -582,9 +588,9 @@ async fn delivered_note_found_and_shown() {
     assert_eq!((note.kem_version, note.k), (Some(1), Some(5)));
     assert_eq!(note.depositor, crate::text::hex(&OWNER_UA));
     assert_eq!((note.apart, note.exit), (None, None));
-    w.asked();
+    traced(&w.node);
     assert_eq!(w.notes().await, got);
-    assert!(w.asked().is_empty());
+    assert_eq!(traced(&w.node), Vec::<Value>::new(), "of what is kept");
     let e = events.try_recv().unwrap();
     assert!(
         matches!(&e, crate::Event::PqzAnonNoteChanged { note, change: PqzAnonNoteChange::Received, .. } if *note == deposit(0)),
