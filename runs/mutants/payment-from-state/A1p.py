@@ -120,7 +120,7 @@ TASKS["A1p"] = [
     (
         "zero-nullifier-taxed-payment",
         [(PTAX, "        if (p.nullifier == 0) revert IZetherPool.NullifierZero(); // PFS-0007\n", "")],
-        forge(f"{POOL_T}/PoolWithdrawTax.t.sol", "test_checksInOrder"),
+        TAXED,
         "!= expected error",
     ),
 ]

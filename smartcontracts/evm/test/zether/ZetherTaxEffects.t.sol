@@ -202,18 +202,21 @@ abstract contract ZetherTaxEffectsBase is ZetherTaxFixture, TaxLanding {
         }
     }
 
+    /// Each leg at its own account's number: two shields to `bob` before the payment, one to the tax account, none to `dave`.
     function test_creditIndex_eachLeg() public {
         _floors(0, 5);
-        _fund(tok, bob, 7); // a shield: `bob`'s credit 1
+        _fund(tok, bob, 7);
+        _fund(tok, bob, 7);
+        _fund(tok, taxU, 7);
         (bytes32 ref,,) = _land(_payFee(1000, 100, 5), BAL);
         bytes32[3] memory ua = [bId, tId, dId];
         for (uint256 i; i < 3; ++i) {
             uint64 seq = tok.accountState(ZetherTypes.UA.wrap(ua[i])).pendingSeq;
-            assertEq(seq, i == 0 ? 2 : 1);
+            assertEq(seq, 3 - i, "control: credited, each at a number of its own");
             assertEq(tok.creditAt(ZetherTypes.UA.wrap(ua[i]), seq), ref, "the credit's payment");
             assertEq(tok.creditAt(ZetherTypes.UA.wrap(ua[i]), seq + 1), 0, "no later credit");
         }
-        assertEq(tok.creditAt(bob.ua, 1), 0, "a shield's credit");
+        assertEq(tok.creditAt(bob.ua, 2), 0, "a shield's credit");
         User[] memory to = new User[](1);
         to[0] = bob;
         uint256[] memory v = new uint256[](1);
@@ -222,8 +225,8 @@ abstract contract ZetherTaxEffectsBase is ZetherTaxFixture, TaxLanding {
         bytes32 plain = tok.mtxConfidentialTransferCompact(
             _zMulti(x.payload, _none()), _namedAud(_zMulti(x.payload, _none())), 0, x.proof
         );
-        assertEq(tok.accountState(bob.ua).pendingSeq, 3, "control: credited");
-        assertEq(tok.creditAt(bob.ua, 3), plain, "a plain transfer's credit");
+        assertEq(tok.accountState(bob.ua).pendingSeq, 4, "control: credited");
+        assertEq(tok.creditAt(bob.ua, 4), plain, "a plain transfer's credit");
     }
 
     function test_supply_unchanged() public {

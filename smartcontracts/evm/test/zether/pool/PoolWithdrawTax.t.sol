@@ -434,11 +434,16 @@ contract PoolWithdrawTaxTest is PoolTaxTestBase {
     /// leg of the receiver's own key with its amount, no log read; no transfer has that word.
     function test_creditIndex_poolPaymentNamesItsNullifier() public {
         TCall memory c = _ready("t1_c_both");
-        _pay(c);
         User[3] memory us = [bob, taxU, dave];
         for (uint256 i; i < 3; ++i) {
+            for (uint256 k = i; k < 2; ++k) {
+                _fund(NormalZetherToken(t10), us[i], 7); // two shields, one, none: no leg at another leg's number
+            }
+        }
+        _pay(c);
+        for (uint256 i; i < 3; ++i) {
             uint64 seq = _pending(t10, us[i]).pendingSeq;
-            assertGt(seq, 0, "control: credited");
+            assertEq(seq, 3 - i, "control: credited, each at a number of its own");
             bytes32 nf = IZetherToken(t10).creditAt(us[i].ua, seq);
             assertEq(nf, c.p.nullifier, "the payment's nullifier");
             _noShield(t10, us[i].ua, seq);
