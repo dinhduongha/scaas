@@ -14,6 +14,7 @@ pub mod http;
 mod key;
 pub mod lean;
 pub mod mailbox;
+pub mod msig;
 pub mod records;
 #[cfg(test)]
 mod wire;
@@ -200,6 +201,9 @@ pub struct Config {
     /// the pause between two passes over one store, and between two passes of the records (VS-0019)
     #[serde(default = "default_poll_ms")]
     pub poll_ms: u64,
+    /// the `msig` verifier this signer is a member of (VS-0050); none by default
+    #[serde(default)]
+    pub msig: Option<msig::MsigConfig>,
     /// the mailbox (VS-0030): each store by a name of its own, which the records keep as a destination; none by default
     #[serde(default)]
     pub mailbox: BTreeMap<String, MailboxConfig>,
@@ -420,6 +424,9 @@ impl Config {
         );
         anyhow::ensure!(c.key_claims_max >= 1, "key_claims_max: at least 1");
         anyhow::ensure!(c.list_max >= 1, "list_max: at least 1");
+        if let Some(m) = &c.msig {
+            m.check()?;
+        }
         anyhow::ensure!(c.poll_ms >= 1, "poll_ms: at least 1");
         Ok(c)
     }
@@ -1317,6 +1324,7 @@ pub struct Service {
     chain_uid: B256,
     registry: Address,
     registry_domain: Eip712Domain,
+    member: Option<msig::Member>,
     releases: HashSet<Address>,
     valid_secs: u64,
     work: Semaphore,
@@ -1589,9 +1597,15 @@ impl Service {
             RpcPolicy::StrictMajority => Some(strict_pool(chain.nodes())?),
             RpcPolicy::Failover => None,
         };
+        let member = msig::Member::of(cfg);
+        anyhow::ensure!(
+            member.as_ref().is_none_or(|m| m.ua != signer.ua()),
+            "msig.ua: this signer's own UA"
+        );
         Ok(Self {
             chain: chain.clone(),
             pqz,
+            member,
             ua: signer.ua(),
             signer: Box::new(signer),
             chain_id: cfg.chain_id,
@@ -2470,6 +2484,16 @@ impl Service {
             .map_err(|e| refuse("VERIFIER_FAULT", format!("{e:#}")))?;
         tracing::info!(token = %v.token, statement_hash = %v.statementHash, proof_hash = %v.proofHash,
             epoch = v.pqzVerifierEpoch, valid_until = v.validUntil, "pqz verdict signed");
+        Ok(sig)
+    }
+
+    /// The part of the member `m` in the `msig`'s signature of `v` (VS-0051); nothing else of the request is signed.
+    fn sign_part(&self, m: &msig::Member, v: &PqzVerdict) -> Result<Bytes, Refusal> {
+        let md = m.digest(verdict_digest(v, self.chain_uid));
+        let sig = self.signer.sign_member(&m.registry, md);
+        let sig = sig.map_err(|e| refuse("VERIFIER_FAULT", format!("{e:#}")))?;
+        tracing::info!(token = %v.token, statement_hash = %v.statementHash, proof_hash = %v.proofHash,
+            epoch = v.pqzVerifierEpoch, valid_until = v.validUntil, msig = %m.ua, "pqz verdict part signed");
         Ok(sig)
     }
 }

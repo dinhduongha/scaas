@@ -14,6 +14,7 @@ use tokio::sync::watch;
 use crate::abi::{known_revert, IPqzToken, IUARegistry, PqzVerdict, PqzVerifyConfig};
 use crate::chain::ChainError;
 use crate::lean::{not_served, result_abi, result_json, Encoding, Outcome, Request};
+use crate::msig::Member;
 use crate::records::{Claim, Record};
 use crate::{
     agree, auditor_refusal, chain_refusal, leg_owner, on_nodes, pqz_key_hash, refuse, At,
@@ -61,7 +62,7 @@ impl Service {
             let what = format!("chain {}, not {}", r.chain_id, self.chain_id);
             return Err(refuse("CHAIN_MISMATCH", what));
         }
-        if r.verifier != self.ua {
+        if r.verifier != self.ua && self.member_of(r).is_none() {
             let what = format!("verifier {}, not {}", r.verifier, self.ua);
             return Err(refuse("NOT_THIS_VERIFIER", what));
         }
@@ -97,6 +98,11 @@ impl Service {
             return Err(refuse("VALID_UNTIL_RANGE", what));
         }
         Ok(())
+    }
+
+    /// This signer as the member the request asks: the request names its `msig` and not itself.
+    fn member_of(&self, r: &Request) -> Option<&Member> {
+        self.member.as_ref().filter(|m| m.ua == r.verifier)
     }
 
     /// The nine checks of VS-0018 after the decode, and the record they end in. `Err`: refused at steps 2 to 4, or unable to reach
@@ -391,6 +397,15 @@ impl Service {
             pqzVerifierEpoch: r.pqz_verifier_epoch,
             validUntil: r.verdict_valid_until,
         };
+        if let Some(m) = self.member_of(r) {
+            let sig = self.sign_part(m, &verdict)?;
+            let index = m.index;
+            return Ok(Outcome::Part {
+                verdict,
+                index,
+                sig,
+            });
+        }
         let sig = self.sign_verdict(&verdict)?;
         Ok(Outcome::Verdict {
             verdict,

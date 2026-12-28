@@ -123,10 +123,10 @@ pub fn result(r: &Record) -> Result<Value, String> {
     }
 }
 
-/// The result `v` is the verdict of `q` (VS-0010) by this signer, under the proof system its statement names.
-pub fn assert_verdict(v: &Value, q: &Value) {
+/// The verdict `q` asks for (VS-0010), under the proof system its statement names.
+pub fn verdict_of(q: &Value) -> PqzVerdict {
     let (st, proof) = (bytes(&q["statement"]), bytes(&q["proof"]));
-    let want = PqzVerdict {
+    PqzVerdict {
         token: TOKEN,
         chainId: U256::from(CHAIN_ID),
         proofSystemId: st_word(&st, 1),
@@ -134,7 +134,12 @@ pub fn assert_verdict(v: &Value, q: &Value) {
         proofHash: keccak256(&proof),
         pqzVerifierEpoch: uint(&q["pqzVerifierEpoch"]) as u32,
         validUntil: uint(&q["verdictValidUntil"]),
-    };
+    }
+}
+
+/// The result `v` is the verdict of `q` by this signer.
+pub fn assert_verdict(v: &Value, q: &Value) {
+    let want = verdict_of(q);
     let got = &v["pqzVerdict"];
     assert_eq!(v["requestId"], json!(decoded(q).unwrap().id));
     assert_eq!(got["token"], json!(TOKEN.to_string().to_lowercase()));
@@ -184,6 +189,10 @@ impl VerdictSigner for Signing {
         long.resize(self.len.max(65), LONG);
         sig.signature = long.into();
         Ok(sig)
+    }
+    fn sign_member(&self, registry: &Eip712Domain, md: B256) -> anyhow::Result<Bytes> {
+        self.count.fetch_add(1, SeqCst);
+        signer().sign_member(registry, md)
     }
 }
 

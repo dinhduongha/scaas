@@ -35,9 +35,18 @@ enum Row {
 }
 
 impl Service {
-    /// One pass over `store`: it lists once, processes what it listed, one row after the other, and returns.
+    /// One pass over `store`: for this signer, and for the `msig` it is a member of, it lists once, processes what it listed, one row
+    /// after the other, and returns.
     pub async fn pass(&self, store: &Store) -> anyhow::Result<()> {
-        let rows = listed(&*store.at, &self.ua.0, self.list_max).await;
+        self.rows_of(store, self.ua).await?;
+        match &self.member {
+            Some(m) => self.rows_of(store, m.ua).await,
+            None => Ok(()),
+        }
+    }
+
+    async fn rows_of(&self, store: &Store, verifier: B256) -> anyhow::Result<()> {
+        let rows = listed(&*store.at, &verifier.0, self.list_max).await;
         let rows = rows.map_err(|e| anyhow::anyhow!("the list: {e:?}"))?;
         let now = (self.clock)();
         for row in rows {
@@ -51,6 +60,10 @@ impl Service {
                     .expires_at
                     .min(now.saturating_add(self.request_max_secs));
                 self.records.mark(&store.name, &name, end).await?;
+            }
+            // a row of the `msig` serves its other members until it expires (VS-0036)
+            if verifier != self.ua {
+                continue;
             }
             // a row processed before is still there where its deletion failed
             if let Err(e) = store.at.delete_request(&row.row_id).await {
