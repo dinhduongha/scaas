@@ -2502,7 +2502,7 @@ mod tests {
                 let part = &r["regular"];
                 let (_, ks) = part["source"].as_str().unwrap().split_once('#').unwrap();
                 assert_eq!(
-                    ks.split(',').map(key).max(),
+                    ks.split(',').filter(|k| !counted_at(k)).map(key).max(),
                     part["measured"].as_u64(),
                     "{r}"
                 );
@@ -2588,14 +2588,18 @@ mod tests {
             let (kind, entry) = (r["kind"].as_str().unwrap(), r["entry"].as_str().unwrap());
             let held = r["source"].as_str().is_some_and(|s| s.contains(MEASURED));
             let checked = kind == "pqz" && one.contains(&entry);
-            assert_eq!(held, checked || statement(entry, kind).is_some(), "{r}");
+            // a part of a taxed payment has no check, its form has
+            let form = kind.strip_prefix("pqz.");
+            let part = form.is_some_and(|f| !f.starts_with(['0', '1']));
+            let stated = !part && statement(entry, kind).is_some();
+            assert_eq!(held, checked || stated, "{r}");
             if !held {
                 continue;
             }
             entries.insert(entry.to_owned());
             for part in [r, &r["regular"]] {
                 let (_, keys) = part["source"].as_str().unwrap().split_once('#').unwrap();
-                let whole = keys.split(',').map(|k| {
+                let whole = keys.split(',').filter(|k| !counted_at(k)).map(|k| {
                     let (a, b) = k.split_once('-').unwrap();
                     assert_eq!(b, MEASURED, "{r}");
                     m[a].as_u64().unwrap()
@@ -2604,8 +2608,72 @@ mod tests {
                 assert!(sum >= was && sum - was < 2_000, "{sum} for {was}: {r}");
             }
         }
-        // every entry of a statement with a row at all, and the three: the unmeasured ones have none to hold it in
-        assert_eq!(entries.len(), 5 + one.len(), "{entries:?}");
+        // every entry of a statement, and the three
+        assert_eq!(entries.len(), 8 + one.len(), "{entries:?}");
+    }
+
+    /// Whether the pin `k` is a counted entry's at one count (`…_n4_fresh_…`), which its line is at or above, and not the line's own.
+    fn counted_at(k: &str) -> bool {
+        k.split('_').any(|p| {
+            p.strip_prefix('n')
+                .is_some_and(|n| n.parse::<u16>().is_ok())
+        })
+    }
+
+    /// CLI-SDK-0009's second Change, "Rows": the PQZ multi transfers and each form of the taxed payment have their figure in the
+    /// reference table, the holder's check twice in it at what its kind costs on the chain's path; a kind without a check there has none,
+    /// nor a transfer of more legs than were measured.
+    #[cfg(feature = "pqz")]
+    #[test]
+    fn the_pqz_debits_measured_last_are_quoted() {
+        use crate::tax::fit::{execution, TaxForm};
+        const MLDSA65: u16 = 0x0131;
+        const SOFT: u64 = 19_000_000;
+        let tables = [GasTable::parse(reference_file()).unwrap()];
+        let opt_in = all(&[REFERENCE]);
+        let hard = &tables[0].rows.verify;
+        let hard = hard
+            .iter()
+            .find(|v| v.signer == MLDSA65 && v.line.depth == 0);
+        let hard = hard.unwrap().gas;
+        let mut soft = GasRows::default();
+        soft.verify.push(kp(MLDSA65, SOFT, None, 0, None));
+        let chains = [(GasRows::default(), vec![MLDSA65]), (soft, vec![])];
+        let forms = (0..8u8).map(|n| TaxForm {
+            opening: n & 4 != 0,
+            hidden_fee: n & 2 != 0,
+            audited: n & 1 != 0,
+            envelopes: u8::from(n & 4 == 0),
+            reference: n & 4 != 0,
+            credits: 2,
+            ..Default::default()
+        });
+        let taxed = forms.map(|f| ("mtxConfidentialPayWithTax", Some(f)));
+        let multi = ["mtxConfidentialTransfer", "mtxConfidentialTransferCompact"];
+        for (entry, form) in taxed.chain(multi.map(|e| (e, None))) {
+            let at = |(chain, precompiled): &(GasRows, Vec<u16>), signer, legs| {
+                let of = |f| execution(chain, &opt_in, &tables, entry, &TaxForm { signer, ..f });
+                let sum = form.and_then(|f| of(f).unwrap());
+                let op = OpGas {
+                    sum: sum.as_ref(),
+                    count: &|i| (i == "legs").then_some(legs),
+                    statement: statement(entry, "pqz"),
+                    precompiled,
+                    ..OpGas::PLAIN
+                };
+                let key = (entry, "pqz", signer, true);
+                lookup_in(chain, &opt_in, &tables, None, key, &op)
+            };
+            let [on, off] = [0, 1].map(|i| at(&chains[i], MLDSA65, 8).unwrap().unwrap());
+            assert_eq!(off.total - on.total, 2 * (SOFT - hard), "{entry} {form:?}");
+            assert_eq!(off.regular - on.regular, 2 * (SOFT - hard), "{entry}");
+            assert!(on.total > on.regular && on.regular > 2 * hard, "{entry}");
+            assert_eq!(on.from.base, GasFrom::Reference);
+            assert_eq!(at(&chains[0], 0x0777, 8).unwrap(), None, "{entry}");
+            let nine = at(&chains[0], MLDSA65, 9);
+            let refused = matches!(nine, Err(SdkError::GasCountUnknown));
+            assert_eq!(refused, form.is_none(), "{entry}");
+        }
     }
 
     /// Each signature the entry has checked, at this chain's check for its key: a debit's two are its holder's kind's row twice, on
@@ -2732,8 +2800,20 @@ mod tests {
                 continue;
             }
             let (kind, entry) = (r["kind"].as_str().unwrap(), r["entry"].as_str().unwrap());
-            let fresh = vars(&format!("{kind}_{entry}_fresh_"));
-            let ua = vars(&format!("{kind}_{entry}_ua_"));
+            // a PQZ taxed payment's row a form, its pins named by it; a part of one, and a form that no lane's envelope signs, has none
+            let (kind, tag) = match kind.strip_prefix("pqz.").map(str::as_bytes) {
+                Some([s @ b'0'..=b'1', f, a]) if inputs["taxed"][entry]["envelope"] == true => {
+                    let [s, f, a] = [s, f, a].map(|c| char::from(*c));
+                    ("pqz", format!("S{s}F{f}A{a}_"))
+                }
+                Some(_) => {
+                    assert!(r.get("ua_extra").is_none(), "{r}");
+                    continue;
+                }
+                None => (kind, String::new()),
+            };
+            let fresh = vars(&format!("{kind}_{entry}_fresh_{tag}"));
+            let ua = vars(&format!("{kind}_{entry}_ua_{tag}"));
             let x = r.get("ua_extra");
             if native("kinds", kind) || native("entries", entry) {
                 assert!(x.is_none() && ua.is_empty(), "native-only {r}");
@@ -2788,7 +2868,8 @@ mod tests {
                 let worst = ua
                     .iter()
                     .map(|v| {
-                        let k = |w: &str| m[format!("{kind}_{entry}_{w}_{v}")].as_i64().unwrap();
+                        let k =
+                            |w: &str| m[format!("{kind}_{entry}_{w}_{tag}{v}")].as_i64().unwrap();
                         k("ua") - k("fresh") - m["verify_0x0108_delta"].as_i64().unwrap()
                     })
                     .max()
@@ -4042,7 +4123,7 @@ mod tests {
     /// `sig_bytes` (ruling 2).
     #[test]
     fn reference_table_covers_every_quotable_key() {
-        use super::super::prepared::{BY_VARIANT, QUOTABLE, UNMEASURED};
+        use super::super::prepared::{BY_FORM, BY_VARIANT, QUOTABLE, UNMEASURED};
         use scaas_ua::wallet::entries::{entry_rows, unsigned_rows};
         let t = GasTable::parse(reference_file()).unwrap();
         let mut preparable: Vec<(String, String)> = entry_rows()
@@ -4068,7 +4149,8 @@ mod tests {
                 .collect()
         };
         let (q, u, v) = (pairs(QUOTABLE), pairs(UNMEASURED), pairs(BY_VARIANT));
-        let mut both: Vec<_> = q.iter().chain(&u).chain(&v).cloned().collect();
+        let f = pairs(BY_FORM);
+        let mut both: Vec<_> = q.iter().chain(&u).chain(&v).chain(&f).cloned().collect();
         both.sort();
         let n = both.len();
         both.dedup();
@@ -4091,6 +4173,14 @@ mod tests {
         for (e, k) in &v {
             let rows = || t.rows.base.iter().filter(|b| b.entry == *e && b.kind == *k);
             assert!(rows().count() > 0 && rows().all(|b| b.fresh), "{e} {k}");
+        }
+        for (e, k) in &f {
+            for form in 0..8 {
+                let kind = format!("{k}.{form:03b}");
+                let mut rows = t.rows.base.iter();
+                let row = rows.find(|b| b.key() == (e.as_str(), kind.as_str(), true));
+                assert!(row.is_some_and(|b| b.variant.is_none()), "{e} {kind}");
+            }
         }
         for (e, k) in &u {
             assert!(
