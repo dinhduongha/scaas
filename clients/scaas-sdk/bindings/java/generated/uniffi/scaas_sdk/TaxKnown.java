@@ -40,7 +40,7 @@ public sealed interface TaxKnown {
   }
   
     /**
-     * the terms of the landing or the net were not read
+     * the net was not read
      */
   record Unknown() implements TaxKnown {
     

@@ -73,7 +73,7 @@ public sealed interface PqzAnonAuditAmount {
   
   
     /**
-     * this auditor's by its words, and the copy does not open to an amount
+     * this auditor's by its words, and the copy does not open to an amount, or its blob does not parse
      */
   record Refused() implements PqzAnonAuditAmount {
     
