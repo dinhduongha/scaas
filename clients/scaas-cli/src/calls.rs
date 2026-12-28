@@ -1440,6 +1440,12 @@ calls! { cx;
         sdk(cx)?.confidential().pqz_anon_withdraw_owed(req, nullifier, by, valid_blocks).await?
     };
     "confidential pqz-anon-withdraw-state" "Confidential::pqz_anon_withdraw_state" {op: String} => js(sdk(cx)?.confidential().pqz_anon_withdraw_state(op).await?);
+    // the PQZ pool's exits: a refused one ends here, the public one is the user's own run
+    "confidential pqz-anon-ragequit" "Confidential::pqz_anon_ragequit" (r: PqzAnonRagequit) @op => sdk(cx)?.confidential().pqz_anon_ragequit(r).await?;
+    "confidential pqz-anon-ragequit-prove" "Confidential::pqz_anon_ragequit_prove" (r: PqzAnonRagequitProve) @sign => {
+        cx.ask(json!({"cooperative_exit": r.note, "chain": r.scan.chain, "token": r.scan.token, "depositor": r.confirmed.depositor, "value": r.confirmed.value, "valid_blocks": r.valid_blocks}), "nothing was proved")?;
+        js(sdk(cx)?.confidential().pqz_anon_ragequit_prove(r).await?)
+    };
     "confidential pqz-balance" "Confidential::pqz_balance" (r: PqzBalanceRequest) => js(sdk(cx)?.confidential().pqz_balance(r).await?);
     "confidential pqz-balance-all" "Confidential::pqz_balance_all" (r: PqzBalanceRequest) => js(sdk(cx)?.confidential().pqz_balance_all(r).await?);
     "confidential prepare-pqz-tax-payment" "Confidential::prepare_pqz_tax_payment" (r: PqzTaxPayment) @op => sdk(cx)?.confidential().prepare_pqz_tax_payment(r).await?;
