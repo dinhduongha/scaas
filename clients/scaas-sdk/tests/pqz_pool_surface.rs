@@ -42,8 +42,6 @@ fn name(s: &str) -> &str {
     &s[..end.unwrap_or(s.len())]
 }
 
-/// The call of PQP-0116 that no build has yet: a landed link proved again (L6 Task 28).
-const NOT_BUILT: [&str; 1] = ["pqz_anon_link_proof"];
 /// The taxed payment's calls (PE3): PPX-0030's one confirmation before step A, its step B after it, and PPX-0013's read taken anew. They
 /// are the pool's by their name and another spec's by their rule, so PQP-0116 has no row of them.
 const TAXED: [&str; 5] = [
@@ -73,16 +71,8 @@ fn surface_is_exactly_pqp_0116() {
             }
         }
     }
-    for f in NOT_BUILT {
-        assert!(listed.contains(f), "{f}: no row");
-        assert!(!built.contains(f), "{f}: built since, take it off the list");
-    }
     assert!(TAXED.iter().all(|f| !listed.contains(f)), "a row since");
-    let want: BTreeSet<&str> = listed
-        .into_iter()
-        .filter(|f| !NOT_BUILT.contains(f))
-        .chain(TAXED)
-        .collect();
+    let want: BTreeSet<&str> = listed.into_iter().chain(TAXED).collect();
     let gone: Vec<_> = want.difference(&built).collect();
     let more: Vec<_> = built.difference(&want).collect();
     assert!(
@@ -108,7 +98,6 @@ fn view_handle_keeps_exactly_the_listed_calls() {
     assert_eq!(all.len(), 13);
     let refused: BTreeSet<String> = all
         .into_iter()
-        .filter(|f| !NOT_BUILT.contains(f))
         .map(|f| camel(f.strip_prefix("pqz_anon_").unwrap()))
         .collect();
     let door = read("src/confidential/pqz_pool/door.rs");

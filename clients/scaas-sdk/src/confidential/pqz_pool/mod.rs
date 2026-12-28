@@ -23,6 +23,7 @@ pub(crate) mod hidden;
 pub(crate) mod kept;
 pub(crate) mod keys;
 pub(crate) mod lines;
+pub(crate) mod link_again;
 pub(crate) mod ops;
 pub(crate) mod owed;
 pub(crate) mod pages;

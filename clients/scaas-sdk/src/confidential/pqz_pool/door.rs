@@ -47,6 +47,7 @@ pub(crate) enum Restricted {
     PublishKem,
     PublishRequest,
     CustodyAttest,
+    LinkProof,
 }
 
 impl Tier {

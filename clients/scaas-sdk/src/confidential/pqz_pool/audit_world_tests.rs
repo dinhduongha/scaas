@@ -15,10 +15,13 @@ use alloy::primitives::U256;
 use scaas_rpc::Policy;
 use scaas_ua::facade::pqz::TaxedBlob;
 use scaas_ua::facade::pqz_pool::{
-    Line, PqzPoolDomain, PqzPoolKeyRecord, PqzPoolLinkArgs, PqzPoolLinkBuilt, PqzPoolLinkRecord,
-    PqzPoolReaderKey, PqzPoolRules, PqzPoolSender, Spent,
+    Line, PqzPoolDomain, PqzPoolKeyRecord, PqzPoolLinkArgs, PqzPoolLinkBuilt, PqzPoolLinkFor,
+    PqzPoolLinkRecord, PqzPoolReaderKey, PqzPoolRules, PqzPoolSender, Spent,
 };
 use scaas_ua::wallet::PqzHeldOpening;
+
+#[path = "link_again_tests.rs"]
+mod again;
 
 /// The kind of the wallet's UA key here: a PQZ holder that signs.
 const KIND: u16 = 0x0131;
@@ -145,11 +148,11 @@ impl Linked {
                     open_kem,
                     record: &record,
                 },
-                sender: PqzPoolSender {
+                made_for: PqzPoolLinkFor::Landing(PqzPoolSender {
                     relayer,
                     fee_recipient: [0xfe; 32],
                     valid_until_block: 900,
-                },
+                }),
             })
             .unwrap()
         };

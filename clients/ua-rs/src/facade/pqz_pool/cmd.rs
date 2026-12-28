@@ -428,6 +428,7 @@ pub const PQZ_POOL_COMMANDS: &[PqzPoolCommand] = &[
             "depositNo",
             "auditor",
             "sender",
+            "stored",
         ],
     ),
     c("poolResend", SPEND, 0, &["request", "paid", "pages"]),
@@ -2926,6 +2927,13 @@ impl PqzPoolSpend {
             "poolLink" => {
                 let r = f.obj("record", &["nullifier", "salt", "linkCommit"])?;
                 let auditor = reader_key(f.v("auditor")?)?;
+                let stored = f.opt("stored").map(hexv).transpose()?;
+                // one of the two, never both: a link that landed has no sender, one to land no stored ciphertext
+                let made_for = match (&stored, f.opt("sender")) {
+                    (Some(stored), None) => PqzPoolLinkFor::Evidence { stored },
+                    (None, Some(_)) => PqzPoolLinkFor::Landing(sender(&f)?),
+                    _ => return Err(Error::Argument),
+                };
                 let l = self.prove_link(&PqzPoolLinkArgs {
                     token: &token(&f)?,
                     domain: &domain(&f)?,
@@ -2937,7 +2945,7 @@ impl PqzPoolSpend {
                     },
                     deposit_no: f.u32("depositNo")?,
                     auditor: auditor.get(),
-                    sender: sender(&f)?,
+                    made_for,
                 })?;
                 json!({"op": l.op, "stmt": hx(&l.stmt), "proof": hx(&l.proof), "u": hx(&l.u), "v": hx(&l.v)})
             }
