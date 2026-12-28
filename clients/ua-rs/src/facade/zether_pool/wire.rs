@@ -142,7 +142,7 @@ pub fn request_check(f: &Value, chain_uid: &Word, token: &[u8; 20]) -> Result<Pa
 }
 
 /// A resend's fields (ZAP-0055): its position, the KEM version and the delivery's two sealed fields.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Resend {
     pub(crate) chain_uid: Word,
     pub(crate) token: [u8; 20],
@@ -151,6 +151,8 @@ pub struct Resend {
     pub(crate) kem_ct: Vec<u8>,
     pub(crate) sealed_note: Vec<u8>,
 }
+
+name_alone!(Resend);
 
 impl Resend {
     pub fn leaf_index(&self) -> u64 {

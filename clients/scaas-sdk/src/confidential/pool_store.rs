@@ -437,11 +437,13 @@ pub(crate) type At = (u64, u64, u8);
 
 /// One call's entries: the kept entries at the positions asked, or on the lines whose root positions are asked, in
 /// [`At`] order, at most [`POOL_KEPT_MAX`]; `next` where a further call over the same pages goes on (none: all given).
-#[derive(Debug, Default)]
+#[derive(Default)]
 pub(crate) struct Selection {
     pub entries: Vec<(Name, String)>,
     pub next: Option<At>,
 }
+
+crate::text::name_only!(Selection);
 
 /// The entries of `of` at `positions` or on the lines rooted at `roots`, after `after` (L3 controller call 12: only
 /// those, never the set), within the facade's count per command.

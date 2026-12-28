@@ -1,22 +1,19 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The token's current request count through the JSON door of both pool families (ZAP-0054, PQP-0114): `poolSignGroupRequest` and
 //! `poolCosignPaymentRequest` sign the record at the count alone, not one below or above it.
+use super::record_custody::{hx, Group};
 use scaas_ua::ua_portable::PaymentRequestRecord;
 use scaas_ua::wallet::{Error, Result};
 use serde_json::{json, Value};
 
-/// `record` through `call` (the command and its JSON), signed by the slot `index` of the `msig` `first` (signer 0) and by the
-/// handle's UA key.
+/// `record` of the group `g`, its attestation given, through `call` (the command and its JSON), signed by the slot `index`
+/// (signer 0) and by the handle's UA key.
 pub fn at_the_count_alone(
     record: &PaymentRequestRecord,
-    first: &[u8],
+    g: &Group,
     index: u16,
     call: impl Fn(&str, &[u8]) -> Result<String>,
 ) {
-    let hx = |b: &[u8]| {
-        let s: String = b.iter().map(|x| format!("{x:02x}")).collect();
-        format!("0x{s}")
-    };
     let r = record;
     let hash = hx(&r.kem_pk_hash);
     let body = json!({
@@ -26,11 +23,14 @@ pub fn at_the_count_alone(
         "shown": {"chainUid": hx(&r.chain_uid), "token": hx(&r.token), "version": r.kem_version, "k": r.k,
             "kemPkHash": hash, "zeroLimit": false},
     });
-    let by = json!({"msig": {"first": hx(first), "structures": [], "inner": [],
-        "slot": {"index": index, "signer": 0}}});
-    for (cmd, by) in [
-        ("poolSignGroupRequest", Some(by)),
-        ("poolCosignPaymentRequest", None),
+    let custody = g.custody_json(&g.of_request(r, &r.kem_pk_hash), Some(r.family));
+    let msig = json!({"first": hx(&g.kd), "structures": [], "custody": custody});
+    let mut slot = msig.clone();
+    slot["inner"] = json!([]);
+    slot["slot"] = json!({"index": index, "signer": 0});
+    for (cmd, field, by) in [
+        ("poolSignGroupRequest", "by", json!({"msig": slot})),
+        ("poolCosignPaymentRequest", "msig", msig),
     ] {
         for (count, want) in [
             (r.seq, None),
@@ -39,9 +39,7 @@ pub fn at_the_count_alone(
         ] {
             let mut b: Value = body.clone();
             b["count"] = json!(count);
-            if let Some(by) = &by {
-                b["by"] = by.clone();
-            }
+            b[field] = by.clone();
             let got = call(cmd, b.to_string().as_bytes());
             assert_eq!(got.err(), want, "{cmd}: seq {}, count {count}", r.seq);
         }

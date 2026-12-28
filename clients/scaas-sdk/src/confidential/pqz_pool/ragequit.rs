@@ -40,6 +40,8 @@ pub struct PqzAnonRagequit {
     /// the depositor's key: it signs the operation
     pub key: KeyRef,
     pub note: PqzAnonNoteId,
+    /// the note's value the person confirmed
+    pub value: String,
     /// a credit of the depositor's own PQZ account, else public units
     pub hidden: bool,
     /// the blocks from the head to its `validUntilBlock`
@@ -109,13 +111,15 @@ crate::text::name_only!(
 );
 
 /// The handoff: the complete `PqzPoolRagequit` the owner proved over, and the proof.
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub(crate) struct Handoff {
     pub op: Value,
     /// `0x` hex
     pub proof: String,
 }
+
+crate::text::name_only!(Handoff);
 
 /// What the depositor's wallet knows and reads itself, at one final block.
 #[derive(Clone, PartialEq, Eq)]
@@ -312,19 +316,23 @@ async fn front<'a>(
 
 /// Whom a ragequit pays.
 enum To<'a> {
-    Own { hidden: bool },
+    /// its confirmed value
+    Own {
+        value: u64,
+        hidden: bool,
+    },
     Cooperative(&'a PqzAnonRagequitTerms),
 }
 
-/// The proving call's body for the note `id`, and its value. `Argument`: no such live note, its deposit another's than the terms say,
-/// a value of 0 or unknown to this wallet, a depositor or an auditor without a key a credit needs.
+/// The proving call's body for the note `id`. `Argument`: no such live note, its deposit or its value another than confirmed, a value
+/// of 0 or unknown to this wallet, a depositor or an auditor without a key a credit needs.
 async fn body(
     on: &On<'_>,
     f: &Front<'_>,
     id: &PqzAnonNoteId,
     to: To<'_>,
     until: u64,
-) -> Result<(Value, u64), SdkError> {
+) -> Result<Value, SdkError> {
     let seen = f.pages.seen.clone().ok_or(SdkError::Internal)?;
     let token = json!(f.t.token.json());
     let w = Words::new(&on.who, (&f.pages, &f.st.held, &seen.facts), token.clone());
@@ -349,11 +357,12 @@ async fn body(
             .get(at as usize)
             .ok_or(SdkError::Internal)?;
     let to = match to {
-        To::Own { .. } if !own => return Err(SdkError::Argument),
-        To::Own { hidden: false } => json!({"public": {}}),
-        To::Own { hidden: true } => {
+        To::Own { value, .. } if !own || value != v => return Err(SdkError::Argument),
+        To::Own { hidden: false, .. } => json!({"public": {}}),
+        To::Own { value, .. } => {
             let k = f.tip.own.as_ref().ok_or(SdkError::Argument)?;
-            let mut c = json!({"reader": reader(&on.who.ua, k)?});
+            // the confirmed one, which the proving call holds to the note it opens
+            let mut c = json!({"value": value, "reader": reader(&on.who.ua, k)?});
             if f.tip.auditor {
                 let (ua, k) = f.tip.reader.as_ref().ok_or(SdkError::Argument)?;
                 set(&mut c, "auditor", reader(ua, k)?)?;
@@ -380,7 +389,7 @@ async fn body(
     if let Some(s) = origin(&w, &f.tip, &l).await? {
         set(&mut b, "line", s)?;
     }
-    Ok((b, v))
+    Ok(b)
 }
 
 fn domain(at: &At<'_>) -> Value {
@@ -504,6 +513,7 @@ async fn ragequit(sdk: &Arc<Sdk>, r: PqzAnonRagequit) -> Result<Arc<Prepared>, S
     if ua != word(&r.scan.ua)? || r.valid_blocks == 0 {
         return Err(SdkError::Argument);
     }
+    let value = units(&r.value)?;
     let h = spend_handle(sdk, &r.scan)?;
     let on = On::of(sdk, &r.scan, &h, Tier::Spend)?;
     let (chain_profile, _, _) = evm(sdk, &r.scan.chain)?;
@@ -525,7 +535,11 @@ async fn ragequit(sdk: &Arc<Sdk>, r: PqzAnonRagequit) -> Result<Arc<Prepared>, S
     }
     let until = f.tip.head.number.checked_add(r.valid_blocks);
     let until = until.ok_or(SdkError::Argument)?;
-    let (b, value) = body(&on, &f, &r.note, To::Own { hidden: r.hidden }, until).await?;
+    let to = To::Own {
+        value,
+        hidden: r.hidden,
+    };
+    let b = body(&on, &f, &r.note, to, until).await?;
     super::public::room(sdk, 1).await?;
     let built = prove(sdk, spend_handle(sdk, &r.scan)?, "poolRagequit", b).await?;
     let of = |k: &str| built.get(k).cloned().ok_or(SdkError::Internal);
@@ -558,7 +572,7 @@ async fn ragequit_prove(
     let until = f.tip.head.number.checked_add(r.valid_blocks);
     let until = until.ok_or(SdkError::Argument)?;
     let to = To::Cooperative(&r.confirmed);
-    let (b, _) = body(&on, &f, &r.note, to, until).await?;
+    let b = body(&on, &f, &r.note, to, until).await?;
     let built = prove(sdk, spend_handle(sdk, &r.scan)?, "poolRagequit", b).await?;
     let of = |k: &str| built.get(k).ok_or(SdkError::Internal);
     PqzAnonRagequitHandoff::of(of("op")?, of("proof")?)
@@ -658,10 +672,11 @@ async fn ragequit_sign(sdk: &Arc<Sdk>, r: PqzAnonRagequitSign) -> Result<Arc<Pre
 impl Confidential {
     /// Prepares the ragequit of an own note (PQP-0030, PQP-0116), its whole live value to the account that deposited it, public or as a
     /// credit; proved here once the scan is done and signed at `submit`. Under `CREATOR` a note passed on too. `Argument`: no such live
-    /// note, one another deposited (its exit is the cooperative one), a key that is not the scan's UA's; `AnonExitUnfit`: this payout does
-    /// not fit a transaction for this key, where the public one is a call of its own that nothing starts; `SignerPathUnconfigured`,
-    /// `NoFittingPath`: no verdict of an `OFFCHAIN` token's verifier can be asked, or the chain takes none; a hidden one refused so may
-    /// still go as the public one; `GasUnquoted`: no figure prices a hidden one; at `submit`, `SubmitPathNone`.
+    /// note, one another deposited (its exit is the cooperative one), another `value` than the note's, a key that is not the scan's
+    /// UA's; `AnonExitUnfit`: this payout does not fit a transaction for this key, where the public one is a call of its own that
+    /// nothing starts; `SignerPathUnconfigured`, `NoFittingPath`: no verdict of an `OFFCHAIN` token's verifier can be asked, or the
+    /// chain takes none; a hidden one refused so may still go as the public one; `GasUnquoted`: no figure prices a hidden one; at
+    /// `submit`, `SubmitPathNone`.
     pub async fn pqz_anon_ragequit(&self, req: PqzAnonRagequit) -> Result<Arc<Prepared>, SdkError> {
         self.sdk.preview.start();
         let sdk = self.sdk.clone();

@@ -360,10 +360,14 @@ impl Copy {
         n: &PqzAnonNote,
         hidden: bool,
     ) -> Result<Arc<Prepared>, SdkError> {
+        let PqzAnonAmount::Value { amount } = &n.live_value else {
+            panic!("a note of known value")
+        };
         let r = PqzAnonRagequit {
             scan: self.scan_of(token),
             key: self.key(),
             note: n.id,
+            value: amount.clone(),
             hidden,
             valid_blocks: 200,
         };

@@ -190,13 +190,15 @@ fn keys<'a>(r: &'a BuildRead) -> Vec<PqzPoolTaxKey<'a>> {
     k
 }
 fn at<'a>(l: &'a Landed, keys: &'a [PqzPoolTaxKey<'a>]) -> PqzPoolTaxAt<'a> {
-    PqzPoolTaxAt {
+    let at = PqzPoolTaxAt {
         nullifier: l.nf,
         main: (&l.main, &l.rec),
         fee: (!l.fee.is_empty()).then_some((&l.fee, &l.fee_rec)),
         keys,
         kem_keys: [None; 2],
-    }
+    };
+    assert_eq!(format!("{at:?}"), "PqzPoolTaxAt { .. }");
+    at
 }
 fn amounts(p: &PqzPoolTaxPaid) -> [u64; 3] {
     [p.net, p.tax, p.hidden_fee]

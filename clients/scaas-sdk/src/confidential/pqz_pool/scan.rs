@@ -103,6 +103,8 @@ pub enum PqzAnonNoteId {
     Leaf { index: u32 },
 }
 
+crate::text::name_only!(PqzAnonNoteId);
+
 /// A note's state (PQP-0117), each shown under its name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]

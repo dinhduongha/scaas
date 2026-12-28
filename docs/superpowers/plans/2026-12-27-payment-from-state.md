@@ -53,7 +53,14 @@ The Global Constraints and the gate recipes (**R-forge**, **R-size**, **R-node**
 
 - **No ciphertext, statement, relation, proof, transcript, typehash or `proofSystemId` changes,** and no `R`. A
   task that finds it must change one stops. Nothing of `pqzl`, `pqzh/ligero/src`, `stmt` or `ffi/src` is touched,
-  so no full gate; a regenerated vector file that a gate step reads runs that step's check.
+  so no full gate; a regenerated vector file that a gate step reads runs that step's check. **One exception**
+  (controller call 2026-12-28; owner: no, the owner may override): the vector generator binary
+  `pqz-core/ffi/src/bin/pqz-pool-vectors.rs` may change with the readers, where a stored form it writes moves
+  (`36169fe9b` on branch `payment-from-state-readers`: the taxed rows' stored blobs end with the origin, PFS-0003).
+  It is a generator, not the library: no line of `ffi/src` outside `ffi/src/bin/` moves, no proof, statement or
+  transcript byte does, and the vectors it writes are regenerated and checked in the same commit. The `pqz-gate`
+  run it asks for (a path under `ffi/src`) is the post-check after the merge
+  ([ARCH-POS-0026](../../decisions/ARCH-POS-0026.md)), never beside other CI.
 - **Interfaces are properties and their tests** ([ARCH-POS-0036](../../decisions/ARCH-POS-0036.md)). The names of
   views, fields and client calls are the spec's; the layouts are the builder's, within the spec's bytes.
 - **Pins:** a contract task runs its own tests and the size gate, read against that task's own figure: only a crossed

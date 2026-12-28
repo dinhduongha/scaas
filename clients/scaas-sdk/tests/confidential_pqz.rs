@@ -3627,8 +3627,27 @@ async fn stored_payer_tx_calldata_equals_the_rows_after_each_attach() {
     let moved = sent_on(&s, &seed, &a, "1", GATEWAY).await.unwrap();
     row_at(&store, &moved, "sent", "Queued").await;
     let q = resend_quote(&s, &seed, &a, own()).await;
+    c.lock().unwrap().gas = 1 << 40;
     s.op().resend(moved.clone(), q).await.unwrap();
-    assert!(holds(&row_of(&store, &moved).await.unwrap()), "path change");
+    // refused: its transaction never left, so it is not `sent` as its job was, and the payer's next one takes its nonce
+    let fourth = row_at(&store, &moved, "signed", "SimRefused").await;
+    assert!(holds(&fourth), "path change");
+    let next = resend_quote(&s, &seed, &a, own()).await.tx_nonce;
+    assert_eq!(fourth["tx_nonce"], next, "its nonce goes back");
+    // sent again and cut at its broadcast: the refusal says nothing of this send
+    let q = resend_quote(&s, &seed, &a, own()).await;
+    let (ops, id) = (s.op(), moved.clone());
+    {
+        let mut cc = c.lock().unwrap();
+        cc.gas = gas;
+        cc.on_rpc = Some(Arc::new(|c, q| {
+            c.stall |= q["method"] == "eth_estimateGas";
+            None
+        }));
+    }
+    let cut = tokio::spawn(async move { ops.resend(id, q).await });
+    row_at(&store, &moved, "signed", "Signed").await;
+    cut.abort();
 }
 
 /// OPL-0005 (a): B on the lane and nonce of the Pending row A removes A in the write that stores B; A is never sent. The

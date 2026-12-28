@@ -9,7 +9,8 @@ use crate::confidential::pool_read::tests::{
     fake_chain::{holds_what_was_sent, twin, Fake, CHAIN_ID},
     gateway_asked,
 };
-use crate::confidential::pool_store::{self, names, remove, ItemName};
+use crate::confidential::pool_shelf::ItemName;
+use crate::confidential::pool_store::{self, names, remove};
 use crate::confidential::pool_withdraw::{ZetherAnonLeg, ZetherAnonWithdraw};
 use crate::confidential::words::map_slot;
 use crate::confidential::zether_tax::tests::kem_holder;
@@ -2126,7 +2127,7 @@ impl S {
         let set = open_set(self.sdk(), &r.seed).unwrap();
         let shelf = at.shelf(&r.seed, &set, r.ua).unwrap();
         for n in names(&shelf).await.unwrap() {
-            if format!("{n:?}").contains("tax-") {
+            if n.text().unwrap().contains("tax-") {
                 remove(&shelf, &n).await.unwrap();
             }
         }

@@ -8,6 +8,7 @@
 #                                      reviewed one of the set (SelfTest.cs): its proofSystemIds may differ, and the node then
 #                                      refuses the genesis. Read only, no container: what a script runs before it builds a copy
 #   copy.sh up <image> <genesis file>  start signer + follower + rpc (detached)
+#   copy.sh stop                       stop the containers, kept as they are (local-chain.sh)
 #   copy.sh down                       stop and remove the containers (data kept)
 #   copy.sh patch <engine.json> <ts>   genesis.pqz.json = genesis.stock.json + engine.Pqz (first timestamp ts)
 #   copy.sh genesis0 <engine.json>     genesis.pqz0.json: engine.Pqz from block 0 + --testnet-reset, from the faithful
@@ -21,7 +22,8 @@
 #                                      the first engine.Pqz schedule that prices it (its activation); written outside the repo
 # Env (pool L2 plan Task 28, 2026-12-17: two copies side by side): COPY the data directory, COPY_PROJECT the compose project
 # and container prefix (pqzcopy), COPY_PORT the RPC port on 127.0.0.1 (18545), COPY_SUBNET the network's first three
-# octets (10.76.22: signer .10, follower .11, rpc .12). A second copy takes its own four values.
+# octets (10.76.22: signer .10, follower .11, rpc .12). A second copy takes its own four values. COPY_SIGNER_KEY: init takes
+# this test key in place of a fresh one (local-chain.sh, whose genesis is fixed); never a key with value.
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../../.." && pwd)
@@ -45,8 +47,9 @@ case $cmd in
         mkdir -p "$COPY/data-signer" "$COPY/data-follower" "$COPY/keystore"
         PW=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')
         printf '%s' "$PW" >"$COPY/password.txt"
-        cast wallet new --json >"$COPY/signer.json"
-        PK=$(python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); print((d["data"] if "data" in d else d)[0]["private_key"])' "$COPY/signer.json")
+        PK=${COPY_SIGNER_KEY:-}
+        [ -n "$PK" ] || cast wallet new --json >"$COPY/signer.json"
+        [ -n "$PK" ] || PK=$(python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); print((d["data"] if "data" in d else d)[0]["private_key"])' "$COPY/signer.json")
         ADDR=$(cast wallet address --private-key "$PK")
         cast wallet import signer --private-key "$PK" --keystore-dir "$COPY/keystore" --unsafe-password "$PW" >/dev/null
         LOW=$(echo "$ADDR" | tr 'A-F' 'a-f' | sed 's/^0x//')
@@ -60,7 +63,7 @@ PY
         python3 -I "$HERE/copy-genesis.py" "$HERE/../Nethermind.Pqz.Test/chainspecs/genesis-scaas-testnet.json" "$COPY/genesis.stock.json" "$LOW" "$COPY/genesis.faithful.json"
         sed "s/@SIGNER@/$ADDR/g" "$HERE/config.signer.json" >"$COPY/config.signer.json"
         sed "s/@ENODE@/$PUB/g; s/10\.76\.22\./$COPY_SUBNET./g" "$HERE/config.follower.json" >"$COPY/config.follower.json"
-        echo "copy at $COPY: signer $ADDR (throwaway key, $COPY/signer.json), enode $PUB"
+        echo "copy at $COPY: signer $ADDR (a throwaway or test key), enode $PUB"
         ;;
     image)
         WANT=$(sed -n 's/.*Set = "'"$2"'",.*ExpectedLibrarySha256 = "\([0-9a-f]\{64\}\)";.*/\1/p' "$HERE/../Nethermind.Pqz/SelfTest.cs")
@@ -78,6 +81,9 @@ PY
         # dropped a restarted follower's reconnects from the same IP for minutes, seen on the copy 2026-10-15)
         IMAGE=$1 GENESIS=$2 $DC up -d signer && sleep 20 && IMAGE=$1 GENESIS=$2 $DC up -d
         ;;
+    stop)
+        IMAGE=x GENESIS=x $DC stop --timeout 60
+        ;;
     down)
         IMAGE=x GENESIS=x $DC down --timeout 60
         ;;
@@ -88,10 +94,18 @@ PY
         python3 -I "$HERE/patch-chainspec.py" "$COPY/genesis.faithful.json" "$1" 0 "$COPY/genesis.pqz0.json" --testnet-reset
         ;;
     backup)
-        $A sh -c "rm -rf /c/bak-$1 && mkdir /c/bak-$1 && cp -a /c/data-signer /c/data-follower /c/genesis.*.json /c/config.*.json /c/bak-$1/ && du -s /c/data-signer /c/bak-$1/data-signer"
+        # under the label only when complete
+        $A sh -c "rm -rf /c/bak-$1.partial && mkdir /c/bak-$1.partial &&
+            cp -a /c/data-signer /c/data-follower /c/genesis.*.json /c/config.*.json /c/bak-$1.partial/ &&
+            rm -rf /c/bak-$1 && mv /c/bak-$1.partial /c/bak-$1 && du -s /c/data-signer /c/bak-$1/data-signer"
         ;;
     restore)
-        $A sh -c "test -d /c/bak-$1 && rm -rf /c/data-signer /c/data-follower && cp -a /c/bak-$1/data-signer /c/bak-$1/data-follower /c/ && du -s /c/data-signer"
+        # the current data stays until the copy is complete (room for both); both directories go before one comes in, so a
+        # cut between the renames leaves one missing, never a mix
+        $A sh -c "test -d /c/bak-$1 && rm -rf /c/new.partial /c/old.partial && mkdir /c/new.partial /c/old.partial &&
+            cp -a /c/bak-$1/data-signer /c/bak-$1/data-follower /c/new.partial/ &&
+            for d in data-signer data-follower; do [ ! -e /c/\$d ] || mv /c/\$d /c/old.partial/ || exit 1; done &&
+            mv /c/new.partial/data-signer /c/new.partial/data-follower /c/ && rm -rf /c/new.partial /c/old.partial && du -s /c/data-signer"
         ;;
     wipe)
         $A sh -c 'rm -rf /c/data-signer/* /c/data-follower/*'

@@ -675,9 +675,16 @@ TASKS["EVENTS"] = [
     ),
     (
         "a-kept-line-prints-its-position",
-        [(NOTES, '.field("entry", &self.entry.is_some())', '.field("entry", &self.entry)')],
+        [
+            (
+                NOTES,
+                "crate::text::name_only!(Line);\n",
+                "impl std::fmt::Debug for Line {\n    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {\n"
+                '        write!(f, "Line {:?}", self.entry)\n    }\n}\n',
+            )
+        ],
         sdk("--lib", "confidential::pool_notes::tests::a_kept_line_prints_no_nullifier"),
-        "the live note's position",
+        "Line Some((4, 1))",
     ),
     (
         "an-items-name-prints-its-position",

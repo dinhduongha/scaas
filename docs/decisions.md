@@ -1017,6 +1017,7 @@ Change (2026-11-25, G-7 of the Fable re-review of the review-fix round; controll
 | [NET-EVM-0081](decisions/NET-EVM-0081.md) | Raise the private chain block gas limit | superseded | yes |
 | [NET-EVM-0082](decisions/NET-EVM-0082.md) | Chain 9000 genesis keys silently ignored | superseded | yes |
 | [NET-EVM-0021](decisions/NET-EVM-0021.md) | SCaaS chain ids: the testnet 22779, the mainnet 22777 | current | yes |
+| [NET-EVM-0022](decisions/NET-EVM-0022.md) | Two long-lived local chains: `scaas-testnet-pre` (22780), `scaas-testnet-noprecompile` (22781) | current | yes |
 
 ## 28. Networks — Hedera
 
