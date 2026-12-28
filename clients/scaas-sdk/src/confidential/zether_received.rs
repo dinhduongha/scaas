@@ -430,6 +430,7 @@ const KINDS: [u16; 4] = [2, 3, 10, 11];
 
 /// Where a received Zether credit came from.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum ZetherReceivedFrom {
     /// a shield or wrap-shield, from the public balance or the underlying of `payer`; no key was used for it

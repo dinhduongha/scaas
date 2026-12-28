@@ -2402,6 +2402,7 @@ async fn ztax_credits_not_from_a_discovered_node_alone() {
 #[tokio::test(flavor = "multi_thread")]
 async fn ztax_credits_ask_past_a_node_behind() {
     let t = T::over(2, Class::Named, Policy::Failover, vec![]).await;
+    t.all(|c| c.lock().unwrap().head = 0x40);
     let api = t.s.confidential();
     let r = |handled| ZetherTaxCreditsRequest {
         seed: t.seed.clone(),
@@ -2415,7 +2416,10 @@ async fn ztax_credits_ask_past_a_node_behind() {
     assert_eq!(code(api.zether_received(r(1)).await), "Argument");
     t.nodes[1].lock().unwrap().finalized += 1;
     let e = api.zether_received(r(1)).await.unwrap_err();
-    assert!(failed_read(&e, scaas_rpc::FailureKind::BehindHead), "{e:?}");
+    let SdkError::Rpc(scaas_rpc::RpcError::EndpointAllFailed { last: Some(e), .. }) = e else {
+        panic!("a node behind: {e:?}")
+    };
+    assert_eq!(e.kind, scaas_rpc::FailureKind::BehindHead);
     credited(&t.nodes[1], SELLER, &[7; 32]);
     let first = api.zether_tax_credits(r(0)).await.unwrap();
     assert_eq!(
@@ -2428,6 +2432,96 @@ async fn ztax_credits_ask_past_a_node_behind() {
     assert_eq!((w.handled, w.complete, w.block), (1, true, first.block + 1));
     assert_eq!((w.block, &w.sources), (v.block, &v.sources));
     assert_ne!(w.sources, first.sources);
+}
+
+/// PFS-0005 on the pool's other payouts: a hidden one opens to its amount, a ragequit names the account's own deposit, and neither hides
+/// the credit after it. Three nodes, a strict majority: one that names another amount and another credit changes nothing.
+#[cfg(feature = "zether-anon")]
+#[tokio::test(flavor = "multi_thread")]
+async fn zether_received_from_the_pool_beside_a_lying_node() {
+    use super::super::pool_read::{deposit_label_slot, slot_of};
+    let t = T::over(3, Class::Named, Policy::StrictMajority, vec![]).await;
+    let (hidden, back) = ([0x33; 32], [0x32; 32]);
+    let slot = |l: &str, k: &W| slot_of(l, k).unwrap();
+    let [to, blind] = cipher(SELLER, 41);
+    let record = [&[0][..], &who(SELLER).1, &to, &blind, &[0; 256]].concat();
+    let source = zether_prover::pool::DepositSource::Hidden;
+    let uid = w32(&uid()).unwrap();
+    let label = zether_prover::pool::label(&uid, &addr(TOKEN), &ua(SELLER), source, 4);
+    let plain = zether_prover::schnorr::entry_ref(CHAIN_ID, &uid, &addr(TOKEN), &ua(BUYER), 99);
+    let after = [cipher(SELLER, 4).concat(), vec![0; 128]].concat();
+    let after = [&[7; 16][..], &who(SELLER).1, &after].concat();
+    t.all(|c| {
+        // `kind`, the amount above the change's index, the public fee, the deposit's index
+        let mut n = [0u8; 32];
+        (n[31], n[18]) = (3, 3);
+        put(c, TOKEN, &slot("nullifiers[V]", &hidden), &n);
+        let mut at = [0u8; 32];
+        at[12..].fill(0xC3);
+        put(c, TOKEN, &slot("poolCredits[V].pointer", &hidden), &at);
+        c.lock()
+            .unwrap()
+            .code
+            .insert(hex(&[0xC3; 20]), hex(&record));
+        let mut n = [0u8; 32];
+        (n[31], n[26], n[10]) = (2, 6, 2);
+        put(c, TOKEN, &slot("nullifiers[V]", &back), &n);
+        put(c, TOKEN, &deposit_label_slot(2).unwrap(), &label);
+        let deposit = slot("deposits[V].depositor", &label);
+        let mut w = [0u8; 32];
+        (w[31], w[27], w[23], w[21]) = (8, 2, 1, 4);
+        for (i, w) in (0..).zip([ua(SELLER), [7; 32], w]) {
+            put(c, TOKEN, &add(&deposit, i), &w);
+        }
+        credited(c, SELLER, &hidden);
+        credited(c, SELLER, &back);
+        put_bytes(c, &map_slot(&plain, &add(&ROOT, 9)), &after);
+        record_origin(c, &plain, 99, &ua(BUYER));
+        credited(c, SELLER, &plain);
+    });
+    let lie = &t.nodes[0];
+    let mut n = get(lie, TOKEN, &slot("nullifiers[V]", &back));
+    n[26] = 9;
+    put(lie, TOKEN, &slot("nullifiers[V]", &back), &n);
+    credited(lie, SELLER, &hidden);
+    let r = ZetherTaxCreditsRequest {
+        seed: t.seed.clone(),
+        account: SELLER,
+        chain: "local".into(),
+        token: TOKEN.into(),
+        handled: 0,
+        table_bits: Some(18),
+        bound_bits: Some(18),
+    };
+    let got = t.s.confidential().zether_received(r).await.unwrap();
+    assert_eq!((got.handled, got.complete, got.sources.len()), (3, true, 2));
+    let [a, b, last] = got.credits.as_slice() else {
+        panic!("{} credits", got.credits.len())
+    };
+    use ZetherReceivedFrom as F;
+    let paid = F::Pool {
+        nullifier: hex(&hidden),
+        kind: 3,
+        tax_class: 0,
+    };
+    assert_eq!(a.amount.as_deref(), Some("41"));
+    assert!(a.from == paid, "{:?}", a.from);
+    let own = F::Ragequit {
+        nullifier: hex(&back),
+        deposit_index: 2,
+        label: hex(&label),
+    };
+    assert_eq!(b.amount.as_deref(), Some("6"));
+    assert!(b.from == own, "{:?}", b.from);
+    let sent = F::Transfer {
+        entry_ref: hex(&plain),
+        from_ua: hex(&ua(BUYER)),
+        send_counter: 99,
+        leg: 0,
+        tax_class: 0,
+    };
+    assert_eq!(last.amount.as_deref(), Some("4"));
+    assert!(last.from == sent, "{:?}", last.from);
 }
 
 /// ZTX-0023, ZTX-0003: each receiver finds its own leg by its own counter, untaxed credits passed over; the seller compares the

@@ -13,6 +13,7 @@ STATE = "pqz_received_from_state_alone"
 
 TAXED = "tax_received_reads_the_landing_from_state"
 POOL_SELLER = "zpool_tax_credited_to_the_seller"
+ROLES = "pqz_received_names_the_leg_and_the_role"
 
 
 def sdk_pqz(name):
@@ -112,5 +113,35 @@ TASKS["A4"] = [
         ],
         sdk(ZETHER_SDK, "a_received_credit_prints_no_field"),
         "a_received_credit_prints_no_field",
+    ),
+    (
+        "the-tax-account-named-the-payee",
+        [
+            (
+                RECEIVED,
+                "(false, _) if b.tax_account == p.ua => PqzTaxRole::TaxAccount,",
+                "(false, _) if b.tax_account == p.ua => PqzTaxRole::Payee,",
+            )
+        ],
+        sdk_pqz(ROLES),
+        ROLES,
+    ),
+    (
+        "the-auditors-copy-not-counted",
+        [(RECEIVED, "32 + VP * (1 + usize::from(audited))", "32 + VP * (1 + usize::from(audited && m > 1))")],
+        sdk_pqz(ROLES),
+        ROLES,
+    ),
+    (
+        "a-node-behind-ends-the-walk",
+        [
+            (
+                ZRECEIVED,
+                "        return Err(short.at(at));\n",
+                "        return Ok(Raw { rec, code, psid, last: handled, credits: vec![], number: at.number });\n",
+            )
+        ],
+        sdk(ZETHER_SDK, "ztax_credits_ask_past_a_node_behind"),
+        "ztax_credits_ask_past_a_node_behind",
     ),
 ]

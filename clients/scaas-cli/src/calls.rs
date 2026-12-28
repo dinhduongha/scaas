@@ -1034,6 +1034,7 @@ calls! { cx;
     "confidential zether-tax-review" "Confidential::zether_tax_review" {payment: ZetherTaxPayment, reported: Option<String>} => js(sdk(cx)?.confidential().zether_tax_review(payment, reported).await?);
     "confidential prepare-zether-tax-payment" "Confidential::prepare_zether_tax_payment" {payment: ZetherTaxPayment, confirm: String} @op => sdk(cx)?.confidential().prepare_zether_tax_payment(payment, confirm).await?;
     "confidential zether-tax-credits" "Confidential::zether_tax_credits" (r: ZetherTaxCreditsRequest) => js(sdk(cx)?.confidential().zether_tax_credits(r).await?);
+    "confidential zether-received" "Confidential::zether_received" (r: ZetherTaxCreditsRequest) => js(sdk(cx)?.confidential().zether_received(r).await?);
     "confidential zether-tax-sent" "Confidential::zether_tax_sent" (r: ZetherTaxSentRequest) => js(sdk(cx)?.confidential().zether_tax_sent(r).await?);
     "confidential zether-tax-match" "Confidential::zether_tax_match" {credit: ZetherTaxReceived, meant: ZetherTaxMeant} => js(sdk(cx)?.confidential().zether_tax_match(credit, meant).await?);
     "confidential zether-tax-invoice" "Confidential::zether_tax_invoice" (r: ZetherTaxInvoiceRequest) @sign => {

@@ -101,6 +101,7 @@ pub struct PqzReceivedTax {
 
 /// Where a received PQZ credit came from.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum PqzReceivedFrom {
     /// the shields and wrap-shields of one block: `total` records, `payers` the first of them; more payers where it is above
@@ -652,13 +653,13 @@ pub(super) struct TaxedCredit<'a> {
 }
 
 impl Walked {
-    pub fn ua(&self) -> &W {
+    pub(super) fn ua(&self) -> &W {
         &self.plan.ua
     }
-    pub fn block(&self) -> u64 {
+    pub(super) fn block(&self) -> u64 {
         self.raw.number
     }
-    pub fn scale(&self) -> &str {
+    pub(super) fn scale(&self) -> &str {
         &self.rest.scale
     }
     fn opening(&self) -> bool {
@@ -666,7 +667,7 @@ impl Walked {
     }
 
     /// The taxed payments whose payee is the UA.
-    pub fn taxed(&self) -> Vec<TaxedCredit<'_>> {
+    pub(super) fn taxed(&self) -> Vec<TaxedCredit<'_>> {
         let slots = self.rest.slots.iter().filter_map(|s| {
             // a shield, no taxed payment, or one whose payee is another
             let Of::Blob {
