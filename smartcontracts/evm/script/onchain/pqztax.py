@@ -474,7 +474,9 @@ def token(M, pq, sd, sr, kind, name, sym, aud, fac, rt, bits, salt, legs=(), mod
         conf[7], conf[8], conf[9], conf[13] = 1, verifier, 1, 1
     feat = (0 if kind % 2 else 2 | 4) | 1 | sum(1 << b for b in bits)
     reg = [0, 0, 0, E.kc("scaas.onchain.terms"), E.pad(sd.addr)] if kind > 8 else None
-    t = M.create_cfg(sd, fac, kind, name, sym, list(legs), feat, salt, conf, reg, issuer=sd.addr)
+    # an issuer needs one of its bits set or enableable (`RoleWithoutFeature(FREEZE)`): kinds 4 and 5 have none here
+    issuer = sd.addr if kind > 8 else 0
+    t = M.create_cfg(sd, fac, kind, name, sym, list(legs), feat, salt, conf, reg, issuer=issuer)
     M.DEP[-1].addr[sym] = t
     x = Tax(M, pq, sd, sr, t, sym)
     x.rt, x.auditors = rt, {aud.ua: aud}
