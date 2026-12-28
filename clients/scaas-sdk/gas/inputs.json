@@ -1660,6 +1660,27 @@
     ],
     "note": "the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
   },
+  "kept_check": {
+    "entries": {
+      "gov_router:mtxCancelRate": "an ERC-1271 wallet, which no verify row prices",
+      "gov_router:mtxExecuteRate": "an ERC-1271 wallet, which no verify row prices",
+      "gov_router:mtxForceTransfer": "an ERC-1271 wallet, which no verify row prices",
+      "gov_router:mtxFreeze": "an ERC-1271 wallet, which no verify row prices",
+      "gov_router:mtxPause": "an ERC-1271 wallet, which no verify row prices",
+      "gov_router:mtxPqzPoolExclude": "an ERC-1271 wallet, which no verify row prices",
+      "gov_router:mtxProposeRate": "an ERC-1271 wallet, which no verify row prices",
+      "gov_router:mtxRecordOrder": "an ERC-1271 wallet, which no verify row prices",
+      "gov_router:mtxRevokeOrder": "an ERC-1271 wallet, which no verify row prices",
+      "gov_router:mtxSetTaxAccountOf": "an ERC-1271 wallet, which no verify row prices",
+      "gov_router:mtxUnfreeze": "an ERC-1271 wallet, which no verify row prices",
+      "gov_router:mtxUnpause": "an ERC-1271 wallet, which no verify row prices",
+      "gov_router:mtxZetherPoolExclude": "an ERC-1271 wallet, which no verify row prices",
+      "zether:mtxConfidentialPayWithTax": "the Zether UA (kind 0x0141)",
+      "zether:mtxPoolDepositHidden": "the Zether UA (kind 0x0141)",
+      "zether:mtxPoolSetAspRoot": "the Zether UA (kind 0x0141)"
+    },
+    "note": "the figure keeps the check it was measured with, of the signature of {check}: the quote adds the signer's own check beside it, one check too many and never one too few"
+  },
   "verify_line": {
     "forge": "smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol",
     "stand_in": "registry overhead on stand-in verifiers (the verify-only verifier VerifyOnlyStandIn, generation 1's verifiers the MockVerifier rule), added to the kind's measured verify delta: the row holds the holder verifier's cost, not the chain precompile's",

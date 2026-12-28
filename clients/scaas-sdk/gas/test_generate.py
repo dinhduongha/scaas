@@ -228,6 +228,26 @@ def main():
         "a figure that holds no check"
     )
     assert refused(lambda: generate.without_check({"holder_check": hc}, {V: 1}, [])), "a named row that is not there"
+    # a row measured with a check that is not taken off keeps its figures and says that the quote adds the check again; a row
+    # of the holder-check list never says so, and no entry is in both lists
+    kc = {"note": "keeps the check of {check}", "entries": {"gov_router:pause": "a wallet", "zether:deposit": "its UA"}}
+    rows = [
+        {"kind": k, "entry": e, "gas": 9_000, "measured": 8_500, "source": "m.json#a", "regular": {"measured": 7_000}}
+        for k, e in (("gov_router", "pause"), ("zether", "deposit"), ("zether", "pause"))
+    ]
+    rows[1]["stand_in"] = "si"
+    rows.append({**json.loads(kept), "kind": "pqz"})
+    was = json.loads(json.dumps(rows))
+    generate.without_check({"holder_check": hc, "kept_check": kc}, {V: 1_000}, rows)
+    notes = ["keeps the check of a wallet", "si; keeps the check of its UA", None, "si; less the check"]
+    assert [r.get("stand_in") for r in rows] == notes, rows
+    for r, w in zip(rows[:3], was):
+        assert {**r, "stand_in": None} == {**w, "stand_in": None}, "a kept row's figures and sources"
+    both = {**kc, "entries": {"pqz:debit": "x"}}
+    assert refused(lambda: generate.without_check({"holder_check": hc, "kept_check": both}, {V: 1}, was[3:])), (
+        "an entry in both lists"
+    )
+    assert refused(lambda: generate.without_check({"kept_check": kc}, {}, was[:1])), "a kept row that is not there"
     # a fresh-only group (the registry writes): its fresh rows alone, no used lane asked for; the control refuses it
     f = {"kem_register_fresh_full": 2_000, "kem_register_fresh_full_regular": 50}
     nat = {"kinds": [], "entries": ["register"]}

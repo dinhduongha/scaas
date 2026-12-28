@@ -467,7 +467,21 @@ def without_check(inputs, m, base):
     """CLI-SDK-0009's Change of 2026-12-27: every signature an entry has checked is a verify part of its own in the quote, so
     the rows of `inputs`' `holder_check.entries` (`<kind>:<entry>`), measured with the holder's signature checked, lose that
     check: each source item `a` becomes `a-<key>`, the first key less the verify delta of the kind it was measured with. A
-    figure and the delta are rounded up apart, so a row and its kind's verify row together are never under the measurement."""
+    figure and the delta are rounded up apart, so a row and its kind's verify row together are never under the measurement.
+    A row of `kept_check.entries` (`<kind>:<entry>`: whose check it was measured with) keeps its figures: the quote adds the
+    signer's check beside the one it holds, and the row says so."""
+    kept = inputs.get("kept_check", {"entries": {}})
+    left = set(kept["entries"])
+    if both := left & set(inputs.get("holder_check", {"entries": []})["entries"]):
+        raise SystemExit(f"holder_check and kept_check: {sorted(both)}")
+    for row in base:
+        name = f"{row['kind']}:{row['entry']}"
+        if name in kept["entries"]:
+            left.discard(name)
+            note = kept["note"].format(check=kept["entries"][name])
+            row["stand_in"] = f"{row['stand_in']}; {note}" if "stand_in" in row else note
+    if left:
+        raise SystemExit(f"kept_check: no row of {sorted(left)}")
     spec = inputs.get("holder_check")
     if not spec:
         return
