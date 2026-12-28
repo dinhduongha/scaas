@@ -1374,7 +1374,7 @@
       "measured": 227845,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0134_delta",
       "sig_bytes": 4640,
-      "stand_in": "ML-DSA-87 on a GasBurner standing in for its precompile (0x...5caa0014) at the calibrated 203,712 + 6 a message word; the kind is enabled only where a precompile verifies it (CTR-UA-39)"
+      "stand_in": "ML-DSA-87 on a GasBurner standing in for its precompile (0x...5caa0014) at the calibrated 203,712 + 6 a message word; a chain without the precompile runs the registry's cached path, far dearer"
     },
     {
       "signer": 309,
@@ -1416,6 +1416,54 @@
         "base_count": 0,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0120_per_item"
       }
+    },
+    {
+      "signer": 304,
+      "gas": 4133000,
+      "measured": 4132172,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0130_cache_delta",
+      "sig_bytes": 2432,
+      "path": "cache"
+    },
+    {
+      "signer": 305,
+      "gas": 5832000,
+      "measured": 5831579,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0131_cache_delta",
+      "sig_bytes": 3328,
+      "path": "cache"
+    },
+    {
+      "signer": 308,
+      "gas": 8654000,
+      "measured": 8653036,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0134_cache_delta",
+      "sig_bytes": 4640,
+      "path": "cache"
+    },
+    {
+      "signer": 304,
+      "gas": 11393000,
+      "measured": 11392351,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0130_uncached_delta",
+      "sig_bytes": 2432,
+      "path": "uncached"
+    },
+    {
+      "signer": 305,
+      "gas": 18913000,
+      "measured": 18912582,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0131_uncached_delta",
+      "sig_bytes": 3328,
+      "path": "uncached"
+    },
+    {
+      "signer": 308,
+      "gas": 31933000,
+      "measured": 31932047,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0134_uncached_delta",
+      "sig_bytes": 4640,
+      "path": "uncached"
     },
     {
       "signer": 257,

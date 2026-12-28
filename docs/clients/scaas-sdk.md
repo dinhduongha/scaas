@@ -1158,7 +1158,8 @@ class, never by the entry's name alone; a contract of no recorded class has no r
 `sig_bytes` at the calldata price) on the chain's verify path (review X-1: for each ML-DSA kind the SDK reads the registry's
 `verifierOf(kind)` and its `PRECOMPILE()`, cached when any one names none (re-review X-3); without a registry to read,
 cached (re-review B-2); where none is named the check runs on the registry's cached path and only a `cache`
-row answers from a module or the reference table, whose ML-DSA rows assume the precompile; the chain profile's own rows answer
+row answers from a module or the reference table, which has one for each of the three kinds (ARCH-POS-0018), its rows of no path
+assuming the precompile; the chain profile's own rows answer
 as measured; a failed read counts as the cached path), the transaction row with the unsigned calldata, in the lookup order
 chain → module → reference, with the margin; `AppQuote.quote` none (unquoted) without the rows, or for a count above the rows'
 measured counts (review C-1). `review_app_call(chain, contract, entry, args, payer)` is its review and contract checks with

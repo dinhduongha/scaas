@@ -117,8 +117,8 @@ pub(crate) const PQ_VERIFY: [u16; 5] = [0x0130, 0x0131, 0x0132, 0x0134, 0x0135];
 /// The kinds of `kinds` whose verifier on the chain profile's `registry` names a precompile (wave-2 review X-1, R2-X-3; spec
 /// 2026-12-21-pq-kind-path KP-12, KP-13): each distinct [`PQ_VERIFY`] kind read at its own verifier (`verifierOf(kind)`, then
 /// its `PRECOMPILE()`), the answer per kind, never one for the operation. A kind is left out, its software path (an ML-DSA
-/// kind's `cache` rows, which the reference table does not carry: no figure, the estimate whole; a Falcon kind's `solidity`
-/// rows), without a registry to read (review R2-B-2), when its read fails or does not decode (R2-B-3), and when it is not
+/// kind's `cache` rows; a Falcon kind's `solidity` rows), without a registry to read (review R2-B-2), when its read fails or
+/// does not decode (R2-B-3), and when it is not
 /// asked: the safe side. Nothing is read from a chain profile but its `registry` (KP-12).
 pub(crate) async fn precompiled(pool: &EvmPool, registry: Option<&str>, kinds: &[u16]) -> Vec<u16> {
     let mut pq: Vec<u16> = kinds

@@ -466,6 +466,134 @@ contract SdkGasVerifyTest is SdkGasRows, UARegistryBase {
         assertEq(rows, 6, "0x0130 - 0x0135");
     }
 
+    /// The ML-DSA kinds where the chain has no precompile (ARCH-POS-0018): the deploy's software verifier on the registry's
+    /// cached expanded key, the parts cold, at `DeployBase`'s caps. The registry accepts them no other way: a key whose parts
+    /// are not all stored is refused (`UAKeyNotCached`, CTR-UA-0023). Same registration, signature and forwarder as
+    /// `test_sdkGas_verifyPq`; keys `verify_<kind>_cache` (metered) and `_cache_delta`, the check less the native key's plus
+    /// `_mldsaVaried`; `_uncached_delta`, the reader's figure: the same with the vector's check from the FIPS key itself
+    /// (`MldsaVerifier.verify`) in the cached one's place, no registry's; the signature's bytes are `verify_<kind>_sig_bytes`.
+    function test_sdkGas_verifyMldsaCache() public {
+        string memory pj = vm.readFile("../vectors/ua/pq_signatures.json");
+        uint256 n = _native();
+        uint16[3] memory ml = [uint16(0x0130), 0x0131, 0x0134];
+        uint64[3] memory cap = [uint64(4_250_000), 5_950_000, 8_850_000]; // CAP_MLDSA44, CAP_MLDSA65, CAP_MLDSA87
+        UARegistry.KindConfig[] memory c = new UARegistry.KindConfig[](3);
+        for (uint256 i; i < 3; ++i) {
+            c[i] = UARegistry.KindConfig(
+                ml[i], address(new MldsaVerifier(ml[i], address(0), "", "", 0)), cap[i], false, 0
+            );
+        }
+        reg = UARegistry(address(0x5CA50F7));
+        _sgDeployRegistry(address(reg), chainUidA, c);
+        fwd = new SdkGasForwarder(reg);
+        uint256 rows;
+        for (uint256 i; vm.keyExistsJson(pj, string.concat(".kinds[", vm.toString(i), "]")); ++i) {
+            string memory r = string.concat(".kinds[", vm.toString(i), "].");
+            uint16 kind = uint16(vm.parseJsonUint(pj, string.concat(r, "kind")));
+            if (PqUA.mldsaParts(kind) == 0) continue;
+            _mldsaRow(pj, r, kind, n);
+            ++rows;
+        }
+        assertEq(rows, 3, "0x0130, 0x0131, 0x0134");
+    }
+
+    /// One ML-DSA kind's cached row, from its vectors at `r` of `pj`; `n` the native key's check.
+    function _mldsaRow(string memory pj, string memory r, uint16 kind, uint256 n) internal {
+        bytes32 ua = _mldsaRegister(pj, r, kind);
+        string memory row = _metatxRow(pj, r);
+        string memory key = string.concat("verify_", _hex4(kind), "_cache");
+        IUARegistry.UASig memory u;
+        u.signature = vm.parseJsonBytes(pj, string.concat(row, "sig"));
+        n = _metered(key, _cd(ua, vm.parseJsonBytes32(pj, string.concat(row, "digest")), u)) - n;
+        bytes32 m = vm.parseJsonBytes32(pj, string.concat(row, "message"));
+        uint256 whole = n + _mldsaFips(vm.parseJsonBytes(pj, string.concat(r, "keyData")), kind, ua, m, u.signature);
+        n += _mldsaVaried(key, vm.parseJsonString(pj, string.concat(r, "name")), kind, ua, m, u.signature);
+        _pin(string.concat(key, "_delta"), n);
+        _pin(string.concat("verify_", _hex4(kind), "_uncached_delta"), whole);
+    }
+
+    /// What the check of `sig` from the FIPS key `pk` costs over the one on `ua`'s cached parts, both by the verifier itself.
+    function _mldsaFips(bytes memory pk, uint16 kind, bytes32 ua, bytes32 m, bytes memory sig)
+        internal
+        returns (uint256)
+    {
+        address v = reg.verifierOf(kind);
+        bytes memory chunks = _mldsaChunks(kind, ua);
+        assertTrue(MldsaVerifier(v).verify(pk, m, sig), "the vector accepted uncached");
+        return meter.run(v, abi.encodeCall(MldsaVerifier.verify, (pk, m, sig)))
+            - meter.run(v, abi.encodeCall(MldsaVerifier.verifyCached, (chunks, m, sig)));
+    }
+
+    /// The pointers of `ua`'s parts as the registry hands them on.
+    function _mldsaChunks(uint16 kind, bytes32 ua) internal view returns (bytes memory chunks) {
+        address[3] memory ptr = reg.expandedKeyOf(ua);
+        for (uint256 p; p < PqUA.mldsaParts(kind); ++p) {
+            chunks = bytes.concat(chunks, bytes20(ptr[p]));
+        }
+    }
+
+    /// Every part of the key stored, then its registration.
+    function _mldsaRegister(string memory pj, string memory r, uint16 kind) internal returns (bytes32 ua) {
+        bytes memory pk = vm.parseJsonBytes(pj, string.concat(r, "keyData"));
+        for (uint256 p; p < PqUA.mldsaParts(kind); ++p) {
+            ua = reg.cacheExpandedKey(kind, pk, p);
+        }
+        assertEq(UACall.register(reg, kind, pk, _none(), vm.parseJsonBytes(pj, string.concat(r, "pop.sig")), ""), ua);
+    }
+
+    /// What the dearest input adds over the vector `sig` on `ua`'s cached parts: the most expensive of the signature with exactly
+    /// omega hints (`mldsa_cache.json`, accepted) and of 64 runs of the vector with its challenge seed replaced, each run to the
+    /// final comparison (full work, false at the end); pinned `<key>_varied_extra`. `_safety_extra`: 64 further seeds, held to
+    /// the row with its margin as FN-DSA's (`_fnVaried`).
+    function _mldsaVaried(string memory key, string memory name, uint16 kind, bytes32 ua, bytes32 m, bytes memory sig)
+        internal
+        returns (uint256 extra)
+    {
+        MldsaVerifier v = MldsaVerifier(reg.verifierOf(kind));
+        bytes memory chunks = _mldsaChunks(kind, ua);
+        assertTrue(v.verifyCached(chunks, m, sig), "the vector accepted");
+        uint256 same = meter.run(address(v), abi.encodeCall(MldsaVerifier.verifyCached, (chunks, m, sig)));
+        uint256 worst = _mldsaMost(v, chunks, m, sig, "sg-mldsa");
+        uint256 hinted = _mldsaHinted(v, string.concat(".levels.", name, "."));
+        if (hinted > worst) worst = hinted;
+        extra = worst > same ? worst - same : 0;
+        _pin(string.concat(key, "_varied_extra"), extra);
+        worst = _mldsaMost(v, chunks, m, sig, "sg-mldsa-safety");
+        _pin(string.concat(key, "_safety_extra"), worst > same ? worst - same : 0);
+    }
+
+    /// The most expensive of 64 runs of `sig` with the first 32 bytes of its challenge seed replaced by `keccak256(seed, j)`.
+    function _mldsaMost(MldsaVerifier v, bytes memory chunks, bytes32 m, bytes memory sig, string memory seed)
+        internal
+        returns (uint256 worst)
+    {
+        for (uint256 j; j < 64; ++j) {
+            bytes memory s = bytes.concat(sig);
+            bytes32 c = keccak256(abi.encode(seed, j));
+            assembly ("memory-safe") {
+                mstore(add(s, 32), c)
+            }
+            uint256 g = meter.run(address(v), abi.encodeCall(MldsaVerifier.verifyCached, (chunks, m, s)));
+            if (g > worst) worst = g;
+        }
+    }
+
+    /// The check of level `lv`'s accepted signature with exactly omega hints, its key's parts made here.
+    function _mldsaHinted(MldsaVerifier v, string memory lv) internal returns (uint256) {
+        string memory mc = vm.readFile("../vectors/ua/mldsa_cache.json");
+        bytes memory pk = vm.parseJsonBytes(mc, string.concat(lv, "keys[0].pk"));
+        bytes memory chunks;
+        for (uint256 p; p < v.expandedKeyParts(); ++p) {
+            address ptr = address(uint160(0x5CAC4E00) + uint160(p));
+            vm.etch(ptr, bytes.concat(hex"00", v.expandedKeyPart(pk, p)));
+            chunks = bytes.concat(chunks, bytes20(ptr));
+        }
+        bytes32 m = vm.parseJsonBytes32(mc, string.concat(lv, "omega_row.ua_msg"));
+        bytes memory sig = vm.parseJsonBytes(mc, string.concat(lv, "omega_row.sig"));
+        assertTrue(v.verifyCached(chunks, m, sig), "the omega row accepted");
+        return meter.run(address(v), abi.encodeCall(MldsaVerifier.verifyCached, (chunks, m, sig)));
+    }
+
     // --- bls12381-multi (0x0121), plan Task 16 (spec 2026-11-19-bls12381-multi §8.4, owner ruling R2-Q2 / I1) ---
 
     uint256[4] internal SG_BLS_N = [uint256(2), 16, 32, 64];

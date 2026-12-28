@@ -605,8 +605,16 @@ pub struct GasLine {
     pub write: bool,
 }
 
-/// A verify row's paths.
-const GAS_VERIFY_PATHS: [&str; 4] = ["cache", "precompile", "fallback", GAS_SOLIDITY_PATH];
+/// A verify row's paths. `uncached`: an ML-DSA verifier's check from the FIPS key, which no registry accepts (`UAKeyNotCached`,
+/// CTR-UA-0023); carried for the reader, never quoted.
+const GAS_VERIFY_PATHS: [&str; 5] = [
+    "cache",
+    "precompile",
+    "fallback",
+    GAS_SOLIDITY_PATH,
+    GAS_UNCACHED_PATH,
+];
+const GAS_UNCACHED_PATH: &str = "uncached";
 /// The Falcon kinds, fndsa512 and fndsa1024: their verifier (`FndsaVerifier`) names a precompile or none (Solidity).
 pub(crate) const FNDSA: [u16; 2] = [0x0132, 0x0135];
 /// A Falcon verify row's verifier path without a precompile (spec 2026-12-21-pq-kind-path KP-13, A-6): at depth 0 only, never

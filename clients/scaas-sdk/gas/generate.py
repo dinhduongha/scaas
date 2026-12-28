@@ -475,6 +475,16 @@ def table(inputs, m):
         if str(signer) in inputs["stand_in"]:
             row["stand_in"] = inputs["stand_in"][str(signer)]
         verify.append(row)
+    # ARCH-POS-0018: a kind's check where the chain has no precompile for it, by path: `cache` the registry's, on its cached key;
+    # `uncached` the verifier's on the FIPS key, which the registry refuses (the reader's figure, never quoted)
+    for path, signers in inputs.get("verify_paths", {}).items():
+        for signer in signers:
+            k = f"verify_0x{signer:04x}"
+            d = f"{k}_{path}_delta"
+            if d not in m:
+                raise SystemExit(f"no measurement {d}")
+            row = {"signer": signer, "gas": ceil1000(m[d]), "measured": m[d], "source": f"{src}#{d}"}
+            verify.append({**row, "sig_bytes": m[f"{k}_sig_bytes"], "path": path})
     verify += line_rows(inputs, m, src)
     bands(inputs, m, base)
     return {

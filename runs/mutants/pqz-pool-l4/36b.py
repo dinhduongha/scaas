@@ -53,5 +53,8 @@ TASKS["36b"] = [
     _m36b("the-last-band-for-every-count", _G36, "bands.iter().position(reaches).unwrap_or(0)", "bands.iter().rposition(reaches).unwrap_or(0)", _EXACT),
     _m36b("a-bands-line-below-its-first-point", _G36, "n.max(first)", "n.max(first.min(0))", _EXACT),
     _gen36("a-bands-row-under-its-own-name", "        row[\"entry\"] = name\n", "", "AssertionError"),
+    # a check on the registry's cached key
+    _gen36("a-cached-check-without-its-path", "_sig_bytes\"], \"path\": path})", "_sig_bytes\"]})", "AssertionError"),
+    _gen36("a-cached-check-not-measured-passes", "                raise SystemExit(f\"no measurement {d}\")\n", "                continue\n", "AssertionError"),
     _gen36("a-band-first-measured-elsewhere-passes", "first != 2 * tops[key]", "first < tops[key]", "AssertionError"),
 ]

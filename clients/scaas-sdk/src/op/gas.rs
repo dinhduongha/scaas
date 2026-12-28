@@ -456,8 +456,8 @@ pub(crate) async fn precompiled_for(
 /// (the reference table's line rows) is carried for the reader, never quoted: the SDK does not know a holder's depth.
 /// `precompile`: the signer kind's verifier names a precompile ([`crate::line::precompiled`], per kind, KP-13). An ML-DSA
 /// signer whose verifier names none (wave-2 review X-1; ARCH-POS-0018: checked in software, on the registry's cached path)
-/// takes its `cache` rows only, the row of no registry a `cache` row of depth 0; the reference table's ML-DSA rows assume
-/// the precompile (their `stand_in`) and answer only where it is; `own` (the chain profile's own rows, measured on that
+/// takes its `cache` rows only, the row of no registry a `cache` row of depth 0; the reference table's ML-DSA rows of no path
+/// assume the precompile (their `stand_in`) and answer only where it is; `own` (the chain profile's own rows, measured on that
 /// chain) takes them as they are. A Falcon signer (A-6): a row's verifier path is read at depth 0 only, `precompile` or
 /// `solidity` (a row without one is a `solidity` row); a deeper row's path is the line's, never read as the verifier's. On
 /// Solidity it takes no `precompile` row; on a precompile it takes its `precompile` rows where one answers the quote (keyed
@@ -986,7 +986,7 @@ pub(crate) fn base_gas(
 /// The quote's figure of a registry write whose calldata is `len` bytes (controller call, owner auto-run 2026-11-19; owner
 /// 2026-11-20): the sum of its base rows `rows` (each `(entry, kind)` by [`base_gas`] at `members`) and of each signing
 /// slot's verify row (`signers`: its kind's excess over the native reference; the slot's bytes are in the calldata already,
-/// a row counting `members` not read: no figure; a kind without a verify row, an ML-DSA one on the registry's cache, the
+/// a row counting `members` not read: no figure; a kind without a verify row on the chain's path, the
 /// regular part of its own registration's row, which holds one check on that path), plus the intrinsic cost and 64 gas a
 /// calldata byte. The margin (owner
 /// 2026-11-20, approved lowering the registry-write margin): a registry write is measured fixed cost, so a row whose
@@ -2569,6 +2569,11 @@ mod tests {
             // ruling 2 (A4: every verify row): a verify row's `sig_bytes`, measured beside its delta
             if let Some(n) = r.get("sig_bytes").filter(|_| r.get("signer").is_some()) {
                 let k = keys.strip_suffix("_delta").unwrap();
+                // one signature on either path: its bytes are measured once
+                let path = r["path"]
+                    .as_str()
+                    .map_or(String::new(), |p| format!("_{p}"));
+                let k = k.strip_suffix(&path).unwrap();
                 assert_eq!(key(&format!("{k}_sig_bytes")), n.as_u64().unwrap(), "{r}");
                 assert_eq!(
                     native_sig,
@@ -3095,9 +3100,17 @@ mod tests {
                 }
             }
         }
-        for k in [0x0132u16, 0x0135] {
-            let v = t.rows.verify.iter().find(|v| v.signer == k).unwrap();
-            let h = format!("verify_{k:#06x}");
+        for (k, path) in [
+            (0x0132u16, None),
+            (0x0135, None),
+            (0x0130, Some(CACHE_PATH)),
+            (0x0131, Some(CACHE_PATH)),
+            (0x0134, Some(CACHE_PATH)),
+        ] {
+            let mut of = t.rows.verify.iter().filter(|v| v.signer == k);
+            let v = of.find(|v| v.line.path.as_deref() == path).unwrap();
+            let h = path.map_or(String::new(), |p| format!("_{p}"));
+            let h = format!("verify_{k:#06x}{h}");
             let safe = key(&format!("{h}_delta")) - key(&format!("{h}_varied_extra"))
                 + key(&format!("{h}_safety_extra"));
             assert!(
@@ -4441,6 +4454,15 @@ mod tests {
             by(&empty, &t, &[1, 0x0134, MSIG, 1, 1]),
             (Some(want), false)
         );
+        // a member off its precompile: its own path's row
+        let soft = verify_row(&t.rows, 0x0134, None, false, false).unwrap();
+        assert_eq!(soft.line.path.as_deref(), Some(CACHE_PATH));
+        let (tables, unknown) = (std::slice::from_ref(&t), std::cell::Cell::new(false));
+        let opt_in = [REFERENCE.to_string()];
+        let g = msig_part(&empty, &opt_in, tables, &[1, 0x0134], None, &[], &unknown);
+        let bytes = 2 * 192 + eoa_len + soft.sig_bytes;
+        let gas = own + 2 * each + soft.gas + bytes * bytes / 32_768;
+        assert_eq!(g.unwrap().0, (gas, own_len + bytes));
         for no_row in [2, 0x0121] {
             assert_eq!(by(&empty, &t, &[1, no_row]), (None, false), "{no_row:#06x}");
         }
@@ -4826,6 +4848,26 @@ mod tests {
             .map(|f| f.0),
             Some(1_000 + 40_000 + 4_000_000)
         );
+    }
+
+    /// ARCH-POS-0018: an ML-DSA kind has a row a path, each named: off its precompile the quote takes the registry's cached check,
+    /// never the precompile's (the cheaper) and never the `uncached` one, which no registry accepts, not even as the only row left.
+    #[test]
+    fn a_software_check_is_quoted_by_its_cached_row_alone() {
+        let mut rows = GasTable::parse(reference_file()).unwrap().rows;
+        for k in [0x0130u16, 0x0131, 0x0134] {
+            let at = |path: Option<&str>| {
+                let mut of = rows.verify.iter().filter(|v| v.signer == k);
+                of.find(|v| v.line.path.as_deref() == path).unwrap().gas
+            };
+            let (hard, soft, whole) = (at(None), at(Some(CACHE_PATH)), at(Some("uncached")));
+            assert!(hard < soft && soft < whole, "{k:#06x}");
+            let on = |pre| verify_row(&rows, k, None, pre, false).map(|v| v.gas);
+            assert_eq!((on(true), on(false)), (Some(hard), Some(soft)), "{k:#06x}");
+        }
+        let is_cache = |v: &crate::GasVerify| v.line.path.as_deref() == Some(CACHE_PATH);
+        rows.verify.retain(|v| !is_cache(v));
+        assert!(verify_row(&rows, 0x0131, None, false, false).is_none());
     }
 
     /// KP-13: the parser reads `solidity` only as a Falcon verifier's path (depth 0, never a write row); `precompile` stays
