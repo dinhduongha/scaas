@@ -502,6 +502,8 @@ impl Life {
         let id = pqz_request_id(&request)?;
         let fields = request.as_object_mut().ok_or(SdkError::Internal)?;
         fields.insert(auth.0.into(), auth.1);
+        // whoever signed it, also a store's row: a signature no verifier reads (VS-0005) is `Argument` here, before any request
+        pqz_request_abi(&request)?;
         let counted = |s: &Signer| {
             let of = admitted.signers.iter().find(|(i, _)| *i == s.index)?;
             Some(AskedOf {

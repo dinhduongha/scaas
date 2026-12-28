@@ -22,6 +22,12 @@ TASKS["22"] = [
         "RPC_UNAVAILABLE",
     ),
     (
+        "carried-version-tag-unbounded",
+        [("clients/scaas-sdk/src/confidential/pqz_pool/verifier.rs", "        pqz_request_abi(&request)?;\n", "")],
+        sdk_test("--lib carrier_recomputes_the_id"),
+        "a version tag over 8 bytes",
+    ),
+    (
         "auditor-refusal-read-as-a-wrong-request",
         [(_K, '        | "AUDITOR_REFUSED"\n        | "AUDITOR_KEY_MOVED" => Action::ReadChain,', "        => Action::ReadChain,")],
         sdk_test("--lib a_refusal_over_the_auditor_reads_the_chain"),

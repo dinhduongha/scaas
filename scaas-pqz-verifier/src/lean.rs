@@ -1095,8 +1095,7 @@ mod tests {
         f["verifyWire"].as_array().unwrap().clone()
     }
 
-    /// Another implementation's bytes and ids, through both decoders, below VS-0005's maxima (the rows' filler version tags
-    /// are over them).
+    /// Another implementation's bytes and ids, through both decoders and within VS-0005's maxima.
     #[test]
     fn request_ids_of_verify_wire_rows() {
         for r in payments() {
@@ -1113,6 +1112,7 @@ mod tests {
             assert_eq!(json!(keccak256(&abi)), r["abiKeccak256"], "{}", r["name"]);
             let back = from_abi(&abi).unwrap();
             assert_eq!((back.id, back.op.entry), (q.id, q.op.entry));
+            read(&abi, Encoding::Abi, SIG_MAX_LEAST).unwrap();
             seen.push(q.op.entry);
         }
         seen.sort();

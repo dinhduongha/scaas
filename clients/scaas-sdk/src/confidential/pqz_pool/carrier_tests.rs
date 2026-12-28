@@ -86,7 +86,7 @@ fn carrier_recomputes_the_id() {
         "a store's rowId is no request id"
     );
     type Edit = fn(&mut Value);
-    let edits: [(&str, Edit, &str); 13] = [
+    let edits: [(&str, Edit, &str); 14] = [
         ("version", |r| r["v"] = json!(2), "Argument"),
         ("another field", |r| r["id"] = json!("0x00"), "Argument"),
         (
@@ -100,6 +100,11 @@ fn carrier_recomputes_the_id() {
             "Argument",
         ),
         ("null form", |r| r["signedForm"] = Value::Null, "Argument"),
+        (
+            "a version tag over 8 bytes",
+            |r| r["request"]["pqzAuth"] = json!({"keyData": "0x", "signature": hex(&[1; 9]), "members": [{"index": 0, "members": [], "sig": "0x01"}]}),
+            "Argument",
+        ),
         (
             "mode text",
             |r| r["signedForm"]["envelope"]["mode"] = "0".into(),

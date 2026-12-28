@@ -1185,6 +1185,9 @@ function wireAuth(request) {
 function present(sig) {
   const tuple = (v) => hex(wireEncode(PQZ_WIRE_STRUCTS, "UASig", v));
   if (tuple(sig) === tuple(NO_SIG)) refuse("no signature");
+  // VS-0005: what stands in the signature's place beside `members` is a version tag, at most 8 bytes (CTR-UA-0074)
+  for (const s of [sig, ...sig.members])
+    if (s.members.length && (s.signature ?? s.sig).length > 18) refuse("a version tag over 8 bytes");
 }
 /// VS-0007's binary form of a request with the one authentication field its entry names
 export const pqzVerifyRequestAbi = (request) => verifyWire(request, wireAuth(request));

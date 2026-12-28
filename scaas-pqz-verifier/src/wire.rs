@@ -567,23 +567,6 @@ fn body_of(row: &Value) -> (Encoding, Vec<u8>) {
     }
 }
 
-/// `sig`, a `UASig` of clientkeys' filler, with each version tag (what stands in the signature's place beside `members`) cut to the 8
-/// bytes VS-0005 allows: the service takes no longer one. A request's id does not cover its signature.
-fn conforming(sig: &Value) -> Value {
-    let mut s = sig.clone();
-    let slots = s["members"].as_array().cloned().unwrap_or_default();
-    if !slots.is_empty() {
-        let tag = if s["sig"].is_string() {
-            "sig"
-        } else {
-            "signature"
-        };
-        s[tag] = s[tag].as_str().unwrap()[..18].into();
-        s["members"] = slots.iter().map(conforming).collect();
-    }
-    s
-}
-
 /// The two rows of a store (VS-0032, VS-0034): the request `q` as a mailbox holds it, with a debit's signed form and without, and the
 /// result `o` of it as its writer publishes it; each in both encodings.
 fn store_rows(q: &Value, form: &Value, id: B256, writer: B256, o: &Outcome) -> Value {
@@ -652,10 +635,8 @@ fn lean() -> Value {
         if auth == "requestSig" {
             continue;
         }
-        let mut body = r["request"].clone();
-        let field = auth.as_str().unwrap();
-        body[field] = conforming(&body[field]);
-        let q = request(&body).unwrap_or_else(|e| panic!("{name}: {e:?}"));
+        let body = &r["request"];
+        let q = request(body).unwrap_or_else(|e| panic!("{name}: {e:?}"));
         assert_eq!(
             json!(q.id),
             r["requestId"],
@@ -749,9 +730,8 @@ fn lean() -> Value {
         .iter()
         .map(|(c, s, routes)| json!({"error": c, "status": s, "routes": routes, "keys": ["error", "code", "detail"]}))
         .collect();
-    let mut form = signer["verifyStoreRows"][0]["row"]["signedForm"].clone();
-    form["auth"] = conforming(&form["auth"]);
-    let store = store_rows(&of["body"], &form, id, writer, &outcomes[0].1);
+    let form = &signer["verifyStoreRows"][0]["row"]["signedForm"];
+    let store = store_rows(&of["body"], form, id, writer, &outcomes[0].1);
     json!({
         "note": "VS-0001, VS-0007, VS-0010, VS-0020, VS-0032, VS-0034 (VWF-0012), as the service reads and writes them; the requests are clientkeys', from pqz-pool/n2304-kmax4096/typed-signer.json. UNAUDITED",
         "counts": {"requests": requests.len(), "requestRefusals": refusals.len(), "answers": answers.len(), "errorBodies": errors.len(),

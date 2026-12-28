@@ -1915,6 +1915,13 @@ function sampler() {
   };
 }
 
+/// a sampled `UASig` with 8 bytes in each version tag's place, beside `members` (VS-0005, CTR-UA-0074)
+function tagged(sig) {
+  if (!sig.members?.length) return sig;
+  const k = "sig" in sig ? "sig" : "signature";
+  return { ...sig, [k]: sig[k].slice(0, 18), members: sig.members.map(tagged) };
+}
+
 /// `op` of a request for `entry`, every field another value: a payment's auditor beside its arguments (VS-0001)
 function verifyOp(entry, next) {
   const [, args, , names] = PQZ_VERIFY_ENTRIES[entry];
@@ -2107,7 +2114,7 @@ function verifyRows(set) {
       op,
       subject: next("bytes32"),
       // a single key's beside one with slots, its members' `members` among them
-      [auth]: msig ? msigSig : entry === "mtxUnshield" ? { ...sig, members: [] } : sig,
+      [auth]: msig ? msigSig : entry === "mtxUnshield" ? { ...sig, members: [] } : tagged(sig),
     };
     const abi = pqzVerifyRequestAbi(request);
     return {
@@ -2143,7 +2150,10 @@ function verifyRows(set) {
     const next = sampler();
     const { v, verifier, expiresAt } = request;
     const row = { v, verifier, expiresAt, request };
-    if (auth === "pqzAuth") row.signedForm = next("SignedForm");
+    if (auth === "pqzAuth") {
+      const form = next("SignedForm");
+      row.signedForm = { ...form, auth: tagged(form.auth) };
+    }
     const abi = pqzRequestRowAbi(row);
     return { name, row, abiBytes: abi.length, abiKeccak256: hex(keccak_256(abi)) };
   });
