@@ -103,7 +103,7 @@ CHKS = '        _lib(address(ZetherPoolSpendLib), ZetherPoolSpendLib.withdrawChe
 CATS = "    if (zth) l[n++] = address(ZetherPoolSpendLib); // controller call 32: module O's spends link it (the split by flow)\n"
 RST24 = "        (l.assocRoots[0], l.assocWindow) = (root, 1);\n        ++l.assocEpoch;\n"
 KEY22 = "        st.yRcpt = abi.decode(IUARegistry(ChainEnvCode.registry()).keyOf(recipient), (IZetherToken.G1));\n"
-TOT22 = "        z.totalShielded -= w.fee;\n        ZetherLib._credit(z, ZetherTypes.UA.wrap(w.recipient), abi.encode(credit.cW)"
+TOT22 = "        z.totalShielded -= w.fee;\n        ZetherLib._creditRef(\n            z, ZetherTypes.UA.wrap(w.recipient), abi.encode(credit.cW)"
 REC22 = (
     "        if (z.disclosureMode == ZetherTypes.DisclosureMode.COMPACT) c.pointer = SSTORE2.write(rw);\n"
     "        else c.record = rw;\n"
@@ -629,7 +629,7 @@ TASKS = {
         ),
         (
             "dc-view-without-counter",
-            [(PLIB, "d.excluded, d.sendCounter);", "d.excluded, 0);")],
+            [(PLIB, "d.excluded, d.sendCounter, d.excludeRef);", "d.excluded, 0, d.excludeRef);")],
             FAR18B,
             "the keyed view's counter",
         ),
@@ -661,7 +661,7 @@ TASKS = {
         ),
         (
             "dc-exclusion-clears-counter",
-            [(PLIB, "        d.excluded = true;\n", "        (d.excluded, d.sendCounter) = (true, 0);\n")],
+            [(PLIB, "        (d.excluded, d.excludeRef) = (true, ref);\n", "        (d.excluded, d.excludeRef, d.sendCounter) = (true, ref, 0);\n")],
             forge(T18, "test_exclusionKeepsTheCounter"),
             "only `excluded` moved",
         ),
@@ -729,7 +729,7 @@ TASKS = {
         ("ex-holder-check-only", [(ZL, USE24, "        _holderOnChain(GovernanceBits.FREEZE, chainUid_);\n")], forge(T24, "test_authority_FeatureNotSet"), "test_authority_FeatureNotSet"),
         ("ex-use-check-only", [(ZL, USE24, USE24.replace("_holderOnChain(GovernanceBits.FREEZE, chainUid_)", "_govSubject()"))], forge(T24, "test_authority_siblingChainWord"), "test_authority_siblingChainWord"),
         ("ex-window-not-restarted", [(PLIB, RST24, "        l.assocRoots[l.assocWindow % WINDOW] = root;\n        ++l.assocWindow;\n")], forge(T24, "test_excludedLabelCannotWithdraw"), "test_excludedLabelCannotWithdraw"),
-        ("ex-label-removed-from-list", [(PLIB, "        d.excluded = true;\n", "        d.excluded = true;\n        l.depositLabels[d.depositIndex] = 0;\n")], forge(T24, "test_readerRebuildsTreeFromPages"), "test_readerRebuildsTreeFromPages"),
+        ("ex-label-removed-from-list", [(PLIB, "        (d.excluded, d.excludeRef) = (true, ref);\n", "        (d.excluded, d.excludeRef) = (true, ref);\n        l.depositLabels[d.depositIndex] = 0;\n")], forge(T24, "test_readerRebuildsTreeFromPages"), "test_readerRebuildsTreeFromPages"),
         ("ex-pause-checked", [(ZL, USE24, USE24 + "        _regPoolPause();\n")], forge(T24, "test_openUnderPause"), "test_openUnderPause"),
     ],
     # Task 25: the token against the merged router (tests only; mutants on the token): the swap is read by the fresh op
