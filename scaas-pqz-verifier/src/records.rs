@@ -4,14 +4,13 @@
 //! statement of it. Time is an argument: the store reads no clock. [`Sqlite`] is the first adapter. UNAUDITED.
 
 use std::path::Path;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use alloy::primitives::B256;
 use async_trait::async_trait;
-use sqlx::sqlite::{
-    SqliteConnectOptions, SqliteJournalMode, SqlitePool, SqlitePoolOptions, SqliteSynchronous,
-};
+use sqlx::sqlite::{SqliteConnectOptions, SqlitePool, SqlitePoolOptions, SqliteSynchronous};
 use sqlx::Row;
+use tokio::sync::OnceCell;
 
 use crate::lean::Encoding;
 
@@ -84,31 +83,82 @@ CREATE TABLE IF NOT EXISTS marks (store TEXT NOT NULL, row TEXT NOT NULL, ends I
 CREATE TABLE IF NOT EXISTS claims (key BLOB PRIMARY KEY, ua BLOB NOT NULL, version INTEGER NOT NULL) STRICT;
 ";
 
-/// One SQLite file, shared by the signer's endpoints on one host or one volume. A write is on disk before it is acknowledged.
-pub struct Sqlite(SqlitePool);
+/// How long a call waits for a file another handle holds.
+const BUSY: Duration = Duration::from_secs(5);
 
-impl Sqlite {
-    /// Opens the file at the first use, its tables made then if they are not there.
-    pub fn open(path: &Path) -> Self {
+/// A handle of the SQLite file at `path`, opened at the first use, the tables of its schema made then if they are not there.
+///
+/// A transaction here is one statement, or begins with a write: SQLite waits [`BUSY`] for the lock of those. For one that has read
+/// before it writes it does not wait and answers busy at once.
+pub(crate) struct Db {
+    pool: SqlitePool,
+    schema: &'static str,
+    made: OnceCell<()>,
+}
+
+impl Db {
+    pub fn open(path: &Path, schema: &'static str) -> Self {
         let options = SqliteConnectOptions::new()
             .filename(path)
             .create_if_missing(true)
-            .journal_mode(SqliteJournalMode::Wal)
             .synchronous(SqliteSynchronous::Full)
-            .busy_timeout(Duration::from_secs(5));
+            .busy_timeout(BUSY);
         let pool = SqlitePoolOptions::new()
             .max_connections(4)
             .idle_timeout(None)
             .max_lifetime(None)
-            .after_connect(|c, _| {
-                Box::pin(async move { sqlx::raw_sql(SCHEMA).execute(c).await.map(|_| ()) })
-            });
-        Self(pool.connect_lazy_with(options))
+            .connect_lazy_with(options);
+        Self {
+            pool,
+            schema,
+            made: OnceCell::new(),
+        }
+    }
+
+    /// The pool, its file in WAL mode and with its tables.
+    pub async fn get(&self) -> sqlx::Result<&SqlitePool> {
+        self.made.get_or_try_init(|| self.make()).await?;
+        Ok(&self.pool)
+    }
+
+    /// The mode is the file's and stays, so one connection sets it for all. The switch reads the file before it locks it whole: of two
+    /// handles on a new file one is told busy at once, without SQLite's own wait, and asks again here, up to [`BUSY`].
+    async fn make(&self) -> sqlx::Result<()> {
+        let mut c = self.pool.acquire().await?;
+        let end = Instant::now() + BUSY;
+        while let Err(e) = sqlx::raw_sql("PRAGMA journal_mode = WAL")
+            .execute(&mut *c)
+            .await
+        {
+            if !busy(&e) || Instant::now() >= end {
+                return Err(e);
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        sqlx::raw_sql(self.schema).execute(&mut *c).await?;
+        Ok(())
+    }
+}
+
+/// SQLITE_BUSY, the low byte of its extended codes.
+fn busy(e: &sqlx::Error) -> bool {
+    let code = e.as_database_error().and_then(|e| e.code());
+    code.and_then(|c| c.parse::<i32>().ok())
+        .is_some_and(|c| c & 0xff == 5)
+}
+
+/// One SQLite file, shared by the signer's endpoints on one host or one volume. A write is on disk before it is acknowledged.
+pub struct Sqlite(Db);
+
+impl Sqlite {
+    /// Opens the file at the first use, its tables made then if they are not there.
+    pub fn open(path: &Path) -> Self {
+        Self(Db::open(path, SCHEMA))
     }
 
     /// Closes this handle: what it acknowledged stays.
     pub async fn close(self) {
-        self.0.close().await;
+        self.0.pool.close().await;
     }
 }
 
@@ -136,7 +186,7 @@ fn time(row: &sqlx::sqlite::SqliteRow, column: &str) -> anyhow::Result<u64> {
 }
 
 /// A time or a period as the store holds it; what is over 63 bits never ends.
-fn int(n: u64) -> i64 {
+pub(crate) fn int(n: u64) -> i64 {
     i64::try_from(n).unwrap_or(i64::MAX)
 }
 
@@ -154,7 +204,7 @@ impl RecordStore for Sqlite {
         .bind(id.as_slice())
         .bind(code(encoding))
         .bind(int(until))
-        .execute(&self.0)
+        .execute(self.0.get().await?)
         .await?
         .rows_affected();
         if created == 1 {
@@ -169,7 +219,7 @@ impl RecordStore for Sqlite {
     async fn get(&self, id: &B256) -> anyhow::Result<Option<Record>> {
         let row = sqlx::query("SELECT encoding, until, result FROM records WHERE id = ?")
             .bind(id.as_slice())
-            .fetch_optional(&self.0)
+            .fetch_optional(self.0.get().await?)
             .await?;
         row.map(|r| {
             Ok(Record {
@@ -185,7 +235,7 @@ impl RecordStore for Sqlite {
         let n = sqlx::query("UPDATE records SET result = ? WHERE id = ? AND result IS NULL")
             .bind(result)
             .bind(id.as_slice())
-            .execute(&self.0)
+            .execute(self.0.get().await?)
             .await?
             .rows_affected();
         Ok(n == 1)
@@ -194,7 +244,7 @@ impl RecordStore for Sqlite {
     async fn overdue(&self, now: u64) -> anyhow::Result<Vec<(B256, Encoding)>> {
         sqlx::query("SELECT id, encoding FROM records WHERE result IS NULL AND until <= ?")
             .bind(int(now))
-            .fetch_all(&self.0)
+            .fetch_all(self.0.get().await?)
             .await?
             .iter()
             .map(|r| Ok((hash(r, "id")?, encoding(r)?)))
@@ -202,7 +252,7 @@ impl RecordStore for Sqlite {
     }
 
     async fn expire(&self, now: u64, keep: u64) -> anyhow::Result<()> {
-        let mut tx = self.0.begin().await?;
+        let mut tx = self.0.get().await?.begin().await?;
         sqlx::query("DELETE FROM records WHERE result IS NOT NULL AND until <= ?")
             .bind(int(now).saturating_sub(int(keep)))
             .execute(&mut *tx)
@@ -221,7 +271,7 @@ impl RecordStore for Sqlite {
         sqlx::query("INSERT INTO destinations (id, name) VALUES (?, ?) ON CONFLICT DO NOTHING")
             .bind(id.as_slice())
             .bind(destination)
-            .execute(&self.0)
+            .execute(self.0.get().await?)
             .await?;
         Ok(())
     }
@@ -233,7 +283,7 @@ impl RecordStore for Sqlite {
         )
         .bind(destination)
         .bind(max)
-        .fetch_all(&self.0)
+        .fetch_all(self.0.get().await?)
         .await?
         .iter()
         .map(|r| {
@@ -251,7 +301,7 @@ impl RecordStore for Sqlite {
         sqlx::query("UPDATE destinations SET delivered = 1 WHERE id = ? AND name = ?")
             .bind(id.as_slice())
             .bind(destination)
-            .execute(&self.0)
+            .execute(self.0.get().await?)
             .await?;
         Ok(())
     }
@@ -263,7 +313,7 @@ impl RecordStore for Sqlite {
         .bind(store)
         .bind(row)
         .bind(int(end))
-        .execute(&self.0)
+        .execute(self.0.get().await?)
         .await?
         .rows_affected();
         Ok(n == 1)
@@ -273,7 +323,7 @@ impl RecordStore for Sqlite {
         let r = sqlx::query("SELECT 1 FROM marks WHERE store = ? AND row = ?")
             .bind(store)
             .bind(row)
-            .fetch_optional(&self.0)
+            .fetch_optional(self.0.get().await?)
             .await?;
         Ok(r.is_some())
     }
@@ -288,11 +338,11 @@ impl RecordStore for Sqlite {
         .bind(ua.as_slice())
         .bind(version.cast_signed())
         .bind(int(max))
-        .execute(&self.0)
+        .execute(self.0.get().await?)
         .await?;
         let row = sqlx::query("SELECT ua, version FROM claims WHERE key = ?")
             .bind(key.as_slice())
-            .fetch_optional(&self.0)
+            .fetch_optional(self.0.get().await?)
             .await?;
         let Some(row) = row else {
             return Ok(Claim::Full);
@@ -306,5 +356,47 @@ impl RecordStore for Sqlite {
         } else {
             Claim::Elsewhere(held.0, held.1)
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use super::*;
+    use crate::links::Links;
+
+    /// The endpoints of a signer that start together on a store nobody has made yet: every handle, of the records and of the links,
+    /// opens several connections at once, and no call is refused as busy.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn handles_that_make_a_new_store_together_all_write() {
+        let dir = std::env::temp_dir().join(format!("pqzv-{}-together", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        for round in 0..40 {
+            let path = dir.join(format!("{round}.sqlite"));
+            let handles =
+                [(); 3].map(|()| Arc::new((Sqlite::open(&path), Links::open(&path, 1 << 20, 0))));
+            let mut calls = tokio::task::JoinSet::new();
+            for i in 0..12u8 {
+                let h = handles[i as usize % 3].clone();
+                calls.spawn(async move {
+                    let id = B256::repeat_byte(i);
+                    h.0.create(&id, Encoding::Json, 9).await?;
+                    h.0.expire(9, 9).await?;
+                    h.1.expire(9).await?;
+                    h.0.claim(&id, &id, 1, 12).await
+                });
+            }
+            for r in calls.join_all().await {
+                let r = r.unwrap_or_else(|e| panic!("new store {round}: {e:#}"));
+                assert_eq!(r, Claim::Held);
+            }
+            for i in 0..12 {
+                let kept = handles[0].0.get(&B256::repeat_byte(i)).await.unwrap();
+                assert!(kept.is_some(), "new store {round}: record {i}");
+            }
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

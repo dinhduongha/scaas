@@ -13,6 +13,7 @@ mod checks;
 pub mod http;
 mod key;
 pub mod lean;
+mod links;
 pub mod mailbox;
 pub mod msig;
 pub mod records;
@@ -201,6 +202,15 @@ pub struct Config {
     /// the pause between two passes over one store, and between two passes of the records (VS-0019)
     #[serde(default = "default_poll_ms")]
     pub poll_ms: u64,
+    /// the link proof store (VS-0027), off by default: the proof of each pool link answered valid is kept and served
+    #[serde(default)]
+    pub link_keep: bool,
+    /// the most bytes of all its items together; the option does not start without it
+    #[serde(default)]
+    pub link_keep_bytes: Option<u64>,
+    /// an item's age; 0: no end
+    #[serde(default)]
+    pub link_keep_secs: u64,
     /// the `msig` verifier this signer is a member of (VS-0050); none by default
     #[serde(default)]
     pub msig: Option<msig::MsigConfig>,
@@ -430,6 +440,10 @@ impl Config {
             m.check()?;
         }
         anyhow::ensure!(c.poll_ms >= 1, "poll_ms: at least 1");
+        anyhow::ensure!(
+            !c.link_keep || c.link_keep_bytes.is_some_and(|n| n >= 1),
+            "link_keep: link_keep_bytes, at least 1, bounds what it keeps"
+        );
         Ok(c)
     }
 }
@@ -1398,6 +1412,7 @@ pub struct Service {
     stores: Vec<mailbox::Store>,
     passed: mailbox::PassedRows,
     answers: Mutex<checks::Answers>,
+    links: Option<links::Links>,
 }
 
 /// The one clock of the service, in Unix seconds; a test sets its own ([`Service::with_clock`]).
@@ -1699,6 +1714,10 @@ impl Service {
             passed: Default::default(),
             quota: None,
             answers: Mutex::new(checks::Answers::new(CACHE_MAX)),
+            links: cfg
+                .link_keep_bytes
+                .filter(|_| cfg.link_keep)
+                .map(|bytes| links::Links::open(&cfg.record_store, bytes, cfg.link_keep_secs)),
         })
     }
 

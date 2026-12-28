@@ -214,6 +214,22 @@ One SQLite file (`record_store`) on a disk that outlives the process, **one for 
 answer, which UA every accepted PQZ key belongs to (`key_claims_max`; nothing is evicted), the rows already read from a store and
 the results still owed to one. Losing it loses the claims: a key the chain does not index could then be accepted for a second UA.
 
+### The link proof store, an option
+
+`link_keep`, **off by default** ([VS-0027](../docs/superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0027); BUILT, UNAUDITED).
+On, the service keeps the call's arguments and the proof of each pool link (`mtxPoolLink`) it answered valid, in a table of its own
+in the `record_store` file, and answers them at `GET /v1/pqz-link-proof/{token}/{linkKey}/{proofHash}`: `linkKey` is
+`keccak256(abi.encode(nullifier))`, the state key of the link's record, `proofHash` the word that record holds. `200` is
+`abi.encode` of `PqzPoolLinkProofWire(uint256 chainId,address token,PqzPoolLinkOpen l,PqzPoolLink link,bytes proof)`
+(`application/x-scaas-pqzv-abi`); `404 UNKNOWN_LINK_PROOF` is a normal answer. Public data only: no signature, subject, address of a
+client or time is in an item.
+
+`link_keep_bytes` bounds all items together (the option does not start without it): a full store keeps no new item and drops none,
+and no verdict depends on it. `link_keep_secs` is an item's age, 0 (the default) for no end; a changed value holds for new items.
+With the option off again the route answers `404`, and the items stay in the file and none expires until it is on. State on or off
+where you publish your endpoints. There is no backup, no warning and no guarantee: a reader verifies an item against the chain's
+state before it uses it.
+
 ### Bounds
 
 | Key | What it bounds |
@@ -223,6 +239,7 @@ the results still owed to one. Losing it loses the claims: a key the chain does 
 | `request_max_secs`, `valid_max_secs` | how far ahead `expiresAt` and `verdictValidUntil` may lie |
 | `sync_wait_ms` | how long an answer waits before it says pending |
 | `result_keep_secs` | how long a final record and its rows are kept past the request's own ends |
+| `link_keep_bytes`, `link_keep_secs` | the link proof store, where it is on: all its items together, an item's age |
 | `key_claims_max`, `list_max`, `poll_ms` | keys held, rows processed in one pass over a store, the pause between two passes of a store |
 
 **Quota:** a deployment's own bound on what it does for a subject is a hook, `Quota` of the library (`Service::with_quota`), asked

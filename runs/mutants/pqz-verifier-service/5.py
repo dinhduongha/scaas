@@ -59,4 +59,16 @@ TASKS["5"] = [
         "result IS NOT NULL AND until <= 1 + ?",
         "retention_ends_then_unknown",
     ),
+    (
+        "busy-switch-to-wal-not-asked-again",
+        [(_R, "if !busy(&e) || Instant::now() >= end {", "if !busy(&e) || Instant::now() < end {")],
+        svc("--lib", "handles_that_make_a_new_store_together_all_write"),
+        "database is locked",
+    ),
+    (
+        "held-store-asked-without-end",
+        [(_R, "if !busy(&e) || Instant::now() >= end {", "if !busy(&e) {")],
+        svc("lean_checks", "store_held_past_the_wait_verifier_fault_nothing_signed"),
+        "bounded",
+    ),
 ]

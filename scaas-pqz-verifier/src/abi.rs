@@ -320,6 +320,15 @@ alloy::sol! {
         bytes u;
         bytes v;
     }
+    /// An item of the link proof store (VS-0027): the arguments of `mtxPoolLink` by their names, and its proof.
+    #[derive(Debug)]
+    struct PqzPoolLinkProofWire {
+        uint256 chainId;
+        address token;
+        PqzPoolLinkOpen l;
+        PqzPoolLink link;
+        bytes proof;
+    }
     #[derive(Debug, Default)]
     struct PqzPoolDepositRecord {
         bytes32 depositor;

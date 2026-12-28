@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The HTTP door (spec §11.2): `POST /v1/pqz-verdict`, `POST /v1/pqz-verdict/probe`; `POST /v1/pqz-verify` and
-//! `GET /v1/pqz-verify/{requestId}` (VS-0020). Per client address a rate limit; the body read within `BODY_TIMEOUT`,
+//! `GET /v1/pqz-verify/{requestId}` (VS-0020); `GET /v1/pqz-link-proof/{token}/{linkKey}/{proofHash}` (VS-0027).
+//! Per client address a rate limit; the body read within `BODY_TIMEOUT`,
 //! bounded by length and depth before it is decoded; only then a place in a bounded queue (Fable C-4: a slow body never
 //! holds one); named fields only. A refusal is a named JSON error, never a signature.
 
@@ -50,6 +51,7 @@ pub fn router(svc: Arc<Service>, cfg: &Config) -> Router {
         .route("/v1/pqz-verdict/probe", post(probe))
         .route("/v1/pqz-verify", post(verify))
         .route("/v1/pqz-verify/{id}", get(fetch))
+        .route("/v1/pqz-link-proof/{token}/{link}/{proof}", get(link_proof))
         .with_state(Arc::new(app))
 }
 
@@ -62,7 +64,7 @@ impl Refusal {
             "BUSY" | "RPC_UNAVAILABLE" | "RPC_NO_MAJORITY" | "VERIFIER_FAULT"
             | "KEY_RECORD_FULL" => StatusCode::SERVICE_UNAVAILABLE,
             "JSON_TOO_DEEP" | "BAD_REQUEST" | "UNKNOWN_ENTRY" => StatusCode::BAD_REQUEST,
-            "UNKNOWN_REQUEST" => StatusCode::NOT_FOUND,
+            "UNKNOWN_REQUEST" | "UNKNOWN_LINK_PROOF" => StatusCode::NOT_FOUND,
             _ => StatusCode::UNPROCESSABLE_ENTITY,
         }
     }
@@ -342,4 +344,22 @@ async fn fetch(
     let kept = app.svc.record(&id.parse::<B256>().map_err(bad)?).await?;
     let unknown = || refuse("UNKNOWN_REQUEST", "no record of this id");
     Ok(answer(kept.ok_or_else(unknown)?))
+}
+
+/// An item of the link proof store (VS-0027): no authentication, no chain, no proof check, no signature. None is a normal answer.
+async fn link_proof(
+    State(app): State<Arc<App>>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    Path((token, link, proof)): Path<(String, String, String)>,
+) -> Result<Response, Refused> {
+    app.rate(peer.ip())?;
+    let (Ok(token), Ok(link), Ok(proof)) = (token.parse(), link.parse(), proof.parse()) else {
+        let what =
+            "the token, the link's state key and the proof's hash: 20, 32 and 32 bytes in hex";
+        return Err(refuse("BAD_REQUEST", what).into());
+    };
+    let item = app.svc.link_proof(&token, &link, &proof).await?;
+    let item =
+        item.ok_or_else(|| refuse("UNKNOWN_LINK_PROOF", "no item of this link and proof"))?;
+    Ok(([(CONTENT_TYPE, Encoding::Abi.content_type())], item).into_response())
 }

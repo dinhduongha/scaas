@@ -166,24 +166,30 @@ impl Service {
             Err(e) if !run.is_created() => return Err(e),
             Err(e) => Outcome::refusal(e.error, &e.detail),
         };
-        self.finalise(r.id, encoding, &outcome).await?;
+        let ok = self.finalise(r.id, encoding, &outcome).await?;
+        if let Some(links) = self.links.as_ref().filter(|_| ok) {
+            if let Err(e) = links.keep(r, (self.clock)()).await {
+                tracing::warn!(request = %r.id, "a link's proof is not kept: {e:#}");
+            }
+        }
         let record = self.records.get(&r.id).await.map_err(store_fault)?;
         record.ok_or_else(|| refuse("VERIFIER_FAULT", "the record store: the record is gone"))
     }
 
-    /// Makes the record `id` final, unless it is: a final record never changes.
-    async fn finalise(&self, id: B256, encoding: Encoding, o: &Outcome) -> Result<(), Refusal> {
+    /// Makes the record `id` final, unless it is: a final record never changes. `true`: it is final by this call, with no refusal.
+    async fn finalise(&self, id: B256, encoding: Encoding, o: &Outcome) -> Result<bool, Refusal> {
         let mut result = written(encoding, id, self.ua, o);
+        let ok = result.len() <= RESULT_MAX && !matches!(o, Outcome::Refusal { .. });
         if result.len() > RESULT_MAX {
             let too_large = Outcome::refusal("RESULT_TOO_LARGE", "over 64 KiB in its encoding");
             result = written(encoding, id, self.ua, &too_large);
         }
         let done = self.records.finalise(&id, &result).await;
-        done.map(|_| ()).map_err(store_fault)
+        done.map(|first| first && ok).map_err(store_fault)
     }
 
     /// The records' own work (VS-0023): a record still pending at the later of its request's expiries is `VERIFIER_FAULT`, whoever
-    /// created it; a final one past its retention is deleted.
+    /// created it; a final one past its retention is deleted, and so is a link's proof past its age.
     pub async fn upkeep(&self) -> anyhow::Result<()> {
         let now = (self.clock)();
         for (id, encoding) in self.records.overdue(now).await? {
@@ -191,7 +197,25 @@ impl Service {
             let result = written(encoding, id, self.ua, &lost);
             self.records.finalise(&id, &result).await?;
         }
-        self.records.expire(now, self.result_keep_secs).await
+        self.records.expire(now, self.result_keep_secs).await?;
+        match &self.links {
+            Some(links) => links.expire(now).await,
+            None => Ok(()),
+        }
+    }
+
+    /// The item of the link proof store under this key (VS-0027); none with the option off.
+    pub async fn link_proof(
+        &self,
+        token: &Address,
+        link: &B256,
+        proof: &B256,
+    ) -> Result<Option<Vec<u8>>, Refusal> {
+        let Some(links) = &self.links else {
+            return Ok(None);
+        };
+        let item = links.get(token, link, proof, (self.clock)()).await;
+        item.map_err(store_fault)
     }
 
     /// The record of `id`, whoever asks (VS-0021), to the end of its retention.
