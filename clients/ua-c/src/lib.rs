@@ -170,6 +170,8 @@ pub const SCAAS_UA_ERR_PQZ_SINK_CREDIT_NEEDED: ScaasUaStatus = 56;
 pub const SCAAS_UA_ERR_HANDOFF_MISMATCH: ScaasUaStatus = 57;
 /// "UAProofNotValid": a PQZ verifier request whose proof is empty, longer than its relation's bound or does not verify: nothing signed (PQP-0104: appended, ABI 9 kept).
 pub const SCAAS_UA_ERR_PROOF_NOT_VALID: ScaasUaStatus = 58;
+/// "UAPqzFeeUnmatched": a debit of an OFFCHAIN token whose statement fits none of the verifier fees given, by the statement hash of its call's verdict: nothing checked further (PFS-0016: appended, ABI 9 kept).
+pub const SCAAS_UA_ERR_PQZ_FEE_UNMATCHED: ScaasUaStatus = 59;
 
 /// The most key-data lengths a kind accepts (`icp-principal`: 1 to 29 bytes), the size of `ScaasUaKind.lengths`.
 pub const SCAAS_UA_KIND_LENGTHS_MAX: usize = 29;
@@ -290,6 +292,7 @@ impl From<uw::Error> for Fail {
             E::PqzSinkCreditNeeded => SCAAS_UA_ERR_PQZ_SINK_CREDIT_NEEDED,
             E::HandoffMismatch => SCAAS_UA_ERR_HANDOFF_MISMATCH,
             E::ProofNotValid => SCAAS_UA_ERR_PROOF_NOT_VALID,
+            E::PqzFeeUnmatched => SCAAS_UA_ERR_PQZ_FEE_UNMATCHED,
             E::InternalFault => SCAAS_UA_ERR_INTERNAL,
             _ => SCAAS_UA_ERR_INTERNAL, // `#[non_exhaustive]`: a variant added later maps here until it has its status
         };
@@ -518,6 +521,7 @@ fn status_cstr(status: ScaasUaStatus) -> &'static CStr {
         SCAAS_UA_ERR_PQZ_SINK_CREDIT_NEEDED => c"UAPqzSinkCreditNeeded",
         SCAAS_UA_ERR_HANDOFF_MISMATCH => c"UAHandoffMismatch",
         SCAAS_UA_ERR_PROOF_NOT_VALID => c"UAProofNotValid",
+        SCAAS_UA_ERR_PQZ_FEE_UNMATCHED => c"UAPqzFeeUnmatched",
         _ => c"UAStatusUnknown",
     }
 }
@@ -5096,7 +5100,7 @@ mod tests {
         assert_eq!(scaas_ua_abi_version(), 9);
     }
 
-    /// PQP-0104's two refusals keep their names and numbers from ua-rs to the status.
+    /// PQP-0104's two refusals, and PFS-0016's one, keep their names and numbers from ua-rs to the status.
     #[test]
     fn verifier_request_refusals_have_their_status() {
         use ua::wallet::Error as E;
@@ -5106,6 +5110,7 @@ mod tests {
         };
         assert_eq!(of(E::HandoffMismatch), (57, "UAHandoffMismatch".into()));
         assert_eq!(of(E::ProofNotValid), (58, "UAProofNotValid".into()));
+        assert_eq!(of(E::PqzFeeUnmatched), (59, "UAPqzFeeUnmatched".into()));
     }
 
     /// Each bit against the build: ua-c's own forwarded features, and the Falcon bit against whether a Falcon key derives.

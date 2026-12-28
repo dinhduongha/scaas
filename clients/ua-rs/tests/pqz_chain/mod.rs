@@ -317,7 +317,7 @@ impl Chain {
         (a.rolled, a.floor, a.cleared) = (p, p, p);
     }
     /// The 3h tail of an op blob: `ownTag ‖ be64 kv[0..n) ‖ [origin] ‖ u8(n)`, `origin` (PFS-0003) where `n` is not 0.
-    fn tail(&self, kv: &[u64], origin: &[u8]) -> Vec<u8> {
+    pub fn tail(&self, kv: &[u64], origin: &[u8]) -> Vec<u8> {
         let mut t = self.own_tag.to_vec();
         for v in kv {
             t.extend(v.to_be_bytes());

@@ -39,7 +39,7 @@
 //!   slot 8: `contractClass` TOKEN, `kind` NORMAL_PQZ, WRAPPED_PQZ, NORMAL_PQZ_REGULATED or WRAPPED_PQZ_REGULATED), its slot
 //!   and packing held to their pin, ua-mtx-merge's `test/zether/ZetherStateVectors.t.sol` (T20b, T15m2); and its code is a clone
 //!   of a chain-neutral release, the EIP-1167 proxy with its `ChainEnv` (owner 2026-11-08; `factory::clone_env`); and it is of
-//!   release 3h or later: `proofStore()` (`eth_call` at the read block) answers 0, 1 or 2 (proof-path spec C9; PTX-0034). An earlier release
+//!   release 3h or later: `proofStore()` (`eth_call` at the read block) answers 0 or 1 (proof-path spec C9; PFS-0015). An earlier release
 //!   is refused by name, for every command, since `ua-rs` parses 3h's layout only (owner 2026-11-09, no-oracle spec §4.2 R5's
 //!   Change, §4.14.1).
 //! - **R6** `--registry` is the registry the token's `ChainEnv` names (owner 2026-11-08); `keyRecord` is `--registry`'s `pqzKey[--ua][--key-version]` (`UAStore.Layout` slot 2, per version) and its code
@@ -61,8 +61,9 @@
 //! (PFS-0003; a payout of the pool has none and is refused by name), its P from the one `PqzDebitProof` log of that blob (LOG: its
 //! `blob` topic; its data decoded here into `header` and P, Fable P3-1) or from the transaction whose `Credited` log names
 //! `(--ua, index)` and that entry (NONE: a direct or relayed call of a PQZ transfer entry to the token, decoded by its ABI, the
-//! relayed one's envelope binding recomputed; a call through another contract is refused by name, it needs a trace); its record, the sender's window and the keys by the tail's `kv`, every code
-//! once. History (`eth_getLogs`, `eth_getTransactionByHash`) comes from the same named nodes at the read block (R4's one
+//! relayed one's envelope binding recomputed; a call through another contract is refused by name, it needs a trace; on an
+//! `OFFCHAIN` token its verdict's `statementHash` and the fees of the verifier's rows, `ua-rs` tries them, PFS-0016); its record,
+//! the sender's window and the keys by the tail's `kv`, every code once. History (`eth_getLogs`, `eth_getTransactionByHash`) comes from the same named nodes at the read block (R4's one
 //! extension: a viewing's words may come from any source, §4.14.6). Then `provenOpen`, one `provenAdd`, `balanceProven`: a credit
 //! refused is reported (take path (A) under R1–R6, or stop).
 //!
@@ -93,7 +94,7 @@ use std::process::{Command, ExitCode, Stdio};
 
 use pqz_ffi::pqzl::PK_BYTES;
 use pqz_ffi::stmt::{K_MAX, PQZH_ID};
-use scaas_ua::facade::pqz::{envelope_binding, PqzEnvelope, Verification, STATE_LAYOUT};
+use scaas_ua::facade::pqz::{envelope_binding, PqzEnvelope, STATE_LAYOUT};
 use scaas_ua::facade::pqz_pack::{ACC_WORDS, PKP, VP};
 use scaas_ua::keccak256;
 use scaas_ua::pqz3k::Origin;
@@ -450,7 +451,7 @@ impl Reader<'_> {
                 .ok_or("eth_getCode: not bytes")?,
         )
     }
-    /// R5 (owner 2026-11-09): the token answers `proofStore()` with 0 (NONE), 1 (LOG) or 2 (NONE_FEE) at this block, so it is of release 3h or
+    /// R5 (owner 2026-11-09): the token answers `proofStore()` with 0 (NONE) or 1 (LOG) at this block, so it is of release 3h or
     /// later (proof-path spec C9); a revert, an empty or any other answer is a release before 3h.
     fn release_3h(&self, token: &[u8; 20]) -> Result<(), String> {
         let call = json!({"to": hx(token), "data": hx(&keccak256(b"proofStore()")[..4])});
@@ -458,7 +459,7 @@ impl Reader<'_> {
             .ok()
             .and_then(|v| v.as_str().map(unhex));
         match answer {
-            Some(Ok(w)) if w.len() == 32 && w[..31] == [0; 31] && w[31] <= 2 => Ok(()),
+            Some(Ok(w)) if w.len() == 32 && w[..31] == [0; 31] && w[31] <= 1 => Ok(()),
             _ => Err("R5: the token is of a release before 3h (proofStore() does not answer); ua-rs reads release 3h only".into()),
         }
     }
@@ -757,7 +758,7 @@ fn read(a: &Args, url: &str, block_at: Option<u64>, pk: Option<&[u8]>) -> Result
                     &e,
                     &pp.mode,
                     pp.fee,
-                    pp.verification,
+                    &mut pp.fees,
                     pp.compact,
                 )?;
                 pp.credits.push(c);
@@ -770,6 +771,7 @@ fn read(a: &Args, url: &str, block_at: Option<u64>, pk: Option<&[u8]>) -> Result
             request["auditorUA"] = json!(hx(&pp.auditor));
             request["chainId"] = json!(a.chain_id);
             request["registry"] = json!(hx(&a.registry));
+            request["pqzVerifyMode"] = json!(u8::from(pp.fees.offchain));
         }
         request["account"] = json!(account.iter().map(|w| hx(w)).collect::<Vec<_>>());
         request["pending"] = json!(pending);
@@ -1213,6 +1215,8 @@ struct Called {
     decoy_fee: u64,
     m: u64,
     proof: Vec<u8>,
+    /// `pqzVerdict.statementHash`, the call's last argument: what the token required of the statement on `OFFCHAIN`.
+    statement_hash: Word,
 }
 
 /// A transfer entry's calldata (`input`, the transaction's): direct (`binding` 0) or relayed (the `UAEnvelope`'s binding,
@@ -1252,6 +1256,8 @@ fn called(a: &Args, input: &[u8], compact_token: bool) -> Result<Called, String>
         (w(6)?, 0, 14, 1) // `sealedMemo` after `uFrom` (the three-key model)
     };
     let sealed_memo = ab(d, t, 32 * memo_at)?;
+    // after the proof: `sig`, `accHint` (relayed: `auth` before it is the envelope's), the verdict, whose first seven words are inline
+    let verdict = ao(d, proof_head + 32 * if e.relayed { 4 } else { 3 })?;
     Ok(Called {
         from: w(3)?,
         multi: e.multi,
@@ -1263,6 +1269,7 @@ fn called(a: &Args, input: &[u8], compact_token: bool) -> Result<Called, String>
         decoy_fee,
         m,
         proof,
+        statement_hash: aw(d, verdict.checked_add(32 * 3).ok_or("ABI: an offset")?)?,
     })
 }
 
@@ -1284,41 +1291,77 @@ fn envelope_of(env: &[Word]) -> Result<PqzEnvelope, String> {
     })
 }
 
-/// A NONE debit's header `fee` (§4.14.4 step 4, `PqzCore._common`): the token's `confidentialFee` when the debit names a
-/// beneficiary, else 0, plus `OFFCHAIN`'s `verifierFee` (round 3t; T21 L83), plus `M · decoyFee` on op 7. T62a's rows and
-/// `verifier_fee.json` pin it.
-fn call_fee(
-    beneficiary: &Word,
-    token_fee: u64,
-    m: u64,
-    decoy_fee: u64,
-    v: Verification,
-) -> Option<u64> {
-    let vf = match v {
-        Verification::Precompile => 0,
-        Verification::Offchain { verifier_fee } => verifier_fee,
-    };
+/// A NONE debit's header `fee` (§4.14.4 step 4, `PqzCore._common`) without `OFFCHAIN`'s verifier fee: the token's `confidentialFee`
+/// when the debit names a beneficiary, else 0, plus `M · decoyFee` on op 7. T62a's rows and `verifier_fee.json` pin it.
+fn call_fee(beneficiary: &Word, token_fee: u64, m: u64, decoy_fee: u64) -> Option<u64> {
     (if *beneficiary == [0; 32] {
         0
     } else {
         token_fee
     })
-    .checked_add(vf)?
     .checked_add(m.checked_mul(decoy_fee)?)
 }
 
-/// The token's verification from its words: `pqzVerifyMode` (slot 0) and, on `OFFCHAIN` only (the contract reads it there
-/// only), `verifierFee` (slot 20).
-fn verification(tok: &dyn Fn(&str) -> Result<Word, String>) -> Result<Verification, String> {
-    match field(&tok("pqzVerifyMode")?, "pqzVerifyMode")? {
-        0 => Ok(Verification::Precompile),
-        1 => Ok(Verification::Offchain {
-            verifier_fee: field(&tok("verifierFee")?, "verifierFee")?,
-        }),
-        m => Err(format!(
-            "pqzVerifyMode {m}: neither PRECOMPILE nor OFFCHAIN"
-        )),
+/// The verifier's fees a NONE debit may have paid (PFS-0016): the token's `pqzVerifyMode`, and the fee's rows `(fee, fromBlock)` by
+/// version from 1 (PFS-0015), read once and only for a NONE debit of an `OFFCHAIN` token.
+struct VerifierFees {
+    offchain: bool,
+    rows: Option<Vec<(u64, u64)>>,
+}
+
+impl VerifierFees {
+    fn of(mode: &Word) -> Result<Self, String> {
+        let offchain = match field(mode, "pqzVerifyMode")? {
+            0 => false,
+            1 => true,
+            m => {
+                return Err(format!(
+                    "pqzVerifyMode {m}: neither PRECOMPILE nor OFFCHAIN"
+                ))
+            }
+        };
+        Ok(VerifierFees {
+            offchain,
+            rows: None,
+        })
     }
+    /// The rows of the token at the read block: `verifierFeeRows[v]` for `v` in `1..=verifierFeeVersion`.
+    fn rows(&mut self, a: &Args, r: &Reader<'_>, root: &Word) -> Result<&[(u64, u64)], String> {
+        if self.rows.is_none() {
+            let last = field(
+                &r.word(&a.token, &add(root, at("verifierFeeVersion")?.0))?,
+                "verifierFeeVersion",
+            )?;
+            let map = add(root, at("verifierFeeRows[E].fee")?.0);
+            let mut rows = Vec::new();
+            for v in 1..=last {
+                let w = r.word(&a.token, &keccak256(&[be(v), map].concat()))?;
+                let row = (
+                    field(&w, "verifierFeeRows[E].fee")?,
+                    field(&w, "verifierFeeRows[E].fromBlock")?,
+                );
+                if row.1 == 0 {
+                    return Err(format!("the verifier fee's version {v} has no row"));
+                }
+                rows.push(row);
+            }
+            self.rows = Some(rows);
+        }
+        Ok(self.rows.as_deref().unwrap_or_default())
+    }
+}
+
+/// The order the rows are tried in, each fee once: the fee in force at the call's block first (0 before the first row), then the
+/// others from the newest, then 0.
+fn tries(rows: &[(u64, u64)], block: u64) -> Vec<u64> {
+    let first = rows.iter().rev().find(|r| r.1 <= block).map_or(0, |r| r.0);
+    let mut out = vec![first];
+    for f in rows.iter().rev().map(|r| r.0).chain([0]) {
+        if !out.contains(&f) {
+            out.push(f);
+        }
+    }
+    out
 }
 
 /// ABI `(bytes header, bytes proof)`, a `PqzDebitProof`'s data: the 20 header words and P.
@@ -1388,7 +1431,7 @@ struct ProofPath<'r, 'u> {
     /// The token's `auditorMode` word (slot 0: the mode and `auditorEpoch`), each audited credit's auditor resolved by it.
     mode: Word,
     fee: u64,
-    verification: Verification,
+    fees: VerifierFees,
     compact: bool,
     codes: Codes<'r, 'u>,
     credits: Vec<Value>,
@@ -1411,7 +1454,7 @@ impl<'r, 'u> ProofPath<'r, 'u> {
             auditor,
             mode: tok("auditorMode")?,
             fee: u64::from_be_bytes(fee[24..].try_into().map_err(|_| "fee")?),
-            verification: verification(tok)?,
+            fees: VerifierFees::of(&tok("pqzVerifyMode")?)?,
             compact: field(&mode, "disclosureMode")? == 1,
             codes: Codes {
                 r,
@@ -1472,7 +1515,7 @@ fn credit(
     e: &Word,
     mode: &Word,
     fee: u64,
-    ver: Verification,
+    fees: &mut VerifierFees,
     compact: bool,
 ) -> Result<(Value, Vec<[u8; 20]>), String> {
     let r = codes.r;
@@ -1553,13 +1596,18 @@ fn credit(
             if c.from != from {
                 return Err("NONE: the call is of another sender than the blob's origin".into());
             }
-            let fee = call_fee(&c.beneficiary, fee, c.m, c.decoy_fee, ver).ok_or("fee")?;
-            let (vm, vf) = match ver {
-                Verification::Precompile => ("PRECOMPILE", 0),
-                Verification::Offchain { verifier_fee } => ("OFFCHAIN", verifier_fee),
-            };
+            let fee = call_fee(&c.beneficiary, fee, c.m, c.decoy_fee).ok_or("fee")?;
             let mut call = json!({"beneficiaryUA": hx(&c.beneficiary), "fee": fee, "validUntilBlock": c.valid_until,
-                "mode": if c.hash { "HASH" } else { "BUNDLE" }, "binding": hx(&c.binding), "verificationMode": vm, "verifierFee": vf});
+                "mode": if c.hash { "HASH" } else { "BUNDLE" }, "binding": hx(&c.binding), "verificationMode": "PRECOMPILE"});
+            if fees.offchain {
+                let at = tx["blockNumber"]
+                    .as_str()
+                    .and_then(|b| u64::from_str_radix(b.trim_start_matches("0x"), 16).ok())
+                    .ok_or("NONE: the transaction's block")?;
+                call["verificationMode"] = json!("OFFCHAIN");
+                call["verifierFees"] = json!(tries(fees.rows(a, r, root)?, at));
+                call["statementHash"] = json!(hx(&c.statement_hash));
+            }
             if c.hash {
                 call["sealedMemo"] = json!(hx(&c.sealed_memo));
             }
@@ -1704,7 +1752,12 @@ fn run(a: &Args) -> Result<Value, String> {
         let got = call("provenAdd", &adds)?;
         if got["refused"] != json!([]) {
             let _ = call("provenCancel", &json!({"session": o["session"]}));
-            return Err(format!("ua-rs refused the credits {} (their P did not check): take path (A) under R1–R6, or stop", got["refused"]));
+            // PFS-0016: said by name, nothing guessed
+            let fee = match got.get("feeUnmatched") {
+                Some(i) => format!("; PqzFeeUnmatched {i}: no verifier fee the token has had gives the statement of their verdict"),
+                None => String::new(),
+            };
+            return Err(format!("ua-rs refused the credits {} (their P did not check{fee}): take path (A) under R1–R6, or stop", got["refused"]));
         }
         call("balanceProven", &json!({"session": o["session"]}))?
     } else {
@@ -1878,7 +1931,6 @@ mod tests {
                     n(&r["confidentialFee"]),
                     m,
                     n(&r["decoyFee"]),
-                    Verification::Precompile,
                 )
                 .unwrap();
                 let header = unhex(r["header"].as_str().unwrap()).unwrap();
@@ -1893,12 +1945,11 @@ mod tests {
         }
     }
 
-    /// T21 L83: `call_fee` on an `OFFCHAIN` token against `verifier_fee.json` (forge, real token ops): every payout row's fee
-    /// word from its named fields, and each binding row's op 1 fee word (no beneficiary, no decoy fee: the verifier fee alone,
-    /// 7 among them); `PRECOMPILE` adds nothing; the sum past 64 bits is refused. And the token's words: mode 1 reads the fee,
-    /// mode 0 does not, any other mode is refused.
+    /// T21 L83, PFS-0016: `call_fee` against `verifier_fee.json` (forge, real token ops): every payout row's fee word is it plus the
+    /// row's verifier fee, and each binding row's op 1 fee word (no beneficiary, no decoy fee) the verifier fee alone; a sum past
+    /// 64 bits is refused. The token's mode: 0 and 1, any other refused.
     #[test]
-    fn call_fee_adds_the_verifier_fee() {
+    fn call_fee_leaves_the_verifier_fee_out() {
         let p = concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/../../smartcontracts/vectors/pqz/n2304-kmax4096/verifier_fee.json"
@@ -1914,65 +1965,50 @@ mod tests {
             } else {
                 [0; 32]
             };
-            let ver = Verification::Offchain {
-                verifier_fee: n(&r["verifierFee"]),
-            };
+            let own = call_fee(
+                &b,
+                n(&r["confidentialFee"]),
+                n(&r["legs"]),
+                n(&r["decoyFee"]),
+            );
             assert_eq!(
-                call_fee(
-                    &b,
-                    n(&r["confidentialFee"]),
-                    n(&r["legs"]),
-                    n(&r["decoyFee"]),
-                    ver
-                ),
+                own.map(|f| f + n(&r["verifierFee"])),
                 Some(n(&r["feeWord"])),
                 "{r}"
             );
         }
-        let mut seven = 0;
         for b in v["binding"].as_array().unwrap() {
-            let ver = match b["pqzVerifyMode"].as_str().unwrap() {
-                "OFFCHAIN" => Verification::Offchain {
-                    verifier_fee: n(&b["verifierFee"]),
-                },
-                _ => Verification::Precompile,
+            let vf = if b["pqzVerifyMode"] == "OFFCHAIN" {
+                n(&b["verifierFee"])
+            } else {
+                0
             };
             assert_eq!(
-                call_fee(&[0; 32], 5, 1, 0, ver),
+                call_fee(&[0; 32], 5, 1, 0).map(|f| f + vf),
                 Some(n(&b["op1FeeWord"])),
                 "{b}"
             );
-            seven += usize::from(n(&b["op1FeeWord"]) == 7);
         }
-        assert_eq!(seven, 2, "the fee-7 rows, both modes");
-        assert_eq!(call_fee(&ben, 3, 2, 1, Verification::Precompile), Some(5));
-        assert_eq!(
-            call_fee(
-                &ben,
-                u64::MAX,
-                0,
-                0,
-                Verification::Offchain { verifier_fee: 1 }
-            ),
-            None
-        );
-        let word = |mode: u8, fee: u64| {
-            move |l: &str| -> Result<Word, String> {
-                let mut w = [0u8; 32];
-                match l {
-                    "pqzVerifyMode" => w[32 - 22 - 1] = mode,
-                    "verifierFee" => w[24..].copy_from_slice(&fee.to_be_bytes()),
-                    _ => return Err(l.into()),
-                }
-                Ok(w)
-            }
+        assert_eq!(call_fee(&ben, 3, 2, 1), Some(5));
+        assert_eq!(call_fee(&ben, u64::MAX, 1, 1), None);
+        let mode = |m: u8| {
+            let mut w = [0u8; 32];
+            w[32 - 22 - 1] = m;
+            VerifierFees::of(&w).map(|f| f.offchain)
         };
-        assert_eq!(
-            verification(&word(1, 7)),
-            Ok(Verification::Offchain { verifier_fee: 7 })
-        );
-        assert_eq!(verification(&word(0, 7)), Ok(Verification::Precompile));
-        assert!(verification(&word(2, 7)).is_err());
+        assert_eq!((mode(0), mode(1)), (Ok(false), Ok(true)));
+        assert!(mode(2).is_err());
+    }
+
+    /// PFS-0016: the fee in force at the call's block is tried first, every other row after it, 0 always, each fee once.
+    #[test]
+    fn the_rows_are_tried_from_the_call_s_block() {
+        let rows = [(7, 10), (9, 20), (7, 30), (12, 30)];
+        assert_eq!(tries(&rows, 9), [0, 12, 7, 9], "before the first row");
+        assert_eq!(tries(&rows, 10), [7, 12, 9, 0]);
+        assert_eq!(tries(&rows, 29), [9, 12, 7, 0]);
+        assert_eq!(tries(&rows, 30), [12, 7, 9, 0], "the last of a block");
+        assert_eq!(tries(&[], 5), [0], "never a fee");
     }
 
     /// T20d8: the transfer entries' signatures are the contract's, through the typed rows' (`typed_ops.json`: the four relayed

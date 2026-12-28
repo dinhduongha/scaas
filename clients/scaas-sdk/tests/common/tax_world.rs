@@ -23,15 +23,13 @@ use scaas_ua::ua_portable::{payment_kem_record_digest, purpose_payment_kem};
 use scaas_ua::wallet::{ua_sig, Wallet};
 use std::sync::Arc;
 
+/// The product's own structs and views of the tax terms.
+#[path = "../../src/tax/terms/abi.rs"]
+mod terms_abi;
+pub use terms_abi::*;
+
 alloy::sol! {
-    struct TaxTerms { uint8 mode; uint32 taxRateLo; uint64 taxFloor; uint32 taxRateHi; uint64 taxCap; }
-    struct ConfTaxClass { uint8 taxClass; TaxTerms terms; TaxTerms pending; uint64 eta; uint64 retiresAt; }
     struct KemKey { uint8 scheme; bytes mlkemEk; bytes32 x25519; }
-    function confTaxClasses() external view returns (ConfTaxClass[] memory);
-    function confMinAmt() external view returns (uint64, uint64, uint64);
-    function confFeeFloors() external view returns (uint32, uint64, uint32, uint64, uint64);
-    function taxAccountOf(bytes32 seller) external view returns (bytes32);
-    function shieldScale() external view returns (uint256);
     function kindOf(bytes32 ua) external view returns (uint16);
     function pqzKeyOf(bytes32 ua) external view returns (uint64 version, address ptr, bytes32 pqzPopHash, bool proven);
     function pqzScopedKeyOf(bytes32 ua, address scope) external view returns (uint64 version, address ptr, bytes32 pqzPopHash, bool proven);
@@ -100,6 +98,7 @@ pub fn set_classes(c: &Fake, classes: &[(u8, TaxTerms, bool)]) {
             pending: terms(0, 0, 0, 0),
             eta: 0,
             retiresAt: u64::from(*retired),
+            version: 1,
         })
         .collect();
     answer(c, TOKEN, confTaxClassesCall {}, v.abi_encode());
@@ -234,8 +233,13 @@ pub fn tax_state(c: &Fake) {
             .insert(TOKEN.into(), ("SCaaS PqzToken".into(), uid()));
     }
     set_classes(c, &[(1, terms(100_000, 0, 100_000, 0), false)]);
-    answer(c, TOKEN, confMinAmtCall {}, (0u64, 0u64, 0u64).abi_encode());
-    let floors = (0u32, 0u64, 0u32, 0u64, 0u64).abi_encode();
+    answer(
+        c,
+        TOKEN,
+        confMinAmtCall {},
+        (0u64, 0u64, 0u64, 0u16).abi_encode(),
+    );
+    let floors = (0u32, 0u64, 0u32, 0u64, 0u64, 0u16).abi_encode();
     answer(c, TOKEN, confFeeFloorsCall {}, floors);
     answer(c, TOKEN, shieldScaleCall {}, U256::from(1).abi_encode());
     set_tax_account(c, &ua(0), &ua(2));

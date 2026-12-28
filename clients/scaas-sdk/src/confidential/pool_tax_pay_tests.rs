@@ -23,15 +23,9 @@ use alloy::primitives::U256;
 use zether_prover::state::ROOT;
 
 mod abi {
+    pub(super) use crate::tax::terms::*;
     alloy::sol! {
-        struct TaxTerms { uint8 mode; uint32 taxRateLo; uint64 taxFloor; uint32 taxRateHi; uint64 taxCap; }
-        struct ConfTaxClass { uint8 taxClass; TaxTerms terms; TaxTerms pending; uint64 eta; uint64 retiresAt; }
         struct KemKey { uint8 scheme; bytes mlkemEk; bytes32 x25519; }
-        function confTaxClasses() external view returns (ConfTaxClass[] memory);
-        function confMinAmt() external view returns (uint64, uint64, uint64);
-        function confFeeFloors() external view returns (uint32, uint64, uint32, uint64, uint64);
-        function taxAccountOf(bytes32 seller) external view returns (bytes32);
-        function shieldScale() external view returns (uint256);
         function paymentKemLatest(bytes32 ua, uint8 family) external view returns (uint64);
         function paymentKemCount(bytes32 ua, uint8 family) external view returns (uint256);
         function paymentKemAt(bytes32 ua, uint8 family, uint64 version) external view returns (KemKey kem, bytes32 kemPkHash, bytes sig);
@@ -139,10 +133,11 @@ impl S {
             },
             eta: 0,
             retiresAt: 0,
+            version: 1,
         };
         self.answer(abi::confTaxClassesCall {}, vec![one].abi_encode());
-        self.answer(abi::confMinAmtCall {}, (min, 0u64, 0u64).abi_encode());
-        let floors = (fee.0, fee.1, 0u32, 0u64, 0u64).abi_encode();
+        self.answer(abi::confMinAmtCall {}, (min, 0u64, 0u64, 1u16).abi_encode());
+        let floors = (fee.0, fee.1, 0u32, 0u64, 0u64, 1u16).abi_encode();
         self.answer(abi::confFeeFloorsCall {}, floors);
     }
 

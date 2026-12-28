@@ -646,9 +646,13 @@ E1 to E7, `src/confidential/{pqz_tax,tax_read,tax_seller}.rs`, `src/tax/`, `test
 - **An invoice.** `pqz_invoice_offer` compares a seller's invoice with the token's classes; it, the fit and the payment each check the
   signature themselves before anything is read: one that fails is refused, an invoice without one is shown as unsigned, and the buyer chooses between classes that both match.
 - **The seller.** `pqz_tax_received` returns the taxed payments that landed for a seller, each with the class of its
-  record and the tax words of the landed call, by a read that feeds a decryption; an answer of 256 or more may be cut after a
+  record, by a read that feeds a decryption; an answer of 256 or more may be cut after a
   whole block, and the next call goes on from there. `pqz_tax_seller_match` compares one with the invoice, the amount in public
-  base units. Without the landed call the terms are not read and nothing matches.
+  base units.
+- **The words a payment landed under** ([PFS-0012](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0012); BUILT, UNAUDITED), on both schemes: `landing` holds the
+  class's terms, the least amount, the fee floors (with a fee leg alone) and the public fee charged, from the token's own rows by
+  the versions the payment's record keeps, so later changes and the class's retirement do not touch them. No transaction and
+  no log is a source of them. `zether_tax_match` compares the rate, and the tax where the invoice says it, with these words.
 - **What a holder paid** ([PTX-0045](../superpowers/specs/2026-12-22-pqz-taxed-payment.md#PTX-0045)). `pqz_tax_sent` is the
   same list on a PQZ token, under the same limits as `zether_tax_sent`. The token's creation words choose the key that reads:
   the registry's, or the scoped handle where it keeps sealed openings; a debit's record names the key version. A token with its own

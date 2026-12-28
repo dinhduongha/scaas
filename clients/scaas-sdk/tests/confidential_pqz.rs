@@ -179,22 +179,20 @@ async fn pqz_token_checks() {
         "ChainProfileMismatch"
     );
     c.lock().unwrap().code.insert(TOKEN.into(), good);
-    // T16-b: `proofStore` read from slot 0's storage word, NONE / LOG / NONE_FEE (PTX-0034); another value is a release before 3h
+    // T16-b: `proofStore` read from slot 0's storage word, NONE / LOG; another value, the removed 2 among them (PFS-0015), is refused
     let mut slot0 = [0u8; 32];
-    for (mode, name) in [(1, "LOG"), (2, "NONE_FEE")] {
-        slot0[32 - 23 - 1] = mode;
-        put(&c, TOKEN, &root(), &slot0);
-        assert_eq!(
-            s.confidential()
-                .pqz_balance(req(&seed, 1, 0))
-                .await
-                .unwrap()
-                .amount,
-            "257",
-            "{name}"
-        );
-    }
-    slot0[32 - 23 - 1] = 3;
+    slot0[32 - 23 - 1] = 1;
+    put(&c, TOKEN, &root(), &slot0);
+    assert_eq!(
+        s.confidential()
+            .pqz_balance(req(&seed, 1, 0))
+            .await
+            .unwrap()
+            .amount,
+        "257",
+        "LOG"
+    );
+    slot0[32 - 23 - 1] = 2;
     put(&c, TOKEN, &root(), &slot0);
     assert_eq!(
         code(s.confidential().pqz_balance(req(&seed, 1, 0)).await),
@@ -1144,9 +1142,9 @@ async fn pqz_transfer_single_pairs() {
             "no verdict on a PRECOMPILE token"
         );
     }
-    // a token whose `proofStore` is 2 (`NONE_FEE`, PTX-0034) prepares as one of 0; 3 is no release of ours
+    // a token whose `proofStore` is 1 prepares as one of 0; 2 is no release of ours (PFS-0015)
     let mut slot0 = [0u8; 32];
-    for (mode, want) in [(2, None), (3, Some("TokenUncatalogued")), (0, None)] {
+    for (mode, want) in [(1, None), (2, Some("TokenUncatalogued")), (0, None)] {
         slot0[32 - 23 - 1] = mode;
         put(&c, TOKEN, &root(), &slot0);
         let r = cf.prepare_pqz_transfer(transfer(&seed, &a, "100")).await;

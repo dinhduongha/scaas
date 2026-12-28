@@ -1158,6 +1158,10 @@ fn pool_taxed(v: &Value, y: &G<B>) -> R<PoolTaxed> {
     } else if *fee_payee != [0; 32] {
         return Err("a fee payee without its leg".into());
     }
+    let versions = versions_at(t, 10);
+    if !on(1) && versions[2] != 0 {
+        return Err("a version of the fee floors without a fee leg".into());
+    }
     let p = point_len::<B>();
     if record.len() != 5 * p * parties.len() {
         return Err("the credit record is not one R_w per leg".into());
@@ -1186,7 +1190,7 @@ fn pool_taxed(v: &Value, y: &G<B>) -> R<PoolTaxed> {
         split_memo: memo[8..].try_into().map_err(|_| "splitMemo")?,
         envelopes: envelopes_of(v, &t[10..30], [on(4), on(8)])?,
         kem_pks: [pk("kemPkPayee")?, pk("kemPkTax")?],
-        versions: versions_at(t, 10),
+        versions,
         leg,
         legs,
     })
@@ -1251,7 +1255,7 @@ fn record_of(t: &TaxedEntry, entry_ref: &W, e: &Entry) -> R<()> {
             Err("an ordinary transfer records no versions".into())
         };
     }
-    if e.single || e.m != 2 + usize::from(t.fee_leg) {
+    if e.single || e.m != 2 + usize::from(t.fee_leg) || (!t.fee_leg && e.versions[2] != 0) {
         return Err("the record is not this taxed payment's".into());
     }
     for j in 0..e.m {
@@ -1951,7 +1955,7 @@ pub fn credit_amount(p: &Prepared, k: &ZetherKey<B>) -> R<Option<u64>> {
         Credited::Unresolved { .. } => return Ok(None),
         Credited::Taxed => return taxed_credit(p, k).map(|c| Some(c.amount)),
         Credited::Transfer { leg: j } => leg(p.entry().ok_or("no words")?.leg(*j)?),
-        Credited::PoolHidden => p.credit().ok_or("no words")?.ct.clone(),
+        Credited::PoolHidden => p.credit().ok_or("no words")?.ct,
         Credited::PoolTaxed => {
             let t = p.pool_taxed().ok_or("no words")?;
             let [c, d, ..] = *t.leg.and_then(|j| t.legs.get(j)).ok_or("no leg")?;
@@ -1988,6 +1992,8 @@ pub enum SentReference {
 pub struct TaxedSent {
     pub entry_ref: W,
     pub entry: TaxedEntry,
+    /// As [`Entry::versions`].
+    pub versions: [u16; 3],
     pub payee: W,
     pub tax_account: W,
     pub fee_payee: Option<W>,
@@ -2039,6 +2045,7 @@ pub fn taxed_sent<Rn: RngCore + CryptoRng>(
     Ok(TaxedSent {
         entry_ref: e.entry_ref,
         entry: t.entry.clone(),
+        versions: e.versions,
         payee,
         tax_account,
         fee_payee: fee.map(|f| f.0),

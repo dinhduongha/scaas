@@ -80,8 +80,20 @@ fn ztax_tax_credit_reader_no_net() {
         assert_eq!((payee, tax_account), (x.bob.ua, x.dave.ua));
         assert_eq!(fee_payee, Some(x.erin.ua));
         assert_eq!(c.envelope.as_ref().map(|e| e.0), version);
+        assert_eq!(c.versions, [3, 2, 1], "the landing's words, by number");
         assert_eq!(format!("{c:?}"), "ZetherTaxCredit { pending_seq: 7, .. }");
     }
+    // PFS-0011: no fee leg, no version of the fee floors
+    let mut p = payment(&x);
+    p.hidden_fee = None;
+    let bare = landed(&x, &x.pay(&x.read(), &p).unwrap());
+    let mut bare = credit_words(&x, &x.bob.k, 7, &bare);
+    let c = one(&x.bob.k, &bare).unwrap().unwrap();
+    assert_eq!(c.versions, [3, 2, 0]);
+    let mut ptr = h(&bare["entryPtr"]);
+    ptr[7] = 1;
+    bare["entryPtr"] = json!(hw(&ptr));
+    refused(&x.bob.k, &bare, "the fee floors' version without the leg");
     let bytes = |v: &Value| v.to_string().into_bytes();
     let mut broken = credit_words(&x, &x.bob.k, 5, &l);
     broken["taxWords"][1]["word"] = json!(hw(&x.erin.ua));
@@ -445,6 +457,7 @@ fn ztax_envelope_reorg_replaced_key() {
         assert_eq!((s.payee, s.tax_account), (x.bob.ua, x.dave.ua));
         assert_eq!(s.fee_payee, Some(x.erin.ua));
         assert_eq!((s.entry.pay_id, s.entry.tax_class), (b.shown().pay_id, 1));
+        assert_eq!(s.versions, [3, 2, 1]);
     }
     let sent = sent_words(&x, &l, [Some(a), Some(a_tax)]);
     let before = vectors_key_uses();

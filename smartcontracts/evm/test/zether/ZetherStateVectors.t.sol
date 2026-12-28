@@ -294,6 +294,9 @@ contract ZetherStateVectorsTest is ZetherTaxFixture {
         p = _payFee(50, 5, 1);
         p.to[2] = carol; // dave is the auditor, who is no party
         _pushT("taxed, listed: alice->bob 50, tax 5, hidden fee 1 (key m/12381/60/1/8)", p, BAL - 1479);
+        p = _pay(20, 2);
+        p.ben = ZetherTypes.UA.unwrap(carol.ua); // PFS-0017: the public fee is taken, bit 16 of the record's flags
+        _pushT("taxed, listed: alice->bob 20, tax 2, public fee (key m/12381/60/1/8)", p, BAL - 1535);
         (tok, audUA) = (t0, aud0);
         (audKey, audCheck) = ("", 0);
     }
@@ -838,6 +841,7 @@ contract ZetherStateVectorsTest is ZetherTaxFixture {
         tok = tok3;
         _credit("bob", bob, 1, 1000, false);
         _credit("bob", bob, 2, 300, false);
+        _credit("bob", bob, 5, 20, false);
         _credit("carol", carol, 1, 1, true);
         tok = t0;
         _w("]");

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! A seller compares a landed taxed payment with its invoice before it delivers (PTX-0015): the reference, the amount, and
-//! whether the class the payment landed in matches the invoice under the tax words of the landing. The words come from the landed
-//! call; without them nothing matches. What is known of the tax paid is reported apart. Nothing is read here. UNAUDITED.
+//! whether the class the payment landed in matches the invoice under the tax words of the landing, which come from state by the
+//! versions the payment's record keeps (PFS-0012). What is known of the tax paid is reported apart. Nothing is read here.
+//! UNAUDITED.
 use super::invoice::{fields, same, shielded, uint, InvoiceReference, Stated, TaxInvoice};
-use super::TaxClassView;
+use super::{TaxClassView, TaxLanding};
 use crate::SdkError;
 use alloy::primitives::U256;
 use scaas_ua::tax::{matching_classes, public_fee_floor, StatedTax, TaxClass, TaxWords};
@@ -23,8 +24,8 @@ pub struct TaxReceived {
     pub pay_id: String,
     /// the class the payment's record names
     pub tax_class: u8,
-    /// that class with the tax words the landed call carried; `None`: `terms not read`
-    pub terms: Option<TaxClassView>,
+    /// that class and the other words the payment was held to, as they were when it landed
+    pub landing: TaxLanding,
     /// the reference out of the payee's envelope, `None` without one it can open
     pub reference: Option<InvoiceReference>,
     /// public base units a shielded unit, decimal
@@ -55,7 +56,7 @@ pub enum TaxKnown {
     Opened { tax: u64 },
     /// within these two, and no more is known: never the invoice's figure
     Bound { least: u64, most: u64 },
-    /// the terms of the landing or the net were not read
+    /// the net was not read
     Unknown,
 }
 
@@ -72,7 +73,6 @@ pub enum TaxDifference {
     AmountNotOpened,
     /// the class of the landing does not match the invoice under the words of the landing
     Class,
-    TermsNotRead,
     /// the tax the seller read is not the invoice's
     Tax,
 }
@@ -92,7 +92,8 @@ pub struct TaxSellerMatch {
     /// the invoice's price in shielded units; `None` too where it is no whole number of them (a suggestion a buyer rounds)
     pub invoice_net: Option<u64>,
     pub tax_class: u8,
-    pub terms: Option<TaxClassView>,
+    /// that class under the words of the landing
+    pub terms: TaxClassView,
     pub tax: TaxKnown,
     /// the tax the invoice asks of the net paid: its amount, or its rate of that net
     pub invoice_tax: Option<u64>,
@@ -103,7 +104,8 @@ fn exact(w: &TaxWords) -> bool {
     w.rate_lo == w.rate_hi && w.floor == 0 && w.cap == 0
 }
 
-/// `received` against the seller's own `invoice`. `Argument`: another chain, token or payee than the invoice's.
+/// `received` against the seller's own `invoice`. `Argument`: another chain, token or payee than the invoice's, words of another class
+/// than the payment's.
 pub fn seller_match(
     received: &TaxReceived,
     invoice: &TaxInvoice,
@@ -119,7 +121,11 @@ pub fn seller_match(
     let (stated, price, invoice_pay_id) = fields(invoice, 0)?;
     let scale = uint(&received.shield_scale)?;
     let net = opened.map(|o| o.net);
-    let words = received.terms.as_ref().map(|t| TaxClass::from(t).words);
+    let landed = TaxClass::from(&received.landing.terms);
+    if landed.id != received.tax_class {
+        return Err(SdkError::Argument);
+    }
+    let words = landed.words;
     let part = |rate: u32, amount: u64, net: u64| {
         u64::try_from(public_fee_floor(rate, amount, net)).unwrap_or(u64::MAX)
     };
@@ -147,28 +153,17 @@ pub fn seller_match(
         }
         _ => {}
     }
-    match (words, asked) {
-        (None, _) => differences.push(TaxDifference::TermsNotRead),
-        (Some(words), Some(asked)) => {
-            let landed = TaxClass {
-                id: received.tax_class,
-                retired: false,
-                words,
-            };
-            if matching_classes(&[landed], asked).is_empty() {
-                differences.push(TaxDifference::Class);
-            }
-        }
-        _ => {}
+    if asked.is_some_and(|asked| matching_classes(&[landed], asked).is_empty()) {
+        differences.push(TaxDifference::Class);
     }
-    let tax = match (opened.and_then(|o| o.tax), words, net) {
-        (Some(tax), ..) => TaxKnown::Opened { tax },
-        (None, Some(w), Some(n)) if exact(&w) => TaxKnown::Exact {
-            tax: part(w.rate_lo, 0, n),
+    let tax = match (opened.and_then(|o| o.tax), net) {
+        (Some(tax), _) => TaxKnown::Opened { tax },
+        (None, Some(n)) if exact(&words) => TaxKnown::Exact {
+            tax: part(words.rate_lo, 0, n),
         },
-        (None, Some(w), Some(n)) => TaxKnown::Bound {
-            least: part(w.rate_lo, w.floor, n),
-            most: part(w.rate_hi, w.cap, n),
+        (None, Some(n)) => TaxKnown::Bound {
+            least: part(words.rate_lo, words.floor, n),
+            most: part(words.rate_hi, words.cap, n),
         },
         _ => TaxKnown::Unknown,
     };
@@ -184,7 +179,7 @@ pub fn seller_match(
         net,
         invoice_net: price.and_then(|p| shielded(p, scale).ok()),
         tax_class: received.tax_class,
-        terms: received.terms.clone(),
+        terms: received.landing.terms.clone(),
         tax,
         invoice_tax,
     })
