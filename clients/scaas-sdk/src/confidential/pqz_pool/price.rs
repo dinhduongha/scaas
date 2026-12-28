@@ -6,6 +6,8 @@
 use super::gas::{Entry, Modes, Tables};
 use crate::op::gas;
 use crate::SdkError;
+use std::cell::Cell;
+use std::collections::BTreeMap;
 
 /// VS-0034: the longest result a signer returns.
 pub(crate) const RESULT_MAX: usize = 65_536;
@@ -262,7 +264,7 @@ impl Chain {
 
 /// A transaction with its longest proof and without the verdict's signatures: the bytes of its calldata, its execution's regular and
 /// state gas, the new slots its landing may create beyond them.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Tx {
     pub bytes: u64,
     pub regular: u64,
@@ -365,13 +367,13 @@ pub(crate) fn fresh_slots(l: Later) -> u64 {
     }
 }
 
-/// A member with what its signature adds to a transaction: the bytes of its `MemberSig` and its check.
+/// A member with what its signature adds to a transaction's calldata: the bytes of its `MemberSig`. Its check is priced with its list's.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Cost {
     pub(super) index: u16,
+    kind: u16,
     weight: u64,
     pub(super) bytes: u64,
-    verify: u64,
     fixed: bool,
 }
 
@@ -380,9 +382,9 @@ impl Cost {
     pub(super) fn of_part(index: u16, weight: u64, bytes: u64) -> Self {
         Cost {
             index,
+            kind: 0,
             weight,
             bytes,
-            verify: 0,
             fixed: true,
         }
     }
@@ -406,18 +408,15 @@ pub(super) fn lists(m: &[Cost], threshold: u64, take: &mut impl FnMut(&[Cost])) 
     }
 }
 
-fn sum(l: &[Cost]) -> (u64, u64) {
-    l.iter().fold((0, 0), |(b, v), m| {
-        (b.saturating_add(m.bytes), v.saturating_add(m.verify))
-    })
-}
-
 /// The dearest verdict of a verifier over a transaction, each side by its own list.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Worst {
     pub lists: u32,
     pub floor: u64,
     pub standard: u64,
+    /// the most a list's signatures add: their checks' gas, their calldata's bytes
+    pub gas: u64,
+    pub bytes: u64,
 }
 
 /// §10's one predicate for a continuation, kept for its requests and its assembly: the signers asked, by index, and in which encoding.
@@ -439,14 +438,15 @@ pub(crate) enum Unfit {
 }
 
 /// Whether `tx` lands with any verdict `v` may give (§10, PQP-0098): the signers that are counted, less a member of no fixed length some
-/// list with which the chain does not take, then every list over the rest. `verify`: what a kind's signature adds.
+/// list with which the chain does not take, then every list over the rest. `verify`: what the checks of a list's signatures add, by
+/// their kinds: an `msig`'s with its own ([`super::gas::Tables::msig`]).
 pub(crate) fn admit(
     v: &Verifier,
     reach: &[Reach],
     a: &Asked,
     tx: &Tx,
     c: &Chain,
-    verify: impl Fn(u16) -> Option<u64>,
+    verify: impl Fn(&[u16]) -> Option<u64>,
 ) -> Result<Admission, Unfit> {
     let member = matches!(v, Verifier::Msig { .. });
     let mut asked = vec![];
@@ -462,22 +462,35 @@ pub(crate) fn admit(
         } else {
             pad32(key_data_len(s.kind))
         } + pad32(sig);
+        verify(&[s.kind]).ok_or(Unfit::Unquoted)?;
         costs.push(Cost {
             index: s.index,
+            kind: s.kind,
             weight: s.weight,
             bytes: bytes as u64,
-            verify: verify(s.kind).ok_or(Unfit::Unquoted)?,
             fixed,
         });
         asked.push((s.index, e));
     }
     let threshold = v.threshold();
     let state = tx.state(c);
-    let over = |l: &[Cost]| !c.takes(tx.sides(c, sum(l)), state);
+    // many lists are of the same kinds
+    let (mut checks, unquoted) = (BTreeMap::new(), Cell::new(false));
+    let mut sum = |l: &[Cost]| {
+        let mut kinds: Vec<u16> = l.iter().map(|m| m.kind).collect();
+        kinds.sort_unstable();
+        let gas = *checks.entry(kinds).or_insert_with_key(|k| verify(k));
+        if gas.is_none() {
+            unquoted.set(true);
+        }
+        let bytes = l.iter().fold(0u64, |b, m| b.saturating_add(m.bytes));
+        (bytes, gas.unwrap_or(u64::MAX))
+    };
+    let over = |s| !c.takes(tx.sides(c, s), state);
     let mut out = std::collections::BTreeSet::new();
     if member {
         lists(&costs, threshold, &mut |l| {
-            if over(l) {
+            if over(sum(l)) {
                 out.extend(l.iter().filter(|m| !m.fixed).map(|m| m.index));
             }
         });
@@ -486,16 +499,22 @@ pub(crate) fn admit(
     asked.retain(|(i, _)| !out.contains(i));
     let (mut worst, mut fits) = (Worst::default(), true);
     lists(&costs, threshold, &mut |l| {
-        let (floor, standard) = tx.sides(c, sum(l));
-        fits &= !over(l);
+        let (bytes, gas) = sum(l);
+        let (floor, standard) = tx.sides(c, (bytes, gas));
+        fits &= !over((bytes, gas));
         worst = Worst {
             lists: worst.lists + 1,
             floor: worst.floor.max(floor),
             standard: worst.standard.max(standard),
+            gas: worst.gas.max(gas),
+            bytes: worst.bytes.max(bytes),
         };
     });
     if worst.lists == 0 {
         return Err(Unfit::NoPath);
+    }
+    if unquoted.get() {
+        return Err(Unfit::Unquoted);
     }
     // the two maxima may be of two lists; each is held to the limits on its own
     if fits && c.takes((worst.floor, worst.standard), state) {
@@ -504,16 +523,10 @@ pub(crate) fn admit(
             worst,
         });
     }
-    let dearest = costs.iter().max_by_key(|m| (m.bytes, m.verify)).copied();
-    let quorum = dearest.map_or(0, |m| {
-        let n = |k: &u16| {
-            (
-                m.bytes * u64::from(*k),
-                m.verify.saturating_mul(u64::from(*k)),
-            )
-        };
+    let dearest = costs.iter().max_by_key(|m| (m.bytes, sum(&[**m]).1));
+    let quorum = dearest.copied().map_or(0, |m| {
         (1..=SLOTS as u16)
-            .take_while(|k| c.takes(tx.sides(c, n(k)), state))
+            .take_while(|k| !over(sum(&vec![m; usize::from(*k)])))
             .last()
             .unwrap_or(0)
     });
@@ -546,7 +559,7 @@ pub(crate) fn continuations(
     reach: &[Reach],
     a: &Asked,
     c: &Chain,
-    verify: impl Fn(u16) -> Option<u64> + Copy,
+    verify: impl Fn(&[u16]) -> Option<u64> + Copy,
 ) -> Availability {
     let mut out = vec![];
     for k in all {

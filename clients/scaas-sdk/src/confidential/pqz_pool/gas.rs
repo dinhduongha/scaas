@@ -53,12 +53,8 @@ pub(crate) enum Entry {
         delivery: Option<bool>,
     },
     StepB,
-    /// the taxed step B, by [`crate::tax::fit::TaxForm`]'s fields the caller chooses
-    PayWithTax {
-        hidden_fee: bool,
-        envelopes: u8,
-        reference: bool,
-    },
+    /// the taxed step B, whose rows are its form's ([`crate::tax::fit::execution`])
+    PayWithTax,
     Link,
     Ragequit {
         hidden: bool,
@@ -77,7 +73,7 @@ impl Entry {
             Entry::WithdrawHidden { .. } => "mtxPoolWithdrawHidden",
             Entry::StepA { .. } => "mtxPoolWithdrawStepA",
             Entry::StepB => "mtxPoolWithdrawStepB",
-            Entry::PayWithTax { .. } => super::tax::ENTRY,
+            Entry::PayWithTax => super::tax::ENTRY,
             Entry::Link => "mtxPoolLink",
             Entry::Ragequit { .. } => "mtxPoolRagequit",
             Entry::PostAspRoot => "mtxPoolPostAspRoot",
@@ -131,18 +127,8 @@ impl Entry {
             Entry::WithdrawHidden { delivery } => vec![c, u, matrix, sent(delivery).into(), path],
             Entry::StepA { delivery } => vec![a, c, l, u, matrix, path, sent(delivery).into()],
             Entry::StepB | Entry::Link => vec![a, c, l, u, matrix, path],
-            // the names its form's rows go by (`TaxForm`)
-            Entry::PayWithTax {
-                hidden_fee,
-                envelopes,
-                reference,
-            } => vec![
-                bit("fee", hidden_fee),
-                format!("envelopes={envelopes}"),
-                bit("reference", reference),
-                u,
-                path,
-            ],
+            // no row of one variant is its own
+            Entry::PayWithTax => vec![],
             Entry::Ragequit { hidden } => {
                 let payout = if hidden {
                     "payout=hidden"
@@ -153,10 +139,7 @@ impl Entry {
             }
             Entry::PostAspRoot | Entry::Exclude => vec![step],
         };
-        let pays = matches!(
-            self,
-            Entry::StepB | Entry::PayWithTax { .. } | Entry::Ragequit { hidden: true }
-        );
+        let pays = matches!(self, Entry::StepB | Entry::Ragequit { hidden: true });
         let opening = (pays && m.opening).then(|| "opening=1".to_owned());
         columns
             .into_iter()

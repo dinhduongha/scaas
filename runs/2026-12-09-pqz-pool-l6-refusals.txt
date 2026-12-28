@@ -48,7 +48,8 @@ op member-sign of an `msig`'s deposit | CustodyAttestationRefused (changed since
 p-withdraw | PayoutBundleRequired | 1 | refusal::a_pqz_withdraws_refusals_keep_their_names | the request with its payout key
 p-withdraw | PayoutBundleMismatch | 1 | refusal::a_payout_key_that_is_not_the_held_one_is_refused | the request with the key the last scan holds
 p-withdraw | SignerPathUnconfigured | 1 | refusal::a_pqz_withdraws_refusals_keep_their_names | the token under PRECOMPILE
-p-withdraw | AnonContinuationUnfit | 1 | refusal::a_pqz_withdraws_refusals_keep_their_names | the chain profile's own cap
+p-withdraw | GasAboveTxCap | 1 | refusal::a_pqz_withdraws_refusals_keep_their_names | the chain profile's own cap
+p-withdraw | AnonContinuationUnfit | 1 | refusal::a_pqz_withdraws_refusals_keep_their_names | the same withdraw in a larger block
 op quote by the user's own account | GasAboveTxCap | 1 | op::a_pqz_operation_is_sent_again_and_never_taken_back | the same quote where the chain names no cap
 p-withdraw | GasUnquoted | 1 | refusal::a_pqz_withdraws_refusals_keep_their_names | with the reference table
 p-withdraw, p-scan | TokenUncatalogued | 1 | refusal::a_pqz_withdraws_refusals_keep_their_names | the factory's record
@@ -72,7 +73,8 @@ op submit | ConfirmationMissing (an entry that names no sender) | 1 | own_accoun
 op resend by an own account not asked before | ConfirmationMissing | 1 | own_account::a_pqz_exit_given_to_a_gateway_is_resent_by_the_account_printed, own_account::what_a_pqz_spend_owes_goes_from_the_account_printed | op resend-linked
 
 ## Exits
-p-ragequit | AnonExitUnfit | 1 | exit::a_pqz_exit_is_asked_and_a_refused_one_starts_no_other | the same exit in a larger block
+p-ragequit | GasAboveTxCap | 1 | exit::a_pqz_exit_is_asked_and_a_refused_one_starts_no_other | the same exit in a larger block
+p-ragequit | AnonExitUnfit (an OFFCHAIN token's) | - | one print; price_tests | -
 p-ragequit, p-ragequit-prove | Argument (no such note; other terms) | 1 | exit::a_pqz_exit_is_asked_and_a_refused_one_starts_no_other, exit::a_cooperative_pqz_exit_proves_the_terms_it_shows | the live note, its terms
 p-ragequit | NoFittingPath, SignerPathUnconfigured | - | one print; ragequit_world_tests | -
 p-ragequit-sign, a submitter's handoff | HandoffMismatch | - | no command (question 3): the handoff with its proof is above one argument's limit; handoff_tests, ragequit_tests | -

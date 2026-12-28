@@ -9,6 +9,7 @@ use crate::line::{malformed, view_at, At};
 use alloy::primitives::Address;
 use scaas_rpc::evm::EvmPool;
 use scaas_rpc::pool::ReadError;
+#[cfg(feature = "admin")]
 use scaas_ua::tax::{pool_least, TaxClass, TaxWords};
 
 mod abi;
@@ -109,6 +110,7 @@ pub(crate) async fn landing(
 
 /// Whether `min_amt` leaves an outsider at most one net amount of a payment in some live class (PTX-0005): the net and its least
 /// tax cannot pass `max_shielded`. A token without a live class is read as one whose tax is 0.
+#[cfg(feature = "admin")]
 pub(crate) fn collapses(classes: &[TaxClass], min_amt: u64, max_shielded: u64) -> bool {
     let untaxed = TaxWords {
         rate_lo: 0,

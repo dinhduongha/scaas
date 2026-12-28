@@ -921,6 +921,114 @@
       }
     },
     {
+      "entry": "mtxConfidentialTransfer",
+      "kind": "pqz",
+      "fresh": true,
+      "gas": 22532000,
+      "measured": 22531951,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransfer_fresh_normal-verify_0x0131_delta,pqz_mtxConfidentialTransfer_fresh_normal_reg-verify_0x0131_delta,pqz_mtxConfidentialTransfer_fresh_wrapped-verify_0x0131_delta,pqz_mtxConfidentialTransfer_fresh_wrapped_reg-verify_0x0131_delta",
+      "fee_extra": {
+        "gas": 148000,
+        "measured": 147746,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransfer_fee_normal-pqz_mtxConfidentialTransfer_fresh_normal,pqz_mtxConfidentialTransfer_fee_normal_reg-pqz_mtxConfidentialTransfer_fresh_normal_reg,pqz_mtxConfidentialTransfer_fee_wrapped-pqz_mtxConfidentialTransfer_fresh_wrapped,pqz_mtxConfidentialTransfer_fee_wrapped_reg-pqz_mtxConfidentialTransfer_fresh_wrapped_reg"
+      },
+      "item": "legs",
+      "per_item": {
+        "gas": 7242962,
+        "base_count": 0,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransfer_per_item_normal,pqz_mtxConfidentialTransfer_per_item_normal_reg,pqz_mtxConfidentialTransfer_per_item_wrapped,pqz_mtxConfidentialTransfer_per_item_wrapped_reg",
+        "regular": 1032273,
+        "measured_max": 8
+      },
+      "regular": {
+        "gas": 4273000,
+        "measured": 4272001,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransfer_fresh_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_fresh_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_fresh_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_fresh_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n1_fresh_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n1_fresh_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n1_fresh_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n1_fresh_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n1_ua_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n1_ua_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n1_ua_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n1_ua_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n1_used_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n1_used_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n1_used_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n1_used_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n2_fresh_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n2_fresh_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n2_fresh_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n2_fresh_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n2_ua_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n2_ua_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n2_ua_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n2_ua_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n2_used_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n2_used_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n2_used_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n2_used_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n4_fresh_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n4_fresh_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n4_fresh_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n4_fresh_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n4_ua_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n4_ua_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n4_ua_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n4_ua_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n4_used_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n4_used_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n4_used_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n4_used_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n8_fresh_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n8_fresh_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n8_fresh_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n8_fresh_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n8_ua_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n8_ua_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n8_ua_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n8_ua_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n8_used_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n8_used_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n8_used_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n8_used_wrapped_regular-verify_0x0131_delta"
+      },
+      "stand_in": "the PQZ precompile a GasBurner at the set's calibrated row of the count (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows: M1-on 4,190,000 + 3 a word of its 140,018-byte input = 4,203,128, a proof of 46,701 bytes; M2-on 4,477,000 + 3 a word of its 159,505-byte input = 4,491,955, a proof of 47,500 bytes; M4-on 5,864,000 + 3 a word of its 231,700-byte input = 5,885,723, a proof of 63,887 bytes; M8-on 8,838,000 + 3 a word of its 341,318-byte input = 8,870,001, a proof of 80,321 bytes) and the holder's ML-DSA-65 authorization a GasBurner at 151,718 (PqzStateGas._precompiles), each less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the row's length; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
+    },
+    {
+      "entry": "mtxConfidentialTransfer",
+      "kind": "pqz",
+      "fresh": false,
+      "gas": 22435000,
+      "measured": 22434031,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransfer_used_normal-verify_0x0131_delta,pqz_mtxConfidentialTransfer_used_normal_reg-verify_0x0131_delta,pqz_mtxConfidentialTransfer_used_wrapped-verify_0x0131_delta,pqz_mtxConfidentialTransfer_used_wrapped_reg-verify_0x0131_delta",
+      "fee_extra": {
+        "gas": 148000,
+        "measured": 147746,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransfer_fee_normal-pqz_mtxConfidentialTransfer_fresh_normal,pqz_mtxConfidentialTransfer_fee_normal_reg-pqz_mtxConfidentialTransfer_fresh_normal_reg,pqz_mtxConfidentialTransfer_fee_wrapped-pqz_mtxConfidentialTransfer_fresh_wrapped,pqz_mtxConfidentialTransfer_fee_wrapped_reg-pqz_mtxConfidentialTransfer_fresh_wrapped_reg"
+      },
+      "item": "legs",
+      "per_item": {
+        "gas": 7242962,
+        "base_count": 0,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransfer_per_item_normal,pqz_mtxConfidentialTransfer_per_item_normal_reg,pqz_mtxConfidentialTransfer_per_item_wrapped,pqz_mtxConfidentialTransfer_per_item_wrapped_reg",
+        "regular": 1032273,
+        "measured_max": 8
+      },
+      "regular": {
+        "gas": 4273000,
+        "measured": 4272001,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransfer_n1_fresh_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n1_fresh_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n1_fresh_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n1_fresh_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n1_ua_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n1_ua_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n1_ua_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n1_ua_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n1_used_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n1_used_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n1_used_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n1_used_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n2_fresh_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n2_fresh_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n2_fresh_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n2_fresh_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n2_ua_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n2_ua_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n2_ua_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n2_ua_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n2_used_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n2_used_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n2_used_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n2_used_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n4_fresh_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n4_fresh_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n4_fresh_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n4_fresh_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n4_ua_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n4_ua_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n4_ua_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n4_ua_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n4_used_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n4_used_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n4_used_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n4_used_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n8_fresh_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n8_fresh_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n8_fresh_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n8_fresh_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n8_ua_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n8_ua_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n8_ua_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n8_ua_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n8_used_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n8_used_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n8_used_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_n8_used_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_used_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_used_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_used_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_used_wrapped_regular-verify_0x0131_delta"
+      },
+      "stand_in": "the PQZ precompile a GasBurner at the set's calibrated row of the count (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows: M1-on 4,190,000 + 3 a word of its 140,018-byte input = 4,203,128, a proof of 46,701 bytes; M2-on 4,477,000 + 3 a word of its 159,505-byte input = 4,491,955, a proof of 47,500 bytes; M4-on 5,864,000 + 3 a word of its 231,700-byte input = 5,885,723, a proof of 63,887 bytes; M8-on 8,838,000 + 3 a word of its 341,318-byte input = 8,870,001, a proof of 80,321 bytes) and the holder's ML-DSA-65 authorization a GasBurner at 151,718 (PqzStateGas._precompiles), each less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the row's length; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
+    },
+    {
+      "entry": "mtxConfidentialTransferCompact",
+      "kind": "pqz",
+      "fresh": true,
+      "gas": 22737000,
+      "measured": 22736546,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransferCompact_fresh_normal-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_fresh_normal_reg-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_fresh_wrapped-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_fresh_wrapped_reg-verify_0x0131_delta",
+      "fee_extra": {
+        "gas": 148000,
+        "measured": 147747,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransferCompact_fee_normal-pqz_mtxConfidentialTransferCompact_fresh_normal,pqz_mtxConfidentialTransferCompact_fee_normal_reg-pqz_mtxConfidentialTransferCompact_fresh_normal_reg,pqz_mtxConfidentialTransferCompact_fee_wrapped-pqz_mtxConfidentialTransferCompact_fresh_wrapped,pqz_mtxConfidentialTransferCompact_fee_wrapped_reg-pqz_mtxConfidentialTransferCompact_fresh_wrapped_reg"
+      },
+      "item": "legs",
+      "per_item": {
+        "gas": 7385021,
+        "base_count": 0,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransferCompact_per_item_normal,pqz_mtxConfidentialTransferCompact_per_item_normal_reg,pqz_mtxConfidentialTransferCompact_per_item_wrapped,pqz_mtxConfidentialTransferCompact_per_item_wrapped_reg",
+        "regular": 1049877,
+        "measured_max": 8
+      },
+      "regular": {
+        "gas": 4293000,
+        "measured": 4292018,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransferCompact_fresh_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_fresh_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_fresh_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_fresh_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n1_fresh_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n1_fresh_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n1_fresh_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n1_fresh_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n1_ua_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n1_ua_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n1_ua_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n1_ua_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n1_used_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n1_used_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n1_used_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n1_used_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n2_fresh_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n2_fresh_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n2_fresh_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n2_fresh_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n2_ua_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n2_ua_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n2_ua_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n2_ua_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n2_used_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n2_used_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n2_used_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n2_used_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n4_fresh_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n4_fresh_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n4_fresh_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n4_fresh_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n4_ua_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n4_ua_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n4_ua_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n4_ua_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n4_used_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n4_used_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n4_used_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n4_used_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n8_fresh_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n8_fresh_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n8_fresh_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n8_fresh_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n8_ua_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n8_ua_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n8_ua_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n8_ua_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n8_used_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n8_used_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n8_used_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n8_used_wrapped_regular-verify_0x0131_delta"
+      },
+      "stand_in": "the PQZ precompile a GasBurner at the set's calibrated row of the count (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows: M1-on 4,190,000 + 3 a word of its 140,018-byte input = 4,203,128, a proof of 46,701 bytes; M2-on 4,477,000 + 3 a word of its 159,505-byte input = 4,491,955, a proof of 47,500 bytes; M4-on 5,864,000 + 3 a word of its 231,700-byte input = 5,885,723, a proof of 63,887 bytes; M8-on 8,838,000 + 3 a word of its 341,318-byte input = 8,870,001, a proof of 80,321 bytes) and the holder's ML-DSA-65 authorization a GasBurner at 151,718 (PqzStateGas._precompiles), each less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the row's length; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
+    },
+    {
+      "entry": "mtxConfidentialTransferCompact",
+      "kind": "pqz",
+      "fresh": false,
+      "gas": 22639000,
+      "measured": 22638626,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransferCompact_used_normal-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_used_normal_reg-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_used_wrapped-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_used_wrapped_reg-verify_0x0131_delta",
+      "fee_extra": {
+        "gas": 148000,
+        "measured": 147747,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransferCompact_fee_normal-pqz_mtxConfidentialTransferCompact_fresh_normal,pqz_mtxConfidentialTransferCompact_fee_normal_reg-pqz_mtxConfidentialTransferCompact_fresh_normal_reg,pqz_mtxConfidentialTransferCompact_fee_wrapped-pqz_mtxConfidentialTransferCompact_fresh_wrapped,pqz_mtxConfidentialTransferCompact_fee_wrapped_reg-pqz_mtxConfidentialTransferCompact_fresh_wrapped_reg"
+      },
+      "item": "legs",
+      "per_item": {
+        "gas": 7385021,
+        "base_count": 0,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransferCompact_per_item_normal,pqz_mtxConfidentialTransferCompact_per_item_normal_reg,pqz_mtxConfidentialTransferCompact_per_item_wrapped,pqz_mtxConfidentialTransferCompact_per_item_wrapped_reg",
+        "regular": 1049877,
+        "measured_max": 8
+      },
+      "regular": {
+        "gas": 4293000,
+        "measured": 4292018,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransferCompact_n1_fresh_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n1_fresh_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n1_fresh_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n1_fresh_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n1_ua_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n1_ua_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n1_ua_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n1_ua_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n1_used_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n1_used_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n1_used_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n1_used_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n2_fresh_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n2_fresh_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n2_fresh_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n2_fresh_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n2_ua_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n2_ua_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n2_ua_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n2_ua_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n2_used_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n2_used_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n2_used_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n2_used_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n4_fresh_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n4_fresh_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n4_fresh_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n4_fresh_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n4_ua_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n4_ua_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n4_ua_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n4_ua_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n4_used_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n4_used_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n4_used_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n4_used_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n8_fresh_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n8_fresh_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n8_fresh_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n8_fresh_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n8_ua_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n8_ua_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n8_ua_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n8_ua_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n8_used_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n8_used_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n8_used_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_n8_used_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_used_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_used_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_used_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_used_wrapped_regular-verify_0x0131_delta"
+      },
+      "stand_in": "the PQZ precompile a GasBurner at the set's calibrated row of the count (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows: M1-on 4,190,000 + 3 a word of its 140,018-byte input = 4,203,128, a proof of 46,701 bytes; M2-on 4,477,000 + 3 a word of its 159,505-byte input = 4,491,955, a proof of 47,500 bytes; M4-on 5,864,000 + 3 a word of its 231,700-byte input = 5,885,723, a proof of 63,887 bytes; M8-on 8,838,000 + 3 a word of its 341,318-byte input = 8,870,001, a proof of 80,321 bytes) and the holder's ML-DSA-65 authorization a GasBurner at 151,718 (PqzStateGas._precompiles), each less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the row's length; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
+    },
+    {
       "entry": "mtxConfidentialTransferSingle",
       "kind": "pqz",
       "fresh": true,
@@ -1300,6 +1408,156 @@
     {
       "entry": "mtxPoolWithdraw",
       "kind": "pqz",
+      "variant": "A=0,C=0,L=0,hashMatrix=mds,delivery=empty,path=offchain",
+      "fresh": true,
+      "gas": 7044000,
+      "measured": 7043745,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_offchain_mds_all_A0C0L0U1",
+      "regular": {
+        "gas": 5673000,
+        "measured": 5672865,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_offchain_mds_all_A0C0L0U1_regular"
+      },
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
+    },
+    {
+      "entry": "mtxPoolWithdraw",
+      "kind": "pqz",
+      "variant": "A=0,C=0,L=1,hashMatrix=mds,delivery=empty,path=offchain",
+      "fresh": true,
+      "gas": 7358000,
+      "measured": 7357133,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_offchain_mds_all_A0C0L1U1",
+      "regular": {
+        "gas": 5693000,
+        "measured": 5692493,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_offchain_mds_all_A0C0L1U1_regular"
+      },
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
+    },
+    {
+      "entry": "mtxPoolWithdraw",
+      "kind": "pqz",
+      "variant": "A=1,C=0,L=0,hashMatrix=mds,delivery=empty,path=offchain",
+      "fresh": true,
+      "gas": 7052000,
+      "measured": 7051318,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_offchain_mds_named_A1C0L0U1",
+      "regular": {
+        "gas": 5681000,
+        "measured": 5680438,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_offchain_mds_named_A1C0L0U1_regular"
+      },
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
+    },
+    {
+      "entry": "mtxPoolWithdraw",
+      "kind": "pqz",
+      "variant": "A=1,C=0,L=1,hashMatrix=mds,delivery=empty,path=offchain",
+      "fresh": true,
+      "gas": 7365000,
+      "measured": 7364726,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_offchain_mds_named_A1C0L1U1",
+      "regular": {
+        "gas": 5701000,
+        "measured": 5700086,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_offchain_mds_named_A1C0L1U1_regular"
+      },
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
+    },
+    {
+      "entry": "mtxPoolWithdraw",
+      "kind": "pqz",
+      "variant": "A=0,C=0,L=0,hashMatrix=p2,delivery=empty,path=offchain",
+      "fresh": true,
+      "gas": 5488000,
+      "measured": 5487056,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_offchain_p2_all_A0C0L0U1",
+      "regular": {
+        "gas": 4117000,
+        "measured": 4116176,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_offchain_p2_all_A0C0L0U1_regular"
+      },
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
+    },
+    {
+      "entry": "mtxPoolWithdraw",
+      "kind": "pqz",
+      "variant": "A=0,C=0,L=1,hashMatrix=p2,delivery=empty,path=offchain",
+      "fresh": true,
+      "gas": 5801000,
+      "measured": 5800444,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_offchain_p2_all_A0C0L1U1",
+      "regular": {
+        "gas": 4136000,
+        "measured": 4135804,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_offchain_p2_all_A0C0L1U1_regular"
+      },
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
+    },
+    {
+      "entry": "mtxPoolWithdraw",
+      "kind": "pqz",
+      "variant": "A=1,C=0,L=0,hashMatrix=p2,delivery=empty,path=offchain",
+      "fresh": true,
+      "gas": 5495000,
+      "measured": 5494629,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_offchain_p2_named_A1C0L0U1",
+      "regular": {
+        "gas": 4124000,
+        "measured": 4123749,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_offchain_p2_named_A1C0L0U1_regular"
+      },
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
+    },
+    {
+      "entry": "mtxPoolWithdraw",
+      "kind": "pqz",
+      "variant": "A=1,C=0,L=1,hashMatrix=p2,delivery=empty,path=offchain",
+      "fresh": true,
+      "gas": 5809000,
+      "measured": 5808037,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_offchain_p2_named_A1C0L1U1",
+      "regular": {
+        "gas": 4144000,
+        "measured": 4143397,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_offchain_p2_named_A1C0L1U1_regular"
+      },
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
+    },
+    {
+      "entry": "mtxPoolWithdraw",
+      "kind": "pqz",
+      "variant": "A=0,C=0,L=0,hashMatrix=mds,delivery=empty,path=precompile",
+      "fresh": true,
+      "gas": 7497000,
+      "measured": 7496041,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_precompile_mds_all_A0C0L0U1",
+      "regular": {
+        "gas": 6126000,
+        "measured": 6125161,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_precompile_mds_all_A0C0L0U1_regular"
+      },
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
+    },
+    {
+      "entry": "mtxPoolWithdraw",
+      "kind": "pqz",
+      "variant": "A=0,C=0,L=1,hashMatrix=mds,delivery=empty,path=precompile",
+      "fresh": true,
+      "gas": 8450000,
+      "measured": 8449916,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_precompile_mds_all_A0C0L1U1",
+      "regular": {
+        "gas": 6786000,
+        "measured": 6785276,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_precompile_mds_all_A0C0L1U1_regular"
+      },
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
+    },
+    {
+      "entry": "mtxPoolWithdraw",
+      "kind": "pqz",
       "variant": "A=0,C=1,L=0,hashMatrix=mds,delivery=empty,path=precompile",
       "fresh": true,
       "gas": 8378000,
@@ -1309,6 +1567,96 @@
         "gas": 7105000,
         "measured": 7104139,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_precompile_mds_all_A0C1L0U1_regular"
+      },
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
+    },
+    {
+      "entry": "mtxPoolWithdraw",
+      "kind": "pqz",
+      "variant": "A=1,C=0,L=0,hashMatrix=mds,delivery=empty,path=precompile",
+      "fresh": true,
+      "gas": 10351000,
+      "measured": 10350619,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_precompile_mds_named_A1C0L0U1",
+      "regular": {
+        "gas": 8980000,
+        "measured": 8979739,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_precompile_mds_named_A1C0L0U1_regular"
+      },
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
+    },
+    {
+      "entry": "mtxPoolWithdraw",
+      "kind": "pqz",
+      "variant": "A=1,C=0,L=1,hashMatrix=mds,delivery=empty,path=precompile",
+      "fresh": true,
+      "gas": 10291000,
+      "measured": 10290574,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_precompile_mds_named_A1C0L1U1",
+      "regular": {
+        "gas": 8626000,
+        "measured": 8625934,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_precompile_mds_named_A1C0L1U1_regular"
+      },
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
+    },
+    {
+      "entry": "mtxPoolWithdraw",
+      "kind": "pqz",
+      "variant": "A=0,C=0,L=0,hashMatrix=p2,delivery=empty,path=precompile",
+      "fresh": true,
+      "gas": 12266000,
+      "measured": 12265934,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_precompile_p2_all_A0C0L0U1",
+      "regular": {
+        "gas": 10896000,
+        "measured": 10895054,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_precompile_p2_all_A0C0L0U1_regular"
+      },
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
+    },
+    {
+      "entry": "mtxPoolWithdraw",
+      "kind": "pqz",
+      "variant": "A=0,C=0,L=1,hashMatrix=p2,delivery=empty,path=precompile",
+      "fresh": true,
+      "gas": 13531000,
+      "measured": 13530888,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_precompile_p2_all_A0C0L1U1",
+      "regular": {
+        "gas": 11867000,
+        "measured": 11866248,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_precompile_p2_all_A0C0L1U1_regular"
+      },
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
+    },
+    {
+      "entry": "mtxPoolWithdraw",
+      "kind": "pqz",
+      "variant": "A=1,C=0,L=0,hashMatrix=p2,delivery=empty,path=precompile",
+      "fresh": true,
+      "gas": 12593000,
+      "measured": 12592595,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_precompile_p2_named_A1C0L0U1",
+      "regular": {
+        "gas": 11222000,
+        "measured": 11221715,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_precompile_p2_named_A1C0L0U1_regular"
+      },
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
+    },
+    {
+      "entry": "mtxPoolWithdraw",
+      "kind": "pqz",
+      "variant": "A=1,C=0,L=1,hashMatrix=p2,delivery=empty,path=precompile",
+      "fresh": true,
+      "gas": 13113000,
+      "measured": 13112513,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_precompile_p2_named_A1C0L1U1",
+      "regular": {
+        "gas": 11448000,
+        "measured": 11447873,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_precompile_p2_named_A1C0L1U1_regular"
       },
       "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
     },
@@ -1806,6 +2154,362 @@
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_poolExclude_k12_precompile_p2_chain_A1C1L0U1_regular"
       },
       "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
+    },
+    {
+      "entry": "mtxConfidentialPayWithTax",
+      "kind": "pqz.000",
+      "fresh": true,
+      "gas": 28438000,
+      "measured": 28437196,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_fresh_S0F0A0_normal_reg-verify_0x0131_delta,pqz_mtxConfidentialPayWithTax_fresh_S0F0A0_wrapped_reg-verify_0x0131_delta",
+      "regular": {
+        "gas": 6175000,
+        "measured": 6174166,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_fresh_S0F0A0_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialPayWithTax_fresh_S0F0A0_wrapped_reg_regular-verify_0x0131_delta"
+      },
+      "fee_extra": {
+        "gas": 141000,
+        "measured": 140245,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_fee_S0F0A0_normal_reg-pqz_mtxConfidentialPayWithTax_fresh_S0F0A0_normal_reg,pqz_mtxConfidentialPayWithTax_fee_S0F0A0_wrapped_reg-pqz_mtxConfidentialPayWithTax_fresh_S0F0A0_wrapped_reg"
+      },
+      "stand_in": "the PQZ precompile a RowBurner at op 16's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on a form with openings, whose off-chain verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
+    },
+    {
+      "entry": "mtxConfidentialPayWithTax",
+      "kind": "pqz.001",
+      "fresh": true,
+      "gas": 29121000,
+      "measured": 29120061,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_fresh_S0F0A1_normal_reg-verify_0x0131_delta,pqz_mtxConfidentialPayWithTax_fresh_S0F0A1_wrapped_reg-verify_0x0131_delta",
+      "regular": {
+        "gas": 6564000,
+        "measured": 6563271,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_fresh_S0F0A1_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialPayWithTax_fresh_S0F0A1_wrapped_reg_regular-verify_0x0131_delta"
+      },
+      "fee_extra": {
+        "gas": 141000,
+        "measured": 140246,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_fee_S0F0A1_normal_reg-pqz_mtxConfidentialPayWithTax_fresh_S0F0A1_normal_reg,pqz_mtxConfidentialPayWithTax_fee_S0F0A1_wrapped_reg-pqz_mtxConfidentialPayWithTax_fresh_S0F0A1_wrapped_reg"
+      },
+      "stand_in": "the PQZ precompile a RowBurner at op 16's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on a form with openings, whose off-chain verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
+    },
+    {
+      "entry": "mtxConfidentialPayWithTax",
+      "kind": "pqz.010",
+      "fresh": true,
+      "gas": 51887000,
+      "measured": 51886659,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_fresh_S0F1A0_normal_reg-verify_0x0131_delta,pqz_mtxConfidentialPayWithTax_fresh_S0F1A0_wrapped_reg-verify_0x0131_delta",
+      "regular": {
+        "gas": 8610000,
+        "measured": 8609079,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_fresh_S0F1A0_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialPayWithTax_fresh_S0F1A0_wrapped_reg_regular-verify_0x0131_delta"
+      },
+      "stand_in": "the PQZ precompile a RowBurner at op 16's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on a form with openings, whose off-chain verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
+    },
+    {
+      "entry": "mtxConfidentialPayWithTax",
+      "kind": "pqz.011",
+      "fresh": true,
+      "gas": 52354000,
+      "measured": 52353033,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_fresh_S0F1A1_normal_reg-verify_0x0131_delta,pqz_mtxConfidentialPayWithTax_fresh_S0F1A1_wrapped_reg-verify_0x0131_delta",
+      "regular": {
+        "gas": 8629000,
+        "measured": 8628693,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_fresh_S0F1A1_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialPayWithTax_fresh_S0F1A1_wrapped_reg_regular-verify_0x0131_delta"
+      },
+      "stand_in": "the PQZ precompile a RowBurner at op 16's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on a form with openings, whose off-chain verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
+    },
+    {
+      "entry": "mtxConfidentialPayWithTax",
+      "kind": "pqz.100",
+      "fresh": true,
+      "gas": 49468000,
+      "measured": 49467360,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_fresh_S1F0A0_normal_reg-verify_0x0131_delta,pqz_mtxConfidentialPayWithTax_fresh_S1F0A0_wrapped_reg-verify_0x0131_delta",
+      "regular": {
+        "gas": 1893000,
+        "measured": 1892010,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_fresh_S1F0A0_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialPayWithTax_fresh_S1F0A0_wrapped_reg_regular-verify_0x0131_delta"
+      },
+      "fee_extra": {
+        "gas": 141000,
+        "measured": 140307,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_fee_S1F0A0_normal_reg-pqz_mtxConfidentialPayWithTax_fresh_S1F0A0_normal_reg,pqz_mtxConfidentialPayWithTax_fee_S1F0A0_wrapped_reg-pqz_mtxConfidentialPayWithTax_fresh_S1F0A0_wrapped_reg"
+      },
+      "stand_in": "the PQZ precompile a RowBurner at op 16's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on a form with openings, whose off-chain verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
+    },
+    {
+      "entry": "mtxConfidentialPayWithTax",
+      "kind": "pqz.101",
+      "fresh": true,
+      "gas": 52379000,
+      "measured": 52378435,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_fresh_S1F0A1_normal_reg-verify_0x0131_delta,pqz_mtxConfidentialPayWithTax_fresh_S1F0A1_wrapped_reg-verify_0x0131_delta",
+      "regular": {
+        "gas": 1988000,
+        "measured": 1987885,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_fresh_S1F0A1_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialPayWithTax_fresh_S1F0A1_wrapped_reg_regular-verify_0x0131_delta"
+      },
+      "fee_extra": {
+        "gas": 141000,
+        "measured": 140312,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_fee_S1F0A1_normal_reg-pqz_mtxConfidentialPayWithTax_fresh_S1F0A1_normal_reg,pqz_mtxConfidentialPayWithTax_fee_S1F0A1_wrapped_reg-pqz_mtxConfidentialPayWithTax_fresh_S1F0A1_wrapped_reg"
+      },
+      "stand_in": "the PQZ precompile a RowBurner at op 16's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on a form with openings, whose off-chain verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
+    },
+    {
+      "entry": "mtxConfidentialPayWithTax",
+      "kind": "pqz.110",
+      "fresh": true,
+      "gas": 73713000,
+      "measured": 73712361,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_fresh_S1F1A0_normal_reg-verify_0x0131_delta,pqz_mtxConfidentialPayWithTax_fresh_S1F1A0_wrapped_reg-verify_0x0131_delta",
+      "regular": {
+        "gas": 2602000,
+        "measured": 2601021,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_fresh_S1F1A0_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialPayWithTax_fresh_S1F1A0_wrapped_reg_regular-verify_0x0131_delta"
+      },
+      "stand_in": "the PQZ precompile a RowBurner at op 16's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on a form with openings, whose off-chain verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
+    },
+    {
+      "entry": "mtxConfidentialPayWithTax",
+      "kind": "pqz.111",
+      "fresh": true,
+      "gas": 79358000,
+      "measured": 79357238,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_fresh_S1F1A1_normal_reg-verify_0x0131_delta,pqz_mtxConfidentialPayWithTax_fresh_S1F1A1_wrapped_reg-verify_0x0131_delta",
+      "regular": {
+        "gas": 2757000,
+        "measured": 2756258,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_fresh_S1F1A1_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialPayWithTax_fresh_S1F1A1_wrapped_reg_regular-verify_0x0131_delta"
+      },
+      "stand_in": "the PQZ precompile a RowBurner at op 16's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on a form with openings, whose off-chain verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
+    },
+    {
+      "entry": "mtxConfidentialPayWithTax",
+      "kind": "pqz.envelope",
+      "fresh": true,
+      "gas": 2612000,
+      "measured": 2611498,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_part_envelope_normal_reg,pqz_mtxConfidentialPayWithTax_part_envelope_wrapped_reg",
+      "regular": {
+        "gas": 29000,
+        "measured": 28858,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_part_envelope_normal_reg_regular,pqz_mtxConfidentialPayWithTax_part_envelope_wrapped_reg_regular"
+      }
+    },
+    {
+      "entry": "mtxConfidentialPayWithTax",
+      "kind": "pqz.reference",
+      "fresh": true,
+      "gas": 124000,
+      "measured": 123276,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_part_reference_normal_reg,pqz_mtxConfidentialPayWithTax_part_reference_wrapped_reg",
+      "regular": {
+        "gas": 1000,
+        "measured": 876,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_part_reference_normal_reg_regular,pqz_mtxConfidentialPayWithTax_part_reference_wrapped_reg_regular"
+      }
+    },
+    {
+      "entry": "mtxConfidentialPayWithTax",
+      "kind": "pqz.log",
+      "fresh": true,
+      "gas": 1010000,
+      "measured": 1009200,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_part_log_normal_reg,pqz_mtxConfidentialPayWithTax_part_log_wrapped_reg",
+      "regular": {
+        "gas": 1010000,
+        "measured": 1009200,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_part_log_normal_reg_regular,pqz_mtxConfidentialPayWithTax_part_log_wrapped_reg_regular"
+      }
+    },
+    {
+      "entry": "mtxConfidentialPayWithTax",
+      "kind": "pqz.epoch",
+      "fresh": true,
+      "gas": 446000,
+      "measured": 445493,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_part_epoch_normal_reg,pqz_mtxConfidentialPayWithTax_part_epoch_wrapped_reg",
+      "regular": {
+        "gas": 54000,
+        "measured": 53813,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_part_epoch_normal_reg_regular,pqz_mtxConfidentialPayWithTax_part_epoch_wrapped_reg_regular"
+      }
+    },
+    {
+      "entry": "mtxConfidentialPayWithTax",
+      "kind": "pqz.credit",
+      "fresh": true,
+      "gas": 89000,
+      "measured": 88100,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_part_credit_normal_reg,pqz_mtxConfidentialPayWithTax_part_credit_wrapped_reg",
+      "regular": {
+        "gas": 89000,
+        "measured": 88100,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_part_credit_normal_reg_regular,pqz_mtxConfidentialPayWithTax_part_credit_wrapped_reg_regular"
+      }
+    },
+    {
+      "entry": "mtxConfidentialPayWithTax",
+      "kind": "pqz.materialised",
+      "fresh": true,
+      "gas": 988000,
+      "measured": 987912,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_part_materialised_normal_reg,pqz_mtxConfidentialPayWithTax_part_materialised_wrapped_reg",
+      "regular": {
+        "gas": 988000,
+        "measured": 987912,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_part_materialised_normal_reg_regular,pqz_mtxConfidentialPayWithTax_part_materialised_wrapped_reg_regular"
+      }
+    },
+    {
+      "entry": "mtxPoolPayWithTax",
+      "kind": "pqz.000",
+      "fresh": true,
+      "gas": 30802000,
+      "measured": 30801692,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPoolPayWithTax_fresh_S0F0A0_normal_reg,pqz_mtxPoolPayWithTax_fresh_S0F0A0_wrapped_reg",
+      "regular": {
+        "gas": 8674000,
+        "measured": 8673302,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPoolPayWithTax_fresh_S0F0A0_normal_reg_regular,pqz_mtxPoolPayWithTax_fresh_S0F0A0_wrapped_reg_regular"
+      },
+      "stand_in": "the PQZ precompile a RowBurner at op 17's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, the dearer of the two hash matrices, none on a form with openings, whose off-chain verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the proof a filler of op 17's greatest length for the form; every slot the landing can create is new in the figure (each party's first credit, the spend log's next word, the obligation's word where step A left it 0); permissionless, so no holder's check is in the figure or beside it"
+    },
+    {
+      "entry": "mtxPoolPayWithTax",
+      "kind": "pqz.001",
+      "fresh": true,
+      "gas": 31096000,
+      "measured": 31095638,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPoolPayWithTax_fresh_S0F0A1_normal_reg,pqz_mtxPoolPayWithTax_fresh_S0F0A1_wrapped_reg",
+      "regular": {
+        "gas": 8674000,
+        "measured": 8673488,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPoolPayWithTax_fresh_S0F0A1_normal_reg_regular,pqz_mtxPoolPayWithTax_fresh_S0F0A1_wrapped_reg_regular"
+      },
+      "stand_in": "the PQZ precompile a RowBurner at op 17's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, the dearer of the two hash matrices, none on a form with openings, whose off-chain verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the proof a filler of op 17's greatest length for the form; every slot the landing can create is new in the figure (each party's first credit, the spend log's next word, the obligation's word where step A left it 0); permissionless, so no holder's check is in the figure or beside it"
+    },
+    {
+      "entry": "mtxPoolPayWithTax",
+      "kind": "pqz.010",
+      "fresh": true,
+      "gas": 31497000,
+      "measured": 31496155,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPoolPayWithTax_fresh_S0F1A0_normal_reg,pqz_mtxPoolPayWithTax_fresh_S0F1A0_wrapped_reg",
+      "regular": {
+        "gas": 8970000,
+        "measured": 8969965,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPoolPayWithTax_fresh_S0F1A0_normal_reg_regular,pqz_mtxPoolPayWithTax_fresh_S0F1A0_wrapped_reg_regular"
+      },
+      "stand_in": "the PQZ precompile a RowBurner at op 17's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, the dearer of the two hash matrices, none on a form with openings, whose off-chain verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the proof a filler of op 17's greatest length for the form; every slot the landing can create is new in the figure (each party's first credit, the spend log's next word, the obligation's word where step A left it 0); permissionless, so no holder's check is in the figure or beside it"
+    },
+    {
+      "entry": "mtxPoolPayWithTax",
+      "kind": "pqz.011",
+      "fresh": true,
+      "gas": 32843000,
+      "measured": 32842138,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPoolPayWithTax_fresh_S0F1A1_normal_reg,pqz_mtxPoolPayWithTax_fresh_S0F1A1_wrapped_reg",
+      "regular": {
+        "gas": 9882000,
+        "measured": 9881428,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPoolPayWithTax_fresh_S0F1A1_normal_reg_regular,pqz_mtxPoolPayWithTax_fresh_S0F1A1_wrapped_reg_regular"
+      },
+      "stand_in": "the PQZ precompile a RowBurner at op 17's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, the dearer of the two hash matrices, none on a form with openings, whose off-chain verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the proof a filler of op 17's greatest length for the form; every slot the landing can create is new in the figure (each party's first credit, the spend log's next word, the obligation's word where step A left it 0); permissionless, so no holder's check is in the figure or beside it"
+    },
+    {
+      "entry": "mtxPoolPayWithTax",
+      "kind": "pqz.100",
+      "fresh": true,
+      "gas": 28626000,
+      "measured": 28625294,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPoolPayWithTax_fresh_S1F0A0_normal_reg,pqz_mtxPoolPayWithTax_fresh_S1F0A0_wrapped_reg",
+      "regular": {
+        "gas": 1455000,
+        "measured": 1454024,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPoolPayWithTax_fresh_S1F0A0_normal_reg_regular,pqz_mtxPoolPayWithTax_fresh_S1F0A0_wrapped_reg_regular"
+      },
+      "stand_in": "the PQZ precompile a RowBurner at op 17's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, the dearer of the two hash matrices, none on a form with openings, whose off-chain verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the proof a filler of op 17's greatest length for the form; every slot the landing can create is new in the figure (each party's first credit, the spend log's next word, the obligation's word where step A left it 0); permissionless, so no holder's check is in the figure or beside it"
+    },
+    {
+      "entry": "mtxPoolPayWithTax",
+      "kind": "pqz.101",
+      "fresh": true,
+      "gas": 31679000,
+      "measured": 31678861,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPoolPayWithTax_fresh_S1F0A1_normal_reg,pqz_mtxPoolPayWithTax_fresh_S1F0A1_wrapped_reg",
+      "regular": {
+        "gas": 1693000,
+        "measured": 1692391,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPoolPayWithTax_fresh_S1F0A1_normal_reg_regular,pqz_mtxPoolPayWithTax_fresh_S1F0A1_wrapped_reg_regular"
+      },
+      "stand_in": "the PQZ precompile a RowBurner at op 17's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, the dearer of the two hash matrices, none on a form with openings, whose off-chain verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the proof a filler of op 17's greatest length for the form; every slot the landing can create is new in the figure (each party's first credit, the spend log's next word, the obligation's word where step A left it 0); permissionless, so no holder's check is in the figure or beside it"
+    },
+    {
+      "entry": "mtxPoolPayWithTax",
+      "kind": "pqz.110",
+      "fresh": true,
+      "gas": 53100000,
+      "measured": 53099578,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPoolPayWithTax_fresh_S1F1A0_normal_reg,pqz_mtxPoolPayWithTax_fresh_S1F1A0_wrapped_reg",
+      "regular": {
+        "gas": 2356000,
+        "measured": 2355598,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPoolPayWithTax_fresh_S1F1A0_normal_reg_regular,pqz_mtxPoolPayWithTax_fresh_S1F1A0_wrapped_reg_regular"
+      },
+      "stand_in": "the PQZ precompile a RowBurner at op 17's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, the dearer of the two hash matrices, none on a form with openings, whose off-chain verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the proof a filler of op 17's greatest length for the form; every slot the landing can create is new in the figure (each party's first credit, the spend log's next word, the obligation's word where step A left it 0); permissionless, so no holder's check is in the figure or beside it"
+    },
+    {
+      "entry": "mtxPoolPayWithTax",
+      "kind": "pqz.111",
+      "fresh": true,
+      "gas": 59006000,
+      "measured": 59005754,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPoolPayWithTax_fresh_S1F1A1_normal_reg,pqz_mtxPoolPayWithTax_fresh_S1F1A1_wrapped_reg",
+      "regular": {
+        "gas": 2773000,
+        "measured": 2772134,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPoolPayWithTax_fresh_S1F1A1_normal_reg_regular,pqz_mtxPoolPayWithTax_fresh_S1F1A1_wrapped_reg_regular"
+      },
+      "stand_in": "the PQZ precompile a RowBurner at op 17's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, the dearer of the two hash matrices, none on a form with openings, whose off-chain verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the proof a filler of op 17's greatest length for the form; every slot the landing can create is new in the figure (each party's first credit, the spend log's next word, the obligation's word where step A left it 0); permissionless, so no holder's check is in the figure or beside it"
+    },
+    {
+      "entry": "mtxPoolPayWithTax",
+      "kind": "pqz.envelope",
+      "fresh": true,
+      "gas": 2616000,
+      "measured": 2615270,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPoolPayWithTax_part_envelope_normal_reg,pqz_mtxPoolPayWithTax_part_envelope_wrapped_reg",
+      "regular": {
+        "gas": 33000,
+        "measured": 32630,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPoolPayWithTax_part_envelope_normal_reg_regular,pqz_mtxPoolPayWithTax_part_envelope_wrapped_reg_regular"
+      }
+    },
+    {
+      "entry": "mtxPoolPayWithTax",
+      "kind": "pqz.reference",
+      "fresh": true,
+      "gas": 123000,
+      "measured": 122400,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPoolPayWithTax_part_reference_normal_reg,pqz_mtxPoolPayWithTax_part_reference_wrapped_reg"
+    },
+    {
+      "entry": "mtxPoolPayWithTax",
+      "kind": "pqz.epoch",
+      "fresh": true,
+      "gas": 109000,
+      "measured": 108451,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPoolPayWithTax_part_epoch_normal_reg,pqz_mtxPoolPayWithTax_part_epoch_wrapped_reg",
+      "regular": {
+        "gas": 11000,
+        "measured": 10531,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPoolPayWithTax_part_epoch_normal_reg_regular,pqz_mtxPoolPayWithTax_part_epoch_wrapped_reg_regular"
+      }
     }
   ]
 }

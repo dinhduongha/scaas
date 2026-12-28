@@ -6,7 +6,6 @@
 macro_rules! own_codes {
     ($($(#[$m:meta])* $v:ident $(($t:ty))?,)*) => {
         /// An SDK error. `Display` is the code; no variant carries an input, a URL, a body, a key or a ciphertext.
-        #[derive(Debug)]
         #[non_exhaustive]
         // a binding sees each variant by name, its message the code (`Ua` / `Rpc`: the layer's own code)
         #[cfg_attr(feature = "uniffi", derive(uniffi::Error), uniffi(flat_error))]
@@ -29,6 +28,23 @@ macro_rules! own_codes {
             Rpc(scaas_rpc::RpcError),
             /// `PAY_ENVELOPE_NO_KEY`: the UA (`0x` hex) an envelope of the payment is for has published no payment key.
             PayEnvelopeNoKey { ua: String },
+        }
+
+        /// An own code is its bare name, whatever it carries: a value is read from the variant, never from a text.
+        impl std::fmt::Debug for SdkError {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                let (name, of): (_, &dyn std::fmt::Debug) = match self {
+                    $(SdkError::$v { .. } => return f.write_str(stringify!($v)),)*
+                    SdkError::Tax(e) => ("Tax", e),
+                    SdkError::TxExceedsChainLimit(e) => ("TxExceedsChainLimit", e),
+                    SdkError::PayIdPaid(e) => ("PayIdPaid", e),
+                    SdkError::RegistrationPqzKeyInUse(e) => ("RegistrationPqzKeyInUse", e),
+                    SdkError::Ua(e) => ("Ua", e),
+                    SdkError::Rpc(e) => ("Rpc", e),
+                    SdkError::PayEnvelopeNoKey { ua } => ("PayEnvelopeNoKey", ua),
+                };
+                f.debug_tuple(name).field(of).finish()
+            }
         }
 
         /// The SDK's own codes, in declaration order.
@@ -86,6 +102,8 @@ own_codes! {
     PreparedUnknown,
     OpaqueCallRefused,
     FeeAboveCap,
+    /// a transaction above one of the chain's caps. A link, a step B or a step 2 of a pool refused so stays owed: the same call answers it
+    /// once the chain takes it
     GasAboveTxCap,
     PayerDelegated,
     /// No path takes the operation. A Zether pool entry has two (ZAP-0059 "The own account"): a gateway that lists it, or the user's own
@@ -280,7 +298,7 @@ own_codes! {
     AnonBlockTooSmall,
     /// a mandatory continuation of a withdraw that fits no path at its bound: nothing of the withdraw is sent
     AnonContinuationUnfit,
-    /// a hidden ragequit that does not fit for the depositor's key class; the public one is a call of its own
+    /// a ragequit of an `OFFCHAIN` token that does not fit for the depositor's key class; a public one is a call of its own
     AnonExitUnfit,
     /// no list of the verifier's signers this configuration reaches is one the token accepts and the chain takes: nothing asked
     NoFittingPath,

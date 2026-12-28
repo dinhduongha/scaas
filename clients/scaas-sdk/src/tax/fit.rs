@@ -3,9 +3,9 @@
 //! and state gas of this payment, not of its form alone, against the chain's own two limits ([`decide`]: one rule for every
 //! family). No gas figure is here. A PQZ payment's figures are base rows of the chain's gas tables under entry
 //! `mtxConfidentialPayWithTax`, one `kind` a part (`pqz.<S><F><A>` the form with the opening, the hidden fee and the auditor's
-//! copy; the additions of `chain::Tables::cost`), and the buyer's verify row for each of its two signatures, as one transaction of the
+//! copy; the additions of `chain::execution`, which the quote reads too), and the buyer's verify row for each of its two signatures, as one transaction of the
 //! form's calldata at its longest proof ([`crate::op::gas::with_calldata`], the quote's own figure: CLI-SDK-0009); a Zether payment's
-//! are beside its forms (`confidential::zether_tax_fit`). A chain without a form row has no answer yet (the entry is unmeasured) and refuses nothing; a
+//! are beside its forms (`confidential::zether_tax_fit`). A chain whose tables have no row of the form has no answer and refuses nothing; a
 //! PQZ form row without the row of a part the payment has is `GasUnquoted`. UNAUDITED.
 #[cfg(any(feature = "pqz", feature = "zether"))]
 use crate::SdkError;
@@ -103,8 +103,8 @@ mod chain {
         pub credits: u64,
         /// the account's `acc` is in state words and the payment gives no hint
         pub materialised: bool,
-        /// signatures of the off-chain verifier's verdict, 0 without one
-        pub verdicts: u64,
+        /// the envelope pays its relayer a fee above 0
+        pub public_fee: bool,
     }
 
     /// The words of `mtxConfidentialPayWithTax(UAEnvelope, …)` with every `bytes` empty.
@@ -115,7 +115,47 @@ mod chain {
         n.div_ceil(32) * 32
     }
 
+    /// The execution `(regular, regular + state)` of the payment `f` of `entry`, for the fit and for the quote alike: its form's row
+    /// (`pqz.<S><F><A>`, with what a derived buyer and a public fee add) and the row of each part it has as often as it has it; and
+    /// the coarsest source among them. No signature is in it, the buyer's or a verifier's, no calldata and no margin. `None`: no row of its form;
+    /// `GasUnquoted`: a part it has has none.
+    pub(crate) fn execution(
+        rows: &GasRows,
+        opt_in: &[String],
+        tables: &[GasTable],
+        entry: &str,
+        f: &TaxForm,
+    ) -> Result<Option<gas::Sum>, SdkError> {
+        let row =
+            |kind: &str, fee, ua| gas::plain_gas(rows, opt_in, tables, (entry, kind), fee, ua);
+        let derived = f.signer != gas::NATIVE_EVM;
+        let Some((mut sum, mut from)) = row(&f.kind(), f.public_fee, derived) else {
+            return Ok(None);
+        };
+        let parts = [
+            ("pqz.envelope", u64::from(f.envelopes)),
+            ("pqz.reference", u64::from(f.reference)),
+            ("pqz.log", u64::from(f.proof_store == 1)),
+            ("pqz.epoch", u64::from(f.auditor_word)),
+            ("pqz.credit", f.credits),
+            ("pqz.materialised", u64::from(f.materialised)),
+        ];
+        for (kind, n) in parts.into_iter().filter(|p| p.1 > 0) {
+            let ((regular, total), of) = row(kind, false, false).ok_or(SdkError::GasUnquoted)?;
+            sum.0 = sum.0.saturating_add(regular.saturating_mul(n));
+            sum.1 = sum.1.saturating_add(total.saturating_mul(n));
+            from = gas::coarser(from, &of);
+        }
+        Ok(Some((sum, from)))
+    }
+
     impl TaxForm {
+        /// The `kind` of its form's row.
+        pub(crate) fn kind(&self) -> String {
+            let [s, f, a] = [self.opening, self.hidden_fee, self.audited].map(u8::from);
+            format!("pqz.{s}{f}{a}")
+        }
+
         /// The bytes of the entry's unsigned calldata at a proof of `proof` bytes, as a `HASH` token's, whose memo the other mode
         /// leaves out. No verdict's signature is among them.
         pub(crate) fn calldata_at(&self, proof: usize) -> usize {
@@ -152,44 +192,19 @@ mod chain {
         pub registry: Option<&'a str>,
         pub tables: &'a [GasTable],
         pub precompiled: &'a [u16],
+        /// what the signatures of the token's verifier add to the payment, `(gas, calldata bytes)`: the verify row of each signer's
+        /// own kind, over the one native signature an opening form's row holds. `(0, 0)`: a token without a verifier
+        pub verdict: (u64, u64),
     }
 
     impl Tables<'_> {
         /// The payment's `(regular, regular + state)` gas as the chain counts its transaction, no margin on it; `None`: no row of
         /// its form.
         pub(crate) fn cost(&self, f: &TaxForm) -> Result<Option<(u64, u64)>, SdkError> {
-            let row = |kind: &str| {
-                gas::base_gas(self.rows, self.opt_in, self.tables, self.entry, kind, 0)
-                    .map(|r| r.map(|(total, regular, from)| ((regular, total), from)))
-            };
-            let bit = u8::from;
-            let form = format!(
-                "pqz.{}{}{}",
-                bit(f.opening),
-                bit(f.hidden_fee),
-                bit(f.audited)
-            );
-            let Some((mut sum, base)) = row(&form)? else {
+            let of = execution(self.rows, self.opt_in, self.tables, self.entry, f)?;
+            let Some(((regular, total), base)) = of else {
                 return Ok(None);
             };
-            let parts = [
-                ("pqz.envelope", u64::from(f.envelopes)),
-                ("pqz.reference", u64::from(f.reference)),
-                ("pqz.log", u64::from(f.proof_store == 1)),
-                ("pqz.epoch", u64::from(f.auditor_word)),
-                ("pqz.credit", f.credits),
-                ("pqz.materialised", u64::from(f.materialised)),
-                ("pqz.verdict", f.verdicts),
-            ];
-            let mut add = |(regular, total): (u64, u64), n: u64| {
-                sum.0 = sum.0.saturating_add(regular.saturating_mul(n));
-                sum.1 = sum.1.saturating_add(total.saturating_mul(n));
-            };
-            for (kind, n) in parts {
-                if n > 0 {
-                    add(row(kind)?.ok_or(SdkError::GasUnquoted)?.0, n);
-                }
-            }
             // the buyer's signatures, its envelope's and its statement's, all of it regular (as the quote holds a verify row)
             let (one, verify) = gas::signature_gas(
                 self.rows,
@@ -201,13 +216,14 @@ mod chain {
             )
             .ok_or(SdkError::GasUnquoted)?;
             let (v, sig) = gas::own_checks(f.signer, one, gas::statement(self.entry, "pqz"));
-            add((v, v), 1);
+            let v = v.saturating_add(self.verdict.0);
+            let (regular, total) = (regular.saturating_add(v), total.saturating_add(v));
             let tx =
                 gas::tx_gas(self.rows, self.opt_in, self.tables).ok_or(SdkError::GasUnquoted)?;
             let n = u64::try_from((self.calldata)(f)).map_err(|_| SdkError::Internal)?;
             let from = GasSources { base, verify };
-            let n = n.saturating_add(sig);
-            let of = gas::with_calldata(sum.1, sum.0, n, &tx, from);
+            let n = n.saturating_add(sig).saturating_add(self.verdict.1);
+            let of = gas::with_calldata(total, regular, n, &tx, from);
             Ok(Some((of.regular, of.whole)))
         }
     }

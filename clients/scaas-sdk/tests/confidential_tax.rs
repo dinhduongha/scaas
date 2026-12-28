@@ -524,6 +524,61 @@ async fn tax_requests_equal_for_both_outcomes() {
     assert!(traces[0] == traces[1]);
 }
 
+/// The rows of the entry's forms and parts, each at one figure, a credit's and a materialised `acc`'s at none.
+fn form_rows(regular: u64, state: u64) -> Vec<scaas_sdk::GasBase> {
+    let kinds = ["000", "001", "100", "010", "reference", "envelope", "epoch"];
+    let rows = kinds.map(|k| row(&format!("pqz.{k}"), regular, state));
+    let none = ["pqz.credit", "pqz.materialised"].map(|k| row(k, 0, 0));
+    rows.into_iter().chain(none).collect()
+}
+
+/// CLI-SDK-0009: a self-relay is quoted over the rows of the payment's form, as its fit is, the check of the holder's key twice at what
+/// it costs on the chain; without a row of the form, or of the check, there is no figure.
+#[tokio::test(flavor = "multi_thread")]
+async fn tax_quote_is_over_the_forms_rows() {
+    // a byte costs nothing here: a proof's length is its own
+    let on = |forms: bool, check: Option<u64>| async move {
+        let named = scaas_rpc::Class::Named;
+        world_with(1, named, scaas_rpc::Policy::Failover, |p| {
+            let mut tx = tx_row();
+            tx.per_byte.as_mut().unwrap().gas = 0;
+            p.gas.base = vec![tx];
+            if forms {
+                p.gas.base.extend(form_rows(1_000_000, 20_000_000));
+            }
+            let held = |gas| scaas_sdk::GasVerify {
+                gas,
+                ..verify_row(KIND)
+            };
+            p.gas.verify = [verify_row(0)].into_iter().chain(check.map(held)).collect();
+        })
+        .await
+    };
+    let quote = |w: World| async move {
+        let p = pay(&w, w.pay("a")).await.unwrap();
+        let payer = KeyRef::Native {
+            seed: w.seed.clone(),
+            network: "evm".into(),
+            index: 0,
+        };
+        w.s.op().quote(p, SubmitPath::SelfRelay { payer }).await
+    };
+    for check in [100_000, 700_000] {
+        let q = quote(on(true, Some(check)).await).await.unwrap();
+        let regular = 21_000 + 1_000_000 + 2 * check;
+        assert_eq!(q.regular_gas, regular, "{check}");
+        let whole = regular + 20_000_000;
+        assert_eq!(q.gas, Some(whole + whole / 2), "{check}");
+    }
+    assert_eq!(
+        code(quote(on(false, Some(0)).await).await),
+        "GasUnquoted",
+        "no form"
+    );
+    let w = on(true, None).await;
+    assert_eq!(code(pay(&w, w.pay("a")).await), "GasUnquoted", "no check");
+}
+
 /// A payment the chain's limits do not hold is refused before the proof (a net no proof has stands for "not reached").
 #[tokio::test(flavor = "multi_thread")]
 async fn tax_fit_before_the_proof() {
@@ -532,20 +587,7 @@ async fn tax_fit_before_the_proof() {
         scaas_rpc::Class::Named,
         scaas_rpc::Policy::Failover,
         |p| {
-            p.gas.base = [
-                "pqz.000",
-                "pqz.001",
-                "pqz.100",
-                "pqz.010",
-                "pqz.reference",
-                "pqz.envelope",
-                "pqz.epoch",
-            ]
-            .map(|k| row(k, 6_000_000, 20_000_000))
-            .to_vec();
-            p.gas
-                .base
-                .extend([row("pqz.credit", 0, 0), row("pqz.materialised", 0, 0)]);
+            p.gas.base = form_rows(6_000_000, 20_000_000);
             p.gas.base.push(tx_row());
             p.gas.verify = vec![verify_row(0), verify_row(KIND)];
         },

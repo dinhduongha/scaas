@@ -333,3 +333,40 @@ async fn whether_an_own_step_one_reads_shows_in_no_request() {
     assert!(not.iter().all(waits));
     assert_eq!(good.1, other.1);
 }
+
+/// CLI-SDK-0042, PQP-0091: a step 2 above the cap is refused before the credit is opened, by the figure step 1's look ahead priced, and
+/// stays owed; one that landed says so, whatever its row.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_step_two_above_the_cap_is_refused_and_stays_owed() {
+    let mut w = world().await;
+    w.scan().await;
+    // a credit that does not open, as `lying_node_cannot_feed_another_credit` has it
+    let mut lies = world().await;
+    {
+        let mut c = lies.node.c.lock().unwrap();
+        let code = c.code.get_mut(&low(blob_ptr(0))).unwrap();
+        let mut b = unhex(code).unwrap();
+        b[40] ^= 1;
+        *code = hex(&b);
+    }
+    lies.scan().await;
+    for (cap, opens, wants) in [
+        (LOW, false, ["GasAboveTxCap"; 2]),
+        (1 << 24, true, ["Ok", "Argument"]),
+    ] {
+        for (w, want) in [&mut w, &mut lies].into_iter().zip(wants) {
+            w.capped(&[], cap, &[]).await;
+            assert_eq!(code(w.step_two(UNTIL).await), want, "{cap}");
+            let c = w.sdk.confidential();
+            let ahead = c.pqz_anon_availability("local".into(), low(TOKEN)).await;
+            assert_eq!(ahead.unwrap().available, opens, "step 1's look ahead");
+        }
+    }
+    {
+        let mut s = w.node.s.lock().unwrap();
+        super::super::written::complete(&mut s.deposits[0], 0);
+    }
+    w.capped(&[], LOW, &[]).await;
+    let now = w.step_two(UNTIL).await.unwrap();
+    assert!(matches!(now, PqzAnonStepTwo::Landed), "{now:?}");
+}

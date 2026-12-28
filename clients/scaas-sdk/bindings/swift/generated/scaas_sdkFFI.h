@@ -1581,6 +1581,16 @@ uint64_t uniffi_scaas_sdk_fn_method_dex_depth(uint64_t ptr, RustBuffer chain, in
 uint64_t uniffi_scaas_sdk_fn_method_dex_markets(uint64_t ptr, RustBuffer chain
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_DEX_MEMBER_SIGN_CANCEL_ALL
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_DEX_MEMBER_SIGN_CANCEL_ALL
+uint64_t uniffi_scaas_sdk_fn_method_dex_member_sign_cancel_all(uint64_t ptr, RustBuffer req
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_DEX_MEMBER_SIGN_ORDER
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_DEX_MEMBER_SIGN_ORDER
+uint64_t uniffi_scaas_sdk_fn_method_dex_member_sign_order(uint64_t ptr, uint64_t order
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_DEX_ORDERS
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_DEX_ORDERS
 uint64_t uniffi_scaas_sdk_fn_method_dex_orders(uint64_t ptr, RustBuffer chain, RustBuffer maker
@@ -4609,6 +4619,18 @@ uint16_t uniffi_scaas_sdk_checksum_method_dex_depth(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_DEX_MARKETS
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_DEX_MARKETS
 uint16_t uniffi_scaas_sdk_checksum_method_dex_markets(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_DEX_MEMBER_SIGN_CANCEL_ALL
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_DEX_MEMBER_SIGN_CANCEL_ALL
+uint16_t uniffi_scaas_sdk_checksum_method_dex_member_sign_cancel_all(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_DEX_MEMBER_SIGN_ORDER
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_DEX_MEMBER_SIGN_ORDER
+uint16_t uniffi_scaas_sdk_checksum_method_dex_member_sign_order(void
     
 );
 #endif

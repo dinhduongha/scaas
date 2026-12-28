@@ -7,7 +7,7 @@ publish = false
 description = "Relay node: external-pull outbox submitter, finality-gated indexer, open meta-tx gateway and DEX matcher"
 
 [dependencies]
-alloy = { version = "~2.6", default-features = false, features = [
+alloy = { version = "~2.8", default-features = false, features = [
   "std",
   "provider-http",
   "rpc-types",
@@ -90,7 +90,7 @@ pqcrypto-traits = { version = "=0.3.5", default-features = false }
 # e2e_ua_portable_soroban: seeded `mldsa65` members for the network-fit msigs, at the pin of `scaas-ua`'s `pq`
 ml-dsa = { version = "=0.1.2", default-features = false }
 # e2e_ua_portable_soroban: a seeded `slhdsa128s` member for the relayer-checked msig slot, at the pin of `scaas-ua`'s `pq` (no rng: the FIPS 205 internal functions)
-slh-dsa = { version = "=0.2.0-rc.5", default-features = false }
+slh-dsa = { version = "=0.2.0", default-features = false }
 
 # its signing is slow unoptimised (about 2^22 hashes)
 [profile.dev.package.slh-dsa]

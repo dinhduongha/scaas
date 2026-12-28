@@ -985,6 +985,10 @@ def _uniffi_check_api_checksums(lib):
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_dex_markets() != 22708:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_dex_member_sign_cancel_all() != 5777:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_dex_member_sign_order() != 41091:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_dex_orders() != 27424:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_dex_place() != 49277:
@@ -3319,6 +3323,16 @@ _UniffiLib.uniffi_scaas_sdk_fn_method_dex_markets.argtypes = (
     _UniffiRustBuffer,
 )
 _UniffiLib.uniffi_scaas_sdk_fn_method_dex_markets.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_dex_member_sign_cancel_all.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_dex_member_sign_cancel_all.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_dex_member_sign_order.argtypes = (
+    ctypes.c_uint64,
+    ctypes.c_uint64,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_dex_member_sign_order.restype = ctypes.c_uint64
 _UniffiLib.uniffi_scaas_sdk_fn_method_dex_orders.argtypes = (
     ctypes.c_uint64,
     _UniffiRustBuffer,
@@ -5084,6 +5098,12 @@ _UniffiLib.uniffi_scaas_sdk_checksum_method_dex_depth.restype = ctypes.c_uint16
 _UniffiLib.uniffi_scaas_sdk_checksum_method_dex_markets.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_dex_markets.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_dex_member_sign_cancel_all.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_dex_member_sign_cancel_all.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_dex_member_sign_order.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_dex_member_sign_order.restype = ctypes.c_uint16
 _UniffiLib.uniffi_scaas_sdk_checksum_method_dex_orders.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_dex_orders.restype = ctypes.c_uint16
@@ -17604,9 +17624,10 @@ class SdkError:  # type: ignore
     _UniffiTempSdkError.PublicWrapsUnfinished = PublicWrapsUnfinished # type: ignore
     class LaneCommitted(_UniffiTempSdkError):
         """
-        a prepare on the lane and nonce of a confidential operation past its commitment point (its signed bytes left the SDK, or
-        may have; OPL-0005): held until a chain fact ends that operation. Another `batch` is another lane; a cancel of the
-        lane's nonce ends it. An imported operation holds it until `Op::follow_imported` and then `Op::state` read its end
+        a confidential operation past its commitment point (its signed bytes left the SDK, or may have; OPL-0005) keeps this one
+        back until a chain fact ends it: one on the same lane and nonce, or one of the same account that would make this one's
+        proof or signature stale, or this one its, in any `batch`. A cancel of its nonce ends it. An imported one holds until the
+        final block passed its nonce or its deadline, or `Op::follow_imported` and then `Op::state` read its end
 """
         def __repr__(self):
             return "SdkError.LaneCommitted({})".format(repr(str(self)))
@@ -17926,6 +17947,22 @@ class SdkError:  # type: ignore
         def __repr__(self):
             return "SdkError.AuditExportVersion({})".format(repr(str(self)))
     _UniffiTempSdkError.AuditExportVersion = AuditExportVersion # type: ignore
+    class MsigDexFormRefused(_UniffiTempSdkError):
+        """
+        An order form an `msig` cannot sign on this DEX (CLI-SDK-0041 (2)): one the DEX itself checks, by an address's signature or
+        ERC-1271 (an outside sell token's order, a cancel in the DEX's domain, a liquidity order with an outside input or an
+        input position), and an `msig` has no address. Refused before a slot is asked.
+"""
+        def __repr__(self):
+            return "SdkError.MsigDexFormRefused({})".format(repr(str(self)))
+    _UniffiTempSdkError.MsigDexFormRefused = MsigDexFormRefused # type: ignore
+    class ReceiverKindNotAccepted(_UniffiTempSdkError):
+        """
+        A registered derived UA whose kind the entry's receiver rule does not take (spec §7.1; CTR-UA-0027).
+"""
+        def __repr__(self):
+            return "SdkError.ReceiverKindNotAccepted({})".format(repr(str(self)))
+    _UniffiTempSdkError.ReceiverKindNotAccepted = ReceiverKindNotAccepted # type: ignore
     class Tax(_UniffiTempSdkError):
         """
         A taxed payment that is not built, by the names of its rule (PTX-0012).
@@ -17949,6 +17986,14 @@ class SdkError:  # type: ignore
         def __repr__(self):
             return "SdkError.PayIdPaid({})".format(repr(str(self)))
     _UniffiTempSdkError.PayIdPaid = PayIdPaid # type: ignore
+    class RegistrationPqzKeyInUse(_UniffiTempSdkError):
+        """
+        The PQZ key a registration carries belongs to another UA, this one (`0x` hex): another kind of the same seed, account
+        and index among them. The way out is another account index (spec §7; CTR-UA-0016).
+"""
+        def __repr__(self):
+            return "SdkError.RegistrationPqzKeyInUse({})".format(repr(str(self)))
+    _UniffiTempSdkError.RegistrationPqzKeyInUse = RegistrationPqzKeyInUse # type: ignore
     class Ua(_UniffiTempSdkError):
         """
         A `scaas-ua` wallet error, by its own code.
@@ -18620,26 +18665,38 @@ class _UniffiFfiConverterTypeSdkError(_UniffiConverterRustBuffer):
                 _UniffiFfiConverterString.read(buf),
             )
         if variant == 161:
-            return SdkError.Tax(
+            return SdkError.MsigDexFormRefused(
                 _UniffiFfiConverterString.read(buf),
             )
         if variant == 162:
-            return SdkError.TxExceedsChainLimit(
+            return SdkError.ReceiverKindNotAccepted(
                 _UniffiFfiConverterString.read(buf),
             )
         if variant == 163:
-            return SdkError.PayIdPaid(
+            return SdkError.Tax(
                 _UniffiFfiConverterString.read(buf),
             )
         if variant == 164:
-            return SdkError.Ua(
+            return SdkError.TxExceedsChainLimit(
                 _UniffiFfiConverterString.read(buf),
             )
         if variant == 165:
-            return SdkError.Rpc(
+            return SdkError.PayIdPaid(
                 _UniffiFfiConverterString.read(buf),
             )
         if variant == 166:
+            return SdkError.RegistrationPqzKeyInUse(
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 167:
+            return SdkError.Ua(
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 168:
+            return SdkError.Rpc(
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 169:
             return SdkError.PayEnvelopeNoKey(
                 _UniffiFfiConverterString.read(buf),
             )
@@ -18967,11 +19024,17 @@ class _UniffiFfiConverterTypeSdkError(_UniffiConverterRustBuffer):
             return
         if isinstance(value, SdkError.AuditExportVersion):
             return
+        if isinstance(value, SdkError.MsigDexFormRefused):
+            return
+        if isinstance(value, SdkError.ReceiverKindNotAccepted):
+            return
         if isinstance(value, SdkError.Tax):
             return
         if isinstance(value, SdkError.TxExceedsChainLimit):
             return
         if isinstance(value, SdkError.PayIdPaid):
+            return
+        if isinstance(value, SdkError.RegistrationPqzKeyInUse):
             return
         if isinstance(value, SdkError.Ua):
             return
@@ -19302,18 +19365,24 @@ class _UniffiFfiConverterTypeSdkError(_UniffiConverterRustBuffer):
             buf.write_i32(159)
         if isinstance(value, SdkError.AuditExportVersion):
             buf.write_i32(160)
-        if isinstance(value, SdkError.Tax):
+        if isinstance(value, SdkError.MsigDexFormRefused):
             buf.write_i32(161)
-        if isinstance(value, SdkError.TxExceedsChainLimit):
+        if isinstance(value, SdkError.ReceiverKindNotAccepted):
             buf.write_i32(162)
-        if isinstance(value, SdkError.PayIdPaid):
+        if isinstance(value, SdkError.Tax):
             buf.write_i32(163)
-        if isinstance(value, SdkError.Ua):
+        if isinstance(value, SdkError.TxExceedsChainLimit):
             buf.write_i32(164)
-        if isinstance(value, SdkError.Rpc):
+        if isinstance(value, SdkError.PayIdPaid):
             buf.write_i32(165)
-        if isinstance(value, SdkError.PayEnvelopeNoKey):
+        if isinstance(value, SdkError.RegistrationPqzKeyInUse):
             buf.write_i32(166)
+        if isinstance(value, SdkError.Ua):
+            buf.write_i32(167)
+        if isinstance(value, SdkError.Rpc):
+            buf.write_i32(168)
+        if isinstance(value, SdkError.PayEnvelopeNoKey):
+            buf.write_i32(169)
 
 
 class SeedBackupProtocol(typing.Protocol):
@@ -41175,7 +41244,7 @@ class _UniffiFfiConverterTypeZetherAnonScanRequest(_UniffiConverterRustBuffer):
 
 class ZetherAnonNoteRef:
     """
-    Which live note a call means.
+    Which live note a call means, or a note an event tells of.
 """
     def __init__(self):
         raise RuntimeError("ZetherAnonNoteRef cannot be instantiated directly")
@@ -48264,12 +48333,12 @@ class Event:
     @dataclass
     class ZETHER_ANON_NOTE_CHANGED:
         """
-        A scan at a final block found a change of a received note of the pool of `token` (ZAP-0078): `root` its leaf
-        position. Ids and public data alone; none for a hidden set, nor for a delivery that is no note of the account. A
+        A scan at a final block found a change of a received note of the pool of `token` (ZAP-0078): `note` by its leaf
+        position, which its `Debug` leaves out (CLI-SDK-0002). Ids and public data alone; none for a hidden set, nor for a delivery that is no note of the account. A
         scan that reads the pool again from its first record repeats the events of what it finds.
 """
         
-        def __init__(self, account:str, chain:str, token:str, root:int, change:ZetherAnonNoteChange):
+        def __init__(self, account:str, chain:str, token:str, note:ZetherAnonNoteRef, change:ZetherAnonNoteChange):
             self.account = account
             
             
@@ -48279,7 +48348,7 @@ class Event:
             self.token = token
             
             
-            self.root = root
+            self.note = note
             
             
             self.change = change
@@ -48292,7 +48361,7 @@ class Event:
             
     
         def __str__(self):
-            return "Event.ZETHER_ANON_NOTE_CHANGED(account={}, chain={}, token={}, root={}, change={})".format(self.account, self.chain, self.token, self.root, self.change)
+            return "Event.ZETHER_ANON_NOTE_CHANGED(account={}, chain={}, token={}, note={}, change={})".format(self.account, self.chain, self.token, self.note, self.change)
         def __eq__(self, other):
             if not isinstance(other, Event):
                 return NotImplemented
@@ -48304,7 +48373,7 @@ class Event:
                 return False
             if self.token != other.token:
                 return False
-            if self.root != other.root:
+            if self.note != other.note:
                 return False
             if self.change != other.change:
                 return False
@@ -48621,7 +48690,7 @@ class _UniffiFfiConverterTypeEvent(_UniffiConverterRustBuffer):
                 _UniffiFfiConverterString.read(buf),
                 _UniffiFfiConverterString.read(buf),
                 _UniffiFfiConverterString.read(buf),
-                _UniffiFfiConverterUInt64.read(buf),
+                _UniffiFfiConverterTypeZetherAnonNoteRef.read(buf),
                 _UniffiFfiConverterTypeZetherAnonNoteChange.read(buf),
             )
         if variant == 12:
@@ -48690,7 +48759,7 @@ class _UniffiFfiConverterTypeEvent(_UniffiConverterRustBuffer):
             _UniffiFfiConverterString.check_lower(value.account)
             _UniffiFfiConverterString.check_lower(value.chain)
             _UniffiFfiConverterString.check_lower(value.token)
-            _UniffiFfiConverterUInt64.check_lower(value.root)
+            _UniffiFfiConverterTypeZetherAnonNoteRef.check_lower(value.note)
             _UniffiFfiConverterTypeZetherAnonNoteChange.check_lower(value.change)
             return
         if value.is_PQZ_ANON_NOTE_CHANGED():
@@ -48754,7 +48823,7 @@ class _UniffiFfiConverterTypeEvent(_UniffiConverterRustBuffer):
             _UniffiFfiConverterString.write(value.account, buf)
             _UniffiFfiConverterString.write(value.chain, buf)
             _UniffiFfiConverterString.write(value.token, buf)
-            _UniffiFfiConverterUInt64.write(value.root, buf)
+            _UniffiFfiConverterTypeZetherAnonNoteRef.write(value.note, buf)
             _UniffiFfiConverterTypeZetherAnonNoteChange.write(value.change, buf)
         if value.is_PQZ_ANON_NOTE_CHANGED():
             buf.write_i32(12)
@@ -55416,6 +55485,10 @@ class DexProtocol(typing.Protocol):
         raise NotImplementedError
     async def markets(self, chain: str) -> str:
         raise NotImplementedError
+    async def member_sign_cancel_all(self, req: CancelAll) -> str:
+        raise NotImplementedError
+    async def member_sign_order(self, order: PreparedOrder) -> str:
+        raise NotImplementedError
     async def orders(self, chain: str,maker: str) -> str:
         raise NotImplementedError
     async def place(self, order: PreparedOrder) -> str:
@@ -55515,6 +55588,40 @@ class Dex(DexProtocol):
         _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
         return await _uniffi_rust_call_async(
             _UniffiLib.uniffi_scaas_sdk_fn_method_dex_markets(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def member_sign_cancel_all(self, req: CancelAll) -> str:
+        
+        _UniffiFfiConverterTypeCancelAll.check_lower(req)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypeCancelAll.lower(req),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterString.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_dex_member_sign_cancel_all(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def member_sign_order(self, order: PreparedOrder) -> str:
+        
+        _UniffiFfiConverterTypePreparedOrder.check_lower(order)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypePreparedOrder.lower(order),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterString.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_dex_member_sign_order(*_uniffi_lowered_args),
             _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
             _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
             _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,

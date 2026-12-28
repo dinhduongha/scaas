@@ -37,6 +37,7 @@ its kind, the lane the SDK quotes) gets its `fresh` rows only, a group `used_onl
 """
 
 import argparse
+import itertools
 import json
 import os
 import re
@@ -428,6 +429,7 @@ def table(inputs, m):
     ua_fallback(base, pending)
     base += pool_rows(inputs, m, src)
     base += pqz_pool_rows(inputs, m, src)
+    base += taxed_rows(inputs, m, src)
     without_check(inputs, m, base)
     base += derived_rows(inputs)
     verify = [
@@ -467,7 +469,21 @@ def without_check(inputs, m, base):
     """CLI-SDK-0009's Change of 2026-12-27: every signature an entry has checked is a verify part of its own in the quote, so
     the rows of `inputs`' `holder_check.entries` (`<kind>:<entry>`), measured with the holder's signature checked, lose that
     check: each source item `a` becomes `a-<key>`, the first key less the verify delta of the kind it was measured with. A
-    figure and the delta are rounded up apart, so a row and its kind's verify row together are never under the measurement."""
+    figure and the delta are rounded up apart, so a row and its kind's verify row together are never under the measurement.
+    A row of `kept_check.entries` (`<kind>:<entry>`: whose check it was measured with) keeps its figures: the quote adds the
+    signer's check beside the one it holds, and the row says so."""
+    kept = inputs.get("kept_check", {"entries": {}})
+    left = set(kept["entries"])
+    if both := left & set(inputs.get("holder_check", {"entries": []})["entries"]):
+        raise SystemExit(f"holder_check and kept_check: {sorted(both)}")
+    for row in base:
+        name = f"{row['kind']}:{row['entry']}"
+        if name in kept["entries"]:
+            left.discard(name)
+            note = kept["note"].format(check=kept["entries"][name])
+            row["stand_in"] = f"{row['stand_in']}; {note}" if "stand_in" in row else note
+    if left:
+        raise SystemExit(f"kept_check: no row of {sorted(left)}")
     spec = inputs.get("holder_check")
     if not spec:
         return
@@ -558,6 +574,50 @@ def pqz_pool_rows(inputs, m, src):
     return out
 
 
+def taxed_rows(inputs, m, src):
+    """A PQZ taxed payment (`inputs`' `taxed`, an entry of the kind `pqz`): one row a form, its kind `pqz.<S><F><A>` (the
+    opening, the hidden fee, the auditor's copy; `pqz_<entry>_fresh_S<S>F<F>A<A>_<variant>`), and one a part a payment may have
+    besides, its kind `pqz.<part>` (`pqz_<entry>_part_<part>_<variant>`), each the worst of its variants. A form's
+    `fee_extra` and `ua_extra` are measured where the entry has a lane's envelope (`envelope`), a public fee only on a form that
+    hides none. One nonce state: every row is `fresh`."""
+    out = []
+
+    def row(entry, kind, keys):
+        def worst(keys):
+            x = max(m[k] for k in keys)
+            return {"gas": ceil1000(x), "measured": x, "source": f"{src}#{','.join(keys)}"}
+
+        split = worst([f"{k}_regular" for k in keys])
+        x = {"entry": entry, "kind": f"pqz.{kind}", "fresh": True, **worst(keys)}
+        # the format has no split of 0: a part that adds state gas alone counts whole on the regular side too
+        return {**x, "regular": split} if split["measured"] else x
+
+    less = f"verify_0x{inputs['ua_signer']:04x}_delta"
+    for entry, spec in inputs.get("taxed", {}).items():
+        pre = f"pqz_{entry}_"
+        for s, f, a in itertools.product("01", repeat=3):
+            tag = f"S{s}F{f}A{a}_"
+            keys = variants(m, f"{pre}fresh_{tag}")
+            if not keys:
+                raise SystemExit(f"no measurement for {pre}fresh_{tag}")
+            x = row(entry, s + f + a, keys)
+            if spec["envelope"]:
+                mine = {k: v for k, v in m.items() if f"_{tag}" in k or k == less}
+                fee, ua = extra(mine, src, "pqz", entry, "fee"), extra(mine, src, "pqz", entry, "ua", less)
+                if (fee is None) != (f == "1") or not variants(mine, f"{pre}ua_"):
+                    raise SystemExit(
+                        f"{pre}{tag}: a public fee is on a form that hides none, a derived signer on every form"
+                    )
+                x.update({k: v for k, v in (("fee_extra", fee), ("ua_extra", ua)) if v is not None})
+            out.append({**x, "stand_in": spec["stand_in"]})
+        for part in spec["parts"]:
+            keys = variants(m, f"{pre}part_{part}_")
+            if not keys:
+                raise SystemExit(f"no measurement for {pre}part_{part}")
+            out.append(row(entry, part, keys))
+    return out
+
+
 def load_measurements(path):
     """The measurement table: one JSON file, or a directory of them merged (the SDK gas pins, one file per measured
     contract, owner 2026-12-06; a key in two files is refused)."""
@@ -593,7 +653,7 @@ def split_table(t, map_path=MAP):
     rules = list(zip(m["prefixes"], m["contracts"]))
     files = {"table.json": {k: v for k, v in t.items() if k not in ("base", "verify")}}
     for part, key in (
-        ("base", lambda r: f"{r['kind']}_{r['entry']}"),
+        ("base", lambda r: f"{r['kind'].split('.')[0]}_{r['entry']}"),
         ("verify", lambda r: f"verify_0x{r['signer']:04x}"),
     ):
         for r in t[part]:

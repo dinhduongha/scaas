@@ -17,7 +17,7 @@ TASKS["8"] = [
             )
         ],
         cli_test(f"{_EXIT}a_pqz_exit_is_asked_and_a_refused_one_starts_no_other"),
-        "AnonExitUnfit",
+        "GasAboveTxCap",
     ),
     (
         "ragequit-prove-no-confirm",

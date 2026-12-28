@@ -1281,3 +1281,71 @@ contract PqzPoolMergedTwoLegGasTest is PqzPoolGasBase {
         cntOn = false;
     }
 }
+
+/// The public withdraw's rows on a token without the creator's memo (`ragequitMode` `NONE`, C0), which the scripts' tokens leave
+/// out at the design set: with and without an association root and the auditor link, under both hash matrices, on a `PRECOMPILE`
+/// and an `OFFCHAIN` token (PQP-0118's columns; the SDK's quote of the entry, `clients/scaas-sdk/gas`). A synthetic entry on a
+/// fresh token, the auditor on, its change at index 0 (the dearest insert), the set's largest proof of the relation, op 9
+/// accepted on exactly its input at the stand-in's prices, the `OFFCHAIN` verdict signed. UNAUDITED.
+contract PqzPoolPublicWithdrawGasTest is PqzPoolGasBase {
+    function _withdraw(bool off, uint8 matrix) internal {
+        vm.skip(keccak256(bytes(PqzSet.NAME)) != keccak256("n2304-kmax4096"));
+        V[4] memory vs;
+        address[4] memory ts;
+        for (uint256 i; i < 4; ++i) {
+            vs[i] = V(4, off, matrix, i & 2 != 0 ? NAMED : ALL, false, i & 1 != 0, true);
+            ts[i] = _make(vs[i]);
+        }
+        _unmock(); // after every token: a creation reads the mocked answers
+        for (uint256 i; i < 4; ++i) {
+            uint256 fmp; // each row's memory released after it, as `PqzPoolScriptBase._from`
+            assembly ("memory-safe") { fmp := mload(0x40) }
+            uint256 snap = vm.snapshotState();
+            (V memory v, address t) = (vs[i], ts[i]);
+            PqzPoolWithdraw memory w = _w(t, 700);
+            MerkleRow memory r = _merkleRows(PqzSet.NAME, "append-seq", matrix == 0 ? "mds" : "p2")[0];
+            if (!off) {
+                pq.loadRow(r.input, r.output);
+                bytes memory ri = r.input;
+                uint256 a;
+                uint256 b;
+                assembly ("memory-safe") {
+                    a := mload(add(ri, 64))
+                    b := mload(add(ri, 96))
+                }
+                (w.changeLeaf.w0, w.changeLeaf.w1) = (a, b);
+            }
+            if (v.l) (w.linkCommit, w.feeL) = (_c(705), FEEL);
+            if (v.assoc == NAMED) {
+                w.aspRoot = _c(706);
+                IPqzPool(t)
+                    .mtxPoolPostAspRoot(
+                        PqzPoolAspRoot(EnvKit.codeUidOf(t), t, w.aspRoot, 0, 0, uint64(_vub())), _pqAuth()
+                    );
+            }
+            bytes memory proof = _filler(_maxProof("WITHDRAW"));
+            bytes memory st = IPqzPool(t).poolWithdrawStatement(w);
+            IPqzToken.PqzSignedVerdict memory y = _pv(t, 9, st, proof);
+            (cntOn, cntA, cntP, m13) = (true, off ? 0 : 1, 0, matrix);
+            _row(_key("mtxPoolWithdraw", _name(v)), t, abi.encodeCall(IPqzPool.mtxPoolWithdraw, (w, proof, y)));
+            vm.revertToState(snap);
+            assembly ("memory-safe") { mstore(0x40, fmp) }
+        }
+    }
+
+    function test_gas_publicWithdraw_precompile_mds() public {
+        _withdraw(false, 0);
+    }
+
+    function test_gas_publicWithdraw_precompile_p2() public {
+        _withdraw(false, 1);
+    }
+
+    function test_gas_publicWithdraw_offchain_mds() public {
+        _withdraw(true, 0);
+    }
+
+    function test_gas_publicWithdraw_offchain_p2() public {
+        _withdraw(true, 1);
+    }
+}

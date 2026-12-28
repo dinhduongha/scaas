@@ -499,6 +499,7 @@ TASKS["HOLD"] = [
 
 _HANDOFF = "clients/scaas-sdk/src/op/handoff.rs"
 _BYTES = "        let raw = unhex(raw)?;\n        // ZAP-0060"
+_VALUE = [(SUBMIT, "                .await?\n                .is_some();", "                .await?\n                .value\n                .is_some();")]
 TASKS["RESEND"] = [
     (
         "a-known-one-simulated",
@@ -508,9 +509,15 @@ TASKS["RESEND"] = [
     ),
     (
         "an-unknown-one-not-simulated",
-        [(SUBMIT, "known = read.value.is_some();", "known = true;")],
+        [(SUBMIT, "                .is_some();\n        }\n        // a relayed", "                .is_some() || true;\n        }\n        // a relayed")],
         sdk("--lib", "op::tests::a_known_transaction_is_not_simulated_again"),
         "false",
+    ),
+    (
+        "asked-by-a-pinned-read-only",
+        [(SUBMIT, "known = crate::line::read_one(&pool, ", "known = pool.read_at_block(")] + _VALUE,
+        sdk("--test public_wraps", "the_action_runs_by_the_sticky_read_where_pinned_reads_are_not_trusted"),
+        "PublicWrapsUnfinished",
     ),
     (
         "a-known-one-to-no-other-endpoint",

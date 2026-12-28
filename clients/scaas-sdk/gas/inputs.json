@@ -342,6 +342,166 @@
       "test_sdkGas_pqzConfDebitRegulatedWrapped"
     ],
     [
+      "test/gas/SdkGasConfPqz.t.sol",
+      "SdkGasConfPqzTest",
+      "test_sdkGas_pqzConfMulti"
+    ],
+    [
+      "test/gas/SdkGasConfPqz.t.sol",
+      "SdkGasConfPqzTest",
+      "test_sdkGas_pqzConfMultiWrapped"
+    ],
+    [
+      "test/gas/SdkGasConfPqz.t.sol",
+      "SdkGasConfPqzTest",
+      "test_sdkGas_pqzConfMultiRegulated"
+    ],
+    [
+      "test/gas/SdkGasConfPqz.t.sol",
+      "SdkGasConfPqzTest",
+      "test_sdkGas_pqzConfMultiRegulatedWrapped"
+    ],
+    [
+      "test/gas/SdkGasConfPqz.t.sol",
+      "SdkGasConfPqzTest",
+      "test_sdkGas_pqzConfMultiCompact"
+    ],
+    [
+      "test/gas/SdkGasConfPqz.t.sol",
+      "SdkGasConfPqzTest",
+      "test_sdkGas_pqzConfMultiCompactWrapped"
+    ],
+    [
+      "test/gas/SdkGasConfPqz.t.sol",
+      "SdkGasConfPqzTest",
+      "test_sdkGas_pqzConfMultiCompactRegulated"
+    ],
+    [
+      "test/gas/SdkGasConfPqz.t.sol",
+      "SdkGasConfPqzTest",
+      "test_sdkGas_pqzConfMultiCompactRegulatedWrapped"
+    ],
+    [
+      "test/gas/SdkGasConfPqzTax.t.sol",
+      "SdkGasConfPqzTaxTest",
+      "test_sdkGas_pqzTaxForms"
+    ],
+    [
+      "test/gas/SdkGasConfPqzTax.t.sol",
+      "SdkGasConfPqzTaxTest",
+      "test_sdkGas_pqzTaxFormsOpening"
+    ],
+    [
+      "test/gas/SdkGasConfPqzTax.t.sol",
+      "SdkGasConfPqzTaxTest",
+      "test_sdkGas_pqzTaxParts"
+    ],
+    [
+      "test/gas/SdkGasConfPqzTax.t.sol",
+      "SdkGasConfPqzTaxTest",
+      "test_sdkGas_pqzTaxPartsOpening"
+    ],
+    [
+      "test/gas/SdkGasConfPqzTax.t.sol",
+      "SdkGasConfPqzTaxTest",
+      "test_sdkGas_pqzTaxPartLog"
+    ],
+    [
+      "test/gas/SdkGasConfPqzTax.t.sol",
+      "SdkGasConfPqzTaxTest",
+      "test_sdkGas_pqzTaxPartAuditorList"
+    ],
+    [
+      "test/gas/SdkGasConfPqzTax.t.sol",
+      "SdkGasConfPqzTaxWrappedTest",
+      "test_sdkGas_pqzTaxForms"
+    ],
+    [
+      "test/gas/SdkGasConfPqzTax.t.sol",
+      "SdkGasConfPqzTaxWrappedTest",
+      "test_sdkGas_pqzTaxFormsOpening"
+    ],
+    [
+      "test/gas/SdkGasConfPqzTax.t.sol",
+      "SdkGasConfPqzTaxWrappedTest",
+      "test_sdkGas_pqzTaxParts"
+    ],
+    [
+      "test/gas/SdkGasConfPqzTax.t.sol",
+      "SdkGasConfPqzTaxWrappedTest",
+      "test_sdkGas_pqzTaxPartsOpening"
+    ],
+    [
+      "test/gas/SdkGasConfPqzTax.t.sol",
+      "SdkGasConfPqzTaxWrappedTest",
+      "test_sdkGas_pqzTaxPartLog"
+    ],
+    [
+      "test/gas/SdkGasConfPqzTax.t.sol",
+      "SdkGasConfPqzTaxWrappedTest",
+      "test_sdkGas_pqzTaxPartAuditorList"
+    ],
+    [
+      "test/gas/SdkGasPoolPqzTax.t.sol",
+      "SdkGasPoolPqzTaxTest",
+      "test_sdkGas_pqzPoolTaxForms"
+    ],
+    [
+      "test/gas/SdkGasPoolPqzTax.t.sol",
+      "SdkGasPoolPqzTaxTest",
+      "test_sdkGas_pqzPoolTaxFormsOpening"
+    ],
+    [
+      "test/gas/SdkGasPoolPqzTax.t.sol",
+      "SdkGasPoolPqzTaxTest",
+      "test_sdkGas_pqzPoolTaxParts"
+    ],
+    [
+      "test/gas/SdkGasPoolPqzTax.t.sol",
+      "SdkGasPoolPqzTaxTest",
+      "test_sdkGas_pqzPoolTaxPartAuditorList"
+    ],
+    [
+      "test/gas/SdkGasPoolPqzTax.t.sol",
+      "SdkGasPoolPqzTaxWrappedTest",
+      "test_sdkGas_pqzPoolTaxForms"
+    ],
+    [
+      "test/gas/SdkGasPoolPqzTax.t.sol",
+      "SdkGasPoolPqzTaxWrappedTest",
+      "test_sdkGas_pqzPoolTaxFormsOpening"
+    ],
+    [
+      "test/gas/SdkGasPoolPqzTax.t.sol",
+      "SdkGasPoolPqzTaxWrappedTest",
+      "test_sdkGas_pqzPoolTaxParts"
+    ],
+    [
+      "test/gas/SdkGasPoolPqzTax.t.sol",
+      "SdkGasPoolPqzTaxWrappedTest",
+      "test_sdkGas_pqzPoolTaxPartAuditorList"
+    ],
+    [
+      "test/pqz/pool/PqzPoolGas.t.sol",
+      "PqzPoolPublicWithdrawGasTest",
+      "test_gas_publicWithdraw_precompile_mds"
+    ],
+    [
+      "test/pqz/pool/PqzPoolGas.t.sol",
+      "PqzPoolPublicWithdrawGasTest",
+      "test_gas_publicWithdraw_precompile_p2"
+    ],
+    [
+      "test/pqz/pool/PqzPoolGas.t.sol",
+      "PqzPoolPublicWithdrawGasTest",
+      "test_gas_publicWithdraw_offchain_mds"
+    ],
+    [
+      "test/pqz/pool/PqzPoolGas.t.sol",
+      "PqzPoolPublicWithdrawGasTest",
+      "test_gas_publicWithdraw_offchain_p2"
+    ],
+    [
       "test/gas/SdkGasVerify.t.sol",
       "SdkGasVerifyTest",
       "test_sdkGas_verifyBlsMulti"
@@ -704,6 +864,8 @@
         "mtxWrapShield",
         "mtxPrepareAcc",
         "mtxRollOver",
+        "mtxConfidentialTransfer",
+        "mtxConfidentialTransferCompact",
         "mtxConfidentialTransferSingle",
         "mtxConfidentialTransferSingleCompact",
         "mtxUnshield",
@@ -1537,6 +1699,29 @@
     "ragequit": {"k4_precompile_mds_all_A0C0L0U1": "hidden", "k4_precompile_mds_all_A0C1L0U0": "public", "k4_precompile_p2_all_A0C0L0U1": "public", "k4_precompile_p2_all_A0C1L0U1": "hidden"},
     "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
   },
+  "taxed": {
+    "mtxConfidentialPayWithTax": {
+      "envelope": true,
+      "stand_in": "the PQZ precompile a RowBurner at op 16's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on a form with openings, whose off-chain verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form",
+      "parts": [
+        "envelope",
+        "reference",
+        "log",
+        "epoch",
+        "credit",
+        "materialised"
+      ]
+    },
+    "mtxPoolPayWithTax": {
+      "envelope": false,
+      "stand_in": "the PQZ precompile a RowBurner at op 17's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, the dearer of the two hash matrices, none on a form with openings, whose off-chain verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the proof a filler of op 17's greatest length for the form; every slot the landing can create is new in the figure (each party's first credit, the spend log's next word, the obligation's word where step A left it 0); permissionless, so no holder's check is in the figure or beside it",
+      "parts": [
+        "envelope",
+        "reference",
+        "epoch"
+      ]
+    }
+  },
   "per_byte": {
     "mtxPay": "meta.body",
     "mtxPayWithPayeeFee": "meta.body",
@@ -1614,6 +1799,8 @@
     "zether:mtxConfidentialTransfer": "legs",
     "zether:mtxConfidentialTransferCompact": "legs",
     "zether:mtxRollOverBatch": "accounts",
+    "pqz:mtxConfidentialTransfer": "legs",
+    "pqz:mtxConfidentialTransferCompact": "legs",
     "pqz:mtxRollOver": "entries",
     "gov_router:mtxSetWrapLimits": "legs",
     "gov_router:mtxSetAllowed": "accounts",
@@ -1636,6 +1823,8 @@
     "app_3:createSession": "wraps"
   },
   "base_stand_in": {
+    "pqz:mtxConfidentialTransfer": "the PQZ precompile a GasBurner at the set's calibrated row of the count (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows: M1-on 4,190,000 + 3 a word of its 140,018-byte input = 4,203,128, a proof of 46,701 bytes; M2-on 4,477,000 + 3 a word of its 159,505-byte input = 4,491,955, a proof of 47,500 bytes; M4-on 5,864,000 + 3 a word of its 231,700-byte input = 5,885,723, a proof of 63,887 bytes; M8-on 8,838,000 + 3 a word of its 341,318-byte input = 8,870,001, a proof of 80,321 bytes) and the holder's ML-DSA-65 authorization a GasBurner at 151,718 (PqzStateGas._precompiles), each less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the row's length",
+    "pqz:mtxConfidentialTransferCompact": "the PQZ precompile a GasBurner at the set's calibrated row of the count (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows: M1-on 4,190,000 + 3 a word of its 140,018-byte input = 4,203,128, a proof of 46,701 bytes; M2-on 4,477,000 + 3 a word of its 159,505-byte input = 4,491,955, a proof of 47,500 bytes; M4-on 5,864,000 + 3 a word of its 231,700-byte input = 5,885,723, a proof of 63,887 bytes; M8-on 8,838,000 + 3 a word of its 341,318-byte input = 8,870,001, a proof of 80,321 bytes) and the holder's ML-DSA-65 authorization a GasBurner at 151,718 (PqzStateGas._precompiles), each less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the row's length",
     "pqz:mtxConfidentialTransferSingle": "the PQZ precompile a GasBurner at the set's calibrated row (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows, TRANSFER raised 2026-12-26: TRANSFER 4,716,000 + 3 a word of its 140,015-byte input = 4,729,128, the worse of TRANSFER and TRANSFER0) and the holder's ML-DSA-65 authorization a GasBurner at 151,718 (PqzStateGas._precompiles), each less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the row's 46,698 bytes",
     "pqz:mtxConfidentialTransferSingleCompact": "the PQZ precompile a GasBurner at the set's calibrated row (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows, TRANSFER raised 2026-12-26: TRANSFER 4,716,000 + 3 a word of its 140,015-byte input = 4,729,128, the worse of TRANSFER and TRANSFER0) and the holder's ML-DSA-65 authorization a GasBurner at 151,718 (PqzStateGas._precompiles), each less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the row's 46,698 bytes",
     "pqz:mtxUnshield": "the PQZ precompile a GasBurner at the set's calibrated row (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows, BURN raised 2026-12-13: BURN 3,502,000 + 3 a word of its 102,035-byte input = 3,511,567) and the holder's ML-DSA-65 authorization a GasBurner at 151,718 (PqzStateGas._precompiles), each less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the row's 45,838 bytes",
@@ -1649,6 +1838,16 @@
   "holder_check": {
     "key": "verify_0x0131_delta",
     "entries": [
+      "pqz:mtxConfidentialTransfer",
+      "pqz:mtxConfidentialTransferCompact",
+      "pqz.000:mtxConfidentialPayWithTax",
+      "pqz.001:mtxConfidentialPayWithTax",
+      "pqz.010:mtxConfidentialPayWithTax",
+      "pqz.011:mtxConfidentialPayWithTax",
+      "pqz.100:mtxConfidentialPayWithTax",
+      "pqz.101:mtxConfidentialPayWithTax",
+      "pqz.110:mtxConfidentialPayWithTax",
+      "pqz.111:mtxConfidentialPayWithTax",
       "pqz:mtxConfidentialTransferSingle",
       "pqz:mtxConfidentialTransferSingleCompact",
       "pqz:mtxUnshield",
@@ -1659,6 +1858,27 @@
       "pqz:mtxPoolPostAspRoot"
     ],
     "note": "the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
+  },
+  "kept_check": {
+    "entries": {
+      "gov_router:mtxCancelRate": "an ERC-1271 wallet, which no verify row prices",
+      "gov_router:mtxExecuteRate": "an ERC-1271 wallet, which no verify row prices",
+      "gov_router:mtxForceTransfer": "an ERC-1271 wallet, which no verify row prices",
+      "gov_router:mtxFreeze": "an ERC-1271 wallet, which no verify row prices",
+      "gov_router:mtxPause": "an ERC-1271 wallet, which no verify row prices",
+      "gov_router:mtxPqzPoolExclude": "an ERC-1271 wallet, which no verify row prices",
+      "gov_router:mtxProposeRate": "an ERC-1271 wallet, which no verify row prices",
+      "gov_router:mtxRecordOrder": "an ERC-1271 wallet, which no verify row prices",
+      "gov_router:mtxRevokeOrder": "an ERC-1271 wallet, which no verify row prices",
+      "gov_router:mtxSetTaxAccountOf": "an ERC-1271 wallet, which no verify row prices",
+      "gov_router:mtxUnfreeze": "an ERC-1271 wallet, which no verify row prices",
+      "gov_router:mtxUnpause": "an ERC-1271 wallet, which no verify row prices",
+      "gov_router:mtxZetherPoolExclude": "an ERC-1271 wallet, which no verify row prices",
+      "zether:mtxConfidentialPayWithTax": "the Zether UA (kind 0x0141)",
+      "zether:mtxPoolDepositHidden": "the Zether UA (kind 0x0141)",
+      "zether:mtxPoolSetAspRoot": "the Zether UA (kind 0x0141)"
+    },
+    "note": "the figure keeps the check it was measured with, of the signature of {check}: the quote adds the signer's own check beside it, one check too many and never one too few"
   },
   "verify_line": {
     "forge": "smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol",

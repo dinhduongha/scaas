@@ -35,8 +35,8 @@ TASKS["30"] = [
     _m30(
         "step-b-before-the-link",
         _OW,
-        "        (Some((_, fee)), _) => (Tx::Link, *fee),\n        (None, Some((.., fee))) => (Tx::StepB, *fee),\n",
-        "        (_, Some((.., fee))) => (Tx::StepB, *fee),\n        (Some((_, fee)), None) => (Tx::Link, *fee),\n",
+        "        (Some((_, fee)), _) => Some((Tx::Link, *fee)),\n        (None, Some((.., fee))) => Some((Tx::StepB, *fee)),\n",
+        "        (_, Some((.., fee))) => Some((Tx::StepB, *fee)),\n        (Some((_, fee)), None) => Some((Tx::Link, *fee)),\n",
         "trace::pool_link_prepare_requests_equal_for_every_outcome",
     ),
     _m30(

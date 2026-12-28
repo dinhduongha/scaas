@@ -417,7 +417,9 @@ async fn fetch(
     if main == [0; 20] {
         return Ok(raw);
     }
-    raw.meta = t.word(&map_slot(key, &ns("entryAuditorEpoch[V]"))).await?;
+    raw.meta = t
+        .word(&map_slot(key, &ns("entryAuditorMeta[V].epoch")))
+        .await?;
     raw.blob = t.code(main).await?;
     raw.tax = t.record_line(main).await?;
     if let Some((r, _)) = raw.tax.as_ref().filter(|(r, _)| r.fee_leg) {

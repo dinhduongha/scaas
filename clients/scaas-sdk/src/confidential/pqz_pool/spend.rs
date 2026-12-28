@@ -12,7 +12,7 @@ use super::kept::Kept;
 use super::keys::Current;
 use super::lines::{number, Line, Words};
 use super::ops::{over, Class, End, OpEnd, Tx};
-use super::pages::{token_json, Reader, HIDDEN};
+use super::pages::{node_fault, token_json, Reader, HIDDEN};
 use super::price;
 use super::public::{finish, line, paid, At, Built, Keep, Outgoing, Place, Terms};
 use super::records::Kind;
@@ -382,9 +382,6 @@ pub(super) async fn draft(
     )?;
     let h = spend_handle(sdk, &r.scan)?;
     let on = On::of(sdk, &r.scan, &h, Tier::Spend)?;
-    scan(&on, &r.scan, None).await?;
-    let (pages, st) = Kept::load(&on.at, &pool, false).await?;
-    let seen = pages.seen.clone().ok_or(SdkError::Internal)?;
     let factory = chain_profile.factory.clone().ok_or(SdkError::Argument)?;
     let reader_ = Reader {
         pool: &pool,
@@ -393,7 +390,66 @@ pub(super) async fn draft(
         token: Address::from(on.token),
         ua: on.who.ua,
     };
+    // the gas check before the pages (CLI-SDK-0042): by the request and the token's own words, never by a note
+    let word = reader_.withdraw_form().await?;
+    let form = Form::of(payout.is_ok(), word)?;
+    // only a step A leaves its payout to a later transaction (PPX-0002)
+    if taxed.is_some() && form != Form::TwoStep {
+        return Err(SdkError::Argument);
+    }
+    let tried = tries.as_ref().map(Tries::tried).unwrap_or_default();
+    let (o, by_gateway) = match &by {
+        Some(by) => {
+            let (o, gateway) = carried(by, &gateways, form, t.link)?;
+            let ask = match gateway {
+                true => Ask::NextRelayer,
+                false => Ask::Own { linked: true },
+            };
+            next(Tx::First, &tried, std::slice::from_ref(&o), ask)?;
+            (o, gateway)
+        }
+        None => {
+            let owed: Vec<_> = form.owed(t.link).into_iter().map(|o| o.1).collect();
+            let list = offers(&gateways, form.first(), &owed)?;
+            match next(Tx::First, &tried, &list, Ask::NextRelayer)? {
+                Next::Relayer(o) => (o.clone(), true),
+                Next::Own => return Err(SdkError::Internal),
+            }
+        }
+    };
+    bound_relayer(t.offchain, &o.relayer)?;
+    let modes = modes_of(&t);
+    let d = Some(request.is_some());
+    let entry = match form {
+        Form::Public => Entry::Withdraw { delivery: d },
+        Form::Merged => Entry::WithdrawHidden { delivery: d },
+        Form::TwoStep => Entry::StepA { delivery: d },
+    };
+    let owed: Vec<_> = form.owed(t.link).into_iter().map(|x| x.0).collect();
+    // a taxed payment's transactions have a rule and a name of their own (PTX-0041)
+    if taxed.is_none() {
+        fit.takes((sdk, &chain_profile), &modes, entry, 0)?;
+    }
+    if taxed.is_none() && !owed.is_empty() {
+        let lean = sdk.lean(&r.scan.chain);
+        let all = (owed.as_slice(), &o.fees);
+        let later = fit.owed(
+            (sdk, &chain_profile),
+            lean.as_deref(),
+            sdk.now(),
+            &modes,
+            all,
+        )?;
+        price::withdraw(&later)?;
+    }
+    scan(&on, &r.scan, None).await?;
+    let (pages, st) = Kept::load(&on.at, &pool, false).await?;
+    let seen = pages.seen.clone().ok_or(SdkError::Internal)?;
     let tip = reader_.tip(st.held.leaves.len(), false).await?;
+    // both are fixed at the token's creation
+    if (tip.form, tip.link) != (word, t.link) {
+        return Err(node_fault());
+    }
     // the ways out of a taxed payment depend on who decides that a payout lands
     let verifier = match taxed {
         Some(_) => Some(reader_.verifier().await?),
@@ -410,57 +466,10 @@ pub(super) async fn draft(
         .with_quote(sdk, &r.scan.chain, &signer, at.token)
         .await?;
     // --- and nothing asked from here ---
-    let form = Form::of(payout.is_ok(), tip.form)?;
-    // only a step A leaves its payout to a later transaction (PPX-0002)
-    if taxed.is_some() && form != Form::TwoStep {
-        return Err(SdkError::Argument);
-    }
-    let tried = tries.as_ref().map(Tries::tried).unwrap_or_default();
-    let (o, by_gateway) = match &by {
-        Some(by) => {
-            let (o, gateway) = carried(by, &gateways, form, tip.link)?;
-            let ask = match gateway {
-                true => Ask::NextRelayer,
-                false => Ask::Own { linked: true },
-            };
-            next(Tx::First, &tried, std::slice::from_ref(&o), ask)?;
-            (o, gateway)
-        }
-        None => {
-            let owed: Vec<_> = form.owed(tip.link).into_iter().map(|o| o.1).collect();
-            let list = offers(&gateways, form.first(), &owed)?;
-            match next(Tx::First, &tried, &list, Ask::NextRelayer)? {
-                Next::Relayer(o) => (o.clone(), true),
-                Next::Own => return Err(SdkError::Internal),
-            }
-        }
-    };
-    bound_relayer(t.offchain, &o.relayer)?;
-    // by the terms alone, before the note is opened
-    let modes = modes_of(&t, &tip);
-    let d = Some(request.is_some());
-    let entry = match form {
-        Form::Public => Entry::Withdraw { delivery: d },
-        Form::Merged => Entry::WithdrawHidden { delivery: d },
-        Form::TwoStep => Entry::StepA { delivery: d },
-    };
-    fit.takes((sdk, &chain_profile), &modes, entry, 0)?;
-    let owed: Vec<_> = form.owed(tip.link).into_iter().map(|x| x.0).collect();
     let mut said_of = vec![];
     if let (Some(x), Some(v)) = (taxed, &verifier) {
         let c = (sdk.as_ref(), &chain_profile);
-        said_of = x.fits(c, (&fit, &modes), (entry, &o.fees, tip.link), &reads, v)?;
-    } else if !owed.is_empty() {
-        let lean = sdk.lean(&r.scan.chain);
-        let all = (owed.as_slice(), &o.fees);
-        let later = fit.owed(
-            (sdk, &chain_profile),
-            lean.as_deref(),
-            sdk.now(),
-            &modes,
-            all,
-        )?;
-        price::withdraw(&later)?;
+        said_of = x.fits(c, (&fit, &modes), (entry, &o.fees, t.link), &reads, v)?;
     }
     let token = token_json(&reader_, &seen.facts);
     let w = Words::new(&on.who, (&pages, &st.held, &seen.facts), token.clone());
@@ -656,15 +665,15 @@ pub(super) async fn entered(
     kept.then_some(p).ok_or(SdkError::Internal)
 }
 
-/// What a gas row of the pool's spends goes by, at the head.
-pub(super) fn modes_of(t: &Terms, tip: &Tip) -> Modes {
+/// What a gas row of the pool's spends goes by: the token's own words, no page among them.
+pub(super) fn modes_of(t: &Terms) -> Modes {
     Modes {
-        association: tip.association != 0,
-        creator: tip.creator,
-        link: tip.link,
-        opening: tip.opening,
+        association: t.association != 0,
+        creator: t.creator,
+        link: t.link,
+        opening: t.opening,
         poseidon2: t.token.hash_matrix == 1,
-        ..t.modes(tip.auditor)
+        ..t.modes(t.auditor)
     }
 }
 
@@ -1010,7 +1019,7 @@ impl Confidential {
     /// `Argument`: no such live note of this wallet, a label with no path at the head, an amount the note does not cover, a chosen
     /// change that is not what is left, a change payee without `CREATOR`; `AnonContinuationUnfit`, `PayoutBundleRequired`,
     /// `SignerPathUnconfigured`, `NoFittingPath` (an `OFFCHAIN` token no signer of whose verifier, or too few, can be asked, or whose
-    /// verdict the chain would not take),
+    /// verdict the chain would not take), `GasAboveTxCap` (told before the pages are read),
     /// `PayoutBundleMismatch`, `AnonRequestForeign`, `KemHashMismatch`, `SubmitPathNone`, `ConfirmationMissing`: nothing is proved.
     pub async fn pqz_anon_withdraw(&self, req: PqzAnonWithdraw) -> Result<Arc<Prepared>, SdkError> {
         self.sdk.preview.start();

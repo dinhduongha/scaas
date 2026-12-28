@@ -428,6 +428,15 @@ async fn requests_equal_whether_the_balance_covers_it() {
     assert_eq!(asked, trace(&w.c));
 }
 
+/// The confirmation that names the holder's own native account.
+fn own_link() -> ConfirmPayerLink {
+    let key = Wallet::from_mnemonic(PQ_KAT, "").unwrap();
+    let key = key.native_key(Network::Evm, 0, None).unwrap();
+    ConfirmPayerLink {
+        payer: key.address().unwrap().to_string(),
+    }
+}
+
 /// PQP-0091: nothing of a step 1 is proved while its step 2 has no price or nobody who takes it.
 #[tokio::test(flavor = "multi_thread")]
 async fn step_two_has_a_price_and_a_path_before_step_one() {
@@ -446,11 +455,7 @@ async fn step_two_has_a_price_and_a_path_before_step_one() {
     assert_eq!(code(w.prepare(r.clone()).await), "SubmitPathNone");
     r.own_steps = Some(PqzAnonOwnSteps::Two);
     assert_eq!(code(w.prepare(r.clone()).await), "ConfirmationMissing");
-    let key = Wallet::from_mnemonic(PQ_KAT, "").unwrap();
-    let key = key.native_key(Network::Evm, 0, None).unwrap();
-    r.own_link = Some(ConfirmPayerLink {
-        payer: key.address().unwrap().to_string(),
-    });
+    r.own_link = Some(own_link());
     assert_eq!(code(w.prepare(r.clone()).await), "Ok");
     let wide = World::new(0, |c| c.tx_gas_cap = Some(1 << 26)).await;
     lists(&wide.c, &[]);
@@ -545,12 +550,17 @@ async fn a_step_one_is_priced_with_both_its_checks() {
     // the reference table's own check of the kind by its precompile
     const HARD: u64 = 133_000;
     let quoted = async |w: &World| {
-        let p = w.prepare(w.deposit(None)).await.unwrap();
         let payer = KeyRef::Native {
             seed: w.seed.clone(),
             network: "evm".into(),
             index: 0,
         };
+        // PQP-0093: the account's own quote is of a deposit built for that account alone
+        let mut r = w.deposit(None);
+        r.payer = Some(payer.clone());
+        r.own_steps = Some(PqzAnonOwnSteps::One);
+        r.own_link = Some(own_link());
+        let p = w.prepare(r).await.unwrap();
         let path = SubmitPath::SelfRelay { payer };
         let q = w.s.op().quote(p, path).await.unwrap();
         (q.regular_gas, q.gas.unwrap())

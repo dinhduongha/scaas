@@ -51,7 +51,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1604094568;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -730614725;
 
 // Section: executor
 
@@ -14702,6 +14702,122 @@ fn wire__scaas_sdk__dex__Dex_markets_impl(
         },
     )
 }
+fn wire__scaas_sdk__dex__Dex_member_sign_cancel_all_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "Dex_member_sign_cancel_all",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Dex>,
+            >>::sse_decode(&mut deserializer);
+            let api_req = <scaas_sdk::dex::CancelAll>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, SdkError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok =
+                            scaas_sdk::dex::Dex::member_sign_cancel_all(&*api_that_guard, api_req)
+                                .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__scaas_sdk__dex__Dex_member_sign_order_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "Dex_member_sign_order",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Dex>,
+            >>::sse_decode(&mut deserializer);
+            let api_order = <Arc<PreparedOrder>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, SdkError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok =
+                            scaas_sdk::dex::Dex::member_sign_order(&*api_that_guard, api_order)
+                                .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
 fn wire__scaas_sdk__dex__Dex_orders_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -27321,13 +27437,13 @@ const _: fn() = || {
             account,
             chain,
             token,
-            root,
+            note,
             change,
         } => {
             let _: String = account;
             let _: String = chain;
             let _: String = token;
-            let _: u64 = root;
+            let _: scaas_sdk::confidential::pool_notes::ZetherAnonNoteRef = note;
             let _: scaas_sdk::events::ZetherAnonNoteChange = change;
         }
         scaas_sdk::events::Event::PqzAnonNoteChanged {
@@ -33233,14 +33349,17 @@ impl SseDecode for scaas_sdk::events::Event {
                 let mut var_account = <String>::sse_decode(deserializer);
                 let mut var_chain = <String>::sse_decode(deserializer);
                 let mut var_token = <String>::sse_decode(deserializer);
-                let mut var_root = <u64>::sse_decode(deserializer);
+                let mut var_note =
+                    <scaas_sdk::confidential::pool_notes::ZetherAnonNoteRef>::sse_decode(
+                        deserializer,
+                    );
                 let mut var_change =
                     <scaas_sdk::events::ZetherAnonNoteChange>::sse_decode(deserializer);
                 return scaas_sdk::events::Event::ZetherAnonNoteChanged {
                     account: var_account,
                     chain: var_chain,
                     token: var_token,
-                    root: var_root,
+                    note: var_note,
                     change: var_change,
                 };
             }
@@ -44578,603 +44697,607 @@ fn pde_ffi_dispatcher_primary_impl(
         244 => wire__scaas_sdk__dex__Dex_cancel_all_impl(port, ptr, rust_vec_len, data_len),
         245 => wire__scaas_sdk__dex__Dex_depth_impl(port, ptr, rust_vec_len, data_len),
         246 => wire__scaas_sdk__dex__Dex_markets_impl(port, ptr, rust_vec_len, data_len),
-        247 => wire__scaas_sdk__dex__Dex_orders_impl(port, ptr, rust_vec_len, data_len),
-        248 => wire__scaas_sdk__dex__Dex_place_impl(port, ptr, rust_vec_len, data_len),
-        249 => {
+        247 => {
+            wire__scaas_sdk__dex__Dex_member_sign_cancel_all_impl(port, ptr, rust_vec_len, data_len)
+        }
+        248 => wire__scaas_sdk__dex__Dex_member_sign_order_impl(port, ptr, rust_vec_len, data_len),
+        249 => wire__scaas_sdk__dex__Dex_orders_impl(port, ptr, rust_vec_len, data_len),
+        250 => wire__scaas_sdk__dex__Dex_place_impl(port, ptr, rust_vec_len, data_len),
+        251 => {
             wire__scaas_sdk__dex__Dex_prepare_cancel_order_impl(port, ptr, rust_vec_len, data_len)
         }
-        250 => wire__scaas_sdk__dex__Dex_prepare_cancel_wrap_order_impl(
+        252 => wire__scaas_sdk__dex__Dex_prepare_cancel_wrap_order_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        251 => wire__scaas_sdk__dex__Dex_prepare_liquidity_order_impl(
+        253 => wire__scaas_sdk__dex__Dex_prepare_liquidity_order_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        252 => {
+        254 => {
             wire__scaas_sdk__dex__Dex_prepare_trade_order_impl(port, ptr, rust_vec_len, data_len)
         }
-        253 => wire__scaas_sdk__dex__Dex_prepare_wrap_order_impl(port, ptr, rust_vec_len, data_len),
-        254 => wire__scaas_sdk__dex__Dex_sign_order_impl(port, ptr, rust_vec_len, data_len),
-        255 => wire__scaas_sdk__dex__Dex_ticker_impl(port, ptr, rust_vec_len, data_len),
-        256 => wire__scaas_sdk__dex__Dex_trades_impl(port, ptr, rust_vec_len, data_len),
-        257 => wire__scaas_sdk__op__Op_bls_multi_part_impl(port, ptr, rust_vec_len, data_len),
-        258 => wire__scaas_sdk__op__Op_bls_multi_part_ok_impl(port, ptr, rust_vec_len, data_len),
-        259 => wire__scaas_sdk__op__Op_bls_multi_pop_part_impl(port, ptr, rust_vec_len, data_len),
-        260 => {
+        255 => wire__scaas_sdk__dex__Dex_prepare_wrap_order_impl(port, ptr, rust_vec_len, data_len),
+        256 => wire__scaas_sdk__dex__Dex_sign_order_impl(port, ptr, rust_vec_len, data_len),
+        257 => wire__scaas_sdk__dex__Dex_ticker_impl(port, ptr, rust_vec_len, data_len),
+        258 => wire__scaas_sdk__dex__Dex_trades_impl(port, ptr, rust_vec_len, data_len),
+        259 => wire__scaas_sdk__op__Op_bls_multi_part_impl(port, ptr, rust_vec_len, data_len),
+        260 => wire__scaas_sdk__op__Op_bls_multi_part_ok_impl(port, ptr, rust_vec_len, data_len),
+        261 => wire__scaas_sdk__op__Op_bls_multi_pop_part_impl(port, ptr, rust_vec_len, data_len),
+        262 => {
             wire__scaas_sdk__op__Op_bls_multi_pop_part_ok_impl(port, ptr, rust_vec_len, data_len)
         }
-        261 => wire__scaas_sdk__op__Op_deadline_impl(port, ptr, rust_vec_len, data_len),
-        262 => wire__scaas_sdk__op__Op_drop_unsent_impl(port, ptr, rust_vec_len, data_len),
-        263 => wire__scaas_sdk__op__Op_end_preview_impl(port, ptr, rust_vec_len, data_len),
-        264 => wire__scaas_sdk__op__Op_follow_imported_impl(port, ptr, rust_vec_len, data_len),
-        265 => wire__scaas_sdk__op__Op_hand_off_impl(port, ptr, rust_vec_len, data_len),
-        266 => wire__scaas_sdk__op__Op_import_signed_impl(port, ptr, rust_vec_len, data_len),
-        267 => wire__scaas_sdk__op__Op_member_sign_impl(port, ptr, rust_vec_len, data_len),
-        268 => wire__scaas_sdk__op__Op_quote_impl(port, ptr, rust_vec_len, data_len),
-        269 => {
+        263 => wire__scaas_sdk__op__Op_deadline_impl(port, ptr, rust_vec_len, data_len),
+        264 => wire__scaas_sdk__op__Op_drop_unsent_impl(port, ptr, rust_vec_len, data_len),
+        265 => wire__scaas_sdk__op__Op_end_preview_impl(port, ptr, rust_vec_len, data_len),
+        266 => wire__scaas_sdk__op__Op_follow_imported_impl(port, ptr, rust_vec_len, data_len),
+        267 => wire__scaas_sdk__op__Op_hand_off_impl(port, ptr, rust_vec_len, data_len),
+        268 => wire__scaas_sdk__op__Op_import_signed_impl(port, ptr, rust_vec_len, data_len),
+        269 => wire__scaas_sdk__op__Op_member_sign_impl(port, ptr, rust_vec_len, data_len),
+        270 => wire__scaas_sdk__op__Op_quote_impl(port, ptr, rust_vec_len, data_len),
+        271 => {
             wire__scaas_sdk__op__Op_quote_register_bls_multi_impl(port, ptr, rust_vec_len, data_len)
         }
-        270 => wire__scaas_sdk__op__Op_quote_with_gas_impl(port, ptr, rust_vec_len, data_len),
-        271 => wire__scaas_sdk__op__Op_refusal_impl(port, ptr, rust_vec_len, data_len),
-        272 => wire__scaas_sdk__op__Op_register_bls_multi_impl(port, ptr, rust_vec_len, data_len),
-        273 => wire__scaas_sdk__op__Op_resend_impl(port, ptr, rust_vec_len, data_len),
-        274 => wire__scaas_sdk__op__Op_resend_imported_impl(port, ptr, rust_vec_len, data_len),
-        275 => wire__scaas_sdk__op__Op_resend_linked_impl(port, ptr, rust_vec_len, data_len),
-        276 => wire__scaas_sdk__op__Op_resume_impl(port, ptr, rust_vec_len, data_len),
-        277 => wire__scaas_sdk__op__Op_revise_impl(port, ptr, rust_vec_len, data_len),
-        278 => wire__scaas_sdk__op__Op_state_impl(port, ptr, rust_vec_len, data_len),
-        279 => wire__scaas_sdk__op__Op_submit_impl(port, ptr, rust_vec_len, data_len),
-        280 => wire__scaas_sdk__op__Op_submit_bls_multi_impl(port, ptr, rust_vec_len, data_len),
-        281 => {
+        272 => wire__scaas_sdk__op__Op_quote_with_gas_impl(port, ptr, rust_vec_len, data_len),
+        273 => wire__scaas_sdk__op__Op_refusal_impl(port, ptr, rust_vec_len, data_len),
+        274 => wire__scaas_sdk__op__Op_register_bls_multi_impl(port, ptr, rust_vec_len, data_len),
+        275 => wire__scaas_sdk__op__Op_resend_impl(port, ptr, rust_vec_len, data_len),
+        276 => wire__scaas_sdk__op__Op_resend_imported_impl(port, ptr, rust_vec_len, data_len),
+        277 => wire__scaas_sdk__op__Op_resend_linked_impl(port, ptr, rust_vec_len, data_len),
+        278 => wire__scaas_sdk__op__Op_resume_impl(port, ptr, rust_vec_len, data_len),
+        279 => wire__scaas_sdk__op__Op_revise_impl(port, ptr, rust_vec_len, data_len),
+        280 => wire__scaas_sdk__op__Op_state_impl(port, ptr, rust_vec_len, data_len),
+        281 => wire__scaas_sdk__op__Op_submit_impl(port, ptr, rust_vec_len, data_len),
+        282 => wire__scaas_sdk__op__Op_submit_bls_multi_impl(port, ptr, rust_vec_len, data_len),
+        283 => {
             wire__scaas_sdk__op__Op_submit_bls_multi_linked_impl(port, ptr, rust_vec_len, data_len)
         }
-        282 => wire__scaas_sdk__op__Op_submit_linked_impl(port, ptr, rust_vec_len, data_len),
-        293 => wire__crate__api__user_profile__ProfileHandle_accept_rollback_impl(
+        284 => wire__scaas_sdk__op__Op_submit_linked_impl(port, ptr, rust_vec_len, data_len),
+        295 => wire__crate__api__user_profile__ProfileHandle_accept_rollback_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        294 => wire__crate__api__user_profile__ProfileHandle_change_passphrase_impl(
+        296 => wire__crate__api__user_profile__ProfileHandle_change_passphrase_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        295 => wire__crate__api__user_profile__ProfileHandle_delete_impl(
+        297 => wire__crate__api__user_profile__ProfileHandle_delete_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        296 => wire__crate__api__user_profile__ProfileHandle_delete_preview_impl(
+        298 => wire__crate__api__user_profile__ProfileHandle_delete_preview_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        297 => wire__crate__api__user_profile__ProfileHandle_disable_platform_unlock_impl(
+        299 => wire__crate__api__user_profile__ProfileHandle_disable_platform_unlock_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        298 => wire__crate__api__user_profile__ProfileHandle_enable_platform_unlock_impl(
+        300 => wire__crate__api__user_profile__ProfileHandle_enable_platform_unlock_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        299 => wire__crate__api__user_profile__ProfileHandle_export_impl(
+        301 => wire__crate__api__user_profile__ProfileHandle_export_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        300 => wire__crate__api__user_profile__ProfileHandle_hide_impl(
+        302 => wire__crate__api__user_profile__ProfileHandle_hide_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        301 => wire__crate__api__user_profile__ProfileHandle_lock_impl(
+        303 => wire__crate__api__user_profile__ProfileHandle_lock_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        302 => wire__crate__api__user_profile__ProfileHandle_migrated_seeds_impl(
+        304 => wire__crate__api__user_profile__ProfileHandle_migrated_seeds_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        303 => wire__crate__api__user_profile__ProfileHandle_rename_impl(
+        305 => wire__crate__api__user_profile__ProfileHandle_rename_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        304 => wire__crate__api__user_profile__ProfileHandle_sdk_impl(
+        306 => wire__crate__api__user_profile__ProfileHandle_sdk_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        305 => wire__crate__api__user_profile__ProfileHandle_set_passphrase_impl(
+        307 => wire__crate__api__user_profile__ProfileHandle_set_passphrase_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        306 => wire__crate__api__user_profile__ProfileHandle_set_settings_impl(
+        308 => wire__crate__api__user_profile__ProfileHandle_set_settings_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        307 => wire__crate__api__user_profile__ProfileHandle_settings_impl(
+        309 => wire__crate__api__user_profile__ProfileHandle_settings_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        308 => wire__crate__api__user_profile__ProfileHandle_show_impl(
+        310 => wire__crate__api__user_profile__ProfileHandle_show_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        309 => wire__crate__api__user_profile__ProfilesHandle_create_impl(
+        311 => wire__crate__api__user_profile__ProfilesHandle_create_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        310 => wire__crate__api__user_profile__ProfilesHandle_create_hidden_impl(
+        312 => wire__crate__api__user_profile__ProfilesHandle_create_hidden_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        311 => wire__crate__api__user_profile__ProfilesHandle_delete_locked_impl(
+        313 => wire__crate__api__user_profile__ProfilesHandle_delete_locked_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        313 => wire__crate__api__user_profile__ProfilesHandle_hidden_matches_impl(
+        315 => wire__crate__api__user_profile__ProfilesHandle_hidden_matches_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        314 => wire__crate__api__user_profile__ProfilesHandle_import_impl(
+        316 => wire__crate__api__user_profile__ProfilesHandle_import_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        315 => wire__crate__api__user_profile__ProfilesHandle_import_preview_impl(
+        317 => wire__crate__api__user_profile__ProfilesHandle_import_preview_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        316 => wire__crate__api__user_profile__ProfilesHandle_list_impl(
+        318 => wire__crate__api__user_profile__ProfilesHandle_list_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        317 => wire__crate__api__user_profile__ProfilesHandle_open_impl(
+        319 => wire__crate__api__user_profile__ProfilesHandle_open_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        318 => wire__crate__api__user_profile__ProfilesHandle_open_hidden_impl(
+        320 => wire__crate__api__user_profile__ProfilesHandle_open_hidden_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        319 => wire__crate__api__user_profile__ProfilesHandle_open_hidden_match_impl(
+        321 => wire__crate__api__user_profile__ProfilesHandle_open_hidden_match_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        320 => wire__crate__api__user_profile__ProfilesHandle_purge_tombstones_impl(
+        322 => wire__crate__api__user_profile__ProfilesHandle_purge_tombstones_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        321 => wire__crate__api__user_profile__ProfilesHandle_rebuild_index_impl(
+        323 => wire__crate__api__user_profile__ProfilesHandle_rebuild_index_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        328 => wire__crate__api__SdkHandle_state_rev_impl(port, ptr, rust_vec_len, data_len),
-        332 => wire__crate__api__SdkHandle_watch_impl(port, ptr, rust_vec_len, data_len),
-        359 => {
+        330 => wire__crate__api__SdkHandle_state_rev_impl(port, ptr, rust_vec_len, data_len),
+        334 => wire__crate__api__SdkHandle_watch_impl(port, ptr, rust_vec_len, data_len),
+        361 => {
             wire__scaas_sdk__wallet__SignedOpBlob_from_json_impl(port, ptr, rust_vec_len, data_len)
         }
-        360 => {
+        362 => {
             wire__scaas_sdk__wallet__SignedOpBlob_to_json_impl(port, ptr, rust_vec_len, data_len)
         }
-        361 => wire__scaas_sdk__vault__seeds__Vault_accept_rollback_impl(
+        363 => wire__scaas_sdk__vault__seeds__Vault_accept_rollback_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        362 => wire__scaas_sdk__vault__seeds__Vault_change_passphrase_impl(
+        364 => wire__scaas_sdk__vault__seeds__Vault_change_passphrase_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        363 => wire__scaas_sdk__vault__seeds__Vault_confirm_backup_impl(
+        365 => wire__scaas_sdk__vault__seeds__Vault_confirm_backup_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        364 => wire__scaas_sdk__vault__seeds__Vault_derive_child_impl(
+        366 => wire__scaas_sdk__vault__seeds__Vault_derive_child_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        365 => wire__scaas_sdk__vault__seeds__Vault_derive_from_key_impl(
+        367 => wire__scaas_sdk__vault__seeds__Vault_derive_from_key_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        366 => wire__scaas_sdk__vault__seeds__Vault_derive_from_signature_impl(
+        368 => wire__scaas_sdk__vault__seeds__Vault_derive_from_signature_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        367 => wire__scaas_sdk__vault__seeds__Vault_disable_prf_unlock_impl(
+        369 => wire__scaas_sdk__vault__seeds__Vault_disable_prf_unlock_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        368 => wire__scaas_sdk__vault__seeds__Vault_enable_passkey_unlock_impl(
+        370 => wire__scaas_sdk__vault__seeds__Vault_enable_passkey_unlock_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        369 => wire__scaas_sdk__vault__seeds__Vault_enable_platform_unlock_impl(
+        371 => wire__scaas_sdk__vault__seeds__Vault_enable_platform_unlock_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        370 => {
+        372 => {
             wire__scaas_sdk__vault__seeds__Vault_generate_impl(port, ptr, rust_vec_len, data_len)
         }
-        371 => {
+        373 => {
             wire__scaas_sdk__vault__seeds__Vault_import_key_impl(port, ptr, rust_vec_len, data_len)
         }
-        372 => wire__scaas_sdk__vault__seeds__Vault_import_key_locked_impl(
+        374 => wire__scaas_sdk__vault__seeds__Vault_import_key_locked_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        373 => wire__scaas_sdk__vault__seeds__Vault_import_words_impl(
+        375 => wire__scaas_sdk__vault__seeds__Vault_import_words_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        374 => wire__scaas_sdk__vault__seeds__Vault_key_derivation_typed_data_impl(
+        376 => wire__scaas_sdk__vault__seeds__Vault_key_derivation_typed_data_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        375 => wire__scaas_sdk__vault__seeds__Vault_keystore_rollback_impl(
+        377 => wire__scaas_sdk__vault__seeds__Vault_keystore_rollback_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        376 => wire__scaas_sdk__vault__seeds__Vault_lock_impl(port, ptr, rust_vec_len, data_len),
-        377 => {
+        378 => wire__scaas_sdk__vault__seeds__Vault_lock_impl(port, ptr, rust_vec_len, data_len),
+        379 => {
             wire__scaas_sdk__vault__seeds__Vault_lock_all_impl(port, ptr, rust_vec_len, data_len)
         }
-        378 => {
+        380 => {
             wire__scaas_sdk__vault__seeds__Vault_lock_key_impl(port, ptr, rust_vec_len, data_len)
         }
-        379 => wire__scaas_sdk__vault__seeds__Vault_lock_key_separately_impl(
+        381 => wire__scaas_sdk__vault__seeds__Vault_lock_key_separately_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        380 => wire__scaas_sdk__vault__seeds__Vault_memory_protection_impl(
+        382 => wire__scaas_sdk__vault__seeds__Vault_memory_protection_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        381 => {
+        383 => {
             wire__scaas_sdk__vault__seeds__Vault_open_hidden_impl(port, ptr, rust_vec_len, data_len)
         }
-        382 => wire__scaas_sdk__vault__seeds__Vault_remove_impl(port, ptr, rust_vec_len, data_len),
-        383 => wire__scaas_sdk__vault__seeds__Vault_rename_impl(port, ptr, rust_vec_len, data_len),
-        384 => wire__scaas_sdk__vault__seeds__Vault_seed_impl(port, ptr, rust_vec_len, data_len),
-        385 => wire__scaas_sdk__vault__seeds__Vault_seeds_impl(port, ptr, rust_vec_len, data_len),
-        386 => wire__scaas_sdk__vault__seeds__Vault_signature_from_compact_impl(
+        384 => wire__scaas_sdk__vault__seeds__Vault_remove_impl(port, ptr, rust_vec_len, data_len),
+        385 => wire__scaas_sdk__vault__seeds__Vault_rename_impl(port, ptr, rust_vec_len, data_len),
+        386 => wire__scaas_sdk__vault__seeds__Vault_seed_impl(port, ptr, rust_vec_len, data_len),
+        387 => wire__scaas_sdk__vault__seeds__Vault_seeds_impl(port, ptr, rust_vec_len, data_len),
+        388 => wire__scaas_sdk__vault__seeds__Vault_signature_from_compact_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        387 => wire__scaas_sdk__vault__seeds__Vault_unlock_impl(port, ptr, rust_vec_len, data_len),
-        388 => {
+        389 => wire__scaas_sdk__vault__seeds__Vault_unlock_impl(port, ptr, rust_vec_len, data_len),
+        390 => {
             wire__scaas_sdk__vault__seeds__Vault_unlock_key_impl(port, ptr, rust_vec_len, data_len)
         }
-        389 => wire__scaas_sdk__vault__seeds__Vault_word_in_list_impl(
+        391 => wire__scaas_sdk__vault__seeds__Vault_word_in_list_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        390 => wire__scaas_sdk__wallet__Wallet_balances_impl(port, ptr, rust_vec_len, data_len),
-        391 => wire__scaas_sdk__wallet__Wallet_create_public_wraps_impl(
+        392 => wire__scaas_sdk__wallet__Wallet_balances_impl(port, ptr, rust_vec_len, data_len),
+        393 => wire__scaas_sdk__wallet__Wallet_create_public_wraps_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        392 => wire__scaas_sdk__wallet__Wallet_history_impl(port, ptr, rust_vec_len, data_len),
-        393 => {
+        394 => wire__scaas_sdk__wallet__Wallet_history_impl(port, ptr, rust_vec_len, data_len),
+        395 => {
             wire__scaas_sdk__wallet__Wallet_native_address_impl(port, ptr, rust_vec_len, data_len)
         }
-        394 => wire__scaas_sdk__wallet__Wallet_pool_on_impl(port, ptr, rust_vec_len, data_len),
-        395 => wire__scaas_sdk__wallet__Wallet_prepare_add_reserve_impl(
+        396 => wire__scaas_sdk__wallet__Wallet_pool_on_impl(port, ptr, rust_vec_len, data_len),
+        397 => wire__scaas_sdk__wallet__Wallet_prepare_add_reserve_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        396 => wire__scaas_sdk__wallet__Wallet_prepare_burn_impl(port, ptr, rust_vec_len, data_len),
-        397 => wire__scaas_sdk__wallet__Wallet_prepare_cancel_nonce_impl(
+        398 => wire__scaas_sdk__wallet__Wallet_prepare_burn_impl(port, ptr, rust_vec_len, data_len),
+        399 => wire__scaas_sdk__wallet__Wallet_prepare_cancel_nonce_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        398 => wire__scaas_sdk__wallet__Wallet_prepare_delegate_revoke_impl(
+        400 => wire__scaas_sdk__wallet__Wallet_prepare_delegate_revoke_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        399 => {
+        401 => {
             wire__scaas_sdk__wallet__Wallet_prepare_execute_impl(port, ptr, rust_vec_len, data_len)
         }
-        400 => wire__scaas_sdk__wallet__Wallet_prepare_native_send_impl(
+        402 => wire__scaas_sdk__wallet__Wallet_prepare_native_send_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        401 => wire__scaas_sdk__wallet__Wallet_prepare_pay_impl(port, ptr, rust_vec_len, data_len),
-        402 => wire__scaas_sdk__wallet__Wallet_prepare_pay_under_mandate_impl(
+        403 => wire__scaas_sdk__wallet__Wallet_prepare_pay_impl(port, ptr, rust_vec_len, data_len),
+        404 => wire__scaas_sdk__wallet__Wallet_prepare_pay_under_mandate_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        403 => wire__scaas_sdk__wallet__Wallet_prepare_pay_with_tax_impl(
+        405 => wire__scaas_sdk__wallet__Wallet_prepare_pay_with_tax_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        404 => wire__scaas_sdk__wallet__Wallet_prepare_payee_fee_impl(
+        406 => wire__scaas_sdk__wallet__Wallet_prepare_payee_fee_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        405 => wire__scaas_sdk__wallet__Wallet_prepare_relay_fee_impl(
+        407 => wire__scaas_sdk__wallet__Wallet_prepare_relay_fee_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        406 => wire__scaas_sdk__wallet__Wallet_prepare_revoke_mandate_impl(
+        408 => wire__scaas_sdk__wallet__Wallet_prepare_revoke_mandate_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        407 => wire__scaas_sdk__wallet__Wallet_prepare_set_mandate_impl(
+        409 => wire__scaas_sdk__wallet__Wallet_prepare_set_mandate_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        408 => wire__scaas_sdk__wallet__Wallet_prepare_set_payee_impl(
+        410 => wire__scaas_sdk__wallet__Wallet_prepare_set_payee_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        409 => {
+        411 => {
             wire__scaas_sdk__wallet__Wallet_prepare_transfer_impl(port, ptr, rust_vec_len, data_len)
         }
-        410 => {
+        412 => {
             wire__scaas_sdk__wallet__Wallet_prepare_unwrap_impl(port, ptr, rust_vec_len, data_len)
         }
-        411 => wire__scaas_sdk__wallet__Wallet_prepare_unwrap_leg_impl(
+        413 => wire__scaas_sdk__wallet__Wallet_prepare_unwrap_leg_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        412 => wire__scaas_sdk__wallet__Wallet_prepare_unwrap_to_ua_impl(
+        414 => wire__scaas_sdk__wallet__Wallet_prepare_unwrap_to_ua_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        413 => wire__scaas_sdk__wallet__Wallet_prepare_wrap_impl(port, ptr, rust_vec_len, data_len),
-        414 => {
+        415 => wire__scaas_sdk__wallet__Wallet_prepare_wrap_impl(port, ptr, rust_vec_len, data_len),
+        416 => {
             wire__scaas_sdk__wallet__Wallet_prepare_wrap_leg_impl(port, ptr, rust_vec_len, data_len)
         }
-        415 => wire__scaas_sdk__wallet__Wallet_prepare_wrap_to_ua_impl(
+        417 => wire__scaas_sdk__wallet__Wallet_prepare_wrap_to_ua_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        416 => wire__scaas_sdk__wallet__Wallet_public_wraps_impl(port, ptr, rust_vec_len, data_len),
-        417 => wire__scaas_sdk__wallet__Wallet_submit_native_send_impl(
+        418 => wire__scaas_sdk__wallet__Wallet_public_wraps_impl(port, ptr, rust_vec_len, data_len),
+        419 => wire__scaas_sdk__wallet__Wallet_submit_native_send_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        418 => wire__scaas_sdk__wallet__Wallet_tokens_impl(port, ptr, rust_vec_len, data_len),
-        419 => {
+        420 => wire__scaas_sdk__wallet__Wallet_tokens_impl(port, ptr, rust_vec_len, data_len),
+        421 => {
             wire__scaas_sdk__vault__keystore__accounts_json_impl(port, ptr, rust_vec_len, data_len)
         }
-        429 => wire__crate__api__events_next_impl(port, ptr, rust_vec_len, data_len),
-        431 => wire__scaas_sdk__config__gas_line_default_impl(port, ptr, rust_vec_len, data_len),
-        432 => wire__scaas_sdk__config__gas_rows_default_impl(port, ptr, rust_vec_len, data_len),
-        433 => wire__scaas_sdk__config__gas_table_parse_impl(port, ptr, rust_vec_len, data_len),
-        438 => wire__scaas_sdk__tax__invoice__invoice_choice_default_impl(
+        431 => wire__crate__api__events_next_impl(port, ptr, rust_vec_len, data_len),
+        433 => wire__scaas_sdk__config__gas_line_default_impl(port, ptr, rust_vec_len, data_len),
+        434 => wire__scaas_sdk__config__gas_rows_default_impl(port, ptr, rust_vec_len, data_len),
+        435 => wire__scaas_sdk__config__gas_table_parse_impl(port, ptr, rust_vec_len, data_len),
+        440 => wire__scaas_sdk__tax__invoice__invoice_choice_default_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        439 => wire__scaas_sdk__tax__invoice__invoice_offer_impl(port, ptr, rust_vec_len, data_len),
-        440 => {
+        441 => wire__scaas_sdk__tax__invoice__invoice_offer_impl(port, ptr, rust_vec_len, data_len),
+        442 => {
             wire__scaas_sdk__tax__invoice__invoice_payment_impl(port, ptr, rust_vec_len, data_len)
         }
-        441 => wire__scaas_sdk__vault__keystore__is_uuid4_impl(port, ptr, rust_vec_len, data_len),
-        444 => wire__scaas_sdk__vault__keystore__label_ok_impl(port, ptr, rust_vec_len, data_len),
-        445 => wire__scaas_sdk__config__limits_default_impl(port, ptr, rust_vec_len, data_len),
-        447 => {
+        443 => wire__scaas_sdk__vault__keystore__is_uuid4_impl(port, ptr, rust_vec_len, data_len),
+        446 => wire__scaas_sdk__vault__keystore__label_ok_impl(port, ptr, rust_vec_len, data_len),
+        447 => wire__scaas_sdk__config__limits_default_impl(port, ptr, rust_vec_len, data_len),
+        449 => {
             wire__scaas_sdk__account__msig__msig_structure_impl(port, ptr, rust_vec_len, data_len)
         }
-        448 => wire__scaas_sdk__account__msig__msig_structure_args_default_impl(
+        450 => wire__scaas_sdk__account__msig__msig_structure_args_default_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        449 => wire__scaas_sdk__account__msig__msig_structure_args_ua_impl(
+        451 => wire__scaas_sdk__account__msig__msig_structure_args_ua_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        450 => {
+        452 => {
             wire__scaas_sdk__vault__keystore__new_label_ok_impl(port, ptr, rust_vec_len, data_len)
         }
-        451 => {
+        453 => {
             wire__scaas_sdk__events__op_state_is_terminal_impl(port, ptr, rust_vec_len, data_len)
         }
-        452 => wire__scaas_sdk__account__payment_kem_attrs_default_impl(
+        454 => wire__scaas_sdk__account__payment_kem_attrs_default_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        453 => wire__scaas_sdk__confidential__pqz_tax_reference_default_impl(
+        455 => wire__scaas_sdk__confidential__pqz_tax_reference_default_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        454 => wire__scaas_sdk__confidential__pqz_tax_seal_default_impl(
+        456 => wire__scaas_sdk__confidential__pqz_tax_seal_default_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        458 => {
+        460 => {
             wire__scaas_sdk__vault__store__presence_default_impl(port, ptr, rust_vec_len, data_len)
         }
-        461 => wire__crate__api__user_profile__profiles_new_impl(port, ptr, rust_vec_len, data_len),
-        462 => {
+        463 => wire__crate__api__user_profile__profiles_new_impl(port, ptr, rust_vec_len, data_len),
+        464 => {
             wire__scaas_sdk__account__register_attrs_default_impl(port, ptr, rust_vec_len, data_len)
         }
-        463 => wire__scaas_sdk__account__registration_blob_from_json_impl(
+        465 => wire__scaas_sdk__account__registration_blob_from_json_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        464 => wire__scaas_sdk__account__registration_blob_to_json_impl(
+        466 => wire__scaas_sdk__account__registration_blob_to_json_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        465 => wire__scaas_sdk__account__registration_state_default_impl(
+        467 => wire__scaas_sdk__account__registration_state_default_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        467 => wire__scaas_sdk__vault__store__rev_of_impl(port, ptr, rust_vec_len, data_len),
-        468 => wire__crate__api__sdk_open_impl(port, ptr, rust_vec_len, data_len),
-        472 => wire__scaas_sdk__tax__seller__seller_match_impl(port, ptr, rust_vec_len, data_len),
-        473 => wire__scaas_sdk__account__smart__smart_account_address_impl(
+        469 => wire__scaas_sdk__vault__store__rev_of_impl(port, ptr, rust_vec_len, data_len),
+        470 => wire__crate__api__sdk_open_impl(port, ptr, rust_vec_len, data_len),
+        474 => wire__scaas_sdk__tax__seller__seller_match_impl(port, ptr, rust_vec_len, data_len),
+        475 => wire__scaas_sdk__account__smart__smart_account_address_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        474 => wire__scaas_sdk__vault__store__store_policy_default_impl(
+        476 => wire__scaas_sdk__vault__store__store_policy_default_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        475 => wire__scaas_sdk__account__smart__subject_key_args_secp256k1_impl(
+        477 => wire__scaas_sdk__account__smart__subject_key_args_secp256k1_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        476 => wire__scaas_sdk__line__ua_line_key_target_impl(port, ptr, rust_vec_len, data_len),
-        477 => wire__scaas_sdk__line__ua_line_pqz_target_impl(port, ptr, rust_vec_len, data_len),
-        480 => wire__scaas_sdk__confidential__zether_auditor_of_default_impl(
+        478 => wire__scaas_sdk__line__ua_line_key_target_impl(port, ptr, rust_vec_len, data_len),
+        479 => wire__scaas_sdk__line__ua_line_pqz_target_impl(port, ptr, rust_vec_len, data_len),
+        482 => wire__scaas_sdk__confidential__zether_auditor_of_default_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        481 => wire__scaas_sdk__confidential__zether_tax_reference_default_impl(
+        483 => wire__scaas_sdk__confidential__zether_tax_reference_default_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        482 => wire__scaas_sdk__confidential__zether_tax_seal_default_impl(
+        484 => wire__scaas_sdk__confidential__zether_tax_seal_default_impl(
             port,
             ptr,
             rust_vec_len,
@@ -45326,238 +45449,238 @@ fn pde_ffi_dispatcher_sync_impl(
             rust_vec_len,
             data_len,
         ),
-        283 => wire__scaas_sdk__confidential__PqzVerdictRequest_auto_accessor_get_chain_impl(
+        285 => wire__scaas_sdk__confidential__PqzVerdictRequest_auto_accessor_get_chain_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        284 => wire__scaas_sdk__confidential__PqzVerdictRequest_auto_accessor_get_op_impl(
+        286 => wire__scaas_sdk__confidential__PqzVerdictRequest_auto_accessor_get_op_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        285 => wire__scaas_sdk__confidential__PqzVerdictRequest_auto_accessor_get_proof_impl(
+        287 => wire__scaas_sdk__confidential__PqzVerdictRequest_auto_accessor_get_proof_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        286 => wire__scaas_sdk__confidential__PqzVerdictRequest_auto_accessor_get_statement_impl(
+        288 => wire__scaas_sdk__confidential__PqzVerdictRequest_auto_accessor_get_statement_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        287 => wire__scaas_sdk__confidential__PqzVerdictRequest_auto_accessor_get_token_impl(
+        289 => wire__scaas_sdk__confidential__PqzVerdictRequest_auto_accessor_get_token_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        288 => wire__scaas_sdk__confidential__PqzVerdictRequest_auto_accessor_set_chain_impl(
+        290 => wire__scaas_sdk__confidential__PqzVerdictRequest_auto_accessor_set_chain_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        289 => wire__scaas_sdk__confidential__PqzVerdictRequest_auto_accessor_set_op_impl(
+        291 => wire__scaas_sdk__confidential__PqzVerdictRequest_auto_accessor_set_op_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        290 => wire__scaas_sdk__confidential__PqzVerdictRequest_auto_accessor_set_proof_impl(
+        292 => wire__scaas_sdk__confidential__PqzVerdictRequest_auto_accessor_set_proof_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        291 => wire__scaas_sdk__confidential__PqzVerdictRequest_auto_accessor_set_statement_impl(
+        293 => wire__scaas_sdk__confidential__PqzVerdictRequest_auto_accessor_set_statement_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        292 => wire__scaas_sdk__confidential__PqzVerdictRequest_auto_accessor_set_token_impl(
+        294 => wire__scaas_sdk__confidential__PqzVerdictRequest_auto_accessor_set_token_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        312 => {
+        314 => {
             wire__crate__api__user_profile__ProfilesHandle_events_impl(ptr, rust_vec_len, data_len)
         }
-        322 => wire__crate__api__SdkHandle_account_impl(ptr, rust_vec_len, data_len),
-        323 => wire__crate__api__SdkHandle_admin_impl(ptr, rust_vec_len, data_len),
-        324 => wire__crate__api__SdkHandle_confidential_impl(ptr, rust_vec_len, data_len),
-        325 => wire__crate__api__SdkHandle_dex_impl(ptr, rust_vec_len, data_len),
-        326 => wire__crate__api__SdkHandle_limits_impl(ptr, rust_vec_len, data_len),
-        327 => wire__crate__api__SdkHandle_op_impl(ptr, rust_vec_len, data_len),
-        329 => wire__crate__api__SdkHandle_subscribe_impl(ptr, rust_vec_len, data_len),
-        330 => wire__crate__api__SdkHandle_vault_impl(ptr, rust_vec_len, data_len),
-        331 => wire__crate__api__SdkHandle_wallet_impl(ptr, rust_vec_len, data_len),
-        333 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_get_chain_uid_impl(
+        324 => wire__crate__api__SdkHandle_account_impl(ptr, rust_vec_len, data_len),
+        325 => wire__crate__api__SdkHandle_admin_impl(ptr, rust_vec_len, data_len),
+        326 => wire__crate__api__SdkHandle_confidential_impl(ptr, rust_vec_len, data_len),
+        327 => wire__crate__api__SdkHandle_dex_impl(ptr, rust_vec_len, data_len),
+        328 => wire__crate__api__SdkHandle_limits_impl(ptr, rust_vec_len, data_len),
+        329 => wire__crate__api__SdkHandle_op_impl(ptr, rust_vec_len, data_len),
+        331 => wire__crate__api__SdkHandle_subscribe_impl(ptr, rust_vec_len, data_len),
+        332 => wire__crate__api__SdkHandle_vault_impl(ptr, rust_vec_len, data_len),
+        333 => wire__crate__api__SdkHandle_wallet_impl(ptr, rust_vec_len, data_len),
+        335 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_get_chain_uid_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        334 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_get_contract_impl(
+        336 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_get_contract_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        335 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_get_entry_impl(
+        337 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_get_entry_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        336 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_get_extra_impl(
+        338 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_get_extra_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        337 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_get_family_impl(
+        339 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_get_family_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        338 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_get_ids_impl(
+        340 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_get_ids_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        339 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_get_kind_impl(
+        341 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_get_kind_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        340 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_get_message_impl(
+        342 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_get_message_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        341 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_get_name_impl(
+        343 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_get_name_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        342 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_get_signature_impl(
+        344 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_get_signature_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        343 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_get_signer_impl(
+        345 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_get_signer_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        344 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_get_signer_kind_impl(
+        346 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_get_signer_kind_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        345 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_get_v_impl(
+        347 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_get_v_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        346 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_set_chain_uid_impl(
+        348 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_set_chain_uid_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        347 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_set_contract_impl(
+        349 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_set_contract_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        348 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_set_entry_impl(
+        350 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_set_entry_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        349 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_set_extra_impl(
+        351 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_set_extra_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        350 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_set_family_impl(
+        352 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_set_family_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        351 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_set_ids_impl(
+        353 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_set_ids_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        352 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_set_kind_impl(
+        354 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_set_kind_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        353 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_set_message_impl(
+        355 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_set_message_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        354 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_set_name_impl(
+        356 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_set_name_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        355 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_set_signature_impl(
+        357 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_set_signature_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        356 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_set_signer_impl(
+        358 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_set_signer_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        357 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_set_signer_kind_impl(
+        359 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_set_signer_kind_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        358 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_set_v_impl(
+        360 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_set_v_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        420 => wire__crate__api__anon_receive_view_impl(ptr, rust_vec_len, data_len),
-        421 => wire__crate__api__api_version_impl(ptr, rust_vec_len, data_len),
-        422 => wire__crate__api__backup_challenge_impl(ptr, rust_vec_len, data_len),
-        423 => wire__crate__api__backup_reveal_impl(ptr, rust_vec_len, data_len),
-        424 => wire__crate__api__backup_verify_impl(ptr, rust_vec_len, data_len),
-        425 => wire__crate__api__endpoint_auth_bearer_impl(ptr, rust_vec_len, data_len),
-        426 => wire__crate__api__endpoint_auth_header_impl(ptr, rust_vec_len, data_len),
-        427 => wire__crate__api__endpoint_auth_hmac_impl(ptr, rust_vec_len, data_len),
-        428 => wire__crate__api__error_code_impl(ptr, rust_vec_len, data_len),
-        430 => wire__crate__api__features_impl(ptr, rust_vec_len, data_len),
-        434 => {
+        422 => wire__crate__api__anon_receive_view_impl(ptr, rust_vec_len, data_len),
+        423 => wire__crate__api__api_version_impl(ptr, rust_vec_len, data_len),
+        424 => wire__crate__api__backup_challenge_impl(ptr, rust_vec_len, data_len),
+        425 => wire__crate__api__backup_reveal_impl(ptr, rust_vec_len, data_len),
+        426 => wire__crate__api__backup_verify_impl(ptr, rust_vec_len, data_len),
+        427 => wire__crate__api__endpoint_auth_bearer_impl(ptr, rust_vec_len, data_len),
+        428 => wire__crate__api__endpoint_auth_header_impl(ptr, rust_vec_len, data_len),
+        429 => wire__crate__api__endpoint_auth_hmac_impl(ptr, rust_vec_len, data_len),
+        430 => wire__crate__api__error_code_impl(ptr, rust_vec_len, data_len),
+        432 => wire__crate__api__features_impl(ptr, rust_vec_len, data_len),
+        436 => {
             wire__crate__api__user_profile__import_review_counts_impl(ptr, rust_vec_len, data_len)
         }
-        435 => {
+        437 => {
             wire__crate__api__user_profile__import_review_hidden_impl(ptr, rust_vec_len, data_len)
         }
-        436 => wire__crate__api__user_profile__import_review_name_impl(ptr, rust_vec_len, data_len),
-        437 => {
+        438 => wire__crate__api__user_profile__import_review_name_impl(ptr, rust_vec_len, data_len),
+        439 => {
             wire__crate__api__user_profile__import_review_settings_impl(ptr, rust_vec_len, data_len)
         }
-        442 => wire__crate__api__json_parse_impl(ptr, rust_vec_len, data_len),
-        443 => wire__crate__api__json_text_impl(ptr, rust_vec_len, data_len),
-        446 => wire__crate__api__limits_default_impl(ptr, rust_vec_len, data_len),
-        455 => wire__crate__api__pqz_verdict_request_impl(ptr, rust_vec_len, data_len),
-        456 => wire__crate__api__prepared_order_view_impl(ptr, rust_vec_len, data_len),
-        457 => wire__crate__api__prepared_view_impl(ptr, rust_vec_len, data_len),
-        459 => wire__crate__api__user_profile__profile_settings_from_json_impl(
+        444 => wire__crate__api__json_parse_impl(ptr, rust_vec_len, data_len),
+        445 => wire__crate__api__json_text_impl(ptr, rust_vec_len, data_len),
+        448 => wire__crate__api__limits_default_impl(ptr, rust_vec_len, data_len),
+        457 => wire__crate__api__pqz_verdict_request_impl(ptr, rust_vec_len, data_len),
+        458 => wire__crate__api__prepared_order_view_impl(ptr, rust_vec_len, data_len),
+        459 => wire__crate__api__prepared_view_impl(ptr, rust_vec_len, data_len),
+        461 => wire__crate__api__user_profile__profile_settings_from_json_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        460 => {
+        462 => {
             wire__crate__api__user_profile__profile_settings_json_impl(ptr, rust_vec_len, data_len)
         }
-        466 => wire__crate__api__registry_write_view_impl(ptr, rust_vec_len, data_len),
-        469 => wire__crate__api__secret_id_impl(ptr, rust_vec_len, data_len),
-        470 => wire__crate__api__secret_len_impl(ptr, rust_vec_len, data_len),
-        471 => wire__crate__api__secret_new_impl(ptr, rust_vec_len, data_len),
-        478 => wire__crate__api__unsigned_registration_view_impl(ptr, rust_vec_len, data_len),
-        479 => wire__crate__api__zether_anon_view_key_view_impl(ptr, rust_vec_len, data_len),
+        468 => wire__crate__api__registry_write_view_impl(ptr, rust_vec_len, data_len),
+        471 => wire__crate__api__secret_id_impl(ptr, rust_vec_len, data_len),
+        472 => wire__crate__api__secret_len_impl(ptr, rust_vec_len, data_len),
+        473 => wire__crate__api__secret_new_impl(ptr, rust_vec_len, data_len),
+        480 => wire__crate__api__unsigned_registration_view_impl(ptr, rust_vec_len, data_len),
+        481 => wire__crate__api__zether_anon_view_key_view_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -47582,14 +47705,14 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::events::Event> {
                 account,
                 chain,
                 token,
-                root,
+                note,
                 change,
             } => [
                 10.into_dart(),
                 account.into_into_dart().into_dart(),
                 chain.into_into_dart().into_dart(),
                 token.into_into_dart().into_dart(),
-                root.into_into_dart().into_dart(),
+                note.into_into_dart().into_dart(),
                 change.into_into_dart().into_dart(),
             ]
             .into_dart(),
@@ -59243,14 +59366,16 @@ impl SseEncode for scaas_sdk::events::Event {
                 account,
                 chain,
                 token,
-                root,
+                note,
                 change,
             } => {
                 <i32>::sse_encode(10, serializer);
                 <String>::sse_encode(account, serializer);
                 <String>::sse_encode(chain, serializer);
                 <String>::sse_encode(token, serializer);
-                <u64>::sse_encode(root, serializer);
+                <scaas_sdk::confidential::pool_notes::ZetherAnonNoteRef>::sse_encode(
+                    note, serializer,
+                );
                 <scaas_sdk::events::ZetherAnonNoteChange>::sse_encode(change, serializer);
             }
             scaas_sdk::events::Event::PqzAnonNoteChanged {

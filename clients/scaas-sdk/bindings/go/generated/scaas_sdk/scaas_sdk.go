@@ -2718,6 +2718,24 @@ func uniffiCheckChecksums() {
 	}
 	{
 		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_dex_member_sign_cancel_all()
+		})
+		if checksum != 5777 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_dex_member_sign_cancel_all: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_dex_member_sign_order()
+		})
+		if checksum != 41091 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_dex_member_sign_order: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
 			return C.uniffi_scaas_sdk_checksum_method_dex_orders()
 		})
 		if checksum != 27424 {
@@ -12438,6 +12456,8 @@ type DexInterface interface {
 	CancelAll(req CancelAll) (string, error)
 	Depth(chain string, market int64, levels *uint32) (string, error)
 	Markets(chain string) (string, error)
+	MemberSignCancelAll(req CancelAll) (string, error)
+	MemberSignOrder(order *PreparedOrder) (string, error)
 	Orders(chain string, maker string) (string, error)
 	Place(order *PreparedOrder) (string, error)
 	PrepareCancelOrder(req CancelOrder) (*Prepared, error)
@@ -12543,6 +12563,76 @@ func (_self *Dex) Markets(chain string) (string, error) {
 		},
 		C.uniffi_scaas_sdk_fn_method_dex_markets(
 			_pointer, FfiConverterStringINSTANCE.Lower(chain)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Dex) MemberSignCancelAll(req CancelAll) (string, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Dex")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) string {
+			return FfiConverterStringINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_dex_member_sign_cancel_all(
+			_pointer, FfiConverterCancelAllINSTANCE.Lower(req)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Dex) MemberSignOrder(order *PreparedOrder) (string, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Dex")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) string {
+			return FfiConverterStringINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_dex_member_sign_order(
+			_pointer, FfiConverterPreparedOrderINSTANCE.Lower(order)),
 		// pollFn
 		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
 			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
@@ -31272,11 +31362,12 @@ type SubmitQuote struct {
 	Path SubmitPath
 	// the payer's address (a self-relay): linked on chain to the subject
 	Payer *string
-	// the self-relay transaction's gas limit (`gas`); 0 on the gateway path, where the holder sends no transaction
+	// the self-relay transaction's gas limit: `gas` (with the L1 part of a chain that counts it as gas), cut to the total cap
+	// where that is lower (CLI-SDK-0009); 0 on the gateway path, where the holder sends no transaction
 	GasLimit uint64
-	// the bound of `gas_limit`'s regular part, with the margin (EIP-8037; ARCH-POS-0033): the part held to the regular cap
-	// (`Limits::max_regular_gas`, else the chain profile's `tx_gas_cap`: EIP-7825 caps the regular gas only); the whole
-	// `gas_limit` where no measured row splits it (the safe side), and `gas_from` then names the estimate or the app's figure
+	// the transaction's regular gas as the chain counts it, no margin on it (EIP-8037; CLI-SDK-0009): what is held to the regular
+	// cap (`Limits::max_regular_gas`, else the chain profile's `tx_gas_cap`: EIP-7825 caps the regular gas only); the whole
+	// figure where no measured row splits it (the safe side), and `gas_from` then names the estimate or the app's figure
 	// as the base; 0 on the gateway path
 	RegularGas uint64
 	// what the operation costs in gas, with the margin, on every path (owner 2026-11-19): on a relayed path for the user and
@@ -45032,14 +45123,14 @@ func (e EventHistoryAdded) Destroy() {
 	FfiDestroyerSequenceHistoryItem{}.Destroy(e.Items)
 }
 
-// A scan at a final block found a change of a received note of the pool of `token` (ZAP-0078): `root` its leaf
-// position. Ids and public data alone; none for a hidden set, nor for a delivery that is no note of the account. A
+// A scan at a final block found a change of a received note of the pool of `token` (ZAP-0078): `note` by its leaf
+// position, which its `Debug` leaves out (CLI-SDK-0002). Ids and public data alone; none for a hidden set, nor for a delivery that is no note of the account. A
 // scan that reads the pool again from its first record repeats the events of what it finds.
 type EventZetherAnonNoteChanged struct {
 	Account string
 	Chain   string
 	Token   string
-	Root    uint64
+	Note    ZetherAnonNoteRef
 	Change  ZetherAnonNoteChange
 }
 
@@ -45047,7 +45138,7 @@ func (e EventZetherAnonNoteChanged) Destroy() {
 	FfiDestroyerString{}.Destroy(e.Account)
 	FfiDestroyerString{}.Destroy(e.Chain)
 	FfiDestroyerString{}.Destroy(e.Token)
-	FfiDestroyerUint64{}.Destroy(e.Root)
+	FfiDestroyerZetherAnonNoteRef{}.Destroy(e.Note)
 	FfiDestroyerZetherAnonNoteChange{}.Destroy(e.Change)
 }
 
@@ -45173,7 +45264,7 @@ func (FfiConverterEvent) Read(reader io.Reader) Event {
 			FfiConverterStringINSTANCE.Read(reader),
 			FfiConverterStringINSTANCE.Read(reader),
 			FfiConverterStringINSTANCE.Read(reader),
-			FfiConverterUint64INSTANCE.Read(reader),
+			FfiConverterZetherAnonNoteRefINSTANCE.Read(reader),
 			FfiConverterZetherAnonNoteChangeINSTANCE.Read(reader),
 		}
 	case 12:
@@ -45242,7 +45333,7 @@ func (FfiConverterEvent) Write(writer io.Writer, value Event) {
 		FfiConverterStringINSTANCE.Write(writer, variant_value.Account)
 		FfiConverterStringINSTANCE.Write(writer, variant_value.Chain)
 		FfiConverterStringINSTANCE.Write(writer, variant_value.Token)
-		FfiConverterUint64INSTANCE.Write(writer, variant_value.Root)
+		FfiConverterZetherAnonNoteRefINSTANCE.Write(writer, variant_value.Note)
 		FfiConverterZetherAnonNoteChangeINSTANCE.Write(writer, variant_value.Change)
 	case EventPqzAnonNoteChanged:
 		writeInt32(writer, 12)
@@ -48639,9 +48730,12 @@ var ErrSdkErrorPayoutBundleRequired = fmt.Errorf("SdkErrorPayoutBundleRequired")
 var ErrSdkErrorPayoutBundleMismatch = fmt.Errorf("SdkErrorPayoutBundleMismatch")
 var ErrSdkErrorSignerPathUnconfigured = fmt.Errorf("SdkErrorSignerPathUnconfigured")
 var ErrSdkErrorAuditExportVersion = fmt.Errorf("SdkErrorAuditExportVersion")
+var ErrSdkErrorMsigDexFormRefused = fmt.Errorf("SdkErrorMsigDexFormRefused")
+var ErrSdkErrorReceiverKindNotAccepted = fmt.Errorf("SdkErrorReceiverKindNotAccepted")
 var ErrSdkErrorTax = fmt.Errorf("SdkErrorTax")
 var ErrSdkErrorTxExceedsChainLimit = fmt.Errorf("SdkErrorTxExceedsChainLimit")
 var ErrSdkErrorPayIdPaid = fmt.Errorf("SdkErrorPayIdPaid")
+var ErrSdkErrorRegistrationPqzKeyInUse = fmt.Errorf("SdkErrorRegistrationPqzKeyInUse")
 var ErrSdkErrorUa = fmt.Errorf("SdkErrorUa")
 var ErrSdkErrorRpc = fmt.Errorf("SdkErrorRpc")
 var ErrSdkErrorPayEnvelopeNoKey = fmt.Errorf("SdkErrorPayEnvelopeNoKey")
@@ -50879,16 +50973,18 @@ func (self SdkErrorPublicWrapsUnfinished) Is(target error) bool {
 	return target == ErrSdkErrorPublicWrapsUnfinished
 }
 
-// a prepare on the lane and nonce of a confidential operation past its commitment point (its signed bytes left the SDK, or
-// may have; OPL-0005): held until a chain fact ends that operation. Another `batch` is another lane; a cancel of the
-// lane's nonce ends it. An imported operation holds it until `Op::follow_imported` and then `Op::state` read its end
+// a confidential operation past its commitment point (its signed bytes left the SDK, or may have; OPL-0005) keeps this one
+// back until a chain fact ends it: one on the same lane and nonce, or one of the same account that would make this one's
+// proof or signature stale, or this one its, in any `batch`. A cancel of its nonce ends it. An imported one holds until the
+// final block passed its nonce or its deadline, or `Op::follow_imported` and then `Op::state` read its end
 type SdkErrorLaneCommitted struct {
 	message string
 }
 
-// a prepare on the lane and nonce of a confidential operation past its commitment point (its signed bytes left the SDK, or
-// may have; OPL-0005): held until a chain fact ends that operation. Another `batch` is another lane; a cancel of the
-// lane's nonce ends it. An imported operation holds it until `Op::follow_imported` and then `Op::state` read its end
+// a confidential operation past its commitment point (its signed bytes left the SDK, or may have; OPL-0005) keeps this one
+// back until a chain fact ends it: one on the same lane and nonce, or one of the same account that would make this one's
+// proof or signature stale, or this one its, in any `batch`. A cancel of its nonce ends it. An imported one holds until the
+// final block passed its nonce or its deadline, or `Op::follow_imported` and then `Op::state` read its end
 func NewSdkErrorLaneCommitted() *SdkError {
 	return &SdkError{err: &SdkErrorLaneCommitted{}}
 }
@@ -51933,6 +52029,52 @@ func (self SdkErrorAuditExportVersion) Is(target error) bool {
 	return target == ErrSdkErrorAuditExportVersion
 }
 
+// An order form an `msig` cannot sign on this DEX (CLI-SDK-0041 (2)): one the DEX itself checks, by an address's signature or
+// ERC-1271 (an outside sell token's order, a cancel in the DEX's domain, a liquidity order with an outside input or an
+// input position), and an `msig` has no address. Refused before a slot is asked.
+type SdkErrorMsigDexFormRefused struct {
+	message string
+}
+
+// An order form an `msig` cannot sign on this DEX (CLI-SDK-0041 (2)): one the DEX itself checks, by an address's signature or
+// ERC-1271 (an outside sell token's order, a cancel in the DEX's domain, a liquidity order with an outside input or an
+// input position), and an `msig` has no address. Refused before a slot is asked.
+func NewSdkErrorMsigDexFormRefused() *SdkError {
+	return &SdkError{err: &SdkErrorMsigDexFormRefused{}}
+}
+
+func (e SdkErrorMsigDexFormRefused) destroy() {
+}
+
+func (err SdkErrorMsigDexFormRefused) Error() string {
+	return fmt.Sprintf("MsigDexFormRefused: %s", err.message)
+}
+
+func (self SdkErrorMsigDexFormRefused) Is(target error) bool {
+	return target == ErrSdkErrorMsigDexFormRefused
+}
+
+// A registered derived UA whose kind the entry's receiver rule does not take (spec §7.1; CTR-UA-0027).
+type SdkErrorReceiverKindNotAccepted struct {
+	message string
+}
+
+// A registered derived UA whose kind the entry's receiver rule does not take (spec §7.1; CTR-UA-0027).
+func NewSdkErrorReceiverKindNotAccepted() *SdkError {
+	return &SdkError{err: &SdkErrorReceiverKindNotAccepted{}}
+}
+
+func (e SdkErrorReceiverKindNotAccepted) destroy() {
+}
+
+func (err SdkErrorReceiverKindNotAccepted) Error() string {
+	return fmt.Sprintf("ReceiverKindNotAccepted: %s", err.message)
+}
+
+func (self SdkErrorReceiverKindNotAccepted) Is(target error) bool {
+	return target == ErrSdkErrorReceiverKindNotAccepted
+}
+
 // A taxed payment that is not built, by the names of its rule (PTX-0012).
 type SdkErrorTax struct {
 	message string
@@ -51998,6 +52140,29 @@ func (err SdkErrorPayIdPaid) Error() string {
 
 func (self SdkErrorPayIdPaid) Is(target error) bool {
 	return target == ErrSdkErrorPayIdPaid
+}
+
+// The PQZ key a registration carries belongs to another UA, this one (`0x` hex): another kind of the same seed, account
+// and index among them. The way out is another account index (spec §7; CTR-UA-0016).
+type SdkErrorRegistrationPqzKeyInUse struct {
+	message string
+}
+
+// The PQZ key a registration carries belongs to another UA, this one (`0x` hex): another kind of the same seed, account
+// and index among them. The way out is another account index (spec §7; CTR-UA-0016).
+func NewSdkErrorRegistrationPqzKeyInUse() *SdkError {
+	return &SdkError{err: &SdkErrorRegistrationPqzKeyInUse{}}
+}
+
+func (e SdkErrorRegistrationPqzKeyInUse) destroy() {
+}
+
+func (err SdkErrorRegistrationPqzKeyInUse) Error() string {
+	return fmt.Sprintf("RegistrationPqzKeyInUse: %s", err.message)
+}
+
+func (self SdkErrorRegistrationPqzKeyInUse) Is(target error) bool {
+	return target == ErrSdkErrorRegistrationPqzKeyInUse
 }
 
 // A `scaas-ua` wallet error, by its own code.
@@ -52405,16 +52570,22 @@ func (c FfiConverterSdkError) Read(reader io.Reader) *SdkError {
 	case 160:
 		return &SdkError{&SdkErrorAuditExportVersion{message}}
 	case 161:
-		return &SdkError{&SdkErrorTax{message}}
+		return &SdkError{&SdkErrorMsigDexFormRefused{message}}
 	case 162:
-		return &SdkError{&SdkErrorTxExceedsChainLimit{message}}
+		return &SdkError{&SdkErrorReceiverKindNotAccepted{message}}
 	case 163:
-		return &SdkError{&SdkErrorPayIdPaid{message}}
+		return &SdkError{&SdkErrorTax{message}}
 	case 164:
-		return &SdkError{&SdkErrorUa{message}}
+		return &SdkError{&SdkErrorTxExceedsChainLimit{message}}
 	case 165:
-		return &SdkError{&SdkErrorRpc{message}}
+		return &SdkError{&SdkErrorPayIdPaid{message}}
 	case 166:
+		return &SdkError{&SdkErrorRegistrationPqzKeyInUse{message}}
+	case 167:
+		return &SdkError{&SdkErrorUa{message}}
+	case 168:
+		return &SdkError{&SdkErrorRpc{message}}
+	case 169:
 		return &SdkError{&SdkErrorPayEnvelopeNoKey{message}}
 	default:
 		panic(fmt.Sprintf("Unknown error code %d in FfiConverterSdkError.Read()", errorID))
@@ -52744,18 +52915,24 @@ func (c FfiConverterSdkError) Write(writer io.Writer, value *SdkError) {
 		writeInt32(writer, 159)
 	case *SdkErrorAuditExportVersion:
 		writeInt32(writer, 160)
-	case *SdkErrorTax:
+	case *SdkErrorMsigDexFormRefused:
 		writeInt32(writer, 161)
-	case *SdkErrorTxExceedsChainLimit:
+	case *SdkErrorReceiverKindNotAccepted:
 		writeInt32(writer, 162)
-	case *SdkErrorPayIdPaid:
+	case *SdkErrorTax:
 		writeInt32(writer, 163)
-	case *SdkErrorUa:
+	case *SdkErrorTxExceedsChainLimit:
 		writeInt32(writer, 164)
-	case *SdkErrorRpc:
+	case *SdkErrorPayIdPaid:
 		writeInt32(writer, 165)
-	case *SdkErrorPayEnvelopeNoKey:
+	case *SdkErrorRegistrationPqzKeyInUse:
 		writeInt32(writer, 166)
+	case *SdkErrorUa:
+		writeInt32(writer, 167)
+	case *SdkErrorRpc:
+		writeInt32(writer, 168)
+	case *SdkErrorPayEnvelopeNoKey:
+		writeInt32(writer, 169)
 	default:
 		_ = variantValue
 		panic(fmt.Sprintf("invalid error value `%v` in FfiConverterSdkError.Write", value))
@@ -53086,11 +53263,17 @@ func (_ FfiDestroyerSdkError) Destroy(value *SdkError) {
 		variantValue.destroy()
 	case SdkErrorAuditExportVersion:
 		variantValue.destroy()
+	case SdkErrorMsigDexFormRefused:
+		variantValue.destroy()
+	case SdkErrorReceiverKindNotAccepted:
+		variantValue.destroy()
 	case SdkErrorTax:
 		variantValue.destroy()
 	case SdkErrorTxExceedsChainLimit:
 		variantValue.destroy()
 	case SdkErrorPayIdPaid:
+		variantValue.destroy()
+	case SdkErrorRegistrationPqzKeyInUse:
 		variantValue.destroy()
 	case SdkErrorUa:
 		variantValue.destroy()
@@ -55192,7 +55375,7 @@ type FfiDestroyerZetherAnonNoteChange struct{}
 func (_ FfiDestroyerZetherAnonNoteChange) Destroy(value ZetherAnonNoteChange) {
 }
 
-// Which live note a call means.
+// Which live note a call means, or a note an event tells of.
 type ZetherAnonNoteRef interface {
 	Destroy()
 }

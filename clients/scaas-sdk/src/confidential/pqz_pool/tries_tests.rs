@@ -905,3 +905,52 @@ async fn every_fee_of_a_withdraw_in_two_transactions_is_shown() {
         assert_eq!(shown(&p, n).as_deref(), Some(v), "{n}");
     }
 }
+
+/// CLI-SDK-0042 in this pool: a first spend above the cap is refused before the pages, on a gateway's path and on the own account's, and
+/// so is its next attempt. Under the cap it is built on both, though its figure with the margin is above it: the margin is on the gas
+/// limit alone, which the total cap cuts.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_first_spend_above_the_cap_is_refused_before_the_pages() {
+    let mut o = Ops::new(false, &[2, 5]).await;
+    let urls = o.urls.clone();
+    let payer = native(&o.w.r.seed, 0);
+    let account = crate::op::quote::payer_address(&o.w.sdk, &payer).unwrap();
+    let own = || PqzAnonCarrier::Own {
+        account: hex(account.as_slice()),
+        linked: true,
+        fee_b: None,
+        fee_l: None,
+    };
+    // a page this wallet has not read, for the scan of a spend that is built
+    o.w.sim.public(7);
+    o.w.land();
+    o.w.capped(&urls, LOW, &[]).await;
+    let before = o.now().await;
+    o.w.asked();
+    for (what, by) in [("a gateway's", o.by(0, 2)), ("the own account's", own())] {
+        let r = o.prepare(o.ask(by)).await;
+        o.nothing(r, "GasAboveTxCap", &before, what).await;
+    }
+    assert_eq!(o.w.paged(), [""; 0], "no page");
+
+    o.w.capped(&urls, 1 << 24, &[]).await;
+    const BLOCK: u64 = 20_000_000;
+    o.w.node.c.lock().unwrap().block_gas_limit = BLOCK;
+    let mine = o.prepare(o.ask(own())).await.unwrap();
+    assert!(!o.w.paged().is_empty(), "the pages of one that is built");
+    let path = SubmitPath::SelfRelay { payer };
+    let q = o.w.sdk.op().quote(mine, path).await.unwrap();
+    assert_eq!(q.gas_limit, BLOCK, "{q:?}");
+    let p = o.prepare(o.ask(o.by(0, 2))).await.unwrap();
+    let a = o.send(&p).await;
+
+    o.w.capped(&urls, LOW, &[]).await;
+    // what the choice of the first attempt is kept under: the pool opened in this session
+    o.w.scan().await;
+    let before = o.now().await;
+    for by in [None, Some(own())] {
+        let r = o.next(&a, by).await;
+        o.nothing(r, "GasAboveTxCap", &before, "the next attempt")
+            .await;
+    }
+}

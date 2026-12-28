@@ -63,10 +63,10 @@ const MAT: u64 = 1;
 
 /// `STATE_LAYOUT`'s `(slot, inner, byte, width)` of `label`.
 fn lay(label: &str) -> (u64, u64, usize, usize) {
-    STATE_LAYOUT
-        .iter()
-        .find(|r| r.0 == label)
-        .map_or((0, 0, 0, 0), |r| (r.1, r.2, r.3, r.4))
+    let row = STATE_LAYOUT.iter().find(|r| r.0 == label);
+    // a label the table renamed would read slot 0
+    debug_assert!(row.is_some(), "no field {label}");
+    row.map_or((0, 0, 0, 0), |r| (r.1, r.2, r.3, r.4))
 }
 
 /// The namespace slot of `label`.

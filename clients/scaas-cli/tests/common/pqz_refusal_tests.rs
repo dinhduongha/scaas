@@ -71,13 +71,18 @@ fn a_pqz_withdraws_refusals_keep_their_names() {
     refused("PayoutBundleRequired", &[of(&hidden(plain))]);
 
     refused(
-        "AnonContinuationUnfit",
+        "GasAboveTxCap",
         &[under(
             &p.w,
             |v| v["tx_gas_cap"] = json!(100_000),
             || of(&hidden(good.clone())),
         )],
     );
+    // room for step A, none for the state its step B writes
+    let block = |n| std::mem::replace(&mut p.w.chain.lock().unwrap().block_gas_limit, n);
+    let limit = block(25_000_000);
+    refused("AnonContinuationUnfit", &[of(&hidden(good.clone()))]);
+    block(limit);
     let unmeasured = under(
         &p.w,
         |v| v["gas_opt_in"] = json!([]),

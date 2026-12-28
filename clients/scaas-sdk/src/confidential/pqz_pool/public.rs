@@ -113,6 +113,11 @@ pub(crate) struct Terms {
     pub asp_seq: u64,
     pub offchain: bool,
     pub step: u8,
+    /// the auditor link
+    pub link: bool,
+    /// `auditorMode` is not `NONE`
+    pub auditor: bool,
+    pub opening: bool,
     /// the lists' lengths
     pub from: super::facts::From,
 }
@@ -249,7 +254,28 @@ pub(super) struct By {
     pub slots: Vec<u16>,
 }
 
+/// The kinds of a single key that may hold a PQZ key, and so be a depositor (CTR-PQZ-0012).
+const HOLDERS: [u16; 5] = [0x0130, 0x0131, 0x0132, 0x0134, 0x0135];
+
 impl By {
+    /// A depositor of `kind` whose UA is not known.
+    pub(super) fn holder(kind: u16) -> By {
+        By {
+            key: None,
+            ua: [0; 32],
+            kind,
+            slots: vec![],
+        }
+    }
+
+    /// Whoever may be a depositor, for the reads by kind: an `msig`'s signature is no shorter than one of a member's.
+    pub(super) fn any_holder() -> By {
+        By {
+            slots: HOLDERS.to_vec(),
+            ..By::holder(MSIG)
+        }
+    }
+
     /// The kinds whose signatures the entry carries.
     pub(super) fn kinds(&self) -> &[u16] {
         match self.slots.as_slice() {

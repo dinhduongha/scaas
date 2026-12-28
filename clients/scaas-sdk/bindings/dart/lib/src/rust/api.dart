@@ -16,6 +16,7 @@ import 'third_party/scaas_sdk/account.dart';
 import 'third_party/scaas_sdk/admin.dart';
 import 'third_party/scaas_sdk/confidential.dart';
 import 'third_party/scaas_sdk/confidential/pool_dedications.dart';
+import 'third_party/scaas_sdk/confidential/pool_notes.dart';
 import 'third_party/scaas_sdk/confidential/pool_view.dart';
 import 'third_party/scaas_sdk/confidential/receive.dart';
 import 'third_party/scaas_sdk/config.dart';

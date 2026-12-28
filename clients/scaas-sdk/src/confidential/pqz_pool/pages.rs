@@ -667,6 +667,15 @@ impl Reader<'_> {
         Ok(a.await?.value?)
     }
 
+    /// `poolWithdrawForm()`, fixed at the token's creation.
+    pub(crate) async fn withdraw_form(&self) -> Result<u8, SdkError> {
+        let (pool, token) = (self.pool, self.token);
+        let a = pool.read_at_block(BlockChoice::Latest, PURPOSE, |at| async move {
+            view_at(pool, &at, token, poolWithdrawFormCall {}).await
+        });
+        Ok(a.await?.value)
+    }
+
     /// Who decides at the head that a payout lands, by views that name no payment.
     pub(crate) async fn verifier(&self) -> Result<super::tax::Verifier, SdkError> {
         let (pool, token) = (self.pool, self.token);
@@ -724,7 +733,7 @@ impl Reader<'_> {
         let (pool, token) = (self.pool, self.token);
         let a = pool.read_at_block(choice, PURPOSE, |at| async move {
             let at = &at;
-            let (config, _, space) = match self.config(at).await? {
+            let (config, slot0, space) = match self.config(at).await? {
                 Ok(c) => c,
                 Err(r) => return Ok(Err(r)),
             };
@@ -741,6 +750,9 @@ impl Reader<'_> {
                 asp_seq: view_at(pool, at, token, poolAspRootsCall {}).await?.aspSeq,
                 offchain: space.scope.is_some(),
                 step: view_at(pool, at, token, poolAssocStepCall {}).await?,
+                link: config.auditorLink,
+                auditor: field(&slot0, "auditorMode") != 0,
+                opening: space.opening,
                 from: super::facts::start(pool, at, token).await?,
             }))
         });

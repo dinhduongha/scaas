@@ -13,6 +13,25 @@ def _op(test):
 
 TASKS["PE2"] = [
     (
+        "step-b-without-its-own-quote",
+        [(_PAY, "        reads.quoted_over(Some((sum, from)))\n", "        reads.quoted_over(Some((sum, from))).and(reads.quoted_over(None))\n")],
+        _op("pool_tax_step_b_is_quoted_over_its_forms_rows"),
+        "GasUnquoted",
+    ),
+    (
+        "msig-verifier-without-its-own-check",
+        [
+            (
+                f"{_AT}/availability.rs",
+                "                k => t.msig(k),\n            };\n            of.map(|((g, _), _)| g)\n",
+                "                k => return k.iter().map(|k| t.signature(crate::op::gas::slot_signer(*k)).map(|v| v.0 .0)).sum(),\n"
+                "            };\n            of.map(|((g, _), _)| g)\n",
+            )
+        ],
+        _op("a_verdict_is_priced_as_the_registry_checks_it"),
+        "1 of 1 EOA",
+    ),
+    (
         "keys-read-again-at-step-b",
         [(_PAY, "(&mut slot, kept), r.terms.is_some(), stale)", "(&mut slot, None), true, stale)")],
         _op("pool_tax_one_confirmation"),
@@ -38,9 +57,21 @@ TASKS["PE2"] = [
     ),
     (
         "untaxed-step-b-unasked",
-        [(f"{_AT}/owed.rs", "is_some_and(|c| c.taxed)", "is_some_and(|c| c.taxed && c.op.is_empty())")],
+        [(f"{_AT}/owed.rs", "            if c.taxed {\n", "            if c.taxed && c.op.is_empty() {\n")],
         _op("pool_tax_never_untaxed_silently"),
         "ConfirmationMissing",
+    ),
+    (
+        "unknown-origin-not-said",
+        [(f"{_AT}/owed.rs", "    if unknown {\n", "    if unknown && until == 0 {\n")],
+        _op("pool_tax_plain_step_b_of_an_unknown_origin_says_so"),
+        "no record: true",
+    ),
+    (
+        "own-plain-row-taken-for-none",
+        [(f"{_AT}/owed.rs", "                unknown = false;\n", "                unknown = a.row.op.is_empty() || unknown;\n")],
+        _op("pool_tax_plain_step_b_of_an_unknown_origin_says_so"),
+        "no record: false",
     ),
     (
         "own-account-pays-a-fee",
@@ -83,6 +114,12 @@ TASKS["PE2"] = [
         [(_PAY, "(None, Some(s)) => s.by.again(&tried)?,", "(None, Some(s)) => s.by.clone(),")],
         _op("pool_tax_step_b_not_given_twice_to_one_relayer"),
         "pool_tax_step_b_not_given_twice_to_one_relayer",
+    ),
+    (
+        "shared-reference-row-named-as-the-paid-operations",
+        [(_PAY, '"warning.reference",', '"warning.paid",')],
+        _op("pool_tax_warnings_have_names_of_their_own"),
+        "warning.paid",
     ),
 ]
 TASKS["PE3"] = [

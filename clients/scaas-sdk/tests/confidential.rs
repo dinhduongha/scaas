@@ -784,6 +784,10 @@ async fn pairs_on(
     let k2 = s.confidential().zether_key(seed.clone(), 1).await.unwrap();
     zether_state(&c, &k, 5);
     register(&c, &k2, KEYPTR2);
+    // `holderOf` names the kind of the two records (the fake's own answer is a p256 UA): what a shield's receiver check asks
+    for ua in [&k.ua, &k2.ua] {
+        fake_chain::holds(&c, REGISTRY, ua, Some(0x0141));
+    }
     {
         let mut cc = c.lock().unwrap();
         cc.timestamp = now();
@@ -1224,9 +1228,6 @@ async fn zether_plain_pairs() {
         ZetherRollOver, ZetherRollOverBatch, ZetherShield, ZetherWrapShield,
     };
     let (s, seed, c, k, k2) = pairs_setup().await;
-    for ua in [&k.ua, &k2.ua] {
-        fake_chain::holds(&c, REGISTRY, ua, Some(0x0141));
-    }
     let cf = s.confidential();
     let ps = [
         cf.prepare_zether_shield(ZetherShield {

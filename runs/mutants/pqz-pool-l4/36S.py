@@ -128,7 +128,7 @@ TASKS["36S"] = [
     ),
     (
         "a-handed-exits-lists-are-not-priced",
-        [(_RAGE36, "            a => price::listed(&a?)?,\n", "            _ => {}\n")],
+        [(_RAGE36, "front(sdk, &r.scan, &on, (false, Some(&by)))", "front(sdk, &r.scan, &on, (false, None))")],
         sdk_test("--offline --lib an_exit_no_list_of_signers_fits_is_refused_by_name", _A36 + ",vectors"),
         "handed, 12000000",
     ),
