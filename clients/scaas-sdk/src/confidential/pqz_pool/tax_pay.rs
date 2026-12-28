@@ -68,8 +68,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 const FEW: u64 = 10;
 
 /// A taxed payment from a note of the PQZ pool: [`Confidential::pqz_anon_tax_review`].
-#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct PqzAnonTaxPay {
     /// the pool and the UA whose note it is; its `asp` stays empty, as a withdraw's
@@ -108,8 +108,8 @@ pub struct PqzAnonTaxPay {
 }
 
 /// What a taxed payment pays and says.
-#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct PqzAnonTaxTerms {
     pub pay: PqzTaxPay,
@@ -125,8 +125,8 @@ pub struct PqzAnonTaxTerms {
 }
 
 /// The next transaction of a taxed payment whose step A was sent: [`Confidential::pqz_anon_tax_continue`].
-#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct PqzAnonTaxContinue {
     pub scan: PqzAnonScanRequest,
@@ -155,17 +155,24 @@ pub struct PqzAnonTaxContinue {
 crate::text::name_only!(PqzAnonTaxPay, PqzAnonTaxTerms, PqzAnonTaxContinue);
 
 /// Where a taxed payment stands, at the app's call.
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
+#[cfg_attr(feature = "wasm", derive(serde::Serialize))]
 pub enum PqzAnonTaxNext {
     /// its next transaction, or why there is none now; nothing changed since the confirmation
     Owed(PqzAnonOwed),
     /// a value is not what was confirmed, or nothing kept says what was: shown, and nothing is built before
     /// [`Confidential::pqz_anon_tax_pay`]
+    #[cfg_attr(
+        feature = "wasm",
+        serde(serialize_with = "crate::wasm::handle::serialize")
+    )]
     Confirm(Arc<PqzAnonTaxReview>),
 }
 
 /// A taxed payment prepared and shown, nothing of it proved (opaque, of this process). It serves one [`Confidential::pqz_anon_tax_pay`].
-#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Object))]
 pub struct PqzAnonTaxReview {
     fields: Vec<ReviewField>,
     one_deposit: bool,
@@ -1413,7 +1420,6 @@ async fn next(sdk: &Arc<Sdk>, r: PqzAnonTaxContinue) -> Result<PqzAnonTaxNext, S
     })))
 }
 
-#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 impl Confidential {
     /// Everything of a taxed payment from a note of the PQZ pool that is decided before the person confirms it (PPX-0030, PPX-0060).
     /// The seller's side is read once under `payment` and kept, sealed; every other read is a withdraw's and names no party. Every

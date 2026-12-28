@@ -83,6 +83,7 @@ pub struct PqzAnonAspLists {
 
 /// A pool amount (PQP-0117 "Display states"), the smallest unit, decimal: known; `unknown`, never to be counted; or
 /// `unverified`, a hidden amount read on a line of unknown value.
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum PqzAnonAmount {
@@ -166,7 +167,6 @@ pub enum PqzAnonOwes {
 }
 
 /// A spend on a note's line.
-#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
@@ -183,7 +183,6 @@ pub struct PqzAnonSpend {
 
 /// A payment with tax from the pool, as its payer reads it back from state alone (PPX-0013, PPX-0044): the stored ciphertexts are the
 /// ones this wallet's seed encrypts.
-#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
@@ -229,7 +228,6 @@ impl PqzAnonTaxPaid {
 }
 
 /// One line of the pool: its root, its live note (if any) and its state.
-#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
@@ -1358,7 +1356,6 @@ pub(crate) async fn notes(on: &On<'_>) -> Result<PqzAnonNotes, SdkError> {
     })
 }
 
-#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 impl crate::confidential::Confidential {
     /// Scans the PQZ pool of `req.token` for `req.ua` on its spend handle at the chain profile's final block (PQP-0116's scanning
     /// row, PQP-0092): the notes and their states (PQP-0117). `WalletLocked`, `ChainUnknown`, `ChainProfileMismatch`,

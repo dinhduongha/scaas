@@ -280,6 +280,7 @@ crate::text::variant_only!(PqzAnonAuditLink {
 });
 
 /// An amount as the auditor sees it, the smallest unit, decimal.
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum PqzAnonAuditAmount {
@@ -305,6 +306,7 @@ pub enum PqzAnonAuditAmount {
 }
 
 /// A spend's auditor link (PQP-0036). Of the three unread cases none is a zero, and the key was not used in any of them.
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum PqzAnonAuditLink {
@@ -339,7 +341,6 @@ pub enum PqzAnonAuditLink {
 }
 
 /// A deposit at its number.
-#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
@@ -356,7 +357,6 @@ pub struct PqzAnonAuditDeposit {
 }
 
 /// A spend, in the order of the pool's log.
-#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
@@ -1337,7 +1337,6 @@ async fn audit(
     Ok(out)
 }
 
-#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 impl crate::confidential::Confidential {
     /// The pool of `req.token` as its auditor sees it at a final block (PQP-0116's auditor row): every deposit and spend in order,
     /// amounts and links read with the auditor's own PQZ keys. On an `OFFCHAIN` token a link is read only where its landed proof
