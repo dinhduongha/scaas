@@ -57,4 +57,28 @@ TASKS["E2"] = [
         sdk(PQZ_SDK, "a_list_keeps_its_records_whole"),
         "a_list_keeps_its_records_whole",
     ),
+    (
+        "a-taxed-payout-read-as-another",
+        [
+            (
+                AUDIT,
+                "        if spend_event(s.spendEvent)? == SpendEvent::TaxedStepB {\n",
+                "        if spend_event(s.spendEvent)? == SpendEvent::TaxedStepB && s.key.is_zero() {\n",
+            )
+        ],
+        sdk(PQZ_SDK, "no_read"),
+        "a_taxed_payout_is_no_read_in_any_form",
+    ),
+    (
+        "the-epoch-words-at-the-finalized-tag",
+        [
+            (
+                AUDIT,
+                "        let words = read_one(&pool, fin, PURPOSE, |at| {\n",
+                "        let words = read_one(&pool, BlockChoice::Finalized, PURPOSE, |at| {\n",
+            )
+        ],
+        sdk(PQZ_SDK, "audit_epochs_read_without_a_finalized_tag"),
+        "audit_epochs_read_without_a_finalized_tag",
+    ),
 ]
