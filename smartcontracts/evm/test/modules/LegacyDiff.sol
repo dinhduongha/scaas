@@ -253,6 +253,25 @@ abstract contract LegacyDiff is Test {
         if (o.ok && o.ret.length == 7 * 32 && bytes4(data) == bytes4(keccak256("pqzVerifyConfig()"))) {
             return bytes.concat(o.ret, new bytes(6 * 32));
         }
+        // payment from state: four views of the regulated kinds 8-13 append fields to their old words, all 0 on the
+        // differential's tokens (no freeze, pause, order or rate change): `freezeOf` its `ref` and `refAct`, `regulatedConfig`
+        // its `pauseRef` and `pauseAct` (PFS-0023), `order` its `orderId`, `documentHash` and `reasonRef` (PFS-0020),
+        // `taxConfig` its `rateVersion` (PFS-0014)
+        if (o.ok && _kindOf(token) >= 8 && _kindOf(token) <= 13) {
+            bytes4 s = bytes4(data);
+            if (s == bytes4(keccak256("freezeOf(bytes32)")) && o.ret.length == 5 * 32) {
+                return bytes.concat(o.ret, new bytes(2 * 32));
+            }
+            if (s == bytes4(keccak256("regulatedConfig()")) && o.ret.length == 7 * 32) {
+                return bytes.concat(o.ret, new bytes(2 * 32));
+            }
+            if (s == bytes4(keccak256("order(bytes32)")) && o.ret.length == 6 * 32) {
+                return bytes.concat(o.ret, new bytes(3 * 32));
+            }
+            if (s == bytes4(keccak256("taxConfig()")) && o.ret.length == 7 * 32) {
+                return bytes.concat(o.ret, new bytes(32));
+            }
+        }
         // the three-key model (CTR-PQZ-0041): `pqzAccount` appends `rollSeq` (0: no signed rollover in the differential)
         if (o.ok && o.ret.length == 10 * 32 && bytes4(data) == bytes4(keccak256("pqzAccount(bytes32,uint64)"))) {
             return bytes.concat(o.ret, new bytes(32));
