@@ -17,12 +17,22 @@ public class ZetherTaxCredits {
      * the account's last credit is among them
      */
     private boolean complete;
+    /**
+     * the final block they were read at
+     */
+    private long block;
+    /**
+     * the nodes that served the read, each by its digest
+     */
+    private java.util.List<java.lang.String> sources;
 
     public ZetherTaxCredits(
         java.util.List<ZetherTaxReceived> credits, 
         long[] refused, 
         long handled, 
-        boolean complete
+        boolean complete, 
+        long block, 
+        java.util.List<java.lang.String> sources
     ) {
         
         this.credits = credits;
@@ -32,6 +42,10 @@ public class ZetherTaxCredits {
         this.handled = handled;
         
         this.complete = complete;
+        
+        this.block = block;
+        
+        this.sources = sources;
     }
     
     public java.util.List<ZetherTaxReceived> credits() {
@@ -49,6 +63,14 @@ public class ZetherTaxCredits {
     public boolean complete() {
         return this.complete;
     }
+    
+    public long block() {
+        return this.block;
+    }
+    
+    public java.util.List<java.lang.String> sources() {
+        return this.sources;
+    }
     public void setCredits(java.util.List<ZetherTaxReceived> credits) {
         this.credits = credits;
     }
@@ -60,6 +82,12 @@ public class ZetherTaxCredits {
     }
     public void setComplete(boolean complete) {
         this.complete = complete;
+    }
+    public void setBlock(long block) {
+        this.block = block;
+    }
+    public void setSources(java.util.List<java.lang.String> sources) {
+        this.sources = sources;
     }
 
     
@@ -76,7 +104,11 @@ public class ZetherTaxCredits {
               
               handled == t.handled && 
               
-              complete == t.complete
+              complete == t.complete && 
+              
+              block == t.block && 
+              
+              java.util.Objects.equals(sources, t.sources)
               
             );
         };
@@ -89,6 +121,8 @@ public class ZetherTaxCredits {
         result = 31 * result + java.util.Objects.hashCode(refused);
         result = 31 * result + java.lang.Long.hashCode(handled);
         result = 31 * result + java.lang.Boolean.hashCode(complete);
+        result = 31 * result + java.lang.Long.hashCode(block);
+        result = 31 * result + java.util.Objects.hashCode(sources);
         return result;
     }
 

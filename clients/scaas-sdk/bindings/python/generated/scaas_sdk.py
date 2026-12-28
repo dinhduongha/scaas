@@ -759,7 +759,15 @@ def _uniffi_check_api_checksums(lib):
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_admin_create3_address() != 27184:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_admin_freeze_record() != 22585:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_admin_governance_delay() != 64722:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_admin_operator_ref() != 40360:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_admin_order_record() != 53393:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_admin_pause_record() != 9233:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_admin_power_sentences() != 37932:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
@@ -770,6 +778,8 @@ def _uniffi_check_api_checksums(lib):
     if lib.uniffi_scaas_sdk_checksum_method_admin_sign_zether_auditor_consent() != 37655:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_admin_sign_zether_auditor_list_consent() != 46214:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_admin_wrap_leg() != 9684:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_admin_zether_anon_exclude() != 51172:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
@@ -791,11 +801,13 @@ def _uniffi_check_api_checksums(lib):
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_invoice_offer() != 51230:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_received() != 9411:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_confirm() != 47628:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_fit() != 25403:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_received() != 18153:
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_received() != 21158:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_reread() != 2530:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
@@ -952,6 +964,8 @@ def _uniffi_check_api_checksums(lib):
     if lib.uniffi_scaas_sdk_checksum_method_confidential_zether_key() != 57834:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_confidential_zether_payment_auditors() != 56561:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_zether_received() != 1507:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_confidential_zether_tax_credits() != 47207:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
@@ -2674,6 +2688,13 @@ _UniffiLib.uniffi_scaas_sdk_fn_method_admin_create3_address.argtypes = (
     ctypes.POINTER(_UniffiRustCallStatus),
 )
 _UniffiLib.uniffi_scaas_sdk_fn_method_admin_create3_address.restype = _UniffiRustBuffer
+_UniffiLib.uniffi_scaas_sdk_fn_method_admin_freeze_record.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_admin_freeze_record.restype = ctypes.c_uint64
 _UniffiLib.uniffi_scaas_sdk_fn_method_admin_governance_delay.argtypes = (
     ctypes.c_uint64,
     _UniffiRustBuffer,
@@ -2682,6 +2703,26 @@ _UniffiLib.uniffi_scaas_sdk_fn_method_admin_governance_delay.argtypes = (
     _UniffiRustBuffer,
 )
 _UniffiLib.uniffi_scaas_sdk_fn_method_admin_governance_delay.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_admin_operator_ref.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_admin_operator_ref.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_admin_order_record.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_admin_order_record.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_admin_pause_record.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_admin_pause_record.restype = ctypes.c_uint64
 _UniffiLib.uniffi_scaas_sdk_fn_method_admin_power_sentences.argtypes = (
     ctypes.c_uint64,
     ctypes.c_uint16,
@@ -2707,6 +2748,13 @@ _UniffiLib.uniffi_scaas_sdk_fn_method_admin_sign_zether_auditor_list_consent.arg
     _UniffiRustBuffer,
 )
 _UniffiLib.uniffi_scaas_sdk_fn_method_admin_sign_zether_auditor_list_consent.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_admin_wrap_leg.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_admin_wrap_leg.restype = ctypes.c_uint64
 _UniffiLib.uniffi_scaas_sdk_fn_method_admin_zether_anon_exclude.argtypes = (
     ctypes.c_uint64,
     _UniffiRustBuffer,
@@ -2759,6 +2807,11 @@ _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_invoice_offer.argtypes = 
     _UniffiRustBuffer,
 )
 _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_invoice_offer.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_received.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_received.restype = ctypes.c_uint64
 _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_tax_confirm.argtypes = (
     ctypes.c_uint64,
     _UniffiRustBuffer,
@@ -3211,6 +3264,11 @@ _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_zether_payment_auditors.argty
     _UniffiRustBuffer,
 )
 _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_zether_payment_auditors.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_zether_received.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_zether_received.restype = ctypes.c_uint64
 _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_zether_tax_credits.argtypes = (
     ctypes.c_uint64,
     _UniffiRustBuffer,
@@ -4687,9 +4745,21 @@ _UniffiLib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_unpause.restype = cty
 _UniffiLib.uniffi_scaas_sdk_checksum_method_admin_create3_address.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_admin_create3_address.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_admin_freeze_record.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_admin_freeze_record.restype = ctypes.c_uint16
 _UniffiLib.uniffi_scaas_sdk_checksum_method_admin_governance_delay.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_admin_governance_delay.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_admin_operator_ref.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_admin_operator_ref.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_admin_order_record.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_admin_order_record.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_admin_pause_record.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_admin_pause_record.restype = ctypes.c_uint16
 _UniffiLib.uniffi_scaas_sdk_checksum_method_admin_power_sentences.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_admin_power_sentences.restype = ctypes.c_uint16
@@ -4705,6 +4775,9 @@ _UniffiLib.uniffi_scaas_sdk_checksum_method_admin_sign_zether_auditor_consent.re
 _UniffiLib.uniffi_scaas_sdk_checksum_method_admin_sign_zether_auditor_list_consent.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_admin_sign_zether_auditor_list_consent.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_admin_wrap_leg.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_admin_wrap_leg.restype = ctypes.c_uint16
 _UniffiLib.uniffi_scaas_sdk_checksum_method_admin_zether_anon_exclude.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_admin_zether_anon_exclude.restype = ctypes.c_uint16
@@ -4735,6 +4808,9 @@ _UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_balance_all.restype
 _UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_invoice_offer.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_invoice_offer.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_received.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_received.restype = ctypes.c_uint16
 _UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_confirm.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_confirm.restype = ctypes.c_uint16
@@ -4978,6 +5054,9 @@ _UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_zether_key.restype = ct
 _UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_zether_payment_auditors.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_zether_payment_auditors.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_zether_received.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_zether_received.restype = ctypes.c_uint16
 _UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_zether_tax_credits.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_zether_tax_credits.restype = ctypes.c_uint16
@@ -13368,6 +13447,170 @@ class _UniffiFfiConverterTypeExecute(_UniffiConverterRustBuffer):
 
 
 
+class AdminAct(enum.Enum):
+    """
+    The act a freeze record's or the pause's latest reference is of.
+"""
+    
+    FREEZE = 0
+    
+    UNFREEZE = 1
+    
+    REVOCATION = 2
+    """
+    a record-backed freeze ended by its order's revocation
+"""
+    
+    PAUSE = 3
+    
+    UNPAUSE = 4
+    
+
+
+class _UniffiFfiConverterTypeAdminAct(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        variant = buf.read_i32()
+        if variant == 1:
+            return AdminAct.FREEZE
+        if variant == 2:
+            return AdminAct.UNFREEZE
+        if variant == 3:
+            return AdminAct.REVOCATION
+        if variant == 4:
+            return AdminAct.PAUSE
+        if variant == 5:
+            return AdminAct.UNPAUSE
+        raise InternalError("Raw enum value doesn't match any cases")
+
+    @staticmethod
+    def check_lower(value):
+        if value == AdminAct.FREEZE:
+            return
+        if value == AdminAct.UNFREEZE:
+            return
+        if value == AdminAct.REVOCATION:
+            return
+        if value == AdminAct.PAUSE:
+            return
+        if value == AdminAct.UNPAUSE:
+            return
+        raise ValueError(value)
+
+    @staticmethod
+    def write(value, buf):
+        if value == AdminAct.FREEZE:
+            buf.write_i32(1)
+        if value == AdminAct.UNFREEZE:
+            buf.write_i32(2)
+        if value == AdminAct.REVOCATION:
+            buf.write_i32(3)
+        if value == AdminAct.PAUSE:
+            buf.write_i32(4)
+        if value == AdminAct.UNPAUSE:
+            buf.write_i32(5)
+
+
+
+class _UniffiFfiConverterOptionalTypeAdminAct(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        if value is not None:
+            _UniffiFfiConverterTypeAdminAct.check_lower(value)
+
+    @classmethod
+    def write(cls, value, buf):
+        if value is None:
+            buf.write_u8(0)
+            return
+
+        buf.write_u8(1)
+        _UniffiFfiConverterTypeAdminAct.write(value, buf)
+
+    @classmethod
+    def read(cls, buf):
+        flag = buf.read_u8()
+        if flag == 0:
+            return None
+        elif flag == 1:
+            return _UniffiFfiConverterTypeAdminAct.read(buf)
+        else:
+            raise InternalError("Unexpected flag byte for optional type")
+
+@dataclass
+class FreezeRecord:
+    """
+    An account's freeze record (`freezeOf(account)`), with the latest act on it. One that ran out keeps its reference.
+"""
+    def __init__(self, *, until:int, episode_start:int, issuer_cooldown_until:int, record_backed:bool, record_id:typing.Optional[str], ref_id:typing.Optional[str], act:typing.Optional[AdminAct]):
+        self.until = until
+        self.episode_start = episode_start
+        self.issuer_cooldown_until = issuer_cooldown_until
+        self.record_backed = record_backed
+        self.record_id = record_id
+        self.ref_id = ref_id
+        self.act = act
+        
+        
+
+    
+    def __str__(self):
+        return "FreezeRecord(until={}, episode_start={}, issuer_cooldown_until={}, record_backed={}, record_id={}, ref_id={}, act={})".format(self.until, self.episode_start, self.issuer_cooldown_until, self.record_backed, self.record_id, self.ref_id, self.act)
+    def __eq__(self, other):
+        if self.until != other.until:
+            return False
+        if self.episode_start != other.episode_start:
+            return False
+        if self.issuer_cooldown_until != other.issuer_cooldown_until:
+            return False
+        if self.record_backed != other.record_backed:
+            return False
+        if self.record_id != other.record_id:
+            return False
+        if self.ref_id != other.ref_id:
+            return False
+        if self.act != other.act:
+            return False
+        return True
+
+class _UniffiFfiConverterTypeFreezeRecord(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return FreezeRecord(
+            until=_UniffiFfiConverterUInt64.read(buf),
+            episode_start=_UniffiFfiConverterUInt64.read(buf),
+            issuer_cooldown_until=_UniffiFfiConverterUInt64.read(buf),
+            record_backed=_UniffiFfiConverterBoolean.read(buf),
+            record_id=_UniffiFfiConverterOptionalString.read(buf),
+            ref_id=_UniffiFfiConverterOptionalString.read(buf),
+            act=_UniffiFfiConverterOptionalTypeAdminAct.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterUInt64.check_lower(value.until)
+        _UniffiFfiConverterUInt64.check_lower(value.episode_start)
+        _UniffiFfiConverterUInt64.check_lower(value.issuer_cooldown_until)
+        _UniffiFfiConverterBoolean.check_lower(value.record_backed)
+        _UniffiFfiConverterOptionalString.check_lower(value.record_id)
+        _UniffiFfiConverterOptionalString.check_lower(value.ref_id)
+        _UniffiFfiConverterOptionalTypeAdminAct.check_lower(value.act)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterUInt64.write(value.until, buf)
+        _UniffiFfiConverterUInt64.write(value.episode_start, buf)
+        _UniffiFfiConverterUInt64.write(value.issuer_cooldown_until, buf)
+        _UniffiFfiConverterBoolean.write(value.record_backed, buf)
+        _UniffiFfiConverterOptionalString.write(value.record_id, buf)
+        _UniffiFfiConverterOptionalString.write(value.ref_id, buf)
+        _UniffiFfiConverterOptionalTypeAdminAct.write(value.act, buf)
+
+
+
+
+
+
 class GasFrom:
     """
     Where a part of a quote's gas figure came from (owner 2026-11-19), so the app and the operator see a figure not measured on
@@ -14900,6 +15143,69 @@ class _UniffiFfiConverterTypeKemRecord(_UniffiConverterRustBuffer):
     def write(value, buf):
         _UniffiFfiConverterUInt64.write(value.version, buf)
         _UniffiFfiConverterString.write(value.kem_pk, buf)
+
+@dataclass
+class LegRecord:
+    """
+    An underlying's leg of a wrapped token (`legOf(underlying)`).
+"""
+    def __init__(self, *, num:str, den:str, reserve:str, decimals:int, wrap_enabled:bool, disable_reason:typing.Optional[str]):
+        self.num = num
+        self.den = den
+        self.reserve = reserve
+        self.decimals = decimals
+        self.wrap_enabled = wrap_enabled
+        self.disable_reason = disable_reason
+        
+        
+
+    
+    def __str__(self):
+        return "LegRecord(num={}, den={}, reserve={}, decimals={}, wrap_enabled={}, disable_reason={})".format(self.num, self.den, self.reserve, self.decimals, self.wrap_enabled, self.disable_reason)
+    def __eq__(self, other):
+        if self.num != other.num:
+            return False
+        if self.den != other.den:
+            return False
+        if self.reserve != other.reserve:
+            return False
+        if self.decimals != other.decimals:
+            return False
+        if self.wrap_enabled != other.wrap_enabled:
+            return False
+        if self.disable_reason != other.disable_reason:
+            return False
+        return True
+
+class _UniffiFfiConverterTypeLegRecord(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return LegRecord(
+            num=_UniffiFfiConverterString.read(buf),
+            den=_UniffiFfiConverterString.read(buf),
+            reserve=_UniffiFfiConverterString.read(buf),
+            decimals=_UniffiFfiConverterUInt8.read(buf),
+            wrap_enabled=_UniffiFfiConverterBoolean.read(buf),
+            disable_reason=_UniffiFfiConverterOptionalString.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterString.check_lower(value.num)
+        _UniffiFfiConverterString.check_lower(value.den)
+        _UniffiFfiConverterString.check_lower(value.reserve)
+        _UniffiFfiConverterUInt8.check_lower(value.decimals)
+        _UniffiFfiConverterBoolean.check_lower(value.wrap_enabled)
+        _UniffiFfiConverterOptionalString.check_lower(value.disable_reason)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterString.write(value.num, buf)
+        _UniffiFfiConverterString.write(value.den, buf)
+        _UniffiFfiConverterString.write(value.reserve, buf)
+        _UniffiFfiConverterUInt8.write(value.decimals, buf)
+        _UniffiFfiConverterBoolean.write(value.wrap_enabled, buf)
+        _UniffiFfiConverterOptionalString.write(value.disable_reason, buf)
 
 @dataclass
 class LiquidityToken:
@@ -17613,6 +17919,13 @@ class SdkError:  # type: ignore
         def __repr__(self):
             return "SdkError.SignerPathUnconfigured({})".format(repr(str(self)))
     _UniffiTempSdkError.SignerPathUnconfigured = SignerPathUnconfigured # type: ignore
+    class AuditExportVersion(_UniffiTempSdkError):
+        """
+        an export of an auditor's link evidence in another form than this SDK writes (PFS-0030): none of it is read
+"""
+        def __repr__(self):
+            return "SdkError.AuditExportVersion({})".format(repr(str(self)))
+    _UniffiTempSdkError.AuditExportVersion = AuditExportVersion # type: ignore
     class Tax(_UniffiTempSdkError):
         """
         A taxed payment that is not built, by the names of its rule (PTX-0012).
@@ -18303,26 +18616,30 @@ class _UniffiFfiConverterTypeSdkError(_UniffiConverterRustBuffer):
                 _UniffiFfiConverterString.read(buf),
             )
         if variant == 160:
-            return SdkError.Tax(
+            return SdkError.AuditExportVersion(
                 _UniffiFfiConverterString.read(buf),
             )
         if variant == 161:
-            return SdkError.TxExceedsChainLimit(
+            return SdkError.Tax(
                 _UniffiFfiConverterString.read(buf),
             )
         if variant == 162:
-            return SdkError.PayIdPaid(
+            return SdkError.TxExceedsChainLimit(
                 _UniffiFfiConverterString.read(buf),
             )
         if variant == 163:
-            return SdkError.Ua(
+            return SdkError.PayIdPaid(
                 _UniffiFfiConverterString.read(buf),
             )
         if variant == 164:
-            return SdkError.Rpc(
+            return SdkError.Ua(
                 _UniffiFfiConverterString.read(buf),
             )
         if variant == 165:
+            return SdkError.Rpc(
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 166:
             return SdkError.PayEnvelopeNoKey(
                 _UniffiFfiConverterString.read(buf),
             )
@@ -18647,6 +18964,8 @@ class _UniffiFfiConverterTypeSdkError(_UniffiConverterRustBuffer):
         if isinstance(value, SdkError.PayoutBundleMismatch):
             return
         if isinstance(value, SdkError.SignerPathUnconfigured):
+            return
+        if isinstance(value, SdkError.AuditExportVersion):
             return
         if isinstance(value, SdkError.Tax):
             return
@@ -18981,18 +19300,20 @@ class _UniffiFfiConverterTypeSdkError(_UniffiConverterRustBuffer):
             buf.write_i32(158)
         if isinstance(value, SdkError.SignerPathUnconfigured):
             buf.write_i32(159)
-        if isinstance(value, SdkError.Tax):
+        if isinstance(value, SdkError.AuditExportVersion):
             buf.write_i32(160)
-        if isinstance(value, SdkError.TxExceedsChainLimit):
+        if isinstance(value, SdkError.Tax):
             buf.write_i32(161)
-        if isinstance(value, SdkError.PayIdPaid):
+        if isinstance(value, SdkError.TxExceedsChainLimit):
             buf.write_i32(162)
-        if isinstance(value, SdkError.Ua):
+        if isinstance(value, SdkError.PayIdPaid):
             buf.write_i32(163)
-        if isinstance(value, SdkError.Rpc):
+        if isinstance(value, SdkError.Ua):
             buf.write_i32(164)
-        if isinstance(value, SdkError.PayEnvelopeNoKey):
+        if isinstance(value, SdkError.Rpc):
             buf.write_i32(165)
+        if isinstance(value, SdkError.PayEnvelopeNoKey):
+            buf.write_i32(166)
 
 
 class SeedBackupProtocol(typing.Protocol):
@@ -19161,6 +19482,87 @@ class _UniffiFfiConverterTypeNewSeed(_UniffiConverterRustBuffer):
         _UniffiFfiConverterTypeSeedBackup.write(value.backup, buf)
 
 @dataclass
+class OrderRecord:
+    """
+    A recorded order as the token keeps it (`order(recordId)`): what it named and what was done under it.
+"""
+    def __init__(self, *, subject:str, beneficiary:str, freeze_until:int, revoked:bool, max_amount:str, executed:str, order_id:str, document_hash:typing.Optional[str], reason_ref:typing.Optional[str]):
+        self.subject = subject
+        self.beneficiary = beneficiary
+        self.freeze_until = freeze_until
+        self.revoked = revoked
+        self.max_amount = max_amount
+        self.executed = executed
+        self.order_id = order_id
+        self.document_hash = document_hash
+        self.reason_ref = reason_ref
+        
+        
+
+    
+    def __str__(self):
+        return "OrderRecord(subject={}, beneficiary={}, freeze_until={}, revoked={}, max_amount={}, executed={}, order_id={}, document_hash={}, reason_ref={})".format(self.subject, self.beneficiary, self.freeze_until, self.revoked, self.max_amount, self.executed, self.order_id, self.document_hash, self.reason_ref)
+    def __eq__(self, other):
+        if self.subject != other.subject:
+            return False
+        if self.beneficiary != other.beneficiary:
+            return False
+        if self.freeze_until != other.freeze_until:
+            return False
+        if self.revoked != other.revoked:
+            return False
+        if self.max_amount != other.max_amount:
+            return False
+        if self.executed != other.executed:
+            return False
+        if self.order_id != other.order_id:
+            return False
+        if self.document_hash != other.document_hash:
+            return False
+        if self.reason_ref != other.reason_ref:
+            return False
+        return True
+
+class _UniffiFfiConverterTypeOrderRecord(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return OrderRecord(
+            subject=_UniffiFfiConverterString.read(buf),
+            beneficiary=_UniffiFfiConverterString.read(buf),
+            freeze_until=_UniffiFfiConverterUInt64.read(buf),
+            revoked=_UniffiFfiConverterBoolean.read(buf),
+            max_amount=_UniffiFfiConverterString.read(buf),
+            executed=_UniffiFfiConverterString.read(buf),
+            order_id=_UniffiFfiConverterString.read(buf),
+            document_hash=_UniffiFfiConverterOptionalString.read(buf),
+            reason_ref=_UniffiFfiConverterOptionalString.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterString.check_lower(value.subject)
+        _UniffiFfiConverterString.check_lower(value.beneficiary)
+        _UniffiFfiConverterUInt64.check_lower(value.freeze_until)
+        _UniffiFfiConverterBoolean.check_lower(value.revoked)
+        _UniffiFfiConverterString.check_lower(value.max_amount)
+        _UniffiFfiConverterString.check_lower(value.executed)
+        _UniffiFfiConverterString.check_lower(value.order_id)
+        _UniffiFfiConverterOptionalString.check_lower(value.document_hash)
+        _UniffiFfiConverterOptionalString.check_lower(value.reason_ref)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterString.write(value.subject, buf)
+        _UniffiFfiConverterString.write(value.beneficiary, buf)
+        _UniffiFfiConverterUInt64.write(value.freeze_until, buf)
+        _UniffiFfiConverterBoolean.write(value.revoked, buf)
+        _UniffiFfiConverterString.write(value.max_amount, buf)
+        _UniffiFfiConverterString.write(value.executed, buf)
+        _UniffiFfiConverterString.write(value.order_id, buf)
+        _UniffiFfiConverterOptionalString.write(value.document_hash, buf)
+        _UniffiFfiConverterOptionalString.write(value.reason_ref, buf)
+
+@dataclass
 class OwnerRelay:
     """
     The envelope of an owner statement's relayed form (`UARollOverSigned`, `UASetRollOverMode`): the Zether UA's own lane.
@@ -19237,6 +19639,57 @@ class _UniffiFfiConverterTypePasskeyCreated(_UniffiConverterRustBuffer):
     def write(value, buf):
         _UniffiFfiConverterBytes.write(value.credential_id, buf)
         _UniffiFfiConverterBytes.write(value.key_data, buf)
+
+@dataclass
+class PauseRecord:
+    """
+    The token's pause (`regulatedConfig()`), with the latest act on it.
+"""
+    def __init__(self, *, paused_until:int, cooldown_until:int, ref_id:typing.Optional[str], act:typing.Optional[AdminAct]):
+        self.paused_until = paused_until
+        self.cooldown_until = cooldown_until
+        self.ref_id = ref_id
+        self.act = act
+        
+        
+
+    
+    def __str__(self):
+        return "PauseRecord(paused_until={}, cooldown_until={}, ref_id={}, act={})".format(self.paused_until, self.cooldown_until, self.ref_id, self.act)
+    def __eq__(self, other):
+        if self.paused_until != other.paused_until:
+            return False
+        if self.cooldown_until != other.cooldown_until:
+            return False
+        if self.ref_id != other.ref_id:
+            return False
+        if self.act != other.act:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePauseRecord(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PauseRecord(
+            paused_until=_UniffiFfiConverterUInt64.read(buf),
+            cooldown_until=_UniffiFfiConverterUInt64.read(buf),
+            ref_id=_UniffiFfiConverterOptionalString.read(buf),
+            act=_UniffiFfiConverterOptionalTypeAdminAct.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterUInt64.check_lower(value.paused_until)
+        _UniffiFfiConverterUInt64.check_lower(value.cooldown_until)
+        _UniffiFfiConverterOptionalString.check_lower(value.ref_id)
+        _UniffiFfiConverterOptionalTypeAdminAct.check_lower(value.act)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterUInt64.write(value.paused_until, buf)
+        _UniffiFfiConverterUInt64.write(value.cooldown_until, buf)
+        _UniffiFfiConverterOptionalString.write(value.ref_id, buf)
+        _UniffiFfiConverterOptionalTypeAdminAct.write(value.act, buf)
 
 
 
@@ -20314,7 +20767,7 @@ class PqzAnonAuditAmount:
     @dataclass
     class REFUSED:
         """
-        this auditor's by its words, and the copy does not open to an amount
+        this auditor's by its words, and the copy does not open to an amount, or its blob does not parse
 """
         
         def __init__(self, ):
@@ -20456,18 +20909,19 @@ class PqzAnonAuditDeposit:
     """
     A deposit at its number.
 """
-    def __init__(self, *, deposit_no:int, depositor:str, leaf_index:typing.Optional[int], excluded:bool, amount:PqzAnonAuditAmount):
+    def __init__(self, *, deposit_no:int, depositor:str, leaf_index:typing.Optional[int], excluded:bool, exclude_ref:typing.Optional[str], amount:PqzAnonAuditAmount):
         self.deposit_no = deposit_no
         self.depositor = depositor
         self.leaf_index = leaf_index
         self.excluded = excluded
+        self.exclude_ref = exclude_ref
         self.amount = amount
         
         
 
     
     def __str__(self):
-        return "PqzAnonAuditDeposit(deposit_no={}, depositor={}, leaf_index={}, excluded={}, amount={})".format(self.deposit_no, self.depositor, self.leaf_index, self.excluded, self.amount)
+        return "PqzAnonAuditDeposit(deposit_no={}, depositor={}, leaf_index={}, excluded={}, exclude_ref={}, amount={})".format(self.deposit_no, self.depositor, self.leaf_index, self.excluded, self.exclude_ref, self.amount)
     def __eq__(self, other):
         if self.deposit_no != other.deposit_no:
             return False
@@ -20476,6 +20930,8 @@ class PqzAnonAuditDeposit:
         if self.leaf_index != other.leaf_index:
             return False
         if self.excluded != other.excluded:
+            return False
+        if self.exclude_ref != other.exclude_ref:
             return False
         if self.amount != other.amount:
             return False
@@ -20489,6 +20945,7 @@ class _UniffiFfiConverterTypePqzAnonAuditDeposit(_UniffiConverterRustBuffer):
             depositor=_UniffiFfiConverterString.read(buf),
             leaf_index=_UniffiFfiConverterOptionalUInt32.read(buf),
             excluded=_UniffiFfiConverterBoolean.read(buf),
+            exclude_ref=_UniffiFfiConverterOptionalString.read(buf),
             amount=_UniffiFfiConverterTypePqzAnonAuditAmount.read(buf),
         )
 
@@ -20498,6 +20955,7 @@ class _UniffiFfiConverterTypePqzAnonAuditDeposit(_UniffiConverterRustBuffer):
         _UniffiFfiConverterString.check_lower(value.depositor)
         _UniffiFfiConverterOptionalUInt32.check_lower(value.leaf_index)
         _UniffiFfiConverterBoolean.check_lower(value.excluded)
+        _UniffiFfiConverterOptionalString.check_lower(value.exclude_ref)
         _UniffiFfiConverterTypePqzAnonAuditAmount.check_lower(value.amount)
 
     @staticmethod
@@ -20506,6 +20964,7 @@ class _UniffiFfiConverterTypePqzAnonAuditDeposit(_UniffiConverterRustBuffer):
         _UniffiFfiConverterString.write(value.depositor, buf)
         _UniffiFfiConverterOptionalUInt32.write(value.leaf_index, buf)
         _UniffiFfiConverterBoolean.write(value.excluded, buf)
+        _UniffiFfiConverterOptionalString.write(value.exclude_ref, buf)
         _UniffiFfiConverterTypePqzAnonAuditAmount.write(value.amount, buf)
 
 class _UniffiFfiConverterSequenceTypePqzAnonAuditDeposit(_UniffiConverterRustBuffer):
@@ -20547,11 +21006,15 @@ class PqzAnonAuditLink:
     @dataclass
     class DEPOSIT:
         """
-        the deposit the spend is of
+        the deposit the spend is of. `replacement`: read from another valid proof than the one the link landed with, one the
+        withdrawer made again (PFS-0031); `false` on a `PRECOMPILE` token, whose link needs none
 """
         
-        def __init__(self, deposit_no:int):
+        def __init__(self, deposit_no:int, replacement:bool):
             self.deposit_no = deposit_no
+            
+            
+            self.replacement = replacement
             
             
             pass
@@ -20561,13 +21024,15 @@ class PqzAnonAuditLink:
             
     
         def __str__(self):
-            return "PqzAnonAuditLink.DEPOSIT(deposit_no={})".format(self.deposit_no)
+            return "PqzAnonAuditLink.DEPOSIT(deposit_no={}, replacement={})".format(self.deposit_no, self.replacement)
         def __eq__(self, other):
             if not isinstance(other, PqzAnonAuditLink):
                 return NotImplemented
             if not other.is_DEPOSIT():
                 return False
             if self.deposit_no != other.deposit_no:
+                return False
+            if self.replacement != other.replacement:
                 return False
             return True
 
@@ -20684,10 +21149,35 @@ class PqzAnonAuditLink:
     @dataclass
     class LANDED_PROOF_REFUSED:
         """
-        unread: the landed transaction's own proof does not verify over current state
+        unread, and a report of misconduct (PFS-0031): the proof the link landed with does not verify over current state, for the
+        very statement that `verifier`, the token's at the link's epoch, signed its verdict over
 """
         
-        def __init__(self, ):
+        def __init__(self, proof_hash:str, statement_hash:str, verifier:str, pqz_verifier_epoch:int, tx:str, block:int):
+            self.proof_hash = proof_hash
+            
+            """
+        the record's
+"""
+        
+            self.statement_hash = statement_hash
+            
+            
+            self.verifier = verifier
+            
+            
+            self.pqz_verifier_epoch = pqz_verifier_epoch
+            
+            
+            self.tx = tx
+            
+            """
+        the landing transaction and its block
+"""
+        
+            self.block = block
+            
+            
             pass
 
     
@@ -20695,18 +21185,31 @@ class PqzAnonAuditLink:
             
     
         def __str__(self):
-            return "PqzAnonAuditLink.LANDED_PROOF_REFUSED()".format()
+            return "PqzAnonAuditLink.LANDED_PROOF_REFUSED(proof_hash={}, statement_hash={}, verifier={}, pqz_verifier_epoch={}, tx={}, block={})".format(self.proof_hash, self.statement_hash, self.verifier, self.pqz_verifier_epoch, self.tx, self.block)
         def __eq__(self, other):
             if not isinstance(other, PqzAnonAuditLink):
                 return NotImplemented
             if not other.is_LANDED_PROOF_REFUSED():
+                return False
+            if self.proof_hash != other.proof_hash:
+                return False
+            if self.statement_hash != other.statement_hash:
+                return False
+            if self.verifier != other.verifier:
+                return False
+            if self.pqz_verifier_epoch != other.pqz_verifier_epoch:
+                return False
+            if self.tx != other.tx:
+                return False
+            if self.block != other.block:
                 return False
             return True
 
     @dataclass
     class REFUSED:
         """
-        on a `PRECOMPILE` token: the words are this auditor's, and the ciphertext does not open to a deposit number
+        the words are this auditor's and are none a link lands with: on a `PRECOMPILE` token the ciphertext does not open to a deposit
+        number, on an `OFFCHAIN` token the record holds no proof hash (the key was not used)
 """
         
         def __init__(self, ):
@@ -20785,6 +21288,7 @@ class _UniffiFfiConverterTypePqzAnonAuditLink(_UniffiConverterRustBuffer):
         if variant == 1:
             return PqzAnonAuditLink.DEPOSIT(
                 _UniffiFfiConverterUInt64.read(buf),
+                _UniffiFfiConverterBoolean.read(buf),
             )
         if variant == 2:
             return PqzAnonAuditLink.ABSENT(
@@ -20803,6 +21307,12 @@ class _UniffiFfiConverterTypePqzAnonAuditLink(_UniffiConverterRustBuffer):
             )
         if variant == 7:
             return PqzAnonAuditLink.LANDED_PROOF_REFUSED(
+                _UniffiFfiConverterString.read(buf),
+                _UniffiFfiConverterString.read(buf),
+                _UniffiFfiConverterString.read(buf),
+                _UniffiFfiConverterUInt32.read(buf),
+                _UniffiFfiConverterString.read(buf),
+                _UniffiFfiConverterUInt64.read(buf),
             )
         if variant == 8:
             return PqzAnonAuditLink.REFUSED(
@@ -20813,6 +21323,7 @@ class _UniffiFfiConverterTypePqzAnonAuditLink(_UniffiConverterRustBuffer):
     def check_lower(value):
         if value.is_DEPOSIT():
             _UniffiFfiConverterUInt64.check_lower(value.deposit_no)
+            _UniffiFfiConverterBoolean.check_lower(value.replacement)
             return
         if value.is_ABSENT():
             return
@@ -20825,6 +21336,12 @@ class _UniffiFfiConverterTypePqzAnonAuditLink(_UniffiConverterRustBuffer):
         if value.is_MISMATCHED():
             return
         if value.is_LANDED_PROOF_REFUSED():
+            _UniffiFfiConverterString.check_lower(value.proof_hash)
+            _UniffiFfiConverterString.check_lower(value.statement_hash)
+            _UniffiFfiConverterString.check_lower(value.verifier)
+            _UniffiFfiConverterUInt32.check_lower(value.pqz_verifier_epoch)
+            _UniffiFfiConverterString.check_lower(value.tx)
+            _UniffiFfiConverterUInt64.check_lower(value.block)
             return
         if value.is_REFUSED():
             return
@@ -20835,6 +21352,7 @@ class _UniffiFfiConverterTypePqzAnonAuditLink(_UniffiConverterRustBuffer):
         if value.is_DEPOSIT():
             buf.write_i32(1)
             _UniffiFfiConverterUInt64.write(value.deposit_no, buf)
+            _UniffiFfiConverterBoolean.write(value.replacement, buf)
         if value.is_ABSENT():
             buf.write_i32(2)
         if value.is_PENDING():
@@ -20847,6 +21365,12 @@ class _UniffiFfiConverterTypePqzAnonAuditLink(_UniffiConverterRustBuffer):
             buf.write_i32(6)
         if value.is_LANDED_PROOF_REFUSED():
             buf.write_i32(7)
+            _UniffiFfiConverterString.write(value.proof_hash, buf)
+            _UniffiFfiConverterString.write(value.statement_hash, buf)
+            _UniffiFfiConverterString.write(value.verifier, buf)
+            _UniffiFfiConverterUInt32.write(value.pqz_verifier_epoch, buf)
+            _UniffiFfiConverterString.write(value.tx, buf)
+            _UniffiFfiConverterUInt64.write(value.block, buf)
         if value.is_REFUSED():
             buf.write_i32(8)
 
@@ -22913,6 +23437,751 @@ class _UniffiFfiConverterTypePqzLeg(_UniffiConverterRustBuffer):
         _UniffiFfiConverterString.write(value.to_ua, buf)
         _UniffiFfiConverterString.write(value.amount, buf)
 
+
+
+
+
+
+class PqzUnread(enum.Enum):
+    """
+    Why a credit has no amount.
+"""
+    
+    NOT_OPENED = 0
+    """
+    it does not open with this UA's key of the version
+"""
+    
+    NO_READER = 1
+    """
+    this SDK opens no credit of such a token: one with the sealed opening or the shared key
+    ([`super::Confidential::pqz_balance`] refuses it too)
+"""
+    
+
+
+class _UniffiFfiConverterTypePqzUnread(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        variant = buf.read_i32()
+        if variant == 1:
+            return PqzUnread.NOT_OPENED
+        if variant == 2:
+            return PqzUnread.NO_READER
+        raise InternalError("Raw enum value doesn't match any cases")
+
+    @staticmethod
+    def check_lower(value):
+        if value == PqzUnread.NOT_OPENED:
+            return
+        if value == PqzUnread.NO_READER:
+            return
+        raise ValueError(value)
+
+    @staticmethod
+    def write(value, buf):
+        if value == PqzUnread.NOT_OPENED:
+            buf.write_i32(1)
+        if value == PqzUnread.NO_READER:
+            buf.write_i32(2)
+
+
+
+class _UniffiFfiConverterOptionalTypePqzUnread(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        if value is not None:
+            _UniffiFfiConverterTypePqzUnread.check_lower(value)
+
+    @classmethod
+    def write(cls, value, buf):
+        if value is None:
+            buf.write_u8(0)
+            return
+
+        buf.write_u8(1)
+        _UniffiFfiConverterTypePqzUnread.write(value, buf)
+
+    @classmethod
+    def read(cls, buf):
+        flag = buf.read_u8()
+        if flag == 0:
+            return None
+        elif flag == 1:
+            return _UniffiFfiConverterTypePqzUnread.read(buf)
+        else:
+            raise InternalError("Unexpected flag byte for optional type")
+
+@dataclass
+class PqzShieldPayer:
+    """
+    Who shielded, and how much, in shielded units.
+"""
+    def __init__(self, *, payer:str, amount:str):
+        self.payer = payer
+        self.amount = amount
+        
+        
+
+    
+    def __str__(self):
+        return "PqzShieldPayer(payer={}, amount={})".format(self.payer, self.amount)
+    def __eq__(self, other):
+        if self.payer != other.payer:
+            return False
+        if self.amount != other.amount:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePqzShieldPayer(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PqzShieldPayer(
+            payer=_UniffiFfiConverterString.read(buf),
+            amount=_UniffiFfiConverterString.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterString.check_lower(value.payer)
+        _UniffiFfiConverterString.check_lower(value.amount)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterString.write(value.payer, buf)
+        _UniffiFfiConverterString.write(value.amount, buf)
+
+class _UniffiFfiConverterSequenceTypePqzShieldPayer(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        for item in value:
+            _UniffiFfiConverterTypePqzShieldPayer.check_lower(item)
+
+    @classmethod
+    def write(cls, value, buf):
+        items = len(value)
+        buf.write_i32(items)
+        for item in value:
+            _UniffiFfiConverterTypePqzShieldPayer.write(item, buf)
+
+    @classmethod
+    def read(cls, buf):
+        count = buf.read_i32()
+        if count < 0:
+            raise InternalError("Unexpected negative sequence length")
+
+        return [
+            _UniffiFfiConverterTypePqzShieldPayer.read(buf) for i in range(count)
+        ]
+
+
+
+
+
+
+class PqzTaxRole(enum.Enum):
+    """
+    Which account of a taxed payment a credit is for.
+"""
+    
+    PAYEE = 0
+    """
+    the net
+"""
+    
+    TAX_ACCOUNT = 1
+    """
+    the tax
+"""
+    
+    FEE_PAYEE = 2
+    """
+    the hidden fee
+"""
+    
+
+
+class _UniffiFfiConverterTypePqzTaxRole(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        variant = buf.read_i32()
+        if variant == 1:
+            return PqzTaxRole.PAYEE
+        if variant == 2:
+            return PqzTaxRole.TAX_ACCOUNT
+        if variant == 3:
+            return PqzTaxRole.FEE_PAYEE
+        raise InternalError("Raw enum value doesn't match any cases")
+
+    @staticmethod
+    def check_lower(value):
+        if value == PqzTaxRole.PAYEE:
+            return
+        if value == PqzTaxRole.TAX_ACCOUNT:
+            return
+        if value == PqzTaxRole.FEE_PAYEE:
+            return
+        raise ValueError(value)
+
+    @staticmethod
+    def write(value, buf):
+        if value == PqzTaxRole.PAYEE:
+            buf.write_i32(1)
+        if value == PqzTaxRole.TAX_ACCOUNT:
+            buf.write_i32(2)
+        if value == PqzTaxRole.FEE_PAYEE:
+            buf.write_i32(3)
+
+
+
+@dataclass
+class PqzReceivedTax:
+    """
+    What state says of the taxed payment a credit is of.
+"""
+    def __init__(self, *, role:PqzTaxRole, tax_class:int, pay_id:str):
+        self.role = role
+        self.tax_class = tax_class
+        self.pay_id = pay_id
+        
+        
+
+    
+    def __str__(self):
+        return "PqzReceivedTax(role={}, tax_class={}, pay_id={})".format(self.role, self.tax_class, self.pay_id)
+    def __eq__(self, other):
+        if self.role != other.role:
+            return False
+        if self.tax_class != other.tax_class:
+            return False
+        if self.pay_id != other.pay_id:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePqzReceivedTax(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PqzReceivedTax(
+            role=_UniffiFfiConverterTypePqzTaxRole.read(buf),
+            tax_class=_UniffiFfiConverterUInt8.read(buf),
+            pay_id=_UniffiFfiConverterString.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterTypePqzTaxRole.check_lower(value.role)
+        _UniffiFfiConverterUInt8.check_lower(value.tax_class)
+        _UniffiFfiConverterString.check_lower(value.pay_id)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterTypePqzTaxRole.write(value.role, buf)
+        _UniffiFfiConverterUInt8.write(value.tax_class, buf)
+        _UniffiFfiConverterString.write(value.pay_id, buf)
+
+class _UniffiFfiConverterOptionalTypePqzReceivedTax(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        if value is not None:
+            _UniffiFfiConverterTypePqzReceivedTax.check_lower(value)
+
+    @classmethod
+    def write(cls, value, buf):
+        if value is None:
+            buf.write_u8(0)
+            return
+
+        buf.write_u8(1)
+        _UniffiFfiConverterTypePqzReceivedTax.write(value, buf)
+
+    @classmethod
+    def read(cls, buf):
+        flag = buf.read_u8()
+        if flag == 0:
+            return None
+        elif flag == 1:
+            return _UniffiFfiConverterTypePqzReceivedTax.read(buf)
+        else:
+            raise InternalError("Unexpected flag byte for optional type")
+
+
+
+
+
+
+class PqzReceivedFrom:
+    """
+    Where a received PQZ credit came from.
+"""
+    def __init__(self):
+        raise RuntimeError("PqzReceivedFrom cannot be instantiated directly")
+
+    # Each enum variant is a nested class of the enum itself.
+    @dataclass
+    class SHIELD:
+        """
+        the shields and wrap-shields of one block: `total` records, `payers` the first of them; more payers where it is above
+        their number
+"""
+        
+        def __init__(self, payers:typing.List[PqzShieldPayer], total:int):
+            self.payers = payers
+            
+            
+            self.total = total
+            
+            
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "PqzReceivedFrom.SHIELD(payers={}, total={})".format(self.payers, self.total)
+        def __eq__(self, other):
+            if not isinstance(other, PqzReceivedFrom):
+                return NotImplemented
+            if not other.is_SHIELD():
+                return False
+            if self.payers != other.payers:
+                return False
+            if self.total != other.total:
+                return False
+            return True
+
+    @dataclass
+    class TRANSFER:
+        """
+        a transfer: the sender and its counter, and the leg of it that is this UA's
+"""
+        
+        def __init__(self, entry_ref:str, from_ua:str, send_counter:int, leg:int, tax:typing.Optional[PqzReceivedTax]):
+            self.entry_ref = entry_ref
+            
+            
+            self.from_ua = from_ua
+            
+            
+            self.send_counter = send_counter
+            
+            
+            self.leg = leg
+            
+            
+            self.tax = tax
+            
+            
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "PqzReceivedFrom.TRANSFER(entry_ref={}, from_ua={}, send_counter={}, leg={}, tax={})".format(self.entry_ref, self.from_ua, self.send_counter, self.leg, self.tax)
+        def __eq__(self, other):
+            if not isinstance(other, PqzReceivedFrom):
+                return NotImplemented
+            if not other.is_TRANSFER():
+                return False
+            if self.entry_ref != other.entry_ref:
+                return False
+            if self.from_ua != other.from_ua:
+                return False
+            if self.send_counter != other.send_counter:
+                return False
+            if self.leg != other.leg:
+                return False
+            if self.tax != other.tax:
+                return False
+            return True
+
+    @dataclass
+    class POOL:
+        """
+        a payout of the pool, by its spend's nullifier, `0x` + 128 hex
+"""
+        
+        def __init__(self, entry_ref:str, nullifier:str, tax:typing.Optional[PqzReceivedTax]):
+            self.entry_ref = entry_ref
+            
+            
+            self.nullifier = nullifier
+            
+            
+            self.tax = tax
+            
+            
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "PqzReceivedFrom.POOL(entry_ref={}, nullifier={}, tax={})".format(self.entry_ref, self.nullifier, self.tax)
+        def __eq__(self, other):
+            if not isinstance(other, PqzReceivedFrom):
+                return NotImplemented
+            if not other.is_POOL():
+                return False
+            if self.entry_ref != other.entry_ref:
+                return False
+            if self.nullifier != other.nullifier:
+                return False
+            if self.tax != other.tax:
+                return False
+            return True
+
+    @dataclass
+    class UNRESOLVED:
+        """
+        the blob of the slot names no payment to this UA: told, never guessed
+"""
+        
+        def __init__(self, blob:str):
+            self.blob = blob
+            
+            
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "PqzReceivedFrom.UNRESOLVED(blob={})".format(self.blob)
+        def __eq__(self, other):
+            if not isinstance(other, PqzReceivedFrom):
+                return NotImplemented
+            if not other.is_UNRESOLVED():
+                return False
+            if self.blob != other.blob:
+                return False
+            return True
+
+    
+
+    # For each variant, we have `is_NAME` and `is_name` methods for easily checking
+    # whether an instance is that variant.
+    def is_SHIELD(self) -> bool:
+        return isinstance(self, PqzReceivedFrom.SHIELD)
+    def is_shield(self) -> bool:
+        return isinstance(self, PqzReceivedFrom.SHIELD)
+    def is_TRANSFER(self) -> bool:
+        return isinstance(self, PqzReceivedFrom.TRANSFER)
+    def is_transfer(self) -> bool:
+        return isinstance(self, PqzReceivedFrom.TRANSFER)
+    def is_POOL(self) -> bool:
+        return isinstance(self, PqzReceivedFrom.POOL)
+    def is_pool(self) -> bool:
+        return isinstance(self, PqzReceivedFrom.POOL)
+    def is_UNRESOLVED(self) -> bool:
+        return isinstance(self, PqzReceivedFrom.UNRESOLVED)
+    def is_unresolved(self) -> bool:
+        return isinstance(self, PqzReceivedFrom.UNRESOLVED)
+    
+
+# Now, a little trick - we make each nested variant class be a subclass of the main
+# enum class, so that method calls and instance checks etc will work intuitively.
+# We might be able to do this a little more neatly with a metaclass, but this'll do.
+PqzReceivedFrom.SHIELD = type("PqzReceivedFrom.SHIELD", (PqzReceivedFrom.SHIELD, PqzReceivedFrom,), {})  # type: ignore
+PqzReceivedFrom.TRANSFER = type("PqzReceivedFrom.TRANSFER", (PqzReceivedFrom.TRANSFER, PqzReceivedFrom,), {})  # type: ignore
+PqzReceivedFrom.POOL = type("PqzReceivedFrom.POOL", (PqzReceivedFrom.POOL, PqzReceivedFrom,), {})  # type: ignore
+PqzReceivedFrom.UNRESOLVED = type("PqzReceivedFrom.UNRESOLVED", (PqzReceivedFrom.UNRESOLVED, PqzReceivedFrom,), {})  # type: ignore
+
+
+
+
+class _UniffiFfiConverterTypePqzReceivedFrom(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        variant = buf.read_i32()
+        if variant == 1:
+            return PqzReceivedFrom.SHIELD(
+                _UniffiFfiConverterSequenceTypePqzShieldPayer.read(buf),
+                _UniffiFfiConverterUInt32.read(buf),
+            )
+        if variant == 2:
+            return PqzReceivedFrom.TRANSFER(
+                _UniffiFfiConverterString.read(buf),
+                _UniffiFfiConverterString.read(buf),
+                _UniffiFfiConverterUInt64.read(buf),
+                _UniffiFfiConverterUInt32.read(buf),
+                _UniffiFfiConverterOptionalTypePqzReceivedTax.read(buf),
+            )
+        if variant == 3:
+            return PqzReceivedFrom.POOL(
+                _UniffiFfiConverterString.read(buf),
+                _UniffiFfiConverterString.read(buf),
+                _UniffiFfiConverterOptionalTypePqzReceivedTax.read(buf),
+            )
+        if variant == 4:
+            return PqzReceivedFrom.UNRESOLVED(
+                _UniffiFfiConverterString.read(buf),
+            )
+        raise InternalError("Raw enum value doesn't match any cases")
+
+    @staticmethod
+    def check_lower(value):
+        if value.is_SHIELD():
+            _UniffiFfiConverterSequenceTypePqzShieldPayer.check_lower(value.payers)
+            _UniffiFfiConverterUInt32.check_lower(value.total)
+            return
+        if value.is_TRANSFER():
+            _UniffiFfiConverterString.check_lower(value.entry_ref)
+            _UniffiFfiConverterString.check_lower(value.from_ua)
+            _UniffiFfiConverterUInt64.check_lower(value.send_counter)
+            _UniffiFfiConverterUInt32.check_lower(value.leg)
+            _UniffiFfiConverterOptionalTypePqzReceivedTax.check_lower(value.tax)
+            return
+        if value.is_POOL():
+            _UniffiFfiConverterString.check_lower(value.entry_ref)
+            _UniffiFfiConverterString.check_lower(value.nullifier)
+            _UniffiFfiConverterOptionalTypePqzReceivedTax.check_lower(value.tax)
+            return
+        if value.is_UNRESOLVED():
+            _UniffiFfiConverterString.check_lower(value.blob)
+            return
+        raise ValueError(value)
+
+    @staticmethod
+    def write(value, buf):
+        if value.is_SHIELD():
+            buf.write_i32(1)
+            _UniffiFfiConverterSequenceTypePqzShieldPayer.write(value.payers, buf)
+            _UniffiFfiConverterUInt32.write(value.total, buf)
+        if value.is_TRANSFER():
+            buf.write_i32(2)
+            _UniffiFfiConverterString.write(value.entry_ref, buf)
+            _UniffiFfiConverterString.write(value.from_ua, buf)
+            _UniffiFfiConverterUInt64.write(value.send_counter, buf)
+            _UniffiFfiConverterUInt32.write(value.leg, buf)
+            _UniffiFfiConverterOptionalTypePqzReceivedTax.write(value.tax, buf)
+        if value.is_POOL():
+            buf.write_i32(3)
+            _UniffiFfiConverterString.write(value.entry_ref, buf)
+            _UniffiFfiConverterString.write(value.nullifier, buf)
+            _UniffiFfiConverterOptionalTypePqzReceivedTax.write(value.tax, buf)
+        if value.is_UNRESOLVED():
+            buf.write_i32(4)
+            _UniffiFfiConverterString.write(value.blob, buf)
+
+
+
+@dataclass
+class PqzReceived:
+    """
+    One credit of the UA.
+"""
+    def __init__(self, *, key_version:int, index:int, block:int, amount:typing.Optional[str], unread:typing.Optional[PqzUnread], _from:PqzReceivedFrom):
+        self.key_version = key_version
+        self.index = index
+        self.block = block
+        self.amount = amount
+        self.unread = unread
+        self._from = _from
+        
+        
+
+    
+    def __str__(self):
+        return "PqzReceived(key_version={}, index={}, block={}, amount={}, unread={}, _from={})".format(self.key_version, self.index, self.block, self.amount, self.unread, self._from)
+    def __eq__(self, other):
+        if self.key_version != other.key_version:
+            return False
+        if self.index != other.index:
+            return False
+        if self.block != other.block:
+            return False
+        if self.amount != other.amount:
+            return False
+        if self.unread != other.unread:
+            return False
+        if self._from != other._from:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePqzReceived(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PqzReceived(
+            key_version=_UniffiFfiConverterUInt64.read(buf),
+            index=_UniffiFfiConverterUInt64.read(buf),
+            block=_UniffiFfiConverterUInt64.read(buf),
+            amount=_UniffiFfiConverterOptionalString.read(buf),
+            unread=_UniffiFfiConverterOptionalTypePqzUnread.read(buf),
+            _from=_UniffiFfiConverterTypePqzReceivedFrom.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterUInt64.check_lower(value.key_version)
+        _UniffiFfiConverterUInt64.check_lower(value.index)
+        _UniffiFfiConverterUInt64.check_lower(value.block)
+        _UniffiFfiConverterOptionalString.check_lower(value.amount)
+        _UniffiFfiConverterOptionalTypePqzUnread.check_lower(value.unread)
+        _UniffiFfiConverterTypePqzReceivedFrom.check_lower(value._from)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterUInt64.write(value.key_version, buf)
+        _UniffiFfiConverterUInt64.write(value.index, buf)
+        _UniffiFfiConverterUInt64.write(value.block, buf)
+        _UniffiFfiConverterOptionalString.write(value.amount, buf)
+        _UniffiFfiConverterOptionalTypePqzUnread.write(value.unread, buf)
+        _UniffiFfiConverterTypePqzReceivedFrom.write(value._from, buf)
+
+class _UniffiFfiConverterSequenceTypePqzReceived(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        for item in value:
+            _UniffiFfiConverterTypePqzReceived.check_lower(item)
+
+    @classmethod
+    def write(cls, value, buf):
+        items = len(value)
+        buf.write_i32(items)
+        for item in value:
+            _UniffiFfiConverterTypePqzReceived.write(item, buf)
+
+    @classmethod
+    def read(cls, buf):
+        count = buf.read_i32()
+        if count < 0:
+            raise InternalError("Unexpected negative sequence length")
+
+        return [
+            _UniffiFfiConverterTypePqzReceived.read(buf) for i in range(count)
+        ]
+
+@dataclass
+class PqzReceivedPage:
+    """
+    The credits after the request's place, oldest first within each key version.
+"""
+    def __init__(self, *, credits:typing.List[PqzReceived], key_version:int, handled:int, complete:bool, block:int, sources:typing.List[str]):
+        self.credits = credits
+        self.key_version = key_version
+        self.handled = handled
+        self.complete = complete
+        self.block = block
+        self.sources = sources
+        
+        
+
+    
+    def __str__(self):
+        return "PqzReceivedPage(credits={}, key_version={}, handled={}, complete={}, block={}, sources={})".format(self.credits, self.key_version, self.handled, self.complete, self.block, self.sources)
+    def __eq__(self, other):
+        if self.credits != other.credits:
+            return False
+        if self.key_version != other.key_version:
+            return False
+        if self.handled != other.handled:
+            return False
+        if self.complete != other.complete:
+            return False
+        if self.block != other.block:
+            return False
+        if self.sources != other.sources:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePqzReceivedPage(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PqzReceivedPage(
+            credits=_UniffiFfiConverterSequenceTypePqzReceived.read(buf),
+            key_version=_UniffiFfiConverterUInt64.read(buf),
+            handled=_UniffiFfiConverterUInt64.read(buf),
+            complete=_UniffiFfiConverterBoolean.read(buf),
+            block=_UniffiFfiConverterUInt64.read(buf),
+            sources=_UniffiFfiConverterSequenceString.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterSequenceTypePqzReceived.check_lower(value.credits)
+        _UniffiFfiConverterUInt64.check_lower(value.key_version)
+        _UniffiFfiConverterUInt64.check_lower(value.handled)
+        _UniffiFfiConverterBoolean.check_lower(value.complete)
+        _UniffiFfiConverterUInt64.check_lower(value.block)
+        _UniffiFfiConverterSequenceString.check_lower(value.sources)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterSequenceTypePqzReceived.write(value.credits, buf)
+        _UniffiFfiConverterUInt64.write(value.key_version, buf)
+        _UniffiFfiConverterUInt64.write(value.handled, buf)
+        _UniffiFfiConverterBoolean.write(value.complete, buf)
+        _UniffiFfiConverterUInt64.write(value.block, buf)
+        _UniffiFfiConverterSequenceString.write(value.sources, buf)
+
+@dataclass
+class PqzReceivedRequest:
+    """
+    The received payments of `signer`'s UA on `token` to list, from a place on.
+"""
+    def __init__(self, *, signer:KeyRef, chain:str, token:str, key_version:int, handled:int, payers:int):
+        self.signer = signer
+        self.chain = chain
+        self.token = token
+        self.key_version = key_version
+        self.handled = handled
+        self.payers = payers
+        
+        
+
+    
+    def __str__(self):
+        return "PqzReceivedRequest(signer={}, chain={}, token={}, key_version={}, handled={}, payers={})".format(self.signer, self.chain, self.token, self.key_version, self.handled, self.payers)
+    def __eq__(self, other):
+        if self.signer != other.signer:
+            return False
+        if self.chain != other.chain:
+            return False
+        if self.token != other.token:
+            return False
+        if self.key_version != other.key_version:
+            return False
+        if self.handled != other.handled:
+            return False
+        if self.payers != other.payers:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePqzReceivedRequest(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PqzReceivedRequest(
+            signer=_UniffiFfiConverterTypeKeyRef.read(buf),
+            chain=_UniffiFfiConverterString.read(buf),
+            token=_UniffiFfiConverterString.read(buf),
+            key_version=_UniffiFfiConverterUInt64.read(buf),
+            handled=_UniffiFfiConverterUInt64.read(buf),
+            payers=_UniffiFfiConverterUInt32.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterTypeKeyRef.check_lower(value.signer)
+        _UniffiFfiConverterString.check_lower(value.chain)
+        _UniffiFfiConverterString.check_lower(value.token)
+        _UniffiFfiConverterUInt64.check_lower(value.key_version)
+        _UniffiFfiConverterUInt64.check_lower(value.handled)
+        _UniffiFfiConverterUInt32.check_lower(value.payers)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterTypeKeyRef.write(value.signer, buf)
+        _UniffiFfiConverterString.write(value.chain, buf)
+        _UniffiFfiConverterString.write(value.token, buf)
+        _UniffiFfiConverterUInt64.write(value.key_version, buf)
+        _UniffiFfiConverterUInt64.write(value.handled, buf)
+        _UniffiFfiConverterUInt32.write(value.payers, buf)
+
 @dataclass
 class PqzShield:
     """
@@ -23433,61 +24702,247 @@ class _UniffiFfiConverterTypePqzTaxPayment(_UniffiConverterRustBuffer):
         _UniffiFfiConverterSequenceString.write(value.paid_confirmed, buf)
 
 @dataclass
-class PqzTaxReceivedRequest:
+class TaxLanding:
     """
-    The seller's incoming taxed payments between two blocks.
+    The words a landed taxed payment was held to (PFS-0011, PFS-0012), read from state by the versions its record keeps: what
+    was in force in its own block, whatever changed since. Every amount is in shielded units, the public fee too.
 """
-    def __init__(self, *, signer:KeyRef, chain:str, token:str, from_block:int, to_block:typing.Optional[int]):
-        self.signer = signer
-        self.chain = chain
-        self.token = token
-        self.from_block = from_block
-        self.to_block = to_block
+    def __init__(self, *, terms:TaxClassView, min_amt:int, fee_rate_min_ppm:int, fee_floor:int, fee:str):
+        self.terms = terms
+        self.min_amt = min_amt
+        self.fee_rate_min_ppm = fee_rate_min_ppm
+        self.fee_floor = fee_floor
+        self.fee = fee
         
         
 
     
     def __str__(self):
-        return "PqzTaxReceivedRequest(signer={}, chain={}, token={}, from_block={}, to_block={})".format(self.signer, self.chain, self.token, self.from_block, self.to_block)
+        return "TaxLanding(terms={}, min_amt={}, fee_rate_min_ppm={}, fee_floor={}, fee={})".format(self.terms, self.min_amt, self.fee_rate_min_ppm, self.fee_floor, self.fee)
     def __eq__(self, other):
-        if self.signer != other.signer:
+        if self.terms != other.terms:
             return False
-        if self.chain != other.chain:
+        if self.min_amt != other.min_amt:
             return False
-        if self.token != other.token:
+        if self.fee_rate_min_ppm != other.fee_rate_min_ppm:
             return False
-        if self.from_block != other.from_block:
+        if self.fee_floor != other.fee_floor:
             return False
-        if self.to_block != other.to_block:
+        if self.fee != other.fee:
             return False
         return True
 
-class _UniffiFfiConverterTypePqzTaxReceivedRequest(_UniffiConverterRustBuffer):
+class _UniffiFfiConverterTypeTaxLanding(_UniffiConverterRustBuffer):
     @staticmethod
     def read(buf):
-        return PqzTaxReceivedRequest(
-            signer=_UniffiFfiConverterTypeKeyRef.read(buf),
-            chain=_UniffiFfiConverterString.read(buf),
-            token=_UniffiFfiConverterString.read(buf),
-            from_block=_UniffiFfiConverterUInt64.read(buf),
-            to_block=_UniffiFfiConverterOptionalUInt64.read(buf),
+        return TaxLanding(
+            terms=_UniffiFfiConverterTypeTaxClassView.read(buf),
+            min_amt=_UniffiFfiConverterUInt64.read(buf),
+            fee_rate_min_ppm=_UniffiFfiConverterUInt32.read(buf),
+            fee_floor=_UniffiFfiConverterUInt64.read(buf),
+            fee=_UniffiFfiConverterString.read(buf),
         )
 
     @staticmethod
     def check_lower(value):
-        _UniffiFfiConverterTypeKeyRef.check_lower(value.signer)
-        _UniffiFfiConverterString.check_lower(value.chain)
-        _UniffiFfiConverterString.check_lower(value.token)
-        _UniffiFfiConverterUInt64.check_lower(value.from_block)
-        _UniffiFfiConverterOptionalUInt64.check_lower(value.to_block)
+        _UniffiFfiConverterTypeTaxClassView.check_lower(value.terms)
+        _UniffiFfiConverterUInt64.check_lower(value.min_amt)
+        _UniffiFfiConverterUInt32.check_lower(value.fee_rate_min_ppm)
+        _UniffiFfiConverterUInt64.check_lower(value.fee_floor)
+        _UniffiFfiConverterString.check_lower(value.fee)
 
     @staticmethod
     def write(value, buf):
-        _UniffiFfiConverterTypeKeyRef.write(value.signer, buf)
-        _UniffiFfiConverterString.write(value.chain, buf)
+        _UniffiFfiConverterTypeTaxClassView.write(value.terms, buf)
+        _UniffiFfiConverterUInt64.write(value.min_amt, buf)
+        _UniffiFfiConverterUInt32.write(value.fee_rate_min_ppm, buf)
+        _UniffiFfiConverterUInt64.write(value.fee_floor, buf)
+        _UniffiFfiConverterString.write(value.fee, buf)
+
+@dataclass
+class TaxReceived:
+    """
+    A taxed payment to the seller as the chain holds it.
+"""
+    def __init__(self, *, chain_uid:str, token:str, entry_ref:str, block:int, _from:typing.Optional[str], payee:str, tax_account:str, pay_id:str, tax_class:int, landing:TaxLanding, reference:typing.Optional[InvoiceReference], shield_scale:str):
+        self.chain_uid = chain_uid
+        self.token = token
+        self.entry_ref = entry_ref
+        self.block = block
+        self._from = _from
+        self.payee = payee
+        self.tax_account = tax_account
+        self.pay_id = pay_id
+        self.tax_class = tax_class
+        self.landing = landing
+        self.reference = reference
+        self.shield_scale = shield_scale
+        
+        
+
+    
+    def __str__(self):
+        return "TaxReceived(chain_uid={}, token={}, entry_ref={}, block={}, _from={}, payee={}, tax_account={}, pay_id={}, tax_class={}, landing={}, reference={}, shield_scale={})".format(self.chain_uid, self.token, self.entry_ref, self.block, self._from, self.payee, self.tax_account, self.pay_id, self.tax_class, self.landing, self.reference, self.shield_scale)
+    def __eq__(self, other):
+        if self.chain_uid != other.chain_uid:
+            return False
+        if self.token != other.token:
+            return False
+        if self.entry_ref != other.entry_ref:
+            return False
+        if self.block != other.block:
+            return False
+        if self._from != other._from:
+            return False
+        if self.payee != other.payee:
+            return False
+        if self.tax_account != other.tax_account:
+            return False
+        if self.pay_id != other.pay_id:
+            return False
+        if self.tax_class != other.tax_class:
+            return False
+        if self.landing != other.landing:
+            return False
+        if self.reference != other.reference:
+            return False
+        if self.shield_scale != other.shield_scale:
+            return False
+        return True
+
+class _UniffiFfiConverterTypeTaxReceived(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return TaxReceived(
+            chain_uid=_UniffiFfiConverterString.read(buf),
+            token=_UniffiFfiConverterString.read(buf),
+            entry_ref=_UniffiFfiConverterString.read(buf),
+            block=_UniffiFfiConverterUInt64.read(buf),
+            _from=_UniffiFfiConverterOptionalString.read(buf),
+            payee=_UniffiFfiConverterString.read(buf),
+            tax_account=_UniffiFfiConverterString.read(buf),
+            pay_id=_UniffiFfiConverterString.read(buf),
+            tax_class=_UniffiFfiConverterUInt8.read(buf),
+            landing=_UniffiFfiConverterTypeTaxLanding.read(buf),
+            reference=_UniffiFfiConverterOptionalTypeInvoiceReference.read(buf),
+            shield_scale=_UniffiFfiConverterString.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterString.check_lower(value.chain_uid)
+        _UniffiFfiConverterString.check_lower(value.token)
+        _UniffiFfiConverterString.check_lower(value.entry_ref)
+        _UniffiFfiConverterUInt64.check_lower(value.block)
+        _UniffiFfiConverterOptionalString.check_lower(value._from)
+        _UniffiFfiConverterString.check_lower(value.payee)
+        _UniffiFfiConverterString.check_lower(value.tax_account)
+        _UniffiFfiConverterString.check_lower(value.pay_id)
+        _UniffiFfiConverterUInt8.check_lower(value.tax_class)
+        _UniffiFfiConverterTypeTaxLanding.check_lower(value.landing)
+        _UniffiFfiConverterOptionalTypeInvoiceReference.check_lower(value.reference)
+        _UniffiFfiConverterString.check_lower(value.shield_scale)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterString.write(value.chain_uid, buf)
         _UniffiFfiConverterString.write(value.token, buf)
-        _UniffiFfiConverterUInt64.write(value.from_block, buf)
-        _UniffiFfiConverterOptionalUInt64.write(value.to_block, buf)
+        _UniffiFfiConverterString.write(value.entry_ref, buf)
+        _UniffiFfiConverterUInt64.write(value.block, buf)
+        _UniffiFfiConverterOptionalString.write(value._from, buf)
+        _UniffiFfiConverterString.write(value.payee, buf)
+        _UniffiFfiConverterString.write(value.tax_account, buf)
+        _UniffiFfiConverterString.write(value.pay_id, buf)
+        _UniffiFfiConverterUInt8.write(value.tax_class, buf)
+        _UniffiFfiConverterTypeTaxLanding.write(value.landing, buf)
+        _UniffiFfiConverterOptionalTypeInvoiceReference.write(value.reference, buf)
+        _UniffiFfiConverterString.write(value.shield_scale, buf)
+
+class _UniffiFfiConverterSequenceTypeTaxReceived(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        for item in value:
+            _UniffiFfiConverterTypeTaxReceived.check_lower(item)
+
+    @classmethod
+    def write(cls, value, buf):
+        items = len(value)
+        buf.write_i32(items)
+        for item in value:
+            _UniffiFfiConverterTypeTaxReceived.write(item, buf)
+
+    @classmethod
+    def read(cls, buf):
+        count = buf.read_i32()
+        if count < 0:
+            raise InternalError("Unexpected negative sequence length")
+
+        return [
+            _UniffiFfiConverterTypeTaxReceived.read(buf) for i in range(count)
+        ]
+
+@dataclass
+class PqzTaxReceivedPage:
+    """
+    The taxed payments to a seller among the credits of one call ([`super::Confidential::pqz_received`]'s place and bound).
+"""
+    def __init__(self, *, received:typing.List[TaxReceived], key_version:int, handled:int, complete:bool, block:int, sources:typing.List[str]):
+        self.received = received
+        self.key_version = key_version
+        self.handled = handled
+        self.complete = complete
+        self.block = block
+        self.sources = sources
+        
+        
+
+    
+    def __str__(self):
+        return "PqzTaxReceivedPage(received={}, key_version={}, handled={}, complete={}, block={}, sources={})".format(self.received, self.key_version, self.handled, self.complete, self.block, self.sources)
+    def __eq__(self, other):
+        if self.received != other.received:
+            return False
+        if self.key_version != other.key_version:
+            return False
+        if self.handled != other.handled:
+            return False
+        if self.complete != other.complete:
+            return False
+        if self.block != other.block:
+            return False
+        if self.sources != other.sources:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePqzTaxReceivedPage(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PqzTaxReceivedPage(
+            received=_UniffiFfiConverterSequenceTypeTaxReceived.read(buf),
+            key_version=_UniffiFfiConverterUInt64.read(buf),
+            handled=_UniffiFfiConverterUInt64.read(buf),
+            complete=_UniffiFfiConverterBoolean.read(buf),
+            block=_UniffiFfiConverterUInt64.read(buf),
+            sources=_UniffiFfiConverterSequenceString.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterSequenceTypeTaxReceived.check_lower(value.received)
+        _UniffiFfiConverterUInt64.check_lower(value.key_version)
+        _UniffiFfiConverterUInt64.check_lower(value.handled)
+        _UniffiFfiConverterBoolean.check_lower(value.complete)
+        _UniffiFfiConverterUInt64.check_lower(value.block)
+        _UniffiFfiConverterSequenceString.check_lower(value.sources)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterSequenceTypeTaxReceived.write(value.received, buf)
+        _UniffiFfiConverterUInt64.write(value.key_version, buf)
+        _UniffiFfiConverterUInt64.write(value.handled, buf)
+        _UniffiFfiConverterBoolean.write(value.complete, buf)
+        _UniffiFfiConverterUInt64.write(value.block, buf)
+        _UniffiFfiConverterSequenceString.write(value.sources, buf)
 
 class _UniffiFfiConverterSequenceTypePqzTaxChange(_UniffiConverterRustBuffer):
     @classmethod
@@ -25116,7 +26571,7 @@ class PublicWrapFacts:
     """
     What a wallet shows of one wrap before it moves value into it (PWR-0015), read from the token and the factory.
 """
-    def __init__(self, *, wrap:str, wrap_kind:WrapKind, d:int, underlying:str, label:typing.Optional[str], creator_id:str, admin_zero:bool, features:str, rate_num:str, rate_den:str, rescue_to:str, pool_on:bool, version:int, deprecated:bool, classical:bool, warnings:typing.List[PublicWrapWarning]):
+    def __init__(self, *, wrap:str, wrap_kind:WrapKind, d:int, underlying:str, label:typing.Optional[str], creator_id:str, admin_zero:bool, features:str, rate_num:str, rate_den:str, wrap_enabled:bool, disable_reason:typing.Optional[str], rescue_to:str, pool_on:bool, version:int, deprecated:bool, classical:bool, warnings:typing.List[PublicWrapWarning]):
         self.wrap = wrap
         self.wrap_kind = wrap_kind
         self.d = d
@@ -25127,6 +26582,8 @@ class PublicWrapFacts:
         self.features = features
         self.rate_num = rate_num
         self.rate_den = rate_den
+        self.wrap_enabled = wrap_enabled
+        self.disable_reason = disable_reason
         self.rescue_to = rescue_to
         self.pool_on = pool_on
         self.version = version
@@ -25138,7 +26595,7 @@ class PublicWrapFacts:
 
     
     def __str__(self):
-        return "PublicWrapFacts(wrap={}, wrap_kind={}, d={}, underlying={}, label={}, creator_id={}, admin_zero={}, features={}, rate_num={}, rate_den={}, rescue_to={}, pool_on={}, version={}, deprecated={}, classical={}, warnings={})".format(self.wrap, self.wrap_kind, self.d, self.underlying, self.label, self.creator_id, self.admin_zero, self.features, self.rate_num, self.rate_den, self.rescue_to, self.pool_on, self.version, self.deprecated, self.classical, self.warnings)
+        return "PublicWrapFacts(wrap={}, wrap_kind={}, d={}, underlying={}, label={}, creator_id={}, admin_zero={}, features={}, rate_num={}, rate_den={}, wrap_enabled={}, disable_reason={}, rescue_to={}, pool_on={}, version={}, deprecated={}, classical={}, warnings={})".format(self.wrap, self.wrap_kind, self.d, self.underlying, self.label, self.creator_id, self.admin_zero, self.features, self.rate_num, self.rate_den, self.wrap_enabled, self.disable_reason, self.rescue_to, self.pool_on, self.version, self.deprecated, self.classical, self.warnings)
     def __eq__(self, other):
         if self.wrap != other.wrap:
             return False
@@ -25159,6 +26616,10 @@ class PublicWrapFacts:
         if self.rate_num != other.rate_num:
             return False
         if self.rate_den != other.rate_den:
+            return False
+        if self.wrap_enabled != other.wrap_enabled:
+            return False
+        if self.disable_reason != other.disable_reason:
             return False
         if self.rescue_to != other.rescue_to:
             return False
@@ -25188,6 +26649,8 @@ class _UniffiFfiConverterTypePublicWrapFacts(_UniffiConverterRustBuffer):
             features=_UniffiFfiConverterString.read(buf),
             rate_num=_UniffiFfiConverterString.read(buf),
             rate_den=_UniffiFfiConverterString.read(buf),
+            wrap_enabled=_UniffiFfiConverterBoolean.read(buf),
+            disable_reason=_UniffiFfiConverterOptionalString.read(buf),
             rescue_to=_UniffiFfiConverterString.read(buf),
             pool_on=_UniffiFfiConverterBoolean.read(buf),
             version=_UniffiFfiConverterUInt64.read(buf),
@@ -25208,6 +26671,8 @@ class _UniffiFfiConverterTypePublicWrapFacts(_UniffiConverterRustBuffer):
         _UniffiFfiConverterString.check_lower(value.features)
         _UniffiFfiConverterString.check_lower(value.rate_num)
         _UniffiFfiConverterString.check_lower(value.rate_den)
+        _UniffiFfiConverterBoolean.check_lower(value.wrap_enabled)
+        _UniffiFfiConverterOptionalString.check_lower(value.disable_reason)
         _UniffiFfiConverterString.check_lower(value.rescue_to)
         _UniffiFfiConverterBoolean.check_lower(value.pool_on)
         _UniffiFfiConverterUInt64.check_lower(value.version)
@@ -25227,6 +26692,8 @@ class _UniffiFfiConverterTypePublicWrapFacts(_UniffiConverterRustBuffer):
         _UniffiFfiConverterString.write(value.features, buf)
         _UniffiFfiConverterString.write(value.rate_num, buf)
         _UniffiFfiConverterString.write(value.rate_den, buf)
+        _UniffiFfiConverterBoolean.write(value.wrap_enabled, buf)
+        _UniffiFfiConverterOptionalString.write(value.disable_reason, buf)
         _UniffiFfiConverterString.write(value.rescue_to, buf)
         _UniffiFfiConverterBoolean.write(value.pool_on, buf)
         _UniffiFfiConverterUInt64.write(value.version, buf)
@@ -28087,130 +29554,6 @@ class _UniffiFfiConverterTypeTaxOpened(_UniffiConverterRustBuffer):
         _UniffiFfiConverterUInt64.write(value.net, buf)
         _UniffiFfiConverterOptionalUInt64.write(value.tax, buf)
 
-class _UniffiFfiConverterOptionalTypeTaxClassView(_UniffiConverterRustBuffer):
-    @classmethod
-    def check_lower(cls, value):
-        if value is not None:
-            _UniffiFfiConverterTypeTaxClassView.check_lower(value)
-
-    @classmethod
-    def write(cls, value, buf):
-        if value is None:
-            buf.write_u8(0)
-            return
-
-        buf.write_u8(1)
-        _UniffiFfiConverterTypeTaxClassView.write(value, buf)
-
-    @classmethod
-    def read(cls, buf):
-        flag = buf.read_u8()
-        if flag == 0:
-            return None
-        elif flag == 1:
-            return _UniffiFfiConverterTypeTaxClassView.read(buf)
-        else:
-            raise InternalError("Unexpected flag byte for optional type")
-
-@dataclass
-class TaxReceived:
-    """
-    A taxed payment to the seller as the chain holds it.
-"""
-    def __init__(self, *, chain_uid:str, token:str, entry_ref:str, block:int, _from:str, payee:str, tax_account:str, pay_id:str, tax_class:int, terms:typing.Optional[TaxClassView], reference:typing.Optional[InvoiceReference], shield_scale:str):
-        self.chain_uid = chain_uid
-        self.token = token
-        self.entry_ref = entry_ref
-        self.block = block
-        self._from = _from
-        self.payee = payee
-        self.tax_account = tax_account
-        self.pay_id = pay_id
-        self.tax_class = tax_class
-        self.terms = terms
-        self.reference = reference
-        self.shield_scale = shield_scale
-        
-        
-
-    
-    def __str__(self):
-        return "TaxReceived(chain_uid={}, token={}, entry_ref={}, block={}, _from={}, payee={}, tax_account={}, pay_id={}, tax_class={}, terms={}, reference={}, shield_scale={})".format(self.chain_uid, self.token, self.entry_ref, self.block, self._from, self.payee, self.tax_account, self.pay_id, self.tax_class, self.terms, self.reference, self.shield_scale)
-    def __eq__(self, other):
-        if self.chain_uid != other.chain_uid:
-            return False
-        if self.token != other.token:
-            return False
-        if self.entry_ref != other.entry_ref:
-            return False
-        if self.block != other.block:
-            return False
-        if self._from != other._from:
-            return False
-        if self.payee != other.payee:
-            return False
-        if self.tax_account != other.tax_account:
-            return False
-        if self.pay_id != other.pay_id:
-            return False
-        if self.tax_class != other.tax_class:
-            return False
-        if self.terms != other.terms:
-            return False
-        if self.reference != other.reference:
-            return False
-        if self.shield_scale != other.shield_scale:
-            return False
-        return True
-
-class _UniffiFfiConverterTypeTaxReceived(_UniffiConverterRustBuffer):
-    @staticmethod
-    def read(buf):
-        return TaxReceived(
-            chain_uid=_UniffiFfiConverterString.read(buf),
-            token=_UniffiFfiConverterString.read(buf),
-            entry_ref=_UniffiFfiConverterString.read(buf),
-            block=_UniffiFfiConverterUInt64.read(buf),
-            _from=_UniffiFfiConverterString.read(buf),
-            payee=_UniffiFfiConverterString.read(buf),
-            tax_account=_UniffiFfiConverterString.read(buf),
-            pay_id=_UniffiFfiConverterString.read(buf),
-            tax_class=_UniffiFfiConverterUInt8.read(buf),
-            terms=_UniffiFfiConverterOptionalTypeTaxClassView.read(buf),
-            reference=_UniffiFfiConverterOptionalTypeInvoiceReference.read(buf),
-            shield_scale=_UniffiFfiConverterString.read(buf),
-        )
-
-    @staticmethod
-    def check_lower(value):
-        _UniffiFfiConverterString.check_lower(value.chain_uid)
-        _UniffiFfiConverterString.check_lower(value.token)
-        _UniffiFfiConverterString.check_lower(value.entry_ref)
-        _UniffiFfiConverterUInt64.check_lower(value.block)
-        _UniffiFfiConverterString.check_lower(value._from)
-        _UniffiFfiConverterString.check_lower(value.payee)
-        _UniffiFfiConverterString.check_lower(value.tax_account)
-        _UniffiFfiConverterString.check_lower(value.pay_id)
-        _UniffiFfiConverterUInt8.check_lower(value.tax_class)
-        _UniffiFfiConverterOptionalTypeTaxClassView.check_lower(value.terms)
-        _UniffiFfiConverterOptionalTypeInvoiceReference.check_lower(value.reference)
-        _UniffiFfiConverterString.check_lower(value.shield_scale)
-
-    @staticmethod
-    def write(value, buf):
-        _UniffiFfiConverterString.write(value.chain_uid, buf)
-        _UniffiFfiConverterString.write(value.token, buf)
-        _UniffiFfiConverterString.write(value.entry_ref, buf)
-        _UniffiFfiConverterUInt64.write(value.block, buf)
-        _UniffiFfiConverterString.write(value._from, buf)
-        _UniffiFfiConverterString.write(value.payee, buf)
-        _UniffiFfiConverterString.write(value.tax_account, buf)
-        _UniffiFfiConverterString.write(value.pay_id, buf)
-        _UniffiFfiConverterUInt8.write(value.tax_class, buf)
-        _UniffiFfiConverterOptionalTypeTaxClassView.write(value.terms, buf)
-        _UniffiFfiConverterOptionalTypeInvoiceReference.write(value.reference, buf)
-        _UniffiFfiConverterString.write(value.shield_scale, buf)
-
 
 
 
@@ -28241,9 +29584,7 @@ class TaxDifference(enum.Enum):
     the class of the landing does not match the invoice under the words of the landing
 """
     
-    TERMS_NOT_READ = 4
-    
-    TAX = 5
+    TAX = 4
     """
     the tax the seller read is not the invoice's
 """
@@ -28263,8 +29604,6 @@ class _UniffiFfiConverterTypeTaxDifference(_UniffiConverterRustBuffer):
         if variant == 4:
             return TaxDifference.CLASS
         if variant == 5:
-            return TaxDifference.TERMS_NOT_READ
-        if variant == 6:
             return TaxDifference.TAX
         raise InternalError("Raw enum value doesn't match any cases")
 
@@ -28277,8 +29616,6 @@ class _UniffiFfiConverterTypeTaxDifference(_UniffiConverterRustBuffer):
         if value == TaxDifference.AMOUNT_NOT_OPENED:
             return
         if value == TaxDifference.CLASS:
-            return
-        if value == TaxDifference.TERMS_NOT_READ:
             return
         if value == TaxDifference.TAX:
             return
@@ -28294,10 +29631,8 @@ class _UniffiFfiConverterTypeTaxDifference(_UniffiConverterRustBuffer):
             buf.write_i32(3)
         if value == TaxDifference.CLASS:
             buf.write_i32(4)
-        if value == TaxDifference.TERMS_NOT_READ:
-            buf.write_i32(5)
         if value == TaxDifference.TAX:
-            buf.write_i32(6)
+            buf.write_i32(5)
 
 
 
@@ -28426,7 +29761,7 @@ class TaxKnown:
     @dataclass
     class UNKNOWN:
         """
-        the terms of the landing or the net were not read
+        the net was not read
 """
         
         def __init__(self, ):
@@ -28538,7 +29873,7 @@ class TaxSellerMatch:
     """
     The comparison, each value beside the invoice's.
 """
-    def __init__(self, *, paid:bool, differences:typing.List[TaxDifference], pay_id:str, invoice_pay_id:typing.Optional[str], net:typing.Optional[int], invoice_net:typing.Optional[int], tax_class:int, terms:typing.Optional[TaxClassView], tax:TaxKnown, invoice_tax:typing.Optional[int]):
+    def __init__(self, *, paid:bool, differences:typing.List[TaxDifference], pay_id:str, invoice_pay_id:typing.Optional[str], net:typing.Optional[int], invoice_net:typing.Optional[int], tax_class:int, terms:TaxClassView, tax:TaxKnown, invoice_tax:typing.Optional[int]):
         self.paid = paid
         self.differences = differences
         self.pay_id = pay_id
@@ -28589,7 +29924,7 @@ class _UniffiFfiConverterTypeTaxSellerMatch(_UniffiConverterRustBuffer):
             net=_UniffiFfiConverterOptionalUInt64.read(buf),
             invoice_net=_UniffiFfiConverterOptionalUInt64.read(buf),
             tax_class=_UniffiFfiConverterUInt8.read(buf),
-            terms=_UniffiFfiConverterOptionalTypeTaxClassView.read(buf),
+            terms=_UniffiFfiConverterTypeTaxClassView.read(buf),
             tax=_UniffiFfiConverterTypeTaxKnown.read(buf),
             invoice_tax=_UniffiFfiConverterOptionalUInt64.read(buf),
         )
@@ -28603,7 +29938,7 @@ class _UniffiFfiConverterTypeTaxSellerMatch(_UniffiConverterRustBuffer):
         _UniffiFfiConverterOptionalUInt64.check_lower(value.net)
         _UniffiFfiConverterOptionalUInt64.check_lower(value.invoice_net)
         _UniffiFfiConverterUInt8.check_lower(value.tax_class)
-        _UniffiFfiConverterOptionalTypeTaxClassView.check_lower(value.terms)
+        _UniffiFfiConverterTypeTaxClassView.check_lower(value.terms)
         _UniffiFfiConverterTypeTaxKnown.check_lower(value.tax)
         _UniffiFfiConverterOptionalUInt64.check_lower(value.invoice_tax)
 
@@ -28616,7 +29951,7 @@ class _UniffiFfiConverterTypeTaxSellerMatch(_UniffiConverterRustBuffer):
         _UniffiFfiConverterOptionalUInt64.write(value.net, buf)
         _UniffiFfiConverterOptionalUInt64.write(value.invoice_net, buf)
         _UniffiFfiConverterUInt8.write(value.tax_class, buf)
-        _UniffiFfiConverterOptionalTypeTaxClassView.write(value.terms, buf)
+        _UniffiFfiConverterTypeTaxClassView.write(value.terms, buf)
         _UniffiFfiConverterTypeTaxKnown.write(value.tax, buf)
         _UniffiFfiConverterOptionalUInt64.write(value.invoice_tax, buf)
 
@@ -31697,7 +33032,7 @@ class UaRecordOrder:
     A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UARecordOrder
 """
-    def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, order_id:str, document_hash:str, subject:str, beneficiary:str, max_amount:str, freeze_until:str, chain_uid:typing.Optional[str], envelope:Envelope):
+    def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, order_id:str, document_hash:typing.Optional[str], subject:str, beneficiary:str, max_amount:str, freeze_until:str, chain_uid:typing.Optional[str], envelope:Envelope):
         self.signer = signer
         self.chain = chain
         self.batch = batch
@@ -31752,7 +33087,7 @@ class _UniffiFfiConverterTypeUaRecordOrder(_UniffiConverterRustBuffer):
             batch=_UniffiFfiConverterString.read(buf),
             target=_UniffiFfiConverterString.read(buf),
             order_id=_UniffiFfiConverterString.read(buf),
-            document_hash=_UniffiFfiConverterString.read(buf),
+            document_hash=_UniffiFfiConverterOptionalString.read(buf),
             subject=_UniffiFfiConverterString.read(buf),
             beneficiary=_UniffiFfiConverterString.read(buf),
             max_amount=_UniffiFfiConverterString.read(buf),
@@ -31768,7 +33103,7 @@ class _UniffiFfiConverterTypeUaRecordOrder(_UniffiConverterRustBuffer):
         _UniffiFfiConverterString.check_lower(value.batch)
         _UniffiFfiConverterString.check_lower(value.target)
         _UniffiFfiConverterString.check_lower(value.order_id)
-        _UniffiFfiConverterString.check_lower(value.document_hash)
+        _UniffiFfiConverterOptionalString.check_lower(value.document_hash)
         _UniffiFfiConverterString.check_lower(value.subject)
         _UniffiFfiConverterString.check_lower(value.beneficiary)
         _UniffiFfiConverterString.check_lower(value.max_amount)
@@ -31783,7 +33118,7 @@ class _UniffiFfiConverterTypeUaRecordOrder(_UniffiConverterRustBuffer):
         _UniffiFfiConverterString.write(value.batch, buf)
         _UniffiFfiConverterString.write(value.target, buf)
         _UniffiFfiConverterString.write(value.order_id, buf)
-        _UniffiFfiConverterString.write(value.document_hash, buf)
+        _UniffiFfiConverterOptionalString.write(value.document_hash, buf)
         _UniffiFfiConverterString.write(value.subject, buf)
         _UniffiFfiConverterString.write(value.beneficiary, buf)
         _UniffiFfiConverterString.write(value.max_amount, buf)
@@ -36667,19 +38002,20 @@ class ZetherAnonAuditDeposit:
     """
     A deposit at its position in `poolDeposits`.
 """
-    def __init__(self, *, position:int, label:str, depositor:str, leaf_index:int, excluded:bool, amount:ZetherAnonAuditAmount):
+    def __init__(self, *, position:int, label:str, depositor:str, leaf_index:int, excluded:bool, exclude_ref:typing.Optional[str], amount:ZetherAnonAuditAmount):
         self.position = position
         self.label = label
         self.depositor = depositor
         self.leaf_index = leaf_index
         self.excluded = excluded
+        self.exclude_ref = exclude_ref
         self.amount = amount
         
         
 
     
     def __str__(self):
-        return "ZetherAnonAuditDeposit(position={}, label={}, depositor={}, leaf_index={}, excluded={}, amount={})".format(self.position, self.label, self.depositor, self.leaf_index, self.excluded, self.amount)
+        return "ZetherAnonAuditDeposit(position={}, label={}, depositor={}, leaf_index={}, excluded={}, exclude_ref={}, amount={})".format(self.position, self.label, self.depositor, self.leaf_index, self.excluded, self.exclude_ref, self.amount)
     def __eq__(self, other):
         if self.position != other.position:
             return False
@@ -36690,6 +38026,8 @@ class ZetherAnonAuditDeposit:
         if self.leaf_index != other.leaf_index:
             return False
         if self.excluded != other.excluded:
+            return False
+        if self.exclude_ref != other.exclude_ref:
             return False
         if self.amount != other.amount:
             return False
@@ -36704,6 +38042,7 @@ class _UniffiFfiConverterTypeZetherAnonAuditDeposit(_UniffiConverterRustBuffer):
             depositor=_UniffiFfiConverterString.read(buf),
             leaf_index=_UniffiFfiConverterUInt64.read(buf),
             excluded=_UniffiFfiConverterBoolean.read(buf),
+            exclude_ref=_UniffiFfiConverterOptionalString.read(buf),
             amount=_UniffiFfiConverterTypeZetherAnonAuditAmount.read(buf),
         )
 
@@ -36714,6 +38053,7 @@ class _UniffiFfiConverterTypeZetherAnonAuditDeposit(_UniffiConverterRustBuffer):
         _UniffiFfiConverterString.check_lower(value.depositor)
         _UniffiFfiConverterUInt64.check_lower(value.leaf_index)
         _UniffiFfiConverterBoolean.check_lower(value.excluded)
+        _UniffiFfiConverterOptionalString.check_lower(value.exclude_ref)
         _UniffiFfiConverterTypeZetherAnonAuditAmount.check_lower(value.amount)
 
     @staticmethod
@@ -36723,6 +38063,7 @@ class _UniffiFfiConverterTypeZetherAnonAuditDeposit(_UniffiConverterRustBuffer):
         _UniffiFfiConverterString.write(value.depositor, buf)
         _UniffiFfiConverterUInt64.write(value.leaf_index, buf)
         _UniffiFfiConverterBoolean.write(value.excluded, buf)
+        _UniffiFfiConverterOptionalString.write(value.exclude_ref, buf)
         _UniffiFfiConverterTypeZetherAnonAuditAmount.write(value.amount, buf)
 
 class _UniffiFfiConverterSequenceTypeZetherAnonAuditDeposit(_UniffiConverterRustBuffer):
@@ -42823,6 +44164,497 @@ class _UniffiFfiConverterTypeZetherPaymentAuditors(_UniffiConverterRustBuffer):
         _UniffiFfiConverterOptionalTypeZetherAuditorOf.write(value.auditor_of, buf)
         _UniffiFfiConverterUInt8.write(value.auditor_check, buf)
 
+
+
+
+
+
+class ZetherReceivedFrom:
+    """
+    Where a received Zether credit came from.
+"""
+    def __init__(self):
+        raise RuntimeError("ZetherReceivedFrom cannot be instantiated directly")
+
+    # Each enum variant is a nested class of the enum itself.
+    @dataclass
+    class SHIELD:
+        """
+        a shield or wrap-shield, from the public balance or the underlying of `payer`; no key was used for it
+"""
+        
+        def __init__(self, payer:str, block:int):
+            self.payer = payer
+            
+            
+            self.block = block
+            
+            
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "ZetherReceivedFrom.SHIELD(payer={}, block={})".format(self.payer, self.block)
+        def __eq__(self, other):
+            if not isinstance(other, ZetherReceivedFrom):
+                return NotImplemented
+            if not other.is_SHIELD():
+                return False
+            if self.payer != other.payer:
+                return False
+            if self.block != other.block:
+                return False
+            return True
+
+    @dataclass
+    class TRANSFER:
+        """
+        a transfer: the sender and its counter, and the leg of it that is this account's; `tax_class` 0: not taxed
+"""
+        
+        def __init__(self, entry_ref:str, from_ua:str, send_counter:int, leg:int, tax_class:int):
+            self.entry_ref = entry_ref
+            
+            
+            self.from_ua = from_ua
+            
+            
+            self.send_counter = send_counter
+            
+            
+            self.leg = leg
+            
+            
+            self.tax_class = tax_class
+            
+            
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "ZetherReceivedFrom.TRANSFER(entry_ref={}, from_ua={}, send_counter={}, leg={}, tax_class={})".format(self.entry_ref, self.from_ua, self.send_counter, self.leg, self.tax_class)
+        def __eq__(self, other):
+            if not isinstance(other, ZetherReceivedFrom):
+                return NotImplemented
+            if not other.is_TRANSFER():
+                return False
+            if self.entry_ref != other.entry_ref:
+                return False
+            if self.from_ua != other.from_ua:
+                return False
+            if self.send_counter != other.send_counter:
+                return False
+            if self.leg != other.leg:
+                return False
+            if self.tax_class != other.tax_class:
+                return False
+            return True
+
+    @dataclass
+    class POOL:
+        """
+        a payout of the pool, by its spend's nullifier: `kind` 1 of a public amount, 3 of a hidden one, 4 a taxed payment, whose
+        class is `tax_class`
+"""
+        
+        def __init__(self, nullifier:str, kind:int, tax_class:int):
+            self.nullifier = nullifier
+            
+            
+            self.kind = kind
+            
+            
+            self.tax_class = tax_class
+            
+            
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "ZetherReceivedFrom.POOL(nullifier={}, kind={}, tax_class={})".format(self.nullifier, self.kind, self.tax_class)
+        def __eq__(self, other):
+            if not isinstance(other, ZetherReceivedFrom):
+                return NotImplemented
+            if not other.is_POOL():
+                return False
+            if self.nullifier != other.nullifier:
+                return False
+            if self.kind != other.kind:
+                return False
+            if self.tax_class != other.tax_class:
+                return False
+            return True
+
+    @dataclass
+    class RAGEQUIT:
+        """
+        the account's own deposit back to it
+"""
+        
+        def __init__(self, nullifier:str, deposit_index:int, label:str):
+            self.nullifier = nullifier
+            
+            
+            self.deposit_index = deposit_index
+            
+            
+            self.label = label
+            
+            
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "ZetherReceivedFrom.RAGEQUIT(nullifier={}, deposit_index={}, label={})".format(self.nullifier, self.deposit_index, self.label)
+        def __eq__(self, other):
+            if not isinstance(other, ZetherReceivedFrom):
+                return NotImplemented
+            if not other.is_RAGEQUIT():
+                return False
+            if self.nullifier != other.nullifier:
+                return False
+            if self.deposit_index != other.deposit_index:
+                return False
+            if self.label != other.label:
+                return False
+            return True
+
+    @dataclass
+    class UNRESOLVED:
+        """
+        the word names a transfer and a spend (`both`), or neither: told, never guessed
+"""
+        
+        def __init__(self, word:str, both:bool):
+            self.word = word
+            
+            
+            self.both = both
+            
+            
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "ZetherReceivedFrom.UNRESOLVED(word={}, both={})".format(self.word, self.both)
+        def __eq__(self, other):
+            if not isinstance(other, ZetherReceivedFrom):
+                return NotImplemented
+            if not other.is_UNRESOLVED():
+                return False
+            if self.word != other.word:
+                return False
+            if self.both != other.both:
+                return False
+            return True
+
+    @dataclass
+    class UNOPENED:
+        """
+        its words do not hold together, or its amount does not open with this account's key
+"""
+        
+        def __init__(self, ):
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "ZetherReceivedFrom.UNOPENED()".format()
+        def __eq__(self, other):
+            if not isinstance(other, ZetherReceivedFrom):
+                return NotImplemented
+            if not other.is_UNOPENED():
+                return False
+            return True
+
+    
+
+    # For each variant, we have `is_NAME` and `is_name` methods for easily checking
+    # whether an instance is that variant.
+    def is_SHIELD(self) -> bool:
+        return isinstance(self, ZetherReceivedFrom.SHIELD)
+    def is_shield(self) -> bool:
+        return isinstance(self, ZetherReceivedFrom.SHIELD)
+    def is_TRANSFER(self) -> bool:
+        return isinstance(self, ZetherReceivedFrom.TRANSFER)
+    def is_transfer(self) -> bool:
+        return isinstance(self, ZetherReceivedFrom.TRANSFER)
+    def is_POOL(self) -> bool:
+        return isinstance(self, ZetherReceivedFrom.POOL)
+    def is_pool(self) -> bool:
+        return isinstance(self, ZetherReceivedFrom.POOL)
+    def is_RAGEQUIT(self) -> bool:
+        return isinstance(self, ZetherReceivedFrom.RAGEQUIT)
+    def is_ragequit(self) -> bool:
+        return isinstance(self, ZetherReceivedFrom.RAGEQUIT)
+    def is_UNRESOLVED(self) -> bool:
+        return isinstance(self, ZetherReceivedFrom.UNRESOLVED)
+    def is_unresolved(self) -> bool:
+        return isinstance(self, ZetherReceivedFrom.UNRESOLVED)
+    def is_UNOPENED(self) -> bool:
+        return isinstance(self, ZetherReceivedFrom.UNOPENED)
+    def is_unopened(self) -> bool:
+        return isinstance(self, ZetherReceivedFrom.UNOPENED)
+    
+
+# Now, a little trick - we make each nested variant class be a subclass of the main
+# enum class, so that method calls and instance checks etc will work intuitively.
+# We might be able to do this a little more neatly with a metaclass, but this'll do.
+ZetherReceivedFrom.SHIELD = type("ZetherReceivedFrom.SHIELD", (ZetherReceivedFrom.SHIELD, ZetherReceivedFrom,), {})  # type: ignore
+ZetherReceivedFrom.TRANSFER = type("ZetherReceivedFrom.TRANSFER", (ZetherReceivedFrom.TRANSFER, ZetherReceivedFrom,), {})  # type: ignore
+ZetherReceivedFrom.POOL = type("ZetherReceivedFrom.POOL", (ZetherReceivedFrom.POOL, ZetherReceivedFrom,), {})  # type: ignore
+ZetherReceivedFrom.RAGEQUIT = type("ZetherReceivedFrom.RAGEQUIT", (ZetherReceivedFrom.RAGEQUIT, ZetherReceivedFrom,), {})  # type: ignore
+ZetherReceivedFrom.UNRESOLVED = type("ZetherReceivedFrom.UNRESOLVED", (ZetherReceivedFrom.UNRESOLVED, ZetherReceivedFrom,), {})  # type: ignore
+ZetherReceivedFrom.UNOPENED = type("ZetherReceivedFrom.UNOPENED", (ZetherReceivedFrom.UNOPENED, ZetherReceivedFrom,), {})  # type: ignore
+
+
+
+
+class _UniffiFfiConverterTypeZetherReceivedFrom(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        variant = buf.read_i32()
+        if variant == 1:
+            return ZetherReceivedFrom.SHIELD(
+                _UniffiFfiConverterString.read(buf),
+                _UniffiFfiConverterUInt64.read(buf),
+            )
+        if variant == 2:
+            return ZetherReceivedFrom.TRANSFER(
+                _UniffiFfiConverterString.read(buf),
+                _UniffiFfiConverterString.read(buf),
+                _UniffiFfiConverterUInt64.read(buf),
+                _UniffiFfiConverterUInt32.read(buf),
+                _UniffiFfiConverterUInt8.read(buf),
+            )
+        if variant == 3:
+            return ZetherReceivedFrom.POOL(
+                _UniffiFfiConverterString.read(buf),
+                _UniffiFfiConverterUInt8.read(buf),
+                _UniffiFfiConverterUInt8.read(buf),
+            )
+        if variant == 4:
+            return ZetherReceivedFrom.RAGEQUIT(
+                _UniffiFfiConverterString.read(buf),
+                _UniffiFfiConverterUInt32.read(buf),
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 5:
+            return ZetherReceivedFrom.UNRESOLVED(
+                _UniffiFfiConverterString.read(buf),
+                _UniffiFfiConverterBoolean.read(buf),
+            )
+        if variant == 6:
+            return ZetherReceivedFrom.UNOPENED(
+            )
+        raise InternalError("Raw enum value doesn't match any cases")
+
+    @staticmethod
+    def check_lower(value):
+        if value.is_SHIELD():
+            _UniffiFfiConverterString.check_lower(value.payer)
+            _UniffiFfiConverterUInt64.check_lower(value.block)
+            return
+        if value.is_TRANSFER():
+            _UniffiFfiConverterString.check_lower(value.entry_ref)
+            _UniffiFfiConverterString.check_lower(value.from_ua)
+            _UniffiFfiConverterUInt64.check_lower(value.send_counter)
+            _UniffiFfiConverterUInt32.check_lower(value.leg)
+            _UniffiFfiConverterUInt8.check_lower(value.tax_class)
+            return
+        if value.is_POOL():
+            _UniffiFfiConverterString.check_lower(value.nullifier)
+            _UniffiFfiConverterUInt8.check_lower(value.kind)
+            _UniffiFfiConverterUInt8.check_lower(value.tax_class)
+            return
+        if value.is_RAGEQUIT():
+            _UniffiFfiConverterString.check_lower(value.nullifier)
+            _UniffiFfiConverterUInt32.check_lower(value.deposit_index)
+            _UniffiFfiConverterString.check_lower(value.label)
+            return
+        if value.is_UNRESOLVED():
+            _UniffiFfiConverterString.check_lower(value.word)
+            _UniffiFfiConverterBoolean.check_lower(value.both)
+            return
+        if value.is_UNOPENED():
+            return
+        raise ValueError(value)
+
+    @staticmethod
+    def write(value, buf):
+        if value.is_SHIELD():
+            buf.write_i32(1)
+            _UniffiFfiConverterString.write(value.payer, buf)
+            _UniffiFfiConverterUInt64.write(value.block, buf)
+        if value.is_TRANSFER():
+            buf.write_i32(2)
+            _UniffiFfiConverterString.write(value.entry_ref, buf)
+            _UniffiFfiConverterString.write(value.from_ua, buf)
+            _UniffiFfiConverterUInt64.write(value.send_counter, buf)
+            _UniffiFfiConverterUInt32.write(value.leg, buf)
+            _UniffiFfiConverterUInt8.write(value.tax_class, buf)
+        if value.is_POOL():
+            buf.write_i32(3)
+            _UniffiFfiConverterString.write(value.nullifier, buf)
+            _UniffiFfiConverterUInt8.write(value.kind, buf)
+            _UniffiFfiConverterUInt8.write(value.tax_class, buf)
+        if value.is_RAGEQUIT():
+            buf.write_i32(4)
+            _UniffiFfiConverterString.write(value.nullifier, buf)
+            _UniffiFfiConverterUInt32.write(value.deposit_index, buf)
+            _UniffiFfiConverterString.write(value.label, buf)
+        if value.is_UNRESOLVED():
+            buf.write_i32(5)
+            _UniffiFfiConverterString.write(value.word, buf)
+            _UniffiFfiConverterBoolean.write(value.both, buf)
+        if value.is_UNOPENED():
+            buf.write_i32(6)
+
+
+
+@dataclass
+class ZetherReceived:
+    """
+    One credit of the account.
+"""
+    def __init__(self, *, pending_seq:int, amount:typing.Optional[str], _from:ZetherReceivedFrom):
+        self.pending_seq = pending_seq
+        self.amount = amount
+        self._from = _from
+        
+        
+
+    
+    def __str__(self):
+        return "ZetherReceived(pending_seq={}, amount={}, _from={})".format(self.pending_seq, self.amount, self._from)
+    def __eq__(self, other):
+        if self.pending_seq != other.pending_seq:
+            return False
+        if self.amount != other.amount:
+            return False
+        if self._from != other._from:
+            return False
+        return True
+
+class _UniffiFfiConverterTypeZetherReceived(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return ZetherReceived(
+            pending_seq=_UniffiFfiConverterUInt64.read(buf),
+            amount=_UniffiFfiConverterOptionalString.read(buf),
+            _from=_UniffiFfiConverterTypeZetherReceivedFrom.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterUInt64.check_lower(value.pending_seq)
+        _UniffiFfiConverterOptionalString.check_lower(value.amount)
+        _UniffiFfiConverterTypeZetherReceivedFrom.check_lower(value._from)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterUInt64.write(value.pending_seq, buf)
+        _UniffiFfiConverterOptionalString.write(value.amount, buf)
+        _UniffiFfiConverterTypeZetherReceivedFrom.write(value._from, buf)
+
+class _UniffiFfiConverterSequenceTypeZetherReceived(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        for item in value:
+            _UniffiFfiConverterTypeZetherReceived.check_lower(item)
+
+    @classmethod
+    def write(cls, value, buf):
+        items = len(value)
+        buf.write_i32(items)
+        for item in value:
+            _UniffiFfiConverterTypeZetherReceived.write(item, buf)
+
+    @classmethod
+    def read(cls, buf):
+        count = buf.read_i32()
+        if count < 0:
+            raise InternalError("Unexpected negative sequence length")
+
+        return [
+            _UniffiFfiConverterTypeZetherReceived.read(buf) for i in range(count)
+        ]
+
+@dataclass
+class ZetherReceivedPage:
+    """
+    The credits after `handled`, oldest first.
+"""
+    def __init__(self, *, credits:typing.List[ZetherReceived], handled:int, complete:bool, block:int, sources:typing.List[str]):
+        self.credits = credits
+        self.handled = handled
+        self.complete = complete
+        self.block = block
+        self.sources = sources
+        
+        
+
+    
+    def __str__(self):
+        return "ZetherReceivedPage(credits={}, handled={}, complete={}, block={}, sources={})".format(self.credits, self.handled, self.complete, self.block, self.sources)
+    def __eq__(self, other):
+        if self.credits != other.credits:
+            return False
+        if self.handled != other.handled:
+            return False
+        if self.complete != other.complete:
+            return False
+        if self.block != other.block:
+            return False
+        if self.sources != other.sources:
+            return False
+        return True
+
+class _UniffiFfiConverterTypeZetherReceivedPage(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return ZetherReceivedPage(
+            credits=_UniffiFfiConverterSequenceTypeZetherReceived.read(buf),
+            handled=_UniffiFfiConverterUInt64.read(buf),
+            complete=_UniffiFfiConverterBoolean.read(buf),
+            block=_UniffiFfiConverterUInt64.read(buf),
+            sources=_UniffiFfiConverterSequenceString.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterSequenceTypeZetherReceived.check_lower(value.credits)
+        _UniffiFfiConverterUInt64.check_lower(value.handled)
+        _UniffiFfiConverterBoolean.check_lower(value.complete)
+        _UniffiFfiConverterUInt64.check_lower(value.block)
+        _UniffiFfiConverterSequenceString.check_lower(value.sources)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterSequenceTypeZetherReceived.write(value.credits, buf)
+        _UniffiFfiConverterUInt64.write(value.handled, buf)
+        _UniffiFfiConverterBoolean.write(value.complete, buf)
+        _UniffiFfiConverterUInt64.write(value.block, buf)
+        _UniffiFfiConverterSequenceString.write(value.sources, buf)
+
 @dataclass
 class ZetherRollOver:
     """
@@ -43074,13 +44906,15 @@ class ZetherTaxReceived:
     """
     One taxed payment's credit to the account: its own leg's amount alone.
 """
-    def __init__(self, *, pending_seq:int, receiver:ZetherTaxReceiver, amount:str, from_ua:str, entry_ref:str, tax_class:int, pay_id:str, payee:str, tax_account:str, reference:typing.Optional[InvoiceReference]):
+    def __init__(self, *, pending_seq:int, receiver:ZetherTaxReceiver, amount:str, from_ua:typing.Optional[str], entry_ref:typing.Optional[str], nullifier:typing.Optional[str], tax_class:int, landing:TaxLanding, pay_id:str, payee:str, tax_account:str, reference:typing.Optional[InvoiceReference]):
         self.pending_seq = pending_seq
         self.receiver = receiver
         self.amount = amount
         self.from_ua = from_ua
         self.entry_ref = entry_ref
+        self.nullifier = nullifier
         self.tax_class = tax_class
+        self.landing = landing
         self.pay_id = pay_id
         self.payee = payee
         self.tax_account = tax_account
@@ -43090,7 +44924,7 @@ class ZetherTaxReceived:
 
     
     def __str__(self):
-        return "ZetherTaxReceived(pending_seq={}, receiver={}, amount={}, from_ua={}, entry_ref={}, tax_class={}, pay_id={}, payee={}, tax_account={}, reference={})".format(self.pending_seq, self.receiver, self.amount, self.from_ua, self.entry_ref, self.tax_class, self.pay_id, self.payee, self.tax_account, self.reference)
+        return "ZetherTaxReceived(pending_seq={}, receiver={}, amount={}, from_ua={}, entry_ref={}, nullifier={}, tax_class={}, landing={}, pay_id={}, payee={}, tax_account={}, reference={})".format(self.pending_seq, self.receiver, self.amount, self.from_ua, self.entry_ref, self.nullifier, self.tax_class, self.landing, self.pay_id, self.payee, self.tax_account, self.reference)
     def __eq__(self, other):
         if self.pending_seq != other.pending_seq:
             return False
@@ -43102,7 +44936,11 @@ class ZetherTaxReceived:
             return False
         if self.entry_ref != other.entry_ref:
             return False
+        if self.nullifier != other.nullifier:
+            return False
         if self.tax_class != other.tax_class:
+            return False
+        if self.landing != other.landing:
             return False
         if self.pay_id != other.pay_id:
             return False
@@ -43121,9 +44959,11 @@ class _UniffiFfiConverterTypeZetherTaxReceived(_UniffiConverterRustBuffer):
             pending_seq=_UniffiFfiConverterUInt64.read(buf),
             receiver=_UniffiFfiConverterTypeZetherTaxReceiver.read(buf),
             amount=_UniffiFfiConverterString.read(buf),
-            from_ua=_UniffiFfiConverterString.read(buf),
-            entry_ref=_UniffiFfiConverterString.read(buf),
+            from_ua=_UniffiFfiConverterOptionalString.read(buf),
+            entry_ref=_UniffiFfiConverterOptionalString.read(buf),
+            nullifier=_UniffiFfiConverterOptionalString.read(buf),
             tax_class=_UniffiFfiConverterUInt8.read(buf),
+            landing=_UniffiFfiConverterTypeTaxLanding.read(buf),
             pay_id=_UniffiFfiConverterString.read(buf),
             payee=_UniffiFfiConverterString.read(buf),
             tax_account=_UniffiFfiConverterString.read(buf),
@@ -43135,9 +44975,11 @@ class _UniffiFfiConverterTypeZetherTaxReceived(_UniffiConverterRustBuffer):
         _UniffiFfiConverterUInt64.check_lower(value.pending_seq)
         _UniffiFfiConverterTypeZetherTaxReceiver.check_lower(value.receiver)
         _UniffiFfiConverterString.check_lower(value.amount)
-        _UniffiFfiConverterString.check_lower(value.from_ua)
-        _UniffiFfiConverterString.check_lower(value.entry_ref)
+        _UniffiFfiConverterOptionalString.check_lower(value.from_ua)
+        _UniffiFfiConverterOptionalString.check_lower(value.entry_ref)
+        _UniffiFfiConverterOptionalString.check_lower(value.nullifier)
         _UniffiFfiConverterUInt8.check_lower(value.tax_class)
+        _UniffiFfiConverterTypeTaxLanding.check_lower(value.landing)
         _UniffiFfiConverterString.check_lower(value.pay_id)
         _UniffiFfiConverterString.check_lower(value.payee)
         _UniffiFfiConverterString.check_lower(value.tax_account)
@@ -43148,9 +44990,11 @@ class _UniffiFfiConverterTypeZetherTaxReceived(_UniffiConverterRustBuffer):
         _UniffiFfiConverterUInt64.write(value.pending_seq, buf)
         _UniffiFfiConverterTypeZetherTaxReceiver.write(value.receiver, buf)
         _UniffiFfiConverterString.write(value.amount, buf)
-        _UniffiFfiConverterString.write(value.from_ua, buf)
-        _UniffiFfiConverterString.write(value.entry_ref, buf)
+        _UniffiFfiConverterOptionalString.write(value.from_ua, buf)
+        _UniffiFfiConverterOptionalString.write(value.entry_ref, buf)
+        _UniffiFfiConverterOptionalString.write(value.nullifier, buf)
         _UniffiFfiConverterUInt8.write(value.tax_class, buf)
+        _UniffiFfiConverterTypeTaxLanding.write(value.landing, buf)
         _UniffiFfiConverterString.write(value.pay_id, buf)
         _UniffiFfiConverterString.write(value.payee, buf)
         _UniffiFfiConverterString.write(value.tax_account, buf)
@@ -43184,17 +45028,19 @@ class ZetherTaxCredits:
     """
     The taxed credits between `handled` and the last one read.
 """
-    def __init__(self, *, credits:typing.List[ZetherTaxReceived], refused:typing.List[int], handled:int, complete:bool):
+    def __init__(self, *, credits:typing.List[ZetherTaxReceived], refused:typing.List[int], handled:int, complete:bool, block:int, sources:typing.List[str]):
         self.credits = credits
         self.refused = refused
         self.handled = handled
         self.complete = complete
+        self.block = block
+        self.sources = sources
         
         
 
     
     def __str__(self):
-        return "ZetherTaxCredits(credits={}, refused={}, handled={}, complete={})".format(self.credits, self.refused, self.handled, self.complete)
+        return "ZetherTaxCredits(credits={}, refused={}, handled={}, complete={}, block={}, sources={})".format(self.credits, self.refused, self.handled, self.complete, self.block, self.sources)
     def __eq__(self, other):
         if self.credits != other.credits:
             return False
@@ -43203,6 +45049,10 @@ class ZetherTaxCredits:
         if self.handled != other.handled:
             return False
         if self.complete != other.complete:
+            return False
+        if self.block != other.block:
+            return False
+        if self.sources != other.sources:
             return False
         return True
 
@@ -43214,6 +45064,8 @@ class _UniffiFfiConverterTypeZetherTaxCredits(_UniffiConverterRustBuffer):
             refused=_UniffiFfiConverterSequenceUInt64.read(buf),
             handled=_UniffiFfiConverterUInt64.read(buf),
             complete=_UniffiFfiConverterBoolean.read(buf),
+            block=_UniffiFfiConverterUInt64.read(buf),
+            sources=_UniffiFfiConverterSequenceString.read(buf),
         )
 
     @staticmethod
@@ -43222,6 +45074,8 @@ class _UniffiFfiConverterTypeZetherTaxCredits(_UniffiConverterRustBuffer):
         _UniffiFfiConverterSequenceUInt64.check_lower(value.refused)
         _UniffiFfiConverterUInt64.check_lower(value.handled)
         _UniffiFfiConverterBoolean.check_lower(value.complete)
+        _UniffiFfiConverterUInt64.check_lower(value.block)
+        _UniffiFfiConverterSequenceString.check_lower(value.sources)
 
     @staticmethod
     def write(value, buf):
@@ -43229,6 +45083,8 @@ class _UniffiFfiConverterTypeZetherTaxCredits(_UniffiConverterRustBuffer):
         _UniffiFfiConverterSequenceUInt64.write(value.refused, buf)
         _UniffiFfiConverterUInt64.write(value.handled, buf)
         _UniffiFfiConverterBoolean.write(value.complete, buf)
+        _UniffiFfiConverterUInt64.write(value.block, buf)
+        _UniffiFfiConverterSequenceString.write(value.sources, buf)
 
 @dataclass
 class ZetherTaxCreditsRequest:
@@ -43397,9 +45253,10 @@ class ZetherTaxMatch:
     """
     A credit against an invoice. The seller delivers on `paid` alone.
 """
-    def __init__(self, *, net:bool, _class:bool, reference:bool, paid:bool):
+    def __init__(self, *, net:bool, _class:bool, tax:bool, reference:bool, paid:bool):
         self.net = net
         self._class = _class
+        self.tax = tax
         self.reference = reference
         self.paid = paid
         
@@ -43407,11 +45264,13 @@ class ZetherTaxMatch:
 
     
     def __str__(self):
-        return "ZetherTaxMatch(net={}, _class={}, reference={}, paid={})".format(self.net, self._class, self.reference, self.paid)
+        return "ZetherTaxMatch(net={}, _class={}, tax={}, reference={}, paid={})".format(self.net, self._class, self.tax, self.reference, self.paid)
     def __eq__(self, other):
         if self.net != other.net:
             return False
         if self._class != other._class:
+            return False
+        if self.tax != other.tax:
             return False
         if self.reference != other.reference:
             return False
@@ -43425,6 +45284,7 @@ class _UniffiFfiConverterTypeZetherTaxMatch(_UniffiConverterRustBuffer):
         return ZetherTaxMatch(
             net=_UniffiFfiConverterBoolean.read(buf),
             _class=_UniffiFfiConverterBoolean.read(buf),
+            tax=_UniffiFfiConverterBoolean.read(buf),
             reference=_UniffiFfiConverterBoolean.read(buf),
             paid=_UniffiFfiConverterBoolean.read(buf),
         )
@@ -43433,6 +45293,7 @@ class _UniffiFfiConverterTypeZetherTaxMatch(_UniffiConverterRustBuffer):
     def check_lower(value):
         _UniffiFfiConverterBoolean.check_lower(value.net)
         _UniffiFfiConverterBoolean.check_lower(value._class)
+        _UniffiFfiConverterBoolean.check_lower(value.tax)
         _UniffiFfiConverterBoolean.check_lower(value.reference)
         _UniffiFfiConverterBoolean.check_lower(value.paid)
 
@@ -43440,28 +45301,36 @@ class _UniffiFfiConverterTypeZetherTaxMatch(_UniffiConverterRustBuffer):
     def write(value, buf):
         _UniffiFfiConverterBoolean.write(value.net, buf)
         _UniffiFfiConverterBoolean.write(value._class, buf)
+        _UniffiFfiConverterBoolean.write(value.tax, buf)
         _UniffiFfiConverterBoolean.write(value.reference, buf)
         _UniffiFfiConverterBoolean.write(value.paid, buf)
 
 @dataclass
 class ZetherTaxMeant:
     """
-    What a seller's invoice meant: the net it states, in shielded units, the class it sells under, the reference it gave.
+    What a seller's invoice meant: the net it states, in shielded units, the class it sells under, the tax it states as a rate or
+    as an amount in shielded units, or neither, and the reference it gave.
 """
-    def __init__(self, *, net:str, _class:int, reference:InvoiceReference):
+    def __init__(self, *, net:str, _class:int, tax_rate_ppm:typing.Optional[int], tax_amount:typing.Optional[str], reference:InvoiceReference):
         self.net = net
         self._class = _class
+        self.tax_rate_ppm = tax_rate_ppm
+        self.tax_amount = tax_amount
         self.reference = reference
         
         
 
     
     def __str__(self):
-        return "ZetherTaxMeant(net={}, _class={}, reference={})".format(self.net, self._class, self.reference)
+        return "ZetherTaxMeant(net={}, _class={}, tax_rate_ppm={}, tax_amount={}, reference={})".format(self.net, self._class, self.tax_rate_ppm, self.tax_amount, self.reference)
     def __eq__(self, other):
         if self.net != other.net:
             return False
         if self._class != other._class:
+            return False
+        if self.tax_rate_ppm != other.tax_rate_ppm:
+            return False
+        if self.tax_amount != other.tax_amount:
             return False
         if self.reference != other.reference:
             return False
@@ -43473,6 +45342,8 @@ class _UniffiFfiConverterTypeZetherTaxMeant(_UniffiConverterRustBuffer):
         return ZetherTaxMeant(
             net=_UniffiFfiConverterString.read(buf),
             _class=_UniffiFfiConverterUInt8.read(buf),
+            tax_rate_ppm=_UniffiFfiConverterOptionalUInt32.read(buf),
+            tax_amount=_UniffiFfiConverterOptionalString.read(buf),
             reference=_UniffiFfiConverterTypeInvoiceReference.read(buf),
         )
 
@@ -43480,12 +45351,16 @@ class _UniffiFfiConverterTypeZetherTaxMeant(_UniffiConverterRustBuffer):
     def check_lower(value):
         _UniffiFfiConverterString.check_lower(value.net)
         _UniffiFfiConverterUInt8.check_lower(value._class)
+        _UniffiFfiConverterOptionalUInt32.check_lower(value.tax_rate_ppm)
+        _UniffiFfiConverterOptionalString.check_lower(value.tax_amount)
         _UniffiFfiConverterTypeInvoiceReference.check_lower(value.reference)
 
     @staticmethod
     def write(value, buf):
         _UniffiFfiConverterString.write(value.net, buf)
         _UniffiFfiConverterUInt8.write(value._class, buf)
+        _UniffiFfiConverterOptionalUInt32.write(value.tax_rate_ppm, buf)
+        _UniffiFfiConverterOptionalString.write(value.tax_amount, buf)
         _UniffiFfiConverterTypeInvoiceReference.write(value.reference, buf)
 
 class _UniffiFfiConverterOptionalTypeZetherHiddenFee(_UniffiConverterRustBuffer):
@@ -49158,6 +51033,31 @@ class _UniffiFfiConverterSequenceTypeDelaySentence(_UniffiConverterRustBuffer):
             _UniffiFfiConverterTypeDelaySentence.read(buf) for i in range(count)
         ]
 
+class _UniffiFfiConverterOptionalTypeOrderRecord(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        if value is not None:
+            _UniffiFfiConverterTypeOrderRecord.check_lower(value)
+
+    @classmethod
+    def write(cls, value, buf):
+        if value is None:
+            buf.write_u8(0)
+            return
+
+        buf.write_u8(1)
+        _UniffiFfiConverterTypeOrderRecord.write(value, buf)
+
+    @classmethod
+    def read(cls, buf):
+        flag = buf.read_u8()
+        if flag == 0:
+            return None
+        elif flag == 1:
+            return _UniffiFfiConverterTypeOrderRecord.read(buf)
+        else:
+            raise InternalError("Unexpected flag byte for optional type")
+
 
 class AdminProtocol(typing.Protocol):
     """
@@ -49319,7 +51219,15 @@ class AdminProtocol(typing.Protocol):
         A creation's CREATE3 addresses (`scaas-ua` `create3_address`).
 """
         raise NotImplementedError
+    async def freeze_record(self, chain: str,token: str,account: str) -> FreezeRecord:
+        raise NotImplementedError
     async def governance_delay(self, chain: str,token: str,bit: int,holder: typing.Optional[HolderKind]) -> typing.List[DelaySentence]:
+        raise NotImplementedError
+    async def operator_ref(self, chain: str,token: str,account: str) -> typing.Optional[str]:
+        raise NotImplementedError
+    async def order_record(self, chain: str,token: str,record_id: str) -> typing.Optional[OrderRecord]:
+        raise NotImplementedError
+    async def pause_record(self, chain: str,token: str) -> PauseRecord:
         raise NotImplementedError
     async def power_sentences(self, bit: int) -> typing.List[str]:
         raise NotImplementedError
@@ -49330,6 +51238,8 @@ class AdminProtocol(typing.Protocol):
     async def sign_zether_auditor_consent(self, req: AuditorConsent) -> str:
         raise NotImplementedError
     async def sign_zether_auditor_list_consent(self, req: AuditorListConsent) -> str:
+        raise NotImplementedError
+    async def wrap_leg(self, chain: str,token: str,underlying: str) -> LegRecord:
         raise NotImplementedError
     async def zether_anon_exclude(self, req: ZetherAnonExclude) -> AnonExclusion:
         raise NotImplementedError
@@ -50668,6 +52578,29 @@ class Admin(AdminProtocol):
             *_uniffi_lowered_args,
         )
         return _uniffi_lift_return(_uniffi_ffi_result)
+    async def freeze_record(self, chain: str,token: str,account: str) -> FreezeRecord:
+        
+        _UniffiFfiConverterString.check_lower(chain)
+
+        _UniffiFfiConverterString.check_lower(token)
+
+        _UniffiFfiConverterString.check_lower(account)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterString.lower(chain),
+            _UniffiFfiConverterString.lower(token),
+            _UniffiFfiConverterString.lower(account),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypeFreezeRecord.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_admin_freeze_record(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
     async def governance_delay(self, chain: str,token: str,bit: int,holder: typing.Optional[HolderKind]) -> typing.List[DelaySentence]:
         
         _UniffiFfiConverterString.check_lower(chain)
@@ -50688,6 +52621,72 @@ class Admin(AdminProtocol):
         _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
         return await _uniffi_rust_call_async(
             _UniffiLib.uniffi_scaas_sdk_fn_method_admin_governance_delay(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def operator_ref(self, chain: str,token: str,account: str) -> typing.Optional[str]:
+        
+        _UniffiFfiConverterString.check_lower(chain)
+
+        _UniffiFfiConverterString.check_lower(token)
+
+        _UniffiFfiConverterString.check_lower(account)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterString.lower(chain),
+            _UniffiFfiConverterString.lower(token),
+            _UniffiFfiConverterString.lower(account),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterOptionalString.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_admin_operator_ref(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def order_record(self, chain: str,token: str,record_id: str) -> typing.Optional[OrderRecord]:
+        
+        _UniffiFfiConverterString.check_lower(chain)
+
+        _UniffiFfiConverterString.check_lower(token)
+
+        _UniffiFfiConverterString.check_lower(record_id)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterString.lower(chain),
+            _UniffiFfiConverterString.lower(token),
+            _UniffiFfiConverterString.lower(record_id),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterOptionalTypeOrderRecord.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_admin_order_record(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pause_record(self, chain: str,token: str) -> PauseRecord:
+        
+        _UniffiFfiConverterString.check_lower(chain)
+
+        _UniffiFfiConverterString.check_lower(token)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterString.lower(chain),
+            _UniffiFfiConverterString.lower(token),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypePauseRecord.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_admin_pause_record(*_uniffi_lowered_args),
             _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
             _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
             _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
@@ -50773,6 +52772,29 @@ class Admin(AdminProtocol):
         _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
         return await _uniffi_rust_call_async(
             _UniffiLib.uniffi_scaas_sdk_fn_method_admin_sign_zether_auditor_list_consent(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def wrap_leg(self, chain: str,token: str,underlying: str) -> LegRecord:
+        
+        _UniffiFfiConverterString.check_lower(chain)
+
+        _UniffiFfiConverterString.check_lower(token)
+
+        _UniffiFfiConverterString.check_lower(underlying)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterString.lower(chain),
+            _UniffiFfiConverterString.lower(token),
+            _UniffiFfiConverterString.lower(underlying),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypeLegRecord.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_admin_wrap_leg(*_uniffi_lowered_args),
             _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
             _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
             _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
@@ -51041,29 +53063,6 @@ class _UniffiFfiConverterTypeAnonReceive:
     def write(cls, value: AnonReceive, buf: _UniffiRustBuffer):
         buf.write_u64(cls.lower(value))
 
-class _UniffiFfiConverterSequenceTypeTaxReceived(_UniffiConverterRustBuffer):
-    @classmethod
-    def check_lower(cls, value):
-        for item in value:
-            _UniffiFfiConverterTypeTaxReceived.check_lower(item)
-
-    @classmethod
-    def write(cls, value, buf):
-        items = len(value)
-        buf.write_i32(items)
-        for item in value:
-            _UniffiFfiConverterTypeTaxReceived.write(item, buf)
-
-    @classmethod
-    def read(cls, buf):
-        count = buf.read_i32()
-        if count < 0:
-            raise InternalError("Unexpected negative sequence length")
-
-        return [
-            _UniffiFfiConverterTypeTaxReceived.read(buf) for i in range(count)
-        ]
-
 class _UniffiFfiConverterOptionalTypeTaxOpened(_UniffiConverterRustBuffer):
     @classmethod
     def check_lower(cls, value):
@@ -51320,11 +53319,13 @@ class ConfidentialProtocol(typing.Protocol):
         raise NotImplementedError
     async def pqz_invoice_offer(self, chain: str,buyer: str,invoice: IssuedInvoice) -> InvoiceOffer:
         raise NotImplementedError
+    async def pqz_received(self, r: PqzReceivedRequest) -> PqzReceivedPage:
+        raise NotImplementedError
     async def pqz_tax_confirm(self, signer: KeyRef,payment: str,payee: str,confirm: str) -> None:
         raise NotImplementedError
     async def pqz_tax_fit(self, r: PqzTaxPayment) -> PqzTaxReview:
         raise NotImplementedError
-    async def pqz_tax_received(self, r: PqzTaxReceivedRequest) -> typing.List[TaxReceived]:
+    async def pqz_tax_received(self, r: PqzReceivedRequest) -> PqzTaxReceivedPage:
         raise NotImplementedError
     async def pqz_tax_reread(self, signer: KeyRef,payment: str,payee: str,fee_payee: typing.Optional[str]) -> PqzTaxReread:
         raise NotImplementedError
@@ -51482,6 +53483,8 @@ class ConfidentialProtocol(typing.Protocol):
         raise NotImplementedError
     async def zether_payment_auditors(self, r: ZetherPaymentAuditors) -> typing.List[ZetherPaymentAuditor]:
         raise NotImplementedError
+    async def zether_received(self, r: ZetherTaxCreditsRequest) -> ZetherReceivedPage:
+        raise NotImplementedError
     async def zether_tax_credits(self, r: ZetherTaxCreditsRequest) -> ZetherTaxCredits:
         raise NotImplementedError
     async def zether_tax_invoice(self, r: ZetherTaxInvoiceRequest) -> IssuedInvoice:
@@ -51579,6 +53582,23 @@ class Confidential(ConfidentialProtocol):
             _uniffi_lift_return,
             _uniffi_error_converter,
         )
+    async def pqz_received(self, r: PqzReceivedRequest) -> PqzReceivedPage:
+        
+        _UniffiFfiConverterTypePqzReceivedRequest.check_lower(r)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypePqzReceivedRequest.lower(r),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypePqzReceivedPage.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_received(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
     async def pqz_tax_confirm(self, signer: KeyRef,payment: str,payee: str,confirm: str) -> None:
         
         _UniffiFfiConverterTypeKeyRef.check_lower(signer)
@@ -51622,14 +53642,14 @@ class Confidential(ConfidentialProtocol):
             _uniffi_lift_return,
             _uniffi_error_converter,
         )
-    async def pqz_tax_received(self, r: PqzTaxReceivedRequest) -> typing.List[TaxReceived]:
+    async def pqz_tax_received(self, r: PqzReceivedRequest) -> PqzTaxReceivedPage:
         
-        _UniffiFfiConverterTypePqzTaxReceivedRequest.check_lower(r)
+        _UniffiFfiConverterTypePqzReceivedRequest.check_lower(r)
         _uniffi_lowered_args = (
             self._uniffi_clone_handle(),
-            _UniffiFfiConverterTypePqzTaxReceivedRequest.lower(r),
+            _UniffiFfiConverterTypePqzReceivedRequest.lower(r),
         )
-        _uniffi_lift_return = _UniffiFfiConverterSequenceTypeTaxReceived.lift
+        _uniffi_lift_return = _UniffiFfiConverterTypePqzTaxReceivedPage.lift
         _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
         return await _uniffi_rust_call_async(
             _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_tax_received(*_uniffi_lowered_args),
@@ -53081,6 +55101,23 @@ class Confidential(ConfidentialProtocol):
         _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
         return await _uniffi_rust_call_async(
             _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_zether_payment_auditors(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def zether_received(self, r: ZetherTaxCreditsRequest) -> ZetherReceivedPage:
+        
+        _UniffiFfiConverterTypeZetherTaxCreditsRequest.check_lower(r)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypeZetherTaxCreditsRequest.lower(r),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypeZetherReceivedPage.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_zether_received(*_uniffi_lowered_args),
             _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
             _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
             _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
@@ -59064,6 +61101,7 @@ __all__ = [
     "WrapKind",
     "CredentialKind",
     "ExecuteCall",
+    "AdminAct",
     "GasFrom",
     "TaxChoice",
     "Source",
@@ -59080,6 +61118,9 @@ __all__ = [
     "PqzAnonOwes",
     "PqzAnonVersionUse",
     "PqzAnonTier",
+    "PqzUnread",
+    "PqzTaxRole",
+    "PqzReceivedFrom",
     "PqzTaxPay",
     "PqzTaxSeal",
     "TaxFitOffer",
@@ -59118,6 +61159,7 @@ __all__ = [
     "ZetherAuditEntry",
     "ZetherAuditLine",
     "ZetherAuditorOf",
+    "ZetherReceivedFrom",
     "AccountRow",
     "AnonExclusionValue",
     "AnonReceiveStep",
@@ -59208,6 +61250,7 @@ __all__ = [
     "DeriveFromKey",
     "DeriveFromSignature",
     "Execute",
+    "FreezeRecord",
     "GasSources",
     "Generate",
     "HiddenMatch",
@@ -59228,6 +61271,7 @@ __all__ = [
     "InvoiceToken",
     "IssuedInvoice",
     "KemRecord",
+    "LegRecord",
     "LiquidityToken",
     "LiquidityOrder",
     "MemoryProtection",
@@ -59248,8 +61292,10 @@ __all__ = [
     "NativeSend",
     "SeedInfo",
     "NewSeed",
+    "OrderRecord",
     "OwnerRelay",
     "PasskeyCreated",
+    "PauseRecord",
     "PayMeta",
     "Pay",
     "PayUnderMandate",
@@ -59280,11 +61326,18 @@ __all__ = [
     "PqzBalanceRequest",
     "PqzHiddenFee",
     "PqzLeg",
+    "PqzShieldPayer",
+    "PqzReceivedTax",
+    "PqzReceived",
+    "PqzReceivedPage",
+    "PqzReceivedRequest",
     "PqzShield",
     "PqzTaxChange",
     "PqzTaxReference",
     "PqzTaxPayment",
-    "PqzTaxReceivedRequest",
+    "TaxLanding",
+    "TaxReceived",
+    "PqzTaxReceivedPage",
     "PqzTaxReread",
     "TaxFit",
     "PqzTaxReview",
@@ -59329,7 +61382,6 @@ __all__ = [
     "StoredItem",
     "SubjectKeyArgs",
     "TaxOpened",
-    "TaxReceived",
     "TaxSellerMatch",
     "TokenInfo",
     "TradeOrder",
@@ -59475,6 +61527,8 @@ __all__ = [
     "ZetherOwnerSetMode",
     "ZetherPaymentAuditor",
     "ZetherPaymentAuditors",
+    "ZetherReceived",
+    "ZetherReceivedPage",
     "ZetherRollOver",
     "ZetherRollOverBatch",
     "ZetherShield",

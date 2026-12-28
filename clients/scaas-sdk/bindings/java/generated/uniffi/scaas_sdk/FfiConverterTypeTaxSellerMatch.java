@@ -14,7 +14,7 @@ public enum FfiConverterTypeTaxSellerMatch implements FfiConverterRustBuffer<Tax
       FfiConverterOptionalLong.INSTANCE.read(buf),
       FfiConverterOptionalLong.INSTANCE.read(buf),
       FfiConverterByte.INSTANCE.read(buf),
-      FfiConverterOptionalTypeTaxClassView.INSTANCE.read(buf),
+      FfiConverterTypeTaxClassView.INSTANCE.read(buf),
       FfiConverterTypeTaxKnown.INSTANCE.read(buf),
       FfiConverterOptionalLong.INSTANCE.read(buf)
     );
@@ -30,7 +30,7 @@ public enum FfiConverterTypeTaxSellerMatch implements FfiConverterRustBuffer<Tax
             FfiConverterOptionalLong.INSTANCE.allocationSize(value.net()) +
             FfiConverterOptionalLong.INSTANCE.allocationSize(value.invoiceNet()) +
             FfiConverterByte.INSTANCE.allocationSize(value.taxClass()) +
-            FfiConverterOptionalTypeTaxClassView.INSTANCE.allocationSize(value.terms()) +
+            FfiConverterTypeTaxClassView.INSTANCE.allocationSize(value.terms()) +
             FfiConverterTypeTaxKnown.INSTANCE.allocationSize(value.tax()) +
             FfiConverterOptionalLong.INSTANCE.allocationSize(value.invoiceTax())
       );
@@ -45,7 +45,7 @@ public enum FfiConverterTypeTaxSellerMatch implements FfiConverterRustBuffer<Tax
       FfiConverterOptionalLong.INSTANCE.write(value.net(), buf);
       FfiConverterOptionalLong.INSTANCE.write(value.invoiceNet(), buf);
       FfiConverterByte.INSTANCE.write(value.taxClass(), buf);
-      FfiConverterOptionalTypeTaxClassView.INSTANCE.write(value.terms(), buf);
+      FfiConverterTypeTaxClassView.INSTANCE.write(value.terms(), buf);
       FfiConverterTypeTaxKnown.INSTANCE.write(value.tax(), buf);
       FfiConverterOptionalLong.INSTANCE.write(value.invoiceTax(), buf);
   }
