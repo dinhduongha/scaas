@@ -28,6 +28,7 @@ use scaas_sdk::confidential::receive::{
 };
 use scaas_sdk::confidential::{
     Confidential, PqzAnonCarrier, PqzAnonOwed, PqzAnonOwedBy, PqzAnonOwnSteps, PqzAnonStepTwo,
+    PqzAnonTaxNext, PqzAnonTaxReview,
 };
 use scaas_sdk::op::{
     ConfirmPayerLink, InFlight, KeyRef, OpState, Prepared, ReviewField, SubmitPath, SubmitQuote,
@@ -203,6 +204,16 @@ impl IntoOp for PqzAnonOwed {
             }
         };
         named("owed", state)
+    }
+}
+
+/// A taxed payment's next transaction where nothing changed, or its review once more, for `pqz-anon-tax-pay` as the first one.
+impl IntoOp for PqzAnonTaxNext {
+    fn into_op(self) -> Out {
+        match self {
+            PqzAnonTaxNext::Owed(o) => o.into_op(),
+            PqzAnonTaxNext::Confirm(r) => tax_review(r),
+        }
     }
 }
 
@@ -969,7 +980,7 @@ pub fn review_op(p: &Prepared) -> Value {
 }
 
 /// `v` with every record's `salt` and the value of every reviewed field `reference.salt` left out, each saying so.
-fn without_salt(mut v: Value) -> Value {
+pub fn without_salt(mut v: Value) -> Value {
     fn walk(v: &mut Value) {
         match v {
             Value::Object(m) if m.get("name").is_some_and(|n| n == "reference.salt") => {
@@ -1044,6 +1055,16 @@ fn out_json(o: Out) -> Value {
 /// An object kept by name, with what may be shown of it.
 pub fn handle<T: Send + Sync + 'static>(v: T, shown: Value) -> Out {
     Out::Handle(Arc::new(v), shown)
+}
+
+/// A taxed pool payment's review, whole: its salt is for the sink of its command.
+pub fn tax_shown(r: &PqzAnonTaxReview) -> Value {
+    json!({"review": review(&r.fields()), "one_deposit": r.one_deposit()})
+}
+
+pub fn tax_review(r: Arc<PqzAnonTaxReview>) -> Out {
+    let shown = tax_shown(&r);
+    handle(r, shown)
 }
 
 /// Escapes what a terminal could act on: anything outside printable ASCII is drawn as `\u{…}`.

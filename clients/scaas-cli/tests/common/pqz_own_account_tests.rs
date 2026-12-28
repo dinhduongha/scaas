@@ -18,7 +18,7 @@ use serde_json::json;
 
 /// A pool whose entries the reference table prices, in blocks with room, and the user's own account: `--path`, its address. Who may send
 /// is asked here, not the gas: an app's figure beside a proof's calldata is over 2^24 alone, so the chain names a larger cap.
-fn own(tag: &str, fees: &[Value]) -> (Ops, String, String) {
+pub fn own(tag: &str, fees: &[Value]) -> (Ops, String, String) {
     let p = Ops::on(tag, fees, |w, s| {
         s.creator = false;
         pqz::precompile(w);
@@ -44,14 +44,14 @@ fn lists(p: &Ops, entry: &str) {
     g.gw_info["chains"][0]["pool_tokens"][0]["fee0_entries"] = json!([entry]);
 }
 
-fn call(name: &str, r: &Value) -> Value {
+pub fn call(name: &str, r: &Value) -> Value {
     let mut c = vec!["confidential".to_string(), format!("pqz-anon-{name}")];
     c.extend(as_flags(r));
     json!(c)
 }
 
 /// `line` prepared, quoted at an app's figure for the account of `path`, then `then`.
-fn quoted(line: Value, path: &str, then: Value) -> Vec<Value> {
+pub fn quoted(line: Value, path: &str, then: Value) -> Vec<Value> {
     let words = [
         "--as",
         "q",
@@ -106,7 +106,7 @@ fn with(r: &Value, more: &[(&str, Value)]) -> Value {
     r
 }
 
-fn no(o: &Output, name: &str, what: &str) {
+pub fn no(o: &Output, name: &str, what: &str) {
     assert_eq!(code(o), name, "{what}: {} {}", out(o), err(o));
 }
 

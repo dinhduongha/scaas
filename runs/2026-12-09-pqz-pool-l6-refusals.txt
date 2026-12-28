@@ -12,7 +12,7 @@
 # OutputTooLarge, Argument, NoTerminal and SecretFdReused are CLI-CMD-0001's, for every command.
 # S6 (RFP-0008): neither the CLI nor a binding reads a refusal list; no line of RFP-0008's table is theirs. What a relayer reported is
 # told as it was given and moves no operation to dead (op::each_end_of_a_pqz_withdraw_is_told_by_its_name).
-# Open cells, each with the task that brings its command: a taxed payout (25), the link proved again (29).
+# Open cells, each with the task that brings its command: the link proved again (29).
 
 ## Receiving
 p-request | KemDedicationsUnconfirmed | 1 | receive::a_restored_wallets_pqz_request_waits_for_its_dedications | after p-dedications-confirm
@@ -105,6 +105,13 @@ prepare-pqz-tax-payment | TaxReadUnconfirmed | 1 | tax::a_pqz_reread_waits_for_i
 prepare-pqz-tax-payment | PayIdPaid, its operations in the detail | 1 | tax::a_paid_pqz_reference_is_refused_until_handed_back | the reference handed back
 prepare-pqz-tax-payment, pqz-tax-seller-match and the others | Argument (a salt in a flag) | 1 | cli.rs salt_never_in_a_flag | the same by its file
 pqz-tax-sent | Argument (a count past the payer's own) | 1 | tax::a_pqz_payers_list_over_two_pages | the count as answered
+
+## The taxed payment from the pool
+p-tax-review | PayIdPaid, its operations in the detail | 1 | anon_tax::a_taxed_pool_payment_is_asked_whole_before_step_a | the operations handed back in `paid_confirmed`
+p-tax-pay | ConfirmationMissing | - | one print: tax_pay_tests::pool_tax_one_confirmation; the command asks for that word itself, and a no is NotConfirmed, nothing proved: anon_tax::a_taxed_pool_payment_is_asked_whole_before_step_a | both yes
+p-tax-continue | TaxReadUnconfirmed | 1 | anon_tax::what_follows_step_a_is_the_word_given_or_asked_again | after p-tax-confirm
+p-tax-review, p-tax-continue | Argument (a salt in a flag; `linked` given) | 1 | cli.rs salt_never_in_a_flag, own_account::a_pqz_account_not_chosen_at_the_prompt_is_refused_first (the one check of every `by`) | the same by its file; the prompt
+p-tax-review | GasUnquoted, TX_EXCEEDS_CHAIN_LIMIT, POOL_TAX_SUM, VerdictRefused, LaneCommitted, TAX_READ_UNVERIFIED | 1 | one print: clients/scaas-sdk/src/confidential/pqz_pool/tax_pay_tests.rs | anon_tax's reviews
 
 ## Not of the PQZ pool's calls
 PoolReleaseUnsupported, AnonRecipientKeyMismatch, LaneCommitted, PaymentLanded, PaymentNonceSpent | the Zether pool's: its own record, runs/2026-12-09-zether-pool-l6-refusals.txt

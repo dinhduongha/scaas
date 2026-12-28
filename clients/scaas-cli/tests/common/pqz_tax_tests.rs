@@ -36,18 +36,22 @@ const OTHER: u32 = 3;
 const HELD: u64 = 5000;
 const PAY_NO: W = [0x9a; 32];
 
-fn ua(i: u32) -> W {
+pub fn ua(i: u32) -> W {
     wallet().ua_key(KIND, 0, i).unwrap().ua().unwrap()
 }
 
 /// `call` of `to` answered with `ret`, whatever the one before was.
-fn view<C: SolCall>(w: &World, to: &str, call: C, ret: Vec<u8>) {
+pub fn view<C: SolCall>(w: &World, to: &str, call: C, ret: Vec<u8>) {
     zether::answer(&w.chain, to, call, ret);
 }
 
 fn tax_account(w: &World, a: u32) {
-    let seller = B256::from(ua(SELLER));
-    let r = B256::from(ua(a)).abi_encode();
+    tax_account_of(w, ua(SELLER), ua(a));
+}
+
+pub fn tax_account_of(w: &World, seller: W, to: W) {
+    let seller = B256::from(seller);
+    let r = B256::from(to).abi_encode();
     view(w, TOKEN, zether::taxAccountOfCall { seller }, r);
 }
 
@@ -113,23 +117,12 @@ fn code_at(w: &World, a: &[u8; 20], data: &[u8]) {
     w.chain.lock().unwrap().code.insert(hex(a), code);
 }
 
-/// A regulated PQZ token in the registry's key class: class 1 exactly 10 %, no auditor, no floor, a scale of 1; two payers hold
-/// [`HELD`], the seller and its tax account have their payment KEM keys.
-fn token(tag: &str) -> World {
-    let mut gas = zether::gas();
-    gas["verify"][0]["signer"] = KIND.into();
-    let w = World::with(tag, |p| p["gas"] = gas);
-    pqz::token(&w, TOKEN);
+/// [`TOKEN`] is a regulated one: class 1 exactly 10 %, no floor, a scale of 1.
+pub fn regulated(w: &World) {
     let mut rec = [0u8; 32];
     (rec[29], rec[31]) = (12, 1);
     let of = map_slot(&word_of(&unhex(TOKEN).try_into().unwrap()), &be(8));
     put(&w.chain, World::FACTORY, &add(&of, 1), &rec);
-    {
-        let mut c = w.chain.lock().unwrap();
-        c.block_gas_limit = 1_000_000_000;
-        let domain = ("SCaaS PqzToken".into(), uid());
-        c.domains.insert(TOKEN.into(), domain);
-    }
     let terms = zether::TaxTerms {
         mode: 1,
         taxRateLo: 100_000,
@@ -152,25 +145,41 @@ fn token(tag: &str) -> World {
         retiresAt: 0,
     };
     view(
-        &w,
+        w,
         TOKEN,
         zether::confTaxClassesCall {},
         vec![class].abi_encode(),
     );
     view(
-        &w,
+        w,
         TOKEN,
         zether::confMinAmtCall {},
         (0u64, 0u64, 0u64).abi_encode(),
     );
     let floors = (0u32, 0u64, 0u32, 0u64, 0u64).abi_encode();
-    view(&w, TOKEN, zether::confFeeFloorsCall {}, floors);
+    view(w, TOKEN, zether::confFeeFloorsCall {}, floors);
     view(
-        &w,
+        w,
         TOKEN,
         zether::shieldScaleCall {},
         U256::from(1).abi_encode(),
     );
+}
+
+/// A regulated PQZ token in the registry's key class: class 1 exactly 10 %, no auditor, no floor, a scale of 1; two payers hold
+/// [`HELD`], the seller and its tax account have their payment KEM keys.
+fn token(tag: &str) -> World {
+    let mut gas = zether::gas();
+    gas["verify"][0]["signer"] = KIND.into();
+    let w = World::with(tag, |p| p["gas"] = gas);
+    pqz::token(&w, TOKEN);
+    regulated(&w);
+    {
+        let mut c = w.chain.lock().unwrap();
+        c.block_gas_limit = 1_000_000_000;
+        let domain = ("SCaaS PqzToken".into(), uid());
+        c.domains.insert(TOKEN.into(), domain);
+    }
     tax_account(&w, TAX);
     for i in [BUYER, OTHER] {
         pqz::held(&w, TOKEN, ua(i), i, HELD);
@@ -283,7 +292,7 @@ fn sends(w: &World) -> usize {
     c.bodies.len() + c.sent.len()
 }
 
-fn field(rows: &Value, k: &str) -> String {
+pub fn field(rows: &Value, k: &str) -> String {
     let r = rows.as_array().unwrap().iter().find(|f| f["name"] == k);
     r.unwrap_or_else(|| panic!("no {k}: {rows}"))["value"]
         .as_str()
@@ -318,7 +327,7 @@ fn executed(w: &World, d: &str) {
     c.logs.push(fake_chain::executed_log(TOKEN, d, n, false));
 }
 
-fn file_of(f: &str) -> Value {
+pub fn file_of(f: &str) -> Value {
     serde_json::from_slice(&std::fs::read(f).unwrap()).unwrap()
 }
 
