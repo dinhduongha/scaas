@@ -108,7 +108,7 @@ TASKS["A3"] = [
     (
         "a-payout-hides-the-credits-after-it",
         [(SELLER, "                (false, true) => spend_at(pool, at, token, &named, &nullifier.1).await?,\n", "")],
-        sdk(ZETHER_SDK, "ztax_receivers_credits"),
-        "ztax_receivers_credits",
+        sdk(ZETHER_SDK, "zether_received_from_the_pool_beside_a_lying_node"),
+        "zether_received_from_the_pool_beside_a_lying_node",
     ),
 ]

@@ -67,7 +67,7 @@ TASKS["RL4"] = [
         *_rl4(
             "--test confidential_tax",
             "tax_received_not_from_a_discovered_node_alone",
-            [(_V, "&chain_profile), PURPOSE, |at| fetch", "&chain_profile), scaas_rpc::Purpose::Plain, |at| fetch")],
+            [(_V, "&chain_profile), PURPOSE, |at| {", "&chain_profile), scaas_rpc::Purpose::Plain, |at| {")],
         ),
     ),
     (
