@@ -661,7 +661,7 @@ TASKS["EVENTS"] = [
         [
             (
                 _PQZ_NOTE,
-                "crate::text::variant_only!(PqzAnonNoteId {\n    Deposit { .. },\n    Leaf { .. },\n});\n",
+                "crate::text::name_only!(PqzAnonNoteId);\n",
                 "",
             ),
             (

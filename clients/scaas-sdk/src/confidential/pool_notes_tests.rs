@@ -2216,7 +2216,6 @@ fn a_log_line_holds_no_hidden_value() {
     use crate::confidential::pool_ragequit::*;
     use crate::confidential::pool_store::Selection;
     use crate::confidential::pool_withdraw::*;
-    use crate::confidential::zether_tax_read::Built;
     use scaas_ua::facade::pay_request::InvoiceTax;
     use scaas_ua::facade::zether::ZetherCmd;
     use scaas_ua::facade::zether_pool::link::LinkLabel;

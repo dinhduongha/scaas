@@ -89,11 +89,6 @@ pub enum PqzAnonAmount {
     Unverified { amount: String },
 }
 
-crate::text::variant_only!(PqzAnonNoteId {
-    Deposit { .. },
-    Leaf { .. },
-});
-
 /// A note's identity in its pool (PQP-0112): its deposit's number, or a change's leaf index.
 #[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
