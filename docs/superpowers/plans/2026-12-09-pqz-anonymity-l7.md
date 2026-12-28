@@ -657,8 +657,9 @@ the issuer's, the ASP's and the auditor's calls stay off the TUI; when a request
 [CLI-TUI-0037](../../decisions/CLI-TUI-0037.md), built with Task 9's parts (b) and (c) (the spec's §28.15 row "the
 next request's moment"; mutants `live-at-return`, `step-from-return`, `sent-at-boundary`).
 
-**For L4 of the PQZ pool** (the spec's §28.16): the review's line of what an `OFFCHAIN` token's verifier learns
-was not found in the SDK's pool reviews; the screens draw it where the SDK gives it and write none.
+**The review's line of what an `OFFCHAIN` token's verifier learns** (the spec's §28.16) was not found in the SDK's
+pool reviews; [the SDK's client calls](2026-12-28-sdk-client-calls.md), Part 6, build it, and the screens draw it
+where the SDK gives it and write none.
 
 ## Appendix — rule → task
 

@@ -4,24 +4,28 @@
 > superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Status:** PLAN, not started (2026-12-28). Not reviewed. Written by reading `dev` at `17739fc16`; nothing was built
-or run. Everything cryptographic it touches is **UNAUDITED**. Zether ≠ PQZ: Parts 2 and 3 to 5 are apart.
+or run. Everything cryptographic it touches is **UNAUDITED**. Zether ≠ PQZ: Parts 2 and 6 are PQZ's, Parts 3 and 5 Zether's, and Part 4 names each pool's call apart.
 
-**Goal:** five things an end-user client needs and the SDK does not give, so that no screen is built on a stand-in
+**Goal:** six things an end-user client needs and the SDK does not give, so that no screen is built on a stand-in
 (controller call 2026-12-28): an invoice's carrier read and built; the PQZ seller's invoice; the offer of a Zether
 invoice; the text of the Zether pool's view-key import notice; the size and the progress of the Zether pool's
-reference-string load.
+reference-string load; the review's line of what an `OFFCHAIN` PQZ token's verifier learns.
 
 **What it does not build:** no screen; no contract, node or statement change; no byte format that a spec does not
 already fix; of the QR format, only what an invoice needs (Part 1 says which part of
 [the QR spec](../specs/2026-11-28-qr-payloads.md) that is; its other kinds, its image layer and its bulk stay
 SPECIFIED, with their own round); the chat's content type itself, which is the chat core's.
 
-**Specs (the authority).** No new spec. Each part builds a rule that exists:
+**Specs (the authority).** No new spec. Each part builds a rule that exists; five of them are entries written with
+this plan (CLI-SDK-0043 to CLI-SDK-0047, controller calls, owner: no):
 
 | Part | Rule | Where |
 |---|---|---|
 | 1 | the `pay-request` and its canonical form, bounds, safety and vectors | [CLI-QR-0001](../../decisions/CLI-QR-0001.md), [CLI-QR-0002](../../decisions/CLI-QR-0002.md), [CLI-QR-0003](../../decisions/CLI-QR-0003.md), [CLI-QR-0007](../../decisions/CLI-QR-0007.md), [CLI-QR-0008](../../decisions/CLI-QR-0008.md); the QR spec's §2, §3.2, §4, §7, §9, §10; the chat's [payment request](../../clients/pqchat-core.md#payment-request) |
-| 1 to 3 | what those calls owe a client | [the taxed payment's clients](../specs/2026-12-28-taxed-payment-clients.md) §6.1: the one place for what no spec below stated |
+| 1 | the reader, an invoice's text, the builder | [CLI-SDK-0043](../../decisions/CLI-SDK-0043.md), [CLI-SDK-0044](../../decisions/CLI-SDK-0044.md), [CLI-SDK-0045](../../decisions/CLI-SDK-0045.md) |
+| 2 | what making an invoice tells a node | [CLI-SDK-0047](../../decisions/CLI-SDK-0047.md) |
+| 3 | the check without a read, the offer, what its read tells | [CLI-SDK-0046](../../decisions/CLI-SDK-0046.md) |
+| 6 | what an `OFFCHAIN` token's verifier learns, in the review | PQP-0114, in [the PQZ pool's L3 spec](../specs/2026-11-30-pqz-anonymity-ua-rs.md); [CLI-TUI-0035](../../decisions/CLI-TUI-0035.md) (7) |
 | 2 | the seller's invoice of a PQZ token | [PTX-0015](../specs/2026-12-22-pqz-taxed-payment.md#PTX-0015); the PQZ taxed payment's §6.5 ("a second call makes a seller's invoice") |
 | 3 | the buyer names the class; nothing is chosen for the person | PTX-0015, as [the Zether taxed payment](../specs/2026-12-22-zether-taxed-payment.md) takes it; [ZTX-0005](../specs/2026-12-22-zether-taxed-payment.md#ZTX-0005) for its read |
 | 4 | the import's notice | ZAP-0087, in [the Zether pool's L3 spec](../specs/2026-11-30-zether-anonymity-ua-rs.md) |
@@ -42,8 +46,8 @@ Nothing that is not in `dev`, for its design. **For five files it shares with th
 invoice (`confidential/zether_tax_seller.rs`). A task whose commit touches one of them (the CLI and binding steps
 of every part; Part 3's place beside the seller's calls) is committed after those branches are in `dev`, or is
 rebased over them once: the list is read again then. Every other step (new files: the format core, the vectors,
-the new calls' own modules and tests) runs beside them. It waits for neither the PQZ pool's L6 nor the second
-auditor.
+the new calls' own modules and tests) runs beside them. **Part 6 alone waits for the PQZ pool's L6** in `dev`: its lanes still change the pool's SDK files the
+line is written in. No part waits for the second auditor.
 
 ## Global constraints
 
@@ -51,7 +55,7 @@ auditor.
 - **Explicit parameters:** named, typed fields in and out; no packed bytes holding several fields. The only `bytes`
   are a carrier's canonical bytes (one crypto-free object the format fixes) and a signature.
 - **Bound every untrusted decode, by length and by depth,** before it allocates (CLI-QR-0003).
-- **No decryption oracle, no act:** none of the five calls decrypts anything; none starts a request, a write or a
+- **No decryption oracle, no act:** none of these calls decrypts anything; none starts a request, a write or a
   message because of what it read.
 - **Byte formats change everywhere at once:** the QR vectors are generated by `clientkeys` and read by every reader
   (CLI-QR-0008); no reproducer is edited alone.
@@ -79,10 +83,13 @@ builds for `wasm32-unknown-unknown`); of the payload kinds, `pay-request` with e
 taxed invoice's among them; the canonical bytes and both URI forms (§4); the split into parts where a signed
 request needs it (§5.3) and their assembly; every decode bounded as §7's table says, before it allocates;
 unknown or missing fields, a wrong type, a non-canonical encoding and trailing bytes refused by the names of §13;
-the other kinds answer the format's refusal for an unknown kind until their round, and no API of the spec is
-dropped from its text. **Tests:** the rows of the vectors (Task 1.2), each way; each bound at its limit and one
+a payload of a kind the format defines and this round does not build (`receive`, `signed-op`, `link`) is
+refused by a name of its own, apart from `QrKindUnknown`, so that a caller can tell a payload this build does not
+read yet from a bad one, and so that `QrKindUnknown` keeps one meaning when the kinds are built; the name joins the
+QR spec's §13 in the round's docs step, as a spec edit with its review, and no API of the spec is dropped from its
+text. **Tests:** the rows of the vectors (Task 1.2), each way; each bound at its limit and one
 past it; a fuzz target over every decode path (the spec's §11). **Mutants:** a bound checked after the
-allocation; trailing bytes accepted; a non-canonical map order accepted; depth not counted.
+allocation; a built-later kind answered `QrKindUnknown`; trailing bytes accepted; a non-canonical map order accepted; depth not counted.
 
 ### Task 1.2: The vectors
 
@@ -95,7 +102,7 @@ chain-key row.
 
 ### Task 1.3: The SDK's reader and builder
 
-**Required properties** (the taxed payment's client spec, §6.1, 1 to 3):
+**Required properties** (CLI-SDK-0043, CLI-SDK-0044, CLI-SDK-0045):
 - **One reader for both carriers:** the QR's text (either URI form, or a `.scaasqr` text) and a chat's payment
   request (its parts, as the chat core hands them) answer the same named fields, the form the tax calls of both
   families already take as an issued invoice, with the same refusals; the answer says which carrier was read.
@@ -122,7 +129,17 @@ oversized and an over-deep carrier refused before allocation (an allocation coun
 a request made on read; the signature answered as valid; a chat's sender copied into the signer; a field
 truncated silently in place of refused.
 
-### Task 1.4: The CLI and the bindings
+### Task 1.4: The crate on CI
+
+**Required properties:** the new crate has its CI job (its tests, clippy, the format check, `cargo deny`), its row
+in the change filter so that a change under it or under its vectors selects the job, and its place in the lists
+`scripts/format.sh` and the dependency checks read; the `wasm32-unknown-unknown` build of the format core is a
+step of that job; the fuzz target is built on every run and is run for a fixed, short budget in the job, with its
+corpus kept in the tree and a crash failing the job (a long fuzz run is by hand and recorded under `runs/`); the
+vectors' `--check` is a step of the job that generates them. Nothing of it runs only on the builder's machine.
+**Tests:** a change to one byte of a vector row turns the job red on CI (shown once on a branch, the row restored).
+
+### Task 1.5: The CLI and the bindings
 
 **Required properties:** the CLI's commands of the QR spec's §8.6 that an invoice needs (`qr pay-request`,
 `qr sign-request`, `qr export` in its text forms, `qr import` for a request's named fields), one command an SDK
@@ -146,7 +163,7 @@ the seller's own key through `ua-rs` or not signed, as the caller asks; it names
 is the same issued invoice the PQZ offer and the PQZ payment take; the scale and expiry rules are PTX-0015's and
 are checked here as they are checked on the buyer's side, by the same code. **What it may reveal.** *To a node:*
 at most that this address read that token's catalogue row; nothing of the buyer, the price or the reference
-(§6.1, 5). *To a buyer:* what the invoice holds. The signature is over the request's typed fields only and is no
+(CLI-SDK-0047). *To a buyer:* what the invoice holds. The signature is over the request's typed fields only and is no
 use on another chain or token (the format's chain pair). **Tests:** `tax_invoice`'s rows of the PQZ spec read for
 the seller's side; the invoice made here accepted by `pqz_invoice_offer` and paid in the SDK's flow test; a salt
 that repeats over two calls is a failure; a token without classes refused by name; a recorder shows no request
@@ -163,27 +180,38 @@ same file rule (the CLI's list of answers that hold one gains the row). **Tests:
 Today: `pqz_invoice_offer` answers the classes a PQZ invoice can be paid in; a Zether invoice has no such call,
 and the rule behind the offer needs the token's classes from its caller.
 
-### Task 3.1: The call
+### Task 3.1: The check without a read, and the offer
 
-**Required properties:** the twin of the PQZ call: for an issued invoice and a buyer, every class of the token the
-invoice can be paid in, in the token's order, each with its mode and bounds and whether it is retired; whether an
-untaxed payment is a choice; the price and whether it may be edited; signed or not, as the existing check answers
-it, a wrong signature refused with nothing else read; **nothing chosen**: no class marked, with several and with
-one. The token's classes are read as the payment's review reads them, through the same list of nodes under the
-same policy (ZTX-0005: a read that feeds a decryption), and what the offer answered is what the review of the
-same payment then holds, or the review says what changed. It serves a payment from a balance and one from a note
-of the pool alike. **What it may reveal.** *To a node:* that this address read that token's terms, as the review
-does; nothing that names the payee, the price or the reference (§6.1, 4). *To a hostile payee:* nothing; the call
-answers the device only, and an invoice crafted to match no class ends in the builder's named refusal with no
-request that differs from a matching one's. **Tests:** the offer of each of PTX-0015's cases (a rate, an amount,
-neither; one class, several, none; a retired class); a recorder's trace equal for two invoices that differ in
-price, reference and payee; the offer's classes equal to the review's for the same read; a wrong signature with
-zero reads. **Mutants:** the single class pre-marked; a retired class dropped silently; the invoice's payee sent
-in a read; the offer read under a weaker node policy than the review.
+**Required properties** (CLI-SDK-0046):
+- **The check without a read,** for each family its own call: the signature (a wrong one refused, nothing read),
+  the chain, the expiry, the payer against the buyer, the fields' form; no request. The Zether one exists
+  (`zether_tax_invoice_check`); the PQZ pool has it only inside `pqz_invoice_offer` today, and gains its own.
+- **The offer of a Zether invoice,** the twin of the PQZ call: every class of the token the invoice can be paid
+  in, in the token's order, each with its mode and bounds and whether it is retired; whether an untaxed payment is
+  a choice; the price and whether it may be edited; **nothing chosen**, with several classes and with one. It
+  reads the token's classes and scale only for an invoice that passed the check, its requests name the token
+  alone, and what it answered is read again by the payment's review, which says what changed. It serves a payment
+  from a balance and one from a note of the pool alike.
+- `pqz_invoice_offer` keeps its answer and is held to the same properties by the same tests.
+
+**What it may reveal.** *To a node:* that this address read that token's terms. *To a hostile payee,* stated as
+it is: the token is the payee's choice, so a payee who names a token in one invoice only and watches a node the
+buyer reads from learns that this invoice was opened, when and from which address, and, because a wrong signature
+makes no read, that its signature was accepted. Nothing of the buyer's choice, balance or keys is in that read.
+The SDK does not close this; it puts the read behind the user's act (the caller asks for the offer only when the
+user goes on to pay, after the check's answer and the token were shown), and the docs of the call say so.
+**Tests:** the offer of each of PTX-0015's cases (a rate, an amount, neither; one class, several, none; a retired
+class), on each family; a recorder empty after the check, for a valid and for a wrong signature; a recorder's
+trace of the offer equal for two invoices on one token that differ in price, reference and payee; a wrong
+signature given to the offer makes zero reads; the offer's classes equal to the review's over the same chain
+state, and a class changed between them named by the review. **Mutants:** the single class pre-marked; a retired
+class dropped silently; the invoice's payee sent in a read; the check making a read; the offer reading before the
+signature was checked.
 
 ### Task 3.2: The CLI and the bindings
 
-**Required properties:** a command and a binding entry as the PQZ offer's. **Tests:** the both-ways checks.
+**Required properties:** a command and a binding entry as the PQZ offer's; for the PQZ check without a read, as
+the Zether check's. **Tests:** the both-ways checks.
 
 ## Part 4: the text of the Zether view-key import's notice
 
@@ -199,11 +227,16 @@ text was shown. The words are ZAP-0087's, in one place of the SDK. **What it may
 **Tests:** the text for each scope; a recorder empty; the import without `told` still `ConfirmationMissing`
 before any read. **Mutant:** a request made by the notice call.
 
-### Task 4.2: The CLI and the bindings
+### Task 4.2: The CLI and the bindings, both pools
 
-The PQZ twin has neither a CLI command nor a binding entry in `dev` (read 2026-12-28): by this plan's rule none is
-added here. **That is a finding for L6 of both pools:** a client that links a binding cannot reach either text.
-Where the owner wants it closed, both pools gain the entry in one commit, each under its own name.
+Read 2026-12-28: the PQZ pool's notice call has neither a CLI command nor a binding entry in `dev`, so a client
+that links a binding reaches neither pool's text. Made whole here (controller call 2026-12-28).
+
+**Required properties:** for the Zether pool's notice call and for the PQZ pool's, each under its own name: one
+CLI command (class none; it prints the text for a scope and asks nothing) and one binding entry, under the CLI's
+and the bindings' both-ways checks; the two pools' texts are not merged into one command or one entry. **Tests:**
+the both-ways checks; each command's output equal to its call's answer; a recorder empty. **Mutant:** one pool's
+command answering the other's text.
 
 ## Part 5: the size and the progress of the reference-string load
 
@@ -233,10 +266,32 @@ start, a line as it advances, the end or the refusal) and its `--json` answer is
 entry for the size and the progress beside the load's. **Tests:** the both-ways checks; the command's lines over
 the fake source.
 
+## Part 6: the review's line of what an `OFFCHAIN` PQZ token's verifier learns
+
+Today (read at `dev` `17739fc16`): PQP-0114's row states the sentence for a request a recipient signs and for a
+disclosure; no such line was found in the SDK's reviews of the PQZ pool's operations. The owner's ruling
+([CLI-TUI-0035](../../decisions/CLI-TUI-0035.md) (7)) puts the line in the review before signing, and a client
+writes none of its own.
+
+### Task 6.1: The line
+
+**Waits for:** the PQZ pool's L6 in `dev`. **Required properties:** the review of every PQZ pool operation whose
+request an `OFFCHAIN` token's verifier sees holds one line, under one key, that says what the verifier learns of
+that operation, as PQP-0114 states it for the operation; an operation on a `PRECOMPILE` token and one the
+verifier does not see hold no such line; the words are in one place of the SDK and name no figure the SDK did
+not compute; the line is a review field as the others, so the CLI's review and the bindings carry it with no new
+command or entry. Where PQP-0114 has no sentence for an operation the verifier sees, that is a finding for the
+PQZ pool's spec and the task stops for it: the SDK invents none. **What it may reveal:** nothing; the line is
+text on the device. **Tests:** for each pool operation, on an `OFFCHAIN` token the line present and on a
+`PRECOMPILE` token absent; the set of operations with the line equal to the set whose verifier request the SDK
+builds (both ways). **Mutants:** the line dropped from one operation; the line drawn for a `PRECOMPILE` token.
+
 ## The round's end
 
 - [ ] The matrix on CI on the final tree; the component docs' tags to BUILT only where code and tests are
-  (`docs/clients/scaas-sdk.md`, `scaas-cli.md`: files the readers' branches change too, edited after them).
+  (`docs/clients/scaas-sdk.md`, `scaas-cli.md`: files the readers' branches change too, edited after them). In that
+  step `scaas-sdk.md` gains one line a rule that links CLI-SDK-0043 to CLI-SDK-0047, whose text stays in their
+  entries, and the QR spec's §13 gains Task 1.1's refusal.
 - [ ] A `scaas-review` round by readers who did not write it: one area a layer touched (the format core, the SDK,
   the CLI and bindings), a cross-layer area (clientkeys' vectors ↔ `scaas-qr` ↔ the SDK ↔ `ua-rs`'s signature), a
   cryptography area (the payee's signature over the typed fields and what binds it to a chain and a token; then
@@ -245,8 +300,9 @@ the fake source.
 
 ## Order
 
-Parts 2 to 5 are independent of each other and of Part 1. In Part 1: 1.1 and 1.2 together, then 1.3, then 1.4.
-Each part's CLI and binding task is last and is the one that waits for the shared files.
+Parts 2 to 5 are independent of each other and of Part 1. In Part 1: 1.1 and 1.2 together, then 1.3 and 1.4, then 1.5.
+Each part's CLI and binding task is last and is the one that waits for the shared files. Part 6 is last of all,
+after the PQZ pool's L6.
 
 ## Found while writing (for the controller)
 
@@ -256,4 +312,5 @@ Each part's CLI and binding task is last and is the one that waits for the share
 2. **The chat's payment request is SPECIFIED, not built,** in the chat core. Task 1.3 reads its parts as the spec
    gives them and has no chat to test against but fixtures; a chat that carries an invoice end to end waits for
    the chat core's own task, which no plan holds.
-3. **The view-key import notice has no binding entry on either pool** (Task 4.2).
+3. **The ids CLI-SDK-0043 to CLI-SDK-0047** are free on every local and remote branch read on 2026-12-28; a branch
+   that takes one of them first makes these move at the merge.

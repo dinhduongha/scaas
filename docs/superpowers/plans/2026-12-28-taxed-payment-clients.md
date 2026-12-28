@@ -75,8 +75,10 @@ Mutants: the `salt` logged; a default class added; signed by default.
 ### Task Z3: The buyer's payment (the spec's §3 rows 3 to 8, 10, 11)
 
 **Required properties:** an invoice is taken in through the SDK's reader of a carrier, which makes no request, and
-its text fields are drawn filtered; the classes, the untaxed choice and the price are the SDK's offer of that
-invoice; the signature state from `zether_tax_invoice_check`, a wrong one refused with nothing
+its text fields are drawn filtered; what the SDK checks without a read is drawn first, with the token; the
+classes, the untaxed choice and the price are the SDK's offer of that invoice, asked for only when the user goes
+on to pay and after the line that a watching payee then learns of the opening
+([CLI-SDK-0046](../../decisions/CLI-SDK-0046.md)); the signature state from `zether_tax_invoice_check`, a wrong one refused with nothing
 read; the unsigned invoice's confirmation as its own step; no choice pre-selected; the review complete, with each
 change of a new read drawn before confirm is live, and the payment prepared with the drawn review's `confirm`
 word; what is already paid or may still land drawn as the SDK names it; one id for every try. **Tests:** the

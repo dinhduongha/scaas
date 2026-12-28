@@ -7,14 +7,23 @@ taxed confidential payment. (1) **The reads:** every read of those views that as
 repeat or continue: a pool's scan, replay and view scan, the import of an opening, a page of a sent list, a page
 of a received list, the read of what is owed and of its next step, the PQZ pool's availability. The rule holds
 for each alike, whether or not it opened a ciphertext, so that no screen has to argue which read tells something.
-(2) **The step:** one constant time of the build, the same for every read, user and chain, not a setting and
-taken from nothing that was read. (3) **When the next request may start:** the controls of that view whose act
+(2) **The step is 10 seconds:** one constant, the same in every build, for every read, user, chain and view; not
+a setting, and taken from nothing that was read. (3) **When the next request may start:** the controls whose act
 asks a node (the next page, the same read again, another of those reads, an operation's preparation) become live
 one step after the read's request, counted on the device's monotonic clock; where the read returned later than
 that, at the next whole multiple of the step counted from the same request. Never at the return, and never a time
-counted from it. (4) **What is not held back:** the read's answer is drawn when it returns; a control that asks
-no node (a row opened, a filter, the kept notes) is live at once; cancel is live at once. (5) A request the user
-starts is sent when the control is used; the client queues none to send at the boundary by itself.
+counted from it. The clock is the open user profile's, not one view's: **a request that a view makes when it
+opens** (the availability read, a balance's read) waits for the same boundary while the step of a scan, a replay,
+a view scan, an import of an opening or a page of a list is running, in whichever view that read was made.
+(4) **What is not held back:** the read's answer is drawn when it returns; a control that asks no node (a row
+opened, a filter, the kept notes) is live at once; cancel is live at once; leaving the view is live at once, and
+the view left for is drawn at once from what the device holds, its own opening request alone waiting under (3).
+(5) A request the user starts is sent when the control is used; the client queues none to send at the boundary by
+itself, but for a view's opening request under (3), which is sent at the boundary. (6) **A waiting control is
+drawn as waiting,** with the seconds left; the line names the wait and nothing that the read found.
+(7) **What remains, stated plainly:** a read that takes longer than one step tells a node, by the time of the
+next request, how many whole steps it took: its duration to a grain of 10 seconds, and nothing finer. A read
+within one step tells nothing by that time.
 **Status.** SPECIFIED, nothing built.
 **Why.** The SDK's sent lists say it of themselves: start the next call on a clock of your own, not when this one
 returns, because that moment tells a node how long the amounts took to find. A control that is live at the return

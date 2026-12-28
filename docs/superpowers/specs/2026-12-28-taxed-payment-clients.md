@@ -66,7 +66,7 @@ How the rules that exist read; CLI-TUI-0036's points are marked.
 | Existing rule | For a taxed payment's screens |
 |---|---|
 | The seller's invoice states a price, the tax as a rate or an amount, and a reference under a fresh salt; it states no class and claims no check ([PTX-0015](2026-12-22-pqz-taxed-payment.md#PTX-0015)) | the invoice form holds those fields and no class field; the made invoice is shown field by field, with whether it is signed; its `salt` is the seller's to keep with the invoice (the match needs it) and is drawn nowhere but on the invoice's own view |
-| An invoice is carried as the QR `pay-request` or as the chat's payment request, the same named fields ([CLI-QR-0002](../../decisions/CLI-QR-0002.md)) | a client hands over and takes in an invoice only through an SDK or app-core call that builds or reads the carrier; it holds no byte format of its own (CLI-TUI-0017). Taking one in makes no request (CLI-TUI-0036 (3)) |
+| An invoice is carried as the QR `pay-request` or as the chat's payment request, the same named fields ([CLI-QR-0002](../../decisions/CLI-QR-0002.md)) | a client hands over and takes in an invoice only through an SDK or app-core call that builds or reads the carrier; it holds no byte format of its own (CLI-TUI-0017). Taking one in makes no request (CLI-TUI-0036 (3)). What can be checked without a read is drawn first, with the token the invoice names; the token's read is made when the user goes on to pay, and the screen says before it that a payee who watches a node then learns that this invoice was opened ([CLI-SDK-0046](../../decisions/CLI-SDK-0046.md)) |
 | What an invoice's signature says is checked by the SDK and is never the sender's word | the buyer's screen draws signed or not signed from the SDK's check, a wrong signature by its refusal (`QrSignatureInvalid`) with nothing else read; an unsigned invoice is paid only after the user confirmed it on the screen that says so, which sets the SDK's `unsigned_confirmed`; the client never sets it by itself (CLI-TUI-0036 (2)) |
 | Nothing is chosen for the person: not among several classes, not between a taxed and an untaxed payment (PTX-0015) | the screen draws every class the SDK's offer holds, each with its mode and bounds, whether an untaxed payment is offered, the price and whether it may be edited; no row is pre-selected, also where one class alone is offered, and confirm is not live before the choice (CLI-TUI-0036 (2)); a retired class is drawn as retired |
 | The signing screen shows every named field and the quote before anything is signed, and confirm counts only after each line was drawn ([CLI-TUI-0002](../../clients/scaas-tui.md#CLI-TUI-0002), [CLI-TUI-0008](../../clients/scaas-tui.md#CLI-TUI-0008)) | the lines are the SDK's review, all of them: the amounts, the class with its bounds, the accounts, the auditor, who reads the reference, the warnings, the fit against the chain's limits where the SDK gives one. On routes Z and ZP the payment is prepared only with the `confirm` word of the review the user saw; a review whose `changes` are not empty is drawn with each change (what it was, what it is) before confirm is live. On route P a changed value is the SDK's `pqz_tax_reread`, drawn the same way, and built on only after `pqz_tax_confirm` |
@@ -112,24 +112,16 @@ Found while reading `dev` at `17739fc16`. **A screen that needs one waits for it
 
 ### 6.1 What those calls owe a client (SPECIFIED)
 
-What no spec below states and a client's screens stand on; stated here once, and built by the plan above.
+What no spec below stated and a client's screens stand on is five rules of the SDK, each its own entry (controller
+calls, owner: no); their text is there and nowhere else:
 
-1. **One reader for both carriers.** A chat's payment request carries the canonical bytes of one `pay-request`
-   ([pqchat-core.md](../../clients/pqchat-core.md#payment-request)), so one call reads the QR's text and the chat's
-   parts and answers the same named fields, with the same refusals (the QR format's, by name). It is bounded
-   before it parses ([CLI-QR-0003](../../decisions/CLI-QR-0003.md)'s limits on length, parts and depth), asks no
-   node and no store, signs nothing and keeps nothing; whether a signature holds is the existing check's answer,
-   never the reader's. Its answer says which carrier it read and nothing of the sender beyond the invoice's own
-   fields: a chat's sender is not the invoice's signer.
-2. **Text in an invoice is data.** The reader answers every text field as bytes it bounded and did not interpret;
-   it runs no link, resolves no name and fetches nothing a field names.
-3. **The builder writes only what was issued.** It takes an issued invoice and answers its carrier, the same bytes
-   for the same invoice; the invoice's `salt` is in the carrier only where the QR format puts it, and in no log.
-4. **An offer reveals no more than the review.** The offer of an invoice reads what the payment's review reads
-   (the token's classes and terms) through the same list of nodes under the same policy, and nothing that names
-   the payee, the price or the reference: a node learns that this address read that token's terms, and no more.
-5. **A seller's invoice tells a node nothing of the sale.** The call that makes one, on either family, asks a node
-   nothing that names the buyer, the price or the reference, and sends the invoice nowhere.
+| Rule | Says |
+|---|---|
+| [CLI-SDK-0043](../../decisions/CLI-SDK-0043.md) | one reader for both carriers: bounded, asking nothing, never answering a signature as valid, a chat's sender never the signer |
+| [CLI-SDK-0044](../../decisions/CLI-SDK-0044.md) | text in an invoice is data |
+| [CLI-SDK-0045](../../decisions/CLI-SDK-0045.md) | the carrier's builder writes only what was issued |
+| [CLI-SDK-0046](../../decisions/CLI-SDK-0046.md) | an invoice is checked without a read first; the token's read only when the user goes on to pay; what that read tells a payee who watches a node |
+| [CLI-SDK-0047](../../decisions/CLI-SDK-0047.md) | making a seller's invoice tells a node nothing of the sale |
 
 ## 7. What a view-model contract carries for these screens (SPECIFIED)
 
@@ -169,8 +161,8 @@ with its positive control and one mutant through `scripts/mutant_guard.py`. Name
 | Paid is the SDK's word | a payment is drawn as paid with `paid` false, one case for each difference; a bound of the tax is drawn as one figure; an unopened credit is drawn as an amount or as 0 |
 | Nothing after a match | with every outward client replaced by a recorder: the requests after a list that held a matching payment differ from those after one that held none, or after an envelope that opened and one that did not; a message, a receipt or a write follows a match without the user's act |
 | Lists on request | a list is read when the profile or the view opens, on an interval or on an event; the next page is asked without the user; a received payment writes anything outside the list's view |
-| The next request's moment (CLI-TUI-0037) | on a fake clock, two worlds that differ only in the amounts of the list (and so in how long the fake read takes, both under one step): the moment "more" and "read again" become live differs, or the times of the next requests in the recorder differ; a read longer than one step opens them elsewhere than at the next multiple; a control is live at the return; the client sends a queued request by itself at the boundary. One case each for the sent and the received list of each family |
-| Taking an invoice in (CLI-TUI-0036 (3)) | with every outward client replaced by a recorder: the recorder is not empty after an invoice was taken in from a QR text, a file or a chat's request and before its payment was opened (the opening's read as the control) |
+| The next request's moment (CLI-TUI-0037) | on a fake clock, two worlds that differ only in the amounts of the list (and so in how long the fake read takes, both under one step): the moment "more" and "read again" become live differs, or the times of the next requests in the recorder differ; a read longer than one step opens them elsewhere than at the next multiple; a control is live at the return; the client sends a queued request by itself at the boundary. One case each for the sent and the received list of each family. Also, each its own case: two worlds on the two sides of a step (one read of 9 s, one of 11 s): the next request is possible at 10 s in the first and at 20 s in the second and at no other moment, which is the whole steps CLI-TUI-0037 (7) accepts, and a difference finer than a step fails; the step differs between two chains, two views or two answers, or is read from a setting; cancel, a row's opening or leaving the view is not live before the boundary, or the answer is drawn only at the boundary; a view opened while a step runs sends its opening request before the boundary, or never; a waiting control is not drawn as waiting with the seconds left, or its line differs between the two worlds |
+| Taking an invoice in (CLI-TUI-0036 (3), CLI-SDK-0046) | with every outward client replaced by a recorder: the recorder is not empty after an invoice was taken in from a QR text, a file or a chat's request, or after its check without a read was drawn, and before the user went on to pay (that act's read as the control); the token is not on screen before that read; the line that a watching payee learns of the opening is missing; an invoice with a wrong signature makes any read |
 | What was handled (CLI-TUI-0036 (8)) | the kept file holds a field beyond a place in a list and a mark on an invoice, an amount or a secret among them; with the file removed, the list read from its start does not give the same view; one profile's file is read for another |
 | Hostile text | an invoice field with an escape sequence, a bidirectional control or a line break reaches the terminal unfiltered, moves another line of the screen, or changes a line of the review (a plain field as the control) |
 | No format in the client | the crate holds a parser or a builder of a carrier (the feature tree and a scan of its sources for the carrier's prefix) |
