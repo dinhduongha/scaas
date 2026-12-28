@@ -11,7 +11,7 @@ def _T(t):
 _B = _T("recover_named_words_bounds")
 _E = _T("recover_continues_from_entry_alone")
 _COUNT = "        if self.words.len() > self.entries.len() + self.spends.len() {\n            return Err(Error::Argument);\n        }\n"
-_BEYOND = "        let beyond = |r: &PoolSpendRecord| {\n"
+_BEYOND = "        let refused = |r: &PoolSpendRecord| {\n"
 TASKS["22c"] = [
     (
         # a head below a later root of its label (another note of that label, held before) taken for that root
