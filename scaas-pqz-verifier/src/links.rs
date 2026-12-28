@@ -7,11 +7,10 @@ use std::path::Path;
 
 use alloy::primitives::{keccak256, Address, B256};
 use alloy::sol_types::SolValue;
-use sqlx::sqlite::SqlitePool;
 
 use crate::abi::PqzPoolLinkProofWire;
 use crate::lean::Request;
-use crate::records::{int, open};
+use crate::records::{int, Db};
 use crate::{Plan, Pool};
 
 const SCHEMA: &str = "
@@ -20,7 +19,7 @@ CREATE TABLE IF NOT EXISTS links (token BLOB NOT NULL, link BLOB NOT NULL, proof
 ";
 
 pub(crate) struct Links {
-    db: SqlitePool,
+    db: Db,
     /// the most bytes of all items together
     bytes: u64,
     /// an item's age, 0 for no end
@@ -31,7 +30,7 @@ impl Links {
     /// The items stand in a table of their own in the record store's file, which all endpoints of the signer share.
     pub fn open(path: &Path, bytes: u64, secs: u64) -> Self {
         Self {
-            db: open(path, SCHEMA),
+            db: Db::open(path, SCHEMA),
             bytes,
             secs,
         }
@@ -70,7 +69,7 @@ impl Links {
         .bind(&item)
         .bind(int(item.len() as u64))
         .bind(int(self.bytes))
-        .execute(&self.db)
+        .execute(self.db.get().await?)
         .await?;
         Ok(())
     }
@@ -89,14 +88,14 @@ impl Links {
         .bind(link.as_slice())
         .bind(proof.as_slice())
         .bind(int(now));
-        Ok(item.fetch_optional(&self.db).await?)
+        Ok(item.fetch_optional(self.db.get().await?).await?)
     }
 
     /// Deletes every item at or past its end.
     pub async fn expire(&self, now: u64) -> anyhow::Result<()> {
         sqlx::query("DELETE FROM links WHERE ends <= ?")
             .bind(int(now))
-            .execute(&self.db)
+            .execute(self.db.get().await?)
             .await?;
         Ok(())
     }

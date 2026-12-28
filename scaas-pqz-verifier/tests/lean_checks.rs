@@ -283,6 +283,26 @@ async fn two_copies_at_two_endpoints_one_record_one_hook_call() {
     assert_eq!(b.l.run(&q).await.unwrap(), kept);
 }
 
+/// A new store another process holds for writing past the wait: it can be read, so it is the switch to WAL that is told busy again and
+/// again. A named refusal in bounded time, nothing asked, checked or signed; once it is free the same service answers.
+#[tokio::test]
+async fn store_held_past_the_wait_verifier_fault_nothing_signed() {
+    use sqlx::{ConnectOptions, Connection};
+    let (q, w) = payment();
+    let c = over(w, all_valid());
+    let options = sqlx::sqlite::SqliteConnectOptions::new()
+        .filename(c.l.dir.0.join("records.sqlite"))
+        .create_if_missing(true);
+    let mut other = options.connect().await.unwrap();
+    let hold = sqlx::raw_sql("BEGIN IMMEDIATE");
+    hold.execute(&mut other).await.unwrap();
+    let r = tokio::time::timeout(std::time::Duration::from_secs(20), c.l.run(&q)).await;
+    assert_eq!(r.expect("bounded").unwrap_err(), "VERIFIER_FAULT");
+    assert_eq!(c.counts(), [0, 0, 0]);
+    other.close().await.unwrap();
+    assert_verdict(&result(&c.l.run(&q).await.unwrap()).unwrap(), &q);
+}
+
 /// R25-12: a record whose creator went away between its creation and the hook.
 #[tokio::test]
 async fn creator_stopped_before_the_hook_verifier_fault_zero_hook_calls() {

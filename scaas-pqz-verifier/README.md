@@ -226,9 +226,9 @@ client or time is in an item.
 
 `link_keep_bytes` bounds all items together (the option does not start without it): a full store keeps no new item and drops none,
 and no verdict depends on it. `link_keep_secs` is an item's age, 0 (the default) for no end; a changed value holds for new items.
-With the option off again the route answers `404` and the items stay in the file until it is on. State on or off where you publish
-your endpoints. There is no backup, no warning and no guarantee: a reader verifies an item against the chain's state before it
-uses it.
+With the option off again the route answers `404`, and the items stay in the file and none expires until it is on. State on or off
+where you publish your endpoints. There is no backup, no warning and no guarantee: a reader verifies an item against the chain's
+state before it uses it.
 
 ### Bounds
 
