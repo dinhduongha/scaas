@@ -1611,6 +1611,11 @@ The rules are in [clients/scaas-sdk.md](clients/scaas-sdk.md); the design is the
 | [CLI-SDK-0040](decisions/CLI-SDK-0040.md) | A preview of a decrypting operation shows in no request and leaves nothing behind | current | no |
 | [CLI-SDK-0041](decisions/CLI-SDK-0041.md) | An `msig` signs a DEX order in the forms a token's registry verifies today: a `UATradeOrder` and a `LiquidityOrder` of SCaaS inputs | current | no |
 | [CLI-SDK-0042](decisions/CLI-SDK-0042.md) | A `prepare` that proves refuses an operation above a gas cap before the decryption and the proof, from the gas row of its shape | current | no |
+| [CLI-SDK-0043](decisions/CLI-SDK-0043.md) | One reader for both carriers of an invoice: bounded, asking nothing, never answering a signature as valid | current | no |
+| [CLI-SDK-0044](decisions/CLI-SDK-0044.md) | Text in an invoice is data: bounded bytes, not interpreted, not followed | current | no |
+| [CLI-SDK-0045](decisions/CLI-SDK-0045.md) | The builder of an invoice's carrier writes only what was issued | current | no |
+| [CLI-SDK-0046](decisions/CLI-SDK-0046.md) | An invoice is checked without a read first; the token's read is made only when the user goes on to pay, and tells a watching payee that the invoice was opened | current | no |
+| [CLI-SDK-0047](decisions/CLI-SDK-0047.md) | Making a seller's invoice tells a node nothing of the sale | current | no |
 
 ## 42. Clients — terminal UI (`scaas-tui`)
 
@@ -1641,6 +1646,9 @@ The rules are in [clients/scaas-tui.md](clients/scaas-tui.md); the design is the
 | [CLI-TUI-0030](decisions/CLI-TUI-0030.md) | Owner rulings of the TUI spec, 2026-11-09 to 2026-11-17 | current | yes |
 | [CLI-TUI-0033](decisions/CLI-TUI-0033.md) | Gas-fee accounts: native accounts the user names to pay the gas of the user's transactions; optional, several a chain, one list for a chain family | current | yes |
 | [CLI-TUI-0034](decisions/CLI-TUI-0034.md) | The means of gas-fee accounts: two lists of key references in the client's own configuration, the payer field's order, one payer an operation | current | no |
+| [CLI-TUI-0035](decisions/CLI-TUI-0035.md) | The anonymity pools in the end-user clients: five screens, one figure of spendable notes, scans on the user's request, no notification | current | yes |
+| [CLI-TUI-0036](decisions/CLI-TUI-0036.md) | The taxed confidential payment in the end-user clients: four routes on their own screens, no choice made for the user, lists read on request, no act after a match | current | no |
+| [CLI-TUI-0037](decisions/CLI-TUI-0037.md) | A request that follows a read opens on the client's clock, never at the read's return | current | no |
 
 ## 43. Clients — chat app core (`pqchat-core`)
 
