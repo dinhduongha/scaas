@@ -67,6 +67,7 @@ def vocab(codes=True, words=(), accepted=()):
 # lists run in ua-qt's own build (CMakeLists.txt: tst_pool_cxx, review D-2).
 DART_NONE = NONE + " (builders, digests and the display check only; ua-dart-frb reads it)"
 _WIRE_NONE = NONE + " (the verifier service's door; the line's `others` read it)"
+_FILE_NONE = NONE + " (the records alone, `asp`; the bytes are the SDK's, the line's `others`)"
 ZP_NONE = NONE + " (the pool's wallet calls are ua-rs')"
 
 
@@ -376,6 +377,23 @@ TABLE = [
                 "test/pqz-pool-trees.test.js::the ASP lists, every row with its outcome",
                 *pqz_at(s, "asp_rows"),
             ),
+        }
+        for s in ("n2048-kmax1024", "n2304-kmax4096", "n2560-kmax16384")
+    ],
+    *[
+        # pqz-pool L6 Task 22 (PQP-0038): the same list as the bytes its ASP publishes, each refused form beside its accept
+        # twin, per pool set; no signer takes the bytes, their one reader is the SDK's, over the build's set
+        {
+            "file": f"pqz-pool/{s}/trees.json",
+            "path": "aspFile",
+            "class": "mixed",
+            "fields": {
+                "error": vocab(codes=False, words=("AspListRefused",)),
+                "accept": vocab(codes=False, accepted=(True,)),
+            },
+            "one_of": True,
+            "readers": {r: _FILE_NONE for r in SIGNERS},
+            "others": ("scaas-sdk/src/confidential/pqz_pool/rows_tests.rs::rows_asp_file",),
         }
         for s in ("n2048-kmax1024", "n2304-kmax4096", "n2560-kmax16384")
     ],

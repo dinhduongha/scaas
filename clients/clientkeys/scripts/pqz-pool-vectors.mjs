@@ -2210,10 +2210,32 @@ function signedRows(set) {
 // root, one deposit's path, its exclusion (the path in the step's form: 32 siblings where 1, empty where 2; the root
 // after it) and the deposits and completions that land after the exclusion with their root; `asp`, the ASP lists (labels
 // `H_6(π; depositNo)` at positions the ASP chose) with their root and one record's path, a one-record list at the last
-// position 2^32 - 1 among them, each refused list beside its accept twin. The plain note tree's rows are pqz-core's
-// (hash-<matrix>.json, merkle-op.json).
+// position 2^32 - 1 among them, each refused list beside its accept twin; `aspFile`, such a list in the bytes its ASP
+// publishes (PQP-0038): one record a leaf, `u32be(position) || label`, no header, in any order, with its root or, beside its
+// accept twin, its refusal. The plain note tree's rows are pqz-core's (hash-<matrix>.json, merkle-op.json).
 
 const TREES_FILE = "trees.json";
+
+/// a record of an ASP list's bytes: 4 + 8 x 8
+const ASP_RECORD = 68;
+const aspBytes = (list) =>
+  Buffer.concat(
+    list.map((x) => {
+      const b = Buffer.alloc(ASP_RECORD);
+      b.writeUInt32BE(x.position);
+      x.label.forEach((w, i) => b.writeBigUInt64BE(w, 4 + 8 * i));
+      return b;
+    }),
+  );
+/// the list of `bytes`; `undefined`: empty, or no whole number of records
+function aspRecords(bytes) {
+  if (!bytes.length || bytes.length % ASP_RECORD) return undefined;
+  return Array.from({ length: bytes.length / ASP_RECORD }, (_, n) => {
+    const at = n * ASP_RECORD;
+    const label = Array.from({ length: 8 }, (_, i) => bytes.readBigUInt64BE(at + 4 + 8 * i));
+    return { position: bytes.readUInt32BE(at), label };
+  });
+}
 
 function trees(set) {
   const [chainUid, token] = [fill(32, 0x76), fill(20, 0x22)];
@@ -2229,6 +2251,7 @@ function trees(set) {
   const path = (p) => ({ index: p.index, leaf: dec(p.leaf), siblings: p.siblings.map(dec) });
   const association = [];
   const asp = [];
+  const aspFile = [];
   let q;
   for (const matrix of MATRICES) {
     const h = poolHash(JSON.parse(readFileSync(`${DIR}/${set}/hash-${matrix}.json`, "utf8")));
@@ -2281,6 +2304,26 @@ function trees(set) {
     row("ends", [e(2 ** 32 - 1, 1), e(0, 4)], 0);
     row("position/twice", [...list, e(2, 5)], undefined, "list");
     row("label/word-q", [...list.slice(1), { position: 700, label: top }], undefined, "list");
+
+    const file = (name, bytes, twin) => {
+      let r = { error: "AspListRefused", twin };
+      const list = aspRecords(bytes);
+      try {
+        if (list) r = { accept: true, root: dec(poolAspTree(h, pi, list).root) };
+      } catch (x) {
+        if (x.code === undefined) throw x;
+      }
+      if ((r.twin === undefined) !== (twin === undefined))
+        throw new Error(`pqz-pool-vectors trees: ${set} aspFile ${name}: ${r.error ?? "accept"}`);
+      aspFile.push({ matrix, name, bytes: hex(bytes), ...r });
+    };
+    const ascending = [...list].sort((a, b) => a.position - b.position);
+    file("ascending", aspBytes(ascending));
+    file("another-order", aspBytes(list));
+    file("empty", Buffer.alloc(0), "ascending");
+    file("length/partial-record", aspBytes(ascending).subarray(0, -1), "ascending");
+    file("label/word-q", aspBytes([{ position: 2, label: top }, ...ascending.slice(1)]), "ascending");
+    file("position/twice", aspBytes([...ascending, e(2, 5)]), "ascending");
   }
   return dump({
     generator: "clients/clientkeys/scripts/pqz-pool-vectors.mjs trees",
@@ -2292,6 +2335,7 @@ function trees(set) {
     token: hex(token),
     association,
     asp,
+    aspFile,
   });
 }
 
