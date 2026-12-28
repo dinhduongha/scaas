@@ -288,8 +288,14 @@ async fn a_public_recipient_is_checked_before_the_proof() {
         assert!(c.lock().unwrap().sent.is_empty());
         assert!(crate::op::state::rows(&w.sdk).await.unwrap().is_empty());
     }
+    // a UA of a generation after the token's own is one it does not know (CTR-UA-0073)
+    let line = ["0x5ca00000000000000000000000000000000000d3", reg.as_str()];
+    let late = (to.as_str(), 2, 0x0101);
+    fake_chain::serves(c, &line, (&low(TOKEN), 1), late);
+    let r = w.spends(w.withdraw(id, 300)).await;
+    assert_eq!((code(r), w.proofs()), ("ReceiverUnregistered", 0));
     // a Zether UA signs; what ends the ask is its amount, no proof made for it
-    holds(c, &reg, &to, Some(0x0141));
+    fake_chain::serves(c, &[&reg], (&low(TOKEN), 1), (&to, 1, 0x0141));
     assert_eq!(code(w.spends(w.withdraw(id, 401)).await), "Argument");
     assert_eq!(w.proofs(), 0);
     w.spends(w.withdraw(id, 300)).await.unwrap();

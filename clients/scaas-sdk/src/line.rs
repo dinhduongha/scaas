@@ -22,6 +22,7 @@ use std::sync::Arc;
 /// The registry views the line reads (a private module: the generated call types stay out of the bindings' surface).
 mod abi {
     alloy::sol! {
+        function registry() external view returns (address);
         function holderOf(bytes32 ua) external view returns (address holder, uint16 kind, address pqzHome);
         function kindHome(uint16 kind) external view returns (address);
         function kindEnabled(uint16 kind) external view returns (bool);
@@ -678,7 +679,36 @@ pub(crate) fn credited(
     })
 }
 
-/// [`receiver_accepted`] of the receiver `message` credits ([`credited`]), before it is signed.
+/// The contracts whose transfer credits the receiver of a struct signed as `name` for `contract`: the token `message` names where the
+/// signed contract pays in another one's units (an underlying, a mandate wallet's token, an order's, a wrapper that mints), else
+/// `contract` itself. Each checks the receiver on its own env's registry (CTR-UA-0073).
+fn credits_in(
+    name: &str,
+    contract: [u8; 20],
+    message: &serde_json::Value,
+) -> Result<Vec<[u8; 20]>, SdkError> {
+    let token = |of: &serde_json::Value, at: &str| {
+        let t = of.pointer(at).and_then(serde_json::Value::as_str);
+        crate::op::addr20(t.ok_or(SdkError::Argument)?)
+    };
+    let at = match name {
+        "UAUnwrapToUA" => "/underlying",
+        "UAPayUnderMandate" => "/token",
+        "UATradeOrder" => "/receiveToken",
+        "UAWrapOrder" => "/wrappedToken",
+        "LiquidityOrder" => {
+            let outputs = message.get("outputs").and_then(|o| o.as_array());
+            let outputs = outputs.ok_or(SdkError::Argument)?.iter();
+            return outputs.map(|o| token(o, "/token")).collect();
+        }
+        _ => return Ok(vec![contract]),
+    };
+    Ok(vec![token(message, at)?])
+}
+
+/// [`receiver_accepted`] of the receiver `message` credits ([`credited`]) by each contract that credits it ([`credits_in`]), before it is
+/// signed. A UA that nothing credits (an order whose whole output is a position, which the DEX gives a native id alone) is
+/// `ReceiverUnregistered`.
 pub(crate) async fn credit_accepted(
     sdk: &Sdk,
     chain: &str,
@@ -692,18 +722,42 @@ pub(crate) async fn credit_accepted(
     let to: [u8; 32] = crate::op::unhex(to.ok_or(SdkError::Argument)?)?
         .try_into()
         .map_err(|_| SdkError::Argument)?;
-    receiver_accepted(sdk, chain, &to, of).await
+    let by = credits_in(name, contract, message)?;
+    if by.is_empty() && !scaas_ua::in_native_space(&to) {
+        return Err(SdkError::ReceiverUnregistered);
+    }
+    for contract in by {
+        receiver_accepted(sdk, chain, contract, &to, of).await?;
+    }
+    Ok(())
+}
+
+/// The registry of `contract`'s env (`registry()`): `None` where it has none or does not say, so no UA is known to it.
+async fn registry_of(
+    pool: &EvmPool,
+    at: &At,
+    contract: [u8; 20],
+) -> Result<Option<Address>, ReadError> {
+    let call = registryCall {}.abi_encode();
+    let out = match pool.call_at(at, contract.into(), call.into()).await {
+        Err(ReadError::Revert { .. }) => return Ok(None),
+        r => r?,
+    };
+    let r = registryCall::abi_decode_returns(&out).ok();
+    Ok(r.filter(|r| !r.is_zero()))
 }
 
 /// The receiver check of a credit and of a pool's public payout (spec §7.1, owner 2026-11-19 R3; T26 B2-9; PQP-0116, ZAP-0077),
-/// before anything is proved, signed or sent. `ReceiverUnregistered`: `to` a derived UA that no generation of the chain profile's
-/// line holds (one `holderOf(to)` on the bound registry by [`read_line`]: one endpoint, one block), or a chain profile naming no
-/// registry (fail closed), or a native id (its top 12 bytes all zero) where `of` takes a UA alone, or a UA with no key the PQZ token
+/// before anything is proved, signed or sent. `contract` is the one that credits `to`: it serves its env's registry generation and the
+/// ones before it, never a later one (CTR-UA-0073), so its registry's line is asked, not the chain profile's (one endpoint, one
+/// block). `ReceiverUnregistered`: `to` a derived UA that no generation of that line holds, or a contract without a registry or a
+/// chain profile naming none (fail closed), or a native id (its top 12 bytes all zero) where `of` takes a UA alone, or a UA with no key the PQZ token
 /// reads as usable. `ReceiverKindNotAccepted`: its record is of a kind `of` does not take. A native id passes as a payee with nothing
 /// read.
 pub(crate) async fn receiver_accepted(
     sdk: &Sdk,
     chain: &str,
+    contract: [u8; 20],
     to: &[u8; 32],
     of: Receiver,
 ) -> Result<(), SdkError> {
@@ -713,32 +767,30 @@ pub(crate) async fn receiver_accepted(
             _ => Err(SdkError::ReceiverUnregistered),
         };
     }
-    let (chain_profile, _, _) = crate::op::evm(sdk, chain)?;
+    let (chain_profile, _, pool) = crate::op::evm(sdk, chain)?;
     if chain_profile.registry.is_none() {
         return Err(SdkError::ReceiverUnregistered);
     }
-    let to = *to;
-    let (held, _) = read_line(
-        sdk,
-        chain,
-        BlockChoice::Latest,
-        Purpose::Plain,
-        |pool, at, line| async move {
-            let Some((_, kind, _)) = line.holder_of(&pool, &at, to).await? else {
-                return Ok(None);
-            };
-            Ok(match of {
-                Receiver::Payee | Receiver::Derived => Some(scaas_ua::is_signing(kind)),
-                #[cfg(feature = "zether")]
-                Receiver::ZetherAccount => Some(scaas_ua::is_zether(kind)),
-                #[cfg(feature = "pqz")]
-                Receiver::PqzAccount(token) => {
-                    let at_token = (line.bound(), token);
-                    crate::confidential::pqz::credits(&pool, &at, at_token, (&to, kind)).await?
-                }
-            })
-        },
-    )
+    let (to, pool) = (*to, &pool);
+    let held = read_one(pool, BlockChoice::Latest, Purpose::Plain, |at| async move {
+        let Some(registry) = registry_of(pool, &at, contract).await? else {
+            return Ok(None);
+        };
+        let line = Line::read(pool, &at, registry).await?;
+        let Some((_, kind, _)) = line.holder_of(pool, &at, to).await? else {
+            return Ok(None);
+        };
+        Ok(match of {
+            Receiver::Payee | Receiver::Derived => Some(scaas_ua::is_signing(kind)),
+            #[cfg(feature = "zether")]
+            Receiver::ZetherAccount => Some(scaas_ua::is_zether(kind)),
+            #[cfg(feature = "pqz")]
+            Receiver::PqzAccount(token) => {
+                let at_token = (line.bound(), token);
+                crate::confidential::pqz::credits(pool, &at, at_token, (&to, kind)).await?
+            }
+        })
+    })
     .await?;
     match held {
         None => Err(SdkError::ReceiverUnregistered),

@@ -542,7 +542,7 @@ async fn build(
             ZetherAnonLeg::Public => Receiver::Payee,
             ZetherAnonLeg::Zether => Receiver::ZetherAccount,
         };
-        receiver_accepted(sdk, at.chain, &word(&c.recipient)?, of).await?;
+        receiver_accepted(sdk, at.chain, at.token, &word(&c.recipient)?, of).await?;
     }
     let (chain_profile, _, _) = evm(sdk, at.chain)?;
     let t = terms(

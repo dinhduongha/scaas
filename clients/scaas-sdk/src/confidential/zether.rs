@@ -1114,10 +1114,15 @@ impl super::Confidential {
                     return Err(SdkError::Argument);
                 }
                 // an unshield's or an unwrap leg's recipient, before the balance is read: the token's one receiver rule, the leg's
-                // own `transferToUA` alike (CTR-ZTH-0051, CTR-UA-0028)
+                // own `transferToUA` alike (CTR-ZTH-0051, CTR-UA-0028), on the registry of the token that pays it
                 if let Some(to) = p.fields.get("recipient").and_then(Value::as_str) {
                     let of = crate::line::Receiver::Payee;
-                    crate::line::receiver_accepted(&sdk, &p.chain, &w32(to)?, of).await?;
+                    let leg = p.named.get("unwrap").and_then(|u| u.get("underlying"));
+                    let by = match leg.and_then(Value::as_str) {
+                        Some(u) => addr20(u)?,
+                        None => t,
+                    };
+                    crate::line::receiver_accepted(&sdk, &p.chain, by, &w32(to)?, of).await?;
                 }
                 // ABS-0007: a payment built again is built on its own nonce; its row says which
                 let earlier = match &p.rebuilds {

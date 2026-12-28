@@ -1290,8 +1290,11 @@ derived UA the operation names** (owner 2026-11-24; SPECIFIED).
   - when the kind exists in that generation, the UA registers there too, with the same bytes and the same id;
   - when it does not, the user uses another UA or a native address.
 - **Wallets:** a wallet creating a UA registers it in the oldest generation still in use that supports its kind.
-- **Built for a receiver** (Task 36a, UNAUDITED; `src/line.rs` `credited`, `src/op/receiver_tests.rs`, `tests/dex.rs`): every
-  operation that credits a UA in the clear asks the registry's line before it is signed, and asks what the contract's entry asks, no more.
+- **Built for a receiver** (Tasks 36a and 36c, UNAUDITED; `src/line.rs` `credited`, `src/op/receiver_tests.rs`, `tests/dex.rs`): every
+  operation that credits a UA in the clear asks for it before it is signed, and asks what the contract's entry asks, no more. It asks the
+  registry of the contract whose transfer credits the receiver (its `registry()`: that generation and the ones before it), which is the
+  token the message names where the signed contract pays in another one's units: an unwrap's underlying, a mandate payment's token, an
+  order's received token, a wrap order's wrapped token. A contract that names no registry knows no UA (`ReceiverUnregistered`).
   One list holds the entries; a test walks every typed operation and every entry of the SDK and fails on a receiver the list does not name.
   The signer and the role holders are not checked yet, and the error's way out is not named.
 
