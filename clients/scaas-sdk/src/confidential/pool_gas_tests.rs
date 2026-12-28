@@ -55,7 +55,17 @@ fn table(base: Vec<GasBase>) -> GasRows {
 fn fig(t: &GasRows, e: PoolEntry, p: &PoolFacts, app: Option<u64>) -> Option<Figure> {
     let key = (e.name(), "zether", NATIVE_EVM, true);
     let v = e.variants(p).unwrap();
-    quoted_over(t, &[], &[], app, key, &v, 0, &OpGas::PLAIN).unwrap()
+    quoted_over(
+        t,
+        &[],
+        &[],
+        app,
+        key,
+        &v,
+        crate::op::gas::Calldata::Unsigned(0),
+        &OpGas::PLAIN,
+    )
+    .unwrap()
 }
 
 /// Each column's value from the fact that decides it, one changed at a time; a mode outside the configuration is refused.
@@ -247,8 +257,8 @@ fn figure_of_the_variant_that_runs() {
     let begun = fig(&t, e, &first, None).unwrap();
     let above = |f: &Figure| (f.gas - base.gas, f.regular - base.regular);
     let m = crate::op::gas::with_margin;
-    assert_eq!(above(&steady), (m(3_000_000), m(2_800_000)));
-    assert_eq!(above(&begun), (m(10_000_000), m(2_900_000)));
+    assert_eq!(above(&steady), (m(3_000_000), 2_800_000));
+    assert_eq!(above(&begun), (m(10_000_000), 2_900_000));
     assert_eq!(base.from.base, GasFrom::Chain);
     // no row of the variant
     let asp = PoolFacts {
@@ -278,7 +288,7 @@ fn figure_of_the_variant_that_runs() {
     assert_eq!(all.gas, alone.gas, "the dearest total");
     assert_eq!(
         all.regular - alone.regular,
-        m(50_000),
+        50_000,
         "the dearest regular part"
     );
     let unbounded = rows(&[("full", 5_600_000, 3_800_000)]);
@@ -350,7 +360,16 @@ fn reference_pool_rows_are_variants_that_run() {
     let none = GasRows::default();
     let key = (e.name(), "zether", NATIVE_EVM, true);
     let v = e.variants(&FACTS).unwrap();
-    let f = quoted_over(&none, &opt_in, &tables, None, key, &v, 0, &OpGas::PLAIN);
+    let f = quoted_over(
+        &none,
+        &opt_in,
+        &tables,
+        None,
+        key,
+        &v,
+        crate::op::gas::Calldata::Unsigned(0),
+        &OpGas::PLAIN,
+    );
     let f = f.unwrap().unwrap();
     assert_eq!(f.from.base, GasFrom::Reference);
     assert!(f.gas > 3_564_000 && f.regular > 2_977_000 && f.regular < f.gas);

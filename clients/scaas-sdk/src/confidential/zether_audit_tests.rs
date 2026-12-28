@@ -430,7 +430,13 @@ async fn zether_audit_read_refuses_foreign_records_and_tokens() {
         };
         let q = m.q(&t, AUDITOR);
         refused(&t, "not a clone", &q, "TokenUncatalogued").await;
-        c.lock().unwrap().code.insert(m.token.into(), was.unwrap());
+        // a clone whose environment names another chain (`clone_env`: 45 bytes, then the chain's identity)
+        let was = was.unwrap();
+        let mut other = unhex(&was).unwrap();
+        other[45] ^= 1;
+        c.lock().unwrap().code.insert(m.token.into(), hex(&other));
+        refused(&t, "another chain's", &q, "ChainProfileMismatch").await;
+        c.lock().unwrap().code.insert(m.token.into(), was);
         assert_eq!(code(audit(&t, &q).await), "Ok", "it is the factory's");
     }
 }

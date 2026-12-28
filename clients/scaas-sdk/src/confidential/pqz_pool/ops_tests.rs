@@ -132,6 +132,11 @@ fn past_its_block_a_row_expires_and_not_at_it() {
     // a record there wins over the bound
     let f = at(UNTIL + 1, vec![spent(7, 91)]);
     assert_eq!(r.at(&f).unwrap(), End::Landed);
+    // a ragequit too: nothing of it on the chain, it ends by its block alone
+    let salt = [7; 16];
+    let r2 = row(Class::Ragequit, Ends::Ragequit { key: KEY, salt });
+    assert_eq!(r2.at(&at(UNTIL, vec![])).unwrap(), End::Live);
+    assert_eq!(r2.at(&at(UNTIL + 1, vec![])).unwrap(), End::Expired);
     let mut unbound = r;
     unbound.until = None;
     assert_eq!(unbound.at(&at(u64::MAX, vec![])).unwrap(), End::Live);

@@ -30,6 +30,7 @@ import {Vm} from "forge-std/Test.sol";
 import {Base64} from "@openzeppelin/contracts/utils/Base64.sol";
 import {SdkGasRows} from "./SdkGasOps.sol";
 import {BlsMultiKit} from "../ua/BlsMultiKit.sol";
+import {UAStore} from "../../src/ua/UAStore.sol";
 
 /// The copy-cost forwarder (owner 2026-11-19): what a token does with a signature, nothing else: the token's own
 /// `MtxPipelineLib._authorize` (a native id: the pool and key-data guards, then `SigCheck.isValid`; a derived one: the
@@ -88,6 +89,16 @@ contract SdkGasMeter {
         g -= gasleft();
         if (!ok) {
             assembly ("memory-safe") { revert(add(ret, 32), mload(ret)) }
+        }
+    }
+}
+
+/// Answers `true` to every call at once: the stand-in for a verifier's `verify`, `verifyPop` and `verifyMinimal`.
+contract SdkGasAcceptAny {
+    fallback() external {
+        assembly ("memory-safe") {
+            mstore(0, 1)
+            return(0, 32)
         }
     }
 }
@@ -568,5 +579,516 @@ contract SdkGasVerifyTest is SdkGasRows, UARegistryBase {
         _pin("account_registerBlsMulti_per_item_registry", s);
         _pin("account_registerBlsMulti_fresh_registry", b[0]);
         _pin("account_registerBlsMulti_used_registry", b[1]);
+    }
+
+    // --- msig (0x0120): a row counted by the slots that sign ---
+
+    /// A slot of a measured structure: an EOA (`pk`), an inner `msig` (`sgInner`) or a derived key, whose signature is `len`
+    /// bytes (`_acceptAny`).
+    struct Slot {
+        uint16 kind;
+        bytes32 id;
+        uint256 pk;
+        uint256 len;
+    }
+
+    uint256 internal constant SG_OWNER_PK = 0x5100;
+    bytes32 internal constant SG_MSIG_DG = keccak256("sdk-gas-verify-msig");
+    uint256[4] internal SG_MSIG_K = [uint256(2), 4, 8, 16];
+    mapping(bytes32 msig => Slot[]) internal sgInner; // an inner `msig`'s slots, all signing
+
+    function _eoa(uint256 pk) internal pure returns (Slot memory) {
+        return Slot(UAKinds.EVM_EOA, _pad(vm.addr(pk)), pk, 65);
+    }
+
+    /// The structure of `s` at threshold `t`, unit weights, disabled slots after them up to `slots`.
+    function _structure(Slot[] memory s, uint256 t, uint256 slots)
+        internal
+        pure
+        returns (IUARegistry.MsigStructure memory st)
+    {
+        st.threshold = uint16(t);
+        st.members = new IUARegistry.MsigMember[](slots);
+        for (uint256 i; i < slots; ++i) {
+            Slot memory x = i < s.length ? s[i] : _eoa(0xD000 + i);
+            st.members[i] = IUARegistry.MsigMember(x.kind, x.id, 1);
+        }
+    }
+
+    /// `updateMsig` of `ua` to version `v`, signed by its slot 0 alone.
+    function _update(bytes32 ua, uint64 v, IUARegistry.MsigStructure memory st, uint256 enabled) internal {
+        uint64 until = uint64(block.number + 100);
+        IUARegistry.MemberSig[] memory a = new IUARegistry.MemberSig[](1);
+        a[0].sig = _ecdsa(SG_OWNER_PK, UAKinds.msigUpdateDigest(ua, chainUidA, address(reg), v, st, enabled, until));
+        reg.updateMsig(ua, v, st, enabled, until, a, chainUidA);
+    }
+
+    function _accept(bytes32 ua, Slot[] memory s, uint256 i) internal {
+        IUARegistry.MemberSig memory m = _slotSig(s[i], UAKinds.membershipDigest(ua, s[i].id), true);
+        m.index = uint16(i);
+        reg.acceptMembership(ua, m);
+    }
+
+    /// Slot `x`'s signature over the member digest `h` (an EOA's over its `UAAuth`, an inner `msig`'s slots' over the inner
+    /// member digest's), or over the typed digest `h` itself (`typed`: an acceptance).
+    function _slotSig(Slot memory x, bytes32 h, bool typed) internal view returns (IUARegistry.MemberSig memory m) {
+        if (x.kind == UAKinds.EVM_EOA) {
+            m.sig = _ecdsa(x.pk, typed ? h : reg.uaAuthDigest(x.id, UAKinds.PURPOSE_MEMBER, h));
+        } else if (x.kind == UAKinds.MSIG) {
+            Slot[] memory in_ = sgInner[x.id];
+            m.members = new IUARegistry.InnerSig[](in_.length);
+            if (!typed) h = _memberDigest(x.id, UAKinds.PURPOSE_MEMBER, h);
+            for (uint256 j; j < in_.length; ++j) {
+                m.members[j] = IUARegistry.InnerSig(uint16(j), _slotSig(in_[j], h, typed).sig);
+            }
+        } else {
+            m.sig = new bytes(x.len);
+        }
+    }
+
+    /// The first structure of `n` EOAs from secret `pk` at threshold `t`: its key data and the secrets by slot.
+    function _eoaKey(uint256 n, uint256 t, uint256 pk) internal pure returns (bytes memory d, uint256[] memory sk) {
+        Member[] memory m = new Member[](n);
+        for (uint256 i; i < n; ++i) {
+            m[i] = Member(UAKinds.EVM_EOA, _pad(vm.addr(pk + i)), 1);
+        }
+        d = _msigKey(uint16(t), m); // sorts `m` by id
+        sk = new uint256[](n);
+        for (uint256 i; i < n; ++i) {
+            for (uint256 j; j < n; ++j) {
+                if (_pad(vm.addr(pk + j)) == m[i].id) sk[i] = pk + j;
+            }
+        }
+    }
+
+    /// `_eoaKey` registered, every slot accepted: an `msig` never updated.
+    function _firstMsig(uint256 n, uint256 t, uint256 pk) internal returns (bytes32 ua, Slot[] memory s) {
+        (bytes memory d, uint256[] memory sk) = _eoaKey(n, t, pk);
+        ua = UACall.register(reg, UAKinds.MSIG, d, _none(), "", "");
+        s = new Slot[](n);
+        for (uint256 i; i < n; ++i) {
+            s[i] = _eoa(sk[i]);
+            _accept(ua, s, i);
+        }
+    }
+
+    /// An `msig` of the slots `s` in this order (`s[0]` the EOA of `SG_OWNER_PK`), all accepted, at threshold `t`, at version 2:
+    /// registered with its first slot alone and grown by `updateMsig`, so any order is reached (a first structure is sorted).
+    /// While it grows the registry reads a `txGasCap` of 2^40: at a chain's own cap it refuses what one transaction could not
+    /// update or debit (`UAMsigSlots`, `UAPqzHolder`), which the gas of a check does not depend on.
+    function _grownMsig(Slot[] memory s, uint256 t, uint256 slots) internal returns (bytes32 ua) {
+        (bytes memory d,) = _eoaKey(1, 1, SG_OWNER_PK);
+        vm.mockCall(address(reg), abi.encodeCall(IUARegistry.txGasCap, ()), abi.encode(uint64(1) << 40));
+        ua = UACall.register(reg, UAKinds.MSIG, d, _none(), "", "");
+        _accept(ua, s, 0);
+        uint256 enabled = (uint256(1) << s.length) - 1;
+        _update(ua, 1, _structure(s, 1, slots), enabled);
+        for (uint256 i = 1; i < s.length; ++i) {
+            _accept(ua, s, i);
+        }
+        _update(ua, 2, _structure(s, t, slots), enabled);
+        vm.clearMockedCalls();
+    }
+
+    /// The `UASig` of `ua` by its slots `from .. from + k`, with the version tag of version `v` (0: none).
+    function _msigSig(bytes32 ua, Slot[] memory s, uint256 from, uint256 k, uint64 v)
+        internal
+        view
+        returns (IUARegistry.UASig memory u)
+    {
+        bytes32 md = _memberDigest(ua, UAKinds.PURPOSE_METATX, SG_MSIG_DG);
+        if (v != 0) u.signature = abi.encodePacked(v);
+        u.members = new IUARegistry.MemberSig[](k);
+        for (uint256 i; i < k; ++i) {
+            u.members[i] = _slotSig(s[from + i], md, false);
+            u.members[i].index = uint16(from + i);
+        }
+    }
+
+    /// `_metered` without a pin.
+    function _check(bytes32 ua, IUARegistry.UASig memory u) internal returns (uint256 g) {
+        vm.prank(SG_RELAYER);
+        g = meter.run(address(fwd), _cd(ua, SG_MSIG_DG, u));
+        assertEq(vm.lastFrameGas().gasStateUsed, 0, "a check writes nothing");
+    }
+
+    /// The `0x0120` verify row (`"item": "members"`, the slots that SIGN): the forwarder's check of an `msig` of 16 EOA slots,
+    /// never updated, at threshold k = 2, 4, 8, 16, less the native key's; a member's slope holds one native check. Pinned
+    /// `verify_0x0120_k<k>` (metered) and the line by the steepest slope, `verify_0x0120_per_item` and `verify_0x0120_delta`.
+    /// The 16-slot first structure is the dearest: held here at or above the last k slots signing, a structure of k slots, and
+    /// one grown by `updateMsig` with 16 and with 256 slots, the most there are (240 disabled: a listed slot costs its bytes'
+    /// read alone). Pinned beside it `verify_0x0120_sig_bytes` (the
+    /// version tag of an updated structure) and `verify_0x0120_member_bytes`, what a member adds to the calldata beside its
+    /// own signature's padded bytes; and `verify_0x0120_memory_divisor`, the sum's memory term (`_holdSum`).
+    function test_sdkGas_verifyMsig() public {
+        uint256 nat = _native();
+        uint256[4] memory g;
+        for (uint256 i; i < 4; ++i) {
+            uint256 k = SG_MSIG_K[i];
+            uint256 snap = vm.snapshotState();
+            (bytes32 ua, Slot[] memory s) = _firstMsig(16, k, SG_OWNER_PK);
+            uint256 m = _metered(
+                string.concat("verify_0x0120_k", vm.toString(k)), _cd(ua, SG_MSIG_DG, _msigSig(ua, s, 0, k, 0))
+            );
+            g[i] = m - nat;
+            assertLe(_check(ua, _msigSig(ua, s, 16 - k, k, 0)), m, "the last slots");
+            vm.revertToState(snap);
+            (ua, s) = _firstMsig(k, k, SG_OWNER_PK);
+            assertLe(_check(ua, _msigSig(ua, s, 0, k, 0)), m, "a structure of k slots");
+            vm.revertToState(snap);
+            s = new Slot[](16);
+            for (uint256 j; j < 16; ++j) {
+                s[j] = _eoa(SG_OWNER_PK + j);
+            }
+            for (uint256 slots = 16; slots <= 256; slots *= 16) {
+                ua = _grownMsig(s, k, slots);
+                assertEq(reg.msigOf(ua).members.length, slots, "slots");
+                assertLe(_check(ua, _msigSig(ua, s, 16 - k, k, 2)), m, "an updated structure");
+                vm.revertToState(snap);
+            }
+        }
+        uint256 slope;
+        uint256 base;
+        for (uint256 i = 1; i < 4; ++i) {
+            uint256 d = SG_MSIG_K[i] - SG_MSIG_K[i - 1];
+            uint256 c = (g[i] - g[i - 1] + d - 1) / d;
+            if (c > slope) slope = c;
+        }
+        for (uint256 i; i < 4; ++i) {
+            if (g[i] - slope * SG_MSIG_K[i] > base) base = g[i] - slope * SG_MSIG_K[i];
+        }
+        _pin("verify_0x0120_per_item", slope);
+        _pin("verify_0x0120_delta", base);
+        _msigBytes();
+    }
+
+    function _msigBytes() internal {
+        IUARegistry.UASig memory u;
+        u.signature = abi.encodePacked(uint64(1));
+        _sigBytes("verify_0x0120", 0, SG_MSIG_DG, u);
+        u.members = new IUARegistry.MemberSig[](1);
+        u.members[0].sig = new bytes(65);
+        uint256 one = _cd(0, SG_MSIG_DG, u).length;
+        u.members = new IUARegistry.MemberSig[](2);
+        (u.members[0].sig, u.members[1].sig) = (new bytes(65), new bytes(65));
+        _pin("verify_0x0120_member_bytes", _cd(0, SG_MSIG_DG, u).length - one - 96); // 65 bytes in three words
+        _pin("verify_0x0120_memory_divisor", SG_MSIG_MEMORY);
+    }
+
+    // What the SDK quotes for an `msig`, over the native check: the row at the slots that sign, each slot's own row (its kind's
+    // excess over the native check; an inner `msig`: this row again at its own signers, with their rows), and `bytes^2 / 32,768`
+    // for the memory, `bytes` the members' calldata. The EVM's memory costs words^2 / 512, bytes^2 / 524,288, beside its linear part:
+    // the term is that of about four copies of the signatures at once, so many large signatures cost more than each alone; the registry's budget bounds how many (`..._mostBytes`). `_holdSum` holds that sum at or above a measured
+    // check. The registry calls a slot's verifier as it calls a single key's, so every verifier is replaced here by one that
+    // accepts anything at once, on both sides: compared is the registry's and the forwarder's own work, the memory included.
+
+    uint256 internal constant SG_MSIG_MEMORY = 32_768;
+    /// What each derived kind's own check costs over the native one (`_keySlot`).
+    mapping(uint16 kind => uint256) internal sgDelta;
+    uint256 internal sgNat;
+
+    function _acceptAny() internal {
+        sgNat = _native();
+        bytes memory c = address(new SdkGasAcceptAny()).code;
+        for (uint16 k = 0x0100; k <= 0x0141; ++k) {
+            address v = k == UAKinds.MSIG ? address(0) : reg.verifierOf(k);
+            if (v != address(0)) vm.etch(v, c);
+        }
+    }
+
+    /// A signature's bytes by kind: WebAuthn's at ua-rs's assertion cap, the PQ kinds' their fixed or largest.
+    function _sigLen(uint16 kind) internal pure returns (uint256) {
+        if (kind == 0x0100) return 1_248;
+        if (kind == 0x0121) return 136;
+        if (kind == 0x0130) return 2_420;
+        if (kind == 0x0131) return 3_309;
+        if (kind == 0x0132) return 666;
+        if (kind == 0x0133) return 7_856;
+        if (kind == 0x0134) return 4_627;
+        if (kind == 0x0135) return 1_280;
+        return 192;
+    }
+
+    /// Key `i` of `kind`: a P-256 key, or the vectors' (`i` in a PQ key's last byte). External: the vector file's memory is freed.
+    function keyOf(uint16 kind, uint256 i) external view returns (bytes memory k) {
+        if (kind == 0x0100 || kind == 0x0101) {
+            (uint256 x, uint256 y) = vm.publicKeyP256(uint256(kind) << 16 | (i + 1));
+            return kind == 0x0100 ? abi.encodePacked(x, y, keccak256("rp")) : abi.encodePacked(x, y);
+        }
+        bool pq = kind >= 0x0130 && kind <= 0x0135;
+        string memory j = pq ? vm.readFile("../vectors/ua/pq_signatures.json") : sj;
+        for (uint256 q; k.length == 0; ++q) {
+            string memory r = string.concat(pq ? ".kinds[" : ".derived[", vm.toString(q), "].");
+            if (vm.parseJsonUint(j, string.concat(r, "kind")) != kind) continue;
+            k = vm.parseJsonBytes(j, string.concat(r, "keyData"));
+        }
+        if (i != 0) k[k.length - 1] = bytes1(uint8(i));
+    }
+
+    /// Key `i` of `kind` registered: its slot; its own check measured (`sgDelta`).
+    function _keySlot(uint16 kind, uint256 i) internal returns (Slot memory x) {
+        x = Slot(kind, 0, 0, _sigLen(kind));
+        IUARegistry.UASig memory u;
+        u.signature = new bytes(x.len);
+        if (kind == 0x0121) {
+            BlsMultiKit.Group memory grp = _blsGroup(64, 32, 9);
+            (bool ok,) = address(reg).call(_blsRegisterCd(grp));
+            assertTrue(ok, "registerBlsMulti");
+            x.id = grp.ua;
+        } else {
+            bytes memory k = this.keyOf(kind, i);
+            x.id = UACall.register(reg, kind, k, _none(), u.signature, "");
+            if (UAStore.vkLength(kind) == 0) u.keyData = k;
+        }
+        if (sgDelta[kind] == 0) sgDelta[kind] = _check(x.id, u) - sgNat;
+    }
+
+    function _keySlots(uint16 kind, uint256 n) internal returns (Slot[] memory s) {
+        s = new Slot[](n);
+        for (uint256 i; i < n; ++i) {
+            s[i] = _keySlot(kind, i);
+        }
+    }
+
+    /// `s` (one an EOA) registered as a first structure, sorted by id, all of them needed, and accepted; the PoP by every slot
+    /// where a PQ member makes the structure PQ-eligible. `sgInner` holds it. External: the registry's refusal is caught.
+    function firstOf(Slot[] memory s) external returns (bytes32 ua) {
+        for (uint256 i = 1; i < s.length; ++i) {
+            for (uint256 j = i; j > 0 && s[j - 1].id > s[j].id; --j) {
+                (s[j - 1], s[j]) = (s[j], s[j - 1]);
+            }
+        }
+        Member[] memory m = new Member[](s.length);
+        bool pq;
+        for (uint256 i; i < s.length; ++i) {
+            m[i] = Member(s[i].kind, s[i].id, 1);
+            pq = pq || _pqSlot(s[i]);
+        }
+        bytes memory d = _msigKey(uint16(s.length), m);
+        ua = UAKinds.uaOf(UAKinds.MSIG, d);
+        IUARegistry.MemberSig[] memory pop = new IUARegistry.MemberSig[](pq ? s.length : 0);
+        bytes32 h = UAKinds.registrationDigest(ua, UAKinds.MSIG, 0, UAKinds.kemRecordHash(ua, 0, ""), 0);
+        for (uint256 i; i < pop.length; ++i) {
+            pop[i] = _slotSig(s[i], h, true);
+            pop[i].index = uint16(i);
+        }
+        reg.registerMsig(UACall.structure(d), _none(), pop, "");
+        for (uint256 i; i < s.length; ++i) {
+            _accept(ua, s, i);
+            sgInner[ua].push(s[i]);
+        }
+    }
+
+    function _pqSlot(Slot memory x) internal view returns (bool) {
+        if (x.kind != UAKinds.MSIG) return x.kind >= 0x0130 && x.kind <= 0x0135;
+        for (uint256 i; i < sgInner[x.id].length; ++i) {
+            if (_pqSlot(sgInner[x.id][i])) return true;
+        }
+        return false;
+    }
+
+    /// The row and the slots' own rows of `s`, all signing, and the bytes of their signatures in the calldata.
+    function _sumOf(Slot[] memory s) internal view returns (uint256 gas, uint256 len) {
+        (bool a, uint256 base) = this.sgRead("verify_0x0120_delta");
+        (bool b, uint256 slope) = this.sgRead("verify_0x0120_per_item");
+        (bool c, uint256 member) = this.sgRead("verify_0x0120_member_bytes");
+        assertTrue(a && b && c, "the row is pinned (test_sdkGas_verifyMsig)");
+        gas = base + slope * s.length;
+        for (uint256 i; i < s.length; ++i) {
+            len += member + (s[i].len + 31) / 32 * 32;
+            if (s[i].kind != UAKinds.MSIG) {
+                gas += sgDelta[s[i].kind];
+                continue;
+            }
+            (uint256 g, uint256 l) = _sumOf(sgInner[s[i].id]);
+            (gas, len) = (gas + g, len + l);
+        }
+    }
+
+    /// The check of the `msig` `ua` of `s`, every slot signing, is at most the sum; logged with the memory term's part.
+    function _holdSum(bytes32 ua, Slot[] memory s, uint64 v, string memory what) internal returns (uint256 g) {
+        g = _check(ua, _msigSig(ua, s, 0, s.length, v)) - sgNat;
+        (uint256 sum, uint256 len) = _sumOf(s);
+        emit log_named_uint(string.concat(what, ": measured  "), g);
+        emit log_named_uint(string.concat(what, ": sum       "), sum + len * len / SG_MSIG_MEMORY);
+        emit log_named_uint(string.concat(what, ": its memory"), len * len / SG_MSIG_MEMORY);
+        assertLe(g, sum + len * len / SG_MSIG_MEMORY, what);
+    }
+
+    /// `_holdSum` of `s` as a first structure; `false`: the registry's budget refuses it (`UAKeyData(0x0120)`).
+    function _holdFirst(Slot[] memory s, string memory what) internal returns (bool ok) {
+        uint256 snap = vm.snapshotState();
+        try this.firstOf(s) returns (bytes32 ua) {
+            _holdSum(ua, sgInner[ua], 0, what);
+            ok = true;
+        } catch (bytes memory e) {
+            assertEq(e, abi.encodeWithSelector(IUARegistry.UAKeyData.selector, UAKinds.MSIG), what);
+        }
+        vm.revertToState(snap);
+    }
+
+    /// The owner's EOA, then `n` slots of `a` and `m` of `b`.
+    function _with(Slot[] memory a, uint256 n, Slot[] memory b, uint256 m) internal pure returns (Slot[] memory s) {
+        s = new Slot[](1 + n + m);
+        s[0] = _eoa(SG_OWNER_PK);
+        for (uint256 i; i < n; ++i) {
+            s[1 + i] = a[i];
+        }
+        for (uint256 i; i < m; ++i) {
+            s[1 + n + i] = b[i];
+        }
+    }
+
+    /// One slot of each kind (FN-DSA's two by themselves: the budget).
+    function test_sdkGas_verifyMsigSum_everyKind() public {
+        _acceptAny();
+        uint16[14] memory k = [
+            uint16(0x0100),
+            0x0101,
+            0x0102,
+            0x0103,
+            0x0104,
+            0x0105,
+            0x0106,
+            0x0107,
+            0x0108,
+            0x0121,
+            0x0130,
+            0x0131,
+            0x0134,
+            0x0133
+        ];
+        Slot[] memory a = new Slot[](14);
+        for (uint256 i; i < 14; ++i) {
+            a[i] = _keySlot(k[i], 0);
+        }
+        assertTrue(_holdFirst(_with(a, 14, a, 0), "one slot of each kind"), "registered");
+        (a[0], a[1]) = (_keySlot(0x0132, 0), _keySlot(0x0135, 0));
+        assertTrue(_holdFirst(_with(a, 2, a, 0), "FN-DSA-512 and FN-DSA-1024"), "registered");
+    }
+
+    /// As many slots of one kind as a structure takes or the registry's budget admits.
+    function test_sdkGas_verifyMsigSum_oneKind() public {
+        _acceptAny();
+        uint16[8] memory k = [uint16(0x0100), 0x0101, 0x0130, 0x0131, 0x0134, 0x0133, 0x0132, 0x0135];
+        for (uint256 i; i < 8; ++i) {
+            uint256 snap = vm.snapshotState();
+            Slot[] memory a = _keySlots(k[i], 15);
+            uint256 n = 15;
+            while (!_holdFirst(_with(a, n, a, 0), string.concat(vm.toString(n), " slots of ", _hex4(k[i])))) --n;
+            assertGt(n, 1, "several");
+            vm.revertToState(snap);
+        }
+    }
+
+    /// The most signature bytes the budget admits: SLH-DSA-128s (7,856 bytes) beside ML-DSA-87 (4,627, the most bytes for its
+    /// cap), and inner `msig`s of ML-DSA-87 slots. The first count refused is refused by the budget (`_holdFirst`), so nothing
+    /// larger registers.
+    function test_sdkGas_verifyMsigSum_mostBytes() public {
+        _acceptAny();
+        Slot[] memory ml = _keySlots(0x0134, 15);
+        Slot[] memory sl = _keySlots(0x0133, 15);
+        uint256 n = 15;
+        while (!_holdFirst(_with(sl, n, ml, 15 - n), string.concat(vm.toString(n), " SLH-DSA, the rest ML-DSA-87"))) --n;
+        assertTrue(n > 1 && n < 15, "the budget's bound");
+        for (uint256 w = 15; w >= 7; w -= 4) {
+            uint256 snap = vm.snapshotState();
+            Slot[] memory in_ = new Slot[](15);
+            for (uint256 q; q < 15; ++q) {
+                in_[q] = _inner(ml, w, 0x9000 + q);
+            }
+            n = 15;
+            while (!_holdFirst(_with(in_, n, sl, 0), _name(n, w, 0))) --n;
+            assertTrue(n > 1 && n < 15, "the budget's bound");
+            uint256 m = 15 - n;
+            while (!_holdFirst(_with(in_, n, sl, m), _name(n, w, m))) --m; // the budget's rest in SLH-DSA
+            vm.revertToState(snap);
+        }
+        _needsMemoryTerm(ml);
+    }
+
+    function _name(uint256 n, uint256 w, uint256 m) internal pure returns (string memory) {
+        return string.concat(vm.toString(n), " inner of ", vm.toString(w), " ML-DSA-87, ", vm.toString(m), " SLH-DSA");
+    }
+
+    /// An inner `msig` of the EOA `pk` and `n` slots of `a`, registered.
+    function _inner(Slot[] memory a, uint256 n, uint256 pk) internal returns (Slot memory) {
+        Slot[] memory s = _with(a, n, a, 0);
+        s[0] = _eoa(pk);
+        return Slot(UAKinds.MSIG, this.firstOf(s), 0, 0);
+    }
+
+    /// The control: two inner `msig`s of 15 ML-DSA-87 slots cost more than the sum without the memory term.
+    function _needsMemoryTerm(Slot[] memory ml) internal {
+        Slot[] memory in_ = new Slot[](2);
+        (in_[0], in_[1]) = (_inner(ml, 15, 0x9000), _inner(ml, 15, 0x9001));
+        bytes32 ua = this.firstOf(_with(in_, 2, in_, 0));
+        Slot[] memory s = sgInner[ua];
+        (uint256 sum,) = _sumOf(s);
+        assertGt(_check(ua, _msigSig(ua, s, 0, 3, 0)) - sgNat, sum, "the sum without its memory term falls short");
+    }
+
+    /// Inner `msig`s of EOAs, as many as the budget admits.
+    function test_sdkGas_verifyMsigSum_inner() public {
+        _acceptAny();
+        Slot[] memory e = new Slot[](15);
+        for (uint256 i; i < 15; ++i) {
+            e[i] = _eoa(0xA000 + i);
+        }
+        for (uint256 w = 1; w <= 15; w += 7) {
+            Slot[] memory in_ = new Slot[](15);
+            for (uint256 q; q < 15; ++q) {
+                in_[q] = _inner(e, w, 0x9000 + q);
+            }
+            uint256 n = 15;
+            while (!_holdFirst(
+                    _with(in_, n, in_, 0), string.concat(vm.toString(n), " inner of EOAs ", vm.toString(w + 1))
+                )) --n;
+            assertGt(n, 0, "one");
+        }
+    }
+
+    /// The order of the slots: 15 in four groups (3 SLH-DSA-128s; 4 ML-DSA-87; 4 WebAuthn; an inner `msig` of two EOAs and 3
+    /// EOAs), after the owner's, in each of the 24 orders of the groups (`_grownMsig`: a first structure is sorted). The
+    /// dearest is held to the sum as all are, and the spread is logged: the memory's size does not depend on the order.
+    function test_sdkGas_verifyMsigSum_everyOrder() public {
+        _acceptAny();
+        Slot[] memory g = new Slot[](15);
+        for (uint256 i; i < 11; ++i) {
+            g[i] = _keySlot(i < 3 ? 0x0133 : i < 7 ? 0x0134 : 0x0100, i);
+        }
+        for (uint256 i = 12; i < 15; ++i) {
+            g[i] = _eoa(SG_OWNER_PK + i);
+        }
+        g[11] = _inner(_one(_eoa(0x9100)), 1, 0x9000);
+        (uint256 lo, uint256 hi, uint256 orders) = (type(uint256).max, 0, 0);
+        for (uint256 p; p < 256; ++p) {
+            uint256[4] memory o = [p & 3, p >> 2 & 3, p >> 4 & 3, p >> 6];
+            if ((1 << o[0] | 1 << o[1] | 1 << o[2] | 1 << o[3]) != 15) continue;
+            uint256 snap = vm.snapshotState();
+            Slot[] memory s = _ordered(g, o);
+            uint256 m = _holdSum(_grownMsig(s, 16, 16), s, 2, string.concat("order ", vm.toString(p)));
+            vm.revertToState(snap);
+            (lo, hi, orders) = (m < lo ? m : lo, m > hi ? m : hi, orders + 1);
+        }
+        assertEq(orders, 24, "every order of four groups");
+        emit log_named_uint("the dearest order over the cheapest", hi - lo);
+    }
+
+    function _one(Slot memory x) internal pure returns (Slot[] memory s) {
+        s = new Slot[](1);
+        s[0] = x;
+    }
+
+    /// The owner's EOA, then the groups `g[0..3)`, `[3..7)`, `[7..11)`, `[11..15)` in the order `o`.
+    function _ordered(Slot[] memory g, uint256[4] memory o) internal pure returns (Slot[] memory s) {
+        s = new Slot[](16);
+        s[0] = _eoa(SG_OWNER_PK);
+        uint256 at = 1;
+        for (uint256 i; i < 4; ++i) {
+            for (uint256 j = o[i] == 0 ? 0 : 4 * o[i] - 1; j < 4 * o[i] + 3; ++j) {
+                s[at++] = g[j];
+            }
+        }
     }
 }

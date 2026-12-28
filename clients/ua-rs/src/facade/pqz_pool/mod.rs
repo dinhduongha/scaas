@@ -10,7 +10,7 @@
 //! PQP-0090, PQP-0112); Task 12: the salt rule and the hidden payout's randomness ([`prove`], PQP-0112, PQP-0064); Task 13:
 //! the deposits ([`deposit`], PQP-0020, PQP-0021, PQP-0024); Task 14: the withdraws ([`withdraw`], PQP-0026 to PQP-0028) and
 //! a kept entry's open ([`kept`], PQP-0112); Task 15: the ragequit and the link ([`exit`], PQP-0030, PQP-0036); Task 16:
-//! `poolScan`, the kept entries' seal and recheck, the SDK's own records ([`read`], PQP-0112); Task 17: `poolRecover` ([`recover`], PQP-0112, PQP-0091); Task 18: `poolImport` ([`read`], PQP-0092);
+//! `poolScan`, the kept entries' seal and recheck, the SDK's own records ([`read`], PQP-0112); Task 17: `poolRecover` ([`recover`], PQP-0112, PQP-0091); Task 18: `poolImport` ([`read`], PQP-0092), and its other side, the payer's `poolResend` ([`resend`], PQP-0039);
 //! Task 15b, its reads: the payee's sink check on a token with openings ([`sink`], PQP-0020);
 //! Task 19: `poolLinkRead` ([`link`], PQP-0036, PQP-0112) and the pool verifier with its self-test ([`verify`], PQP-0051);
 //! Task 20: step 1's relayed envelope and the exclusion ([`relayed`], PQP-0114); Task 21: the verifier request and the verdict's
@@ -31,6 +31,7 @@ mod read;
 mod recover;
 mod relayed;
 mod request;
+mod resend;
 mod sink;
 mod slot;
 mod tax;
@@ -44,8 +45,9 @@ mod wire;
 mod withdraw;
 
 pub use cmd::{
-    pqz_pool_call, pqz_pool_commands_json, pqz_pool_link_statement, pqz_pool_view_import,
-    pqz_pool_view_import_within, PqzPoolCommand, PqzPoolHandles, PQZ_POOL_COMMANDS,
+    pqz_pool_call, pqz_pool_commands_json, pqz_pool_link_statement, pqz_pool_token_link_read,
+    pqz_pool_token_link_statement, pqz_pool_view_import, pqz_pool_view_import_within,
+    PqzPoolCommand, PqzPoolHandles, PQZ_POOL_COMMANDS,
 };
 #[cfg(feature = "vectors")]
 pub use cmd::{vectors_pqz_pool_call, vectors_pqz_pool_dispatched};
@@ -123,6 +125,7 @@ pub use request::{
     pqz_key_hash, published_kem_pieces_max, PqzPoolIssueRead, PqzPoolKeyRecord, PqzPoolPayout,
     PqzPoolPublishRead, PqzPoolPublishedStep, PqzPoolToken, PublishedCarry,
 };
+pub use resend::PqzPoolPaid;
 pub use sink::{PqzPoolLineWords, PqzPoolSinkWords};
 #[cfg(feature = "vectors")]
 pub use slot::{vectors_pqz_pool_pause_at, PqzPoolUse};
@@ -135,9 +138,9 @@ pub use tax_read::{PqzPoolTaxAt, PqzPoolTaxKey, PqzPoolTaxPaid};
 pub use typed::{sign_asp_root, sign_ragequit, PqzPoolDomain, PqzPoolSignature, PqzPoolSigner};
 pub use verdict::{
     assemble_verdict, pqz_direct_calldata, pqz_request_abi, pqz_request_id, pqz_request_row_abi,
-    sign_verify_request, verify_request_typed_data, PqzPoolOwnNote, PqzPoolPayoutWords,
-    PqzPoolRecordWords, PqzPoolVerifiedProof, PqzPoolVerifier, PqzPoolVerifyClass, PqzPoolVerifyOf,
-    PqzPoolVerifyShown,
+    pqz_statement_calldata, sign_verify_request, verify_request_typed_data, PqzPoolOwnNote,
+    PqzPoolPayoutWords, PqzPoolRecordWords, PqzPoolVerifiedProof, PqzPoolVerifier,
+    PqzPoolVerifyClass, PqzPoolVerifyOf, PqzPoolVerifyShown,
 };
 #[cfg(feature = "vectors")]
 pub use verify::{vectors_pqz_pool_verifier, PqzPoolVerifierFault};

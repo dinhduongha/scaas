@@ -12,7 +12,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { alias, capture } from "./probe.mjs";
+import { alias, capture, inMemory } from "./probe.mjs";
 import { seal } from "./seal.mjs";
 
 const PKG = fileURLToPath(new URL("../pkg/web/", import.meta.url));
@@ -214,15 +214,15 @@ function glue(name) {
   return GLUE.slice(at, GLUE.indexOf("\n}\n", at));
 }
 
-before(async () => {
-  MALLOC = /passArray8ToWasm0\(\w+, wasm\.(\w+)\)/.exec(GLUE)[1];
-  exporter = await device();
-  const { sdk, s } = exporter;
+/** A device with the fixture's wallet. */
+async function exporting() {
+  const d = await device();
+  const { sdk, s } = d;
   const passphrase = secret(sdk, PASS);
   const info = await s.vault().import_words({ label: "main", words: secret(sdk, WORDS), vault_passphrase: passphrase });
-  exporter.seed = info.id;
+  d.seed = info.id;
   // the shared version 1 and the token's own 7, as the user confirms them (ZAP-0087)
-  await exporter.pool.zether_anon_dedications_confirm(
+  await d.pool.zether_anon_dedications_confirm(
     {
       seed: info.id,
       key: { Ua: { seed: info.id, kind: F.kind, account: 0, index: 0 } },
@@ -232,9 +232,21 @@ before(async () => {
     },
     [{ chain_uid: F.chainUid, token: F.token, version: BigInt(F.ownVersion) }],
   );
-  watcher = await device();
-  const own = await watcher.s.vault().generate({ label: "Watch", vault_passphrase: secret(watcher.sdk, PASS) });
-  watcher.seed = own.info.id;
+  return d;
+}
+
+/** A device with a wallet of its own. */
+async function watching() {
+  const d = await device();
+  const own = await d.s.vault().generate({ label: "Watch", vault_passphrase: secret(d.sdk, PASS) });
+  d.seed = own.info.id;
+  return d;
+}
+
+before(async () => {
+  MALLOC = /passArray8ToWasm0\(\w+, wasm\.(\w+)\)/.exec(GLUE)[1];
+  exporter = await exporting();
+  watcher = await watching();
 });
 
 after(() => {
@@ -252,11 +264,11 @@ async function code(run) {
   }
 }
 
-/** The view key `k` exported once the user confirmed its `check`: its handle and that `check`. */
-async function exported(k) {
-  const scope = exporter.scope(k);
-  const terms = await exporter.pool.zether_anon_view_key_terms(scope, null);
-  const handle = await exporter.pool.zether_anon_view_key_export(scope, null, terms.check);
+/** The view key `k` exported by `d` once the user confirmed its `check`: its handle and that `check`. */
+async function exported(k, d = exporter) {
+  const scope = d.scope(k);
+  const terms = await d.pool.zether_anon_view_key_terms(scope, null);
+  const handle = await d.pool.zether_anon_view_key_export(scope, null, terms.check);
   return { check: terms.check, handle };
 }
 
@@ -468,6 +480,29 @@ test("no copy call reaches a pool handle, and no other secret is imported", asyn
   assert.equal(await code(() => sealed(e.handle, start().kemPk)), "Ok", "the export is as it was");
 });
 
+test("a released handle leaves no view key in wasm memory", async () => {
+  const [from, to] = [await exporting(), await watching()];
+  // the shared key's three secrets: `ivkSeed`, `o` and the KEM root
+  const own = [86, 118, 150].map((at) => bytes(F.genuine).subarray(at, at + 32));
+  const held = ({ instance }) => own.map((part) => inMemory(instance, part));
+  const [all, none] = [own.map(() => true), own.map(() => false)];
+  const e = await exported(F.shared, from);
+  assert.deepEqual(held(from), all, "the control: the live export");
+  const { session, kemPk } = to.sdk.pool_receive_start("zether");
+  const s = from.sdk.pool_seal(from.sdk.pool_export_approve(e.handle, kemPk, true), e.handle, kemPk);
+  assert.ok(from.sdk.release(e.handle));
+  assert.deepEqual(held(from), none, "the released export");
+
+  assert.deepEqual(held(to), none, "the sealed key");
+  const got = to.sdk.pool_receive_open(session, s);
+  assert.deepEqual(held(to), all, "the control: the live received key");
+  const view = await to.pool.zether_anon_view_key_import(got, to.scope(F.shared), true);
+  assert.ok(to.sdk.release(got));
+  assert.deepEqual(held(to), all, "the control: the live view");
+  assert.ok(to.sdk.release(view));
+  assert.deepEqual(held(to), none, "the released key and view");
+});
+
 test("the browser package gives no way to the instance or its memory", async () => {
   const f = await fresh();
   const { instance, sdk } = f;
@@ -487,6 +522,16 @@ test("the browser package gives no way to the instance or its memory", async () 
     memory: exports.memory,
     call: exports.pool_receive_open,
     view: { a: [new Uint8Array(exports.memory.buffer, 0, 1)] },
+    getter: {
+      get memory() {
+        return exports.memory;
+      },
+    },
+    "a getter that throws": {
+      get memory() {
+        throw new Error("no word of what it gives");
+      },
+    },
   }))
     assert.notEqual(alias(v, instance), null, `the control: ${what}`);
 

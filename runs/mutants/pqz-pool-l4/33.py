@@ -19,13 +19,13 @@ def _m33(name, edits, test, of="audit::world_tests"):
 TASKS["33"] = [
     _m33(
         "audit-scan-own-key-derived",
-        [(_PG, "if auditor && space.exposed() {", "if false && auditor && space.exposed() {")],
+        [(_PG, "if guarded && space.exposed() {", "if false && guarded && space.exposed() {")],
         "audit_scan_own_key_token_refused",
     ),
     _m33(
         "own-key-refused-after-the-pages",
         [
-            (_PG, "if auditor && space.exposed() {", "if false && auditor && space.exposed() {"),
+            (_PG, "if guarded && space.exposed() {", "if false && guarded && space.exposed() {"),
             (
                 _AU,
                 "    let block = st.pos.at.ok_or(SdkError::Internal)?.number;\n",
@@ -37,13 +37,13 @@ TASKS["33"] = [
     ),
     _m33(
         "own-key-refused-to-a-wallet",
-        [(_PG, "if auditor && space.exposed() {", "if (auditor || true) && space.exposed() {")],
+        [(_PG, "if guarded && space.exposed() {", "if (guarded || true) && space.exposed() {")],
         "audit_scan_own_key_token_refused",
     ),
     _m33(
         "audit-scan-taxed-blob-to-the-untaxed-reader",
         [(_AU, "== SpendEvent::TaxedStepB {", "== SpendEvent::Ragequit {")],
-        "audit_scan_taxed_spend_is_no_read",
+        "a_taxed_payout_is_read_by_its_record_in_every_form",
     ),
     _m33(
         "unread-case-shown-as-zero",

@@ -26,6 +26,7 @@ use scaas_sdk::account::{RegistryWrite, UnsignedRegistration};
 use scaas_sdk::confidential::receive::{
     AnonReceive, AnonReceiveRequest, AnonReceiveStep, AnonReceiveTerm, AnonReceived,
 };
+use scaas_sdk::confidential::{Confidential, PqzAnonOwed, PqzAnonStepTwo};
 use scaas_sdk::op::{
     ConfirmPayerLink, InFlight, OpState, Prepared, ReviewField, SubmitPath, SubmitQuote,
 };
@@ -55,9 +56,7 @@ const PROCESS_LIST: &str =
     "the machine's process list shows this flag's value while the command runs";
 /// What stands where a review's salt would.
 const SALT_HELD: &str =
-    "the reference has a salt, not shown: the command that reads it writes it to `--out-file <new file>`";
-/// The Zether key's UA kind (CTR-UA-0001).
-const ZETHER_KIND: u16 = 0x0141;
+    "the reference has a salt, not shown: its command writes it to `--out-file <new file>`";
 /// The secrets that are bytes (a key, a signature), read as `0x` + hex.
 const BINARY_SECRETS: &[&str] = &["secret", "key", "sig", "signature1", "signature2"];
 /// The longest secret line read from a descriptor or the terminal.
@@ -149,6 +148,19 @@ pub struct Withdraw {
     pub of: Option<String>,
 }
 
+/// A PQZ spend goes by a relayer alone: its own account is no sender here, and a statement that its link was accepted is no input.
+pub fn by_relayer(ok: bool) -> Result<(), Fail> {
+    ok.then_some(())
+        .ok_or_else(|| Fail::cli("Argument", "`by`: this command sends by a relayer alone"))
+}
+
+/// A withdraw over all its attempts as the SDK states it, whether a job of it read `dead`, and what the way on is then.
+pub struct WithdrawState {
+    pub state: Value,
+    pub dead: bool,
+    pub next: &'static str,
+}
+
 impl IntoOp for Withdraw {
     fn into_op(self) -> Out {
         Out::Withdraw(self)
@@ -165,6 +177,33 @@ impl IntoOp for (Arc<UnsignedRegistration>, Vec<Arc<RegistryWrite>>) {
 impl IntoOp for Receive {
     fn into_op(self) -> Out {
         Out::Receive(self)
+    }
+}
+
+/// Where a hidden deposit's step 2 stands: the SDK's state, no error, or the transaction to ask for.
+impl IntoOp for PqzAnonStepTwo {
+    fn into_op(self) -> Out {
+        let state = match self {
+            PqzAnonStepTwo::Ready { prepared } => return Out::Prepared(prepared),
+            PqzAnonStepTwo::Landed => json!("Landed"),
+            PqzAnonStepTwo::Waits { op } => json!({"Waits": {"op": op}}),
+        };
+        named("step_two", state)
+    }
+}
+
+/// Where what a spend owes stands: the SDK's state, no error, with the exits it lists and none taken; or the transaction to ask for.
+impl IntoOp for PqzAnonOwed {
+    fn into_op(self) -> Out {
+        let state = match self {
+            PqzAnonOwed::Ready { prepared } => return Out::Prepared(prepared),
+            PqzAnonOwed::Landed => json!("Landed"),
+            PqzAnonOwed::Waits => json!("Waits"),
+            PqzAnonOwed::FeeBelowEveryQuote { exits } => {
+                json!({"FeeBelowEveryQuote": {"exits": exits}})
+            }
+        };
+        named("owed", state)
     }
 }
 
@@ -573,12 +612,8 @@ impl Cx {
         // an earlier attempt may still land: a no ends this one alone
         let asked = self.ask(shown, "this next attempt was not signed or sent");
         if asked.is_err() {
-            let of = self
-                .sdk()?
-                .confidential()
-                .zether_anon_withdraw_state(op)
-                .await?;
-            print_out(&self.g, &json!({ "withdraw": of }))?;
+            let of = self.withdraw_state(op).await?;
+            print_out(&self.g, &json!({ "withdraw": of.state }))?;
         }
         asked
     }
@@ -601,6 +636,20 @@ impl Cx {
         Ok(Some(ConfirmPayerLink { payer }))
     }
 
+    /// The auditor's word on the exposure of its own key of `token`, asked in what that key is exposed to; never given by itself: left
+    /// out it is `false`, nothing asked, and the SDK refuses such a token by name.
+    pub fn exposure(&mut self, accept: Option<bool>, token: &str) -> Result<bool, Fail> {
+        if accept != Some(true) {
+            return Ok(false);
+        }
+        self.ask(
+            json!({"accept_token_key_exposure": token,
+                "exposed": "where this token has its own key and no opening, its verifier can recover your key of this token, and whoever holds that key reads every amount you read in this token"}),
+            "nothing was read",
+        )?;
+        Ok(true)
+    }
+
     /// [`Self::confirm_link`] of the account chosen by a command's `--own-account`, before the command reads or proves. Outside a
     /// session the operation goes by `--path`: a path that does not name that account is `Argument`, nothing asked.
     pub async fn own_link(
@@ -618,6 +667,50 @@ impl Cx {
             }
         }
         self.confirm_link(own, what)
+    }
+
+    /// `Argument`, nothing asked: `op` is a PQZ withdraw's transaction built for another sender than the account `quote` pays from. The
+    /// token takes it from that sender alone (PQP-0026), so no answer could send it.
+    pub async fn sendable(&self, op: &str, quote: &SubmitQuote) -> Result<(), Fail> {
+        let Some(payer) = &quote.payer else {
+            return Ok(());
+        };
+        let c = self.sdk()?.confidential();
+        // no such withdraw, or not read now: the SDK's own answer to the resend stands
+        let Ok(s) = c.pqz_anon_withdraw_state(op.to_owned()).await else {
+            return Ok(());
+        };
+        let of = s.attempts.iter().find(|a| a.op == op);
+        match of.and_then(|a| a.relayer.as_ref()) {
+            Some(by) if !by.eq_ignore_ascii_case(payer) => Err(Fail::cli(
+                "Argument",
+                "built for another sender: `confidential pqz-anon-withdraw-next`",
+            )),
+            _ => Ok(()),
+        }
+    }
+
+    /// The withdraw `op` is an attempt of, over all its attempts, of whichever pool it is.
+    pub async fn withdraw_state(&self, op: String) -> Result<WithdrawState, Fail> {
+        let c = self.sdk()?.confidential();
+        // `Argument`: no withdraw of that pool
+        match c.pqz_anon_withdraw_state(op.clone()).await {
+            Err(SdkError::Argument) => {}
+            s => {
+                let s = s?;
+                return Ok(WithdrawState {
+                    dead: s.dead,
+                    state: json!(s),
+                    next: "a new withdraw: `confidential pqz-anon-withdraw`",
+                });
+            }
+        }
+        let s = c.zether_anon_withdraw_state(op).await?;
+        Ok(WithdrawState {
+            dead: s.dead,
+            state: json!(s),
+            next: "a new withdraw: `confidential zether-anon-withdraw` or `-withdraw-hidden`",
+        })
     }
 
     /// The address of the account `--path` names as the sender, for a request that carries the choice (ZAP-0059 "The own account").
@@ -794,15 +887,9 @@ fn native_shown(rows: &[ReviewField], q: &scaas_sdk::wallet::NativeQuote) -> Val
     v
 }
 
-/// The review of `p`; a Zether payment's without its salt, which its own review command writes where the user names.
+/// The review of `p` without a salt, which a sink of its command's own takes ([`calls::SINKS`]).
 pub fn review_op(p: &Prepared) -> Value {
-    let r = review(&p.review());
-    match p.signer() {
-        scaas_sdk::op::KeyRef::Ua { kind, .. } if kind == ZETHER_KIND => without_salt(r),
-        // the pool's operations, whose note signs
-        scaas_sdk::op::KeyRef::Signed { .. } => without_salt(r),
-        _ => r,
-    }
+    without_salt(review(&p.review()))
 }
 
 /// `v` with every record's `salt` and the value of every reviewed field `reference.salt` left out, each saying so.
@@ -1135,9 +1222,63 @@ async fn register(
     Ok(json!({"ops": r.sent}))
 }
 
-/// A receive planned (`confidential zether-anon-publish-kem`, `-request`, `-publish-request`, `-receive-next`), with the request
+/// The pool a receive is of: the calls its steps go by. A plan is its own pool's.
+#[derive(Clone, Copy)]
+pub enum Pool {
+    Zether,
+    Pqz,
+}
+
+impl Pool {
+    async fn quote(
+        self,
+        c: &Confidential,
+        plan: Arc<AnonReceive>,
+    ) -> Result<Option<SubmitQuote>, SdkError> {
+        match self {
+            Pool::Zether => c.zether_anon_receive_quote(plan).await,
+            Pool::Pqz => c.pqz_anon_receive_quote(plan).await,
+        }
+    }
+
+    async fn submit(
+        self,
+        c: &Confidential,
+        plan: Arc<AnonReceive>,
+        quote: Option<SubmitQuote>,
+        terms: Vec<AnonReceiveTerm>,
+    ) -> Result<AnonReceived, SdkError> {
+        match self {
+            Pool::Zether => c.zether_anon_receive_submit(plan, quote, terms).await,
+            Pool::Pqz => c.pqz_anon_receive_submit(plan, quote, terms).await,
+        }
+    }
+
+    async fn next(
+        self,
+        c: &Confidential,
+        req: AnonReceiveRequest,
+        group: String,
+    ) -> Result<Option<Arc<AnonReceive>>, SdkError> {
+        match self {
+            Pool::Zether => c.zether_anon_receive_next(req, group).await,
+            Pool::Pqz => c.pqz_anon_receive_next(req, group).await,
+        }
+    }
+
+    /// The command that plans a step left owed.
+    fn owed_next(self) -> &'static str {
+        match self {
+            Pool::Zether => "`confidential zether-anon-receive-next` plans the step owed",
+            Pool::Pqz => "`confidential pqz-anon-receive-next` plans the step owed",
+        }
+    }
+}
+
+/// A receive planned (`confidential <pool>-anon-publish-kem`, `-request`, `-publish-request`, `-receive-next`), with the request
 /// its later steps are planned from.
 pub struct Receive {
+    pub pool: Pool,
     pub plan: Arc<AnonReceive>,
     pub req: AnonReceiveRequest,
     /// an owed step: its call signed and sent something before
@@ -1188,9 +1329,6 @@ fn notice(terms: &[AnonReceiveTerm], signed: bool) -> Option<Value> {
     Some(v)
 }
 
-/// The command that plans a receive's step left owed.
-const OWED_NEXT: &str = "`confidential zether-anon-receive-next` plans the step owed";
-
 /// A receive's steps: the first shown with its terms and its quote, asked, and submitted on the terms shown; the next one
 /// planned, shown and asked again once the write before it landed, else it stays owed. A write that did not land refuses the call as
 /// a registration's does; the last one may land on its own time.
@@ -1205,7 +1343,7 @@ async fn receive(cx: &mut Cx, mut r: Receive) -> Result<Value, Fail> {
                 &json!({"receive": {"step": step, "ended": how, "sent": sent, "notice": notice(&terms, false)}}),
             )
         };
-        let quote = match c.zether_anon_receive_quote(r.plan.clone()).await {
+        let quote = match r.pool.quote(&c, r.plan.clone()).await {
             Ok(q) => q,
             Err(e) => {
                 stop(cx, &sent, e.code().into())?;
@@ -1222,8 +1360,8 @@ async fn receive(cx: &mut Cx, mut r: Receive) -> Result<Value, Fail> {
             stop(cx, &sent, "declined".into())?;
             return Err(f);
         }
-        let did = c
-            .zether_anon_receive_submit(r.plan.clone(), quote, terms.clone())
+        let did = (r.pool)
+            .submit(&c, r.plan.clone(), quote, terms.clone())
             .await;
         let did = match did {
             Ok(d) => d,
@@ -1251,7 +1389,7 @@ async fn receive(cx: &mut Cx, mut r: Receive) -> Result<Value, Fail> {
                 let mut v = json!({"step": step, "ended": how, "sent": sent, "notice": notice(&terms, request)});
                 if did.owed.is_some() {
                     set(&mut v, "owed", json!(did.owed));
-                    set(&mut v, "next", OWED_NEXT.into());
+                    set(&mut v, "next", r.pool.owed_next().into());
                 }
                 print_out(&cx.g, &json!({ "receive": v }))?;
                 let entry = match request {
@@ -1262,7 +1400,7 @@ async fn receive(cx: &mut Cx, mut r: Receive) -> Result<Value, Fail> {
             }
         }
         if let (true, Some(group)) = (landed, &did.owed) {
-            let next = c.zether_anon_receive_next(r.req.clone(), group.clone());
+            let next = r.pool.next(&c, r.req.clone(), group.clone());
             match next.await {
                 Ok(Some(plan)) => {
                     r.plan = plan;
@@ -1277,7 +1415,7 @@ async fn receive(cx: &mut Cx, mut r: Receive) -> Result<Value, Fail> {
         }
         let mut v = json!({"sent": sent, "request": did.request, "owed": did.owed});
         if did.owed.is_some() {
-            set(&mut v, "next", OWED_NEXT.into());
+            set(&mut v, "next", r.pool.owed_next().into());
         }
         return Ok(v);
     }
@@ -1300,17 +1438,9 @@ pub async fn revise(
     {
         Ok(p) => Ok(Withdraw { p, of: Some(op) }),
         Err(e) => {
-            if let Ok(s) = cx
-                .sdk()?
-                .confidential()
-                .zether_anon_withdraw_state(op)
-                .await
-            {
+            if let Ok(s) = cx.withdraw_state(op).await {
                 if s.dead {
-                    print_out(
-                        &cx.g,
-                        &json!({"withdraw": s, "next": "a new withdraw: `confidential zether-anon-withdraw` or `-withdraw-hidden`"}),
-                    )?;
+                    print_out(&cx.g, &json!({"withdraw": s.state, "next": s.next}))?;
                 }
             }
             Err(e.into())
@@ -1583,17 +1713,34 @@ async fn run_one(cx: &mut Cx, line: Line) -> Result<Value, Fail> {
             }
             f => f,
         })?;
+    // the review with its salt goes to the sink asked for, before the question; the answer is the operation's
+    let mut to = line.sink;
+    if let Out::Prepared(p) = &out {
+        let whole = json!({"review": review(&p.review())});
+        match std::mem::replace(&mut to, Sink::Print) {
+            Sink::File(f) => written(&f, &whole)?,
+            Sink::Print if calls::SINKS.iter().any(|(c, _)| *c == line.cmd) => {
+                print_out(&cx.g, &whole)?
+            }
+            Sink::Print | Sink::Bare => {}
+        }
+    }
     let v = finish(cx, &line.call, out).await?;
     cx.fds.clear();
-    match line.sink {
+    match to {
         Sink::Print => Ok(v),
         Sink::Bare => Ok(without_salt(v)),
         Sink::File(f) => {
-            let text = serde_json::to_vec(&v).map_err(|_| Fail::cli("Internal", "output"))?;
-            config::write_new(&f, &text)?;
+            written(&f, &v)?;
             Ok(json!({ "file": f }))
         }
     }
+}
+
+/// `v` in the new file `f`, which only its owner opens.
+fn written(f: &str, v: &Value) -> Result<(), Fail> {
+    let text = serde_json::to_vec(v).map_err(|_| Fail::cli("Internal", "output"))?;
+    config::write_new(f, &text)
 }
 
 /// The options before the command, and the rest.
@@ -1912,6 +2059,9 @@ async fn run_all(cx: &mut Cx, rest: &[String], step: &mut Option<String>) -> Res
     }
 }
 
+/// The way of an operation beside the gateways.
+const OWN_ACCOUNT: &str = "an account of your own, chosen: `--path` with a `SelfRelay` of it, and `--own-account <its address>` where the command has that flag";
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let json = args
@@ -1934,7 +2084,12 @@ fn main() {
                 "{ua} has published no payment key: review the payment again once it has, or pay with no envelope to it; a tax account that the seller has replaced since is read anew under a new payment id"
             ),
             // the two ways, by name; this program takes neither by itself (ZAP-0059 "The own account")
-            Fail::Sdk(SdkError::SubmitPathNone) => "no gateway of the chain profile takes it. Two ways: a gateway that lists the entry, or an account of your own, chosen: `--path` with a `SelfRelay` of it, and `--own-account <its address>` where the command has that flag".into(),
+            Fail::Sdk(SdkError::SubmitPathNone) => format!("no gateway of the chain profile takes it. Two ways: a gateway that lists the entry, or {OWN_ACCOUNT}"),
+            Fail::Sdk(SdkError::NoFreeRelayer(at)) => {
+                let at = at.map_or(String::new(), |b| format!(" One is free again once block {b} is final."));
+                format!("every relayer of the list was given an attempt that can still land, whatever it answered.{at} The other way: {OWN_ACCOUNT}")
+            }
+            Fail::Sdk(SdkError::PayIdPaid(ops)) => format!("already paid or being paid by {}", ops.join(", ")),
             Fail::Sdk(_) => String::new(),
         };
         if json {

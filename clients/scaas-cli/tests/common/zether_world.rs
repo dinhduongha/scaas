@@ -108,7 +108,7 @@ fn put_bytes(c: &Fake, token: &str, slot: &W, b: &[u8]) {
     }
 }
 
-fn answer<C: SolCall>(c: &Fake, to: &str, call: C, ret: Vec<u8>) {
+pub fn answer<C: SolCall>(c: &Fake, to: &str, call: C, ret: Vec<u8>) {
     let data = hex(&call.abi_encode());
     let mut c = c.lock().unwrap();
     c.answers.retain(|(t, d, _)| !(t == to && *d == data));
@@ -120,7 +120,7 @@ fn account(a: u32) -> W {
 }
 
 /// Account `a` holds `amount` of `token`.
-fn fund(c: &Fake, token: &str, a: u32, amount: u64) {
+pub fn fund(c: &Fake, token: &str, a: u32, amount: u64) {
     let q = json!({"curve": "bls12381", "Y": hex(&who(a).1), "amount": amount}).to_string();
     let ct: Value =
         serde_json::from_str(&zether_prover::api::call("encrypt", &q).unwrap()).unwrap();

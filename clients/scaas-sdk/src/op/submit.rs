@@ -15,11 +15,12 @@
 //! whose `validUntil` is before the chain head's time plus `Limits::verdict_margin_secs` (OPL-0003) or of
 //! another epoch than the token's is asked again and attached, with no new holder signature; a self-relay's transaction is
 //! signed at each attach over the new calldata, its payer nonce taken fresh. A row waiting for its verdict keeps its path.
+use super::gas::statement;
 use super::pool_door;
 use super::prepared::{envelope, Prepared};
 use super::quote::{
-    check_caps, check_gateways, door_a, fee_of, figure, kept_gateways, payer_address, payer_nonce,
-    signed_quote, signer_kind, SubmitPath, SubmitQuote,
+    attached_slots, check_caps, check_gateways, door_a, fee_of, figure, kept_gateways, msig_slots,
+    payer_address, payer_nonce, signed_quote, signer_kind, SubmitPath, SubmitQuote,
 };
 use super::state::{self, Row};
 use super::{dec, evm, hex, key, lane_nonce, unhex, InFlight, Op, OpState};
@@ -131,9 +132,7 @@ pub(crate) async fn signature(sdk: &Sdk, p: &Prepared) -> Result<(Value, Value),
     // a group's slots and parts sign the same body below
     #[cfg(feature = "pqz")]
     if let Some((call, body)) = p.t.signs.get().filter(|_| p.t.kind == "pqz") {
-        let args = p.t.extra.clone();
-        return crate::confidential::pqz_pool::public::sign(sdk, &p.signer(), call, body, args)
-            .await;
+        return crate::confidential::pqz_pool::public::sign(sdk, p, call, body).await;
     }
     #[cfg(feature = "zether-anon")]
     let key = p.signer();
@@ -469,7 +468,8 @@ const PQZ_POOL: [&str; 3] = [
     "mtxPoolPostAspRoot",
 ];
 
-/// OPL-0005: the confidential operations past their commitment point on `lane` and `nonce` that no chain fact has ended (each
+/// OPL-0005: the confidential operations past their commitment point on `lane` and `nonce` that no chain fact has ended (what the
+/// account holds beyond them is [`crate::confidential::hold`]'s; each
 /// followed once, as [`earlier_on_lane`] does): one, or the attempts of one payment (ABS-0007). A Pending row holds nothing. An `imported` row is not read before
 /// [`Op::follow_imported`], so it holds its nonce until then.
 pub(crate) async fn committed(
@@ -539,7 +539,7 @@ impl Op {
         self.submit_with(prepared, quote, Signing::Key, None).await
     }
 
-    /// [`Op::submit`] of a pool entry sent by the user's own account (ZAP-0059 "The own account"): `link` names the payer the display
+    /// [`Op::submit`] of a pool entry sent by the user's own account (ZAP-0059, PQP-0093 "The own account"): `link` names the payer the display
     /// showed beside the entry, else `ConfirmationMissing`, nothing written or sent. An entry prepared for that account needs no second
     /// one, nor does one whose signer is that account's native id: [`Op::submit`] sends both. `Argument` for any other operation.
     #[cfg(any(feature = "zether-anon", feature = "pqz"))]
@@ -549,9 +549,7 @@ impl Op {
         quote: SubmitQuote,
         link: pool_door::ConfirmPayerLink,
     ) -> Result<String, SdkError> {
-        let e = pool_door::pool_entry(prepared.t.kind, &prepared.entry());
-        // a signed direct entry of the PQZ pool asks none (PQP-0116)
-        if e.is_none() || (prepared.t.kind == "pqz" && e == Some(pool_door::PoolEntry::Fee0)) {
+        if !pool_door::chosen_alone(prepared.t.kind, &prepared.entry()) {
             return Err(SdkError::Argument);
         }
         self.submit_with(prepared, quote, Signing::Key, Some(link))
@@ -593,6 +591,9 @@ impl Op {
                 if let Some(op) = earlier_on_lane(&sdk, &prepared).await? {
                     return Ok(op);
                 }
+                // OPL-0005: one that keeps it back was committed since its prepare
+                #[cfg(any(feature = "pqz", feature = "zether"))]
+                crate::confidential::hold::again(&sdk, &prepared).await?;
                 take(&sdk, &prepared)?;
                 // the signature and the arguments with any statement signed first, kept for an `OFFCHAIN` debit's verdict
                 let signed = match &how {
@@ -630,8 +631,9 @@ impl Op {
                 // G3: a self-relay's gas recomputed from the signed calldata, before anything is written or sent; the signer's
                 // kind and the unsigned calldata's length kept on the row for a later self-relay `resend` (Q5)
                 let kind = signer_kind(&sdk, &prepared).await;
-                let (signer, unsigned_len) =
-                    match unsigned(&prepared).and_then(|u| Ok((kind?, u.calldata.len()))) {
+                let slots = msig_slots(&sdk, &prepared).await;
+                let (signer, slots, unsigned_len) =
+                    match unsigned(&prepared).and_then(|u| Ok((kind?, slots?, u.calldata.len()))) {
                         Ok(v) => v,
                         Err(e) => {
                             put_back(&sdk, &prepared);
@@ -643,7 +645,8 @@ impl Op {
                         match signed_quote(
                             &sdk,
                             &prepared.chain(),
-                            signer,
+                            (signer, statement(&prepared.entry(), prepared.t.kind)),
+                            &slots,
                             unsigned_len,
                             &quote,
                             Address::from(prepared.t.entry_contract()),
@@ -734,6 +737,7 @@ impl Op {
                     signer_kind: Some(signer),
                     unsigned_len: Some(unsigned_len as u64),
                     members: super::bls_multi::members(&prepared.signer()),
+                    slots,
                     ended_at: None,
                     fact: prepared
                         .t
@@ -883,7 +887,8 @@ impl Op {
                                         let _ = pending_refused(&sdk, &mut row, &e).await;
                                     } else {
                                         // OPL-0008: a Ready row stays Ready, the reason recorded
-                                        row.refusal = Some(e.code().into());
+                                        let why = moved(&row);
+                                        row.refusal = Some(why.unwrap_or_else(|| e.code().into()));
                                         let _ = state::put_held(&sdk, &row, &read).await;
                                     }
                                     continue;
@@ -910,6 +915,8 @@ impl Op {
     /// per-transaction cap `GasAboveTxCap`, a cost above the caps `FeeAboveCap`, nothing written or sent; a row without the
     /// signer's kind and unsigned length (written before Q5), or neither `signed` nor `sent` (an `imported` one before
     /// [`Op::follow_imported`]): `Argument`.
+    /// A pool entry that names no sender goes from another own account than the one that sent it only by [`Op::resend_linked`]
+    /// (`ConfirmationMissing` here).
     /// A followed imported gateway operation self-relayed is `ConfirmationMissing` (review B-2: the payer would sign the
     /// export author's `contract` and `calldata`): [`Op::resend_imported`]. A self-relay refused at its simulation whose
     /// nonce, given back, a later write of its payer took in this session: `PreparedStale` (review R2-B-1).
@@ -934,12 +941,13 @@ impl Op {
         self.resend_with(op, quote, Some(confirm), None).await
     }
 
-    /// [`Op::resend`] of a Zether pool entry by the user's own account (ZAP-0059, ZAP-0084), the one that sent it or another: the
+    /// [`Op::resend`] of a pool entry by the user's own account (ZAP-0059, ZAP-0084, PQP-0093), the one that sent it or another: the
     /// stored call bytes, their proof, relayer and fee unchanged, the outer transaction alone signed. `link` names the payer the display
-    /// showed beside the entry; an imported row also asks `imported`, as [`Op::resend_imported`] does
-    /// (`ConfirmationMissing`: either missing or of another name). `Argument` for a hidden deposit built for a gateway, for a
-    /// ragequit or an ASP root prepared for one, and for any other operation.
-    #[cfg(feature = "zether-anon")]
+    /// showed beside the entry, with the word that a gateway given the entry may still land it first; an imported row also asks
+    /// `imported`, as [`Op::resend_imported`] does (`ConfirmationMissing`: either missing or of another name). `Argument` for a hidden
+    /// deposit built for a gateway, for a spend of the PQZ pool that names another relayer, whose way is its operation's next attempt on
+    /// the own account ([`crate::confidential::Confidential::pqz_anon_withdraw_next`]), and for any other operation.
+    #[cfg(any(feature = "zether-anon", feature = "pqz"))]
     pub async fn resend_linked(
         &self,
         op: String,
@@ -961,13 +969,17 @@ impl Op {
         self.sdk
             .spawn(async move {
                 let mut row = state::row(&sdk, &op).await?;
-                let pool = pool_door::pool_entry(&row.kind, &row.entry);
-                let zether = pool.filter(|_| row.kind == "zether");
-                if (row.state != "signed" && row.state != "sent")
-                    || (link.is_some() && zether.is_none())
-                {
+                let ours = pool_door::chosen_alone(&row.kind, &row.entry);
+                if (row.state != "signed" && row.state != "sent") || (link.is_some() && !ours) {
                     return Err(SdkError::Argument);
                 }
+                // of a pool entry another own account sends the same call in a transaction of its own
+                let same = match &quote.path {
+                    SubmitPath::SelfRelay { payer } => {
+                        pool_door::resent_by(&sdk, &row, payer, link.as_ref())?.unwrap_or(true)
+                    }
+                    _ => true,
+                };
                 check_quote(&sdk, None, &quote).await?;
                 if row.verdict.is_some() {
                     let mut read = row.clone();
@@ -982,13 +994,6 @@ impl Op {
                     return Ok(());
                 }
                 let mut signed = None;
-                // of a Zether pool entry another own account sends the same call in a transaction of its own
-                let same = match (&quote.path, zether) {
-                    (SubmitPath::SelfRelay { payer }, Some(e)) => {
-                        pool_door::resent_by(&sdk, &row, e, payer, link.as_ref())?
-                    }
-                    _ => true,
-                };
                 match (&quote.path, row.path.as_str()) {
                     (SubmitPath::Gateway, _) if !row.op_json.is_null() => {
                         pool_door::resendable(&sdk, &row).await?;
@@ -1000,7 +1005,7 @@ impl Op {
                         }
                     }
                     (SubmitPath::SelfRelay { payer }, _) => {
-                        if row.relayer_bound || pool == Some(pool_door::PoolEntry::Bound) {
+                        if row.relayer_bound {
                             return Err(SdkError::Argument);
                         }
                         let named = confirm
@@ -1103,10 +1108,17 @@ async fn requoted(sdk: &Sdk, row: &Row, quote: &SubmitQuote) -> Result<SubmitQuo
     };
     let unsigned_len = usize::try_from(unsigned_len).map_err(|_| SdkError::Argument)?;
     let c = sdk.chain(&row.chain)?;
+    let attached = attached_slots(sdk, &row.chain, &row.extra, &row.message).await?;
     // review X-1, KP-13: the chain's verify path of each of the row's PQ kinds
-    let precompiled =
-        super::gas::precompiled_for(sdk, &c.chain_profile, signer, &row.extra, &row.message)
-            .await?;
+    let precompiled = super::gas::precompiled_for(
+        sdk,
+        &c.chain_profile,
+        signer,
+        &[row.slots.as_slice(), &attached].concat(),
+        &row.extra,
+        &row.message,
+    )
+    .await?;
     // a pool row's own gas rows, each a fresh lane's
     let variants = row.pool.as_ref().map(|p| match &p.attempt {
         Some(a) => a.variants.as_slice(),
@@ -1116,6 +1128,7 @@ async fn requoted(sdk: &Sdk, row: &Row, quote: &SubmitQuote) -> Result<SubmitQuo
     let variants = variants.or(row.pqz_pool.as_ref().map(|p| p.variants.as_slice()));
     let fresh = row.nonce == "0" || variants.is_some();
     let variants = variants.unwrap_or_default();
+    let signed = unhex(&row.calldata)?;
     let own = figure(
         sdk,
         &c.chain_profile,
@@ -1124,8 +1137,10 @@ async fn requoted(sdk: &Sdk, row: &Row, quote: &SubmitQuote) -> Result<SubmitQuo
         &row.message,
         &fee_of(&row.name, &row.message)?,
         None,
-        unsigned_len,
+        super::gas::Calldata::Signed(signed.len()),
         row.members,
+        &row.slots,
+        &attached,
         &precompiled,
         variants,
     )?;
@@ -1133,11 +1148,12 @@ async fn requoted(sdk: &Sdk, row: &Row, quote: &SubmitQuote) -> Result<SubmitQuo
     signed_quote(
         sdk,
         &row.chain,
-        signer,
+        (signer, statement(&row.entry, &row.kind)),
+        &row.slots,
         unsigned_len,
         quote,
         Address::from(to),
-        &unhex(&row.calldata)?,
+        &signed,
         own,
     )
     .await
@@ -1179,6 +1195,12 @@ async fn keep(sdk: &Sdk, row: &Row, read: &Row, _turn: Option<Turn<'_>>) -> Resu
     Ok(kept? == state::Held::Written)
 }
 
+/// Of a row whose statement the token no longer builds (PQP-0100), why: it says more than the round that brought no verdict.
+fn moved(row: &Row) -> Option<String> {
+    let why = row.verdict.as_ref()?.pointer("/asked/moved")?;
+    why.as_str().map(str::to_owned)
+}
+
 /// A verdict not attached at `submit` or `resume` (core-l0 G-1): the row kept unsent, its state `VerdictPending` (an `at-request`
 /// one's `VerdictCommitted`), the reason's code for `Op::refusal`, the event.
 async fn pending_refused(sdk: &Sdk, row: &mut Row, e: &SdkError) -> Result<(), SdkError> {
@@ -1189,7 +1211,7 @@ async fn pending_refused(sdk: &Sdk, row: &mut Row, e: &SdkError) -> Result<(), S
         InFlight::VerdictPending
     };
     row.detail = format!("{detail:?}");
-    row.refusal = Some(e.code().into());
+    row.refusal = Some(moved(row).unwrap_or_else(|| e.code().into()));
     if state::put_held(sdk, row, &read).await? != state::Held::Written {
         return Ok(()); // removed (OPL-0005 (a)), or attached by another call, meanwhile
     }
@@ -1299,7 +1321,7 @@ async fn ask(sdk: &Sdk, r: &mut Row, row: &mut Row, read: &mut Row) -> Result<Va
     v?.ok_or(SdkError::VerdictRefused)
 }
 
-/// `asked` on the stored row of `read`, and on its copies `of`.
+/// `asked` on the stored row of `read`, and on its copies `of`; a statement found moved is the row's refusal from then on.
 #[cfg(feature = "pqz")]
 async fn keep_asked(
     sdk: &Sdk,
@@ -1309,7 +1331,11 @@ async fn keep_asked(
 ) -> Result<(), SdkError> {
     let put = |r: &mut Row| {
         let v = r.verdict.as_mut().and_then(Value::as_object_mut);
-        v.map(|v| v.insert("asked".into(), asked.clone()))
+        v.map(|v| v.insert("asked".into(), asked.clone()))?;
+        if let Some(why) = moved(r) {
+            r.refusal = Some(why);
+        }
+        Some(())
     };
     let mut now = read.clone();
     put(&mut now).ok_or(SdkError::Internal)?;
@@ -1317,7 +1343,9 @@ async fn keep_asked(
         return Err(SdkError::Argument);
     }
     *read = now;
-    of.into_iter().for_each(|r| drop(put(r)));
+    for r in of {
+        let _ = put(r);
+    }
     Ok(())
 }
 
@@ -1390,7 +1418,8 @@ async fn sign_self(sdk: &Sdk, row: &mut Row) -> Result<(), SdkError> {
     let mut q = signed_quote(
         sdk,
         &row.chain,
-        signer,
+        (signer, statement(&row.entry, &row.kind)),
+        &row.slots,
         unsigned_len,
         &quote,
         Address::from(to),
@@ -1595,9 +1624,22 @@ async fn send_once(sdk: &Sdk, row: &mut Row) -> Result<(InFlight, Option<String>
     let (_, chain_id, pool) = evm(sdk, &row.chain)?;
     // the row's path decides (review T26 B-5): a self-relayed row `resend` moved to the gateways keeps its old transaction
     if let (Some(raw), false) = (&row.raw, row.path == "gateway") {
+        // sent before and known, in the pool or mined: a simulation over that state would refuse it for having landed
+        let mut known = false;
+        if let Some(id) = &row.tx_id {
+            let id: alloy::primitives::B256 = id.parse().map_err(|_| SdkError::Internal)?;
+            let of = &pool;
+            let read = |at| async move { of.tx_by_hash_at(&at, id).await };
+            use scaas_rpc::pool::BlockChoice;
+            use scaas_rpc::Purpose;
+            let read = pool
+                .read_at_block(BlockChoice::Latest, Purpose::Plain, read)
+                .await?;
+            known = read.value.is_some();
+        }
         // a relayed operation's signed calldata simulated from the payer (ruling 1, after the write ahead: ruling A): a revert,
         // a failed simulation or more gas than the confirmed quote sends nothing
-        if row.kind != "native" {
+        if row.kind != "native" && !known {
             let from: Address = row
                 .payer
                 .as_deref()
@@ -1636,9 +1678,10 @@ async fn send_once(sdk: &Sdk, row: &mut Row) -> Result<(InFlight, Option<String>
             }
             row.tried = noted.tried;
         }
+        // to every endpoint, known or not (ARCH-POS-0015: one may have dropped it); a known one is sent whatever they answer
         let sent = match pool.broadcast(&raw, Fanout::All).await? {
-            BroadcastOutcome::Sent { .. } => InFlight::Sent,
-            BroadcastOutcome::Rejected { .. } => InFlight::BroadcastRejected,
+            BroadcastOutcome::Rejected { .. } if !known => InFlight::BroadcastRejected,
+            _ => InFlight::Sent,
         };
         return Ok((sent, None));
     }

@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! `SdkError` (spec §15, CLI-SDK-0013): `code()` is the variant's name, stable and appended only. The SDK's own variants carry
-//! nothing; the layers below pass through by their own codes (`Ua`, `Rpc`). `BroadcastRejected` is not an error (an outcome of
+//! nothing but what a comment beside one names; the layers below pass through by their own codes (`Ua`, `Rpc`). `BroadcastRejected` is not an error (an outcome of
 //! `scaas-rpc`'s send, shown in an operation's state), so no variant has that name.
 
 macro_rules! own_codes {
-    ($($(#[$m:meta])* $v:ident,)*) => {
+    ($($(#[$m:meta])* $v:ident $(($t:ty))?,)*) => {
         /// An SDK error. `Display` is the code; no variant carries an input, a URL, a body, a key or a ciphertext.
         #[derive(Debug)]
         #[non_exhaustive]
         // a binding sees each variant by name, its message the code (`Ua` / `Rpc`: the layer's own code)
         #[cfg_attr(feature = "uniffi", derive(uniffi::Error), uniffi(flat_error))]
         pub enum SdkError {
-            $($(#[$m])* $v,)*
+            $($(#[$m])* $v $(($t))?,)*
             /// A taxed payment that is not built, by the names of its rule (PTX-0012).
             Tax(scaas_ua::tax::TaxRefusal),
             /// `TX_EXCEEDS_CHAIN_LIMIT`: a taxed payment above a limit of the connected chain, refused before its proof is made; the
@@ -20,6 +20,9 @@ macro_rules! own_codes {
             /// A payment, or its reference, that this wallet has already paid or is paying: built only once the person has confirmed
             /// it. The operations that say so, all of which are handed back (OPL-0010, 8).
             PayIdPaid(Vec<String>),
+            /// The PQZ key a registration carries belongs to another UA, this one (`0x` hex): another kind of the same seed, account
+            /// and index among them. The way out is another account index (spec §7; CTR-UA-0016).
+            RegistrationPqzKeyInUse(String),
             /// A `scaas-ua` wallet error, by its own code.
             Ua(scaas_ua::wallet::Error),
             /// A `scaas-rpc` error, by its own code (its text redacted by `scaas-rpc`, CLI-RPC-0011).
@@ -36,10 +39,11 @@ macro_rules! own_codes {
             /// The stable code: the variant's name, or the lower layer's code.
             pub fn code(&self) -> &'static str {
                 match self {
-                    $(SdkError::$v => stringify!($v),)*
+                    $(SdkError::$v { .. } => stringify!($v),)*
                     SdkError::Tax(e) => e.name(),
                     SdkError::TxExceedsChainLimit(_) => "TX_EXCEEDS_CHAIN_LIMIT",
                     SdkError::PayIdPaid(_) => "PayIdPaid",
+                    SdkError::RegistrationPqzKeyInUse(_) => "RegistrationPqzKeyInUse",
                     SdkError::Ua(e) => e.code(),
                     SdkError::Rpc(e) => e.code(),
                     SdkError::PayEnvelopeNoKey { .. } => {
@@ -49,7 +53,7 @@ macro_rules! own_codes {
             }
             /// Every own variant, for the tests of the names.
             pub fn own_variants() -> Vec<SdkError> {
-                vec![$(SdkError::$v,)*]
+                vec![$(SdkError::$v $((<$t>::default()))?,)*]
             }
         }
     };
@@ -238,9 +242,10 @@ own_codes! {
     /// public wraps (PWR-0005): a send reverted and the next simulation is not complete, three sends left something to make, or a
     /// receipt did not come; the next call reads what landed
     PublicWrapsUnfinished,
-    /// a prepare on the lane and nonce of a confidential operation past its commitment point (its signed bytes left the SDK, or
-    /// may have; OPL-0005): held until a chain fact ends that operation. Another `batch` is another lane; a cancel of the
-    /// lane's nonce ends it. An imported operation holds it until `Op::follow_imported` and then `Op::state` read its end
+    /// a confidential operation past its commitment point (its signed bytes left the SDK, or may have; OPL-0005) keeps this one
+    /// back until a chain fact ends it: one on the same lane and nonce, or one of the same account that would make this one's
+    /// proof or signature stale, or this one its, in any `batch`. A cancel of its nonce ends it. An imported one holds until the
+    /// final block passed its nonce or its deadline, or `Op::follow_imported` and then `Op::state` read its end
     LaneCommitted,
     // the taxed confidential payment (PTX-0015; the names of the QR format's `pay-request`)
     /// a payment request whose fields contradict each other: both tax fields, a tax amount without a price, a present zero
@@ -311,7 +316,8 @@ own_codes! {
     ViewKeyCheckUnconfirmed,
     AnonRecipientKeyMismatch,
     /// every gateway of the list holds a live job of the withdraw (ZAP-0060): nothing is built; its attempts are followed on
-    NoFreeRelayer,
+    // PQP-0093: the first block at which one is free again, once it is final; none where the pool does not say it
+    NoFreeRelayer(Option<u64>),
     /// the token refused a taxed payment for a value that a whole new read shows unchanged: the same values are not proven again
     TaxRefusalStands,
     /// the balance does not cover a payment and what was received and not rolled over does: roll over, then prepare it again
@@ -341,6 +347,15 @@ own_codes! {
     SignerPathUnconfigured,
     /// an export of an auditor's link evidence in another form than this SDK writes (PFS-0030): none of it is read
     AuditExportVersion,
+    /// An order form an `msig` cannot sign on this DEX (CLI-SDK-0041 (2)): one the DEX itself checks, by an address's signature or
+    /// ERC-1271 (an outside sell token's order, a cancel in the DEX's domain, a liquidity order with an outside input or an
+    /// input position), and an `msig` has no address. Refused before a slot is asked.
+    MsigDexFormRefused,
+    /// A registered derived UA whose kind the entry's receiver rule does not take (spec §7.1; CTR-UA-0027).
+    ReceiverKindNotAccepted,
+    /// ABS-0017: an auditor's read on a PQZ token with its own key and no opening, asked without `accept_token_key_exposure`. That key
+    /// exists only once its holder accepts that the token's verifier can recover it: it was not derived.
+    TokenKeyExposureNotAccepted,
 }
 
 /// Own codes that are also a lower layer's code, with the same meaning (the test holds every other own code apart from theirs).

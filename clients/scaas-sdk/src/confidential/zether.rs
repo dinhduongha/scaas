@@ -10,7 +10,7 @@
 //! offline ([`Op::build`]) and nothing is sent. UNAUDITED.
 use super::{at, call, handle, read, set, ZETHER_KIND};
 use crate::op::rebuild::{self, attempt, payment_words, reopened, Owed};
-use crate::op::{addr20, dec, evm, field, hex, unhex, Draft, KeyRef, Op, Prepared, Source};
+use crate::op::{addr20, dec, evm, field, hex, state, unhex, Draft, KeyRef, Op, Prepared, Source};
 use crate::wallet::Envelope;
 use crate::{Sdk, SdkError};
 use scaas_ua::facade::zether::ZetherKey;
@@ -594,15 +594,11 @@ impl super::Confidential {
         fields: Map<String, Value>,
         env: Envelope,
     ) -> Result<Arc<Prepared>, SdkError> {
-        let p = self
-            .sdk
-            .wallet()
-            .plain(name, signer, chain, token, batch, fields, env)
-            .await?;
-        if p.t.kind != "zether" {
-            return Err(SdkError::Argument);
-        }
-        Ok(p)
+        let wallet = self.sdk.wallet();
+        let of = (name, Some("zether"));
+        wallet
+            .plain(of, signer, chain, token, batch, fields, env)
+            .await
     }
 
     /// Prepares `zether_shield` (`UAShield` on a Zether token; spec §9.1): `ChainProfileMismatch`, `Argument` (not a Zether token).
@@ -718,6 +714,8 @@ impl super::Confidential {
     }
 
     /// Prepares `UAZetherUnshield` (spec §9.1): as [`Self::prepare_zether_transfer`], the proof a burn of `amount` to `recipient`.
+    /// A derived recipient without a record is `ReceiverUnregistered`, one of a kind that does not sign `ReceiverKindNotAccepted`,
+    /// both before the balance is read or anything is proved.
     pub async fn prepare_zether_unshield(
         &self,
         r: ZetherUnshield,
@@ -753,7 +751,7 @@ impl super::Confidential {
     }
 
     /// Prepares `UAZetherUnshieldUnwrap` (spec §9.1): the burn proof of `amount` to the unwrap's `recipient`, the `Unwrap` leg
-    /// signed in the struct.
+    /// signed in the struct. The recipient is checked as [`Self::prepare_zether_unshield`]'s.
     pub async fn prepare_zether_unshield_unwrap(
         &self,
         r: ZetherUnshieldUnwrap,
@@ -1026,6 +1024,14 @@ impl super::Confidential {
                 let (y, ua) = (key.1.y(), key.1.ua());
                 drop(key);
                 let t = addr20(&token.to_ascii_lowercase())?;
+                // OPL-0005: what keeps the roll-over back, before the counters it signs
+                let held = match (&what, &relay) {
+                    (Owner::Mode(_), _) => Default::default(),
+                    (Owner::Roll, relay) => {
+                        let batch = relay.as_ref().map(|r| dec(&json!(r.batch))).transpose()?;
+                        super::hold::own_roll(&sdk, &chain, &t, &ua, batch).await?
+                    }
+                };
                 let r = read::zether(&sdk, &chain, &token, Some(&y), ua, &[]).await?;
                 // the counters word and `modeNonce ‖ mode` (zether-prover `LAYOUT`; `modeNonce` the low 8 bytes of slot 5)
                 let (c, m) = (r.account.get(4).ok_or(SdkError::Internal)?, r.account.get(5).ok_or(SdkError::Internal)?);
@@ -1089,7 +1095,7 @@ impl super::Confidential {
                     d.message = Value::Object(m);
                     d.owner = Some((inner.0, "ownerSig", inner.1));
                 }
-                Op::prepare(&sdk, d).await
+                Op::prepare_held(&sdk, d, None, held.over(r.block)).await
             })
             .await
     }
@@ -1107,6 +1113,12 @@ impl super::Confidential {
                 if p.check > 2 {
                     return Err(SdkError::Argument);
                 }
+                // an unshield's or an unwrap leg's recipient, before the balance is read: the token's one receiver rule, the leg's
+                // own `transferToUA` alike (CTR-ZTH-0051, CTR-UA-0028)
+                if let Some(to) = p.fields.get("recipient").and_then(Value::as_str) {
+                    let of = crate::line::Receiver::Payee;
+                    crate::line::receiver_accepted(&sdk, &p.chain, &w32(to)?, of).await?;
+                }
                 // ABS-0007: a payment built again is built on its own nonce; its row says which
                 let earlier = match &p.rebuilds {
                     Some(op) => {
@@ -1114,6 +1126,9 @@ impl super::Confidential {
                     }
                     None => None,
                 };
+                // OPL-0005: what keeps it back, before the words, so that what ended by now is in them
+                let held =
+                    super::hold::debit(&sdk, &p.chain, (&t, "zether"), &ua, Some(batch)).await?;
                 let burn = p.cmd == "proveBurn";
                 // the real recipients: whose auditor `Recipient` means
                 let real: Vec<[u8; 32]> = match &p.multi {
@@ -1261,7 +1276,8 @@ impl super::Confidential {
                     &signer,
                     Some((t, &ua, batch, None)),
                 )
-                .await?;
+                .await?
+                .held_by(held.over(r.block));
                 let nonce = reads.nonce().ok_or(SdkError::Internal)?;
                 // whom this payment owes what, on this nonce (a burn is never built again)
                 let owed: Vec<Owed> = match (&p.multi, p.fields.get("amount")) {
@@ -1288,6 +1304,9 @@ impl super::Confidential {
                     set(&mut shape, "amount", a.clone())?;
                 }
                 reads.fits(&sdk, &p.chain, (p.name, "zether"), &signer, &shape, &[])?;
+                // nor is one whose row could not be written: above the calldata of so many legs
+                let calldata = 32 * 1024 + 8 * 1024 * r.ys.len();
+                state::room(&sdk, state::row_room(calldata)).await?;
                 let at_token = (
                     chain_id,
                     chain_profile.chain_uid.to_ascii_lowercase(),

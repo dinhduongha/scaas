@@ -66,8 +66,8 @@ TASKS["E2"] = [
                 "        if spend_event(s.spendEvent)? == SpendEvent::TaxedStepB && s.key.is_zero() {\n",
             )
         ],
-        sdk(PQZ_SDK, "no_read"),
-        "a_taxed_payout_is_no_read_in_any_form",
+        sdk(PQZ_SDK, "a_taxed_payout_is_read_by_its_record_in_every_form"),
+        "a_taxed_payout_is_read_by_its_record_in_every_form",
     ),
     (
         "the-epoch-words-at-the-finalized-tag",

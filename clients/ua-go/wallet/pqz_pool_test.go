@@ -157,7 +157,7 @@ func TestPqzPoolSurfaceIsFull(t *testing.T) {
 		got = append(got, o(c)["name"])
 	}
 	eq(t, "the list", got, names)
-	eq(t, "count", len(names), 57)
+	eq(t, "count", len(names), 58)
 }
 
 func TestPqzPoolDoorRefusals(t *testing.T) {

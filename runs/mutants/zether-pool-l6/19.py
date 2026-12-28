@@ -48,7 +48,7 @@ TASKS["19"] = [
     ),
     (
         "confirm-prints-the-salt",
-        [(_MAIN, "if kind == ZETHER_KIND => without_salt(r),", "if kind == ZETHER_KIND => r,")],
+        [(_MAIN, "without_salt(review(&p.review()))", "review(&p.review())")],
         _SALT,
         'the salt is shown: ["confidential", "prepare-zether-tax-payment"',
     ),

@@ -9,9 +9,12 @@ PROVEN = "clients/ua-rs/src/facade/pqz/proven.rs"
 RECORD = "clients/ua-rs/src/facade/pqz_path.rs"
 ZSTATE = "clients/zether-prover/src/state.rs"
 ZETHER_SDK = "vault,account,wallet,zether,zether-anon"
+PQZ_SDK = "vault,account,wallet,zether,zether-anon,pqz,pqz-set-n2304-kmax4096,admin,user-profile,test-hooks"
 FEES = "offchain_none_tries_the_fee_rows"
 ONE = "received_credit_refuses_one_change"
 CREDITS = "ztax_receivers_credits"
+NO_ROW = "tax_received_reads_the_landing_from_state"
+MODE = "call_names_its_verification"
 LOGGED = "tax_statement_from_log_after_terms_changed"
 
 TASKS["B3"] = [
@@ -43,8 +46,14 @@ TASKS["B3"] = [
     (
         "the-floors-row-read-without-a-fee-leg",
         [(TERMS, "    if floors != 0 {\n", "    if floors != u16::MAX {\n")],
-        sdk(ZETHER_SDK, CREDITS),
-        CREDITS,
+        cargo("scaas-sdk", PQZ_SDK, "--test confidential_tax", NO_ROW),
+        NO_ROW,
+    ),
+    (
+        "the-least-amounts-row-read-at-version-0",
+        [(TERMS, "    if min_amt != 0 {\n", "    if min_amt != u16::MAX {\n")],
+        cargo("scaas-sdk", PQZ_SDK, "--test confidential_tax", NO_ROW),
+        NO_ROW,
     ),
     (
         "a-version-of-the-floors-without-a-leg",
@@ -100,11 +109,23 @@ TASKS["B3"] = [
             (
                 PROVEN,
                 '            (Some("PRECOMPILE"), [false, false]) => Ok(CallFee::Precompile),\n',
-                '            (Some("PRECOMPILE"), _) => Ok(CallFee::Precompile),\n            (_, [false, false]) => Ok(CallFee::Precompile),\n',
+                '            (Some("PRECOMPILE"), _) => Ok(CallFee::Precompile),\n',
             )
         ],
-        ua("--test facade_pqz_proof", "proven"),
-        "FAILED",
+        ua("--lib", MODE),
+        MODE,
+    ),
+    (
+        "an-offchain-call-without-its-fees-and-hash",
+        [
+            (
+                PROVEN,
+                '            (Some("PRECOMPILE"), [false, false]) => Ok(CallFee::Precompile),\n',
+                "            (_, [false, false]) => Ok(CallFee::Precompile),\n",
+            )
+        ],
+        ua("--lib", MODE),
+        MODE,
     ),
     (
         "a-class-read-one-word-off",

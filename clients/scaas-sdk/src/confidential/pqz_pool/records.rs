@@ -141,10 +141,14 @@ pub(crate) enum List {
     Sinks,
     /// what each delivery's trial rested on ([`super::scan`])
     Evidence,
+    /// each blob of a taxed payout with its record, as `taxedBlob` gives it
+    Taxed,
+    /// each payment KEM key a taxed payout's envelope was sealed to: whose, its version, its bytes
+    Kems,
 }
 
 impl List {
-    pub(crate) const ALL: [List; 7] = [
+    pub(crate) const ALL: [List; 9] = [
         List::Leaves,
         List::Spends,
         List::Deposits,
@@ -152,6 +156,8 @@ impl List {
         List::Deliveries,
         List::Sinks,
         List::Evidence,
+        List::Taxed,
+        List::Kems,
     ];
 
     pub(crate) fn of(self) -> ListOf {
@@ -164,6 +170,8 @@ impl List {
             List::Deliveries => ("v", 1 + DELIVERY_BYTES.div_ceil(32)),
             List::Sinks => ("w", 3),
             List::Evidence => ("t", 1),
+            List::Taxed => ("x", 16),
+            List::Kems => ("k", 53),
         }
     }
 

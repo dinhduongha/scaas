@@ -74,7 +74,7 @@ TASKS["E3"] = [
     ),
     (
         "a-link-taken-without-verification",
-        [(LINK, "        verified(14, &stmt, proof)?;\n", "")],
+        [(LINK, "        verified(14, &stmt, proof)?;\n        let n = self.proven_link(&ct)", "        let n = self.proven_link(&ct)")],
         ua("--test no_oracle", "link_crafted_uv_no_proof_refused"),
         "link_crafted_uv_no_proof_refused",
     ),

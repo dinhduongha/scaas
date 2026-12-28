@@ -10,13 +10,13 @@ TASKS["3"] = [
     ),
     (
         "limit-row-unneeded",
-        [(_T, '(false, _, Some(w)) if w.contains("question 4") => {', '(false, _, Some(w)) if w.is_empty() => {')],
+        [(_T, '(false, _, Some(w)) if w.contains("above one argument\'s limit") => {', '(false, _, Some(w)) if w.is_empty() => {')],
         cli_test("the_limit_decides_the_excluded_pool_calls"),
         "a row for a value that passes",
     ),
     (
         "limit-by-the-list",
-        [(_T, "=> vec![entry],", "=> vec![entry * scaas_ua::wallet::POOL_DEDICATIONS_MAX],")],
+        [(_T, "=> vec![entry],\n        // no list", "=> vec![entry * scaas_ua::wallet::POOL_DEDICATIONS_MAX],\n        // no list")],
         cli_test("the_limit_decides_the_excluded_pool_calls"),
         "a value of it cannot pass",
     ),

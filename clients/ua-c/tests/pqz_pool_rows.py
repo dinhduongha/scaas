@@ -109,7 +109,7 @@ class PqzPoolRows:
         block = block[: block.index("\n];")]
         names = re.findall(r'\bc\(\s*"([A-Za-z]+)",', block)
         self.assertEqual([c["name"] for c in self.X.commands()], names)
-        self.assertEqual((len(names), len(set(names))), (57, 57))
+        self.assertEqual((len(names), len(set(names))), (58, 58))
 
     def test_view_handle_refused_and_a_spend_command_on_no_handle(self):
         v = rows("delivery.json")

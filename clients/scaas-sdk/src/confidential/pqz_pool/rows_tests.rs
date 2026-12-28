@@ -242,6 +242,29 @@ fn rows_typed() {
     assert_eq!((n("custody"), ids.len(), n("verifyRefusals")), (14, 9, 3));
 }
 
+/// The bytes an ASP publishes of a root's list (PQP-0038), through the reader a handed list and a kept one take: the root of every
+/// list, whatever its records' order, and each refused form as `AspListRefused`.
+#[test]
+fn rows_asp_file() {
+    let v = rows("trees");
+    let all = list(&v, "aspFile");
+    for r in all {
+        let t = token(&v["chainUid"], &v["token"], &r["matrix"]);
+        let b = unhex(r["bytes"].as_str().unwrap()).unwrap();
+        let got = asp::parse(&t, &b, b.len() as u64);
+        let root = got.as_ref().map(|l| l.root);
+        let code = got.map_or("AspListRefused", |_| "accept");
+        assert_eq!(code, want(r), "{} {}", r["matrix"], r["name"]);
+        assert_eq!(root, r.get("root").map(el), "{}", r["name"]);
+    }
+    let root = |n: &str| {
+        let r = all.iter().find(|r| r["name"] == n);
+        &r.unwrap()["root"]
+    };
+    assert_eq!(root("ascending"), root("another-order"));
+    assert_eq!(all.len(), 2 * 6);
+}
+
 /// A payment request, the payer's resend and a view key in their wire forms, each malformed one with its code.
 #[test]
 fn rows_wire() {

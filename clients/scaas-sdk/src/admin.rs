@@ -628,6 +628,8 @@ impl Admin {
                 let _ = from;
                 #[cfg(not(feature = "zether"))]
                 let _ = list;
+                #[cfg(not(any(feature = "pqz", feature = "zether")))]
+                let _ = (chain_id, uid);
                 match kind {
                     #[cfg(feature = "pqz")]
                     "pqz" => {

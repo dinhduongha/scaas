@@ -1,0 +1,93 @@
+# The refusals of the PQZ pool's calls through the binary `scaas` (pqz-anonymity L6 Task 15; CLI-CMD-0001, CLI-SDK-0013), from the
+# tests of the tree. The codes: PQP-0116's last column and what else the built calls return, read from the SDK's code table
+# (clients/scaas-sdk/src/error.rs, its layers' own by scaas-ua and scaas-rpc) at 0a0820b99. UNAUDITED.
+# A line: command | code | exit | test | its positive control. `scaas confidential` stands before every command that names no other group, and
+# `p-` is `pqz-anon-`.
+# Tests: <module>::<test> is clients/scaas-cli/tests/common/pqz_<module>_tests.rs, in the target `cli`.
+# The exit: src/main.rs has two, 2 for a command or a flag there is not and 1 for every refusal; the code is in the last line of stderr.
+# refusal::refused and preview:: hold the 1 beside a pool code, cli.rs `status.code()` the 2.
+# "one print" is a code the binary does not show: every SDK error is printed by the one function the lines above show, and the SDK's
+# test named there (clients/scaas-sdk/src/confidential/pqz_pool) holds the code.
+# The CLI gives no pool code another name and adds none of its own for the pool: NotConfirmed, FileTooLarge, FileUnreadable,
+# OutputTooLarge, Argument, NoTerminal and SecretFdReused are CLI-CMD-0001's, for every command.
+# S6 (RFP-0008): neither the CLI nor a binding reads a refusal list; no line of RFP-0008's table is theirs. What a relayer reported is
+# told as it was given and moves no operation to dead (op::each_end_of_a_pqz_withdraw_is_told_by_its_name).
+# Open cells, each with the task that brings its command: custody (Task 20: CustodyAttestationRefused), the payer's resend (21), the balance entry's read (23), a taxed
+# payout (25), the user's own account and the link proved again (29).
+
+## Receiving
+p-request | KemDedicationsUnconfirmed | 1 | receive::a_restored_wallets_pqz_request_waits_for_its_dedications | after p-dedications-confirm
+p-request | PayoutBundleNotCurrent | 1 | receive::a_restored_wallets_pqz_request_waits_for_its_dedications | the request without a bundle
+p-request | KemKeyNotOwn | 1 | refusal::a_pqz_receivers_refusals_keep_their_names | the registry's own hash of the version
+p-request, p-publish-kem | KemVersionDedicated | 1 | refusal::a_pqz_receivers_refusals_keep_their_names, receive::a_restored_wallets_pqz_request_waits_for_its_dedications | the token's own version 7
+p-dedications-confirm | Argument (a version the registry does not list; after its question) | 1 | refusal::a_pqz_receivers_refusals_keep_their_names | the version 7 it lists
+p-published-request | AnonRequestNone | 1 | read::the_other_pqz_reads_answer_by_name | deposit::a_public_pqz_deposit_pays_the_confirmed_terms, a request given
+p-published-request | AnonRequestUnverified | 1 | refusal::a_pqz_receivers_refusals_keep_their_names | published_tests (the fake registry of the CLI signs no record)
+p-receive-next | ConfirmationMissing | 1 | receive::an_owed_pqz_step_is_asked_again_in_a_new_process | the step confirmed
+p-receive-submit | PreparedUnknown, PreparedStale | 1 | receive::a_sessions_pqz_plan_is_its_own_pools | the first submit; a plan of this pool
+every receiving call | WriteNotLanded | 1 | receive::a_pqz_step_that_did_not_land_is_refused | the step landed
+p-versions, and every call that needs the sealed lists | PoolIndexRefused | 1 | refusal::a_pqz_receivers_refusals_keep_their_names | the list as last written
+
+## Deposits
+p-payee-terms, p-deposit-public, p-deposit-hidden | AnonRequestForeign, KemHashMismatch, AnonRequestNone | 1 | deposit::a_public_pqz_deposit_pays_the_confirmed_terms, deposit::a_hidden_pqz_deposit_is_refused_before_its_step_one | the request of this chain and token
+p-deposit-public | Argument (terms not the confirmed ones) | 1 | deposit::a_public_pqz_deposit_pays_the_confirmed_terms | the confirmed terms
+p-deposit-hidden | SubmitPathNone (nothing would send step 2) | 1 | deposit::a_hidden_pqz_deposit_is_refused_before_its_step_one | deposit::a_hidden_pqz_deposit_is_asked_step_by_step
+p-deposit-hidden | AnonDepositUnavailable (step 2 over the block) | 1 | deposit::a_hidden_pqz_deposit_is_refused_before_its_step_one | the same
+p-deposit-hidden | PqzSetMismatch | 1 | deposit::a_hidden_pqz_deposit_is_refused_before_its_step_one | the token's own set
+p-deposit-hidden | AnonPayeeDepositUnfit, AnonBlockTooSmall | - | one print; price_tests | -
+p-deposit-complete | Argument (no scan names it; no such deposit) | 1 | deposit::a_hidden_pqz_deposit_is_asked_step_by_step | the deposit landed and scanned
+
+## Withdraws
+p-withdraw | PayoutBundleRequired | 1 | refusal::a_pqz_withdraws_refusals_keep_their_names | the request with its payout key
+p-withdraw | PayoutBundleMismatch | 1 | refusal::a_payout_key_that_is_not_the_held_one_is_refused | the request with the key the last scan holds
+p-withdraw | SignerPathUnconfigured | 1 | refusal::a_pqz_withdraws_refusals_keep_their_names | the token under PRECOMPILE
+p-withdraw | AnonContinuationUnfit | 1 | refusal::a_pqz_withdraws_refusals_keep_their_names | the chain profile's own cap
+op quote by the user's own account | GasAboveTxCap | 1 | op::a_pqz_operation_is_sent_again_and_never_taken_back | the same quote where the chain names no cap
+p-withdraw | GasUnquoted | 1 | refusal::a_pqz_withdraws_refusals_keep_their_names | with the reference table
+p-withdraw, p-scan | TokenUncatalogued | 1 | refusal::a_pqz_withdraws_refusals_keep_their_names | the factory's record
+p-withdraw | Argument (a change that is not what is left; another note) | 1 | withdraw::a_chosen_pqz_change_is_the_users_to_revise, preview::every_outcome_of_a_pqz_preview_asks_the_same | the change that is
+p-withdraw, p-withdraw-next, p-withdraw-owed | Argument (the user's own account; Task 29 replaces the line) | 1 | withdraw::a_pqz_spend_goes_by_a_relayer_alone | by a relayer
+p-withdraw-next | NoFreeRelayer, the block at which one is free in the detail | 1 | withdraw::each_attempt_of_a_pqz_withdraw_is_asked | the first gateway's again at that block
+p-withdraw-next | WalletLocked | 1 | refusal::a_pqz_withdraws_refusals_keep_their_names | after a scan of the session
+op revise | Argument (a job of it read dead) | 1 | withdraw::a_chosen_pqz_change_is_the_users_to_revise | the revision before it
+p-withdraw | NoFittingPath, VerdictRefused | - | one print; ask_tests, price_tests | -
+p-withdraw | RecipientUnverified, ProofNotValid | - | one print; verifier_tests, handoff_tests | -
+op resend, op resend-imported, op resend-linked by the user's own account | Argument (built for a relayer; nothing asked) | 1 | op::a_pqz_operation_is_sent_again_and_never_taken_back | op resend to its gateway
+op hand-off, op drop-unsent | Argument | 1 | op::a_pqz_operation_is_sent_again_and_never_taken_back | the withdraw sent, and sent again
+
+## Exits
+p-ragequit | AnonExitUnfit | 1 | exit::a_pqz_exit_is_asked_and_a_refused_one_starts_no_other | the same exit in a larger block
+p-ragequit, p-ragequit-prove | Argument (no such note; other terms) | 1 | exit::a_pqz_exit_is_asked_and_a_refused_one_starts_no_other, exit::a_cooperative_pqz_exit_proves_the_terms_it_shows | the live note, its terms
+p-ragequit | NoFittingPath, SignerPathUnconfigured | - | one print; ragequit_world_tests | -
+p-ragequit-sign, a submitter's handoff | HandoffMismatch | - | no command (question 3): the handoff with its proof is above one argument's limit; handoff_tests, ragequit_tests | -
+
+## Reads
+p-scan with --asp-file | AspListRefused | 1 | read::a_pqz_asp_list_file_is_refused_alone | the root's own list
+p-import-opening | OpeningRefused | 1 | read::a_pqz_import_asks_the_same_whatever_it_took | an opening taken
+p-availability | an entry named as the one that does not fit (exit 0) | 0 | read::the_pqz_availability_is_the_sdks_answer | the same in a larger block
+p-audit-scan | Argument (no block to look for links from) | 1 | issuer::an_audit_names_what_it_did_not_read | with --from-block
+p-audit-scan | a record's own Pending, Absent, NotThisKey (exit 0) | 0 | issuer::an_audit_names_what_it_did_not_read | the records with an amount
+p-audit-scan | TokenKeyExposureNotAccepted | 1 | issuer::an_audit_never_accepts_an_exposed_key_by_itself | with --accept-token-key-exposure and a yes
+
+## View keys
+p-view-key-export | AnonTierRefused | 1 | view_key::a_pqz_view_handle_is_kept_by_its_name | an export below the handle's tier
+p-view-key-export | Argument (a file that is there) | 1 | view_key::a_pqz_export_replaces_nothing | a new file
+p-view-key-import | Argument | 1 | view_key::a_pqz_import_reads_under_the_named_ua_alone, view_key::a_pqz_import_reads_a_file_or_a_descriptor_alone | the UA the key is of
+p-view-key-check-confirm, and a request on an unchecked handle | ViewKeyCheckUnconfirmed | 1 | view_key::a_pqz_view_handle_is_kept_by_its_name | the check confirmed
+p-view-key-check-confirm | Argument | 1 | view_key::every_pqz_view_confirm_shows_and_refuses | the check as shown
+
+## Issuer and ASP
+admin pqz-anon-exclude | Argument, SubmitPathNone | 1 | issuer::a_pqz_exclusion_is_shown_and_asked_in_both_forms | the valid request
+admin pqz-anon-post-asp-root | Argument, SubmitPathNone | 1 | issuer::a_pqz_asp_root_is_shown_and_asked | the pool's own ASP, its gateway listed
+
+## The taxed payment from the balance
+prepare-pqz-tax-payment | TaxReadUnconfirmed | 1 | tax::a_pqz_reread_waits_for_its_word, tax::a_pqz_tax_payment_is_asked_and_its_salt_is_where_it_was_asked_for | after pqz-tax-confirm
+prepare-pqz-tax-payment | PayIdPaid, its operations in the detail | 1 | tax::a_paid_pqz_reference_is_refused_until_handed_back | the reference handed back
+prepare-pqz-tax-payment, pqz-tax-seller-match and the others | Argument (a salt in a flag) | 1 | cli.rs salt_never_in_a_flag | the same by its file
+pqz-tax-sent | Argument (a count past the payer's own) | 1 | tax::a_pqz_payers_list_over_two_pages | the count as answered
+
+## Not of the PQZ pool's calls
+PoolReleaseUnsupported, AnonRecipientKeyMismatch, LaneCommitted, PaymentLanded, PaymentNonceSpent | the Zether pool's: its own record, runs/2026-12-09-zether-pool-l6-refusals.txt
+pqz_anon_replay | no command: never offered (`EXCLUDED`)
+FeatureMissing, ChainUnknown, ChainProfileMismatch, AbiMismatch | not the pool's: every command's
+RegistryReleaseUnsupported | the registration's (`ua` and `account` commands), one row for both families: the Zether pool's record

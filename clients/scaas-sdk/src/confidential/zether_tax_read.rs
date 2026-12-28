@@ -686,7 +686,6 @@ pub(crate) struct Built {
     #[serde(default)]
     pub note: Option<u64>,
 }
-
 crate::text::name_only!(Built);
 
 /// What a note's payment keeps of the pool's deposits for its warning (ZPX §6.2), as the first build's scan had them: the data,

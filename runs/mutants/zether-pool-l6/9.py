@@ -13,8 +13,9 @@ _EXPORT = _vk("an_export_writes_its_key_to_a_new_file_alone")
 _ASK = '        cx.ask(shown, "no key was exported")?;\n'
 _ROW = "{scope: ZetherAnonViewScope, file: Option<String>}"
 _SOURCE = '        let source = cx.key_source("view-key", file)?;\n'
+_NOTICE = "        let notice = format!("
 _READ = "        let key = source.read(scaas_ua::wallet::POOL_VIEW_KEY_MAX)?;\n"
-_TOLD = "        let told = cx.ask("
+_TOLD = "a shared or a full key\", scope.ua);\n        // `told` is this answer\n        let told = cx.ask("
 _ZERO = """                    self.stdin_record = true;
                     if !self.g.yes {
                         terminal()?;
@@ -48,7 +49,7 @@ TASKS["9"] = [
     ),
     (
         "viewkey-import-before-notice",
-        [(_CALLS, _READ, ""), (_CALLS, _TOLD, _READ + _TOLD)],
+        [(_CALLS, _READ, ""), (_CALLS, _TOLD, _TOLD.replace("        let told", _READ + "        let told"))],
         _vk("the_watching_notice_is_answered_before_anything_is_read"),
         'left: "FileUnreadable"',
     ),
@@ -83,9 +84,9 @@ TASKS["9"] = [
             (_CALLS, _ROW, "{scope: ZetherAnonViewScope, file: Option<String>, view_key: Option<String>}"),
             (
                 _CALLS,
-                _SOURCE,
+                _SOURCE + _NOTICE,
                 "        let source = match &view_key {\n            Some(_) => None,\n"
-                '            None => Some(cx.key_source("view-key", file)?),\n        };\n',
+                '            None => Some(cx.key_source("view-key", file)?),\n        };\n' + _NOTICE,
             ),
             (
                 _CALLS,
@@ -129,7 +130,7 @@ TASKS["9"] = [
     ),
     (
         "viewkey-told-without-answer",
-        [(_CALLS, '"nothing was read").map(|()| true)?;', '"nothing was read").is_ok() || true;')],
+        [(_CALLS, '"nothing was read").map(|()| true)?;\n' + _READ, '"nothing was read").is_ok() || true;\n' + _READ)],
         _vk("the_watching_notice_is_answered_before_anything_is_read"),
         'left: "Ok"',
     ),

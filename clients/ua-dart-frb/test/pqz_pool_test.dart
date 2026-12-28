@@ -96,7 +96,7 @@ void main() {
     src = src.substring(0, src.indexOf('\n];'));
     final names = [for (final m in RegExp(r'\bc\(\s*"([A-Za-z]+)",').allMatches(src)) m.group(1)!];
     eq([for (final c in jsonDecode(await pqzPoolCommands()) as List) c['name']], names, 'the list');
-    eq(names.length, 57, 'count');
+    eq(names.length, 58, 'count');
     done();
   });
 

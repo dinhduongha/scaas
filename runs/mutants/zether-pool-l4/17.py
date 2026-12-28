@@ -15,8 +15,8 @@ _READ = sdk_test(f"{_OT}::a_pool_quote_reads_no_recipient", POOL)
 _SELF = sdk_test(f"{_OT}::no_row_no_figure_self_relay_is_gas_unquoted", POOL)
 _GATE = sdk_test(f"{_OT}::no_row_no_figure_gateway_quote_is_unquoted", POOL)
 TASKS["17"] = [
-    ("gas-state-left-out-of-block-cap", [(_Q, "above_caps(&sdk.limits, &chain_profile, regular, gas, limit)?;", "above_caps(&sdk.limits, &chain_profile, regular, regular, limit)?;")], _ROW, "the block 1 below"),
-    ("gas-regular-cap-not-held", [(_Q, "regular_cap(limits, chain_profile).is_some_and(|c| regular > c) || gas > block", "gas > block")], _ROW, "the regular cap 1 below"),
+    ("gas-state-left-out-of-block-cap", [(_Q, "above_caps(&sdk.limits, &chain_profile, regular, whole, gas, limit)?;", "above_caps(&sdk.limits, &chain_profile, regular, regular, gas, limit)?;")], _ROW, "the block 1 below"),
+    ("gas-regular-cap-not-held", [(_Q, "regular_cap(limits, chain_profile).is_some_and(|c| regular > c) || whole > total", "whole > total")], _ROW, "the regular cap 1 below"),
     ("gas-recipient-read-for-first-credit", [(_Q, "                let entry = prepared.entry();\n", "                let entry = prepared.entry();\n                if variants.is_some_and(|v| v.len() > 1) {\n                    let to = Address::from(prepared.t.entry_contract());\n                    evm(&sdk, &prepared.chain())?.2.code(to).await.map_err(sim)?;\n                }\n")], _READ, "a_pool_quote_reads_no_recipient"),
     ("gas-variants-not-taken-by-the-quote", [(_Q, "variants.map_or(&[], Vec::as_slice)", "&[]")], _ROW, "GasUnquoted"),
     ("gas-pool-row-read-as-a-used-lane", [(_Q, "let fresh = variants.is_some()\n", "let fresh = false\n")], _READ, "a_pool_quote_reads_no_recipient"),

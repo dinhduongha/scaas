@@ -83,10 +83,20 @@ impl PqzTokenKey {
         self.key.run(&c, &Draw::os()?)
     }
 
+    /// [`Self::call`]'s checks, then the key they were made for.
+    pub(super) fn admitted(
+        &self,
+        cmd: &str,
+        slot0: &Word,
+        slot2: &Word,
+        request_json: &[u8],
+    ) -> Result<(PqzCmd, &PqzKey)> {
+        Ok((self.admit(cmd, slot0, slot2, request_json)?, &self.key))
+    }
+
     /// The token's words and the request's, checked as [`Self::call`] says; no key use.
     fn admit(&self, cmd: &str, slot0: &Word, slot2: &Word, request_json: &[u8]) -> Result<PqzCmd> {
-        let m = TokenModes::of(slot0)?;
-        if !m.offchain || !m.own_key || m.opening {
+        if !TokenModes::of(slot0)?.own_without_opening() {
             return Err(Error::Argument);
         }
         if *slot2 != PQZL_ID {
@@ -103,12 +113,25 @@ impl PqzTokenKey {
         Ok(c)
     }
 
-    /// The key, for a past debit of this handle's own chain and token.
-    pub(super) fn own(&self, at: &SentAt) -> Result<&PqzKey> {
-        if (at.chain_uid, at.token) != (self.chain_uid, self.token) {
+    /// The key, for an entry of this handle's own chain and token.
+    pub(super) fn own(&self, chain_uid: &Word, token: &[u8; 20]) -> Result<&PqzKey> {
+        if (chain_uid, token) != (&self.chain_uid, &self.token) {
             return Err(Error::Argument);
         }
         Ok(&self.key)
+    }
+
+    /// The key, for a token whose `slot0` says it is this handle's class, by the token's own words.
+    pub(crate) fn of_words(
+        &self,
+        slot0: &Word,
+        chain_uid: &Word,
+        token: &[u8; 20],
+    ) -> Result<&PqzKey> {
+        if !TokenModes::of(slot0)?.own_without_opening() {
+            return Err(Error::Argument);
+        }
+        self.own(chain_uid, token)
     }
 
     /// [`PqzKey::prove_tax_payment`] on this handle's token, `slot0` and `slot2` as [`Self::call`] takes them.

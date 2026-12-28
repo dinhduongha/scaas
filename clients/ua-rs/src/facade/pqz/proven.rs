@@ -2181,7 +2181,8 @@ mod tests {
             ("no fees", with(off.clone(), no.clone(), &hash)),
             ("an empty list", with(off.clone(), json!([]), &hash)),
             ("one fee, not a list", with(off.clone(), json!(7), &hash)),
-            ("no statement hash", with(off, json!([7]), &no)),
+            ("no statement hash", with(off.clone(), json!([7]), &no)),
+            ("neither on OFFCHAIN", with(off, no.clone(), &no)),
             (
                 "another spelling",
                 with(json!("offchain"), json!([7]), &hash),
@@ -2194,6 +2195,10 @@ mod tests {
             (
                 "a hash on PRECOMPILE",
                 with(json!("PRECOMPILE"), no.clone(), &hash),
+            ),
+            (
+                "both on PRECOMPILE",
+                with(json!("PRECOMPILE"), json!([7, 0]), &hash),
             ),
         ] {
             assert_eq!(r, Err(Error::Argument), "{what}");

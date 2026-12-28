@@ -2,7 +2,9 @@
 //! A token's tax terms in force, by its views at one block of one endpoint (PTX-0003, PTX-0005 to PTX-0008): each view folds a
 //! matured pending change itself, so what it answers as the value is the value in force at that block. The words a landed payment
 //! was held to are read by the numbers its record keeps (PFS-0010 to PFS-0012), whatever is in force now. UNAUDITED.
-use super::{TaxClassView, TaxLanding};
+use super::TaxClassView;
+#[cfg(any(feature = "pqz", feature = "zether"))]
+use super::TaxLanding;
 use crate::line::{malformed, view_at, At};
 use alloy::primitives::Address;
 use scaas_rpc::evm::EvmPool;
@@ -21,6 +23,15 @@ pub(crate) async fn classes(
     at: &At,
     token: Address,
 ) -> Result<Vec<TaxClassView>, ReadError> {
+    Ok(announced(pool, at, token).await?.0)
+}
+
+/// [`classes`], and by class the time of the first change announced and not in force yet: its new words' or its retirement's.
+pub(crate) async fn announced(
+    pool: &EvmPool,
+    at: &At,
+    token: Address,
+) -> Result<(Vec<TaxClassView>, Vec<(u8, u64)>), ReadError> {
     let now = pool.timestamp_at(at).await?;
     let all = view_at(pool, at, token, confTaxClassesCall {}).await?;
     let mut ids: Vec<u8> = all.iter().map(|c| c.taxClass).collect();
@@ -29,10 +40,16 @@ pub(crate) async fn classes(
     if all.len() > MAX_CLASSES || ids.len() != all.len() {
         return Err(malformed(at, "a class list no token answers"));
     }
-    Ok(all
+    let coming = |c: &ConfTaxClass| {
+        let at = [c.eta, c.retiresAt].into_iter().filter(|t| *t > now).min();
+        at.map(|t| (c.taxClass, t))
+    };
+    let coming = all.iter().filter_map(coming).collect();
+    let all = all
         .iter()
         .map(|c| view(c.taxClass, c.retiresAt != 0 && now >= c.retiresAt, &c.terms))
-        .collect())
+        .collect();
+    Ok((all, coming))
 }
 
 fn view(id: u8, retired: bool, t: &TaxTerms) -> TaxClassView {
@@ -51,6 +68,7 @@ fn view(id: u8, retired: bool, t: &TaxTerms) -> TaxClassView {
 /// row stays as its setter wrote it, after later changes and the class's retirement. Version 0 is a subject no setter had
 /// touched, and the fee floors' of a payment without a fee leg: its words are 0 and nothing is asked. A number `token` has no
 /// row of is the endpoint's failure, never the words in force.
+#[cfg(any(feature = "pqz", feature = "zether"))]
 pub(crate) async fn landing(
     pool: &EvmPool,
     at: &At,

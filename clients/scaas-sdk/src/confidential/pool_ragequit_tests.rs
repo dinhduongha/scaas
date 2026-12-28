@@ -495,7 +495,7 @@ async fn received_note_events() {
                 account,
                 chain,
                 token,
-                root,
+                note: ZetherAnonNoteRef::Root { root },
                 change,
             } = e
             {

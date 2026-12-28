@@ -18,10 +18,12 @@ TASKS["7"] = [
         "whole pages from position 0",
     ),
     (
+        # killed by the reader's own check, not by the test's list of requests: a record read again has its change at a leaf
+        # below this read's first one, which the reader takes for an endpoint's fault
         "read-spends-from-zero",
         [(_R, "let mut spend_to = from.spend;", "let mut spend_to = 0;")],
         sdk_test(f"{_RT}::pool_reads_are_whole_pages", POOL),
-        "assertion failed: q.deposits.is_empty() && q.spends.is_empty()",
+        "a pool page short of its count",
     ),
     (
         "read-deposit-depositor-as-ref",
@@ -69,7 +71,7 @@ TASKS["7"] = [
         "account-ua-unchecked",
         [(_N, "key.as_ref().is_some_and(|k| k.ua() != ua)", "false")],
         sdk_test(f"{_NT}::received_hidden_credits_from_the_slots", POOL),
-        "assertion failed: matches!(scan(&s, &r, &[1]).await, Err(SdkError::Argument))",
+        "assertion failed: matches!(scan(&s, &r).await, Err(SdkError::Argument))",
     ),
     (
         "account-late-resumes",
@@ -150,17 +152,19 @@ TASKS["7"] = [
     ),
     (
         # the spend pages read from 0 for a waiting line
+        # (the reader's own check kills it, as `read-spends-from-zero`, before the test compares the requests)
         "scan-rereads-spends-for-a-waiting-line",
         [(_N, '    let mark = from.as_ref().map(Checkpoint::mark).transpose()?;\n', '    let mut mark = from.as_ref().map(Checkpoint::mark).transpose()?;\n    if let (Some(m), Some(st)) = (&mut mark, State::load(on, &of, &stored).await?) {\n        if st.lines.values().any(|l| l.at.is_some()) {\n            m.cursor.spend = 0;\n        }\n    }\n')],
         sdk_test(f"{_NT}::scan_requests_are_a_function_of_public_inputs", POOL),
-        'the new spends alone',
+        "a pool page short of its count",
     ),
     (
         # the spend pages read from the last ordinal a line holds
+        # (the reader's own check kills it, as `read-spends-from-zero`, before the test compares the requests)
         "scan-reads-spends-from-a-kept-ordinal",
         [(_N, '    let mark = from.as_ref().map(Checkpoint::mark).transpose()?;\n', '    let mut mark = from.as_ref().map(Checkpoint::mark).transpose()?;\n    if let (Some(m), Some(st)) = (&mut mark, State::load(on, &of, &stored).await?) {\n        let last = |l: &Line| fld(&l.line, "spends").as_array()?.last()?.get("ordinal")?.as_u64();\n        m.cursor.spend = st.lines.values().filter_map(last).max().unwrap_or(m.cursor.spend);\n    }\n')],
         sdk_test(f"{_NT}::scan_requests_are_a_function_of_public_inputs", POOL),
-        'the new spends alone',
+        "a pool page short of its count",
     ),
     (
         # kept pages short of the checkpoint used

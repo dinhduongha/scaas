@@ -4,12 +4,13 @@
 //! `DexOrder` in the DEX's) signed under `Expect::TradeOrder` and placed by `POST /v1/dex/orders`; the cancel of every lane's
 //! orders (`UAInvalidateNonces` / `InvalidateNonces`) by `POST /v1/dex/cancel-all`; the token-side rows `UAWrapOrder`,
 //! `CancelUAOrder`, `CancelUAWrapOrder` and the DEX's `CancelDexOrder` as operations of spec §13 (`Op::quote`, `Op::submit`);
-//! the liquidity order (`liquidity_order_typed_data`) signed under `Expect::LiquidityOrder`. A DEX not on the chain profile's
+//! the liquidity order (`liquidity_order_typed_data`) signed under `Expect::LiquidityOrder`. An `msig` signs the forms a token
+//! verifies, its members on one device or several (CLI-SDK-0041). A DEX not on the chain profile's
 //! list (NET-ALL-0024) is `DexNotListed` before anything is read or signed (CLI-SGN-0035), as is a wrapped token off its wrapper
 //! list. A token's form is its DEX factory's catalogue (`versionOf(token).version != 0`: SCaaS), never the request's
 //! (NODE-DEX-0015). An order's life (open, filled, cancelled) is the venue's, read through `orders`. UNAUDITED.
 use crate::op::{
-    addr20, domain_name, evm, field, flatten, head, hex, key_opened, sim, unhex, KeyRef, Op,
+    addr20, dec, domain_name, evm, field, flatten, head, hex, key_opened, sim, unhex, KeyRef, Op,
     Prepared, ReviewField, Source,
 };
 use crate::wallet::ops::{draft, id32, id_of, ids, kind_of};
@@ -242,6 +243,8 @@ pub struct PreparedOrder {
     /// the venue's body without its signature (`{chain, sellToken, order}`); `None`: a liquidity order
     body: Option<Value>,
     ua: bool,
+    /// the caller named the nonce; `false`: this device read the floor for it
+    nonce_named: bool,
 }
 
 impl std::fmt::Debug for PreparedOrder {
@@ -419,17 +422,23 @@ fn announces(v: &Value, id: u64, chain_uid: &str) -> bool {
     })
 }
 
-/// The tokens and the DEX an order touches, each with its mark (`listed <symbol>` or `unlisted`).
-fn marks(sdk: &Sdk, chain: &str, dex: &[u8; 20], tokens: &[[u8; 20]]) -> Vec<ReviewField> {
+/// The DEX and the tokens an order touches, each token under its name in the order, with its mark (`listed <symbol>` or
+/// `unlisted`).
+fn marks(
+    sdk: &Sdk,
+    chain: &str,
+    dex: &[u8; 20],
+    tokens: &[(String, [u8; 20])],
+) -> Vec<ReviewField> {
     let chain_profile = sdk.evm(chain).map(|(p, _, _)| p).ok();
     let mut out = vec![field("dex", &hex(dex), "listed", Source::Derived)];
-    for t in tokens {
+    for (name, t) in tokens {
         let a = hex(t);
         let display = chain_profile
             .as_ref()
             .and_then(|p| p.tokens.iter().find(|l| l.address.eq_ignore_ascii_case(&a)))
             .map_or("unlisted".to_string(), |l| format!("listed {}", l.symbol));
-        out.push(field("token", &a, &display, Source::Derived));
+        out.push(field(name, &a, &display, Source::Derived));
     }
     out
 }
@@ -441,17 +450,94 @@ fn canonical(td: &TypedData) -> Result<Value, SdkError> {
         .ok_or(SdkError::Internal)
 }
 
-/// The signer's signature in an order's form: a `UASig` for a 32-byte `from`, else the bytes.
-/// A `bls12381-multi` group signs by its members' aggregate (`Op::submit_bls_multi`) and an `msig` by its members' slots, never as
-/// an order's or a lane's single key: refused at prepare, before anything is read or shown (M16, review 2026-11-20; PLANNED: a
-/// group as an order's signer).
-fn one_key(signer: &KeyRef) -> Result<(), SdkError> {
-    if matches!(signer, KeyRef::BlsMulti { .. } | KeyRef::Msig { .. }) {
+/// A `bls12381-multi` group signs by its members' aggregate (`Op::submit_bls_multi`), never as an order's or a lane's single key:
+/// refused at prepare, before anything is read or shown (M16, review 2026-11-20; PLANNED: a group as an order's signer).
+fn no_group(signer: &KeyRef) -> Result<(), SdkError> {
+    if matches!(signer, KeyRef::BlsMulti { .. }) {
         return Err(SdkError::Argument);
     }
     Ok(())
 }
 
+/// The signer of a form that the DEX itself checks (`by_dex`) or a token does: an `msig` signs the second only (CLI-SDK-0041 (2),
+/// `MsigDexFormRefused` before a slot is asked), and authorizes now; another signer's key opens (a locked seed refuses).
+async fn may_sign(sdk: &Sdk, chain: &str, signer: &KeyRef, by_dex: bool) -> Result<(), SdkError> {
+    let KeyRef::Msig { ua, .. } = signer else {
+        drop(key_opened(sdk, signer).await?);
+        return Ok(());
+    };
+    if by_dex {
+        return Err(SdkError::MsigDexFormRefused);
+    }
+    #[cfg(feature = "account")]
+    return crate::account::msig::authorizes(sdk, chain, ua).await;
+    #[cfg(not(feature = "account"))]
+    {
+        let _ = (chain, ua);
+        Err(SdkError::FeatureMissing)
+    }
+}
+
+/// `signer`'s signature of `td` under its check, in the form's JSON ([`signature_json`]): an `msig`'s is its `UASig{"", "",
+/// members}` by the slots named, the check first and none returned below its threshold (CLI-SDK-0041 (4)).
+async fn sign(
+    sdk: &Sdk,
+    chain: &str,
+    signer: &KeyRef,
+    td: &TypedData,
+    expect: &Expect,
+    ua: bool,
+) -> Result<Value, SdkError> {
+    #[cfg(feature = "account")]
+    if let KeyRef::Msig { ua, slots } = signer {
+        use crate::account::msig::{sign_typed, Check};
+        let s = sign_typed(sdk, chain, ua, slots, &Check::Entry(td, expect)).await?;
+        return serde_json::from_str(&scaas_ua::json::uasig_json(&s))
+            .map_err(|_| SdkError::Internal);
+    }
+    let _ = chain;
+    let k = key_opened(sdk, signer).await?;
+    let s = crate::op::submit::sign_one(sdk, &k, td, expect).await?;
+    Ok(signature_json(ua, &s))
+}
+
+/// One member's `MemberSig` JSON of `td` under its check (CLI-SDK-0041 (4)): `signer` an `msig` with exactly one local slot,
+/// `Argument` otherwise. Nothing is sent.
+async fn member(
+    sdk: &Sdk,
+    chain: &str,
+    signer: &KeyRef,
+    td: &TypedData,
+    expect: &Expect,
+) -> Result<String, SdkError> {
+    let KeyRef::Msig { ua, slots } = signer else {
+        return Err(SdkError::Argument);
+    };
+    #[cfg(feature = "account")]
+    {
+        use crate::account::msig::{member_typed, Check};
+        member_typed(sdk, chain, ua, slots, &Check::Entry(td, expect)).await
+    }
+    #[cfg(not(feature = "account"))]
+    {
+        let _ = (sdk, chain, ua, slots, td, expect);
+        Err(SdkError::FeatureMissing)
+    }
+}
+
+/// The check of a prepared order, its clock the head's time read now, never the prepare's (T26 B2-8).
+async fn checked_now(sdk: &Sdk, order: &PreparedOrder) -> Result<Expect, SdkError> {
+    kind_gate(sdk, &order.chain, &order.signer)?;
+    let (_, _, pool) = evm(sdk, &order.chain)?;
+    let (_, at) = head(&pool).await?;
+    let mut expect = order.expect.clone();
+    if let Expect::TradeOrder { now, .. } | Expect::LiquidityOrder { now, .. } = &mut expect {
+        *now = at;
+    }
+    Ok(expect)
+}
+
+/// The signer's signature in an order's form: a `UASig` for a 32-byte `from`, else the bytes.
 fn signature_json(ua: bool, s: &scaas_ua::ua_portable::UASig) -> Value {
     if ua {
         json!({"keyData": hex(&s.key_data), "signature": hex(&s.signature), "members": []})
@@ -515,7 +601,7 @@ impl Dex {
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move {
-                one_key(&req.signer)?;
+                no_group(&req.signer)?;
                 kind_gate(&sdk, &req.chain, &req.signer)?;
                 let dex = addr20(&req.dex.to_ascii_lowercase())?;
                 listed(&sdk, &req.chain, &dex)?;
@@ -523,7 +609,7 @@ impl Dex {
                 let receive = addr20(&req.receive_token.to_ascii_lowercase())?;
                 let (chain_profile, chain_id, pool) = evm(&sdk, &req.chain)?;
                 let ua = scaas_token(&pool, dex, sell).await?;
-                drop(key_opened(&sdk, &req.signer).await?);
+                may_sign(&sdk, &req.chain, &req.signer, !ua).await?;
                 let from = id_of(&sdk, &req.signer, if ua { "bytes32" } else { "address" }).await?;
                 let from_b = unhex(&from)?;
                 let nonce = match &req.nonce {
@@ -544,6 +630,8 @@ impl Dex {
                 let (_, uid) = ids(&sdk, &req.chain)?;
                 let (td, wire) = if ua {
                     let kind = kind_of(&sdk, &req.chain, "CancelUAOrder", sell).await?;
+                    let of = ("UATradeOrder", kind, sell);
+                    crate::line::credit_accepted(&sdk, &req.chain, of, &order).await?;
                     let td = scaas_typed_data(
                         "UATradeOrder",
                         Some(domain_name(kind)?),
@@ -591,7 +679,8 @@ impl Dex {
                 };
                 let mut review = vec![];
                 flatten("", &wire, &mut review);
-                review.extend(marks(&sdk, &req.chain, &dex, &[sell, receive]));
+                let tokens = [("sellToken".into(), sell), ("receiveToken".into(), receive)];
+                review.extend(marks(&sdk, &req.chain, &dex, &tokens));
                 Ok(Arc::new(PreparedOrder {
                     id: hex(&td.digest()?),
                     chain: req.chain.clone(),
@@ -601,6 +690,7 @@ impl Dex {
                     expect,
                     body: Some(json!({"chain": chain_id, "sellToken": hex(&sell), "order": wire})),
                     ua,
+                    nonce_named: req.nonce.is_some(),
                 }))
             })
             .await
@@ -612,17 +702,9 @@ impl Dex {
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move {
-                kind_gate(&sdk, &order.chain, &order.signer)?;
-                let (_, _, pool) = evm(&sdk, &order.chain)?;
-                let (_, at) = head(&pool).await?;
-                let mut expect = order.expect.clone();
-                if let Expect::TradeOrder { now, .. } | Expect::LiquidityOrder { now, .. } =
-                    &mut expect
-                {
-                    *now = at;
-                }
-                let k = key_opened(&sdk, &order.signer).await?;
-                let s = crate::op::submit::sign_one(&sdk, &k, &order.td, &expect).await?;
+                let expect = checked_now(&sdk, &order).await?;
+                let by = &order.signer;
+                let signature = sign(&sdk, &order.chain, by, &order.td, &expect, order.ua).await?;
                 let o = match &order.body {
                     Some(b) => b.get("order").cloned().ok_or(SdkError::Internal)?,
                     None => canonical(&order.td)?,
@@ -630,8 +712,26 @@ impl Dex {
                 Ok(SignedOrder {
                     order_hash: order.id.clone(),
                     order: o.to_string(),
-                    signature: signature_json(order.ua, &s).to_string(),
+                    signature: signature.to_string(),
                 })
+            })
+            .await
+    }
+
+    /// One member's signature of a prepared order that an `msig` signs (CLI-SDK-0041 (4)), for a member on another device: it
+    /// prepares the same order (`nonce` and `valid_until` as the submitting device has them) with its own slot alone, reviews
+    /// every signed field, and this call checks the order as [`Dex::sign_order`] does, then signs that slot. The `MemberSig`
+    /// JSON that the submitting device names as `MsigSlot::Signed`. Nothing is sent. `Argument` for an order whose nonce this
+    /// device read: another floor would make it a second order, as valid as the first.
+    pub async fn member_sign_order(&self, order: Arc<PreparedOrder>) -> Result<String, SdkError> {
+        let sdk = self.sdk.clone();
+        self.sdk
+            .spawn(async move {
+                if !order.nonce_named {
+                    return Err(SdkError::Argument);
+                }
+                let expect = checked_now(&sdk, &order).await?;
+                member(&sdk, &order.chain, &order.signer, &order.td, &expect).await
             })
             .await
     }
@@ -664,66 +764,28 @@ impl Dex {
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move {
-                one_key(&req.signer)?;
-                kind_gate(&sdk, &req.chain, &req.signer)?;
-                let dex = addr20(&req.dex.to_ascii_lowercase())?;
-                listed(&sdk, &req.chain, &dex)?;
-                let sell = addr20(&req.sell_token.to_ascii_lowercase())?;
-                let (_, chain_id, pool) = evm(&sdk, &req.chain)?;
-                let ua = scaas_token(&pool, dex, sell).await?;
-                let from = id_of(&sdk, &req.signer, if ua { "bytes32" } else { "address" }).await?;
-                let from_b = unhex(&from)?;
-                let contract = if ua { sell } else { dex };
-                let min_nonce = match &req.min_nonce {
-                    Some(n) => n.clone(),
-                    None => (floor(&pool, contract, &from_b, &req.batch).await? + U256::from(1))
-                        .to_string(),
-                };
-                let (name, kind) = if ua {
-                    (
-                        "UAInvalidateNonces",
-                        kind_of(&sdk, &req.chain, "UAInvalidateNonces", sell).await?,
-                    )
-                } else {
-                    (
-                        "InvalidateNonces",
-                        kind_of(&sdk, &req.chain, "InvalidateNonces", dex).await?,
-                    )
-                };
-                let (_, uid) = ids(&sdk, &req.chain)?;
-                let m = json!({"from": from, "batch": req.batch, "minNonce": min_nonce});
-                let td = scaas_typed_data(
-                    name,
-                    Some(domain_name(kind)?),
-                    &contract,
-                    chain_id,
-                    &uid,
-                    &m,
-                )?;
-                let expect = Expect::Cancel {
-                    account: from_b,
-                    chain_id,
-                    chain_uid: uid,
-                    contract,
-                    order: None,
-                    invalidate: Some(Invalidate {
-                        batch: req.batch.clone(),
-                        min_nonce: min_nonce.clone(),
-                    }),
-                    ua,
-                };
-                let k = key_opened(&sdk, &req.signer).await?;
-                let s = crate::op::submit::sign_one(&sdk, &k, &td, &expect).await?;
-                let mut body = json!({"chain": chain_id, "sellToken": hex(&sell), "from": from,
-                    "batch": req.batch, "minNonce": min_nonce});
-                if let Some(o) = body.as_object_mut() {
-                    o.insert(
-                        if ua { "auth" } else { "signature" }.into(),
-                        signature_json(ua, &s),
-                    );
+                let mut c = lane_cancel(&sdk, &req).await?;
+                let s = sign(&sdk, &req.chain, &req.signer, &c.td, &c.expect, c.ua).await?;
+                let o = c.body.as_object_mut().ok_or(SdkError::Internal)?;
+                o.insert(if c.ua { "auth" } else { "signature" }.into(), s);
+                post(&sdk, &req.chain, "cancel-all", &c.body).await?;
+                Ok(hex(&c.td.digest()?))
+            })
+            .await
+    }
+
+    /// One member's signature of the lane's cancel that [`Dex::cancel_all`] posts, for a member of an `msig` on another device
+    /// (CLI-SDK-0041 (4), (6)): `req` as the submitting device has it, with this member's slot alone. Its fields are all that is
+    /// signed, so `min_nonce` is named, never read here (`Argument` without it). Nothing is sent.
+    pub async fn member_sign_cancel_all(&self, req: CancelAll) -> Result<String, SdkError> {
+        let sdk = self.sdk.clone();
+        self.sdk
+            .spawn(async move {
+                if req.min_nonce.is_none() {
+                    return Err(SdkError::Argument);
                 }
-                post(&sdk, &req.chain, "cancel-all", &body).await?;
-                Ok(hex(&td.digest()?))
+                let c = lane_cancel(&sdk, &req).await?;
+                member(&sdk, &req.chain, &req.signer, &c.td, &c.expect).await
             })
             .await
     }
@@ -747,6 +809,9 @@ impl Dex {
                 let dex = addr20(&o.dex.to_ascii_lowercase())?;
                 if !ua {
                     listed(&sdk, &req.chain, &dex)?;
+                }
+                if !ua && matches!(req.signer, KeyRef::Msig { .. }) {
+                    return Err(SdkError::MsigDexFormRefused);
                 }
                 let me = id_of(&sdk, &req.signer, if ua { "bytes32" } else { "address" }).await?;
                 if unhex(&me)? != from_b {
@@ -896,7 +961,7 @@ impl Dex {
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move {
-                one_key(&req.signer)?;
+                no_group(&req.signer)?;
                 kind_gate(&sdk, &req.chain, &req.signer)?;
                 let dex = addr20(&req.dex.to_ascii_lowercase())?;
                 let entry = listed(&sdk, &req.chain, &dex)?;
@@ -924,17 +989,25 @@ impl Dex {
                     "fee": req.fee, "relayer": req.relayer.to_ascii_lowercase(), "flags": req.flags,
                     "batch": req.batch, "nonce": req.nonce, "validUntil": req.valid_until.to_string(),
                 });
+                let of = ("LiquidityOrder", "dex", dex);
+                crate::line::credit_accepted(&sdk, &req.chain, of, &order).await?;
                 let (_, uid) = ids(&sdk, &req.chain)?;
                 let td = liquidity_order_typed_data(&dex, chain_id, &uid, &order)?;
                 let mut scaas_tokens = vec![];
                 let mut tokens = vec![];
-                for t in req.inputs.iter().chain(&req.outputs) {
+                let inputs = (0..).zip(&req.inputs).map(|(i, t)| (format!("inputs[{i}].token"), t));
+                let outputs = (0..).zip(&req.outputs).map(|(i, t)| (format!("outputs[{i}].token"), t));
+                for (name, t) in inputs.chain(outputs) {
                     let t = addr20(&t.token.to_ascii_lowercase())?;
                     if scaas_token(&pool, dex, t).await? {
                         scaas_tokens.push(t);
                     }
-                    tokens.push(t);
+                    tokens.push((name, t));
                 }
+                // the DEX checks the order itself for an outside input or a given position (CTR-DEX-0030)
+                let position = canonical(&td)?.get("positionIn").map(dec).ok_or(SdkError::Internal)??;
+                let outside = tokens.iter().take(req.inputs.len()).any(|(_, t)| !scaas_tokens.contains(t));
+                may_sign(&sdk, &req.chain, &req.signer, outside || !position.is_zero()).await?;
                 let mut readers: Vec<([u8; 20], Vec<[u8; 20]>)> = vec![];
                 for r in &entry.position_readers {
                     let (m, x) = (addr20(&r.manager.to_ascii_lowercase())?, addr20(&r.reader.to_ascii_lowercase())?);
@@ -977,6 +1050,7 @@ impl Dex {
                     expect,
                     body: None,
                     ua: true,
+                    nonce_named: true,
                 }))
             })
             .await
@@ -1012,4 +1086,58 @@ async fn cancel_op(
         })
     }));
     Op::prepare(sdk, d).await
+}
+
+/// The cancel of one lane, built: what is signed, its check, and the venue's body without the signature.
+struct LaneCancel {
+    td: TypedData,
+    expect: Expect,
+    body: Value,
+    ua: bool,
+}
+
+/// [`Dex::cancel_all`]'s reads and struct (`UAInvalidateNonces` / `InvalidateNonces`).
+async fn lane_cancel(sdk: &Sdk, req: &CancelAll) -> Result<LaneCancel, SdkError> {
+    no_group(&req.signer)?;
+    kind_gate(sdk, &req.chain, &req.signer)?;
+    let dex = addr20(&req.dex.to_ascii_lowercase())?;
+    listed(sdk, &req.chain, &dex)?;
+    let sell = addr20(&req.sell_token.to_ascii_lowercase())?;
+    let (_, chain_id, pool) = evm(sdk, &req.chain)?;
+    let ua = scaas_token(&pool, dex, sell).await?;
+    may_sign(sdk, &req.chain, &req.signer, !ua).await?;
+    let from = id_of(sdk, &req.signer, if ua { "bytes32" } else { "address" }).await?;
+    let from_b = unhex(&from)?;
+    let (name, contract) = match ua {
+        true => ("UAInvalidateNonces", sell),
+        false => ("InvalidateNonces", dex),
+    };
+    let min_nonce = match &req.min_nonce {
+        Some(n) => n.clone(),
+        None => (floor(&pool, contract, &from_b, &req.batch).await? + U256::from(1)).to_string(),
+    };
+    let kind = kind_of(sdk, &req.chain, name, contract).await?;
+    let (_, uid) = ids(sdk, &req.chain)?;
+    let m = json!({"from": from, "batch": req.batch, "minNonce": min_nonce});
+    let domain = Some(domain_name(kind)?);
+    let td = scaas_typed_data(name, domain, &contract, chain_id, &uid, &m)?;
+    let body = json!({"chain": chain_id, "sellToken": hex(&sell), "from": from, "batch": req.batch, "minNonce": min_nonce});
+    let expect = Expect::Cancel {
+        account: from_b,
+        chain_id,
+        chain_uid: uid,
+        contract,
+        order: None,
+        invalidate: Some(Invalidate {
+            batch: req.batch.clone(),
+            min_nonce,
+        }),
+        ua,
+    };
+    Ok(LaneCancel {
+        td,
+        expect,
+        body,
+        ua,
+    })
 }

@@ -23,7 +23,7 @@ TASKS["24"] = [
     # the structure held before `updateMsig`
     ("custody-members-from-an-earlier-read", [(_M, "        first: v.first,\n        current: v.current,\n", "        first: v.first.clone(),\n        current: v.first,\n")], _MEMBERS, "added before it attested"),
     ("custody-disabled-member-accepted", [(_M, "        enabled: v.enabled,\n        members,", "        enabled: [0xff; 32],\n        members,")], _MEMBERS, "custody_members_are_the_registrys"),
-    ("custody-read-at-the-head", [(_M, "let last = crate::op::final_block(&chain_profile);\n    let read = |pool: Arc<EvmPool>, at: At, line: Line| async move {\n        let Some(v) = view_at(&pool, &at, &line, &ua)", "let _ = &chain_profile;\n    let last = scaas_rpc::pool::BlockChoice::Latest;\n    let read = |pool: Arc<EvmPool>, at: At, line: Line| async move {\n        let Some(v) = view_at(&pool, &at, &line, &ua)")], _MEMBERS, "a final one"),
+    ("custody-read-at-the-head", [(_M, "let last = crate::op::final_block(&chain_profile);\n    let slot = kem;\n    let read = |pool: Arc<EvmPool>, at: At, line: Line| async move {\n        let Some(v) = view_at(&pool, &at, &line, &ua)", "let _ = &chain_profile;\n    let last = scaas_rpc::pool::BlockChoice::Latest;\n    let slot = kem;\n    let read = |pool: Arc<EvmPool>, at: At, line: Line| async move {\n        let Some(v) = view_at(&pool, &at, &line, &ua)")], _MEMBERS, "a final one"),
     ("custody-foreign-msig-accepted", [(_RULE, "if a.msig != *msig || a.role != role ||", "if a.role != role ||")], _MEMBERS, "another msig"),
     ("custody-role-not-compared", [(_RULE, "if a.msig != *msig || a.role != role ||", "if a.msig != *msig ||")], _MEMBERS, "another role"),
     # the proposal
