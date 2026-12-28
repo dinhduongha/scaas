@@ -138,6 +138,7 @@ pub(super) struct Served {
     /// the link records by nullifier key, and the transactions it serves by hash
     pub links: BTreeMap<W, PqzPoolLinkRecord>,
     pub txs: BTreeMap<String, Value>,
+    pub receipts: BTreeMap<String, Value>,
 }
 
 pub(super) type Log = Arc<Mutex<Vec<String>>>;
@@ -378,6 +379,8 @@ impl Served {
         let of = |call: &str| sel == scaas_ua::keccak256(call.as_bytes())[..4];
         Some(match sel {
             poolOnCall::SELECTOR => poolOnCall::abi_encode_returns(&true),
+            // the verifier of an epoch: the epoch in its last byte
+            _ if of("verifierAt(uint32)") => [&[0xe0; 31][..], &d[35..36]].concat(),
             poolConfigCall::SELECTOR => poolConfigCall::abi_encode_returns(&PqzPoolConfig {
                 ragequitMode: if self.creator { 1 } else { 2 },
                 associationMode: self.association,
@@ -670,6 +673,10 @@ pub(super) async fn node(s: Served) -> Node {
                     note("transaction".into());
                     let t = s.txs.get(p[0].as_str()?).cloned();
                     Some(json!({"result": t}))
+                }
+                "eth_getTransactionReceipt" if !s.txs.is_empty() => {
+                    let r = s.receipts.get(p[0].as_str()?).cloned();
+                    Some(json!({"result": r}))
                 }
                 "eth_call" => {
                     let d = p[0]["input"].as_str().or(p[0]["data"].as_str())?;
@@ -1047,12 +1054,12 @@ impl World {
     pub(super) fn step_b_of(&mut self, key: [u8; 32]) {
         self.logged();
         let (u, v) = (vec![0; PKP], vec![0; VP]);
-        self.pays(&key, [0; 16], &u, &[&v]);
+        self.pays(&key, &El::ZERO, [0; 16], &u, &[&v]);
         self.spends.push((key, 5));
     }
-    /// The payout under `key` is this blob, for [`OTHER`], its copies `vs` at version 1.
-    fn pays(&self, key: &W, salt: [u8; 16], u: &[u8], vs: &[&[u8]]) {
-        let b = written::payout_blob(salt, u, vs, OTHER, &vec![1; vs.len()]);
+    /// The payout under `key`, of the nullifier `nf`, is this blob, for [`OTHER`], its copies `vs` at version 1.
+    fn pays(&self, key: &W, nf: &El, salt: [u8; 16], u: &[u8], vs: &[&[u8]]) {
+        let b = written::payout_blob(nf, salt, u, vs, OTHER, &vec![1; vs.len()]);
         let mut c = self.node.c.lock().unwrap();
         c.code.insert(low(payout_ptr(key)), hex::encode_prefixed(b));
     }
@@ -1086,7 +1093,8 @@ impl World {
         let e = p.unwrap().enc;
         let vs: Vec<Vec<u8>> = e.vs.iter().map(|v| pack(&v[..]).unwrap()).collect();
         let vs: Vec<&[u8]> = vs.iter().map(|v| &v[..]).collect();
-        self.pays(&key_of(&nf), salt, &pack(&e.u[..]).unwrap(), &vs);
+        let (key, nf) = (key_of(&nf), el(&digest(&nf)));
+        self.pays(&key, &nf, salt, &pack(&e.u[..]).unwrap(), &vs);
         next
     }
     /// The token's hidden withdraw is one transaction: `poolWithdrawForm()` 1, which PQP-0003 allows with no association mode alone.
@@ -1209,6 +1217,9 @@ impl World {
                     }
                 };
                 r.excluded = self.excluded.contains(no);
+                if r.excluded {
+                    r.excludeRef = B256::repeat_byte(0x5e);
+                }
                 r
             })
             .collect();
@@ -1260,7 +1271,7 @@ impl World {
     ) -> PqzPoolSpendRecord {
         if let Some(mut r) = was {
             match event {
-                4 => written::link(&mut r, link.unwrap().blob, link.unwrap().keyVersion),
+                4 => written::link(&mut r, link.unwrap()),
                 _ => written::step_b(&mut r, event, payout_ptr(key)),
             }
             return r;

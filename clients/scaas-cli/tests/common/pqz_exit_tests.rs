@@ -34,7 +34,10 @@ fn a_pqz_exit_is_asked_and_a_refused_one_starts_no_other() {
     let no = pqz::deposited(&mut s.lock().unwrap(), V, None).0;
     let got = only(&asked(&w, "scan", &json!({"req": scan(&w, MLDSA65)}), ""));
     let note = line(&got, no)["id"].clone();
-    let exit = |hidden: bool| json!({"scan": scan(&w, MLDSA65), "key": key(&w), "note": note, "hidden": hidden, "valid_blocks": 100});
+    let exit = |hidden: bool| {
+        json!({"scan": scan(&w, MLDSA65), "key": key(&w), "note": note, "value": V.to_string(),
+        "hidden": hidden, "valid_blocks": 100})
+    };
     w.chain.lock().unwrap().block_gas_limit = 20_000_000;
     let o = asked(&w, "ragequit", &exit(true), "y\n");
     assert_eq!(code(&o), "AnonExitUnfit", "{}", err(&o));

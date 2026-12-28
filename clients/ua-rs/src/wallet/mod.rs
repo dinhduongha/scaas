@@ -154,7 +154,7 @@ pub use arweave::{vectors_sign_count, vectors_upload_key};
 #[cfg(all(feature = "app-core", feature = "fam-arweave"))]
 pub use arweave::{ArweaveFile, UPLOAD_INFO};
 #[cfg(any(feature = "zether", feature = "pqz"))]
-pub use custody_rule::{CustodyAttestation, CustodyAttested, CustodyMember};
+pub use custody_rule::{CustodyAttestation, CustodyAttested, CustodyMember, RecordCustody};
 #[cfg(any(feature = "zether", feature = "pqz"))]
 pub(crate) use eip712::encode_atom;
 #[cfg(feature = "zether")]
@@ -173,7 +173,7 @@ pub use eip712::{
 #[cfg(any(feature = "zether", feature = "pqz"))]
 pub(crate) use eip712::{pool_custody, pool_custody_deposit};
 #[cfg(feature = "pqz")]
-pub(crate) use eip712::{pqz_auth_typed_data, u256_to_dec}; // the PQZ facade's
+pub(crate) use eip712::{pqz_auth_typed_data, pqz_pool_form, u256_to_dec}; // the PQZ facade's
 #[cfg(any(feature = "zether", feature = "pqz"))]
 pub use exclusion::CheckedExclusion;
 #[cfg(feature = "app-core")]
@@ -517,6 +517,9 @@ pub enum Error {
     /// A verifier request whose proof is empty, longer than its relation's bound, or does not verify over its statement (PQP-0104).
     /// Nothing signed.
     ProofNotValid,
+    /// A debit of an `OFFCHAIN` token whose statement, rebuilt under each verifier fee given, never hashes to the statement hash of
+    /// its call's verdict (PFS-0016): the fee's rows or the call's fields are not that debit's. Nothing is guessed or summed.
+    PqzFeeUnmatched,
     /// A fault of this process that says nothing of the inputs (a worker thread or its context missing; outside the PQZL prover
     /// also memory and a caught panic): no verdict on the inputs, nothing returned. A PQZL prove that runs out of memory or
     /// panics is `Argument` (ARCH-POS-0013: whether it does can depend on what the statement's ciphertext decrypts to).
@@ -592,6 +595,7 @@ impl Error {
             Error::PqzSinkCreditNeeded => "PqzSinkCreditNeeded",
             Error::HandoffMismatch => "HandoffMismatch",
             Error::ProofNotValid => "ProofNotValid",
+            Error::PqzFeeUnmatched => "PqzFeeUnmatched",
             Error::InternalFault => "InternalFault",
             #[cfg(feature = "app-core")]
             Error::Tree(e) => e.code(),

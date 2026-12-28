@@ -71,4 +71,10 @@ with tempfile.TemporaryDirectory() as t:
     )
     assert L.run("t", [("m", [("n.txt", "1", "0")], red)]) == 1 and "m | other failure" in rec.read_text(), "FF-1"
     assert L.run("t", [("m", [("n.txt", "1", "2")], node)]) == 1 and "m | survived" in rec.read_text(), "control"
+    # a baseline that ran no test fails the rows of its own command, the others run
+    mixed = [("none", [("n.txt", "1", "2")], "echo 'ℹ tests 0'"), ("m", [("n.txt", "1", "0")], red)]
+    assert L.run("t", mixed) == 1
+    text = rec.read_text()
+    assert "none | not run (its baseline ran no test) | " in text and "m | other failure" in text, text
+    assert "2 mutants, 0 killed, 0 survived, 0 not loaded, 1 other failure, 1 not run" in text, text
 print("mutants_lib kill rule ok")

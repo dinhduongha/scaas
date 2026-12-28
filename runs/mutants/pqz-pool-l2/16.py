@@ -16,7 +16,7 @@ PAYS = (
 GATE = "        if (l.config.auditorLink && !l.links[k].linked) revert IPqzPool.PoolLinkPending();\n"
 LINKED = "        (r.blob, r.keyVersion, r.linked) = (SSTORE2.write(bytes.concat(link.u, link.v)), kv, true);\n"
 HASH = "        if (keccak256(abi.encode(link)) != o.linkHash) revert IPqzToken.BadPayload(0);\n"
-TOTAL = "        PqzCore.$().totalShielded -= uint256(s.w) + s.fee + r.feeL;\n"
+TOTAL = "        c.totalShielded -= uint256(s.w) + s.fee + r.feeL;\n"
 AUD = "        (, address ka,) = PqzCore._keyOf(ChainEnvCode.registry(), PqzCore.auditorAt(r.auditorEpoch));\n"
 U_SITE = "            unpack(k.u, PqzCt.PK / 32),\n"
 V_SITE = "            unpack(k.v, PqzCt.V / 32)\n"

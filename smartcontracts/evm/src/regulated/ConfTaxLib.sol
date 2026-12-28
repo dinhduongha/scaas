@@ -5,6 +5,7 @@ import {IPqzTaxedPayment} from "../pqz/IPqzTaxedPayment.sol";
 import {IConfidentialTax} from "./IRegulatedToken.sol";
 import {IRegulatedToken} from "./IRegulatedToken.sol";
 import {RegulatedLib} from "./RegulatedLib.sol";
+import {Versions} from "../common/Versions.sol";
 import {GovernanceUse} from "../governance/GovernanceBase.sol";
 import {GovernanceBits} from "../governance/GovernanceBits.sol";
 import {IOpenFactory} from "../factory/IOpenFactory.sol";
@@ -18,7 +19,8 @@ import {IOpenFactory} from "../factory/IOpenFactory.sol";
 ///         `GovernanceLib` (`GovernanceUse.use`'s `useLimited`). One rule for every change (CTR-AS-0019, generalised): a
 ///         matured pending value folds in first; a change that tightens nothing applies at once and clears the pending one;
 ///         any other waits the factory's `noticePeriod()`. The views fold too, whatever the features say, so a change
-///         announced before its feature was disabled still matures (PTX-0014).
+///         announced before its feature was disabled still matures (PTX-0014). Every change writes the row of its version, which
+///         no payment writes and no later change once it was in force; a call with the words in force takes none (PFS-0010).
 library ConfTaxLib {
     /// @dev PTX-0006: the ids 1 to 16 for the life of the token, used or retired.
     uint8 internal constant MAX_TAX_CLASSES = 16;
@@ -60,8 +62,26 @@ library ConfTaxLib {
             eta = uint64(block.timestamp) + IOpenFactory(factory).noticePeriod();
             (c.terms, c.pending) = (cur, next);
         }
+        _classRow(id, c, cur, next, eta);
         (c.eta, c.retiresAt) = (eta, 0);
         emit IConfidentialTax.ConfTaxClassSet(id, cur, next, eta);
+    }
+
+    /// @dev PFS-0010: the version of the change from `cur` to `next` and its row, before `c.eta` is written.
+    function _classRow(
+        uint8 id,
+        RegulatedLib.TaxClassState storage c,
+        IConfidentialTax.TaxTerms memory cur,
+        IConfidentialTax.TaxTerms memory next,
+        uint64 eta
+    ) private {
+        bool same = keccak256(abi.encode(next)) == keccak256(abi.encode(cur));
+        (uint16 version, uint16 row, uint64 from) = Versions.next(c.version, c.eta, eta, same);
+        c.version = version;
+        if (row == 0) return;
+        // a block's time and a notice period of at most 30 days: 48 bits hold it
+        RegulatedLib.$().taxClassRows[id][row] =
+            RegulatedLib.ClassRow(next.mode, next.taxRateLo, next.taxFloor, next.taxRateHi, next.taxCap, uint48(from));
     }
 
     /// @notice Class `id` is retired once the notice period passed, for good: no later class takes its id.
@@ -93,7 +113,23 @@ library ConfTaxLib {
     function class_(uint8 id) public view returns (IConfidentialTax.ConfTaxClass memory o) {
         RegulatedLib.TaxClassState storage c = _class(id);
         (o.terms, o.pending, o.eta) = _inForce(c);
-        (o.taxClass, o.retiresAt) = (id, c.retiresAt);
+        (o.taxClass, o.retiresAt, o.version) = (id, c.retiresAt, Versions.inForce(c.version, c.eta));
+    }
+
+    /// @notice PFS-0010: the terms of `version` of class `id`, a retired one too, and the time from which they are in force; all 0
+    ///         for a version that never was.
+    function classAt(uint8 id, uint16 version)
+        public
+        view
+        returns (IConfidentialTax.TaxTerms memory t, uint64 inForceFrom)
+    {
+        RegulatedLib.RegulatedStorage storage r = RegulatedLib.$();
+        RegulatedLib.TaxClassState storage c = r.taxClasses[id];
+        if (version > Versions.inForce(c.version, c.eta)) return (t, 0);
+        RegulatedLib.ClassRow storage w = r.taxClassRows[id][version];
+        (t.mode, t.taxRateLo, t.taxFloor, t.taxRateHi, t.taxCap) =
+        (w.mode, w.taxRateLo, w.taxFloor, w.taxRateHi, w.taxCap);
+        inForceFrom = w.inForceFrom;
     }
 
     /// @notice How many classes are used and not retired now.
@@ -198,6 +234,20 @@ library ConfTaxLib {
         if (p.feeRateLo != rate || p.feeFloor != floor) revert IConfidentialTax.FeeFloorMismatch();
     }
 
+    /// @notice PFS-0011: the versions of the words `requireTerms` compares, those in force now: class `id`'s terms, `minAmt` and, with a
+    ///         fee leg, the fee floors (0 without one).
+    function versionsNow(uint8 id, bool feeLeg)
+        public
+        view
+        returns (uint16 termsVersion, uint16 minAmtVersion, uint16 feeFloorsVersion)
+    {
+        RegulatedLib.RegulatedStorage storage r = RegulatedLib.$();
+        RegulatedLib.TaxClassState storage c = r.taxClasses[id];
+        termsVersion = Versions.inForce(c.version, c.eta);
+        minAmtVersion = Versions.inForce(r.minAmtVersion, r.minAmtEta);
+        if (feeLeg) feeFloorsVersion = Versions.inForce(r.feeFloorsVersion, r.feeFloorsEta);
+    }
+
     /// @notice PTX-0009: every rule word of the call against the value in force.
     function requirePqzTerms(IPqzTaxedPayment.PqzPayWithTaxArgs calldata t) public view {
         PaymentTerms memory p;
@@ -223,7 +273,9 @@ library ConfTaxLib {
             eta = uint64(block.timestamp) + IOpenFactory(factory).noticePeriod();
             (r.minAmt, r.pendingMinAmt) = (cur, next);
         }
-        r.minAmtEta = eta;
+        (uint16 version, uint16 row, uint64 from) = Versions.next(r.minAmtVersion, r.minAmtEta, eta, next == cur);
+        if (row != 0) r.minAmtRows[row] = RegulatedLib.MinAmtRow(next, from);
+        (r.minAmtVersion, r.minAmtEta) = (version, eta);
         emit IConfidentialTax.ConfMinAmtSet(cur, next, eta);
     }
 
@@ -232,6 +284,14 @@ library ConfTaxLib {
         RegulatedLib.RegulatedStorage storage r = RegulatedLib.$();
         (value, pending, eta) = (r.minAmt, r.pendingMinAmt, r.minAmtEta);
         if (eta != 0 && block.timestamp >= eta) (value, pending, eta) = (pending, 0, 0);
+    }
+
+    /// @notice PFS-0010, as `classAt`.
+    function minAmtAt(uint16 version) public view returns (uint64 value, uint64 inForceFrom) {
+        RegulatedLib.RegulatedStorage storage r = RegulatedLib.$();
+        if (version > Versions.inForce(r.minAmtVersion, r.minAmtEta)) return (0, 0);
+        RegulatedLib.MinAmtRow storage w = r.minAmtRows[version];
+        return (w.minAmt, w.inForceFrom);
     }
 
     // ------------------------------------------------------------------ the floors of a hidden relayer fee (PTX-0007, bit 33)
@@ -252,8 +312,26 @@ library ConfTaxLib {
             eta = uint64(block.timestamp) + IOpenFactory(factory).noticePeriod();
             (r.feeRateLo, r.feeFloor, r.pendingFeeRateLo, r.pendingFeeFloor) = (rate_, floor_, ratePpm, floor);
         }
+        _feeFloorsRow(r, ratePpm, floor, eta, ratePpm == rate_ && floor == floor_);
         r.feeFloorsEta = eta;
         emit IConfidentialTax.ConfFeeFloorsSet(rate_, floor_, ratePpm, floor, eta);
+    }
+
+    /// @dev PFS-0010, as `_classRow`: before `r.feeFloorsEta` is written.
+    function _feeFloorsRow(RegulatedLib.RegulatedStorage storage r, uint32 ratePpm, uint64 floor, uint64 eta, bool same)
+        private
+    {
+        (uint16 version, uint16 row, uint64 from) = Versions.next(r.feeFloorsVersion, r.feeFloorsEta, eta, same);
+        r.feeFloorsVersion = version;
+        if (row != 0) r.feeFloorsRows[row] = RegulatedLib.FeeFloorsRow(ratePpm, floor, from);
+    }
+
+    /// @notice PFS-0010, as `classAt`.
+    function feeFloorsAt(uint16 version) public view returns (uint32 feeRateLo, uint64 feeFloor, uint64 inForceFrom) {
+        RegulatedLib.RegulatedStorage storage r = RegulatedLib.$();
+        if (version > Versions.inForce(r.feeFloorsVersion, r.feeFloorsEta)) return (0, 0, 0);
+        RegulatedLib.FeeFloorsRow storage w = r.feeFloorsRows[version];
+        return (w.feeRateLo, w.feeFloor, w.inForceFrom);
     }
 
     /// @notice The pair in force, the pending pair and its `eta` (0 when none waits).

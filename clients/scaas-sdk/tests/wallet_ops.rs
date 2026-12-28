@@ -1197,6 +1197,38 @@ async fn relay_fee_job_carries_its_call() {
     );
 }
 
+/// Spec §7.1: a relay fee's payee is under the receiver rule `mtxRelayFee` runs; the control is a signing kind.
+#[tokio::test(flavor = "multi_thread")]
+async fn relay_fee_to_a_derived_payee() {
+    let t = setup(1).await;
+    let v = load("smartcontracts/vectors/typed/typed_ops.json");
+    let d = &v["ops"]["UARelayFee"]["domains"]["token"];
+    let m = &v["ops"]["UARelayFee"]["message"];
+    let call = plant_row(&t, &s(&m["target"]), &s(&d["relayedCall"])).await;
+    let payee = format!("0x{}", "5a".repeat(32));
+    for (kind, want) in [
+        (None, "ReceiverUnregistered"),
+        (Some(0x0142), "ReceiverKindNotAccepted"),
+        (Some(0x0102), "Ok"),
+    ] {
+        fake_chain::holds(&t.chain, REGISTRY, &payee, kind);
+        let w = t.sdk.wallet();
+        let r = w.prepare_relay_fee(RelayFee {
+            signer: t.signer.clone(),
+            chain: "local".into(),
+            token: s(&d["domain"]["verifyingContract"]),
+            call: call.clone(),
+            payee: payee.clone(),
+            value: s(&m["value"]),
+            batch: s(&m["batch"]),
+            valid_until: s(&m["validUntil"]).parse().unwrap(),
+            relayer: s(&m["relayer"]),
+        });
+        assert_eq!(code(r.await), want, "{kind:?}");
+    }
+    assert!(t.chain.lock().unwrap().sent.is_empty());
+}
+
 /// Review B-1 (CLI-UPR-0018, owner 2026-11-28 (4)): a relay fee's paid call that is an `imported` operation is `Argument`
 /// before `follow_imported` (its job would ride to the gateways inside the fee's); after the word it is prepared.
 #[tokio::test(flavor = "multi_thread")]

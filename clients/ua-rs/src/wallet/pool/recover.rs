@@ -95,7 +95,7 @@ pub fn vectors_pool_word_reads() -> usize {
 /// `R` and the memo are rebuilt from the slots of the named entry, never taken as bytes (ARCH-POS-0013). Only a
 /// transfer whose one receiver key is the token's `H_pool` is a pool deposit. `zether_y`: the UA's public Zether key
 /// `Y`, which parses those words when no Zether key is given (a full handle, or a spend handle without the key).
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy)]
 pub struct RecoverInput<'a> {
     pub creator: bool,
     pub group: bool,
@@ -125,6 +125,8 @@ pub struct RecoverInput<'a> {
     pub versions: &'a [u64],
     pub entries: &'a [String],
 }
+
+name_alone!(RecoverInput<'a>);
 
 impl<'a> RecoverInput<'a> {
     /// The leaf word at `index`: the pages', else the one named by it.
@@ -200,7 +202,7 @@ pub enum LineRoot {
 }
 
 /// Where a line stops in the pages given.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub enum LineEnd {
     /// The live note at this position (unspent in the pages).
     Live(u64),
@@ -215,6 +217,8 @@ pub enum LineEnd {
     /// matched ends its line here too, under no name of its own (ZAP-0078's Change of 2026-12-27).
     Waiting(u64),
 }
+
+name_alone!(LineEnd);
 
 /// A change position as the delivery input settles it (R6-1, R7-1).
 enum Settled<'a> {
@@ -251,7 +255,7 @@ pub(super) enum Next {
 }
 
 /// A spend found on a line, by its record's public values (`w` recovered from `wMemo` on a hidden-amount withdraw).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct RecoveredSpend {
     pub nf: Word,
     pub kind: u8,
@@ -284,23 +288,6 @@ pub struct RecoveredLine {
     pub nullifier: Option<Word>,
 }
 
-/// Without the live note's nullifier (whether there is one), and without what names the line's deposit, `root`, `from` and
-/// `label`: beside the nullifiers of its spends they link the two.
-impl core::fmt::Debug for RecoveredLine {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("RecoveredLine")
-            .field("v", &self.v)
-            .field("passed", &self.passed)
-            .field("k", &self.k)
-            .field("outcome", &self.outcome)
-            .field("spends", &self.spends)
-            .field("end", &self.end)
-            .field("live_v", &self.live_v)
-            .field("nullifier", &self.nullifier.map(|_| ".."))
-            .finish_non_exhaustive()
-    }
-}
-
 /// A kept entry the run returns, named by public fields: its line's root (or, as the line, the position of the entry
 /// the run continued it from), its own position and its mark.
 #[derive(Clone, PartialEq, Eq)]
@@ -312,18 +299,8 @@ pub struct KeptEntry {
     pub entry: String,
 }
 
-/// Without its line's root, as [`RecoveredLine`].
-impl core::fmt::Debug for KeptEntry {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("KeptEntry")
-            .field("position", &self.position)
-            .field("mark", &self.mark)
-            .finish_non_exhaustive()
-    }
-}
-
 /// A received hidden credit (ZAP-0053 (3)): the spend's nullifier and its amount.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct ReceivedCredit {
     pub nf: Word,
     pub w: PoolAmount,
@@ -343,6 +320,9 @@ pub struct PoolTaxCredit {
     pub pay_id: Word,
     /// The envelope sealed to this receiver with its payment KEM version: [`PaymentKemKey::open_pool_envelope`]'s.
     pub envelope: Option<(u64, Vec<u8>)>,
+    /// The versions of the class's terms, of the least amounts and of the fee floors (0 without a fee leg) its landing was held to
+    /// (PFS-0011).
+    pub versions: [u16; 3],
     chain_uid: Word,
     token: [u8; 20],
 }
@@ -363,19 +343,43 @@ pub struct PoolTaxPaid {
     pub references: [SentReference; 2],
 }
 
-/// Their nullifiers alone, public.
-impl core::fmt::Debug for PoolTaxCredit {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("PoolTaxCredit")
-            .field("nf", &self.nf)
-            .finish_non_exhaustive()
-    }
-}
-impl core::fmt::Debug for PoolTaxPaid {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("PoolTaxPaid")
-            .field("nf", &self.nf)
-            .finish_non_exhaustive()
+// A log line that holds a wallet's answer must not tell which records are its own: a line of two spends would name both
+// nullifiers and link them, a kept entry its position, a credit the withdraw that paid it.
+name_alone!(
+    RecoveredSpend,
+    RecoveredLine,
+    KeptEntry,
+    ReceivedCredit,
+    PoolTaxCredit,
+    PoolTaxPaid,
+    RecoverOut
+);
+
+impl PoolTaxCredit {
+    /// The reader's leg, of `amount`, of the pool's taxed payment `p` names; `None`: no leg of it is the reader's.
+    pub(crate) fn of(p: &state::Prepared, amount: PoolAmount) -> Option<Self> {
+        let t = p.pool_taxed()?;
+        let (leg, [payee, tax_account, fee @ ..]) = (t.leg?, t.parties.as_slice()) else {
+            return None;
+        };
+        Some(PoolTaxCredit {
+            nf: t.nf,
+            receiver: match leg {
+                0 => Receiver::Payee,
+                1 => Receiver::TaxAccount,
+                _ => Receiver::FeePayee,
+            },
+            amount,
+            payee: *payee,
+            tax_account: *tax_account,
+            fee_payee: fee.first().copied(),
+            tax_class: t.tax_class,
+            pay_id: t.pay_id,
+            envelope: t.envelopes.get(leg).cloned().flatten(),
+            versions: t.versions,
+            chain_uid: p.chain_uid(),
+            token: p.token(),
+        })
     }
 }
 
@@ -424,7 +428,7 @@ impl PaymentKemKey {
 
 /// What a run returns: the lines, the box returned, the positions of the entries found stale and the credits received, those
 /// of taxed payments apart, and the own taxed payments.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Default, PartialEq, Eq)]
 pub struct RecoverOut {
     pub lines: Vec<RecoveredLine>,
     pub kept: Vec<KeptEntry>,
@@ -1100,32 +1104,15 @@ pub(super) trait Recover: Reader {
         }
         // a taxed payment's leg by the Zether key alone: the spend's `w` is the sum of the legs, never one of them
         for p in &taxed {
-            let t = p.pool_taxed().ok_or(Error::Argument)?;
-            let (Some(leg), [payee, tax_account, fee @ ..]) = (t.leg, t.parties.as_slice()) else {
+            if p.pool_taxed().ok_or(Error::Argument)?.leg.is_none() {
                 continue;
-            };
+            }
             let amount = match hidden {
                 Some(k) => hidden_value(k, p, "/amount")?,
                 None => PoolAmount::Unknown,
             };
-            let receiver = match leg {
-                0 => Receiver::Payee,
-                1 => Receiver::TaxAccount,
-                _ => Receiver::FeePayee,
-            };
-            out.taxed.push(PoolTaxCredit {
-                nf: t.nf,
-                receiver,
-                amount,
-                payee: *payee,
-                tax_account: *tax_account,
-                fee_payee: fee.first().copied(),
-                tax_class: t.tax_class,
-                pay_id: t.pay_id,
-                envelope: t.envelopes.get(leg).cloned().flatten(),
-                chain_uid: p.chain_uid(),
-                token: p.token(),
-            });
+            out.taxed
+                .push(PoolTaxCredit::of(p, amount).ok_or(Error::Argument)?);
         }
         // the heads no line reached this run: returned as handed
         for h in heads.iter().filter(|h| !h.used) {

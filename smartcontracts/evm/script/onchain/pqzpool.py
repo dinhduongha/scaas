@@ -430,7 +430,7 @@ def taxed_record(rows, r):
     """After the taxed step B: the entry's record, its blobs by hash, and the amounts the payee, the tax account and a fee
     payee decrypt from their newest pending credit: the tax exactly 8 % of the net amount, the fee at least 1 %."""
     t, a, what = rows.t, r["args"], f"{rows.tk['variant']} row {r['k']} {TAXED}"
-    blob, rec = P.TOK.view(t, "taxedEntry", bytes.fromhex(r["entryRef"][2:]))
+    blob, rec, _ = P.TOK.view(t, "taxedEntry", bytes.fromhex(r["entryRef"][2:]))
     same = {k: rec[k] for k in r["record"]} == {
         k: v if not isinstance(v, str) else v.lower() for k, v in r["record"].items()
     }

@@ -674,7 +674,7 @@ pub struct ZetherTaxChange {
 }
 
 /// A payment proven from the record: which operation is this payment's, and what its proof was checked against.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Built {
     /// what tells its row: the statement's salt, or of a note's payment the statement's digest (two attempts over
@@ -686,6 +686,7 @@ pub(crate) struct Built {
     #[serde(default)]
     pub note: Option<u64>,
 }
+crate::text::name_only!(Built);
 
 /// What a note's payment keeps of the pool's deposits for its warning (ZPX §6.2), as the first build's scan had them: the data,
 /// not the numbers made of it, since the public terms of a later build may move. No label and no position of a deposit.

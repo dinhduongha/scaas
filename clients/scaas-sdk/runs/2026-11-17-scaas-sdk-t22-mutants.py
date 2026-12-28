@@ -34,7 +34,7 @@ MUTANTS = [
     ("any answer confirms", [(M, 'if a == "y" || a == "yes" {', "if !a.is_empty() || a.is_empty() {")], D + "review_and_quote_before_submit"),
     (
         "the review not shown before the confirm",
-        [(M, 'self.confirm(json!({"review": review(&p.review()), "quote": quote,', 'self.confirm(json!({"quote": quote,')],
+        [(M, 'let shown = json!({"review": review_op(p), "quote": quote,', 'let shown = json!({"quote": quote,')],
         D + "review_and_quote_before_submit",
     ),
     ("the process ends before the send is reported", [(M, "const SEND_WAIT_MS: u64 = 30_000;", "const SEND_WAIT_MS: u64 = 0;")], D + "review_and_quote_before_submit"),

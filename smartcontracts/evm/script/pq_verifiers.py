@@ -59,7 +59,7 @@ CAPS = (200_000, 200_000, 250_000, 2_500_000, 5_250_000)
 # DeployBase._isTestChain (owner 2026-10-20): every other chain is a mainnet
 TEST_CHAINS = frozenset(
     (31337, 1337, 22779, 11155111, 560048, 17000, 63, 97, 10200, 80002, 84532, 11142220, 44787, 11155420, 421614, 43113)
-    + (59141,)
+    + (22780, 22781, 59141)
 )
 REVERT = "revert"
 # spec 2026-12-21-pq-kind-path KP-22: the edge rows run at a declared precompile address before any send

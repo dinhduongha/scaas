@@ -17,10 +17,10 @@ MUTANTS = [
      [(G, "    .unwrap_or((app, GasFrom::App))\n", "    .unwrap_or((0, GasFrom::App))\n")],
      T + "zether_ua_verify_gas_from_the_table_then_the_request"),
     ("P2: an unregistered recipient is LegKeyMismatch",
-     [(R, "            return Err(SdkError::ReceiverUnregistered);", "            return Err(SdkError::LegKeyMismatch);")],
+     [(R, "            0 => return Err(SdkError::ReceiverUnregistered),", "            0 => return Err(SdkError::LegKeyMismatch),")],
      T + "zether_transfer_single_pair"),
     ("P2: the holder's missing record named as a recipient's",
-     [(R, "        if i > 0 && u16::from_be_bytes", "        if u16::from_be_bytes")],
+     [(R, "            _ if i == 0 => {}\n", "")],
      T + "leg_of_another_key_refused"),
 ]
 

@@ -19,7 +19,7 @@ COPY = "    uint256 internal constant SYMBOL_COPY = 128;\n"
 EXP = "    uint256 internal constant MAX_EXP = 28;\n"
 KEY = "        if (pub && IUARegistry(registry).kindHome(UAKinds.ZETHER_BLS12381) == address(0)) {\n"
 POOL = "        if (pub && !ZetherPoolStore.$().poolOn) revert IZetherToken.PublicWrapNeedsPool();\n"
-GAS = "    uint256 internal constant PUBLIC_WRAP_GAS = 7_865_000;\n"
+GAS = "    uint256 internal constant PUBLIC_WRAP_GAS = 7_866_000;\n"
 
 
 def m(name, edits, test):
@@ -90,6 +90,6 @@ MUTANTS = [
         [(ZWL, KEY, KEY.replace("pub && ", ""))],
         "test18_noZetherKind_PublicWrapNeedsKeyKind",
     ),
-    m("M34-reserve-under-margin", [(ZWL, GAS, GAS.replace("7_865_000", "7_000_000"))], "test13_reserve_pin"),
-    m("M34-reserve-over-ceiling", [(ZWL, GAS, GAS.replace("7_865_000", "16_500_000"))], "test13_reserve_pin"),
+    m("M34-reserve-under-margin", [(ZWL, GAS, GAS.replace("7_866_000", "7_000_000"))], "test13_reserve_pin"),
+    m("M34-reserve-over-ceiling", [(ZWL, GAS, GAS.replace("7_866_000", "16_500_000"))], "test13_reserve_pin"),
 ]

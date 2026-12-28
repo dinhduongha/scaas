@@ -50,7 +50,7 @@ Change (2026-10-27): **review C0-7, option (1) (controller proposal 2026-10-27, 
 
 Change (owner 2026-11-11, group 3t, [CTR-PQZ-0036](../contracts/pq-zero-knowledge.md#CTR-PQZ-0036); status: BUILT on `ua-mtx-3t`, UNAUDITED): **a third fee on `OFFCHAIN` tokens.** Old: two fees, the statement's `fee` word `txFee + M·d`. New: `verifierFee` (kinds 4, 5, 12, 13 in `OFFCHAIN` mode; 0 on every other token) joins the word once per debit, `txFee + verifierFee + M·d`, and goes from `SHIELD_POOL` to the current verifier UA's public balance beside the beneficiary's `txFee` and the legs' `decoyFee`; a refresh and a stale version's migration pay it too.
 
-Change (owner 2026-12-27; owner: yes; status: SPECIFIED, nothing built): each shield records its payer in state, found
+Change (owner 2026-12-27; owner: yes; status: BUILT, UNAUDITED, tests `smartcontracts/evm/test/pqz/PqzShieldPayers.t.sol`): each shield records its payer in state, found
 by the receiver from its own account, at one new word a shield
 ([PFS-0009](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0009), [ARCH-POS-0049](ARCH-POS-0049.md)). Its
 layout is a controller call (2026-12-27; owner: no, the owner may override): a list under the shield's slot, one

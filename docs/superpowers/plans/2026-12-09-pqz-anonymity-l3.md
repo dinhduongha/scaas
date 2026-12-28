@@ -1773,14 +1773,14 @@ terms with the step removed: no bytes; the same terms with the step: the bytes, 
   `envelope_not_signed_when_fields_rebuild_other_auth`; `envelope_signing_transfer_single_type_refused`;
   `envelope_unbound_relayer_nonzero_refused` (the policy's existing rule, a pool row); `exclude_row` and
   `exclude_refused_on_changed_term`; `group_kem_version_needs_custody_terms`;
-  `published_request_terms` (chain, token, version, `k`, `kemPkHash`; a changed term `PolicyRefused`);
+  `published_request_terms` (chain, token, version, `k`, `kemPkHash`; a changed term `Argument`);
   `published_request_zero_word_on_a_group_ua_shows_the_limit` (the same request with the word set shows the key's
   hash instead: the control; P-1);
   `export_terms_name_the_publish_step_for_every_form` and `export_refused_when_the_confirmed_step_differs` (the
   restatement of 2026-12-22 above);
   `checked_calls_sign_the_records_the_routes_refused` (moved here from Task 11 by fix round 5, X5-6: beside
   Task 11's refusals and on their fixture, the checked call's signature over the same `UAPaymentKemRecord` and
-  over the same published request with their terms, each with one shown term changed `PolicyRefused`; and Task
+  over the same published request with their terms, each with one shown term changed `Argument`; and Task
   9's checked attestation over the `PqzPoolCustody` record Task 11's routes refused, R3-5);
   `table_both_ways("pqz")` green with the row.
 - [ ] **Steps 2–4:** red; implement; G-ua, G-facade.

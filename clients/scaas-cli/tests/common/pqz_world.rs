@@ -21,6 +21,7 @@ alloy::sol! {
     struct PqzPoolDepositRecord {
         bytes32 depositor; bytes32 entryRef; PqzPoolDigest commitment; bytes16 salt; uint64 sendCounter; uint64 keyVersion;
         uint64 denomination; uint32 leafIndex; uint8 source; uint8 status; bool excluded;
+        bytes32 excludeRef;
     }
     #[derive(Debug, Default)]
     struct PqzPoolNullifierRecord {
@@ -34,6 +35,7 @@ alloy::sol! {
     #[derive(Debug, Default)]
     struct PqzPoolLinkRecord {
         PqzPoolDigest linkCommit; address blob; uint64 feeL; uint32 auditorEpoch; bool linked; uint64 keyVersion;
+        bytes32 proofHash; uint32 pqzVerifierEpoch;
     }
     #[derive(Debug, Default)]
     struct PqzPoolSpendRecord {
@@ -738,6 +740,11 @@ pub fn held(w: &World, token: &str, ua: W, index: u32, amount: u64) {
     );
 }
 
+/// The origin a blob of the payment `counter` of `from`'s balance ends with, before its count (`PqzCore._origin`, PFS-0003).
+pub fn from_balance(from: &W, counter: u64) -> Vec<u8> {
+    [&from[..], &counter.to_be_bytes(), &[1]].concat()
+}
+
 /// Step 1 of a hidden deposit for oneself as the contract writes it, of a job's arguments: the record, and the credit to the sink with
 /// its blob. Its number.
 pub fn land_hidden(w: &World, s: &mut Served, args: &Value) -> u64 {
@@ -747,7 +754,7 @@ pub fn land_hidden(w: &World, s: &mut Served, args: &Value) -> u64 {
     let packed = |k: &str| pack(&raw(k)).unwrap();
     let from: W = unhex(t["fromUA"].as_str().unwrap()).try_into().unwrap();
     let no = s.deposits.len() as u64;
-    // `PqzCore._settleTransfer`: `salt ‖ P(u) ‖ P(v_t) ‖ toUA ‖ P(v_f) ‖ ownTag ‖ keyVersion ‖ u8(1)`
+    // `PqzCore._settleTransfer`: `salt ‖ P(u) ‖ P(v_t) ‖ toUA ‖ P(v_f) ‖ ownTag ‖ keyVersion ‖ origin ‖ u8(1)`
     let salt = raw("salt");
     let blob = [
         &[0u8][..],
@@ -758,6 +765,7 @@ pub fn land_hidden(w: &World, s: &mut Served, args: &Value) -> u64 {
         &packed("vFrom"),
         &raw("ownTag"),
         &0u64.to_be_bytes(),
+        &from_balance(&from, 0),
         &[1],
     ]
     .concat();
@@ -869,6 +877,7 @@ pub fn transferred(w: &World, token: &str, (from, n): (W, u64), legs: &[(W, u64,
         &own,
         &[0x0e; 32],
         &versions,
+        &from_balance(&from, n),
         &count,
     ]
     .concat();
@@ -933,10 +942,9 @@ pub fn spends(w: &World, s: &mut Served, entry: &str, args: &Value) {
     let raw = |k: &str| unhex(op[k].as_str().unwrap());
     let key: W = scaas_ua::keccak256(&bytes_of(&el("nullifier").unwrap()));
     let mut now = s.spends.iter().rfind(|x| x.key.0 == key).cloned();
-    // the blob of a payout or of a link: words no wallet here reads, and last how many versions stand before
-    let blob = |n: usize, versions: u8| {
-        let mut b = vec![0; n];
-        b[n - 1] = versions;
+    // the blob of a payout or of a link: words no wallet here reads, and what they end with
+    let blob = |n: usize, end: &[u8]| {
+        let b = [&vec![0; n][..], end].concat();
         let ptr: [u8; 20] = scaas_ua::keccak256(&[&key[..], &[n as u8]].concat())[12..]
             .try_into()
             .unwrap();
@@ -947,15 +955,17 @@ pub fn spends(w: &World, s: &mut Served, entry: &str, args: &Value) {
         "mtxPoolLink" => {
             let mut r = now.take().unwrap();
             (r.spendEvent, r.link.linked, r.link.keyVersion) = (4, true, 0);
-            r.link.blob = blob(1 + PKP + VP, 0).into();
+            r.link.blob = blob(1 + PKP + VP, &[]).into();
             r
         }
         "mtxPoolWithdrawStepB" => {
             let mut r = now.take().unwrap();
             (r.spendEvent, r.stepA.consumed) = (5, true);
-            // `_payoutBlob`: salt, `u`, a copy each for the payee and the auditor, the payee, 32 + VP zeros, their versions
-            let n = 1 + 16 + PKP + 2 * VP + 32 + VP + 32 + 16 + 1;
-            r.nullifier.outBlob = blob(n, 2).into();
+            // `_payoutBlob`: salt, `u`, a copy each for the payee and the auditor, the payee, 32 + VP zeros, their versions,
+            // the spend's nullifier as the origin (PFS-0003), their count
+            let n = 1 + 16 + PKP + 2 * VP + 32 + VP + 32 + 16;
+            let nf = bytes_of(&el("nullifier").unwrap());
+            r.nullifier.outBlob = blob(n, &[&nf[..], &[2, 2]].concat()).into();
             r
         }
         _ => {

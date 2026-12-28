@@ -51,6 +51,7 @@ def note(out):
 
 
 def main():
+    g.takes(names=[o for o in sys.argv[1:] if any(o in m[0] for m in MUTANTS)])
     g.refuse_dirty([DRV, SCHED], ROOT)
     only = sys.argv[1:]
     todo = [m for m in MUTANTS if not only or any(o in m[0] for o in only)]

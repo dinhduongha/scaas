@@ -508,7 +508,8 @@ abstract contract PqzPoolLayer is PqzLayer {
         bool rL = _deferred(to, amount != 0 || r, o.feeRecipient, feeL);
         if (keccak256(abi.encode(link)) != o.linkHash) revert IPqzToken.BadPayload(0);
         _poolVerify(PqzPoolStmtLib.OP_LINK, PqzPoolStmtLib.link(o, link), proof, pqzVerdict);
-        PqzPoolWithdrawLib.spendLink(o, link);
+        // PFS-0031: on an `OFFCHAIN` token the proof's hash, as `_poolVerify` checked
+        PqzPoolWithdrawLib.spendLink(o, link, pqzVerdict.pqzVerdict.proofHash);
         _fromPool(to, amount);
         _payFee(o.nullifier, feeTo, fee, to, r);
         _payFee(o.nullifier, o.feeRecipient, feeL, to, rL);

@@ -57,12 +57,14 @@ impl TreeState {
 
 /// A leaf followed through an ordered tree's runs: the leaf once a run passed its index (`0^8` where nothing was written
 /// there), and its complete siblings found so far, from the leaf up.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct TreeFollow {
     pub index: u32,
     pub leaf: Option<Elem>,
     pub siblings: [Option<Elem>; TREE_DEPTH],
 }
+
+name_alone!(TreeFollow);
 
 impl TreeFollow {
     /// A leaf not reached yet: the first run given it starts at or below its index.
@@ -76,12 +78,14 @@ impl TreeFollow {
 }
 
 /// A leaf and its 32 siblings, from the leaf up.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct TreePath {
     pub index: u32,
     pub leaf: Elem,
     pub siblings: [Elem; TREE_DEPTH],
 }
+
+name_alone!(TreePath);
 
 /// A run's result: the carry, the root over every leaf so far, and for a followed leaf its carry (over stored nodes the
 /// request as given: the nodes carry the path) and its path in the tree so far (`None` while no leaf is written at its

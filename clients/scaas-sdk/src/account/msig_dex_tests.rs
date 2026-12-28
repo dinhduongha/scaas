@@ -4,6 +4,7 @@
 //! answer to such a signature is `smartcontracts/evm/test/ua/UAMsigOrders.t.sol`.
 use super::*;
 use crate::dex::*;
+use crate::op::Source;
 
 const DEX: &str = "0x5ca00000000000000000000000000000000000b4";
 const FACTORY: &str = "0x5ca000000000000000000000000000000000f0f0";
@@ -209,6 +210,17 @@ impl Group {
     }
 }
 
+/// The tokens a review marks as listed or not, each by the name it has in the order.
+fn marked(p: &PreparedOrder) -> Vec<(String, String)> {
+    let marks = p.review().into_iter();
+    let marks = marks.filter(|f| f.source == Source::Derived && f.name != "dex");
+    marks.map(|f| (f.name, f.value)).collect()
+}
+
+fn named((name, token): (&str, &str)) -> (String, String) {
+    (name.into(), token.into())
+}
+
 /// Clauses (3) to (5): each form prepared, a member's part signed on its own device with nothing sent, the submitting device's
 /// set verified over the order's digest under `trade`; a trade order's `auth` is what the venue is posted.
 #[tokio::test(flavor = "multi_thread")]
@@ -228,6 +240,10 @@ async fn msig_signs_an_order_on_two_devices() {
     assert_eq!(p.id(), away.id(), "both devices prepared one order");
     let from = p.review().into_iter().find(|f| f.name == "from").unwrap();
     assert_eq!(from.value, g.ua);
+    assert_eq!(
+        marked(&p),
+        [("sellToken", TOKEN), ("receiveToken", RECEIVE)].map(named)
+    );
     assert_eq!(dex.place(p.clone()).await.unwrap(), p.id());
     let sent = g.t.chain.lock().unwrap().bodies.last().cloned().unwrap();
     let sent: Value = serde_json::from_str(&sent).unwrap();
@@ -258,6 +274,8 @@ async fn msig_signs_an_order_on_two_devices() {
     let b_away = g.signed(1, dex.member_sign_order(away).await.unwrap());
     let p = g.liquidity(g.by(&[a, &b_away]));
     let p = dex.prepare_liquidity_order(p).await.unwrap();
+    let tokens = [("inputs[0].token", TOKEN), ("outputs[0].token", RECEIVE)];
+    assert_eq!(marked(&p), tokens.map(named));
     let s = dex.sign_order(p.clone()).await.unwrap();
     let auth: Value = serde_json::from_str(&s.signature).unwrap();
     assert!(g.verified(&auth, "trade", &p.id()));
@@ -299,12 +317,7 @@ async fn msig_cancels_what_it_signed() {
     let td = scaas_ua::wallet::scaas_typed_data(name, Some(domain), &td, CHAIN_ID, &uid, &m);
     let td = td.unwrap();
     assert_eq!(hex(&td.digest().unwrap()), id);
-    let tag = scaas_purpose(&td).unwrap();
-    let purpose = ["trade", "metatx"].into_iter();
-    let purpose = purpose.filter(|p| scaas_ua::purpose_tag(p).unwrap() == tag);
-    for p in purpose {
-        assert!(g.verified(&sent["auth"], p, &id), "{p}");
-    }
+    assert!(g.verified(&sent["auth"], "trade", &id), "the lane's cancel");
     let p = dex
         .prepare_trade_order(g.trade(g.by(&[a, b])))
         .await
@@ -323,6 +336,28 @@ async fn msig_cancels_what_it_signed() {
     assert_eq!((p.id(), p.entry()), (away.id(), "mtxCancelOrder".into()));
     let (auth, _) = crate::op::submit::signature(&g.t.sdk, &p).await.unwrap();
     assert_eq!(auth["members"].as_array().unwrap().len(), 2);
+    assert!(g.verified(&auth, "trade", &p.id()), "one order's cancel");
+}
+
+/// CLI-SDK-0041 (4), delta review E-1: a member signs no order whose nonce its own device read, for another floor would make it a
+/// second valid order of the same terms. Controls: the order named is signed; the submitting device's nonce may be read.
+#[tokio::test(flavor = "multi_thread")]
+async fn msig_member_signs_no_nonce_its_device_read() {
+    let g = group().await;
+    let [a, b, _] = &g.slots;
+    let dex = g.t.sdk.dex();
+    let unread = |by| TradeOrder {
+        nonce: None,
+        ..g.trade(by)
+    };
+    let named = dex.prepare_trade_order(g.trade(g.by(&[b]))).await.unwrap();
+    let read = dex.prepare_trade_order(unread(g.by(&[b]))).await.unwrap();
+    assert_eq!(read.id(), named.id(), "the same order");
+    let refused = dex.member_sign_order(read).await;
+    assert_eq!(code(refused), "Argument", "a nonce read, not named");
+    let b_away = g.signed(1, dex.member_sign_order(named).await.unwrap());
+    let own = dex.prepare_trade_order(unread(g.by(&[a, &b_away]))).await;
+    assert_eq!(code(dex.sign_order(own.unwrap()).await), "Ok");
 }
 
 /// An order as signed, as its cancel names it.

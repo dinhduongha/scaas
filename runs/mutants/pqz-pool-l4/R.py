@@ -26,8 +26,8 @@ TASKS["R"] = [
             (_P, 'reopened(&sdk, e, reads, same, |_| false).await?', 'reopened(&sdk, e, reads, same, |_| true).await?'),
             (
                 'clients/scaas-sdk/src/op/row.rs',
-                'names(why, if r.kind == "pqz" { KEY_MOVED } else { REJECTED })',
-                'names(why, REJECTED) || (r.kind == "pqz" && names(why, KEY_MOVED))',
+                "true => names(why, KEY_MOVED) || names(why, STATEMENT_MOVED),",
+                "true => names(why, REJECTED) || names(why, KEY_MOVED) || names(why, STATEMENT_MOVED),",
             ),
         ],
         *_t('pqz_rebuild_is_the_refused_payment_only'),

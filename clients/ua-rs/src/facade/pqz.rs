@@ -57,6 +57,8 @@
 )]
 
 use super::pqz_pack::{unpack, ACC_WORDS, CTP, PKP, VP};
+use super::pqz_path::pool_entry_ref;
+use crate::pqz3k::Origin;
 use crate::wallet::{
     aead_open, aead_seal, bounded, from_hex, hkdf_sha256, store_seal, to_hex, Alg, Error, Handle,
     KeyId, Result, SecretStore,
@@ -123,7 +125,7 @@ pub use step1::Step1Drawn;
 pub(crate) use step1::{step1_system, SinkCredit, SinkLeg};
 pub use tax::{TaxAmounts, TaxTerms};
 pub use tax_blob::{
-    BlobRefusal, FeeBlob, MainBlob, PoolTerms, ReferenceKeys, SentAt, SentTax, SharedFee,
+    BlobRefusal, FeeBlob, LandedTerms, MainBlob, ReferenceKeys, SentAt, SentTax, SharedFee,
     StoredEnvelope, TaxedBlob,
 };
 pub use tax_build::{PayEnvelope, ProvenTax, TaxShown};
@@ -131,8 +133,8 @@ pub use tax_read::{
     AuditorRead, BuildRead, KeyCache, KeyEntry, KeyRecord, PartyRead, TaxError, TokenKeyClass,
 };
 pub use tax_rebuild::{
-    FeeSource, HeaderFrom, KeyAt, LandedFee, LoggedHeader, PendingAt, Predecessor, RebuildRefusal,
-    Rebuilt, TaxCall, TaxRebuild,
+    HeaderFrom, KeyAt, LandedFee, LoggedHeader, PendingAt, Predecessor, RebuildRefusal, Rebuilt,
+    TaxCall, TaxRebuild,
 };
 pub use token_key::{AcceptTokenKeyExposure, PqzTokenKey};
 
@@ -213,6 +215,14 @@ impl PqzSet {
 /// This build's set's `K_MAX` (the credits an account holds between refreshes, `pqz-core/params/sets/<set>`; P-T16-2), the
 /// opening tokens' `proofSystemId` (CTR-PQZ-0038) and a ciphertext part `v`'s length (a statement's offsets).
 pub use pqz_ffi::stmt::{K_MAX, PQZL_SPLIT_ID, V_BYTES};
+
+/// The byte lengths of a taxed payment's parts and of the longest proof the verifier takes: what a caller counts a calldata by before a
+/// proof is made.
+pub mod lengths {
+    pub use pqz_ffi::opening::{MLKEM_CT, SEALED};
+    pub use pqz_ffi::stmt::MAX_PROOF_PQZL;
+    pub use pqz_ffi::tax::{ENVELOPE, SEALED_REF};
+}
 
 /// This build's parameter set.
 pub fn pqz_set() -> PqzSet {
@@ -314,7 +324,9 @@ pub fn enc(pks: &[Vec<u8>], values: &[u64]) -> Result<(Vec<u8>, Vec<Vec<u8>>)> {
 ///   re-derivation (else `Argument` before any leg is tried: another version of the sender, try the next), then each listed
 ///   key is tried on its own, so a sender with `n` versions and a leg UA with `m` costs `n + m` tries, never `n · m`
 ///   (op 4 `SENDER_S`, the amount the entry's own);
-/// - `openMemo {chainId, entryRef, fromUA, sendCounter, entryPtr, memo}` on the sender's handle → `{auditorOn, legs}`;
+/// - `openMemo {chainId, entryRef, fromUA, sendCounter, entryPtr, memo}` on the sender's handle → `{auditorOn, legs}`. On an op 16 entry
+///   `auditRead`, `proveDisclose` and `openMemo` are not built: its legs are found by its record (PTX-0034), not by the blob's
+///   length, and `Argument` there does not say that the entry is damaged;
 /// - `pickDecoys {candidates, exclude, count, weights?, recipient?}` → `{decoys}`, with `recipient` `{decoys, legs}` (`legs` the
 ///   shuffled leg order to use) (T15n, CTR-UA-0029: [`super::decoys`]; op 7's decoy legs; the handle's key is not used).
 ///
@@ -323,8 +335,11 @@ pub fn enc(pks: &[Vec<u8>], values: &[u64]) -> Result<(Vec<u8>, Vec<Vec<u8>>)> {
 ///   1]`, absent exactly when `lastDebit = 0`; `pending` exactly `[p_last, p)`; `blobs` the key's and `accBlob`'s codes) →
 ///   `{session, p, sendCounter, need}`: the own `v_f` checked by its `ownTag` (`K_v` from the seed, never `s`);
 /// - `provenAdd {session, blobs, credits}` (each credit `{index, fromUA, sendCounter, form, record, senderPending?,
-///   keyRecords?, proof?, header? | call?}`, the codes once per request) → `{accepted, refused}`: each credit checked on its own,
-///   keyless (P over the rebuilt statement with the handle's `pk` at its leg, a migration credit by re-encryption, else by P);
+///   keyRecords?, proof?, header? | call?}`, the codes once per request) → `{accepted, refused, feeUnmatched?}`: each credit checked
+///   on its own, keyless (P over the rebuilt statement with the handle's `pk` at its leg, a migration credit by re-encryption, else
+///   by P); on an `OFFCHAIN` token a `call` gives `verifierFees` (the fee's rows, 0 where none precedes) and the verdict's
+///   `statementHash`, which decides the fee word before the one verification (PFS-0016): `feeUnmatched` names the refused credits
+///   that fit none, and is absent where there are none;
 /// - `provenCancel {session}` → `{}`; `balanceProven {session}` → `{value, p, sendCounter, parts}` once every `need` index is
 ///   accepted (the key's one use);
 /// - `proveTransferProven`, `proveTransferMultiProven`, `proveBurnProven`, `proveRefreshProven` (T20d5) `{session, chainId,
@@ -415,6 +430,12 @@ pub const STATE_LAYOUT: &[(&str, u64, u64, usize, usize)] = &[
     ("acct[U][7].pending[3]", 8, 4, 0, 32),
     ("acct[U][7].accWords[0]", 8, 5, 0, 32),
     ("entryPtr[V]", 9, 0, 0, 20),
+    // PFS-0011, PFS-0015: the numbers of a taxed payment's landing in its pointer word, all 0 on any other entry
+    ("entryPtr[V].termsVersion", 9, 0, 20, 2),
+    ("entryPtr[V].minAmtVersion", 9, 0, 22, 2),
+    ("entryPtr[V].feeFloorsVersion", 9, 0, 24, 2),
+    ("entryPtr[V].verifierFeeVersion", 9, 0, 26, 2),
+    ("entryPtr[V].publicFee", 9, 0, 28, 1),
     ("memos[V]", 10, 0, 0, 32),
     ("sendCounter[U]", 12, 0, 0, 8),
     // the proof path (T20d4, T20d8): a NONE header's fee, a debit's record `debitRec[ua][k]` (`w0`, `w1`)
@@ -422,12 +443,16 @@ pub const STATE_LAYOUT: &[(&str, u64, u64, usize, usize)] = &[
     // the token's verification (T21 L83): `PRECOMPILE` 0 / `OFFCHAIN` 1, and `OFFCHAIN`'s fee in the fee word (round 3t)
     ("pqzVerifyMode", 0, 0, 22, 1),
     ("verifierFee", 20, 0, 0, 8),
+    // PFS-0015: the version of the verifier fee in force and a row per version (from 1), `fee ‖ fromBlock ‖ inForceFrom`
+    ("verifierFeeVersion", 22, 0, 16, 2),
+    ("verifierFeeRows[E].fee", 28, 0, 0, 8),
+    ("verifierFeeRows[E].fromBlock", 28, 0, 8, 8),
     ("debitRec[U][7].w0", 19, 0, 0, 32),
     ("debitRec[U][7].w1", 19, 1, 0, 32),
     // set-auditor (CTR-PQZ-0043): the token's auditor epoch, an earlier epoch's auditor, the entry's epoch
     ("auditorEpoch", 0, 0, 26, 4),
     ("auditorUAs[E]", 25, 0, 0, 32),
-    ("entryAuditorEpoch[V]", 26, 0, 0, 4),
+    ("entryAuditorMeta[V].epoch", 26, 0, 0, 4),
     // scaas-sdk T16 (owner 2026-11-19, T16-b): `proofStore` (NONE 0 / LOG 1) read as a storage word, never by `eth_call`; the
     // verifier UA and its epoch a verdict is checked against (spec §9.3)
     ("proofStore", 0, 0, 23, 1),
@@ -1300,23 +1325,8 @@ fn own(f: &Fields<'_>, op7: bool, debit: bool) -> Result<(Word, Own)> {
     ))
 }
 
-/// `entryRef = keccak256(abi.encode(TAG_ENTRY, chainId, chainUid, token, fromUA, sendCounter))` (`PqzCore.entryRefOf`).
-fn entry_ref(chain_id: u64, chain_uid: &Word, token: &[u8; 20], from: &Word, counter: u64) -> Word {
-    let tag = crate::keccak256(b"SCAAS-PQZ-ENTRY-V1");
-    crate::keccak256(
-        &[
-            tag,
-            u64_word(chain_id),
-            *chain_uid,
-            addr(token),
-            *from,
-            u64_word(counter),
-        ]
-        .concat(),
-    )
-}
-
-/// An old entry, located by its sender's `fromUA` and `sendCounter` (the request's `entryRef` must recompute from them):
+/// An old entry, located by its sender's `fromUA` and `sendCounter` (the request's `entryRef` must recompute from them, and from
+/// the origin the blob holds, PFS-0003):
 /// `R` of its op blob (3h: the data before `P(v_f)` and the tail, [`super::pqz_path::tail`]) and the blob's shape `(G, M,
 /// auditorOn)`.
 struct Entry {
@@ -1370,30 +1380,53 @@ fn entry(f: &Fields<'_>, blobs: &mut Blobs) -> Result<Entry> {
         if f.word("entryPtr")? != ptr {
             return Err(Error::Argument);
         }
-        // the pages name no `entryRef` (the disclosure takes the caller's: the token holds the proof to it)
-        let mut e = entry_at(&ptr, f.opt_word("entryRef")?, blobs)?;
+        // the pages name no `entryRef`: the blob's nullifier gives it, the one of this spend's key and of the caller's word
+        let (chain_uid, token) = (f.word("chainUid")?, f.arr("token")?);
+        let key = f.word("nullifierKey")?;
+        let said = f.has("entryRef").then(|| f.word("entryRef")).transpose()?;
+        let mut e = entry_at(&ptr, blobs, |o| {
+            let er = paid_ref(o, &key, &chain_uid, &token)?;
+            said.is_none_or(|x| x == er).then_some(er)
+        })?;
         e.epoch = Some(epoch);
         return Ok(e);
     }
     let (chain_uid, token) = (f.word("chainUid")?, f.arr("token")?);
-    let er = entry_ref(
-        f.u64("chainId")?,
-        &chain_uid,
-        &token,
-        &f.word("fromUA")?,
-        f.u64("sendCounter")?,
-    );
+    let of = Origin::Balance {
+        from_ua: f.word("fromUA")?,
+        send_counter: f.u64("sendCounter")?,
+    };
+    let er = of.entry_ref(f.u64("chainId")?, &chain_uid, &token);
     if er != f.word("entryRef")? {
         return Err(Error::Argument);
     }
-    entry_at(&f.word("entryPtr")?, er, blobs)
+    entry_at(&f.word("entryPtr")?, blobs, |o| (*o == of).then_some(er))
 }
 
-fn entry_at(ptr: &Word, entry_ref: Word, blobs: &mut Blobs) -> Result<Entry> {
-    only_low(ptr, 20)?;
+/// The reference of the pool payout of `o`, the spend whose nullifier's key is `key`; `None` for another origin.
+fn paid_ref(o: &Origin, key: &Word, chain_uid: &Word, token: &[u8; 20]) -> Option<Word> {
+    let Origin::Pool { nullifier } = o else {
+        return None;
+    };
+    let nf: Vec<u8> = nullifier.iter().flat_map(|w| w.to_be_bytes()).collect();
+    (crate::keccak256(&nf) == *key).then(|| pool_entry_ref(chain_uid, token, nullifier))
+}
+
+/// The entry of the blob at `ptr`, `entry_ref` its reference from the blob's origin; `None`: the blob is another payment's.
+fn entry_at(
+    ptr: &Word,
+    blobs: &mut Blobs,
+    entry_ref: impl FnOnce(&Origin) -> Option<Word>,
+) -> Result<Entry> {
+    // PFS-0011, PFS-0015: four versions above the address, then the flag of the public fee
+    only_low(ptr, 29)?;
+    if lo_u64(ptr, 28, 1)? > 1 {
+        return Err(Error::Argument);
+    }
     let d = blobs.data(&lo_addr(ptr, 0)?)?;
     let t = super::pqz_path::tail(d)?;
-    entry_of(d, t.r_len, &t, entry_ref)
+    let er = t.origin.as_ref().and_then(entry_ref);
+    entry_of(d, t.r_len, &t, er.ok_or(Error::Argument)?)
 }
 
 /// The entry of the op blob's data `d` whose `R` is `r_len` long and whose tail is `t`.
@@ -1544,9 +1577,18 @@ pub(super) struct PaidLeg {
 }
 
 impl PaidLeg {
+    /// The payout's reference, from its blob's nullifier.
+    pub(super) fn entry_ref(&self) -> &Word {
+        &self.e.entry_ref
+    }
+}
+
+impl PaidLeg {
     /// `key`, `slot` and `word`: the nullifier key, the slot of its spend record and the word there; `code` the SSTORE2 code read
-    /// at that word's pointer; `mode` the token's slot 0; `at` and `auditor` the auditor's slot and UA, read only with the copies.
+    /// at that word's pointer, whose origin must be the nullifier of `key`; `mode` the token's slot 0; `at` and `auditor` the
+    /// auditor's slot and UA, read only with the copies.
     pub(super) fn of(
+        (chain_uid, token): (&Word, &[u8; 20]),
         [key, slot, word]: [&Word; 3],
         code: &[u8],
         mode: &Word,
@@ -1565,6 +1607,8 @@ impl PaidLeg {
         };
         let (offchain, own_key, opening) = (flag(22)?, flag(24)?, flag(25)?);
         let t = super::pqz_path::tail(d)?;
+        let of = |o| paid_ref(o, key, chain_uid, token);
+        let er = t.origin.as_ref().and_then(of).ok_or(Error::Argument)?;
         // `PqzCore.rOf`: an opening token keeps `P(u_f)` and one opening per reader beside `P(v_f)`
         let more = if opening {
             PKP + t.kv.len() * crate::pqz3k::OPENING
@@ -1572,7 +1616,7 @@ impl PaidLeg {
             0
         };
         let r_len = t.r_len.checked_sub(more).ok_or(Error::Argument)?;
-        let e = entry_of(d, r_len, &t, [0; 32])?;
+        let e = entry_of(d, r_len, &t, er)?;
         if e.m != 1 {
             return Err(Error::Argument);
         }
@@ -2638,7 +2682,7 @@ fn with_tag(mut v: Value, tag: &Word) -> Value {
 /// `burn`, `refresh`, `unwrap`), `blobs` and `credits` (as `provenAdd`'s) → `{parts, sum}`: the own last debit and each credit by
 /// its P with `pk` at the quorum's leg and as the own debit's `pk_f` (a source names no key the check certifies against: a
 /// `keyRecords` entry of the quorum at the version checked is `Argument`; an older version's key is a sender key), the stored
-/// form of the parts' sum mod `q`; any failure is `Argument` (no parts). The bounds of [`PqzKey::call`]: [`CMD_MAX`],
+/// form of the parts' sum mod `q`; any failure is `Argument` (no parts), a debit no verifier fee given fits `PqzFeeUnmatched`. The bounds of [`PqzKey::call`]: [`CMD_MAX`],
 /// [`CMD_DEPTH`], at most `K_MAX` parts. Decrypts nothing, uses no key.
 pub fn check_proven(request_json: &[u8]) -> Result<String> {
     let Value::Object(v) = bounded::json(request_json, CMD_MAX, CMD_DEPTH)? else {

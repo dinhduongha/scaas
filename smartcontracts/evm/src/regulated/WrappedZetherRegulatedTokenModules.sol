@@ -368,6 +368,10 @@ contract WrappedZetherRegulatedTokenP is WrappedZetherRegulatedTokenCore {
     function taxConfig() external view onlyDelegated returns (IRegulatedToken.TaxConfig memory c) {
         return _taxConfigBody();
     }
+
+    function taxRateAt(uint16 version) external view onlyDelegated returns (uint32 ratePpm, uint64 inForceFrom) {
+        return _taxRateAtBody(version);
+    }
 }
 
 /// @title WrappedZetherRegulatedTokenT: the body module T of WrappedZetherRegulatedToken (trade; T66b, spec 2026-11-09-t66b-library-organisation.md §4.2):
@@ -668,7 +672,7 @@ contract WrappedZetherRegulatedTokenW is WrappedZetherRegulatedTokenCore {
         external
         view
         onlyDelegated
-        returns (uint96 num, uint96 den, uint256 reserve, uint8 decimals_, bool wrapEnabled)
+        returns (uint96 num, uint96 den, uint256 reserve, uint8 decimals_, bool wrapEnabled, bytes32 disableReason)
     {
         return _legOfBody(u);
     }
@@ -1182,6 +1186,23 @@ contract WrappedZetherRegulatedTokenZ is WrappedZetherRegulatedTokenCore {
         return _transferEntryBody(entryRef);
     }
 
+    function creditAt(ZetherTypes.UA ua, uint64 pendingSeq) external view onlyDelegated returns (bytes32 _p0) {
+        return _creditAtBody(ua, pendingSeq);
+    }
+
+    function shieldAt(ZetherTypes.UA ua, uint64 pendingSeq)
+        external
+        view
+        onlyDelegated
+        returns (bytes32 payer, uint64 amount, uint64 blockNumber)
+    {
+        return _shieldAtBody(ua, pendingSeq);
+    }
+
+    function entryOrigin(bytes32 entryRef) external view onlyDelegated returns (bytes32 fromUA, uint64 counter) {
+        return _entryOriginBody(entryRef);
+    }
+
     function transferMemo(bytes32 entryRef) external view onlyDelegated returns (bytes memory _p0) {
         return _transferMemoBody(entryRef);
     }
@@ -1221,10 +1242,6 @@ contract WrappedZetherRegulatedTokenZ is WrappedZetherRegulatedTokenCore {
         returns (bytes memory envelope, uint64 kemVersion)
     {
         return _payEnvelopeBody(entryRef, role);
-    }
-
-    function taxedCreditAt(bytes32 ua, uint64 pendingSeq) external view onlyDelegated returns (bytes32 _p0) {
-        return _taxedCreditAtBody(ua, pendingSeq);
     }
 
     function proofSystemIdTax() external view onlyDelegated returns (bytes32 _p0) {
@@ -1282,6 +1299,10 @@ contract WrappedZetherRegulatedTokenR is WrappedZetherRegulatedTokenCore {
 
     function listFlagsOf(bytes32 account) external view onlyDelegated returns (uint8 _p0) {
         return _listFlagsOfBody(account);
+    }
+
+    function operatorRefOf(bytes32 account) external view onlyDelegated returns (bytes32 _p0) {
+        return _operatorRefOfBody(account);
     }
 
     function operatorTransfer(bytes32 from, bytes32 to, uint256 amount, bytes32 ref, bytes32 chainUid_)
@@ -1364,6 +1385,15 @@ contract WrappedZetherRegulatedTokenR is WrappedZetherRegulatedTokenCore {
         return _confTaxClassBody(taxClass);
     }
 
+    function confTaxClassAt(uint8 taxClass, uint16 version)
+        external
+        view
+        onlyDelegated
+        returns (IConfidentialTax.TaxTerms memory terms, uint64 inForceFrom)
+    {
+        return _confTaxClassAtBody(taxClass, version);
+    }
+
     function liveTaxClassCount() external view onlyDelegated returns (uint256 _p0) {
         return _liveTaxClassCountBody();
     }
@@ -1372,8 +1402,17 @@ contract WrappedZetherRegulatedTokenR is WrappedZetherRegulatedTokenCore {
         _setConfMinAmtBody(minAmt, chainUid_);
     }
 
-    function confMinAmt() external view onlyDelegated returns (uint64 minAmt, uint64 pendingMinAmt, uint64 eta) {
+    function confMinAmt()
+        external
+        view
+        onlyDelegated
+        returns (uint64 minAmt, uint64 pendingMinAmt, uint64 eta, uint16 version)
+    {
         return _confMinAmtBody();
+    }
+
+    function confMinAmtAt(uint16 version) external view onlyDelegated returns (uint64 minAmt, uint64 inForceFrom) {
+        return _confMinAmtAtBody(version);
     }
 
     function setConfFeeFloors(uint32 feeRatePpm, uint64 feeFloor, bytes32 chainUid_) external onlyDelegated {
@@ -1384,9 +1423,25 @@ contract WrappedZetherRegulatedTokenR is WrappedZetherRegulatedTokenCore {
         external
         view
         onlyDelegated
-        returns (uint32 feeRateLo, uint64 feeFloor, uint32 pendingFeeRateLo, uint64 pendingFeeFloor, uint64 eta)
+        returns (
+            uint32 feeRateLo,
+            uint64 feeFloor,
+            uint32 pendingFeeRateLo,
+            uint64 pendingFeeFloor,
+            uint64 eta,
+            uint16 version
+        )
     {
         return _confFeeFloorsBody();
+    }
+
+    function confFeeFloorsAt(uint16 version)
+        external
+        view
+        onlyDelegated
+        returns (uint32 feeRateLo, uint64 feeFloor, uint64 inForceFrom)
+    {
+        return _confFeeFloorsAtBody(version);
     }
 
     function setConfTaxAccount(bytes32 account, bytes32 chainUid_) external onlyDelegated {

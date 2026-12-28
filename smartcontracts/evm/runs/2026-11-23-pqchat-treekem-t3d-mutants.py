@@ -50,6 +50,7 @@ M = [
     ("pathListOf: the hashes read from the targets' part", [(V, "ctHashes[j] = bytes32(_slice(b, 4 * n + 32 * j, 32));", "ctHashes[j] = bytes32(_slice(b, 32 * j, 32));")]),
 ]
 
+guard.takes(("check",), span=len(M))
 if sys.argv[1:] == ["check"]:
     for name, reps in M:
         for f, a, _ in reps:

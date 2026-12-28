@@ -3,6 +3,7 @@
 
 _STATE = f"{EVM}/src/pqz/PqzStateLib.sol"
 
+# the readers refuse `proofStore` 2 again (PFS-0015): B3's `proof-store-2-admitted` and t16a's `proofStore not checked` hold it
 TASKS["C1"] = [
     (
         "init-keeps-the-built-bound",
@@ -15,17 +16,5 @@ TASKS["C1"] = [
         [(_STATE, "if (next > PqzCore.NONE_FEE)", "if (next > PqzCore.LOG)")],
         forge("test/governance/GovProofBit.t.sol", "test_proofStore_change_appliesNextDebit"),
         "ProofStoreInvalid(2)",
-    ),
-    (
-        "ua-rs-record-keeps-the-built-bound",
-        [("clients/ua-rs/src/facade/pqz_path.rs", "|| proof_store > 2", "|| proof_store > 1")],
-        ua("--lib -- record_refusals"),
-        "record_refusals",
-    ),
-    (
-        "sdk-token-check-keeps-the-built-bound",
-        [("clients/scaas-sdk/src/confidential/pqz.rs", '"proofStore") > 2 {', '"proofStore") > 1 {')],
-        sdk("--test confidential_pqz -- pqz_token_checks"),
-        "pqz_token_checks",
     ),
 ]

@@ -453,9 +453,9 @@ TASKS["4"] = [
 _T = f"{UA}/src/facade/pqz/token_key.rs"
 _TOKEN = _t("a_token_key_without_the_opening")
 TASKS["5"] = [
-    ("slot0-offchain-dropped", [(_T, "if !m.offchain || ", "if ")], _TOKEN, "PRECOMPILE"),
-    ("slot0-own-key-dropped", [(_T, "|| !m.own_key ", "")], _TOKEN, "a shared key"),
-    ("slot0-no-opening-dropped", [(_T, "|| m.opening ", "")], _TOKEN, "the opening"),
+    ("slot0-offchain-dropped", [("clients/ua-rs/src/facade/pqz.rs", "self.offchain && self.own_key && !self.opening", "self.own_key && !self.opening")], _TOKEN, "PRECOMPILE"),
+    ("slot0-own-key-dropped", [("clients/ua-rs/src/facade/pqz.rs", "self.offchain && self.own_key && !self.opening", "self.offchain && !self.opening")], _TOKEN, "a shared key"),
+    ("slot0-no-opening-dropped", [("clients/ua-rs/src/facade/pqz.rs", "self.offchain && self.own_key && !self.opening", "self.offchain && self.own_key")], _TOKEN, "the opening"),
     ("slot2-dropped", [(_T, "if *slot2 != PQZL_ID {", "if false && *slot2 != PQZL_ID {")], _TOKEN, "slot 2"),
     ("another-tokens-debit", [(_T, 'f.arr::<20>("token")? != self.token || ', "")], _TOKEN, "another token"),
     ("another-chains-debit", [(_T, ' || f.word("chainUid")? != self.chain_uid', "")], _TOKEN, "another chainUid"),

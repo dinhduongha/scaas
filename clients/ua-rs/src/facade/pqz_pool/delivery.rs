@@ -153,7 +153,7 @@ pub struct PqzPoolDelivery {
 /// with, its two sealed fields and the raw words its anchor is read from: the deposit record's `commitment` at
 /// `depositNo` for a record a deposit wrote (`depositNo ≠ 2^64 − 1`), else `leaves[leafIndex]` (PQP-0081). The facade
 /// picks the anchor from `deposit_no`; a word it needs and was not given is `Argument`.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct PqzPoolDeliveryAt {
     pub chain_uid: [u8; 32],
     pub token: [u8; 20],
@@ -164,6 +164,8 @@ pub struct PqzPoolDeliveryAt {
     pub commitment: Option<Elem>,
     pub leaf: Option<Elem>,
 }
+
+name_alone!(PqzPoolDeliveryAt);
 
 impl PqzPoolDeliveryAt {
     /// The anchor's words (PQP-0081), each `< q`: else `Argument`.

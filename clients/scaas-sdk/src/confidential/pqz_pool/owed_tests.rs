@@ -213,7 +213,12 @@ fn a_record_says_what_it_owes() {
     assert_eq!((cw, to, fee), (super::digest(el(&d(7))), [3; 32], 9));
     assert_eq!(p.link, Some((super::digest(el(&d(20))), 4)));
     assert_eq!((p.auditor, p.until, p.deposit_no), (auditor, None, 5));
-    written::link(&mut s, Address::repeat_byte(1), 3);
+    let landed = super::super::pages::abi::PqzPoolLinkRecord {
+        blob: Address::repeat_byte(1),
+        keyVersion: 3,
+        ..Default::default()
+    };
+    written::link(&mut s, &landed);
     assert!(of(&s).link.is_none() && of(&s).pays.is_some());
     assert_eq!(of(&s).auditor, auditor, "step B's");
     written::step_b(&mut s, 5, Address::repeat_byte(2));
@@ -249,10 +254,46 @@ async fn a_step_b_goes_to_the_auditor_of_its_step_a() {
         auditorEpoch: 1,
         linked: true,
         keyVersion: 1,
+        ..Default::default()
     };
     w.linked(w.sim.spends.last().unwrap().key, link);
     w.land();
     let nf = one(&w.scan().await).spends[0].nullifier.clone();
     let p = ready(w.owed(&nf, own(true)).await.unwrap());
     assert_eq!(p.entry(), "mtxPoolWithdrawStepB");
+}
+
+/// PQP-0116: the fee recipient the person names is a payee in public units, checked before the pages are matched and whatever the fee;
+/// a native one is looked up nowhere.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_fee_recipient_is_checked_before_the_proof() {
+    use fake_chain::{holder_reads, holds};
+    let (w, nf) = stepped(Some(1)).await;
+    let (c, reg) = (&w.node.c, low(REG));
+    let anyone = || PqzAnonOwedBy::Anyone {
+        linked: true,
+        fee_recipient: Some(hex(&TO)),
+    };
+    // of a spend that is another's the answer is the same: it is told before the pages are matched
+    let another = hex(&[1; 64]);
+    for (kind, want) in [
+        (None, "ReceiverUnregistered"),
+        (Some(0x0142), "ReceiverKindNotAccepted"),
+    ] {
+        holds(c, &reg, &hex(&TO), kind);
+        for by in [own(true), anyone()] {
+            for nf in [&nf, &another] {
+                assert_eq!(code(w.owed(nf, by.clone()).await), want, "{by:?}");
+            }
+        }
+    }
+    assert_eq!(w.owed_proofs(), 0);
+    let native = hex(&[&[0; 12][..], &LANE].concat());
+    let by = PqzAnonOwedBy::Anyone {
+        linked: true,
+        fee_recipient: Some(native.clone()),
+    };
+    c.lock().unwrap().requests.clear();
+    ready(w.owed(&nf, by).await.unwrap());
+    assert_eq!((holder_reads(c, &native), w.owed_proofs()), (0, 1));
 }

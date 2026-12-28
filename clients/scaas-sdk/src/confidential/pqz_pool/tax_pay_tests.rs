@@ -132,6 +132,7 @@ impl Paying {
             pending: none,
             eta: 0,
             retiresAt: 0,
+            version: 1,
         }];
         self.answer(TOKEN, confTaxClassesCall {}, v.abi_encode());
     }
@@ -365,6 +366,7 @@ impl Paying {
         }
         let [net, tax] = ["vNet", "vTax"].map(|k| bytes(&out[k]));
         let code = super::super::written::taxed_blob(
+            &super::super::pages::El::from_slice(&unhex(nf).unwrap()),
             (bytes(&m["salt"]).try_into().unwrap(), &bytes(&out["uPay"])),
             [(&[&net], OTHER), (&[&tax], TAX)],
             (
@@ -375,7 +377,7 @@ impl Paying {
         );
         let key = nullifier_key(&unhex(nf).unwrap());
         let blob = payout_ptr(&key);
-        use crate::confidential::tax_seller::abi::{taxedBlobCall, TaxedBlobView};
+        use crate::confidential::pqz_received::abi::{taxedBlobCall, TaxedBlobView};
         let record = TaxedBlobView {
             part: 1,
             pool: true,

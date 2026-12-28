@@ -1596,6 +1596,22 @@ fn complete(types: &BTreeMap<String, Fields>, ty: &str, v: &Value) -> bool {
     })
 }
 
+/// `Argument` unless `message`, a struct of the PQZ pool or the envelope that carries one, names every field of `td`'s type, a
+/// nested struct's too (one missing is never signed as its zero), and every lane of its `PqzPoolDigest`s is below the set's q
+/// (PQP-0008), as the token's `canonical` holds them at every entry (`PoolNotCanonical`): a struct it refuses is never signed
+/// (Codex P2-4).
+pub(crate) fn pqz_pool_form(td: &TypedData, message: &Value) -> Result<()> {
+    let primary = td.primary_type();
+    if !complete(&td.types, primary, message) {
+        return Err(Error::Argument);
+    }
+    #[cfg(feature = "pqz")]
+    if !digests_canonical(&td.types, primary, &td.message)? {
+        return Err(Error::Argument);
+    }
+    Ok(())
+}
+
 /// Op 1's `PqzAuth` in the PQZ token's salted domain, every field given by its name (one missing: `Argument`, never its
 /// zero; the domain's `token`, `chainId` and `chainUid` repeated): a hidden deposit's step 1 as its custody attestation
 /// reads it (pqz-pool L3 Task 9). It signs nothing.
@@ -1635,15 +1651,7 @@ pub fn pqz_pool_typed_data(
         return Err(Error::Argument);
     }
     let td = pqz_token_struct(primary, contract, chain_id, chain_uid, message)?;
-    if !complete(&td.types, primary, message) {
-        return Err(Error::Argument);
-    }
-    // PQP-0008: every lane of a `PqzPoolDigest` below the set's q, as the token's `canonical` holds them at every entry
-    // (`PoolNotCanonical`); a struct it refuses is never signed (Codex P2-4)
-    #[cfg(feature = "pqz")]
-    if !digests_canonical(&td.types, primary, &td.message)? {
-        return Err(Error::Argument);
-    }
+    pqz_pool_form(&td, message)?;
     let m = td.message.get("op").unwrap_or(&td.message);
     if encode_atom("address", m.get("token"))?
         != encode_atom("address", Some(&to_hex(contract).into()))?

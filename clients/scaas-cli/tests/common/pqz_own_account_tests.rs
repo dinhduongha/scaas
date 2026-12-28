@@ -85,7 +85,8 @@ fn hidden(p: &Ops) -> Value {
 
 /// Of a note of its own.
 fn exit(p: &Ops, hidden: bool) -> Value {
-    json!({"scan": p.req(), "key": key(&p.w), "note": fresh(p)["id"], "hidden": hidden, "valid_blocks": 100})
+    json!({"scan": p.req(), "key": key(&p.w), "note": fresh(p)["id"], "value": "100", "hidden": hidden,
+        "valid_blocks": 100})
 }
 
 fn fresh(p: &Ops) -> Value {

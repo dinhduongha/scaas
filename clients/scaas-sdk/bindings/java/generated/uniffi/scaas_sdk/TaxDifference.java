@@ -22,7 +22,6 @@ public enum TaxDifference {
      * the class of the landing does not match the invoice under the words of the landing
      */
   CLASS,
-  TERMS_NOT_READ,
     /**
      * the tax the seller read is not the invoice's
      */

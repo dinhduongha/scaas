@@ -89,7 +89,7 @@ their reason. One table in `src/calls.rs` produces the dispatch, that list and t
   step's own code, `WriteNotLanded` for a write that is not on chain. `sign` (81 commands): the command signs with a held key or submits (submits and resends, hand-offs,
   `msig` member signatures, BLS parts, consents, the rescue vault, app and PqChat records, DEX place and cancel-all, seed
   removal, and the root's `profile rebuild-index` and `purge-tombstones`, review E-9) and asks before the SDK call. None
-  (287 commands): no signature, no submit. The answer is `y` or `yes`; anything
+  (294 commands): no signature, no submit. The answer is `y` or `yes`; anything
   else is `NotConfirmed`, nothing signed or sent. `--yes` answers for a script, never for a seed's reveal (§4).
 - **An answer that holds a salt** (`confidential zether-tax-invoice`, `zether-tax-credits`, `zether-tax-sent`,
   `zether-tax-review`, `zether-anon-tax-review`, `zether-tax-invoice-check`, and the pool's lists, whose received payment's
@@ -134,6 +134,8 @@ their reason. One table in `src/calls.rs` produces the dispatch, that list and t
   `pqz-anon-deposit-public` and `admin pqz-anon-post-asp-root`; `by` in the request of `pqz-anon-tax-review` (with `"fee_b": "0"`) and of
   `pqz-anon-tax-continue`. What a spend owes may be built for `Anyone`: the account of `--path`
   is asked before the build and again at the submit.
+- **An exit from a PQZ pool** (BUILT): `pqz-anon-ragequit --value` is the note's value as the user confirmed it, which the SDK holds
+  to the note before it proves; another is `Argument`. The flag is one the process list shows (`scaas commands`).
 - **A payment with tax from a PQZ pool** (BUILT in a session;
   [PPX-0060](../superpowers/specs/2026-12-22-pqz-pool-taxed-payment.md#PPX-0060)) is two transactions and one word.
   `confidential pqz-anon-tax-review` (its request by `--req-file`, `by` naming who sends) proves nothing and returns the

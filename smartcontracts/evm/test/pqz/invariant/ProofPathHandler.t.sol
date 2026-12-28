@@ -339,7 +339,7 @@ contract ProofPathHandler is PqzFixture {
             ++badTail;
             return;
         }
-        uint256 at = c.length - 1 - 8 * n - 32;
+        uint256 at = c.length - PqzCore._tailLen(n);
         if (bytes32(_slice(c, at, 32)) != d.tag) ++badTail;
         for (uint256 i; i < n; ++i) {
             if (uint64(bytes8(_slice(c, at + 32 + 8 * i, 8))) != d.kv[i]) ++badTail;

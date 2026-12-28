@@ -4,6 +4,7 @@ is a finding (exit 1).
   python3 -I smartcontracts/evm/runs/2026-11-01-typed-signing-c8-mutants.py     (from the worktree root)"""
 import os
 import subprocess
+import sys
 
 E2E = "smartcontracts/evm/script/pqz/e2e.py"
 KAT = "smartcontracts/vectors/pqz/pqz_kat.py"
@@ -27,6 +28,10 @@ M = [
     ("ZetherE2E: another key signs the envelope", ZS, "vm.sign(PAYER_PK, _cli(", "vm.sign(PAYER_PK + 1, _cli(", ZETHER),
     ("ZetherE2E: a wrong expected balance", ZS, '_expect(t, 1, SINGLE + MULTI4, NAMED_SINGLE, "bob', '_expect(t, 1, SINGLE + MULTI4, NAMED_SINGLE + 1, "bob', ZETHER),
 ]
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../scripts"))
+import mutant_guard  # noqa: E402
+
+mutant_guard.takes()
 bad = 0
 for name, f, a, b, cmd in M:
     src = open(f, encoding="utf-8").read()

@@ -253,7 +253,7 @@ pub enum PqzPoolStepBTo<'a> {
 }
 
 /// A step-A record as read, with its nullifier record's salt.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct PqzPoolStepARecord {
     pub nullifier: Elem,
     pub salt: [u8; 16],
@@ -261,6 +261,8 @@ pub struct PqzPoolStepARecord {
     pub w_memo: [u8; 8],
     pub recipient: [u8; 32],
 }
+
+name_alone!(PqzPoolStepARecord);
 
 /// A step B to build.
 pub struct PqzPoolStepBArgs<'a> {
@@ -293,7 +295,7 @@ pub struct PqzPoolOutput {
 /// **Rebuilt from the seed and chain state once it landed:** the change's opening and, after a step A, all its step B needs.
 /// **Only the caller can keep:** the payee's and the recipient's requests. Until it lands every build is another, with another
 /// salt; at most one of them lands.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct PqzPoolWithdrawBuilt {
     /// The entry's struct by its named fields: `PqzPoolWithdraw`, `PqzPoolWithdrawStepA`, `PqzPoolWithdrawHidden` or
     /// `PqzPoolWithdrawStepB`.
@@ -303,6 +305,8 @@ pub struct PqzPoolWithdrawBuilt {
     /// A hidden payout's ciphertext and openings; `None` for the public withdraw and step A.
     pub out: Option<PqzPoolOutput>,
 }
+
+name_alone!(PqzPoolWithdrawBuilt);
 
 /// A note opened (secret).
 pub(super) struct Note {

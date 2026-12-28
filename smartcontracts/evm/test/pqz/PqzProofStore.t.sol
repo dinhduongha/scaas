@@ -27,15 +27,12 @@ contract PqzProofStoreTest is PqzOffchainBase {
     bytes32 internal constant EV = keccak256("PqzDebitProof(address,bytes32,uint64,bytes,bytes)");
 
     NormalPqzToken internal logT;
-    NormalPqzToken internal feeT; // `NONE_FEE` from its creation (PTX-0034)
 
     function setUp() public {
         _offStack();
         tok = _newToken("none");
         pStore = PqzCore.LOG;
         logT = _newToken("log");
-        pStore = PqzCore.NONE_FEE;
-        feeT = _newToken("none-fee");
         pStore = 0;
     }
 
@@ -59,13 +56,13 @@ contract PqzProofStoreTest is PqzOffchainBase {
     }
 
     /// Under `LOG` exactly one event, its header the statement's first 640 bytes (the one the proof was checked over), its
-    /// proof the calldata proof, `blob` the debit's op blob; the record says `LOG`. Under `NONE` and `NONE_FEE` no event, the record
+    /// proof the calldata proof, `blob` the debit's op blob; the record says `LOG`. Under `NONE` no event, the record
     /// the mode.
     function _check(NormalPqzToken t, bytes32 from, uint64 k, bytes memory st, uint8 mode) internal {
         (Vm.Log[] memory ls, uint256 n) = _logs(address(t));
         assertEq(t.pqzDebitRecord(from, k).proofStore, mode, "the record's mode");
         if (mode != PqzCore.LOG) {
-            assertEq(n, 0, "NONE, NONE_FEE: no event");
+            assertEq(n, 0, "NONE: no event");
             return;
         }
         assertEq(n, 1, "LOG: exactly one event");
@@ -131,19 +128,8 @@ contract PqzProofStoreTest is PqzOffchainBase {
         _burn(logT, PqzCore.LOG);
     }
 
-    /// PTX-0034: on every built debit value 2 behaves as `NONE`: no log; the record keeps its own mode.
-    function test_proofStore_noneFee_op1() public {
-        _op1(feeT, PqzCore.NONE_FEE);
-    }
-
-    function test_proofStore_noneFee_op7() public {
-        _op7(feeT, PqzCore.NONE_FEE);
-    }
-
     function test_proofStore_view() public view {
-        assertEq(
-            abi.encode(tok.proofStore(), logT.proofStore(), feeT.proofStore()), abi.encode(uint8(0), uint8(1), uint8(2))
-        );
+        assertEq(abi.encode(tok.proofStore(), logT.proofStore()), abi.encode(uint8(0), uint8(1)));
         // slot 0 byte 23, beside 3f's `pqzVerifyMode` at byte 22 (a debit reads no new slot)
         assertEq(uint8(uint256(vm.load(address(logT), PqzCore._STORAGE)) >> (8 * 23)), PqzCore.LOG);
     }
@@ -200,11 +186,11 @@ contract PqzProofStoreTest is PqzOffchainBase {
         assertEq(t.proofStore(), m);
     }
 
-    /// 3 and above: `ProofStoreInvalid` (0, 1 and 2 are created in `setUp`).
+    /// 2 and above: `ProofStoreInvalid` (0 and 1 are created in `setUp`).
     function test_proofStore_invalid() public {
         IFactoryToken.TokenConfig memory c = _cfg(uint256(1) << 40);
         for (uint256 i; i < 2; ++i) {
-            c.conf.proofStore = i == 0 ? 3 : 255;
+            c.conf.proofStore = i == 0 ? 2 : 255;
             vm.expectRevert(abi.encodeWithSelector(IPqzToken.ProofStoreInvalid.selector, c.conf.proofStore));
             factory.createToken(IOpenFactory.TokenKind.NORMAL_PQZ, 1, abi.encode(c), bytes32(i + 100));
         }

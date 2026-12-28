@@ -961,6 +961,7 @@ async fn pqz_anon_ragequit_by_msig_lands() {
         scan: w.r.clone(),
         key: g.signer(slots),
         note,
+        value: "400".into(),
         hidden: false,
         valid_blocks: 100,
         own_account: own.0.clone(),

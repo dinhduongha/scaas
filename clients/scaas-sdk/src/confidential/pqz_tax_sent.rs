@@ -26,7 +26,7 @@ use scaas_ua::facade::pqz::{
     FeeBlob, MainBlob, PqzKey, ReferenceKeys, SentAt, SentTax, TaxedBlob, PQZL_SPLIT_ID,
 };
 use scaas_ua::facade::pqz_path;
-use scaas_ua::pqz3k::{PqzKeyHandle, Refused, Scope};
+use scaas_ua::pqz3k::{Origin, PqzKeyHandle, Refused, Scope};
 use scaas_ua::wallet::Error;
 use std::collections::btree_map::{BTreeMap, Entry};
 use std::collections::BTreeSet;
@@ -134,13 +134,6 @@ struct Raw {
     sent: Vec<Sent>,
     number: u64,
     hash: W,
-}
-
-/// `entryRef` of `ua`'s debit `counter` (`PqzCore.entryRefOf`).
-pub(super) fn entry_ref(chain_id: u64, uid: &W, token: &Address, ua: &W, counter: u64) -> W {
-    let tag = scaas_ua::keccak256(b"SCAAS-PQZ-ENTRY-V1");
-    let token = pad(&token.into_array());
-    scaas_ua::keccak256(&[tag, be(chain_id), *uid, token, *ua, be(counter)].concat())
 }
 
 /// `taxedBlobs`' word as the token's view names its fields.
@@ -320,7 +313,7 @@ async fn fetch(
     let counters = (from..raw.last).take(SENT_MAX);
     raw.next = counters.clone().last().map_or(from, |c| c + 1);
     let read = each(counters, |counter| async move {
-        let entry_ref = entry_ref(chain_id, uid, &token, ua, counter);
+        let entry_ref = pqz_path::entry_ref(chain_id, uid, &token.into_array(), ua, counter);
         let ptr = low_addr(&t.word(&map_slot(&entry_ref, &ns("entryPtr[V]"))).await?, 0);
         // another debit than a taxed payment, with an entry or without
         if ptr == [0; 20] {
@@ -435,7 +428,14 @@ impl Holder {
         let fee_payee = match (&s.fee, s.record.fee_leg) {
             (Some((r, code)), true) if r.other == s.ptr => {
                 let f = FeeBlob::parse(code, r).map_err(|_| Error::Argument)?;
-                Some(f.fee_payee)
+                // the main blob's is held to this debit where it is opened
+                let own = Origin::Balance {
+                    from_ua: self.ua,
+                    send_counter: s.counter,
+                };
+                (f.origin == own)
+                    .then_some(Some(f.fee_payee))
+                    .ok_or(Error::Argument)?
             }
             (None, false) => None,
             _ => return Err(Error::Argument),

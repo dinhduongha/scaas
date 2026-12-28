@@ -174,7 +174,7 @@ TASKS["19"] += [
     ),
     (
         "disp-pubreq-cosign-unchecked",
-        [(_I, "        request_shown(shown, r)?;\n        self.sign_member", "        self.sign_member")],
+        [(_I, "        request_shown(shown, r)?;\n        custody.of_request", "        custody.of_request")],
         _PR,
         "pubreq cosign: chain",
     ),

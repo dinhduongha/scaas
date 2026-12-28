@@ -222,12 +222,14 @@ impl core::fmt::Debug for KeptNote {
 
 /// What a call did with the entries it was handed: the notes it used, the entries returned (every one not stale, as
 /// handed) and the positions of those it found stale.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Default, PartialEq, Eq)]
 pub struct KeptRead {
     pub notes: Vec<KeptNote>,
     pub kept: Vec<String>,
     pub stale: Vec<u64>,
 }
+
+name_alone!(KeptRead); // the stale positions are this wallet's, as a note's are
 
 /// A handle's box and records (the spend handle's, a view handle's: Task 14): the keys and AADs of its fields and its
 /// branch seed.

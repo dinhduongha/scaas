@@ -8,6 +8,9 @@ public class TaxReceived {
     private java.lang.String token;
     private java.lang.String entryRef;
     private long block;
+    /**
+     * the payer; `None`: paid from the pool, whose payer no state names
+     */
     private java.lang.String from;
     private java.lang.String payee;
     private java.lang.String taxAccount;
@@ -17,9 +20,9 @@ public class TaxReceived {
      */
     private byte taxClass;
     /**
-     * that class with the tax words the landed call carried; `None`: `terms not read`
+     * that class and the other words the payment was held to, as they were when it landed
      */
-    private TaxClassView terms;
+    private TaxLanding landing;
     /**
      * the reference out of the payee's envelope, `None` without one it can open
      */
@@ -39,7 +42,7 @@ public class TaxReceived {
         java.lang.String taxAccount, 
         java.lang.String payId, 
         byte taxClass, 
-        TaxClassView terms, 
+        TaxLanding landing, 
         InvoiceReference reference, 
         java.lang.String shieldScale
     ) {
@@ -62,7 +65,7 @@ public class TaxReceived {
         
         this.taxClass = taxClass;
         
-        this.terms = terms;
+        this.landing = landing;
         
         this.reference = reference;
         
@@ -105,8 +108,8 @@ public class TaxReceived {
         return this.taxClass;
     }
     
-    public TaxClassView terms() {
-        return this.terms;
+    public TaxLanding landing() {
+        return this.landing;
     }
     
     public InvoiceReference reference() {
@@ -143,8 +146,8 @@ public class TaxReceived {
     public void setTaxClass(byte taxClass) {
         this.taxClass = taxClass;
     }
-    public void setTerms(TaxClassView terms) {
-        this.terms = terms;
+    public void setLanding(TaxLanding landing) {
+        this.landing = landing;
     }
     public void setReference(InvoiceReference reference) {
         this.reference = reference;
@@ -179,7 +182,7 @@ public class TaxReceived {
               
               taxClass == t.taxClass && 
               
-              java.util.Objects.equals(terms, t.terms) && 
+              java.util.Objects.equals(landing, t.landing) && 
               
               java.util.Objects.equals(reference, t.reference) && 
               
@@ -201,7 +204,7 @@ public class TaxReceived {
         result = 31 * result + java.util.Objects.hashCode(taxAccount);
         result = 31 * result + java.util.Objects.hashCode(payId);
         result = 31 * result + java.lang.Byte.hashCode(taxClass);
-        result = 31 * result + java.util.Objects.hashCode(terms);
+        result = 31 * result + java.util.Objects.hashCode(landing);
         result = 31 * result + java.util.Objects.hashCode(reference);
         result = 31 * result + java.util.Objects.hashCode(shieldScale);
         return result;

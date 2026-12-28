@@ -20,6 +20,9 @@ macro_rules! own_codes {
             /// A payment, or its reference, that this wallet has already paid or is paying: built only once the person has confirmed
             /// it. The operations that say so, all of which are handed back (OPL-0010, 8).
             PayIdPaid(Vec<String>),
+            /// The PQZ key a registration carries belongs to another UA, this one (`0x` hex): another kind of the same seed, account
+            /// and index among them. The way out is another account index (spec §7; CTR-UA-0016).
+            RegistrationPqzKeyInUse(String),
             /// A `scaas-ua` wallet error, by its own code.
             Ua(scaas_ua::wallet::Error),
             /// A `scaas-rpc` error, by its own code (its text redacted by `scaas-rpc`, CLI-RPC-0011).
@@ -40,6 +43,7 @@ macro_rules! own_codes {
                     SdkError::Tax(e) => e.name(),
                     SdkError::TxExceedsChainLimit(_) => "TX_EXCEEDS_CHAIN_LIMIT",
                     SdkError::PayIdPaid(_) => "PayIdPaid",
+                    SdkError::RegistrationPqzKeyInUse(_) => "RegistrationPqzKeyInUse",
                     SdkError::Ua(e) => e.code(),
                     SdkError::Rpc(e) => e.code(),
                     SdkError::PayEnvelopeNoKey { .. } => {
@@ -341,10 +345,14 @@ own_codes! {
     /// PQP-0097 (`pqz_signers`): an `OFFCHAIN` token none of whose verifier's signers the chain profile names an endpoint for: no
     /// verdict of it can be asked, so nothing was built or sent. A setting of the chain profile, never a word on the operation's fit.
     SignerPathUnconfigured,
+    /// an export of an auditor's link evidence in another form than this SDK writes (PFS-0030): none of it is read
+    AuditExportVersion,
     /// An order form an `msig` cannot sign on this DEX (CLI-SDK-0041 (2)): one the DEX itself checks, by an address's signature or
     /// ERC-1271 (an outside sell token's order, a cancel in the DEX's domain, a liquidity order with an outside input or an
     /// input position), and an `msig` has no address. Refused before a slot is asked.
     MsigDexFormRefused,
+    /// A registered derived UA whose kind the entry's receiver rule does not take (spec §7.1; CTR-UA-0027).
+    ReceiverKindNotAccepted,
     /// ABS-0017: an auditor's read on a PQZ token with its own key and no opening, asked without `accept_token_key_exposure`. That key
     /// exists only once its holder accepts that the token's verifier can recover it: it was not derived.
     TokenKeyExposureNotAccepted,

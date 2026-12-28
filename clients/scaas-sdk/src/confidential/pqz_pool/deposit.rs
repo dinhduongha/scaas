@@ -44,12 +44,14 @@ pub(crate) fn paths(class: Class, entry: &str, w: &Ways<'_>) -> Result<Vec<Path>
 }
 
 /// One of the UA's own deposit records, by `poolDepositAt(ua, i)`.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub(crate) struct OwnRecord {
     pub no: u64,
     pub commitment: Digest,
     pub salt: [u8; 16],
 }
+
+crate::text::name_only!(OwnRecord);
 
 /// The `depositNo` of the step 1 built with `commitment` and `salt`; never the last of the list: another wallet of the UA may
 /// have landed one in the same block. `None`: not there yet.
@@ -233,7 +235,7 @@ pub(super) fn domain(t: &Token, chain_id: u64) -> Value {
 }
 
 /// A signed direct entry: its struct, its signature, and what ends its row.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub(crate) struct Signed {
     pub message: Value,
     pub signature: Value,
@@ -241,6 +243,8 @@ pub(crate) struct Signed {
     /// [`delivery_hash`] of a deposit
     pub delivery: Option<W>,
 }
+
+crate::text::name_only!(Signed);
 
 /// `pqz_anon_deposit_public`'s terms.
 #[derive(Clone, Copy, Debug)]

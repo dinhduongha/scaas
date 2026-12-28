@@ -88,6 +88,22 @@
       "positive": "the SDK's and the CLI's e2e runs at amsterdam (gates sdk-e2e, cli-e2e; local)"
     },
     {
+      "path": "clients/scaas-sdk/tests/common/anvil.rs",
+      "line": ".args([\"create\", \"--broadcast\", \"--json\", \"--rpc-url\", rpc])",
+      "count": 1,
+      "list": "gated",
+      "entry": "the scaas-sdk anvil harness (tests/common/anvil.rs)",
+      "test": "clients/scaas-sdk/tests/e2e.rs::fork_gate_refuses_osaka",
+      "positive": "the SDK's and the CLI's e2e runs at amsterdam (gates sdk-e2e, cli-e2e; local)"
+    },
+    {
+      "path": "clients/scaas-sdk/src/op/tests.rs",
+      "line": "Some(\"eth_sendRawTransaction\") => {",
+      "count": 1,
+      "list": "no deploy target",
+      "reason": "a fake chain's answer in a unit test: no chain behind it"
+    },
+    {
       "path": "clients/scaas-sdk/tests/common/fake_chain.rs",
       "line": "\"eth_sendRawTransaction\" => {",
       "count": 1,

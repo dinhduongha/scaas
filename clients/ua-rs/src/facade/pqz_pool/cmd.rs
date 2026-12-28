@@ -26,8 +26,9 @@ use super::tree::{
 use super::*;
 use crate::facade::pool_door::{
     arrv, at_of, attestation, attestation_json, custody_member, deposit_sig_json, hexv, hx,
-    kem_record, kem_shown, listv, msig, of, registry_domain, request_record, request_shown, signer,
-    structures, u64v, with_record_signer, F, MEMBERS_MAX,
+    kem_record, kem_shown, listv, msig, of, registry_domain, request_record, request_shown,
+    sign_exclusion, signer, structures, u64v, with_record_signer, with_request_custody, F,
+    KEM_CUSTODY, MEMBERS_MAX,
 };
 use crate::facade::pqz::{Mode, PqzKey, PqzTokenKey, Verification, CMD_DEPTH, CMD_MAX};
 use crate::json::{members_json, sig_json};
@@ -35,9 +36,9 @@ use crate::pqz3k::PqzKeyHandle;
 use crate::ua_portable::{InnerSig, MemberSig};
 use crate::wallet::published::{CODE_MAX, WORDS_MAX};
 use crate::wallet::{
-    bounded, scaas_typed_data, sign_group_kem_record, sign_group_request, CustodyMember, Error,
-    Expect, PaymentKemKey, PqzPoolPayee, PqzPoolRagequitPayout, Result, Signer, TypedData, UaKey,
-    Wallet,
+    bounded, pqz_pool_form, scaas_typed_data, sign_group_kem_record, sign_group_request,
+    CustodyMember, Error, Expect, PaymentKemKey, PqzPoolPayee, PqzPoolRagequitPayout, Result,
+    Signer, TypedData, UaKey, Wallet,
 };
 use pqz_ffi::pool::hash::{PoolMatrix, PoolSet};
 use serde_json::{json, Map, Value};
@@ -233,7 +234,7 @@ pub const PQZ_POOL_COMMANDS: &[PqzPoolCommand] = &[
         "poolSignExclude",
         FREE,
         SIGNERS,
-        &["router", "chainId", "chainUid", "message", "shown"],
+        &["router", "chainId", "chainUid", "message", "shown", "by"],
     ),
     c(
         "poolSignEnvelope",
@@ -265,7 +266,7 @@ pub const PQZ_POOL_COMMANDS: &[PqzPoolCommand] = &[
         "poolCosignPaymentRequest",
         FREE,
         UA_KEY,
-        &["record", "registered", "shown", "count"],
+        &["record", "registered", "shown", "msig", "count"],
     ),
     c(
         "poolSignPaymentKemRecord",
@@ -1030,6 +1031,9 @@ fn with_deposit<T>(v: &Value, f: impl FnOnce(PqzPoolDepositRecord<'_>) -> Result
     }
 }
 
+/// `custody` of a published request, as this pool's `custody_check` asks it.
+const REQUEST_CUSTODY: &[&str] = &["attestation", "members", "member", "kept", "readsAgreed"];
+
 /// The cosigner's check over the fields of [`CUSTODY`]: `asked` is exactly one of `{deposit: {domain, record, payee}}`,
 /// `{kemRecord}`, `{request: {record, registered, readsAgreed, kept}}`.
 fn custody_of(f: &F<'_>) -> Result<PqzPoolCustodyVerdict> {
@@ -1265,6 +1269,7 @@ fn typed_struct(f: &F<'_>) -> Result<Value> {
             &d.chain_uid,
             m,
         )?;
+        pqz_pool_form(&td, m)?;
         return typed_json(&wide_id(td)?, Some(crate::purpose_tag("metatx")?), f);
     }
     let signed = matches!(
@@ -1446,8 +1451,24 @@ fn link_read(f: &F<'_>, h: &PqzPoolHandles<'_>) -> Result<Value> {
     Ok(json!({ "depositNo": no }))
 }
 
-/// `with` over the link record's words of `f`.
-fn link_words(f: &F<'_>, with: impl FnOnce(&PqzPoolLinkWords<'_>) -> Result<u32>) -> Result<u32> {
+/// `keccak256` of the op-14 statement that `poolLinkRead`'s body `json` names, rebuilt for the auditor `k` over the record's words
+/// and the body's `op`: what a verdict's `statementHash` is, so a refused proof is told to be the landed call's own (PFS-0031). `k`
+/// gives its public key alone. `Argument` for every public check of the read.
+pub fn pqz_pool_link_statement(json: &[u8], k: &PqzKeyHandle) -> Result<[u8; 32]> {
+    let h = PqzPoolHandles {
+        auditor: Some(k),
+        ..Default::default()
+    };
+    let (_, m) = read("poolLinkRead", json, FREE, &h)?;
+    let f = F(&m);
+    let (_, stmt) = link_words(&f, |words| {
+        k.pool_link_statement(&f.word("ua")?, words, &domain(&f)?, f.v("op")?)
+    })?;
+    Ok(crate::keccak256(&stmt))
+}
+
+/// `go` over the link record's words in the body `f`.
+fn link_words<T>(f: &F<'_>, go: impl FnOnce(&PqzPoolLinkWords<'_>) -> Result<T>) -> Result<T> {
     let w = f.obj(
         "words",
         &[
@@ -1467,7 +1488,7 @@ fn link_words(f: &F<'_>, with: impl FnOnce(&PqzPoolLinkWords<'_>) -> Result<u32>
         nullifier_key: w.word("nullifierKey")?,
         slot: w.word("slot")?,
         words: w
-            .words("words", 4)?
+            .words("words", 5)?
             .try_into()
             .map_err(|_| Error::Argument)?,
         pointer: w.arr("pointer")?,
@@ -1475,7 +1496,7 @@ fn link_words(f: &F<'_>, with: impl FnOnce(&PqzPoolLinkWords<'_>) -> Result<u32>
         auditor: link_auditor(&w)?,
         reads_agreed: w.bool("readsAgreed")?,
     };
-    with(&words)
+    go(&words)
 }
 
 /// `poolLinkRead` under the key of a token with its own key and no opening ([`PqzTokenKey::pool_link_read`]), its fields all
@@ -1488,6 +1509,17 @@ pub fn pqz_pool_token_link_read(json: &[u8], key: &PqzTokenKey) -> Result<u32> {
         let r = key_record(f.v("record")?)?;
         key.pool_link_read(&ua, w, &r, &domain(f)?, f.v("op")?, &f.hex("proof")?)
     })
+}
+
+/// [`pqz_pool_link_statement`] over the body of [`pqz_pool_token_link_read`], for that read's `key`.
+pub fn pqz_pool_token_link_statement(json: &[u8], key: &PqzTokenKey) -> Result<[u8; 32]> {
+    let (_, v) = read("poolLinkRead", json, FREE, &PqzPoolHandles::default())?;
+    let f = &F(&v);
+    let (_, stmt) = link_words(f, |w| {
+        let r = key_record(f.v("record")?)?;
+        key.pool_link_statement(&f.word("ua")?, w, &r, &domain(f)?, f.v("op")?)
+    })?;
+    Ok(crate::keccak256(&stmt))
 }
 
 fn cosign_hidden(f: &F<'_>, h: &PqzPoolHandles<'_>) -> Result<Value> {
@@ -1981,21 +2013,22 @@ pub fn pqz_pool_call(cmd: &str, json: &[u8], h: &PqzPoolHandles<'_>) -> Result<S
         "poolSignAspRoot" => signature_json(&with_by(h, f.v("by")?, |by| {
             sign_asp_root(&domain(&f)?, f.v("root")?, &asp_shown(&f)?, by)
         })?),
-        "poolSignExclude" => sig_json(&sign_exclude(
-            *h.signers.first().ok_or(Error::Argument)?,
-            &f.arr("router")?,
-            f.u64("chainId")?,
-            &f.word("chainUid")?,
-            f.v("message")?,
-            &op_shown(&f)?,
-        )?),
+        "poolSignExclude" => {
+            let uid = f.word("chainUid")?;
+            let (router, chain) = (f.arr("router")?, f.u64("chainId")?);
+            let x = check_exclude(&router, chain, &uid, f.v("message")?, &op_shown(&f)?)?;
+            sign_exclusion(h.signers, f.opt("by"), &x, &uid)?
+        }
         "poolSignEnvelope" => sign_step1_envelope(&f, h)?,
         "poolSignVerifyRequest" => sign_verify(&f, h, None)?,
         "poolSignGroupKemRecord" => {
             let (record, shown) = (kem_record(f.v("record")?)?, kem_shown(f.v("shown")?)?);
-            deposit_sig_json(&with_record_signer(h.signers, f.v("by")?, |by| {
-                sign_group_kem_record(&record, &shown, by)
-            })?)
+            deposit_sig_json(&with_record_signer(
+                h.signers,
+                f.v("by")?,
+                KEM_CUSTODY,
+                |by| sign_group_kem_record(&record, &shown, by),
+            )?)
         }
         "poolSignGroupRequest" => {
             let (record, shown) = (
@@ -2003,18 +2036,23 @@ pub fn pqz_pool_call(cmd: &str, json: &[u8], h: &PqzPoolHandles<'_>) -> Result<S
                 request_shown(f.v("shown")?)?,
             );
             let (registered, count) = (f.word("registered")?, f.u32("count")?);
-            deposit_sig_json(&with_record_signer(h.signers, f.v("by")?, |by| {
-                sign_group_request(&record, &registered, &shown, count, by)
-            })?)
+            deposit_sig_json(&with_record_signer(
+                h.signers,
+                f.v("by")?,
+                REQUEST_CUSTODY,
+                |by| sign_group_request(&record, &registered, &shown, count, by),
+            )?)
         }
-        "poolCosignPaymentRequest" => {
-            json!({"signature": hx(&h.ua.ok_or(Error::Argument)?.cosign_payment_request(
+        "poolCosignPaymentRequest" => with_request_custody(f.v("msig")?, REQUEST_CUSTODY, |c| {
+            let key = h.ua.ok_or(Error::Argument)?;
+            Ok(json!({"signature": hx(&key.cosign_payment_request(
                 &request_record(f.v("record")?)?,
                 &f.word("registered")?,
                 &request_shown(f.v("shown")?)?,
+                c,
                 f.u32("count")?,
-            )?)})
-        }
+            )?)}))
+        })?,
         "poolSignPaymentKemRecord" => {
             let (key, kem) = (
                 h.ua.ok_or(Error::Argument)?,
@@ -3039,7 +3077,7 @@ impl PqzPoolSpend {
         Ok(withdraw_json(&w))
     }
 
-    /// `to`: `{public: {}}`, `{credit: {reader, auditor}}` or `{cooperative: {depositor, value}}`.
+    /// `to`: `{public: {}}`, `{credit: {value, reader, auditor}}` or `{cooperative: {depositor, value}}`.
     fn ragequit_cmd(&self, f: &F<'_>, h: &PqzPoolHandles<'_>) -> Result<Value> {
         let (key, auditor);
         let to = match one(f.v("to")?, &["public", "credit", "cooperative"])? {
@@ -3048,10 +3086,11 @@ impl PqzPoolSpend {
                 PqzPoolRagequitTo::Public
             }
             ("credit", v) => {
-                let x = of(v, &["reader", "auditor"])?;
+                let x = of(v, &["value", "reader", "auditor"])?;
                 key = reader_key(x.v("reader")?)?;
                 auditor = opt_reader(&x, "auditor")?;
                 PqzPoolRagequitTo::Credit {
+                    value: x.u64("value")?,
                     key: key.get(),
                     auditor: auditor.as_ref().map(ReaderKey::get),
                 }

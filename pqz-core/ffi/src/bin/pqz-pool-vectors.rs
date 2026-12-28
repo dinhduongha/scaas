@@ -4366,7 +4366,12 @@ fn tax_row(fx: &Fx, t: &Tok, k: PoolName, at: &At, a: &J, ctx: &Ctx) -> Result<R
     let who = [payee, tax_account, fee_payee];
     let leg = |j: usize| [&legs[j].0[..], &legs[j].1, &who[j]].concat();
     let stored = |r: std::ops::Range<usize>| opens[r].concat().concat();
-    let tail = |kv: &[u64]| [from_be8s(kv), vec![kv.len() as u8]].concat();
+    let nf = {
+        let d = a.at("nullifier")?;
+        [d.w("w0")?, d.w("w1")?].concat()
+    };
+    // `kv ‖ origin ‖ u8(n)` (PFS-0003, `PqzPoolWithdrawLib._tailOf`): a pool payout's origin is the nullifier and the kind 2
+    let tail = |kv: &[u64]| [&from_be8s(kv)[..], &nf, &[2, kv.len() as u8]].concat();
     let mut kv = vec![kv_r, kv_t];
     let mut main = [salt, &u_pay, &leg(0), &leg(1)].concat();
     if shared {
@@ -4424,10 +4429,6 @@ fn tax_row(fx: &Fx, t: &Tok, k: PoolName, at: &At, a: &J, ctx: &Ctx) -> Result<R
             ]),
         ));
     }
-    let nf = {
-        let d = a.at("nullifier")?;
-        [d.w("w0")?, d.w("w1")?].concat()
-    };
     let entry_ref = {
         let s = b"SCAAS-PQZ-POOL-ENTRY-V1";
         let (mut off, mut len, mut text, mut tok) = ([0u8; 32], [0u8; 32], [0u8; 32], [0u8; 32]);

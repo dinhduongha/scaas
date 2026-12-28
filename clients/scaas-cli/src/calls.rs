@@ -432,6 +432,8 @@ const PAYMENT_FLAGS: &[(&str, &[&str])] = &[
     ),
     ("confidential pqz-anon-deposit-hidden", &["amount"]),
     ("confidential pqz-anon-withdraw", &["amount", "change"]),
+    // a hidden exit states no amount on the chain
+    ("confidential pqz-anon-ragequit", &["value"]),
     (
         "confidential prepare-pqz-tax-payment",
         &["hidden_fee", "reference"],
@@ -1178,6 +1180,7 @@ calls! { cx;
     "confidential zether-tax-review" "Confidential::zether_tax_review" {payment: ZetherTaxPayment, reported: Option<String>} => js(sdk(cx)?.confidential().zether_tax_review(payment, reported).await?);
     "confidential prepare-zether-tax-payment" "Confidential::prepare_zether_tax_payment" {payment: ZetherTaxPayment, confirm: String} @op => sdk(cx)?.confidential().prepare_zether_tax_payment(payment, confirm).await?;
     "confidential zether-tax-credits" "Confidential::zether_tax_credits" (r: ZetherTaxCreditsRequest) => js(sdk(cx)?.confidential().zether_tax_credits(r).await?);
+    "confidential zether-received" "Confidential::zether_received" (r: ZetherTaxCreditsRequest) => js(sdk(cx)?.confidential().zether_received(r).await?);
     "confidential zether-tax-sent" "Confidential::zether_tax_sent" (r: ZetherTaxSentRequest) => js(sdk(cx)?.confidential().zether_tax_sent(r).await?);
     "confidential zether-tax-match" "Confidential::zether_tax_match" {credit: ZetherTaxReceived, meant: ZetherTaxMeant} => js(sdk(cx)?.confidential().zether_tax_match(credit, meant).await?);
     "confidential zether-tax-invoice" "Confidential::zether_tax_invoice" (r: ZetherTaxInvoiceRequest) @sign => {
@@ -1618,7 +1621,8 @@ calls! { cx;
     "confidential pqz-tax-reread" "Confidential::pqz_tax_reread" {signer: KeyRef, payment: String, payee: String, fee_payee: Option<String>} => js(sdk(cx)?.confidential().pqz_tax_reread(signer, payment, payee, fee_payee).await?);
     "confidential pqz-tax-confirm" "Confidential::pqz_tax_confirm" {signer: KeyRef, payment: String, payee: String, confirm: String} => js(sdk(cx)?.confidential().pqz_tax_confirm(signer, payment, payee, confirm).await?);
     "confidential pqz-tax-sent" "Confidential::pqz_tax_sent" (r: PqzTaxSentRequest) => js(sdk(cx)?.confidential().pqz_tax_sent(r).await?);
-    "confidential pqz-tax-received" "Confidential::pqz_tax_received" (r: PqzTaxReceivedRequest) => js(sdk(cx)?.confidential().pqz_tax_received(r).await?);
+    "confidential pqz-tax-received" "Confidential::pqz_tax_received" (r: PqzReceivedRequest) => js(sdk(cx)?.confidential().pqz_tax_received(r).await?);
+    "confidential pqz-received" "Confidential::pqz_received" (r: PqzReceivedRequest) => js(sdk(cx)?.confidential().pqz_received(r).await?);
     "confidential pqz-tax-seller-match" "Confidential::pqz_tax_seller_match" {received: TaxReceived, invoice: TaxInvoice, opened: Option<TaxOpened>} => js(sdk(cx)?.confidential().pqz_tax_seller_match(received, invoice, opened).await?);
     "confidential request-verdict" "Confidential::request_verdict" (r: PqzVerdictRequest) => js(sdk(cx)?.confidential().request_verdict(r).await?);
     "confidential prepare-pqz-shield" "Confidential::prepare_pqz_shield" (r: PqzShield) @op => sdk(cx)?.confidential().prepare_pqz_shield(r).await?;
@@ -1658,7 +1662,8 @@ calls! { cx;
         js(sdk(cx)?.dex().sign_order(order.0).await?)
     };
     "dex member-sign-order" "Dex::member_sign_order" {order: H<Arc<PreparedOrder>>} @sign => {
-        cx.confirm(json!({"review": review(&order.0.review()), "order": order.0.id(), "chain": order.0.chain(), "sign": "as an msig member"}))?;
+        cx.confirm(json!({"review": review(&order.0.review()), "order": order.0.id(), "chain": order.0.chain(),
+            "sign": "as an msig member: the order's nonce is the one the submitting device names"}))?;
         named("signature", sdk(cx)?.dex().member_sign_order(order.0).await?)
     };
     "dex place" "Dex::place" {order: H<Arc<PreparedOrder>>} @sign => {
@@ -1693,6 +1698,11 @@ calls! { cx;
     "admin sign-zether-auditor-consent" "Admin::sign_zether_auditor_consent" (r: AuditorConsent) @sign => { cx.confirm(json!({"sign": r}))?; named("signature", sdk(cx)?.admin().sign_zether_auditor_consent(r).await?) };
     "admin sign-zether-auditor-list-consent" "Admin::sign_zether_auditor_list_consent" (r: AuditorListConsent) @sign => { cx.confirm(json!({"sign": r}))?; named("signature", sdk(cx)?.admin().sign_zether_auditor_list_consent(r).await?) };
     "admin governance-delay" "Admin::governance_delay" {chain: String, token: String, bit: u16, holder: Option<HolderKind>} => js(sdk(cx)?.admin().governance_delay(chain, token, bit, holder).await?);
+    "admin order-record" "Admin::order_record" {chain: String, token: String, record_id: String} => js(sdk(cx)?.admin().order_record(chain, token, record_id).await?);
+    "admin freeze-record" "Admin::freeze_record" {chain: String, token: String, account: String} => js(sdk(cx)?.admin().freeze_record(chain, token, account).await?);
+    "admin pause-record" "Admin::pause_record" {chain: String, token: String} => js(sdk(cx)?.admin().pause_record(chain, token).await?);
+    "admin operator-ref" "Admin::operator_ref" {chain: String, token: String, account: String} => js(sdk(cx)?.admin().operator_ref(chain, token, account).await?);
+    "admin wrap-leg" "Admin::wrap_leg" {chain: String, token: String, underlying: String} => js(sdk(cx)?.admin().wrap_leg(chain, token, underlying).await?);
     "admin ua-grant-role" "Admin::admin_ua_grant_role" (r: UaGrantRole) @op => sdk(cx)?.admin().admin_ua_grant_role(r).await?;
     "admin ua-revoke-role" "Admin::admin_ua_revoke_role" (r: UaRevokeRole) @op => sdk(cx)?.admin().admin_ua_revoke_role(r).await?;
     "admin ua-set-grant" "Admin::admin_ua_set_grant" (r: UaSetGrant) @op => sdk(cx)?.admin().admin_ua_set_grant(r).await?;

@@ -89,7 +89,7 @@ contract MtxWrapTest is V2Fixture {
         assertEq(w.balanceOf(alice), 2997);
         assertEq(w.balanceOf(relayer), 3);
         assertEq(u.balanceOf(address(w)), 1000);
-        (,, uint256 reserve,,) = w.legOf(address(u));
+        (,, uint256 reserve,,,) = w.legOf(address(u));
         assertEq(reserve, 1000);
         assertEq(u.allowance(alice, address(w)), 0);
         assertEq(u.pulled(u.tradeOrderDigest(DexLegs.asTrade(o))), 1000);
@@ -267,7 +267,7 @@ contract MtxWrapTest is V2Fixture {
         assertEq(x.mtxWrapOrder(address(u), o, sig), 1);
         assertEq(u.balanceOf(alice), before - 1000, "500 stay with the holder");
         assertEq(u.balanceOf(address(x)), 1000);
-        (,, uint256 reserve,,) = x.legOf(address(u));
+        (,, uint256 reserve,,,) = x.legOf(address(u));
         assertEq(reserve, 1000);
         assertEq(u.pulled(u.tradeOrderDigest(DexLegs.asTrade(o))), 1000);
     }
@@ -310,7 +310,7 @@ contract MtxWrapTest is V2Fixture {
             );
             x.mtxWrapOrder(address(leg), o, none);
             assertEq(x.totalSupply(), 0);
-            (,, uint256 reserve,,) = x.legOf(address(leg));
+            (,, uint256 reserve,,,) = x.legOf(address(leg));
             assertEq(reserve, 0);
         }
     }

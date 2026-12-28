@@ -56,16 +56,19 @@ library ZetherPoolTypes {
         uint8 source;
         bool excluded;
         uint64 sendCounter;
+        bytes32 excludeRef; // the reference of its exclusion (PFS-0023), 0 for none
     }
 
     /// ZAP-0008, ZAP-0066 (review B-10): a nullifier's record by named fields, as `poolNullifier` returns it: `kind` 0
-    /// (unspent), 1 withdraw, 2 ragequit, 3 hidden-amount withdraw; `withdrawMemo` the kind-3 spend's `wMemo`.
+    /// (unspent), 1 withdraw, 2 ragequit, 3 hidden-amount withdraw; `withdrawMemo` the kind-3 spend's `wMemo`; `depositIndex` the kind-2 spend's deposit, its label's
+    /// place in the list of deposits (PFS-0007; 0 on every other kind).
     struct ZetherPoolNullifierRecord {
         uint8 kind;
         uint32 changeIndex;
         uint64 amount;
         uint64 fee;
         bytes32 withdrawMemo;
+        uint32 depositIndex;
     }
 
     /// ZAP-0066, ZAP-0056: one position of `poolSpends`: the nullifier, its record (`withdrawMemo` included), and, all
@@ -274,6 +277,9 @@ library ZetherPoolTypes {
         bytes32 payId;
         bytes24 splitMemo;
         address envelopeData;
+        uint16 termsVersion;
+        uint16 minAmtVersion;
+        uint16 feeFloorsVersion;
     }
 
     /// ZPX-0012: one position of `poolTaxedSpends`, and `poolTaxed`'s answer; empty for a spend of another kind.

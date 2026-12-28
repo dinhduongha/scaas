@@ -11,6 +11,7 @@ import {IZetherToken} from "../../src/zether/IZetherToken.sol";
 import {ZetherTypes} from "../../src/zether/ZetherTypes.sol";
 import {MetaTxLib} from "../../src/common/MetaTxLib.sol";
 import {IZetherTaxToken} from "../../src/zether/IZetherTaxToken.sol";
+import {IConfidentialTax} from "../../src/regulated/IRegulatedToken.sol";
 import {ZetherTaxCli} from "./helpers/ZetherTaxFixture.sol";
 import {IMetaTx} from "../../src/metatx/IMetaTx.sol";
 import {IGovernance} from "../../src/governance/IGovernance.sol";
@@ -169,6 +170,7 @@ abstract contract ZetherProverCrossSuite is ZetherFixture {
         assertEq(ref, out.readBytes32(".entryRef"), "entryRef");
         for (uint256 j; j < 3; ++j) {
             assertTrue(_holds(t, rs[j], amts[j], false), "recipient pending");
+            assertEq(t.creditAt(rs[j].ua, 1), ref, "the recipient's credit names the entry (PFS-0001)");
         }
         assertTrue(_holds(t, alice, B - 1277 - FEE - 3 * dFee, true), "sender acc");
         for (uint256 j; j < 3; ++j) {
@@ -191,8 +193,14 @@ abstract contract ZetherProverCrossSuite is ZetherFixture {
         internal
         returns (string memory)
     {
+        (bytes32 from, uint64 counter) = t.entryOrigin(ref);
+        assertEq(from, ZetherTypes.UA.unwrap(alice.ua), "the payer, from state (PFS-0002)");
         string memory q = string.concat(
-            _base(t), ',"sendCounter":0,"tableBits":18,"boundBits":24,', _q("entry", vm.toString(e))
+            _base(t),
+            ',"sendCounter":',
+            vm.toString(uint256(counter)),
+            ',"tableBits":18,"boundBits":24,',
+            _q("entry", vm.toString(e))
         );
         string memory ya = _yAud(t).length == 0 ? "null" : string.concat('"', vm.toString(_yAud(t)), '"');
         if (tm == ZetherTypes.TransferMode.BUNDLE) {
@@ -707,6 +715,7 @@ abstract contract ZetherProverCrossSuite is ZetherFixture {
         assertEq(ref, out.readBytes32(".entryRef"));
         assertEq(t.transferEntry(ref), out.readBytes(".record"), "single record");
         assertTrue(_holds(t, rs[0], 1200, false));
+        assertEq(t.creditAt(rs[0].ua, 1), ref, "the recipient's credit names the entry");
         assertEq(
             _recover(t, ref, t.transferEntry(ref), ZetherTypes.TransferMode.BUNDLE).readBytes32(".s"),
             out.readBytes32(".witness.s")
@@ -806,6 +815,12 @@ abstract contract ZetherProverCrossTaxSuite is ZetherTaxCli {
         _retire(2);
         assertEq(_readAll(t), first, "no read depends on the words in force");
         assertEq(_c().confTaxClass(1).terms.taxRateLo, 100_000, "the class view: the words in force");
+        IZetherTaxToken.TaxedEntry memory e = _x().taxedEntry(tok.creditAt(bob.ua, 1));
+        (IConfidentialTax.TaxTerms memory w,) = _c().confTaxClassAt(e.taxClass, e.termsVersion);
+        assertEq(
+            abi.encode(w.taxRateLo, w.taxRateHi), abi.encode(t.taxRateLo, t.taxRateHi), "the words it landed under"
+        );
+        assertEq(w.taxRateLo, 80_000);
         assertEq(_c().confTaxClass(2).terms.mode, 3, "a retired class, by its id");
     }
 
@@ -815,10 +830,20 @@ abstract contract ZetherProverCrossTaxSuite is ZetherTaxCli {
             abi.encode(h, _credit(taxU, 1, 1, "taxAccount", "tax", 80), _credit(taxU, 2, 2, "taxAccount", "tax", 7))
         );
         h = keccak256(abi.encode(h, _credit(dave, 1, 1, "feePayee", "relayFee", 5)));
+        h = keccak256(abi.encode(h, _landed(tok.creditAt(bob.ua, 1)), _landed(tok.creditAt(bob.ua, 2))));
         _envelope(bob, 0, t.envelopePayee, 3);
         _envelope(taxU, 1, t.envelopeTax, 4);
         _sender();
         _auditor();
+    }
+
+    /// The words the payment `ref` landed under, by the versions its record keeps (PFS-0012).
+    function _landed(bytes32 ref) internal view returns (bytes memory) {
+        IZetherTaxToken.TaxedEntry memory e = _x().taxedEntry(ref);
+        (IConfidentialTax.TaxTerms memory w,) = _c().confTaxClassAt(e.taxClass, e.termsVersion);
+        (uint64 least,) = _c().confMinAmtAt(e.minAmtVersion);
+        (uint32 rate, uint64 floor,) = _c().confFeeFloorsAt(e.feeFloorsVersion);
+        return abi.encode(w, least, rate, floor);
     }
 
     /// Credit `seq` of `u`: the index, the record, the production reader.
@@ -826,7 +851,7 @@ abstract contract ZetherProverCrossTaxSuite is ZetherTaxCli {
         internal
         returns (bytes memory)
     {
-        bytes32 ref = _x().taxedCreditAt(ZetherTypes.UA.unwrap(u.ua), seq);
+        bytes32 ref = tok.creditAt(u.ua, seq);
         string memory o = _cli("readTaxedCredit", _entryReq(u.x, ref, ""));
         assertEq(o.readString(".receiver"), who);
         assertEq(o.readString(string.concat(".", field)), vm.toString(v), "the amount of its own leg");
@@ -858,7 +883,7 @@ abstract contract ZetherProverCrossTaxSuite is ZetherTaxCli {
 
     /// `u`'s envelope of the first payment opened with its KEM seed: the reference that was sealed.
     function _envelope(User memory u, uint8 role, bytes memory sent, uint64 version) internal {
-        bytes32 ref = _x().taxedCreditAt(ZetherTypes.UA.unwrap(u.ua), 1);
+        bytes32 ref = tok.creditAt(u.ua, 1);
         (bytes memory env, uint64 v) = _x().payEnvelope(ref, role);
         assertEq(env, sent, "the envelope sent");
         assertEq(v, version);

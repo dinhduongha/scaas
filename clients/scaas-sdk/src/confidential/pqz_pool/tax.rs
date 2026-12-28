@@ -5,9 +5,11 @@
 //! The payment's own checks, its values to show and its count of feasible deposits are `scaas-ua`'s (`PqzPoolTaxPay`). The operation,
 //! its pending record and the scan call these. UNAUDITED.
 use crate::confidential::tax_read::Kept;
-use crate::tax::fit::{self, Tables, TaxFit, TaxForm};
+use crate::tax::fit::{self, pad, Tables, TaxFit, TaxForm};
 use crate::SdkError;
+use scaas_ua::facade::pqz::lengths::MAX_PROOF_PQZL;
 use scaas_ua::facade::pqz::{BlobRefusal, FeeBlob, MainBlob, TaxedBlob};
+use scaas_ua::facade::pqz_pack::{PKP, VP};
 use serde_json::Value;
 use std::collections::BTreeSet;
 
@@ -18,6 +20,22 @@ type Cost = (u64, u64);
 
 /// The entry of the taxed step B.
 pub(crate) const ENTRY: &str = "mtxPoolPayWithTax";
+
+/// The words of the entry's calldata with every `bytes` empty.
+const WORDS: usize = 95;
+
+/// The bytes of the entry's calldata at a proof of `proof` bytes, its ciphertexts packed (PQP-0027) and its fee leg in a randomness
+/// group of its own, the longer of its two forms. No verdict's signature is among them.
+fn calldata_at(f: &TaxForm, proof: usize) -> usize {
+    let [fee, a] = [f.hidden_fee, f.audited].map(usize::from);
+    let ciphertexts = (1 + fee) * pad(PKP) + (2 + fee) * (1 + a) * pad(VP);
+    4 + 32 * WORDS + ciphertexts + f.sealed() + pad(proof)
+}
+
+/// [`calldata_at`] the longest proof the verifier takes: none is made yet (PQP-0098's rule).
+pub(super) fn calldata(f: &TaxForm) -> usize {
+    calldata_at(f, MAX_PROOF_PQZL)
+}
 
 /// The node's job of the taxed step B. It names its `contract`: the Zether pool has an entry of the same name, and the node
 /// refuses a job that names neither (`ENTRY_AMBIGUOUS`, docs/node/job-api.md).

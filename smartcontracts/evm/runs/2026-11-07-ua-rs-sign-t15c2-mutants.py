@@ -77,6 +77,10 @@ M = [
     ("Zether: `decrypt` back in the facade's release list and zether-prover's gate removed, seen through ua-dart-frb", ZBOTH, DART_Z, "test"),
 ]
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../scripts"))
+import mutant_guard  # noqa: E402
+
+mutant_guard.takes(("check",), span=len(M))
 if sys.argv[1:] == ["check"]:
     for name, reps, _, _ in M:
         for f, a, _ in reps:

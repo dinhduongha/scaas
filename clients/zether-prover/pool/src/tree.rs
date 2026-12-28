@@ -144,7 +144,8 @@ pub mod words {
 
     fn word(f: &Fr) -> Word {
         let mut w = [0u8; 32];
-        w.copy_from_slice(&f.into_bigint().to_bytes_be());
+        // the word may be a key (`hash2_word`, `reduce_wide`): its copy on the heap is wiped
+        w.copy_from_slice(&zeroize::Zeroizing::new(f.into_bigint().to_bytes_be()));
         w
     }
 

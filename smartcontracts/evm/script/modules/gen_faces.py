@@ -211,6 +211,8 @@ W3L_ERRORS = [
 ]
 # Round 3r (spec 2026-11-10-admin-not-owner.md §5.3, Fable P1-1): what `RegulatedLib.init` raises since, on 8-13
 REG3R_ERRORS = ["    error ComplianceRegistryRouterMismatch(address complianceRegistry, address got);"]
+# PFS-0010, PFS-0014, PFS-0015 (`Versions`): a setter whose change would need version 65,536: a tax one on 8-13, the verifier fee's on 4, 5, 12, 13
+VERSION_ERRORS = ["    error VersionsExhausted();"]
 # Round 3s (spec 2026-11-10-token-lists.md §7, CTR-GOV-0024): the lists' events and errors on 8-13 (`RegulatedLib`, `RegulatedBase`)
 REG3S_EVENTS = [
     "    event AllowedSet(bytes32 indexed account, bytes32 indexed by, bool on);",
@@ -322,7 +324,8 @@ POOL_PROOF_ERRORS = ["    error BadProof();", "    error PrecompileMissing();"]
 # - the PQZ kinds: `initialize` over a chain without the precompile or a verifier of another set, the two rollover forms with
 #   their skip list (CTR-PQZ-0039, CTR-PQZ-0041), the verifier fee's setter (CTR-PQZ-0036) (`PqzStateLib`); a pool signature of
 #   a UA without a PQZ key (`PqzPoolExitLib`);
-# - the Zether kinds: a pool deposit's one leg, its key and its link, the pool's paged views (`ZetherLib`, `ZetherPoolLib`).
+# - the Zether kinds: a pool deposit's one leg, its key and its link, the pool's paged views (`ZetherLib`, `ZetherPoolLib`),
+#   a pool spend's nullifier 0 (PFS-0007; `ZetherPoolSpendLib`, `ZetherPoolTaxLib`).
 GOV_LIB_ERRORS = ["    error FeatureNotDisableable(uint8 bit);"]
 GOV_LIB_REG_ERRORS = ["    error FeatureNotEnableable(uint8 bit);", "    error FeatureAlreadySet(uint8 bit);"]
 GOV_LIB_PUBLIC_ERRORS = ["    error DelegableRefused(uint8 bit);"]
@@ -344,7 +347,8 @@ PQZ_LIB_ERRORS = [
     ]
 ]
 ZETHER_LIB_ERRORS = [
-    f"    error {e};" for e in ["PoolDepositLegs()", "PoolSinkKey()", "BadSigma()", "PageTooLarge(uint256 n)"]
+    f"    error {e};"
+    for e in ["PoolDepositLegs()", "PoolSinkKey()", "BadSigma()", "PageTooLarge(uint256 n)", "NullifierZero()"]
 ]
 
 # The taxed PQZ payment from the confidential balance (PTX-0030; `PqzTaxLib`) and from the pool (PPX-0045; `PqzPoolTaxLib`):
@@ -403,7 +407,7 @@ def abi_iface(k):
     er += GOV_P31_ERRORS + B3ZB_ERRORS + LEVEL_ERRORS + GOV_LIB_ERRORS + REGISTRY_ERRORS
     ev += LEVEL_EVENTS
     if REG(k):
-        er += REG3R_ERRORS + REG3S_ERRORS + GOV_LIB_REG_ERRORS
+        er += REG3R_ERRORS + VERSION_ERRORS + REG3S_ERRORS + GOV_LIB_REG_ERRORS
         ev += REG3S_EVENTS
     if k.startswith("Normal"):
         er += RESCUE_ERRORS
@@ -412,7 +416,7 @@ def abi_iface(k):
     else:
         er += GOV_LIB_PUBLIC_ERRORS
     if "Pqz" in k:
-        er += PQZ_LIB_ERRORS
+        er += PQZ_LIB_ERRORS + ([] if REG(k) else VERSION_ERRORS)  # the verifier fee's versions (PFS-0015)
     if "Zether" in k:
         er += ZETHER_LIB_ERRORS + POOL_PROOF_ERRORS
     if k in CONF_TAX:
@@ -638,6 +642,17 @@ contract {k} is {k}Core, I{k}Abi {{
     )
 
 
+# Size lever of PFS-0031's task: the pool views whose body ends in `_view`, which returns `PqzPoolViewLib`'s answer as the
+# call's own, byte for byte. Their module entries declare no return value, so the module carries no coder of those records;
+# the face, which is the token's ABI, declares them (ARCH-POS-0029).
+LIB_VIEWS = set(
+    re.findall(
+        r"function _(\w+)Body\([^)]*\) internal view returns [^{]*\{\s*_view\(",
+        open("src/pqz/pool/PqzPoolLayer.sol").read(),
+    )
+)
+
+
 def modules(k):
     path = f"{KFILE[k]}/{k}Modules.sol"
     out = [HDR + "\n" + imports(k, path, ("src/metatx/MtxPipelineLib.sol",) + WRAPPED_IMPORT(k) + POOL_HASH(k))]
@@ -648,9 +663,10 @@ def modules(k):
                 continue
             body = f"_{e['name']}Body({', '.join(e['names'])})"
             od = "" if e["mut"] == "pure" else " onlyDelegated"
+            answers = e["returns"] and not (PQZ(k) and e["name"] in LIB_VIEWS)
             ents.append(
-                f"    function {e['name']}({', '.join(e['params'])}) external{mut(e)}{od}{ret(e)} {{\n"
-                f"        {'return ' if e['returns'] else ''}{body};\n    }}"
+                f"    function {e['name']}({', '.join(e['params'])}) external{mut(e)}{od}{ret(e) if answers else ''} {{\n"
+                f"        {'return ' if answers else ''}{body};\n    }}"
             )
         pipe = "\n".join(hook(n, True, False) for n in PIPE.get(g, ()))
         if pipe:

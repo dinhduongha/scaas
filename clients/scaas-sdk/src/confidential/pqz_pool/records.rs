@@ -12,12 +12,16 @@
 //! PQZ ≠ Zether. UNAUDITED.
 use super::door::Handle;
 use super::keys::PartOf;
+use super::pages::{DEPOSIT, DIGEST, NUMBER, SPEND};
 use crate::confidential::pool_shelf::{
     digits, field, get, json_bytes, put, Family, ItemName, ListOf, Scope, Shelf,
 };
 use crate::confidential::words::W;
 use crate::SdkError;
-use scaas_ua::facade::pqz_pool::{PqzPoolIdentity as Id, PqzPoolRecordScope, PqzPoolSpend};
+use scaas_ua::facade::pqz_pool::{
+    PqzPoolIdentity as Id, PqzPoolRecordScope, PqzPoolSpend, POOL_CREATOR_MEMO, POOL_KEM_CT,
+    POOL_SEALED_NOTE,
+};
 use scaas_ua::wallet::{Error, Wallet};
 use zeroize::Zeroizing;
 
@@ -89,7 +93,7 @@ impl Kind {
 }
 
 /// What an item holds, as its index names it.
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Name {
     /// a kept entry: its delivery's identity and its mark
     Entry { of: Id, mark: u8 },
@@ -116,6 +120,11 @@ pub(crate) enum Name {
     /// a part of a followed UA's current key, by its content's hash: public bytes
     Part { of: PartOf, hash: String },
 }
+
+crate::text::name_only!(Name);
+
+/// The three byte strings of a delivery record, kept after a word of its numbers.
+const DELIVERY_BYTES: usize = POOL_KEM_CT + POOL_SEALED_NOTE + POOL_CREATOR_MEMO;
 
 /// A list whose pages below the checkpoint are kept, each position in words of 32 bytes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -153,11 +162,12 @@ impl List {
 
     pub(crate) fn of(self) -> ListOf {
         match self {
-            List::Leaves => ("l", 2),
-            List::Spends => ("s", 27),
-            List::Deposits => ("d", 12),
-            List::Completions => ("c", 1),
-            List::Deliveries => ("v", 58),
+            // the ABI's own widths: a record that gains a field is never kept at the old one, which no load would take
+            List::Leaves => ("l", DIGEST / 32),
+            List::Spends => ("s", SPEND / 32),
+            List::Deposits => ("d", DEPOSIT / 32),
+            List::Completions => ("c", NUMBER / 32),
+            List::Deliveries => ("v", 1 + DELIVERY_BYTES.div_ceil(32)),
             List::Sinks => ("w", 3),
             List::Evidence => ("t", 1),
             List::Taxed => ("x", 16),

@@ -11,6 +11,7 @@ import {IOpenFactory} from "../../../src/factory/IOpenFactory.sol";
 import {IUARegistry} from "../../../src/ua/IUARegistry.sol";
 import {UAKinds} from "../../../src/ua/UAKinds.sol";
 import {Holder} from "../helpers/RegFixture.sol";
+import {TaxVersions} from "../helpers/TaxVersions.sol";
 import {EnvKit} from "../../helpers/EnvKit.sol";
 import {nid} from "../../helpers/Ids.sol";
 
@@ -18,7 +19,7 @@ import {nid} from "../../helpers/Ids.sol";
 /// PTX-0014; CTR-GOV-0035, CTR-GOV-0036), one library behind kinds 10 to 13: the setters' and views' tests over one token
 /// with features 23 `TAX`, 33 `RELAY_FEE_MIN` and 34 `TAX_ACCOUNT`, its admin without a grant delay, bit 23 with the issuer
 /// seat. A kind's suite fills `_s` and the hooks. UNAUDITED.
-abstract contract ConfTaxSuite is Test {
+abstract contract ConfTaxSuite is Test, TaxVersions {
     uint8 internal constant TAX = 23;
     uint8 internal constant FEE_MIN = 33;
     uint8 internal constant ACCOUNT = 34;
@@ -548,6 +549,76 @@ abstract contract ConfTaxSuite is Test {
         _floorsAre(0, 9, 0, 0, 0);
     }
 
+    // ------------------------------------------------------------------ the versions (PFS-0010, PFS-0014)
+
+    /// The holder of `s`'s bit, with what a first class needs.
+    function _versionSetter(What s) private returns (address h) {
+        h = s == What.FEE_FLOORS ? address(0xFEE2) : _s.issuer;
+        if (s == What.FEE_FLOORS) _grantTo(FEE_MIN, nid(h));
+        else if (s == What.CLASS) _default();
+    }
+
+    function test_versions_class() public {
+        _versionsOf(_s.token, address(_s.factory), _versionSetter(What.CLASS), What.CLASS);
+    }
+
+    function test_versions_minAmt() public {
+        _versionsOf(_s.token, address(_s.factory), _versionSetter(What.MIN_AMT), What.MIN_AMT);
+    }
+
+    function test_versions_feeFloors() public {
+        _versionsOf(_s.token, address(_s.factory), _versionSetter(What.FEE_FLOORS), What.FEE_FLOORS);
+    }
+
+    function test_versions_rate() public {
+        _versionsOf(_s.token, address(_s.factory), _versionSetter(What.RATE), What.RATE);
+    }
+
+    function test_versionsEnd() public {
+        for (uint8 i; i < 4; ++i) {
+            _versionsEnd(_s.token, address(_s.factory), _versionSetter(What(i)), What(i));
+        }
+    }
+
+    function _classRowIs(uint8 id, uint16 version, IConfidentialTax.TaxTerms memory t, uint64 from) private view {
+        (IConfidentialTax.TaxTerms memory got, uint64 at) = _t().confTaxClassAt(id, version);
+        _is(got, t, "the row");
+        assertEq(at, from, "its time");
+    }
+
+    /// Every word of each mode is in the row; each class has its own numbers; a retired class keeps its rows and gets no version
+    /// for the retirement; an id that was never added has none.
+    function test_versions_eachClassItsOwn() public {
+        _one();
+        uint64 at = uint64(block.timestamp);
+        vm.warp(at + 1);
+        _class(2, 2, 50_000, 100_000, true, 0);
+        _class(3, 2, 50_000, 0, false, 0);
+        _t1(1, 120_000); // waits
+        uint64 eta = at + 1 + NOTICE;
+        for (uint256 i; i < 2; ++i) {
+            _classRowIs(1, 1, _terms(1, 100_000, 0, 100_000, 0), at);
+            _classRowIs(2, 1, _terms(2, 50_000, 0, 100_000, 0), at + 1);
+            _classRowIs(3, 1, _terms(2, 50_000, 0, PPM, ALL), at + 1);
+            _classRowIs(1, 2, i == 0 ? _terms(0, 0, 0, 0, 0) : _terms(1, 120_000, 0, 120_000, 0), i == 0 ? 0 : eta);
+            _classRowIs(2, 2, none, 0);
+            assertEq(_t().confTaxClass(1).version, i + 1);
+            assertEq(_t().confTaxClass(2).version, 1);
+            vm.warp(eta);
+        }
+        _retire(1);
+        vm.warp(eta + NOTICE);
+        assertEq(_t().liveTaxClassCount(), 2, "retired");
+        assertEq(_t().confTaxClass(1).version, 2);
+        _classRowIs(1, 1, _terms(1, 100_000, 0, 100_000, 0), at);
+        _classRowIs(1, 2, _terms(1, 120_000, 0, 120_000, 0), eta);
+        uint8[4] memory unknown = [0, 4, 17, 255];
+        for (uint256 i; i < 4; ++i) {
+            _classRowIs(unknown[i], 0, none, 0);
+            _classRowIs(unknown[i], 1, none, 0);
+        }
+    }
+
     // ------------------------------------------------------------------ `minAmt` (PTX-0005)
 
     function _min(uint64 v) internal {
@@ -557,7 +628,7 @@ abstract contract ConfTaxSuite is Test {
     }
 
     function _minIs(uint64 v, uint64 p, uint64 eta) internal view {
-        (uint64 a, uint64 b, uint64 e) = _t().confMinAmt();
+        (uint64 a, uint64 b, uint64 e,) = _t().confMinAmt();
         assertEq(abi.encode(a, b, e), abi.encode(v, p, eta), "confMinAmt()");
     }
 
@@ -764,7 +835,7 @@ abstract contract ConfTaxSuite is Test {
     }
 
     function _floorsAre(uint32 r, uint64 f, uint32 pr, uint64 pf, uint64 eta) internal view {
-        (uint32 a, uint64 b, uint32 d, uint64 e, uint64 g) = _t().confFeeFloors();
+        (uint32 a, uint64 b, uint32 d, uint64 e, uint64 g,) = _t().confFeeFloors();
         assertEq(abi.encode(a, b, d, e, g), abi.encode(r, f, pr, pf, eta), "confFeeFloors()");
     }
 

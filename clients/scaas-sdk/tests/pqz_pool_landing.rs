@@ -234,8 +234,8 @@ impl Copy {
         }
     }
     /// `p` sent by the native key, the gas of its receipt within the quote's. The line is the runner's: it reads the
-    /// transaction's own figures by its hash.
-    async fn lands(&self, entry: &str, p: Arc<Prepared>) {
+    /// transaction's own figures by its hash. The quote's regular figure.
+    async fn lands(&self, entry: &str, p: Arc<Prepared>) -> u64 {
         assert_eq!(p.entry(), entry);
         let path = SubmitPath::SelfRelay {
             payer: self.payer(),
@@ -268,6 +268,7 @@ impl Copy {
         });
         println!("landing {line}");
         assert!(used <= limit, "{entry}: {used} used, {limit} quoted");
+        regular
     }
     fn token(&self, name: &str) -> String {
         self.at["tokens"][name]
@@ -372,10 +373,14 @@ impl Copy {
         n: &PqzAnonNote,
         hidden: bool,
     ) -> Result<Arc<Prepared>, SdkError> {
+        let PqzAnonAmount::Value { amount } = &n.live_value else {
+            panic!("a note of known value")
+        };
         let r = PqzAnonRagequit {
             scan: self.scan_of(token),
             key: self.key(),
             note: n.id,
+            value: amount.clone(),
             hidden,
             valid_blocks: 200,
             own_account: Some(self.holder.clone()),
@@ -473,7 +478,7 @@ async fn deposit_withdraw_and_ragequit_land() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[ignore = "needs a local Nethermind copy (clients/scaas-sdk/runs/2026-12-09-pqz-pool-l4-landing.sh)"]
 async fn a_hidden_deposit_and_its_step_two_land() {
-    let c = Copy::new(FNDSA512, 36).await;
+    let c = Copy::of(FNDSA512, 36, Some(CAP)).await;
     let (t, conf) = (c.token("plain"), c.sdk.confidential());
     let shield = PqzShield {
         signer: c.payer(),
@@ -519,7 +524,14 @@ async fn a_hidden_deposit_and_its_step_two_land() {
     let PqzAnonStepTwo::Ready { prepared } = two().await.unwrap() else {
         panic!("step 2 is owed")
     };
-    c.lands("mtxPoolDepositComplete", prepared).await;
+    let regular = c.lands("mtxPoolDepositComplete", prepared).await;
+    // one gas under that figure the native payer is no path of a step 2, known before its step 1
+    let under = Copy::of(FNDSA512, 36, Some(regular - 1)).await;
+    let before = c.sent();
+    let r = under.sdk.confidential();
+    let r = r.pqz_anon_deposit_hidden(under.hidden(&t, 1_000)).await;
+    assert_eq!(r.unwrap_err().code(), "SubmitPathNone");
+    assert_eq!(c.sent(), before);
     // the amount is read with the UA's key alone
     let n = c.notes(&t, 1, spendable).await.remove(0);
     assert!(n.live_value == PqzAnonAmount::Unknown);
@@ -568,19 +580,6 @@ async fn a_linked_withdraw_and_its_link_land() {
     let a = a.await.unwrap();
     assert_eq!(a.spends.len(), 1);
     assert!(a.spends[0].link == PqzAnonAuditLink::NotThisKey);
-}
-
-/// PQP-0091's `NOTE-IN` case: on a chain with the per-transaction cap, a step 2 that only the native payer could send has no path,
-/// known before step 1: nothing is sent.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-#[ignore = "needs a local Nethermind copy (clients/scaas-sdk/runs/2026-12-09-pqz-pool-l4-landing.sh)"]
-async fn capped_step_two_has_no_path() {
-    let c = Copy::of(FNDSA512, 33, Some(CAP)).await;
-    let before = c.sent();
-    let door = c.sdk.confidential();
-    let r = door.pqz_anon_deposit_hidden(c.hidden(&c.token("plain"), 1_000));
-    assert_eq!(r.await.unwrap_err().code(), "SubmitPathNone");
-    assert_eq!(c.sent(), before);
 }
 
 /// Step 4b: under the chain's cap a ragequit as a credit is prepared for a key it fits, and it lands. For one it does not (L2

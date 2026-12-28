@@ -23,13 +23,13 @@ _PAYOUT_M2 = _tm2("pqz_pool_link", "offchain_payout_never_reaches_the_registry_k
 TASKS["m2"] = [
     (
         "payout-of-an-offchain-token-read-by-its-mode",
-        [(_FM2, "if offchain(f)? || lo_u64(&mode, 22, 1)? != 0 {", "if lo_u64(&mode, 22, 1)? != 0 {")],
+        [(_FM2, "if !own && (offchain(f)? || m.offchain) {", "if !own && m.offchain {")],
         _PAYOUT_M2,
         "auditRead, the mode",
     ),
     (
         "payout-of-an-offchain-token-read-by-its-slot0",
-        [(_FM2, "if offchain(f)? || lo_u64(&mode, 22, 1)? != 0 {", "if offchain(f)? {")],
+        [(_FM2, "if !own && (offchain(f)? || m.offchain) {", "if !own && offchain(f)? {")],
         _PAYOUT_M2,
         "auditRead, slot 0",
     ),

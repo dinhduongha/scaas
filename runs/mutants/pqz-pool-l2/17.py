@@ -18,7 +18,7 @@ AUTH = (
 CHECK = "PqzPoolExitLib.check(r, out, e.domainSeparator, keccak256(proof))"
 PAY = "        if (r.payout == 1) _fromPool(r.depositor, r.amount);\n"
 RECORD = "        (s.kind, s.w, s.salt) = (2, r.amount, r.salt);\n"
-EPOCH = "(s.outBlob, s.auditorEpoch) = (c.entryPtr[ref], c.entryAuditorMeta[ref].epoch);"
+EPOCH = "(s.outBlob, s.auditorEpoch) = (c.entryPtr[ref].blob, c.entryAuditorMeta[ref].epoch);"
 LEAF = "abi.encode(l.notes.leaves[r.leafIndex], _label(l, r.depositNo, hash), r.nullifier)"
 RQ_TAIL = (
     '        if (pub) return bytes.concat(b, abi.encodePacked(r.amount));\n'

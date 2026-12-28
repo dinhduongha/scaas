@@ -234,14 +234,15 @@ impl Fit {
         Ok(f)
     }
 
-    /// [`Fit::read`] for a hidden deposit, whose step 2 cannot be judged without it: one that no node answers is
+    /// [`Fit::read`] for a hidden deposit by `signer`, whose step 2 cannot be judged without it: one that no node answers is
     /// `AnonDepositUnavailable` (PQP-0116); a refused token keeps its name.
-    pub(crate) async fn of_deposit(
+    pub(super) async fn of_deposit(
         sdk: &Sdk,
         chain: &str,
         token: [u8; 20],
+        signer: Option<&By>,
     ) -> Result<Fit, SdkError> {
-        let f = Fit::read(sdk, chain, token, None).await;
+        let f = Fit::read(sdk, chain, token, signer).await;
         f.map_err(|e| match e {
             SdkError::Rpc(_) => SdkError::AnonDepositUnavailable,
             e => e,
@@ -265,7 +266,7 @@ impl Fit {
 
     /// The chain's limits on one transaction, the SDK's own with them.
     fn chain(&self, sdk: &Sdk, c: &ChainProfile) -> Result<Chain, SdkError> {
-        let limit = sdk.limits.max_gas.map_or(self.limit, |m| m.min(self.limit));
+        let limit = crate::op::quote::total_cap(&sdk.limits, self.limit);
         let cap = regular_cap(&sdk.limits, c);
         Chain::of(&self.tables(sdk, c), cap, limit).ok_or(SdkError::GasUnquoted)
     }
@@ -303,7 +304,7 @@ impl Fit {
         self.tx((sdk, c), e, &self.modes, bytes, slots)
     }
 
-    /// The regular and the whole gas of a payer's own transaction of the step 2 that `later` admits, with the SDK's margin, and
+    /// The regular and the whole gas of a payer's own transaction of the step 2 that `later` admits, no margin on them, and
     /// its calldata (CLI-SDK-0009).
     pub(crate) fn step_two_figure(
         &self,
@@ -317,16 +318,16 @@ impl Fit {
         let worst = all.first().and_then(|a| a.as_ref()).map(|a| &a.worst);
         let (tx, chain) = (self.budget(sdk, c)?, self.chain(sdk, c)?);
         let (regular, whole) = tx.gas(&chain, worst);
-        let of = crate::op::gas::with_margin;
-        Ok((of(regular), of(whole), tx.bytes))
+        Ok((regular, whole, tx.bytes))
     }
 
-    /// A step 1 of `bytes` of calldata as it is assembled, beside the step 2 it owes: `AnonDepositUnavailable`,
-    /// `AnonPayeeDepositUnfit`, `AnonBlockTooSmall`, `GasAboveTxCap`.
-    pub(crate) fn step_one(
+    /// A step 1 of `bytes` of unsigned calldata, signed by `by`, beside the step 2 it owes: `AnonDepositUnavailable`,
+    /// `AnonPayeeDepositUnfit`, `AnonBlockTooSmall`, `GasAboveTxCap`; `GasUnquoted`: no row of its own or of its signer's check on
+    /// this chain's path. Of an `msig` both signatures at their longest; one that names no slot yet: its checks are its quote's alone.
+    pub(super) fn step_one(
         &self,
         (sdk, c): (&Sdk, &ChainProfile),
-        bytes: u64,
+        (bytes, by): (u64, &By),
         (for_other, audited): (bool, bool),
         later: &Availability,
     ) -> Result<(), SdkError> {
@@ -337,7 +338,19 @@ impl Fit {
             audited,
             ..self.modes
         };
-        let tx = self.tx((sdk, c), e, &modes, bytes, 0)?;
+        let t = self.tables(sdk, c);
+        let (checks, sig) = if by.kind != MSIG {
+            t.signatures(e, by.kind).ok_or(SdkError::GasUnquoted)?.0
+        } else {
+            let check = match by.slots.as_slice() {
+                [] => 0,
+                s => t.msig(s).ok_or(SdkError::GasUnquoted)?.0 .0,
+            };
+            let of = crate::op::gas::statement(e.name(), "pqz");
+            crate::op::gas::own_checks(MSIG, (check, by.members_len()), of)
+        };
+        let mut tx = self.tx((sdk, c), e, &modes, bytes.saturating_add(sig), 0)?;
+        tx.regular = tx.regular.saturating_add(checks);
         super::price::deposit(&tx, for_other, later, &self.chain(sdk, c)?)
     }
 
@@ -481,11 +494,11 @@ impl Fit {
         let t = self.tables(sdk, c);
         let key = match by.kind == MSIG {
             true => t.msig(&by.slots),
-            false => t.signature(by.kind, false),
+            false => t.signature(by.kind),
         };
         tx.regular = tx
             .regular
-            .saturating_add(key.ok_or(SdkError::GasUnquoted)?.0);
+            .saturating_add(key.ok_or(SdkError::GasUnquoted)?.0 .0);
         let all = [Continuation {
             entry,
             tx,
@@ -554,7 +567,7 @@ impl Fit {
             margin: sdk.limits.verdict_margin_secs,
         };
         let verifier = self.side.as_ref().map(|s| &s.verifier);
-        let verify = |kind| t.signature(kind, false).map(|(g, _)| g);
+        let verify = |kind| t.signature(kind).map(|((g, _), _)| g);
         Ok(continuations(
             all, verifier, &reached, &asked, &chain, verify,
         ))
@@ -592,7 +605,7 @@ impl Confidential {
         self.sdk
             .spawn(async move {
                 let token = addr20(&token.to_ascii_lowercase())?;
-                let f = Fit::of_deposit(&sdk, &chain, token).await?;
+                let f = Fit::of_deposit(&sdk, &chain, token, None).await?;
                 let (chain_profile, ..) = evm(&sdk, &chain)?;
                 let lean = sdk.lean(&chain);
                 let a = f.step_two(&sdk, &chain_profile, lean.as_deref(), &[], sdk.now())?;

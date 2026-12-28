@@ -63,15 +63,15 @@ library PqzWrappedLib {
         return type(uint256).max;
     }
 
-    /// measured: 10,731,523 (6,747,403 regular + 3,984,120 state)
-    uint256 internal constant GAS_N2048 = 13_415_000;
-    /// measured: 9,833,246 (5,849,126 regular + 3,984,120 state)
-    uint256 internal constant GAS_N2304 = 12_292_000;
-    /// measured: 10,700,724 (6,716,604 regular + 3,984,120 state)
-    uint256 internal constant GAS_N2560 = 13_376_000;
-    /// measured: 7,285,567, the least gas limit that reaches `PublicWrapNeedsPool` (no pool at this set; the call
-    /// reverts, so its 3,868,883 used leaves out the state gas its frames charged and gave back)
-    uint256 internal constant GAS_N2816 = 9_107_000;
+    /// measured: 10,732,222 (6,748,102 regular + 3,984,120 state)
+    uint256 internal constant GAS_N2048 = 13_416_000;
+    /// measured: 9,833,945 (5,849,825 regular + 3,984,120 state)
+    uint256 internal constant GAS_N2304 = 12_293_000;
+    /// measured: 10,701,423 (6,717,303 regular + 3,984,120 state)
+    uint256 internal constant GAS_N2560 = 13_377_000;
+    /// measured: 7,287,366, the least gas limit that reaches `PublicWrapNeedsPool` (no pool at this set; the call
+    /// reverts, so its 3,870,499 used leaves out the state gas its frames charged and gave back)
+    uint256 internal constant GAS_N2816 = 9_110_000;
 
     /// @notice PWR-0008 / PWR-0009 / PWR-0010: the release's public default config of `underlying` at `d` decimals, kind
     ///         5's column; `factory` the implementation's `FACTORY`.

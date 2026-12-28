@@ -6,6 +6,7 @@ import {GovernanceLib} from "../governance/GovernanceLib.sol";
 import {GovernanceBits} from "../governance/GovernanceBits.sol";
 import {IRegulatedToken, IConfidentialTax} from "./IRegulatedToken.sol";
 import {RegulatedLib} from "./RegulatedLib.sol";
+import {Versions} from "../common/Versions.sol";
 import {ConfTaxLib} from "./ConfTaxLib.sol";
 import {IComplianceRegistry} from "./IComplianceRegistry.sol";
 import {MetaTxLib} from "../common/MetaTxLib.sol";
@@ -294,6 +295,14 @@ abstract contract RegulatedBase is MetaTokenBase {
         return ConfTaxLib.class_(taxClass);
     }
 
+    function _confTaxClassAtBody(uint8 taxClass, uint16 version)
+        internal
+        view
+        returns (IConfidentialTax.TaxTerms memory, uint64)
+    {
+        return ConfTaxLib.classAt(taxClass, version);
+    }
+
     function _liveTaxClassCountBody() internal view returns (uint256) {
         return ConfTaxLib.liveCount();
     }
@@ -302,8 +311,14 @@ abstract contract RegulatedBase is MetaTokenBase {
         ConfTaxLib.setMinAmt(minAmt, _confMaxShielded(), FACTORY, _holderOnChain(GovernanceBits.TAX, chainUid_));
     }
 
-    function _confMinAmtBody() internal view returns (uint64, uint64, uint64) {
-        return ConfTaxLib.minAmt();
+    function _confMinAmtBody() internal view returns (uint64 value, uint64 pending, uint64 eta, uint16 version) {
+        RegulatedLib.RegulatedStorage storage r = RegulatedLib.$();
+        version = Versions.inForce(r.minAmtVersion, r.minAmtEta);
+        (value, pending, eta) = ConfTaxLib.minAmt();
+    }
+
+    function _confMinAmtAtBody(uint16 version) internal view returns (uint64, uint64) {
+        return ConfTaxLib.minAmtAt(version);
     }
 
     function _setConfFeeFloorsBody(uint32 feeRatePpm, uint64 feeFloor, bytes32 chainUid_) internal {
@@ -312,8 +327,18 @@ abstract contract RegulatedBase is MetaTokenBase {
         );
     }
 
-    function _confFeeFloorsBody() internal view returns (uint32, uint64, uint32, uint64, uint64) {
-        return ConfTaxLib.feeFloors();
+    function _confFeeFloorsBody()
+        internal
+        view
+        returns (uint32 rate, uint64 floor, uint32 pendingRate, uint64 pendingFloor, uint64 eta, uint16 version)
+    {
+        RegulatedLib.RegulatedStorage storage r = RegulatedLib.$();
+        version = Versions.inForce(r.feeFloorsVersion, r.feeFloorsEta);
+        (rate, floor, pendingRate, pendingFloor, eta) = ConfTaxLib.feeFloors();
+    }
+
+    function _confFeeFloorsAtBody(uint16 version) internal view returns (uint32, uint64, uint64) {
+        return ConfTaxLib.feeFloorsAt(version);
     }
 
     /// @dev The kind's own part of "a valid tax account" (PTX-0008): `a` holds a current key of the token's class and scope and
@@ -359,12 +384,21 @@ abstract contract RegulatedBase is MetaTokenBase {
             r.deniedFlags,
             r.termsHash,
             r.pausedUntil,
-            r.pauseCooldownUntil
+            r.pauseCooldownUntil,
+            r.pauseRef,
+            r.pauseAct
         );
     }
 
     function _freezeOfBody(bytes32 account) internal view returns (IRegulatedToken.FreezeState memory) {
-        return RegulatedLib.$().freezes[account];
+        RegulatedLib.FreezeRecord storage f = RegulatedLib.$().freezes[account];
+        return IRegulatedToken.FreezeState(
+            f.until, f.episodeStart, f.issuerCooldownUntil, f.recordBacked, f.recordId, f.ref, f.refAct
+        );
+    }
+
+    function _operatorRefOfBody(bytes32 account) internal view returns (bytes32) {
+        return RegulatedLib.$().operatorRefs[account];
     }
 
     /// @notice What a wallet and the node read to build and check a taxed payment (pay-meta-tax spec §6.2).
@@ -378,8 +412,13 @@ abstract contract RegulatedBase is MetaTokenBase {
             t.pendingPpm,
             t.eta,
             RegulatedLib.effectiveRate(),
-            IOpenFactory(FACTORY).noticePeriod()
+            IOpenFactory(FACTORY).noticePeriod(),
+            Versions.inForce(t.version, t.eta)
         );
+    }
+
+    function _taxRateAtBody(uint16 version) internal view returns (uint32, uint64) {
+        return RegulatedLib.rateAt(version);
     }
 
     function _isFrozenBody(bytes32 account) internal view returns (bool) {

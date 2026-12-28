@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Plan T18b: the governance-delay sentence over every bit of `smartcontracts/vectors/governance/governance_bits.json`, the
 //! token's and its factory's values read from the fake chain of `tests/common` (local only). A failed read is an error, never
-//! a guessed "at once".
+//! a guessed "at once". And the records of administrative acts read from state (PFS-0020 to PFS-0024), over the rows
+//! `smartcontracts/vectors/governance/regulated_kat.json` holds of a real token.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::expect_used)]
 
 #[path = "common/fake_chain.rs"]
@@ -51,7 +52,7 @@ fn info(c: &mut fake_chain::Chain, class: u64) {
     c.answers.push((
         FACTORY.into(),
         sel("infoOf(address)"),
-        format!("0x{a}{:064x}{class:064x}", 0),
+        format!("0x{a}{:064x}{class:064x}{}", 0, "0".repeat(4 * 64)),
     ));
 }
 
@@ -296,4 +297,156 @@ async fn a_profile_without_a_factory_names_no_token() {
         matches!(r, Err(scaas_sdk::SdkError::TokenUncatalogued)),
         "{r:?}"
     );
+}
+
+fn kat() -> Value {
+    let path = "../../smartcontracts/vectors/governance/regulated_kat.json";
+    let path = format!("{}/{path}", env!("CARGO_MANIFEST_DIR"));
+    serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+}
+
+/// PFS-0021: each stored order as the token answers it; "none given" is a JSON null, never a zero hash. No log is asked for.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_recorded_order_is_read_from_state() {
+    let (sdk, chain) = setup().await;
+    let a = sdk.admin();
+    let rows = kat()["orders"].as_array().unwrap().clone();
+    assert_eq!(rows.len(), 3);
+    let id = rows[0]["recordId"].as_str().unwrap().to_string();
+    let ask = |id: &str| a.order_record("local".into(), TOKEN.into(), id.into());
+    for r in &rows {
+        views(&chain, 0, 0, &w(0), &w(1));
+        let row = (TOKEN.into(), sel("order(bytes32)"), text(&r["abi"]));
+        chain.lock().unwrap().answers.push(row);
+        let got = ask(r["recordId"].as_str().unwrap()).await.unwrap().unwrap();
+        let got = serde_json::to_value(got).unwrap();
+        for (k, of) in [
+            ("subject", "subject"),
+            ("beneficiary", "beneficiary"),
+            ("revoked", "revoked"),
+            ("max_amount", "maxAmount"),
+            ("executed", "executed"),
+            ("order_id", "orderId"),
+            ("document_hash", "documentHash"),
+            ("reason_ref", "reasonRef"),
+        ] {
+            assert_eq!(got[k], r[of], "{}: {k}", r["name"]);
+        }
+        assert_eq!(got["freeze_until"].to_string(), text(&r["freezeUntil"]));
+    }
+    assert!(rows.iter().any(|r| r["documentHash"].is_null()));
+    assert!(rows.iter().any(|r| r["reasonRef"].is_string()));
+    let sent = |of: &str| {
+        let c = chain.lock().unwrap();
+        c.requests.iter().filter(|r| r.contains(of)).count()
+    };
+    assert_eq!(sent("eth_getLogs") + sent("eth_getTransaction"), 0);
+    // no order under that id
+    views(&chain, 0, 0, &w(0), &w(1));
+    let none = format!("0x{}", "0".repeat(9 * 64));
+    let row = (TOKEN.into(), sel("order(bytes32)"), none);
+    chain.lock().unwrap().answers.push(row);
+    assert_eq!(ask(&id).await.unwrap(), None);
+    // a contract the factory did not catalogue as a token; a node that does not answer; no id
+    info(&mut chain.lock().unwrap(), 2);
+    let r = ask(&id).await;
+    assert!(matches!(r, Err(scaas_sdk::SdkError::TokenUncatalogued)));
+    views(&chain, 0, 0, &w(0), &w(1));
+    assert!(ask(&id).await.is_err());
+    assert!(matches!(
+        ask("0x01").await,
+        Err(scaas_sdk::SdkError::Argument)
+    ));
+}
+
+fn text(v: &Value) -> String {
+    v.as_str().unwrap().into()
+}
+
+/// PFS-0024: the latest reference and act of a freeze record, of the pause and of an operator transfer, as a real token answers
+/// them; no act is a JSON null.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_latest_reference_is_read_from_state() {
+    let (sdk, chain) = setup().await;
+    let a = sdk.admin();
+    let rows = kat()["records"].as_array().unwrap().clone();
+    assert_eq!(rows.len(), 9);
+    let account = kat()["orders"][0]["subject"].as_str().unwrap().to_string();
+    let (at, token) = ("local".to_string(), TOKEN.to_string());
+    let answers = |view: &str, abi: String| {
+        views(&chain, 0, 0, &w(0), &w(1));
+        let arg = if view == "regulatedConfig" {
+            ""
+        } else {
+            "bytes32"
+        };
+        let row = (TOKEN.into(), sel(&format!("{view}({arg})")), abi);
+        chain.lock().unwrap().answers.push(row);
+    };
+    for r in &rows {
+        let view = r["view"].as_str().unwrap();
+        answers(view, text(&r["abi"]));
+        let (c, t, x) = (at.clone(), token.clone(), account.clone());
+        let got = match view {
+            "freezeOf" => serde_json::to_value(a.freeze_record(c, t, x).await.unwrap()),
+            "regulatedConfig" => serde_json::to_value(a.pause_record(c, t).await.unwrap()),
+            _ => {
+                let got = a.operator_ref(c, t, x).await.unwrap();
+                assert_eq!(
+                    serde_json::to_value(got).unwrap(),
+                    r["ref"],
+                    "{}",
+                    r["name"]
+                );
+                continue;
+            }
+        };
+        let got = got.unwrap();
+        let until = if view == "freezeOf" {
+            "until"
+        } else {
+            "paused_until"
+        };
+        assert_eq!(got[until].to_string(), text(&r["until"]), "{}", r["name"]);
+        assert_eq!(got["ref_id"], r["ref"], "{}", r["name"]);
+        let acts: [Value; 4] = match view {
+            "freezeOf" => [
+                Value::Null,
+                "Freeze".into(),
+                "Unfreeze".into(),
+                "Revocation".into(),
+            ],
+            _ => [Value::Null, "Pause".into(), "Unpause".into(), Value::Null],
+        };
+        let act = r["act"].as_u64().unwrap() as usize;
+        assert_eq!(got["act"], acts[act], "{}", r["name"]);
+    }
+    // from the records alone: no log and no transaction is asked for
+    let sent = chain.lock().unwrap().requests.join(" ");
+    assert!(!sent.contains("eth_getLogs") && !sent.contains("eth_getTransaction"));
+    // an act this build does not know is the node's failure, never "no act"
+    let mut bad = text(&rows[0]["abi"]);
+    bad.replace_range(bad.len() - 2.., "09");
+    answers("freezeOf", bad);
+    assert!(a
+        .freeze_record(at.clone(), token.clone(), account)
+        .await
+        .is_err());
+    // a leg disabled with a reason, and with none given
+    for (reason, shown) in [(7, Some(w(7))), (0, None)] {
+        views(&chain, 0, 0, &w(0), &w(1));
+        let words = [1, 10_000, 5, 6, 0, reason].map(|x| format!("{x:064x}"));
+        let row = (
+            TOKEN.into(),
+            sel("legOf(address)"),
+            format!("0x{}", words.concat()),
+        );
+        chain.lock().unwrap().answers.push(row);
+        let l = a
+            .wrap_leg(at.clone(), token.clone(), FACTORY.into())
+            .await
+            .unwrap();
+        assert_eq!((l.wrap_enabled, l.disable_reason), (false, shown));
+        assert_eq!((&l.den[..], &l.reserve[..], l.decimals), ("10000", "5", 6));
+    }
 }

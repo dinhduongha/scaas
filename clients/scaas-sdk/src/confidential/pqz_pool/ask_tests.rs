@@ -135,6 +135,7 @@ async fn pqz_signers_absent_is_named() {
                 scan: w.r.clone(),
                 key: key.clone(),
                 note,
+                value: "400".into(),
                 hidden,
                 valid_blocks: 100,
                 own_account: own.0.clone(),

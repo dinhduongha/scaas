@@ -86,6 +86,7 @@ def run(mid):
         f.write(line + "\n")
 
 if __name__ == "__main__":
+    guard.takes(("table", "list", "run", "all"), m3c.MUTANTS)
     if sys.argv[1:2] == ["table"]:
         for mid, (path, old, new, _) in m3c.MUTANTS.items():
             if mid in STALE or mid in MOVED:

@@ -327,6 +327,7 @@ interface INormalZetherTokenAbi {
     error PoolSinkKey();
     error BadSigma();
     error PageTooLarge(uint256 n);
+    error NullifierZero();
     error BadProof();
     error PrecompileMissing();
     error PayToZero();
@@ -1198,6 +1199,21 @@ contract NormalZetherToken is NormalZetherTokenCore, INormalZetherTokenAbi {
     }
 
     function transferEntry(bytes32) external view returns (bytes memory _p0) {
+        _forwardView(_MZ);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function creditAt(ZetherTypes.UA, uint64) external view returns (bytes32 _p0) {
+        _forwardView(_MZ);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function shieldAt(ZetherTypes.UA, uint64) external view returns (bytes32 payer, uint64 amount, uint64 blockNumber) {
+        _forwardView(_MZ);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function entryOrigin(bytes32) external view returns (bytes32 fromUA, uint64 counter) {
         _forwardView(_MZ);
         assembly ("memory-safe") { revert(0, 0) }
     }
