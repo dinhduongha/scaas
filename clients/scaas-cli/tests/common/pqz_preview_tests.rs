@@ -114,7 +114,8 @@ fn classes(tag: &str) -> (Ops, Vec<Class>) {
     };
     let owed = json!({"req": p.req(), "nullifier": nf, "by": "Relayer", "valid_blocks": 300});
     let other = hex(&[0x2a; 64]);
-    let exit = json!({"scan": p.req(), "key": key(&p.w), "note": n["id"], "hidden": false, "valid_blocks": 100});
+    let exit = json!({"scan": p.req(), "key": key(&p.w), "note": n["id"], "value": "100", "hidden": false,
+        "valid_blocks": 100});
     let theirs: Value = serde_json::from_str(&scan_req(&p.w, P256)).unwrap();
     let mine = only(&cmd(&p.w, "scan", &["--req", &theirs.to_string()]));
     let terms = |v: &str| json!({"depositor": hex(&ua(MLDSA65)), "value": v});
@@ -134,15 +135,17 @@ fn classes(tag: &str) -> (Ops, Vec<Class>) {
         (
             "ragequit",
             exit.clone(),
-            vec![("Argument", with(&exit, "note", absent()))],
+            vec![
+                ("Argument", with(&exit, "note", absent())),
+                ("Argument", with(&exit, "value", json!("999"))),
+            ],
         ),
         (
             "ragequit",
             with(&exit, "hidden", json!(true)),
-            vec![(
-                "Argument",
-                with(&with(&exit, "hidden", json!(true)), "note", absent()),
-            )],
+            [("note", absent()), ("value", json!("999"))]
+                .map(|(k, v)| ("Argument", with(&with(&exit, "hidden", json!(true)), k, v)))
+                .into(),
         ),
         (
             "ragequit-prove",

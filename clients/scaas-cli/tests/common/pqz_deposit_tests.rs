@@ -14,7 +14,7 @@ use super::*;
 use serde_json::json;
 use std::sync::{Arc, Mutex};
 
-const PUBLIC: &str = "mtxPoolDepositPublic";
+pub const PUBLIC: &str = "mtxPoolDepositPublic";
 const STEP_ONE: &str = "mtxPoolDepositHidden";
 const STEP_TWO: &str = "mtxPoolDepositComplete";
 
@@ -39,7 +39,7 @@ pub fn asked(w: &World, call: &str, req: &Value, answers: &str) -> Output {
     w.run(&a.iter().map(String::as_str).collect::<Vec<_>>(), answers)
 }
 
-fn terms(w: &World, payee: &Value) -> Output {
+pub fn terms(w: &World, payee: &Value) -> Output {
     let r = json!({"chain": "local", "token": TOKEN, "payee": payee});
     asked(w, "payee-terms", &r, "")
 }
@@ -113,7 +113,7 @@ fn plain(s: &Mutex<Served>) {
     (s.association, s.step) = (0, 0);
 }
 
-fn hidden(w: &World) -> Value {
+pub fn hidden(w: &World) -> Value {
     let now = std::time::SystemTime::UNIX_EPOCH.elapsed().unwrap();
     let envelope = json!({"valid_until": now.as_secs() + 900, "mode": 0, "relayer": null, "fee": "0", "fee_recipient": null});
     json!({"seed": w.seed, "key": key(w), "key_version": 0, "chain": "local", "token": TOKEN, "amount": "1000",

@@ -81,21 +81,23 @@ their reason. One table in `src/calls.rs` produces the dispatch, that list and t
   lists them, §5); `delete-locked --unreadable true` is the word that the locked profile's data cannot be opened and is lost
   (without it `ConfirmationMissing`); `delete --unbacked true` also deletes seeds without a backup (`delete-preview` counts
   them).
-- **Confirm classes.** `op` (159 commands): the call returns an operation object (a prepared operation, registry writes, a
+- **Confirm classes.** `op` (174 commands): the call returns an operation object (a prepared operation, registry writes, a
   DEX order, a native send quote); the command quotes it, prints the review and the quote, asks, submits and waits up to 30 s
   for the send's state. A registration is shown whole
   before its first signature, then each write is quoted, shown and asked once the write before it landed; a pool receive's
   steps go the same way. One that ends early prints what was signed and sent (`registration` or `receive`) and refuses by the
-  step's own code, `WriteNotLanded` for a write that is not on chain. `sign` (67 commands): the command signs with a held key or submits (submits and resends, hand-offs,
+  step's own code, `WriteNotLanded` for a write that is not on chain. `sign` (81 commands): the command signs with a held key or submits (submits and resends, hand-offs,
   `msig` member signatures, BLS parts, consents, the rescue vault, app and PqChat records, DEX place and cancel-all, seed
   removal, and the root's `profile rebuild-index` and `purge-tombstones`, review E-9) and asks before the SDK call. None
-  (261 commands): no signature, no submit. The answer is `y` or `yes`; anything
+  (294 commands): no signature, no submit. The answer is `y` or `yes`; anything
   else is `NotConfirmed`, nothing signed or sent. `--yes` answers for a script, never for a seed's reveal (§4).
 - **An answer that holds a salt** (`confidential zether-tax-invoice`, `zether-tax-credits`, `zether-tax-sent`,
   `zether-tax-review`, `zether-anon-tax-review`, `zether-tax-invoice-check`, and the pool's lists, whose received payment's
-  line holds the reference it opened: `zether-anon-scan`, `-replay`, `-notes`, `-view-scan`, `-view-notes`) goes
+  line holds the reference it opened: `zether-anon-scan`, `-replay`, `-notes`, `-view-scan`, `-view-notes`; on a PQZ token
+  `pqz-anon-scan`, `-notes`, `-import-opening`, `-view-scan`, `-view-notes`, `-view-import-opening`, `-audit-scan`, `pqz-audit-read`,
+  `prepare-pqz-tax-payment`, `pqz-anon-tax-review`, `pqz-anon-tax-continue`, `pqz-tax-received`, `pqz-tax-sent`) goes
   whole to `--out-file <path>`, a new file of mode `0600` (an existing path or a symlink is `Argument` before anything is
-  asked), or to stdout by `--stdout`; with neither the first three are `Argument`, and the others are
+  asked), or to stdout by `--stdout`; with neither the first three and the last two are `Argument`, and the others are
   printed without the salt and saying that there is one, as every confirm
   over a prepared payment is. A test holds the list to the answer types of the SDK.
 - **The pool's view key** ([ZAP-0082](../superpowers/specs/2026-11-30-zether-anonymity-cli-bindings.md#ZAP-0082)): `confidential
@@ -110,6 +112,10 @@ their reason. One table in `src/calls.rs` produces the dispatch, that list and t
 - **A group's pool deposit** is built by one member (`confidential zether-anon-deposit-propose`, which first says that this
   member's seed alone will hold and recover the note), attested and checked (`zether-anon-custody-attest`,
   `zether-anon-custody-check`), then signed by `zether-anon-deposit-public` with the proposal as `--group`.
+  In a PQZ pool: `pqz-anon-deposit-public-propose` or `pqz-anon-deposit-hidden-propose`, `pqz-anon-custody-attest`,
+  `pqz-anon-custody-check`, then `op member-sign` over `pqz-anon-deposit-public` or `-hidden` with the proposal as
+  `--group` and the attestation as `--attestation`. A record that holds a salt or a proof goes by its file:
+  `--group-file` of `-hidden`, `--req-file` of the two custody commands.
 - **A pool entry sent by the user's own account** (BUILT;
   [ZAP-0059 "The own account"](../superpowers/specs/2026-11-30-zether-anonymity-sdk.md#own-account))
   is chosen for one operation: `--path` with a `SelfRelay` of that account, and `--own-account <its address>` where the command has
@@ -117,7 +123,30 @@ their reason. One table in `src/calls.rs` produces the dispatch, that list and t
   account is printed and asked by itself: before anything is proved for an entry built for it, after the review for the others,
   and not where the entry's signer is that account. In a session the ask is `op submit-linked`'s, `op submit-bls-multi-linked`'s
   and `op resend-linked`'s, and `op submit` of one not asked yet is `ConfirmationMissing`. With no gateway and no choice,
-  `SubmitPathNone` prints both ways; the program takes neither by itself.
+  `SubmitPathNone` prints both ways; the program takes neither by itself. That refusal and `NoFreeRelayer` name the account by the
+  input the command takes it by, `NoFreeRelayer` only where it takes one.
+- **The same in the PQZ pool** (BUILT in a session, where `op quote-with-gas` states the gas; PLANNED as one command, whose
+  quote is refused, `GasUnquoted` or `GasAboveTxCap`, until the pool's entries have a quote of their own;
+  [PQP-0093 "The own account"](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#own-account)): the input is
+  the request's own field, with `--path` beside it outside a session: `--by '{"Own": {"account": "<its address>", "linked": false}}'`
+  of `pqz-anon-withdraw`, `-withdraw-next` and `-withdraw-owed`, where `linked` is the answer at the prompt and `true` given is
+  `Argument`; `--payer <its key>` with `--own-steps One|Two|Both` of `pqz-anon-deposit-hidden`, and `--own-account` of
+  `pqz-anon-deposit-complete`, which sends step 2 by a choice of its own; `--own-account` of `pqz-anon-ragequit`; `--path` alone of
+  `pqz-anon-deposit-public` and `admin pqz-anon-post-asp-root`; `by` in the request of `pqz-anon-tax-review` (with `"fee_b": "0"`) and of
+  `pqz-anon-tax-continue`. What a spend owes may be built for `Anyone`: the account of `--path`
+  is asked before the build and again at the submit.
+- **An exit from a PQZ pool** (BUILT): `pqz-anon-ragequit --value` is the note's value as the user confirmed it, which the SDK holds
+  to the note before it proves; another is `Argument`. The flag is one the process list shows (`scaas commands`).
+- **A payment with tax from a PQZ pool** (BUILT in a session;
+  [PPX-0060](../superpowers/specs/2026-12-22-pqz-pool-taxed-payment.md#PPX-0060)) is two transactions and one word.
+  `confidential pqz-anon-tax-review` (its request by `--req-file`, `by` naming who sends) proves nothing and returns the
+  review, named by `--as`; `pqz-anon-tax-pay --review <name>` prints every field of it but the salt and asks before step A is
+  proved, then asks by itself where the payment shows, or may show, which deposit paid. Once step A landed and a scan read it,
+  `pqz-anon-tax-continue` prepares the link or the taxed step B, one a run: with no second question where nothing changed,
+  else as a review again, for `pqz-anon-tax-pay`. `TaxReadUnconfirmed`: `pqz-anon-tax-reread` prints what changed at the
+  seller's side, and `pqz-anon-tax-confirm --confirm <its word>` takes it. `PayIdPaid` names the operations that paid the
+  reference; the caller hands them back in `paid_confirmed`, and the program fills none in. `"untaxed": true` pays the seller
+  without tax: the user's choice, never the program's.
 - **A later attempt of a pool withdraw** (`confidential zether-anon-withdraw-next`, `op revise`) runs in a
   session that opened the pool (`zether-anon-scan`) and loaded the reference string, else `WalletLocked` or `PoolTranscript`;
   a no there prints the operation as it stands.
@@ -127,6 +156,9 @@ their reason. One table in `src/calls.rs` produces the dispatch, that list and t
   ua-enrol-auditor-key`, `ua-enable-auditor`, `ua-disable-auditor`, `ua-set-ua-auditor`, `ua-set-ua-auditor-group` and
   `ua-set-group-auditor` keep a token's list; `confidential zether-audit-read` opens one balance entry by its place, and
   `zether-anon-audit-scan` the pool's records. A leg whose copy did not open has `"amount": null`, never a 0.
+  `confidential pqz-audit-read` and `pqz-anon-audit-scan` do the same on a PQZ token; one whose key is its own without
+  an opening is read only with `--accept-token-key-exposure true` and a yes. A taxed payment's reference is printed
+  without its salt unless `--stdout` or `--out-file` asks for it.
 - **Sessions.** `scaas [options] session` reads one command per line from stdin, each a JSON array of words; `["--as", "p",
   …]` names what the line returns (a prepared operation, registry writes, an order, a quote, an app key, a subscription, a seed
   backup), and later lines pass it by that name. An `op` command in a session keeps its object instead of submitting it; the

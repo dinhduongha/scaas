@@ -12,8 +12,7 @@
 # OutputTooLarge, Argument, NoTerminal and SecretFdReused are CLI-CMD-0001's, for every command.
 # S6 (RFP-0008): neither the CLI nor a binding reads a refusal list; no line of RFP-0008's table is theirs. What a relayer reported is
 # told as it was given and moves no operation to dead (op::each_end_of_a_pqz_withdraw_is_told_by_its_name).
-# Open cells, each with the task that brings its command: custody (Task 20: CustodyAttestationRefused), the payer's resend (21), the balance entry's read (23), a taxed
-# payout (25), the user's own account and the link proved again (29).
+# Open cells, each with the task that brings its command: the link proved again (29).
 
 ## Receiving
 p-request | KemDedicationsUnconfirmed | 1 | receive::a_restored_wallets_pqz_request_waits_for_its_dedications | after p-dedications-confirm
@@ -37,6 +36,14 @@ p-deposit-hidden | PqzSetMismatch | 1 | deposit::a_hidden_pqz_deposit_is_refused
 p-deposit-hidden | AnonPayeeDepositUnfit, AnonBlockTooSmall | - | one print; price_tests | -
 p-deposit-complete | Argument (no scan names it; no such deposit) | 1 | deposit::a_hidden_pqz_deposit_is_asked_step_by_step | the deposit landed and scanned
 
+## A group's records
+p-deposit-public-propose, p-deposit-hidden-propose | NotConfirmed (its builder not told; nothing read or built) | 1 | group::a_pqz_msigs_deposit_goes_from_its_builder_to_its_signers, group::a_hidden_pqz_proposal_is_told_and_asked_first | the yes
+p-deposit-hidden-propose | Argument (`own_link` given as an input; a wallet without the group's PQZ key) | 1 | group::a_hidden_pqz_proposal_is_told_and_asked_first | one print; cosign_tests
+p-custody-attest | CustodyAttestationRefused (a record of another seed; a text not the one shown) | 1 | group::a_pqz_attestation_shows_the_record_and_asks | the member's own record, as shown
+p-custody-check | CustodyAttestationRefused (the attestation of another record) | 1 | group::a_pqz_custody_check_names_a_member_or_none, group::a_pqz_msigs_deposit_goes_from_its_builder_to_its_signers | the record's own
+p-custody-check | no member (exit 0): no attestation of the version is kept | 0 | group::a_pqz_custody_check_names_a_member_or_none | after one was approved
+op member-sign of an `msig`'s deposit | CustodyAttestationRefused (changed since it was attested; nothing signed) | 1 | group::a_pqz_msigs_deposit_goes_from_its_builder_to_its_signers | the deposit as attested
+
 ## Withdraws
 p-withdraw | PayoutBundleRequired | 1 | refusal::a_pqz_withdraws_refusals_keep_their_names | the request with its payout key
 p-withdraw | PayoutBundleMismatch | 1 | refusal::a_payout_key_that_is_not_the_held_one_is_refused | the request with the key the last scan holds
@@ -46,7 +53,6 @@ op quote by the user's own account | GasAboveTxCap | 1 | op::a_pqz_operation_is_
 p-withdraw | GasUnquoted | 1 | refusal::a_pqz_withdraws_refusals_keep_their_names | with the reference table
 p-withdraw, p-scan | TokenUncatalogued | 1 | refusal::a_pqz_withdraws_refusals_keep_their_names | the factory's record
 p-withdraw | Argument (a change that is not what is left; another note) | 1 | withdraw::a_chosen_pqz_change_is_the_users_to_revise, preview::every_outcome_of_a_pqz_preview_asks_the_same | the change that is
-p-withdraw, p-withdraw-next, p-withdraw-owed | Argument (the user's own account; Task 29 replaces the line) | 1 | withdraw::a_pqz_spend_goes_by_a_relayer_alone | by a relayer
 p-withdraw-next | NoFreeRelayer, the block at which one is free in the detail | 1 | withdraw::each_attempt_of_a_pqz_withdraw_is_asked | the first gateway's again at that block
 p-withdraw-next | WalletLocked | 1 | refusal::a_pqz_withdraws_refusals_keep_their_names | after a scan of the session
 op revise | Argument (a job of it read dead) | 1 | withdraw::a_chosen_pqz_change_is_the_users_to_revise | the revision before it
@@ -55,11 +61,22 @@ p-withdraw | RecipientUnverified, ProofNotValid | - | one print; verifier_tests,
 op resend, op resend-imported, op resend-linked by the user's own account | Argument (built for a relayer; nothing asked) | 1 | op::a_pqz_operation_is_sent_again_and_never_taken_back | op resend to its gateway
 op hand-off, op drop-unsent | Argument | 1 | op::a_pqz_operation_is_sent_again_and_never_taken_back | the withdraw sent, and sent again
 
+## The user's own account
+p-withdraw, p-withdraw-next, p-withdraw-owed, p-ragequit, p-deposit-hidden, p-deposit-complete | Argument (`--path` does not name the account; nothing asked or read) | 1 | own_account::a_pqz_account_not_chosen_at_the_prompt_is_refused_first | own_account::each_pqz_entry_is_sent_by_the_account_printed
+p-withdraw, p-withdraw-next, p-withdraw-owed | Argument (`linked` given as an input) | 1 | own_account::a_pqz_account_not_chosen_at_the_prompt_is_refused_first | the answer at the prompt
+p-withdraw, p-ragequit, p-deposit-hidden, p-deposit-public | SubmitPathNone, both ways in the detail with the command's own input | 1 | own_account::no_choice_is_no_pqz_path | own_account::each_pqz_entry_is_sent_by_the_account_printed
+p-deposit-complete | SubmitPathNone | 1 | own_account::a_hidden_pqz_deposits_step_two_goes_from_the_account_alone | the account chosen for it
+p-deposit-hidden | Argument (step 1 of the own account, its envelope with a relayer) | 1 | own_account::no_choice_is_no_pqz_path | the same with none
+p-withdraw-next | NoFreeRelayer, `--by` in the detail, the account not taken | 1 | own_account::the_next_pqz_attempt_is_the_accounts_when_chosen | the account chosen
+op submit | ConfirmationMissing (an entry that names no sender) | 1 | own_account::each_pqz_entry_is_sent_by_the_account_printed, own_account::what_a_pqz_spend_owes_goes_from_the_account_printed | op submit-linked
+op resend by an own account not asked before | ConfirmationMissing | 1 | own_account::a_pqz_exit_given_to_a_gateway_is_resent_by_the_account_printed, own_account::what_a_pqz_spend_owes_goes_from_the_account_printed | op resend-linked
+
 ## Exits
 p-ragequit | AnonExitUnfit | 1 | exit::a_pqz_exit_is_asked_and_a_refused_one_starts_no_other | the same exit in a larger block
 p-ragequit, p-ragequit-prove | Argument (no such note; other terms) | 1 | exit::a_pqz_exit_is_asked_and_a_refused_one_starts_no_other, exit::a_cooperative_pqz_exit_proves_the_terms_it_shows | the live note, its terms
 p-ragequit | NoFittingPath, SignerPathUnconfigured | - | one print; ragequit_world_tests | -
 p-ragequit-sign, a submitter's handoff | HandoffMismatch | - | no command (question 3): the handoff with its proof is above one argument's limit; handoff_tests, ragequit_tests | -
+p-resend-opening | Argument (before the first scan; no payment of this wallet) | 1 | exit::a_pqz_resend_asks_first_and_sends_nothing | the payment, scanned
 
 ## Reads
 p-scan with --asp-file | AspListRefused | 1 | read::a_pqz_asp_list_file_is_refused_alone | the root's own list
@@ -68,6 +85,9 @@ p-availability | an entry named as the one that does not fit (exit 0) | 0 | read
 p-audit-scan | Argument (no block to look for links from) | 1 | issuer::an_audit_names_what_it_did_not_read | with --from-block
 p-audit-scan | a record's own Pending, Absent, NotThisKey (exit 0) | 0 | issuer::an_audit_names_what_it_did_not_read | the records with an amount
 p-audit-scan | TokenKeyExposureNotAccepted | 1 | issuer::an_audit_never_accepts_an_exposed_key_by_itself | with --accept-token-key-exposure and a yes
+pqz-audit-read | Argument (no such entry) | 1 | issuer::an_auditor_reads_a_pqz_entry_by_its_place | the entries there
+pqz-audit-read | a leg's amount none: its copy does not open (exit 0) | 0 | issuer::an_auditor_reads_a_pqz_entry_by_its_place | the legs beside it, a 0 among them
+pqz-audit-read | TokenKeyExposureNotAccepted | 1 | issuer::an_auditor_reads_a_pqz_entry_by_its_place | a yes to --accept-token-key-exposure: the next check's LegKeyMismatch
 
 ## View keys
 p-view-key-export | AnonTierRefused | 1 | view_key::a_pqz_view_handle_is_kept_by_its_name | an export below the handle's tier
@@ -85,6 +105,13 @@ prepare-pqz-tax-payment | TaxReadUnconfirmed | 1 | tax::a_pqz_reread_waits_for_i
 prepare-pqz-tax-payment | PayIdPaid, its operations in the detail | 1 | tax::a_paid_pqz_reference_is_refused_until_handed_back | the reference handed back
 prepare-pqz-tax-payment, pqz-tax-seller-match and the others | Argument (a salt in a flag) | 1 | cli.rs salt_never_in_a_flag | the same by its file
 pqz-tax-sent | Argument (a count past the payer's own) | 1 | tax::a_pqz_payers_list_over_two_pages | the count as answered
+
+## The taxed payment from the pool
+p-tax-review | PayIdPaid, its operations in the detail | 1 | anon_tax::a_taxed_pool_payment_is_asked_whole_before_step_a | the operations handed back in `paid_confirmed`
+p-tax-pay | ConfirmationMissing | - | one print: tax_pay_tests::pool_tax_one_confirmation; the command asks for that word itself, and a no is NotConfirmed, nothing proved: anon_tax::a_taxed_pool_payment_is_asked_whole_before_step_a | both yes
+p-tax-continue | TaxReadUnconfirmed | 1 | anon_tax::what_follows_step_a_is_the_word_given_or_asked_again | after p-tax-confirm
+p-tax-review, p-tax-continue | Argument (a salt in a flag; `linked` given) | 1 | cli.rs salt_never_in_a_flag, own_account::a_pqz_account_not_chosen_at_the_prompt_is_refused_first (the one check of every `by`) | the same by its file; the prompt
+p-tax-review | GasUnquoted, TX_EXCEEDS_CHAIN_LIMIT, POOL_TAX_SUM, VerdictRefused, LaneCommitted, TAX_READ_UNVERIFIED | 1 | one print: clients/scaas-sdk/src/confidential/pqz_pool/tax_pay_tests.rs | anon_tax's reviews
 
 ## Not of the PQZ pool's calls
 PoolReleaseUnsupported, AnonRecipientKeyMismatch, LaneCommitted, PaymentLanded, PaymentNonceSpent | the Zether pool's: its own record, runs/2026-12-09-zether-pool-l6-refusals.txt

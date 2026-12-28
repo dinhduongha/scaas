@@ -107,4 +107,37 @@ TASKS["4"] = [
         _FITS,
         '"unreached": Bool(false)',
     ),
+    (
+        "custody-check-unverified-as-member",
+        [
+            (
+                _CALLS,
+                "        js(sdk(cx)?.confidential().pqz_anon_custody_check(req, from.map(|f| f.0)).await?)\n",
+                "        let named = req.attestation.member.clone();\n"
+                "        let mut c = sdk(cx)?.confidential().pqz_anon_custody_check(req, from.map(|f| f.0)).await?;\n"
+                "        c.member.get_or_insert(named);\n"
+                "        js(c)\n",
+            )
+        ],
+        cli_test("pqz_group_tests::a_pqz_custody_check_names_a_member_or_none"),
+        "no attestation of the version is kept",
+    ),
+    (
+        "custody-approves-unasked",
+        [
+            (
+                _CALLS,
+                "{req: PqzAnonCustodyCheck, from: Option<H<Arc<PqzAnonViewKey>>>} @sign => {\n        if req.approve {",
+                "{req: PqzAnonCustodyCheck, from: Option<H<Arc<PqzAnonViewKey>>>} @sign => {\n        if false {",
+            )
+        ],
+        cli_test("pqz_group_tests::a_pqz_custody_check_names_a_member_or_none"),
+        "NotConfirmed",
+    ),
+    (
+        "record-cut-at-a-settings-files-size",
+        [(_CONFIG, "RECORD_MAX: u64 = crate::OUTPUT_MAX as u64;", "RECORD_MAX: u64 = FILE_MAX;")],
+        cli_test("pqz_group_tests::a_record_above_one_argument_goes_by_its_file"),
+        "CustodyAttestationRefused",
+    ),
 ]

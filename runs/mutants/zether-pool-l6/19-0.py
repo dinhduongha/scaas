@@ -50,8 +50,8 @@ TASKS["19-0"] = [
     ),
     (
         "file-input-unbounded",
-        [(f"{CLI}/src/config.rs", "    r.take(FILE_MAX + 1)\n", "    r.take(u64::MAX)\n"),
-         (f"{CLI}/src/config.rs", "    if s.len() as u64 > FILE_MAX {\n        return Err(Fail::cli(\"FileTooLarge\", name));", "    if s.len() as u64 == u64::MAX {\n        return Err(Fail::cli(\"FileTooLarge\", name));")],
+        [(f"{CLI}/src/config.rs", "    r.take(max + 1)\n", "    r.take(u64::MAX)\n"),
+         (f"{CLI}/src/config.rs", "    if s.len() as u64 > max {\n        return Err(Fail::cli(\"FileTooLarge\", name));", "    if s.len() as u64 == u64::MAX {\n        return Err(Fail::cli(\"FileTooLarge\", name));")],
         _S,
         "too large",
     ),

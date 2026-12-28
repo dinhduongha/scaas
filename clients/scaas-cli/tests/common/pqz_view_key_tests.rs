@@ -431,7 +431,8 @@ fn every_pqz_view_confirm_shows_and_refuses() {
     assert_eq!(lines(&o)[1]["value"]["confirmed"], true, "{}", err(&o));
 }
 
-/// No spending command takes a view handle (the tier's refusal is the handle's type): a handle is an input of the view calls alone.
+/// No spending command takes a view handle (the tier's refusal is the handle's type): a handle is an input of the view calls, and of the
+/// four over a group's records: three refuse it by name (`AnonTierRefused`), and the custody check, which reads with it, approves nothing.
 #[test]
 fn no_pqz_spending_command_takes_a_view_handle() {
     let all = commands();
@@ -440,13 +441,14 @@ fn no_pqz_spending_command_takes_a_view_handle() {
         x["sdk"].as_str().unwrap().contains("pqz_anon_")
             && f.iter().any(|y| y == "view" || y == "from")
     };
-    let of: Vec<&str> = all["commands"]
+    let (of, group): (Vec<&str>, Vec<&str>) = all["commands"]
         .as_array()
         .unwrap()
         .iter()
         .filter(takes)
         .map(|x| x["sdk"].as_str().unwrap())
-        .collect();
+        .partition(|s| !s.ends_with("_propose") && !s.contains("_custody_"));
+    assert_eq!(group.len(), 4, "{group:?}");
     assert!(of.iter().all(|s| s.contains("::pqz_anon_view_")), "{of:?}");
     assert_eq!(of.len(), 8, "{of:?}");
 }

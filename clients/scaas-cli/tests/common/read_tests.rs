@@ -419,12 +419,17 @@ fn the_other_reads_answer_by_name() {
     );
 }
 
-/// An `msig` 2 of 2 of the seed's native keys 0 and 1 on `w`'s registry, its payment KEM version 1 published: its UA.
+/// An `msig` 2 of 2 of the seed's native keys 0 and 1 on `w`'s registry, its Zether payment KEM version 1 published: its UA.
 pub fn msig(w: &World) -> [u8; 32] {
-    let mut members: Vec<MsigMember> = [0, 1]
-        .map(|i| MsigMember {
-            kind: 1,
-            id: native(i),
+    msig_of(w, [0, 1].map(|i| (1, native(i))), 1)
+}
+
+/// The same of any two `members`, a kind and an id each, version 1 of `family` published.
+pub fn msig_of(w: &World, members: [(u16, [u8; 32]); 2], family: u8) -> [u8; 32] {
+    let mut members: Vec<MsigMember> = members
+        .map(|(kind, id)| MsigMember {
+            kind,
+            id,
             weight: 1,
         })
         .to_vec();
@@ -475,9 +480,9 @@ pub fn msig(w: &World) -> [u8; 32] {
             .answers
             .push((World::REGISTRY.into(), call, out));
     }
-    let key = wallet().payment_kem_key(me, 1, 1).unwrap();
+    let key = wallet().payment_kem_key(me, family, 1).unwrap();
     let reg = |slot: [u8; 32], x: [u8; 32]| put(&w.chain, World::REGISTRY, &slot, &x);
-    let of = |base: u64| map_slot(&be(1), &map_slot(&me, &be(base)));
+    let of = |base: u64| map_slot(&be(family.into()), &map_slot(&me, &be(base)));
     reg(map_slot(&me, &be(0)), be(0x120));
     reg(of(29), be(1));
     reg(add(&scaas_ua::keccak256(&of(29)), 0), be(1));

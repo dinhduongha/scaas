@@ -59,4 +59,24 @@ TASKS["10"] = [
         cli_test("one_command_per_sdk_call_both_ways"),
         "SDK calls without a command",
     ),
+    (
+        "audit-entry-unread-as-zero",
+        [
+            (
+                _CALLS,
+                "js(sdk(cx)?.confidential().pqz_audit_read(r).await?)",
+                "let mut v = sdk(cx)?.confidential().pqz_audit_read(r).await?;\n"
+                '        v.legs.iter_mut().for_each(|l| _ = l.amount.get_or_insert("0".into()));\n'
+                "        js(v)",
+            )
+        ],
+        cli_test(f"{_ISS}an_auditor_reads_a_pqz_entry_by_its_place"),
+        "unreadable is not 0",
+    ),
+    (
+        "audit-entry-salt-without-a-sink",
+        [(_CALLS, '    ("confidential pqz-audit-read", false),\n', "")],
+        cli_test("every_answer_that_holds_a_salt_has_a_sink"),
+        "left: with a sink",
+    ),
 ]
