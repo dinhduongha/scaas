@@ -195,6 +195,29 @@ async fn mldsa65_members_part_verifies_under_the_registrys_rule() {
     assert!(ok(purpose_member()) && !ok(purpose_pqz_verdict()));
 }
 
+/// The post-quantum key signs for two purposes, and neither signature stands for the other: not over the digests the two really have,
+/// nor over one digest, where the purpose alone tells them apart.
+#[test]
+fn mldsa65_member_part_is_no_verdict_and_a_verdict_no_member_part() {
+    let key = PqVerdictKey::from_secret(MLDSA65, zeroize::Zeroizing::new(vec![7; 32])).unwrap();
+    let pk = key.key_data();
+    let q = payment(B).0;
+    let (own, md) = (verdict_digest(&verdict_of(&q), CHAIN_UID), md(&q));
+    for (verdict, part) in [(own, md), (md, md), (own, own)] {
+        let as_verdict = key.sign_verdict(&pinned(), verdict).unwrap().signature;
+        let as_member = key.sign_member(&pinned(), part).unwrap();
+        // as the registry checks a derived kind
+        let ok = |purpose: B256, digest: B256, sig: &[u8]| {
+            let m = scaas_ua::ua_message(MLDSA65, &purpose.0, &digest.0).unwrap();
+            scaas_ua::verify::verify(MLDSA65, &pk, &m, sig, false, false)
+        };
+        assert!(ok(purpose_pqz_verdict(), verdict, &as_verdict));
+        assert!(ok(purpose_member(), part, &as_member));
+        assert!(!ok(purpose_pqz_verdict(), verdict, &as_member));
+        assert!(!ok(purpose_member(), part, &as_verdict));
+    }
+}
+
 // ------------------------------------------------------------------ whom a member serves
 
 #[tokio::test]

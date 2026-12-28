@@ -51,4 +51,11 @@ TASKS["12"] = [
         "msig_row_read_by_two_members_row_stays_both_parts_published",
         f"{SVC}/src/mailbox.rs",
     ),
+    _m(
+        "pq-verdict-purpose-is-member",
+        "            .sign_ua(&crate::purpose_pqz_verdict().0, &digest.0)\n",
+        "            .sign_ua(&purpose_member().0, &digest.0)\n",
+        "mldsa65_member_part_is_no_verdict_and_a_verdict_no_member_part",
+        _K,
+    ),
 ]
