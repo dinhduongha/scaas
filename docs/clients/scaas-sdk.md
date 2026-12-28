@@ -659,6 +659,10 @@ E1 to E7, `src/confidential/{pqz_tax,tax_read,tax_seller}.rs`, `src/tax/`, `test
   recorded order: its parties, limits, `order_id`, `document_hash` and, once revoked, `reason_ref`; `null` is "none given",
   never a hash of zeros, and no record is `null` whole. The document hash of `mtxRecordOrder` may be left out: it is signed as 0
   and the review says "none given". Command `admin order-record`.
+- **The latest reference of an administrative act** ([PFS-0023](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0023), [PFS-0024](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0024); BUILT, UNAUDITED), from
+  state, never from an event: `freeze_record` and `pause_record` with the act it is of (`AdminAct`), `operator_ref` of an account
+  debited by an operator transfer, `wrap_leg` with a disabled leg's reason, `Wallet::public_wraps`' `wrap_enabled` and
+  `disable_reason`, and `exclude_ref` of an excluded deposit in both pools' audits. An earlier act's reference is in its event only.
 - **The configuration.** Six calls of `admin` set a class, retire one, set the least amount, the fee floors, the token's tax
   account and one payee's; the warning on a least amount that hides too little comes before the signature.
 - **A payment from the pool** ([PPX-0060](../superpowers/specs/2026-12-22-pqz-pool-taxed-payment.md#PPX-0060)): only its rules

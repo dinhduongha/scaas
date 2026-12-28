@@ -246,7 +246,7 @@ fn transactions(w: &World) -> usize {
 #[tokio::test(flavor = "multi_thread")]
 async fn auditor_reads_a_linked_withdraw() {
     for scope in [None, Some(Address::ZERO)] {
-        let l = Linked::new(scope).await;
+        let mut l = Linked::new(scope).await;
         l.w.asked();
         let got = l.audit().await;
         assert_eq!(transactions(&l.w), usize::from(scope.is_some()));
@@ -265,9 +265,18 @@ async fn auditor_reads_a_linked_withdraw() {
         );
         assert!(s.amount == public(400));
         assert!(s.link == l.read(), "{:?}", s.link);
+        // PFS-0024: a deposit in force has no exclusion's reference, an excluded one the latest word of its record
+        assert_eq!((d.excluded, &d.exclude_ref), (false, &None));
         l.pruned();
         l.w.later();
-        assert!(l.audit().await.spends[0].link == l.read());
+        l.w.excluded.insert(l.no);
+        l.w.node.s.lock().unwrap().epoch = 1;
+        l.w.land();
+        let again = l.audit().await;
+        let d = &again.deposits[0];
+        let reference = hex(&[0x5e; 32]);
+        assert_eq!((d.excluded, &d.exclude_ref), (true, &Some(reference)));
+        assert!(again.spends[0].link == l.read());
         assert_eq!(transactions(&l.w), 0);
     }
 }

@@ -280,6 +280,8 @@ pub struct PqzAnonAuditDeposit {
     /// none: in the sink still
     pub leaf_index: Option<u32>,
     pub excluded: bool,
+    /// the reference its exclusion was made with; `None`: not excluded
+    pub exclude_ref: Option<String>,
     pub amount: PqzAnonAuditAmount,
 }
 
@@ -531,6 +533,7 @@ impl Pool<'_> {
             depositor: hex(d.depositor.as_slice()),
             leaf_index: (d.status == LANDED).then_some(d.leafIndex),
             excluded: d.excluded,
+            exclude_ref: (!d.excludeRef.is_zero()).then(|| hex(d.excludeRef.as_slice())),
             amount,
         })
     }

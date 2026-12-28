@@ -1174,6 +1174,9 @@ impl World {
                     }
                 };
                 r.excluded = self.excluded.contains(no);
+                if r.excluded {
+                    r.excludeRef = B256::repeat_byte(0x5e);
+                }
                 r
             })
             .collect();

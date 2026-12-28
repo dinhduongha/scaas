@@ -149,7 +149,7 @@ impl List {
         match self {
             List::Leaves => ("l", 2),
             List::Spends => ("s", 27),
-            List::Deposits => ("d", 12),
+            List::Deposits => ("d", 13),
             List::Completions => ("c", 1),
             List::Deliveries => ("v", 58),
             List::Sinks => ("w", 3),

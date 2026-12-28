@@ -644,8 +644,11 @@ sol! {
     #[derive(Debug)]
     interface IRegulatedToken {
         struct RegulatedConfig { address complianceRegistry; uint8 controls; uint64 requiredFlags; uint64 deniedFlags;
-            bytes32 termsHash; uint64 pausedUntil; uint64 pauseCooldownUntil; }
-        struct FreezeState { uint64 until; uint64 episodeStart; uint64 issuerCooldownUntil; bool recordBacked; bytes32 recordId; }
+            bytes32 termsHash; uint64 pausedUntil; uint64 pauseCooldownUntil; bytes32 pauseRef; uint8 pauseAct; }
+        /// PFS-0023: the latest act's reference and which it was (here 1 a freeze, 2 an unfreeze, 3 ended by a revoked order; of the
+        /// pause 1 a pause, 2 an unpause).
+        struct FreezeState { uint64 until; uint64 episodeStart; uint64 issuerCooldownUntil; bool recordBacked; bytes32 recordId;
+            bytes32 ref; uint8 refAct; }
         /// PFS-0020: `documentHash` 0 is none given; `reasonRef` 0 until the revocation.
         struct OrderRecord { bytes32 subject; bytes32 beneficiary; uint64 freezeUntil; bool revoked; uint256 maxAmount; uint256 executed;
             bytes32 orderId; bytes32 documentHash; bytes32 reasonRef; }
@@ -730,6 +733,7 @@ sol! {
         function enableFeature(uint8 bit, bytes32 chainUid_) external; // CTR-GOV-0028: + the chain word
         function regulatedConfig() external view returns (RegulatedConfig);
         function freezeOf(bytes32 account) external view returns (FreezeState);
+        function operatorRefOf(bytes32 account) external view returns (bytes32);
         function isFrozen(bytes32 account) external view returns (bool);
         function canReceive(bytes32 account) external view returns (bool ok, uint8 reason);
         function order(bytes32 recordId) external view returns (OrderRecord);
@@ -1437,8 +1441,18 @@ mod tests {
     fn regulated_interface_id_is_the_xor_of_its_functions() {
         // CTR-GOV-0028: `enableFeature(uint8)` -> `enableFeature(uint8,bytes32)`: 0x789ed7c4 -> 0xbf2cb59a; its Change in round
         // 3zb + 3zc (the twelve regulated entries take the holder's chain word): 0xbf2cb59a -> 0xc28996b2, the forge artifact's
-        // methodIdentifiers XORed; PFS-0014, + taxRateAt(uint16) (0xeba931ff): 0xc28996b2 -> 0x2920a74d
-        assert_eq!(regulated_interface_id(), [0x29, 0x20, 0xa7, 0x4d]);
+        // methodIdentifiers XORed; PFS-0014, + taxRateAt(uint16) (0xeba931ff): 0xc28996b2 -> 0x2920a74d; PFS-0023, +
+        // operatorRefOf(bytes32) (0xf727d32f): 0x2920a74d -> 0xde077462
+        // The id a real token answers `supportsInterface` for, as forge wrote it: never the node's own constant.
+        let p = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../smartcontracts/vectors/governance/regulated_kat.json"
+        );
+        let v: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();
+        let id = alloy::hex::encode_prefixed(regulated_interface_id());
+        assert_eq!(v["constants"]["interfaceId"], id);
+        assert_eq!(id, "0xde077462");
     }
 
     /// Group 3g (spec §7.3): the PQZ key-version reverts decode by name and classify; another revert is none of them.
@@ -1855,5 +1869,37 @@ mod tests {
             assert_eq!(o.reasonRef.0, word(&r["reasonRef"]), "{}", r["name"]);
         }
         assert_eq!(orders.len(), 3);
+        // PFS-0023, PFS-0024: the latest act's reference and its byte, the last fields of each record
+        let act = |s: &serde_json::Value| s.as_u64().unwrap() as u8;
+        let records = v["records"].as_array().unwrap();
+        for r in records {
+            let (abi, name) = (bytes(&r["abi"]), &r["name"]);
+            match r["view"].as_str().unwrap() {
+                "freezeOf" => {
+                    let f = IRegulatedToken::freezeOfCall::abi_decode_returns(&abi).unwrap();
+                    assert_eq!(f.until, n(&r["until"]), "{name}");
+                    assert_eq!(
+                        (f.r#ref.0, f.refAct),
+                        (word(&r["ref"]), act(&r["act"])),
+                        "{name}"
+                    );
+                }
+                "regulatedConfig" => {
+                    let c = IRegulatedToken::regulatedConfigCall::abi_decode_returns(&abi).unwrap();
+                    assert_eq!(c.pausedUntil, n(&r["until"]), "{name}");
+                    assert_eq!(
+                        (c.pauseRef.0, c.pauseAct),
+                        (word(&r["ref"]), act(&r["act"])),
+                        "{name}"
+                    );
+                }
+                "operatorRefOf" => {
+                    let x = IRegulatedToken::operatorRefOfCall::abi_decode_returns(&abi).unwrap();
+                    assert_eq!(x.0, word(&r["ref"]), "{name}");
+                }
+                other => panic!("{other}"),
+            }
+        }
+        assert_eq!(records.len(), 9);
     }
 }
