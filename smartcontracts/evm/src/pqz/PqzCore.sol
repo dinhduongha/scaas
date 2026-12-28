@@ -769,10 +769,12 @@ library PqzCore {
     }
 
     /// @dev The entry (D11; NONE retired): `entryPtr` = the op blob in both modes (`R` is its data minus the
-    ///      trailing `v_f`); commit-reveal (HASH) also keeps the memo, `salt ‖ sealedMemo` (P6g D14).
+    ///      trailing `v_f`); commit-reveal (HASH) also keeps the memo, `salt ‖ sealedMemo` (P6g D14). Every caller's `ref` is
+    ///      `_sent`'s, a hash over `(from, sendCounter)` whose counter only `_sent` moves, by one and never past `uint64`: one entry
+    ///      per `ref`, so writing the pointer alone leaves the rest of its word 0.
     function _entry(Op memory o, bytes32 ref, address ptr, bytes calldata sealedMemo) internal {
         PqzStorage storage s = $();
-        s.entryPtr[ref] = EntryPtr(ptr, 0, 0, 0, 0, false);
+        s.entryPtr[ref].blob = ptr; // the word was 0: `ref` is new
         if (o.mode == ZetherTypes.TransferMode.HASH) s.memos[ref] = abi.encodePacked(o.salt, sealedMemo);
         if (o.auditorOn == 1) _recordAuditor(ref, o.auditorUA, uint8(uint256(o.named[2])));
     }
@@ -1272,14 +1274,20 @@ library PqzCore {
         return len - _tailLen(n) - PqzCt.VP - ($().pqzOpening ? n * OPEN : 0);
     }
 
-    /// @dev Writes the tail at `at` of a blob being built: `ownTag ‖ be64(kv[0]) … ‖ [origin] ‖ u8(n)` (`n ≤ 9`).
+    /// @dev Writes the tail at `at` of a blob being built: `ownTag ‖ be64(kv[0]) … ‖ [origin] ‖ u8(n)` (`n ≤ 9`), the origin
+    ///      `_origin`'s bytes, packed with the rest in one step.
     function _putTail(bytes memory blob, uint256 at, Op memory o, uint64[] memory kv) internal pure {
         bytes memory t = abi.encodePacked(o.ownTag);
         for (uint256 i; i < kv.length; ++i) {
             t = bytes.concat(t, bytes8(kv[i]));
         }
-        if (kv.length != 0) t = bytes.concat(t, _origin(o));
-        _put(blob, at, bytes.concat(t, bytes1(uint8(kv.length))));
+        _put(
+            blob,
+            at,
+            kv.length == 0
+                ? bytes.concat(t, bytes1(0))
+                : abi.encodePacked(t, o.from, o.sendCounter, ORIGIN_BALANCE, uint8(kv.length))
+        );
     }
 
     /// @notice The precompile's verdict on a buffer with its proof already in place (views; disclosure).

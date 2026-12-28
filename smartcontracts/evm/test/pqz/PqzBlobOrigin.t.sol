@@ -35,13 +35,19 @@ contract PqzBlobOriginTest is PqzFixture {
     function _leads(bytes32 ua, uint256 i, bytes32 ref, uint256 k) internal view {
         IPqzToken t = IPqzToken(address(tok));
         PqzOrigin.check(PqzOrigin.blobAt(t, ua, 0, i), address(tok), PQZ_UID, ref, 1, alice, k, true);
+        PqzOrigin.word(PqzOrigin.blobAt(t, ua, 0, i), address(tok), ref);
     }
 
     function test_origin_op1() public {
+        bytes32[3] memory refs;
         for (uint256 k; k < 3; ++k) {
-            (bytes32 ref, bytes memory out) = _transfer(tok, alice, bob, bytes32(0), 5 + k, k == 1);
-            _leads(bob, k, ref, k);
-            assertEq(tok.transferEntry(ref), _rOf(out, bob), "R does not move");
+            bytes memory out;
+            (refs[k], out) = _transfer(tok, alice, bob, bytes32(0), 5 + k, k == 1);
+            _leads(bob, k, refs[k], k);
+            assertEq(tok.transferEntry(refs[k]), _rOf(out, bob), "R does not move");
+        }
+        for (uint256 k; k < 3; ++k) {
+            _leads(bob, k, refs[k], k); // a later payment writes no earlier entry
         }
     }
 

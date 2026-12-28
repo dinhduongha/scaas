@@ -43,6 +43,16 @@ library PqzOrigin {
             : keccak256(abi.encode("SCAAS-PQZ-POOL-ENTRY-V1", uid, t, o.a, o.b));
     }
 
+    /// The whole word `entryPtr[ref]`, read raw, is `ptr` and nothing else (field 9 of `scaas.pqz`): every entry but op 16's,
+    /// whose word holds its versions too. An entry writes the pointer only, so this fails where a reference is met twice or a
+    /// plain payment stores a version.
+    function word(address ptr, address t, bytes32 ref) internal view {
+        uint256 root = 0xda865ec17214f25b93cdb133d719c79392c290a4b9089fd0bba156256c521500;
+        VM.assertEq(
+            uint256(VM.load(t, keccak256(abi.encode(ref, root + 9)))), uint160(ptr), "the entry's word is the pointer"
+        );
+    }
+
     /// `ptr`'s origin is `(kind, a, b)` and leads to `ref`; where `main`, the entry of `ref` is this very blob.
     function check(address ptr, address t, bytes32 uid, bytes32 ref, uint8 kind, bytes32 a, uint256 b, bool main)
         internal

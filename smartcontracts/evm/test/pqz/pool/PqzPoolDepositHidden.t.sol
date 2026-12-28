@@ -289,6 +289,7 @@ contract PqzPoolDepositHiddenTest is PqzPoolStep1Base {
         (address blob, uint16 uOff, uint16 vOff, bool used) = _sinkCredit(t, 0);
         assertEq(blob.code.length > 0, true, "the op blob");
         PqzOrigin.check(blob, t, PQZ_UID, ref, 1, alice, 0, true); // PFS-0003, though no account's slot names it
+        PqzOrigin.word(blob, t, ref);
         assertEq(uOff, 16);
         assertEq(vOff, 16 + PqzCt.PKP);
         assertFalse(used);

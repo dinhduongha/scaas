@@ -8,13 +8,20 @@ PAYOUT = f"{EVM}/src/pqz/pool/PqzPoolWithdrawLib.sol"
 OP1 = forge("test/pqz/PqzBlobOrigin.t.sol", "test_origin_op1")
 RAGEQUIT = forge("test/pqz/pool/PqzPoolRagequit.t.sol", "test_hidden_creditsDepositor")
 ORIGIN = "abi.encodePacked(o.from, o.sendCounter, ORIGIN_BALANCE)"
+PACKED = "abi.encodePacked(t, o.from, o.sendCounter, ORIGIN_BALANCE, uint8(kv.length))"
 TAIL = "abi.encodePacked(vs, nf.w0, nf.w1, PqzCore.ORIGIN_POOL, uint8(vs.length / 8))"
 
 TASKS["A2"] = [
     (
         "the-counter-after",
-        [(CORE, ORIGIN, "abi.encodePacked(o.from, o.sendCounter + 1, ORIGIN_BALANCE)")],
+        [(CORE, PACKED, PACKED.replace("sendCounter", "sendCounter + 1"))],
         OP1,
+        "the counter before the payment",
+    ),
+    (
+        "the-counter-after-in-the-fee-blob",
+        [(CORE, ORIGIN, ORIGIN.replace("sendCounter", "sendCounter + 1"))],
+        forge("test/as/confidential/PqzTax.t.sol", "test_everyForm_precompile"),
         "the counter before the payment",
     ),
     (
@@ -34,18 +41,18 @@ TASKS["A2"] = [
         [
             (
                 CORE,
-                (
-                    "        if (kv.length != 0) t = bytes.concat(t, _origin(o));\n"
-                    "        _put(blob, at, bytes.concat(t, bytes1(uint8(kv.length))));"
-                ),
-                (
-                    "        t = bytes.concat(t, bytes1(uint8(kv.length)));\n"
-                    "        _put(blob, at, kv.length != 0 ? bytes.concat(t, _origin(o)) : t);"
-                ),
+                PACKED,
+                "abi.encodePacked(t, uint8(kv.length), o.from, o.sendCounter, ORIGIN_BALANCE)",
             )
         ],
         OP1,
         "a known kind",
+    ),
+    (
+        "a-version-in-a-plain-entry",
+        [(CORE, "s.entryPtr[ref].blob = ptr;", "s.entryPtr[ref] = EntryPtr(ptr, 0, 0, 0, 1, false);")],
+        OP1,
+        "the entry's word is the pointer",
     ),
     (
         "none-in-the-fee-blob",

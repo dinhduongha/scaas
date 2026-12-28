@@ -751,6 +751,7 @@ contract PqzPoolRagequitTest is PqzPoolRagequitBase {
         assertEq(IPqzToken(t).pqzAccount(alice, 0).pendingCount, pend + 1, "a pending credit to the depositor");
         address ptr = PqzOrigin.blobAt(IPqzToken(t), alice, 0, pend);
         PqzOrigin.check(ptr, t, r.chainUid, _ref(r), 2, bytes32(r.nullifier.w0), r.nullifier.w1, true);
+        PqzOrigin.word(ptr, t, _ref(r));
         assertEq(NormalPqzToken(t).totalShielded(), total, "totalShielded unchanged");
         assertEq(_bal(t, MetaTxLib.pad(MetaTxLib.SHIELD_POOL)), pool, "SHIELD_POOL unchanged");
     }
