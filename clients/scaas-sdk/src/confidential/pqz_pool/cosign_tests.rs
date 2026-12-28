@@ -277,6 +277,7 @@ async fn payees(p: &Pub, d: &Dev) -> Vec<(Option<AnonPayee>, Option<AnonPayeeTer
 
 /// A deposit of either form, as every device of the group names it: its seed and its slots its own.
 #[derive(Clone)]
+#[allow(clippy::large_enum_variant)]
 enum Ask {
     Public(PqzAnonDepositPublic),
     Hidden(PqzAnonDepositHidden),
