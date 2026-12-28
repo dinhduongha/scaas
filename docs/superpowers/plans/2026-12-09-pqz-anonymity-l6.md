@@ -1657,8 +1657,10 @@ moves, their tests and mutants are this task's, at the SDK. Read at
   where it does not, the reason is in the task's record.
 - **The gas check before the pages,** as the spec's paragraph has it, for a first spend, the ragequit, both halves of
   a cooperative exit, what a spend owes and step 2, on a gateway's path and on the own account's: `GasAboveTxCap`,
-  zero proofs, nothing opened. The figure on a gateway's path is the row without its margin, as `Fit` computes it; on
-  the own account's path the quote's. On an `OFFCHAIN` token the entry's built `Fit` check moves before the pages
+  zero proofs, nothing opened. The figure is the row without its margin on every path, as `Fit` computes it and as
+  CLI-SDK-0009's Change of 2026-12-27 has the quote hold it; a row under the cap whose figure with the margin is
+  above it is built on both paths and lands self-relayed (the code of that Change comes with branch
+  `pool-quote-fix`: Step 0 notes whether it is in the task's base, and the test is red until it is). On an `OFFCHAIN` token the entry's built `Fit` check moves before the pages
   under its own name and nothing is asked twice; step 2 takes the figure step 1's look ahead priced. The row's shape
   from the request, the key and the token's words read before the pages; the owed step from the public record in the
   committed pages or the wallet's own row; never a note, never a read keyed by a nullifier or a deposit number. The
@@ -1695,7 +1697,7 @@ moves, their tests and mutants are this task's, at the SDK. Read at
   `proof-before-path-none`, `own-account-resend-not-asked`, `own-account-next-review-silent`,
   `own-account-review-without-the-tie`; the gas paragraph's, one a kind: `gas-after-scan-first-spend`,
   `gas-after-scan-ragequit`, `gas-after-scan-ragequit-sign`, `gas-after-scan-ragequit-prove`, `gas-after-notes-owed`,
-  `gas-after-credit-step-two`, `owed-dropped-on-gas`, `gas-margin-on-gateway`, `gas-before-landed`; each killed by its
+  `gas-after-credit-step-two`, `owed-dropped-on-gas`, `gas-margin-on-a-path` (the margin added on either path), `gas-before-landed`; each killed by its
   test.
 - [ ] **Step 6: Commit** `pqz-pool L6 T27: the own account sends every pool entry`.
 

@@ -452,7 +452,7 @@ to do, and the rule below ends it for every entry.
   gateway stays `Argument`: its bytes pay that gateway.
 - **Gas.** [CLI-SDK-0042](../../decisions/CLI-SDK-0042.md) holds as on the gateway path, on the row of the entry's
   shape at a fee of 0, before the scan opens anything; a taxed payment keeps ZPX-0014. Without a row the proof is made
-  and the own account's quote decides as for every self-relay (CLI-SDK-0009): the two caps with the margin,
+  and the own account's quote decides as for every self-relay: the two caps as CLI-SDK-0009 holds them,
   `FeeAboveCap` on the native cost, `PayerDelegated`, and with no figure from any source `GasUnquoted`, zero sends
   ("Quotes" in ZAP-0077).
 - **The quote and the submit agree.** For every pool entry and every path they give one answer: what the quote prices

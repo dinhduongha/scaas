@@ -867,7 +867,7 @@ every entry (ZAP's exception for a signer that is the account itself has no case
 - **Gas.** [CLI-SDK-0042](../../decisions/CLI-SDK-0042.md) holds before the scan opens anything, on the own-account
   path as on a gateway's: ["The gas check before the pages"](#gas-before-pages) below says for each entry where its
   row comes from and what is built. Then the own account's quote decides as for every self-relay (CLI-SDK-0009): the
-  two caps with the margin, `FeeAboveCap`, `PayerDelegated`, and with no figure `GasUnquoted`, zero sends.
+  two caps as CLI-SDK-0009 holds them, `FeeAboveCap`, `PayerDelegated`, and with no figure `GasUnquoted`, zero sends.
 - **The quote and the submit agree** for every pool entry and every path: what the quote prices the submit takes, and
   what the submit refuses the quote refuses under the same name.
 - **What a consumer of `Auto { payer }` changes.** Where a gateway takes the entry, nothing but the gas check before
@@ -925,14 +925,16 @@ words, read from the token before the pages: never from a note, and never by a r
 number of the wallet's own (the **Privacy** rule of PQP-0092). A landed link proved again makes no transaction and has
 no row.
 
-**Which figure.** On a gateway's path the row without its margin: what the chain takes, as the pool's `Fit` computes
-it (regular gas to the cap, regular + state to the block gas limit). On the own account's path the quote's figure, the
-row with its margin, since that path's quote would refuse the rest anyway. The reason: a withdraw cannot be split as a
-multi transfer can, so the margin must not end it ([ARCH-POS-0018](../../decisions/ARCH-POS-0018.md)). With the
+**Which figure.** On every path, a gateway's and the own account's, the row without its margin: the figure
+[CLI-SDK-0009](../../decisions/CLI-SDK-0009.md) holds to the caps since its Change of 2026-12-27, regular gas to the
+regular cap and regular + state to the total cap, which is also what the pool's `Fit` computes. The margin is on the
+gas limit alone, which is cut to the total cap, so no margin decides a refusal. The reason: a withdraw cannot be split
+as a multi transfer can, so the margin must not end it ([ARCH-POS-0018](../../decisions/ARCH-POS-0018.md)). With the
 reference rows and a regular cap of 2^24 = 16,777,216 the row `mtxPoolWithdraw`,
-`A=1,C=1,L=1,hashMatrix=p2,delivery=empty,path=precompile`, has regular gas 11,446,000, which the chain takes, and
-17,169,000 with the margin [computed from the reference table at `2977dd645`]; it is the one pool row of the PQZ
-token's table between the cap / 1.5 and the cap. The name is `GasAboveTxCap`. On an `OFFCHAIN` token the pool's built
+`A=1,C=1,L=1,hashMatrix=p2,delivery=empty,path=precompile`, has regular gas 11,446,000, which the chain takes: it is
+built on both paths and lands self-relayed. With the margin it was 17,169,000 [computed from the reference table at
+`2977dd645`], the one pool row of the PQZ token's table between the cap / 1.5 and the cap, refused on the own
+account's path before that Change. The name is `GasAboveTxCap`. On an `OFFCHAIN` token the pool's built
 `Fit` check of the same entry is the check: it moves before the pages, keeps its own name (`NoFittingPath`,
 `AnonExitUnfit`, `AnonContinuationUnfit`) and the entry is not checked twice. A taxed payout's step B keeps its own
 rule (PTX-0041).
@@ -955,8 +957,8 @@ dropped, `pqz_anon_withdraw_owed` and `pqz_anon_deposit_complete` answer it agai
 **Tests** (required properties; a `PRECOMPILE` token; an entry that is sent, on a gateway's path and on the own
 account's). For each of the five rows, the cap lowered under the path's figure: `GasAboveTxCap`, zero proofs, the
 calls that open a note or a credit counted at zero and, for the kinds that scan, no page request in the trace. A row
-under the cap whose figure with the margin is above it: built on a gateway's path, `GasAboveTxCap` on the own
-account's (the reference row above at a cap of 2^24 is one). On an `OFFCHAIN` token the entry's `Fit` refusal comes
+under the cap whose figure with the margin is above it: built on both paths, and on the own account's it lands
+self-relayed with a gas limit at most the total cap (the reference row above at a cap of 2^24 is one). On an `OFFCHAIN` token the entry's `Fit` refusal comes
 before the pages under its own name, and `GasAboveTxCap` is not asked beside it. The holder's half: refused where the
 shortest signature's row is above the cap, proved where only a longer kind's is. An owed link, an owed step B and a
 pending step 2 refused so are answered again by their calls and land after the cap is raised; the refusal's detail
@@ -964,7 +966,7 @@ says the step stays owed; a landed link and a landed step 2 whose rows are above
 look ahead and step 2's check give one answer for one cap. The check's own reads are the token's words alone: no read
 keyed by a nullifier or by a deposit number. Mutants, one change each: the check after the scan in a first spend, in
 the ragequit, in the depositor's half and in the holder's half; after the notes are read in the owed call; after the
-credit is opened in step 2; an owed step dropped on the refusal; the margin added on a gateway's path; the check put
+credit is opened in step 2; an owed step dropped on the refusal; the margin added on either path; the check put
 before the "landed" answer.
 
 ## 20. Client behaviour toward the verifier service (SPECIFIED)
