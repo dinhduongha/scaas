@@ -18,7 +18,7 @@ fn account(w: &World) -> (String, String) {
 }
 
 /// The accounts asked by their link, in order.
-fn linked(o: &Output) -> Vec<String> {
+pub fn linked(o: &Output) -> Vec<String> {
     let l = lines(o).into_iter().filter(|l| l["link"].is_string());
     l.map(|l| l["payer"].as_str().unwrap().to_ascii_lowercase())
         .collect()
@@ -109,18 +109,16 @@ fn no_choice_is_no_path() {
         if json {
             p.w.base.insert(0, "--json".into());
         }
-        for (call, r, _) in entries(&p) {
+        for (call, r, carried) in entries(&p) {
             let o = once(&p.w, call, &r, "y\ny\n");
             assert_eq!(code(&o), "SubmitPathNone", "{call}: {}", err(&o));
             assert_eq!(o.status.code(), Some(1), "{call}");
             let said = err(&o);
-            for way in [
-                "a gateway that lists the entry",
-                "--own-account",
-                "SelfRelay",
-            ] {
+            for way in ["a gateway that lists the entry", "SelfRelay"] {
                 assert!(said.contains(way), "{call}: {said}");
             }
+            // named where the command has it
+            assert_eq!(said.contains("--own-account"), carried, "{call}: {said}");
             assert!(linked(&o).is_empty(), "{call}: chosen for the user");
         }
     }
@@ -180,6 +178,7 @@ fn the_next_attempt_is_the_accounts_when_chosen() {
     *p.w.base.last_mut().unwrap() = path.clone();
     let o = p.session(&[next(&op)], "y\ny\n");
     assert_eq!(code(&o), "NoFreeRelayer", "{}", err(&o));
+    assert!(err(&o).contains("--own-account"), "{}", err(&o));
     let mut line = next(&op);
     let more = ["--own-account", own.as_str()].map(Value::from);
     line.as_array_mut().unwrap().extend(more);

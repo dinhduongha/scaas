@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The PQZ pool's withdraws through the binary (PQP-0092, PQP-0093, PQP-0116; PQZ pool L6 Task 7): each attempt is shown and asked, a
 //! later one with the earlier ones beside it; a revision is the user's own figures; what a spend owes is one transaction a command, and
-//! its states are answers. A relayer sends each. UNAUDITED.
+//! its states are answers. A relayer sends each here, the user's own account in `pqz_own_account_tests`. UNAUDITED.
 use super::deposit_tests::{by_request, prepared, row};
 use super::fake_chain::{fake, serve, uid, Fake, Gw, CHAIN_ID};
 use super::pqz_deposit_tests::asked;
@@ -18,7 +18,7 @@ use serde_json::json;
 use std::sync::{Arc, Mutex, OnceLock};
 
 /// The account a gateway's fees are paid to.
-const TREASURY: &str = "0xfefefefefefefefefefefefefefefefefefefefe";
+pub const TREASURY: &str = "0xfefefefefefefefefefefefefefefefefefefefe";
 
 /// A pool in which the seed's ML-DSA-65 UA has one note of 100, over gateways with a lane each.
 pub struct Ops {
@@ -173,7 +173,7 @@ impl Ops {
     }
 }
 
-fn word(a: &str) -> String {
+pub fn word(a: &str) -> String {
     format!("0x{}{}", "00".repeat(12), &a[2..])
 }
 
@@ -255,49 +255,6 @@ fn each_attempt_of_a_pqz_withdraw_is_asked() {
     }
     op_of(&p.attempt(next(&op), ""));
     assert_eq!(p.posts(), [2, 1, 1], "the first one's again");
-}
-
-/// The user's own account is no sender of these commands: named as one, with the statement that its link was accepted and without it, it
-/// is `Argument` before anything is read, asked or proved.
-#[test]
-fn a_pqz_spend_goes_by_a_relayer_alone() {
-    let p = Ops::new("pqz-wd-own", true, &[json!({"fee": "2"})]);
-    let (_, payer) = p.own();
-    let before = p.w.asked();
-    let no = |o: Output, what: &str| {
-        assert_eq!(
-            (code(&o), out(&o)),
-            ("Argument".into(), String::new()),
-            "{what}: {}",
-            err(&o)
-        );
-        assert!(
-            err(&o).contains("by a relayer alone"),
-            "{what}: {}",
-            err(&o)
-        );
-    };
-    for linked in [false, true] {
-        let own = json!({"Own": {"account": payer, "linked": linked}});
-        no(p.withdraw(&p.ask("30", &own), "y\ny\n"), "withdraw");
-        no(
-            asked(
-                &p.w,
-                "withdraw-next",
-                &json!({"op": "0x00", "by": own}),
-                "y\ny\n",
-            ),
-            "next",
-        );
-        let to = word(TREASURY);
-        for by in [
-            json!({"Own": {"account": payer, "linked": linked, "fee_recipient": to}}),
-            json!({"Anyone": {"linked": linked, "fee_recipient": to}}),
-        ] {
-            no(p.owed(&json!(hex(&[7; 64])), by, "y\ny\n"), "owed");
-        }
-    }
-    assert_eq!((p.w.asked(), p.sent()), (before, 0));
 }
 
 /// The chosen change (PQP-0093): passed as the user named it, so a gateway whose fee does not leave it is `Argument` with nothing sent

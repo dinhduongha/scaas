@@ -2,13 +2,13 @@
 //! The taxed payment from a PQZ balance through the binary (PQZ pool L6 Task 26; PTX-0034, PTX-0042, PTX-0045, OPL-0010): every
 //! command run once and more on the token of [`token`], a record with a salt from a file, the salt where it is asked for by name and
 //! nowhere else. UNAUDITED.
-use super::fake_chain::{hash_of, uid, CHAIN_ID};
+use super::fake_chain::{uid, CHAIN_ID};
 use super::pqz_world::{self as pqz, token_row, word_of};
 use super::registry_world::wallet;
 use super::zether_world::{self as zether, add, be, hex, map_slot, put, unhex};
 use super::*;
 use alloy::primitives::{Address, B256, U256};
-use alloy::sol_types::{SolCall, SolEvent, SolValue};
+use alloy::sol_types::{SolCall, SolValue};
 use scaas_ua::facade::pqz_pack::pack;
 use scaas_ua::ua_portable::{payment_kem_record_digest, purpose_payment_kem};
 use scaas_ua::wallet::ua_sig;
@@ -19,9 +19,7 @@ alloy::sol! {
     function pqzKeyOf(bytes32 ua) external view returns (uint64 version, address ptr, bytes32 pqzPopHash, bool proven);
     function registrationOf(bytes32 ua) external view returns (uint16 kind, bytes keyData);
     function taxedEntry(bytes32 entryRef) external view returns (address, uint8);
-    event ConfidentialPaymentTaxed(bytes32 indexed entryRef, bytes32 indexed fromUA, bytes32 indexed payee,
-        bytes32 taxAccount, bytes32 feePayee, bytes32 beneficiary, uint256 fee, uint64 sendCounter, bytes32 payId,
-        uint8 taxClass, address blob, address feeBlob);
+    function taxedBlob(address blob) external view returns (uint8);
 }
 
 type W = [u8; 32];
@@ -36,18 +34,22 @@ const OTHER: u32 = 3;
 const HELD: u64 = 5000;
 const PAY_NO: W = [0x9a; 32];
 
-fn ua(i: u32) -> W {
+pub fn ua(i: u32) -> W {
     wallet().ua_key(KIND, 0, i).unwrap().ua().unwrap()
 }
 
 /// `call` of `to` answered with `ret`, whatever the one before was.
-fn view<C: SolCall>(w: &World, to: &str, call: C, ret: Vec<u8>) {
+pub fn view<C: SolCall>(w: &World, to: &str, call: C, ret: Vec<u8>) {
     zether::answer(&w.chain, to, call, ret);
 }
 
 fn tax_account(w: &World, a: u32) {
-    let seller = B256::from(ua(SELLER));
-    let r = B256::from(ua(a)).abi_encode();
+    tax_account_of(w, ua(SELLER), ua(a));
+}
+
+pub fn tax_account_of(w: &World, seller: W, to: W) {
+    let seller = B256::from(seller);
+    let r = B256::from(to).abi_encode();
     view(w, TOKEN, zether::taxAccountOfCall { seller }, r);
 }
 
@@ -113,23 +115,12 @@ fn code_at(w: &World, a: &[u8; 20], data: &[u8]) {
     w.chain.lock().unwrap().code.insert(hex(a), code);
 }
 
-/// A regulated PQZ token in the registry's key class: class 1 exactly 10 %, no auditor, no floor, a scale of 1; two payers hold
-/// [`HELD`], the seller and its tax account have their payment KEM keys.
-fn token(tag: &str) -> World {
-    let mut gas = zether::gas();
-    gas["verify"][0]["signer"] = KIND.into();
-    let w = World::with(tag, |p| p["gas"] = gas);
-    pqz::token(&w, TOKEN);
+/// [`TOKEN`] is a regulated one: class 1 exactly 10 %, no floor, a scale of 1.
+pub fn regulated(w: &World) {
     let mut rec = [0u8; 32];
     (rec[29], rec[31]) = (12, 1);
     let of = map_slot(&word_of(&unhex(TOKEN).try_into().unwrap()), &be(8));
     put(&w.chain, World::FACTORY, &add(&of, 1), &rec);
-    {
-        let mut c = w.chain.lock().unwrap();
-        c.block_gas_limit = 1_000_000_000;
-        let domain = ("SCaaS PqzToken".into(), uid());
-        c.domains.insert(TOKEN.into(), domain);
-    }
     let terms = zether::TaxTerms {
         mode: 1,
         taxRateLo: 100_000,
@@ -150,27 +141,44 @@ fn token(tag: &str) -> World {
         pending: none,
         eta: 0,
         retiresAt: 0,
+        version: 1,
     };
     view(
-        &w,
+        w,
         TOKEN,
         zether::confTaxClassesCall {},
         vec![class].abi_encode(),
     );
     view(
-        &w,
+        w,
         TOKEN,
         zether::confMinAmtCall {},
-        (0u64, 0u64, 0u64).abi_encode(),
+        (0u64, 0u64, 0u64, 0u16).abi_encode(),
     );
-    let floors = (0u32, 0u64, 0u32, 0u64, 0u64).abi_encode();
-    view(&w, TOKEN, zether::confFeeFloorsCall {}, floors);
+    let floors = (0u32, 0u64, 0u32, 0u64, 0u64, 0u16).abi_encode();
+    view(w, TOKEN, zether::confFeeFloorsCall {}, floors);
     view(
-        &w,
+        w,
         TOKEN,
         zether::shieldScaleCall {},
         U256::from(1).abi_encode(),
     );
+}
+
+/// A regulated PQZ token in the registry's key class: class 1 exactly 10 %, no auditor, no floor, a scale of 1; two payers hold
+/// [`HELD`], the seller and its tax account have their payment KEM keys.
+fn token(tag: &str) -> World {
+    let mut gas = zether::gas();
+    gas["verify"][0]["signer"] = KIND.into();
+    let w = World::with(tag, |p| p["gas"] = gas);
+    pqz::token(&w, TOKEN);
+    regulated(&w);
+    {
+        let mut c = w.chain.lock().unwrap();
+        c.block_gas_limit = 1_000_000_000;
+        let domain = ("SCaaS PqzToken".into(), uid());
+        c.domains.insert(TOKEN.into(), domain);
+    }
     tax_account(&w, TAX);
     for i in [BUYER, OTHER] {
         pqz::held(&w, TOKEN, ua(i), i, HELD);
@@ -283,7 +291,7 @@ fn sends(w: &World) -> usize {
     c.bodies.len() + c.sent.len()
 }
 
-fn field(rows: &Value, k: &str) -> String {
+pub fn field(rows: &Value, k: &str) -> String {
     let r = rows.as_array().unwrap().iter().find(|f| f["name"] == k);
     r.unwrap_or_else(|| panic!("no {k}: {rows}"))["value"]
         .as_str()
@@ -318,7 +326,7 @@ fn executed(w: &World, d: &str) {
     c.logs.push(fake_chain::executed_log(TOKEN, d, n, false));
 }
 
-fn file_of(f: &str) -> Value {
+pub fn file_of(f: &str) -> Value {
     serde_json::from_slice(&std::fs::read(f).unwrap()).unwrap()
 }
 
@@ -552,8 +560,8 @@ fn entry_ref(n: u64) -> W {
     scaas_ua::keccak256(&[&tag[..], &be(CHAIN_ID), &who].concat())
 }
 
-/// The main blob of the job's arguments `a` as the token stores it (PTX-0034), no auditor, no hidden fee.
-fn blob(a: &Value) -> Vec<u8> {
+/// The main blob of the job's arguments `a` as the token stores it at the buyer's counter `n` (PTX-0034), no auditor, no hidden fee.
+fn blob(a: &Value, n: u64) -> Vec<u8> {
     let raw = |k: &str| unhex(a[k].as_str().unwrap());
     let packed = |k: &str| pack(&raw(k)).unwrap();
     let version = |k: &str| match &a[k] {
@@ -583,6 +591,7 @@ fn blob(a: &Value) -> Vec<u8> {
             packed("vFrom"),
             raw("ownTag"),
             1u64.to_be_bytes().repeat(2),
+            pqz::from_balance(&ua(BUYER), n),
             vec![2],
         ]
         .concat(),
@@ -597,7 +606,7 @@ fn land(w: &World, a: &Value, n: u64) {
     let c = |slot: &W, word: &W| put(&w.chain, TOKEN, slot, word);
     let mut ptr = [0xc1; 20];
     ptr[19] = n as u8;
-    code_at(w, &ptr, &blob(a));
+    code_at(w, &ptr, &blob(a, n));
     let full = |k: &str| u8::from(a[k] != "0x");
     let mut rec = [0; 32];
     (rec[1], rec[2]) = (full("envelopeTax"), full("envelopePayee"));
@@ -653,13 +662,13 @@ fn a_pqz_payers_list_over_two_pages() {
         jobs.push(op);
         land(&w, &job(&w), n);
     }
-    // the payer's own tag in the second's blob, before the two versions and their count, is another
+    // the payer's own tag in the second's blob, before the two versions, the origin and the count, is another
     {
         let mut c = w.chain.lock().unwrap();
         let mut ptr = [0xc1; 20];
         ptr[19] = 1;
         let code = c.code.get_mut(&hex(&ptr)).unwrap();
-        let at = code.len() - 36..code.len() - 34;
+        let at = code.len() - 118..code.len() - 116;
         let other = if &code[at.clone()] == "00" {
             "01"
         } else {
@@ -730,39 +739,70 @@ fn a_pqz_payers_list_over_two_pages() {
     assert_eq!(code(&o), "Argument", "past the counter: {}", err(&o));
 }
 
-/// The seller reads its payment and its reference by the sink asked for, matches it with its invoice from their files, and the match
-/// asks nothing of a node.
+/// The seller finds its payment from its own credits by the sink asked for, with its reference and the words it landed under, not those
+/// of now; matches it with its invoice from their files, and the match asks nothing of a node.
 #[test]
 fn a_pqz_seller_reads_and_matches_its_payment() {
+    use scaas_ua::facade::pqz_pack::PKP;
     let w = token("pqz-tax-seller");
     sent(&w, &of_invoice(&w, BUYER, "a"));
     let a = job(&w);
-    let (blob_at, entry) = (Address::repeat_byte(0xb1), B256::repeat_byte(7));
-    code_at(&w, blob_at.as_slice().try_into().unwrap(), &blob(&a));
+    let at_blob = blob(&a, 0);
+    let blob = Address::repeat_byte(0xb1);
+    code_at(&w, blob.as_slice().try_into().unwrap(), &at_blob);
     let word = B256::with_last_byte;
     // `TaxedBlob` as the view names its fields: part 1, both envelopes, class 1
-    let view_of = [1, 0, 0, 0, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0].map(word);
-    let r = [&blob_at.into_word()[..], &view_of.concat()].concat();
+    let record = [1, 0, 0, 0, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0].map(word);
+    view(&w, TOKEN, taxedBlobCall { blob }, record.concat());
+    // it landed in version 2 of the class, with no least amount, hidden fee or public one; the class is another now
+    let landing = [2, 0, 0, 0, 0].map(word);
+    let r = [&blob.into_word()[..], &record.concat(), &landing.concat()].concat();
+    let entry = B256::from(entry_ref(0));
     view(&w, TOKEN, taxedEntryCall { entryRef: entry }, r);
-    let ev = ConfidentialPaymentTaxed {
-        entryRef: entry,
-        fromUA: ua(BUYER).into(),
-        payee: ua(SELLER).into(),
-        taxAccount: ua(TAX).into(),
-        feePayee: word(0),
-        beneficiary: word(0),
-        fee: U256::ZERO,
-        sendCounter: 0,
-        payId: B256::from_slice(&unhex(a["payId"].as_str().unwrap())),
+    let words = |rate: u32| zether::TaxTerms {
+        mode: 1,
+        taxRateLo: rate,
+        taxFloor: 0,
+        taxRateHi: rate,
+        taxCap: 0,
+    };
+    let at = zether::confTaxClassAtCall {
         taxClass: 1,
-        blob: blob_at,
-        feeBlob: Address::ZERO,
-    }
-    .encode_log_data();
-    let log = json!({"address": TOKEN, "topics": ev.topics(), "data": hex(&ev.data), "blockNumber": "0x10",
-        "blockHash": hash_of(0x10), "transactionHash": hex(&[0xab; 32]), "transactionIndex": "0x0", "logIndex": "0x0",
-        "removed": false});
-    w.chain.lock().unwrap().logs.push(log);
+        version: 2,
+    };
+    view(&w, TOKEN, at, (words(100_000), 5u64).abi_encode());
+    let now = zether::ConfTaxClass {
+        taxClass: 1,
+        terms: words(70_000),
+        pending: words(0),
+        eta: 0,
+        retiresAt: 0,
+        version: 3,
+    };
+    view(
+        &w,
+        TOKEN,
+        zether::confTaxClassesCall {},
+        vec![now].abi_encode(),
+    );
+    // the seller's one credit, of its key's version 1: `blob ‖ uOff ‖ vOff ‖ block`
+    let mut versions = [0u8; 32];
+    (versions[23], versions[31]) = (1, 1);
+    let latest = map_slot(&ua(SELLER), &be(17));
+    put(&w.chain, World::REGISTRY, &latest, &versions);
+    let account = token_row("acct[U][7].pendingCount").0;
+    let account = map_slot(&be(1), &map_slot(&ua(SELLER), &account));
+    let mut credit = [0u8; 32];
+    credit[..20].copy_from_slice(blob.as_slice());
+    (credit[21], credit[31]) = (16, 0x10);
+    credit[22..24].copy_from_slice(&(16 + PKP as u16).to_be_bytes());
+    put(&w.chain, TOKEN, &account, &be(1));
+    put(
+        &w.chain,
+        TOKEN,
+        &map_slot(&be(0), &add(&account, 4)),
+        &credit,
+    );
     let by_ = signer(&w, SELLER).to_string();
     let read = [
         "confidential",
@@ -773,8 +813,12 @@ fn a_pqz_seller_reads_and_matches_its_payment() {
         "local",
         "--token",
         TOKEN,
-        "--from-block",
-        "1",
+        "--key-version",
+        "0",
+        "--handled",
+        "0",
+        "--payers",
+        "0",
     ];
     let before = w.asked();
     let o = w.run(&read, "");
@@ -784,16 +828,20 @@ fn a_pqz_seller_reads_and_matches_its_payment() {
     let o = w.run(&[&read[..], &["--out-file", &f]].concat(), "");
     assert_eq!(ok(o), json!({ "file": f }));
     let v = file_of(&f);
-    let of: Vec<scaas_sdk::tax::seller::TaxReceived> = serde_json::from_value(v.clone()).unwrap();
+    let of: scaas_sdk::confidential::PqzTaxReceivedPage =
+        serde_json::from_value(v.clone()).unwrap();
     assert_eq!(json!(of), v, "the SDK's answer, nothing added");
-    assert_eq!(v.as_array().unwrap().len(), 1);
-    assert_eq!(v[0]["reference"], invoice()["reference"]);
-    assert_eq!(v[0]["from"], hex(&ua(BUYER)));
+    let place = (&v["key_version"], &v["handled"], &v["complete"]);
+    assert_eq!(place, (&json!(1), &json!(1), &json!(true)));
+    assert_eq!(v["received"].as_array().unwrap().len(), 1);
+    let got = &v["received"][0];
+    assert_eq!(got["reference"], invoice()["reference"]);
+    assert_eq!(
+        (&got["from"], &got["block"]),
+        (&json!(hex(&ua(BUYER))), &json!(0x10))
+    );
+    assert_eq!(got["landing"]["terms"]["rate_min_ppm"], 100_000);
 
-    // the landed call is not on this chain: its terms are given as a second node would have read them
-    let mut got = v[0].clone();
-    got["terms"] = json!({"id": 1, "retired": false, "mode": null, "rate_min_ppm": 100_000, "floor": 0, "rate_max_ppm": 100_000,
-        "cap": 0});
     let received = w.file("one", &got.to_string(), 0o600);
     let asked = w.file("asked", &invoice().to_string(), 0o600);
     let matched = |net: u64| {

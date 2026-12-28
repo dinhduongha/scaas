@@ -300,10 +300,14 @@ fn scan_sdk() -> Scan {
 }
 
 /// The commands whose answer's type holds a salt and which print it whole, each with why.
-const SALT_PRINTED: [(&str, &str); 2] = [
+const SALT_PRINTED: [(&str, &str); 3] = [
     (
         "confidential zether-anon-deposit-propose",
         "the deposit's own salt, which the signers rebuild it from and the chain shows",
+    ),
+    (
+        "confidential pqz-anon-deposit-public-propose",
+        "the deposit's own salt, a field of the struct the signers sign and the chain shows",
     ),
     (
         "confidential pqz-anon-ragequit-prove",
@@ -312,15 +316,21 @@ const SALT_PRINTED: [(&str, &str); 2] = [
 ];
 
 /// The commands whose prepared operation holds a salt in a row of its review, by name: no type says so.
-const SALT_REVIEWED: [&str; 2] = ["confidential prepare-pqz-tax-payment", "prepared review"];
+const SALT_REVIEWED: [&str; 3] = [
+    "confidential prepare-pqz-tax-payment",
+    "prepared review",
+    "pqz-anon-tax-review fields",
+];
 
 /// The L6 plan's Part E, and Task 23's rule that a salt is never on standard output by default: every command whose answer holds an
 /// invoice's salt has `--out-file` and `--stdout`. By the SDK's types, so a new command or a new field is not forgotten: a type
-/// holds a salt where a field of it, however deep, has that name; `ZetherTaxReview`'s is the value of a row it names.
+/// holds a salt where a field of it, however deep, has that name; `ZetherTaxReview`'s and `PqzAnonTaxReview`'s is the value of a row each names.
 #[test]
 fn every_answer_that_holds_a_salt_has_a_sink() {
     let sdk = scan_sdk();
-    let mut holds: BTreeSet<String> = ["salt", "ZetherTaxReview"].map(String::from).into();
+    let mut holds: BTreeSet<String> = ["salt", "ZetherTaxReview", "PqzAnonTaxReview"]
+        .map(String::from)
+        .into();
     loop {
         let more =
             |(t, w): &(&String, &BTreeSet<String>)| !holds.contains(*t) && !w.is_disjoint(&holds);
@@ -364,15 +374,7 @@ fn every_answer_that_holds_a_salt_has_a_sink() {
 
 /// The PQZ pool's public calls awaiting their command, until its own L6 (PQP-0116): left out of the missing-row check alone,
 /// each by its name; one bound since, or naming no call, fails.
-const PQZ_POOL_UNTIL_L6: [&str; 7] = [
-    "Confidential::pqz_anon_custody_attest",
-    "Confidential::pqz_anon_custody_check",
-    "Confidential::pqz_anon_deposit_hidden_propose",
-    "Confidential::pqz_anon_deposit_public_propose",
-    "Confidential::pqz_anon_replay",
-    "Confidential::pqz_anon_resend_opening",
-    "Confidential::pqz_audit_read",
-];
+const PQZ_POOL_UNTIL_L6: [&str; 1] = ["Confidential::pqz_anon_replay"];
 
 #[test]
 fn one_command_per_sdk_call_both_ways() {
@@ -3378,6 +3380,8 @@ const PQZ_POOL_CONFIRMS: &[(&str, &str)] = &[
     ("Confidential::pqz_anon_request", "op"),
     ("Confidential::pqz_anon_request_auth", "sign"),
     ("Confidential::pqz_anon_resend_opening", "sign"),
+    ("Confidential::pqz_anon_tax_continue", "op"),
+    ("Confidential::pqz_anon_tax_pay", "op"),
     ("Confidential::pqz_anon_view_dedications_confirm", "sign"),
     ("Confidential::pqz_anon_view_key_check_confirm", "sign"),
     ("Confidential::pqz_anon_view_key_export", "sign"),
@@ -3402,6 +3406,10 @@ const PQZ_POOL_READS: &[&str] = &[
     "Confidential::pqz_anon_receive_quote",
     "Confidential::pqz_anon_replay",
     "Confidential::pqz_anon_scan",
+    // the review asks the account of an own sender alone; the word of a reread is its flag
+    "Confidential::pqz_anon_tax_confirm",
+    "Confidential::pqz_anon_tax_reread",
+    "Confidential::pqz_anon_tax_review",
     "Confidential::pqz_anon_versions",
     "Confidential::pqz_anon_view_import_opening",
     "Confidential::pqz_anon_view_key_import_notice",
@@ -3410,6 +3418,8 @@ const PQZ_POOL_READS: &[&str] = &[
     "Confidential::pqz_anon_view_scan",
     "Confidential::pqz_anon_withdraw_relayers",
     "Confidential::pqz_anon_withdraw_state",
+    "PqzAnonTaxReview::fields",
+    "PqzAnonTaxReview::one_deposit",
     "PqzAnonViewKey::scope",
     "PqzAnonViewKey::shown",
 ];
@@ -3741,7 +3751,7 @@ fn run_session(args: &[String], lines: &[Value], pass_file: &str) -> Output {
 fn every_signing_command_asks_first() {
     /// Their confirm needs a pool's receiver, or a handle an earlier confirm made: run in `view_key_tests` (`an_export_…`,
     /// `every_view_confirm_shows_and_refuses`).
-    const ELSEWHERE: [&str; 16] = [
+    const ELSEWHERE: [&str; 21] = [
         // asks only where it approves (`read_tests`)
         "confidential zether-anon-custody-check",
         // a pool, a note or an `msig` first (`exit_tests`)
@@ -3762,8 +3772,14 @@ fn every_signing_command_asks_first() {
         "confidential pqz-anon-view-key-check-confirm",
         "confidential pqz-anon-view-request",
         "confidential pqz-anon-view-dedications-confirm",
-        // a note first (`pqz_exit_tests`)
+        // a note, or a payment scanned, first (`pqz_exit_tests`)
         "confidential pqz-anon-ragequit-prove",
+        "confidential pqz-anon-resend-opening",
+        // an `msig` first; the check asks only where it approves (`pqz_group_tests`)
+        "confidential pqz-anon-deposit-public-propose",
+        "confidential pqz-anon-deposit-hidden-propose",
+        "confidential pqz-anon-custody-attest",
+        "confidential pqz-anon-custody-check",
     ];
     use fake_chain::{fake, keccak_hex, serve, CHAIN_ID};
     use serde_json::json;
@@ -4549,9 +4565,16 @@ fn salted_records(w: &World) -> Vec<(Vec<&'static str>, &'static str, Value, Vec
         "note": {"Root": {"root": 0}}, "payment": "p-2", "pay": payment["pay"], "valid_blocks": 128});
     let mut tax = pqz_tax_tests::of_invoice(w, 0, "a");
     let pay = tax.as_object_mut().unwrap().remove("pay").unwrap();
+    let terms = json!({"pay": pay, "reference": tax["reference"]});
+    let scan: Value = serde_json::from_str(&pqz_read_tests::scan_req(w, 0x0131)).unwrap();
+    let by = json!({"Relayer": {"relayer": {"relayer": format!("0x{}", "11".repeat(20)), "fee_recipient": word("cd"), "fee": "0"}}});
+    let from_pool = json!({"scan": scan, "note": {"Deposit": {"deposit_no": 0}}, "position": 0, "payment": "p-3", "terms": terms,
+        "by": by, "valid_blocks": 100, "after_blocks": 100});
+    let goes_on = json!({"scan": scan, "nullifier": format!("0x{}", "0e".repeat(64)), "payment": "p-3", "payee": word("ab"),
+        "valid_blocks": 100, "terms": terms});
     let received = json!({"chain_uid": fake_chain::uid(), "token": format!("0x{}", "c1".repeat(20)), "entry_ref": word("01"),
         "block": 1, "from": word("cd"), "payee": word("ab"), "tax_account": word("03"), "pay_id": word("02"), "tax_class": 1,
-        "terms": null, "reference": reference, "shield_scale": "1"});
+        "landing": credit["landing"], "reference": reference, "shield_scale": "1"});
     let invoice = issued["invoice"].clone();
     let meta = json!({"salt": SALT, "pay_no": null, "save": false, "body": "None"});
     let public = |more: Value| {
@@ -4646,6 +4669,8 @@ fn salted_records(w: &World) -> Vec<(Vec<&'static str>, &'static str, Value, Vec
             pool,
             ["--confirm", "a word"].map(String::from).to_vec(),
         ),
+        (vec![c, "pqz-anon-tax-review"], "req", from_pool, vec![]),
+        (vec![c, "pqz-anon-tax-continue"], "req", goes_on, vec![]),
     ]
 }
 
@@ -4698,6 +4723,15 @@ fn salt_never_in_a_flag() {
                     assert!(w.asked() > before, "{what}: nothing read");
                 }
                 // this chain names no source of the reference string: both stop there
+                "req" if cmd[1] == "pqz-anon-tax-review" => {
+                    assert_eq!(code(o), "TokenUncatalogued", "{what}: {}", err(o));
+                    assert!(w.asked() > before, "{what}: nothing read");
+                }
+                // no scan here has the spend it asks for
+                "req" if cmd[1] == "pqz-anon-tax-continue" => {
+                    assert_eq!(code(o), "Ok", "{what}: {}", err(o));
+                    assert_eq!(lines(o).pop().unwrap()["owed"], "Waits", "{what}");
+                }
                 "req" => assert_eq!(code(o), "PoolTranscript", "{what}: {}", err(o)),
                 _ => assert_eq!(code(o), "Ok", "{what}: {}", err(o)),
             }
@@ -4730,7 +4764,7 @@ fn salt_never_in_a_flag() {
                 "a file others can read",
             );
         }
-        let f = w.file("big", &format!("{text}{}", " ".repeat(64 * 1024)), 0o600);
+        let f = w.file("big", &format!("{text}{}", " ".repeat(OUTPUT_MAX)), 0o600);
         refused(
             run(&[], &[&file, &f], ""),
             "FileTooLarge",
@@ -4773,7 +4807,9 @@ fn salt_never_in_a_flag() {
         assert!(err(&o).contains(&want), "{what}: {}", err(&o));
         // stdin that gave the record answers no confirm, and in a session it carries the commands
         let before = w.asked();
-        if cmd[1].starts_with("prepare") || cmd[1].ends_with("-pay") {
+        if cmd[1].starts_with("prepare")
+            || ["-pay", "-continue"].iter().any(|e| cmd[1].ends_with(e))
+        {
             let o = run(&[], &[&file, "-"], &format!("{text}\ny\n"));
             refused(o, "NoTerminal", before, "stdin, no terminal");
         }
@@ -4809,10 +4845,20 @@ fn amount_flags_name_the_process_list() {
             "zether_tax_invoice_check" => vec!["invoice"],
             "zether_tax_invoice" => vec!["amount", "pay_no", "tax_amount"],
             // the amounts the pool hides; a withdraw's own amount is public
-            "zether_anon_deposit_hidden" | "pqz_anon_deposit_hidden" => vec!["amount"],
+            "zether_anon_deposit_hidden" => vec!["amount"],
+            "pqz_anon_deposit_hidden" => vec!["amount", "group"],
+            "zether_anon_ragequit_sign" => vec!["handoff"],
             "zether_anon_withdraw_hidden" | "pqz_anon_withdraw" => vec!["amount", "change"],
             "zether_anon_withdraw" => vec!["change"],
+            // a hidden exit states no amount on the chain
+            "pqz_anon_ragequit" => vec!["value"],
             "prepare_pqz_tax_payment" | "pqz_tax_fit" => vec!["hidden_fee", "pay", "reference"],
+            // a group's deposit in the request, its amount or its denomination and payee
+            "pqz_anon_deposit_hidden_propose"
+            | "pqz_anon_custody_attest"
+            | "pqz_anon_custody_check"
+            | "pqz_anon_tax_review"
+            | "pqz_anon_tax_continue" => vec!["req"],
             "pqz_invoice_offer" => vec!["invoice"],
             "pqz_tax_seller_match" => vec!["invoice", "opened", "received"],
             _ if sdk.starts_with("Wallet::prepare_pay") => vec!["meta"],
@@ -4843,13 +4889,14 @@ fn amount_flags_name_the_process_list() {
                 "tax_amount",
                 "hidden_fee",
                 "reference",
+                "value",
             ]
             .contains(&f.as_str());
             assert_eq!(flags.contains(&file.as_str()), record, "{sdk}: {file}");
             noted += 1;
         }
     }
-    assert_eq!(noted, 33);
+    assert_eq!(noted, 41);
 }
 
 #[cfg(feature = "dev-chain-profiles")]
@@ -4874,6 +4921,9 @@ mod pool_tax_tests;
 #[path = "common/pool_world.rs"]
 mod pool_world;
 #[cfg(feature = "dev-chain-profiles")]
+#[path = "common/pqz_anon_tax_tests.rs"]
+mod pqz_anon_tax_tests;
+#[cfg(feature = "dev-chain-profiles")]
 #[path = "common/pqz_deposit_tests.rs"]
 mod pqz_deposit_tests;
 #[cfg(feature = "dev-chain-profiles")]
@@ -4887,11 +4937,17 @@ mod pqz_receive_tests;
 #[path = "common/pqz_exit_tests.rs"]
 mod pqz_exit_tests;
 #[cfg(feature = "dev-chain-profiles")]
+#[path = "common/pqz_group_tests.rs"]
+mod pqz_group_tests;
+#[cfg(feature = "dev-chain-profiles")]
 #[path = "common/pqz_issuer_tests.rs"]
 mod pqz_issuer_tests;
 #[cfg(feature = "dev-chain-profiles")]
 #[path = "common/pqz_op_tests.rs"]
 mod pqz_op_tests;
+#[cfg(feature = "dev-chain-profiles")]
+#[path = "common/pqz_own_account_tests.rs"]
+mod pqz_own_account_tests;
 #[cfg(feature = "dev-chain-profiles")]
 #[path = "common/pqz_preview_tests.rs"]
 mod pqz_preview_tests;
@@ -5246,7 +5302,8 @@ fn invoice_goes_to_an_owner_only_file() {
         assert!(out(&o).contains(key), "{what}: {}", out(&o));
     }
     // the match's answer holds no salt: printed as every other
-    let (_, _, credit, other) = salted_records(&w).swap_remove(2);
+    let credit = salted_records(&w).into_iter().find(|r| r.1 == "credit");
+    let (_, _, credit, other) = credit.unwrap();
     let f = w.file("credit", &credit.to_string(), 0o600);
     let mut a = taxed("zether-tax-match", &["--credit-file", &f]);
     a.extend(other.iter().map(String::as_str));

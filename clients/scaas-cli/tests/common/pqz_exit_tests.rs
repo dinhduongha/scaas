@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The PQZ pool's exits through the binary (PQP-0114, PQP-0116; PQZ pool L6 Task 8): each asks with what it is about to prove or sign, a
 //! no leaves nothing made, and a hidden exit that is refused starts no public one. UNAUDITED.
-use super::deposit_tests::row;
-use super::exit_tests::posts;
-use super::pqz_deposit_tests::{asked, key, taking};
+use super::deposit_tests::{by_request, row};
+use super::exit_tests::{posts, FAR};
+use super::pqz_deposit_tests::{asked, key, taking, terms, PUBLIC};
 use super::pqz_read_tests::{line, scan_req, V};
 use super::pqz_world as pqz;
 use super::read_tests::only;
@@ -34,7 +34,10 @@ fn a_pqz_exit_is_asked_and_a_refused_one_starts_no_other() {
     let no = pqz::deposited(&mut s.lock().unwrap(), V, None).0;
     let got = only(&asked(&w, "scan", &json!({"req": scan(&w, MLDSA65)}), ""));
     let note = line(&got, no)["id"].clone();
-    let exit = |hidden: bool| json!({"scan": scan(&w, MLDSA65), "key": key(&w), "note": note, "hidden": hidden, "valid_blocks": 100});
+    let exit = |hidden: bool| {
+        json!({"scan": scan(&w, MLDSA65), "key": key(&w), "note": note, "value": V.to_string(),
+        "hidden": hidden, "valid_blocks": 100})
+    };
     w.chain.lock().unwrap().block_gas_limit = 20_000_000;
     let o = asked(&w, "ragequit", &exit(true), "y\n");
     assert_eq!(code(&o), "GasAboveTxCap", "{}", err(&o));
@@ -100,4 +103,42 @@ fn a_cooperative_pqz_exit_proves_the_terms_it_shows() {
     assert!(h["proof"].as_str().unwrap().len() > 2);
     let c = w.chain.lock().unwrap();
     assert_eq!((c.bodies.len(), c.sent.len()), (0, 0));
+}
+
+/// The payer's opening made once more for its payee: asked first, a no reads nothing and a yes asks no node and sends nothing. Before the
+/// wallet's first scan, and for a deposit that is none of its payments, it is refused by name.
+#[test]
+fn a_pqz_resend_asks_first_and_sends_nothing() {
+    let (w, s) = taking("pqz-ex-resend", &[PUBLIC]);
+    let ask = by_request(&pqz::request(&s.lock().unwrap(), P256, 3));
+    let t = only(&terms(&w, &ask));
+    let r = json!({"seed": w.seed, "key": key(&w), "chain": "local", "token": TOKEN, "denomination": V.to_string(), "payee": ask,
+        "confirmed": t, "valid_until_block": FAR});
+    let o = asked(&w, "deposit-public", &r, "y\n");
+    assert_eq!(code(&o), "Ok", "{}", err(&o));
+    let (no, _) = s.lock().unwrap().land(&pqz::job(&w));
+    pqz::later(&w);
+    let sent = posts(&w);
+    let again = |no: u64, a: &str| {
+        let r = json!({"req": scan(&w, MLDSA65), "at": {"Deposit": {"deposit_no": no}}});
+        let before = w.asked();
+        let o = asked(&w, "resend-opening", &r, a);
+        assert_eq!(w.asked(), before, "a node was asked: {}", err(&o));
+        assert_eq!(posts(&w), sent, "sent");
+        o
+    };
+    assert_eq!(code(&again(no, "y\n")), "Argument", "nothing scanned yet");
+    only(&asked(&w, "scan", &json!({"req": scan(&w, MLDSA65)}), ""));
+    let o = again(no, "n\n");
+    assert_eq!(code(&o), "NotConfirmed", "{}", err(&o));
+    let shown = lines(&o);
+    assert_eq!(shown.len(), 1, "made without an answer: {shown:?}");
+    assert_eq!(shown[0]["resend_opening"]["Deposit"]["deposit_no"], no);
+    assert_eq!(code(&again(no + 1, "y\n")), "Argument", "no payment of it");
+    let o = again(no, "y\n");
+    assert_eq!(code(&o), "Ok", "{}", err(&o));
+    let v = lines(&o).pop().unwrap();
+    assert_eq!(v.as_object().unwrap().len(), 1, "{v}");
+    let form: Value = serde_json::from_str(v["opening"].as_str().unwrap()).unwrap();
+    assert!(!form["depositNo"].is_null(), "{form}");
 }
