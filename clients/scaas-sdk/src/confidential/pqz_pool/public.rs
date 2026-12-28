@@ -3,8 +3,14 @@
 //! direct entries", PQP-0124, PQP-0169): the public deposit and the ASP's root. Each is on its signer's UA nonce, pays no relayer
 //! and goes to every gateway that lists it, or by a payer's own transaction. The deposit's delivery is sealed and its struct
 //! signed by one call of `scaas-ua` once the payee's terms are the confirmed ones, so its signature exists from the prepare on, in
-//! this process alone; the ASP's is made at `submit`. After either call nothing is read. PQZ != Zether. UNAUDITED.
-use super::deposit::{payee, public, signature, AspPost, Modes, Public, Signed, Slot};
+//! this process alone; the ASP's is made at `submit`. After either call nothing is read. An `msig`'s deposit is built by one member's
+//! wallet ([`Confidential::pqz_anon_deposit_public_propose`]), attested by it and signed by the members at `submit`, each over that
+//! attestation. PQZ != Zether. UNAUDITED.
+use super::cosign;
+use super::custody::{self, custody_lines, PqzAnonCustodyAttestation};
+use super::deposit::{
+    domain, ends_of, lines, payee, public, signature, AspPost, Modes, Public, Signed, Slot,
+};
 use super::door::{Handle, Tier, Token, W};
 use super::gas::{Entry, Modes as Priced};
 use super::ops::{group, Class, Path, PoolRow};
@@ -12,9 +18,11 @@ use super::pages::{Reader, NAMED_ASP};
 use super::receive::published;
 use super::records::{record, record_scope, seal, Kind, Pqz};
 use super::tries::Choice;
+use super::viewkey::PqzAnonViewKey;
 use crate::confidential::pool_shelf::{open_set, put, Scope, Shelf};
 use crate::confidential::receive::{AnonPayee, AnonPayeeTerms};
 use crate::confidential::Confidential;
+use crate::op::gas::MSIG;
 use crate::op::{
     addr20, dec, evm, field, final_block, hex, unhex, Draft, Key, KeyRef, Op, Prepared, Reads,
     ReviewField, Source,
@@ -32,7 +40,7 @@ use std::sync::Arc;
 pub struct PqzAnonDepositPublic {
     /// the open set whose pool keys the note is of
     pub seed: String,
-    /// the depositor's key: a UA's own
+    /// the depositor's key: a UA's own, or an `msig` that may hold a PQZ key
     pub key: KeyRef,
     pub chain: String,
     pub token: String,
@@ -47,13 +55,43 @@ pub struct PqzAnonDepositPublic {
     #[serde(default)]
     pub batch: Option<String>,
     pub valid_until_block: u64,
+    /// of an `msig`: what its building member's wallet made ([`Confidential::pqz_anon_deposit_public_propose`])
+    #[serde(default)]
+    pub group: Option<PqzAnonGroupDepositPublic>,
+    /// of an `msig`: that member's attestation of this deposit ([`Confidential::pqz_anon_custody_attest`])
+    #[serde(default)]
+    pub attestation: Option<PqzAnonCustodyAttestation>,
 }
+
+/// What a member's wallet made of its `msig`'s public deposit; the rest of the struct is the request's own.
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PqzAnonGroupDepositPublic {
+    /// the nonce of the `msig` on the request's batch, decimal
+    pub nonce: String,
+    pub salt: String,
+    /// `0x` + 128 hex
+    pub precommitment: String,
+    pub delivery: PqzAnonDelivery,
+}
+
+/// A deposit's delivery, as the entry carries it.
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct PqzAnonDelivery {
+    pub kem_scheme: u8,
+    pub kem_ct: String,
+    pub sealed_note: String,
+    pub creator_memo: String,
+}
+
+crate::text::name_only!(PqzAnonGroupDepositPublic, PqzAnonDelivery);
 
 /// `pqz_anon_post_asp_root`: the ASP's next root on this token's pool.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PqzAnonPostAspRoot {
-    /// the pool's `aspUA`: a UA's key
+    /// the pool's `aspUA`: a UA's key, or an `msig`
     pub key: KeyRef,
     pub chain: String,
     pub token: String,
@@ -117,8 +155,8 @@ pub(crate) struct Place {
 
 /// The chain's own words of the token.
 pub(super) struct At<'a> {
-    sdk: &'a Arc<Sdk>,
-    chain: &'a str,
+    pub sdk: &'a Arc<Sdk>,
+    pub chain: &'a str,
     pub token: [u8; 20],
     pub chain_id: u64,
     pub chain_uid: W,
@@ -200,10 +238,69 @@ pub(super) fn batch_of(b: Option<&String>) -> Result<U256, SdkError> {
     b.map_or(Ok(U256::ZERO), |b| dec(&json!(b)))
 }
 
-/// The UA key `r` names, one the token takes a pool signature of. `Argument`: a UA of a kind that holds no PQZ key (CTR-PQZ-0012, the
-/// token's `UAPqzHolder`), a native, a Zether or a stored external key, for which `scaas-ua` has no call of a pool struct, and an
-/// `msig`, whose members' custody check is not built here.
-pub(super) async fn ua_key(sdk: &Sdk, r: &KeyRef) -> Result<(Key, W, u16), SdkError> {
+/// Who signs a pool entry: a UA's own key, or an `msig`, whose slots sign at `submit`.
+pub(super) struct By {
+    /// none on an `msig`
+    pub key: Option<Key>,
+    pub ua: W,
+    pub kind: u16,
+    /// of an `msig`: the kinds of the slots that sign, an inner `msig`'s own slots after them all
+    pub slots: Vec<u16>,
+}
+
+impl By {
+    /// The kinds whose signatures the entry carries.
+    pub(super) fn kinds(&self) -> &[u16] {
+        match self.slots.as_slice() {
+            [] => std::slice::from_ref(&self.kind),
+            s => s,
+        }
+    }
+
+    /// The longest signature of each single key that signs; of an `msig` that names no slot yet, the longest of any.
+    /// `None`: a kind no verdict takes.
+    pub(super) fn lens(&self) -> Option<Vec<usize>> {
+        let len = |k: &u16| Some(super::price::signature_len(*k, self.kind == MSIG)?.0);
+        match self.kind == MSIG && self.slots.is_empty() {
+            true => Some(vec![super::price::SIG_MAX_FLOOR]),
+            false => self
+                .kinds()
+                .iter()
+                .filter(|k| **k != MSIG)
+                .map(len)
+                .collect(),
+        }
+    }
+
+    /// The calldata of an `msig`'s signature at its longest, beside the empty one's; 0: a single key.
+    pub(super) fn members_len(&self) -> u64 {
+        let of_msig = self.kind == MSIG;
+        let one = |n: usize| super::price::MEMBER_WORDS + super::price::pad32(n);
+        let all = self.lens().unwrap_or_default().into_iter().map(one);
+        // an inner `msig`'s slot has its own words beside its members'
+        let inner = self.slots.iter().filter(|k| **k == MSIG).count();
+        let all = all.sum::<usize>() + inner * super::price::MEMBER_WORDS;
+        if of_msig {
+            all as u64
+        } else {
+            0
+        }
+    }
+}
+
+/// The signer `r` names, one the token takes a pool signature of on `chain`. `UAPqzHolder`: an `msig` that may hold no PQZ key as it
+/// stands. `Argument`: a UA of a kind that holds none (CTR-PQZ-0012, the token's `UAPqzHolder`), a native, a Zether or a stored external
+/// key, for which `scaas-ua` has no call of a pool struct.
+pub(super) async fn ua_key(sdk: &Sdk, chain: &str, r: &KeyRef) -> Result<By, SdkError> {
+    if let KeyRef::Msig { ua, slots } = r {
+        let (ua, slots) = cosign::holder(sdk, chain, ua, slots).await?;
+        return Ok(By {
+            key: None,
+            ua,
+            kind: MSIG,
+            slots,
+        });
+    }
     let key = crate::op::key_opened(sdk, r).await?;
     let (ua, kind) = match &key {
         Key::Ua(_, k) if scaas_ua::is_pqz_holder(k.kind()) => {
@@ -211,7 +308,12 @@ pub(super) async fn ua_key(sdk: &Sdk, r: &KeyRef) -> Result<(Key, W, u16), SdkEr
         }
         _ => return Err(SdkError::Argument),
     };
-    Ok((key, ua, kind))
+    Ok(By {
+        key: Some(key),
+        ua,
+        kind,
+        slots: vec![],
+    })
 }
 
 /// `StateFull` where the operations' item has no room for `rows` more rows of the pool: asked before a proof.
@@ -375,43 +477,64 @@ pub(super) async fn paid(
     }
 }
 
-async fn deposit(sdk: &Arc<Sdk>, r: PqzAnonDepositPublic) -> Result<Arc<Prepared>, SdkError> {
-    let at = At::of(sdk, &r.chain, &r.token)?;
-    let v = u64::try_from(dec(&json!(r.denomination))?).map_err(|_| SdkError::Argument)?;
-    let batch = batch_of(r.batch.as_ref())?;
-    let (key, ua, kind) = ua_key(sdk, &r.key).await?;
-    let h = Handle::Spend(open_set(sdk, &r.seed)?.wallet.pqz_pool_spend(ua)?);
-    let (chain_profile, _, _) = evm(sdk, &r.chain)?;
-    let from = at.terms(final_block(&chain_profile)).await?.from;
-    let t = at.terms(BlockChoice::Latest).await?;
-    let request = paid(&at, &t, r.payee.as_ref(), r.confirmed.as_ref()).await?;
-    let (reads, nonce) = at.reads(&r.key, &ua, batch).await?;
-    // --- no read from here (CLI-SDK-0010) ---
-    let p = Public {
-        token: &t.token,
-        chain_id: at.chain_id,
-        modes: modes(&t),
-        denomination: v,
-        request: request.as_ref(),
-        at: Slot {
-            ua,
-            batch,
-            nonce,
-            until: r.valid_until_block,
-        },
-    };
-    #[cfg(test)]
-    sdk.signs.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-    let Signed {
-        message,
-        signature,
-        ends,
-        delivery,
-    } = public(&h, Tier::Spend, key.signer(), &p, &p.shown()?)?;
-    let word = |k: &str| message.get(k).and_then(Value::as_str).map(str::to_owned);
-    let keep = match (request, delivery) {
-        (Some(request), Some(d)) => Some(Keep {
-            seed: r.seed.clone(),
+/// What a public deposit reads before anything is sealed or signed.
+struct Front {
+    t: Terms,
+    from: super::facts::From,
+    request: Option<Value>,
+    reads: Reads,
+    at: Slot,
+    /// the denomination
+    v: u64,
+}
+
+impl Front {
+    async fn read(at: &At<'_>, r: &PqzAnonDepositPublic, ua: W) -> Result<Front, SdkError> {
+        let v = u64::try_from(dec(&json!(r.denomination))?).map_err(|_| SdkError::Argument)?;
+        let batch = batch_of(r.batch.as_ref())?;
+        let (chain_profile, _, _) = evm(at.sdk, &r.chain)?;
+        let from = at.terms(final_block(&chain_profile)).await?.from;
+        let t = at.terms(BlockChoice::Latest).await?;
+        let request = paid(at, &t, r.payee.as_ref(), r.confirmed.as_ref()).await?;
+        let (reads, nonce) = at.reads(&r.key, &ua, batch).await?;
+        Ok(Front {
+            t,
+            from,
+            request,
+            reads,
+            at: Slot {
+                ua,
+                batch,
+                nonce,
+                until: r.valid_until_block,
+            },
+            v,
+        })
+    }
+
+    fn terms(&self, chain_id: u64) -> Public<'_> {
+        Public {
+            token: &self.t.token,
+            chain_id,
+            modes: modes(&self.t),
+            denomination: self.v,
+            request: self.request.as_ref(),
+            at: self.at,
+        }
+    }
+}
+
+/// What the wallet `seed` keeps of a deposit of `ua` that pays the `request`: `None` without one.
+pub(super) fn outgoing(
+    at: &At<'_>,
+    (seed, ua): (&str, W),
+    request: Option<Value>,
+    value: u64,
+    (salt, commitment, delivery): (String, String, Option<W>),
+) -> Result<Option<Keep>, SdkError> {
+    match (request, delivery) {
+        (Some(request), Some(d)) => Ok(Some(Keep {
+            seed: seed.to_owned(),
             scope: Scope::Pool {
                 chain_uid: at.chain_uid,
                 ua,
@@ -422,56 +545,228 @@ async fn deposit(sdk: &Arc<Sdk>, r: PqzAnonDepositPublic) -> Result<Arc<Prepared
                 Kind::Outgoing,
                 Outgoing {
                     request,
-                    value: v,
-                    salt: word("salt").ok_or(SdkError::Internal)?,
-                    commitment: match &ends {
-                        super::ops::Ends::PublicDeposit { commitment, .. } => hex(commitment),
-                        _ => return Err(SdkError::Internal),
-                    },
+                    value,
+                    salt,
+                    commitment,
                     delivery: hex(&d),
                 },
             )),
-        }),
-        (None, None) => None,
-        _ => return Err(SdkError::Internal),
+        })),
+        (None, None) => Ok(None),
+        _ => Err(SdkError::Internal),
+    }
+}
+
+/// The struct built and sealed by the wallet of `r.seed`, signed by `key` where one is given, and what that wallet keeps of it.
+fn sealed(
+    at: &At<'_>,
+    r: &PqzAnonDepositPublic,
+    f: &Front,
+    key: Option<&Key>,
+) -> Result<(Signed, Option<Keep>), SdkError> {
+    let set = open_set(at.sdk, &r.seed)?;
+    let h = Handle::Spend(set.wallet.pqz_pool_spend(f.at.ua)?);
+    let p = f.terms(at.chain_id);
+    let s = public(&h, Tier::Spend, key.map(Key::signer), &p, &p.shown()?)?;
+    let salt = s.message.get("salt").and_then(Value::as_str);
+    let of = (
+        salt.ok_or(SdkError::Internal)?.to_owned(),
+        match &s.ends {
+            super::ops::Ends::PublicDeposit { commitment, .. } => hex(commitment),
+            _ => return Err(SdkError::Internal),
+        },
+        s.delivery,
+    );
+    let keep = outgoing(at, (&r.seed, f.at.ua), f.request.clone(), f.v, of)?;
+    Ok((s, keep))
+}
+
+async fn deposit(sdk: &Arc<Sdk>, r: PqzAnonDepositPublic) -> Result<Arc<Prepared>, SdkError> {
+    let at = At::of(sdk, &r.chain, &r.token)?;
+    let by = ua_key(sdk, &r.chain, &r.key).await?;
+    let Some(key) = &by.key else {
+        return deposit_group(&at, &r, by).await;
     };
-    let entry = Entry::DepositPublic {
-        delivery: Some(keep.is_some()),
-    };
-    let none = json!({"keyData": "0x", "signature": "0x", "members": []});
-    let built = Built {
-        at: &at,
-        name: "PqzPoolPublicDeposit",
-        class: Class::PublicDeposit,
-        args: json!({"d": message.clone(), "poolAuth": none}),
-        message,
-        signer: r.key.clone(),
-        kind,
-        reads,
-        review: shown(
-            &t,
-            r.confirmed.as_ref(),
-            "the depositor, the denomination and the time",
-        ),
-        ends,
-        until: r.valid_until_block,
-        from,
-        entry,
-        modes: t.modes(false),
-        place: Place::default(),
-        verdict: None,
-    };
-    let p = signed(built, signature)?;
+    if r.group.is_some() || r.attestation.is_some() {
+        return Err(SdkError::Argument);
+    }
+    let f = Front::read(&at, &r, by.ua).await?;
+    // --- no read from here (CLI-SDK-0010) ---
+    #[cfg(test)]
+    sdk.signs.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    let (s, keep) = sealed(&at, &r, &f, Some(key))?;
+    let signature = s.signature.clone();
+    let p = signed(entry(&at, &r, f, (by.kind, s), vec![])?, signature)?;
     let kept = keep.is_none_or(|k| p.t.pqz_keep.set(k).is_ok());
     kept.then_some(p).ok_or(SdkError::Internal)
+}
+
+/// The deposit `s` as [`finish`] takes it; `more`: the review's lines of a group's.
+fn entry<'a>(
+    at: &'a At<'a>,
+    r: &PqzAnonDepositPublic,
+    f: Front,
+    (kind, s): (u16, Signed),
+    more: Vec<ReviewField>,
+) -> Result<Built<'a>, SdkError> {
+    let none = json!({"keyData": "0x", "signature": "0x", "members": []});
+    let reveals = "the depositor, the denomination and the time";
+    let mut review = shown(&f.t, r.confirmed.as_ref(), reveals);
+    review.extend(more);
+    Ok(Built {
+        at,
+        name: "PqzPoolPublicDeposit",
+        class: Class::PublicDeposit,
+        args: json!({"d": s.message.clone(), "poolAuth": none}),
+        message: s.message,
+        signer: r.key.clone(),
+        kind,
+        reads: f.reads,
+        review,
+        ends: s.ends,
+        until: r.valid_until_block,
+        from: f.from,
+        entry: Entry::DepositPublic {
+            delivery: Some(s.delivery.is_some()),
+        },
+        modes: f.t.modes(false),
+        place: Place::default(),
+        verdict: None,
+    })
+}
+
+/// A group's own terms, before any read: an `msig`, and nothing another member made yet.
+pub(super) fn proposes(key: &KeyRef, made: bool) -> Result<(), SdkError> {
+    let of_group = matches!(key, KeyRef::Msig { .. });
+    (of_group && !made).then_some(()).ok_or(SdkError::Argument)
+}
+
+async fn propose(
+    sdk: &Arc<Sdk>,
+    r: PqzAnonDepositPublic,
+) -> Result<PqzAnonGroupDepositPublic, SdkError> {
+    proposes(&r.key, r.group.is_some() || r.attestation.is_some())?;
+    let at = At::of(sdk, &r.chain, &r.token)?;
+    let by = ua_key(sdk, &r.chain, &r.key).await?;
+    let f = Front::read(&at, &r, by.ua).await?;
+    // --- no read from here (CLI-SDK-0010) ---
+    let (s, keep) = sealed(&at, &r, &f, None)?;
+    // any member may land it from here on, with this device away
+    if let Some(k) = keep {
+        seal_keep(sdk, &k, "").await?;
+    }
+    let of = |k: &str| s.message.get(k).cloned().ok_or(SdkError::Internal);
+    Ok(PqzAnonGroupDepositPublic {
+        nonce: f.at.nonce.to_string(),
+        salt: serde_json::from_value(of("salt")?).map_err(|_| SdkError::Internal)?,
+        precommitment: match &s.ends {
+            super::ops::Ends::PublicDeposit { commitment, .. } => hex(commitment),
+            _ => return Err(SdkError::Internal),
+        },
+        delivery: serde_json::from_value(of("delivery")?).map_err(|_| SdkError::Internal)?,
+    })
+}
+
+/// `0x` + 128 hex as a struct's `{w0, w1}`.
+pub(super) fn pair(s: &str) -> Result<Value, SdkError> {
+    let b = unhex(&s.to_ascii_lowercase())?;
+    let (w0, w1) = b.split_at_checked(32).ok_or(SdkError::Argument)?;
+    (w1.len() == 32)
+        .then(|| json!({"w0": hex(w0), "w1": hex(w1)}))
+        .ok_or(SdkError::Argument)
+}
+
+/// The `PqzPoolPublicDeposit` of the `msig` `ua` that `r` states and its building member's `r.group` completes, under the token's
+/// terms `t`. `Argument`: a field out of form, a delivery beside no payee, or none beside one.
+pub(super) fn stated(
+    at: &At<'_>,
+    ua: &W,
+    r: &PqzAnonDepositPublic,
+    t: &Terms,
+) -> Result<Value, SdkError> {
+    let g = r.group.as_ref().ok_or(SdkError::Argument)?;
+    let v = u64::try_from(dec(&json!(r.denomination))?).map_err(|_| SdkError::Argument)?;
+    let delivery = serde_json::to_value(&g.delivery).map_err(|_| SdkError::Internal)?;
+    if super::deposit::delivery_hash(&delivery)?.is_some() != r.payee.is_some() {
+        return Err(SdkError::Argument);
+    }
+    let passed = u8::from(t.creator && r.payee.is_some());
+    Ok(
+        json!({"chainUid": hex(&at.chain_uid), "token": hex(&at.token), "depositor": hex(ua),
+        "denomination": v, "passed": passed, "precommitment": pair(&g.precommitment)?,
+        "salt": g.salt.to_ascii_lowercase(), "delivery": delivery, "batch": batch_of(r.batch.as_ref())?.to_string(),
+        "nonce": dec(&json!(g.nonce))?.to_string(), "validUntilBlock": r.valid_until_block}),
+    )
+}
+
+/// The payee's five terms as an attestation binds them; `None`: a deposit for the group itself.
+pub(super) fn payee_of(c: Option<&AnonPayeeTerms>) -> Result<Option<Value>, SdkError> {
+    let v = c.map(serde_json::to_value).transpose();
+    v.map_err(|_| SdkError::Internal)
+}
+
+/// An `msig`'s deposit that a member's wallet built, prepared for the members' signatures: its attestation is checked here and again
+/// before a slot signs, and every other word is this device's own.
+async fn deposit_group(
+    at: &At<'_>,
+    r: &PqzAnonDepositPublic,
+    by: By,
+) -> Result<Arc<Prepared>, SdkError> {
+    let (Some(g), Some(a)) = (&r.group, &r.attestation) else {
+        return Err(SdkError::Argument);
+    };
+    let f = Front::read(at, r, by.ua).await?;
+    let message = stated(at, &by.ua, r, &f.t)?;
+    let (record, to) = (
+        json!({"public": {"deposit": message}}),
+        payee_of(r.confirmed.as_ref())?,
+    );
+    let domain = domain(&f.t.token, at.chain_id);
+    let asked = custody::Asked::Deposit {
+        domain: &domain,
+        record: &record,
+        payee: to.as_ref(),
+        lineage: !f.t.creator,
+    };
+    let c = custody::verified(at.sdk, at.chain, by.ua, &asked, a).await?;
+    // another operation of the group took the nonce: this deposit can no longer land
+    if dec(&json!(g.nonce))? != f.at.nonce {
+        return Err(SdkError::PreparedStale);
+    }
+    let member = c.member.clone().ok_or(SdkError::Internal)?;
+    let m = modes(&f.t);
+    let mut rows: Vec<Value> = lines(&m, to.is_some(), false)
+        .into_iter()
+        .map(Value::from)
+        .collect();
+    rows.push(json!({"attested": {"member": member, "payeeSpends": to.is_some()}}));
+    let body = json!({"domain": domain, "deposit": message,
+        "modes": {"creator": m.creator, "namedAsp": m.named_asp, "readsAgreed": m.reads_agreed},
+        "shown": f.terms(at.chain_id).shown()?, "lines": rows, "custody": custody::of(&by.ua, &asked, a)?});
+    let (ends, delivery) = ends_of(&message, &f.at)?;
+    let s = Signed {
+        message,
+        signature: Value::Null,
+        ends,
+        delivery,
+    };
+    let p = finish(entry(at, r, f, (by.kind, s), custody_lines(&c))?)?;
+    let kept = p.t.signs.set((cosign::PUBLIC, super::door::bytes(&body)?));
+    kept.map_err(|_| SdkError::Internal)?;
+    Ok(p)
 }
 
 /// Seals what `p`, sent as the row `op`, needs later, before anything of it leaves and before that row is written: a stop between the
 /// two leaves a choice no attempt has. Nothing for an operation that keeps nothing.
 pub(crate) async fn keep(sdk: &Arc<Sdk>, p: &Prepared, op: &str) -> Result<(), SdkError> {
-    let Some(k) = p.t.pqz_keep.get() else {
-        return Ok(());
-    };
+    match p.t.pqz_keep.get() {
+        Some(k) => seal_keep(sdk, k, op).await,
+        None => Ok(()),
+    }
+}
+
+/// [`keep`] of `k` itself; `op` is a withdraw's choice's alone.
+pub(super) async fn seal_keep(sdk: &Arc<Sdk>, k: &Keep, op: &str) -> Result<(), SdkError> {
     let set = open_set(sdk, &k.seed)?;
     let Scope::Pool { ua, .. } = &k.scope else {
         return Err(SdkError::Internal);
@@ -507,24 +802,38 @@ pub(crate) async fn exclusion_path(
     r.exclusion_path(no).await?.ok_or(SdkError::Argument)
 }
 
-/// The entry's signature and the call's arguments of an operation whose struct a call of the pool signs at `submit`, over the terms
-/// `body` holds: a step 1's envelope, or one that is among the arguments `args`: the ASP's root, a ragequit's.
+/// The entry's signature and the call's arguments of the operation `p`, whose struct a call of the pool signs at `submit` over the
+/// terms `body` holds: a step 1's envelope, or one that is among the arguments: the ASP's root, a ragequit's, a group's deposit. An
+/// `msig` signs by its slots ([`cosign`]).
 pub(crate) async fn sign(
     sdk: &Sdk,
-    r: &KeyRef,
+    p: &Prepared,
     call: &str,
     body: &[u8],
-    mut args: Value,
 ) -> Result<(Value, Value), SdkError> {
-    let (key, _, _) = ua_key(sdk, r).await?;
-    #[cfg(test)]
-    sdk.signs.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-    let body = serde_json::from_slice(body).map_err(|_| SdkError::Internal)?;
-    let s = signature(call, key.signer(), &body)?;
+    let mut args = p.t.extra.clone();
+    let mut sigs = match p.signer() {
+        KeyRef::Msig { ua, slots } => cosign::sigs(sdk, p, &ua, &slots).await?,
+        r => {
+            let by = ua_key(sdk, &p.chain(), &r).await?;
+            let key = by.key.ok_or(SdkError::Internal)?;
+            #[cfg(test)]
+            sdk.signs.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            let body = serde_json::from_slice(body).map_err(|_| SdkError::Internal)?;
+            vec![signature(call, key.signer(), &body)?]
+        }
+    }
+    .into_iter();
+    let s = sigs.next().ok_or(SdkError::Internal)?;
     match call {
         "poolSignEnvelope" => return Ok((s, args)),
+        cosign::HIDDEN => {
+            let auth = sigs.next().ok_or(SdkError::Internal)?;
+            super::door::set(&mut args, cosign::AUTH, auth)?;
+            return Ok((s, args));
+        }
         "poolSignAspRoot" => super::door::set(&mut args, "auth", s)?,
-        "poolSignRagequit" | "poolSignRagequitHandoff" => {
+        cosign::PUBLIC | "poolSignRagequit" | "poolSignRagequitHandoff" => {
             super::door::set(&mut args, "poolAuth", s)?;
         }
         _ => return Err(SdkError::Internal),
@@ -544,7 +853,7 @@ pub(crate) async fn post_asp_root(
         return Err(SdkError::Argument);
     }
     let batch = batch_of(r.batch.as_ref())?;
-    let (_, ua, kind) = ua_key(sdk, &r.key).await?;
+    let By { ua, kind, .. } = ua_key(sdk, &r.chain, &r.key).await?;
     let (chain_profile, _, _) = evm(sdk, &r.chain)?;
     let from = at.terms(final_block(&chain_profile)).await?.from;
     let t = at.terms(BlockChoice::Latest).await?;
@@ -612,8 +921,12 @@ impl Confidential {
     }
 
     /// Prepares a public deposit into the PQZ pool for a request, a payee's UA alone or oneself (PQP-0024, PQP-0116). `Argument`:
-    /// a payee without its confirmed terms or with others than they are now, a key that is not a UA's own; the refusals of
-    /// [`Self::pqz_anon_payee_terms`]; at `submit`, `SubmitPathNone`: no gateway lists the entry and no payer is given.
+    /// a payee without its confirmed terms or with others than they are now, a key that is neither a UA's own nor an `msig`, an `msig`'s
+    /// deposit without what its building member made and attested; the refusals of [`Self::pqz_anon_payee_terms`]; at `submit`,
+    /// `SubmitPathNone`: no gateway lists the entry and no payer is given. An `msig`'s, each of its members preparing the same deposit:
+    /// `UAPqzHolder`: it may hold no PQZ key as it stands; `CustodyAttestationRefused`; `PreparedStale`: its nonce moved past the build's.
+    /// Its slots sign by [`Op::member_sign`] or at `submit`, each over the attestation checked again; `PreparedStale` there too, nothing
+    /// sent, where its structure changed after a member signed.
     pub async fn pqz_anon_deposit_public(
         &self,
         req: PqzAnonDepositPublic,
@@ -622,6 +935,35 @@ impl Confidential {
         self.sdk
             .spawn(async move { deposit(&sdk, req).await })
             .await
+    }
+
+    /// Builds an `msig`'s public deposit on this member's wallet (PQP-0090), for its members to sign: `req.key` the `msig`'s,
+    /// `req.group` and `req.attestation` absent. Nothing is signed or sent. What a payment needs later is sealed into this wallet's
+    /// store first. Then this member attests the deposit ([`Self::pqz_anon_custody_attest`]), and every member, this one too, prepares it
+    /// with [`Self::pqz_anon_deposit_public`] over the same fields, this answer and the attestation. `ConfirmationMissing`, before any
+    /// read, until the person was told (`told`) that this wallet's seed alone holds and recovers the note's opening and alone spends a
+    /// deposit for the `msig` itself. `AnonTierRefused`: on a view key `from`; `UAPqzHolder`; `Argument`: a key that is no `msig`'s; the
+    /// refusals of [`Self::pqz_anon_payee_terms`].
+    pub async fn pqz_anon_deposit_public_propose(
+        &self,
+        req: PqzAnonDepositPublic,
+        told: bool,
+        from: Option<Arc<PqzAnonViewKey>>,
+    ) -> Result<PqzAnonGroupDepositPublic, SdkError> {
+        may_propose(told, from.as_ref())?;
+        let sdk = self.sdk.clone();
+        self.sdk
+            .spawn(async move { propose(&sdk, req).await })
+            .await
+    }
+}
+
+/// What a proposal asks before any read: no view key, and a person who was told.
+pub(super) fn may_propose(told: bool, from: Option<&Arc<PqzAnonViewKey>>) -> Result<(), SdkError> {
+    match (from, told) {
+        (Some(_), _) => Err(SdkError::AnonTierRefused),
+        (None, false) => Err(SdkError::ConfirmationMissing),
+        (None, true) => Ok(()),
     }
 }
 

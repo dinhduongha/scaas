@@ -643,6 +643,30 @@ pub(crate) fn signature_gas(
     )
 }
 
+/// The verify part of an `msig` whose `slots` sign, and its source, its signatures' calldata not counted ([`msig_part`]); `None`: no slot,
+/// or no row for one.
+#[cfg(feature = "pqz")]
+pub(crate) fn msig_gas(
+    chain: &GasRows,
+    opt_in: &[String],
+    tables: &[GasTable],
+    slots: &[u16],
+    registry: Option<&str>,
+    precompiled: &[u16],
+) -> Option<(u64, GasFrom)> {
+    let uncounted = std::cell::Cell::new(false);
+    msig_part(
+        chain,
+        opt_in,
+        tables,
+        slots,
+        registry,
+        precompiled,
+        false,
+        &uncounted,
+    )
+}
+
 /// The execution gas of the key `(entry, kind, signer, fresh)` and its sources: base + verify, each looked up on its own;
 /// without both, the app's figure (one total); `None`: no figure. The base row adds (owner 2026-11-19) its per-byte part
 /// times the input's length (ruling B; an input the operation lacks: the row does not answer), its `save` when the operation

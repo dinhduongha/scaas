@@ -838,3 +838,8 @@ async fn tax_sent_final_block_only() {
     }
     assert!(pinned > 20);
 }
+
+/// ABS-0017 over the same token; its transfers are laid with `scaas-ua`'s test-only encryptions.
+#[cfg(feature = "test-hooks")]
+#[path = "common/pqz_audit_read.rs"]
+mod audit_read;

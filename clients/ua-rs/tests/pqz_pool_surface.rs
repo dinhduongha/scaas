@@ -100,6 +100,7 @@ const SURFACE: &[(&str, u8, u8)] = &[
     ("poolWithdrawStepB", SPEND, 0),
     ("poolRagequit", SPEND, PQZ),
     ("poolLink", SPEND, 0),
+    ("poolResend", SPEND, 0),
     ("poolCustodyDecode", SPEND, 0),
     ("poolCustodyAttest", SPEND, SIGNERS),
 ];

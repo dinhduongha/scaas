@@ -194,6 +194,8 @@ impl World {
             envelope: env(),
             payer: None,
             submitter: false,
+            group: None,
+            attestation: None,
         }
     }
 
@@ -286,7 +288,8 @@ async fn self_deposit_and_deposit_to_another_owner() {
     assert_eq!(a["args"]["toUA"], hx(&scaas_ua::pqz_pool_sink()));
     assert_eq!(a["delivery"]["kemCt"], "0x");
     assert_ne!(a["pqzAuth"]["signature"], "0x");
-    assert_ne!(a["auth"], a["pqzAuth"]);
+    assert_ne!(op["auth"], a["pqzAuth"]);
+    assert_ne!(op["auth"]["signature"], Value::Null);
     assert!(!state.contains("\"100\""), "the amount in the clear");
 
     // sent, it ends as a debit does: it holds its nonce until its executed event

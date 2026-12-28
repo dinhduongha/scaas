@@ -16,7 +16,8 @@ mod pool_sink_credit;
 mod pqz_chain;
 use pool_link::{auditor, mode_word, nf_key, Page, Spender, AUD, DOMAIN, NO, VERSION};
 use pqz_chain::{hx, merge, pool_record_slot, slot, Chain, REG};
-use scaas_ua::facade::pqz::{enc, PqzKey};
+use scaas_ua::facade::pqz::{enc, AcceptTokenKeyExposure, PqzKey, PqzTokenKey};
+use scaas_ua::facade::pqz_pool::{pqz_pool_token_link_read, PqzPoolKeyRecord};
 #[cfg(feature = "vectors")]
 use scaas_ua::pqz3k::Refused;
 use scaas_ua::wallet::{Error, Wallet};
@@ -92,6 +93,102 @@ fn link_located_by_nullifier_key() {
         "another holder's handle"
     );
     assert_eq!(other.secret_loads(), 0);
+}
+
+/// The word `mode` of a token with its own key, and with the opening too.
+fn own_key(mut mode: [u8; 32], opening: bool) -> [u8; 32] {
+    (mode[9], mode[7], mode[6]) = (1, 1, opening.into());
+    mode
+}
+fn token_key(w: &Wallet, version: u64) -> PqzTokenKey {
+    let (uid, token) = (pqz_chain::UID, pqz_chain::TOKEN);
+    w.pqz_token_key_without_opening(1, 0, &uid, &token, version, AcceptTokenKeyExposure)
+        .unwrap()
+}
+
+/// PQP-0036, CTR-PQZ-0037: the key of a token with its own key and no opening reads that token's landed link, by its proof, and no
+/// other token's nor another class's: each refusal is before the key.
+#[test]
+fn token_key_reads_its_own_link() {
+    let s = Spender::new();
+    let k = token_key(&s.w, VERSION);
+    let rec = s.withdraw();
+    let b = s.link(&rec, &k.pk(), 0xAB);
+    let mut page = Page::of(&rec, &b, true);
+    page.auditor.mode = own_key(page.auditor.mode, false);
+    let record = PqzPoolKeyRecord {
+        scope: 3,
+        ..pool_link::key_record(&k.pk(), VERSION)
+    };
+    let read = |p: &Page, r: &PqzPoolKeyRecord, proof: &[u8]| {
+        k.pool_link_read(&AUD, &p.view(&s.t), r, &DOMAIN, &b.op, proof)
+    };
+    let before = key_uses();
+    for (what, f) in [
+        (
+            "an opening token",
+            (|p| p.auditor.mode = own_key(p.auditor.mode, true)) as fn(&mut Page),
+        ),
+        ("the shared class", |p| p.auditor.mode = mode_word(1, true)),
+        ("a PRECOMPILE token", |p| {
+            p.auditor.mode = mode_word(1, false)
+        }),
+        ("another key version", |p| p.words[3][30] ^= 1),
+        ("another linkCommit", |p| p.words[0][31] ^= 1),
+        ("not landed", |p| p.words[3][31] = 0),
+        ("reads not agreed", |p| p.agreed = false),
+    ] {
+        let mut p = page.clone();
+        f(&mut p);
+        assert_eq!(read(&p, &record, &b.proof), Err(Error::Argument), "{what}");
+    }
+    let mut bad = b.proof.clone();
+    *bad.last_mut().unwrap() ^= 1;
+    assert_eq!(
+        read(&page, &record, &bad),
+        Err(Error::Argument),
+        "the proof"
+    );
+    let of = |scope, version, pk: &[u8]| PqzPoolKeyRecord {
+        scope,
+        ..pool_link::key_record(pk, version)
+    };
+    for r in [
+        of(1, VERSION, &k.pk()),
+        of(3, VERSION + 1, &k.pk()),
+        of(3, VERSION, &token_key(&s.w, 1).pk()),
+    ] {
+        assert_eq!(
+            read(&page, &r, &b.proof),
+            Err(Error::Argument),
+            "another record"
+        );
+    }
+    let mut t = s.t;
+    t.token = [0x12; 20];
+    let other = k.pool_link_read(&AUD, &page.view(&t), &record, &DOMAIN, &b.op, &b.proof);
+    assert_eq!(other, Err(Error::Argument), "another token");
+    assert_eq!(key_uses(), before, "the key unused");
+    assert_eq!(read(&page, &record, &b.proof), Ok(NO));
+
+    // the same by the command's fields
+    let w = page.view(&s.t);
+    let json = json!({"ua": hx(&AUD), "words": {
+            "token": {"chainUid": hx(&s.t.chain_uid), "token": hx(&s.t.token), "poolPsid": hx(&s.t.pool_psid),
+                "set": s.t.set.name(), "hashMatrix": 0},
+            "nullifierKey": hx(&w.nullifier_key), "slot": hx(&w.slot), "words": w.words.map(|x| hx(&x)),
+            "pointer": hx(&w.pointer), "code": hx(w.code), "readsAgreed": true,
+            "auditor": {"mode": hx(&w.auditor.mode), "uaSlot": hx(&w.auditor.ua_slot), "ua": hx(&w.auditor.ua)}},
+        "record": {"scope": 3, "version": VERSION, "pqzKeyHash": hx(&record.pqz_key_hash), "openKemHash": hx(&[0; 32])},
+        "domain": {"contract": hx(&DOMAIN.contract), "chainId": DOMAIN.chain_id, "chainUid": hx(&DOMAIN.chain_uid)},
+        "op": b.op, "proof": hx(&b.proof)});
+    let read = |v: &Value| pqz_pool_token_link_read(v.to_string().as_bytes(), &k);
+    assert_eq!(read(&json), Ok(NO));
+    for field in ["record", "domain", "op", "proof"] {
+        let mut v = json.clone();
+        v.as_object_mut().unwrap().remove(field);
+        assert_eq!(read(&v), Err(Error::Argument), "no {field}");
+    }
 }
 
 /// The holders of a pool payout: the recipient, the auditor of epoch 0 and the one that replaced it, their key versions equal.
@@ -284,6 +381,48 @@ fn history_word(v: &Value) -> [u8; 32] {
     b.try_into().unwrap()
 }
 
+/// PQP-0035, CTR-PQZ-0037: the payout of a token with its own key and no opening is read by that token's key, by its auditor's copy; never
+/// by the registry's key, and by no key where the words say another class.
+#[test]
+fn token_key_reads_its_own_payout() {
+    let (mut p, _) = payees();
+    let k = token_key(&p._w, 0);
+    p.c.register(AUDS[1], &k.pk());
+    let (u, vs) = enc(&[p.to.pk(), k.pk()], &[PAID[1], PAID[1]]).unwrap();
+    let at =
+        p.c.put_payout(&TO, &[9; 16], &u, &[&vs[0], &vs[1]], &[0, 0]);
+    let mut v = p.audit(at, 1, 1, 1);
+    let slot0 = own_key(history_word(&v["auditorMode"]), false);
+    v = merge(v, json!({"pqzVerifyMode": 1, "auditorMode": hx(&slot0)}));
+    let read = |slot0: &[u8; 32], v: &Value| {
+        k.audit_leg(slot0, &pqz_ffi::stmt::PQZL_ID, v.to_string().as_bytes())
+    };
+    assert_eq!(read(&slot0, &v), Ok(Some(PAID[1])));
+    let before = key_uses();
+    let registry = p.aud[1].audit_leg(v.to_string().as_bytes());
+    assert_eq!(registry, Err(Error::Argument), "the registry's key");
+    let opening = own_key(slot0, true);
+    let of_opening = merge(v.clone(), json!({"auditorMode": hx(&opening)}));
+    assert_eq!(
+        read(&opening, &of_opening),
+        Err(Error::Argument),
+        "an opening token"
+    );
+    let precompile = merge(v.clone(), json!({"pqzVerifyMode": 0}));
+    assert_eq!(
+        read(&slot0, &precompile),
+        Err(Error::Argument),
+        "the caller's word"
+    );
+    let disclose = merge(
+        v,
+        json!({"kind": "AUDITOR", "registry": hx(&REG), "entryRef": hx(&[7; 32])}),
+    );
+    let got = call(&p.aud[1], "proveDisclose", &disclose).err();
+    assert_eq!(got, Some(Error::Argument), "a disclosure of it");
+    assert_eq!(key_uses(), before, "the key unused");
+}
+
 /// Two auditors, one replacing the other, at equal key versions: a payout of the other's epoch is refused before the key.
 #[test]
 fn payout_of_another_epoch_skipped_before_the_key() {
@@ -358,7 +497,7 @@ mod sink {
     use super::*;
     use pqz_ffi::opening::{self as op, Role};
     use pqz_ffi::stmt::{DELTA, Q};
-    use scaas_ua::pqz3k::{PqzKeyHandle, LAYOUT, NOT_CHECKED};
+    use scaas_ua::pqz3k::{PqzKeyHandle, Scope, LAYOUT, NOT_CHECKED};
 
     fn key() -> (Wallet, PqzKeyHandle) {
         scaas_ua::facade::vectors_unlock(scaas_ua::facade::TestOnly);
@@ -373,6 +512,93 @@ mod sink {
         let x = u64::from_be_bytes(v[..8].try_into().unwrap());
         v[..8].copy_from_slice(&((x + DELTA as u64) % Q).to_be_bytes());
         v
+    }
+
+    /// ABS-0017, PQP-0035: an account's credit, a hidden payout's blob too, by the auditor's opening alone, with the recipient's keys
+    /// as public words.
+    #[test]
+    fn audited_credit_of_an_account_read() {
+        use scaas_ua::pqz3k::LegKeys;
+        let (w, k) = key();
+        let (to, pk_t) = (
+            [0x51; 32],
+            array(pqz_ffi::pqzl::keygen(&[0x47; 32]).unwrap().pk.to_vec()),
+        );
+        let kem_t = op::open_kem_pk(&[0x48; 96]);
+        let mut c = Sink::of(&k, to, pk_t.clone());
+        c.o_t = c.sealed(Role::Recipient, &kem_t, &to);
+        let keys = LegKeys {
+            pk: &pk_t[..],
+            kem_pk: &kem_t,
+        };
+        let (token, code) = (&pqz_chain::TOKEN, c.code());
+        let uses = scaas_ua::facade::pqz::vectors_key_uses();
+        let read = |c: &Sink| k.read_audited_credit(token, &c.code(), Some(&keys));
+        assert_eq!(read(&c), Ok(Some(AMOUNT)));
+        for (why, bad) in [
+            ("the leg's copy", {
+                let mut c = c.clone();
+                c.v_t = moved(&c.v_t);
+                c
+            }),
+            ("the auditor's copy", {
+                let mut c = c.clone();
+                c.v_a = c.v_a.as_ref().map(moved);
+                c
+            }),
+            ("the recipient's opening", {
+                let mut c = c.clone();
+                c.o_t[0] ^= 1;
+                c
+            }),
+            ("the auditor's opening", {
+                let mut c = c.clone();
+                *c.o_a.last_mut().unwrap() ^= 1;
+                c
+            }),
+        ] {
+            assert_eq!(read(&bad), Ok(None), "{why}");
+        }
+        assert_eq!(
+            scaas_ua::facade::pqz::vectors_key_uses(),
+            uses,
+            "the PQZ key unused"
+        );
+        // no verdict: another reader's, no recipient's keys
+        let other = auditor(&w, AUD, VERSION + 1);
+        assert_eq!(
+            other.read_audited_credit(token, &code, Some(&keys)),
+            Err(Refused::NotThisHandle)
+        );
+        // another token: a token's own key is no reader there; the shared one is, and the opening is bound to its token
+        let own = w.pqz_scoped_key(&Scope {
+            account: 0,
+            index: 0,
+            ua: AUD,
+            kind: 0x0130,
+            chain_uid: pqz_chain::UID,
+            token: Some(*token),
+            version: VERSION,
+        });
+        let at = |k: &PqzKeyHandle, t| k.read_audited_credit(t, &code, Some(&keys));
+        let (own, elsewhere) = (own.unwrap(), &[0x33; 20]);
+        assert_eq!(at(&own, elsewhere), Err(Refused::NotThisHandle));
+        assert_eq!(
+            at(&own, token),
+            Ok(None),
+            "the control: read, another key's"
+        );
+        assert_eq!(at(&k, elsewhere), Ok(None));
+        assert!(matches!(
+            k.read_audited_credit(token, &code, None),
+            Err(Refused::Input(_))
+        ));
+        let s = Sink::new(&k);
+        assert_eq!(
+            k.read_audited_credit(token, &s.code(), None),
+            Ok(Some(AMOUNT)),
+            "the sink's"
+        );
     }
 
     #[test]

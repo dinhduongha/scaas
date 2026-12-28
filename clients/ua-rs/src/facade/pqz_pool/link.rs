@@ -13,14 +13,17 @@
 //! ```
 //!
 //! The mode is read from the token's own slot 0 and fixes the handle: the three-key handle reads an `OFFCHAIN` token's link only, so
-//! it always asks for the proof; the registry key a `PRECOMPILE` token's only. UNAUDITED.
+//! it always asks for the proof, and so does the key of a token with its own key and no opening, on that token alone (CTR-PQZ-0037);
+//! the registry key reads a `PRECOMPILE` token's only. UNAUDITED.
 use super::exit::{link_statement, LinkParts};
-use super::request::{agreed, instance, key_on_record, PqzPoolKeyRecord, PqzPoolToken};
+use super::request::{
+    agreed, instance, key_on_record, pqz_key_hash, PqzPoolKeyRecord, PqzPoolToken,
+};
 use super::typed::PqzPoolDomain;
 use super::verify::verified;
 use super::withdraw::{lanes, Hash};
 use crate::facade::pqz::{
-    auditor_slot, lo_addr, lo_u64, load, only_low, pool_slot, PqzKey, POOL_LINKS,
+    auditor_slot, lo_addr, lo_u64, load, only_low, pool_slot, PqzKey, PqzTokenKey, POOL_LINKS,
 };
 use crate::facade::pqz_pack::{CTP, PKP};
 use crate::pqz3k::{PqzKeyHandle, Refused};
@@ -91,6 +94,59 @@ fn number(n: u64) -> Result<u32> {
     u32::try_from(n).map_err(|_| Error::Argument)
 }
 
+/// Whether `proof` verifies here over `w`'s words, `ct` the ciphertext they locate, for the auditor's key `pk_a`.
+fn proven(
+    w: &PqzPoolLinkWords<'_>,
+    ct: &[u8],
+    pk_a: &[u8],
+    domain: &PqzPoolDomain,
+    op: &Value,
+    proof: &[u8],
+) -> Result<()> {
+    let t = w.token;
+    if (t.chain_uid, t.token) != (domain.chain_uid, domain.contract) {
+        return Err(Error::Argument);
+    }
+    let [c0, c1, ..] = &w.words;
+    let parts = LinkParts {
+        link_commit: lanes(&[*c0, *c1].concat())?,
+        pk_a,
+        ct,
+    };
+    let stmt = link_statement(t, u64_word(domain.chain_id), &Hash::of(t)?, op, &parts)?;
+    verified(14, &stmt, proof)
+}
+
+impl PqzTokenKey {
+    /// [`PqzKeyHandle::pool_link_read`] under the token's own key, on a token without the opening: `record` is the key record of `ua`
+    /// in the token's scope at the version the link record names, which this handle's key must be. `Argument` before the key for
+    /// every public check, another class of token among them.
+    pub fn pool_link_read(
+        &self,
+        ua: &[u8; 32],
+        w: &PqzPoolLinkWords<'_>,
+        record: &PqzPoolKeyRecord,
+        domain: &PqzPoolDomain,
+        op: &Value,
+        proof: &[u8],
+    ) -> Result<u32> {
+        let (ct, version) = w.checked(ua, true)?;
+        let key = self.of_words(&w.auditor.mode, &w.token.chain_uid, &w.token.token)?;
+        let pk = key.pk();
+        if (record.scope, record.version) != (3, version)
+            || pqz_key_hash(&pk)? != record.pqz_key_hash
+        {
+            return Err(Error::Argument);
+        }
+        proven(w, &ct, &pk, domain, op, proof)?;
+        let n = key.landed_link(&ct).map_err(|e| match e {
+            Error::KeyRevoked => e,
+            _ => Error::InternalFault,
+        })?;
+        number(n).map_err(|_| Error::InternalFault)
+    }
+}
+
 impl PqzKeyHandle {
     /// `poolLinkRead` on an `OFFCHAIN` token (module doc): `op` the `PqzPoolLinkOpen` and `proof` the op-14 proof of the link's
     /// transaction, or of the reader's kept evidence. The deposit number.
@@ -110,19 +166,10 @@ impl PqzKeyHandle {
     ) -> Result<u32> {
         let (ct, version) = w.checked(ua, true)?;
         let t = w.token;
-        if !self.is_of(ua, &t.chain_uid, &t.token, version)
-            || (t.chain_uid, t.token) != (domain.chain_uid, domain.contract)
-        {
+        if !self.is_of(ua, &t.chain_uid, &t.token, version) {
             return Err(Error::Argument);
         }
-        let [c0, c1, ..] = &w.words;
-        let parts = LinkParts {
-            link_commit: lanes(&[*c0, *c1].concat())?,
-            pk_a: &self.pk(),
-            ct: &ct,
-        };
-        let stmt = link_statement(t, u64_word(domain.chain_id), &Hash::of(t)?, op, &parts)?;
-        verified(14, &stmt, proof)?;
+        proven(w, &ct, &self.pk(), domain, op, proof)?;
         let n = self.proven_link(&ct).map_err(|e| match e {
             Refused::KeyRevoked => Error::KeyRevoked,
             _ => Error::InternalFault,

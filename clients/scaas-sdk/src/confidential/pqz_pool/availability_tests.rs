@@ -67,7 +67,13 @@ async fn unfit_exit_refused_for_every_row_of_the_record() {
             precompiled: vec![],
         };
         let hidden = payout == "hidden";
-        let got = fit.exit((&w.sdk, &c), None, w.sdk.now(), &modes, (hidden, *kind));
+        let by = By {
+            key: None,
+            ua: [0; 32],
+            kind: *kind,
+            slots: vec![],
+        };
+        let got = fit.exit((&w.sdk, &c), None, w.sdk.now(), &modes, (hidden, &by));
         let got = match got {
             Ok(a) => super::super::price::ragequit(&a).map_or_else(|e| e.code(), |()| "fits"),
             Err(e) => e.code(),

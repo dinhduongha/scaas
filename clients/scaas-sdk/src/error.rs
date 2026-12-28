@@ -344,6 +344,9 @@ own_codes! {
     /// ERC-1271 (an outside sell token's order, a cancel in the DEX's domain, a liquidity order with an outside input or an
     /// input position), and an `msig` has no address. Refused before a slot is asked.
     MsigDexFormRefused,
+    /// ABS-0017: an auditor's read on a PQZ token with its own key and no opening, asked without `accept_token_key_exposure`. That key
+    /// exists only once its holder accepts that the token's verifier can recover it: it was not derived.
+    TokenKeyExposureNotAccepted,
 }
 
 /// Own codes that are also a lower layer's code, with the same meaning (the test holds every other own code apart from theirs).

@@ -331,6 +331,8 @@ impl Copy {
             confirmed: None,
             batch: None,
             valid_until_block: self.block() + 200,
+            group: None,
+            attestation: None,
         };
         let p = self.sdk.confidential().pqz_anon_deposit_public(p).await;
         self.lands("mtxPoolDepositPublic", p.unwrap()).await;
@@ -351,6 +353,8 @@ impl Copy {
             envelope: envelope(),
             payer: Some(self.payer()),
             submitter: false,
+            group: None,
+            attestation: None,
         }
     }
     async fn exit(
@@ -545,6 +549,7 @@ async fn a_linked_withdraw_and_its_link_land() {
         chain: "copy".into(),
         token: t.clone(),
         from_block,
+        accept_token_key_exposure: false,
     });
     let a = a.await.unwrap();
     assert_eq!(a.spends.len(), 1);

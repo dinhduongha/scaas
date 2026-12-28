@@ -228,7 +228,7 @@ pub(crate) struct Slot {
     pub until: u64,
 }
 
-fn domain(t: &Token, chain_id: u64) -> Value {
+pub(super) fn domain(t: &Token, chain_id: u64) -> Value {
     json!({"contract": hex(&t.pool.1), "chainId": chain_id, "chainUid": hex(&t.pool.0)})
 }
 
@@ -268,11 +268,12 @@ impl Public<'_> {
     }
 }
 
-/// The public deposit of `p`, sealed and signed by `key` once `confirmed` is [`Public::shown`]. A view handle: `AnonTierRefused`.
+/// The public deposit of `p`, sealed and signed by `key` once `confirmed` is [`Public::shown`]; without a key it is built for a
+/// group's members to sign, its signature null. A view handle: `AnonTierRefused`.
 pub(crate) fn public(
     h: &Handle,
     tier: Tier,
-    key: &dyn Signer,
+    key: Option<&dyn Signer>,
     p: &Public<'_>,
     confirmed: &Value,
 ) -> Result<Signed, SdkError> {
@@ -281,34 +282,44 @@ pub(crate) fn public(
     let mut body = json!({"token": p.token.json(), "domain": domain(p.token, p.chain_id),
         "modes": {"creator": m.creator, "namedAsp": m.named_asp, "readsAgreed": m.reads_agreed},
         "denomination": p.denomination, "batch": p.at.batch.to_string(), "nonce": p.at.nonce.to_string(),
-        "validUntilBlock": p.at.until, "shown": confirmed, "lines": lines(m, p.request.is_some(), false),
-        "by": {"ua": 0}});
+        "validUntilBlock": p.at.until, "shown": confirmed, "lines": lines(m, p.request.is_some(), false)});
     if let Some(r) = p.request {
         set(&mut body, "payee", r.clone())?;
     }
-    let signers = [key];
+    if key.is_some() {
+        set(&mut body, "by", json!({"ua": 0}))?;
+    }
+    let signers: Vec<&dyn Signer> = key.into_iter().collect();
     let keys = PqzPoolHandles {
         signers: &signers,
         ..PqzPoolHandles::default()
     };
     let mut out = h.call("poolDepositPublic", &body, &keys)?;
     let message = out.get_mut("deposit").ok_or(SdkError::Internal)?.take();
-    let of = |k: &str| message.get(k).ok_or(SdkError::Internal);
-    let salt = unhex(of("salt")?.as_str().ok_or(SdkError::Internal)?)?;
-    let ends = Ends::PublicDeposit {
-        depositor: p.at.ua,
-        batch: p.at.batch.to_be_bytes(),
-        nonce: p.at.nonce.to_be_bytes(),
-        salt: salt.try_into().map_err(|_| SdkError::Internal)?,
-        commitment: digest(of("precommitment")?)?,
-    };
-    let delivery = delivery_hash(of("delivery")?)?;
+    let (ends, delivery) = ends_of(&message, &p.at)?;
     Ok(Signed {
-        signature: single(&mut out)?,
+        signature: match key {
+            Some(_) => single(&mut out)?,
+            None => Value::Null,
+        },
         message,
         ends,
         delivery,
     })
+}
+
+/// What ends the public deposit `message` at `at`, and its [`delivery_hash`].
+pub(crate) fn ends_of(message: &Value, at: &Slot) -> Result<(Ends, Option<W>), SdkError> {
+    let of = |k: &str| message.get(k).ok_or(SdkError::Internal);
+    let salt = unhex(of("salt")?.as_str().ok_or(SdkError::Internal)?)?;
+    let ends = Ends::PublicDeposit {
+        depositor: at.ua,
+        batch: at.batch.to_be_bytes(),
+        nonce: at.nonce.to_be_bytes(),
+        salt: salt.try_into().map_err(|_| SdkError::Internal)?,
+        commitment: digest(of("precommitment")?)?,
+    };
+    Ok((ends, delivery_hash(of("delivery")?)?))
 }
 
 /// A struct's `{w0, w1}` as the 64 bytes.

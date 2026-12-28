@@ -272,7 +272,7 @@ impl<'a> Words<'a> {
         Some(d)
     }
 
-    fn landed(&self, no: u64) -> Option<u32> {
+    pub(super) fn landed(&self, no: u64) -> Option<u32> {
         self.deposit(no)
             .filter(|d| d.status == LANDED)
             .map(|d| d.leafIndex)

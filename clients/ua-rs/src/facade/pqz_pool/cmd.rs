@@ -29,7 +29,7 @@ use crate::facade::pool_door::{
     kem_record, kem_shown, listv, msig, of, registry_domain, request_record, request_shown, signer,
     structures, u64v, with_record_signer, F, MEMBERS_MAX,
 };
-use crate::facade::pqz::{Mode, PqzKey, Verification, CMD_DEPTH, CMD_MAX};
+use crate::facade::pqz::{Mode, PqzKey, PqzTokenKey, Verification, CMD_DEPTH, CMD_MAX};
 use crate::json::{members_json, sig_json};
 use crate::pqz3k::PqzKeyHandle;
 use crate::ua_portable::{InnerSig, MemberSig};
@@ -429,6 +429,7 @@ pub const PQZ_POOL_COMMANDS: &[PqzPoolCommand] = &[
             "sender",
         ],
     ),
+    c("poolResend", SPEND, 0, &["request", "paid", "pages"]),
     c("poolCustodyDecode", SPEND, 0, &["record"]),
     c(
         "poolCustodyAttest",
@@ -1431,6 +1432,22 @@ fn link_auditor(f: &F<'_>) -> Result<PqzPoolLinkAuditor> {
 /// The auditor's read: a three-key handle with the link's own `domain`, `op` and `proof`, or a registry-class key with
 /// the registry's `record`; exactly the handle and the fields of one of the two.
 fn link_read(f: &F<'_>, h: &PqzPoolHandles<'_>) -> Result<Value> {
+    let ua = f.word("ua")?;
+    let evidence = ["domain", "op", "proof"].map(|k| f.opt(k).is_some());
+    let no = link_words(f, |words| match (h.auditor, h.pqz, f.opt("record")) {
+        (Some(a), None, None) => {
+            a.pool_link_read(&ua, words, &domain(f)?, f.v("op")?, &f.hex("proof")?)
+        }
+        (None, Some(k), Some(r)) if evidence == [false; 3] => {
+            k.pool_link_read(&ua, words, &key_record(r)?)
+        }
+        _ => Err(Error::Argument),
+    })?;
+    Ok(json!({ "depositNo": no }))
+}
+
+/// `with` over the link record's words of `f`.
+fn link_words(f: &F<'_>, with: impl FnOnce(&PqzPoolLinkWords<'_>) -> Result<u32>) -> Result<u32> {
     let w = f.obj(
         "words",
         &[
@@ -1458,18 +1475,19 @@ fn link_read(f: &F<'_>, h: &PqzPoolHandles<'_>) -> Result<Value> {
         auditor: link_auditor(&w)?,
         reads_agreed: w.bool("readsAgreed")?,
     };
+    with(&words)
+}
+
+/// `poolLinkRead` under the key of a token with its own key and no opening ([`PqzTokenKey::pool_link_read`]), its fields all
+/// given: `record` beside the link's own `domain`, `op` and `proof`. The deposit number.
+pub fn pqz_pool_token_link_read(json: &[u8], key: &PqzTokenKey) -> Result<u32> {
+    let (_, v) = read("poolLinkRead", json, FREE, &PqzPoolHandles::default())?;
+    let f = &F(&v);
     let ua = f.word("ua")?;
-    let evidence = ["domain", "op", "proof"].map(|k| f.opt(k).is_some());
-    let no = match (h.auditor, h.pqz, f.opt("record")) {
-        (Some(a), None, None) => {
-            a.pool_link_read(&ua, &words, &domain(f)?, f.v("op")?, &f.hex("proof")?)?
-        }
-        (None, Some(k), Some(r)) if evidence == [false; 3] => {
-            k.pool_link_read(&ua, &words, &key_record(r)?)?
-        }
-        _ => return Err(Error::Argument),
-    };
-    Ok(json!({ "depositNo": no }))
+    link_words(f, |w| {
+        let r = key_record(f.v("record")?)?;
+        key.pool_link_read(&ua, w, &r, &domain(f)?, f.v("op")?, &f.hex("proof")?)
+    })
 }
 
 fn cosign_hidden(f: &F<'_>, h: &PqzPoolHandles<'_>) -> Result<Value> {
@@ -2831,6 +2849,7 @@ impl PqzPoolSpend {
                 json!({"stmt": hx(&d.stmt), "proof": hx(&d.proof), "noteIn": d.note_in, "leaf": ex(&d.leaf)})
             }
             "poolDepositPublic" => self.deposit_public_cmd(&f, h)?,
+            "poolResend" => self.resend_cmd(&f)?,
             "poolWithdraw" => {
                 let (recipient, amount) = (f.word("recipient")?, f.u64("amount")?);
                 withdraw_json(&with_spend(&f, h, |a| {
@@ -2926,6 +2945,33 @@ impl PqzPoolSpend {
             "opMemoHash": hx(&d.op_memo_hash), "auth": d.auth, "digest": hx(&d.digest), "keyVersion": n(d.key_version),
             "pqzKeyHash": hx(&d.pqz_key_hash), "signature": d.signature.as_ref().map(signature_json)}),
         )
+    }
+
+    /// The payer's resend of `paid`, one of `{deposit: {depositNo, salt, value}}` and `{change: {entry}}`.
+    fn resend_cmd(&self, f: &F<'_>) -> Result<Value> {
+        let request = PqzPoolRequest::read(f.v("request")?, PqzPoolRequestOrigin::OffChain)?;
+        let x = f.obj("pages", SCAN)?;
+        let p = Pages::read(&x)?;
+        let one = f.obj("paid", &["deposit", "change"])?;
+        let paid = match (one.opt("deposit"), one.opt("change")) {
+            (Some(d), None) => {
+                let d = of(d, &["depositNo", "salt", "value"])?;
+                PqzPoolPaid::Deposit {
+                    deposit_no: d.u64("depositNo")?,
+                    salt: d.arr("salt")?,
+                    value: d.u64("value")?,
+                }
+            }
+            (None, Some(c)) => {
+                let c = of(c, &["entry"])?;
+                PqzPoolPaid::Change {
+                    entry: text(c.v("entry")?)?,
+                }
+            }
+            _ => return Err(Error::Argument),
+        };
+        let r = self.pool_resend(&request, &paid, &p.get(&x, &sinks_of(&p.sinks))?)?;
+        Ok(json!({"resend": r.fields()}))
     }
 
     fn deposit_public_cmd(&self, f: &F<'_>, h: &PqzPoolHandles<'_>) -> Result<Value> {

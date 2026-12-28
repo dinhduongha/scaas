@@ -94,6 +94,9 @@ pub(super) fn key_data_len(kind: u16) -> usize {
     }
 }
 
+/// What a `MemberSig` takes of an `msig`'s calldata beside its signature's own bytes.
+pub(super) const MEMBER_WORDS: usize = 192;
+
 pub(super) fn pad32(n: usize) -> usize {
     n.next_multiple_of(32)
 }
@@ -455,7 +458,7 @@ pub(crate) fn admit(
         let (sig, fixed) = signature_len(s.kind, member).ok_or(Unfit::NoPath)?;
         // a `MemberSig`: its offset, its three words of head and two lengths; a single key's head is the empty verdict's own
         let bytes = if member {
-            192
+            MEMBER_WORDS
         } else {
             pad32(key_data_len(s.kind))
         } + pad32(sig);

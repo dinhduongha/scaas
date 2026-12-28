@@ -1219,7 +1219,7 @@ does not match):
 | what a first spend still owes (PQP-0092, PQP-0093; [PKR-0003](2026-12-23-pqz-pool-key-refresh.md#PKR-0003), [PKR-0004](2026-12-23-pqz-pool-key-refresh.md#PKR-0004); BUILT with the L4 round's PR 2, UNAUDITED) | `pqz_anon_withdraw_owed` | token, the own spend by its nullifier (a scan's, or a sent withdraw's), who sends it (the next relayer that takes it at its fixed fee, or an account the person names) | one operation a call: the auditor's link first, then step B, until the answer is that it landed. A wallet restored from its seed needs a scan before it and nothing else. The SDK proves and sends a continuation only at this call: it makes no request of its own because one is owed | `SignerPathUnconfigured` (an `OFFCHAIN` token whose verifier's signers have no path in the chain profile, [PQP-0097's Change](#pqz-signers)); `NoFittingPath` (`NO_FITTING_PATH`, PQP-0098: the verifier's paths below its threshold, or its lists over the gas fit); `Argument` (no such spend of this wallet; a last block less than its relayer's margin past the first spend's), `NoFreeRelayer`, `ConfirmationMissing` (an account of the person's own without the display of what it links) |
 | ragequit | `pqz_anon_ragequit`; the cooperative exit (PQP-0030; controller call 127) as `pqz_anon_ragequit_prove` (the owner: a proof over the statement with payout 1, handed to the depositor) and `pqz_anon_ragequit_sign` (the depositor) | token, note or deposit number, payout (public or hidden; the cooperative exit public only); for `…_prove` the two shown terms, the deposit's depositor and the note's value (PQP-0114); for `…_sign` the handoff | operation; `…_prove` returns the handoff: the complete typed operation it proved over, `PqzPoolRagequit` with every field (`chainUid`, `token`, `depositor`, `depositNo`, `leafIndex`, `nullifier`, payout 1, `amount`, `keyVersion`, `salt`, `openingsHash`, `validUntilBlock`; PQP-0109; Codex U-1, Fable F10-2, controller call 144), and the proof, its length within the set's bound (PQP-0104), so a depositor's wallet sharing no private state with the owner's builds the entry from it (Codex T-7) | `SignerPathUnconfigured` (an `OFFCHAIN` token whose verifier's signers have no path in the chain profile, [PQP-0097's Change](#pqz-signers)); `NoFittingPath` (for the own exit and for `…_sign`; `NO_FITTING_PATH`, PQP-0098: the verifier's paths below its threshold, or its lists over the gas fit); `AnonExitUnfit` (priced with the depositor's key class, over with no verdict counted, §10); `HandoffMismatch` (`…_sign`, before it signs: a `chainUid`, token or depositor other than the token's and the signing UA's, a record for `depositNo` whose depositor is not the signing UA or whose `status ≠ 2`, `leafIndex ≥ nextIndex`, a spent nullifier, a payout other than 1, an `amount` other than the value the depositor confirmed, a `validUntilBlock` already passed, or a proof longer than the bound or failing locally against the statement rebuilt from the typed operation and the stored leaf by the contract-equivalent checks: the call PQP-0104 uses, `pqz-offchain`'s `verify_offchain` (PQP-0052's one pool dispatch, the precompile's `verify_input` too) with op 12, the token's `poolPsid` and the rebuilt statement, after `1 ≤ len(proof) ≤ max_proof_len` of op 12's relation at the token's set (PQP-0052), so it accepts what the precompile or the verifier accepts (PQP-0060; Fable F11-5); PQP-0094's local check; Codex U-2, controller call 145) |
 | scanning | `pqz_anon_scan`, `pqz_anon_notes`, `pqz_anon_replay` (the user's own reread from position 0, on the wallet's spend handle; none on an imported view handle; PQP-0117's Change of 2026-12-27, (4)) | token; under `NAMED_ASP` each posted root's leaf list from the caller, with its size limit (PQP-0092) | notes and their states (PQP-0117) | `AspListRefused` (local, the list dropped, PQP-0092) |
-| a replacement opening | `pqz_anon_import_opening` (payee), `pqz_anon_resend_opening` (payer: the opening sealed to the request's custody version, PQP-0039, with the payee's `kemPk` kept from the paid payment request, never read again, call 64; review R4-Z-1) | payee: token and the replacement's bytes. Payer: token and the own payment by its delivery's position (a hidden deposit by its number), never an opening | payee: the merged note. Payer: the bytes for any off-chain channel | `OpeningRefused` (local only, PQP-0092). The payer's call is not built (2026-12-26, below the table) |
+| a replacement opening | `pqz_anon_import_opening` (payee), `pqz_anon_resend_opening` (payer: the opening sealed to the request's custody version, PQP-0039, with the payee's `kemPk` kept from the paid payment request, never read again, call 64; review R4-Z-1) | payee: token and the replacement's bytes. Payer: token and the own payment by its delivery's position (a hidden deposit by its number), never an opening | payee: the merged note. Payer: the bytes for any off-chain channel | payee: `OpeningRefused` (local only, PQP-0092). Payer: `Argument` (no own payment there as of the last scan, or no kept request of it; below the table) |
 | payment KEM version | `pqz_anon_publish_kem` | own UA, version and, on the user's choice, the pool (`chainUid`, token) it is dedicated to (PQP-0126) | operation (on a UA without version 1, version 1 first, as the first-receive row below; PQP-0080; the registry's `setPaymentKemKey`, a standalone registry write, sent as the published request's row above states; test: a registered UA with no native payer publishing a KEM version, then a request, beside a gateway that announces every route: `SubmitPathNone`, zero sends and zero posts; with a native payer each self-relayed to `holderOf(ua)`, the control; a mutant that posts the write to `/v1/ua/register` killed by the first; controller call 304); when that pool has a published or a pending request, its republication under the version (one `setPaymentRequest`, confirmed by the user), sent once the version's record has landed (final by the chain's rule), shown as pending until it lands; the [payment notice](../../decisions/ARCH-POS-0031.md#late-dedication-notice) shows the latest published version or, at count zero, that payment by UA is unavailable (`AnonRequestNone`), and warns about any signed pending request even if republication is declined or fails (controller calls 77, 80, 84) | `KemVersionDedicated` (check [PQP-0126](2026-11-30-pqz-anonymity-ua-rs.md#PQP-0126) before publication or reuse of a held version. Refuse a number already used in any registry the wallet uses or dedicated in the sealed store unless the dedication is for the identical `(chainUid, token)`. A different chain conflicts even at the same token address. Send nothing on conflict) |
 | payment KEM at UA registration (owner 2026-12-02; owner: yes; ZAP-0054, PQP-0080) | the account module's registration, ZAP-0077's row (one row for both families: `payment_kem.pqz_pool`, `true` by default); it is built unsigned by `review_register`, reviewed with its quote, then signed unchanged by `prepare_register`, ZAP-0077's next row (owner 2026-12-13: the user sees the review first, then decides to sign); family 2's entry with version 1 and its `kemPkHash`, or the family named as left out, is among the review's rows, and `payment_kem.pqz_pool` off or a registry that lists no family 2 signs no family-2 record (round-3 reread P3-1; round-5 rereads P5-1, P5-2, P5-4, P5-5); as that row also: only what the value's writes carry is signed, a pending cache part puts the proof in `storePqzPop`, a part or a proof stored meanwhile is landed and not refused, and no signed calldata leaves the device before the user confirms sending that write: a fresh random placeholder in the signer's own format, at the longest the signer can produce, in every request before it and no `OpStack` L1 data fee read on any write's bytes (it is the bound computed from the envelope's length, for every write), the shared sender as built after it (a refusal at its simulation sends nothing, keeps the operation for `resend` and, for a write that carries a signature, says the endpoint has seen it; a record landed by another sender is `Landed` on a decisive read, `Reverted` only with the record absent at or after the failed receipt's block; the later writes resumed from the entries and the proof kept in `sdk.state`, each confirmed again), no `Linea` fee request of its own in the registration,  `registerWebAuthn` as `register`, a stored key row carrying its payment KEM entries, a payment-only value signing one record and no PoP, `setPaymentKemKey` sent to the UA's holder (owner 2026-12-13; round-6 rereads P6-2, P6-3, P6-4, Z6-1; round-7 rereads P7-1 to P7-5; round-8 rereads P8-1 to P8-3, P8-5, Z8-4; round-9 rereads P9-1 to P9-6; round-10 rereads P10-1 to P10-5, Z10-1 to Z10-4; round-11 rereads P11-1 to P11-5, Z11-1 to Z11-4; round-12 rereads P12-1 to P12-3, Z12-1 to Z12-3) | — | the family-2 entry at version 1, as ZAP-0077's row (the families from `paymentKemFamilies()`, a group UA none by default, the split sent as `register`, `storePqzPop`, then one `setPaymentKemKey` per entry; a registry without the view refused `RegistryReleaseUnsupported`; a UA registered from a registration blob (a sponsored registration: the receiver's blob, sent by the sender) carries none, the blob's `v: 1` omitting `paymentKems`, its wallet sending `setPaymentKemKey` itself at first receive, controller call 108; controller calls 87, 90, 92, 98) | as ZAP-0077's row |
 | first receive (owner 2026-12-02; ZAP-0054, PQP-0080) | `pqz_anon_request`, `pqz_anon_publish_request` and `pqz_anon_publish_kem` on a UA whose family-2 version 1 is not registered (absent from `paymentKemAt` for `(ua, 2, 1)`: registered without it, from a registration blob included, or an older UA; a dedicated version published first does not count, so the trigger is never `paymentKemCount(ua, 2) == 0`; ZAP-0077's row, one rule for both families; Codex re-read of 2026-12-14, B-5, C-3) | as the call's own | first, before any send, apply the payment KEM row's dedication check to the requested dedication, including a held record, and check the sealed store for version 1. Version 1 dedicated to another pool (on any chain, PQP-0126) is `KemVersionDedicated` with zero sends (round-2 review P-9); then version 1's `setPaymentKemKey` (the shared version; PQP-0114's row confirmed), final by the chain's rule; then, for a call that names or publishes a dedicated version, that version's `setPaymentKemKey` once version 1's has landed, sent only when `paymentKemAt` holds no record of that version (a version already registered, such as a dedicated version 7 published before version 1, is never sent again: the registry refuses a used version, `UAKemVersion`; fix re-read P-2); then only the request the call names, under its version, once that version's record has landed or is the one already held (PQP-0090's issuance check reads it): a user who wants the pool on its own key from the first request calls `pqz_anon_publish_kem` with the pool first and requests under that version, so no shared-version address is issued for it; for an `msig` or a group-key UA (`0x0110`–`0x0113`, `0x0121`) only on the group's explicit choice, PQP-0090's custody terms shown before any participant signs the record (controller call 87, review R5-X-3) | on a view handle `AnonTierRefused`, zero sends; `KemVersionDedicated` (above). Tests (P-9): `pqz_anon_publish_kem` with a number dedicated to another pool on another chain refused, zero sends, and with the same dedication taken; a first receive whose store holds version 1 dedicated to another pool refused, zero sends, and with version 1 undedicated sent (the positive control). Tests (B-5, C-3): a first `pqz_anon_request` and a first `pqz_anon_publish_request` each under a dedicated version on a UA with no version: version 1 registered first, then the dedicated one, and only the dedicated request issued; `pqz_anon_publish_kem` of a dedicated version 7 on a UA with no version: version 1 registered before it, and a later request for another pool under version 1 issued with no further registration (red under the count trigger, which never registers version 1); the same calls on a UA that already has version 1: no second version-1 send. Tests (fix re-read P-2; re-read 3, P-8), each starting from a UA that holds version 7 alone, dedicated to T, with no published or pending request: `pqz_anon_request` and `pqz_anon_publish_request` for T under version 7: version 1's record the only `setPaymentKemKey` sent, then the request issued under the held record of 7; `pqz_anon_publish_kem` of that same dedication: version 1's record the only write, no request and no republication (none was published or pending), then a `pqz_anon_request` for T under 7 issued as the control (each red when 7 is sent again: `UAKemVersion`) |
@@ -1249,49 +1249,47 @@ a rule it is a controller call: owner: no, the owner may override; all of it UNA
   read them, the signers to ask with their limits, the last `verdictValidUntil` and the job's origin. It has no
   field for the family, the registry, the release, the set or the class, which PQP-0094 lets a submitter send: the
   wallet takes those from the token it names and from its own reads, and trusts nothing handed.
-- **A payer's resend (not built).** `pqz_anon_resend_opening` waits for a call of `ua-rs` that seals an own
-  payment's opening again; `ua-rs` reads and imports a resend and builds none. The payee's
-  `pqz_anon_import_opening` is built. The code follows the rule: the sealing call and the SDK's call over it are
-  built in the L6 round's lane S (controller call 2026-12-26; the [L6 plan](../plans/2026-12-09-pqz-anonymity-l6.md)'s
-  Task 21), and
-  PQP-0116's row stands as written.
-- **Three calls of the table are not built in this round, and stay in it.** `pqz_anon_custody_attest` and
-  `pqz_anon_custody_check`: the L6 plan's Task 20 (the SDK holds the attestation and its check as inner
-  functions, with no public call). `pqz_anon_resend_opening`: Task 21, as above. No call leaves the table
-  because nothing calls it yet (AGENTS.md).
+- **A payer's resend (BUILT with the L6 round's Task 21, UNAUDITED).** `ua-rs`'s `poolResend` rebuilds an own payment
+  from the seed and the payment's kept terms, holds it to the words on chain and seals its opening again to the paid
+  request. `pqz_anon_resend_opening` makes no request at all: it works on the pages of the last scan and on the request
+  as this wallet kept it. So a payment made on another device, or before a restore, has no resend here (`Argument`). A
+  deposit goes by its number, a landed one or a passed change also by its leaf's index. A deposit still in the sink is
+  held to its commitment, which does not bind the amount: the amount is the payer's kept word until the leaf is in the
+  tree. A resend has no creator memo.
+- **The group custody (BUILT with the L6 round's Task 20, UNAUDITED).** `pqz_anon_custody_attest` and
+  `pqz_anon_custody_check` take the record by its named fields, and read the `msig`, its current structure and its
+  members' keys themselves at one final block: no caller hands a member set. The attestation is shown first and is
+  signed once the caller gives back the text it was shown.
 - **The auditor's scan (BUILT with the L4 round's PR 2, UNAUDITED).** What the
   auditor is promised stands as [PQP-0035](2026-11-30-pqz-anonymity-contract.md#PQP-0035) and
   [PQP-0036](2026-11-30-pqz-anonymity-contract.md#PQP-0036) state it: the amounts of hidden deposits and of
-  hidden payouts, the endpoints, the links. Three things the build does not give, each a limit of the build
-  and none a change of that promise:
-  - *A hidden payout on an `OFFCHAIN` token is not read yet* (controller call 2026-12-26)*.* On an opening
-    token the read is the opening `O_a` in the payout's blob (PQP-0027's layout), checked as a deposit's sink
-    credit is: `O_a` alone is
-    opened, the ciphertexts are compared and never decrypted, the PQZ key is not used (ARCH-POS-0013). `ua-rs`
-    has no such reader: `auditRead` refuses an `OFFCHAIN` token's payout, and the scoped handle's own read is
-    the sink credit's, a deposit's. Until it is built the scan answers `NoRead` for that amount: the read was
-    not made, which is neither a zero nor a statement about the copy. The reader and the scan's arm over it are
-    built in the L6 round's lane S (the [L6 plan](../plans/2026-12-09-pqz-anonymity-l6.md)'s Task 23).
-  - *Two readers have no three-key handle and are refused by name* (controller call 2026-12-26)*:* an `msig`
-    auditor of a token whose keys are a scope's (the derived handle refuses an `msig`, whose record is made
-    from a held key, [MOK-0014](2026-12-23-pqz-msig-opening-keys.md#MOK-0014)), and the auditor of an own-key `OFFCHAIN`
-    token without the opening (that key exists only by its holder's acceptance of what the token's verifier
-    can learn of it, which the SDK never makes for them, CTR-PQZ-0037). Until their reads are built the scan
-    refuses as a whole: no row, never a 0 and never a sum over the part it could read, and under a name the
-    SDK has. For the token's class that is `PqzOpeningUnsupported`; for an `msig` only `Argument` exists, the
-    key facade's own refusal, and no narrower name is made for it. The refusal of the token's class is the L4
-    round's ([L4 plan](../plans/2026-12-09-pqz-anonymity-l4.md), Task 33): from the token's creation words,
-    before any key is derived, with its test and mutant. Both reads are built in the L6 round's
-    lane S, after Task 23 (the [L6 plan](../plans/2026-12-09-pqz-anonymity-l6.md)'s Task 24); the token's own
-    key is then taken on the caller's word, as
-    [ABS-0017](2026-12-24-auditor-by-sender.md#ABS-0017) takes it.
+  hidden payouts, the endpoints, the links. Two things the build does not give, each a limit of the build
+  and none a change of that promise, after the read that was the third:
+  - *A hidden payout on an opening token* is read (BUILT with the L6 round's Task 23, UNAUDITED; `NoRead` until
+    then, controller call 2026-12-26)*.* The read is the opening `O_a` in the payout's blob (PQP-0027's layout),
+    checked as a deposit's sink credit is: `O_a` alone is opened, the ciphertexts are compared and never decrypted,
+    the PQZ key is not used (ARCH-POS-0013). The auditor is the one of the epoch in the spend's record, the
+    recipient's keys are the registered ones of the version the blob names, and a copy that does not pass is
+    `Refused`, never a number.
+  - *Two readers have no derived three-key handle* and read with a key of their own (written with the L6 round's Task 24,
+    UNAUDITED; refused whole until then, controller call 2026-12-26)*.* An `msig` auditor's request names the `msig` with one
+    `Member` slot, whose seed is the wallet that holds the group's PQZ keys; nothing is signed. The key is the held one the
+    record was made from ([MOK-0014](2026-12-23-pqz-msig-opening-keys.md#MOK-0014)), found by the registered key's hash and
+    never derived for the `msig`; a version this wallet does not hold is `NotThisKey` at its place. On a token whose keys are
+    a scope's, every page has to be one a strict majority of the chain's nodes gave (MOK-0003), else the scan is refused whole
+    with `ReadNotAgreed`; on a token with its own key and no opening no held key exists, and it is `Argument`. The auditor of
+    such a token by a single key reads on the caller's word alone, `accept_token_key_exposure`, as
+    [ABS-0017](2026-12-24-auditor-by-sender.md#ABS-0017) takes it: without it the scan refuses whole on the token's
+    configuration, before any key is derived, with `TokenKeyExposureNotAccepted`; with it the answer says what the key is
+    exposed to. A link there is read only after its landed proof verified, with this key too (PQP-0036).
   - *A taxed payout's amounts are not in the scan yet* (controller call 2026-12-26)*.* A spend of event 6
     ([PPX-0043](2026-12-22-pqz-pool-taxed-payment.md#PPX-0043)) is listed with its link, and the scan answers
-    `NoRead` for its amount, decided from the event before any key is used: never `Refused`, which would be a
-    statement about a copy that nobody checked, and never the untaxed reader's answer over a taxed blob. `N`,
+    `NoRead` for its amount (the one `NoRead` left), decided from the event before any key is used: never
+    `Refused`, which would be a statement about a copy that nobody checked, and never the untaxed reader's
+    answer over a taxed blob. `N`,
     `T` and `F` are the auditor's by the blob record
     ([PPX-0044](2026-12-22-pqz-pool-taxed-payment.md#PPX-0044), the auditor's row); that read is the third
-    cell of the L6 plan's Task 24.
+    cell of the L6 plan's Task 24, built with its Task 25.
 - **Gas rows not measured.** No chain's table has a row yet for a populated delivery, for a step 1 without an
   auditor, or for an opening token's payout parts: each is `GasUnquoted`, so a deposit for another owner is not
   available until a row is measured (PQP-0120). The three rows are measured by a forge gas run once this round's
@@ -1311,18 +1309,33 @@ a rule it is a controller call: owner: no, the owner may override; all of it UNA
   registry holds it at the head the exit is proved on. The depositor's check of a cooperative exit's handoff
   (`check_ragequit_handoff`: the statement rebuilt from the operation and the stored leaf, the proof verified over
   it) is a call of the `ua-rs` crate that the SDK makes; PQP-0115's surface has no command for it.
-- **Who signs as a depositor and as the ASP (BUILT for a single-key UA, UNAUDITED; `Argument` for the others).** The token takes a pool
-  signature only from a holder of [CTR-PQZ-0012](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0012)
-  (`UAPqzHolder`): a single-key PQ UA, or an `msig` that is PQ-eligible. The calls that sign as the
-  depositor (the hidden and the public deposit, the ragequit) and `admin::pqz_anon_post_asp_root` sign for a
-  single-key UA of the seed and answer `Argument` for every other key, with nothing signed and zero sends. For an
-  `msig` that is a gap: its deposits, with the group custody's attestation and check of a deposit (PQP-0090,
-  PQP-0112), its ragequit and its root as `aspUA` are to be built, `ua-rs` first and then the SDK, in the L6
-  round's lane S (controller call 2026-12-26, as the Zether pool's group custody;
-  [ARCH-POS-0018](../../decisions/ARCH-POS-0018.md); the [L6 plan](../plans/2026-12-09-pqz-anonymity-l6.md)'s Task 20).
-  For a native key and a Zether
-  key `Argument` is the token's own refusal met before a send: neither is a holder. A stored external key
-  stays `Argument` with them (controller call 2026-12-26; SPECIFIED).
+- **Who signs as a depositor and as the ASP (BUILT, UNAUDITED; a stored external key SPECIFIED as refused).** The
+  token takes a pool signature only from a holder of
+  [CTR-PQZ-0012](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0012) (`UAPqzHolder`): a single-key PQ UA, or an
+  `msig` that is PQ-eligible. The calls that sign as the depositor (the hidden and the public deposit, the ragequit, the
+  cooperative exit's signature) and `admin::pqz_anon_post_asp_root` sign for both. An `msig` that is not eligible as it
+  stands is `UAPqzHolder`, met before anything is proved, signed or sent.
+  - **An `msig`'s deposit has one builder.** `pqz_anon_deposit_public_propose` and
+    `pqz_anon_deposit_hidden_propose` build it on one member's wallet and sign nothing. The caller says that the person
+    was told what that means (`ConfirmationMissing` otherwise). For a hidden one that wallet holds the `msig`'s PQZ key.
+    The member attests what it built, and every member prepares the deposit from the same named fields, the built part
+    and the attestation.
+  - **Each slot signs over the attestation checked again.** The check runs when the deposit is prepared, over a final
+    block when a slot signs, and inside `ua-rs`'s cosigner call over the structures that slot signs under. A failure is
+    `CustodyAttestationRefused` and no key is used. The review names the attesting member and who can spend, recover and
+    take back the note.
+  - **A hidden deposit takes two signatures of each slot:** the debit's `PqzAuth` and the envelope. A member's
+    `MemberSig` text holds both.
+  - **The amount** is recovered and compared where the signing wallet holds the `msig`'s PQZ key. Elsewhere the review
+    says that it is the building member's word. The review also says that the building member's mnemonic does not recover
+    a pending step 1 alone: the vault or backup entry of the `msig`'s PQZ key of that version is needed too.
+  - **One structure.** A member's signature of a pool operation names the version of the structure, and of an inner
+    `msig`'s, that it was made under. Two versions together are `PreparedStale`, before any send.
+  - **Limits.** No call of the SDK installs an `msig`'s PQZ key: a wallet has it from its restored vault or from
+    `ua-rs`'s share call. A ragequit with a hidden payout is signed on the device that proved it; members on other
+    devices sign the public one through the cooperative exit's handoff.
+  - For a native key and a Zether key `Argument` is the token's own refusal met before a send: neither is a holder.
+    A stored external key stays `Argument` with them (controller call 2026-12-26; SPECIFIED).
 
 **The paths of the signed direct entries** (PQP-0124; Codex E-4). A ragequit, a public deposit and an ASP root are
 direct calls with the signature in their arguments and no envelope twin (an exclusion is not one of them: it is relayed

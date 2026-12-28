@@ -7,13 +7,15 @@ use super::door::W;
 use super::gas::{Entry, Modes, Tables};
 use super::pages::{Known, Reader, Refusal, CREATOR};
 use super::price::{
-    continuations, fresh_slots, key_data_len, max_proof, pad32, signature_len, Asked, Availability,
-    Chain, Continuation, Later, Tx, Unfit,
+    continuations, fresh_slots, key_data_len, max_proof, pad32, Asked, Availability, Chain,
+    Continuation, Later, Tx, Unfit,
 };
+use super::public::By;
 use super::verifier::{reach, side_at, Side};
 use crate::confidential::pqz_debit::no_verdict;
 use crate::confidential::Confidential;
 use crate::line::read_line;
+use crate::op::gas::MSIG;
 use crate::op::quote::regular_cap;
 use crate::op::{addr20, evm, final_block, hex, unhex};
 use crate::{ChainProfile, Sdk, SdkError};
@@ -172,12 +174,12 @@ const UNSIGNED: [usize; 1] = [super::price::SIG_MAX_FLOOR];
 
 impl Fit {
     /// Read at the chain profile's final block. A read that cannot be made ends by its own error, a refused token by its own name.
-    /// `signer`: the kind of the key that signs the entry itself, where one does.
-    pub(crate) async fn read(
+    /// `signer`: who signs the entry itself, where one does.
+    pub(super) async fn read(
         sdk: &Sdk,
         chain: &str,
         token: [u8; 20],
-        signer: Option<u16>,
+        signer: Option<&By>,
     ) -> Result<Fit, SdkError> {
         let (chain_profile, _, rpc) = evm(sdk, chain)?;
         let factory = chain_profile.factory.clone().ok_or(SdkError::Argument)?;
@@ -224,7 +226,9 @@ impl Fit {
         let (f, _) = a.await?;
         let mut f = f.map_err(|r: Refusal| SdkError::from(r))?;
         let signers = f.side.as_ref().map_or(&[][..], |s| s.verifier.signers());
-        let kinds: Vec<u16> = signers.iter().map(|s| s.kind).chain(signer).collect();
+        let own = signer.map_or(&[][..], By::kinds);
+        let kinds: Vec<u16> = signers.iter().map(|s| s.kind).collect();
+        let kinds = [&kinds, own].concat();
         f.precompiled =
             crate::line::precompiled(&rpc, chain_profile.registry.as_deref(), &kinds).await;
         Ok(f)
@@ -406,26 +410,34 @@ impl Fit {
         self.admitted((sdk, c), lean, &UNSIGNED, now, &all)
     }
 
-    /// How a ragequit signed by a `kind` key stands, at its longest proof and its key's longest signature (PQP-0116
+    /// How a ragequit signed by `by` stands, at its longest proof and its signature's longest form (PQP-0116
     /// `AnonExitUnfit`). `GasUnquoted`: no figure of the chain's prices it.
-    pub(crate) fn exit(
+    pub(super) fn exit(
         &self,
         (sdk, c): (&Sdk, &ChainProfile),
         lean: Option<&Lean>,
         now: u64,
         modes: &Modes,
-        (hidden, kind): (bool, u16),
+        (hidden, by): (bool, &By),
     ) -> Result<Availability, SdkError> {
         let entry = Entry::Ragequit { hidden };
         let proof = max_proof(entry, modes).ok_or(SdkError::GasUnquoted)?;
-        let (sig, _) = signature_len(kind, false).ok_or(SdkError::GasUnquoted)?;
-        let parts = [proof, sig, key_data_len(kind)].map(|n| pad32(n) as u64);
+        let sigs = by.lens().ok_or(SdkError::GasUnquoted)?;
+        let single = match by.kind == MSIG {
+            true => 0,
+            false => sigs.iter().map(|n| pad32(*n)).sum::<usize>() + pad32(key_data_len(by.kind)),
+        };
+        let parts = [pad32(proof) as u64, single as u64, by.members_len()];
         let bytes = parts
             .iter()
             .fold(shell(entry, modes)?, |a, n| a.saturating_add(*n));
         let slots = fresh_slots(Later::Ragequit { hidden });
         let mut tx = self.tx((sdk, c), entry, modes, bytes, slots)?;
-        let key = self.tables(sdk, c).signature(kind, false);
+        let t = self.tables(sdk, c);
+        let key = match by.kind == MSIG {
+            true => t.msig(&by.slots),
+            false => t.signature(by.kind, false),
+        };
         tx.regular = tx
             .regular
             .saturating_add(key.ok_or(SdkError::GasUnquoted)?.0);
@@ -434,7 +446,7 @@ impl Fit {
             tx,
             verdict: modes.offchain,
         }];
-        self.admitted((sdk, c), lean, &[sig], now, &all)
+        self.admitted((sdk, c), lean, &sigs, now, &all)
     }
 
     /// `NoFittingPath`: no verdict the reached signers of an `OFFCHAIN` token's verifier give is one the chain takes in `entry`, the

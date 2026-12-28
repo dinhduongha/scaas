@@ -26,6 +26,7 @@ use std::sync::Arc;
 use subtle::ConstantTimeEq;
 use zeroize::{Zeroize, Zeroizing};
 
+mod audit;
 mod debit;
 mod held;
 mod kept;
@@ -923,7 +924,11 @@ impl PqzKeyHandle {
         code: &[u8],
     ) -> Result<Option<u64>, Refused> {
         self.live()?;
-        let blob = sink_blob(word, code)?;
+        self.audited_sink(token, &sink_blob(word, code)?)
+    }
+
+    /// [`Self::read_sink_credit`] of its blob.
+    fn audited_sink(&self, token: &[u8; 20], blob: &OpeningBlob) -> Result<Option<u64>, Refused> {
         let (Some(pva), Some(o_a), Some(&version)) = (blob.pva, blob.o_a, blob.kv.get(1)) else {
             return Err(Refused::Input("a credit without an auditor copy"));
         };

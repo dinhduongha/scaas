@@ -456,6 +456,6 @@ impl PqzKey {
 impl token_key::PqzTokenKey {
     /// [`PqzKey::read_sent_tax`] on this handle's token.
     pub fn read_sent_tax(&self, at: &SentAt) -> Result<SentTax> {
-        self.own(at)?.read_sent_tax(at)
+        self.own(&at.chain_uid, &at.token)?.read_sent_tax(at)
     }
 }
