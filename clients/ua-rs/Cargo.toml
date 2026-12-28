@@ -60,9 +60,7 @@ serde_json = { version = "1.0.154", optional = true }
 # Falcon: falcon-rs above (CLI-UAL-0066); the PQClean C of ua-rs-sign T3b (MD-8) left on 2026-11-29 (legacy/pqclean-falcon-seeded/);
 # pqcrypto-falcon =0.4.1 / pqcrypto-traits =0.3.5 left the graph before (RUSTSEC-2026-0162/-0163/-0165).
 ml-dsa = { version = "0.1.2", default-features = false, features = ["alloc"], optional = true }
-# ARCH-POS-0030 exception (ruling NET-SOR-0017): slh-dsa stays on the =0.2.0-rc.5 pre-release (no stable release above 0.1.0); ends
-# with slh-dsa 0.2.0 stable; review by 2027-02-28
-slh-dsa = { version = "=0.2.0-rc.5", default-features = false, optional = true }
+slh-dsa = { version = "=0.2.0", default-features = false, optional = true }
 # feature `wallet` (ua-rs-sign T2): BIP-39, BIP-32, HKDF / HMAC (SLIP-10, EIP-2333, the PQ seeds), zeroize; pins of T0, bip39
 # 2.2.2 -> 3.0.0 (ARCH-POS-0030) (runs/2026-11-05-ua-rs-sign-t0.md)
 bip39 = { version = "3.0.0", default-features = false, features = ["alloc", "zeroize"], optional = true }
