@@ -2216,6 +2216,24 @@ final class UniffiLib {
         } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
     }
 
+    // uniffi_scaas_sdk_fn_method_dex_member_sign_cancel_all
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_dex_member_sign_cancel_all = findDowncallHandle("uniffi_scaas_sdk_fn_method_dex_member_sign_cancel_all", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, RustBuffer.LAYOUT));
+
+    static long uniffi_scaas_sdk_fn_method_dex_member_sign_cancel_all(long ptr, java.lang.foreign.MemorySegment req) {
+        try {
+            return (long) MH_uniffi_scaas_sdk_fn_method_dex_member_sign_cancel_all.invokeExact(ptr, req);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_fn_method_dex_member_sign_order
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_dex_member_sign_order = findDowncallHandle("uniffi_scaas_sdk_fn_method_dex_member_sign_order", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG));
+
+    static long uniffi_scaas_sdk_fn_method_dex_member_sign_order(long ptr, long order) {
+        try {
+            return (long) MH_uniffi_scaas_sdk_fn_method_dex_member_sign_order.invokeExact(ptr, order);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
     // uniffi_scaas_sdk_fn_method_dex_orders
     private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_dex_orders = findDowncallHandle("uniffi_scaas_sdk_fn_method_dex_orders", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, RustBuffer.LAYOUT, RustBuffer.LAYOUT));
 
@@ -7190,6 +7208,24 @@ final class UniffiLib {
     static short uniffi_scaas_sdk_checksum_method_dex_markets() {
         try {
             return (short) MH_uniffi_scaas_sdk_checksum_method_dex_markets.invokeExact();
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_checksum_method_dex_member_sign_cancel_all
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_method_dex_member_sign_cancel_all = findDowncallHandle("uniffi_scaas_sdk_checksum_method_dex_member_sign_cancel_all", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
+
+    static short uniffi_scaas_sdk_checksum_method_dex_member_sign_cancel_all() {
+        try {
+            return (short) MH_uniffi_scaas_sdk_checksum_method_dex_member_sign_cancel_all.invokeExact();
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_checksum_method_dex_member_sign_order
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_method_dex_member_sign_order = findDowncallHandle("uniffi_scaas_sdk_checksum_method_dex_member_sign_order", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
+
+    static short uniffi_scaas_sdk_checksum_method_dex_member_sign_order() {
+        try {
+            return (short) MH_uniffi_scaas_sdk_checksum_method_dex_member_sign_order.invokeExact();
         } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
     }
 

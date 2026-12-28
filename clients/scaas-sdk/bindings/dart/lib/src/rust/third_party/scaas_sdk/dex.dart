@@ -10,7 +10,7 @@ import 'op.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Read`
+// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `LaneCancel`, `Read`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
 // These functions are ignored (category: IgnoreBecauseExplicitAttribute): `chain`, `dex`, `id`, `review`, `signer`
 
@@ -32,6 +32,18 @@ abstract class Dex implements RustOpaqueInterface {
 
   /// The venue's markets and fees (`GET /v1/dex/markets`), failed over across the gateway list: the gateway's JSON.
   Future<String> markets({required String chain});
+
+  /// One member's signature of the lane's cancel that [`Dex::cancel_all`] posts, for a member of an `msig` on another device
+  /// (CLI-SDK-0041 (4), (6)): `req` as the submitting device has it, with this member's slot alone. Its fields are all that is
+  /// signed, so `min_nonce` is named, never read here (`Argument` without it). Nothing is sent.
+  Future<String> memberSignCancelAll({required CancelAll req});
+
+  /// One member's signature of a prepared order that an `msig` signs (CLI-SDK-0041 (4)), for a member on another device: it
+  /// prepares the same order (`nonce` and `valid_until` as the submitting device has them) with its own slot alone, reviews
+  /// every signed field, and this call checks the order as [`Dex::sign_order`] does, then signs that slot. The `MemberSig`
+  /// JSON that the submitting device names as `MsigSlot::Signed`. Nothing is sent. `Argument` for an order whose nonce this
+  /// device read: another floor would make it a second order, as valid as the first.
+  Future<String> memberSignOrder({required ArcPreparedOrder order});
 
   /// The open orders of `maker` (an id or an address, `GET /v1/dex/orders`): an order's life is the venue's.
   Future<String> orders({required String chain, required String maker});

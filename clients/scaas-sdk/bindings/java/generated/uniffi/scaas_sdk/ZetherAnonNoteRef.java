@@ -1,7 +1,7 @@
 package uniffi.scaas_sdk;
 
 /**
- * Which live note a call means.
+ * Which live note a call means, or a note an event tells of.
  */
 public sealed interface ZetherAnonNoteRef {
   

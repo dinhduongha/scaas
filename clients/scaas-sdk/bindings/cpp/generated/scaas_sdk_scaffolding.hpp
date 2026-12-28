@@ -294,6 +294,8 @@ void uniffi_scaas_sdk_fn_free_dex(uint64_t handle, RustCallStatus *out_status);
 RustBuffer uniffi_scaas_sdk_fn_method_dex_cancel_all_blocking(uint64_t ptr, RustBuffer req, RustBuffer cancel, RustCallStatus *out_status);
 RustBuffer uniffi_scaas_sdk_fn_method_dex_depth_blocking(uint64_t ptr, RustBuffer chain, int64_t market, RustBuffer levels, RustBuffer cancel, RustCallStatus *out_status);
 RustBuffer uniffi_scaas_sdk_fn_method_dex_markets_blocking(uint64_t ptr, RustBuffer chain, RustBuffer cancel, RustCallStatus *out_status);
+RustBuffer uniffi_scaas_sdk_fn_method_dex_member_sign_cancel_all_blocking(uint64_t ptr, RustBuffer req, RustBuffer cancel, RustCallStatus *out_status);
+RustBuffer uniffi_scaas_sdk_fn_method_dex_member_sign_order_blocking(uint64_t ptr, uint64_t order, RustBuffer cancel, RustCallStatus *out_status);
 RustBuffer uniffi_scaas_sdk_fn_method_dex_orders_blocking(uint64_t ptr, RustBuffer chain, RustBuffer maker, RustBuffer cancel, RustCallStatus *out_status);
 RustBuffer uniffi_scaas_sdk_fn_method_dex_place_blocking(uint64_t ptr, uint64_t order, RustBuffer cancel, RustCallStatus *out_status);
 uint64_t uniffi_scaas_sdk_fn_method_dex_prepare_cancel_order_blocking(uint64_t ptr, RustBuffer req, RustBuffer cancel, RustCallStatus *out_status);
@@ -804,6 +806,8 @@ uint16_t uniffi_scaas_sdk_checksum_method_confidential_zether_tax_sent_blocking(
 uint16_t uniffi_scaas_sdk_checksum_method_dex_cancel_all_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_dex_depth_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_dex_markets_blocking();
+uint16_t uniffi_scaas_sdk_checksum_method_dex_member_sign_cancel_all_blocking();
+uint16_t uniffi_scaas_sdk_checksum_method_dex_member_sign_order_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_dex_orders_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_dex_place_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_dex_prepare_cancel_order_blocking();

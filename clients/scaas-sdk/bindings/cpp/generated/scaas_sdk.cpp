@@ -795,6 +795,12 @@ void ensure_initialized() {
     if (uniffi_scaas_sdk_checksum_method_dex_markets_blocking() != 8551) {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
+    if (uniffi_scaas_sdk_checksum_method_dex_member_sign_cancel_all_blocking() != 48354) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_dex_member_sign_order_blocking() != 56885) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
     if (uniffi_scaas_sdk_checksum_method_dex_orders_blocking() != 39055) {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
@@ -3255,6 +3261,18 @@ std::string Dex::markets_blocking(const std::string &chain, std::shared_ptr<Canc
         uniffi_scaas_sdk_fn_method_dex_markets_blocking,
         uniffi::FfiConverterSdkError::lift,
         this->_uniffi_internal_clone_handle(), uniffi::FfiConverterString::lower(chain), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+std::string Dex::member_sign_cancel_all_blocking(const CancelAll &req, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterString::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_dex_member_sign_cancel_all_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypeCancelAll::lower(req), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+std::string Dex::member_sign_order_blocking(const std::shared_ptr<PreparedOrder> &order, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterString::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_dex_member_sign_order_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterPreparedOrder::lower(order), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
 }
 std::string Dex::orders_blocking(const std::string &chain, const std::string &maker, std::shared_ptr<CancelToken> cancel) {
     return uniffi::FfiConverterString::lift(uniffi::rust_call(
@@ -28067,7 +28085,7 @@ Event FfiConverterEvent::read(RustStream &stream) {
             .account = FfiConverterString::read(stream),
             .chain = FfiConverterString::read(stream),
             .token = FfiConverterString::read(stream),
-            .root = FfiConverterUInt64::read(stream),
+            .note = FfiConverterZetherAnonNoteRef::read(stream),
             .change = FfiConverterZetherAnonNoteChange::read(stream),
         };
         
@@ -28151,7 +28169,7 @@ void FfiConverterEvent::write(RustStream &stream, const Event &val) {
             FfiConverterString::write(stream, arg.account);
             FfiConverterString::write(stream, arg.chain);
             FfiConverterString::write(stream, arg.token);
-            FfiConverterUInt64::write(stream, arg.root);
+            FfiConverterZetherAnonNoteRef::write(stream, arg.note);
             FfiConverterZetherAnonNoteChange::write(stream, arg.change);
         }
         else if constexpr (std::is_same_v<T, Event::kPqzAnonNoteChanged>) {
@@ -28242,7 +28260,7 @@ uint64_t FfiConverterEvent::allocation_size(const Event &val) {
             size += FfiConverterString::allocation_size(arg.account);
             size += FfiConverterString::allocation_size(arg.chain);
             size += FfiConverterString::allocation_size(arg.token);
-            size += FfiConverterUInt64::allocation_size(arg.root);
+            size += FfiConverterZetherAnonNoteRef::allocation_size(arg.note);
             size += FfiConverterZetherAnonNoteChange::allocation_size(arg.change);
             return size;
         }
@@ -32481,21 +32499,30 @@ std::shared_ptr<SdkError> FfiConverterSdkError::read(RustStream &stream) {
         return std::make_shared<sdk_error::AuditExportVersion>(FfiConverterString::read(stream));
     
     case 161:
-        return std::make_shared<sdk_error::Tax>(FfiConverterString::read(stream));
+        return std::make_shared<sdk_error::MsigDexFormRefused>(FfiConverterString::read(stream));
     
     case 162:
-        return std::make_shared<sdk_error::TxExceedsChainLimit>(FfiConverterString::read(stream));
+        return std::make_shared<sdk_error::ReceiverKindNotAccepted>(FfiConverterString::read(stream));
     
     case 163:
-        return std::make_shared<sdk_error::PayIdPaid>(FfiConverterString::read(stream));
+        return std::make_shared<sdk_error::Tax>(FfiConverterString::read(stream));
     
     case 164:
-        return std::make_shared<sdk_error::Ua>(FfiConverterString::read(stream));
+        return std::make_shared<sdk_error::TxExceedsChainLimit>(FfiConverterString::read(stream));
     
     case 165:
-        return std::make_shared<sdk_error::Rpc>(FfiConverterString::read(stream));
+        return std::make_shared<sdk_error::PayIdPaid>(FfiConverterString::read(stream));
     
     case 166:
+        return std::make_shared<sdk_error::RegistrationPqzKeyInUse>(FfiConverterString::read(stream));
+    
+    case 167:
+        return std::make_shared<sdk_error::Ua>(FfiConverterString::read(stream));
+    
+    case 168:
+        return std::make_shared<sdk_error::Rpc>(FfiConverterString::read(stream));
+    
+    case 169:
         return std::make_shared<sdk_error::PayEnvelopeNoKey>(FfiConverterString::read(stream));
     
     default:

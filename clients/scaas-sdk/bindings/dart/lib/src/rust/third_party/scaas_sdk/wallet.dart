@@ -161,7 +161,9 @@ abstract class Wallet implements RustOpaqueInterface {
   Future<ArcPrepared> preparePayeeFee({required PayeeFee req});
 
   /// `UARelayFee`: a fee bound to the relayed call by its hash; the review lists the call's target and length. A call that
-  /// is an `imported` operation not yet followed ([`crate::op::Op::follow_imported`]) is `Argument` (review B-1).
+  /// is an `imported` operation not yet followed ([`crate::op::Op::follow_imported`]) is `Argument` (review B-1). The payee is under
+  /// the receiver rule of every payment in public units (`mtxRelayFee` runs it, spec §7.1), read now: a payee that only the relayed
+  /// call itself would register is refused here, though the router, which runs the call first, would pay it.
   Future<ArcPrepared> prepareRelayFee({required RelayFee req});
 
   ///Prepares `UARevokeMandate` (spec §21): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
