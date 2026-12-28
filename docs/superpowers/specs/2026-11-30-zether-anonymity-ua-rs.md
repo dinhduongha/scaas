@@ -226,6 +226,28 @@ live note, of value 0, and an unspent zero change shown as the live note (A-2; a
 zero change killed by the first). The test's node
 serves no logs and records every request; ZAP-0056's privacy check runs on that record.
 
+**Change (controller call 2026-12-27; owner: no, the owner may override; Codex catch-up row S2-01; BUILT
+`ce93dc85a`, UNAUDITED): an `msig`'s signer holds the custody check itself.** Above, a cosigner's wallet
+approves an `msig`'s KEM record or published request only with the building member's attestation. The three calls that
+sign them (`sign_group_kem_record`, `sign_group_request`, `cosign_payment_request`) took none: the check was their
+caller's, and a caller that left it out got a signature. New: for an `msig` each of the three signs only once the
+cosigner's check (`custody_check`) has verified, in the signer, the building member's attestation for the record it is
+asked to sign, as a deposit's cosign does. The attestation is of this `msig` and of the record's role (2 a KEM record,
+3 a published request), names a member of the `msig`, and carries the digest the call rebuilds from the record. For
+role 3 the check is the one above, unchanged: the member must be the one of the role-2 attestation this cosigner kept
+for the version, and with none kept the member is not verified and nothing is signed. No attestation, one that does
+not verify, or one of another role, `msig` or record: `Argument`, nothing signed. The handle's own
+`sign_payment_request`, as an `msig` member, takes no attestation: it holds the seed the attestation speaks for and
+signs on its seed check; the rule covers the three calls of a signer that does not hold it. This family's calls ask
+what its own `custody_check` asks, so no statement on the caller's reads, which the PQZ family asks for a request
+(PQP-0090's Change). A group-key UA (MuSig2, FROST, `bls12381-multi`) has no member slot on
+chain and no custody record: its participants sign as before, on the shown custody terms. One rule for both pools
+([PQP-0090](2026-11-30-pqz-anonymity-ua-rs.md#PQP-0090)'s Change of the same day). Tests, for each call: no
+attestation, one that does not verify, one of another role, of another `msig`, of another record, each `Argument` with
+the count of signatures unchanged; role 3 with an attestation by a member other than the version's, nothing signed;
+the matching attestation signed, the control; a `bls12381-multi` participant on the shown terms signed as before.
+Mutants: the check left out, in each call; the role not compared; the digest not compared.
+
 <a id="ZAP-0087"></a>**ZAP-0087 — View keys: tiers, export, import, custody, restore** (owner 2026-12-02, the overview's
 ruling 14, option O4 of [2026-12-02-pool-watch-only.md](../../research/2026-12-02-pool-watch-only.md)). One UA's pool
 keys on one token in three tiers, each a handle of the key worker. Each tier's material is the core's (ZAP-0028,
@@ -236,8 +258,8 @@ handle restriction that binds this API, not the exported bytes:
 
 | Tier | Holds | Derives (ZAP-0053, ZAP-0028) | The API refuses (handle) |
 |---|---|---|---|
-| incoming (1) | `o`; shared (scope 0): `ivkSeed` and the family-1 payment KEM root (ZAP-0054); one version `v` (scope 1): `ivkSeed_v` and that version's KEM seed | shared: `d_0` and every `ivkSeed_v`, `d_k`, `a_k` on that token of the versions made from the exporting seed, later ones included; one version: that version's `d_k`, `a_k` | a nullifier, `ρ`, proving, signing, an export above its tier |
-| full (2) | `fvkSeed`, `ak`, the KEM root (so the shared key's reach on other tokens) | adds `nk`, `o`, `ivkSeed`, `ρ`, `ρ′`, `wMemo`'s masks, the creator memo key | proving, signing |
+| incoming (1) | `o`; shared (scope 0): `ivkSeed` and the family-1 payment KEM root (ZAP-0054); one version `v` (scope 1): `ivkSeed_v` and that version's KEM seed | shared: `d_0` and every `ivkSeed_v`, `d_k`, `a_k` on that token of the versions made from the exporting seed, later ones included; one version: that version's `d_k`, `a_k` | a nullifier, `ρ`, proving, signing but a published request's (below), an export above its tier |
+| full (2) | `fvkSeed`, `ak`, the KEM root (so the shared key's reach on other tokens) | adds `nk`, `o`, `ivkSeed`, `ρ`, `ρ′`, `wMemo`'s masks, the creator memo key | proving, signing but a published request's (below) |
 | spend | the BIP-39 seed and the UA: `poolSeed` and, beside it, the payment KEM root (a sibling derivation from the BIP-39 seed, ZAP-0054's path; Codex S-5) | every value of ZAP-0053 | — |
 
 A view key is per `(chainUid, token)` (Q3): every branch below `poolSeed` takes both. **Two incoming keys** (owner 2026-12-02, the overview's ruling 14; review Z-1): the address
@@ -327,8 +349,17 @@ watched UA (the key's `ua`, on a third party's device not the reader's own, so t
 watches that UA, which the import shows before it reads; review P-2) under ARCH-POS-0015's decryption-read rule, as
 ZAP-0053's issuance check. A shared or full handle reads the watched UA's `paymentKemVersions` again at each scan, so
 later versions reach it (the version numbers are sparse and unordered; the import's notice covers this read, under the
-same rule), each new version taken only when the root rebuilds its `kemPkHash`, as at import (review R2-Z-4). A view handle has, by type, no proving and no signing call (the
-cooperative ragequit's owner proof included, ZAP-0075); on an incoming handle `poolScan` returns no nullifier (in both
+same rule), each new version taken only when the root rebuilds its `kemPkHash`, as at import (review R2-Z-4).
+A view handle has, by type, no proving call (the cooperative ragequit's owner proof included, ZAP-0075) and one
+signing call, `poolSignPaymentRequest`, on both tiers. The view key signs nothing in it: the signature is the UA's own
+signing key's, or an `msig` member's, a separate credential the caller hands the call, of the handle's wallet store
+(`Argument` otherwise). The handle gives the check its payment KEM key and its `a_k`, and the check is the spend
+handle's: the record's UA, family and pool the handle's, `a_k` the handle's own for the version and `k`, `kemPkHash`
+zero or the registered one, `seq` the count read, every shown term. The shown terms carry the statement "this address
+is not derived from this wallet's own seed" exactly when the signing key's wallet derives another address for the
+request, or holds no seed to compare with; a statement shown when none is due, or missing when one is, is `Argument`,
+nothing signed (owner 2026-12-23; BUILT `797bb9575`, UNAUDITED; Codex catch-up row S1-04). On an incoming handle
+`poolScan` returns no nullifier (in both
 modes: under `CREATOR` the delivered `ρ` would give it) and `poolRecover` does not exist; this is handle hygiene, not
 hiding: the exported bytes hold the KEM seeds, so under `CREATOR` the key's holder computes them (ruling 14's stated
 limit). **Wire form:** `tier` (`u8`,
@@ -453,6 +484,20 @@ hashes only after the proofs and Σ links exist (§5's two digests).
 | published payment request (owner 2026-12-02) | `UAPaymentRequestRecord` with family 1 | `PURPOSE_PAYMENT_KEM` | the UA itself, as the KEM record, after ZAP-0053's same-seed check | ZAP-0054 |
 | custody attestation | `ZetherPoolCustody` (role 1 over `ZetherPoolCustodyDeposit`, controller call 298) | `PURPOSE_ZETHER_POOL` (a native member: the typed digest) | the building member, as itself | ZAP-0053 |
 | withdraws (both entries) | none: their authority is the proof of the spend secret (ruling 5) | — | — | ZAP-0020, ZAP-0062 |
+
+**Change (controller call 2026-12-27; owner: no, the owner may override; Codex catch-up row S2-03; BUILT `ce93dc85a`,
+UNAUDITED): an `msig` that holds `FREEZE` signs an exclusion slot by slot.** `poolSignExclude` takes an optional `by`.
+Without it the first signer's own signature, as before. With `by` naming an `msig` (its first structure, the
+structures and inner members the path needs, one slot with its signer, and the registry a native member signs in) the
+command answers that slot's member signature over the checked exclusion; the caller combines the slots into the
+`msig`'s signature, which the registry's rule takes under `PURPOSE_METATX` over the exclusion's digest
+([CTR-GOV-0038](../../decisions/CTR-GOV-0038.md): the bit takes any holder). The exclusion is checked and shown as
+without `by`. `Argument`, no key asked: an exclusion from another id than the `msig`'s, a disabled slot, a native slot
+with no registry, a registry of another chain than the exclusion's on any slot, native or not, a `by` that names no
+slot, and, without `by`, a single key for an `msig`. Before it only a single-key holder could sign through the
+command. Tests (`tests/support/exclusion_msig.rs`, one list for both pool families): a 2-of-3 `msig` of a native, a
+`0x0108` and a `0x0101` key signs by two commands, each key asked once, and the combined signature passes the
+registry's rule; each refusal above with no key asked.
 
 **Inside the key worker** (no export but ZAP-0087's): `poolSeed` and every derivation of ZAP-0053 (the spend secret `ask`, both view branches, `nk`, `d_k`), the imported view handles (ZAP-0087), the payment KEM key and its
 decapsulation (ZAP-0054), the delivery's sealing and opening and the creator memo (ZAP-0055), and **a received note's `ρ`**
@@ -624,9 +669,11 @@ this result is [ZAP-0078](2026-11-30-zether-anonymity-sdk.md#ZAP-0078)'s rule, "
 another leaf at the position. The SDK restarts no single line: a discarded checkpoint, and a head returned
 stale under a canonical one, reread from position 0, where every line starts at its root (owner 2026-12-22,
 ZAP-0078). An entry whose word the run was not given is returned
-as it was, neither advanced nor stale. A handed spend record whose change index is at or below the spent note's
-position, or at or above the leaf count, is `Argument` (two words of one read contradict), decided before any key
-is used.
+as it was, neither advanced nor stale. A handed spend record whose change index is at or above the leaf count is
+`Argument`, decided before any key is used. One whose change index is at or below the position of the note it spends
+is `Argument` too (two words of one read contradict), decided when the run has matched that note's nullifier to the
+record, so after a key was used; a record no note of the run matches is never held to that order. Neither refusal
+asks a source anything (Codex catch-up row S1-05).
 (4) **Bounds** (ZAP-0076's counts before elements; [ARCH-POS-0013](../../decisions/ARCH-POS-0013.md)). The words
 named by index are at most one per entry handed and one per spend record handed, so their count is bounded by the
 command's own bounds, and it is checked before any word is read. A word `≥ r`, an index named twice, an index that

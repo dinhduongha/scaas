@@ -823,17 +823,26 @@ function wireLengths(o, form, optional = [], nested) {
   }
 }
 
-/** A request's (or a resend's) named fields as their wire form spells them, `0x` hex of digits only (no sign, no space:
- *  every reader the same; Codex P3-10), the bundle nested: their bytes, else `Argument`. */
+/// the wire length of every field; the PQZ key's is the set's, which the form's reader checks
+const WIRE_LEN = new Map([...POOL_REQUEST, ...poolBundleForm(undefined), ...POOL_BUNDLE_OPEN, ...POOL_RESEND]);
+const named = (o, what) =>
+  typeof o === "object" && o !== null && !Array.isArray(o) ? o : refuse(`${what}: not named fields`);
+
+/** A request's (or a resend's) named fields as their wire form spells them: `0x` and hex digits only (no sign, no space, no
+ *  other prefix: every reader the same; Codex P3-10), an object at `bundle` alone, every name and length checked before a byte is
+ *  decoded: their bytes, else `Argument`. */
 export function poolWireFields(f) {
-  return Object.fromEntries(
-    Object.entries(f).map(([n, v]) => {
-      if (typeof v !== "string") return [n, poolWireFields(v)];
-      const h = v.startsWith("0x") || v.startsWith("0X") ? v.slice(2) : v;
-      if (h.length % 2 !== 0 || !/^[0-9a-fA-F]*$/.test(h)) refuse(`${n}: not hex`);
-      return [n, fromHex(h)];
-    }),
-  );
+  const { bundle, ...top } = named(f, "the form");
+  const parts = bundle === undefined ? [top] : [top, named(bundle, "bundle")];
+  for (const [n, v] of parts.flatMap(Object.entries)) {
+    if (!WIRE_LEN.has(n)) refuse(`field ${n}`);
+    if (typeof v !== "string" || !v.startsWith("0x")) refuse(`${n}: not 0x hex`);
+    const len = WIRE_LEN.get(n) ?? Math.floor(v.length / 2) - 1;
+    if (v.length !== 2 + 2 * len) refuse(`${n}: ${len} bytes`);
+  }
+  const read = ([n, v]) => [n, /^0x[0-9a-fA-F]*$/.test(v) ? fromHex(v.slice(2)) : refuse(`${n}: not hex`)];
+  const [o, b] = parts.map((x) => Object.fromEntries(Object.entries(x).map(read)));
+  return b === undefined ? o : { ...o, bundle: b };
 }
 
 /** A payment request's named fields (`published`: read from the registry, note-only); `q` the set's, `pkLen` its PQZ key

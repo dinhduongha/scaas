@@ -184,6 +184,9 @@ def profile_and_set_gate():
         f.chain_profile("z-testnet", t)
 
 
+RESET_CHAINS = ("scaas-testnet", "scaas-testnet-pre", "scaas-testnet-noprecompile")
+
+
 def real_tree_profiles():
     """The committed chain profiles: Avalanche at cancun with its caps; every chain-uids.json key has a chain profile or is refused by
     name (none falls back to amsterdam but the reset chain); a chain profile naming a fork this script has no opcode table for
@@ -202,7 +205,7 @@ def real_tree_profiles():
         if os.path.exists(p) and json.load(open(p))["evmFork"] not in f.FORKS:
             refused("FORKCHECK_FORK_UNKNOWN", f.chain_profile, k)
             unknown.append(k)
-        elif os.path.exists(p) or k == "scaas-testnet":
+        elif os.path.exists(p) or k in RESET_CHAINS:
             f.chain_profile(k)
         else:
             refused("FORKCHECK_PROFILE", f.chain_profile, k)

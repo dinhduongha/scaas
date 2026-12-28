@@ -154,7 +154,7 @@ pub use arweave::{vectors_sign_count, vectors_upload_key};
 #[cfg(all(feature = "app-core", feature = "fam-arweave"))]
 pub use arweave::{ArweaveFile, UPLOAD_INFO};
 #[cfg(any(feature = "zether", feature = "pqz"))]
-pub use custody_rule::{CustodyAttestation, CustodyAttested, CustodyMember};
+pub use custody_rule::{CustodyAttestation, CustodyAttested, CustodyMember, RecordCustody};
 #[cfg(any(feature = "zether", feature = "pqz"))]
 pub(crate) use eip712::encode_atom;
 #[cfg(feature = "zether")]
@@ -173,7 +173,7 @@ pub use eip712::{
 #[cfg(any(feature = "zether", feature = "pqz"))]
 pub(crate) use eip712::{pool_custody, pool_custody_deposit};
 #[cfg(feature = "pqz")]
-pub(crate) use eip712::{pqz_auth_typed_data, u256_to_dec}; // the PQZ facade's
+pub(crate) use eip712::{pqz_auth_typed_data, pqz_pool_form, u256_to_dec}; // the PQZ facade's
 #[cfg(any(feature = "zether", feature = "pqz"))]
 pub use exclusion::CheckedExclusion;
 #[cfg(feature = "app-core")]

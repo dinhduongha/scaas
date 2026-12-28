@@ -1583,6 +1583,13 @@ def main():
     ]
     if a.offchain:  # group 3f: e2e's deploy on deps = [0x0], its PQZ tokens OFFCHAIN; sections 1-3, then `offchain`
         sys.argv += ["--zero-dep", "--proof-path-only"]
+        import pqzpool  # its probe alone
+
+        if not pqzpool.plugin(a.rpc):  # scaas-testnet-noprecompile (ARCH-POS-0018)
+            E.NO_PQZ = True
+            print(
+                "pqoff: no PQZ precompile on the node: no 0x0142 kind, the holders' pqz-mlwe keys unproven", flush=True
+            )
     rc = 0
     try:
         E.main()

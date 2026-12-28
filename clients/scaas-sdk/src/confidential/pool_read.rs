@@ -1924,7 +1924,7 @@ pub(crate) async fn final_scan(
 }
 
 /// A head read: a proof's roots, nothing to decapsulate or show.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub(crate) struct HeadRoots {
     pub block: u64,
     /// the newest note root, and the leaf's path to it that [`HeadRoots::follow`] was asked for
@@ -1942,6 +1942,8 @@ pub(crate) struct HeadRoots {
     /// under `NAMED_ASP`: `aspSeq` and the ASP ring as read (a held list must rebuild one of its roots, Task 8)
     pub asp: Option<(u64, Vec<W>)>,
 }
+
+crate::text::name_only!(HeadRoots);
 
 impl HeadRoots {
     /// The ASP roots the contract still takes, the newest first; none without a list.
@@ -1989,7 +1991,7 @@ impl HeadRoots {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub(crate) struct HeadAssoc {
     pub root: W,
     pub path: Option<[W; DEPTH]>,
@@ -1998,6 +2000,8 @@ pub(crate) struct HeadAssoc {
     /// the deposits read, from 0 at another epoch; a final read's are [`FinalAssoc::deposits`]
     pub positions: Vec<DepositPosition>,
 }
+
+crate::text::name_only!(HeadAssoc);
 
 /// The pool's roots at the head for a proof from the final checkpoint `from` (ZAP-0056 "Which block"): the leaf pages
 /// since it, rebuilt and checked against the newest note root; under `CHAIN_DERIVED` the deposit pages since it (from 0 at

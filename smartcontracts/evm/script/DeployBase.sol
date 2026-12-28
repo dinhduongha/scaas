@@ -839,11 +839,16 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
     }
 
     /// @notice The test / dev chains (owner ruling 2026-10-20), a fixed list: local dev (31337, 1337), the node e2e's
-    ///         anvils (31900–31999), 22779, Hedera 296–298 and the public testnets of chain-uids.json (Ethereum Sepolia,
-    ///         Hoodi, Holesky; ETC Mordor; BSC, Gnosis Chiado, Polygon Amoy, Base, Celo Sepolia and Alfajores, OP,
+    ///         anvils (31900–31999), the SCaaS testnet 22779 and the two local chains 22780, 22781 (local-chain.sh),
+    ///         Hedera 296–298 and the public testnets of chain-uids.json (Ethereum Sepolia, Hoodi, Holesky; ETC Mordor; BSC, Gnosis Chiado, Polygon Amoy, Base, Celo Sepolia and Alfajores, OP,
     ///         Arbitrum, Avalanche Fuji, Linea). Every other chain is a mainnet.
     function _isTestChain(uint256 c) internal pure returns (bool) {
-        if (c == 31337 || c == 1337 || (c >= 31900 && c <= 31999) || c == 22779 || (c >= 296 && c <= 298)) return true;
+        if (
+            c == 31337 || c == 1337 || (c >= 31900 && c <= 31999) || (c >= 22779 && c <= 22781)
+                || (c >= 296 && c <= 298)
+        ) {
+            return true;
+        }
         uint32[14] memory t = [
             uint32(11155111),
             560048,

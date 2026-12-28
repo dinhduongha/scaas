@@ -181,13 +181,15 @@ impl core::fmt::Debug for TransferShown {
 
 /// A proved withdraw: its `circuitId`, the statement it was proved under, the pool crate's output and, for an in-pool
 /// transfer, the change's delivery record.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct Withdrawal {
     pub circuit_id: u8,
     pub statement: WithdrawStmtBytes,
     pub out: WithdrawBytes,
     pub delivery: Option<Delivery>,
 }
+
+name_alone!(Withdrawal);
 
 impl Withdrawal {
     /// The entry's arguments by name, `mtxPoolWithdraw`'s or, with a credit, `mtxPoolWithdrawHidden`'s

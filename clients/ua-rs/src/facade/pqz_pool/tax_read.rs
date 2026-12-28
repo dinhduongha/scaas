@@ -35,7 +35,7 @@ pub struct PqzPoolTaxKey<'a> {
 }
 
 /// A landed taxed step B as the pages give it.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy)]
 pub struct PqzPoolTaxAt<'a> {
     pub nullifier: Elem,
     /// The code of the main blob and its record (`taxedBlob`).
@@ -47,6 +47,8 @@ pub struct PqzPoolTaxAt<'a> {
     /// By role, the payment KEM key of the envelope's recipient at the version the blob names.
     pub kem_keys: [Option<&'a [u8]>; 2],
 }
+
+name_alone!(PqzPoolTaxAt<'a>);
 
 /// The wallet's own taxed payment, read back.
 #[derive(Clone, Copy, PartialEq, Eq)]

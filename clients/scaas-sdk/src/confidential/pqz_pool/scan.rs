@@ -91,14 +91,14 @@ pub enum PqzAnonAmount {
 
 /// A note's identity in its pool (PQP-0112): its deposit's number, or a change's leaf index.
 #[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
-)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum PqzAnonNoteId {
     Deposit { deposit_no: u64 },
     Leaf { index: u32 },
 }
+
+crate::text::name_only!(PqzAnonNoteId);
 
 /// A note's state (PQP-0117), each shown under its name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

@@ -238,7 +238,11 @@ appended with ABI 8 kept:
   ([PQP-0104](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0104)); nothing signed;
 - 58 `ProofNotValid`: a PQZ verifier request whose proof is empty, longer than its relation's bound, or does not verify; nothing
   signed;
-- 59 `PqzFeeUnmatched` (appended with ABI 9 kept): a debit of an `OFFCHAIN` token whose statement, rebuilt under each verifier
+- 59 `UAPaymentKemFamily`, 60 `UAPaymentRequestToken`, 61 `UAPaymentRequestLength` (BUILT `7e67d7683`, appended with ABI
+  9 kept; Codex catch-up row S2-06; before it the three reached both pools' doors and answered `Internal`): 59, a
+  payment family the registry does not list; 60, a payment request for the zero token; 61, an `aK` not of its family's
+  length.
+- 62 `PqzFeeUnmatched` (appended with ABI 9 kept): a debit of an `OFFCHAIN` token whose statement, rebuilt under each verifier
   fee given, never has the statement hash of its call's verdict
   ([PFS-0016](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0016)); nothing guessed.
 
@@ -710,8 +714,13 @@ review (plan Task 28 Step 5) is pending. Zether ≠ PQZ: nothing here is the PQZ
   from a caller; each signature refused when a shown term differs from the struct. `sign_group_kem_record` and
   `sign_group_request` (a group UA's payment KEM version and published request) check the shown terms, the record's key
   hash, the signer's group and, for a request, its `seq` against the token's current `paymentRequestCount` the caller read
-  (`cosign_payment_request` too); they do not run the cosigner's custody check themselves: they follow the caller's
-  `custody_check` (the SDK's `zether_anon_custody_check`, L4), as each cosigner runs it before approving. Role 1's
+  (`cosign_payment_request` too). The custody check of an `msig`'s signer is the signer's own (BUILT `ce93dc85a`,
+  UNAUDITED; controller call 2026-12-27, the owner may override;
+  [ZAP-0053](../superpowers/specs/2026-11-30-zether-anonymity-ua-rs.md#ZAP-0053)'s Change of that day): for an `msig`
+  each of the three signs only once `custody_check` has verified, in the signer, the building member's attestation for
+  that record, of its role (2 a KEM record, 3 a request, which keeps the role-2 check), its `msig` and its digest, as a
+  deposit's cosign does; without it `Argument`, nothing signed. A group-key UA (MuSig2, FROST, `bls12381-multi`), which
+  has no member key on chain, signs as before. Role 1's
   record (the deposit's payee) is bound inside the deposit's custody attestation, built and checked by `ua-rs`; the
   building member attests only a deposit on its handle's own pool: chain word, depositor and the domain's contract the
   handle's token (review cx-F-5). `custody_check` takes the record asked, never its digest (role 1 the deposit's domain
@@ -768,7 +777,13 @@ but the rules both share (the payment KEM record, the published request, a group
 - **The typed rows, the checked signatures, the custody attestation** ([PQP-0112](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0112),
   [PQP-0114](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0114)): T11 `0edb6be1d`, T9 `5c807ad44`, step 1's
   relayed envelope, the router's exclusion and a group's records T20 `62a849a34`. No generic route signs under a pool purpose;
-  every signing route is in the table `tests/support/signing_routes.rs`.
+  every signing route is in the table `tests/support/signing_routes.rs`. A group's KEM record and published request
+  are signed by the calls of the Zether section (`sign_group_kem_record`, `sign_group_request`,
+  `cosign_payment_request`, either family), which hold the custody check (BUILT `ce93dc85a`, UNAUDITED; controller call
+  2026-12-27, the owner may override; [PQP-0090](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0090)'s
+  Change of that day): for an `msig` each signs only once `custody_check` has verified, in the signer, the building
+  member's attestation for that record, role and `msig` (role 3 keeps the role-2 check), else `Argument`, nothing
+  signed; a group-key UA stays as it is.
 - **Proving** (PQP-0112, [PQP-0064](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0064)): the salt and the payout's
   randomness (T12 `dbecdc4b1`, a step B's seed `f7b191869`), the deposits (T13 `6dff6fa2d`), the withdraws, the ragequit and the
   link (T14, T15 `b9c6ff601`), each from the seed and the words read; a value a record fixes is held to its commitment before
@@ -825,6 +840,10 @@ but the rules both share (the payment KEM record, the published request, a group
 - **Not built, refused by name:** on a token with openings the hidden deposit and an own deposit's step-1 credit in
   `poolRecover` are `PqzOpeningUnsupported`; a hidden deposit from an `OFFCHAIN` account under a scoped key is `PqzScopedKeyUnsupported`.
 - **Not built:** a reader of a verifier request's binary form (VS-0007): `ua-rs` encodes it, and decodes the JSON form alone.
+- **Not built:** the payer's resend of an opening (PQP-0039). `poolResendRead` and `poolImport` read and import one; no
+  call seals a replacement opening of an own payment. Planned: the
+  [L6 plan](../superpowers/plans/2026-12-09-pqz-anonymity-l6.md)'s Task 21, the `ua-rs` call first. The Zether pool has
+  its `poolResend`.
 - **Not built, no command:** the auditor's read of a sink credit (`PqzKeyHandle::read_sink_credit`) is a Rust call only; no command of a
   binding reaches it.
 

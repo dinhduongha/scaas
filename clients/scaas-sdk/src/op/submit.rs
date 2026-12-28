@@ -973,6 +973,8 @@ impl Op {
                     let mut read = row.clone();
                     let turn =
                         resend_debit(&sdk, &mut row, &mut read, quote, confirm.as_ref()).await?;
+                    // as below: what an earlier send met says nothing of this one
+                    row.detail = format!("{:?}", InFlight::Signed);
                     if !keep(&sdk, &row, &read, turn).await? {
                         return Err(SdkError::Argument);
                     }
@@ -1019,15 +1021,7 @@ impl Op {
                             unhex(&row.calldata)?,
                         )?;
                         signed = Some(taken);
-                        // a new transaction, sent to no endpoint yet; an earlier one of this row may have been
-                        if row.raw.is_none() {
-                            row.state = "signed".into();
-                        }
-                        row.raw = Some(hex(&raw));
-                        row.tx_id = Some(id);
-                        row.tx_nonce = Some(quote.tx_nonce);
-                        row.gas_limit = Some(quote.gas_limit);
-                        row.payer = Some(format!("{:#x}", payer_address(&sdk, payer)?));
+                        carry(&mut row, (&raw, id), &quote, payer_address(&sdk, payer)?);
                         row.path = "self".into();
                     }
                     _ => return Err(SdkError::Argument),
@@ -1040,6 +1034,11 @@ impl Op {
                 }
                 if let Some(taken) = signed {
                     taken.keep();
+                    // the nonce given back was an earlier transaction's ([`nonce_taken`])
+                    let given = sdk.given_back.lock();
+                    given
+                        .unwrap_or_else(PoisonError::into_inner)
+                        .remove(&row.op);
                 }
                 send(&sdk, row).await;
                 Ok(())
@@ -1228,7 +1227,7 @@ async fn resend_debit<'a>(
                 if row.imported && !named {
                     return Err(SdkError::ConfirmationMissing);
                 }
-                row.payer = Some(format!("{:#x}", payer_address(sdk, payer)?));
+                payer_address(sdk, payer)?;
                 requoted(sdk, row, &quote).await?
             }
             _ if row.op_json.is_null() => return Err(SdkError::Argument),
@@ -1413,12 +1412,23 @@ async fn sign_self(sdk: &Sdk, row: &mut Row) -> Result<(), SdkError> {
     let (raw, id, taken) = sign_tx(sdk, chain_id, &q, to, U256::ZERO, calldata)?;
     // given back by [`keep`] where the row is not written
     taken.keep();
-    row.raw = Some(hex(&raw));
-    row.tx_id = Some(id);
-    row.tx_nonce = Some(q.tx_nonce);
-    row.gas_limit = Some(q.gas_limit);
-    row.payer = Some(format!("{from:#x}"));
+    carry(row, (&raw, id), &q, from);
     Ok(())
+}
+
+/// The payer's transaction `row` carries from here on: `raw`, its `id`, signed over `quote` from the account `from`. It was sent to no
+/// endpoint yet, whatever the row's job or its earlier transaction met: `signed`, so that a cut send is resumed and a refused one's nonce
+/// goes back ([`move_floor`]). At the nonce of the one the row carried, what is known of that one stands: it may be in a mempool.
+fn carry(row: &mut Row, (raw, id): (&[u8], String), quote: &SubmitQuote, from: Address) {
+    let (payer, nonce) = (Some(format!("{from:#x}")), Some(quote.tx_nonce));
+    if (&row.payer, row.tx_nonce) != (&payer, nonce) {
+        row.state = "signed".into();
+    }
+    row.raw = Some(hex(raw));
+    row.tx_id = Some(id);
+    row.tx_nonce = nonce;
+    row.gas_limit = Some(quote.gas_limit);
+    row.payer = payer;
 }
 
 /// Whether the verdict `row`'s bytes carry still holds (core-l0 E-1, G-4): its `validUntil` by the chain head's time and the

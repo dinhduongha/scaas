@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 # T66b Step 5b: the whole on-chain matrix, target by target; each target self-contained (nothing read from another
 # target's run). From smartcontracts/evm, in the foreground, outside scripts/capped: a local target runs wholly under it;
-# a remote one compiles under it, then broadcasts under a MATRIX_REMOTE_MEM (1G) scope (README.md has the commands):
+# a remote one compiles under it, then broadcasts under a MATRIX_REMOTE_MEM scope (1G; the two local chains 3G; README.md):
 #   matrix.sh <target> [<target> …]   each target in turn in its own process (its env, temp dir, anvil / copy, teardown);
 #                                     one that fails does not stop the next; a summary table (target | group | result)
 #                                     at the end, non-zero if any target failed
@@ -13,6 +13,11 @@
 #                             after), or one already up at LOCAL_PQ_RPC; neither: listed as not run. Needs no other chain.
 #   matrix.sh scaas-testnet   the SCaaS testnet RPC (RPC_SCAAS_TESTNET), its Step 5 deploy deployments/scaas-testnet.json and
 #                             scaas-testnet-t66b-releases.json
+#   matrix.sh scaas-testnet-pre, scaas-testnet-noprecompile   the two long-lived local chains, already up
+#                             (pqz-core/nethermind/chain/local-chain.sh <name> up; `stop` after): the signer's RPC, the
+#                             genesis test keys, one group after the other, no explorer; deploy.sh first when the book
+#                             deployments/<name>.json is missing. -pre: ONCHAIN_PQZ=precompile, its deploy the set
+#                             mldsa-off (forge simulates without the precompiles); -noprecompile: offchain only
 #   matrix.sh <name>          another testnet ([a-z0-9-]): ONCHAIN_RPC_<NAME> (upper case, - as _; ONCHAIN_RPC when it
 #                             is the only named target); PRIVATE_KEY_<NAME> (its deployer) and ONCHAIN_K1_<NAME>..K3 (the
 #                             plain names when it is the only named target), or else indices 0-3 of
@@ -35,11 +40,11 @@ set -eu
 command -v anvil >/dev/null || PATH=$HOME/.foundry/bin:$PATH
 if [ "${1:-}" != --one ]; then
     [ $# -ge 1 ] || {
-        echo "usage: matrix.sh <local | scaas-testnet | name> [...]"
+        echo "usage: matrix.sh <local | scaas-testnet | scaas-testnet-pre | scaas-testnet-noprecompile | name> [...]"
         exit 2
     }
     n=0
-    for t; do case $t in local | scaas-testnet) ;; *) n=$((n + 1)) ;; esac done
+    for t; do case $t in local | scaas-testnet | scaas-testnet-pre | scaas-testnet-noprecompile) ;; *) n=$((n + 1)) ;; esac done
     MATRIX_SUMMARY=$(mktemp)
     export MATRIX_SUMMARY MATRIX_NAMED=$n
     trap 'rm -f "$MATRIX_SUMMARY"' EXIT INT TERM
@@ -79,7 +84,7 @@ LOG=$OUTD/matrix-$tgt.log
 ALL_GROUPS="tokens gov dex liquidity misc zether zetherpool publicwraps pq pqoff pqzpool pqzpublicwraps verifiers mldsaalt pqchat rescue pqzkeys pqzwallet views wraplimits"
 GROUPS=${MATRIX_GROUPS:-$ALL_GROUPS}
 T=$(mktemp -d)
-A= CP= P= STAGE=setup
+A= CP= P= NEWSET= STAGE=setup
 CS=$(cd ../../pqz-core/nethermind/chain && pwd)
 : >"$LOG"
 say() { echo "[$tgt$1] $2"; }
@@ -102,8 +107,13 @@ txs() {
 # step <label> <rpc> <accounts> <cmd…>: the command in the background, its output in $LOG, a heartbeat every 30 s;
 # sets SECS and NTX (the accounts' transactions during the step); wraplimits: its latest own line too (a remote run
 # waits for the chain's clock between its runs)
+# peak <pid>: pk = the peak memory in bytes of the step's own scope so far (page cache included), read each second from outside
+peak() {
+    cg=$(cut -d: -f3 "/proc/$1/cgroup" 2>/dev/null) || return 0
+    [ "$cg" = "$(cut -d: -f3 /proc/self/cgroup)" ] || pk=$(cat "/sys/fs/cgroup$cg/memory.peak" 2>/dev/null || echo "$pk")
+}
 step() {
-    l=$1 sr=$2 sa=$3 wl0=
+    l=$1 sr=$2 sa=$3 wl0= pk=
     shift 3
     [ -z "${MATRIX_TEST_FAIL:-}" ] || [ "$l" != "/$MATRIX_TEST_FAIL" ] || set -- false
     t0=$(date +%s) n0=$(txs "$sr" "$sa") i=0
@@ -112,6 +122,7 @@ step() {
     while kill -0 "$P" 2>/dev/null; do
         sleep 1
         i=$((i + 1))
+        [ -z "$SCOPE" ] || peak "$P"
         [ $((i % 30)) != 0 ] || say "$l" "… ${sa:+$(($(txs "$sr" "$sa") - n0)) txs, }$(($(date +%s) - t0))s"
         if [ $((i % 30)) = 0 ] && [ "$l" = /wraplimits ]; then
             w=$(grep "^\[$tgt/wraplimits\] " "$LOG" | tail -1)
@@ -125,6 +136,7 @@ step() {
     wait "$P" || e=$?
     P=
     SECS=$(($(date +%s) - t0)) NTX=$(($(txs "$sr" "$sa") - n0))
+    [ -z "$SCOPE" ] || say "$l" "peak memory $([ -n "$pk" ] && echo "$((pk / 1048576)) MiB" || echo "not read") of ${MATRIX_REMOTE_MEM:-1G}"
     return $e
 }
 # a group's result from its records (txs status 1 / all, negatives refused as expected / all); on a failure the first
@@ -230,6 +242,25 @@ case $tgt in
         PQZ=${ONCHAIN_PQZ:-precompile}
         PQ_RPC=$RPC
         ;;
+    scaas-testnet-pre | scaas-testnet-noprecompile) # owner 2026-12-17: the two long-lived local chains
+        # the chain is this run's until it ends: local-chain.sh changes nothing meanwhile
+        exec 9>>"$(sh "$CS/local-chain.sh" "$tgt" dir).lock"
+        flock -n 9 || fail "CHAIN_BUSY: another run or local-chain.sh command holds $tgt"
+        say "" "state: $(sh "$CS/local-chain.sh" "$tgt" status | tail -1)"
+        RPC=$(sh "$CS/local-chain.sh" "$tgt" url)
+        ONCHAIN_K1=$(printf '0x%064x' 1) ONCHAIN_K2=$(printf '0x%064x' 2) ONCHAIN_K3=$(printf '0x%064x' 3)
+        # DEPLOY_NAME: a chain that is not this name's row in chain-uids.json stops at its book (DEPLOY_NAME_MISMATCH)
+        export ONCHAIN_K1 ONCHAIN_K2 ONCHAIN_K3 PRIVATE_KEY=$ONCHAIN_K1 DEPLOY_NAME=$tgt
+        MATRIX_REMOTE_MEM=${MATRIX_REMOTE_MEM:-3G} # the pool's provers run in the scope; keep the build slot empty meanwhile
+        PQ_RPC=$RPC MATRIX_DEPLOY=1 MATRIX_PARALLEL=0
+        export VERIFY=none VERIFY_REASON="a local chain, no explorer" # deploy.sh's verify step reads them too
+        if [ "$tgt" = scaas-testnet-pre ]; then
+            PQZ=${ONCHAIN_PQZ:-precompile} NEWSET=mldsa-off
+        else
+            PQZ=${ONCHAIN_PQZ:-offchain}
+            [ "$PQZ" != precompile ] || fail "ONCHAIN_PQZ=precompile: $tgt has no PQZ precompile"
+        fi
+        ;;
     *)
         case $tgt in *[!a-z0-9-]* | '') fail "a target name is [a-z0-9-]" ;; esac
         N=$(echo "$tgt" | tr 'a-z-' 'A-Z_')
@@ -319,9 +350,11 @@ if [ "${MATRIX_DEPLOY:-0}" = 1 ] && { [ "$tgt" = local ] || [ ! -f "$DEPLOY_JSON
     step "" "$RPC" "$ADDRS" env FOUNDRY_OUT=out/onchain-deploy FOUNDRY_CACHE_PATH=cache/onchain-deploy RELEASE_GAS_GATE=public \
         CHAIN_CODE_LIMIT="${CHAIN_CODE_LIMIT:-131072}" RELEASES_WRITE=true \
         DEPLOY_WRAPPED=1 DEPLOY_REGULATED=1 DEPLOY_ZETHER=1 NOTICE_PERIOD=0 DEMO_SUPPLY=1000000000000 VERIFY_TARGET="$tgt" \
+        ${NEWSET:+DEPLOY_SET=$NEWSET MLDSA_PRECOMPILE=off FNDSA_PRECOMPILE=off} \
         DEPLOY_SALT="$(cast keccak "scaas.deploy.onchain.$tgt")" COMPLIANCE_ADMIN=0x0000000000000000000000004e59b44847b379578588920ca78fbf26c0b4956c \
         ../scripts/deploy.sh evm "$RPC" || fail "deploy.sh: $(grep -E 'Error|refus' "$LOG" | tail -1 | cut -c1-140)"
     say "" "deploy ok $NTX txs (${SECS}s): $DEPLOY_JSON"
+    [ -z "$NEWSET" ] || export DEPLOY_SET=$NEWSET # the new book's one set, as a run that finds the book exports it (mldsaalt.sh)
 fi
 # the SCaaS testnet's base book: its deploy's own plan (deploy.sh's dry-run file) when this checkout made the deploy (a
 # reset), else the Step 5 deploy rows of its runs note
@@ -543,10 +576,11 @@ group() {
                 sh script/onchain/mldsaalt.sh || r=1
             ;;
         # the RescueVault (CTR-GOV-0025): its admin and rescuer test keys, by anvil_setStorageAt (local) or the genesis alloc
-        # (scaas-testnet, NET-EVM-0014); elsewhere its admin is the real dev admin (rescue.sh)
+        # (scaas-testnet and the two local chains, NET-EVM-0014); elsewhere its admin is the real dev admin (rescue.sh)
         rescue)
-            if [ "$tgt" != local ] && [ "$tgt" != scaas-testnet ]; then
-                res="not run" why="local and scaas-testnet only: elsewhere the vault's admin is the real dev admin (NET-EVM-0014)"
+            case $tgt in local | scaas-testnet | scaas-testnet-pre | scaas-testnet-noprecompile) ;; *) res="not run" ;; esac
+            if [ "$res" = "not run" ]; then
+                why="local, scaas-testnet and the two local chains only: elsewhere the vault's admin is the real dev admin (NET-EVM-0014)"
             else
                 step "/$g" "$RPC" "$ADDRS" env ONCHAIN_GAS_MULTIPLIER="${ONCHAIN_GAS_MULTIPLIER:-130}" sh script/onchain/rescue.sh "$tgt" || r=1
             fi

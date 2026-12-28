@@ -350,6 +350,7 @@ async fn handoff_naming_another_thing_refused() {
     let w = world().await;
     w.scan().await;
     let h = handoff();
+    assert_eq!(format!("{h:?}"), "PqzAnonHandoff");
     w.auth(&h).await.unwrap();
     let of = |edit: &dyn Fn(&mut PqzAnonHandoff)| {
         let mut h = handoff();

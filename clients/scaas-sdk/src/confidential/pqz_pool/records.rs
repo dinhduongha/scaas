@@ -93,7 +93,7 @@ impl Kind {
 }
 
 /// What an item holds, as its index names it.
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Name {
     /// a kept entry: its delivery's identity and its mark
     Entry { of: Id, mark: u8 },
@@ -120,6 +120,8 @@ pub(crate) enum Name {
     /// a part of a followed UA's current key, by its content's hash: public bytes
     Part { of: PartOf, hash: String },
 }
+
+crate::text::name_only!(Name);
 
 /// The three byte strings of a delivery record, kept after a word of its numbers.
 const DELIVERY_BYTES: usize = POOL_KEM_CT + POOL_SEALED_NOTE + POOL_CREATOR_MEMO;

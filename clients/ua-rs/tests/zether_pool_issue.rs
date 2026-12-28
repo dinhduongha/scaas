@@ -13,6 +13,10 @@ use scaas_ua::wallet::{
 };
 use serde_json::Value;
 
+#[path = "support/record_custody.rs"]
+mod record_custody;
+use record_custody::Group;
+
 /// A record's own terms as shown (zether-pool L3 Task 19), the stated limit with a zero word.
 fn shown(r: &PaymentRequestRecord) -> scaas_ua::wallet::RequestShown {
     scaas_ua::wallet::RequestShown {
@@ -310,53 +314,46 @@ fn published_record_kem_pk_hash_word() {
 #[test]
 fn cosigner_kem_pk_hash_word() {
     let (a, b) = (wallet("pq_kat"), wallet("bip39_test"));
-    let ha = spend(&a, MSIG);
-    let reg = registered(&a, MSIG, 1);
     let cosigner = b.ua_key(0x0108, 0, 0).unwrap();
+    let member = a.ua_key(0x0108, 0, 0).unwrap();
+    let g = Group::new(&a, &[&member, &cosigner]);
+    let ha = spend(&a, g.ua);
+    let reg = registered(&a, g.ua, 1);
     let a_k = ha.address(1, 1).unwrap();
+    // each record with its own attestation, so what refuses it is what the row changed
+    let cosign = |r: &PaymentRequestRecord, reg_: &Word, count: u32| {
+        let attested = g.of_request(r, &reg);
+        cosigner.cosign_payment_request(r, reg_, &shown(r), &g.custody(&attested), count)
+    };
     for word in [reg, [0; 32]] {
-        assert!(cosigner
-            .cosign_payment_request(
-                &record(&ha, 1, 1, a_k, word),
-                &reg,
-                &shown(&record(&ha, 1, 1, a_k, word)),
-                record(&ha, 1, 1, a_k, word).seq
-            )
-            .is_ok());
+        let r = record(&ha, 1, 1, a_k, word);
+        assert!(cosign(&r, &reg, r.seq).is_ok());
     }
-    let off = record(&ha, 1, 1, a_k, registered(&b, MSIG, 1));
-    assert_eq!(
-        code(cosigner.cosign_payment_request(&off, &reg, &shown(&off), off.seq)),
-        "KemHashMismatch"
-    );
+    let off = record(&ha, 1, 1, a_k, registered(&b, g.ua, 1));
+    assert_eq!(code(cosign(&off, &reg, off.seq)), "KemHashMismatch");
     // B-03: no registered hash read (the version unpublished, `UAPaymentRequestVersion`), even for a zero word
     for word in [reg, [0; 32]] {
         let r = record(&ha, 1, 1, a_k, word);
         assert_eq!(
-            code(cosigner.cosign_payment_request(&r, &[0; 32], &shown(&r), r.seq)),
+            code(cosign(&r, &[0; 32], r.seq)),
             "KemHashMismatch",
             "a zero registered hash"
         );
     }
     // Codex P3-9: `k = 0`, which every payer refuses, into a write-once slot: nothing signed
     let zero = record(&ha, 1, 0, a_k, reg);
-    assert_eq!(
-        code(cosigner.cosign_payment_request(&zero, &reg, &shown(&zero), zero.seq)),
-        "Argument",
-        "k = 0"
-    );
+    assert_eq!(code(cosign(&zero, &reg, zero.seq)), "Argument", "k = 0");
     // row 12: a `seq` that is not the token's current count as the cosigner read it, one before and one after
     let r = record(&ha, 1, 1, a_k, reg);
     for count in [r.seq + 1, r.seq.wrapping_sub(1)] {
         assert_eq!(
-            code(cosigner.cosign_payment_request(&r, &reg, &shown(&r), count)),
+            code(cosign(&r, &reg, count)),
             "Argument",
             "seq {} at count {count}",
             r.seq
         );
     }
     // the issuing member's own signature over the record (member form) as the control
-    let member = a.ua_key(0x0108, 0, 0).unwrap();
     assert!(ha
         .sign_payment_request(
             &member,

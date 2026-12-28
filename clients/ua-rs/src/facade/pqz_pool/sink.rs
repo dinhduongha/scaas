@@ -52,7 +52,7 @@ pub struct PqzPoolSinkWords<'a> {
 
 /// On a token with openings, what a received note's line is held to at a proving call: a scan's rows, of the read the call's roots and
 /// leaf count are of. An own line's note needs none; a token without openings takes none.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy)]
 pub struct PqzPoolLineWords<'a> {
     /// `poolDepositCount()`.
     pub deposit_count: u64,
@@ -61,6 +61,8 @@ pub struct PqzPoolLineWords<'a> {
     /// A hidden deposit's step-1 credit, by the same number.
     pub credit: Option<(u64, PqzPoolSinkWords<'a>)>,
 }
+
+name_alone!(PqzPoolLineWords<'a>);
 
 struct Auditor {
     ua: [u8; 32],

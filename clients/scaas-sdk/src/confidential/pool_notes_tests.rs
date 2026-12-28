@@ -2173,20 +2173,19 @@ async fn cached_inputs_held_to_the_read_policy() {
     assert!(from_zero(&a), "the source gone from the list");
 }
 
-/// Codex L4 row 8: a kept line prints its fields without the live note's nullifier.
+/// Codex L4 row 8: a kept line prints neither the live note's nullifier nor its position: its name alone.
 #[test]
 fn a_kept_line_prints_no_nullifier() {
     let nf = format!("0x{}", "ab".repeat(32));
     let l = Line {
         line: json!({"root": 3, "liveV": {"value": 5}, "nullifier": nf}),
-        entry: None,
+        entry: Some((4, 1)),
         at: None,
         label: LabelState::Open,
         creator: false,
         depositor: None,
     };
-    let x = format!("{l:?}");
-    assert!(x.contains("liveV") && !x.contains("abab"), "{x}");
+    assert_eq!(format!("{l:?}"), "Line");
     assert!(l.nullifier().is_some(), "the control");
 }
 
@@ -2197,10 +2196,12 @@ fn a_log_line_holds_no_hidden_value() {
     use crate::confidential::pool_audit::*;
     use crate::confidential::pool_deposit::*;
     use crate::confidential::pool_ragequit::*;
+    use crate::confidential::pool_store::Selection;
     use crate::confidential::pool_withdraw::*;
     use scaas_ua::facade::pay_request::InvoiceTax;
     use scaas_ua::facade::zether::ZetherCmd;
     use scaas_ua::facade::zether_pool::link::LinkLabel;
+    use scaas_ua::facade::zether_pool::tree::{TreeState, DEPTH};
     use scaas_ua::pay::PayMeta;
     use scaas_ua::tax::{FeeLeg, StatedTax, TaxedAmounts};
     use scaas_ua::wallet::{LineEnd, LineRoot, PoolAmount, RagequitShown, RecoveredLine};
@@ -2275,10 +2276,27 @@ fn a_log_line_holds_no_hidden_value() {
         live_v: PoolAmount::Unknown,
         nullifier: None,
     };
+    let name = Name::Entry {
+        root: 987_654_321,
+        position: 987_654_321,
+        mark: 1,
+    };
+    let kept = Selection {
+        entries: vec![(name, String::new())],
+        next: Some((987_654_321, 987_654_321, 1)),
+    };
+    // a path is its leaf's place in the tree
+    let path = crate::confidential::pool_read::HeadAssoc {
+        root: [0; 32],
+        path: Some([[231; 32]; DEPTH]),
+        tree: TreeState::empty(),
+        epoch: 0,
+        positions: vec![],
+    };
     let shown = [
         of::<ZetherAnonAmount>(known.clone()),
         of::<ZetherAnonAmount>(json!({"Unverified": {"amount": AMOUNT}})),
-        of::<ZetherAnonCredit>(json!({"nf": "n", "amount": known})),
+        of::<ZetherAnonCredit>(json!({"nf": secret, "amount": known})),
         of::<ZetherAnonTaxReference>(
             json!({"Opened": {"reference": {"salt": secret, "pay_no": secret}}}),
         ),
@@ -2329,13 +2347,20 @@ fn a_log_line_holds_no_hidden_value() {
             }
         ),
         format!("{:?}", LinkLabel::Present(Some([231; 32]))),
-        // a line's root and label beside its live note's position, or beside the nullifiers of its spends, link the two
+        // which records are the wallet's: a line's root, label and live position, the nullifiers of its spends
         of::<ZetherAnonNote>(
-            json!({"root": 987_654_321u64, "position": 1, "label": secret,
+            json!({"root": 987_654_321u64, "position": 987_654_321u64, "label": secret,
             "depositor": secret, "value": "Unknown", "live_value": "Unknown", "state": "Spendable",
             "exit": null, "kem_version": null}),
         ),
         format!("{recovered:?}"),
+        of::<ZetherAnonNoteRef>(json!({"Root": {"root": 987_654_321u64}})),
+        of::<ZetherAnonNoteRef>(json!({"Label": {"label": secret}})),
+        of::<crate::op::row::Ends>(json!({"Ragequit": {"nf": secret}})),
+        of::<crate::confidential::zether_tax_read::Built>(
+            json!({"salt": secret, "statement": secret, "note": 987_654_321u64}),
+        ),
+        format!("{:?}{kept:?}{path:?}", kept.entries[0].0),
         of::<crate::wallet::PayMeta>(json!({"salt": secret, "pay_no": secret, "save": false,
             "body": "None"})),
         format!("{leg:?}{all:?}{meta:?}"),
@@ -2646,7 +2671,7 @@ async fn received_hidden_credits_from_the_slots() {
     r.account = Some(0);
     let got = scan(&s, &r).await.unwrap();
     let mut w: Vec<ZetherAnonAmount> = got.credits.iter().map(|x| x.amount.clone()).collect();
-    w.sort_by_key(|x| format!("{x:?}"));
+    w.sort_by_key(|x| serde_json::to_string(x).unwrap());
     assert_eq!(
         w,
         vec![ZetherAnonAmount::AboveBound, value(1 << 20)],

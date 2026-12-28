@@ -621,7 +621,7 @@ async fn verdict_wire_file_reads_back() {
         };
         assert_eq!(text(Json(s).into_response()).await, (200, t(&r["text"])));
     }
-    for r in rows("errorBodies", 34) {
+    for r in rows("errorBodies", 35) {
         let code = codes().into_iter().find(|c| r["error"] == *c).unwrap();
         let (status, body) = text(refuse(code, "why").into_response()).await;
         assert_eq!(
