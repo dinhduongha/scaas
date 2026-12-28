@@ -61,10 +61,13 @@ rate_per_minute = 60
 # "mtxPoolDepositHidden", "mtxPoolDepositComplete", "mtxPoolWithdraw", "mtxPoolWithdrawStepA", "mtxPoolWithdrawHidden",
 # "mtxPoolWithdrawStepB", "mtxPoolRagequit", "mtxPoolLink", "mtxPoolPayWithTax"; a build of a set without a pool stops at them
 entries = [
-  "mtxConfidentialTransferSingle", "mtxConfidentialTransferSingleCompact",
-  "mtxConfidentialTransfer", "mtxConfidentialTransferCompact",
+  "mtxConfidentialTransferSingle",
+  "mtxConfidentialTransferSingleCompact",
+  "mtxConfidentialTransfer",
+  "mtxConfidentialTransferCompact",
   "mtxConfidentialPayWithTax",
-  "mtxUnshield", "mtxUnshieldUnwrap",
+  "mtxUnshield",
+  "mtxUnshieldUnwrap",
   "verifyTransferAmount",
 ]
 # a request's expiresAt is at most this far ahead (default 600)
