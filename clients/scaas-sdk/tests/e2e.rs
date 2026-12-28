@@ -4396,23 +4396,8 @@ async fn e2e_msig_orders_on_anvil() {
     );
 
     // a liquidity order: 50,000 of each into a pair, its LP token to the holder
-    let out = std::process::Command::new("forge")
-        .current_dir(sc())
-        .env("FOUNDRY_PROFILE", "scaas-testnet")
-        .args(["create", "--broadcast", "--json", "--rpc-url", rpc])
-        .args(["--private-key", DEPLOYER])
-        .arg("test/liquidity/LiquidityMocks.sol:MockV2LiquidityPair")
-        .args(["--constructor-args", &a, &b])
-        .output()
-        .unwrap();
-    assert!(
-        out.status.success(),
-        "{}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-    let out = String::from_utf8(out.stdout).unwrap();
-    let out: Value = serde_json::from_str(&out[out.find('{').unwrap()..]).unwrap();
-    let pair = out["deployedTo"].as_str().unwrap().to_ascii_lowercase();
+    let mock = "test/liquidity/LiquidityMocks.sol:MockV2LiquidityPair";
+    let pair = create(rpc, mock, &[&a, &b]);
     let line = |token: &str, amount: &str| LiquidityToken {
         token: token.into(),
         amount: amount.into(),
