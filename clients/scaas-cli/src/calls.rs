@@ -402,15 +402,8 @@ pub const OWN: &[(&str, &[&str])] = &[
     ("confidential zether-anon-ragequit", &["own_account"]),
     ("confidential zether-anon-ragequit-sign", &["own_account"]),
     ("admin zether-anon-set-asp-root", &["own_account"]),
-    // the PQZ pool's own account comes with its option and its prompt (PQZ pool L6 Task 29): until then none is chosen here
-    (
-        "confidential pqz-anon-deposit-hidden",
-        &["own_steps", "own_link"],
-    ),
-    (
-        "confidential pqz-anon-ragequit",
-        &["own_account", "own_link"],
-    ),
+    ("confidential pqz-anon-deposit-hidden", &["own_link"]),
+    ("confidential pqz-anon-ragequit", &["own_link"]),
 ];
 
 /// The other flags whose value names a payment, or an amount the pool hides.
@@ -469,6 +462,26 @@ pub fn records(cmd: &str) -> &'static [&'static str] {
 /// The fields of `cmd` this program fills itself.
 pub fn own(cmd: &str) -> &'static [&'static str] {
     of(OWN, cmd)
+}
+
+/// The input by which command `cmd` takes an account of the user's own as the sender of what it builds for one. `None`: it has none.
+pub fn own_input(cmd: &str) -> Option<&'static str> {
+    match cmd {
+        "confidential pqz-anon-withdraw"
+        | "confidential pqz-anon-withdraw-next"
+        | "confidential pqz-anon-withdraw-owed" => Some("`--by` with the `Own` of its address"),
+        "confidential pqz-anon-deposit-hidden" => Some("`--payer <its key>` and `--own-steps`"),
+        "confidential zether-anon-tax-review" | "confidential zether-anon-tax-pay" => {
+            Some("`--req.own-account <its address>`")
+        }
+        "op revise" => Some(
+            "`--own-account <its address>` for a Zether pool's withdraw, `confidential pqz-anon-withdraw-next` with `--by` for a PQZ pool's",
+        ),
+        _ => {
+            let listed = describe(cmd)?.contains(&"own_account") && !own(cmd).contains(&"own_account");
+            listed.then_some("`--own-account <its address>`")
+        }
+    }
 }
 
 /// Whether command `cmd` asks before it signs or sends.
@@ -1455,26 +1468,37 @@ calls! { cx;
     // the PQZ pool's deposits (PQP-0024, PQP-0091): step 2 is a transaction of its own, run again until its answer is `Landed`
     "confidential pqz-anon-payee-terms" "Confidential::pqz_anon_payee_terms" {chain: String, token: String, payee: AnonPayee} => js(sdk(cx)?.confidential().pqz_anon_payee_terms(chain, token, payee).await?);
     "confidential pqz-anon-deposit-public" "Confidential::pqz_anon_deposit_public" (r: PqzAnonDepositPublic) @op => sdk(cx)?.confidential().pqz_anon_deposit_public(r).await?;
-    "confidential pqz-anon-deposit-hidden" "Confidential::pqz_anon_deposit_hidden" (r: PqzAnonDepositHidden) @op => sdk(cx)?.confidential().pqz_anon_deposit_hidden(r).await?;
-    "confidential pqz-anon-deposit-complete" "Confidential::pqz_anon_deposit_complete" {req: PqzAnonScanRequest, deposit_no: u64, valid_until_block: u64} @op => sdk(cx)?.confidential().pqz_anon_deposit_complete(req, deposit_no, valid_until_block, None, None).await?;
+    "confidential pqz-anon-deposit-hidden" "Confidential::pqz_anon_deposit_hidden" (mut r: PqzAnonDepositHidden) @op => {
+        r.own_link = cx.own_steps(r.payer.as_ref(), r.own_steps).await?;
+        sdk(cx)?.confidential().pqz_anon_deposit_hidden(r).await?
+    };
+    "confidential pqz-anon-deposit-complete" "Confidential::pqz_anon_deposit_complete" {req: PqzAnonScanRequest, deposit_no: u64, valid_until_block: u64, own_account: Option<String>} @op => {
+        let link = cx.own_link(own_account.as_ref(), "step 2 of a hidden deposit").await?;
+        sdk(cx)?.confidential().pqz_anon_deposit_complete(req, deposit_no, valid_until_block, own_account, link).await?
+    };
     // the PQZ pool's withdraws (PQP-0092, PQP-0093): one attempt a command, and what the first spend owes, one transaction a command
     "confidential pqz-anon-withdraw-relayers" "Confidential::pqz_anon_withdraw_relayers" {req: PqzAnonScanRequest, hidden: bool} => js(sdk(cx)?.confidential().pqz_anon_withdraw_relayers(req, hidden).await?);
-    "confidential pqz-anon-withdraw" "Confidential::pqz_anon_withdraw" (r: PqzAnonWithdraw) @op => {
-        crate::by_relayer(matches!(r.by, PqzAnonCarrier::Relayer { .. }))?;
+    "confidential pqz-anon-withdraw" "Confidential::pqz_anon_withdraw" (mut r: PqzAnonWithdraw) @op => {
+        cx.pqz_carrier(Some(&mut r.by), "a withdrawal").await?;
         Withdraw { p: sdk(cx)?.confidential().pqz_anon_withdraw(r).await?, of: None }
     };
     // in the session that opened the wallet's pool
     "confidential pqz-anon-withdraw-next" "Confidential::pqz_anon_withdraw_next" {op: String, by: Option<PqzAnonCarrier>} @op => {
-        crate::by_relayer(!matches!(by, Some(PqzAnonCarrier::Own { .. })))?;
+        let mut by = by;
+        cx.pqz_carrier(by.as_mut(), &op).await?;
         Withdraw { p: sdk(cx)?.confidential().pqz_anon_withdraw_next(op.clone(), by).await?, of: Some(op) }
     };
     "confidential pqz-anon-withdraw-owed" "Confidential::pqz_anon_withdraw_owed" {req: PqzAnonScanRequest, nullifier: String, by: PqzAnonOwedBy, valid_blocks: u64} @op => {
-        crate::by_relayer(matches!(by, PqzAnonOwedBy::Relayer))?;
+        let mut by = by;
+        cx.pqz_owed_by(&mut by, &nullifier).await?;
         sdk(cx)?.confidential().pqz_anon_withdraw_owed(req, nullifier, by, valid_blocks).await?
     };
     "confidential pqz-anon-withdraw-state" "Confidential::pqz_anon_withdraw_state" {op: String} => js(sdk(cx)?.confidential().pqz_anon_withdraw_state(op).await?);
     // the PQZ pool's exits: a refused one ends here, the public one is the user's own run
-    "confidential pqz-anon-ragequit" "Confidential::pqz_anon_ragequit" (r: PqzAnonRagequit) @op => sdk(cx)?.confidential().pqz_anon_ragequit(r).await?;
+    "confidential pqz-anon-ragequit" "Confidential::pqz_anon_ragequit" (mut r: PqzAnonRagequit) @op => {
+        r.own_link = cx.own_link(r.own_account.as_ref(), "an exit").await?;
+        sdk(cx)?.confidential().pqz_anon_ragequit(r).await?
+    };
     "confidential pqz-anon-ragequit-prove" "Confidential::pqz_anon_ragequit_prove" (r: PqzAnonRagequitProve) @sign => {
         cx.ask(json!({"cooperative_exit": r.note, "chain": r.scan.chain, "token": r.scan.token, "depositor": r.confirmed.depositor, "value": r.confirmed.value, "valid_blocks": r.valid_blocks}), "nothing was proved")?;
         js(sdk(cx)?.confidential().pqz_anon_ragequit_prove(r).await?)

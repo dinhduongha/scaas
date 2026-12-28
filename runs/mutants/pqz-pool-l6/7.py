@@ -10,12 +10,6 @@ _CHANGE = cli_test(f"{_WD}a_chosen_pqz_change_is_the_users_to_revise")
 
 TASKS["7"] = [
     (
-        "own-account-taken-unasked",
-        [(_MAIN, "    ok.then_some(())\n        .ok_or_else(|| Fail::cli(\"Argument\", \"`by`", "    Some(ok)\n        .map(|_| ())\n        .ok_or_else(|| Fail::cli(\"Argument\", \"`by`")],
-        cli_test(f"{_WD}a_pqz_spend_goes_by_a_relayer_alone"),
-        "left: ",
-    ),
-    (
         "rebuild-fee-not-asked",
         [
             (

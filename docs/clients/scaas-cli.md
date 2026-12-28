@@ -81,15 +81,15 @@ their reason. One table in `src/calls.rs` produces the dispatch, that list and t
   lists them, §5); `delete-locked --unreadable true` is the word that the locked profile's data cannot be opened and is lost
   (without it `ConfirmationMissing`); `delete --unbacked true` also deletes seeds without a backup (`delete-preview` counts
   them).
-- **Confirm classes.** `op` (159 commands): the call returns an operation object (a prepared operation, registry writes, a
+- **Confirm classes.** `op` (172 commands): the call returns an operation object (a prepared operation, registry writes, a
   DEX order, a native send quote); the command quotes it, prints the review and the quote, asks, submits and waits up to 30 s
   for the send's state. A registration is shown whole
   before its first signature, then each write is quoted, shown and asked once the write before it landed; a pool receive's
   steps go the same way. One that ends early prints what was signed and sent (`registration` or `receive`) and refuses by the
-  step's own code, `WriteNotLanded` for a write that is not on chain. `sign` (67 commands): the command signs with a held key or submits (submits and resends, hand-offs,
+  step's own code, `WriteNotLanded` for a write that is not on chain. `sign` (76 commands): the command signs with a held key or submits (submits and resends, hand-offs,
   `msig` member signatures, BLS parts, consents, the rescue vault, app and PqChat records, DEX place and cancel-all, seed
   removal, and the root's `profile rebuild-index` and `purge-tombstones`, review E-9) and asks before the SDK call. None
-  (261 commands): no signature, no submit. The answer is `y` or `yes`; anything
+  (281 commands): no signature, no submit. The answer is `y` or `yes`; anything
   else is `NotConfirmed`, nothing signed or sent. `--yes` answers for a script, never for a seed's reveal (§4).
 - **An answer that holds a salt** (`confidential zether-tax-invoice`, `zether-tax-credits`, `zether-tax-sent`,
   `zether-tax-review`, `zether-anon-tax-review`, `zether-tax-invoice-check`, and the pool's lists, whose received payment's
@@ -117,7 +117,17 @@ their reason. One table in `src/calls.rs` produces the dispatch, that list and t
   account is printed and asked by itself: before anything is proved for an entry built for it, after the review for the others,
   and not where the entry's signer is that account. In a session the ask is `op submit-linked`'s, `op submit-bls-multi-linked`'s
   and `op resend-linked`'s, and `op submit` of one not asked yet is `ConfirmationMissing`. With no gateway and no choice,
-  `SubmitPathNone` prints both ways; the program takes neither by itself.
+  `SubmitPathNone` prints both ways; the program takes neither by itself. That refusal and `NoFreeRelayer` name the account by the
+  input the command takes it by, `NoFreeRelayer` only where it takes one.
+- **The same in the PQZ pool** (BUILT in a session, where `op quote-with-gas` states the gas; PLANNED as one command, whose
+  quote is refused, `GasUnquoted` or `GasAboveTxCap`, until the pool's entries have a quote of their own;
+  [PQP-0093 "The own account"](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#own-account)): the input is
+  the request's own field, with `--path` beside it outside a session: `--by '{"Own": {"account": "<its address>", "linked": false}}'`
+  of `pqz-anon-withdraw`, `-withdraw-next` and `-withdraw-owed`, where `linked` is the answer at the prompt and `true` given is
+  `Argument`; `--payer <its key>` with `--own-steps One|Two|Both` of `pqz-anon-deposit-hidden`, and `--own-account` of
+  `pqz-anon-deposit-complete`, which sends step 2 by a choice of its own; `--own-account` of `pqz-anon-ragequit`; `--path` alone of
+  `pqz-anon-deposit-public` and `admin pqz-anon-post-asp-root`. What a spend owes may be built for `Anyone`: the account of `--path`
+  is asked before the build and again at the submit.
 - **A later attempt of a pool withdraw** (`confidential zether-anon-withdraw-next`, `op revise`) runs in a
   session that opened the pool (`zether-anon-scan`) and loaded the reference string, else `WalletLocked` or `PoolTranscript`;
   a no there prints the operation as it stands.

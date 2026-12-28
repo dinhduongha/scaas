@@ -26,9 +26,11 @@ use scaas_sdk::account::{RegistryWrite, UnsignedRegistration};
 use scaas_sdk::confidential::receive::{
     AnonReceive, AnonReceiveRequest, AnonReceiveStep, AnonReceiveTerm, AnonReceived,
 };
-use scaas_sdk::confidential::{Confidential, PqzAnonOwed, PqzAnonStepTwo};
+use scaas_sdk::confidential::{
+    Confidential, PqzAnonCarrier, PqzAnonOwed, PqzAnonOwedBy, PqzAnonOwnSteps, PqzAnonStepTwo,
+};
 use scaas_sdk::op::{
-    ConfirmPayerLink, InFlight, OpState, Prepared, ReviewField, SubmitPath, SubmitQuote,
+    ConfirmPayerLink, InFlight, KeyRef, OpState, Prepared, ReviewField, SubmitPath, SubmitQuote,
 };
 use scaas_sdk::user_profile::{
     same_name, HiddenMatch, ProfileSdkConfig, ProfileUnlock, UserProfile, UserProfileInfo,
@@ -146,12 +148,6 @@ impl IntoOp for Arc<Prepared> {
 pub struct Withdraw {
     pub p: Arc<Prepared>,
     pub of: Option<String>,
-}
-
-/// A PQZ spend goes by a relayer alone: its own account is no sender here, and a statement that its link was accepted is no input.
-pub fn by_relayer(ok: bool) -> Result<(), Fail> {
-    ok.then_some(())
-        .ok_or_else(|| Fail::cli("Argument", "`by`: this command sends by a relayer alone"))
 }
 
 /// A withdraw over all its attempts as the SDK states it, whether a job of it read `dead`, and what the way on is then.
@@ -669,6 +665,78 @@ impl Cx {
         self.confirm_link(own, what)
     }
 
+    /// [`Self::own_link`] of a PQZ hidden deposit, whose request names the account by its key and the steps it sends. For step 2 alone
+    /// the path is step 1's, and that step's own command asks for the account again.
+    pub async fn own_steps(
+        &mut self,
+        payer: Option<&KeyRef>,
+        steps: Option<PqzAnonOwnSteps>,
+    ) -> Result<Option<ConfirmPayerLink>, Fail> {
+        // steps of no account are the SDK's to refuse
+        let (Some(payer), Some(steps)) = (payer, steps) else {
+            return Ok(None);
+        };
+        let own = self.address(payer.clone()).await?;
+        match steps {
+            PqzAnonOwnSteps::One => {
+                self.own_link(own.as_ref(), "step 1 of a hidden deposit")
+                    .await
+            }
+            PqzAnonOwnSteps::Two => self.confirm_link(own.as_ref(), "step 2 of a hidden deposit"),
+            PqzAnonOwnSteps::Both => {
+                self.own_link(own.as_ref(), "both steps of a hidden deposit")
+                    .await
+            }
+        }
+    }
+
+    /// Who sends a PQZ withdraw's first spend: [`Self::own_link`] of the user's own account, whose yes alone sets `linked`.
+    pub async fn pqz_carrier(
+        &mut self,
+        by: Option<&mut PqzAnonCarrier>,
+        what: &str,
+    ) -> Result<(), Fail> {
+        match by {
+            Some(PqzAnonCarrier::Own {
+                account, linked, ..
+            }) => self.pqz_linked(account, linked, what).await,
+            _ => Ok(()),
+        }
+    }
+
+    /// The same of what the spend `nf` owes. `Anyone` names no account: it is the one of `--path`, asked again at the submit.
+    pub async fn pqz_owed_by(&mut self, by: &mut PqzAnonOwedBy, nf: &str) -> Result<(), Fail> {
+        let what = format!("what the spend {nf} owes");
+        match by {
+            PqzAnonOwedBy::Relayer => Ok(()),
+            PqzAnonOwedBy::Own {
+                account, linked, ..
+            } => self.pqz_linked(account, linked, &what).await,
+            PqzAnonOwedBy::Anyone { linked, .. } => {
+                let own = self.path_account().await?.ok_or_else(|| {
+                    Fail::cli("Argument", "`Anyone`: `--path` names no `SelfRelay`")
+                })?;
+                self.pqz_linked(&own, linked, &what).await
+            }
+        }
+    }
+
+    async fn pqz_linked(
+        &mut self,
+        account: &String,
+        linked: &mut bool,
+        what: &str,
+    ) -> Result<(), Fail> {
+        if *linked {
+            return Err(Fail::cli(
+                "Argument",
+                "`linked` is the answer at the prompt, never an input",
+            ));
+        }
+        *linked = self.own_link(Some(account), what).await?.is_some();
+        Ok(())
+    }
+
     /// `Argument`, nothing asked: `op` is a PQZ withdraw's transaction built for another sender than the account `quote` pays from. The
     /// token takes it from that sender alone (PQP-0026), so no answer could send it.
     pub async fn sendable(&self, op: &str, quote: &SubmitQuote) -> Result<(), Fail> {
@@ -716,14 +784,19 @@ impl Cx {
     /// The address of the account `--path` names as the sender, for a request that carries the choice (ZAP-0059 "The own account").
     /// `None`: the path names none.
     pub async fn path_account(&self) -> Result<Option<String>, Fail> {
-        let SubmitPath::SelfRelay { payer } = self.path()? else {
-            return Ok(None);
-        };
-        let scaas_sdk::op::KeyRef::Native {
+        match self.path()? {
+            SubmitPath::SelfRelay { payer } => self.address(payer).await,
+            _ => Ok(None),
+        }
+    }
+
+    /// The address of the native account `key`; `Argument`: another key.
+    async fn address(&self, key: KeyRef) -> Result<Option<String>, Fail> {
+        let KeyRef::Native {
             seed,
             network,
             index,
-        } = payer
+        } = key
         else {
             return Err(SdkError::Argument.into());
         };
@@ -1693,6 +1766,39 @@ fn parse_line(words: &[String]) -> Result<Line, Fail> {
 /// Runs one command inside the open profile (none for [`calls::NO_PROFILE`]); its `Sdk` opened first unless the command is
 /// of the `profile` group (review B-3: those use the profile alone, so settings the `Sdk` cannot apply never lock them out).
 async fn run_one(cx: &mut Cx, line: Line) -> Result<Value, Fail> {
+    let cmd = line.cmd.clone();
+    ran(cx, line).await.map_err(|f| ways(&cmd, f))
+}
+
+/// The refusals that leave the user another way, by name; this program takes none by itself (ZAP-0059, PQP-0093 "The own account").
+/// The user's own account is named as command `cmd` takes it, and beside `NoFreeRelayer` only where it does.
+fn ways(cmd: &str, f: Fail) -> Fail {
+    const PATH: &str = "`--path` with a `SelfRelay` of it";
+    let own = calls::own_input(cmd)
+        .map(|i| format!("an account of your own, chosen: {i}, outside a session beside {PATH}"));
+    match f {
+        Fail::Sdk(e @ SdkError::SubmitPathNone) => {
+            let own = own.unwrap_or_else(|| format!("an account of your own, chosen: {PATH}"));
+            Fail::Cli(
+                e.code(),
+                format!("no gateway of the chain profile takes it. Two ways: a gateway that lists the entry, or {own}"),
+            )
+        }
+        Fail::Sdk(SdkError::NoFreeRelayer(at)) => {
+            let at = at.map_or(String::new(), |b| {
+                format!(" One is free again once block {b} is final.")
+            });
+            let own = own.map_or(String::new(), |own| format!(" The other way: {own}"));
+            Fail::Cli(
+                SdkError::NoFreeRelayer(None).code(),
+                format!("every relayer of the list was given an attempt that can still land, whatever it answered.{at}{own}"),
+            )
+        }
+        f => f,
+    }
+}
+
+async fn ran(cx: &mut Cx, line: Line) -> Result<Value, Fail> {
     if opens_profile(&line.cmd) && !line.cmd.starts_with("profile ") {
         open_sdk(cx).await?;
     }
@@ -2059,9 +2165,6 @@ async fn run_all(cx: &mut Cx, rest: &[String], step: &mut Option<String>) -> Res
     }
 }
 
-/// The way of an operation beside the gateways.
-const OWN_ACCOUNT: &str = "an account of your own, chosen: `--path` with a `SelfRelay` of it, and `--own-account <its address>` where the command has that flag";
-
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let json = args
@@ -2083,12 +2186,6 @@ fn main() {
             Fail::Sdk(SdkError::PayEnvelopeNoKey { ua }) => format!(
                 "{ua} has published no payment key: review the payment again once it has, or pay with no envelope to it; a tax account that the seller has replaced since is read anew under a new payment id"
             ),
-            // the two ways, by name; this program takes neither by itself (ZAP-0059 "The own account")
-            Fail::Sdk(SdkError::SubmitPathNone) => format!("no gateway of the chain profile takes it. Two ways: a gateway that lists the entry, or {OWN_ACCOUNT}"),
-            Fail::Sdk(SdkError::NoFreeRelayer(at)) => {
-                let at = at.map_or(String::new(), |b| format!(" One is free again once block {b} is final."));
-                format!("every relayer of the list was given an attempt that can still land, whatever it answered.{at} The other way: {OWN_ACCOUNT}")
-            }
             Fail::Sdk(SdkError::PayIdPaid(ops)) => format!("already paid or being paid by {}", ops.join(", ")),
             Fail::Sdk(_) => String::new(),
         };

@@ -13,7 +13,7 @@
 # S6 (RFP-0008): neither the CLI nor a binding reads a refusal list; no line of RFP-0008's table is theirs. What a relayer reported is
 # told as it was given and moves no operation to dead (op::each_end_of_a_pqz_withdraw_is_told_by_its_name).
 # Open cells, each with the task that brings its command: custody (Task 20: CustodyAttestationRefused), the payer's resend (21), the balance entry's read (23), a taxed
-# payout (25), the user's own account and the link proved again (29).
+# payout (25), the link proved again (29).
 
 ## Receiving
 p-request | KemDedicationsUnconfirmed | 1 | receive::a_restored_wallets_pqz_request_waits_for_its_dedications | after p-dedications-confirm
@@ -46,7 +46,6 @@ op quote by the user's own account | GasAboveTxCap | 1 | op::a_pqz_operation_is_
 p-withdraw | GasUnquoted | 1 | refusal::a_pqz_withdraws_refusals_keep_their_names | with the reference table
 p-withdraw, p-scan | TokenUncatalogued | 1 | refusal::a_pqz_withdraws_refusals_keep_their_names | the factory's record
 p-withdraw | Argument (a change that is not what is left; another note) | 1 | withdraw::a_chosen_pqz_change_is_the_users_to_revise, preview::every_outcome_of_a_pqz_preview_asks_the_same | the change that is
-p-withdraw, p-withdraw-next, p-withdraw-owed | Argument (the user's own account; Task 29 replaces the line) | 1 | withdraw::a_pqz_spend_goes_by_a_relayer_alone | by a relayer
 p-withdraw-next | NoFreeRelayer, the block at which one is free in the detail | 1 | withdraw::each_attempt_of_a_pqz_withdraw_is_asked | the first gateway's again at that block
 p-withdraw-next | WalletLocked | 1 | refusal::a_pqz_withdraws_refusals_keep_their_names | after a scan of the session
 op revise | Argument (a job of it read dead) | 1 | withdraw::a_chosen_pqz_change_is_the_users_to_revise | the revision before it
@@ -54,6 +53,16 @@ p-withdraw | NoFittingPath, VerdictRefused | - | one print; ask_tests, price_tes
 p-withdraw | RecipientUnverified, ProofNotValid | - | one print; verifier_tests, handoff_tests | -
 op resend, op resend-imported, op resend-linked by the user's own account | Argument (built for a relayer; nothing asked) | 1 | op::a_pqz_operation_is_sent_again_and_never_taken_back | op resend to its gateway
 op hand-off, op drop-unsent | Argument | 1 | op::a_pqz_operation_is_sent_again_and_never_taken_back | the withdraw sent, and sent again
+
+## The user's own account
+p-withdraw, p-withdraw-next, p-withdraw-owed, p-ragequit, p-deposit-hidden, p-deposit-complete | Argument (`--path` does not name the account; nothing asked or read) | 1 | own_account::a_pqz_account_not_chosen_at_the_prompt_is_refused_first | own_account::each_pqz_entry_is_sent_by_the_account_printed
+p-withdraw, p-withdraw-next, p-withdraw-owed | Argument (`linked` given as an input) | 1 | own_account::a_pqz_account_not_chosen_at_the_prompt_is_refused_first | the answer at the prompt
+p-withdraw, p-ragequit, p-deposit-hidden, p-deposit-public | SubmitPathNone, both ways in the detail with the command's own input | 1 | own_account::no_choice_is_no_pqz_path | own_account::each_pqz_entry_is_sent_by_the_account_printed
+p-deposit-complete | SubmitPathNone | 1 | own_account::a_hidden_pqz_deposits_step_two_goes_from_the_account_alone | the account chosen for it
+p-deposit-hidden | Argument (step 1 of the own account, its envelope with a relayer) | 1 | own_account::no_choice_is_no_pqz_path | the same with none
+p-withdraw-next | NoFreeRelayer, `--by` in the detail, the account not taken | 1 | own_account::the_next_pqz_attempt_is_the_accounts_when_chosen | the account chosen
+op submit | ConfirmationMissing (an entry that names no sender) | 1 | own_account::each_pqz_entry_is_sent_by_the_account_printed, own_account::what_a_pqz_spend_owes_goes_from_the_account_printed | op submit-linked
+op resend by an own account not asked before | ConfirmationMissing | 1 | own_account::a_pqz_exit_given_to_a_gateway_is_resent_by_the_account_printed, own_account::what_a_pqz_spend_owes_goes_from_the_account_printed | op resend-linked
 
 ## Exits
 p-ragequit | AnonExitUnfit | 1 | exit::a_pqz_exit_is_asked_and_a_refused_one_starts_no_other | the same exit in a larger block

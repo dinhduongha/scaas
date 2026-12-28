@@ -4891,6 +4891,9 @@ mod pqz_issuer_tests;
 #[path = "common/pqz_op_tests.rs"]
 mod pqz_op_tests;
 #[cfg(feature = "dev-chain-profiles")]
+#[path = "common/pqz_own_account_tests.rs"]
+mod pqz_own_account_tests;
+#[cfg(feature = "dev-chain-profiles")]
 #[path = "common/pqz_preview_tests.rs"]
 mod pqz_preview_tests;
 #[cfg(feature = "dev-chain-profiles")]
