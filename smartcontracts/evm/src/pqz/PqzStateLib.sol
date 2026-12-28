@@ -15,6 +15,7 @@ import {PqzCt} from "./PqzCt.sol";
 import {PqzSafety} from "./PqzSafety.sol";
 import {PqzKeyVerifier} from "./PqzKeyVerifier.sol";
 import {PqzCore} from "./PqzCore.sol";
+import {Versions} from "../common/Versions.sol";
 import {PqzSet, PQZ_ACC_WORDS} from "./PqzSet.sol";
 import {PqzVerifierRevoked} from "./IPqzToken.sol";
 import {GovernanceLib} from "../governance/GovernanceLib.sol";
@@ -153,8 +154,8 @@ library PqzStateLib {
         if (!off && verifier == address(0)) revert PqzSafety.SelfTestFailed(address(0));
         PqzCore.PqzStorage storage s = PqzCore.$();
         s.pqzVerifyMode = m;
-        // group 3h (PP-4): `NONE`, `LOG` or `NONE_FEE` (PTX-0034), any other value refused
-        if (c.proofStore > PqzCore.NONE_FEE) revert IPqzToken.ProofStoreInvalid(c.proofStore);
+        // group 3h (PP-4): `NONE` or `LOG`, any other value refused
+        if (c.proofStore > PqzCore.LOG) revert IPqzToken.ProofStoreInvalid(c.proofStore);
         s.proofStore = c.proofStore;
         (s.pqzOwnKey, s.pqzOpening) = (c.pqzOwnKey, c.pqzOpening);
         // C2-3 / C2-4: an auditor is required whenever the mode is not NONE, and its key must be usable (`_keyPtr`, the
@@ -164,11 +165,12 @@ library PqzStateLib {
         if (aud.length == 32 && (!c.pqzOwnKey || a == 0)) PqzCore._keyPtr(registry, a);
         if (off) {
             s.psid = c.pqzOpening ? PqzSet.PQZL_SPLIT_ID : PqzSet.PQZL_ID; // CTR-PQZ-0038
-            s.pqzVerifierUA = c.pqzVerifierUA;
+            s.pqzVerifierUA = s.verifierUAs[0] = c.pqzVerifierUA;
             s.pqzVerifierShape = PqzCore.verifierStrict(registry, c.pqzVerifierUA);
             s.pqzVerifierFixed = c.pqzVerifierFixed;
             s.noticePeriod = IOpenFactory(factory).noticePeriod();
-            (s.verifierFee, s.verifierFeeMax) = (c.verifierFee, c.verifierFeeMax);
+            s.verifierFeeMax = c.verifierFeeMax;
+            _feeVersion(s, c.verifierFee);
         } else {
             PqzKeyVerifier v = PqzKeyVerifier(verifier);
             s.pqz = v.PRECOMPILE();
@@ -326,20 +328,28 @@ library PqzStateLib {
             && block.timestamp <= uint256(s.verifierFeeEta) + s.noticePeriod;
     }
 
-    /// @dev Writes the fee, drops any pending increase, `VerifierFeeSet(previous, next)`.
+    /// @dev Writes the fee and its version, drops any pending increase, `VerifierFeeSet(previous, next)`.
     function _setFee(PqzCore.PqzStorage storage s, uint64 previous, uint64 next) private {
-        s.verifierFee = next;
+        _feeVersion(s, next);
         (s.verifierFeePending, s.verifierFeeEta, s.verifierFeeProposer, s.verifierFeeProposerGeneration) = (0, 0, 0, 0);
         emit IPqzToken.VerifierFeeSet(previous, next);
     }
 
+    /// @dev PFS-0015: `fee` is the verifier fee from now on, a version of its own unless it is the one in force already.
+    function _feeVersion(PqzCore.PqzStorage storage s, uint64 fee) private {
+        uint16 row;
+        (s.verifierFeeVersion, row,) = Versions.next(s.verifierFeeVersion, 0, 0, fee == s.verifierFee);
+        if (row == 0) return;
+        s.verifierFee = fee;
+        s.verifierFeeRows[row] = PqzCore.VerifierFeeRow(fee, uint64(block.number), uint64(block.timestamp));
+    }
+
     /// @notice Group 3h (PQZ proof path spec §5, O10): the body of bit 24's power, after the token's `use(24)` (in
-    ///         `PqzLayer`, so this library makes no DELEGATECALL into `GovernanceLib`): `next` 0 `NONE`, 1 `LOG` or
-    ///         2 `NONE_FEE`
+    ///         `PqzLayer`, so this library makes no DELEGATECALL into `GovernanceLib`): `next` 0 `NONE` or 1 `LOG`
     ///         (`ProofStoreInvalid` otherwise), slot 0 byte 23, read by the next debit in either direction; the current value
     ///         is a no-op without an event.
     function setProofStore(uint8 next) public {
-        if (next > PqzCore.NONE_FEE) revert IPqzToken.ProofStoreInvalid(next);
+        if (next > PqzCore.LOG) revert IPqzToken.ProofStoreInvalid(next);
         PqzCore.PqzStorage storage s = PqzCore.$();
         uint8 previous = s.proofStore;
         if (previous == next) return;
@@ -388,6 +398,7 @@ library PqzStateLib {
         s.pqzVerifierShape = PqzCore.verifierStrict(registry, next);
         uint32 e = s.pqzVerifierEpoch + 1;
         s.pqzVerifierEpoch = e;
+        s.verifierUAs[e] = next;
         _dropPending(s);
         emit IPqzToken.PqzVerifierSet(previous, next, e);
     }
@@ -400,7 +411,7 @@ library PqzStateLib {
     ///         `(amount, block)` appended to `pending[ua]` or merged into its tail (`PqzCore._trivial`); anyone, into
     ///         any PQZ holder, free (owner 2026-10-20). The token moves the public units of `from` (`mtxShield`) or mints
     ///         a leg's underlying (`mtxWrapShield`) into `SHIELD_POOL` (D19).
-    function shield(bytes32 ua, uint256 amount, address from, address registry) public {
+    function shield(bytes32 ua, uint256 amount, bytes32 payer, address registry) public {
         if (ua == POOL_SINK) revert IPqzPool.PoolSinkReserved(); // PQP-0005
         PqzCore.PqzStorage storage s = PqzCore.$();
         // C2-4: the key is checked as every debit does; C0-2: a PQZH holder's kind; KV-7: its current version, one read
@@ -408,7 +419,7 @@ library PqzStateLib {
         uint256 room = s.maxShielded - s.totalShielded;
         if (amount == 0 || amount > room) revert IPqzToken.AmountOutOfRange(amount, room);
         s.totalShielded += amount;
-        PqzCore._trivial(ua, v, amount, from);
+        PqzCore._trivial(ua, v, amount, payer);
     }
 
     /// @notice Anyone (plan 5h D8): `acc += Σ pending[rolled .. rolled + n')` strictly in order, `n' = min(n, K_MAX − 1 −
@@ -577,6 +588,24 @@ library PqzStateLib {
     /// @notice The account's `acc` bytes (D13 `pqzAcc`): the materialised words, or the reference's `u ‖ v`, or 0.
     function accOf(bytes32 ua, uint64 v) public view returns (bytes memory) {
         return PqzCore._accOf(PqzCore.$().acct[ua][v], msg.data[0:0]);
+    }
+
+    /// @notice PFS-0009: the records `[from, from + max)` of the shields of slot `i`, cut at the list's end.
+    function shieldPayers(bytes32 ua, uint64 v, uint64 i, uint256 from, uint256 max)
+        public
+        view
+        returns (IPqzToken.ShieldPayer[] memory out)
+    {
+        uint256 e = PqzCore.$().acct[ua][v].pending[i];
+        if (e == 0 || uint16(e >> 64) != 0) return out; // no slot, or a credit's
+        uint256 n = uint256(uint16(e >> 80)) + 1;
+        if (from >= n) return out;
+        if (max > n - from) max = n - from;
+        out = new IPqzToken.ShieldPayer[](max);
+        for (uint256 k; k < max; ++k) {
+            out[k].payer = PqzCore._payerAt(ua, v, i, from + k);
+            out[k].amount = PqzCore.$().shieldPayers[ua][v][i][from + k].amount;
+        }
     }
 
     /// @notice Entry `i` of `ua` as a ciphertext (D13 `pqzPendingCt`): `u_g ‖ v_j` from its blob, or

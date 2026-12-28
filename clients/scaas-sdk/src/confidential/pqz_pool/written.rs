@@ -5,7 +5,7 @@
 #![allow(dead_code)]
 use super::door::W;
 use super::pages::abi::PqzPoolLinkRecord as Link;
-use super::pages::{Deposit, Digest, Spend, HIDDEN, LANDED, SUNK};
+use super::pages::{Deposit, Digest, El, Spend, HIDDEN, LANDED, SUNK};
 use alloy::primitives::Address;
 use scaas_ua::facade::pqz_pack::{PKP, VP};
 
@@ -94,10 +94,13 @@ pub(super) fn step_b(s: &mut Spend, event: u8, blob: Address) {
     s.stepA.consumed = true;
 }
 
-/// `mtxPoolLink`: `version` the key version of its epoch's auditor.
-pub(super) fn link(s: &mut Spend, blob: Address, version: u64) {
+/// `mtxPoolLink`: `of` the landed record, its `keyVersion` that of its epoch's auditor, its proof's hash and verifier epoch
+/// those of the verdict on an `OFFCHAIN` token (PFS-0031).
+pub(super) fn link(s: &mut Spend, of: &Link) {
     s.spendEvent = 4;
-    (s.link.blob, s.link.keyVersion, s.link.linked) = (blob, version, true);
+    let l = &mut s.link;
+    (l.blob, l.keyVersion, l.linked) = (of.blob, of.keyVersion, true);
+    (l.proofHash, l.pqzVerifierEpoch) = (of.proofHash, of.pqzVerifierEpoch);
 }
 
 /// `mtxPoolRagequit` paid out in public.
@@ -120,8 +123,27 @@ pub(super) fn ragequit_hidden(key: W, salt: [u8; 16], blob: Address, epoch: u32)
 }
 
 /// The code of a payout's blob (`_payoutBlob`, op 1's layout) on a token without openings: `u` and each `v` packed, `versions` the
-/// payee's key version and, with the auditor's copy, the auditor's.
+/// payee's key version and, with the auditor's copy, the auditor's; its origin (PFS-0003) the nullifier `nf`.
 pub(super) fn payout_blob(
+    nf: &El,
+    salt: [u8; 16],
+    u: &[u8],
+    vs: &[&[u8]],
+    to: W,
+    versions: &[u64],
+) -> Vec<u8> {
+    credit_blob(&[&nf[..], &[2]].concat(), salt, u, vs, to, versions)
+}
+
+/// The origin of the payment `counter` of `from`'s balance, a step 1 among them (`PqzCore._origin`, PFS-0003).
+pub(super) fn from_balance(from: &W, counter: u64) -> Vec<u8> {
+    [&from[..], &counter.to_be_bytes(), &[1]].concat()
+}
+
+/// The code of op 1's blob on a token without openings (`PqzCore._transferBlob`, `_putTail`): the salt, `u`, a `v` for each reader, whom
+/// it is for, the sender's `v` and the own tag, here 0 as a payout's are, the versions, the origin, their count.
+pub(super) fn credit_blob(
+    origin: &[u8],
     salt: [u8; 16],
     u: &[u8],
     vs: &[&[u8]],
@@ -132,14 +154,15 @@ pub(super) fn payout_blob(
     let mut b = [&[0u8][..], &salt, u, &vs.concat(), &to].concat();
     b.extend([0; VP + 32]);
     versions.iter().for_each(|v| b.extend(v.to_be_bytes()));
-    b.push(versions.len() as u8);
+    b.extend(origin.iter().chain(&[versions.len() as u8]));
     b
 }
 
 /// The main blob of a payment with tax (`PqzPoolTaxLib`) on a token without openings, with no fee, envelope or reference: each leg its
 /// copies and its account, `terms` the class's words as the call has them, `versions` the seller's, the tax account's and, with the
-/// auditor's copies, the auditor's.
+/// auditor's copies, the auditor's; its origin (PFS-0003) the nullifier `nf`.
 pub(super) fn taxed_blob(
+    nf: &El,
     (salt, u): ([u8; 16], &[u8]),
     legs: [(&[&[u8]], W); 2],
     (pay_id, terms): (W, [u8; 44]),
@@ -153,7 +176,7 @@ pub(super) fn taxed_blob(
     }
     b.extend([&pay_id[..], &terms, &[0; 32]].concat());
     versions.iter().for_each(|v| b.extend(v.to_be_bytes()));
-    b.push(versions.len() as u8);
+    b.extend([&nf[..], &[2, versions.len() as u8]].concat());
     b
 }
 

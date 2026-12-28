@@ -198,11 +198,18 @@ contract PqzPoolTest is PqzFixture {
         assertEq(a.sendCounter, 1);
         bytes memory r = _rOf(out, bob);
         bytes memory blob = tok.pqzEntryBlob(ref);
-        // group 3h (T59, C5): then the tail, ownTag 0 (the fixture's) ‖ kv (bob 0, the auditor 0) ‖ u8(2)
+        // group 3h (T59, C5): then the tail, ownTag 0 (the fixture's) ‖ kv (bob 0, the auditor 0) ‖ origin (PFS-0003) ‖ u8(2)
         assertEq(
             blob,
-            bytes.concat(r, _packed(_cut(out, PqzCt.CT, PqzCt.V)), bytes32(0), bytes8(0), bytes8(0), bytes1(0x02)),
-            "R || P(v_f) || ownTag || kv || n"
+            bytes.concat(
+                r,
+                _packed(_cut(out, PqzCt.CT, PqzCt.V)),
+                bytes32(0),
+                bytes16(0),
+                abi.encodePacked(alice, uint64(0), uint8(1)),
+                bytes1(0x02)
+            ),
+            "R || P(v_f) || ownTag || kv || origin || n"
         );
         assertEq(a.accBlob.code, bytes.concat(hex"00", blob), "the acc reference is the op blob");
         assertEq(tok.transferCiphertextHash(ref), keccak256(r), "ciphertextHash: keccak of the packed R");

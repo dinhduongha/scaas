@@ -436,7 +436,8 @@ pub struct Sdk {
     /// the tests' count of SCaaS signatures made (`op::submit::signature`)
     #[cfg(all(test, feature = "evm"))]
     pub(crate) signs: std::sync::atomic::AtomicU32,
-    /// the tests' count of the withdraw proofs asked of `ua-rs` and of the ragequit proofs it made
+    /// the tests' count of the withdraw proofs and of a registration's PQZ key proofs asked of `ua-rs`, and of the ragequit proofs
+    /// it made
     #[cfg(all(test, any(feature = "zether-anon", feature = "pqz")))]
     pub(crate) proofs: std::sync::atomic::AtomicU32,
     /// the tests' count of the pool scans that began to try and to match what they read

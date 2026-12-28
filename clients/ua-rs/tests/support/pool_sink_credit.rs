@@ -124,6 +124,7 @@ impl Sink {
         if self.v_a.is_some() {
             b.extend(self.kv.to_be_bytes());
         }
+        b.extend([&[0x0c; 32][..], &9u64.to_be_bytes(), &[1]].concat()); // the depositor's debit 9 (PFS-0003)
         b.push(1 + u8::from(self.v_a.is_some()));
         b
     }

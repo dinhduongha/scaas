@@ -482,24 +482,25 @@ test("no copy call reaches a pool handle, and no other secret is imported", asyn
 
 test("a released handle leaves no view key in wasm memory", async () => {
   const [from, to] = [await exporting(), await watching()];
-  // the view key's own seed: an altered key has another one there
-  const own = bytes(F.genuine).subarray(86, 118);
-  assert.notDeepEqual(own, bytes(F.altered).subarray(86, 118));
+  // the shared key's three secrets: `ivkSeed`, `o` and the KEM root
+  const own = [86, 118, 150].map((at) => bytes(F.genuine).subarray(at, at + 32));
+  const held = ({ instance }) => own.map((part) => inMemory(instance, part));
+  const [all, none] = [own.map(() => true), own.map(() => false)];
   const e = await exported(F.shared, from);
-  assert.ok(inMemory(from.instance, own), "the control: the live export");
+  assert.deepEqual(held(from), all, "the control: the live export");
   const { session, kemPk } = to.sdk.pool_receive_start("zether");
   const s = from.sdk.pool_seal(from.sdk.pool_export_approve(e.handle, kemPk, true), e.handle, kemPk);
   assert.ok(from.sdk.release(e.handle));
-  assert.ok(!inMemory(from.instance, own), "the released export");
+  assert.deepEqual(held(from), none, "the released export");
 
-  assert.ok(!inMemory(to.instance, own), "the sealed key");
+  assert.deepEqual(held(to), none, "the sealed key");
   const got = to.sdk.pool_receive_open(session, s);
-  assert.ok(inMemory(to.instance, own), "the control: the live received key");
+  assert.deepEqual(held(to), all, "the control: the live received key");
   const view = await to.pool.zether_anon_view_key_import(got, to.scope(F.shared), true);
   assert.ok(to.sdk.release(got));
-  assert.ok(inMemory(to.instance, own), "the control: the live view");
+  assert.deepEqual(held(to), all, "the control: the live view");
   assert.ok(to.sdk.release(view));
-  assert.ok(!inMemory(to.instance, own), "the released key and view");
+  assert.deepEqual(held(to), none, "the released key and view");
 });
 
 test("the browser package gives no way to the instance or its memory", async () => {

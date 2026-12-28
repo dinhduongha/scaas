@@ -29,7 +29,7 @@ use super::spend::{
     draft, entered, modes_of, own_confirmed, units, verdict, Drafted, PqzAnonCarrier,
     PqzAnonPayout, PqzAnonWithdraw, Turn,
 };
-use super::tax::{self, Others, Verifier, ENTRY};
+use super::tax::{self, calldata, Others, Verifier, ENTRY};
 use super::tip::Tip;
 use super::tries::Tries;
 use super::withdraw::{field as word_of, nullifier_key};
@@ -405,6 +405,7 @@ pub(super) struct TaxedDraft {
 fn tables<'a>(sdk: &'a Sdk, c: &'a ChainProfile, precompiled: &'a [u16]) -> Tables<'a> {
     Tables {
         entry: ENTRY,
+        calldata,
         rows: &c.gas,
         opt_in: &c.gas_opt_in,
         registry: c.registry.as_deref(),

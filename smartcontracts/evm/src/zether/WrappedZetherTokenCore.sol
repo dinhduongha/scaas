@@ -92,7 +92,7 @@ abstract contract WrappedZetherTokenCore is WrappedTokenCore, ZetherLayer {
             WrappedLib.wrap(WrappedLib.indexOf(underlying), amountIn, m, msg.value, totalSupply(), toUA);
         uint256 scale = ZetherLib.$().shieldScale;
         if (minted % scale != 0) revert IZetherToken.AmountNotScaled(minted, scale);
-        ZetherLib.shield(ZetherTypes.UA.wrap(toUA), minted / scale, _registry(), m);
+        ZetherLib.shield(ZetherTypes.UA.wrap(toUA), minted / scale, _registry(), MetaTxLib.pad(m));
         _poolMove(bytes32(0), MetaTxLib.pad(MetaTxLib.SHIELD_POOL), minted); // D19: minted to the pool
     }
 

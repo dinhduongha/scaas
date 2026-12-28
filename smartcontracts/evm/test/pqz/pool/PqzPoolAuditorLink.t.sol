@@ -102,7 +102,7 @@ contract PqzPoolAuditorLinkTest is PqzPoolTaxFixture {
         vm.record();
         bytes32 ref = _landP(p);
         _sharedOnly(ref);
-        (, IPqzTaxedPayment.TaxedBlobView memory v) = _tax().taxedEntry(ref);
+        (, IPqzTaxedPayment.TaxedBlobView memory v,) = _tax().taxedEntry(ref);
         assertEq(abi.encode(v.auditorUA, v.shared, v.auditorCheck, v.pool), abi.encode(aud, true, 0, true));
     }
 

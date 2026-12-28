@@ -4,6 +4,7 @@ pragma solidity ^0.8.24;
 import {MtxHash} from "../helpers/MtxHash.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {RegFixture, Holder} from "./helpers/RegFixture.sol";
+import {TaxVersions} from "./helpers/TaxVersions.sol";
 import {IRegulatedToken} from "../../src/regulated/IRegulatedToken.sol";
 import {IOpenFactory} from "../../src/factory/IOpenFactory.sol";
 import {IFactoryToken} from "../../src/factory/IFactoryToken.sol";
@@ -30,7 +31,7 @@ import {EnvKit} from "../helpers/EnvKit.sol";
 ///         PERCENT rate (a decrease at once, an increase after the factory's `noticePeriod()`), the recipient (not 0, a pool,
 ///         the token, an unregistered UA, a frozen or unattested id; a padded native address is valid), the issuer seat, the
 ///         immediate relaxations. **UNAUDITED.**
-contract TaxTest is RegFixture {
+contract TaxTest is RegFixture, TaxVersions {
     uint64 internal constant NOTICE = 3 days;
     address internal taxTo = address(0x7A0);
     address internal clerk = address(0xC1E2);
@@ -172,6 +173,24 @@ contract TaxTest is RegFixture {
     function test_setTaxRate_noticeZeroImmediate() public {
         _rate(t8t, 100_000);
         assertEq(_cfgOf(t8t).effectivePpm, 100_000);
+    }
+
+    /// PFS-0014 on kinds 8 and 9 (`ConfTaxSuite` on 10 to 13).
+    function test_versions_rate() public {
+        _versionsOf(t8t, address(f), issuer, What.RATE);
+        _versionsOf(_tax9(), address(f), issuer, What.RATE);
+    }
+
+    function test_versionsEnd_rate() public {
+        _versionsEnd(t8t, address(f), issuer, What.RATE);
+        _versionsEnd(_tax9(), address(f), issuer, What.RATE);
+    }
+
+    function _tax9() private returns (address) {
+        IFactoryToken.TokenConfig memory c = _cfg9();
+        c.features |= 1 << GovernanceBits.TAX;
+        c.reg.taxRecipient = nid(taxTo);
+        return f.createToken(IOpenFactory.TokenKind.WRAPPED_REGULATED, 1, abi.encode(c), "tax9");
     }
 
     function test_setTaxRate_boundAndHolder() public {

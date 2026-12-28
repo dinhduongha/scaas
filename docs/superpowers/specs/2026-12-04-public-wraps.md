@@ -855,7 +855,7 @@ underlying can still leave less than one wrap unit in the reserve, locked, as to
 2026-12-04, §1 items 7 and 10). For `d` = 0, 2, 6 in turn `createPublicWraps` skips a wrap that exists, stops if
 `gasleft() < PUBLIC_WRAP_GAS`, and otherwise creates (PWR-0005 step 3). It never reverts for lack of gas between two
 creations; a call that creates nothing reverts (PWR-0005). At 2^24 a Zether call creates two and the next one (the
-built kind 3 creation measures 6,291,858 gas, its reserve 7,865,000), a PQZ call one (§2; review E-6).
+built kind 3 creation measures 6,292,470 gas, its reserve 7,866,000), a PQZ call one (§2; review E-6).
 
 - **The reserve is the release's:** the constant `PUBLIC_WRAP_GAS` of each release of kinds 3 and 5, from the first
   pool release on, served by its declared view `publicWrapGas()` (PWR-0008). The factory reads it from the kind's latest

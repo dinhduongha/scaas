@@ -21,6 +21,7 @@ import {POOL_SINK, PqzPoolDigest, PqzPoolDelivery} from "../../../src/pqz/pool/P
 import {EnvKit} from "../../helpers/EnvKit.sol";
 import {Catalogue, pqzEnv} from "../../helpers/Catalogue.sol";
 import {noVerdict} from "../helpers/PqzVerdicts.sol";
+import {PqzOrigin} from "../helpers/PqzOrigin.sol";
 import {PQZ_UID, PQZH_ID} from "../helpers/PqzRegistryBase.sol";
 import {transferJson, T_TRANSFER} from "../../merge/PqzPairs.t.sol";
 import {h, n, ecdsa} from "../../metatx/NamedEntry.t.sol";
@@ -287,6 +288,8 @@ contract PqzPoolDepositHiddenTest is PqzPoolStep1Base {
         assertEq(uint32(uint256(vm.load(t, keccak256(abi.encode(ofSlot))))), 0, "depositsOf[0]");
         (address blob, uint16 uOff, uint16 vOff, bool used) = _sinkCredit(t, 0);
         assertEq(blob.code.length > 0, true, "the op blob");
+        PqzOrigin.check(blob, t, PQZ_UID, ref, 1, alice, 0, true); // PFS-0003, though no account's slot names it
+        PqzOrigin.word(blob, t, ref);
         assertEq(uOff, 16);
         assertEq(vOff, 16 + PqzCt.PKP);
         assertFalse(used);

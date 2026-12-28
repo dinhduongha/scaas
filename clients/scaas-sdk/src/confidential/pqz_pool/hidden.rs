@@ -22,8 +22,9 @@ use crate::confidential::pqz::{field as slot, holder, read};
 use crate::confidential::pqz_debit::{binding_of, no_verdict, payer_key, salt_of, single_words};
 use crate::confidential::receive::{AnonPayee, AnonPayeeTerms};
 use crate::confidential::Confidential;
+use crate::op::gas::{with_margin, Figure, GasFrom, GasSources};
 use crate::op::pool_door::{linked, reviewed, ConfirmPayerLink, Way};
-use crate::op::quote::{above_caps, check_cost, payer_address, quote_inputs};
+use crate::op::quote::{payer_address, quote_inputs, self_relay};
 use crate::op::{
     dec, evm, field, final_block, hex, unhex, Key, KeyRef, Prepared, Reads, ReviewField, Source,
 };
@@ -113,8 +114,8 @@ pub struct PqzAnonGroupDepositHidden {
 
 crate::text::name_only!(PqzAnonDepositHidden, PqzAnonGroupDepositHidden);
 
-/// The payer's own quote of a step 2 at its budget, margin included (CLI-SDK-0009): `GasAboveTxCap`, `FeeAboveCap`.
-async fn payer(
+/// The payer's own quote of a step 2 at its budget, by the function that quotes it (CLI-SDK-0009): `GasAboveTxCap`, `FeeAboveCap`.
+pub(super) async fn payer(
     sdk: &Sdk,
     c: &ChainProfile,
     chain: &str,
@@ -132,10 +133,30 @@ async fn payer(
         Address::from(token),
     )
     .await?;
-    let (regular, gas, bytes) = f.step_two_figure(sdk, c, later)?;
-    above_caps(&sdk.limits, c, regular, gas, q.limits(sdk, c).block)?;
-    let bytes = usize::try_from(bytes).map_err(|_| SdkError::Internal)?;
-    check_cost(sdk, gas, q.max_fee(), q.l1_of(bytes)).map(|_| ())
+    let (regular, whole, bytes) = f.step_two_figure(sdk, c, later)?;
+    let figure = Figure {
+        gas: with_margin(whole),
+        whole,
+        regular,
+        from: GasSources::both(GasFrom::Chain),
+    };
+    let data = vec![0; usize::try_from(bytes).map_err(|_| SdkError::Internal)?];
+    let (to, fee) = (Address::from(token), "0".into());
+    let (data, figure) = (data.into(), Some(figure));
+    self_relay(
+        sdk,
+        chain,
+        key,
+        to,
+        U256::ZERO,
+        data,
+        fee,
+        true,
+        figure,
+        Some(&q),
+    )
+    .await?;
+    Ok(())
 }
 
 /// The own account `r` chose for step 1 and for step 2, on the confirmation that names it, before anything is read. `Argument`: steps of
@@ -202,7 +223,7 @@ async fn ready<'a>(
     }
 
     // step 2 first: whether it fits, then who takes it
-    let f = Fit::of_deposit(sdk, &r.chain, at.token).await?;
+    let f = Fit::of_deposit(sdk, &r.chain, at.token, Some(&by)).await?;
     super::ask::pathed(sdk, &r.chain, f.side.as_ref())?;
     let sigs = by.lens().ok_or(SdkError::Argument)?;
     let lean = sdk.lean(&r.chain);
@@ -252,6 +273,9 @@ async fn ready<'a>(
         Some(a) => reads.by(Way::Own(a)),
         None => reads,
     };
+    // step 1 with both checks of its signer, no calldata yet: what is over here is over whatever its proof's length
+    let own_step = (request.is_some(), w.auditor.is_some());
+    f.step_one((sdk, &chain_profile), (0, &by), own_step, &later)?;
     // its own row and its step 2's: neither is proved for an item that could not take it
     super::public::room(sdk, 2).await?;
     let offchain = slot(&w.slot0, "pqzVerifyMode") == 1;
@@ -500,12 +524,12 @@ fn assemble(
         place: Place::default(),
         verdict,
     })?;
-    // the block and the cap over the calldata as it is, an `msig`'s two signatures at their longest; a verdict's bytes come with it at
+    // the block and the cap over the calldata as it is, with its signer's checks; a verdict's bytes come with it at
     // `submit`, whose quote holds them
     let bytes = crate::op::submit::unsigned(&p)?.calldata.len() as u64;
-    let bytes = bytes.saturating_add(y.by.members_len().saturating_mul(2));
     let of = (for_other, audited);
-    y.fit.step_one((sdk, &chain_profile), bytes, of, &y.later)?;
+    let (tx, later) = ((bytes, &y.by), &y.later);
+    y.fit.step_one((sdk, &chain_profile), tx, of, later)?;
     let e = envelope(&p, domain(&y.t.token, y.at.chain_id), &o.stmt)?;
     Ok((p, e))
 }

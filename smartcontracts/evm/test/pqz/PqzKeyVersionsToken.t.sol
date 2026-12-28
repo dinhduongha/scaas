@@ -179,7 +179,7 @@ contract PqzKeyVersionsTokenTest is PqzFixture {
         _shield(alice, 100);
         _rotate(carol, 1, _pk(32));
         tok.mtxConfidentialTransfer(_op7(alice, 0, _two(bob, carol), 1, 6), PROOF, _pqAuth(), "", noVerdict());
-        assertEq(_pending(carol, 1), 1);
+        assertEq(_pending(carol, 1), 1, "the leg in its own account's version");
         assertEq(_pending(carol, 0), 0);
         assertEq(_pending(bob, 0), 1);
     }

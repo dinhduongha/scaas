@@ -90,13 +90,13 @@ TASKS["TABLE"] = [
     ),
     (
         "a-row-one-short",
-        [(ZETHER, "14_570_507, 15_586_946, 16_610_100,", "14_570_507, 16_610_100,")],
+        [(ZETHER, "14_747_620, 15_776_567, 16_812_229,", "14_747_620, 16_812_229,")],
         TABLE,
         "relayed true",
     ),
 ]
 
-_CAPS = "super::quote::above_caps(&sdk.limits, &chain_profile, f.regular, f.gas, l.block)"
+_CAPS = "super::quote::above_caps(&sdk.limits, c, f.regular, f.whole, f.gas, l.block)"
 _NONE = "Ok(None) | Err(SdkError::GasCountUnknown) => Ok(()),"
 _PQZ = '                reads.fits(&sdk, &d.chain, (d.name, "pqz"), &d.signer, &shape, &[])?;\n'
 _PQZ_PROOF = "                let proved = call(&sdk, key, cmd, &req).await?;\n"
@@ -134,8 +134,8 @@ TASKS["PREPARE"] = [
         NO_ROW,
         "no row",
     ),
-    ("regular-gas-alone", [(PREPARED, _CAPS, _CAPS.replace("f.gas", "f.regular"))], PQZ, "block, 100"),
-    ("the-whole-gas-as-regular", [(PREPARED, _CAPS, _CAPS.replace("f.regular", "f.gas"))], PQZ, '"Ok"'),
+    ("regular-gas-alone", [(PREPARED, _CAPS, _CAPS.replace("f.whole", "f.regular"))], PQZ, "block, 100"),
+    ("the-whole-gas-as-regular", [(PREPARED, _CAPS, _CAPS.replace("f.regular", "f.whole"))], PQZ, '"Ok"'),
     ("the-legs-not-counted", [(CONF + "zether.rs", "vec![(); r.ys.len()]", "vec![(); 1]")], PLAIN, "regular, 3"),
     (
         "a-count-past-the-row-refused",
@@ -572,7 +572,7 @@ TASKS["QUOTE"] = [
     ("the-memory-forgotten", [(_GAS, "bytes.saturating_mul(bytes) / MSIG_MEMORY_DIVISOR", "0")], _ROW, "left"),
     (
         "the-heads-forgotten",
-        [(_GAS, "saturating_add(heads.saturating_mul(all))", "saturating_add(heads)")],
+        [(_GAS, "b.saturating_add(MSIG_MEMBER_BYTES).saturating_add(own)", "b.saturating_add(own)")],
         _ROW,
         "left",
     ),
@@ -597,7 +597,7 @@ _ATTACHED = sdk("--lib", "account::msig::tests::an_attached_msig_signature_count
 _Q = "clients/scaas-sdk/src/op/quote.rs"
 _READ = "None => attached_slots(&sdk, &prepared.chain(), extra, message).await?,"
 _RESENT = "attached_slots(sdk, &row.chain, &row.extra, &row.message).await?"
-_SLOTS = "op.attached_slots,\n            op.registry,\n            op.precompiled,\n            "
+_SLOTS = "op.attached_slots,\n            op.registry,\n            op.precompiled,\n            &uncounted,\n        )\n        .map(|v| v.0 .0"
 TASKS["ATTACHED"] = [
     (
         "an-msig-of-unknown-kind",
@@ -613,7 +613,7 @@ TASKS["ATTACHED"] = [
     ),
     (
         "its-bytes-counted-twice",
-        [(_GAS, _SLOTS + "false,", _SLOTS + "true,")],
+        [(_GAS, _SLOTS, _SLOTS + " + 64 * v.0 .1")],
         _ROW,
         "left",
     ),
@@ -638,6 +638,10 @@ TASKS["RESTORE"] = [
 
 _EVENT = sdk("--lib", "events::tests::a_note_event_names_no_position")
 _PQZ_NOTE = CONF + "pqz_pool/scan.rs"
+_NAME_DEBUG = (
+    "crate::text::variant_only!(Name {\n    Entry { .. },\n    Outgoing { .. },\n    Record { .. },\n    Unused { .. },\n"
+    "    AspList { .. },\n    Labels { .. },\n    Pages { .. },\n});\n"
+)
 TASKS["EVENTS"] = [
     (
         "a-zether-note-event-prints-its-position",
@@ -657,7 +661,7 @@ TASKS["EVENTS"] = [
         [
             (
                 _PQZ_NOTE,
-                "crate::text::variant_only!(PqzAnonNoteId {\n    Deposit { .. },\n    Leaf { .. },\n});\n",
+                "crate::text::name_only!(PqzAnonNoteId);\n",
                 "",
             ),
             (
@@ -668,6 +672,28 @@ TASKS["EVENTS"] = [
         ],
         _EVENT,
         "a position in a log line",
+    ),
+    (
+        "a-kept-line-prints-its-position",
+        [
+            (
+                NOTES,
+                "crate::text::name_only!(Line);\n",
+                "impl std::fmt::Debug for Line {\n    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {\n"
+                '        write!(f, "Line {:?}", self.entry)\n    }\n}\n',
+            )
+        ],
+        sdk("--lib", "confidential::pool_notes::tests::a_kept_line_prints_no_nullifier"),
+        "Line Some((4, 1))",
+    ),
+    (
+        "an-items-name-prints-its-position",
+        [
+            (CONF + "pool_store.rs", _NAME_DEBUG, ""),
+            (CONF + "pool_store.rs", "index names it.\n#[derive(Clone,", "index names it.\n#[derive(Debug, Clone,"),
+        ],
+        sdk("--lib", "confidential::pool_notes::tests::a_log_line_holds_no_hidden_value"),
+        "987654321",
     ),
 ]
 

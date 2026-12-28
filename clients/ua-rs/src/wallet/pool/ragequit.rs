@@ -40,12 +40,14 @@ type RagequitProver<'a> = &'a dyn Fn(
 ) -> std::result::Result<Vec<u8>, SigmaError>;
 
 /// A label's record as the chain holds it (ZAP-0024): the depositor, the source (1 hidden, 2 public) and its nonce.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct LabelRecord {
     pub depositor: Word,
     pub source: u8,
     pub nonce: u64,
 }
+
+name_alone!(LabelRecord);
 
 name_alone!(RagequitShown);
 
@@ -74,12 +76,14 @@ pub struct RagequitArgs<'a> {
 
 /// A proved ragequit: its `circuitId`, the entry's named fields (`label`, `leafIndex`, `amount`, `nullifier`,
 /// `validUntilBlock`, `proof`; `typed::ragequit` builds both structs from them) and the public words it was proved over.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct Ragequit {
     pub circuit_id: u8,
     pub fields: Value,
     pub public: Vec<u8>,
 }
+
+name_alone!(Ragequit);
 
 /// The label `record` rebuilds on `(chainUid, token)` (ZAP-0024); `Argument` for another source.
 fn label_of(chain_uid: &Word, token: &[u8; 20], record: &LabelRecord) -> Result<Word> {

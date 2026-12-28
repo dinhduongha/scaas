@@ -178,6 +178,13 @@ interface IPqzToken is IConfidentialToken {
         bool hasPrev;
     }
 
+    /// @notice PFS-0009: the id whose public balance or underlying paid (a contract that called; the signer, never the relayer), and
+    ///         what it shielded into the slot in a row, in shielded units.
+    struct ShieldPayer {
+        bytes32 payer;
+        uint64 amount;
+    }
+
     /// @notice Proven credit `index` of `(ua, keyVersion)` (group 3g: the receiver's current version); its bytes `u ‖ v_t`
     ///         are in state (`pqzPendingCt`, the op blob of `entryRef`; plan 5h D1 / D2).
     event Credited(bytes32 indexed ua, uint64 indexed index, uint64 keyVersion, bytes32 entryRef);
@@ -270,7 +277,7 @@ interface IPqzToken is IConfidentialToken {
     error KeyVersionUnknown(bytes32 ua, uint64 keyVersion);
     /// @notice Group 3h (PP-2): no debit of `ua` with this counter (`counter ≥ sendCounter`).
     error DebitRecordUnknown(bytes32 ua, uint64 counter);
-    /// @notice Group 3h (PP-4): a `proofStore` other than 0 `NONE`, 1 `LOG` and 2 `NONE_FEE`.
+    /// @notice Group 3h (PP-4): a `proofStore` other than 0 `NONE` and 1 `LOG`.
     error ProofStoreInvalid(uint8 proofStore);
     /// @notice Group 3h (spec §4.2, PP-4, C7): under `proofStore` `LOG`, each debit's verified statement header (its first 640
     ///         bytes; a taxed payment's 1,024, PTX-0034) and the calldata proof, `blob` the debit's op blob, `sendCounter` its counter (the record's key).
@@ -410,11 +417,11 @@ interface IPqzToken is IConfidentialToken {
     function pqzAccount(bytes32 ua, uint64 keyVersion) external view returns (AccountState memory);
     /// @notice Group 3h (PP-2): the record of `ua`'s debit with counter `counter` (`DebitRecordUnknown` without one).
     function pqzDebitRecord(bytes32 ua, uint64 counter) external view returns (DebitRecordView memory);
-    /// @notice Group 3h (PP-4): the `proofStore` the next debit runs under, 0 `NONE`, 1 `LOG` or 2 `NONE_FEE` (absent before 3h: the release
+    /// @notice Group 3h (PP-4): the `proofStore` the next debit runs under, 0 `NONE` or 1 `LOG` (absent before 3h: the release
     ///         probe, C9).
     function proofStore() external view returns (uint8);
-    /// @notice Group 3h (spec §5, O10): a holder of bit 24 `PQZ_PROOF` sets the mode the next debit runs under, `NONE`,
-    ///         `LOG` or `NONE_FEE`; the current value is a no-op (no event). Through the router as `mtxSetProofStore`.
+    /// @notice Group 3h (spec §5, O10): a holder of bit 24 `PQZ_PROOF` sets the mode the next debit runs under, `NONE`
+    ///         or `LOG`; the current value is a no-op (no event). Through the router as `mtxSetProofStore`.
     function setProofStore(uint8 next, bytes32 chainUid_) external;
     /// @notice Bit 32 `AUDITOR` (CTR-PQZ-0043, CTR-GOV-0031): a holder proposes `newAuditor` as the auditor of `epoch`
     ///         (`auditorEpoch + 1`), then confirms it with the same call after `max(factory noticePeriod, grantDelay)` and
@@ -467,8 +474,15 @@ interface IPqzToken is IConfidentialToken {
         returns (uint32 epoch, bytes32 pending, uint64 eta, bytes32 proposer, uint8 status);
     /// @notice Pending slot `i` of `(ua, keyVersion)`: `blob(160) ‖ uOff(16) ‖ vOff(16) ‖ block(64)`, for every `i <
     ///         pendingCount` (group 3h PP-1: kept for good); 0 for an unwritten index. Bit 63 of `block` is the skip mark
-    ///         (CTR-PQZ-0041): the creation block is `block & (2^63 − 1)`.
+    ///         (CTR-PQZ-0041): the creation block is `block & (2^63 − 1)`. A shield's slot (`vOff = 0`) has the shields of one block
+    ///         summed in the low 64 bits of `blob` and, in `uOff`, the number of its payers' records less one (PFS-0009).
     function pqzPending(bytes32 ua, uint64 keyVersion, uint64 i) external view returns (uint256);
+    /// @notice PFS-0009: who paid the shields summed in slot `index`, in their order, from record `from` on, at most `max`; the
+    ///         amounts sum to the slot's. Empty for a proven credit's slot, an unwritten one and `from` past the end.
+    function pqzShieldPayers(bytes32 ua, uint64 keyVersion, uint64 index, uint256 from, uint256 max)
+        external
+        view
+        returns (ShieldPayer[] memory);
     /// @notice The `acc` ciphertext of `(ua, keyVersion)` from state.
     function pqzAcc(bytes32 ua, uint64 keyVersion) external view returns (bytes memory);
     /// @notice Entry `i` of `(ua, keyVersion)` as a ciphertext from state.
@@ -503,6 +517,12 @@ interface IPqzToken is IConfidentialToken {
     function pqzCancelVerifier(bytes32 chainUid_) external;
     function pqzRevokeVerifier(bytes32 chainUid_) external;
     function pqzVerifyConfig() external view returns (PqzVerifyConfig memory);
+    /// @notice PFS-0015: the version of `verifierFee` in force (0: the token never had a fee), and the fee of a version with the block
+    ///         and the time from which it is in force. The versions count from 1; the first whose block is 0 is past the last one.
+    function verifierFeeVersion() external view returns (uint16);
+    function verifierFeeAt(uint16 version) external view returns (uint64 fee, uint64 fromBlock, uint64 inForceFrom);
+    /// @notice PFS-0031: the verifier of a `pqzVerifierEpoch`; 0 for a revoked epoch, one not reached, and on a `PRECOMPILE` token.
+    function verifierAt(uint32 epoch) external view returns (bytes32);
     /// @notice Round 3t (CTR-PQZ-0036): the admin sets an `OFFCHAIN` token's verifier fee within `[0, verifierFeeMax]`: a
     ///         decrease (to 0 included) at once, an increase proposed by the first call and confirmed by the same call of the
     ///         same proposer in the same admin generation within `[eta, eta + noticePeriod]`; the current value cancels a live

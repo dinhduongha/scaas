@@ -11,7 +11,7 @@ use super::pqz::{
     auditor_list, field, holder_ua, key_maps, low_addr, ns, open_kem_slot, PQZ_KINDS,
 };
 use super::pqz_tax::w32;
-use super::pqz_tax_sent::{entry_ref, of_set, Place};
+use super::pqz_tax_sent::{of_set, Place};
 use super::words::{
     be, class_kind, code_within, held_at, map_slot, rec_slot, word, CLASS_TOKEN, CODE_MAX, PURPOSE,
     W,
@@ -28,6 +28,7 @@ use scaas_ua::facade::pqz::{
     entry_parts, AcceptTokenKeyExposure, FeeBlob, MainBlob, PqzKey, PqzTokenKey, TaxAuditAt,
     TaxedBlob,
 };
+use scaas_ua::facade::pqz_path::entry_ref;
 use scaas_ua::pqz3k::{LegKeys, PqzKeyHandle, Refused, Scope};
 use scaas_ua::wallet::Error;
 use serde_json::json;
@@ -643,7 +644,7 @@ async fn audit(sdk: &Arc<Sdk>, r: &PqzAuditReadRequest) -> Result<PqzAuditRead, 
         token,
         from_ua: from,
         send_counter: r.send_counter,
-        entry_ref: entry_ref(chain_id, &uid, &of, &from, r.send_counter),
+        entry_ref: entry_ref(chain_id, &uid, &of.into_array(), &from, r.send_counter),
     };
     let (p, at, key) = (&pool, (factory, of), &reader.entry_ref);
     let read = |b: At| fetch(p, b, at, key);

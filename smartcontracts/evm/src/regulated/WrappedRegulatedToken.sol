@@ -329,6 +329,7 @@ interface IWrappedRegulatedTokenAbi {
     error UAKeyNotCached(bytes32 ua);
     error UAVerifyGas();
     error ComplianceRegistryRouterMismatch(address complianceRegistry, address got);
+    error VersionsExhausted();
     error NotAllowed(bytes32 account);
     error Denied(bytes32 account);
     error ListBatchInvalid(uint256 length);
@@ -570,7 +571,7 @@ contract WrappedRegulatedToken is WrappedRegulatedTokenCore, IWrappedRegulatedTo
     function legOf(address)
         external
         view
-        returns (uint96 num, uint96 den, uint256 reserve, uint8 decimals_, bool wrapEnabled)
+        returns (uint96 num, uint96 den, uint256 reserve, uint8 decimals_, bool wrapEnabled, bytes32 disableReason)
     {
         _forwardView(_MW);
         assembly ("memory-safe") { revert(0, 0) }
@@ -842,6 +843,11 @@ contract WrappedRegulatedToken is WrappedRegulatedTokenCore, IWrappedRegulatedTo
         assembly ("memory-safe") { revert(0, 0) }
     }
 
+    function operatorRefOf(bytes32) external view returns (bytes32 _p0) {
+        _forwardView(_MR);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
     function operatorTransfer(bytes32, bytes32, uint256, bytes32, bytes32) external {
         _forward(_MR);
     }
@@ -1057,6 +1063,11 @@ contract WrappedRegulatedToken is WrappedRegulatedTokenCore, IWrappedRegulatedTo
     }
 
     function taxConfig() external view returns (IRegulatedToken.TaxConfig memory c) {
+        _forwardView(_MP);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function taxRateAt(uint16) external view returns (uint32 ratePpm, uint64 inForceFrom) {
         _forwardView(_MP);
         assembly ("memory-safe") { revert(0, 0) }
     }

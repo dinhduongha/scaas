@@ -19,13 +19,17 @@ bls-multi `mutants-run.py`, smartcontracts/evm/script/wraplimit/mutants.py) and 
                              that does not come back stops the whole run loudly (rc 3)
   outcome(r, text), counted  a hang's outcome is `killed (timeout N s)`: the test did not pass, so it counts as killed
   ran_nothing(text)          a run that ran no test, from each runner's count (cargo, node, forge, unittest, pytest) or its
-                             own words for none: the runners refuse it (rc 2), baseline or mutant
+                             own words for none: such a baseline fails the rows of its own command (NO_BASE), the others run;
+                             a green mutant run of none refuses the run (rc 2)
+  takes(modes, names, span)  a mode or argument the runner does not know is refused (rc 2), before it touches a file: called
+                             first of all. No argument at all is the runner's own default
 Importing it takes `--timeout N` out of sys.argv and makes SIGTERM and SIGHUP raise SystemExit (SIGINT already raises), so a
 runner's `finally` restores on every way out. A shell runner uses the command line:
   python3 -I scripts/mutant_guard.py time -- CMD...         the baseline: CMD once (output dropped), its seconds on stdout,
                                                             CMD's rc
   python3 -I scripts/mutant_guard.py exec SECONDS -- CMD... CMD under the deadline of a SECONDS baseline, its rc; at the
                                                             deadline rc 124 and `killed (timeout N s)` on stderr
+  python3 -I scripts/mutant_guard.py takes 'MODE...' 'NAME...' -- "$@"   `takes` over a shell runner's own arguments
 Self-check: python3 -I scripts/mutant_guard.py --self-test"""
 
 import os
@@ -41,6 +45,9 @@ FACTOR, FLOOR = 3, 600
 SIGS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
 
 
+NO_BASE = "not run (its baseline ran no test)"  # a row whose own command proves nothing: never a kill, never a survivor
+
+
 def _pop_timeout(argv):
     if "--timeout" not in argv:
         return None
@@ -53,6 +60,22 @@ def _pop_timeout(argv):
 
 
 TIMEOUT = _pop_timeout(sys.argv)
+
+
+def takes(modes=(), names=(), span=0, argv=None):
+    """The one check of a runner's command line: a known mode first, then known names only; or, with `span` (the list's
+    length), `first last` within it. Anything else is refused: a runner that took an unknown word for "run all" mutated a
+    work tree on a `check` it did not have."""
+    args = (sys.argv if argv is None else argv)[1:]
+    if span and len(args) == 2 and all(a.isdigit() for a in args) and 1 <= int(args[0]) <= int(args[1]) <= span:
+        return
+    bad = [a for a in (args[1:] if args[:1] and args[0] in modes else args) if a not in names]
+    if bad:
+        known = [*modes, *(["<first> <last>"] if span else []), *([f"{len(names)} mutant names"] if names else [])]
+        print(
+            f"[mutants] refused, nothing touched: unknown argument {' '.join(bad)}; known: {', '.join(known) or 'none'}"
+        )
+        raise SystemExit(2)
 
 
 def _raise(signum, _frame):
@@ -256,8 +279,8 @@ _NONE = ("no tests match the provided pattern", "no tests found in project", "no
 
 def ran_nothing(text):
     """Whether a run ran no test (follow-up of the sdk-gas-split review): every count a runner printed is 0, or a runner
-    said none ran and no count is above 0. Such a run proves nothing: the runners refuse it (rc 2) for the baseline and
-    for a green mutant run; a red mutant run goes to the kill rule (a binary that aborts leaves only the other binaries'
+    said none ran and no count is above 0. Such a run proves nothing: a baseline of none fails its command's rows, a green
+    mutant run of none refuses the run (rc 2); a red mutant run goes to the kill rule (a binary that aborts leaves only the other binaries'
     `0 passed` lines, FF-1). Limits: the output is read as one run, so in a compound command (`a && b`) one count above 0
     hides another runner's none; words without a count (go's `[no tests to run]` beside packages that ran, a script that
     prints "no tests ran") read as none, which refuses (fail closed)."""
@@ -271,8 +294,8 @@ def outcome(r, text):
 
 
 def counted(text):
-    """The summary's bucket of a row's outcome: a timeout counts inside `killed`."""
-    return "killed" if text.startswith("killed (") else text
+    """The summary's bucket of a row's outcome: a timeout counts inside `killed`; `not run (<why>)` is `not run`."""
+    return next((k for k in ("killed", "not run") if text.startswith(f"{k} (")), text)
 
 
 def _scenario(name, d):
@@ -403,11 +426,15 @@ def _cli(argv):
             print(outcome(r, ""), file=sys.stderr)
             return 124
         return r.returncode
-    raise SystemExit("usage: mutant_guard.py time -- CMD... | exec SECONDS -- CMD... | --self-test")
+    if argv[0] == "takes" and argv[3:4] == ["--"]:
+        return takes(argv[1].split(), argv[2].split(), argv=argv[3:])
+    raise SystemExit(
+        "usage: mutant_guard.py time -- CMD... | exec SECONDS -- CMD... | takes MODES NAMES -- ARGS... | --self-test"
+    )
 
 
 if __name__ == "__main__":
-    if sys.argv[1:2] in (["time"], ["exec"]):
+    if sys.argv[1:2] in (["time"], ["exec"], ["takes"]):
         sys.exit(_cli(sys.argv[1:]))
     elif sys.argv[1:2] == ["--scenario"]:
         _scenario(sys.argv[2], sys.argv[3])

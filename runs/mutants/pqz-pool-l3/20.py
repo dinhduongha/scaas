@@ -24,7 +24,7 @@ TASKS["20"] = [
     ),
     (
         "exclude-expect-skips-chainword",
-        [(_R20, '        || word(m, "chainUid")? != *chain_uid\n', "")],
+        [(f"{UA}/src/wallet/pool/exclusion.rs", 'if word(td.message().get("chainUid"))? != ', 'if false && word(td.message().get("chainUid"))? != ')],
         _t20("pqz_pool_typed", "exclude_refused_on_changed_term"),
         "signed: chainUid",
     ),

@@ -33,13 +33,15 @@ pub struct PoolDomain {
 
 /// What a builder gives: the statement struct and its `ctx` (a statement struct only), the signed struct and the purpose
 /// it is signed under (a signed struct only).
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct PoolTyped {
     pub statement: Option<TypedData>,
     pub ctx: Option<Word>,
     pub signed: Option<TypedData>,
     pub purpose: Option<[u8; 32]>,
 }
+
+name_alone!(PoolTyped);
 
 /// `digest mod r`, big-endian (the proofs' `ctx`, ZAP-0085): `r > 2^254`, so at most three subtractions.
 pub fn ctx_of(digest: &[u8; 32]) -> Word {

@@ -42,13 +42,15 @@ pub enum Branch {
 }
 
 /// A spent note's inputs: `chainUid` (32 B), `token` (20 B), `nf` (8 words as 8 × `u64be`, 64 B), the fresh `salt` (16 B).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Spent {
     pub chain_uid: [u8; 32],
     pub token: [u8; 20],
     pub nf: Elem,
     pub salt: [u8; 16],
 }
+
+name_alone!(Spent);
 
 impl Spent {
     fn bytes(&self) -> Vec<u8> {
@@ -58,11 +60,13 @@ impl Spent {
 }
 
 /// The creator memo key's `id`: a deposit's salt, or a passed change's spent `nf ‖ salt` (the withdraw's fresh salt).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub enum MemoId {
     Deposit([u8; 16]),
     Passed { nf: Elem, salt: [u8; 16] },
 }
+
+name_alone!(MemoId);
 
 impl MemoId {
     /// `id` at its stated width: the salt (16 B), or `nf` (8 × `u64be`) ‖ salt (80 B). The creator memo key's `info`
@@ -80,7 +84,7 @@ impl MemoId {
 }
 
 /// One line of PQP-0090's table with its inputs.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub enum Line {
     /// `ask`, the spend secret
     Ask,
@@ -141,6 +145,8 @@ pub enum Line {
         id: MemoId,
     },
 }
+
+name_alone!(Line);
 
 /// A step B's `seed_out` inputs after `be64(kv_a)` (PQP-0064's Change of 2026-12-23, the key-refresh note's PKR-0004):
 /// the epoch auditor's UA (zero without the auditor copy), then the `keccak256` of the recipient's and of the auditor's

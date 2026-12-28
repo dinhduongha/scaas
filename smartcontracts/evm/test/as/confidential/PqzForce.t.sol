@@ -2,6 +2,7 @@
 pragma solidity ^0.8.24;
 
 import {PqzRegFixture} from "./PqzRegFixture.sol";
+import {OrderState} from "../helpers/OrderState.sol";
 import {IPqzToken} from "../../../src/pqz/IPqzToken.sol";
 import {MetaTxLib} from "../../../src/common/MetaTxLib.sol";
 import {nid} from "../../helpers/Ids.sol";
@@ -13,7 +14,7 @@ import {EnvKit} from "../../helpers/EnvKit.sol";
 /// `totalShielded` among them; the subject's `Account`, its pending entries and `acc` words), by state diff; `acc`, the
 /// pending entries, `totalShielded` and the pool are unchanged. Control: a shield to the subject touches those slots, so the
 /// diff sees them. `MODERATE` has no body (CTR-GOV-0020); its replacement `operatorTransfer` is T32's.
-abstract contract PqzForceSuite is PqzRegFixture {
+abstract contract PqzForceSuite is PqzRegFixture, OrderState {
     uint256 internal constant PUBLIC = 50_000;
     address internal constant BENEFICIARY = address(0xBEE);
 
@@ -67,6 +68,11 @@ abstract contract PqzForceSuite is PqzRegFixture {
         assertEq(tok.pqzPending(alice, 0, 0), p0, "the pending entry unchanged");
         assertEq(tok.totalShielded(), shielded);
         assertEq(tok.balanceOf(MetaTxLib.SHIELD_POOL), pool);
+    }
+
+    /// PFS-0020, PFS-0021: what an order named is in state on this kind too.
+    function test_orderFromState() public {
+        _orderFromState(_r(), compliance, issuer, alice, nid(BENEFICIARY), REF);
     }
 }
 

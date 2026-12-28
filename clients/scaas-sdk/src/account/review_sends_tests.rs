@@ -795,6 +795,74 @@ async fn a_pending_cache_part_puts_the_proof_in_store_pqz_pop() {
     assert!(row(&one[0].review(), "args.pqzPop").len() > 2);
 }
 
+/// Spec §7 "One PQZ key, one UA": with one kind's UA registered with its PQZ key, another kind at the same account and index is
+/// refused with that key, by a name that says whose it is, no proof made and nothing kept or sent, in the one transaction and in
+/// the split, whichever generation holds the owner. It registers without the key, at another index, where the key has no owner (a
+/// registry with no proof verifier) and where the owner is itself.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_pqz_key_of_another_ua_is_not_registered_again() {
+    const MLDSA44: u16 = 0x0130;
+    const G1: &str = "0x5ca00000000000000000000000000000000000b1";
+    let t = setup(BIG, Limits::default()).await;
+    let acc = t.sdk.account();
+    let wallet = scaas_ua::wallet::Wallet::from_mnemonic(WORDS, "").unwrap();
+    let ua = |kind| wallet.ua_key(kind, 0, 0).unwrap().ua().unwrap();
+    let (holder, own) = (ua(MLDSA44), ua(MLDSA65));
+    let hash = |index| {
+        let pk = wallet.pqz_key(0, index).unwrap().pk();
+        scaas_ua::key_hash_of(0x0142, &pk).unwrap().unwrap()
+    };
+    // `registry`'s own record of the key of index 0
+    let owned = |registry: &str, by: [u8; 32]| {
+        let data = format!("{}{}", select("keyOwner(bytes32)"), &hex(&hash(0))[2..]);
+        let mut c = t.chain.lock().unwrap();
+        c.answers
+            .retain(|(to, d, _)| !(to == registry && *d == data));
+        c.answers.push((registry.into(), data, hex(&by)));
+    };
+    let cached = |parts: u64| {
+        let w = |n: u64| format!("{n:064x}");
+        let out = format!("0x{}{}{}", w(1), w(parts), w(0));
+        t.answers("expandedKeyOf(bytes32)", out);
+    };
+    let req = |pqz_key, at| {
+        let mut r = t.req(MLDSA65, PaymentKemAttrs::NONE);
+        r.attrs.pqz_key = pqz_key;
+        if let KeyRef::Ua { index, .. } = &mut r.key {
+            *index = at;
+        }
+        r
+    };
+    let proofs = || t.sdk.proofs.load(std::sync::atomic::Ordering::SeqCst);
+    // the bound registry a generation 2 over G1
+    t.answers("generation()", word(2));
+    t.answers("predecessor()", format!("0x{:0>64}", &G1[2..]));
+    // (cache parts stored, the writes, the generation that holds the owner)
+    for (parts, steps, at) in [(2, 1, REGISTRY), (0, 3, G1)] {
+        cached(parts);
+        let before = proofs();
+        owned(at, holder);
+        let e = acc.review_register(req(true, 0)).await.unwrap_err();
+        assert!(
+            matches!(&e, SdkError::RegistrationPqzKeyInUse(by) if *by == hex(&holder)),
+            "{at}: {e:?}"
+        );
+        assert_eq!(e.code(), "RegistrationPqzKeyInUse");
+        assert_eq!(proofs(), before, "a proof made for a key of another UA");
+        for r in [req(false, 0), req(true, 1)] {
+            acc.review_register(r).await.expect("the way out");
+        }
+        for by in [own, [0; 32]] {
+            owned(at, by);
+            let v = acc.review_register(req(true, 0)).await.unwrap();
+            assert_eq!(v.writes().len(), steps);
+        }
+        assert_eq!(proofs(), before + 3);
+    }
+    assert!(t.sdk.registry_writes.lock().unwrap().is_empty());
+    assert!(t.chain.lock().unwrap().sent.is_empty());
+}
+
 /// (4): the payer's nonce spent by another transaction is `Consumed` with the record absent and `Landed` with it there; a
 /// record only a later endpoint of the list reports lands nothing.
 #[tokio::test(flavor = "multi_thread")]

@@ -46,6 +46,10 @@ M = [
     ("decoyFee once, not per leg", [(RD, "checked_add(m.checked_mul(decoy_fee)?)", "checked_add(decoy_fee + 0 * m)")], TR),
 ]
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../scripts"))
+import mutant_guard  # noqa: E402
+
+mutant_guard.takes(("count", "check"), span=len(M))
 if sys.argv[1:] == ["count"]:
     print(len(M))
     raise SystemExit(0)

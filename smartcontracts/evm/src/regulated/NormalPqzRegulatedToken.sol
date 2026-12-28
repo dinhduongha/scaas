@@ -446,6 +446,7 @@ interface INormalPqzRegulatedTokenAbi {
     error UAKeyNotCached(bytes32 ua);
     error UAVerifyGas();
     error ComplianceRegistryRouterMismatch(address complianceRegistry, address got);
+    error VersionsExhausted();
     error NotAllowed(bytes32 account);
     error Denied(bytes32 account);
     error ListBatchInvalid(uint256 length);
@@ -1130,6 +1131,11 @@ contract NormalPqzRegulatedToken is NormalPqzRegulatedTokenCore, INormalPqzRegul
         _forward(_MQ);
     }
 
+    function operatorRefOf(bytes32) external view returns (bytes32 _p0) {
+        _forwardView(_MR);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
     function operatorTransfer(bytes32, bytes32, uint256, bytes32, bytes32) external {
         _forward(_MR);
     }
@@ -1226,6 +1232,30 @@ contract NormalPqzRegulatedToken is NormalPqzRegulatedTokenCore, INormalPqzRegul
     }
 
     function pqzPending(bytes32, uint64, uint64) external view returns (uint256 _p0) {
+        _forwardView(_MS);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function pqzShieldPayers(bytes32, uint64, uint64, uint256, uint256)
+        external
+        view
+        returns (IPqzToken.ShieldPayer[] memory _p0)
+    {
+        _forwardView(_MS);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function verifierAt(uint32) external view returns (bytes32 _p0) {
+        _forwardView(_MS);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function verifierFeeVersion() external view returns (uint16 _p0) {
+        _forwardView(_MS);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function verifierFeeAt(uint16) external view returns (uint64 fee, uint64 fromBlock, uint64 inForceFrom) {
         _forwardView(_MS);
         assembly ("memory-safe") { revert(0, 0) }
     }
@@ -1363,6 +1393,11 @@ contract NormalPqzRegulatedToken is NormalPqzRegulatedTokenCore, INormalPqzRegul
     }
 
     function taxConfig() external view returns (IRegulatedToken.TaxConfig memory c) {
+        _forwardView(_MP);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function taxRateAt(uint16) external view returns (uint32 ratePpm, uint64 inForceFrom) {
         _forwardView(_MP);
         assembly ("memory-safe") { revert(0, 0) }
     }
@@ -1760,6 +1795,15 @@ contract NormalPqzRegulatedToken is NormalPqzRegulatedTokenCore, INormalPqzRegul
         assembly ("memory-safe") { revert(0, 0) }
     }
 
+    function confTaxClassAt(uint8, uint16)
+        external
+        view
+        returns (IConfidentialTax.TaxTerms memory terms, uint64 inForceFrom)
+    {
+        _forwardView(_MR);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
     function liveTaxClassCount() external view returns (uint256 _p0) {
         _forwardView(_MR);
         assembly ("memory-safe") { revert(0, 0) }
@@ -1769,7 +1813,12 @@ contract NormalPqzRegulatedToken is NormalPqzRegulatedTokenCore, INormalPqzRegul
         _forward(_MR);
     }
 
-    function confMinAmt() external view returns (uint64 minAmt, uint64 pendingMinAmt, uint64 eta) {
+    function confMinAmt() external view returns (uint64 minAmt, uint64 pendingMinAmt, uint64 eta, uint16 version) {
+        _forwardView(_MR);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function confMinAmtAt(uint16) external view returns (uint64 minAmt, uint64 inForceFrom) {
         _forwardView(_MR);
         assembly ("memory-safe") { revert(0, 0) }
     }
@@ -1781,8 +1830,20 @@ contract NormalPqzRegulatedToken is NormalPqzRegulatedTokenCore, INormalPqzRegul
     function confFeeFloors()
         external
         view
-        returns (uint32 feeRateLo, uint64 feeFloor, uint32 pendingFeeRateLo, uint64 pendingFeeFloor, uint64 eta)
+        returns (
+            uint32 feeRateLo,
+            uint64 feeFloor,
+            uint32 pendingFeeRateLo,
+            uint64 pendingFeeFloor,
+            uint64 eta,
+            uint16 version
+        )
     {
+        _forwardView(_MR);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function confFeeFloorsAt(uint16) external view returns (uint32 feeRateLo, uint64 feeFloor, uint64 inForceFrom) {
         _forwardView(_MR);
         assembly ("memory-safe") { revert(0, 0) }
     }
@@ -1854,12 +1915,15 @@ contract NormalPqzRegulatedToken is NormalPqzRegulatedTokenCore, INormalPqzRegul
         assembly ("memory-safe") { revert(0, 0) }
     }
 
-    function taxedEntry(bytes32) external view returns (address blob, IPqzTaxedPayment.TaxedBlobView memory record) {
-        _forwardView(_MR);
-        assembly ("memory-safe") { revert(0, 0) }
-    }
-
-    function taxedFeeOf(bytes32) external view returns (bool stored, uint64 fee, uint64 verifierFee) {
+    function taxedEntry(bytes32)
+        external
+        view
+        returns (
+            address blob,
+            IPqzTaxedPayment.TaxedBlobView memory record,
+            IPqzTaxedPayment.TaxedLanding memory landing
+        )
+    {
         _forwardView(_MR);
         assembly ("memory-safe") { revert(0, 0) }
     }

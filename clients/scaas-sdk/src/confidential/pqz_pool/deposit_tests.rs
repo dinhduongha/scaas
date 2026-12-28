@@ -64,6 +64,7 @@ fn the_deposit_number_is_the_one_of_the_built_commitment_and_salt() {
         commitment: vec![c; 64],
         salt: [s; 16],
     };
+    assert_eq!(format!("{:?}", r(4, 1, 1)), "OwnRecord");
     // two wallets of one UA in one block
     let own = [r(4, 1, 1), r(5, 2, 2), r(6, 1, 3)];
     assert_eq!(deposit_no(&own, &vec![1; 64], &[1; 16]), Some(4));

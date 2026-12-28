@@ -287,7 +287,7 @@ jobs:
                   d = Path("out")  # download-artifact puts a pattern's only artifact into `path` itself
               r = json.loads((d / "result.json").read_text()) if (d / "result.json").exists() else None
               k = s = None
-              ran, late = [], []
+              ran, late, none = [], [], []
               for rec in r["records"] if r else []:
                   # this run's batch: a run of named mutants adds it below what the record held
                   text = re.split(r"^(?=# .* mutants at commit )", (d / rec).read_text(), flags=re.M)[-1]
@@ -296,12 +296,13 @@ jobs:
                       k, s = (k or 0) + int(m[2]), (s or 0) + int(m[3])
                   ran += re.findall(r"^(?!# )([^|\n]+) \| [^|\n]+ \| ", text, re.M)
                   late += re.findall(r"^([^|\n]+) \| killed \(timeout", text, re.M)
+                  none += re.findall(r"^([^|\n]+) \| not run \(", text, re.M)
               rc = r["rc"] if r else None
               local = r.get("local_only") if r else None
               short = c["names"] is not None and sorted(ran) != sorted(c["names"])
               fail = rc != 0 or (s is None and not local) or (s or 0) > 0 or short
               x = rows.setdefault(t, {"step": len(rows) + 1, "task": t, "killed": None, "survived": None, "rc": 0,
-                                      "local_only": None, "cells": 0, "failed": [], "not_run": [], "deadline": []})
+                                      "local_only": None, "cells": 0, "failed": [], "not_run": [], "deadline": [], "proved_nothing": []})
               x["cells"] += 1
               for key, v in (("killed", k), ("survived", s)):
                   x[key] = x[key] if v is None else (x[key] or 0) + v
@@ -310,13 +311,15 @@ jobs:
               x["failed"] += [c["shard"]] if fail else []
               x["not_run"] += sorted(set(c["names"] or []) - set(ran))
               x["deadline"] += late
+              x["proved_nothing"] += none
           rows = list(rows.values())
           bad = sum(bool(x["failed"]) for x in rows)
           note = lambda x: "".join(
               f" ({what}: {', '.join(map(str, v))})"
               for what, v in (("local only: see", [x["local_only"]] if x["local_only"] else []),
                               ("failed cells", x["failed"] if x["cells"] > 1 else []), ("no row", x["not_run"]),
-                              ("ended by the deadline alone", x["deadline"])) if v)
+                              ("ended by the deadline alone", x["deadline"]),
+                              ("ran nothing that counts", x["proved_nothing"])) if v)
           fmt = lambda v: "-" if v is None else str(v)
           text = f"# {os.environ['RUNNER']}, {os.environ['RUN_URL']}\nstep | task | killed | survived | rc\n"
           text += "".join(" | ".join(fmt(x[c]) for c in ("step", "task", "killed", "survived", "rc"))

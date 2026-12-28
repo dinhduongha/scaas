@@ -637,7 +637,12 @@ pub(crate) fn flatten(prefix: &str, v: &Value, out: &mut Vec<ReviewField>) {
                 flatten(&format!("{prefix}[{i}]"), x, out);
             }
         }
-        Value::String(s) => out.push(field(prefix, s, s, Source::Signed)),
+        Value::String(s) => {
+            // PFS-0021, PFS-0024: a reference that may be left out is signed as 0, never shown as a hash
+            let none = matches!(prefix, "documentHash" | "reason") && *s == super::hex(&[0; 32]);
+            let shown = if none { "none given" } else { s };
+            out.push(field(prefix, s, shown, Source::Signed));
+        }
         other => {
             let s = other.to_string();
             out.push(field(prefix, &s, &s, Source::Signed));
@@ -788,6 +793,7 @@ impl Reads {
         let l = self.limits(sdk, chain_profile)?;
         let t = crate::tax::fit::Tables {
             entry: crate::tax::fit::ENTRY,
+            calldata: crate::tax::fit::TaxForm::calldata,
             rows: &chain_profile.gas,
             opt_in: &chain_profile.gas_opt_in,
             registry: chain_profile.registry.as_deref(),
@@ -859,7 +865,7 @@ impl Reads {
             shape,
             &fee,
             None,
-            0,
+            super::gas::Calldata::Unsigned(0),
             super::bls_multi::members(signer),
             &q.slots,
             &[],
@@ -868,7 +874,9 @@ impl Reads {
         );
         match f {
             Ok(Some(f)) => {
-                super::quote::above_caps(&sdk.limits, &chain_profile, f.regular, f.gas, l.block)
+                let c = &chain_profile;
+                super::quote::above_caps(&sdk.limits, c, f.regular, f.whole, f.gas, l.block)
+                    .map(drop)
             }
             // a count past the row's largest measured one is no row of this shape either: the quote names it
             Ok(None) | Err(SdkError::GasCountUnknown) => Ok(()),
@@ -881,8 +889,11 @@ impl Reads {
 pub(crate) type Lane<'a> = ([u8; 20], &'a [u8], U256, Option<[u8; 20]>);
 
 impl Op {
-    /// [`Op::prepare_signed`] of an operation this SDK signs.
+    /// [`Op::prepare_signed`] of an operation this SDK signs, the receiver it credits checked first
+    /// ([`crate::line::credit_accepted`]).
     pub(crate) async fn prepare(sdk: &Arc<Sdk>, d: Draft) -> Result<Arc<Prepared>, SdkError> {
+        crate::line::credit_accepted(sdk, &d.chain, (d.name, d.kind, d.contract), &d.message)
+            .await?;
         Op::prepare_signed(sdk, d, None).await
     }
 

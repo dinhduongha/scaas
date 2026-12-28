@@ -7,6 +7,7 @@ import '../../frb_generated.dart';
 import '../../lib.dart';
 import 'admin/delay.dart';
 import 'admin/exclusion.dart';
+import 'admin/records.dart';
 import 'admin/zether_anon.dart';
 import 'error.dart';
 import 'op.dart';
@@ -286,6 +287,13 @@ abstract class Admin implements RustOpaqueInterface {
     required String salt,
   });
 
+  /// The freeze record of `account` on a regulated `token` (kinds 8 to 13), the reference and the kind of the latest act on it.
+  Future<FreezeRecord> freezeRecord({
+    required String chain,
+    required String token,
+    required String account,
+  });
+
   /// The delay sentences of power bit `bit` of `token` (spec set-auditor §4): `Unknown` for a bit the table does not know,
   /// `NoDelay` for one without delay sentences; else `AtOnce` or `After { delay }`, then `SingleKey` when the holder is a
   /// single key, then `Locked` while the bit is locked and the admin is 0. Every value is read; a failed read is the error.
@@ -294,6 +302,26 @@ abstract class Admin implements RustOpaqueInterface {
     required String token,
     required int bit,
     HolderKind? holder,
+  });
+
+  /// The reference of the latest operator transfer that debited `account` on a regulated `token` (kinds 8 to 13); `None`: none did.
+  Future<String?> operatorRef({
+    required String chain,
+    required String token,
+    required String account,
+  });
+
+  /// The order `record_id` of a regulated `token` (kinds 8 to 13); `None`: the token recorded none under it.
+  Future<OrderRecord?> orderRecord({
+    required String chain,
+    required String token,
+    required String recordId,
+  });
+
+  /// The pause of a regulated `token` (kinds 8 to 13), the reference and the kind of the latest act on it.
+  Future<PauseRecord> pauseRecord({
+    required String chain,
+    required String token,
   });
 
   /// What a wallet shows of power bit `bit` before its holder signs a use of it: the table's sentences, the general one first
@@ -321,6 +349,13 @@ abstract class Admin implements RustOpaqueInterface {
   /// it nor [`Admin::sign_zether_auditor_consent`]'s verifies as the other. `Argument` for another domain kind.
   Future<String> signZetherAuditorListConsent({
     required AuditorListConsent req,
+  });
+
+  /// The leg of `underlying` on a wrapped `token`, with the reason a guardian disabled it.
+  Future<LegRecord> wrapLeg({
+    required String chain,
+    required String token,
+    required String underlying,
   });
 
   /// Prepares the exclusion of a label (ZAP-0077's issuer row); the 32 siblings are the SDK's, `reference` stays the
@@ -2421,7 +2456,7 @@ class UaRecordOrder {
   final String batch;
   final String target;
   final String orderId;
-  final String documentHash;
+  final String? documentHash;
   final String subject;
   final String beneficiary;
   final String maxAmount;
@@ -2437,7 +2472,7 @@ class UaRecordOrder {
     required this.batch,
     required this.target,
     required this.orderId,
-    required this.documentHash,
+    this.documentHash,
     required this.subject,
     required this.beneficiary,
     required this.maxAmount,

@@ -6,10 +6,12 @@ package uniffi.scaas_sdk;
 public sealed interface PqzAnonAuditLink {
   
     /**
-     * the deposit the spend is of
+     * the deposit the spend is of. `replacement`: read from another valid proof than the one the link landed with, one the
+     * withdrawer made again (PFS-0031); `false` on a `PRECOMPILE` token, whose link needs none
      */
   record Deposit(
-    java.lang.Long depositNo) implements PqzAnonAuditLink {
+    java.lang.Long depositNo, 
+    java.lang.Boolean replacement) implements PqzAnonAuditLink {
     
     
     
@@ -72,18 +74,31 @@ public sealed interface PqzAnonAuditLink {
   
   
     /**
-     * unread: the landed transaction's own proof does not verify over current state
+     * unread, and a report of misconduct (PFS-0031): the proof the link landed with does not verify over current state, for the
+     * very statement that `verifier`, the token's at the link's epoch, signed its verdict over
      */
-  record LandedProofRefused() implements PqzAnonAuditLink {
+  record LandedProofRefused(
+        /**
+         * the record's
+         */
+    java.lang.String proofHash, 
+    java.lang.String statementHash, 
+    java.lang.String verifier, 
+    java.lang.Integer pqzVerifierEpoch, 
+        /**
+         * the landing transaction and its block
+         */
+    java.lang.String tx, 
+    java.lang.Long block) implements PqzAnonAuditLink {
     
     
     
 
   }
   
-  
     /**
-     * on a `PRECOMPILE` token: the words are this auditor's, and the ciphertext does not open to a deposit number
+     * the words are this auditor's and are none a link lands with: on a `PRECOMPILE` token the ciphertext does not open to a deposit
+     * number, on an `OFFCHAIN` token the record holds no proof hash (the key was not used)
      */
   record Refused() implements PqzAnonAuditLink {
     

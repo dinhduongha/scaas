@@ -110,8 +110,8 @@ library PqzPoolViewLib {
         PqzPoolStore.Deposit storage d = PqzPoolStore.layout().deposits[n];
         (r.depositor, r.entryRef, r.commitment, r.salt, r.sendCounter, r.keyVersion) =
         (d.depositor, d.entryRef, d.commitment, d.salt, d.sendCounter, d.keyVersion);
-        (r.denomination, r.leafIndex, r.source, r.status, r.excluded) =
-        (d.denomination, d.leafIndex, d.source, d.status, d.excluded);
+        (r.denomination, r.leafIndex, r.source, r.status, r.excluded, r.excludeRef) =
+        (d.denomination, d.leafIndex, d.source, d.status, d.excluded, d.excludeRef);
     }
 
     function poolDepositCount() public view returns (uint64) {
@@ -218,5 +218,6 @@ library PqzPoolViewLib {
         PqzPoolStore.Link storage s = PqzPoolStore.layout().links[k];
         (r.linkCommit, r.blob, r.feeL, r.auditorEpoch, r.linked, r.keyVersion) =
         (s.linkCommit, s.blob, s.feeL, s.auditorEpoch, s.linked, s.keyVersion);
+        (r.proofHash, r.pqzVerifierEpoch) = (s.proofHash, s.pqzVerifierEpoch);
     }
 }

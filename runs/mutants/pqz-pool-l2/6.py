@@ -168,8 +168,8 @@ MUTANTS = [
         [
             (
                 NMOD,
-                "function poolOn() external view onlyDelegated returns (bool _p0) {",
-                "function poolOn() external view returns (bool _p0) {",
+                "function poolOn() external view onlyDelegated {",
+                "function poolOn() external view {",
             )
         ],
         forge("test/modules/Modules.t.sol", "test_m_directCallRefused", "modules"),

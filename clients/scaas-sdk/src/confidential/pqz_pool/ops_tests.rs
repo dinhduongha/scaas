@@ -393,6 +393,8 @@ fn a_kept_row_reads_back_and_names_no_opening() {
     let r = attempt(7, 91);
     let v = serde_json::to_value(&r).unwrap();
     assert_eq!(serde_json::from_value::<PoolRow>(v.clone()).unwrap(), r);
+    // CLI-SDK-0002: nor which record is the wallet's in a log line
+    assert_eq!(format!("{:?}", r.ends), "Ends");
     let mut more = v;
     more["rho"] = "0x".into();
     assert!(serde_json::from_value::<PoolRow>(more).is_err());

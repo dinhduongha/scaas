@@ -20,7 +20,8 @@ Change (2026-12-22, the second Codex closing check of the spec, run Z7, each fin
 
 Change (2026-12-22, the third Codex closing check of the spec, run Z8, each finding verified first, ARCH-POS-0037; controller's call, owner: no, the owner may override; status: SPECIFIED, nothing built). (1) The admission counts the hidden floor only for a named `hidden_fee_ua`, as PTX-0040 (ZPX-0015); the announced threshold is no longer called the least passing payment. (2) A fee payee added at a retry is priced at the dearest row (ZPX-0014, CTR-ZTH-0054). (3) The warning waits when the count falls below the wallet's number or to 1 (P7). (4) Item (5) of the change above reads "operation succeeded".
 
-Change (owner 2026-12-27; owner: yes; status: SPECIFIED, nothing built): a payment is found from contract state
+Change (owner 2026-12-27; owner: yes; status: BUILT, UNAUDITED, tests `smartcontracts/evm/test/zether/pool/PoolWithdrawTax.t.sol`; the SDK's
+`zpool_tax_credited_to_the_seller`): a payment is found from contract state
 ([ARCH-POS-0049](ARCH-POS-0049.md), [spec](../superpowers/specs/2026-12-27-payment-from-state.md)). Each credited leg
 of a taxed pool payment writes the receiver's credit index with the nullifier, so "no index keyed by a receiver" no
 longer holds and a receiver has one walk (PFS-0007); the pool's tax record names the versions of the terms the payment

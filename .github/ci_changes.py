@@ -9,8 +9,9 @@ A path no component test reads starts no component job, only `docs`: Markdown an
 directory (evidence logs, one-off scripts, probe data: the owner's machine runs them, CI does not). A `runs/` file a test
 does read is named in RUNS_READ with the jobs that read it.
 
-A vector subdirectory whose readers are known (VECTORS_READ) starts exactly those jobs; every other one keeps the wide
-rule (every family, and every job that reads `smartcontracts/vectors/` or `smartcontracts/`).
+A crate's integration test file (CRATE_TESTS) and a vector subdirectory whose readers are known (VECTORS_READ) start
+exactly those jobs; every other one keeps the wide rule (every family, and every job that reads `smartcontracts/vectors/`
+or `smartcontracts/`).
 
 A group is forced on, whatever the paths, by a pull-request label `ci-full-<group>` / `ci-full` (env LABELS, a JSON list)
 or by a manual run (workflow_dispatch, env FULL = the chosen `ci-full-<group>` / `ci-full`); such a manual run has no
@@ -130,6 +131,14 @@ JOBS = {
         # plan 2026-12-13-fndsa-multi-l01 Task 20 (spec §9 item 21): copy.sh init's genesis step and the on-chain copy's
         # genesis writer, whose --check (the placeholder refusal) runs in the same step
         "pqz-core/nethermind/chain/copy-genesis.py",
+        # that --check runs test_local_chain.py too, which runs the three others
+        "pqz-core/nethermind/chain/test_local_chain.py",
+        "smartcontracts/evm/script/onchain/matrix.sh",
+        "pqz-core/nethermind/chain/local-chain.sh",
+        "pqz-core/nethermind/chain/copy.sh",
+        # the rows it compares with the local chains' genesis, and the reset genesis both come from
+        "pqz-core/nethermind/chain/scaas-testnet/genesis.json",
+        "smartcontracts/evm/chain-uids.json",
         "smartcontracts/evm/script/onchain/copygen.py",
         "pqz-core/nethermind/chain/engine-pqz",
         "pqz-core/nethermind/Nethermind.Pqz/PqzSetIds.cs",
@@ -202,13 +211,9 @@ JOBS = {
     # clients/ua-dart: test/pool_test.dart's signing path reads its digests (zether-pool L3 Task 25b)
     "ua-dart-frb": ["clients/ua-dart-frb/", "clients/ua-c/", "clients/ua-dart/", "smartcontracts/vectors/", NAMESPACES]
     + UARS,
-    # every lockfile over ua-rs (cargo tree --locked); cargo deny and cargo audit of ua-rs, ua-c, zether-prover (clients/ua-rs/deny.toml);
-    # cargo check of the crates no other job compiles, two of them outside the paths below
+    # every lockfile over ua-rs (cargo tree --locked); cargo deny and cargo audit of ua-rs, ua-c, zether-prover (clients/ua-rs/deny.toml)
     "ua-deps": [
         "clients/",
-        "smartcontracts/evm/script/pqz/wallet/",
-        "pqz-core/nethermind/fresh-proofs/",
-        "pqz-core/params/",
         "pqz-core/ffi/",
         "pqz-core/pqzl/",
         "pqz-core/stmt/",
@@ -437,6 +442,15 @@ VECTORS_READ = {
         "node",
     ]
     + ZPOOL_WRAPPERS,
+    # chain_uid.json and its generator (NET-ALL-0022): forge's ChainUidKat and the deploy scripts' tests (contract-evm), the two
+    # Rust readers (tests/chain_uid.rs) and the SDK's (tests/family_words.rs); no family's own test and no wrapper reads it
+    "smartcontracts/vectors/chainuid/": ["contract-evm", "ua-rs", "zether-prover", "scaas-sdk"],
+}
+# a crate's own integration tests: `clients/<crate>/tests/<name>.rs` is compiled by that crate's job alone (test-features reads the
+# feature graph of its tests). The directories beside them (`support/` is included by the SDK, pqchat-core and the node, `fndsa/` by ua-rs-fndsa-wasm) keep the wide rule.
+CRATE_TESTS = {
+    "clients/ua-rs/tests/": ["ua-rs", "test-features"],
+    "clients/zether-prover/tests/": ["zether-prover", "test-features"],
 }
 
 
@@ -447,7 +461,7 @@ MD_READ = {"vendor/falcon-rs-*.VENDORED.md": ["pqz"], "vendor/aerie-49b6c21.VEND
 
 
 def readers(p):
-    """The jobs a path names exactly (RUNS_READ, MD_READ, VECTORS_READ; () for a path no test reads), or None: the prefix
+    """The jobs a path names exactly (RUNS_READ, MD_READ, CRATE_TESTS, VECTORS_READ; () for a path no test reads), or None: the prefix
     rule. A path that starts contract-evm starts contract-evm-pins too."""
     js = named_readers(p)
     return [*js, "contract-evm-pins"] if js and "contract-evm" in js else js
@@ -462,6 +476,9 @@ def named_readers(p):
         return md
     if not read_by_tests(p):
         return ()
+    d, _, name = p.rpartition("/")
+    if name.endswith(".rs") and f"{d}/" in CRATE_TESTS:
+        return CRATE_TESTS[f"{d}/"]
     return next((js for d, js in VECTORS_READ.items() if p.startswith(d)), None)
 
 
@@ -759,7 +776,20 @@ if __name__ == "__main__":
         "pqz-core/nethermind/runs/2026-12-26-tax-n2304-kmax4096-prices.json",
     ):
         assert needed([p]) == {j: j in ("nethermind-plugin", "docs") for j in JOBS}, (p, needed([p]))
-    assert needed(["pqz-core/nethermind/chain/copy-genesis.py"])["pqz"]
+    for p in ("copy-genesis.py", "test_local_chain.py", "local-chain.sh", "copy.sh", "scaas-testnet/genesis.json"):
+        assert needed([f"pqz-core/nethermind/chain/{p}"])["pqz"], p
+    assert needed(["smartcontracts/evm/script/onchain/matrix.sh"])["pqz"]
+    # the chain-uid vectors start their four readers; a crate's own test file its job and test-features, no binding cell;
+    # the shared test support and a source file (the control) keep the wide rule
+    uid = {j for j, r in needed(["smartcontracts/vectors/chainuid/chain_uid.json"]).items() if r}
+    assert uid == {"docs", "contract-evm", "contract-evm-pins", "ua-rs", "zether-prover", "scaas-sdk"}, uid
+    for crate in ("ua-rs", "zether-prover"):
+        t = [f"clients/{crate}/tests/chain_uid.rs"]
+        assert {j for j, r in needed(t).items() if r} == {"docs", "test-features", crate}, crate
+        assert bind_cells(t) == []
+        assert needed([f"clients/{crate}/src/lib.rs"])["scaas-sdk"], crate
+    for p in ("support/pool_history.rs", "fndsa/wasm/src/lib.rs"):
+        assert needed([f"clients/ua-rs/tests/{p}"])["scaas-sdk"], p
     # Markdown and everything under runs/ start only `docs`; code beside them still counts
     only_docs = {j: j == "docs" for j in JOBS}
     for p in (
@@ -880,14 +910,6 @@ if __name__ == "__main__":
     # ARCH-POS-0024, TODO 8b-9 (4b): a pin change in vendor.sh reaches the jobs that build over the forge libraries and the
     # pqz job, which installs and checks the kat and research groups
     assert all(needed(["scripts/vendor.sh"])[j] for j in ("contract-evm", "zether-prover", "clientkeys", "pqz", "node"))
-    for p in (  # the crates only ua-deps compiles, each by its own source
-        "smartcontracts/evm/script/pqz/wallet/src/main.rs",
-        "clients/ua-rs/fuzz/src/lib.rs",
-        "pqz-core/nethermind/fresh-proofs/src/main.rs",
-        "clients/pqchat-core/ffi/src/lib.rs",
-        "pqz-core/pqzh/ligero/wasm/lib.rs",
-    ):
-        assert needed([p])["ua-deps"], p
     assert not needed(["scaas-node/src/main.rs"])["ua-deps"] and not needed(["clients/ua-py/x.py"])["ua-c"]
     assert needed(["smartcontracts/evm/foundry.txt"])["contract-evm"]  # a .txt outside runs/ counts
     assert needed(["scaas-node/runs/a.txt", "scaas-node/src/x.rs"])["node"]

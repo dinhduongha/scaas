@@ -45,6 +45,7 @@ async fn a_public_ragequit_is_proved_and_waits_for_its_key() {
         scan: w.r.clone(),
         key: key.clone(),
         note,
+        value: "400".into(),
         hidden,
         valid_blocks: 100,
         own_account: own.0.clone(),
@@ -63,6 +64,9 @@ async fn a_public_ragequit_is_proved_and_waits_for_its_key() {
             "Argument",
         ),
         ("another UA's scan", |r| r.scan.ua = hex(&OTHER), "Argument"),
+        // PQP-0114: the value the person confirmed is the note's, or nothing is proved
+        ("another value", |r| r.value = "401".into(), "Argument"),
+        ("no value", |r| r.value = String::new(), "Argument"),
         // no table prices a hidden one here: it is refused, and the public one is not started for it
         ("unpriced", |r| r.hidden = true, "GasUnquoted"),
     ] {
@@ -268,6 +272,7 @@ async fn an_exit_no_list_of_signers_fits_is_refused_by_name() {
                 scan: scan.clone(),
                 key,
                 note,
+                value: "400".into(),
                 hidden: payout,
                 valid_blocks: 100,
                 own_account: to.0,
@@ -321,11 +326,19 @@ async fn unfit_exit_refused_before_any_proof_then_the_public_one_is_its_own_call
                 index: 0,
             },
             note,
+            value: "400".into(),
             hidden,
             valid_blocks: 100,
             own_account: own.0.clone(),
             own_link: own.1.clone(),
         };
+        if fits {
+            // a credit's signed operation states no amount: another value than the note's is refused before the proof
+            let mut other = ask(true);
+            other.value = "401".into();
+            assert_eq!(code(c.pqz_anon_ragequit(other).await), "Argument");
+            assert_eq!(proofs(&sdk), 0);
+        }
         let _ = traced(&w.node);
         w.node.s.lock().unwrap().moving = true;
         let got = c.pqz_anon_ragequit(ask(true)).await;
@@ -441,6 +454,7 @@ async fn the_quote_of_a_decrypting_preview_asks_no_gateway() {
             scan: w.r.clone(),
             key,
             note,
+            value: "400".into(),
             hidden: false,
             valid_blocks: 100,
             own_account: None,
@@ -512,6 +526,7 @@ async fn a_hidden_exit_is_priced_by_its_depositors_own_precompile() {
                 index: 0,
             },
             note,
+            value: "400".into(),
             hidden: true,
             valid_blocks: 100,
             own_account: own.0.clone(),
@@ -543,12 +558,13 @@ async fn pool_tax_ragequit_change_warns() {
         w.keyed(1);
         w.node.c.lock().unwrap().block_gas_limit = 1 << 27;
         w.over_at(&[], priced(KIND, 100_000, None)).await;
-        let note = named(one(&w.scan().await)).0;
+        let left = w.scan().await;
         let own = own_account(&w.sdk, &w.r.seed);
         let r = PqzAnonRagequit {
             scan: w.r.clone(),
             key,
-            note,
+            note: named(one(&left)).0,
+            value: if how.is_some() { "100" } else { "400" }.into(),
             hidden,
             valid_blocks: 100,
             own_account: own.0,

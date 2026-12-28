@@ -61,7 +61,7 @@ pub(crate) struct PoolAttempt {
 }
 
 /// What the chain's state says of an entry (ZAP-0077 "When an operation ends").
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) enum Ends {
     /// the label's record with this build's leaf; `counter`: the depositor's `sendCounter` (`hidden`) or `poolNonce` it was
     /// built at
@@ -90,6 +90,8 @@ pub(crate) enum Ends {
         taxed: Option<Counted>,
     },
 }
+
+crate::text::name_only!(Ends);
 
 /// The token's refusals that name a value the payment was built from as no longer the token's (ZTX-0005, ABS-0007).
 pub(crate) const CHANGED: [&str; 11] = [
@@ -275,7 +277,7 @@ pub(crate) mod pqz {
     }
 
     /// What this build committed to on the chain.
-    #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+    #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
     pub(crate) enum Ends {
         /// step 1, the exclusions and the registry writes: the facts of a debit, a native send, a router op, a registry record
         Shared,
@@ -319,6 +321,8 @@ pub(crate) mod pqz {
             seq: u64,
         },
     }
+
+    crate::text::name_only!(Ends);
 }
 
 #[cfg(test)]

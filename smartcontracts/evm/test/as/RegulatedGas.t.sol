@@ -13,12 +13,12 @@ import {nid} from "../helpers/Ids.sol";
 /// no control on, the two lists, `KYC` (one bounded registry call), `KYC` with a list; `mtxTransfer` at fee 0 and with a
 /// fee under the lists. Each figure is pinned (`PIN_*`): a pin moves only with old → new in the commit.
 contract RegulatedGasTest is ListFixture {
-    uint256 constant PIN_PLAIN = 55_836;
-    uint256 constant PIN_LISTS = 60_472;
-    uint256 constant PIN_KYC = 64_849;
-    uint256 constant PIN_KYC_LIST = 69_457;
-    uint256 constant PIN_MTX_LISTS = 100_281; // CTR-MTX-0023 (the token as the fee's recipient): 100,207 -> 100,281
-    uint256 constant PIN_MTX_FEE_LISTS = 123_754; // CTR-MTX-0023: 123,692 -> 123,754
+    uint256 constant PIN_PLAIN = 55_814;
+    uint256 constant PIN_LISTS = 60_450;
+    uint256 constant PIN_KYC = 64_827;
+    uint256 constant PIN_KYC_LIST = 69_435;
+    uint256 constant PIN_MTX_LISTS = 100_304; // CTR-MTX-0023 (the token as the fee's recipient): 100,207 -> 100,281
+    uint256 constant PIN_MTX_FEE_LISTS = 123_777; // CTR-MTX-0023: 123,692 -> 123,754
     /// T9 (no regulated transfer pin existed before; spec §14's estimates: lists +4.6 k over no control, measured; KYC +9.0 k,
     /// KYC with a list +13.6 k): measured at 298ddc5b, Foundry 1.8.5, the token's frame gas. Stacked gate (3r + 3s + 3t): the
     /// two `mtxExecuteTransfer` rows 97,074 -> 97,075 and 120,471 -> 120,472, from round 3t's two `ConfidentialConfig` fields
@@ -41,6 +41,8 @@ contract RegulatedGasTest is ListFixture {
     /// 120,741 -> 123,641. zether-tax ZC (the fixtures' release catalogue grew): every row +47, all of it this contract's own
     /// frame around the call; the token's frames are unchanged (52,508 / 33,858 before and after, `-vvvvv`): 55,789 -> 55,836,
     /// 60,425 -> 60,472, 64,802 -> 64,849, 69,410 -> 69,457; 100,160 -> 100,207, 123,645 -> 123,692.
+    /// Payment from state (the faces' and module P's dispatch trees; nothing in the transfer path): 55,836 -> 55,814, 60,472 ->
+    /// 60,450, 64,849 -> 64,827, 69,457 -> 69,435; 100,281 -> 100,304, 123,754 -> 123,777.
     bool constant PINNED = true;
 
     uint256 nonce;

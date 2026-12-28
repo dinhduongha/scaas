@@ -3,8 +3,8 @@
 # Merged-tree review M20 (owner 2026-11-20): the SDK's per-transaction cap rule (EIP-7825 under EIP-8037) against a node
 # that enforces it. From the worktree root:   clients/scaas-sdk/runs/2026-11-20-m20-nethermind.sh
 # A throwaway copy of the SCaaS testnet's chain (pqz-core/nethermind/chain/copy.sh, RUNBOOK "The copy"): its own compose
-# project `pqzcopy`, network and port 127.0.0.1:18545, a data dir from mktemp, the image of the reset-5 engine
-# (scaas/nethermind-pqz:2.2.0-pqz11) with Amsterdam from block 1 (copygen.py), chain id 31990; the live stack,
+# project `pqzm20`, network and port 127.0.0.1:18546, a data dir from mktemp, an image with this tree's PQZ library
+# (`copy.sh image` refuses another) on chain/engine-pqz.json with Amsterdam from block 1 (copygen.py), chain id 31990; the live stack,
 # its containers, volumes and port are never touched. The signer alone (2,500 MiB, 2 CPUs) behind an unthrottled proxy;
 # the copy is stopped and its data removed on exit. Steps: the contracts' Deploy.s.sol, then the SDK's ignored test
 # `e2e_bls_multi_group_limit_on_a_node` (register_bls_multi self-relayed: 64 members refused, the largest group that fits
@@ -16,12 +16,13 @@ cd "$W"
 export PATH="$HOME/.foundry/bin:$PATH"
 CH=$W/pqz-core/nethermind/chain
 LOG=$W/clients/scaas-sdk/runs/2026-11-20-m20-nethermind.log
-IMAGE=scaas/nethermind-pqz:2.2.0-pqz11
-ENGINE=$W/pqz-core/nethermind/runs/2026-11-16-testnet-reset5-engine-pqz.json
-RPC=http://127.0.0.1:18545
+IMAGE=${M20_IMAGE:-scaas/nethermind-pqz:2.2.0-taxcal-n2304-kmax4096}
+ENGINE=$CH/engine-pqz.json
+RPC=http://127.0.0.1:18546
+sh "$CH/copy.sh" image "$IMAGE" n2304-kmax4096
 COPY=$(mktemp -d)
-export COPY
-DC=(docker compose -p pqzcopy -f "$CH/docker-compose.copy.yml" -f "$COPY/caps.yml")
+export COPY COPY_PROJECT=pqzm20 COPY_PORT=18546 COPY_SUBNET=10.76.27
+DC=(docker compose -p pqzm20 -f "$CH/docker-compose.copy.yml" -f "$COPY/caps.yml")
 : >"$LOG"
 say() { echo "[m20] $*" | tee -a "$LOG"; }
 done_() {
@@ -31,8 +32,8 @@ done_() {
     rm -rf "$COPY"
 }
 trap done_ EXIT
-[ -z "$(docker ps -aq --filter name=pqzcopy-)" ] || {
-    say "FAIL pqzcopy containers exist: another copy is up"
+[ -z "$(docker ps -aq --filter name=pqzm20-)" ] || {
+    say "FAIL pqzm20 containers exist: another copy is up"
     exit 1
 }
 sh "$CH/copy.sh" init >>"$LOG" 2>&1
@@ -66,7 +67,7 @@ server {
     listen 8545;
     client_max_body_size 2m;
     location / {
-        proxy_pass http://10.76.22.10:8545;
+        proxy_pass http://10.76.27.10:8545;
         proxy_http_version 1.1;
         proxy_read_timeout 120s;
     }
@@ -108,8 +109,11 @@ NAME=local-31990-testnet
 # the PQZ releases included (DEPLOY_PQZ); its book and logs moved out of the tree after. TX_GAS_CAP is the book's owner-set
 # value deploy.sh's probe takes where it finds no cap (smartcontracts/evm/script/tx_gas_cap.py): the copy accepts an empty
 # eth_call up to its block limit, so the copy's book names EIP-7825's 2^24, its Amsterdam rule (plan T39, 2026-11-22)
-(cd smartcontracts && PRIVATE_KEY=$PK TX_GAS_CAP=16777216 FOUNDRY_PROFILE=scaas-testnet DEPLOY_NAME=$NAME CHAIN_CODE_LIMIT=131072 DEPLOY_PQZ=1 VERIFY=none VERIFY_REASON="a throwaway local copy" \
-    DEPLOY_LOG=$COPY/deploy.log "$W/scripts/capped" bash scripts/deploy.sh evm "$RPC") >>"$LOG" 2>&1
+# the run-time chain profile of a test chain names its own ML-DSA precompiles (fndsa-precompile FP-9): without it the registry checks
+# them on its cache, a path the reference gas table has no row of, and the SDK's quote is GasUnquoted
+sh "$CH/copy.sh" chain-profile "$COPY/genesis.pqz0.json" "$RPC" "$COPY/chain-profile.json" >>"$LOG" 2>&1
+(cd smartcontracts && PQ_TEST_PROFILE_JSON=$(cat "$COPY/chain-profile.json") PRIVATE_KEY=$PK TX_GAS_CAP=16777216 FOUNDRY_PROFILE=scaas-testnet DEPLOY_NAME=$NAME CHAIN_CODE_LIMIT=131072 DEPLOY_PQZ=1 VERIFY=none VERIFY_REASON="a throwaway local copy" \
+DEPLOY_LOG=$COPY/deploy.log "$W/scripts/capped" bash scripts/deploy.sh evm "$RPC") >>"$LOG" 2>&1
 BOOK=$W/smartcontracts/evm/deployments/$NAME.json
 cp "$BOOK" "$COPY/book.json"
 rm -f "$W"/smartcontracts/evm/deployments/$NAME*.json

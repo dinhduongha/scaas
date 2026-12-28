@@ -177,6 +177,7 @@ async fn pool_ragequit_prepare_requests_equal_for_every_outcome() {
             scan: w.r.clone(),
             key: key.clone(),
             note,
+            value: "400".into(),
             hidden: false,
             valid_blocks: 100,
             own_account: own.0.clone(),

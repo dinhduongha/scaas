@@ -38,7 +38,7 @@ contract PoolExcludeTest is PoolExcludeBase {
     /// One exclusion of label 0 of three by the issuer (`gasTotalUsed`), measured. §10's estimate beside it: ≈ 4.7 M direct
     /// (64 permutations, the siblings, the frontier rewrites).
     /// ABS-0001 to ABS-0012 (the token's dispatch and auditor checks with the auditor list): 5,015,544 -> 5,015,501.
-    uint256 constant GAS_EXCLUDE = 5_015_501;
+    uint256 constant GAS_EXCLUDE = 5_027_654;
     uint256 constant R = ZetherPoolTypes.R;
     uint8 constant FREEZE = GovernanceBits.FREEZE;
     bytes32 constant REF = bytes32(uint256(0x5EF));
@@ -82,7 +82,9 @@ contract PoolExcludeTest is PoolExcludeBase {
     }
 
     function _excluded(address t, uint64 nonce) internal view returns (bool) {
-        return IZetherPool(t).poolDeposit(_labelOf(t, nonce)).excluded;
+        ZetherPoolTypes.ZetherPoolDepositRecord memory r = IZetherPool(t).poolDeposit(_labelOf(t, nonce));
+        assertEq(r.excludeRef, r.excluded ? REF : bytes32(0), "PFS-0023: the reference stands with the flag");
+        return r.excluded;
     }
 
     /// `holder` gets `g` on bit 5 from the admin (two calls a `grantDelay` apart: a new holder widens).

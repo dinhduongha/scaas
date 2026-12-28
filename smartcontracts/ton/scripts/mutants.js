@@ -10,6 +10,11 @@ const path = require("path");
 const ROOT = path.join(__dirname, "..");
 const all = JSON.parse(fs.readFileSync(path.join(ROOT, "tests", "mutants.json"), "utf8"));
 const only = process.argv.slice(2);
+const unknown = only.filter((id) => !all.some((m) => m.id === id));
+if (unknown.length) {
+  console.log(`[mutants] refused, nothing touched: unknown argument ${unknown.join(" ")}`);
+  process.exit(2);
+}
 const list = only.length ? all.filter((m) => only.includes(m.id)) : all;
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const env = { ...process.env, TOLK_ALLOW_UNWRAP: "1" };

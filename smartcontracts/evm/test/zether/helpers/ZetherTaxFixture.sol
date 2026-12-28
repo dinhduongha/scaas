@@ -250,8 +250,8 @@ abstract contract ZetherTaxFixture is ZetherRegFixture {
         IConfidentialTax.TaxTerms memory w = _c().confTaxClass(p.class).terms;
         (t.taxClass, t.taxRateLo, t.taxFloor, t.taxRateHi, t.taxCap) =
         (p.class, w.taxRateLo, w.taxFloor, w.taxRateHi, w.taxCap);
-        (t.minAmt,,) = _c().confMinAmt();
-        if (p.feeLeg) (t.feeRateLo, t.feeFloor,,,) = _c().confFeeFloors();
+        (t.minAmt,,,) = _c().confMinAmt();
+        if (p.feeLeg) (t.feeRateLo, t.feeFloor,,,,) = _c().confFeeFloors();
         t.payId = p.payId;
         (t.envelopePayee, t.kemVersionPayee) = (p.env[0], p.version[0]);
         (t.envelopeTax, t.kemVersionTax) = (p.env[1], p.version[1]);

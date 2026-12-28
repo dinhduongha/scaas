@@ -268,7 +268,11 @@ def pair_taken_refused():
 
 
 def private_genesis_refused():
-    assert [r["key"] for r in d.rows() if r["private"]] == ["scaas-testnet"]
+    assert [r["key"] for r in d.rows() if r["private"]] == [
+        "scaas-testnet",
+        "scaas-testnet-pre",
+        "scaas-testnet-noprecompile",
+    ]
     # the resolver: a chain with no row whose block 0 is a private chain's genesis (a fork, a copy), even with DEPLOY_NAME
     fails("CHAIN_UID_PRIVATE", d.resolve, 7623, SCAAS[1], env={"DEPLOY_NAME": "fork-testnet"})
     fails("CHAIN_UID_PRIVATE", d.resolve, 7623, SCAAS[1], env={})
@@ -463,7 +467,7 @@ def test_chain_uid_kat():
     for r in kat["negatives"]:
         assert d.chain_uid(r["genesisHash"], int(r["chainId"], 16)) != r["wrongChainUid"], r["mistake"]
         neg += 1
-    assert (pos, neg) == (kat["positive"], kat["negative"]) == (40, 13), (pos, neg)
+    assert (pos, neg) == (kat["positive"], kat["negative"]) == (42, 13), (pos, neg)
 
 
 def test_chain_uid_family():

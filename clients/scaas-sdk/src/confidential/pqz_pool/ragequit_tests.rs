@@ -34,6 +34,7 @@ fn judge() -> Judge {
 #[test]
 fn a_handoff_is_held_to_state_and_the_confirmed_terms() {
     handoff().check(&judge()).unwrap();
+    assert_eq!(format!("{:?}", handoff()), "Handoff");
     let no = |what: &str, h: &Handoff, j: &Judge| {
         let e = h.check(j).err().map(|e| e.code());
         assert_eq!(e, Some("HandoffMismatch"), "{what}");

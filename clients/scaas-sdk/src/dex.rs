@@ -243,6 +243,8 @@ pub struct PreparedOrder {
     /// the venue's body without its signature (`{chain, sellToken, order}`); `None`: a liquidity order
     body: Option<Value>,
     ua: bool,
+    /// the caller named the nonce; `false`: this device read the floor for it
+    nonce_named: bool,
 }
 
 impl std::fmt::Debug for PreparedOrder {
@@ -420,17 +422,23 @@ fn announces(v: &Value, id: u64, chain_uid: &str) -> bool {
     })
 }
 
-/// The tokens and the DEX an order touches, each with its mark (`listed <symbol>` or `unlisted`).
-fn marks(sdk: &Sdk, chain: &str, dex: &[u8; 20], tokens: &[[u8; 20]]) -> Vec<ReviewField> {
+/// The DEX and the tokens an order touches, each token under its name in the order, with its mark (`listed <symbol>` or
+/// `unlisted`).
+fn marks(
+    sdk: &Sdk,
+    chain: &str,
+    dex: &[u8; 20],
+    tokens: &[(String, [u8; 20])],
+) -> Vec<ReviewField> {
     let chain_profile = sdk.evm(chain).map(|(p, _, _)| p).ok();
     let mut out = vec![field("dex", &hex(dex), "listed", Source::Derived)];
-    for t in tokens {
+    for (name, t) in tokens {
         let a = hex(t);
         let display = chain_profile
             .as_ref()
             .and_then(|p| p.tokens.iter().find(|l| l.address.eq_ignore_ascii_case(&a)))
             .map_or("unlisted".to_string(), |l| format!("listed {}", l.symbol));
-        out.push(field("token", &a, &display, Source::Derived));
+        out.push(field(name, &a, &display, Source::Derived));
     }
     out
 }
@@ -622,6 +630,8 @@ impl Dex {
                 let (_, uid) = ids(&sdk, &req.chain)?;
                 let (td, wire) = if ua {
                     let kind = kind_of(&sdk, &req.chain, "CancelUAOrder", sell).await?;
+                    let of = ("UATradeOrder", kind, sell);
+                    crate::line::credit_accepted(&sdk, &req.chain, of, &order).await?;
                     let td = scaas_typed_data(
                         "UATradeOrder",
                         Some(domain_name(kind)?),
@@ -669,7 +679,8 @@ impl Dex {
                 };
                 let mut review = vec![];
                 flatten("", &wire, &mut review);
-                review.extend(marks(&sdk, &req.chain, &dex, &[sell, receive]));
+                let tokens = [("sellToken".into(), sell), ("receiveToken".into(), receive)];
+                review.extend(marks(&sdk, &req.chain, &dex, &tokens));
                 Ok(Arc::new(PreparedOrder {
                     id: hex(&td.digest()?),
                     chain: req.chain.clone(),
@@ -679,6 +690,7 @@ impl Dex {
                     expect,
                     body: Some(json!({"chain": chain_id, "sellToken": hex(&sell), "order": wire})),
                     ua,
+                    nonce_named: req.nonce.is_some(),
                 }))
             })
             .await
@@ -709,11 +721,15 @@ impl Dex {
     /// One member's signature of a prepared order that an `msig` signs (CLI-SDK-0041 (4)), for a member on another device: it
     /// prepares the same order (`nonce` and `valid_until` as the submitting device has them) with its own slot alone, reviews
     /// every signed field, and this call checks the order as [`Dex::sign_order`] does, then signs that slot. The `MemberSig`
-    /// JSON that the submitting device names as `MsigSlot::Signed`. Nothing is sent.
+    /// JSON that the submitting device names as `MsigSlot::Signed`. Nothing is sent. `Argument` for an order whose nonce this
+    /// device read: another floor would make it a second order, as valid as the first.
     pub async fn member_sign_order(&self, order: Arc<PreparedOrder>) -> Result<String, SdkError> {
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move {
+                if !order.nonce_named {
+                    return Err(SdkError::Argument);
+                }
                 let expect = checked_now(&sdk, &order).await?;
                 member(&sdk, &order.chain, &order.signer, &order.td, &expect).await
             })
@@ -973,20 +989,24 @@ impl Dex {
                     "fee": req.fee, "relayer": req.relayer.to_ascii_lowercase(), "flags": req.flags,
                     "batch": req.batch, "nonce": req.nonce, "validUntil": req.valid_until.to_string(),
                 });
+                let of = ("LiquidityOrder", "dex", dex);
+                crate::line::credit_accepted(&sdk, &req.chain, of, &order).await?;
                 let (_, uid) = ids(&sdk, &req.chain)?;
                 let td = liquidity_order_typed_data(&dex, chain_id, &uid, &order)?;
                 let mut scaas_tokens = vec![];
                 let mut tokens = vec![];
-                for t in req.inputs.iter().chain(&req.outputs) {
+                let inputs = (0..).zip(&req.inputs).map(|(i, t)| (format!("inputs[{i}].token"), t));
+                let outputs = (0..).zip(&req.outputs).map(|(i, t)| (format!("outputs[{i}].token"), t));
+                for (name, t) in inputs.chain(outputs) {
                     let t = addr20(&t.token.to_ascii_lowercase())?;
                     if scaas_token(&pool, dex, t).await? {
                         scaas_tokens.push(t);
                     }
-                    tokens.push(t);
+                    tokens.push((name, t));
                 }
                 // the DEX checks the order itself for an outside input or a given position (CTR-DEX-0030)
                 let position = canonical(&td)?.get("positionIn").map(dec).ok_or(SdkError::Internal)??;
-                let outside = tokens.iter().take(req.inputs.len()).any(|t| !scaas_tokens.contains(t));
+                let outside = tokens.iter().take(req.inputs.len()).any(|(_, t)| !scaas_tokens.contains(t));
                 may_sign(&sdk, &req.chain, &req.signer, outside || !position.is_zero()).await?;
                 let mut readers: Vec<([u8; 20], Vec<[u8; 20]>)> = vec![];
                 for r in &entry.position_readers {
@@ -1030,6 +1050,7 @@ impl Dex {
                     expect,
                     body: None,
                     ua: true,
+                    nonce_named: true,
                 }))
             })
             .await

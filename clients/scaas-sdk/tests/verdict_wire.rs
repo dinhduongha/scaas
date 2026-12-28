@@ -16,7 +16,7 @@ fn section_counts_asserted() {
         ("requests", 18),
         ("requestRefusals", 9),
         ("answers", 3),
-        ("errorBodies", 34),
+        ("errorBodies", 35),
     ] {
         assert_eq!(rows(s).len(), n, "{s}");
     }

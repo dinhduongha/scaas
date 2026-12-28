@@ -89,7 +89,7 @@ contract PqzPoolTaxRowsTest is PqzPoolTwoStepBase {
     {
         assertTrue(IPqzPool(t).poolStepA(b.nullifier).consumed);
         assertEq(IPqzPool(t).poolStepA(b.nullifier).recipient, vm.parseJsonBytes32(j, string.concat(r, ".payee")));
-        (address main, IPqzTaxedPayment.TaxedBlobView memory v) =
+        (address main, IPqzTaxedPayment.TaxedBlobView memory v,) =
             IPqzTaxedPayment(t).taxedEntry(vm.parseJsonBytes32(j, string.concat(r, ".entryRef")));
         bytes memory blob = _slice(main.code, 1, main.code.length - 1);
         assertEq(blob, vm.parseJsonBytes(f, ".mainBlob"), "the main blob");

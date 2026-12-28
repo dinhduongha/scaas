@@ -95,7 +95,7 @@ library PqzPoolExitLib {
             if (inTree) PqzPoolTree.pathWrite(l.assoc, l.assocNodes, depositNo, z, m, op, hash, true);
         }
         if (inTree) l.assocEpoch += 1;
-        d.excluded = true;
+        (d.excluded, d.excludeRef) = (true, ref);
         emit IPqzPool.PoolExcluded(depositNo, ref);
     }
 
@@ -177,7 +177,7 @@ library PqzPoolExitLib {
         if (r.payout == 2) {
             bytes32 ref =
                 PqzPoolWithdrawLib._creditPayout(r.depositor, r.keyVersion, r.salt, out, r.nullifier, c.auditorEpoch);
-            (s.outBlob, s.auditorEpoch) = (c.entryPtr[ref], c.entryAuditorMeta[ref].epoch);
+            (s.outBlob, s.auditorEpoch) = (c.entryPtr[ref].blob, c.entryAuditorMeta[ref].epoch);
         } else {
             c.totalShielded -= r.amount;
         }

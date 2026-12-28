@@ -7,6 +7,7 @@
 # ONLY="<names>" reruns a subset (NODE=0 skips the node row). Writes ../2026-11-04-ua-mtx-merge-t32-mutants.txt
 # (mutant | tests that went red | rc); full output in git-ignored mutant-t32-<name>.log beside this script.
 set -uo pipefail
+python3 -I "$(dirname "$0")/../../../../scripts/mutant_guard.py" takes '' '' -- "$@" || exit 2
 here=$(cd "$(dirname "$0")" && pwd)
 export PATH="$HOME/.foundry/bin:$HOME/.cargo/bin:$PATH"
 git diff --quiet -- src ../../scaas-node/src || {

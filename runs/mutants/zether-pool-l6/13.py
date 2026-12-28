@@ -84,5 +84,7 @@ TASKS["13"] = [
     # a copy of the opened key that nothing wipes, and a release that drops the handle's name alone
     ("pool-opened-copy-kept", [(_CUSTODY, _OPENED, "    let opened = key.open(PURPOSE, &[], &sealed)?;\n    core::mem::forget(opened.to_vec());\n    let bytes = SecretBytes::from_zeroizing(opened)?;")], _WIPED, "the released key and view"),
     ("pool-export-kept", [(_CUSTODY, "TABLE.with(|t| t.borrow_mut().held.remove(id).is_some())", "TABLE.with(|t| {\n        let v = t.borrow_mut().held.remove(id);\n        let held = v.is_some();\n        core::mem::forget(v);\n        held\n    })")], _WIPED, "the released export"),
+    # the incoming key `o`, a hash's output, left where its word was written out
+    ("pool-hash-word-left-on-the-heap", [("clients/zether-prover/pool/src/tree.rs", "&zeroize::Zeroizing::new(f.into_bigint().to_bytes_be())", "&f.into_bigint().to_bytes_be()")], _WIPED, "the released export"),
     ("pool-memory-alias", [(_JS, "/// A JS object of `fields`; bytes are a", "#[wasm_bindgen]\npub fn wasm_memory() -> JsValue {\n    wasm_bindgen::memory()\n}\n\n/// A JS object of `fields`; bytes are a")], _ALIAS, "wasm_memory()"),
 ]

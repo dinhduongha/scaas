@@ -126,7 +126,7 @@ pub(in crate::confidential::pqz_pool) fn real() -> &'static Real {
         };
         let d = h.prove_and_sign_hidden_deposit(&a, &shown, None).unwrap();
 
-        // `PqzCore._settleTransfer`'s op blob: `salt ‖ P(u) ‖ P(v_t) ‖ toUA ‖ P(v_f) ‖ ownTag ‖ kv ‖ u8(1)`
+        // `PqzCore._settleTransfer`'s op blob: `salt ‖ P(u) ‖ P(v_t) ‖ toUA ‖ P(v_f) ‖ ownTag ‖ kv ‖ origin ‖ u8(1)`
         let st::Stmt::Debit(x) = st::parse(1, &d.stmt).unwrap() else {
             panic!("a debit")
         };
@@ -139,6 +139,9 @@ pub(in crate::confidential::pqz_pool) fn real() -> &'static Real {
             &pack(x.v_f),
             &d.own_tag,
             &0u64.to_be_bytes(),
+            &ua,
+            &0u64.to_be_bytes(),
+            &[1],
             &[1],
         ]
         .concat();
@@ -347,6 +350,7 @@ async fn handoff_naming_another_thing_refused() {
     let w = world().await;
     w.scan().await;
     let h = handoff();
+    assert_eq!(format!("{h:?}"), "PqzAnonHandoff");
     w.auth(&h).await.unwrap();
     let of = |edit: &dyn Fn(&mut PqzAnonHandoff)| {
         let mut h = handoff();

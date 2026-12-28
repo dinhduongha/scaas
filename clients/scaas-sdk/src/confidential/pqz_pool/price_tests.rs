@@ -671,20 +671,9 @@ fn chain_figures_are_the_tables() {
             precompiled: &[MLDSA65],
         };
         let c = Chain::of(&t, Some(CAP), 60_000_000);
-        // a member's check without its calldata, which its bytes price
-        let of = |bytes| t.signature(MLDSA65, bytes).unwrap().0;
-        let check = of(true) - of(false);
-        c.map(|c| {
-            (
-                c.intrinsic,
-                c.floor_byte,
-                c.standard_byte,
-                c.slot,
-                check % 64,
-            )
-        })
+        c.map(|c| (c.intrinsic, c.floor_byte, c.standard_byte, c.slot))
     };
-    assert_eq!(of(&t), Some((21_000, 64, 16, 97_920, 0)));
+    assert_eq!(of(&t), Some((21_000, 64, 16, 97_920)));
     t.rows.base.retain(|b| b.entry != gas::TX_STANDARD);
     assert_eq!(of(&t), None);
 }

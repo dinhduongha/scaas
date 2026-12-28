@@ -78,7 +78,7 @@ contract UAWrapTest is UALedgerBase {
         assertEq(wrpL.totalSupply(), 1000);
         assertEq(tok.balanceOfUA(uaP), 9_000);
         assertEq(tok.balanceOf(address(wrpL)), 1000);
-        (,, uint256 reserve,,) = wrpL.legOf(address(tok));
+        (,, uint256 reserve,,,) = wrpL.legOf(address(tok));
         assertEq(reserve, 1000);
         // the order is closed: a replay pulls nothing
         _wrapReverts(

@@ -33,8 +33,8 @@ TASKS["17"] = [
     _m(
         'cust-role1-payee-unchecked',
         _D + "custody.rs",
-        '                set(&mut q, "payee", (*p).clone())?;\n',
-        '                _ = set(&mut json!({}), "payee", (*p).clone());\n                _ = &mut q;\n',
+        "        set(&mut q, \"payee\", p.clone())?;\n",
+        "        _ = set(&mut json!({}), \"payee\", p.clone());\n        _ = &mut q;\n",
         'a_cosigner_reads_who_holds_a_deposit',
     ),
     _m(
