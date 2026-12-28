@@ -94,7 +94,8 @@ anything it keeps, and nothing in a contract or in a client relies on any of it 
 proof stands in that). It reverses that Change's "off by default". The rule and how it is carried out are
 [VS-0027](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0027); the points there beyond the first sentence
 are controller calls (owner: no, the owner may override): public keys only and no decryption (ARCH-POS-0013); what is
-kept never decides, and a kept PQZ key spares only the reads and the check the built key check already spares from
-memory, none of them under the strict majority; a KEM key takes no part in a proof or its check; every checked proof but
-a disclosure's is kept, and only a pool link's has a word of state that names its hash and a route; no route serves a
-kept key; bounds of their own with defaults, the oldest item dropped first, never a record or a key claim.
+kept never decides, and a kept PQZ key never spares the read of its version's record at the pinned block, and beyond it
+spares the reads and the check that follow, none of them under the strict majority; a kept signing or KEM key is read
+again after a restart of the endpoint or 24 hours; a KEM key takes no part in a proof or its check; every checked proof
+but a disclosure's is kept, and only a pool link's has a word of state that names its hash and a route; no route serves
+a kept key; bounds of their own with defaults, the oldest item dropped first, never a record or a key claim.

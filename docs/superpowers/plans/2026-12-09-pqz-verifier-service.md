@@ -1176,8 +1176,8 @@ Every task: the failing tests first, red, then the code, G-svc and G-old; no fil
 dependency moves. Cryptographic code stays UNAUDITED. The spec states the rule; a task states what must hold and how
 it is tested, and the agent chooses every name and signature the spec does not give.
 
-**Not built by this part, by the spec:** a route for a kept key; an age bound; a refresh of a kept signing or KEM key;
-a pinned form for a proof that no route serves.
+**Not built by this part, by the spec:** a route for a kept key; an age bound; a pinned form for a proof that no
+route serves.
 
 ### Task 22: The kept store, its settings, every proof but the disclosure's
 
@@ -1219,7 +1219,13 @@ of Task 22, `ST/lean_keep.rs`.
 **Required properties.**
 - With `keep_pqz_keys` on, a key that passed step 7 and was claimed leaves one item under `(UA, scope, version,
   pqzKeyHash)` with its bytes. Another version, or another scope, is another item; none is overwritten.
-- A hit is an item under exactly the key of the bytes in hand, the hash computed from those bytes.
+- **The version's record is read on every request, under either policy, for every kind of key** (a scoped key, the
+  shared record, the registry's own key, an auditor's copy, the kept route). A hit is an item under exactly the key
+  of the bytes in hand, the hash computed from those bytes, whose record at the pinned block gives a non-zero
+  pointer and the pointer and `pqzPopHash` the item holds. Anything else is no hit: every read and check runs and
+  the request gets the refusal it gets without an item.
+- **The same rule for the memory of passed keys.** The built `check_key` returns on a hit before it reads the
+  record; this task closes that gap there too, whatever `keep_pqz_keys` is.
 - Under `failover` a hit spares exactly the reads VS-0027 lists and the R_REG check, before and after a restart.
   Under `strict_majority` a hit on a lean route spares no read, only the R_REG check.
 - Under either policy `keyOwner` is read and refuses as before; the claim-or-compare runs as before; the statement
@@ -1233,7 +1239,8 @@ of Task 22, `ST/lean_keep.rs`.
 suites use.
 
 - [ ] **Steps 1–4:** the failing tests; red; implement; G-svc, G-old.
-- [ ] **Step 5: Mutants** (`VS_TASK=23`): `hit-skips-key-owner`, `hit-skips-a-read-under-majority`,
+- [ ] **Step 5: Mutants** (`VS_TASK=23`): `hit-skips-the-version-record`, `hit-with-another-pop-hash`,
+  `memory-hit-skips-the-version-record`, `hit-skips-key-owner`, `hit-skips-a-read-under-majority`,
   `hit-by-ua-and-version-without-the-hash`, `hit-skips-the-claim`, `dropped-item-drops-its-claim`,
   `full-key-bound-refuses-a-key`, `item-kept-for-a-key-that-failed`, each killed by its test.
 - [ ] **Step 6: Commit** `pqz-verifier T23: the kept PQZ key (VS-0027)`.
@@ -1250,8 +1257,11 @@ suites use.
   pinned block, by its hash, under the configured policy, never mixing nodes within one UA's reads; under
   `strict_majority` an item is kept only where a strict majority agreed on its bytes.
 - The answer of the request, a fetch of its record and its result rows do not wait for these reads; a failed read
-  keeps nothing, changes nothing and is not repeated for that request. A UA that holds an item of a kind is not read
-  again for it.
+  keeps nothing, changes nothing and is not repeated for that request.
+- An endpoint reads a served UA's views again if it has not read them since it started or in the last 24 hours, and
+  not before. That time is in the endpoint's memory only, bounded, never in the store; no setting. A UA that fell
+  out of the memory is read again. A key or version not kept yet is another item beside the old one; bytes kept
+  already write nothing.
 - A kind that stores no key leaves no signing item. A UA with no KEM record leaves no KEM item. The PQZ pool's payment
   record is read only where the release lists that family; the Zether pool's family is never read.
 - A kept key holds no `requestId`, entry or proof hash; keys and proofs are dropped in two orders of their own.
@@ -1262,7 +1272,8 @@ suites use.
 
 - [ ] **Steps 1–4:** the failing tests; red; implement; G-svc, G-old.
 - [ ] **Step 5: Mutants** (`VS_TASK=24`): `answer-waits-for-the-keeping-read`, `kem-key-kept-for-a-refused-request`,
-  `kept-key-holds-the-request-id`, `ua-read-again-while-kept`, `zether-family-read`,
+  `kept-key-holds-the-request-id`, `ua-read-again-within-the-day`, `ua-never-read-again`,
+  `rotated-key-overwrites-the-old-item`, `read-time-in-the-store`, `zether-family-read`,
   `item-kept-on-one-node-under-majority`, each killed by its test.
 - [ ] **Step 6: Commit** `pqz-verifier T24: the signing key and the KEM key of a served UA (VS-0027)`.
 

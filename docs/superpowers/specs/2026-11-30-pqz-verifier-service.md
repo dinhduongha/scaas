@@ -665,7 +665,7 @@ holds.
 | Kept | The item | Its key | Where its bytes come from | What a hit spares |
 |---|---|---|---|---|
 | signing key (1) | the UA's kind and the key the registry stores for it | `(UA, registry, keccak256(key))` | `kindOf(ua)` and `keyOf(ua)`, read for keeping (below); a kind that stores no key (`keyOf` empty) has no item | nothing: the subject's authentication is the registry's own `requireAuthorized` on every request (step 4), which no kept key replaces |
-| PQZ encryption key (2) | the key's bytes (`PK_BYTES`) and the fact that it passed CTR-PQZ-0030 | `(UA, scope, version, pqzKeyHash)`; the scope is the token, zero for the shared record, or the registry for the registry's own key | the bytes step 7 already holds, from the statement or from its own read at the pinned block; no read is added | the reads and the check named below |
+| PQZ encryption key (2) | the key's bytes (`PK_BYTES`), the pointer and the `pqzPopHash` of its record as read when it passed CTR-PQZ-0030 | `(UA, scope, version, pqzKeyHash)`; the scope is the token, zero for the shared record, or the registry for the registry's own key | the bytes step 7 already holds, from the statement or from its own read at the pinned block; no read is added | the reads and the check named below, never the read of the version's record |
 | checked proof (3) | chain id, token, entry, the call's named arguments, the proof | `(token, the state key of the record that names the proof's hash or zero, proofHash)` | the request | no read and no check (the answer cache of a proof check is VS-0011's and is not this store) |
 | KEM key (4) | scheme and key of one stored version | `(UA, registry, family or none, version, the record's hash)` | `kemKeyOf(ua)`, and `paymentKemLatest` with `paymentKemAt` for the PQZ pool's family, read for keeping (below) | nothing: a KEM key takes no part in a proof or in its check |
 
@@ -678,29 +678,46 @@ holds.
   the registry's record, `kemPkHash` of `paymentKemAt` for a payment record.
 - **Older versions stay.** An item is never overwritten: another version of a UA's key, or another key at the same
   version in another scope, is another item beside the first.
-- **What a hit of a kept PQZ key spares.** A hit is an item under exactly the `(UA, scope, version, pqzKeyHash)` of the
-  key in hand. What it records is a fact about bytes: a valid proof of possession of exactly this key, for this UA,
-  scope and version, was seen. A stored version's key never changes (the registry's records are write-once by version),
-  and what state alone decides is still read. Under `rpc_policy` `failover` a hit spares, for that key: the read of the
-  version's record (`pqzScopedKeyAt`, `pqzKeyAt`), the read of its pointer's code, the read of its proof of possession
-  (`pqzScopedPopOf`, `pqzPopOf`), the reads that build the proof's message (`pqzKeySigOf`, `kindOf`, `registrationOf`,
-  the digest views, `uaMessage`) and the R_REG check itself. **Never spared, under either policy:**
-  `keyOwner(pqzKeyHash)` at the pinned block with its refusal `KEY_OWNED_ELSEWHERE`; the claim-or-compare of VS-0011;
-  the reads that say which key the statement must name (the token's statement view of step 6, the current version and
-  the pointer's code where the service itself fetches a key the statement does not carry, the auditor's epoch); the
-  token and its scope (step 3); the subject and its authentication (step 4). **Under `strict_majority` a hit spares no
-  read on the lean routes:** every node's reads are compared whole, so a hit in the middle of them would leave some out;
-  only the R_REG check itself is spared. This is what the built `check_key` does from memory; the kept item makes it
-  last across a restart and replaces the clearing of the whole memory at its bound. An item is kept for a key that
-  passed and, on the lean routes, was claimed (VS-0011); dropping an item drops no claim and costs the spared reads and
-  one check on the next request. With `keep_pqz_keys` off the fact is held in memory alone, as built.
+- **What a hit of a kept PQZ key spares, and the one read it never spares.** A kept item records a fact about bytes: a
+  valid proof of possession of exactly this key, for this UA, scope and version, was seen. It does not say that the
+  chain at the pinned block holds this key at this version: an item on disk outlives a reorganisation and a test chain
+  that was reset. Read in the code, for every kind of key (a token's scoped key, the shared record, the registry's own
+  key, a payment's auditor copy of a past epoch, the kept route): nothing else that is read at the pinned block says so.
+  `keyOwner` passes with zero and names no version; the current version is a number; the statement view, which runs on
+  the lean routes and on the kept route alike, is the token's word on the bytes and not the registry's word on a
+  version. Only the read of the version's record says it, and where the service fetches a key the statement does not
+  carry, that same read is the one that fetched it. **So the record of the version (`pqzScopedKeyAt`, `pqzKeyAt`) is
+  read on every request, under either policy, for every kind of key.** A hit is an item under exactly the `(UA, scope,
+  version, pqzKeyHash)` of the key in hand **whose record at the pinned block gives a non-zero pointer and the same
+  pointer and `pqzPopHash` as the item holds**; the proof-of-possession hash commits to the proof that was checked,
+  which verifies for one key only. The pointer's code is not read on a hit, so a chain whose record gives the same
+  pointer and the same hash over other key bytes is not told apart by this read; there the token's statement view of
+  step 6, which builds from the stored bytes, still refuses a statement that names the kept key. A record that is
+  absent, or that gives another pointer or another hash, is no hit, and the request goes through every read and check as
+  without an item, to the same refusal (`KEY_NOT_STORED`, `KEY_MISMATCH`, `POP_NOT_STORED`, `POP_HASH`, `POP_INVALID`).
+  Under `rpc_policy` `failover` a hit spares, for that key: the read of its pointer's code, the read of its proof of
+  possession (`pqzScopedPopOf`, `pqzPopOf`), the reads that build the proof's message (`pqzKeySigOf`, `kindOf`,
+  `registrationOf`, the digest views, `uaMessage`) and the R_REG check itself. **Never spared, under either policy:**
+  the version's record; `keyOwner(pqzKeyHash)` at the pinned block with its refusal `KEY_OWNED_ELSEWHERE`; the
+  claim-or-compare of VS-0011; the reads that say which key the statement must name (the token's statement view of step
+  6, the current version, the auditor's epoch); the token and its scope (step 3); the subject and its authentication
+  (step 4). **Under `strict_majority` a hit spares no read on the lean routes:** every node's reads are compared whole,
+  so a hit in the middle of them would leave some out; only the R_REG check itself is spared. **The built key check has
+  this gap** (`check_key`, a hit from memory returns before the record is read, so a record that left the chain is not
+  noticed while the process lives): the plan's Task 23 closes it for the memory and the kept item together. An item is
+  kept for a key that passed and, on the lean routes, was claimed (VS-0011); dropping an item drops no claim and costs
+  the spared reads and one check on the next request. With `keep_pqz_keys` off the fact is held in memory alone, under
+  the same rule.
 - **Reads made only to keep** (the signing key and the KEM key; nothing else needs one). Once a record is final `ok`,
-  for each UA the request served that holds no item of that kind, the signer reads the views of the table at the
-  request's pinned block, named by its hash, under the configured `rpc_policy` and never mixing nodes within one UA's
-  reads; under `strict_majority` an item is kept only where a strict majority gave the same bytes. No answer, fetch,
-  result row or other request waits for such a read; one that fails keeps nothing and is not repeated for that request.
-  A UA that holds an item of a kind is not read again for it: an item says "the registry held this for the UA at a block
-  this signer pinned", never "this is its current key".
+  for each UA the request served, the signer reads the views of the table at the request's pinned block, named by its
+  hash, under the configured `rpc_policy` and never mixing nodes within one UA's reads; under `strict_majority` an item
+  is kept only where a strict majority gave the same bytes. No answer, fetch, result row or other request waits for such
+  a read; one that fails keeps nothing and is not repeated for that request. **When they are made again:** an endpoint
+  reads a served UA's views if it has not read them since it started or in the last 24 hours. That time is held in the
+  endpoint's memory only, never in the store, and there is no setting for it; the memory is bounded, and a UA that fell
+  out of it is read again, so the bound costs reads and never skips one. A key or a version the registry holds that is
+  not kept yet becomes another item beside the old one; bytes that are kept already write nothing. An item says "the
+  registry held this for the UA at a block this signer pinned", never "this is its current key".
 - **Proofs: which, and by which key.** One item for each request whose record became final `ok` and whose entry is not
   the disclosure: the chain id, the token, the entry, the call's named arguments and the proof. No authentication field,
   subject, `requestId`, verdict, network address or time is in it. **The disclosure (`verifyTransferAmount`) is never
@@ -754,17 +771,23 @@ holds.
   requests of one link with different proofs are both kept, each under its hash; a full store drops its oldest item and
   keeps the new one, and no record, claim or verdict differs; no item holds the request's authentication, subject or
   `requestId` (scanned in the stored bytes); a fetch makes no RPC call, no proof check and no signature (counted) and is
-  `RATE_LIMITED` above the rate. PQZ keys: after a restart a request naming a kept key makes, under `failover`, none of
-  the spared reads and no R_REG check (counted) and the same verdict; under `strict_majority` it makes every read and no
-  R_REG check; in both `keyOwner` is read and a key another UA owns is refused although an item is kept; an item whose
-  bytes differ from the key in hand is no hit; a dropped item brings the reads and the check back and drops no claim;
-  `KEY_RECORD_FULL` stands with room left for kept keys, and a full key bound refuses no key. Signing and KEM keys: one
-  item for the subject and for each UA of step 7, under the hash the table names, with the views read once and not again
-  while the item is held; a request refused before its record is final keeps nothing; a node that fails the keeping read
-  leaves the verdict and its answer time as they are (the answer is given before the read ends); a pool request keeps no
-  item naming a UA that neither its `subject` nor a token record of steps 4 and 7 names, and no kept key holds a
-  `requestId` or a proof hash (scanned). Settings: a configuration naming none of the six starts and keeps all four;
-  each switch off keeps none of its kind and changes nothing else; a configuration naming `link_keep` does not start.
+  `RATE_LIMITED` above the rate. PQZ keys: after a restart a request naming a kept key makes, under `failover`, the read
+  of the version's record and none of the spared reads and no R_REG check (counted) and the same verdict; under
+  `strict_majority` it makes every read and no R_REG check; in both `keyOwner` is read and a key another UA owns is
+  refused although an item is kept; **an item is kept and the record at the pinned block is absent, or gives another
+  pointer, or another `pqzPopHash`: each is refused by the code the same request gets without an item, for a scoped key,
+  the shared record, the registry's own key, an auditor's copy and on the kept route, from the kept item and from memory
+  alike**; an item whose bytes differ from the key in hand is no hit; a dropped item brings the reads and the check back
+  and drops no claim; `KEY_RECORD_FULL` stands with room left for kept keys, and a full key bound refuses no key.
+  Signing and KEM keys: one item for the subject and for each UA of step 7, under the hash the table names; the views
+  are read again by an endpoint that has not read them since it started or for 24 hours (the test's clock), and not
+  before; a rotated KEM key or a new version leaves a second item beside the first, unchanged bytes leave the store's
+  bytes as they were, and no time stands in a stored item (scanned); a request refused before its record is final keeps
+  nothing; a node that fails the keeping read leaves the verdict and its answer time as they are (the answer is given
+  before the read ends); a pool request keeps no item naming a UA that neither its `subject` nor a token record of steps
+  4 and 7 names, and no kept key holds a `requestId` or a proof hash (scanned). Settings: a configuration naming none of
+  the six starts and keeps all four; each switch off keeps none of its kind and changes nothing else; a configuration
+  naming `link_keep` does not start.
 
 ## 7. Transport 2: a mailbox
 
