@@ -4,6 +4,7 @@
 
 AUDIT = "clients/scaas-sdk/src/confidential/pqz_pool/audit.rs"
 LINK = "clients/ua-rs/src/facade/pqz_pool/link.rs"
+RECORDS = "clients/scaas-sdk/src/confidential/pqz_pool/records.rs"
 # the audit over the scripted pool: its tests are built with `vectors` alone
 PQZ_SDK = "vault,account,wallet,zether,zether-anon,pqz,pqz-set-n2304-kmax4096,admin,user-profile,vectors,test-hooks"
 
@@ -43,5 +44,17 @@ TASKS["E2"] = [
         [(LINK, "        only_low(landed, 13)?;\n", "        only_low(landed, 14)?;\n")],
         ua("--test pqz_pool_link", "link_located_by_nullifier_key"),
         "a byte above the record's fields",
+    ),
+    (
+        "spend-record-one-width-short",
+        [
+            (
+                RECORDS,
+                '            List::Spends => ("s", SPEND / 32),\n',
+                '            List::Spends => ("s", SPEND / 32 - 2),\n',
+            )
+        ],
+        sdk(PQZ_SDK, "a_list_keeps_its_records_whole"),
+        "a_list_keeps_its_records_whole",
     ),
 ]

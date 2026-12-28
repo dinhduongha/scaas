@@ -302,6 +302,19 @@ async fn hidden_set_keeps_in_the_session_alone() {
     assert!(writes() > before);
 }
 
+/// Each list keeps a record at the words its ABI form has. At another width no load takes the list back: a scan reads from position 0
+/// each time, and what a withdraw owes is never offered.
+#[test]
+fn a_list_keeps_its_records_whole() {
+    use super::super::pages::{Deposit, Digest, Spend};
+    use alloy::sol_types::SolValue;
+    let of = |l: List, record: Vec<u8>| assert_eq!(l.of().1 * 32, record.len(), "{l:?}");
+    of(List::Leaves, Digest::default().abi_encode());
+    of(List::Spends, Spend::default().abi_encode());
+    of(List::Deposits, Deposit::default().abi_encode());
+    of(List::Completions, 0u64.abi_encode());
+}
+
 /// Every name reads back as itself, and none of another form is one.
 #[test]
 fn names_read_back() {
