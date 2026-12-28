@@ -4790,6 +4790,9 @@ mod pqz_exit_tests;
 #[path = "common/pqz_issuer_tests.rs"]
 mod pqz_issuer_tests;
 #[cfg(feature = "dev-chain-profiles")]
+#[path = "common/pqz_op_tests.rs"]
+mod pqz_op_tests;
+#[cfg(feature = "dev-chain-profiles")]
 #[path = "common/pqz_view_key_tests.rs"]
 mod pqz_view_key_tests;
 #[cfg(feature = "dev-chain-profiles")]
