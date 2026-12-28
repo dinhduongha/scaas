@@ -73,6 +73,10 @@ M = [
     ("zether: --decoy-count without --exclude", [(Z, "a.decoy_keys.is_none() && a.exclude.is_some() && ", "a.decoy_keys.is_none() && ")], ZR),
 ]
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../scripts"))
+import mutant_guard  # noqa: E402
+
+mutant_guard.takes(("count", "check"), span=len(M))
 if sys.argv[1:] == ["count"]:
     print(len(M))
     raise SystemExit(0)

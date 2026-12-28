@@ -134,6 +134,7 @@ def run(name, path, old, new, dirs="test/pqvault"):
 
 
 if __name__ == "__main__":
+    guard.takes(names=[m[0] for m in M])
     want = sys.argv[1:]
     for m in M:
         if not want or m[0] in want:

@@ -72,7 +72,7 @@ TASKS["ABN"] = [
         [
             (
                 f"{NODE}/guard.rs",
-                "        Ok(true) => return Verdict::Consumed(None),\n        Ok(false) => {}",
+                "        Ok(Some(used)) => return landed(w, used),\n        Ok(None) => {}",
                 "        Ok(_) => {}",
             )
         ],

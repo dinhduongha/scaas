@@ -293,6 +293,7 @@ def run(task, mid):
 if __name__ == "__main__":
     if len(sys.argv) < 3 or sys.argv[1] not in MUTANTS:
         raise SystemExit(__doc__)
+    guard.takes(("list", "run", "all"), MUTANTS[sys.argv[1]], argv=sys.argv[1:])
     task, verb = sys.argv[1], sys.argv[2]
     if verb == "list":
         print("\n".join(MUTANTS[task]))

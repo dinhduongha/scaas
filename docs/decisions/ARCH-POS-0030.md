@@ -427,3 +427,35 @@ only; every other lock that builds the crate stays under the Change of 2026-12-1
 hash is pinned (D5 of that plan, PLANNED; a TODO.md row), or earlier with the next Aerie pin, which re-decides every
 lock. Not taken: parity in the verifier's lock (eighteen packages lowered, `ua-rs`'s `zeroize` floor lowered, seven
 packages that only feature unification brings listed) and linking the `lib` stage's artefact through the C ABI.
+
+Change (owner: yes, 2026-12-28; status: a rule of work from that day, the check needs no change; the approved moves are
+not made yet): **no dependency moves without the owner's approval, at any level.** A major, a minor, a
+patch, a lock-only move, a toolchain or a tool: each is proposed with its reason and what it moves (suites, vectors, pins,
+bytes), and is made only after the owner approves that move. Nothing in this entry is leave to bump by itself any more,
+and no agent, controller call or scheduled job bumps.
+- **What is proposed.** A major behind the line is proposed as nearly mandatory: it is kept back only where the move is
+  impossible, and then with its blocker written as an exception (the release or event that ends it, a review date). A
+  minor behind is weighed one by one, on what it brings and what it moves. A patch is proposed only for a severe
+  security fault that the code in use can reach; any other patch waits for the next minor or major of that dependency.
+- **The check is unchanged.** `scripts/deps_current.py` and `deps-weekly.yml` keep their exit rules: red on a major or a
+  minor behind without a written exception, a warning on a patch behind. A red run is a report for the owner, the
+  list from which moves are proposed; it is not leave to bump, and it is not closed by a bump nobody approved. An
+  approved hold is an exception row as before.
+- **What this replaces.** (1) The automatic lock move for an advisory: the third exception to the 14-day line
+  (controller, 2026-12-22: "the lock moves to that patch release at once") and the same words of the Change of
+  2026-12-07 ("that release is taken at once, whatever its age"). An advisory is now a report: the move is proposed
+  when the fault is severe and reachable, else the advisory is accepted with its reason and a review date, as that
+  Change already has it for an advisory without a patched release. What stays of both: an approved security patch is
+  not held back by the 14-day line. The moves made under them (`serde_json` 1.0.157, `matrix-sdk` 0.20.1) stand.
+  (2) The Rule's first point and the Change of 2026-11-28 "major bumps are not deferred" as orders that carry
+  themselves out: they stay as the target a proposal is measured against (the newest major and minor at least 14
+  days old, not yanked), and no longer move anything alone. (3) The second exception (2026-12-13, yanked releases)
+  as a standing rule: its two dates have passed, and a move off a yanked release is proposed like any other.
+  Unchanged: the 14-day line as the age a proposed target has, the LTS rule, the pinned Aerie lock, every written
+  exception and its review date.
+- **Approved on 2026-12-28.** (a) One PR, moving together: `slh-dsa` 0.2.0 (the code's move ends the exception of
+  [NET-SOR-0017](NET-SOR-0017.md) and its row in `scripts/deps_exceptions.toml`), the small majors behind the line,
+  and alloy 2.8.0 with the alloy crates of the same release. (b) A round of its own, the next contract-toolchain
+  round, before the freeze: solc 0.9.0 with Foundry 1.10.1; bytecode, gas pins, the size baseline and every KAT
+  made with forge move with it, old → new in its commits, and the `solc` and `foundry` rows of
+  `scripts/deps_exceptions.toml` end with it.

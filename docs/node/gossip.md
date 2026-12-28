@@ -483,7 +483,7 @@ Rate limits (token buckets, burst = 2 × rate):
 | per hint signer | 5/s | Ignore |
 | per maker (dex route) / per claimant (unbound `book`) | 5/s / 20/s | Ignore |
 | per announcer | 1 version / 60 s; publishers coalesce to ≥ 60 s | Ignore |
-| RPC: V8 freshness / hint reads / DEX `checkOrder` | 50/s / 10/s / 20/s per chain, separate budgets, 4 concurrent each | V8: Accept; hints: Ignore; checkOrder: defer |
+| RPC: V8 freshness / hint reads / DEX intake reads | 50/s / 10/s / 20/s per chain, separate budgets, 4 concurrent each | V8: Accept; hints: Ignore; intake reads: defer |
 | sync serving | ≤ 1 full `intents`/`announces` per peer per 60 s; `book` pages 2/s per peer; ≤ 3 concurrent; global egress 2 MiB/s | refused |
 | gossip ingest into the store | 200 rows/s global | Accept without storing + metric |
 | caps | `gossip_max_rows` 100 000 (`may_submit` rows only, evict lowest effective fee then oldest); replica orders 100 000 total, ≤ 10 000 per DEX-trusted home, ≤ 500 per untrusted home and 5 000 for all untrusted homes together (needed to count their settles); unbound orders ≤ 1 000 per claimant; announces 5 000 admitted in priority order connected/bus/trusted/track record, untrusted ≤ 4 per /24 (/48), LRU-evicted | as above |

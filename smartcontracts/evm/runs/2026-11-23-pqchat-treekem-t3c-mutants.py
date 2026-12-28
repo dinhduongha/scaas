@@ -31,6 +31,7 @@ M = [
     ("leaveSig at the flat record's word for a tree record", [(P, "_isTree(_s().epochs[epochId].sessionId) ? 6 : 5);", "_isTree(_s().epochs[epochId].sessionId) ? 5 : 5);")]),
 ]
 
+guard.takes(("check",), span=len(M))
 if sys.argv[1:] == ["check"]:
     for name, reps in M:
         for f, a, _ in reps:

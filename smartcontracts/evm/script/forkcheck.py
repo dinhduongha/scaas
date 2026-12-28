@@ -22,7 +22,7 @@ chain without the Amsterdam fork a contract deploys only when its `amsterdam` bu
                            CALLCODE, DELEGATECALL or STATICCALL in code position is FORKCHECK_RELEASE_DATA.
 The chain profile states the fork: src/chains/<key>/chain-profile.json {"evmFork", "codeSizeLimit", "initCodeSizeLimit", "txGasCap"?
 (null: none), "blockGasLimit"? (a record; check (2) reads the live block)}; at `amsterdam` (NET-EVM-0006) nothing here applies.
-A key without the file is refused (FORKCHECK_PROFILE), except the reset chain `scaas-testnet` and a local anvil
+A key without the file is refused (FORKCHECK_PROFILE), except the reset chain `scaas-testnet`, its two local chains (`-pre`, `-noprecompile`) and a local anvil
 (`local-…-testnet`), which are `amsterdam` (ARCH-POS-0020, review P1-1). Chain reads ask every node of the list and take the
 strict majority (ARCH-POS-0015) on the value used (a block's hash and gas limit at a number below the head, a code, a call's
 answer; a height, an estimate or a fee: the number a strict majority reaches), else FORKCHECK_NODES. One rule on every chain: no chain id is read here.
@@ -222,8 +222,8 @@ def check_sizes(g, chain_profile):
 # ---- the chain profile and the release data
 
 
-# The keys that are amsterdam without a chain profile file: the reset chain and a local anvil (ARCH-POS-0020, review P1-1)
-NO_PROFILE_AMSTERDAM = re.compile(r"scaas-testnet|local(-[a-z0-9-]+)?-testnet")
+# The keys that are amsterdam without a chain profile file: the reset chain, its two local chains (local-chain.sh) and a local anvil (ARCH-POS-0020, review P1-1)
+NO_PROFILE_AMSTERDAM = re.compile(r"scaas-testnet(-pre|-noprecompile)?|local(-[a-z0-9-]+)?-testnet")
 
 
 def chain_profile(key, root=EVM):

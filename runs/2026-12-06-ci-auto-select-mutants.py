@@ -24,6 +24,7 @@ MUTANTS = [
 
 
 def main():
+    mg.takes()
     mg.refuse_dirty([F], ".")
     dl = mg.limit(CMD)
     orig = F.read_bytes()

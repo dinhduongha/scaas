@@ -77,6 +77,7 @@ profile is seeded `draft` and becomes `enabled` after the probes of [NET-EVM-001
 |---|---|---|---|---|---|---|---|---|
 | **SCaaS testnet** | 22779 | **1** | BUILT, first target | `B`, all | `B`: `PRECOMPILE`, `OFFCHAIN` | `B` | `B` | private reference chain; Amsterdam from block 1 |
 | Anvil | 31337 (also 1337) | — (test tool) | BUILT, dev only | — | — | — | — | |
+| `scaas-testnet-pre`; `scaas-testnet-noprecompile` | 22780; 22781 | — (local test chains) | SPECIFIED ([NET-EVM-0022](evm.md#NET-EVM-0022)) | precompile; software path | `PRECOMPILE`, `OFFCHAIN`; `OFFCHAIN` | on both, by the PQZ mode | on both | long-lived, data kept between runs; agents may reset them |
 | Ethereum mainnet; **Sepolia**; **Hoodi** | 1; 11155111; 560048 | 2; **1**; **1** | `draft` | `B‡` fits, all | `B‡` `OFFCHAIN` | `B‡` | `B‡` | Hoodi: tier 1 (Glamsterdam since 2026-12-15, owner 2026-12-16); Holesky unreachable |
 | BNB Smart Chain; *testnet* | 56; 97 | 2; *3* | `draft` | `B‡` n/m | `B‡` n/m | `B‡` n/m | `B‡` n/m | testnet not measured |
 | Polygon PoS; *Amoy* | 137; 80002 | 2; *3* | `draft` | `B‡` n/m | `B‡` n/m | `B‡` n/m | `B‡` n/m | 32,768-B contracts; Amoy not measured |

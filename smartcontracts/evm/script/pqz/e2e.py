@@ -100,7 +100,9 @@ CAP_ML_CACHE = (4_250_000, 5_950_000, 8_850_000, 2_500_000, 5_250_000)
 ML_PARTS = {0x0130: 1, 0x0131: 2, 0x0134: 3}  # PqUA.mldsaParts
 EXTRA_KINDS = ()  # kinds j past ML-DSA-44 / -65 the registry also takes (pool L2 Task 30: 2, 3, 4)
 EXTRA_CLASSICAL = ()  # (kind, verifier contract, its source file or None, cap) beside secp256k1 (Task 30's msig members)
-NO_PQZ = False  # a chain without the PQZ precompile (Task 30's OFFCHAIN rows): no self-test read, no 0x0142 verifier
+# a chain without the PQZ precompile (Task 30's OFFCHAIN rows, pqoff): no self-test read, no 0x0142 verifier, the holders'
+# pqz-mlwe keys unproven (CTR-PQZ-0030); with ZERO_DEP
+NO_PQZ = False
 AFTER_RELEASES = None  # called with {sd, pq, reg, fac} once the releases are published, in place of sections 2-7
 # the registry's txGasCap (owner X1): the local chain's per-transaction cap, from the env as the deploy book gives it (a local
 # test chain under EIP-7825 when unset)
@@ -2110,7 +2112,10 @@ def run(kd, kr, ke):
         f"# P6g e2e on chain {chain}, {time.strftime('%Y-%m-%d %H:%M:%S %z')}; genesis {g['hash']}; head "
         f"{int(head['number'], 16)}, gasLimit {int(head['gasLimit'], 16):,}, baseFee {int(head['baseFeePerGas'], 16)}"
     )
-    check(chain == 22779, "chain id 22779")
+    check(
+        chain in (22779, 22780, 22781),
+        f"chain id {chain}: the SCaaS testnet, a copy of it or a local chain (local-chain.sh)",
+    )
     book = deploybook.resolve(
         chain, g["hash"]
     )  # NET-EVM-0013: the book's key before anything is sent (a copy: DEPLOY_NAME)
@@ -2177,7 +2182,7 @@ def run(kd, kr, ke):
     # checks, `pqz_key`'s proven key), and that needs the verifier, so the run still needs the PQZ precompile chain; what
     # --zero-dep runs is the token side of a chain without one (an OFFCHAIN token never calls the precompile). On a chain
     # without the precompile PqzKeyVerifier cannot pass its self-test: there the registry has no 0x0142 kind and the holders'
-    # keys stay unproven (an OFFCHAIN token takes them, spec §6), a registration form this script does not build.
+    # keys stay unproven (an OFFCHAIN token takes them, spec §6): NO_PQZ, no storePqzPop, sections 2 and 3 as they are.
     reg_stmt = bytes.fromhex(json.load(open(os.path.join(K.VEC_DIR, "statement_register.json")))["rows"][0]["stmt"])
     reg_proof = bytes.fromhex(json.load(open(os.path.join(K.VEC_DIR, "proof_pqzl.json")))["rows"][4]["proof"])
     pqv = None
@@ -2308,14 +2313,14 @@ def run(kd, kr, ke):
         ph = kc(proof)
         check(hb(g["args"]["attrs"]["pqzPopHash"]) == ph, f"{name} registrationArgs: pqzPopHash = keccak256(proof)")
         full_cd = build(g["args"])
-        full = not SPLIT and full_register_fits(reg, full_cd)
+        full = not SPLIT and not NO_PQZ and full_register_fits(reg, full_cd)
         sd.send(
             reg,
             full_cd if full else build(g["args"], b""),
             f"{g['entry']} {name} ({kind:#06x} + pqz-mlwe key{(' + KEM v0' + (' hash commit' if g['kemFill'] else '')) if kem else ''}, R_REG "
-            f"{len(proof):,} B, {'one call' if full else 'proof by storePqzPop'})",
+            f"{len(proof):,} B, {'one call' if full else 'not sent, unproven' if NO_PQZ else 'proof by storePqzPop'})",
         )
-        if not full:
+        if not full and not NO_PQZ:
             sd.send(reg, cd("storePqzPop(bytes32,uint64,bytes)", ["w", "w", "b"], ua, 0, proof), f"storePqzPop {name}")
         if g["kemFill"]:
             f = g["kemFill"]
@@ -2328,13 +2333,13 @@ def run(kd, kr, ke):
         check(int.from_bytes(rec[-1], "big") != 0, f"{name} = {ua.hex()[:16]}… recordOf: PQZ key pointer set")
         pk_of = words(call(reg, cd("pqzKeyOf(bytes32)", ["w"], ua)))
         check(
-            pk_of[2] == ph and int.from_bytes(pk_of[3], "big") == 1 and int.from_bytes(pk_of[0], "big") == 0,
-            f"{name} pqzKeyOf: version 0 current, proof hash set, proven",
+            pk_of[2] == ph and pk_of[3] == W(0 if NO_PQZ else 1) and int.from_bytes(pk_of[0], "big") == 0,
+            f"{name} pqzKeyOf: version 0 current, proof hash set, {'unproven' if NO_PQZ else 'proven'}",
         )
         check(
             [int.from_bytes(w, "big") for w in words(call(reg, cd("checkedOf(bytes32)", ["w"], ua)))]
-            == [1, 1, 1 if kem else 0],
-            f"{name} checkedOf = (chain, chain, {'chain' if kem else 'none'})",
+            == [1, 0 if NO_PQZ else 1, 1 if kem else 0],
+            f"{name} checkedOf = (chain, {'none' if NO_PQZ else 'chain'}, {'chain' if kem else 'none'})",
         )
         check(
             kem_of_ret(call(reg, cd("kemKeyOf(bytes32)", ["w"], ua))) == (0, kem, b""),
@@ -2450,18 +2455,19 @@ def run(kd, kr, ke):
         dec_bytes(call(reg, cd("pqzKeySigOf(bytes32,uint64)", ["w", "w"], dave.ua, 0))) == dsig,
         "dave pqzKeySigOf(0) = the setPqzKey signature",
     )
-    sd.send(
-        reg,
-        cd("storePqzPop(bytes32,uint64,bytes)", ["w", "w", "b"], dave.ua, 0, dproof),
-        f"storePqzPop dave (R_REG {len(dproof):,} B over PURPOSE_PQZ_KEY)",
-    )
-    w = words(call(reg, cd("pqzKeyOf(bytes32)", ["w"], dave.ua)))
-    check(w[2] == dph and int.from_bytes(w[3], "big") == 1, "dave pqzKeyOf: proven")
-    check(
-        [int.from_bytes(x, "big") for x in words(call(reg, cd("checkedOf(bytes32)", ["w"], dave.ua)))] == [1, 1, 0],
-        "dave checkedOf = (chain, chain, none)",
-    )
-    check(pqz_key(dave.ua) == dpk, "dave: the key a PQZ token reads (pqzKeyOf, proven) is the added key")
+    if not NO_PQZ:
+        sd.send(
+            reg,
+            cd("storePqzPop(bytes32,uint64,bytes)", ["w", "w", "b"], dave.ua, 0, dproof),
+            f"storePqzPop dave (R_REG {len(dproof):,} B over PURPOSE_PQZ_KEY)",
+        )
+        w = words(call(reg, cd("pqzKeyOf(bytes32)", ["w"], dave.ua)))
+        check(w[2] == dph and int.from_bytes(w[3], "big") == 1, "dave pqzKeyOf: proven")
+        check(
+            [int.from_bytes(x, "big") for x in words(call(reg, cd("checkedOf(bytes32)", ["w"], dave.ua)))] == [1, 1, 0],
+            "dave checkedOf = (chain, chain, none)",
+        )
+        check(pqz_key(dave.ua) == dpk, "dave: the key a PQZ token reads (pqzKeyOf, proven) is the added key")
     dave.pk, dave.s, dave.e = dpk, ds, de  # version 0's key (group 3g: the rotation of §6c)
     # op 7 decoys (P6g op 7): five more PQZ holders
     DEC = [pqz_ua(f"decoy{i}", sk(f"pqz-decoy{i}"), sk(f"ml-decoy{i}")) for i in range(5)]
@@ -2503,7 +2509,7 @@ def run(kd, kr, ke):
     # carol, before the decoys) joins the 0x0131 list at his ML-DSA-65 register and the 0x0142 list when storePqzPop
     # proves his key (setPqzKey alone lists nothing, UA8-D8; first real-node run 2026-10-31: fs3 Task 13)
     for kind, uas in (
-        (PQZ_MLWE, [u.ua for u in list(U.values()) + [dave] + DEC]),
+        (PQZ_MLWE, [] if NO_PQZ else [u.ua for u in list(U.values()) + [dave] + DEC]),  # proven keys only
         (MLDSA65, [u.ua for u in ml65 + [dave] + DEC]),
         (MLDSA44, [ml44.ua]),
         (SECP256K1, [sec_ua]),
@@ -2546,7 +2552,8 @@ def run(kd, kr, ke):
         words(call(reg, cd("uaAt(uint16,uint256)", ["w", "w"], MSIG, 0)))[0] == erin.ua,
         "registry list of kind 0x0120: erin",
     )
-    check(pqz_key(erin.ua) == erin.pk, "erin: the key a PQZ token reads is the msig's")
+    if not NO_PQZ:
+        check(pqz_key(erin.ua) == erin.pk, "erin: the key a PQZ token reads is the msig's")
 
     # ML-DSA verify gas through the registry (both levels, precompile path)
     for u in (ml44, U["alice"]):

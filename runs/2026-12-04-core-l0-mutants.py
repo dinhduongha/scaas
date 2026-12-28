@@ -339,8 +339,12 @@ def table_rows():
     return at, rows
 
 
+def picks(x, m):
+    return m["id"] == x or ("-" not in x and m["id"].split("-")[0].startswith(x))
+
+
 def run(pick):
-    sel = [m for m in MUT if not pick or any(m["id"] == x or ("-" not in x and m["id"].split("-")[0].startswith(x)) for x in pick)]
+    sel = [m for m in MUT if not pick or any(picks(x, m) for x in pick)]
     if not sel:
         print(f"[mutants] no mutant matches {pick}")
         return 2
@@ -422,6 +426,7 @@ def write(head, rows):
 
 
 if __name__ == "__main__":
+    G.takes(("check", "stale", "run"), [x for x in sys.argv[2:] if any(picks(x, m) for m in MUT)])
     mode = sys.argv[1] if len(sys.argv) > 1 else "check"
     if mode == "check":
         bad = [b for m in MUT for b in loads(m)]
