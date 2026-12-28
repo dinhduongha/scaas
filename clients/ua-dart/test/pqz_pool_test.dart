@@ -34,9 +34,6 @@ String _hx(List<int> b) => '0x${b.map((x) => x.toRadixString(16).padLeft(2, '0')
 String _zeros(int n) => '0x${'00' * n}';
 Uint8List _kk(String s) => keccak256([Uint8List.fromList(utf8.encode(s))]);
 
-/// The taxed step B (PPX-0041): no builder here yet (ua-rs has it): the name is refused.
-const _payWithTax = 'PqzPoolPayWithTax';
-
 String _code(void Function() f) {
   try {
     f();
@@ -113,10 +110,6 @@ void main() {
     for (final s in _all) {
       final th = s.typed['typehashes'] as List;
       for (final r in [...th, ...s.signer['custodyTypes']]) {
-        if (r['name'] == _payWithTax) {
-          expect(_code(() => pqzPoolTypeString(_payWithTax)), 'UAArgument');
-          continue;
-        }
         final ts = pqzPoolTypeString((r['name'] ?? r['struct']) as String);
         expect([ts, _hx(_kk(ts))], [r['typeString'], r['typehash']], reason: '${s.name} ${r['name']}');
       }
@@ -124,10 +117,6 @@ void main() {
       for (final r in s.typed['ctx']) {
         final v = r['value'] as Map, d = PqzPoolDomain(_b(v['token']), BigInt.one, _b(v['chainUid']), s.name);
         final f = _less(v, ['chainUid', 'token']);
-        if (r['struct'] == _payWithTax) {
-          expect(_code(() => pqzPoolCtx(d, _payWithTax, f)), 'UAArgument');
-          continue;
-        }
         built++;
         expect(_hx(pqzPoolCtx(d, r['struct'] as String, f)), r['ctx'], reason: '${s.name} ${r['struct']}');
         expect(_code(() => pqzPoolCtx(d, r['struct'] as String, v)), 'UAArgument', reason: 'the domain\'s own fields');
@@ -145,12 +134,41 @@ void main() {
       }
       expect(
         [th.length, s.signer['custodyTypes'].length, built, s.signed.length, signs],
-        [12, 2, 62, 8, 6],
+        [12, 2, s.name == 'n2048-kmax1024' ? 72 : 74, 8, 6], // no shared fee group with the auditor there
         reason: s.name,
       );
     }
     expect(_code(() => pqzPoolTypeString('ZetherPoolWithdraw')), 'UAArgument');
     expect(_code(() => poolTypeString('PqzPoolWithdraw')), 'UAArgument');
+  });
+
+  // PPX-0041: every term of the taxed step B is in its digest, a rate is a u32, and it is approved, never signed
+  test('pqz_pay_with_tax_binds_every_field', () {
+    final s = _all[1], rows = (s.typed['ctx'] as List).where((r) => r['struct'] == 'PqzPoolPayWithTax').toList();
+    expect(rows.length, 12);
+    final v = rows.first['value'] as Map, own = ['chainUid', 'token'];
+    String ctx(Map m) => _hx(
+      pqzPoolCtx(
+        PqzPoolDomain(_b(m['token']), BigInt.one, _b(m['chainUid']), s.name),
+        'PqzPoolPayWithTax',
+        _less(m, own),
+      ),
+    );
+    expect(ctx(v), rows.first['ctx']);
+    for (final k in v.keys) {
+      final was = v[k];
+      final to = was is Map
+          ? {...was, 'w0': _zeros(32)}
+          : was is String && was.startsWith('0x')
+          ? '0x01${was.substring(4)}'
+          : '${BigInt.parse('$was') + BigInt.one}';
+      expect(ctx({...v, k: to}) == rows.first['ctx'], isFalse, reason: '$k');
+      if (!own.contains(k)) expect(_code(() => ctx(_less(v, [k as String]))), 'UAArgument', reason: 'no $k');
+    }
+    for (final k in ['taxRateLo', 'taxRateHi', 'feeRateLo']) {
+      expect(_code(() => ctx({...v, k: 4294967295})), '', reason: 'control: $k');
+      expect(_code(() => ctx({...v, k: '4294967296'})), 'UAArgument', reason: k);
+    }
   });
 
   test('pqz_builders_refuse', () {
