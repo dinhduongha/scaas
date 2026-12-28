@@ -1322,6 +1322,56 @@ async fn zether_plain_pairs() {
     assert_eq!(code(r), "Argument");
 }
 
+/// Spec §7.1: a shield and a wrap-shield of a Zether token credit a Zether account alone. A UA of a kind that signs, which every payment
+/// takes, is refused by its kind as the operation is prepared: nothing is signed or sent.
+#[tokio::test(flavor = "multi_thread")]
+async fn zether_shields_credit_a_zether_ua_alone() {
+    use scaas_sdk::confidential::{ZetherShield, ZetherWrapShield};
+    let (s, seed, c, _, _) = pairs_setup().await;
+    let cf = s.confidential();
+    let to = format!("0x{}", "5a".repeat(32));
+    for (kind, want) in [
+        (None, "ReceiverUnregistered"),
+        (Some(0x0101), "ReceiverKindNotAccepted"),
+        (Some(0x0120), "ReceiverKindNotAccepted"),
+        (Some(0x0142), "ReceiverKindNotAccepted"),
+        (Some(0x0141), "Ok"),
+    ] {
+        fake_chain::holds(&c, REGISTRY, &to, kind);
+        let shield = ZetherShield {
+            signer: zether_signer(&seed),
+            chain: "local".into(),
+            token: TOKEN.into(),
+            batch: "0".into(),
+            to_ua: to.clone(),
+            amount: "4".into(),
+            envelope: env(),
+        };
+        let wrap = ZetherWrapShield {
+            signer: scaas_sdk::op::KeyRef::Native {
+                seed: seed.clone(),
+                network: "evm".into(),
+                index: 0,
+            },
+            chain: "local".into(),
+            token: TOKEN.into(),
+            batch: "0".into(),
+            underlying: UNDERLYING.into(),
+            amount_in: "4".into(),
+            to_ua: to.clone(),
+            underlying_fee_on_top: false,
+            envelope: env(),
+        };
+        let got = [
+            code(cf.prepare_zether_shield(shield).await),
+            code(cf.prepare_zether_wrap_shield(wrap).await),
+        ];
+        assert_eq!(got, [want; 2], "{kind:?}");
+    }
+    let c = c.lock().unwrap();
+    assert!(c.bodies.is_empty() && c.sent.is_empty(), "nothing sent");
+}
+
 // --- the rest of the Zether pairs (plan T15, second commit) ---
 
 const KEYPTR3: &str = "0x5ca00000000000000000000000000000000000b3";

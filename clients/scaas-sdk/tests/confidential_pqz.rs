@@ -817,6 +817,26 @@ async fn pqz_plain_pairs() {
     assert_eq!(c.lock().unwrap().requests.len(), before, "no request made");
     let p = cf.prepare_pqz_wrap_shield(ws(false)).await.unwrap();
     assert_eq!(p.entry(), "mtxWrapShield");
+    // spec §7.1: a UA of a kind that signs without a key this token reads is a payee and no account of it: neither shield credits it
+    let bare = format!("0x{}", "5a".repeat(32));
+    fake_chain::holds(&c, REGISTRY, &bare, Some(KIND));
+    let to_bare = PqzWrapShield {
+        to_ua: bare.clone(),
+        ..ws(false)
+    };
+    let r = cf.prepare_pqz_wrap_shield(to_bare).await;
+    assert_eq!(code(r), "ReceiverUnregistered");
+    let to_bare = PqzShield {
+        signer: signer(&seed, 1),
+        chain: "local".into(),
+        token: TOKEN.into(),
+        batch: "0".into(),
+        to_ua: bare,
+        amount: "4".into(),
+        envelope: env(),
+    };
+    let r = cf.prepare_pqz_shield(to_bare).await;
+    assert_eq!(code(r), "ReceiverUnregistered");
     // another domain (a Zether token's) is not a PQZ pair, even for a struct both domains have
     c.lock()
         .unwrap()

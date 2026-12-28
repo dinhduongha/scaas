@@ -350,6 +350,19 @@ async fn registered() -> T {
     setup(0, |p, _| p.registry = Some(REGISTRY.into())).await
 }
 
+/// What the entry of `name` on a token of `kind` takes, stated here by the contract's rule and not read from [`credited`], which it holds
+/// to it: a shield of a confidential token an account of that token, a wrap, an unwrap and a mint a UA alone, any other a payee.
+fn stated(name: &str, kind: &str) -> Receiver {
+    match (name, kind) {
+        #[cfg(feature = "zether")]
+        ("UAShield" | "WrapShield", "zether") => Receiver::ZetherAccount,
+        #[cfg(feature = "pqz")]
+        ("UAShield" | "WrapShield", "pqz") => Receiver::PqzAccount(addr20(TOKEN).unwrap().into()),
+        ("WrapToUA" | "UAUnwrapToUA" | "UAMintToUA", _) => Receiver::Derived,
+        _ => Receiver::Payee,
+    }
+}
+
 /// Each entry of the check, on every kind its struct is signed in: a receiver the entry refuses is refused before anything is read of the
 /// lane, signed, kept or sent, by the name the contract's rule has; the receivers it takes prepare, so nothing more is asked.
 #[tokio::test(flavor = "multi_thread")]
@@ -366,9 +379,10 @@ async fn a_credit_is_refused_before_it_is_signed() {
         let name: &'static str = name.leak();
         for kind in kinds {
             let kind: &'static str = kind.leak();
-            let Some((at, of)) = credited(name, kind, addr20(TOKEN).unwrap()) else {
+            let Some((at, _)) = credited(name, kind, addr20(TOKEN).unwrap()) else {
                 continue;
             };
+            let of = stated(name, kind);
             rows += 1;
             let ask = |to: &str| {
                 let d = draft(&t, name, kind, message(&t, name, at, to));

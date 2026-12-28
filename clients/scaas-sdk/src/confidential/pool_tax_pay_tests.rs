@@ -1435,6 +1435,16 @@ async fn zpool_tax_fit_cap_read() {
     // and the refusal above priced it: the form's row, the transaction's and 64 a byte, with the 96 of a native signature that
     // every unsigned pool entry is priced with
     assert_eq!(f.regular_gas, 10_021_000 + 64 * (len as u64 + 96));
+    // the figure held to the block is that and the row's state gas, no margin on it: a block of exactly that takes the payment,
+    // though the gas limit asked (that and half) is above it, and one gas less does not
+    let whole = f.regular_gas + 2_000_000;
+    assert_eq!(f.total_gas, whole);
+    let block = |n| s.c().lock().unwrap().block_gas_limit = n;
+    for (limit, fits) in [(whole, true), (whole - 1, false)] {
+        block(limit);
+        assert_eq!(s.review(&r).await.is_ok(), fits, "a block of {limit}");
+    }
+    block(30_000_000);
     let (payer, path) = s.own_account();
     let op = s.sdk().op();
     let q = op.quote(p.clone(), path).await.unwrap();
@@ -1469,6 +1479,8 @@ async fn zpool_tax_fit_block_read() {
         (Some(1 << 24), 12_500_000)
     );
     assert!(f.regular_gas < 12_500_000 && f.total_gas > 12_500_000);
+    // the row's state gas beside the regular figure, no margin: what the blocks below are set from
+    assert_eq!(f.total_gas, f.regular_gas + 2_000_000);
     assert_eq!(s.now().await, before);
     block(30_000_000);
     let v = s.review(&r).await.unwrap();
