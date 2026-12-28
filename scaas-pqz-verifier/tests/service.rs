@@ -342,6 +342,34 @@ async fn refuses_wrong_set_length() {
     );
 }
 
+/// VS-0003: a proof over the set's bound is refused before any read of a chain, whatever the entry; one at the bound is read.
+#[tokio::test]
+async fn oversized_proof_refused_before_any_read() {
+    let max = stmt::MAX_PROOF_PQZL;
+    let (s1, _) = vector("TRANSFER", None);
+    let (s7, _) = vector("TRANSFER-MULTI", Some("M2-on"));
+    let (sd, _) = vector("DISCLOSE-RECEIVER", None);
+    let (st, _) = tax_vector("S0F1A1");
+    let (b, _) = vector("BURN", None);
+    let ops = [
+        ("op 1", single(A, 0, B), s1),
+        ("op 7", multi(A, &[C, D], true), s7),
+        ("a burn", unshield(A, 0), b),
+        ("a disclosure", disclose(U256::ZERO, 1), sd),
+        ("op 16", tax_op(&st, false), st.clone()),
+    ];
+    for (what, op, st) in ops {
+        let s = service(world(&st, &[]), all_valid());
+        let r = verdict(&s, &request(op.clone(), &st, &vec![1; max + 1])).await;
+        assert_refused(&r, "PROOF_TOO_LARGE");
+        assert_eq!(r.0, 422, "{what}");
+        assert!(s.world().seen.is_empty(), "{what}: no read");
+        let r = verdict(&s, &request(op, &st, &vec![1; max])).await;
+        assert_ne!(r.1["error"], "PROOF_TOO_LARGE", "{what}: at the bound");
+        assert!(!s.world().seen.is_empty(), "{what}: at the bound, read");
+    }
+}
+
 #[tokio::test]
 async fn refuses_statement_proof_system_not_the_sets() {
     // word 32 the set's PQZH id while the token's proofSystemId() (a field outside the statement) is its PQZL id
@@ -2090,6 +2118,50 @@ async fn tax_request_shape_http() {
     );
 }
 
+/// VS-0003: a name given twice is refused at every depth, in `op.args` and in a struct within it too, whichever value comes last
+/// and whatever its spelling; never read as the last one.
+#[tokio::test]
+async fn name_given_twice_is_refused() {
+    let (st, proof) = tax_vector("S1F1A1");
+    let s = service(tax_world(&st, true), all_valid());
+    let req = request(tax_op(&st, true), &st, &proof);
+    let good = req.to_string();
+    let send = async |body: String| post(&s, "/v1/pqz-verdict", body).await;
+    assert_signed_as(
+        &send(good.clone()).await,
+        keccak256(&st),
+        keccak256(&proof),
+        tax_id(true),
+    );
+    // each object's own first member again, so the last value is the one the good request holds
+    for at in ["", "/op", "/op/args", "/op/args/openingPayee"] {
+        let o = req.pointer(at).unwrap();
+        let (name, value) = o.as_object().unwrap().iter().next().unwrap();
+        let text = o.to_string();
+        let escaped = format!("\\u{:04x}{}", name.as_bytes()[0], &name[1..]);
+        for name in [name.clone(), escaped] {
+            let twice = format!("{{\"{name}\":{value},{}", &text[1..]);
+            let r = send(good.replacen(&text, &twice, 1)).await;
+            assert_refused(&r, "BAD_REQUEST");
+            assert!(
+                r.1["detail"].as_str().unwrap().contains("duplicate field"),
+                "{at}: {}",
+                r.1
+            );
+        }
+    }
+    // a leg of op 7, in an array
+    let (st, proof) = vector("TRANSFER-MULTI", Some("M2-on"));
+    let good = request(multi(A, &[C, D], true), &st, &proof).to_string();
+    let leg = format!("\"ua\":{}", json!(D));
+    assert_eq!(good.matches(&leg).count(), 1);
+    let s = service(world(&st, &[A, C, D, AUD]), all_valid());
+    let r = post(&s, "/v1/pqz-verdict", good.clone()).await;
+    assert_signed(&r, keccak256(&st), keccak256(&proof));
+    let twice = good.replace(&leg, &format!("\"ua\":{},{leg}", json!(C)));
+    assert_refused(&post(&s, "/v1/pqz-verdict", twice).await, "BAD_REQUEST");
+}
+
 /// PTX-0034 (3): a taxed entry's leg owner is found by the blob record, the fee payee's in the fee blob, and the verdict is
 /// under the token's ordinary id; a leg the entry lacks is the token's view's refusal; an op 7 entry of the same token
 /// (`part` 0) keeps the built path.
@@ -2167,10 +2239,40 @@ async fn tax_disclose_owner_by_record() {
     }
 }
 
+/// CLI-RPC-0050 Q5: the token's `kind()`, read at the request's node and block, says whether it has `taxedEntry`: a kind without
+/// the taxed payment is not asked, so whatever that call would answer changes nothing.
+#[tokio::test]
+async fn tax_view_asked_of_its_kinds_alone() {
+    let (st, proof) = vector("DISCLOSE-RECEIVER", None);
+    let req = request(disclose(U256::ZERO, 1), &st, &proof);
+    let run = async |kind: u8, record: Option<TaxedBlobView>| {
+        let (_, blob, fee) = tax_entry(false, true, false);
+        let mut w = disclosing(&st, (TaxedBlobView::default(), blob, fee), C);
+        (w.record, w.record_revert, w.kind) = (record, vec![1; 4], Some(kind));
+        let s = service(w, all_valid());
+        let r = verdict(&s, &req).await;
+        let seen = s.world().seen.clone();
+        assert!(seen.iter().all(|&at| at == (0, 100)), "kind {kind}");
+        r
+    };
+    let record = || Some(tax_entry(false, true, false).0);
+    for kind in [12, 13] {
+        let r = run(kind, record()).await;
+        assert_signed(&r, keccak256(&st), keccak256(&proof));
+    }
+    // the taxed blob read by the built lookup, which finds no leg in it: the view was not asked, a revert of it told nothing
+    for kind in [4, 5] {
+        for record in [record(), None] {
+            let r = run(kind, record).await;
+            assert_refused(&r, "UNKNOWN_ENTRY");
+        }
+    }
+}
+
 /// The lookup's own refusal, behind a view that answers every leg: `UNKNOWN_ENTRY` for a leg the record lacks, whatever `other`
 /// holds; kind 2's owner is the record's `auditorUA` and, of an entry that opted out, none, although `auditorUAOf` answers.
-/// Only a `taxedEntry` that reverts without data is a kind without the view: a revert with data, or a record that is no main
-/// blob's, is refused.
+/// A `taxedEntry` that reverts on a kind that has the view (12, 13), with data or without, is refused by name, and so is a record
+/// that is no main blob's (CLI-RPC-0050 Q5).
 #[tokio::test]
 async fn tax_leg_owner_lookup_refuses() {
     let (st, proof) = vector("DISCLOSE-RECEIVER", None);
@@ -2198,15 +2300,20 @@ async fn tax_leg_owner_lookup_refuses() {
             "UNKNOWN_ENTRY",
         );
     }
-    // without data the built lookup, which finds no leg in a taxed blob
-    for (data, error) in [
-        (vec![], "UNKNOWN_ENTRY"),
-        (vec![0xba, 0xad, 0xf0, 0x0d], "CHAIN_READ_REVERTED"),
-    ] {
+    for kind in [12, 13] {
+        for data in [vec![], vec![0xba, 0xad, 0xf0, 0x0d]] {
+            let mut w = disclosing(&st, tax_entry(false, true, false), C);
+            (w.record, w.record_revert, w.kind) = (None, data, Some(kind));
+            let r = verdict(&service(w, all_valid()), &ask(U256::ZERO, 1, &st, &proof)).await;
+            assert_refused(&r, "CHAIN_READ_REVERTED");
+        }
+    }
+    // nor is a `kind()` that reverts a kind without the view
+    for data in [vec![], vec![0xba, 0xad, 0xf0, 0x0d]] {
         let mut w = disclosing(&st, tax_entry(false, true, false), C);
-        (w.record, w.record_revert) = (None, data);
+        w.kind_revert = Some(data);
         let r = verdict(&service(w, all_valid()), &ask(U256::ZERO, 1, &st, &proof)).await;
-        assert_refused(&r, error);
+        assert_refused(&r, "CHAIN_READ_REVERTED");
     }
     let mut fee_part = tax_entry(false, true, false);
     fee_part.0.part = 2;

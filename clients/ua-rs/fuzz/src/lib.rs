@@ -20,7 +20,7 @@
 //!   index is the balance-cache box reader (2 MiB, depth 1), opened with a fixed wallet's key (never opens a fuzzed box). An
 //!   accepted command reads back to itself and holds no `key` member at any depth.
 //!
-//! - T15: `pqz_cmd`, the PQZ facade's command decoder (1 MiB, depth 8, an allow-list per command, typed values): the first byte
+//! - T15: `pqz_cmd`, the PQZ facade's command decoder (4 MiB, depth 8, an allow-list per command, typed values): the first byte
 //!   names the command (its index in `facade::pqz::COMMANDS`, modulo one more than their count), the rest is the JSON; the extra
 //!   index is the balance-cache box reader (2 MiB, depth 1), opened with a fixed wallet's PQZ key (never opens a fuzzed box). An
 //!   accepted command reads back to itself and holds no `key` member at any depth. No proof is made (decoding only).
@@ -33,6 +33,7 @@
 //!   UTF-8 (else skipped); the same answer twice; nothing past 512 bytes accepted. UNAUDITED.
 use scaas_ua::facade::pqz::{PqzCmd, PqzKey, COMMANDS as PQZ_COMMANDS};
 use scaas_ua::facade::zether::{ZetherCmd, ZetherKey, COMMANDS};
+use scaas_ua::facade::{pqz, zether};
 use scaas_ua::wallet::{
     bounded, kem_encaps, vectors_backup_payload, AcceptedJson, ContainerExpectJson, EvmTx, Expect,
     KemKeyPair, Manifest, MembersJson, Sealed, SealedContainer, TypedData, UaSigRequest, Vault,
@@ -41,7 +42,8 @@ use scaas_ua::wallet::{
 use std::fmt::Debug;
 use std::sync::OnceLock;
 
-/// `(target, length cap, depth cap)` of each JSON decoder (the crate's constants, spec §9.3).
+/// `(target, length cap, depth cap)` of each JSON decoder (spec §9.3): the crate's own constants where they are
+/// public, so a bound that moves there moves here; the others are the crate's private ones, written again.
 const TYPED: (usize, usize) = (1_310_720, 8);
 const EXPECT: (usize, usize) = (16 * 1024, 4);
 const TX: (usize, usize) = (16 * 1024, 4);
@@ -53,26 +55,26 @@ const LOOKUP: (usize, usize) = (16 * 1024, 4);
 /// `members_json`: 512 KiB (owner 2026-11-06), depth 4.
 const MEMBERS: (usize, usize) = (512 * 1024, 4);
 const UASIG: (usize, usize) = (64 * 1024, 6);
-const ZCMD: (usize, usize) = (1 << 20, 8);
-const ZBOX: (usize, usize) = (2 << 20, 1);
-const QCMD: (usize, usize) = (1 << 20, 8);
-const QBOX: (usize, usize) = (2 << 20, 1);
+const ZCMD: (usize, usize) = (zether::CMD_MAX, zether::CMD_DEPTH);
+const ZBOX: (usize, usize) = (zether::BOX_MAX, zether::BOX_DEPTH);
+const QCMD: (usize, usize) = (pqz::CMD_MAX, pqz::CMD_DEPTH);
+const QBOX: (usize, usize) = (pqz::BOX_MAX, pqz::BOX_DEPTH);
 /// `json_calls`: the call and its `(length cap, depth cap)`, in the order of `fuzz/seeds.py`'s `JCALLS`.
 type JsonCall = fn(&str) -> scaas_ua::json::JsonResult<String>;
 const JSON_CALLS: [(JsonCall, (usize, usize)); 9] = {
     use scaas_ua::json::*;
     [
-        (registration_args_json, (1 << 20, 6)),
-        (set_kem_key_args_json, (1 << 20, 6)),
-        (set_pqz_key_args_json, (1 << 20, 6)),
-        (set_pqz_key_version_args_json, (1 << 20, 6)),
-        (msig_update_json, (1 << 20, 6)),
-        (pay_digest_json, (1 << 20, 6)),
-        (meta_pay_id_json, (1 << 20, 6)),
-        (service_pull_json, (64 * 1024, 7)),
+        (registration_args_json, (JSON_MAX, JSON_DEPTH)),
+        (set_kem_key_args_json, (JSON_MAX, JSON_DEPTH)),
+        (set_pqz_key_args_json, (JSON_MAX, JSON_DEPTH)),
+        (set_pqz_key_version_args_json, (JSON_MAX, JSON_DEPTH)),
+        (msig_update_json, (JSON_MAX, JSON_DEPTH)),
+        (pay_digest_json, (JSON_MAX, JSON_DEPTH)),
+        (meta_pay_id_json, (JSON_MAX, JSON_DEPTH)),
+        (service_pull_json, (SERVICE_PULL_MAX, SERVICE_PULL_DEPTH)),
         (
             |t| inner_json(t).map(|v| v.len().to_string()),
-            (64 * 1024, 1),
+            (INNER_JSON_MAX, 1),
         ),
     ]
 };

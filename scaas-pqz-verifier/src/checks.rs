@@ -327,6 +327,8 @@ impl Service {
         }
         let entry_ref = d.entry_ref;
         let named = by_request("SUBJECT_MISMATCH");
+        // it takes no word of the request, so its revert is the node's fault: read here before the lookup below names one
+        self.read(at, t.at, IPqzToken::kindCall {}).await?;
         if let Some(x) = self.taxed_entry(at, t, entry_ref).await.map_err(&named)? {
             return if role == 3 {
                 Ok(x.auditorOn.then_some(x.auditorUA))

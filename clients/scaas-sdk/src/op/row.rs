@@ -33,6 +33,12 @@ pub(crate) struct PoolRow {
     /// a withdraw's place in its operation; `None`: any other entry
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub attempt: Option<PoolAttempt>,
+    /// the id a fee-0 entry names as its signer on the chain (`0x` + 64 hex); `None`: one that names none, any other entry
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signer: Option<String>,
+    /// the gas rows an entry that is no withdraw may run, for a self-relay `resend`
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub variants: Vec<String>,
 }
 
 /// One attempt of a withdraw (OPL-0001's Change of 2026-12-09: a row each, one group). Public: the group is random, the rest
@@ -55,7 +61,7 @@ pub(crate) struct PoolAttempt {
 }
 
 /// What the chain's state says of an entry (ZAP-0077 "When an operation ends").
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) enum Ends {
     /// the label's record with this build's leaf; `counter`: the depositor's `sendCounter` (`hidden`) or `poolNonce` it was
     /// built at
@@ -84,6 +90,8 @@ pub(crate) enum Ends {
         taxed: Option<Counted>,
     },
 }
+
+crate::text::name_only!(Ends);
 
 /// The token's refusals that name a value the payment was built from as no longer the token's (ZTX-0005, ABS-0007).
 pub(crate) const CHANGED: [&str; 11] = [
@@ -262,7 +270,7 @@ pub(crate) mod pqz {
     }
 
     /// What this build committed to on the chain.
-    #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+    #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
     pub(crate) enum Ends {
         /// step 1, the exclusions and the registry writes: the facts of a debit, a native send, a router op, a registry record
         Shared,
@@ -306,6 +314,8 @@ pub(crate) mod pqz {
             seq: u64,
         },
     }
+
+    crate::text::name_only!(Ends);
 }
 
 #[cfg(test)]

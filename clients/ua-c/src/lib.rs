@@ -170,6 +170,12 @@ pub const SCAAS_UA_ERR_PQZ_SINK_CREDIT_NEEDED: ScaasUaStatus = 56;
 pub const SCAAS_UA_ERR_HANDOFF_MISMATCH: ScaasUaStatus = 57;
 /// "UAProofNotValid": a PQZ verifier request whose proof is empty, longer than its relation's bound or does not verify: nothing signed (PQP-0104: appended, ABI 9 kept).
 pub const SCAAS_UA_ERR_PROOF_NOT_VALID: ScaasUaStatus = 58;
+/// "UAPaymentKemFamily": a payment record of a family the registry does not list (1 and 2 are) (ZAP-0054: appended, ABI 9 kept).
+pub const SCAAS_UA_ERR_PAYMENT_KEM_FAMILY: ScaasUaStatus = 59;
+/// "UAPaymentRequestToken": a payment request for the zero token (ZAP-0054: appended, ABI 9 kept).
+pub const SCAAS_UA_ERR_PAYMENT_REQUEST_TOKEN: ScaasUaStatus = 60;
+/// "UAPaymentRequestLength": a payment request whose `aK` is not of its family's length (32 B family 1, 64 B family 2) (ZAP-0054: appended, ABI 9 kept).
+pub const SCAAS_UA_ERR_PAYMENT_REQUEST_LENGTH: ScaasUaStatus = 61;
 
 /// The most key-data lengths a kind accepts (`icp-principal`: 1 to 29 bytes), the size of `ScaasUaKind.lengths`.
 pub const SCAAS_UA_KIND_LENGTHS_MAX: usize = 29;
@@ -236,10 +242,9 @@ impl From<ua::UAError> for Fail {
             Pop => SCAAS_UA_ERR_POP,
             Unauthorized => SCAAS_UA_ERR_UNAUTHORIZED,
             NotVerifiable => SCAAS_UA_ERR_INTERNAL, // ua_portable::check_* only, not exported here
-            // ua_portable::PaymentRequestRecord only, not exported here
-            PaymentKemFamily(_) | PaymentRequestToken | PaymentRequestLength(_) => {
-                SCAAS_UA_ERR_INTERNAL
-            }
+            PaymentKemFamily(_) => SCAAS_UA_ERR_PAYMENT_KEM_FAMILY,
+            PaymentRequestToken => SCAAS_UA_ERR_PAYMENT_REQUEST_TOKEN,
+            PaymentRequestLength(_) => SCAAS_UA_ERR_PAYMENT_REQUEST_LENGTH,
         };
         Fail(status, e.to_string())
     }
@@ -518,6 +523,9 @@ fn status_cstr(status: ScaasUaStatus) -> &'static CStr {
         SCAAS_UA_ERR_PQZ_SINK_CREDIT_NEEDED => c"UAPqzSinkCreditNeeded",
         SCAAS_UA_ERR_HANDOFF_MISMATCH => c"UAHandoffMismatch",
         SCAAS_UA_ERR_PROOF_NOT_VALID => c"UAProofNotValid",
+        SCAAS_UA_ERR_PAYMENT_KEM_FAMILY => c"UAPaymentKemFamily",
+        SCAAS_UA_ERR_PAYMENT_REQUEST_TOKEN => c"UAPaymentRequestToken",
+        SCAAS_UA_ERR_PAYMENT_REQUEST_LENGTH => c"UAPaymentRequestLength",
         _ => c"UAStatusUnknown",
     }
 }
@@ -3553,7 +3561,7 @@ pub extern "C" fn scaas_ua_zether_public(
 
 /// zether-prover's command `cmd` (encrypt, pop, ownerAuth, uaSig, shieldCalldata, envelope, typedDigest, namedCall, and the
 /// words commands balance, pendingBalance, checkBalance, proveTransfer, proveTransferMulti, proveBurn, openMemo,
-/// recoverTransfer, openDisclosure; pickDecoys: decoys, no key, T15n) on `request_json` (named fields, at most 1 MiB, depth 8) with the handle's key: its JSON
+/// recoverTransfer, openDisclosure, auditorRead; pickDecoys: decoys, no key, T15n) on `request_json` (named fields, at most 1 MiB, depth 8) with the handle's key: its JSON
 /// answer into `out_json`. Every field is checked against the command's allow-list: a `key` object, `revealSecret`,
 /// `includeWitness`, an unknown field or another curve is SCAAS_UA_ERR_ARGUMENT, and so is a refusal of the prover (no
 /// detail: it could name a request value). A size query runs the command again (a proof is made again, with new randomness).
@@ -5106,6 +5114,19 @@ mod tests {
         };
         assert_eq!(of(E::HandoffMismatch), (57, "UAHandoffMismatch".into()));
         assert_eq!(of(E::ProofNotValid), (58, "UAProofNotValid".into()));
+    }
+
+    /// ZAP-0054's three refusals of a payment record have their own status, never `INTERNAL`.
+    #[test]
+    fn payment_record_refusals_have_their_status() {
+        use ua::UAError as E;
+        for (e, status, name) in [
+            (E::PaymentKemFamily(3), 59, c"UAPaymentKemFamily"),
+            (E::PaymentRequestToken, 60, c"UAPaymentRequestToken"),
+            (E::PaymentRequestLength(31), 61, c"UAPaymentRequestLength"),
+        ] {
+            assert_eq!((Fail::from(e).0, status_cstr(status)), (status, name));
+        }
     }
 
     /// Each bit against the build: ua-c's own forwarded features, and the Falcon bit against whether a Falcon key derives.

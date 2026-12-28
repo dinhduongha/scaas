@@ -358,7 +358,7 @@ pub struct PqzPoolStep1Args<'a> {
 /// entry, `ρ` from the record's salt, another owner's address from the creator memo). On an `msig` that takes the vault or
 /// backup entry `(ua, key_version, pqz_key_hash)` too. **Only the caller can keep:** the payee's UA and request (no record
 /// names them), and until it lands this answer itself: a second build is another deposit, with another salt.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct PqzPoolHiddenDeposit {
     pub stmt: Vec<u8>,
     pub proof: Vec<u8>,
@@ -382,6 +382,8 @@ pub struct PqzPoolHiddenDeposit {
     pub signature: Option<PqzPoolSignature>,
 }
 
+name_alone!(PqzPoolHiddenDeposit);
+
 /// A hidden deposit's step 2 to build.
 pub struct PqzPoolCompleteArgs<'a> {
     pub token: &'a PqzPoolToken,
@@ -403,7 +405,7 @@ pub struct PqzPoolCompleteArgs<'a> {
 
 /// A hidden deposit's step 2, proved; nothing signs it. Public outputs only. Nothing need be kept: until it lands it is
 /// built again from the seed and chain state (an `msig`: and the vault entry), another proof of the same leaf.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct PqzPoolDepositComplete {
     pub stmt: Vec<u8>,
     pub proof: Vec<u8>,
@@ -411,6 +413,8 @@ pub struct PqzPoolDepositComplete {
     pub note_in: Value,
     pub leaf: Elem,
 }
+
+name_alone!(PqzPoolDepositComplete);
 
 /// A public deposit to build.
 pub struct PqzPoolPublicArgs<'a> {
@@ -430,7 +434,7 @@ pub struct PqzPoolPublicArgs<'a> {
 ///
 /// **Rebuilt from the seed and chain state once it landed:** the opening (`ρ` from the record's salt, the value its
 /// denomination, another owner's address from the creator memo). **Only the caller can keep:** the payee's UA and request.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct PqzPoolPublicDepositBuilt {
     /// The entry's `PqzPoolPublicDeposit`, its salt, precommitment and delivery among it.
     pub deposit: Value,
@@ -438,6 +442,8 @@ pub struct PqzPoolPublicDepositBuilt {
     /// `None` for an `msig`, whose members sign by [`cosign_public_deposit`].
     pub signature: Option<PqzPoolSignature>,
 }
+
+name_alone!(PqzPoolPublicDepositBuilt);
 
 /// `Argument` for no proof: a signature over none signs what can never land.
 pub(super) fn some_proof(proof: &[u8]) -> Result<()> {

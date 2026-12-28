@@ -194,6 +194,11 @@ async fn a_view_of_a_request_word_that_reverts_is_refused_on_one_node() {
         blob: blob(false, true, &[C, D]),
         ..world(st, &[])
     };
+    // of a kind with the taxed payment, whose entry is another op's (`part` 0)
+    let taxed_kind = World {
+        record: Some(Default::default()),
+        ..entry(&dst)
+    };
     let receiver = disclosure(&dst, &dp, 0, 1, 2, C);
     let auditor = disclosure(&ast, &ap, 0, 2, 3, AUD);
     let taxed = asking_op(&tax_op(&tst, false), &tst, &tp);
@@ -201,7 +206,7 @@ async fn a_view_of_a_request_word_that_reverts_is_refused_on_one_node() {
     let cases = [
         (
             &receiver,
-            entry(&dst),
+            taxed_kind,
             X::taxedEntryCall::SELECTOR,
             "SUBJECT_MISMATCH",
         ),
@@ -238,16 +243,31 @@ async fn a_view_of_a_request_word_that_reverts_is_refused_on_one_node() {
         for data in [vec![], known] {
             l.world().seen.clear();
             l.world().revert_data = data;
-            // `taxedEntry` without data is a token without the taxed payment, whose entries are the built ones
-            let absent = sel == X::taxedEntryCall::SELECTOR && l.world().revert_data.is_empty();
-            let want = if absent { Ok(()) } else { Err(code) };
-            assert_eq!(l.ask(q).await, want);
+            assert_eq!(l.ask(q).await, Err(code));
             assert_eq!(nodes(&l), HashSet::from([0]), "{code}: one node");
         }
         // data of no error of the contracts is no answer of theirs; the registry's refusal of a signature has no such rule
         l.world().revert_data = hex!("baadf00d").into();
         let sig = code == "SUBJECT_SIG_INVALID";
         assert_eq!(l.ask(q).await, if sig { SIG } else { DOWN }, "{code}");
+    }
+}
+
+/// `kind()`, which says whether the token has `taxedEntry`, takes no word of the request: its revert is the node's failure, whatever
+/// its data, and never the subject's fault.
+#[tokio::test]
+async fn a_kind_that_reverts_fails_over() {
+    let (st, proof) = vector("DISCLOSE-RECEIVER", None);
+    let q = disclosure(&st, &proof, 0, 1, 2, C);
+    for on in [vec![], vec![0], vec![0, 1]] {
+        let mut w = World {
+            nodes: 2,
+            blob: blob(false, true, &[C, D]),
+            ..world(&st, &[])
+        };
+        let want = if on.len() < 2 { Ok(()) } else { DOWN };
+        w.reverts.insert(T::kindCall::SELECTOR, on);
+        assert_eq!(over(w).ask(&q).await, want);
     }
 }
 

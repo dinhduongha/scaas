@@ -658,7 +658,7 @@ const SECTIONS: [(&str, usize); 4] = [
     ("requests", 18),
     ("requestRefusals", 9),
     ("answers", 3),
-    ("errorBodies", 34),
+    ("errorBodies", 35),
 ];
 
 /// VWF-0005's counts can fail: a copy of the file without one row, or with another count, is refused in each section.

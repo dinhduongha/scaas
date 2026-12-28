@@ -613,6 +613,526 @@ as InvoiceChoice,
 }
 
 /// @nodoc
+mixin _$ZetherAuditLine {
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is ZetherAuditLine);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'ZetherAuditLine()';
+}
+
+
+}
+
+/// @nodoc
+class $ZetherAuditLineCopyWith<$Res>  {
+$ZetherAuditLineCopyWith(ZetherAuditLine _, $Res Function(ZetherAuditLine) __);
+}
+
+
+/// Adds pattern-matching-related methods to [ZetherAuditLine].
+extension ZetherAuditLinePatterns on ZetherAuditLine {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( ZetherAuditLine_Shared value)?  shared,TResult Function( ZetherAuditLine_Listed value)?  listed,required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case ZetherAuditLine_Shared() when shared != null:
+return shared(_that);case ZetherAuditLine_Listed() when listed != null:
+return listed(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( ZetherAuditLine_Shared value)  shared,required TResult Function( ZetherAuditLine_Listed value)  listed,}){
+final _that = this;
+switch (_that) {
+case ZetherAuditLine_Shared():
+return shared(_that);case ZetherAuditLine_Listed():
+return listed(_that);}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( ZetherAuditLine_Shared value)?  shared,TResult? Function( ZetherAuditLine_Listed value)?  listed,}){
+final _that = this;
+switch (_that) {
+case ZetherAuditLine_Shared() when shared != null:
+return shared(_that);case ZetherAuditLine_Listed() when listed != null:
+return listed(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( BigInt epoch)?  shared,TResult Function()?  listed,required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case ZetherAuditLine_Shared() when shared != null:
+return shared(_that.epoch);case ZetherAuditLine_Listed() when listed != null:
+return listed();case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( BigInt epoch)  shared,required TResult Function()  listed,}) {final _that = this;
+switch (_that) {
+case ZetherAuditLine_Shared():
+return shared(_that.epoch);case ZetherAuditLine_Listed():
+return listed();}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( BigInt epoch)?  shared,TResult? Function()?  listed,}) {final _that = this;
+switch (_that) {
+case ZetherAuditLine_Shared() when shared != null:
+return shared(_that.epoch);case ZetherAuditLine_Listed() when listed != null:
+return listed();case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+
+
+class ZetherAuditLine_Shared extends ZetherAuditLine {
+  const ZetherAuditLine_Shared({required this.epoch}): super._();
+  
+
+ final  BigInt epoch;
+
+/// Create a copy of ZetherAuditLine
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$ZetherAuditLine_SharedCopyWith<ZetherAuditLine_Shared> get copyWith => _$ZetherAuditLine_SharedCopyWithImpl<ZetherAuditLine_Shared>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is ZetherAuditLine_Shared&&(identical(other.epoch, epoch) || other.epoch == epoch));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,epoch);
+}
+
+@override
+String toString() {
+    return 'ZetherAuditLine.shared(epoch: $epoch)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $ZetherAuditLine_SharedCopyWith<$Res> implements $ZetherAuditLineCopyWith<$Res> {
+  factory $ZetherAuditLine_SharedCopyWith(ZetherAuditLine_Shared value, $Res Function(ZetherAuditLine_Shared) _then) = _$ZetherAuditLine_SharedCopyWithImpl;
+@useResult
+$Res call({
+ BigInt epoch
+});
+
+
+
+
+}
+/// @nodoc
+class _$ZetherAuditLine_SharedCopyWithImpl<$Res>
+    implements $ZetherAuditLine_SharedCopyWith<$Res> {
+  _$ZetherAuditLine_SharedCopyWithImpl(this._self, this._then);
+
+  final ZetherAuditLine_Shared _self;
+  final $Res Function(ZetherAuditLine_Shared) _then;
+
+/// Create a copy of ZetherAuditLine
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? epoch = null,}) {
+  return _then(ZetherAuditLine_Shared(
+epoch: null == epoch ? _self.epoch : epoch // ignore: cast_nullable_to_non_nullable
+as BigInt,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class ZetherAuditLine_Listed extends ZetherAuditLine {
+  const ZetherAuditLine_Listed(): super._();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is ZetherAuditLine_Listed);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'ZetherAuditLine.listed()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+mixin _$ZetherAuditPaid {
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is ZetherAuditPaid);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'ZetherAuditPaid()';
+}
+
+
+}
+
+/// @nodoc
+class $ZetherAuditPaidCopyWith<$Res>  {
+$ZetherAuditPaidCopyWith(ZetherAuditPaid _, $Res Function(ZetherAuditPaid) __);
+}
+
+
+/// Adds pattern-matching-related methods to [ZetherAuditPaid].
+extension ZetherAuditPaidPatterns on ZetherAuditPaid {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( ZetherAuditPaid_Account value)?  account,TResult Function( ZetherAuditPaid_Pool value)?  pool,required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case ZetherAuditPaid_Account() when account != null:
+return account(_that);case ZetherAuditPaid_Pool() when pool != null:
+return pool(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( ZetherAuditPaid_Account value)  account,required TResult Function( ZetherAuditPaid_Pool value)  pool,}){
+final _that = this;
+switch (_that) {
+case ZetherAuditPaid_Account():
+return account(_that);case ZetherAuditPaid_Pool():
+return pool(_that);}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( ZetherAuditPaid_Account value)?  account,TResult? Function( ZetherAuditPaid_Pool value)?  pool,}){
+final _that = this;
+switch (_that) {
+case ZetherAuditPaid_Account() when account != null:
+return account(_that);case ZetherAuditPaid_Pool() when pool != null:
+return pool(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String ua)?  account,TResult Function()?  pool,required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case ZetherAuditPaid_Account() when account != null:
+return account(_that.ua);case ZetherAuditPaid_Pool() when pool != null:
+return pool();case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String ua)  account,required TResult Function()  pool,}) {final _that = this;
+switch (_that) {
+case ZetherAuditPaid_Account():
+return account(_that.ua);case ZetherAuditPaid_Pool():
+return pool();}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String ua)?  account,TResult? Function()?  pool,}) {final _that = this;
+switch (_that) {
+case ZetherAuditPaid_Account() when account != null:
+return account(_that.ua);case ZetherAuditPaid_Pool() when pool != null:
+return pool();case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+
+
+class ZetherAuditPaid_Account extends ZetherAuditPaid {
+  const ZetherAuditPaid_Account({required this.ua}): super._();
+  
+
+ final  String ua;
+
+/// Create a copy of ZetherAuditPaid
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$ZetherAuditPaid_AccountCopyWith<ZetherAuditPaid_Account> get copyWith => _$ZetherAuditPaid_AccountCopyWithImpl<ZetherAuditPaid_Account>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is ZetherAuditPaid_Account&&(identical(other.ua, ua) || other.ua == ua));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,ua);
+}
+
+@override
+String toString() {
+    return 'ZetherAuditPaid.account(ua: $ua)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $ZetherAuditPaid_AccountCopyWith<$Res> implements $ZetherAuditPaidCopyWith<$Res> {
+  factory $ZetherAuditPaid_AccountCopyWith(ZetherAuditPaid_Account value, $Res Function(ZetherAuditPaid_Account) _then) = _$ZetherAuditPaid_AccountCopyWithImpl;
+@useResult
+$Res call({
+ String ua
+});
+
+
+
+
+}
+/// @nodoc
+class _$ZetherAuditPaid_AccountCopyWithImpl<$Res>
+    implements $ZetherAuditPaid_AccountCopyWith<$Res> {
+  _$ZetherAuditPaid_AccountCopyWithImpl(this._self, this._then);
+
+  final ZetherAuditPaid_Account _self;
+  final $Res Function(ZetherAuditPaid_Account) _then;
+
+/// Create a copy of ZetherAuditPaid
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? ua = null,}) {
+  return _then(ZetherAuditPaid_Account(
+ua: null == ua ? _self.ua : ua // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class ZetherAuditPaid_Pool extends ZetherAuditPaid {
+  const ZetherAuditPaid_Pool(): super._();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is ZetherAuditPaid_Pool);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'ZetherAuditPaid.pool()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
 mixin _$ZetherAuditorOf {
 
 

@@ -484,6 +484,8 @@ alloy::sol! {
         function disclosureStatement(bytes32 entryRef, uint256 leg, uint256 amount, uint8 kind, uint64 keyVersion)
             external view returns (bytes);
         function proofSystemId() external view returns (bytes32);
+        // `MetaTokenBase.kind()`, every token's: `TokenStore`'s number (which kinds have `IPqzTaxedPayment`)
+        function kind() external view returns (uint8);
         // CTR-PQZ-0043: the auditor of the entry's epoch (a kind-2 disclosure's key owner, `PqzCore._legOf`)
         function auditorUAOf(bytes32 entryRef) external view returns (bytes32);
         // the shared auditor, its epoch and the token's mode of audit (0 none)

@@ -6,6 +6,7 @@
 //! followed through runs by its [`PathFollow`]. An exclusion's `ref` is no output of a tree call: it is the issuer's own
 //! case reference, an input of the exclusion's builder. UNAUDITED.
 use crate::wallet::{Error, Result};
+use zether_pool::poseidon::tag;
 use zether_pool::tree::words::{self, Refused, Run};
 
 /// A 32-byte big-endian field word.
@@ -38,12 +39,14 @@ impl TreeState {
 
 /// A path being followed: the leaf's index, its node once a run read it (the leaf word, or the association leaf) and its
 /// siblings found so far, from the leaf up (`None`: not yet found).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct PathFollow {
     pub index: u32,
     pub leaf: Option<Word>,
     pub siblings: [Option<Word>; DEPTH],
 }
+
+name_alone!(PathFollow);
 
 impl PathFollow {
     /// A path not followed yet.
@@ -94,11 +97,13 @@ pub struct AspEntry {
 }
 
 /// A label's place in an ASP list's tree.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct AspPath {
     pub position: u32,
     pub siblings: [Word; DEPTH],
 }
+
+name_alone!(AspPath);
 
 fn refused(_: Refused) -> Error {
     Error::Argument
@@ -189,6 +194,15 @@ pub fn asp_tree(list: &[AspEntry], label: Option<&Word>) -> Result<(Word, Option
 /// `Argument` for a word `>= r`.
 pub fn association_leaf(label: &Word) -> Result<Word> {
     words::association_leaf(label).map_err(refused)
+}
+
+/// The leaf of the note worth `v` under `label` whose right pair is `right`, `hash2(LEAF, hash2(PAIR, v, label), right)`
+/// (ZAP-0012, ZAP-0033): public words alone. `Argument` for a word `>= r`.
+pub fn note_leaf(label: &Word, v: u64, right: &Word) -> Result<Word> {
+    let mut value = [0u8; 32];
+    value[24..].copy_from_slice(&v.to_be_bytes());
+    let left = words::hash2_word(tag::PAIR, &value, label).map_err(refused)?;
+    words::hash2_word(tag::LEAF, &left, right).map_err(refused)
 }
 
 /// The root a path folds to: `leaf` at `index` under its 32 siblings from the leaf up. `Argument` for a word `>= r`.

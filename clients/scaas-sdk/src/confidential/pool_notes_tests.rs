@@ -995,11 +995,11 @@ async fn entry_above_a_lagging_reads_leaf_count_is_kept() {
     assert_eq!(w.scan().await.notes, fresh("creator_lines", "run2").await);
 }
 
-/// ZAP-0078: a head past the checkpoint (kept while a lagging read did not reach it) whose position the next read holds
-/// another leaf at is a mismatch: a reread from 0, the line as a fresh wallet finds it. The control: the leaf there as it
-/// was, no reread.
+/// ZAP-0078's Change of 2026-12-27: a head past the checkpoint (kept while a lagging read did not reach it) whose position the
+/// next read holds another leaf at waits, with no live value, in that scan and in the next, and nothing is read for it: no list
+/// from 0. The control: the leaf there as it was, the line as a fresh wallet finds it.
 #[tokio::test(flavor = "multi_thread")]
-async fn head_contradicted_by_the_read_rereads_from_zero() {
+async fn head_contradicted_by_the_read_waits() {
     let over = |at| W1::pq_kat("creator_lines", at, Some(0));
     let ahead = over("full").await;
     ahead.scan().await;
@@ -1019,10 +1019,182 @@ async fn head_contradicted_by_the_read_rereads_from_zero() {
         w.scan().await;
         waits_from_zero(&w, &ahead, &roots).await;
         w.moves_to(at);
+        for n in 1..=2 {
+            forget(&w.c);
+            let got = w.scan().await;
+            assert!(!w.read("leaves[U]", 0), "{at} {n}: read from 0");
+            assert!(!w.read("spends[U]", 0), "{at} {n}: read from 0");
+            if at == "full" {
+                assert_eq!(got.notes, over(at).await.scan().await.notes);
+            } else {
+                assert_eq!(waiting(&got), roots, "{n}");
+                let l = got.notes.iter().find(|l| l.root == roots[0]).unwrap();
+                assert_eq!(l.live_value, ZetherAnonAmount::Unknown);
+            }
+            advance(&w.c, 2 + 2 * n);
+        }
+    }
+}
+
+/// `w`'s deliveries open for nobody from now on: a reader of the same UA whose notes they are not.
+fn opens_for_nobody(w: &W1) {
+    let mut c = w.c.lock().unwrap();
+    for code in c.code.values_mut().filter(|v| v.len() == 2 + 2 * 1_695) {
+        // its `sealedNote`'s last byte
+        let last = if code.ends_with("00") { "01" } else { "00" };
+        code.replace_range(code.len() - 2.., last);
+    }
+}
+
+/// ZAP-0078's Change of 2026-12-27 (PQP-0117's, points 1, 2 and 6): one false spend record, its change at or below the leaf it
+/// spends, which no public word contradicts: the requests of the scan that reads it and of the next one are equal, one for one,
+/// where the spend is the wallet's and where it is not, on the spend handle and on a full view handle. The wallet's line waits
+/// with no live value and the checkpoint advances.
+#[tokio::test(flavor = "multi_thread")]
+async fn refused_spend_record_asks_what_any_reader_asks() {
+    let w = W1::over("dummy_lineage", "unspent").await;
+    w.scan().await;
+    let nf = w.state().await.lines[&1].nullifier().unwrap();
+    for (full, change) in [(false, 0), (false, 1), (true, 0), (true, 1)] {
+        let mut sent = vec![];
+        let mut got = vec![];
+        for ours in [true, false] {
+            let w = W1::over("dummy_lineage", "spent").await;
+            if !ours {
+                opens_for_nobody(&w);
+            }
+            // the pool's one spend made the one of the wallet's note at 1
+            let first = keyed("spends[U]", &[0; 32]);
+            let was = get_word(&w.c, &w.r.token, &first);
+            let mut rec = get_word(&w.c, &w.r.token, &keyed("nullifiers[V]", &was));
+            assert_eq!(rec[27..31], [0, 0, 0, 2]);
+            rec[30] = change;
+            put_word(&w.c, &w.r.token, &first, &nf);
+            put_word(&w.c, &w.r.token, &keyed("nullifiers[V]", &nf), &rec);
+            let h = full.then(|| view_of(&w, 2));
+            for n in 1..=2 {
+                forget(&w.c);
+                got.push(match &h {
+                    Some(h) => scan_view(&w.s, &w.r, h, None).await,
+                    None => scan(&w.s, &w.r).await,
+                });
+                sent.push(sends(&w));
+                let from_0 = w.read("spends[U]", 0);
+                assert_eq!(
+                    from_0,
+                    n == 1,
+                    "full {full}, {change}, ours {ours}: scan {n}"
+                );
+                advance(&w.c, 2 * n);
+            }
+        }
+        assert!(sent[0] == sent[2], "full {full}, {change}: this scan");
+        assert!(sent[1] == sent[3], "full {full}, {change}: the next scan");
+        for (i, g) in got.into_iter().enumerate() {
+            let g = g.unwrap();
+            assert_eq!(g.block, Some(FINAL + 2 * (i as u64 % 2)));
+            assert_eq!(waiting(&g), if i < 2 { vec![1] } else { vec![] });
+            assert_eq!(g.notes.len(), usize::from(i < 2), "{g:?}");
+            for n in &g.notes {
+                assert_eq!(n.live_value, ZetherAnonAmount::Unknown);
+            }
+        }
+    }
+}
+
+/// ZAP-0078's Change of 2026-12-27, its test of a resumed read: each word and each code the read takes altered in turn, for a
+/// wallet that holds lines and for one of the same UA and checkpoint that holds none: the requests of that scan and of the next
+/// one are equal, and no list starts at 0 but the deposits' (another `assocEpoch`, public). The control: a planted read of
+/// `poolSpends` position 0 is seen.
+#[tokio::test(flavor = "multi_thread")]
+async fn altered_word_of_a_resumed_read_asks_what_any_reader_asks() {
+    for (name, was, now) in [
+        ("import_lines", "unspent", "full"),
+        ("creator_lines", "run1", "full"),
+    ] {
+        let w = W1::over(name, was).await;
+        w.scan().await;
+        let (c, _) = w.ckpt().await;
+        let holds = w.items();
+        w.holds_nothing().await;
+        let nothing = w.items();
+        w.moves_to(now);
+        let at = w.c.lock().unwrap().finalized - FINAL;
         forget(&w.c);
-        let got = w.scan().await.notes;
-        assert_eq!(w.read("leaves[U]", 0), at == "replaced", "{at}: reread");
-        assert_eq!(got, over(at).await.scan().await.notes, "{at}");
+        w.put_back(holds.clone());
+        w.scan().await;
+        let token = w.r.token.to_ascii_lowercase();
+        let (slots, _) = token_slots(&w.c, &token);
+        let (storage, code) = {
+            let c = w.c.lock().unwrap();
+            (c.storage.clone(), c.code.clone())
+        };
+        let read: Vec<String> = log(&w.c)
+            .iter()
+            .filter(|r| r["method"] == "eth_getCode")
+            .map(|r| r["params"][0].as_str().unwrap().to_ascii_lowercase())
+            .filter(|a| *a != token)
+            .collect();
+        // the byte of a word that ends it, and the lowest of a record's change index and of a pointer
+        let mut cases: Vec<(String, Option<usize>)> = vec![];
+        for s in slots {
+            cases.extend([(s.clone(), Some(31)), (s, Some(30))]);
+        }
+        cases.extend(read.into_iter().map(|a| (a, None)));
+        let (mut refused, mut taken) = (0, 0);
+        for (what, byte) in cases {
+            let mut sent = vec![];
+            for items in [&holds, &nothing] {
+                w.put_back(items.clone());
+                {
+                    let mut c = w.c.lock().unwrap();
+                    (c.storage, c.code) = (storage.clone(), code.clone());
+                    if byte.is_none() {
+                        let b = c.code.get_mut(&what).unwrap();
+                        let last = if b.ends_with("00") { "01" } else { "00" };
+                        b.replace_range(b.len() - 2.., last);
+                    }
+                }
+                if let Some(i) = byte {
+                    let slot = crate::text::unhex(&what).unwrap().try_into().unwrap();
+                    let mut x = get_word(&w.c, &token, &slot);
+                    x[i] ^= 1;
+                    put_word(&w.c, &token, &slot, &x);
+                }
+                for n in 0..2 {
+                    advance(&w.c, at + 2 * n);
+                    forget(&w.c);
+                    match scan(&w.s, &w.r).await {
+                        Ok(_) => taken += 1,
+                        Err(e) => {
+                            assert!(
+                                matches!(e, SdkError::Rpc(_)),
+                                "{name} {what} {byte:?}: {e:?}"
+                            );
+                            refused += 1;
+                        }
+                    }
+                    for (l, below) in [
+                        ("leaves[U]", c.next),
+                        ("spends[U]", c.spend),
+                        ("deliveries[U].leafIndex", c.delivery),
+                    ] {
+                        let from_0 = below > 0 && w.read(l, 0);
+                        assert!(!from_0, "{name} {what} {byte:?}: {l} from 0");
+                    }
+                    sent.push(sends(&w));
+                }
+            }
+            assert!(sent[0] == sent[2], "{name} {what} {byte:?}: this scan");
+            assert!(sent[1] == sent[3], "{name} {what} {byte:?}: the next scan");
+            let mut planted = sent[0].clone();
+            planted.push(json!([
+                "eth_getStorageAt",
+                [token, crate::text::hex(&keyed("spends[U]", &[0; 32]))]
+            ]));
+            assert_ne!(planted, sent[2]);
+        }
+        assert!(refused > 0 && taken > 0, "{name}: {refused} {taken}");
     }
 }
 
@@ -1767,12 +1939,19 @@ async fn deposit_for_another_owner_resent_and_imported() {
     forget(&a.c);
     let text = resend_opening(&a.s, &a.r, n.root).await.unwrap();
     assert_eq!(sends(&a), sent, "a read beside the scan's");
-    let payee = W1::over("import_lines", "unspent").await;
-    lost(&payee, ordinal_of(&payee, n.root));
-    payee.scan().await;
-    advance(&payee.c, 2);
-    let got = import_opening(&payee.s, &payee.r, &text).await.unwrap();
-    assert_eq!(&got, n, "the note as b's own scan shows it");
+    // the same from a store no scan wrote yet: the payment is kept by its position
+    let mut early = W1::pq_kat("import_lines", "unspent", None).await;
+    native(&mut early);
+    kept_at(&early, n.root, &good).await.unwrap();
+    let first = resend_opening(&early.s, &early.r, n.root).await.unwrap();
+    for (what, text) in [("after a scan", &text), ("before one", &first)] {
+        let payee = W1::over("import_lines", "unspent").await;
+        lost(&payee, ordinal_of(&payee, n.root));
+        payee.scan().await;
+        advance(&payee.c, 2);
+        let got = import_opening(&payee.s, &payee.r, text).await.unwrap();
+        assert_eq!(&got, n, "{what}: the note as b's own scan shows it");
+    }
     // refused
     let e = resend_opening(&a.s, &a.r, n.root + 1).await;
     assert!(matches!(e, Err(SdkError::Argument)), "no payment: {e:?}");
@@ -1789,6 +1968,19 @@ async fn deposit_for_another_owner_resent_and_imported() {
         let e = resend_opening(&a.s, &a.r, n.root).await;
         assert!(e.is_err(), "{what}: {e:?}");
     }
+}
+
+/// A resend before the wallet's first scan of the pool: no checkpoint is no damage. With no payment kept it is `Argument`, nothing
+/// read of the chain and nothing written.
+#[tokio::test(flavor = "multi_thread")]
+async fn resend_before_any_scan_is_refused_by_name() {
+    let a = W1::over("import_lines", "unspent").await;
+    let was = a.items();
+    forget(&a.c);
+    let e = resend_opening(&a.s, &a.r, 0).await;
+    assert!(matches!(e, Err(SdkError::Argument)), "{e:?}");
+    assert_eq!(sends(&a), Vec::<Value>::new(), "a read");
+    assert!(a.items() == was, "a write");
 }
 
 /// ZAP-0077 (Codex A-1, B-25): under `CREATOR` the change of an in-pool transfer is resent at the landed spend record's
@@ -1981,20 +2173,19 @@ async fn cached_inputs_held_to_the_read_policy() {
     assert!(from_zero(&a), "the source gone from the list");
 }
 
-/// Codex L4 row 8: a kept line prints its fields without the live note's nullifier.
+/// Codex L4 row 8: a kept line prints neither the live note's nullifier nor its position: its name alone.
 #[test]
 fn a_kept_line_prints_no_nullifier() {
     let nf = format!("0x{}", "ab".repeat(32));
     let l = Line {
         line: json!({"root": 3, "liveV": {"value": 5}, "nullifier": nf}),
-        entry: None,
+        entry: Some((4, 1)),
         at: None,
         label: LabelState::Open,
         creator: false,
         depositor: None,
     };
-    let x = format!("{l:?}");
-    assert!(x.contains("liveV") && !x.contains("abab"), "{x}");
+    assert_eq!(format!("{l:?}"), "Line");
     assert!(l.nullifier().is_some(), "the control");
 }
 
@@ -2005,10 +2196,12 @@ fn a_log_line_holds_no_hidden_value() {
     use crate::confidential::pool_audit::*;
     use crate::confidential::pool_deposit::*;
     use crate::confidential::pool_ragequit::*;
+    use crate::confidential::pool_store::Selection;
     use crate::confidential::pool_withdraw::*;
     use scaas_ua::facade::pay_request::InvoiceTax;
     use scaas_ua::facade::zether::ZetherCmd;
     use scaas_ua::facade::zether_pool::link::LinkLabel;
+    use scaas_ua::facade::zether_pool::tree::{TreeState, DEPTH};
     use scaas_ua::pay::PayMeta;
     use scaas_ua::tax::{FeeLeg, StatedTax, TaxedAmounts};
     use scaas_ua::wallet::{LineEnd, LineRoot, PoolAmount, RagequitShown, RecoveredLine};
@@ -2083,10 +2276,27 @@ fn a_log_line_holds_no_hidden_value() {
         live_v: PoolAmount::Unknown,
         nullifier: None,
     };
+    let name = Name::Entry {
+        root: 987_654_321,
+        position: 987_654_321,
+        mark: 1,
+    };
+    let kept = Selection {
+        entries: vec![(name, String::new())],
+        next: Some((987_654_321, 987_654_321, 1)),
+    };
+    // a path is its leaf's place in the tree
+    let path = crate::confidential::pool_read::HeadAssoc {
+        root: [0; 32],
+        path: Some([[231; 32]; DEPTH]),
+        tree: TreeState::empty(),
+        epoch: 0,
+        positions: vec![],
+    };
     let shown = [
         of::<ZetherAnonAmount>(known.clone()),
         of::<ZetherAnonAmount>(json!({"Unverified": {"amount": AMOUNT}})),
-        of::<ZetherAnonCredit>(json!({"nf": "n", "amount": known})),
+        of::<ZetherAnonCredit>(json!({"nf": secret, "amount": known})),
         of::<ZetherAnonTaxReference>(
             json!({"Opened": {"reference": {"salt": secret, "pay_no": secret}}}),
         ),
@@ -2137,13 +2347,20 @@ fn a_log_line_holds_no_hidden_value() {
             }
         ),
         format!("{:?}", LinkLabel::Present(Some([231; 32]))),
-        // a line's root and label beside its live note's position, or beside the nullifiers of its spends, link the two
+        // which records are the wallet's: a line's root, label and live position, the nullifiers of its spends
         of::<ZetherAnonNote>(
-            json!({"root": 987_654_321u64, "position": 1, "label": secret,
+            json!({"root": 987_654_321u64, "position": 987_654_321u64, "label": secret,
             "depositor": secret, "value": "Unknown", "live_value": "Unknown", "state": "Spendable",
             "exit": null, "kem_version": null}),
         ),
         format!("{recovered:?}"),
+        of::<ZetherAnonNoteRef>(json!({"Root": {"root": 987_654_321u64}})),
+        of::<ZetherAnonNoteRef>(json!({"Label": {"label": secret}})),
+        of::<crate::op::row::Ends>(json!({"Ragequit": {"nf": secret}})),
+        of::<crate::confidential::zether_tax_read::Built>(
+            json!({"salt": secret, "statement": secret, "note": 987_654_321u64}),
+        ),
+        format!("{:?}{kept:?}{path:?}", kept.entries[0].0),
         of::<crate::wallet::PayMeta>(json!({"salt": secret, "pay_no": secret, "save": false,
             "body": "None"})),
         format!("{leg:?}{all:?}{meta:?}"),
@@ -2215,11 +2432,11 @@ fn a_log_line_holds_no_hidden_value_of_pqz() {
 
 /// A kept record's plaintext (amounts, a request, a reference) and a command that carries one are bytes in buffers cleared on drop
 /// (`json_bytes`): the door's JSON commands for a record make copies that nothing clears, and so does each plain `to_vec` or
-/// `to_string` of a file here, but the public ones named.
+/// `to_string` of a file here, but the ones named: what is public, and what a call returns as text.
 #[test]
 fn a_kept_plaintext_is_in_no_command() {
     /// Its file, what it writes, and why it is public.
-    const PUBLIC: [(&str, &str); 15] = [
+    const PUBLIC: [(&str, &str); 16] = [
         // storage words as the chain holds them
         ("zether_tax_seller.rs", "serde_json::to_vec(&v)"),
         ("zether_tax_sent.rs", "serde_json::to_vec(&v)"),
@@ -2242,6 +2459,8 @@ fn a_kept_plaintext_is_in_no_command() {
         ("tax_read.rs", "serde_json::to_vec(k)"),
         ("tax_read.rs", "serde_json::to_string(v)"),
         ("zether_tax_read.rs", "serde_json::to_string(v)"),
+        // not public: the terms a member reads before it attests, which are what the call returns
+        ("pool_custody.rs", "serde_json::to_string(&shown)"),
     ];
     let mut dirs = vec![std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/confidential")];
     let mut met = std::collections::BTreeSet::new();
@@ -2452,7 +2671,7 @@ async fn received_hidden_credits_from_the_slots() {
     r.account = Some(0);
     let got = scan(&s, &r).await.unwrap();
     let mut w: Vec<ZetherAnonAmount> = got.credits.iter().map(|x| x.amount.clone()).collect();
-    w.sort_by_key(|x| format!("{x:?}"));
+    w.sort_by_key(|x| serde_json::to_string(x).unwrap());
     assert_eq!(
         w,
         vec![ZetherAnonAmount::AboveBound, value(1 << 20)],

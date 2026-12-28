@@ -1017,6 +1017,7 @@ Change (2026-11-25, G-7 of the Fable re-review of the review-fix round; controll
 | [NET-EVM-0081](decisions/NET-EVM-0081.md) | Raise the private chain block gas limit | superseded | yes |
 | [NET-EVM-0082](decisions/NET-EVM-0082.md) | Chain 9000 genesis keys silently ignored | superseded | yes |
 | [NET-EVM-0021](decisions/NET-EVM-0021.md) | SCaaS chain ids: the testnet 22779, the mainnet 22777 | current | yes |
+| [NET-EVM-0022](decisions/NET-EVM-0022.md) | Two long-lived local chains: `scaas-testnet-pre` (22780), `scaas-testnet-noprecompile` (22781) | current | yes |
 
 ## 28. Networks — Hedera
 
@@ -1609,6 +1610,7 @@ The rules are in [clients/scaas-sdk.md](clients/scaas-sdk.md); the design is the
 | [CLI-SDK-0039](decisions/CLI-SDK-0039.md) | The Zether pool's calls: one entry point per operation, a scan that says nothing of the wallet, a prepare that binds what was confirmed | current | no |
 | [CLI-SDK-0040](decisions/CLI-SDK-0040.md) | A preview of a decrypting operation shows in no request and leaves nothing behind | current | no |
 | [CLI-SDK-0041](decisions/CLI-SDK-0041.md) | An `msig` signs a DEX order in the forms a token's registry verifies today: a `UATradeOrder` and a `LiquidityOrder` of SCaaS inputs | current | no |
+| [CLI-SDK-0042](decisions/CLI-SDK-0042.md) | A `prepare` that proves refuses an operation above a gas cap before the decryption and the proof, from the gas row of its shape | current | no |
 
 ## 42. Clients — terminal UI (`scaas-tui`)
 

@@ -84,6 +84,7 @@ def run(task, mutants, only=None):
 
 
 def main(task, mutants):
+    G.takes(("check", "run"), [m[0] for m in mutants])
     mode = sys.argv[1] if len(sys.argv) > 1 else "check"
     if mode == "check":
         bad = check(mutants)

@@ -59,8 +59,10 @@ pub enum PqzPoolRagequitTo<'a> {
     /// Payout 1, the note's whole value public, built by the depositor (this handle's UA).
     Public,
     /// Payout 2, a credit to the depositor (this handle's UA) at its current key, held to its registry record; the auditor's
-    /// key exactly when the token has one.
+    /// key exactly when the token has one. `value`: the note's, as the depositor was shown it, since the signed operation states
+    /// no amount.
     Credit {
+        value: u64,
         key: PqzPoolReaderKey<'a>,
         auditor: Option<PqzPoolReaderKey<'a>>,
     },
@@ -88,12 +90,14 @@ pub struct PqzPoolRagequitArgs<'a> {
 }
 
 /// A link record as read: the withdraw's nullifier, its nullifier record's salt, `linkCommit`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct PqzPoolLinkRecord {
     pub nullifier: Elem,
     pub salt: [u8; 16],
     pub link_commit: Elem,
 }
+
+name_alone!(PqzPoolLinkRecord);
 
 /// A link to build.
 pub struct PqzPoolLinkArgs<'a> {
@@ -109,7 +113,7 @@ pub struct PqzPoolLinkArgs<'a> {
 }
 
 /// A link, proved: `op` the entry's `PqzPoolLinkOpen`, `u` and `v` the `PqzPoolLink` in the stored form. Public outputs only.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct PqzPoolLinkBuilt {
     pub op: Value,
     pub stmt: Vec<u8>,
@@ -117,6 +121,8 @@ pub struct PqzPoolLinkBuilt {
     pub u: Vec<u8>,
     pub v: Vec<u8>,
 }
+
+name_alone!(PqzPoolLinkBuilt);
 
 /// `linkHash = keccak256(abi.encode(PqzPoolLink(u, v)))` of the stored forms (PQP-0029): the struct's offset, then its
 /// fields.
@@ -142,9 +148,10 @@ impl PqzPoolSpend {
     /// Nothing derived, encrypted or proved on: `Argument` for reads not agreed, another token, a position at or above the
     /// leaf count, a payout 1 or 2 not built by the depositor itself, a credit to another UA or to a key off its record, a
     /// cooperative exit whose shown depositor is not the record's; then, once the note is opened, for a note its source does not
-    /// open at that leaf, another deposit number, `β` 1 under `LINEAGE`, a value of 0, a cooperative exit whose shown value
-    /// is not the note's, a received note whose line fails the payee's check ([`PqzPoolLineWords`]; `PqzSinkCreditNeeded` where it
-    /// was not given), a head of another owner's note (`poolRecover`) but by its own depositor under `CREATOR`; `PqzSetMismatch`; the payout's codes (Task 12); `Rng`, `KeyRevoked`, `InternalFault`.
+    /// open at that leaf, another deposit number, `β` 1 under `LINEAGE`, a value of 0, a cooperative exit or a credit whose
+    /// shown value is not the note's, a received note whose line fails the payee's check ([`PqzPoolLineWords`];
+    /// `PqzSinkCreditNeeded` where it was not given), a head of another owner's note (`poolRecover`) but by its own depositor
+    /// under `CREATOR`; `PqzSetMismatch`; the payout's codes (Task 12); `Rng`, `KeyRevoked`, `InternalFault`.
     /// ```compile_fail,E0599
     /// let _ = scaas_ua::facade::pqz_pool::PqzPoolFull::prove_ragequit;
     /// ```
@@ -163,7 +170,7 @@ impl PqzPoolSpend {
         let own = a.depositor == self.0.ua;
         let keys: Option<PqzPoolPayoutKeys> = match &a.to {
             PqzPoolRagequitTo::Public if own => None,
-            PqzPoolRagequitTo::Credit { key, auditor } if own && key.ua == self.0.ua => {
+            PqzPoolRagequitTo::Credit { key, auditor, .. } if own && key.ua == self.0.ua => {
                 Some(readers(rules, registered(rules, key)?, auditor.as_ref())?)
             }
             PqzPoolRagequitTo::Cooperative { depositor, .. } if *depositor == a.depositor => None,
@@ -179,8 +186,10 @@ impl PqzPoolSpend {
         self.0.leased(|l| {
             let mut note = l.note(&h, t, &a.opening, a.leaf_index, credit.as_ref())?;
             let shown_value = match &a.to {
-                PqzPoolRagequitTo::Cooperative { value, .. } => *value,
-                _ => note.v,
+                PqzPoolRagequitTo::Credit { value, .. }
+                | PqzPoolRagequitTo::Cooperative { value, .. } => *value,
+                // stated by the operation: `sign_ragequit` holds it to what is shown
+                PqzPoolRagequitTo::Public => note.v,
             };
             if note.deposit_no != a.deposit_no
                 || (note.beta && !rules.creator)

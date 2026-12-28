@@ -180,9 +180,12 @@ class WalletPool(PoolRows):
             "UAPqzSinkCreditNeeded",
             "UAHandoffMismatch",
             "UAProofNotValid",
+            "UAPaymentKemFamily",
+            "UAPaymentRequestToken",
+            "UAPaymentRequestLength",
         ]
-        self.assertEqual([W.status_name(s) for s in range(44, 59)], names)
-        self.assertEqual(W.status_name(59), "UAStatusUnknown")
+        self.assertEqual([W.status_name(s) for s in range(44, 62)], names)
+        self.assertEqual(W.status_name(62), "UAStatusUnknown")
 
     def test_binding_refuses_the_test_only_library(self):
         V()
@@ -200,7 +203,7 @@ class WalletPool(PoolRows):
         names = re.findall(r'\bc\(\s*"([A-Za-z]+)",', block[: block.index("\n];")])
         lst = json.loads(W.pool_commands())
         self.assertEqual([c["name"] for c in lst], names)
-        self.assertEqual(len(names), 54)
+        self.assertEqual(len(names), 55)
         self.assertEqual(len(set(names)), len(names))
         for c in lst:
             self.assertTrue(c["doors"] and c["doors"] & ~15 == 0, c)

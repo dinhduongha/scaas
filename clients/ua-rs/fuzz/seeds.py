@@ -172,6 +172,7 @@ def zether_seeds():
             **{k: x[k] for k in ("blob", "memoWords") if k in x},
         }
         out += [zc("openDisclosure", {**ent, "ua": x["to"][0], "kind": "receiver", "index": 0})]
+    out += [zc("auditorRead", r["request"]) for k in ("auditorRead", "auditorReadRefused") for r in st[k]]
     out += [bytes([BOX]) + js(r["box"]) for k in ("cacheBox", "cacheRefusals") for r in load("zether.json")[k]]
     return out
 
@@ -558,7 +559,7 @@ def regress():
         "zether_cmd/cmd-over-depth-9.bin": bytes([ZCMDS.index("rawProveTransfer")])
         + over(zreq("transfer_bls12381.json"), 8),
         "zether_cmd/box-over-depth-2.bin": bytes([BOX]) + over(load("zether.json")["cacheBox"][0]["box"], 1),
-        # T15: a PQZ command (1 MiB, depth 8) and a cache box (2 MiB, depth 1), each behind its index byte
+        # T15: a PQZ command (4 MiB, depth 8) and a cache box (2 MiB, depth 1), each behind its index byte
         "pqz_cmd/cmd-over-depth-9.bin": bytes([QCMDS.index("proveRegister")])
         + over(
             {

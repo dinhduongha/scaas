@@ -1519,6 +1519,9 @@ STATUS = {
             "PqzSinkCreditNeeded",
             "HandoffMismatch",
             "ProofNotValid",
+            "PaymentKemFamily",
+            "PaymentRequestToken",
+            "PaymentRequestLength",
         ],
         21,
     )
@@ -1795,11 +1798,12 @@ class WalletAbi(WalletCase):
             self.assertEqual(L.status_name(v).decode(), "UA" + n)
         self.assertEqual(L.status_name(12).decode(), "UAKemHolder")
         self.assertEqual(
-            L.status_name(59).decode(), "UAStatusUnknown"
+            L.status_name(62).decode(), "UAStatusUnknown"
         )  # T15: 40 -> 41 (UAPqzSetMismatch appended); T15o: 41 -> 43; G3: 43 -> 44 (UAWebAuthnTooLong appended); zether-pool
         # L3 T25: 44 -> 52 (the pool's and the payment request's eight appended); pqz-pool L3 T12: 52 -> 54 (UAPqzSeedReused,
         # UAPqzSealerUnusable appended); T22: 54 -> 56 (UAPqzOpeningUnsupported, UAPqzScopedKeyUnsupported appended);
-        # 56 -> 57 (UAPqzSinkCreditNeeded appended, owner 2026-12-24); 57 -> 59 (UAHandoffMismatch, UAProofNotValid appended, PQP-0104)
+        # 56 -> 57 (UAPqzSinkCreditNeeded appended, owner 2026-12-24); 57 -> 59 (UAHandoffMismatch, UAProofNotValid appended, PQP-0104);
+        # 59 -> 62 (UAPaymentKemFamily, UAPaymentRequestToken, UAPaymentRequestLength appended, ZAP-0054)
         self.assertNotEqual(STATUS["KindUnavailable"], 3)
 
     def test_free_null_is_a_noop(self):
@@ -2926,6 +2930,13 @@ class WalletZether(WalletCase):
         self.assertEqual(self.call(bob, "balance", words("alice")), ("UAArgument", None), "another holder's words")
         for c in raw:
             self.assertEqual(self.call(alice, c, {}), ("UAArgument", None), c)
+        # ABS-0016: the auditor's read of an entry, its known answers and its refusals
+        auds = {"auditor": self.zk(w, 60, 0, 8), "dave": self.zk(w, 60, 1, 8)}
+        self.assertTrue(rows["auditorRead"] and rows["auditorReadRefused"])
+        for r in rows["auditorRead"]:
+            self.assertEqual(self.call(auds[r["key"]], "auditorRead", r["request"]), ("", r["answer"]), r["name"])
+        for r in rows["auditorReadRefused"]:
+            self.assertEqual(self.call(auds[r["key"]], "auditorRead", r["request"]), (r["error"], None), r["name"])
 
     def test_a_key_field_in_command_json_is_refused(self):
         k = self.zk(self.zw())
@@ -3574,7 +3585,7 @@ class WalletPool(WalletCase):
         st_, lst = pool_json(L.pool_commands)
         self.assertEqual(st_, "")
         self.assertEqual([c["name"] for c in lst], names)
-        self.assertEqual(len(names), 54)
+        self.assertEqual(len(names), 55)
         self.assertEqual(len(set(names)), len(names))
         for c in lst:
             self.assertTrue(c["doors"] and c["doors"] & ~15 == 0, c)
@@ -4479,6 +4490,14 @@ class PoolPayment(PoolRows):
             rec = {**r["record"], "kemPkHash": hx(kk(b(r["record"]["kemPk"])))}
             st_, o = self.free_call("poolPaymentKemRecord", {"record": rec})
             self.assertEqual((st_, o["digest"]), ("", r["digest"]))
+        # each refusal of a record keeps its name through the door, never UAInternal
+        good = p["rows"][0]["record"]
+        for edit, name in (
+            ({"family": 3}, "UAPaymentKemFamily"),
+            ({"token": hx(bytes(20))}, "UAPaymentRequestToken"),
+            ({"aK": hx(bytes(31))}, "UAPaymentRequestLength"),
+        ):
+            self.assertEqual(self.free_call("poolPaymentRequestRecord", {"record": {**good, **edit}})[0], name)
 
     def test_published_request_rows(self):
         s = json.loads((VEC.parent / "ua" / "payment_request_state.json").read_text())

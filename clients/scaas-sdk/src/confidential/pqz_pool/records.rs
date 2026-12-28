@@ -89,7 +89,7 @@ impl Kind {
 }
 
 /// What an item holds, as its index names it.
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Name {
     /// a kept entry: its delivery's identity and its mark
     Entry { of: Id, mark: u8 },
@@ -116,6 +116,8 @@ pub(crate) enum Name {
     /// a part of a followed UA's current key, by its content's hash: public bytes
     Part { of: PartOf, hash: String },
 }
+
+crate::text::name_only!(Name);
 
 /// A list whose pages below the checkpoint are kept, each position in words of 32 bytes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]

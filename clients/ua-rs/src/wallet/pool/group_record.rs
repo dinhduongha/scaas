@@ -4,13 +4,12 @@
 //!
 //! [`sign_group_kem_record`]: a group UA's payment KEM version (an `msig` slot, a `bls12381-multi` participant): the custody
 //! terms (ZAP-0053, PQP-0090) shown before any participant signs, the family, version and `kemPkHash` shown, the record of the
-//! signer's group, signed under `PURPOSE_PAYMENT_KEM` past the record check every other `msig` route keeps (Task 16, R4-1).
+//! signer's group, an `msig` slot's custody attestation verified ([`RecordCustody`]), signed under `PURPOSE_PAYMENT_KEM` past the record check every other `msig` route keeps (Task 16, R4-1).
 //! [`sign_group_request`]: a group UA's published request by the same signers, its `kemPkHash` zero or the version's registered
 //! hash, the chain, token, version, `k` and `kemPkHash` shown, ZAP-0054's stated limit with a zero word. MuSig2 and FROST
 //! partials stay in their sessions over a finished message (controller call 13's class (c)). UNAUDITED.
-use crate::ua_portable::{
-    purpose_payment_kem, Inner, MemberSig, MsigAt, PaymentRequestRecord, UASig,
-};
+use crate::ua_portable::{purpose_payment_kem, Inner, MemberSig, PaymentRequestRecord, UASig};
+use crate::wallet::custody_rule::RecordCustody;
 use crate::wallet::eip712::{to_hex, TypedData};
 use crate::wallet::issue::{request_shown, RequestShown};
 use crate::wallet::kem::{kem_shown, KemVersionShown};
@@ -32,12 +31,12 @@ pub enum DepositSignature {
     Member(MemberSig),
 }
 
-/// Who signs a group UA's payment record: a member slot of the `msig` whose first structure is `first`, or a participant
-/// of the `bls12381-multi` group `key_data`.
+/// Who signs a group UA's payment record: a member slot of the `msig` whose structures `custody` holds, over the building
+/// member's attestation it holds; or a participant of the `bls12381-multi` group `key_data`, which has no member on chain and
+/// so no attestation.
 pub enum RecordSigner<'a> {
     Msig {
-        first: &'a [u8],
-        current: &'a MsigAt<'a>,
+        custody: RecordCustody<'a>,
         inner: &'a Inner<'a>,
         slot: &'a Slot<'a>,
     },
@@ -50,7 +49,7 @@ pub enum RecordSigner<'a> {
 /// The group UA `by` signs for.
 fn group_of(by: &RecordSigner<'_>) -> Option<Word> {
     match by {
-        RecordSigner::Msig { first, .. } => crate::derive_ua(MSIG, first, false).ok(),
+        RecordSigner::Msig { custody, .. } => crate::derive_ua(MSIG, custody.first, false).ok(),
         RecordSigner::Group { key_data, .. } => crate::derive_ua(BLS_MULTI, key_data, false).ok(),
     }
 }
@@ -59,11 +58,10 @@ fn group_of(by: &RecordSigner<'_>) -> Option<Word> {
 fn sign_record(by: &RecordSigner<'_>, td: &TypedData) -> Result<DepositSignature> {
     Ok(match by {
         RecordSigner::Msig {
-            first,
-            current,
+            custody: c,
             inner,
             slot,
-        } => DepositSignature::Member(msig_slot_sig_record(first, current, inner, td, slot)?),
+        } => DepositSignature::Member(msig_slot_sig_record(c.first, c.current, inner, td, slot)?),
         RecordSigner::Group { key, key_data } => {
             let message = crate::ua_message(BLS_MULTI, &purpose_payment_kem(), &td.digest()?)
                 .map_err(|_| Error::Argument)?;
@@ -101,7 +99,8 @@ fn portable(
 
 /// A group UA's payment KEM `record` signed by `by` (its `msig` slot, or its `bls12381-multi` participant), once `shown`
 /// carries ZAP-0053's custody terms and equals the record's family, version and `kemPkHash`, the record's `kemPkHash`
-/// is its key's (the typed record's digest is the registry's, rebuilt from the key) and its UA the signer's group.
+/// is its key's (the typed record's digest is the registry's, rebuilt from the key) and its UA the signer's group; an
+/// `msig` slot only over the building member's verified attestation of this record (role 2, [`RecordCustody`]).
 /// `Argument`, nothing signed, otherwise.
 pub fn sign_group_kem_record(
     record: &PaymentKemRecord,
@@ -119,6 +118,9 @@ pub fn sign_group_kem_record(
         &record.kem_pk,
     )
     .map_err(|_| Error::Argument)?;
+    if let RecordSigner::Msig { custody, .. } = by {
+        custody.of_kem_record(record, digest)?;
+    }
     let td = portable(
         "UAPaymentKemRecord",
         &[
@@ -139,7 +141,8 @@ pub fn sign_group_kem_record(
 /// `bls12381-multi` participant), once its UA is the signer's group, its `kemPkHash` zero or `registered`, the version's
 /// registered hash the caller read (`KemHashMismatch`), and `shown` equals it, ZAP-0054's stated limit shown with a zero
 /// word (`Argument`). `count`: the token's current `paymentRequestCount` as this signer read it, the record's `seq`
-/// (ZAP-0054, `Argument`). Nothing signed on a refusal.
+/// (ZAP-0054, `Argument`). An `msig` slot only over the building member's verified attestation of this record (role 3,
+/// [`RecordCustody`]). Nothing signed on a refusal.
 pub fn sign_group_request(
     record: &PaymentRequestRecord,
     registered: &Word,
@@ -157,6 +160,9 @@ pub fn sign_group_request(
         return Err(Error::KemHashMismatch);
     }
     request_shown(shown, record)?;
+    if let RecordSigner::Msig { custody, .. } = by {
+        custody.of_request(record, registered)?;
+    }
     let digest = record.digest().map_err(|_| Error::Argument)?;
     let td = portable(
         "UAPaymentRequestRecord",

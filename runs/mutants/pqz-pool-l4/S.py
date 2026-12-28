@@ -22,13 +22,13 @@ TASKS["S"] = [
     ),
     (
         "decided-row-keeps-its-proof",
-        [(_ST, "r.payment.is_some() || r.pqz_pooled();", "r.payment.is_some();")],
+        [(_ST, "true => r.extra = Value::Null,", "true => {}")],
         _row_test(_DROPS),
         _DROPS,
     ),
     (
         "live-row-drops-its-proof",
-        [(_ST, "            if r.end().is_some() {\n                r.calldata", "            if true {\n                r.calldata")],
+        [(_ST, "self.ops.iter_mut().filter(|r| r.end().is_some())", "self.ops.iter_mut().filter(|_| true)")],
         _row_test(_DROPS),
         _DROPS,
     ),

@@ -14,7 +14,7 @@ import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 import 'wallet.dart';
 part 'op.freezed.dart';
 
-// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `ConfirmPayerLink`, `Key`
+// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Key`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`
 // These functions are ignored (category: IgnoreBecauseExplicitAttribute): `op`
 
@@ -185,9 +185,34 @@ abstract class Op implements RustOpaqueInterface {
     required ConfirmImportedResign confirm,
   });
 
+  /// [`Op::resend`] of a Zether pool entry by the user's own account (ZAP-0059, ZAP-0084), the one that sent it or another: the
+  /// stored call bytes, their proof, relayer and fee unchanged, the outer transaction alone signed. `link` names the payer the display
+  /// showed beside the entry; an imported row also asks `imported`, as [`Op::resend_imported`] does
+  /// (`ConfirmationMissing`: either missing or of another name). `Argument` for a hidden deposit built for a gateway, for a
+  /// ragequit or an ASP root prepared for one, and for any other operation.
+  Future<void> resendLinked({
+    required String op,
+    required SubmitQuote quote,
+    required ConfirmPayerLink link,
+    ConfirmImportedResign? imported,
+  });
+
   /// Sends every row still `signed` (a send cut by a restart), its first send, the same bytes; a row `sent` is not sent
   /// again (spec §13.4). Returns how many were sent.
   Future<int> resume();
+
+  /// The person's revision of a pool withdraw that carries a chosen change (ZAP-0059, PQP-0093): its next attempt with another
+  /// `change`, another `payout` or both, prepared as `zether_anon_withdraw_next` or `pqz_anon_withdraw_next` prepares one. Only its
+  /// `submit` replaces what the operation keeps. `own_account` and `own_link` as on `zether_anon_withdraw_next`, `Argument` for a PQZ
+  /// operation. That call's refusals; `Argument` also for an operation without a chosen change
+  /// and for a revision the note, the fees and the two amounts do not add up for.
+  Future<ArcPrepared> revise({
+    required String op,
+    String? change,
+    String? payout,
+    String? ownAccount,
+    ConfirmPayerLink? ownLink,
+  });
 
   /// The operation's state now (spec §13.5), its row updated and `Event::OpState` emitted when it changed. A terminal state
   /// is final: it is not read again, but for a taxed payment's `Reverted`, which the same bytes may still land after. An `imported`
@@ -218,6 +243,25 @@ abstract class Op implements RustOpaqueInterface {
     required SubmitQuote quote,
     required List<BlsMultiPart> parts,
     required bool surplus,
+  });
+
+  /// [`Op::submit_bls_multi`] of a Zether pool entry sent by the user's own account (ZAP-0059): `link` as [`Op::submit_linked`]'s.
+  /// `Argument` for any other operation.
+  Future<String> submitBlsMultiLinked({
+    required ArcPrepared prepared,
+    required SubmitQuote quote,
+    required List<BlsMultiPart> parts,
+    required bool surplus,
+    required ConfirmPayerLink link,
+  });
+
+  /// [`Op::submit`] of a pool entry sent by the user's own account (ZAP-0059 "The own account"): `link` names the payer the display
+  /// showed beside the entry, else `ConfirmationMissing`, nothing written or sent. An entry prepared for that account needs no second
+  /// one, nor does one whose signer is that account's native id: [`Op::submit`] sends both. `Argument` for any other operation.
+  Future<String> submitLinked({
+    required ArcPrepared prepared,
+    required SubmitQuote quote,
+    required ConfirmPayerLink link,
   });
 }
 
@@ -260,6 +304,25 @@ class ConfirmImportedResign {
       other is ConfirmImportedResign &&
           runtimeType == other.runtimeType &&
           contract == other.contract;
+}
+
+/// The confirmation a pool entry's self-relay asks (ZAP-0059): the account that will send it, as the display showed it beside
+/// the entry. The account is public, so the chain ties it to the entry.
+class ConfirmPayerLink {
+  /// the payer's address
+  final String payer;
+
+  const ConfirmPayerLink({required this.payer});
+
+  @override
+  int get hashCode => payer.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ConfirmPayerLink &&
+          runtimeType == other.runtimeType &&
+          payer == other.payer;
 }
 
 @freezed
@@ -466,7 +529,8 @@ sealed class SubmitPath with _$SubmitPath {
   const SubmitPath._();
 
   /// a gateway when the chain profile has one and the entry is one a gateway takes (door A), else a self-relay by `payer` when
-  /// given, else `SubmitPathNone`
+  /// given, else `SubmitPathNone`. A Zether pool entry never goes by `payer` here: its own account is only chosen, by `SelfRelay`
+  /// (ZAP-0059 "The own account")
   const factory SubmitPath.auto({KeyRef? payer}) = SubmitPath_Auto;
 
   /// the chain profile's gateways, the same body to each

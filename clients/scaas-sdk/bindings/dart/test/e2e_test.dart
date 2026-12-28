@@ -80,9 +80,9 @@ void main() {
       verifierPolicy: Policy.failover,
       dexes: const [],
       wrappers: const [],
-      pqzSigners: const [],
       disabledKinds: const [],
       pinnedReads: true,
+      pqzSigners: const [],
     );
     final sdk = await openSdk(MemStore(), FakeAuth(), chainProfiles: [chainProfile]);
     final seed = await sdk.vault().importWords(req: ImportWords(label: 'main', words: sec(repo), vaultPassphrase: sec(pass)));

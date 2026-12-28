@@ -53,6 +53,9 @@ LISTS = {
     "2026-11-17-scaas-sdk-t13s123": [
         "S2: storePqzPop landed when proven (pqzKeyAt.proven), not when stored",
     ],
+    "2026-11-17-scaas-sdk-t15b": [
+        "decoys may be the holder or a real recipient",
+    ],
     "2026-11-17-scaas-sdk-t16c": [
         "the proof on the async worker",
     ],
@@ -68,6 +71,9 @@ LISTS = {
         "the read made without the profile field",
         "an answer of any length read",
         "the L1 fee over the calldata only",
+    ],
+    "2026-11-17-scaas-sdk-t41evm": [
+        "an imported operation signed again",
     ],
     "2026-11-28-user-profiles-r1": [
         "C-3 accept_rollback does nothing",

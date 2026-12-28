@@ -3,6 +3,7 @@
 applied to src/lib.rs, the whole test suite run through scripts/capped, the file restored in the same run, then
 `git diff --exit-code`. Writes `mutant | test that went red | rc` to the -mutants.txt beside this file; full outputs to
 git-ignored .log files. Run from scaas-pqz-verifier/: python3 runs/2026-11-08-ua-mtx-merge-t48-mutants.py"""
+import os
 import re
 import subprocess
 import sys
@@ -29,6 +30,10 @@ MUTANTS = [
 
 
 def main():
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../scripts"))
+    import mutant_guard  # noqa: E402
+
+    mutant_guard.takes()
     if subprocess.run(["git", "diff", "--quiet", "--exit-code", "--", "."]).returncode:
         sys.exit("the crate is not clean")
     orig = open(SRC).read()

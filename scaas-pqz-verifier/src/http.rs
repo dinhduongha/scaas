@@ -180,7 +180,57 @@ async fn decode<T: serde::de::DeserializeOwned>(b: Body) -> Result<T, Refusal> {
     decode_bytes(&whole(b, body_limit()).await?)
 }
 
-/// [`decode`]'s steps on a body already read: the depth, the named fields, the request.
+/// A JSON value no object of which, at any depth, gives a name twice. Neither a `Value` nor a struct read from one shows it:
+/// each keeps the last, so two readers of one body could take two meanings.
+struct Once;
+
+impl<'de> serde::Deserialize<'de> for Once {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        d.deserialize_any(Once)
+    }
+}
+
+impl<'de> serde::de::Visitor<'de> for Once {
+    type Value = Once;
+
+    fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("a JSON value")
+    }
+    fn visit_map<A: serde::de::MapAccess<'de>>(self, mut m: A) -> Result<Once, A::Error> {
+        let mut names = std::collections::HashSet::new();
+        while let Some(k) = m.next_key::<String>()? {
+            m.next_value::<Once>()?;
+            if let Some(k) = names.replace(k) {
+                return Err(serde::de::Error::custom(format!("duplicate field `{k}`")));
+            }
+        }
+        Ok(Once)
+    }
+    fn visit_seq<A: serde::de::SeqAccess<'de>>(self, mut s: A) -> Result<Once, A::Error> {
+        while s.next_element::<Once>()?.is_some() {}
+        Ok(Once)
+    }
+    fn visit_bool<E>(self, _: bool) -> Result<Once, E> {
+        Ok(Once)
+    }
+    fn visit_i64<E>(self, _: i64) -> Result<Once, E> {
+        Ok(Once)
+    }
+    fn visit_u64<E>(self, _: u64) -> Result<Once, E> {
+        Ok(Once)
+    }
+    fn visit_f64<E>(self, _: f64) -> Result<Once, E> {
+        Ok(Once)
+    }
+    fn visit_str<E>(self, _: &str) -> Result<Once, E> {
+        Ok(Once)
+    }
+    fn visit_unit<E>(self) -> Result<Once, E> {
+        Ok(Once)
+    }
+}
+
+/// [`decode`]'s steps on a body already read: the depth, each name once, the named fields, the request.
 pub(crate) fn decode_bytes<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Result<T, Refusal> {
     if !depth_ok(bytes, MAX_DEPTH) {
         return Err(refuse(
@@ -189,13 +239,13 @@ pub(crate) fn decode_bytes<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Resu
         ));
     }
     let bad = |e: serde_json::Error| refuse("BAD_REQUEST", e.to_string());
+    serde_json::from_slice::<Once>(bytes).map_err(bad)?;
     if !named(&serde_json::from_slice(bytes).map_err(bad)?) {
         return Err(refuse(
             "BAD_REQUEST",
             "named fields only: a struct as an array, or a null",
         ));
     }
-    // the bytes again, not the `Value`: it keeps the last of a field given twice
     serde_json::from_slice(bytes).map_err(bad)
 }
 

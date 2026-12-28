@@ -2319,6 +2319,18 @@ fn debug_prints_no_amount_and_no_note() {
     assert_eq!(format!("{:?}", spend.amount), "PqzAnonAmount");
     let link = crate::confidential::pqz_pool::audit::Link::Read(98_765);
     assert_eq!(format!("{link:?}"), "Link");
+    // which records are the wallet's
+    let id = PqzAnonNoteId::Deposit { deposit_no: 7 };
+    assert_eq!(format!("{id:?}"), "PqzAnonNoteId");
+    let id = PqzAnonNoteId::Leaf { index: 7 };
+    assert_eq!(format!("{id:?}"), "PqzAnonNoteId");
+    let received = Received(false, 7, 1, 1);
+    assert_eq!(format!("{received:?}"), "Received");
+    let name = crate::confidential::pqz_pool::records::Name::Entry {
+        of: scaas_ua::facade::pqz_pool::PqzPoolIdentity::Deposit(7),
+        mark: 1,
+    };
+    assert_eq!(format!("{name:?}"), "Name");
 }
 
 /// PQP-0117: a kept item that is lost or altered is read from the chain again by the very next scan, and is kept again.

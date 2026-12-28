@@ -109,7 +109,7 @@ TASKS["7"] = [
     (
         # a waiting line's floor ignored
         "scan-matches-a-gained-nullifier-from-the-checkpoint",
-        [(_N, 'l.at.unwrap_or(c.spend)', 'c.spend')],
+        [(_N, 'l.nullifier()?, l.at.unwrap_or(c.spend)', 'l.nullifier()?, c.spend')],
         sdk_test(f"{_NT}::gains_below_the_checkpoint_matched_from_kept_pages", POOL),
         'unspent false',
     ),
@@ -221,9 +221,9 @@ TASKS["7"] = [
     (
         # a head past the checkpoint not compared with its leaf
         "scan-head-not-rechecked",
-        [(_N, 'if let Some(n) = l.entry_name(*root).filter(is_head) {', 'if let Some(n) = l.entry_name(*root).filter(|_| false) {')],
-        sdk_test(f"{_NT}::head_contradicted_by_the_read_rereads_from_zero", POOL),
-        'replaced: reread',
+        [(_N, 'l.entry_name(root).filter(is_head)?;', 'l.entry_name(root).filter(|_| false)?;')],
+        sdk_test(f"{_NT}::head_contradicted_by_the_read_waits", POOL),
+        'assertion `left == right` failed: 1',
     ),
     (
         # the last delivery below the checkpoint not remembered

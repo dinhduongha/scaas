@@ -47,7 +47,7 @@ struct Ckpt {
 }
 
 /// The last whole scan: what `pqz_anon_notes` answers from.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Seen {
     pub facts: Facts,
@@ -56,10 +56,14 @@ pub(crate) struct Seen {
     pub received: BTreeMap<String, Received>,
 }
 
+crate::text::name_only!(Seen);
+
 /// A received note as the last whole scan showed it: whether its label was excluded, its label's deposit number, and the payment KEM
 /// version and address number it was paid to.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Received(pub bool, pub u64, pub u64, pub u32);
+
+crate::text::name_only!(Received);
 
 /// Where the read stands: sealed.
 #[derive(Serialize, Deserialize)]

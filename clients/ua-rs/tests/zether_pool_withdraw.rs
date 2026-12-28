@@ -513,6 +513,7 @@ fn own_deposit_withdrawn_change_from_the_derived_rho() {
         .withdraw(keys(), &args(&d, &from, &pages, 0, own(&l), false), None)
         .unwrap();
     verified(&x);
+    assert_eq!(format!("{x:?}"), "Withdrawal { .. }", "its name alone");
     assert_eq!(x.circuit_id, 0);
     let rho2 = h.vectors_rho_change(&x.out.nf, None).unwrap();
     let a0 = h.address(0, 0).unwrap();

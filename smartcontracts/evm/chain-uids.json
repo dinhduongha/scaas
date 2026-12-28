@@ -520,6 +520,59 @@
         "https://testnet.mirrornode.hedera.com/api/v1/blocks/0"
       ],
       "note": "genesisHash DERIVED as mainnet's; Hedera testnet is reset periodically (this genesis: 2024-02-01) \u2014 a reset is a new chain_uid"
+    },
+    {
+      "key": "scaas-testnet-pre",
+      "name": "SCaaS testnet pre (local)",
+      "chainId": 22780,
+      "network": "testnet",
+      "testnet": true,
+      "private": true,
+      "genesisHash": "0xc14429066ed990318c4498d7dfa86f9cc6ad34802dae4f0d5a08f8fb6ed7079c",
+      "chainUid": "0x73de88283af5e114cc07a7eedef8b885402a3211ef91413fd6e62bde0d23c25a",
+      "genesisTimestamp": null,
+      "keepsOwnPrecompiles": true,
+      "ownPrecompiles": {
+        "mldsa44": {
+          "address": "0x000000000000000000000000000000005caa0012",
+          "activation": 0
+        },
+        "mldsa65": {
+          "address": "0x000000000000000000000000000000005caa0013",
+          "activation": 0
+        },
+        "mldsa87": {
+          "address": "0x000000000000000000000000000000005caa0014",
+          "activation": 0
+        },
+        "fndsa512": {
+          "address": "0x000000000000000000000000000000005caa0015",
+          "activation": 1797164400
+        },
+        "fndsa1024": {
+          "address": "0x000000000000000000000000000000005caa0016",
+          "activation": 1797164400
+        }
+      },
+      "sources": [
+        "pqz-core/nethermind/chain/copy-genesis.py --chain scaas-testnet-pre, hashed by genesis-hash.py (copy-genesis.py --check compares this row)"
+      ],
+      "note": "A long-lived chain on a developer's machine (pqz-core/nethermind/chain/local-chain.sh), no public RPC: the dry run before a reset of the SCaaS testnet. Its genesis is that reset's (engine.Pqz, forks, prices, test accounts, RescueVault) with its own chain id, public test-key signer and extraData nonce keccak256('scaas-testnet-pre:22780:2026-12-27'). Test only."
+    },
+    {
+      "key": "scaas-testnet-noprecompile",
+      "name": "SCaaS testnet without precompiles (local)",
+      "chainId": 22781,
+      "network": "testnet",
+      "testnet": true,
+      "private": true,
+      "genesisHash": "0x0bcc940570bd6a66531911b1139c162d9e21bfb41569519449c35576b137955f",
+      "chainUid": "0xb7f5b6f3aca60cae2976af6eac2806748c44e1fa12ea11761e1ca9b3fdd5894f",
+      "genesisTimestamp": null,
+      "sources": [
+        "pqz-core/nethermind/chain/copy-genesis.py --chain scaas-testnet-noprecompile, hashed by genesis-hash.py (copy-genesis.py --check compares this row)"
+      ],
+      "note": "As scaas-testnet-pre, on the stock Nethermind without the PQZ plugin and without engine.Pqz: no SCaaS precompile, every PQ kind on its software path (ARCH-POS-18), PQZ tokens OFFCHAIN. extraData nonce keccak256('scaas-testnet-noprecompile:22781:2026-12-27'). Test only."
     }
   ],
   "unreachable": [

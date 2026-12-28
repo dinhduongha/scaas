@@ -36,6 +36,8 @@ set_tests_properties(tst_ua PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 # against this build's ua-cxx and Rust, each list's count asserted; the secret rows through ua-c's test-only library
 # (controller call 25d: clients/ua-c/target/vectors/debug, or SCAAS_UA_C_VECTORS_LIB), opened by dlopen in the test. Review
 # C-10: state_read, every page set of zether-pool/state.json scanned through the spend door against its `expect`.
+# Zether pool L6 Task 14: the rows whose calls QML does not offer (derivation_rows: the addresses and the payment KEM keys;
+# delivery_rows: the opened control; entry_rows) and proving_end_to_end under the release keys.
 include(FetchContent)
 # nlohmann/json v3.12.0, pinned by its commit (as ua-cxx's)
 FetchContent_Declare(json GIT_REPOSITORY https://github.com/nlohmann/json.git GIT_TAG 55f93686c01528224f448c19128836e7df245f72)
@@ -46,6 +48,7 @@ target_link_libraries(tst_pool_cxx PRIVATE scaas_ua_qml_module nlohmann_json::nl
 target_compile_definitions(tst_pool_cxx PRIVATE SCAAS_REPO_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../..")
 # pqz-pool L3 Task 23: every PQZ pool reader of ua-cxx (tests/pqz_pool_rows.hpp), over this build
 foreach(t derivation_secret_rows view_key_rows delivery_secret_rows custody_attest_rows state_read
+          derivation_rows delivery_rows entry_rows proving_end_to_end
           pqz_surface_is_full pqz_door_refusals pqz_pool_purposes_refused_on_the_digest_door pqz_typed_rows
           pqz_typed_ops_and_payment_rows pqz_derivation_rows pqz_view_key_rows pqz_wire_rows
           pqz_published_request_rows pqz_asp_rows pqz_delivery_rows pqz_proves_and_reads

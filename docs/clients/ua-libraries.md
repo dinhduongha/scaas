@@ -237,7 +237,11 @@ appended with ABI 8 kept:
   records rebuild, or a step 2 of another deposit or leaf
   ([PQP-0104](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0104)); nothing signed;
 - 58 `ProofNotValid`: a PQZ verifier request whose proof is empty, longer than its relation's bound, or does not verify; nothing
-  signed.
+  signed;
+- 59 `UAPaymentKemFamily`, 60 `UAPaymentRequestToken`, 61 `UAPaymentRequestLength` (BUILT `7e67d7683`, appended with ABI
+  9 kept; Codex catch-up row S2-06; before it the three reached both pools' doors and answered `Internal`): 59, a
+  payment family the registry does not list; 60, a payment request for the zero token; 61, an `aK` not of its family's
+  length.
 
 A fault of the library itself (a caught panic, a worker or memory fault) is `Internal` (10) in every binding.
 `scaas_ua_features()` returns the build's bits: 0 `wallet`, 1 `pq`, 2 `falcon`, 3 `zether`, 4 `pqz`,
@@ -671,8 +675,8 @@ checks parts, never that words are chain state, so CLI-UAL-0030 still binds ever
 | Facade (`COMMANDS`) | Decrypts nothing | Location and raw words | `vectors` only (raw) |
 |---|---|---|---|
 | PQZ (`facade::pqz`) | `enc`, `proveRegister`, `proveKeyRecord`; `checkProven` (no handle: `facade::pqz::check_proven`, C `scaas_ua_pqz_check`; not in `COMMANDS`) | `balance` (with `forOp7`), `proveTransfer`, `proveBurn`, `proveRefresh`, `proveTransferMulti` (with `mode`), `auditRead` (the auditor's handle), `proveDisclose` (`RECEIVER_X` or `AUDITOR`), `proveDiscloseSender` and `openMemo` (the sender's handle); path (B): `provenOpen`, `provenAdd`, `provenCancel`, `balanceProven`, `proveTransferProven`, `proveTransferMultiProven`, `proveBurnProven`, `proveRefreshProven` | `dec`, `rawProveTransfer`, `rawProveBurn`, `rawProveRefresh`, `rawProveTransferMulti`, `rawProveDisclose`, `rawOpenMemo`, `rawProveDiscloseSender` |
-| Zether (`facade::zether`) | `encrypt`, `pop`, `ownerAuth`, `uaSig`, `shieldCalldata`, `envelope`, `uaEnvelope`, `typedDigest`, `namedCall` | `balance`, `pendingBalance`, `checkBalance`, `proveTransfer`, `proveTransferMulti`, `proveBurn`, `openMemo`, `recoverTransfer`, `openDisclosure` | `decrypt`, `decryptPending`, `rawCheckBalance`, `rawProveTransfer`, `rawProveTransferMulti`, `rawProveBurn`, `rawOpenMemo`, `rawRecoverTransfer`, `rawOpenDisclosure` |
-| Zether pool (`facade::zether_pool`, `POOL_COMMANDS`, 54; doors free, spend, full and incoming view) | the builders `poolTypeString`, `poolTyped{DepositHidden,DepositPublic,Withdraw,WithdrawHidden,Ragequit,AspRoot,Exclude,Custody,CustodyDeposit}`, `poolPaymentKemRecord`, `poolPaymentRequestRecord`; the tree calls `poolNoteTree`, `poolAssociationTree`, `poolAspTree`, `poolAssociationLeaf`, `poolPathRoot`; the checks `poolRequestCheck`, `poolResendCheck`, `poolPublishedRequestCheck`, `poolCustodyCheck`, `poolKeyDigest`, `poolVerifyRagequit`; the signatures `poolCosignDepositPublic`, `poolSignRagequit`, `poolSignAspRoot`, `poolSignExclude`, `poolSignGroupKemRecord`, `poolSignGroupRequest`, `poolCosignPaymentRequest`, `poolSignPaymentKemRecord`, `poolSignPaymentRequest`, `poolCustodyAttest`; `poolAddress`, `poolIssueRequest`, `poolSealDelivery`, `poolDummyDelivery`, `poolSealRecord`, `poolOutgoingName`, `poolResend`, `poolViewKeyExport`, `poolViewKeyImport`, `poolDepositPublic`, `poolWithdraw`, `poolRagequit` | `poolOpenDelivery`, `poolKeptRead`, `poolOpenRecord`, `poolScan`, `poolImport`, `poolRecover` (pages and the zether-prover `state` words of the UA's own transfers and credits), `poolDepositHidden` (`checkBalance`'s words), `zetherPoolLinkRead` (the auditor's handle; the spend's position and slot words), `zetherPoolDepositRead` (the auditor's handle; the deposit's position, its record's and its transfer's words) | the test door `cmd::vectors_pool_call` (C: `scaas_ua_vectors_pool_call` in ua-c's test-only build): the derivation, sealing and per-entry proving rows at fixed randomness |
+| Zether (`facade::zether`) | `encrypt`, `pop`, `ownerAuth`, `uaSig`, `shieldCalldata`, `envelope`, `uaEnvelope`, `typedDigest`, `namedCall` | `balance`, `pendingBalance`, `checkBalance`, `proveTransfer`, `proveTransferMulti`, `proveBurn`, `openMemo`, `recoverTransfer`, `openDisclosure`, `auditorRead` (the auditor's handle: every leg's amount and a taxed payment's public parts, no opening) | `decrypt`, `decryptPending`, `rawCheckBalance`, `rawProveTransfer`, `rawProveTransferMulti`, `rawProveBurn`, `rawOpenMemo`, `rawRecoverTransfer`, `rawOpenDisclosure` |
+| Zether pool (`facade::zether_pool`, `POOL_COMMANDS`, 55; doors free, spend, full and incoming view) | the builders `poolTypeString`, `poolTyped{DepositHidden,DepositPublic,Withdraw,WithdrawHidden,Ragequit,AspRoot,Exclude,Custody,CustodyDeposit}`, `poolPaymentKemRecord`, `poolPaymentRequestRecord`; the tree calls `poolNoteTree`, `poolAssociationTree`, `poolAspTree`, `poolAssociationLeaf`, `poolPathRoot`, `poolDepositLeaf` (a public deposit's label and leaf from its public fields); the checks `poolRequestCheck`, `poolResendCheck`, `poolPublishedRequestCheck`, `poolCustodyCheck`, `poolKeyDigest`, `poolVerifyRagequit`; the signatures `poolCosignDepositPublic`, `poolSignRagequit`, `poolSignAspRoot`, `poolSignExclude`, `poolSignGroupKemRecord`, `poolSignGroupRequest`, `poolCosignPaymentRequest`, `poolSignPaymentKemRecord`, `poolSignPaymentRequest`, `poolCustodyAttest`; `poolAddress`, `poolIssueRequest`, `poolSealDelivery`, `poolDummyDelivery`, `poolSealRecord`, `poolOutgoingName`, `poolResend`, `poolViewKeyExport`, `poolViewKeyImport`, `poolDepositPublic`, `poolWithdraw`, `poolRagequit` | `poolOpenDelivery`, `poolKeptRead`, `poolOpenRecord`, `poolScan`, `poolImport`, `poolRecover` (pages and the zether-prover `state` words of the UA's own transfers and credits), `poolDepositHidden` (`checkBalance`'s words), `zetherPoolLinkRead` (the auditor's handle; the spend's position and slot words), `zetherPoolDepositRead` (the auditor's handle; the deposit's position, its record's and its transfer's words) | the test door `cmd::vectors_pool_call` (C: `scaas_ua_vectors_pool_call` in ua-c's test-only build): the derivation, sealing and per-entry proving rows at fixed randomness |
 | PQZ pool (`facade::pqz_pool`, `PQZ_POOL_COMMANDS`, 57; doors free, spend, full and incoming view) | the builders `poolTyped{Data,Exclude,Custody,CustodyDeposit,VerifyRequest}`, `poolRequestId`, `poolPaymentKemRecord`, `poolPaymentRequestRecord`; the tree calls `poolLabel`, `poolAssociationLeaf`, `poolLeafTree`, `poolAssociationTree`, `poolWriteLeaves`, `poolAspTree`, `poolPathRoot`, `poolExclusionPath`; the checks `poolRequestRead`, `poolResendRead`, `poolPayerCheck`, `poolPublishedRequest`, `poolCustodyCheck`, `poolCustodyDecode`; the signatures `poolCosignPublicDeposit`, `poolSignRagequit`, `poolSignRagequitHandoff`, `poolSignAspRoot`, `poolSignExclude`, `poolSignEnvelope`, `poolSignGroupKemRecord`, `poolSignGroupRequest`, `poolCosignPaymentRequest`, `poolSignPaymentKemRecord`, `poolSignPaymentRequest`, `poolCustodyAttest`; `poolAssembleVerdict`, `poolAddress`, `poolIssueRequest`, `poolSealRecord`, `poolViewKeyExport`, `poolViewKeyImport`, `poolDepositPublic` | `poolScan`, `poolImport`, `poolOpenRecord`, `poolRecover`, `poolHiddenDepositAmount`, `poolCosignHiddenDeposit`, `poolDepositHidden`, `poolDepositComplete`, `poolWithdraw`, `poolWithdrawStepA`, `poolWithdrawHidden`, `poolWithdrawStepB`, `poolRagequit`, `poolLink`, `poolSignVerifyRequest`, `poolLinkRead` (the auditor's three-key or registry key handle, after the link's proof where the key is `OFFCHAIN`) | the test door (C: `scaas_ua_vectors_pqz_pool_call` in ua-c's test-only build): the derivation, seal and open rows, the key-use counters |
 
 The words each command reads are in its rustdoc (`facade::pqz::COMMANDS` and `STATE_LAYOUT`; zether-prover `state`). The C ABI
@@ -705,8 +709,13 @@ review (plan Task 28 Step 5) is pending. Zether ≠ PQZ: nothing here is the PQZ
   from a caller; each signature refused when a shown term differs from the struct. `sign_group_kem_record` and
   `sign_group_request` (a group UA's payment KEM version and published request) check the shown terms, the record's key
   hash, the signer's group and, for a request, its `seq` against the token's current `paymentRequestCount` the caller read
-  (`cosign_payment_request` too); they do not run the cosigner's custody check themselves: they follow the caller's
-  `custody_check` (the SDK's `zether_anon_custody_check`, L4), as each cosigner runs it before approving. Role 1's
+  (`cosign_payment_request` too). The custody check of an `msig`'s signer is the signer's own (BUILT `ce93dc85a`,
+  UNAUDITED; controller call 2026-12-27, the owner may override;
+  [ZAP-0053](../superpowers/specs/2026-11-30-zether-anonymity-ua-rs.md#ZAP-0053)'s Change of that day): for an `msig`
+  each of the three signs only once `custody_check` has verified, in the signer, the building member's attestation for
+  that record, of its role (2 a KEM record, 3 a request, which keeps the role-2 check), its `msig` and its digest, as a
+  deposit's cosign does; without it `Argument`, nothing signed. A group-key UA (MuSig2, FROST, `bls12381-multi`), which
+  has no member key on chain, signs as before. Role 1's
   record (the deposit's payee) is bound inside the deposit's custody attestation, built and checked by `ua-rs`; the
   building member attests only a deposit on its handle's own pool: chain word, depositor and the domain's contract the
   handle's token (review cx-F-5). `custody_check` takes the record asked, never its digest (role 1 the deposit's domain
@@ -731,7 +740,7 @@ review (plan Task 28 Step 5) is pending. Zether ≠ PQZ: nothing here is the PQZ
   signing route); the pool links no I/O and runs in wasm32 (T24 `b3c67785e`); every wrapper offers every command (T25: ua-c
   `e55975936`, ua-py, ua-go, ua-cs, ua-cxx, ua-qt, ua-dart-frb). ua-qt's QML door is the free door (controller call 25n); the
   spend and view doors reach a Qt app through ua-cxx's C++ API compiled into ua-qt, and ua-qt's own build runs ua-cxx's
-  readers of the four lists the QML door does not reach (`tst_pool_cxx`, review D-2), so no pool list answers "no entry
+  readers of the pool lists the QML door does not reach (`tst_pool_cxx`, review D-2), so no pool list answers "no entry
   point" for it. ua-dart the builders, digests and display check only (T25b `972118fee`), the one wrapper whose pool lists
   name another reader (ua-dart-frb's). The display check exists twice and compares different inputs, so no one shared
   list feeds both (review C-5): ua-dart compares each shown term with the struct's decoded named field, as ZAP-0076's
@@ -763,7 +772,13 @@ but the rules both share (the payment KEM record, the published request, a group
 - **The typed rows, the checked signatures, the custody attestation** ([PQP-0112](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0112),
   [PQP-0114](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0114)): T11 `0edb6be1d`, T9 `5c807ad44`, step 1's
   relayed envelope, the router's exclusion and a group's records T20 `62a849a34`. No generic route signs under a pool purpose;
-  every signing route is in the table `tests/support/signing_routes.rs`.
+  every signing route is in the table `tests/support/signing_routes.rs`. A group's KEM record and published request
+  are signed by the calls of the Zether section (`sign_group_kem_record`, `sign_group_request`,
+  `cosign_payment_request`, either family), which hold the custody check (BUILT `ce93dc85a`, UNAUDITED; controller call
+  2026-12-27, the owner may override; [PQP-0090](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0090)'s
+  Change of that day): for an `msig` each signs only once `custody_check` has verified, in the signer, the building
+  member's attestation for that record, role and `msig` (role 3 keeps the role-2 check), else `Argument`, nothing
+  signed; a group-key UA stays as it is.
 - **Proving** (PQP-0112, [PQP-0064](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0064)): the salt and the payout's
   randomness (T12 `dbecdc4b1`, a step B's seed `f7b191869`), the deposits (T13 `6dff6fa2d`), the withdraws, the ragequit and the
   link (T14, T15 `b9c6ff601`), each from the seed and the words read; a value a record fixes is held to its commitment before
@@ -818,6 +833,10 @@ but the rules both share (the payment KEM record, the published request, a group
 - **Not built, refused by name:** on a token with openings the hidden deposit and an own deposit's step-1 credit in
   `poolRecover` are `PqzOpeningUnsupported`; a hidden deposit from an `OFFCHAIN` account under a scoped key is `PqzScopedKeyUnsupported`.
 - **Not built:** a reader of a verifier request's binary form (VS-0007): `ua-rs` encodes it, and decodes the JSON form alone.
+- **Not built:** the payer's resend of an opening (PQP-0039). `poolResendRead` and `poolImport` read and import one; no
+  call seals a replacement opening of an own payment. Planned: the
+  [L6 plan](../superpowers/plans/2026-12-09-pqz-anonymity-l6.md)'s Task 21, the `ua-rs` call first. The Zether pool has
+  its `poolResend`.
 - **Not built, no command:** the auditor's read of a sink credit (`PqzKeyHandle::read_sink_credit`) is a Rust call only; no command of a
   binding reaches it.
 

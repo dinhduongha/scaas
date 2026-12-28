@@ -18,9 +18,12 @@ public interface AdminInterface {
     public java.util.concurrent.CompletableFuture<Prepared> adminUaDeprecateDex(UaDeprecateDex req) ;
     public java.util.concurrent.CompletableFuture<Prepared> adminUaDeprecateRelease(UaDeprecateRelease req) ;
     public java.util.concurrent.CompletableFuture<Prepared> adminUaDeprecateToken(UaDeprecateToken req) ;
+    public java.util.concurrent.CompletableFuture<Prepared> adminUaDisableAuditor(UaDisableAuditor req) ;
     public java.util.concurrent.CompletableFuture<Prepared> adminUaDisableFeature(UaDisableFeature req) ;
     public java.util.concurrent.CompletableFuture<Prepared> adminUaDisableWrap(UaDisableWrap req) ;
+    public java.util.concurrent.CompletableFuture<Prepared> adminUaEnableAuditor(UaEnableAuditor req) ;
     public java.util.concurrent.CompletableFuture<Prepared> adminUaEnableFeature(UaEnableFeature req) ;
+    public java.util.concurrent.CompletableFuture<Prepared> adminUaEnrolAuditorKey(UaEnrolAuditorKey req) ;
     public java.util.concurrent.CompletableFuture<Prepared> adminUaExecuteRate(UaExecuteRate req) ;
     public java.util.concurrent.CompletableFuture<Prepared> adminUaForceTransfer(UaForceTransfer req) ;
     public java.util.concurrent.CompletableFuture<Prepared> adminUaFreeze(UaFreeze req) ;
@@ -57,6 +60,7 @@ public interface AdminInterface {
     public java.util.concurrent.CompletableFuture<Prepared> adminUaSetExchangeTarget(UaSetExchangeTarget req) ;
     public java.util.concurrent.CompletableFuture<Prepared> adminUaSetFeeSplit(UaSetFeeSplit req) ;
     public java.util.concurrent.CompletableFuture<Prepared> adminUaSetGrant(UaSetGrant req) ;
+    public java.util.concurrent.CompletableFuture<Prepared> adminUaSetGroupAuditor(UaSetGroupAuditor req) ;
     public java.util.concurrent.CompletableFuture<Prepared> adminUaSetKycProvider(UaSetKycProvider req) ;
     public java.util.concurrent.CompletableFuture<Prepared> adminUaSetListedOnly(UaSetListedOnly req) ;
     public java.util.concurrent.CompletableFuture<Prepared> adminUaSetMarket(UaSetMarket req) ;
@@ -67,6 +71,8 @@ public interface AdminInterface {
     public java.util.concurrent.CompletableFuture<Prepared> adminUaSetTaxRate(UaSetTaxRate req) ;
     public java.util.concurrent.CompletableFuture<Prepared> adminUaSetTaxRecipient(UaSetTaxRecipient req) ;
     public java.util.concurrent.CompletableFuture<Prepared> adminUaSetTokenKindEnabled(UaSetTokenKindEnabled req) ;
+    public java.util.concurrent.CompletableFuture<Prepared> adminUaSetUaAuditor(UaSetUaAuditor req) ;
+    public java.util.concurrent.CompletableFuture<Prepared> adminUaSetUaAuditorGroup(UaSetUaAuditorGroup req) ;
     public java.util.concurrent.CompletableFuture<Prepared> adminUaSetVerifierFee(UaSetVerifierFee req) ;
     public java.util.concurrent.CompletableFuture<Prepared> adminUaSetWrapLimits(UaSetWrapLimits req) ;
     public java.util.concurrent.CompletableFuture<Prepared> adminUaSetWrapMember(UaSetWrapMember req) ;
@@ -82,6 +88,9 @@ public interface AdminInterface {
     public java.util.concurrent.CompletableFuture<java.lang.String> signPqzAuditorConsent(AuditorConsent req) ;
     public java.util.concurrent.CompletableFuture<SignedRescue> signRescueVault(RescueVault req) ;
     public java.util.concurrent.CompletableFuture<java.lang.String> signZetherAuditorConsent(AuditorConsent req) ;
+    public java.util.concurrent.CompletableFuture<java.lang.String> signZetherAuditorListConsent(AuditorListConsent req) ;
+    public java.util.concurrent.CompletableFuture<AnonExclusion> zetherAnonExclude(ZetherAnonExclude req) ;
+    public java.util.concurrent.CompletableFuture<Prepared> zetherAnonSetAspRoot(ZetherAnonSetAspRoot req) ;
     
 }
 

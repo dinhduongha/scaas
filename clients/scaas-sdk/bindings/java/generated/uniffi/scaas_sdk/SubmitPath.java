@@ -7,7 +7,8 @@ public sealed interface SubmitPath {
   
     /**
      * a gateway when the chain profile has one and the entry is one a gateway takes (door A), else a self-relay by `payer` when
-     * given, else `SubmitPathNone`
+     * given, else `SubmitPathNone`. A Zether pool entry never goes by `payer` here: its own account is only chosen, by `SelfRelay`
+     * (ZAP-0059 "The own account")
      */
   record Auto(
     uniffi.scaas_sdk.KeyRef payer) implements SubmitPath {

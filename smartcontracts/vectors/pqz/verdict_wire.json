@@ -54,7 +54,7 @@
   ],
   "counts": {
     "answers": 3,
-    "errorBodies": 34,
+    "errorBodies": 35,
     "requestRefusals": 9,
     "requests": 18
   },
@@ -238,6 +238,14 @@
     },
     {
       "error": "PROOF_SYSTEM",
+      "keys": [
+        "detail",
+        "error"
+      ],
+      "status": 422
+    },
+    {
+      "error": "PROOF_TOO_LARGE",
       "keys": [
         "detail",
         "error"

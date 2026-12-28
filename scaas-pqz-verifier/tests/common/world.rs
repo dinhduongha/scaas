@@ -215,10 +215,14 @@ pub struct World {
     pub auditors: HashMap<u32, B256>,
     /// what `proofSystemIdTax()` answers (`None`: the tax id of `opening`)
     pub tax_psid: Option<B256>,
-    /// `taxedEntry`'s record; `None`: a kind without the taxed payment (the view reverts without data)
+    /// `taxedEntry`'s record; `None`: the view reverts
     pub record: Option<TaxedBlobView>,
-    /// that revert's data (empty: the kind without the view)
+    /// that revert's data (a kind without the view: none)
     pub record_revert: Vec<u8>,
+    /// what `kind()` answers (`None`: 12 with a `record`, else 4, a kind without the taxed payment)
+    pub kind: Option<u8>,
+    /// `kind()` reverts with this data
+    pub kind_revert: Option<Vec<u8>>,
     /// the code at `FEE_BLOB`, after its first byte
     pub fee_blob: Vec<u8>,
     /// the token's disclosure view refuses a leg or a copy the record lacks (`PqzCore._taxedLeg`)
@@ -532,6 +536,13 @@ impl Chain for Fake {
                 }
                 return Ok(<(Bytes,)>::abi_encode_params(&(s.into(),)).into());
             }
+            if let Some(d) = w
+                .kind_revert
+                .clone()
+                .filter(|_| sel == T::kindCall::SELECTOR)
+            {
+                return Err(ChainError::Revert(d.into()));
+            }
             if sel == X::taxedEntryCall::SELECTOR && w.record.is_none() {
                 return Err(ChainError::Revert(w.record_revert.clone().into()));
             }
@@ -589,6 +600,7 @@ impl Chain for Fake {
                     }
                     Bytes::from(s)
                 },
+                T::kindCall => |_| w.kind.unwrap_or(if w.record.is_some() { 12 } else { 4 }),
                 T::proofSystemIdCall => |_| if w.psid.is_zero() { B256::from(stmt::PQZL_ID) } else { w.psid },
                 T::auditorUAOfCall => |c| w.auditor_of.get(&c.entryRef).copied().unwrap_or(w.auditor),
                 T::auditorUACall => |_| w.auditor,
