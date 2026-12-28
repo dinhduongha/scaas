@@ -623,7 +623,7 @@ async fn pqz_anon_audit_scan_taxed_payout() {
     }
     blob.push(2);
     const TAX: W = [0x7a; 32];
-    let v = vec![0xff; VP];
+    let v = [0xff; VP];
     let copies = [&v[..], &v[..]];
     let main = written::taxed_blob(
         ([4; 16], &vec![0; PKP]),

@@ -843,7 +843,7 @@ async fn review(sdk: &Arc<Sdk>, r: PqzAnonTaxPay) -> Result<Arc<PqzAnonTaxReview
     };
     let ask = PqzAnonWithdraw {
         scan: r.scan.clone(),
-        note: r.note.clone(),
+        note: r.note,
         position: r.position,
         payout: PqzAnonPayout::Hidden {
             request: String::new(),

@@ -6,12 +6,15 @@ use super::super::handoff::tests::{real, world, UNTIL};
 use super::super::ops::PoolRow;
 use super::super::world::*;
 use super::*;
-use crate::confidential::pool_receive::tests::code;
 use crate::op::state;
 use alloy::primitives::U256;
 use std::sync::atomic::Ordering::SeqCst;
 
 type W = [u8; 32];
+
+fn code<T>(r: Result<T, SdkError>) -> &'static str {
+    r.map_or_else(|e| e.code(), |_| "Ok")
+}
 
 impl World {
     /// By a gateway where the chain profile has one, else by the user's own account, chosen and confirmed.

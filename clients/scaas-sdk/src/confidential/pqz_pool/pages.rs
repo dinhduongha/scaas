@@ -48,7 +48,7 @@ use scaas_ua::facade::pqz_pool::{
 use scaas_ua::pqz3k::OPENING;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{btree_map::Entry, BTreeMap, BTreeSet};
 
 pub(crate) mod abi {
     alloy::sol! {
@@ -1456,12 +1456,12 @@ impl Reader<'_> {
             pos.recorded.remove(&(ua, version));
         }
         for (ua, version) in pos.sealed.clone() {
-            if !h.kems.contains_key(&(ua, version)) {
+            if let Entry::Vacant(e) = h.kems.entry((ua, version)) {
                 let unit = pin.read(|at| async move {
                     payment_kem_at(pool, &at, space.registry, &ua, FAMILY, version).await
                 });
                 let Some(k) = unit.await?.0 else { continue };
-                h.kems.insert((ua, version), k);
+                e.insert(k);
             }
             pos.sealed.remove(&(ua, version));
         }
