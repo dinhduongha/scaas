@@ -455,6 +455,15 @@ TABLE = [
         ),
     },
     {
+        # step 1 of the lean routes (VWF-0012), as text or in ABI: the service is its one reader
+        "file": "pqz/verdict_wire.json",
+        "path": "lean.requestRefusals",
+        "class": "refusal",
+        "fields": {"error": vocab(), "status": vocab(codes=False, accepted=(400,))},
+        "readers": {s: _WIRE_NONE for s in SIGNERS},
+        "others": ("../scaas-pqz-verifier/src/wire.rs::lean_refusal_rows",),
+    },
+    {
         # what the service writes, no input refused
         "file": "pqz/verdict_wire.json",
         "path": "errorBodies",

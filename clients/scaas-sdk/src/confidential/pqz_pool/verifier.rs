@@ -348,7 +348,10 @@ pub(crate) fn action(code: &str, recorded: bool) -> Action {
         | "PROOF_TOO_LARGE"
         | "SUBJECT_MISMATCH"
         | "SUBJECT_SIG_INVALID" => Action::FixRequest,
-        "STATEMENT_VIEW_REVERTED" | "STATEMENT_MISMATCH" => Action::ReadChain,
+        "STATEMENT_VIEW_REVERTED"
+        | "STATEMENT_MISMATCH"
+        | "AUDITOR_REFUSED"
+        | "AUDITOR_KEY_MOVED" => Action::ReadChain,
         "VERDICT_ZERO" => Action::EndProof,
         "RESULT_TOO_LARGE" => Action::AskInAbi,
         "KEY_RECORD_FULL" => Action::NewRequest,

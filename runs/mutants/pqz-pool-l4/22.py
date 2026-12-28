@@ -22,6 +22,12 @@ TASKS["22"] = [
         "RPC_UNAVAILABLE",
     ),
     (
+        "auditor-refusal-read-as-a-wrong-request",
+        [(_K, '        | "AUDITOR_REFUSED"\n        | "AUDITOR_KEY_MOVED" => Action::ReadChain,', "        => Action::ReadChain,")],
+        sdk_test("--lib a_refusal_over_the_auditor_reads_the_chain"),
+        "AUDITOR_REFUSED",
+    ),
+    (
         "request-sent-after-its-expiry",
         [(_K, "_ if open => {", "_ if open || head > 0 => {")],
         sdk_test("--lib no_dispatch_after_12_02_replacement_at_12_03"),

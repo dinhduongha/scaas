@@ -762,7 +762,7 @@ impl Request {
 /// VS-0032's `signedForm`: decoded within the row's bounds and used by nobody here.
 #[derive(Debug, Default, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct SignedForm {
+pub(crate) struct SignedForm {
     envelope: Envelope,
     auth: UASig,
 }
@@ -804,6 +804,19 @@ struct RowJson {
     signed_form: Option<SignedForm>,
 }
 
+/// The ABI form of a request row: its three head words, the request with its signature, the signed form (all zero without one).
+pub(crate) fn row_abi(head: Vec<u8>, r: &Request, form: &SignedForm) -> Vec<u8> {
+    let form = tuple(&[
+        Part::Static(form.envelope.abi_encode()),
+        dynamic(&form.auth),
+    ]);
+    tuple(&[Part::Dynamic(tuple(&[
+        Part::Static(head),
+        Part::Dynamic(r.tuple(true)),
+        Part::Dynamic(form),
+    ]))])
+}
+
 /// A mailbox's request row (VS-0032) as its request; `None`: a row a reader skips, for whatever reason (VS-0018 step 1).
 pub fn read_row(row: &[u8], encoding: Encoding, sig_max: usize) -> Option<Request> {
     if row.len() > row_limit(encoding, sig_max) {
@@ -824,15 +837,7 @@ pub fn read_row(row: &[u8], encoding: Encoding, sig_max: usize) -> Option<Reques
                 auth: value::<UASig>(s)?,
             };
             let r = request_abi(r).ok()?;
-            let again = tuple(&[Part::Dynamic(tuple(&[
-                Part::Static([v, verifier, expires].concat()),
-                Part::Dynamic(r.tuple(true)),
-                Part::Dynamic(tuple(&[
-                    Part::Static(form.envelope.abi_encode()),
-                    dynamic(&form.auth),
-                ])),
-            ]))]);
-            if again != row {
+            if row_abi([v, verifier, expires].concat(), &r, &form) != row {
                 return None;
             }
             let form = (form != SignedForm::default()).then_some(form);
@@ -1017,7 +1022,9 @@ pub fn result_row(e: Encoding, id: B256, writer: B256, expires_at: u64, result: 
 /// VS-0018's codes with the status and the routes that write each as an error body (VS-0020's last paragraph). A code of steps 5 to 9
 /// ends in a record: `/v1/pqz-verify` answers it inside a `200` result, the old route alone as an error body. 404: an id the signer
 /// does not hold.
-pub const CODES: [(&str, u16, &[&str]); 37] = [
+pub const CODES: [(&str, u16, &[&str]); 40] = [
+    ("AUDITOR_KEY_MOVED", 422, OLD),
+    ("AUDITOR_REFUSED", 422, OLD),
     ("BAD_REQUEST", 400, BOTH),
     ("BODY_TIMEOUT", 408, BOTH),
     ("BODY_TOO_LARGE", 413, BOTH),
@@ -1050,11 +1057,12 @@ pub const CODES: [(&str, u16, &[&str]); 37] = [
     ("STATEMENT_VIEW_REVERTED", 422, OLD),
     ("SUBJECT_MISMATCH", 422, BOTH),
     ("SUBJECT_SIG_INVALID", 422, BOTH),
+    ("UNKNOWN_ENTRY", 400, BOTH),
     ("UNKNOWN_RELEASE", 422, BOTH),
     ("UNKNOWN_REQUEST", 404, LEAN),
     ("VALID_UNTIL_RANGE", 422, BOTH),
     ("VERDICT_ZERO", 422, OLD),
-    ("VERIFIER_FAULT", 503, OLD),
+    ("VERIFIER_FAULT", 503, BOTH),
 ];
 
 /// A pending record's answer, whatever the request's encoding.
@@ -1208,6 +1216,12 @@ mod tests {
                 x["op"][k] = v;
                 assert!(from_json(&x).is_err(), "{}: {k}", r["name"]);
             }
+            // all three, a payment's whole auditor
+            let mut x = q.clone();
+            for (k, v) in auditor() {
+                x["op"][k] = v;
+            }
+            assert!(from_json(&x).is_err(), "{}", r["name"]);
         }
         assert_eq!(others, 13);
     }

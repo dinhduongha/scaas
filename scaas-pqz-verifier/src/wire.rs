@@ -3,7 +3,7 @@
 //! VWF-0001 to VWF-0005): what this service reads and writes, for the clients that call it. The file is regenerated here from
 //! the door's own decode path ([`decode_bytes`], [`Plan::of`]) and serializer and compared byte for byte on every test run;
 //! `SCAAS_PQZ_VERIFIER_WRITE_WIRE=1` writes it. A named case that does not come out as named stops the generator (VWF-0004).
-//! The file's `lean` section is the routes VS-0020 specifies and the service does not serve yet, written by [`crate::lean`] over
+//! The file's `lean` section is the lean routes and a store's rows, written by [`crate::lean`] over
 //! clientkeys' and forge's known answers (VWF-0012). Tests only: nothing here is in the service. UNAUDITED.
 
 use alloy::primitives::{Address, Bytes, FixedBytes, B256, U256};
@@ -16,6 +16,10 @@ use crate::abi::{
     Unwrap,
 };
 use crate::http::decode_bytes;
+use crate::lean::{
+    pending, read_row, result_abi, result_json, result_row, row_abi, Encoding, Outcome, SignedForm,
+    CODES, SIG_MAX_LEAST,
+};
 use crate::{refuse, DisclosureArgs, Plan, ProbeRequest, Refusal, Signed, VerdictRequest, WireSig};
 
 const PATH: &str = concat!(
@@ -415,13 +419,219 @@ fn tax_row(of: &Value, encode: impl Fn(&Value) -> Result<(Vec<u8>, B256), Refusa
         "abi": alloy::primitives::hex::encode_prefixed(abi), "body": body})
 }
 
-/// The lean routes' rows (VWF-0012): every request clientkeys signs, with its `requestId`, a step 2's in ABI too, and the taxed pool
-/// payment's ([`tax_row`]); each outcome and the pending answer in both encodings; every code with its status and the routes that write it as an error body.
+/// A refusal of step 1 as VWF-0003 states one: `(name, encoding, difference, the row's body with that one change, code)`.
+type LeanRefused = (
+    &'static str,
+    Encoding,
+    &'static str,
+    fn(&Value, &[u8]) -> Vec<u8>,
+    &'static str,
+);
+
+fn set(body: &Value, at: &str, v: Value) -> Vec<u8> {
+    let (parent, field) = at.rsplit_once('/').unwrap();
+    let mut b = body.clone();
+    b.pointer_mut(parent).unwrap()[field] = v;
+    b.to_string().into_bytes()
+}
+
+/// VS-0001, VS-0005, VS-0007: what the decode of a request refuses, each one change from the row [`SINGLE_DEBIT`].
+const LEAN_REFUSED: [LeanRefused; 15] = [
+    (
+        "unknown-top-level-field",
+        Encoding::Json,
+        "the field `extra` added",
+        |b, _| set(b, "/extra", json!(1)),
+        "BAD_REQUEST",
+    ),
+    (
+        "unknown-field-in-op",
+        Encoding::Json,
+        "the field `op.extra` added",
+        |b, _| set(b, "/op/extra", json!(1)),
+        "BAD_REQUEST",
+    ),
+    (
+        "duplicate-key",
+        Encoding::Json,
+        "the field `v` twice",
+        |b, _| b.to_string().replacen('{', "{\"v\":1,", 1).into(),
+        "BAD_REQUEST",
+    ),
+    (
+        "inactive-field-present",
+        Encoding::Json,
+        "`op.amount`, which another entry has",
+        |b, _| set(b, "/op/amount", json!("0")),
+        "BAD_REQUEST",
+    ),
+    (
+        "second-authentication",
+        Encoding::Json,
+        "`requestSig` beside the entry's own `pqzAuth`",
+        |b, _| set(b, "/requestSig", b["pqzAuth"].clone()),
+        "BAD_REQUEST",
+    ),
+    (
+        "u64-as-a-number",
+        Encoding::Json,
+        "`expiresAt` a number",
+        |b, _| set(b, "/expiresAt", json!(1_800_000_240)),
+        "BAD_REQUEST",
+    ),
+    (
+        "u32-as-a-string",
+        Encoding::Json,
+        "`pqzVerifierEpoch` a string",
+        |b, _| set(b, "/pqzVerifierEpoch", json!("2")),
+        "BAD_REQUEST",
+    ),
+    (
+        "u64-with-a-leading-zero",
+        Encoding::Json,
+        "`expiresAt` with a leading zero",
+        |b, _| set(b, "/expiresAt", json!("01800000240")),
+        "BAD_REQUEST",
+    ),
+    (
+        "u64-in-hex",
+        Encoding::Json,
+        "`expiresAt` in hex",
+        |b, _| set(b, "/expiresAt", json!("0x6b49d2f0")),
+        "BAD_REQUEST",
+    ),
+    (
+        "u64-over-its-width",
+        Encoding::Json,
+        "`expiresAt` 2^64",
+        |b, _| set(b, "/expiresAt", json!("18446744073709551616")),
+        "BAD_REQUEST",
+    ),
+    (
+        "unknown-entry",
+        Encoding::Json,
+        "`op.entry` names no entry",
+        |b, _| set(b, "/op/entry", json!("mtxNoSuchEntry")),
+        "UNKNOWN_ENTRY",
+    ),
+    (
+        "over-the-depth-bound",
+        Encoding::Json,
+        "`op.args.u` an array six levels deep",
+        |b, _| set(b, "/op/args/u", json!([[[[[[]]]]]])),
+        "JSON_TOO_DEEP",
+    ),
+    (
+        "abi-word-after-the-end",
+        Encoding::Abi,
+        "a zero word after the encoding",
+        |_, a| [a, &[0; 32]].concat(),
+        "BAD_REQUEST",
+    ),
+    (
+        "abi-last-word-missing",
+        Encoding::Abi,
+        "the last word left out",
+        |_, a| a[..a.len() - 32].to_vec(),
+        "BAD_REQUEST",
+    ),
+    (
+        "abi-dirty-high-byte",
+        Encoding::Abi,
+        "the token's word with a byte over its 20",
+        |_, a| {
+            let mut a = a.to_vec();
+            a[32 * 3] = 1;
+            a
+        },
+        "BAD_REQUEST",
+    ),
+];
+/// The row each of [`LEAN_REFUSED`] differs from.
+const SINGLE_DEBIT: &str = "mtxConfidentialTransferSingle";
+
+/// `body` in its encoding: JSON as text, ABI as hex.
+fn written(e: Encoding, body: &[u8]) -> (&'static str, Value) {
+    match e {
+        Encoding::Json => ("text", std::str::from_utf8(body).unwrap().into()),
+        Encoding::Abi => ("abi", alloy::primitives::hex::encode_prefixed(body).into()),
+    }
+}
+
+/// The body a row of the file holds, and its encoding.
+fn body_of(row: &Value) -> (Encoding, Vec<u8>) {
+    match (row["text"].as_str(), row["abi"].as_str()) {
+        (Some(t), None) => (Encoding::Json, t.into()),
+        (None, Some(a)) => (Encoding::Abi, alloy::primitives::hex::decode(a).unwrap()),
+        _ => panic!("one body a row"),
+    }
+}
+
+/// `sig`, a `UASig` of clientkeys' filler, with each version tag (what stands in the signature's place beside `members`) cut to the 8
+/// bytes VS-0005 allows: the service takes no longer one. A request's id does not cover its signature.
+fn conforming(sig: &Value) -> Value {
+    let mut s = sig.clone();
+    let slots = s["members"].as_array().cloned().unwrap_or_default();
+    if !slots.is_empty() {
+        let tag = if s["sig"].is_string() {
+            "sig"
+        } else {
+            "signature"
+        };
+        s[tag] = s[tag].as_str().unwrap()[..18].into();
+        s["members"] = slots.iter().map(conforming).collect();
+    }
+    s
+}
+
+/// The two rows of a store (VS-0032, VS-0034): the request `q` as a mailbox holds it, with a debit's signed form and without, and the
+/// result `o` of it as its writer publishes it; each in both encodings.
+fn store_rows(q: &Value, form: &Value, id: B256, writer: B256, o: &Outcome) -> Value {
+    let r = decode(Encoding::Json, q.to_string().as_bytes()).unwrap();
+    let word = |n: u64| B256::from(U256::from(n));
+    let mut requests = vec![];
+    for (name, form) in [("request/signed-form", Some(form)), ("request", None)] {
+        let mut row =
+            json!({"v": 1, "verifier": q["verifier"], "expiresAt": q["expiresAt"], "request": q});
+        if let Some(f) = form {
+            row["signedForm"] = f.clone();
+        }
+        let form: SignedForm = form.map_or_else(SignedForm::default, |f| {
+            serde_json::from_value(f.clone()).unwrap()
+        });
+        let head = [word(1), r.verifier, word(r.expires_at)].concat();
+        for (e, b) in [
+            (Encoding::Json, row.to_string().into_bytes()),
+            (Encoding::Abi, row_abi(head, &r, &form)),
+        ] {
+            let got = read_row(&b, e, SIG_MAX_LEAST).unwrap_or_else(|| panic!("{name} is no row"));
+            assert_eq!(got.id, r.id, "{name}");
+            let (form, body) = written(e, &b);
+            requests.push(json!({"name": format!("{name} {form}"), "contentType": e.content_type(), "requestId": r.id, form: body}));
+        }
+    }
+    let expires = 1_800_086_400; // a whole hour, as a result row's end is
+    let results = [Encoding::Json, Encoding::Abi].map(|e| {
+        let result = match e {
+            Encoding::Json => result_json(id, writer, o).into_bytes(),
+            Encoding::Abi => result_abi(id, writer, o),
+        };
+        let (form, body) = written(e, &result_row(e, id, writer, expires, &result));
+        json!({"name": format!("result {form}"), "contentType": e.content_type(), "requestId": id, "writer": writer,
+            "expiresAt": expires.to_string(), form: body})
+    });
+    json!({"requests": requests, "results": results})
+}
+
+fn decode(e: Encoding, b: &[u8]) -> Result<crate::lean::Request, Refusal> {
+    crate::lean::read(b, e, SIG_MAX_LEAST)
+}
+
+/// The lean routes' rows (VWF-0012): a request per entry and authentication field, clientkeys' own with its `requestId`, in both
+/// encodings, and the taxed pool payment's ([`tax_row`]); the refusals of step 1; each outcome and the pending answer in both encodings;
+/// a store's rows; every code with its status and the routes that write it as an error body.
 fn lean() -> Value {
-    use crate::lean::{
-        pending, read, result_abi, result_json, Encoding, Outcome, CODES, SIG_MAX_LEAST,
-    };
-    let request = |b: &Value| read(b.to_string().as_bytes(), Encoding::Json, SIG_MAX_LEAST);
+    let request = |b: &Value| decode(Encoding::Json, b.to_string().as_bytes());
     let hex = |b: &[u8]| alloy::primitives::hex::encode_prefixed(b);
     let signer: Value = serde_json::from_str(SIGNER).unwrap();
     let mut requests = vec![];
@@ -431,7 +641,7 @@ fn lean() -> Value {
         let q = request(&body).unwrap_or_else(|e| panic!("{}: {e:?}", r["name"]));
         assert_eq!(json!(q.id), r["requestId"], "clientkeys' own encoding");
         let mut row = json!({"name": r["name"], "route": VERIFY, "class": r["class"], "requestId": r["requestId"], "body": body});
-        if r["class"] == "poolNoteIn" {
+        if r["class"] == "poolNoteIn" || r["class"] == "disclose" {
             row["abi"] = hex(&q.abi()).into();
         }
         requests.push(row);
@@ -439,6 +649,45 @@ fn lean() -> Value {
     requests.push(tax_row(&requests[0]["body"], |b| {
         request(b).map(|r| (r.abi(), r.id))
     }));
+    // the debits, under the token's own authentication
+    for r in signer["verifyWire"].as_array().unwrap() {
+        let (name, auth) = (r["name"].as_str().unwrap(), &r["auth"]);
+        if auth == "requestSig" || name.starts_with("mtxPool") {
+            continue;
+        }
+        let mut body = r["request"].clone();
+        let field = auth.as_str().unwrap();
+        body[field] = conforming(&body[field]);
+        let q = request(&body).unwrap_or_else(|e| panic!("{name}: {e:?}"));
+        assert_eq!(
+            json!(q.id),
+            r["requestId"],
+            "{name}: clientkeys' own encoding"
+        );
+        let class = match name {
+            "mtxUnshield" => "burn",
+            "mtxUnshieldUnwrap" => "unwrap",
+            _ => "transfer",
+        };
+        requests.push(
+            json!({"name": name, "route": VERIFY, "class": class, "requestId": r["requestId"],
+            "abi": hex(&q.abi()), "body": body}),
+        );
+    }
+    let of = requests.iter().find(|r| r["name"] == SINGLE_DEBIT).unwrap();
+    let abi = alloy::primitives::hex::decode(of["abi"].as_str().unwrap()).unwrap();
+    let refusals = LEAN_REFUSED
+        .iter()
+        .map(|(name, e, difference, change, code)| {
+            let body = change(&of["body"], &abi);
+            let got = decode(*e, &body).err().map(|e| e.error);
+            assert_eq!(got, Some(*code), "{name}: refused with another code");
+            let status = CODES.iter().find(|c| c.0 == *code).unwrap().1;
+            let (form, body) = written(*e, &body);
+            json!({"name": name, "route": VERIFY, "of": SINGLE_DEBIT, "difference": difference,
+            "contentType": e.content_type(), form: body, "error": code, "status": status})
+        });
+    let refusals: Vec<Value> = refusals.collect();
     let v: Value = serde_json::from_str(VERDICTS).unwrap();
     let t = |v: &Value| v.as_str().unwrap().to_owned();
     let row = &v["rows"][0];
@@ -502,13 +751,18 @@ fn lean() -> Value {
         .iter()
         .map(|(c, s, routes)| json!({"error": c, "status": s, "routes": routes, "keys": ["error", "code", "detail"]}))
         .collect();
+    let mut form = signer["verifyStoreRows"][0]["row"]["signedForm"].clone();
+    form["auth"] = conforming(&form["auth"]);
+    let store = store_rows(&of["body"], &form, id, writer, &outcomes[0].1);
     json!({
-        "note": "VS-0001, VS-0007, VS-0010, VS-0020: SPECIFIED, not served yet (VWF-0012); the requests are the entries a `requestSig` authenticates, from pqz-pool/n2304-kmax4096/typed-signer.json",
-        "counts": {"requests": requests.len(), "answers": answers.len(), "errorBodies": errors.len()},
+        "note": "VS-0001, VS-0007, VS-0010, VS-0020, VS-0032, VS-0034 (VWF-0012), as the service reads and writes them; the requests are clientkeys', from pqz-pool/n2304-kmax4096/typed-signer.json. UNAUDITED",
+        "counts": {"requests": requests.len(), "requestRefusals": refusals.len(), "answers": answers.len(), "errorBodies": errors.len(),
+            "storeRequests": store["requests"].as_array().unwrap().len(), "storeResults": store["results"].as_array().unwrap().len()},
         "verdict": {"token": verdict.token.named(), "chainId": verdict.chainId.named(), "proofSystemId": verdict.proofSystemId.named(),
             "statementHash": verdict.statementHash.named(), "proofHash": verdict.proofHash.named(),
             "pqzVerifierEpoch": verdict.pqzVerifierEpoch.named(), "validUntil": verdict.validUntil.named()},
-        "requests": requests, "answers": answers, "pending": {"status": 202, "body": pending()}, "errorBodies": errors,
+        "requests": requests, "requestRefusals": refusals, "storeRequests": store["requests"], "storeResults": store["results"],
+        "answers": answers, "pending": {"status": 202, "body": pending()}, "errorBodies": errors,
     })
 }
 
@@ -661,12 +915,171 @@ const SECTIONS: [(&str, usize); 4] = [
     ("errorBodies", 35),
 ];
 
+/// The lean part's sections, as [`SECTIONS`].
+const LEAN_SECTIONS: [(&str, usize); 6] = [
+    ("requests", 17),
+    ("requestRefusals", 15),
+    ("answers", 4),
+    ("errorBodies", 40),
+    ("storeRequests", 4),
+    ("storeResults", 2),
+];
+
+/// The rows of a section of the file's lean part.
+fn lean_rows(s: &str) -> Vec<Value> {
+    let f: Value = serde_json::from_str(&std::fs::read_to_string(PATH).unwrap()).unwrap();
+    let n = LEAN_SECTIONS.iter().find(|x| x.0 == s).unwrap().1;
+    section(&f["lean"], s, n).unwrap()
+}
+
+/// VS-0001, VS-0007: each request row of the file, in each encoding it has, is one request with the row's id; read, it is written again
+/// byte for byte.
+#[test]
+fn lean_request_rows_decode_to_their_values() {
+    let mut fields = std::collections::BTreeMap::new();
+    let mut abis = 0;
+    for r in lean_rows("requests") {
+        let (name, body) = (&r["name"], r["body"].to_string());
+        let q = decode(Encoding::Json, body.as_bytes()).unwrap();
+        assert_eq!(json!(q.id), r["requestId"], "{name}");
+        let auth = ["pqzAuth", "poolAuth", "requestSig"];
+        let auth = auth.into_iter().find(|a| !r["body"][a].is_null());
+        *fields.entry(auth.unwrap()).or_insert(0) += 1;
+        if let Some(abi) = r["abi"].as_str() {
+            let abi = alloy::primitives::hex::decode(abi).unwrap();
+            let a = decode(Encoding::Abi, &abi).unwrap();
+            assert_eq!((a.id, a.abi()), (q.id, abi), "{name} in ABI");
+            assert_eq!(q.abi(), a.abi(), "{name}: one request in both");
+            abis += 1;
+        }
+    }
+    assert_eq!(fields, [("pqzAuth", 7), ("requestSig", 10)].into());
+    assert_eq!(abis, 11);
+}
+
+/// VS-0018 step 1: each body of the file is refused by its code; the row it differs from is taken.
+#[tokio::test]
+async fn lean_refusal_rows() {
+    for r in lean_rows("requestRefusals") {
+        let (e, body) = body_of(&r);
+        let got = decode(e, &body).unwrap_err();
+        assert_eq!(got.error, r["error"], "{}", r["name"]);
+        let status = got.into_response().status().as_u16();
+        assert_eq!(json!(status), r["status"], "{}", r["name"]);
+        assert_eq!(r["contentType"], e.content_type());
+        assert_eq!(r["of"], SINGLE_DEBIT);
+    }
+    let names =
+        |rows: Vec<Value>| -> Vec<Value> { rows.iter().map(|r| r["name"].clone()).collect() };
+    let want: Vec<Value> = LEAN_REFUSED.iter().map(|r| json!(r.0)).collect();
+    assert_eq!(names(lean_rows("requestRefusals")), want);
+}
+
+/// VS-0010: the file's answers are what the result writers give for their values.
+#[test]
+fn lean_answer_rows_are_the_writers_bytes() {
+    let f: Value = serde_json::from_str(&std::fs::read_to_string(PATH).unwrap()).unwrap();
+    let t = |v: &Value| v.as_str().unwrap().to_owned();
+    let v = &f["lean"]["verdict"];
+    let verdict = || PqzVerdict {
+        token: t(&v["token"]).parse().unwrap(),
+        chainId: t(&v["chainId"]).parse().unwrap(),
+        proofSystemId: t(&v["proofSystemId"]).parse().unwrap(),
+        statementHash: t(&v["statementHash"]).parse().unwrap(),
+        proofHash: t(&v["proofHash"]).parse().unwrap(),
+        pqzVerifierEpoch: t(&v["pqzVerifierEpoch"]).parse().unwrap(),
+        validUntil: t(&v["validUntil"]).parse().unwrap(),
+    };
+    for r in lean_rows("answers") {
+        let x = &r["values"];
+        let b = |k: &str| -> Bytes { t(&x[k]).parse().unwrap() };
+        let o = if x["code"].is_string() {
+            let text: Value = serde_json::from_str(r["text"].as_str().unwrap()).unwrap();
+            Outcome::refusal(&t(&x["code"]), &t(&text["refusal"]["detail"]))
+        } else if x["index"].is_string() {
+            let index = t(&x["index"]).parse().unwrap();
+            Outcome::Part {
+                verdict: verdict(),
+                index,
+                sig: b("sig"),
+            }
+        } else {
+            let (key_data, signature) = (b("keyData"), b("signature"));
+            Outcome::Verdict {
+                verdict: verdict(),
+                key_data,
+                signature,
+            }
+        };
+        let (id, writer) = (
+            t(&r["requestId"]).parse().unwrap(),
+            t(&r["writer"]).parse().unwrap(),
+        );
+        assert_eq!(
+            json!(result_json(id, writer, &o)),
+            r["text"],
+            "{}",
+            r["name"]
+        );
+        let abi = alloy::primitives::hex::encode_prefixed(result_abi(id, writer, &o));
+        assert_eq!(json!(abi), r["abi"], "{}", r["name"]);
+    }
+}
+
+/// VS-0020: a code's status and its keys, as the routes answer it.
+#[tokio::test]
+async fn lean_error_bodies() {
+    for r in lean_rows("errorBodies") {
+        let (code, status, routes) = CODES.iter().find(|c| r["error"] == c.0).unwrap();
+        assert_eq!(
+            (json!(status), json!(routes)),
+            (r["status"].clone(), r["routes"].clone())
+        );
+        let (got, _) = text(refuse(code, "why").into_response()).await;
+        assert_eq!(got, *status, "{code}");
+        let body: Value = serde_json::from_str(&crate::lean::error_body(code, "why")).unwrap();
+        let keys: Vec<Value> = body.as_object().unwrap().keys().map(|k| json!(k)).collect();
+        let mut want = r["keys"].as_array().unwrap().clone();
+        want.sort_by_key(|k| k.to_string());
+        assert_eq!(keys, want, "{code}");
+    }
+}
+
+/// VS-0032, VS-0034: a mailbox's request row in each encoding is its request; a result row's result stands in it as its record keeps it.
+#[test]
+fn store_rows_decode() {
+    for r in lean_rows("storeRequests") {
+        let (e, body) = body_of(&r);
+        let q = read_row(&body, e, SIG_MAX_LEAST).unwrap();
+        assert_eq!(json!(q.id), r["requestId"], "{}", r["name"]);
+        assert_eq!(r["contentType"], e.content_type());
+    }
+    let answer = &lean_rows("answers")[0];
+    for r in lean_rows("storeResults") {
+        let (e, body) = body_of(&r);
+        let result = match e {
+            Encoding::Json => answer["text"].as_str().unwrap().as_bytes().to_vec(),
+            Encoding::Abi => {
+                alloy::primitives::hex::decode(answer["abi"].as_str().unwrap()).unwrap()
+            }
+        };
+        let word = |k: &str| r[k].as_str().unwrap().parse().unwrap();
+        let expires = r["expiresAt"].as_str().unwrap().parse().unwrap();
+        assert_eq!(
+            result_row(e, word("requestId"), word("writer"), expires, &result),
+            body
+        );
+    }
+}
+
 /// VWF-0005's counts can fail: a copy of the file without one row, or with another count, is refused in each section.
 #[test]
 fn section_counts_asserted() {
     let f: Value = serde_json::from_str(&std::fs::read_to_string(PATH).unwrap()).unwrap();
-    for (s, n) in SECTIONS {
-        assert_eq!(section(&f, s, n).map(|v| v.len()), Ok(n));
+    let lean = LEAN_SECTIONS.map(|(s, n)| (&f["lean"], s, n));
+    let old = SECTIONS.map(|(s, n)| (&f, s, n));
+    for (f, s, n) in old.into_iter().chain(lean) {
+        assert_eq!(section(f, s, n).map(|v| v.len()), Ok(n));
         let mut short = f.clone();
         short[s].as_array_mut().unwrap().pop();
         assert!(section(&short, s, n).is_err(), "{s}: a row removed");
@@ -674,6 +1087,10 @@ fn section_counts_asserted() {
         count["counts"][s] = json!(n - 1);
         assert!(section(&count, s, n).is_err(), "{s}: another count");
     }
+    assert_eq!(
+        f["lean"]["counts"].as_object().unwrap().len(),
+        LEAN_SECTIONS.len()
+    );
 }
 
 /// VWF-0005: the file read back through the service, each section's count asserted here, not taken from the file.
