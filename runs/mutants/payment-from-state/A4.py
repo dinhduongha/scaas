@@ -6,7 +6,7 @@ second mapping has no line to change."""
 RECEIVED = "clients/scaas-sdk/src/confidential/pqz_received.rs"
 SELLER = "clients/scaas-sdk/src/confidential/zether_tax_seller.rs"
 ZRECEIVED = "clients/scaas-sdk/src/confidential/zether_received.rs"
-PQZ_SDK = "vault,account,wallet,pqz"
+PQZ_SDK = "vault,account,wallet,zether,zether-anon,pqz,pqz-set-n2304-kmax4096,admin,user-profile,vectors,test-hooks"
 ZETHER_SDK = "vault,account,wallet,zether,zether-anon"
 STATE = "pqz_received_from_state_alone"
 
@@ -79,7 +79,7 @@ TASKS["A4"] = [
                 "    let Ok(b) = MainBlob::parse(&t.code, &t.record) else {\n        return Ok(None);\n    };\n",
             )
         ],
-        cargo("scaas-sdk", PQZ_SDK + ",pqz-set-n2304-kmax4096,test-hooks", "--test confidential_tax", TAXED),
+        cargo("scaas-sdk", PQZ_SDK, "--test confidential_tax", TAXED),
         TAXED,
     ),
     (
