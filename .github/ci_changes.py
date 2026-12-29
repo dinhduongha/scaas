@@ -211,9 +211,13 @@ JOBS = {
     # clients/ua-dart: test/pool_test.dart's signing path reads its digests (zether-pool L3 Task 25b)
     "ua-dart-frb": ["clients/ua-dart-frb/", "clients/ua-c/", "clients/ua-dart/", "smartcontracts/vectors/", NAMESPACES]
     + UARS,
-    # every lockfile over ua-rs (cargo tree --locked); cargo deny and cargo audit of ua-rs, ua-c, zether-prover (clients/ua-rs/deny.toml)
+    # every lockfile over ua-rs (cargo tree --locked); cargo deny and cargo audit of ua-rs, ua-c, zether-prover (clients/ua-rs/deny.toml);
+    # cargo check of the crates no other job compiles, two of them outside the paths below
     "ua-deps": [
         "clients/",
+        "smartcontracts/evm/script/pqz/wallet/",
+        "pqz-core/nethermind/fresh-proofs/",
+        "pqz-core/params/",
         "pqz-core/ffi/",
         "pqz-core/pqzl/",
         "pqz-core/stmt/",
@@ -910,6 +914,14 @@ if __name__ == "__main__":
     # ARCH-POS-0024, TODO 8b-9 (4b): a pin change in vendor.sh reaches the jobs that build over the forge libraries and the
     # pqz job, which installs and checks the kat and research groups
     assert all(needed(["scripts/vendor.sh"])[j] for j in ("contract-evm", "zether-prover", "clientkeys", "pqz", "node"))
+    for p in (  # the crates only ua-deps compiles, each by its own source
+        "smartcontracts/evm/script/pqz/wallet/src/main.rs",
+        "clients/ua-rs/fuzz/src/lib.rs",
+        "pqz-core/nethermind/fresh-proofs/src/main.rs",
+        "clients/pqchat-core/ffi/src/lib.rs",
+        "pqz-core/pqzh/ligero/wasm/lib.rs",
+    ):
+        assert needed([p])["ua-deps"], p
     assert not needed(["scaas-node/src/main.rs"])["ua-deps"] and not needed(["clients/ua-py/x.py"])["ua-c"]
     assert needed(["smartcontracts/evm/foundry.txt"])["contract-evm"]  # a .txt outside runs/ counts
     assert needed(["scaas-node/runs/a.txt", "scaas-node/src/x.rs"])["node"]

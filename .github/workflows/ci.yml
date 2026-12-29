@@ -78,7 +78,7 @@
 #                  provisional-rows.py, check-provisional-ids.py, copy-genesis.py --check (fndsa-precompile FP-4) and
 #                  smartcontracts/evm/script/onchain/copygen.py --check (the fndsaMulti placeholder refusal, spec §9 item 21);
 #                  at PQZ_SET n2304-kmax4096: pqzl/build.sh native, kat/check.py (KAT); pqzl/check_tbox_fixes.sh, sv/check_sv_fixes.sh;
-#                  ffi pqz-vectors --check, smartcontracts/vectors/pqz/pqz_kat.py --check, ffi/vectors/tamper.py; the pool rows (PQP-0111): ffi pqz-pool-vectors --check, pqz_kat.py --check --pool <set>; ffi fndsa-vectors --check, smartcontracts/vectors/fndsa/check.py and test_check.py (FP-7), nethermind/test_pq_price.py (FP-10); cargo test --release (stmt, pqzh/ligero, ffi with --features fndsa-multi, tests/fndsa.rs, fndsa_vectors.rs and fndsa_multi.rs (the fndsa512-multi export) included; ffi/offchain --test pool); ffi --test pool_hash at n2816-kmax65536 (--no-default-features --features pqzl-rust,set-n2816-kmax65536: the pool hash in the build without PQZH, PQP-0126); pqzh/ligero's test-hooks tests (the pool's 'pool_*' and circuit_generic, --features test-hooks); pqzh/ligero cargo check --release --target wasm32-unknown-unknown (the pool circuit compiles for wasm32: a 64-bit constant broke it once); pqzh/ligero cargo test --release --doc --features circuit-cache-file (no caller's pin in a production file-mode build); ffi's test targets built (--no-run) under PQZL=c (--no-default-features --features pqzl-c,set-<set>,prove,test-hooks); cargo test --release --doc (ffi, pqzl/rust: CLI-UAL-0042, without hazmat);
+#                  ffi pqz-vectors --check, smartcontracts/vectors/pqz/pqz_kat.py --check, ffi/vectors/tamper.py; the pool rows (PQP-0111): ffi pqz-pool-vectors --check, pqz_kat.py --check --pool <set>; ffi fndsa-vectors --check, smartcontracts/vectors/fndsa/check.py and test_check.py (FP-7), nethermind/test_pq_price.py (FP-10); cargo test --release (stmt, pqzh/ligero, ffi with --features fndsa-multi, tests/fndsa.rs, fndsa_vectors.rs and fndsa_multi.rs (the fndsa512-multi export) included; ffi/offchain --test pool); ffi --test pool_hash and --test pool_sink at n2816-kmax65536 (--no-default-features --features pqzl-rust,set-n2816-kmax65536: the pool hash and the refused sink key in the build without PQZH, PQP-0126); pqzh/ligero's test-hooks tests (the pool's 'pool_*' and circuit_generic, --features test-hooks); pqzh/ligero cargo check --release --target wasm32-unknown-unknown (the pool circuit compiles for wasm32: a 64-bit constant broke it once); pqzh/ligero cargo test --release --doc --features circuit-cache-file (no caller's pin in a production file-mode build); ffi's test targets built (--no-run) under PQZL=c (--no-default-features --features pqzl-c,set-<set>,prove,test-hooks); cargo test --release --doc (ffi, pqzl/rust: CLI-UAL-0042, without hazmat);
 #                  ffi/wallet-wasm at PQZ_SET: build.sh, the module's imports none (node), run.sh (clientkeys npm ci first); nethermind/mldsa_rows.mjs --check (FP-7);
 #                  fuzz smoke (fuzz/run.sh precompile, mutate, codec: 60 s each on the committed corpora; the pool's pool_op8 .. pool_op12, pool_op14, pool_op15, pool_op17, tax_op16,
 #                  pool_merkle (op 13), the Falcon export's fndsa and fndsa512-multi's fndsa_multi run in gate.sh's fuzz step, pqz-gate.yml at the four sets, controller call 36); the fuzz oracle's unit tests (cargo test in fuzz/);
@@ -147,7 +147,10 @@
 #   ua-deps:               cargo tree --locked -e normal for ua-rs, ua-c, ua-cxx, ua-qt, ua-dart-frb/rust, ua-rs/fuzz, zether-prover, scaas-node (no lockfile moves);
 #                          cargo deny --locked --all-features check in ua-rs; cargo deny --locked --all-features --config <ua-rs>/deny.toml check in ua-c, ua-cxx, ua-qt,
 #                          ua-dart-frb/rust and zether-prover (cargo-deny 0.22.1; T21 L68: the three binding locks too);
-#                          cargo audit --ignore <each ignore of ua-rs/deny.toml> in the same six (cargo-audit 0.23.0)
+#                          cargo audit --ignore <each ignore of ua-rs/deny.toml> in the same six (cargo-audit 0.23.0);
+#                          cargo check --locked of the crates no other job compiles: smartcontracts/evm/script/pqz/wallet, clients/ua-rs/fuzz,
+#                          pqz-core/nethermind/fresh-proofs, clients/pqchat-core/ffi (over an empty src/frb_generated.rs), and
+#                          pqz-core/pqzh/ligero/wasm for wasm32-unknown-unknown. Research crates and spikes are compiled by no job
 #   clients/ua-py:         (cd clients/ua-c && cargo build --release --locked && cargo build --locked --features vectors --target-dir target/vectors); python3 -m unittest tests.test_vectors tests.test_wallet tests.test_pool tests.test_pqz_pool
 #                          (the wallet over libscaas_ua_c, no_oracle included; test_pool: the Zether pool's rows, test_pqz_pool: the PQZ pool's, the secret ones through ua-c's test-only library)
 #   clients/ua-go:         (cd clients/ua-c && cargo build --release --locked && cargo build --locked --features vectors --target-dir target/vectors); go vet ./...;
@@ -171,13 +174,21 @@
 #                          --locked --features vectors --target-dir target/vectors: test/pool_test.dart's test-only library); dart test;
 #                          then dart test test/pqz_pool_test.dart over a build at n2048-kmax1024 and one at n2560-kmax16384 (as ua-cxx)
 #   clients/ua-dart:       dart pub get --enforce-lockfile; dart analyze; dart test; dart test -p node; dart run test/vectors_test.dart (asserts off)
-#   scaas-sdk:             two matrix halves, each with a runner's disk of its own. [zether-pool]: the Zether pool's cells and the test
-#                          feature `vectors` (pqchat_keys, app_core_vault_rows, pqz_pool::); [sdk]: all the rest below.
+#   scaas-sdk:             seven matrix parts, each with a runner's disk of its own: [suite] the full set, its clippy, deny, audit and the
+#                          reference table; [pool-confidential] and [pool-rest] the Zether pool's cells; [vectors] the test feature `vectors`
+#                          (pqchat_keys, app_core_vault_rows, pqz_pool::) and the pool's clippy without the profile store; [sets] the sets without
+#                          evm, with arweave and per PQZ set, the feature tree; [surfaces] UniFFI, the reference library, the user profiles;
+#                          [cells] the whole lib suite with `vectors`, one confidential family without the other, Substrate beside the rest.
 #                          In clients/scaas-sdk: first cargo deny --locked check -D index-failure and cargo audit (its deny.toml, .cargo/audit.toml);
 #                          python3 gas/generate.py --check and gas/test_generate.py (the reference table, ARCH-POS-0041);
 #                          cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton;
-#                          the Zether pool's cells (Zether anonymity L4): cargo test and cargo clippy --all-targets -- -D warnings with
-#                          <the same>,zether-anon, and with <the same>,zether-anon,user-profile,test-hooks;
+#                          the Zether pool's cells (Zether anonymity L4): cargo test with <the same>,zether-anon,user-profile,test-hooks in two
+#                          parts, --lib confidential:: and -- --skip confidential::, and cargo clippy --all-targets -- -D warnings with it and
+#                          with <the same>,zether-anon;
+#                          cargo test --locked --no-fail-fast --lib with <the same>,zether-anon,vectors; Zether without PQZ: cargo clippy --locked --all-targets
+#                          -- -D warnings with <the same without pqz, its set and pqchat-records>, with and without zether-anon; PQZ without
+#                          Zether: the same clippy with <the same without zether>; cargo clippy --locked
+#                          --all-targets -- -D warnings and cargo test --locked --no-fail-fast --lib with <the same>,substrate;
 #                          cargo test --locked --no-default-features --features vault,file-store; without evm (T41.evm step 0) cargo test and cargo clippy --all-targets
 #                          -- -D warnings --no-default-features --features vault,account,wallet,file-store,mlock,near,algorand,cosmos,aptos,solana,soroban,sui,ton,native-networks,raw-native;
 #                          a chain profile's file form without pqz (PQP-0097): cargo test --locked --no-default-features --features vault,account,wallet,evm,wasm --test config;
@@ -226,9 +237,11 @@
 #                          call, a panic as Internal, Swift errors as the SDK's errors)
 #   [js]:                  wasm-bindgen-cli 0.2.130 (cargo install --version =0.2.130 --locked, the crate's pin); in
 #                          clients/scaas-sdk: cargo clippy --target wasm32-unknown-unknown --no-default-features --features
-#                          <the set>,wasm -- -D warnings; in clients/scaas-sdk/bindings/js: bash run.sh (the cdylib for wasm32,
-#                          wasm-bindgen for Node, node --test: the keystore and vault rows, a JS store and authenticator, the PRF
-#                          by the copy call, the caller's array zeroed, a released handle refused)
+#                          <the set>,wasm -- -D warnings and with <the same>,zether-anon; in clients/scaas-sdk/bindings/js: bash run.sh
+#                          (the cdylib for wasm32 on the crate's declared features, wasm-bindgen for Node, node --test
+#                          test/smoke.test.mjs: the keystore and vault rows, a JS store and authenticator, the PRF by the copy
+#                          call, the caller's array zeroed, a released handle refused; then with the Zether pool, zether-anon,
+#                          for Node and the browser package pkg/web: the same and test/pool.test.mjs, the view key's custody)
 #   [java]:                uniffi-bindgen-java 0.4.2 (cargo install --version =0.4.2 --locked); SCAAS_GEN=java
 #                          clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gen.sh --check (with bindings/java/fix_generated.py);
 #                          JDK 25 (Java's FFM API); in clients/scaas-sdk/bindings/java: python3 -I test_fix_generated.py, bash
@@ -1454,7 +1467,7 @@ jobs:
           (cd ffi && cargo test --locked --release --features prove --doc)
           # PQP-0126 "every build computes all six": the pool hash at the build without PQZH (n2816-kmax65536, no pqzh-ligero in
           # its tree), so a hash compiled only under feature pqzh fails a blocking check (PQZ L2 Task 4b review A-2)
-          (cd ffi && cargo test --locked --release --no-default-features --features pqzl-rust,set-n2816-kmax65536 --test pool_hash)
+          (cd ffi && cargo test --locked --release --no-default-features --features pqzl-rust,set-n2816-kmax65536 --test pool_hash --test pool_sink)
           # the off-chain entry over the pool's vector rows (PQP-0111: the same answers as the precompile)
           (cd ffi/offchain && cargo test --locked --release --test pool)
           # a node-side fault in the off-chain entry: an error, never a verdict (final L0 + L1 review B-1)
@@ -2051,6 +2064,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
+          targets: wasm32-unknown-unknown
       - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11 (2026-11-26); its manifests pin each tool's sha256
         with:
           tool: cargo-deny@0.22.1,cargo-audit@0.23.0
@@ -2075,6 +2089,18 @@ jobs:
             # shellcheck disable=SC2086 # $ignore is a list of flags
             (cd "$d" && cargo audit $ignore)
           done
+      # Tools and libraries no other job compiles: a field added to a ua-rs struct broke pqz-wallet-sim unseen until the on-chain
+      # run of 2026-12-27. pqchat-core-ffi's glue is generated at check time only (its bind gate, local); an empty file stands
+      # in for it here, so this holds the hand-written part alone
+      - name: cargo check --locked of the crates no other job compiles
+        env:
+          CARGO_TARGET_DIR: ${{ github.workspace }}/target/unbuilt
+        run: |
+          : > clients/pqchat-core/ffi/src/frb_generated.rs
+          for d in smartcontracts/evm/script/pqz/wallet clients/ua-rs/fuzz pqz-core/nethermind/fresh-proofs clients/pqchat-core/ffi; do
+            cargo check --locked --manifest-path "$d/Cargo.toml" || { echo "::error::cargo check failed: $d"; exit 1; }
+          done
+          cargo check --locked --target wasm32-unknown-unknown --manifest-path pqz-core/pqzh/ligero/wasm/Cargo.toml
 
   ua-cxx:
     needs: changes
@@ -2422,11 +2448,12 @@ jobs:
     needs: changes
     if: needs.changes.outputs.scaas_sdk == 'true'
     runs-on: ubuntu-latest
-    # two halves side by side, each with a disk of its own: one runner's filled up in the last steps (2026-12-27)
+    # seven parts side by side, each with a disk of its own: one runner's filled up in the last steps, and the two halves that
+    # followed took 74 and 102 minutes (2026-12-28), most of it one feature build after another
     strategy:
       fail-fast: false
       matrix:
-        part: [sdk, zether-pool]
+        part: [suite, pool-confidential, pool-rest, vectors, sets, surfaces, cells]
     defaults:
       run:
         working-directory: clients/scaas-sdk
@@ -2453,13 +2480,13 @@ jobs:
         with:
           tool: cargo-deny@0.22.1,cargo-audit@0.23.0
       - name: cargo deny and cargo audit
-        if: matrix.part == 'sdk'
+        if: matrix.part == 'suite'
         run: |
           cargo deny --locked check -D index-failure
           cargo audit
       # reqwest 0.13 is built `rustls-no-provider`; TLS is scaas-rpc's src/tls.rs (ring, webpki-roots): no aws-lc-rs in the graph
       - name: aws-lc-rs stays out of the graph
-        if: matrix.part == 'sdk'
+        if: matrix.part == 'suite'
         run: |
           # `cargo tree -i` exits 101 when the crate is absent ("did not match any packages"): that is the pass
           if out=$(cargo tree --locked --target all -e all -i aws-lc-rs 2>&1); then
@@ -2470,58 +2497,96 @@ jobs:
       # ARCH-POS-0041 (review V-1 / X-3): the reference table's files equal what the measurement gives, each row in its
       # measured contract's file; the generator's own tests
       - name: the reference table (generate.py --check, test_generate.py)
-        if: matrix.part == 'sdk'
+        if: matrix.part == 'suite'
         run: |
           python3 -I gas/generate.py --check
           python3 -I gas/test_generate.py
       - name: cargo test (full feature set)
-        if: matrix.part == 'sdk'
+        if: matrix.part == 'suite'
         run: cargo test --locked --no-fail-fast --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton
-      # Zether anonymity L4 (plan "Gate recipes", G-sdk): the two pool cells, the full set with `zether-anon`, without and with
-      # the profile store and its test hooks (the pool's profile-backed records)
-      - name: the Zether pool's cells (zether-anon)
-        if: matrix.part == 'zether-pool'
+      # Zether anonymity L4 (plan "Gate recipes", G-sdk): the full set with `zether-anon`, `user-profile` and its test hooks (the
+      # pool's records in a user profile's store). Its tests run once, in two parts that are each other's complement: the lib tests of
+      # `confidential::`, and all the rest. Nothing in this set is compiled only WITHOUT those two features, so the set without them
+      # is linted (part vectors), not run a second time
+      - name: the Zether pool's cells (zether-anon), the confidential lib tests
+        if: matrix.part == 'pool-confidential'
         run: |
           P=vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton,zether-anon
-          cargo test --locked --no-fail-fast --features "$P"
-          cargo clippy --locked --all-targets --features "$P" -- -D warnings
-          cargo test --locked --no-fail-fast --features "$P,user-profile,test-hooks"
+          set -o pipefail
+          cargo test --locked --no-fail-fast --features "$P,user-profile,test-hooks" --lib confidential:: | tee "$RUNNER_TEMP/pool.txt"
+          grep -qE '^test result: ok. [1-9][0-9]{2,} passed' "$RUNNER_TEMP/pool.txt"
+      - name: the Zether pool's cells (zether-anon), every other test
+        if: matrix.part == 'pool-rest'
+        run: |
+          P=vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton,zether-anon
+          cargo test --locked --no-fail-fast --features "$P,user-profile,test-hooks" -- --skip confidential::
           cargo clippy --locked --all-targets --features "$P,user-profile,test-hooks" -- -D warnings
+      - name: the Zether pool without the profile store
+        if: matrix.part == 'vectors'
+        run: |
+          P=vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton,zether-anon
+          cargo clippy --locked --all-targets --features "$P" -- -D warnings
+          # `evm` is on in this set, so a line that also wants it off is out either way
+          if grep -rnE 'not\(.*"(user-profile|test-hooks)"' src tests | grep -v 'feature = "evm"'; then
+            echo "::error::code or a test exists only without user-profile or test-hooks: run the set without them too"; exit 1
+          fi
       - name: the test feature vectors (pqchat-core T1 rows, PqVault V9 rows, the PQZ pool)
-        if: matrix.part == 'zether-pool'
+        if: matrix.part == 'vectors'
         run: |
           V=vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton,vectors
           cargo test --locked --features "$V" --test pqchat_keys --test app_core_vault_rows
           # the PQZ pool's rules, its scan and its calls over scripted nodes (PQP-0092, PQP-0116, PQP-0117): the deliveries are sealed
           # under `vectors`; its calls share the fake chain and gateway of the Zether pool's tests, its records a user profile's store
           cargo test --locked --no-fail-fast --features "$V,zether-anon,user-profile,test-hooks" --lib pqz_pool::
+      - name: the whole lib suite with the test feature vectors
+        if: matrix.part == 'cells'
+        run: |
+          P=vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton
+          cargo test --locked --no-fail-fast --lib --features "$P,zether-anon,vectors"
+      - name: Zether without PQZ, with and without its pool
+        if: matrix.part == 'cells'
+        run: |
+          Z=vault,account,wallet,zether,dex,admin,classical-roots,app-core,near,algorand,cosmos,aptos,solana,soroban,sui,ton
+          cargo clippy --locked --all-targets --features "$Z,zether-anon" -- -D warnings
+          cargo clippy --locked --all-targets --features "$Z" -- -D warnings
+      - name: PQZ without Zether
+        if: matrix.part == 'cells'
+        run: |
+          Q=vault,account,wallet,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton
+          cargo clippy --locked --all-targets --features "$Q" -- -D warnings
+      - name: Substrate beside every other feature
+        if: matrix.part == 'cells'
+        run: |
+          P=vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton
+          cargo clippy --locked --all-targets --features "$P,substrate" -- -D warnings
+          cargo test --locked --no-fail-fast --lib --features "$P,substrate"
       - name: cargo test (vault and file store only)
-        if: matrix.part == 'sdk'
+        if: matrix.part == 'sets'
         run: cargo test --locked --no-default-features --features vault,file-store
       - name: account, wallet and the non-EVM families without evm (T41.evm step 0)
-        if: matrix.part == 'sdk'
+        if: matrix.part == 'sets'
         run: |
           NE=vault,account,wallet,file-store,mlock,near,algorand,cosmos,aptos,solana,soroban,sui,ton,native-networks,raw-native
           cargo test --locked --no-default-features --features "$NE"
           cargo clippy --locked --all-targets --no-default-features --features "$NE" -- -D warnings
       - name: a chain profile's file form without pqz (PQP-0097)
-        if: matrix.part == 'sdk'
+        if: matrix.part == 'sets'
         run: cargo test --locked --no-default-features --features vault,account,wallet,evm,wasm --test config
       - name: Arweave without evm, and with the app core and its spy (T41.arweave)
-        if: matrix.part == 'sdk'
+        if: matrix.part == 'sets'
         run: |
           NE=vault,account,wallet,file-store,mlock,near,algorand,cosmos,aptos,solana,soroban,sui,ton,native-networks,raw-native
           cargo test --locked --no-default-features --features "$NE,arweave" --test arweave --test feature_tree
           cargo clippy --locked --all-targets --no-default-features --features "$NE,arweave" -- -D warnings
           cargo test --locked --features app-core,arweave,vectors --test arweave
       - name: the raw native entry and native networks
-        if: matrix.part == 'sdk'
+        if: matrix.part == 'suite'
         run: cargo test --locked --lib --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton,native-networks,raw-native
       - name: cargo clippy
-        if: matrix.part == 'sdk'
+        if: matrix.part == 'suite'
         run: cargo clippy --locked --all-targets --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton,vectors,native-networks,raw-native -- -D warnings
       - name: each other PQZ set
-        if: matrix.part == 'sdk'
+        if: matrix.part == 'sets'
         run: |
           for s in n2048-kmax1024 n2560-kmax16384 n2816-kmax65536; do
             cargo test --locked --no-default-features --features "vault,account,wallet,pqz,pqz-set-$s" --test sets
@@ -2535,13 +2600,13 @@ jobs:
           cargo test --locked --no-default-features --features vault,account,wallet,pqz,pqz-set-n2816-kmax65536 --lib confidential::pqz_pool::price::tests::a_set_without_a_pool_has_no_proof_bound -- --exact | tee "$RUNNER_TEMP/no-pool.txt"
           grep -q '^test result: ok. 1 passed' "$RUNNER_TEMP/no-pool.txt"
       - name: one PQZ set in the feature tree
-        if: matrix.part == 'sdk'
+        if: matrix.part == 'sets'
         run: cargo test --locked --test feature_tree
       # the shared UniFFI surface of every UniFFI language, whichever cells bindings/langs enables (review T26 C-9: it ran in
       # the cpp cell only); the binding module's own unit tests too (review T26 C-8); with `user-profile`, so the profile
       # objects and their twin rows are built and tested (wave-2 review R2-D-2)
       - name: the SDK with each UniFFI surface, its Rust tests
-        if: matrix.part == 'sdk'
+        if: matrix.part == 'surfaces'
         run: |
           U=vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots
           cargo check --locked --features "$U,uniffi,user-profile" # without the pool: each row's feature stands on its own block
@@ -2553,7 +2618,7 @@ jobs:
           cargo test --locked --features "$U,sync-api" --lib sync_cpp::tests
           cargo test --locked --features "$U,sync-api,user-profile" --test binding
       - name: the reference library with each UniFFI surface (review B16)
-        if: matrix.part == 'sdk'
+        if: matrix.part == 'surfaces'
         working-directory: clients/scaas-sdk/ffi
         run: |
           cargo clippy --locked --all-targets --features sync-api -- -D warnings
@@ -2561,7 +2626,7 @@ jobs:
       # user-profiles review C-2 (= E-2): the profile layer (`user_profile`, the secrets gate, `close`) and its tests, with the
       # test hooks (the test KDF set)
       - name: the user profiles
-        if: matrix.part == 'sdk'
+        if: matrix.part == 'surfaces'
         run: |
           cargo test --locked --features user-profile,test-hooks --test user_profile
           cargo test --locked --features user-profile,test-hooks --lib user_profile
@@ -2924,7 +2989,9 @@ jobs:
       - name: the SDK with feature wasm for wasm32
         if: matrix.lang == 'js'
         working-directory: clients/scaas-sdk
-        run: cargo clippy --locked --target wasm32-unknown-unknown --no-default-features --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,wasm -- -D warnings
+        run: |
+          cargo clippy --locked --target wasm32-unknown-unknown --no-default-features --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,wasm -- -D warnings
+          cargo clippy --locked --target wasm32-unknown-unknown --no-default-features --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,wasm,zether-anon -- -D warnings
       # the smoke test
       - name: dart test
         if: matrix.lang == 'dart'
