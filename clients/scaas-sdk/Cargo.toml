@@ -283,6 +283,10 @@ name = "confidential_tax_invoice"
 required-features = ["pqz"]
 
 [[test]]
+name = "tax_invoice_carrier"
+required-features = ["pqz"]
+
+[[test]]
 name = "dex"
 required-features = ["dex"]
 
