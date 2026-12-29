@@ -10,9 +10,11 @@
 )]
 #[cfg(feature = "zether")]
 use super::zether::ZetherKey;
-#[cfg(feature = "zether")]
-use crate::wallet::Error;
 use crate::wallet::{to_hex, TypedData};
+#[cfg(feature = "pqz")]
+use crate::wallet::{ua_sig_checked, Signer};
+#[cfg(any(feature = "zether", feature = "pqz"))]
+use crate::wallet::Error;
 use serde_json::{json, Value};
 
 type Word = [u8; 32];
@@ -160,6 +162,26 @@ impl TaxInvoice {
             Ok(m) if payee && crate::verify::verify(kind, key_data, &m, sig, false, true) => Ok(()),
             _ => Err(InvoiceRefusal::SignatureInvalid),
         }
+    }
+}
+
+#[cfg(feature = "pqz")]
+impl TaxInvoice {
+    /// The signature of this invoice by its payee's single UA key `key`, its every field the one the person was shown (`shown`).
+    /// `Argument`, the key not used: a field that differs, a payee that is not `key`'s UA, an `msig` or a native key, fields that no
+    /// request has.
+    pub fn sign_by_payee(
+        &self,
+        shown: &TaxInvoice,
+        key: &dyn Signer,
+    ) -> crate::wallet::Result<Vec<u8>> {
+        if self != shown {
+            return Err(Error::Argument);
+        }
+        crate::pqz3k::single_key_of(key, &self.to).map_err(|_| Error::Argument)?;
+        let digest = self.digest().map_err(|_| Error::Argument)?;
+        let purpose = crate::pay_request_purpose_tag();
+        Ok(ua_sig_checked(&purpose, key, None, &digest)?.signature)
     }
 }
 

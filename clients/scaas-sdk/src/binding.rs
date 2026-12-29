@@ -36,7 +36,7 @@ use crate::admin::{delay::*, records::*, *};
 use crate::confidential::*;
 #[cfg(feature = "zether-anon")]
 use crate::confidential::{
-    pool_audit::*, pool_custody::*, pool_deposit::*, pool_ragequit::*, pool_receive::*,
+    pool_audit::*, pool_custody::*, pool_deposit::*, pool_ragequit::*, pool_receive::*, pool_srs::ZetherAnonReference,
     pool_tax::*, pool_view::*, pool_withdraw::*,
 };
 #[cfg(feature = "dex")]
@@ -743,6 +743,17 @@ impl Confidential {
 impl Confidential {
     pub fn zether_anon_ready(&self) -> bool {
         self.m.zether_anon_ready()
+    }
+    /// The size of the reference string `chain`'s pool proofs are made with, and how much of it a load has received so far.
+    pub fn zether_anon_reference(&self, chain: String) -> Result<ZetherAnonReference, SdkError> {
+        self.m.zether_anon_reference(chain)
+    }
+    /// The notice to show before an import of `scope`'s view key: the nodes learn which UA this device watches. Asks nothing.
+    pub fn zether_anon_view_key_import_notice(
+        &self,
+        scope: ZetherAnonViewScope,
+    ) -> Result<String, SdkError> {
+        self.m.zether_anon_view_key_import_notice(scope)
     }
 }
 

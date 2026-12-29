@@ -1490,3 +1490,68 @@ fn tax_purposes_refused_on_generic_routes() {
     assert!(ua_sig(&key, None, &purpose, &digest).is_err());
     assert_eq!(key.n(), 0, "nothing signed");
 }
+
+/// PTX-0015, CLI-QR-0002: a seller's own UA key signs its invoice by the checked call alone, over every field, under the
+/// invoice's own purpose; every refusal leaves the key unused.
+#[test]
+fn tax_invoice_signed_by_its_payee() {
+    use scaas_ua::facade::pay_request::{InvoiceRefusal, InvoiceTax, TaxInvoice};
+    use scaas_ua::wallet::vectors_ua_signatures as used;
+    let (seller, other) = (wallet(SELLER), wallet(BUYER));
+    let k = seller.ua_key(KIND, 0, 0).unwrap();
+    let i = TaxInvoice {
+        chain_uid: UID,
+        chain_id: CHAIN_ID,
+        token: TOKEN,
+        to: ua_of(&k),
+        amount: Some(1_000),
+        tax: InvoiceTax::Rate(80_000),
+        reference: Some(([0x5A; 32], [0x9A; 32])),
+        valid_until: Some(1_900_000_000),
+        payer: None,
+    };
+    let sig = i.sign_by_payee(&i, &k).unwrap();
+    assert_eq!(i.verify(KIND, &k.key_data(), &sig), Ok(()));
+    let changed = [
+        TaxInvoice {
+            amount: Some(999),
+            ..i.clone()
+        },
+        TaxInvoice {
+            tax: InvoiceTax::Amount(80),
+            ..i.clone()
+        },
+        TaxInvoice {
+            reference: Some(([0x5B; 32], [0x9A; 32])),
+            ..i.clone()
+        },
+        TaxInvoice {
+            chain_id: CHAIN_ID + 1,
+            ..i.clone()
+        },
+        TaxInvoice {
+            token: [0xAB; 20],
+            ..i.clone()
+        },
+    ];
+    let before = used();
+    for x in &changed {
+        let bad = Err(InvoiceRefusal::SignatureInvalid);
+        assert_eq!(x.verify(KIND, &k.key_data(), &sig), bad);
+        assert_eq!(x.sign_by_payee(&i, &k), Err(Error::Argument), "not what was shown");
+    }
+    let theirs = other.ua_key(KIND, 0, 0).unwrap();
+    assert_eq!(i.sign_by_payee(&i, &theirs), Err(Error::Argument), "another payee");
+    let native = seller.native_key(scaas_ua::wallet::Network::Evm, 0, None).unwrap();
+    assert_eq!(i.sign_by_payee(&i, &native), Err(Error::Argument), "a native key");
+    let no_salt = TaxInvoice {
+        reference: Some(([0; 32], [0x9A; 32])),
+        ..i.clone()
+    };
+    assert_eq!(no_salt.sign_by_payee(&no_salt, &k), Err(Error::Argument));
+    assert_eq!(used(), before, "a refusal leaves the key unused");
+    // no route told a digest signs under the invoice's purpose
+    let purpose = scaas_ua::pay_request_purpose_tag();
+    let digest = i.digest().unwrap();
+    assert!(k.sign_ua(&purpose, &digest).is_err() && ua_sig(&k, None, &purpose, &digest).is_err());
+}

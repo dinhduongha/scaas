@@ -324,7 +324,7 @@ impl Http {
 
     /// GET `path` of endpoint `i` (`None`: its own URL) whose 2xx body must be exactly `len` bytes (CLI-RPC-0013): no `Range`; an announced length other
     /// than `len` refused unread, a body longer than `len` refused as it arrives, a shorter one refused at its end; SHA-256
-    /// computed as the bytes arrive. The bytes and their SHA-256.
+    /// computed as the bytes arrive. The bytes and their SHA-256. `told` is given how many have arrived, after each part.
     pub async fn get_exact(
         &self,
         list: &NodeList,
@@ -332,6 +332,7 @@ impl Http {
         path: Option<&str>,
         len: usize,
         deadline: Option<Instant>,
+        told: impl Fn(usize),
     ) -> Result<(Vec<u8>, [u8; 32]), EndpointFailure> {
         use sha2::Digest as _;
         let (_, req) = self.build(
@@ -365,11 +366,15 @@ impl Http {
                 "an announced length other than the object's",
             ));
         }
-        let mut h = sha2::Sha256::new();
-        let Some(buf) = read_capped(chunks(r), len, |c| h.update(c))
-            .await
-            .map_err(net)?
-        else {
+        let (mut h, mut n) = (sha2::Sha256::new(), 0);
+        let each = |c: &[u8]| {
+            h.update(c);
+            n += c.len();
+            if !c.is_empty() {
+                told(n);
+            }
+        };
+        let Some(buf) = read_capped(chunks(r), len, each).await.map_err(net)? else {
             return Err(self.fail(
                 list,
                 i,

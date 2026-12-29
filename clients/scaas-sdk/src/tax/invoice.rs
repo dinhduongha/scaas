@@ -107,6 +107,24 @@ impl IssuedInvoice {
         Ok(self.taken())
     }
 
+    /// [`Self::checked`] for `buyer` on its own chain at `now`, with everything else that asks nothing: the chain first, since the
+    /// signature is over the invoice's own word for it, then the signature, the fields, the expiry and the payer.
+    pub(crate) fn for_buyer(
+        &self,
+        chain_uid: &str,
+        chain_id: u64,
+        buyer: &str,
+        now: u64,
+    ) -> Result<CheckedInvoice, SdkError> {
+        if !same(&self.invoice.chain_uid, chain_uid) {
+            return Err(SdkError::QrTokenNotAllowed);
+        }
+        let checked = self.checked(chain_id)?;
+        fields(&checked.invoice, now)?;
+        payable_by(&checked.invoice, buyer)?;
+        Ok(checked)
+    }
+
     /// The same once [`Self::checked`] passed it: a signature that is there is good.
     pub(crate) fn taken(&self) -> CheckedInvoice {
         CheckedInvoice {
@@ -217,6 +235,8 @@ crate::text::name_only!(
 pub struct InvoiceOffer {
     /// the classes the invoice can be paid in, in the token's order
     pub classes: Vec<TaxClassView>,
+    /// the classes it could be paid in were they not retired, none of them a choice: what a buyer who paid in one before is told
+    pub retired: Vec<TaxClassView>,
     /// the invoice states no tax: an untaxed payment is a choice too
     pub untaxed: bool,
     /// the invoice's price; editable unless `price_fixed`
@@ -306,14 +326,19 @@ pub(crate) fn fields(
     Ok((stated, price, pay_id))
 }
 
+fn payable_by(invoice: &TaxInvoice, buyer: &str) -> Result<(), SdkError> {
+    match &invoice.payer {
+        Some(p) if !same(p, buyer) => Err(SdkError::QrPayerMismatch),
+        _ => Ok(()),
+    }
+}
+
 fn read(invoice: &TaxInvoice, token: &InvoiceToken, now: u64) -> Result<Read, SdkError> {
     let (stated, price, pay_id) = fields(invoice, now)?;
     if !same(&invoice.chain_uid, &token.chain_uid) || !same(&invoice.token, &token.token) {
         return Err(SdkError::QrTokenNotAllowed);
     }
-    if matches!(&invoice.payer, Some(p) if !same(p, &token.buyer)) {
-        return Err(SdkError::QrPayerMismatch);
-    }
+    payable_by(invoice, &token.buyer)?;
     let classes: Vec<TaxClass> = token.classes.iter().map(TaxClass::from).collect();
     let taxed = !matches!(stated, Stated::Nothing) || pay_id.is_some();
     if taxed && classes.iter().all(|c| c.retired) {
@@ -361,13 +386,20 @@ pub fn invoice_offer(
     if ids.is_empty() && stated != StatedTax::Nothing {
         return Err(TaxRefusal::NoMatchingClass.into());
     }
-    Ok(InvoiceOffer {
-        classes: token
-            .classes
-            .iter()
-            .filter(|c| ids.contains(&c.id))
+    let of = |retired: bool, ids: &[u8]| {
+        let c = token.classes.iter();
+        c.filter(|c| c.retired == retired && ids.contains(&c.id))
             .cloned()
-            .collect(),
+            .collect()
+    };
+    let as_live = |c: &TaxClass| TaxClass {
+        retired: false,
+        ..*c
+    };
+    let every: Vec<TaxClass> = r.classes.iter().map(as_live).collect();
+    Ok(InvoiceOffer {
+        classes: of(false, &ids),
+        retired: of(true, &matching_classes(&every, stated)),
         untaxed: stated == StatedTax::Nothing,
         price: invoice.amount.clone(),
         price_fixed: matches!(stated, StatedTax::Amount { .. }),

@@ -302,6 +302,11 @@ fn tax_invoice_class_match() {
         [1, 3]
     );
     assert!(!offer.untaxed);
+    // the retired class it would have matched is told apart, and is no choice
+    assert_eq!(
+        offer.retired.iter().map(|c| c.id).collect::<Vec<_>>(),
+        [4]
+    );
     assert_eq!(refused(&tax("80"), &three, &c), "TAX_CLASS_REQUIRED");
     assert_eq!(
         built(&tax("80"), &three, &in_class(1)),

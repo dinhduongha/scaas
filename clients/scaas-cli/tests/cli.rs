@@ -3281,6 +3281,8 @@ fn confirm_class(sdk: &str) -> Option<&'static str> {
             "create_public_wraps",
             // Zether pool L6 T20-0: signed with the account's Zether key, which also spends
             "zether_tax_invoice",
+            // the SDK's client calls, Part 2: with the seller's UA key, which also spends
+            "pqz_tax_invoice",
         ]
         .contains(&f)
         || sdk == "Vault::remove"
@@ -3337,7 +3339,7 @@ const POOL_CONFIRMS: [(&str, &str); 32] = [
 ];
 
 /// The others: none proves, signs, seals or sends, so its command asks nothing.
-const POOL_READS: [&str; 28] = [
+const POOL_READS: [&str; 30] = [
     "Confidential::zether_anon_audit_scan",
     "Confidential::zether_anon_import_opening",
     "Confidential::zether_anon_load_reference",
@@ -3345,6 +3347,7 @@ const POOL_READS: [&str; 28] = [
     "Confidential::zether_anon_payee_terms",
     "Confidential::zether_anon_published_request",
     "Confidential::zether_anon_ready",
+    "Confidential::zether_anon_reference",
     "Confidential::zether_anon_receive_owed",
     "Confidential::zether_anon_receive_quote",
     "Confidential::zether_anon_relayers",
@@ -3353,6 +3356,7 @@ const POOL_READS: [&str; 28] = [
     "Confidential::zether_anon_tax_review",
     "Confidential::zether_anon_versions",
     "Confidential::zether_anon_view_import_opening",
+    "Confidential::zether_anon_view_key_import_notice",
     "Confidential::zether_anon_view_key_terms",
     "Confidential::zether_anon_view_notes",
     "Confidential::zether_anon_view_scan",
@@ -4108,6 +4112,11 @@ fn every_signing_command_asks_first() {
                     a.extend(as_flags(&zero::<scaas_sdk::confidential::ZetherTaxInvoiceRequest>()));
                     Run::One(a)
                 }
+                "confidential pqz-tax-invoice" => {
+                    let mut a = s(&["confidential", "pqz-tax-invoice", "--stdout"]);
+                    a.extend(as_flags(&zero::<scaas_sdk::confidential::PqzTaxInvoiceRequest>()));
+                    Run::One(a)
+                }
                 "app-core prepare-app-record" => {
                     // T26 A-5: the SDK prepares (its review) before the confirm, so the request is a record of the scope
                     let rec = json!({"types": {"EIP712Domain": [{"name": "name", "type": "string"}, {"name": "version", "type": "string"},
@@ -4596,6 +4605,7 @@ fn salted_records(w: &World) -> Vec<(Vec<&'static str>, &'static str, Value, Vec
     use serde_json::json;
     let word = |b: &str| format!("0x{}", b.repeat(32));
     let reference = json!({"salt": SALT, "pay_no": word("07")});
+    let to_buyer = || ["--chain", "local", "--buyer", &word("cd")].map(String::from).to_vec();
     let issued = json!({"signed": null, "invoice": {"chain_uid": fake_chain::uid(), "token": format!("0x{}", "c1".repeat(20)),
         "to": word("ab"), "payer": null, "amount": "100", "tax_rate_ppm": 100_000, "tax_amount": null, "reference": reference,
         "valid_until": null}});
@@ -4662,9 +4672,7 @@ fn salted_records(w: &World) -> Vec<(Vec<&'static str>, &'static str, Value, Vec
             vec![c, "pqz-invoice-offer"],
             "invoice",
             issued.clone(),
-            ["--chain", "local", "--buyer", &word("cd")]
-                .map(String::from)
-                .to_vec(),
+            to_buyer(),
         ),
         (
             vec![c, "pqz-tax-seller-match"],
@@ -4705,8 +4713,20 @@ fn salted_records(w: &World) -> Vec<(Vec<&'static str>, &'static str, Value, Vec
         (
             vec![c, "zether-tax-invoice-check"],
             "invoice",
+            issued.clone(),
+            to_buyer(),
+        ),
+        (
+            vec![c, "pqz-tax-invoice-check"],
+            "invoice",
+            issued.clone(),
+            to_buyer(),
+        ),
+        (
+            vec![c, "zether-invoice-offer"],
+            "invoice",
             issued,
-            ["--chain", "local"].map(String::from).to_vec(),
+            to_buyer(),
         ),
         (
             vec![c, "zether-anon-tax-review"],
@@ -4762,13 +4782,13 @@ fn salt_never_in_a_flag() {
                     assert_eq!(code(o), "Argument", "{what}: {}", err(o));
                     assert!(w.asked() > before, "{what}: nothing read");
                 }
-                // nothing here answers the token's own view of its tax classes
-                "invoice" if cmd[1] == "pqz-invoice-offer" => {
-                    assert_eq!(code(o), "EndpointAllFailed", "{what}: {}", err(o));
-                    assert!(w.asked() > before, "{what}: nothing read");
-                }
                 "payment" | "pay" | "invoice"
-                    if !["zether-tax-invoice-check", "pqz-tax-seller-match"].contains(&cmd[1]) =>
+                    if ![
+                        "zether-tax-invoice-check",
+                        "pqz-tax-invoice-check",
+                        "pqz-tax-seller-match",
+                    ]
+                    .contains(&cmd[1]) =>
                 {
                     assert_eq!(code(o), "TokenUncatalogued", "{what}: {}", err(o));
                     assert!(w.asked() > before, "{what}: nothing read");
@@ -4895,8 +4915,8 @@ fn amount_flags_name_the_process_list() {
             "zether_tax_review" | "prepare_zether_tax_payment" => vec!["payment"],
             "zether_anon_tax_review" | "zether_anon_tax_pay" => vec!["req"],
             "zether_tax_match" => vec!["credit", "meant"],
-            "zether_tax_invoice_check" => vec!["invoice"],
-            "zether_tax_invoice" => vec!["amount", "pay_no", "tax_amount"],
+            "zether_tax_invoice_check" | "pqz_tax_invoice_check" => vec!["invoice"],
+            "zether_tax_invoice" | "pqz_tax_invoice" => vec!["amount", "pay_no", "tax_amount"],
             // the amounts the pool hides; a withdraw's own amount is public
             "zether_anon_deposit_hidden" => vec!["amount"],
             "pqz_anon_deposit_hidden" => vec!["amount", "group"],
@@ -4913,7 +4933,7 @@ fn amount_flags_name_the_process_list() {
             | "pqz_anon_custody_check"
             | "pqz_anon_tax_review"
             | "pqz_anon_tax_continue" => vec!["req"],
-            "pqz_invoice_offer" => vec!["invoice"],
+            "pqz_invoice_offer" | "zether_invoice_offer" => vec!["invoice"],
             "pqz_tax_seller_match" => vec!["invoice", "opened", "received"],
             _ if sdk.starts_with("Wallet::prepare_pay") => vec!["meta"],
             _ if sdk == "Op::revise" => vec!["change", "payout"],

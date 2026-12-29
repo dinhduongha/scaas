@@ -394,6 +394,8 @@ pub const RECORDS: &[(&str, &[&str])] = &[
     ("confidential prepare-pqz-tax-payment", &["pay"]),
     ("confidential pqz-tax-fit", &["pay"]),
     ("confidential pqz-invoice-offer", &["invoice"]),
+    ("confidential pqz-tax-invoice-check", &["invoice"]),
+    ("confidential zether-invoice-offer", &["invoice"]),
     (
         "confidential pqz-tax-seller-match",
         &["received", "invoice", "opened"],
@@ -430,6 +432,10 @@ const PAYMENT_FLAGS: &[(&str, &[&str])] = &[
         "confidential zether-tax-invoice",
         &["amount", "tax_amount", "pay_no"],
     ),
+    (
+        "confidential pqz-tax-invoice",
+        &["amount", "tax_amount", "pay_no"],
+    ),
     ("confidential zether-anon-deposit-hidden", &["amount"]),
     ("confidential zether-anon-withdraw", &["change"]),
     (
@@ -453,10 +459,12 @@ const PAYMENT_FLAGS: &[(&str, &[&str])] = &[
 /// ties whoever hands it over to a withdraw.
 pub const SINKS: &[(&str, bool)] = &[
     ("confidential zether-tax-invoice", true),
+    ("confidential pqz-tax-invoice", true),
     ("confidential zether-tax-credits", true),
     ("confidential zether-tax-sent", true),
     ("confidential zether-tax-review", false),
     ("confidential zether-tax-invoice-check", false),
+    ("confidential pqz-tax-invoice-check", false),
     ("confidential zether-anon-tax-review", false),
     // a taxed payment received: its line holds the reference its envelopes opened to
     ("confidential zether-anon-scan", false),
@@ -771,6 +779,34 @@ async fn proves(cx: &Cx, chain: &str) -> Result<(), Fail> {
         c.zether_anon_load_reference(chain.into()).await?;
     }
     Ok(())
+}
+
+/// The load of the command that is only this, told on stderr as it goes: its start, a line at each tenth that arrived and at another
+/// source, its end. The refusal is the command's own.
+async fn load_reference(cx: &Cx, chain: String) -> Result<(), Fail> {
+    let c = cx.sdk()?.confidential();
+    let load = c.zether_anon_load_reference(chain.clone());
+    let mut load = std::pin::pin!(load);
+    let mut told = c.zether_anon_reference(chain.clone())?;
+    if told.loaded {
+        return Ok(load.await?);
+    }
+    eprintln!("reference string: {} bytes to load", told.size);
+    loop {
+        let done = tokio::time::timeout(std::time::Duration::from_millis(200), &mut load).await;
+        let now = c.zether_anon_reference(chain.clone())?;
+        if let Ok(r) = done {
+            r?;
+            eprintln!("reference string: loaded, {} bytes", now.size);
+            return Ok(());
+        }
+        let anew = now.start != told.start;
+        if anew || now.received >= told.received + now.size / 10 {
+            let from = if anew { ", another source" } else { "" };
+            eprintln!("reference string: {} of {} bytes{from}", now.received, now.size);
+            told = now;
+        }
+    }
 }
 
 /// The ASP leaf lists a scan was given by file (ZAP-0026): the files handed to the SDK, in its order, and those refused here.
@@ -1234,7 +1270,8 @@ calls! { cx;
         cx.confirm(json!({"invoice": r, "key": "`sign` true: signed with the account's Zether key, the key that also spends"}))?;
         js(sdk(cx)?.confidential().zether_tax_invoice(r).await?)
     };
-    "confidential zether-tax-invoice-check" "Confidential::zether_tax_invoice_check" {chain: String, invoice: IssuedInvoice} => js(sdk(cx)?.confidential().zether_tax_invoice_check(chain, invoice).await?);
+    "confidential zether-tax-invoice-check" "Confidential::zether_tax_invoice_check" {chain: String, buyer: String, invoice: IssuedInvoice} => js(sdk(cx)?.confidential().zether_tax_invoice_check(chain, buyer, invoice).await?);
+    "confidential zether-invoice-offer" "Confidential::zether_invoice_offer" {chain: String, buyer: String, invoice: IssuedInvoice} => js(sdk(cx)?.confidential().zether_invoice_offer(chain, buyer, invoice).await?);
     // ---- the Zether pool (ZAP-0077, ZAP-0082)
     "confidential zether-anon-publish-kem" "Confidential::zether_anon_publish_kem" (r: AnonReceiveRequest) @op => {
         let plan = sdk(cx)?.confidential().zether_anon_publish_kem(r.clone()).await?;
@@ -1294,13 +1331,15 @@ calls! { cx;
         key.with(|b| crate::config::write_new(&out_file, b))?;
         Out::Json(json!({"file": out_file, "tier": scope.tier, "check": terms.check}))
     };
+    "confidential zether-anon-view-key-import-notice" "Confidential::zether_anon_view_key_import_notice" {scope: ZetherAnonViewScope} => named("notice", sdk(cx)?.confidential().zether_anon_view_key_import_notice(scope)?);
     "confidential zether-anon-view-key-import" "Confidential::zether_anon_view_key_import" {scope: ZetherAnonViewScope, file: Option<String>} ["view-key"] @sign => {
         let source = cx.key_source("view-key", file)?;
-        let notice = format!("the nodes read learn that this device watches {}, now and at every later scan of a shared or a full key", scope.ua);
+        let c = sdk(cx)?.confidential();
+        let notice = c.zether_anon_view_key_import_notice(scope.clone())?;
         // `told` is this answer
         let told = cx.ask(json!({"import": scope, "notice": notice}), "nothing was read").map(|()| true)?;
         let key = source.read(scaas_ua::wallet::POOL_VIEW_KEY_MAX)?;
-        let v = sdk(cx)?.confidential().zether_anon_view_key_import(key, scope, told).await?;
+        let v = c.zether_anon_view_key_import(key, scope, told).await?;
         let shown = serde_json::to_value(v.shown()).unwrap_or(Value::Null);
         handle(v, shown)
     };
@@ -1346,7 +1385,8 @@ calls! { cx;
     "confidential zether-anon-audit-scan" "Confidential::zether_anon_audit_scan" (r: ZetherAnonAuditRequest) => js(sdk(cx)?.confidential().zether_anon_audit_scan(r).await?);
     "confidential zether-payment-auditors" "Confidential::zether_payment_auditors" (r: ZetherPaymentAuditors) => js(sdk(cx)?.confidential().zether_payment_auditors(r).await?);
     "confidential zether-audit-read" "Confidential::zether_audit_read" (r: ZetherAuditReadRequest) => js(sdk(cx)?.confidential().zether_audit_read(r).await?);
-    "confidential zether-anon-load-reference" "Confidential::zether_anon_load_reference" {chain: String} => { sdk(cx)?.confidential().zether_anon_load_reference(chain).await?; ok() };
+    "confidential zether-anon-load-reference" "Confidential::zether_anon_load_reference" {chain: String} => { load_reference(cx, chain).await?; ok() };
+    "confidential zether-anon-reference" "Confidential::zether_anon_reference" {chain: String} => js(sdk(cx)?.confidential().zether_anon_reference(chain)?);
     "confidential zether-anon-ready" "Confidential::zether_anon_ready" {} => named("ready", sdk(cx)?.confidential().zether_anon_ready());
     // the check approves nothing: `approve` alone keeps the attestation, and is asked
     "confidential zether-anon-custody-check" "Confidential::zether_anon_custody_check" {req: ZetherAnonCustodyCheck, from: Option<H<Arc<ZetherAnonViewKey>>>} @sign => {
@@ -1687,6 +1727,11 @@ calls! { cx;
     "confidential pqz-balance-all" "Confidential::pqz_balance_all" (r: PqzBalanceRequest) => js(sdk(cx)?.confidential().pqz_balance_all(r).await?);
     "confidential prepare-pqz-tax-payment" "Confidential::prepare_pqz_tax_payment" (r: PqzTaxPayment) @op => sdk(cx)?.confidential().prepare_pqz_tax_payment(r).await?;
     "confidential pqz-tax-fit" "Confidential::pqz_tax_fit" (r: PqzTaxPayment) => js(sdk(cx)?.confidential().pqz_tax_fit(r).await?);
+    "confidential pqz-tax-invoice" "Confidential::pqz_tax_invoice" (r: PqzTaxInvoiceRequest) @sign => {
+        cx.confirm(json!({"invoice": r, "key": "`sign` true: signed with the seller's own UA key, the key that also spends"}))?;
+        js(sdk(cx)?.confidential().pqz_tax_invoice(r).await?)
+    };
+    "confidential pqz-tax-invoice-check" "Confidential::pqz_tax_invoice_check" {chain: String, buyer: String, invoice: IssuedInvoice} => js(sdk(cx)?.confidential().pqz_tax_invoice_check(chain, buyer, invoice).await?);
     "confidential pqz-invoice-offer" "Confidential::pqz_invoice_offer" {chain: String, buyer: String, invoice: IssuedInvoice} => js(sdk(cx)?.confidential().pqz_invoice_offer(chain, buyer, invoice).await?);
     "confidential pqz-tax-reread" "Confidential::pqz_tax_reread" {signer: KeyRef, payment: String, payee: String, fee_payee: Option<String>} => js(sdk(cx)?.confidential().pqz_tax_reread(signer, payment, payee, fee_payee).await?);
     "confidential pqz-tax-confirm" "Confidential::pqz_tax_confirm" {signer: KeyRef, payment: String, payee: String, confirm: String} => js(sdk(cx)?.confidential().pqz_tax_confirm(signer, payment, payee, confirm).await?);

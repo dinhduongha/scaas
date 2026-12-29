@@ -737,6 +737,15 @@ impl Confidential {
     pub fn zether_anon_ready(&self) -> bool {
         self.m.zether_anon_ready()
     }
+    /// The size of the reference string `chain`'s pool proofs are made with, and how much of it a load has received so far.
+    pub fn zether_anon_reference(&self, chain: String) -> Result<JsValue, JsValue> {
+        to_js(self.m.zether_anon_reference(chain).map_err(err)?)
+    }
+    /// What the nodes learn from the import of `scope`'s key, for the user to be told first.
+    pub fn zether_anon_view_key_import_notice(&self, scope: JsValue) -> Result<String, JsValue> {
+        let scope = from_js::<ZetherAnonViewScope>(scope).map_err(err)?;
+        self.m.zether_anon_view_key_import_notice(scope).map_err(err)
+    }
 }
 
 #[cfg(feature = "pqz")]

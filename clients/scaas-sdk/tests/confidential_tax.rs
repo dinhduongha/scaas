@@ -18,7 +18,9 @@ mod tax_world;
 
 use fake_chain::{uid, CHAIN_ID};
 use pqz_world::*;
-use scaas_sdk::confidential::{PqzReceivedRequest, PqzTaxPay, PqzTaxPayment, PqzTaxSeal};
+use scaas_sdk::confidential::{
+    PqzReceivedRequest, PqzTaxInvoiceRequest, PqzTaxPay, PqzTaxPayment, PqzTaxSeal,
+};
 use scaas_sdk::op::{KeyRef, Prepared, SubmitPath};
 use scaas_sdk::tax::invoice::{
     InvoiceChoice, InvoiceOffer, InvoiceReference, InvoiceSigned, IssuedInvoice, TaxChoice,
@@ -784,6 +786,222 @@ async fn taxpay_invoice_checked_by_review() {
     assert_eq!(code(pay(&w, r).await), "InvoiceUnsigned");
     let p = pay(&w, from_issued(&w, "a", good)).await.unwrap();
     assert_eq!(of(&p, "invoice"), "signed");
+}
+
+/// The seller of the token's key 0, its invoice of 100 at 10 % under `payNo` 9a….
+fn to_issue(w: &World) -> PqzTaxInvoiceRequest {
+    PqzTaxInvoiceRequest {
+        signer: KeyRef::Ua {
+            seed: w.seed.clone(),
+            kind: KIND,
+            account: 0,
+            index: 0,
+        },
+        chain: "local".into(),
+        token: TOKEN.into(),
+        amount: Some("100".into()),
+        tax_rate_ppm: Some(100_000),
+        tax_amount: None,
+        pay_no: Some(hx(&[0x9a; 32])),
+        payer: Some(hx(&ua(1))),
+        valid_until: Some(now() + 600),
+        sign: true,
+    }
+}
+
+/// The token's catalogue row on every node: its kind, or 0 for no row.
+fn set_kind(w: &World, kind: u8) {
+    w.all(|c| {
+        let k = {
+            let c = c.lock().unwrap();
+            let k = c.storage.keys().find(|k| k.0 == FACTORY).unwrap();
+            k.1.clone()
+        };
+        let mut rec = [0u8; 32];
+        (rec[29], rec[31]) = (kind, u8::from(kind != 0));
+        put(c, FACTORY, &unhex(&k).try_into().unwrap(), &rec);
+    });
+}
+
+/// PTX-0015, CLI-SDK-0047: the seller's own invoice is the one the buyer's calls take. Its read names the token alone, its salt is
+/// fresh, it says no class, and it is signed where asked.
+#[tokio::test(flavor = "multi_thread")]
+async fn tax_seller_issues_its_invoice() {
+    let w = one_node().await;
+    let cf = w.s.confidential();
+    let node = &w.nodes[0];
+    let from = log(node).len();
+    let i = cf.pqz_tax_invoice(to_issue(&w)).await.unwrap();
+    let j = cf.pqz_tax_invoice(to_issue(&w)).await.unwrap();
+    assert_eq!(i.invoice.to, hx(&ua(0)));
+    let (a, b) = (i.invoice.reference.clone(), j.invoice.reference.clone());
+    let (a, b) = (a.unwrap(), b.unwrap());
+    assert_eq!((&a.pay_no, &b.pay_no), (&hx(&[0x9a; 32]), &a.pay_no));
+    assert!(a.salt != b.salt && a.salt != ZERO, "a fresh salt each");
+    let said = serde_json::to_string(&i).unwrap().to_lowercase();
+    assert!(!said.contains("class"), "no class is stated");
+    // the requests: the token, and no field of the invoice
+    let asked = json!(log(node)[from..]).to_string().to_lowercase();
+    assert!(asked.contains(&TOKEN[2..]), "the control: the token");
+    for x in [&a.salt, &b.salt, &a.pay_no, &hx(&ua(0)), &hx(&ua(1))] {
+        assert!(!asked.contains(&x[2..]), "a field of the invoice asked");
+    }
+    // what a buyer's calls say of it, and its payment
+    let checked = cf.pqz_tax_invoice_check("local".into(), hx(&ua(1)), i.clone());
+    assert!(checked.await.unwrap().signed);
+    let offer = cf.pqz_invoice_offer("local".into(), hx(&ua(1)), i.clone());
+    assert!(offer.await.unwrap().signed);
+    let p = pay(&w, from_issued(&w, "a", i)).await.unwrap();
+    assert_eq!(of(&p, "invoice"), "signed");
+    // not signed where it was not asked
+    let r = PqzTaxInvoiceRequest {
+        sign: false,
+        ..to_issue(&w)
+    };
+    assert_eq!(cf.pqz_tax_invoice(r).await.unwrap().signed, None);
+}
+
+/// Each refusal of the seller's invoice beside one that is made: the buyer's own names, by the buyer's own code.
+#[tokio::test(flavor = "multi_thread")]
+async fn tax_seller_refused_as_its_buyer_would_be() {
+    let w = one_node().await;
+    let cf = w.s.confidential();
+    let make = |r: PqzTaxInvoiceRequest| cf.pqz_tax_invoice(r);
+    let fixed = |amount: &str, tax: &str| PqzTaxInvoiceRequest {
+        amount: Some(amount.into()),
+        tax_rate_ppm: None,
+        tax_amount: Some(tax.into()),
+        ..to_issue(&w)
+    };
+    // before anything is asked
+    let from = log(&w.nodes[0]).len();
+    let late = PqzTaxInvoiceRequest {
+        valid_until: Some(now() - 1),
+        ..to_issue(&w)
+    };
+    assert_eq!(code(make(late).await), "QrExpired");
+    let both = PqzTaxInvoiceRequest {
+        tax_amount: Some("10".into()),
+        ..to_issue(&w)
+    };
+    assert_eq!(code(make(both).await), "QrMalformed");
+    assert_eq!(log(&w.nodes[0]).len(), from, "nothing asked");
+    // against the token
+    w.all(|c| answer(c, TOKEN, shieldScaleCall {}, be(1_000).to_vec()));
+    assert!(make(fixed("100000", "10000")).await.is_ok());
+    let odd = make(fixed("100000", "10001")).await;
+    assert_eq!(code(odd), "QrAmountNotScaled");
+    let odd = make(fixed("100001", "10000")).await;
+    assert_eq!(code(odd), "QrAmountNotScaled");
+    // beside a rate the price is a suggestion; no class has another rate
+    assert!(make(to_issue(&w)).await.is_ok());
+    let other = PqzTaxInvoiceRequest {
+        tax_rate_ppm: Some(90_000),
+        ..to_issue(&w)
+    };
+    assert_eq!(code(make(other).await), "TAX_NO_MATCHING_CLASS");
+    let bare = || PqzTaxInvoiceRequest {
+        tax_rate_ppm: None,
+        pay_no: None,
+        ..to_issue(&w)
+    };
+    assert!(make(bare()).await.is_ok());
+    w.all(|c| set_classes(c, &[(1, terms(100_000, 0, 100_000, 0), true)]));
+    assert_eq!(code(make(bare()).await), "QrFieldUnknown");
+    assert_eq!(code(make(to_issue(&w)).await), "QrFieldUnknown");
+    w.all(|c| set_classes(c, &[(1, terms(100_000, 0, 100_000, 0), false)]));
+    // a PQZ kind without tax classes, no row, and the control
+    for (kind, refused) in [(4, true), (0, true), (13, false)] {
+        set_kind(&w, kind);
+        let r = make(to_issue(&w)).await;
+        assert_eq!(r.is_err(), refused, "kind {kind}");
+        if refused {
+            assert_eq!(code(r), "TokenUncatalogued");
+        }
+    }
+}
+
+/// CLI-SDK-0046: the check asks nothing, whatever it says; the offer asks after the check alone, the same of every invoice on a
+/// token, and names every class it could be paid in, a retired one apart.
+#[tokio::test(flavor = "multi_thread")]
+async fn tax_offer_reads_after_the_check() {
+    let w = one_node().await;
+    let cf = w.s.confidential();
+    let good = issued(&w);
+    w.all(|c| {
+        set_classes(
+            c,
+            &[
+                (2, terms(100_000, 0, 100_000, 0), false),
+                (3, terms(100_000, 0, 100_000, 0), true),
+                (1, terms(50_000, 0, 150_000, 0), false),
+                (4, terms(80_000, 0, 80_000, 0), true),
+            ],
+        );
+    });
+    let node = &w.nodes[0];
+    let check = |i: &IssuedInvoice, buyer: u32| {
+        cf.pqz_tax_invoice_check("local".into(), hx(&ua(buyer)), i.clone())
+    };
+    let offer = |i: &IssuedInvoice| cf.pqz_invoice_offer("local".into(), hx(&ua(1)), i.clone());
+    let with = |f: &dyn Fn(&mut TaxInvoice)| {
+        let mut invoice = good.invoice.clone();
+        f(&mut invoice);
+        IssuedInvoice {
+            invoice,
+            signed: None,
+        }
+    };
+    let mut forged = good.clone();
+    forged.invoice.amount = Some("99".into());
+    let elsewhere = IssuedInvoice {
+        invoice: TaxInvoice {
+            chain_uid: hx(&[7; 32]),
+            ..good.invoice.clone()
+        },
+        ..good.clone()
+    };
+    let late = with(&|i| i.valid_until = Some(now() - 1));
+    let to_other = with(&|i| i.payer = Some(hx(&ua(3))));
+    let zero = with(&|i| i.reference.as_mut().unwrap().salt = ZERO.into());
+    let from = log(node).len();
+    assert!(check(&good, 1).await.unwrap().signed);
+    assert!(check(&to_other, 3).await.is_ok(), "the payer it names");
+    for (i, why) in [
+        (&forged, "QrSignatureInvalid"),
+        (&elsewhere, "QrTokenNotAllowed"),
+        (&late, "QrExpired"),
+        (&to_other, "QrPayerMismatch"),
+        (&zero, "QrMalformed"),
+    ] {
+        assert_eq!(code(check(i, 1).await), why);
+        assert_eq!(code(offer(i).await), why);
+    }
+    assert_eq!(log(node).len(), from, "nothing asked");
+    // the first offer's requests may hold the session's own
+    offer(&good).await.unwrap();
+    let from = log(node).len();
+    // the offer: the token's order, nothing chosen
+    let o = offer(&good).await.unwrap();
+    let ids = |c: &[TaxClassView]| c.iter().map(|c| c.id).collect::<Vec<_>>();
+    assert_eq!((ids(&o.classes), ids(&o.retired)), (vec![2, 1], vec![3]));
+    let first = log(node)[from..].to_vec();
+    assert!(!first.is_empty(), "the control: it asks");
+    let other = with(&|i| {
+        i.to = hx(&ua(0));
+        i.amount = Some("7".into());
+        i.reference = None;
+    });
+    let from = log(node).len();
+    offer(&other).await.unwrap();
+    let bare = |l: &[Value]| {
+        let of = |r: &Value| json!([r["method"], r["params"]]);
+        l.iter().map(of).collect::<Vec<_>>()
+    };
+    assert_eq!(bare(&first), bare(&log(node)[from..]), "the same requests");
+    // a token that is none of the kind has no offer
+    set_kind(&w, 4);
+    assert_eq!(code(offer(&good).await), "TokenUncatalogued");
 }
 
 /// Nothing of the invoice is on the wire but the payee, the token, `payId` and the class.

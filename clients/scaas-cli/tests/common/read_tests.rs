@@ -419,6 +419,43 @@ fn the_other_reads_answer_by_name() {
     );
 }
 
+/// The load of the reference string says on stderr what it does, a line as it advances, and its answer is the one it had.
+#[test]
+fn the_reference_load_says_how_far_it_is() {
+    use std::io::{Read as _, Write as _};
+    let file = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../smartcontracts/vectors/zether-pool/srs/eip4844-2p15.json"
+    );
+    let bytes = std::fs::read(file).unwrap();
+    let (size, sha) = (bytes.len(), hex(&scaas_ua::sha256(&bytes)));
+    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}", l.local_addr().unwrap());
+    let serve = std::thread::spawn(move || {
+        let (mut c, _) = l.accept().unwrap();
+        let _ = c.read(&mut [0; 4096]).unwrap();
+        let head = format!("HTTP/1.1 200 OK\r\ncontent-length: {size}\r\nconnection: close\r\n\r\n");
+        c.write_all(head.as_bytes()).unwrap();
+        for part in bytes.chunks(size.div_ceil(5)) {
+            c.write_all(part).unwrap();
+            std::thread::sleep(std::time::Duration::from_millis(500));
+        }
+    });
+    let w = World::with("rd-load", |p| {
+        p["zether_pool"] = json!({"transcript": [{"url": url}], "transcript_sha256": sha, "valid_blocks": [64, 128]});
+    });
+    let v = only(&pool_cmd(&w, "reference", &["--chain", "local"]));
+    assert_eq!(v, json!({"size": size, "received": 0, "start": 0, "loaded": false}));
+    let o = pool_cmd(&w, "load-reference", &["--chain", "local"]);
+    serve.join().unwrap();
+    assert_eq!(only(&o), json!({"ok": true}), "{}", err(&o));
+    let said = err(&o);
+    let told: Vec<&str> = said.lines().filter(|l| l.starts_with("reference string: ")).collect();
+    assert_eq!(told[0], format!("reference string: {size} bytes to load"));
+    assert_eq!(told[told.len() - 1], format!("reference string: loaded, {size} bytes"));
+    assert!((3..=13).contains(&told.len()), "{told:?}");
+}
+
 /// An `msig` 2 of 2 of the seed's native keys 0 and 1 on `w`'s registry, its Zether payment KEM version 1 published: its UA.
 pub fn msig(w: &World) -> [u8; 32] {
     msig_of(w, [0, 1].map(|i| (1, native(i))), 1)

@@ -5,12 +5,14 @@
 //!
 //! The credits are read as every read that feeds a decryption (spec §9.4), a set of words chosen by public ones; the envelope
 //! is opened after the last request. A tax account's credit names no net and no rate. UNAUDITED.
+use super::handle;
+use super::tax_offer::{sign, InvoiceSigner};
 use super::zether_received::walk;
 use super::zether_tax::{num, w32};
-use super::{handle, ZETHER_KIND};
 use crate::op::{evm, hex};
 use crate::tax::invoice::{
-    request, CheckedInvoice, InvoiceReference, InvoiceSigned, IssuedInvoice, TaxInvoice,
+    request, CheckedInvoice, InvoiceOffer, InvoiceReference, IssuedInvoice,
+    TaxInvoice,
 };
 use crate::tax::TaxLanding;
 use crate::{Sdk, SdkError};
@@ -325,13 +327,8 @@ impl super::Confidential {
             .spawn(async move {
                 let (_seed, key) = handle(&sdk, &r.seed, r.account)?;
                 let (chain_profile, chain_id, _) = evm(&sdk, &r.chain)?;
-                let reference = match &r.pay_no {
-                    Some(no) => Some(InvoiceReference {
-                        salt: hex(&super::zether_tax::salt32()?),
-                        pay_no: hex(&w32(no)?),
-                    }),
-                    None => None,
-                };
+                let reference = r.pay_no.as_deref().map(super::tax_offer::reference);
+                let reference = reference.transpose()?;
                 let invoice = TaxInvoice {
                     chain_uid: chain_profile.chain_uid.clone(),
                     token: r.token,
@@ -343,36 +340,54 @@ impl super::Confidential {
                     reference,
                     valid_until: r.valid_until,
                 };
-                let q = request(&invoice, chain_id)?;
-                q.digest().map_err(|_| SdkError::QrMalformed)?;
+                let formed = request(&invoice, chain_id)?.digest();
+                formed.map_err(|_| SdkError::QrMalformed)?;
                 if !r.sign {
                     return Ok(IssuedInvoice {
                         invoice,
                         signed: None,
                     });
                 }
-                let sig = key.sign_pay_request(&q, &q)?;
-                Ok(IssuedInvoice {
-                    invoice,
-                    signed: Some(InvoiceSigned {
-                        kind: ZETHER_KIND,
-                        key: hex(&key.y()),
-                        signature: hex(&sig),
-                    }),
-                })
+                let signer = InvoiceSigner::Zether {
+                    seed: r.seed,
+                    account: r.account,
+                };
+                sign(&sdk, &r.chain, &signer, invoice)
             })
             .await
     }
 
-    /// The invoice `i` of `chain` as a buyer takes it: with what its signature says, checked here and never the sender's word.
-    /// `QrSignatureInvalid`: a signature that is wrong or not the payee's, with nothing read and nothing built.
+    /// The invoice `i` of `chain` as `buyer` takes it, checked here and never the sender's word: its chain, what its signature says,
+    /// its fields, its expiry, its payer. Asks nothing. `QrSignatureInvalid`: a signature that is wrong or not the payee's;
+    /// `QrTokenNotAllowed`: another chain's; `QrMalformed`, `QrExpired`, `QrPayerMismatch`.
     pub async fn zether_tax_invoice_check(
         &self,
         chain: String,
+        buyer: String,
         i: IssuedInvoice,
     ) -> Result<CheckedInvoice, SdkError> {
-        let (_, chain_id, _) = evm(&self.sdk, &chain)?;
-        i.checked(chain_id)
+        super::tax_offer::check(&self.sdk, &chain, &buyer, &i)
+    }
+
+    /// What a seller's invoice offers a buyer on its token now, for a payment from the balance and for one from a note of the
+    /// pool alike: the classes it can be paid in, whether an untaxed payment is a choice, the price and whether it may be edited.
+    /// Nothing is chosen. It reads the token's terms, and tells a node that this address did: ask for it when the person goes on to
+    /// pay, after [`Self::zether_tax_invoice_check`] and the token were shown, since a payee who names a token in one invoice
+    /// alone learns from that read that the invoice was opened and its signature good. The check's refusals, nothing read;
+    /// `TokenUncatalogued`: no token with tax classes; the pool's codes.
+    pub async fn zether_invoice_offer(
+        &self,
+        chain: String,
+        buyer: String,
+        invoice: IssuedInvoice,
+    ) -> Result<InvoiceOffer, SdkError> {
+        let sdk = self.sdk.clone();
+        self.sdk
+            .spawn(async move {
+                let kinds = &super::zether_tax_read::TAX_KINDS;
+                super::tax_offer::offer(&sdk, &chain, buyer, &invoice, kinds).await
+            })
+            .await
     }
 }
 

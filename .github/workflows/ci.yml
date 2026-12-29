@@ -114,7 +114,7 @@
 #                  actionlint 1.7.12 with shellcheck 0.11.0 (missing: the part fails; python3 scripts/test_format_lint.py is its
 #                  control; .github/actionlint.yaml declares the ubuntu-26.04 label it predates), hadolint 2.15.1 on errors; .rustfmt-ignore, .clang-format-ignore and foundry.toml [fmt] keep
 #                  generated and harness-read files out)
-#   clients/clientkeys:    npm ci --ignore-scripts; npm test; node ../../smartcontracts/vectors/ua/gen_pq_edge.mjs --check (pq-kind-path
+#   clients/clientkeys:    npm ci --ignore-scripts; npm test; node scripts/qr-vectors.mjs --check; node ../../smartcontracts/vectors/ua/gen_pq_edge.mjs --check (pq-kind-path
 #                          KP-22, the precompile edge rows over this job's noble); node scripts/pqz-pool-vectors.mjs --check (the PQZ pool's rows); its ML-DSA-65 signer (script/pqz/mldsa.mjs) against the DEX:
 #                          MLDSA_CLIENTKEYS=../../clients/clientkeys forge test --ffi --match-path test/liquidity/DexLiquidityMldsa.t.sol
 #   clients/zether-prover: cargo clippy --all-targets -- -D warnings, default and --features hazmat; cargo test; cargo test --features hazmat (ARCH-POS-0013: the raw commands, test-only); clippy and the taxed payment's tests with --features hazmat,test-hooks and zether-cli tax-vectors ../../smartcontracts/vectors/zether --check; ./wasm-smoke.sh (wasm32 build + wasm-bindgen + node smoke: the shipped wasm refuses the raw commands) and ZETHER_HAZMAT=1 ./wasm-smoke.sh (the prover in wasm); the pool crate (pool/): python3 -I gen_poseidon.py --check and test_gen_poseidon.py, cargo clippy --all-targets -- -D warnings, default and --features test-hooks, cargo test --release, default and --features test-hooks, zether-pool-vectors --check, entries --check, withdraws --check, ragequits --check, links --check, hiddens --check, asps --check, excludes --check, exclude-ragequits --check, integrated --check, tax-plains --check, taxes --check and taxes-gas --check (--features test-hooks), pool/wasm-smoke.sh, the release rows over the committed final transcript (pool/tests/release.rs: zether-pool-setup keys --check, zether-pool-vectors release --check; the extraction from the published transcript is pool-transcript.yml, manual); zether-cli --features hazmat against the tokens (ZetherProverCross);
@@ -266,6 +266,10 @@
 #   scaas-profile:         in clients/scaas-profile (the profile store, owner 2026-11-27): cargo test --locked; cargo test --locked
 #                          --features test-hooks; cargo clippy --locked --all-targets -- -D warnings, default and --features test-hooks;
 #                          cargo deny --locked check (its deny.toml) and cargo audit (user-profiles review E-12)
+#   scaas-qr:              in clients/scaas-qr (the QR format core, CLI-QR-0001): cargo test --locked; cargo clippy --locked --all-targets
+#                          -- -D warnings; cargo build --locked --target wasm32-unknown-unknown; python3 -I fuzz/seeds.py --check;
+#                          fuzz/run.sh 60 (clang 18's libFuzzer over every decode path; a crash fails); cargo deny --locked check and
+#                          cargo audit; its format is the job format's
 #   scaas-matrix:          in clients/scaas-matrix (CLI-MTX-0001), after scripts/vendor.sh install (its dev graph has scaas-sdk
 #                          over ua-rs): cargo test --locked --features testing (tests/deps.rs: no SDK or pqchat-core
 #                          in its graph; the policy, record, profile and store-key tests); cargo clippy --locked --all-targets --features testing -- -D warnings; cargo deny --locked check
@@ -451,6 +455,7 @@ jobs:
       pqvault_core: ${{ steps.f.outputs.pqvault_core }}
       pqchat_core: ${{ steps.f.outputs.pqchat_core }}
       scaas_profile: ${{ steps.f.outputs.scaas_profile }}
+      scaas_qr: ${{ steps.f.outputs.scaas_qr }}
       scaas_matrix: ${{ steps.f.outputs.scaas_matrix }}
       keystore_vectors: ${{ steps.f.outputs.keystore_vectors }}
       test_features: ${{ steps.f.outputs.test_features }}
@@ -1351,6 +1356,9 @@ jobs:
       # pqz-pool L3 Task 24: the PQZ pool's rows clientkeys writes, recomputed and compared byte for byte
       - name: PQZ pool rows (pqz-pool-vectors.mjs --check)
         run: node scripts/pqz-pool-vectors.mjs --check
+      # CLI-QR-0008: the QR payloads' rows (smartcontracts/vectors/qr/), recomputed and compared byte for byte
+      - name: QR rows (qr-vectors.mjs --check)
+        run: node scripts/qr-vectors.mjs --check
       # As zether-prover's ZetherProverCross: the forge test signs through ffi with this job's node_modules (@noble/post-quantum),
       # skipped by the default profile, run here (ua-mtx-liquidity L1d: an mldsa65 UA's two SCaaS inputs within 2^24).
       - uses: ./.github/actions/foundry
@@ -2865,6 +2873,43 @@ jobs:
         run: |
           cargo clippy --locked --all-targets -- -D warnings
           cargo clippy --locked --all-targets --features test-hooks -- -D warnings
+      - name: cargo deny and cargo audit
+        run: |
+          cargo deny --locked check -D index-failure
+          cargo audit
+
+  # the QR payloads' format core (CLI-QR-0001, CLI-QR-0008): over the rows clientkeys generates (its job runs the generator's --check)
+  scaas-qr:
+    needs: changes
+    if: needs.changes.outputs.scaas_qr == 'true'
+    runs-on: ubuntu-26.04
+    defaults:
+      run:
+        working-directory: clients/scaas-qr
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+          targets: wasm32-unknown-unknown
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: clients/scaas-qr
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11 (2026-11-26); its manifests pin each tool's sha256
+        with:
+          tool: cargo-deny@0.22.1,cargo-audit@0.23.0
+      - name: clang 18, libFuzzer
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang-18 libclang-rt-18-dev
+      - name: cargo test, clippy, the wasm32 build
+        run: |
+          cargo test --locked
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo build --locked --target wasm32-unknown-unknown
+      - name: the fuzz target, 60 s from the committed corpus
+        run: |
+          python3 -I fuzz/seeds.py --check
+          fuzz/run.sh 60
       - name: cargo deny and cargo audit
         run: |
           cargo deny --locked check -D index-failure

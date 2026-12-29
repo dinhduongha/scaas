@@ -149,6 +149,10 @@ mod tax_read;
 #[cfg(feature = "pqz")]
 mod tax_seller;
 #[cfg(any(feature = "pqz", feature = "zether"))]
+mod tax_offer;
+#[cfg(any(feature = "pqz", feature = "zether"))]
+pub use tax_offer::InvoiceSigner;
+#[cfg(any(feature = "pqz", feature = "zether"))]
 mod tax_shared;
 #[cfg(feature = "pqz")]
 pub(crate) mod verdict;
