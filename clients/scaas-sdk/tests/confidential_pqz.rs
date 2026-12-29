@@ -1951,10 +1951,13 @@ async fn offchain_holder_key_need_not_be_proven() {
     let mut k = w(&q["keyRecord"]);
     k[11] = 0;
     let v = q["keyVersion"].as_u64().unwrap();
+    // the token's own scope, the record the token reads
+    let mut scope = [0u8; 32];
+    scope[12..].copy_from_slice(&a20(TOKEN));
     put(
         &c,
         REGISTRY,
-        &map(&be(v), &map(&[0u8; 32], &map(&b, &be(20)))),
+        &map(&be(v), &map(&scope, &map(&b, &be(20)))),
         &k,
     );
     put(&c, REGISTRY, &map(&be(0), &map(&b, &be(2))), &k);
@@ -3058,6 +3061,44 @@ async fn offchain_shared_scope_or_opening_refused() {
             "{byte:?}"
         );
     }
+}
+
+/// CTR-PQZ-0037: the scoped record of a token's own scope holds the key the wallet derives for that token, never the holder's registry
+/// key (`UAKeyInUse`). The debits and the balance hold the registry-class key alone, so on such a record each is `LegKeyMismatch`,
+/// nothing proven or sent. Control: [`debit_on`]'s record, the registry key's bytes, which no registry of the chain takes twice.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_debit_under_the_tokens_own_key_is_not_made_yet() {
+    let (s, seed, c, a, b, _) = debit_setup(true).await;
+    assert_eq!(code(debit(&s, &seed, &a, 1, "100").await), "Ok", "control");
+    let q = &row("B:")["request"];
+    let v = q["keyVersion"].as_u64().unwrap();
+    let uid: W = unhex(&uid()).try_into().unwrap();
+    let wallet = scaas_ua::wallet::Wallet::from_mnemonic(PQ_KAT, "").unwrap();
+    let own = wallet
+        .pqz_token_key_without_opening(
+            0,
+            1,
+            &uid,
+            &a20(TOKEN),
+            v,
+            scaas_ua::facade::pqz::AcceptTokenKeyExposure,
+        )
+        .unwrap()
+        .pk();
+    assert_ne!(own, wallet.pqz_key_version(0, 1, v).unwrap().pk());
+    let (ptr, mut scope) = ([0xd7; 20], [0u8; 32]);
+    scope[12..].copy_from_slice(&a20(TOKEN));
+    let mut record = [0u8; 32];
+    record[11] = 1;
+    record[12..].copy_from_slice(&ptr);
+    let slot = map(&be(v), &map(&scope, &map(&b, &be(20))));
+    put(&c, REGISTRY, &slot, &record);
+    let stored = hx(&[&[0u8][..], &own].concat());
+    c.lock().unwrap().code.insert(hx(&ptr), stored);
+    assert_eq!(code(debit(&s, &seed, &a, 1, "100").await), "LegKeyMismatch");
+    let balance = s.confidential().pqz_balance(req(&seed, 1, 0)).await;
+    assert_eq!(code(balance), "LegKeyMismatch");
+    assert!(c.lock().unwrap().bodies.is_empty());
 }
 
 /// core-l0 F-2 (CZT-8's PQZ twin): with the auditor copies on, an op 7 never draws the token's auditor as a decoy

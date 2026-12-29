@@ -76,19 +76,7 @@ async fn asked(app: &axum::Router, q: &Value, encoding: Encoding) -> Value {
         .await
         .unwrap();
     assert_eq!(status, 200, "{}", String::from_utf8_lossy(&b));
-    let r = read_result(&b).unwrap();
-    let PqzOutcome::Verdict {
-        verdict: v,
-        key_data,
-        signature,
-    } = r.outcome
-    else {
-        panic!("{:?}", r.outcome)
-    };
-    json!({"pqzVerdict": {"token": hx(v.token), "chainId": v.chain_id, "proofSystemId": hx(v.proof_system_id),
-            "statementHash": hx(v.statement_hash), "proofHash": hx(v.proof_hash), "pqzVerifierEpoch": v.epoch,
-            "validUntil": v.valid_until.to_string()},
-        "sig": {"keyData": hx(key_data), "signature": hx(signature), "members": []}})
+    argument(read_result(&b).unwrap().outcome)
 }
 
 fn rejected() -> Bytes {
@@ -133,7 +121,7 @@ impl Msig {
                 .send(&s.rpc, "acceptMembership", &[json!(ua), slot])
                 .await;
             let msig = format!("[msig]\nua = \"{ua}\"\nindex = {i}\n{tables}");
-            services.push(s.endpoint(k, &[&s.rpc], "", &msig).await.1);
+            services.push(s.endpoint(Some(k), &[&s.rpc], "", &msig).await.1);
         }
         Self {
             ua,
@@ -169,7 +157,7 @@ async fn lean_routes_on_a_local_chain() {
     let [alice, bob] = &pair;
     let t = s.token(4, |_| {}).await;
     scoped(&s, &t, &pair, 20_010).await;
-    let (cfg, svc) = s.endpoint(&s.key, &[&s.rpc], "", "").await;
+    let (cfg, svc) = s.endpoint(None, &[&s.rpc], "", "").await;
     let app = http::router(svc, &cfg);
 
     let mut entry = B256::ZERO;
@@ -267,7 +255,7 @@ async fn lean_routes_on_a_local_chain() {
         ts += 1;
         mine_on(&all, ts).await;
         let (_, strict) = s
-            .endpoint(&s.key, &nodes, "rpc_policy = \"strict_majority\"", "")
+            .endpoint(None, &nodes, "rpc_policy = \"strict_majority\"", "")
             .await;
         let r = strict.run(&decoded(&q), Encoding::Json).await;
         assert_eq!(r.as_ref().err().map(|e| e.error), want);
@@ -479,7 +467,7 @@ async fn tax_row_lands() {
     s.tax_terms(&t, carol.ua).await;
     let dir = s.dir.join("mailbox");
     let tables = format!("[mailbox.shared]\nadapter = \"dir\"\npath = {dir:?}\n");
-    let (_, svc) = s.endpoint(&s.key, &[&s.rpc], "", &tables).await;
+    let (_, svc) = s.endpoint(None, &[&s.rpc], "", &tables).await;
     let store = &*svc.stores()[0].at;
     let me = deployer().address();
     let stranger = Address::repeat_byte(0xb0);

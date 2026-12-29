@@ -466,6 +466,34 @@ async fn public_deposit_for_another_owner() {
     assert!(matches!(s, OpState::Landed { .. }), "{s:?}");
 }
 
+/// A public deposit has no proof, so on an `OFFCHAIN` token it asks no verdict: with no signer of the token's verifier configured it is
+/// prepared, posted and landed as on a `PRECOMPILE` one, with no request kept on its row.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_public_deposit_on_an_offchain_token_asks_no_verdict() {
+    use crate::confidential::pqz::{field, ns};
+    use crate::confidential::verdict::slot_of;
+    let p = Pub::new(&["mtxPoolDepositPublic"]).await;
+    let r = &p.d.r;
+    let mut slot0 = [0u8; 32];
+    for label in ["pqzVerifyMode", "pqzOwnKey"] {
+        slot0[31 - slot_of(label).1] = 1;
+        assert_eq!(field(&slot0, label), 1);
+    }
+    let token = r.token.clone();
+    crate::confidential::pool_read::tests::put(&r.c, &token, &ns("disclosureMode"), &slot0);
+    let at = At::of(&r.s, "local", &r.token).unwrap();
+    assert!(at.terms(BlockChoice::Latest).await.unwrap().offchain);
+    assert!(r.s.lean("local").is_none(), "no signer has a path");
+    let q = p.deposit(1_000);
+    let a = r.api().pqz_anon_deposit_public(q).await.unwrap();
+    let op = p.submits(&a, SubmitPath::Gateway).await.unwrap();
+    assert_eq!(p.d.posts(), 1);
+    assert!(state::row(&r.s, &op).await.unwrap().verdict.is_none());
+    p.lands(&a);
+    let (s, _) = p.ends(&op).await;
+    assert!(matches!(s, OpState::Landed { .. }), "{s:?}");
+}
+
 /// A row past its block bound with nothing of it on the chain is expired; no pool entry is dropped or cancelled.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_direct_entry_expires_by_its_block() {

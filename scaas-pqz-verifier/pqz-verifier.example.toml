@@ -17,6 +17,8 @@ rpc_policy = "failover"
 # The one chain this process serves, pinned (Fable C-1): the RPC must answer `chain_id` at start, or the service does not
 # start; every served token's code must name `chain_uid` and `registry`, else NOT served (FOREIGN_CHAIN_UID,
 # FOREIGN_REGISTRY). The digest signed is built from these four values, never read from the chain.
+# A chain without the precompile takes the same file: the proofs are checked here in software, and chain_id with chain_uid are the
+# chain's row of smartcontracts/evm/chain-uids.json (README, "A chain without the precompile").
 chain_id = 22779
 chain_uid = "0x0000000000000000000000000000000000000000000000000000000000000000"
 registry = "0x0000000000000000000000000000000000000000"
