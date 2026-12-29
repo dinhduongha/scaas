@@ -257,9 +257,10 @@ fn aud2_negatives_alone() {
     let has = |by| cases.iter().any(|c| c.by == by && !c.auditor);
     for j in 0..2 {
         assert!(has(By::Line("E6''", j)) && has(By::Line("E6'", j)));
-        assert!(has(By::OwnWeight(j)));
+        assert!(has(By::OwnWeight(j)) && has(By::Line("E7", j)));
         assert!(has(By::Line("auditor off but A_aud != O", j)));
     }
+    assert!(has(By::Line("E8", 0)));
     // a wrong D_aud_j without the state's copy: C reads no amount of its copy
     let c = cases
         .iter()

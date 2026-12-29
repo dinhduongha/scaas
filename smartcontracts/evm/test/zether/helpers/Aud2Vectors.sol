@@ -116,6 +116,11 @@ abstract contract Aud2Vectors is Test {
         }
     }
 
+    /// The point (0, y): `y` 2 is on the curve with order 3, outside the group; `y` 1 is not on the curve.
+    function _outside(uint256 y) internal pure returns (bytes memory) {
+        return bytes.concat(new bytes(96), bytes32(y));
+    }
+
     function _put(bytes memory st, uint256 at, bytes memory p) internal pure returns (bytes memory b) {
         b = bytes.concat(st);
         for (uint256 i; i < p.length; ++i) {

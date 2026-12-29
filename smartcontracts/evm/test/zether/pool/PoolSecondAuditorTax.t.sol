@@ -603,11 +603,7 @@ contract PoolSecondAuditorTaxTest is Aud2Vectors {
 
     function _negative(string memory j, string memory at, string memory id, Row memory r) internal view {
         uint256[] memory b = _broken();
-        (bool reached,, IZetherTaxInnerProductVerifier.TaxFold memory f) = _fold(r);
-        if (reached) {
-            bytes memory sum = G1Bls12381.msm(bytes.concat(tip.foldGenerators((_ext(f) - 3) / 2), f.points), f.scalars);
-            assertEq(sum, _weighted(f.rho), string.concat(id, ": the fold holds each line under its weight"));
-        }
+        bool reached = _reaches(r);
         if (vm.keyExistsJson(j, string.concat(at, ".refusedAt"))) {
             assertTrue(reached, id);
             assertEq(rules.length, 0, string.concat(id, ": no rule"));
@@ -633,6 +629,39 @@ contract PoolSecondAuditorTaxTest is Aud2Vectors {
         assertEq(b.length, 0, string.concat(id, ": every line holds"));
         assertEq(rules.length, 1, string.concat(id, ": one rule"));
         assertEq(rules[0], rule, id);
+    }
+
+    /// The fold's known answer on the same rows: what the verifier hands over sums to each broken line under its own weight.
+    function test_aud2PoolTax_negativesFold() public {
+        string memory j = vm.readFile(string.concat(DIR, NEGATIVE));
+        uint256 n = _count(j, ".rows");
+        uint256 folds;
+        for (uint256 i; i < n; ++i) {
+            string memory at = _k(".rows", i, "");
+            if (!vm.keyExistsJson(j, string.concat(at, ".of")) || !j.readBool(string.concat(at, ".isolated"))) {
+                continue;
+            }
+            Row memory r = this.load(NEGATIVE, i);
+            (bool reached,, IZetherTaxInnerProductVerifier.TaxFold memory f) = _fold(r);
+            if (!reached) continue;
+            _relation(r);
+            bytes memory sum = G1Bls12381.msm(bytes.concat(tip.foldGenerators((_ext(f) - 3) / 2), f.points), f.scalars);
+            string memory id = j.readString(string.concat(at, ".id"));
+            assertEq(sum, _weighted(f.rho), string.concat(id, ": the fold holds each line under its weight"));
+            ++folds;
+        }
+        assertEq(folds, 13, "rows of a line");
+    }
+
+    /// A point outside the group in the place of `cA2_0`, which no refusal by the bytes names: the one MSM reverts.
+    function test_aud2PoolTax_pointsOutsideTheGroup() public {
+        Row memory r = this.load(TRANSCRIPT, 3);
+        for (uint256 y = 1; y < 3; ++y) {
+            r.c.net.cA2 = _g1(_outside(y));
+            assertTrue(_reaches(r), "no refusal before");
+            vm.expectRevert(G1Bls12381.BadPoint.selector);
+            this.verify(tip, r);
+        }
     }
 
     /// A line's name without its leg.

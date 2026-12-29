@@ -448,6 +448,16 @@ contract PoolSecondAuditorCreditTest is Aud2Vectors {
         }
     }
 
+    /// A point outside the group in the place of `cWa2`: an equation's MSM refuses it, no byte rule does.
+    function test_aud2_pointsOutsideTheGroup() public view {
+        for (uint256 y = 1; y < 3; ++y) {
+            Row memory r = _load(good, 0);
+            r.c.cWa2 = _g1(_outside(y));
+            (bool early, bytes4 e) = _early(r);
+            assertTrue(!early && e == IZetherPool.BadCreditSigma.selector, "BadCreditSigma from an equation");
+        }
+    }
+
     function _set(IZetherToken.G1 memory p, IZetherToken.G1 memory q) internal pure {
         (p.x0, p.x1, p.y0, p.y1) = (q.x0, q.x1, q.y0, q.y1);
     }

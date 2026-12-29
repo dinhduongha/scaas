@@ -323,7 +323,7 @@ contract ZetherSecondAuditorVerifierTest is Aud2Vectors {
             assertEq(rules.length + _broken().length, 0, "a control breaks nothing");
         }
         uint256 n = _count(j, ".rows");
-        assertEq(n, 54, "54 rows");
+        assertEq(n, 60, "60 rows");
         for (uint256 i; i < n; ++i) {
             _negative(j, _k(".rows", i, ""));
         }
@@ -336,7 +336,7 @@ contract ZetherSecondAuditorVerifierTest is Aud2Vectors {
         assertTrue(j.readBool(string.concat(at, ".isolated")), id);
         (bytes memory st, bytes memory pr) = _pair(j, at);
         assertFalse(caller.verify(ip, st, pr), string.concat(id, ": ACCEPTED"));
-        (bool reached,, IZetherInnerProductVerifier.SigmaFold memory f,) = _fold(st, pr);
+        (bool reached,,,) = _fold(st, pr);
         _refusals(st);
         _lines(st, pr);
         uint256[] memory b = _broken();
@@ -356,9 +356,9 @@ contract ZetherSecondAuditorVerifierTest is Aud2Vectors {
             return;
         }
         assertTrue(reached, string.concat(id, ": only the merged check refuses it"));
-        bool whole = bytes(refusal)[1] < "3" || bytes(refusal)[1] == "4" || bytes(refusal)[1] == "5";
+        bytes1 e = bytes(refusal)[1];
+        bool whole = e < "3" || e == "4" || e == "5" || e == "8";
         assertEq(names[b[0]], whole ? refusal : _leg(refusal, leg), id);
-        assertEq(_sum(f), _weighted(f.rho), string.concat(id, ": the fold holds the line under its weight"));
         if (_same(by, "ownWeight")) {
             assertEq(b.length, 2, id);
             assertEq(names[b[1]], _leg("E6''", leg), id);
@@ -366,6 +366,34 @@ contract ZetherSecondAuditorVerifierTest is Aud2Vectors {
         } else {
             assertEq(by, "line", id);
             assertEq(b.length, 1, string.concat(id, ": one line"));
+        }
+    }
+
+    /// The fold's known answer on the same rows: what the verifier hands over sums to each broken line under its own weight.
+    function test_aud2_negativesFold() public {
+        string memory j = vm.readFile(NEG);
+        uint256 n = _count(j, ".rows");
+        uint256 folds;
+        for (uint256 i; i < n; ++i) {
+            (bytes memory st, bytes memory pr) = _pair(j, _k(".rows", i, ""));
+            (bool reached,, IZetherInnerProductVerifier.SigmaFold memory f,) = _fold(st, pr);
+            if (!reached) continue;
+            _lines(st, pr);
+            string memory id = j.readString(_k(".rows", i, ".id"));
+            assertEq(_sum(f), _weighted(f.rho), string.concat(id, ": the fold holds the line under its weight"));
+            ++folds;
+        }
+        assertEq(folds, 32, "rows of a line");
+    }
+
+    /// A point outside the group in the place of `C_aud2_0`, which no refusal by the bytes names: the one MSM reverts.
+    function test_aud2_pointsOutsideTheGroup() public {
+        (bytes memory st, bytes memory pr) = _pair(vm.readFile(NEG), ".controls[1]");
+        for (uint256 y = 1; y < 3; ++y) {
+            bytes memory bad = _put(st, LEGS + 4 * P, _outside(y));
+            assertTrue(_reaches(bad, pr), "no refusal before");
+            vm.expectRevert(G1Bls12381.BadPoint.selector);
+            caller.verify(ip, bad, pr);
         }
     }
 
@@ -400,11 +428,22 @@ contract ZetherSecondAuditorVerifierTest is Aud2Vectors {
             assembly ("memory-safe") { mstore(add(add(bad, 32), add(at, mul(i, 32))), z) }
             assertFalse(caller.verify(ip, st, bad), "z + r");
         }
-        assertFalse(caller.verify(ip, st, bytes.concat(pr, hex"00")), "a byte more");
-        assertFalse(caller.verify(ip, st, _cut(pr, 0, pr.length - 32)), "a word less");
-        assertFalse(caller.verify(ip, _withLegs(st, 0), _proofOf(0)), "M = 0");
-        assertFalse(caller.verify(ip, _withLegs(st, 17), _proofOf(17)), "M = 17");
-        assertFalse(caller.verify(ip, "", pr), "no statement");
+        assertFalse(_reaches(st, bytes.concat(pr, hex"00")), "a byte more");
+        assertFalse(_reaches(st, _cut(pr, 0, pr.length - 32)), "a word less");
+        assertFalse(_reaches(_withLegs(st, 0), _proofOf(0)), "M = 0");
+        assertFalse(_reaches("", pr), "no statement");
+    }
+
+    /// `M` = 16 reaches the fold, and the same statement with a leg more, its points no other leg's, does not.
+    function test_aud2_mostRecipients() public view {
+        (bytes memory st,) = _pair(vm.readFile(POS), ".rows[8]");
+        assertEq(_m(st), 16);
+        assertTrue(_reaches(st, _proofOf(16)), "M = 16");
+        bytes memory legs = _cut(st, LEGS, 16 * 5 * P);
+        for (uint256 i; i < 5; ++i) {
+            legs = bytes.concat(legs, G1Bls12381.mulBase(7 + i));
+        }
+        assertFalse(_reaches(bytes.concat(_cut(st, 0, LEGS - 32), bytes32(uint256(17)), legs), _proofOf(17)), "M = 17");
     }
 
     /// The refusals no row of the file has, the built form's among them: one point of an accepted statement replaced, refused
