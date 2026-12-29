@@ -366,7 +366,12 @@ fn aud2_c_copy_is_the_leg() {
         x[last].2 = digits(am[last] + 1);
         rows.push(("another amount", x));
         let mut x = c.clone();
-        x[last].0 ^= 1;
+        // where another copy of the group holds that window, the two trade: the encryptor takes no key and window twice
+        let w = x[last].0 ^ 1;
+        if let Some(j) = (0..last).find(|&j| f.place[j].0 == f.place[last].0 && x[j].0 == w) {
+            x[j].0 = x[last].0;
+        }
+        x[last].0 = w;
         rows.push(("another window", x));
         let mut x = c.clone();
         x[last].1 = 11;
