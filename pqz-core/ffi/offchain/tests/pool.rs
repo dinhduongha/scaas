@@ -171,7 +171,7 @@ fn same_answers_as_precompile() {
     );
 }
 
-/// PQP-0119's stored cheat proofs (the design set's 101) framed: both entries answer an ordinary refusal (final review
+/// PQP-0119's stored cheat proofs (the design set's 101, and the second auditor's 19) framed: both entries answer an ordinary refusal (final review
 /// B-6; pqz-ffi's tests/pool_vectors.rs gives them to the pool verify below the frame)
 #[test]
 fn cheats_refused_by_both_entries() {
@@ -181,14 +181,16 @@ fn cheats_refused_by_both_entries() {
     }
     pool_selftest_digest().expect("the start-up");
     let j = json("cheat.json");
-    let rows = j["rows"].as_array().unwrap();
-    for r in rows {
-        let pf = unhex(&json(r["proofFile"].as_str().unwrap())["proof"]);
+    let j2 = json("cheat-aud2.json");
+    let rows = [&j, &j2].map(|j| j["rows"].as_array().unwrap());
+    for r in rows.into_iter().flatten() {
+        let file = r["proofFile"].as_str().map(json);
+        let pf = unhex(&file.as_ref().unwrap_or(r)["proof"]);
         let x = st::input(r["op"].as_u64().unwrap() as u8, &unhex(&r["stmt"]), &pf);
         assert_eq!(precompile(&x), Ok([0; 32]), "{}", r["name"]);
         assert_eq!(verify_offchain(&x), Ok(false), "{}", r["name"]);
     }
-    assert_eq!(rows.len(), 101, "the cheat rows");
+    assert_eq!(rows.map(Vec::len), [101, 19], "the cheat rows");
 }
 
 /// op 15 (owner 2026-12-08: the self-test moved from op 13): `pool_selftest_digest()` is the native word for

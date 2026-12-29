@@ -34,6 +34,13 @@ fn lines(file: &str, key: &str) -> Vec<String> {
         .collect()
 }
 
+/// `<name>.json`'s and `<name>-aud2.json`'s (ops 20 to 22, the second auditor's)
+fn both_files(name: &str, key: &str) -> Vec<String> {
+    let new = lines(&format!("{name}-aud2.json"), key);
+    assert!(!new.is_empty() || !pqz_stmt::pool::HAS_POOL);
+    [lines(&format!("{name}.json"), key), new].concat()
+}
+
 /// a stored proof file's bytes
 fn proof_file(line: &str) -> Option<Vec<u8>> {
     let k = "\"proofFile\":\"";
@@ -114,7 +121,7 @@ fn cached_combination_is_the_full_build() {
     if !make() {
         return;
     }
-    let rows = lines("stmts.json", "\"relation\":");
+    let rows = both_files("stmts", "\"relation\":");
     assert!(!rows.is_empty());
     let rhos = [
         F4([Fq(3), Fq(5), Fq(7), Fq(11)]),
@@ -148,7 +155,7 @@ fn cached_answers_are_the_rebuild_answers() {
     let (mut pos, mut neg, mut cheats, mut forced) = (0, 0, 0, 0);
     // the variants proved and the variants mutated: every positive's group present (re-review X-5)
     let (mut proved, mut mutated) = (BTreeSet::new(), BTreeSet::new());
-    for r in lines("stmts.json", "\"relation\":") {
+    for r in both_files("stmts", "\"relation\":") {
         let Some(pf) = proof_file(&r) else { continue };
         let (op, st) = (num(&r, "op") as u8, unhex(field(&r, "stmt")));
         let name = format!(
@@ -164,13 +171,13 @@ fn cached_answers_are_the_rebuild_answers() {
     // PQP-0119: the cheat proofs at the design set only
     let design = SET == "n2304-kmax4096";
     let cheat_rows = if design {
-        lines("cheat.json", "\"name\":")
+        both_files("cheat", "\"name\":")
     } else {
         assert!(!vectors().join(SET).join("cheat.json").exists());
         vec![]
     };
     for r in cheat_rows {
-        let pf = proof_file(&r).unwrap();
+        let pf = proof_file(&r).unwrap_or_else(|| unhex(field(&r, "proof")));
         assert!(!both(
             field(&r, "name"),
             num(&r, "op") as u8,
@@ -188,19 +195,12 @@ fn cached_answers_are_the_rebuild_answers() {
         assert!(!both(field(&r, "circuit"), op, &st, &pf));
         forced += 1;
     }
-    let stmts = lines("stmts.json", "\"relation\":");
-    for r in lines("negatives.json", "\"edits\":") {
-        let key = (
-            field(&r, "relation"),
-            field(&r, "flags"),
-            field(&r, "matrix"),
-        );
+    let stmts = both_files("stmts", "\"relation\":");
+    for r in both_files("negatives", "\"edits\":") {
+        let key = format!("\"proofFile\":\"{}\"", field(&r, "proofFile"));
         let p = stmts
             .iter()
-            .find(|p| {
-                (field(p, "relation"), field(p, "flags"), field(p, "matrix")) == key
-                    && p.contains("\"proofFile\":")
-            })
+            .find(|p| p.contains(&key))
             .expect("the row's positive");
         let (mut op, mut st, mut pf) = (
             num(p, "op") as u8,
@@ -209,7 +209,7 @@ fn cached_answers_are_the_rebuild_answers() {
         );
         apply_edits(&r, &mut op, &mut st, &mut pf);
         assert!(!both(field(&r, "name"), op, &st, &pf));
-        mutated.insert(variant(&r));
+        mutated.insert(variant(p));
         neg += 1;
     }
     eprintln!(
@@ -218,6 +218,6 @@ fn cached_answers_are_the_rebuild_answers() {
     if pqz_stmt::pool::HAS_POOL {
         assert!(pos > 0, "positives");
         assert_eq!(mutated, proved, "each positive mutated");
-        assert_eq!((cheats, forced), (if design { 101 } else { 0 }, 4));
+        assert_eq!((cheats, forced), (if design { 101 + 19 } else { 0 }, 4));
     }
 }
