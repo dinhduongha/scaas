@@ -899,7 +899,7 @@ fn records(cx: &mut Cx, line: &mut Line) -> Result<(), Fail> {
                 return Err(no(n, "stdin gives one input of one command"));
             }
             cx.stdin_record = true;
-            if calls::confirms(&line.cmd) && !cx.g.yes {
+            if calls::may_ask(&line.cmd, &line.map) && !cx.g.yes {
                 terminal()?;
             }
             config::bounded(&mut cx.stdin, config::RECORD_MAX, "stdin")?
@@ -1532,6 +1532,20 @@ pub async fn revise(
     payout: Option<String>,
     own_account: Option<String>,
 ) -> Result<Withdraw, Fail> {
+    if own_account.is_some() {
+        // a PQZ withdraw takes its sender on its own call: no answer to the account's question could make this attempt
+        let c = cx.sdk()?.confidential();
+        match c.pqz_anon_withdraw_state(op.clone()).await {
+            Err(SdkError::Argument) => {}
+            Err(e) => return Err(e.into()),
+            Ok(_) => {
+                return Err(Fail::cli(
+                    "Argument",
+                    "PQZ pool: `confidential pqz-anon-withdraw-next --by`",
+                ))
+            }
+        }
+    }
     let link = cx.own_link(own_account.as_ref(), &op).await?;
     let of = cx.sdk()?.op();
     match of
@@ -1941,7 +1955,7 @@ fn commands() -> Value {
                 flags.extend(["out_file", "stdout"].map(String::from));
             }
             let notes: serde_json::Map<String, Value> = calls::payment_flags(cli).map(|f| (f.into(), PROCESS_LIST.into())).collect();
-            json!({"command": cli, "sdk": sdk, "confirm": confirm, "flags": flags, "notes": notes, "secret_fds": calls::secrets(cli)})
+            json!({"command": cli, "sdk": sdk, "confirm": confirm, "asks": calls::asks(cli), "flags": flags, "notes": notes, "secret_fds": calls::secrets(cli)})
         })
         .collect();
     json!({"commands": list, "excluded": calls::EXCLUDED.iter().map(|(s, why)| json!({"sdk": s, "why": why})).collect::<Vec<_>>()})
