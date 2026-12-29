@@ -18,7 +18,7 @@ _ZRES = "confidential::zether_tax::tests::ztax_resend_keeps_its_own_figure"
 _S36 = "clients/scaas-sdk/src/op/submit.rs"
 _RESENT = "a_taxed_payments_resend_keeps_its_own_figure"
 _P256 = "op::gas::tests::a_p256_check_without_its_precompile_is_quoted_by_its_solidity_row"
-_OWN = "account::register::tests::a_registrations_p256_check_is_quoted_by_its_verifiers_path"
+_OWN = "account::register::tests::a_registrys_own_check_is_quoted_by_its_verifiers_path"
 _COVER = "op::gas::tests::reference_table_covers_every_quotable_key"
 _WHOLE = "tax::fit::tests::tax_fit_is_a_transactions"
 _FORMS = "tax_quote_is_over_the_forms_rows"
@@ -72,6 +72,7 @@ TASKS["36b"] = [
     _paid36("a-resend-without-its-sum", _S36, "row.sum.as_ref(),", "row.sum.as_ref().filter(|_| false),", _RESENT),
     _m36b("a-resend-without-its-form", _S36, "variants: own_variants(&prepared.t),", "variants: vec![],", _ZRES),
     _m36b("the-precompiles-row-off-the-precompile", _G36, "(0, true) => Some(crate::config::GAS_SOLIDITY_PATH),", "(0, true) => None,", _P256),
-    _m36b("a-registrations-own-check-by-the-precompiles-row", _G36, "Some(k) if !precompiled.contains(&k) && ", "Some(k) if false && !precompiled.contains(&k) && ", _OWN),
+    _m36b("a-registrations-own-check-by-the-precompiles-row", _G36, "twin_row(kind).filter(|k| !precompiled.contains(k))", "twin_row(kind).filter(|_| false)", _OWN),
+    _m36b("mldsa87s-registry-writes-by-the-precompiles-row", _G36, "0x0134 => Some(CACHE_PATH),", "0x0134 => None,", _OWN),
     _gen36("a-band-first-measured-elsewhere-passes", "first != 2 * tops[key]", "first < tops[key]", "AssertionError"),
 ]

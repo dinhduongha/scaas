@@ -210,7 +210,7 @@
         "measured": 407727,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#ua-0x0134_register_fresh_vector_regular"
       },
-      "stand_in": "ML-DSA-87's PoP on a GasBurner standing in for its precompile (0x...5caa0014) at the calibrated 203,712 + 6 a message word, less 2,900 (CTR-UA-39: the kind is enabled only where a precompile verifies it)"
+      "stand_in": "ML-DSA-87's PoP on a GasBurner standing in for its precompile (0x...5caa0014) at the calibrated 203,712 + 6 a message word, less 2,900 (the precompile path; the row ua-0x0134-cache is the software verifier on the cached key, CTR-UA-39)"
     },
     {
       "entry": "register",
@@ -249,6 +249,19 @@
         "gas": 402000,
         "measured": 401721,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#ua-0x0101-solidity_register_fresh_vector_regular"
+      }
+    },
+    {
+      "entry": "register",
+      "kind": "ua-0x0134-cache",
+      "fresh": true,
+      "gas": 21058000,
+      "measured": 21057263,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#ua-0x0134-cache_register_fresh_vector",
+      "regular": {
+        "gas": 8839000,
+        "measured": 8838683,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#ua-0x0134-cache_register_fresh_vector_regular"
       }
     },
     {
@@ -301,6 +314,19 @@
         "gas": 9035000,
         "measured": 9034187,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#ua-0x0131_cacheExpandedKey_fresh_p0_regular,ua-0x0131_cacheExpandedKey_fresh_p1_regular"
+      }
+    },
+    {
+      "entry": "cacheExpandedKey",
+      "kind": "ua-0x0134-cache",
+      "fresh": true,
+      "gas": 44322000,
+      "measured": 44321829,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#ua-0x0134-cache_cacheExpandedKey_fresh_p0,ua-0x0134-cache_cacheExpandedKey_fresh_p1,ua-0x0134-cache_cacheExpandedKey_fresh_p2",
+      "regular": {
+        "gas": 9474000,
+        "measured": 9473019,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#ua-0x0134-cache_cacheExpandedKey_fresh_p0_regular,ua-0x0134-cache_cacheExpandedKey_fresh_p1_regular,ua-0x0134-cache_cacheExpandedKey_fresh_p2_regular"
       }
     },
     {
@@ -824,6 +850,32 @@
       }
     },
     {
+      "entry": "register",
+      "kind": "payment-kem-one-0x0134-cache",
+      "fresh": true,
+      "gas": 19046000,
+      "measured": 19045344,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#payment-kem-one-0x0134-cache_register_fresh_vector",
+      "regular": {
+        "gas": 8842000,
+        "measured": 8841774,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#payment-kem-one-0x0134-cache_register_fresh_vector_regular"
+      }
+    },
+    {
+      "entry": "register",
+      "kind": "payment-kem-two-0x0134-cache",
+      "fresh": true,
+      "gas": 38099000,
+      "measured": 38098771,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#payment-kem-two-0x0134-cache_register_fresh_vector",
+      "regular": {
+        "gas": 17692000,
+        "measured": 17691631,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#payment-kem-two-0x0134-cache_register_fresh_vector_regular"
+      }
+    },
+    {
       "entry": "setPaymentKemKey",
       "kind": "payment-kem-0x0100",
       "fresh": true,
@@ -1058,6 +1110,19 @@
       }
     },
     {
+      "entry": "setPaymentKemKey",
+      "kind": "payment-kem-0x0134-cache",
+      "fresh": true,
+      "gas": 19077000,
+      "measured": 19076889,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#payment-kem-0x0134-cache_setPaymentKemKey_fresh_family1,payment-kem-0x0134-cache_setPaymentKemKey_fresh_family2",
+      "regular": {
+        "gas": 8874000,
+        "measured": 8873319,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#payment-kem-0x0134-cache_setPaymentKemKey_fresh_family1_regular,payment-kem-0x0134-cache_setPaymentKemKey_fresh_family2_regular"
+      }
+    },
+    {
       "entry": "setKemKey",
       "kind": "kem-0x0130",
       "fresh": true,
@@ -1120,6 +1185,19 @@
         "gas": 5098000,
         "measured": 5097160,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#kem-0x0135_setKemKey_fresh_version1_regular"
+      }
+    },
+    {
+      "entry": "setKemKey",
+      "kind": "kem-0x0134-cache",
+      "fresh": true,
+      "gas": 18912000,
+      "measured": 18911031,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#kem-0x0134-cache_setKemKey_fresh_version1",
+      "regular": {
+        "gas": 8904000,
+        "measured": 8903301,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#kem-0x0134-cache_setKemKey_fresh_version1_regular"
       }
     },
     {

@@ -308,21 +308,35 @@ fn data_dependent_row(kind: &str) -> bool {
         .is_some_and(|k| DATA_DEPENDENT.contains(&k))
 }
 
-/// The P-256 kind whose own check a registry write's base row `kind` holds: what a caller of [`registry_gas`] reads the
-/// verifier's path for ([`crate::line::precompiled`]).
-pub(crate) fn p256_row(kind: &str) -> Option<u16> {
-    let of = |k: &u16| kind.ends_with(&format!("-{k:#06x}"));
-    crate::line::P256.into_iter().find(of)
+/// The software path of the kinds whose registry writes are measured on their precompile, each with a second row on this path: a
+/// P-256 kind and ML-DSA-87. ML-DSA-44's and -65's one row is the cached path's, the dearer.
+fn twin_path(kind: u16) -> Option<&'static str> {
+    match kind {
+        0x0100 | 0x0101 => Some(crate::config::GAS_SOLIDITY_PATH),
+        0x0134 => Some(CACHE_PATH),
+        _ => None,
+    }
 }
 
-/// The name of the base row `(entry, kind)` on its verifier's path: a row that holds a P-256 check ([`p256_row`]) is, on Solidity,
-/// the chain's own `<kind>-solidity`, else the chain's own of no path, as measured there, else a table's `<kind>-solidity`.
+/// The kind of two paths ([`twin_path`]) whose own check a registry write's base row `kind` holds: what a caller of
+/// [`registry_gas`] reads the verifier's path for ([`crate::line::precompiled`]).
+pub(crate) fn twin_row(kind: &str) -> Option<u16> {
+    let k = u16::from_str_radix(kind.rsplit_once("-0x")?.1, 16).ok()?;
+    twin_path(k).map(|_| k)
+}
+
+/// The name of the base row `(entry, kind)` on its verifier's path: a row that holds a check of a kind of two paths
+/// ([`twin_row`]) is, in software, the chain's own `<kind>-<path>`, else the chain's own of no path, as measured there, else a table's
+/// `<kind>-<path>`.
 fn kind_on_path(chain: &GasRows, entry: &str, kind: &str, precompiled: &[u16]) -> String {
     let own = |kind: &str| chain.base.iter().any(|b| b.key() == (entry, kind, true));
-    let soft = format!("{kind}-{}", crate::config::GAS_SOLIDITY_PATH);
-    match p256_row(kind) {
-        Some(k) if !precompiled.contains(&k) && (own(&soft) || !own(kind)) => soft,
-        _ => kind.to_owned(),
+    let Some(k) = twin_row(kind).filter(|k| !precompiled.contains(k)) else {
+        return kind.to_owned();
+    };
+    let soft = format!("{kind}-{}", twin_path(k).unwrap_or_default());
+    match own(&soft) || !own(kind) {
+        true => soft,
+        false => kind.to_owned(),
     }
 }
 

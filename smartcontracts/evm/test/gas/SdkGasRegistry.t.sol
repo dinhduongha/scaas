@@ -46,7 +46,7 @@ contract SdkGasRegistryTest is SdkGasRows, UARegistryBase, PqzMock {
     uint64 internal constant CAP_PQZ_MLWE = 4_500_000; // `DeployBase`'s `CAP_PQZ_MLWE`
     uint256 internal constant SG_METER_CALL = 3_038; // `SdkGasMetered`'s, held there by `_meterControl`
     uint256[4] internal SG_MSIG_N = [uint256(2), 4, 8, 16];
-    /// the registry's P-256 kinds on OpenZeppelin's Solidity check, as on a chain without 0x100
+    /// the registry's P-256 kinds on OpenZeppelin's Solidity check, as on a chain without 0x100, or ML-DSA-87 on its cached key
     bool internal sgSoft;
 
     SdkGasMeter internal meter;
@@ -127,9 +127,14 @@ contract SdkGasRegistryTest is SdkGasRows, UARegistryBase, PqzMock {
         return string.concat("ua-", _path(kind));
     }
 
-    /// `kind` as a row names it: a P-256 kind checked in Solidity by its path too (`sgSoft`).
+    /// `kind` as a row names it: a kind checked in software where its other row is the precompile's by its path too (`sgSoft`).
     function _path(uint16 kind) internal view returns (string memory) {
-        return string.concat(_hex4(kind), sgSoft ? "-solidity" : "");
+        return string.concat(_hex4(kind), !sgSoft ? "" : kind == UAKinds.MLDSA87 ? "-cache" : "-solidity");
+    }
+
+    /// Whether the registry checks `kind` on its cached expanded key: every part stored before a signature of it.
+    function _cached(uint16 kind) internal view returns (bool) {
+        return kind == UAKinds.MLDSA44 || kind == UAKinds.MLDSA65 || (sgSoft && kind == UAKinds.MLDSA87);
     }
 
     /// The gas of `kind`'s dearest accepted check, its vector's `real`: `_worst` more, and WebAuthn's in Solidity the kind's cap, as
@@ -171,9 +176,10 @@ contract SdkGasRegistryTest is SdkGasRows, UARegistryBase, PqzMock {
     /// What a kind's forced worst case adds over its vector signature's check, as the verify rows measured it: ed25519 and
     /// SLH-DSA-128s `verify_<kind>_worst_extra`, FN-DSA `verify_<kind>_varied_extra`, WebAuthn its check at ua-rs's assertion
     /// cap (`verify_0x0100_cap_row` + `verify_0x0100_origin_extra`) less its vector's (`verify_0x0100_vector`), P-256 in Solidity
-    /// `verify_0x0101_solidity_worst_extra`; else 0.
+    /// `verify_0x0101_solidity_worst_extra`, ML-DSA-87 on its cached key `verify_0x0134_cache_varied_extra`; else 0.
     function _worst(uint16 kind) internal view returns (uint256) {
         if (!_sgPinned()) return 0;
+        if (sgSoft && kind == UAKinds.MLDSA87) return _read("verify_0x0134_cache_varied_extra");
         if (sgSoft) return kind == 0x0101 ? _read("verify_0x0101_solidity_worst_extra") : 0;
         if (kind == 0x0102 || kind == 0x0133) return _read(string.concat("verify_", _hex4(kind), "_worst_extra"));
         if (kind == 0x0132 || kind == 0x0135) return _read(string.concat("verify_", _hex4(kind), "_varied_extra"));
@@ -207,7 +213,7 @@ contract SdkGasRegistryTest is SdkGasRows, UARegistryBase, PqzMock {
     function _kindRow(uint16 kind, bytes memory k, bytes memory pop) internal {
         uint256 s = vm.snapshotState();
         string memory entry = kind == UAKinds.WEBAUTHN_P256 ? "registerWebAuthn" : "register";
-        if (kind == UAKinds.MLDSA44 || kind == UAKinds.MLDSA65) {
+        if (_cached(kind)) {
             for (uint256 p; p < PqUA.mldsaParts(kind); ++p) {
                 _row(
                     _k(_ua(kind), "cacheExpandedKey", "fresh", string.concat("p", vm.toString(p))),
@@ -303,6 +309,26 @@ contract SdkGasRegistryTest is SdkGasRows, UARegistryBase, PqzMock {
             );
             _payKemKind(sj, r, kem);
         }
+    }
+
+    /// ML-DSA-87's registration, `cacheExpandedKey` parts and KEM writes where its verifier names no precompile (CTR-UA-0039, ARCH-POS-0018):
+    /// the same rows, their kind named `0x0134-cache`, on the deploy's software verifier at its cap. Each holds one check, two entries two.
+    function test_sdkGas_registerMldsa87Cache() public {
+        UARegistry.KindConfig[] memory c = new UARegistry.KindConfig[](1);
+        address v = address(new MldsaVerifier(UAKinds.MLDSA87, address(0), "", "", 0));
+        c[0] = UARegistry.KindConfig(UAKinds.MLDSA87, v, 8_850_000, false, 0); // `DeployBase`'s `CAP_MLDSA87`
+        reg = UARegistry(address(0x5CA50F9));
+        _sgDeployRegistry(address(reg), chainUidA, c);
+        sgSoft = true;
+        string memory pj = vm.readFile("../vectors/ua/pq_signatures.json");
+        string memory r = ".kinds[4].";
+        assertEq(vm.parseJsonUint(pj, string.concat(r, "kind")), UAKinds.MLDSA87, "pq_signatures.json kinds[4]");
+        _kindRow(
+            UAKinds.MLDSA87,
+            vm.parseJsonBytes(pj, string.concat(r, "keyData")),
+            vm.parseJsonBytes(pj, string.concat(r, "pop.sig"))
+        );
+        _payKemKind(pj, r, this.sgKem("mldsa87"));
     }
 
     /// The full KEM key of the registration blob `name` (`registration_blobs.json`), in a frame of its own (a 1 MB file).
@@ -495,7 +521,7 @@ contract SdkGasRegistryTest is SdkGasRows, UARegistryBase, PqzMock {
         h.pop = vm.parseJsonBytes(j, string.concat(at, "pop.sig"));
         (h.ua, h.kem, h.sig.signature) = (UAKinds.uaOf(h.kind, h.k), kem, _longest(h.kind, h.pop));
         uint256 s = vm.snapshotState();
-        if (h.kind == UAKinds.MLDSA44 || h.kind == UAKinds.MLDSA65) {
+        if (_cached(h.kind)) {
             for (uint256 p; p < PqUA.mldsaParts(h.kind); ++p) {
                 reg.cacheExpandedKey(h.kind, h.k, p);
             }
@@ -526,7 +552,7 @@ contract SdkGasRegistryTest is SdkGasRows, UARegistryBase, PqzMock {
         if (h.kind >= 0x0130 && h.kind <= 0x0135 && h.kind != UAKinds.SLHDSA128S) {
             // a chat KEM key's rotation (version 1): the same record, signed and stored alike
             _row(
-                _k(string.concat("kem-", _hex4(h.kind)), "setKemKey", "fresh", "version1"),
+                _k(string.concat("kem-", _path(h.kind)), "setKemKey", "fresh", "version1"),
                 abi.encodeCall(IUARegistry.setKemKey, (h.ua, 1, h.kem, h.sig)),
                 h.verify
             );
