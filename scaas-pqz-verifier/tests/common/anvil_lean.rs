@@ -225,7 +225,9 @@ async fn lean_routes_on_a_local_chain() {
     assert_eq!(refused["refusal"]["code"], "POP_INVALID", "{refused}");
     let again = s.over("kept.sqlite", INVALID).await.1;
     let verdict = Stage::verdict_of(&again, &q).await;
-    assert_eq!(verdict, s.verdict(&q).await);
+    // the words alone: an ML-DSA signature is another one each time, and the landing checks this one
+    let first = s.verdict(&q).await;
+    assert_eq!(verdict["pqzVerdict"], first["pqzVerdict"]);
     let gas = s.land(&t, &op, &q, &verdict).await;
     eprintln!("ok kept_keys_after_a_restart_same_verdict_lands: gas {gas}");
 
@@ -247,16 +249,20 @@ async fn lean_routes_on_a_local_chain() {
     };
     let ptr = view(&s.rpc, s.registry, scoped_key).await.ptr;
     let mut ts = u64::from_str_radix(head_ts(&s.rpc).await.trim_start_matches("0x"), 16).unwrap();
+    // blocks of each node's own: a loaded state serves none before them
+    ts += 1;
+    mine_on(&all, ts).await;
     for (altered, code, want) in [
         (&c, "0x00deadbeef", None),
         (&b, "0x00cafe", Some("RPC_NO_MAJORITY")),
     ] {
-        raw(altered, "anvil_setCode", json!([ptr, code])).await;
-        ts += 1;
-        mine_on(&all, ts).await;
+        // started while two nodes agree: where none do, its own UA has no majority either and it does not start
         let (_, strict) = s
             .endpoint(None, &nodes, "rpc_policy = \"strict_majority\"", "")
             .await;
+        raw(altered, "anvil_setCode", json!([ptr, code])).await;
+        ts += 1;
+        mine_on(&all, ts).await;
         let r = strict.run(&decoded(&q), Encoding::Json).await;
         assert_eq!(r.as_ref().err().map(|e| e.error), want);
         if let Ok(r) = r {

@@ -209,8 +209,9 @@ async fn kept_uas(s: &Stage, native: B256, auditor: B256) {
 /// The program on this chain from a file of names alone: it starts, so its UA is usable; its probe is signed for the token; and `q`,
 /// whose proof is filler, is refused by the verifier's own software, directly and by a row of its store.
 async fn the_program_checks_proofs(s: &Stage, t: &Face, q: &Value) {
-    let bind = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let bind = bind.local_addr().unwrap();
+    // a free port: the listener is dropped at the end of the statement
+    let free = std::net::TcpListener::bind("127.0.0.1:0");
+    let bind = free.and_then(|l| l.local_addr()).unwrap();
     let file = s.dir.join("pqz-verifier.toml");
     let text = s.program(&bind);
     std::fs::write(&file, &text).unwrap();
@@ -225,6 +226,7 @@ async fn the_program_checks_proofs(s: &Stage, t: &Face, q: &Value) {
     let ask = async |path: &str, body: &Value| {
         let url = format!("http://{bind}{path}");
         let post = scaas_rpc::tls::client().post(url).body(body.to_string());
+        let post = post.timeout(Duration::from_secs(120));
         let r = post.header("content-type", "application/json").send().await;
         let r = r.ok()?;
         let status = r.status().as_u16();
@@ -335,12 +337,16 @@ async fn pool_entries_land_with_their_verdicts() {
     };
     // two public deposits by a holder: no verdict (no proof), the value the public withdraw and the ragequit pay
     let alice = &keys["alice"];
-    let funds = [json!(alice.ua), json!((2 * D1).to_string())];
-    t4.send(&s.rpc, "transferToUA", &funds).await;
-    for i in 0..2u64 {
+    let funds = [json!(alice.ua), json!(D1.to_string())];
+    // and one to a token of no auditor, whose payout in the clear reads no PQZ key: the stage's have filler registration proofs, which
+    // a service without the precompile refuses before it looks at the operation's own
+    let plain = s.token(4, |_| {}).await;
+    scoped(&plain).await;
+    for (i, t) in (0u64..).zip([&t4, &t4, &plain]) {
+        t.send(&s.rpc, "transferToUA", &funds).await;
         let d = p::PqzPoolPublicDeposit {
             chainUid: s.uid,
-            token: t4.at,
+            token: t.at,
             depositor: alice.ua,
             denomination: D1,
             passed: 0,
@@ -356,13 +362,13 @@ async fn pool_entries_land_with_their_verdicts() {
                 creatorMemo: Bytes::new(),
             },
             batch: U256::ZERO,
-            nonce: t4
+            nonce: t
                 .word(&s.rpc, "mtxNonce", &[json!(alice.ua), json!(0)])
                 .await
                 .into(),
             validUntilBlock: s.until().await.parse().unwrap(),
         };
-        let digest = d.eip712_signing_hash(&token_domain(U256::from(CHAIN_ID), t4.at, s.uid));
+        let digest = d.eip712_signing_hash(&token_domain(U256::from(CHAIN_ID), t.at, s.uid));
         let auth = s
             .sign(
                 &Who::Falcon(alice),
@@ -370,13 +376,14 @@ async fn pool_entries_land_with_their_verdicts() {
                 digest,
             )
             .await;
+        let head = json!({"chainUid": s.uid, "token": t.at});
         let d = with(
             &head,
             json!({"depositor": alice.ua, "denomination": D1, "passed": 0,
             "precommitment": {"w0": d.precommitment.w0.to_string(), "w1": "5"}, "salt": d.salt, "delivery": no_delivery(),
             "batch": "0", "nonce": d.nonce.to_string(), "validUntilBlock": d.validUntilBlock}),
         );
-        t4.send(&s.rpc, "mtxPoolDepositPublic", &[d, auth]).await;
+        t.send(&s.rpc, "mtxPoolDepositPublic", &[d, auth]).await;
     }
     // step 1, signed by its depositor over op byte 1; step 2 of its deposit, asked by the same depositor
     let sink = t4.word(&s.rpc, "poolSink", &[]).await;
@@ -482,7 +489,10 @@ async fn pool_entries_land_with_their_verdicts() {
         Err(p::PoolWithdrawForm { form: 2 }.abi_encode().into())
     );
 
-    the_program_checks_proofs(&s, &t4, &q).await;
+    let rest = json!({"token": plain.at, "linkCommit": no_digest(), "recipient": native, "amount": "1000"});
+    let w = op("mtxPoolWithdraw", spend(s.root(&plain).await, 9_000, rest));
+    let (_, q) = s.request(s.svc.ua(), &plain, &w, native, &by).await;
+    the_program_checks_proofs(&s, &plain, &q).await;
 
     // ---------------------------------------------------------------- kind 12: op 17, a step A paid taxed
     let t12 = s.taxed().await;

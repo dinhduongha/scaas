@@ -310,7 +310,7 @@ What a landing against this service starts from; `tests/anvil.rs` runs the same 
    as `UASig {keyData: "0x", signature: "0x", members: [part, …]}`, ascending by `index`.
 6. **Start it:** `scaas-pqz-verifier <config.toml>`. The start line prints the UA and the kind.
 
-**A chain without the precompile** (the suite's cases for it are not run yet; UNAUDITED; every PQZ token there is `OFFCHAIN`): the same steps. The service checks each
+**A chain without the precompile** (BUILT, UNAUDITED; every PQZ token there is `OFFCHAIN`): the same steps. The service checks each
 proof in its own software and asks the chain for no precompile. Two things are the chain's:
 
 - **The verifier's key is cached before it is registered.** The registry checks an `mldsa65` verdict in the contract, about 5.8 M gas
