@@ -2217,8 +2217,7 @@ fn taxes(check: bool, dir: &Path, file: &TaxFile, k: &Keys) -> Result<(), String
             "proof": hx(&o.proof.to_bytes()), "digest": hx(&o.digest), "ctx": fr(&o.public.ctx),
         });
         if let (Some((_, ua)), Some(c_a2), Some(a7)) = (&st.second, &o.credit.c_a2, &o.sigma.a7) {
-            row["second"] =
-                json!({"secondAuditorUA": hx(ua), "cA2": g1(c_a2), "a7": g1(a7)});
+            row["second"] = json!({"secondAuditorUA": hx(ua), "cA2": g1(c_a2), "a7": g1(a7)});
         }
         if let Err(e) = verdict {
             row["forge"] = r["forge"].clone();
@@ -2730,7 +2729,10 @@ fn entry_cmd(cmd: &str, check: bool, dir: &Path, k: &Keys) -> Option<Result<(), 
     {
         return Some(ragequits(check, dir, file, k));
     }
-    if let Some(file) = [&TAXES, &TAX_GAS, &SECOND_TAXES].into_iter().find(|t| t.cmd == cmd) {
+    if let Some(file) = [&TAXES, &TAX_GAS, &SECOND_TAXES]
+        .into_iter()
+        .find(|t| t.cmd == cmd)
+    {
         return Some(taxes(check, dir, file, k));
     }
     [
@@ -2971,7 +2973,10 @@ mod release_entry_test {
         {
             return (vec![r.fixture], r.out);
         }
-        if let Some(t) = [&TAXES, &TAX_GAS, &SECOND_TAXES].into_iter().find(|t| t.cmd == cmd) {
+        if let Some(t) = [&TAXES, &TAX_GAS, &SECOND_TAXES]
+            .into_iter()
+            .find(|t| t.cmd == cmd)
+        {
             return (vec![t.fixture], t.out);
         }
         let w = [
