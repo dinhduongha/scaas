@@ -8,8 +8,8 @@ use scaas_sdk::confidential::{
 };
 use scaas_ua::facade::pqz_ffi::opening::{self as op, Party, Role};
 use scaas_ua::facade::pqz_ffi::pqzl::{enc_win, keygen};
-use scaas_ua::facade::pqz_ffi::stmt::{PK_BYTES, S_AUD};
-use scaas_ua::facade::pqz_pack::{PKP, VP};
+use scaas_ua::facade::pqz_ffi::stmt::{DELTA, PK_BYTES, Q, S_AUD};
+use scaas_ua::facade::pqz_pack::{pack, unpack, PKP, VP};
 use std::sync::Arc;
 
 type Pk = Box<[u8; PK_BYTES]>;
@@ -360,6 +360,20 @@ async fn pqz_audit_read_refuses_before_the_key() {
     }
 }
 
+/// Moves the copy at byte `at` of entry `n`'s first blob off every amount: `16 * DELTA` on its last lane adds 16 to the top digit,
+/// so an amount becomes a number over 64 bits. A copy of another key's in its place would not do: it decrypts to random digits, which
+/// now and then are an amount.
+fn unreadable(c: &Fake, n: u64, at: usize) {
+    let mut c = c.lock().unwrap();
+    let code = c.code.get_mut(&hx(&blobs(n)[0])).unwrap();
+    let of = 2 + 2 * at..2 + 2 * (at + VP);
+    let mut v = unpack(&unhex(&code[of.clone()])).unwrap();
+    let last = v.last_chunk_mut::<8>().unwrap();
+    let moved = (u64::from_be_bytes(*last) + 16 * DELTA.unsigned_abs()) % Q;
+    *last = moved.to_be_bytes();
+    code.replace_range(of, &hx(&pack(&v).unwrap())[2..]);
+}
+
 /// A copy that does not open is reported at its place, never a 0, and the others are returned.
 #[tokio::test(flavor = "multi_thread")]
 async fn pqz_audit_read_unreadable_is_reported() {
@@ -367,16 +381,9 @@ async fn pqz_audit_read_unreadable_is_reported() {
         let w = audited_token(class).await;
         let c = &w.nodes[0];
         entries(c, class);
-        // a taxed payment's copy of the tax, with the payee's leg in its place: `salt ‖ P(u) ‖ (P(v) ‖ P(v_a) ‖ UA) ‖ P(v) ‖ P(v_a)`
-        let swap = |n: u64, from: usize, to: usize| {
-            let mut c = c.lock().unwrap();
-            let code = c.code.get_mut(&hx(&blobs(n)[0])).unwrap();
-            let of = |at: usize| 2 + 2 * at..2 + 2 * (at + VP);
-            let other = code[of(from)].to_owned();
-            code.replace_range(of(to), &other);
-        };
+        // a taxed payment's copy of the tax: `salt ‖ P(u) ‖ (P(v) ‖ P(v_a) ‖ UA) ‖ P(v) ‖ P(v_a)`
         let head = 1 + 16 + PKP;
-        swap(4, head, head + 2 * VP + 32 + VP);
+        unreadable(c, 4, head + 2 * VP + 32 + VP);
         let got = read(&w, &q(&w, class, AUDITOR, 4)).await.unwrap();
         // one check for an opening token's group: unreadable as a whole; the fee blob is another
         let want = match class.opening() {
@@ -385,15 +392,15 @@ async fn pqz_audit_read_unreadable_is_reported() {
         };
         assert_eq!(amounts(&got), want, "{class:?}");
         assert!(got.tax.unwrap().reference.is_none());
-        // a transfer's: the recipient's leg in the place of the auditor's copy
+        // a transfer's, after the recipient's leg
         if class.opening() {
-            swap(1, head, head + VP);
+            unreadable(c, 1, head + VP);
             let got = read(&w, &q(&w, class, AUDITOR, 1)).await.unwrap();
             assert_eq!(amounts(&got), [None]);
         } else {
             let groups = MANY.len().div_ceil(S_AUD);
             let first = 1 + 16 + groups * PKP;
-            swap(3, first, first + VP);
+            unreadable(c, 3, first + VP);
             let got = read(&w, &q(&w, class, AUDITOR, 3)).await.unwrap();
             let want = [None, Some("0"), Some("17"), Some("0")];
             assert_eq!(amounts(&got), want, "{class:?}");
@@ -430,19 +437,16 @@ async fn pqz_audit_read_same_requests() {
         assert!(asked(c) == whole, "{class:?}: refused at the key");
         stored(c, class, AUDITOR, AUDITOR, 1);
         // the auditor's copy of the first leg does not open
-        {
-            let mut c = c.lock().unwrap();
-            let code = c.code.get_mut(&hx(&blobs(n)[0])).unwrap();
-            let groups = match n {
-                3 => MANY.len().div_ceil(S_AUD),
-                _ => 1,
-            };
-            let first = 2 * (1 + 1 + 16 + groups * PKP);
-            let other = code[first..first + 2 * VP].to_owned();
-            code.replace_range(first + 2 * VP..first + 4 * VP, &other);
-        }
+        let groups = match n {
+            3 => MANY.len().div_ceil(S_AUD),
+            _ => 1,
+        };
+        unreadable(c, n, 1 + 16 + groups * PKP + VP);
         let got = read(&w, &r).await.unwrap();
-        assert!(got.legs[0].amount.is_none());
+        assert_eq!(
+            got.legs[0].amount, None,
+            "{class:?} {n}: an unreadable copy"
+        );
         assert!(asked(c) == whole, "{class:?}: an unreadable copy");
     }
 }
