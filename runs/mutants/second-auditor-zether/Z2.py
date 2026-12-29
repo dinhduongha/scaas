@@ -43,6 +43,19 @@ TASKS["Z2"] = [
         _alone,
         "E6Prime_0 and E6Second off by opposite points",
     ),
+    *(
+        (
+            f"negatives-without-{name}",
+            [(f"{SRC}/aud2_fixtures.rs", f'        ("{name}", {cases}, {values}),\n', "")],
+            _alone,
+            f"no section {name}",
+        )
+        for name, cases, values in (
+            ("decoder", "decoder", "vec![]"),
+            ("equalKeys", "tax_fixtures::equal_key_cases(g, y_c)", "vec![]"),
+            ("shift", "tax_fixtures::shift_cases(g, y_c)", "vec![]"),
+        )
+    ),
     ("a-gap-for-the-line-left-out", _p("        let randomness = st.auditor_on() || copy.is_some();\n", "        let randomness = st.auditor_on() || copy.is_some();\n        if !st.auditor_on() {\n            f.equation(Vec::new());\n        }\n"), _fold, "E6'_0: the weight, auditor false"),
     ("second-key-unchecked", _t("            if on(Check::SecondKey) {\n", "            if false && on(Check::SecondKey) {\n"), _alone, "Y_c = O"),
     ("second-copy-may-be-zero", _t("            if c_aud2.is_zero() && on(Check::SecondCopyZero) {\n", "            if false && c_aud2.is_zero() && on(Check::SecondCopyZero) {\n"), _alone, "C_aud2_0 = O"),

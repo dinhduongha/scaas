@@ -5,7 +5,7 @@
 
 use ark_ff::Zero;
 use zether_prover::aud2::direct_binding;
-use zether_prover::aud2_fixtures::{rng, tax_cases, tax_payment, AUDITOR, SECOND};
+use zether_prover::aud2_fixtures::{rng, tax_negatives, tax_payment, AUDITOR, SECOND};
 use zether_prover::aud2_tax::{
     op_tag_tax_aud2, proof_system_id_tax_aud2, prove_tax_second, verify_tax_second,
     SecondTaxPayment, SecondTaxProof, SecondTaxStatement,
@@ -15,10 +15,7 @@ use zether_prover::curve::{encode_point, generator, keccak256, Bls12381, G};
 use zether_prover::envelope::NamedAuditor;
 use zether_prover::schnorr::{open_second_auditor, verify_second_opening};
 use zether_prover::tax::{op_tag_tax, proof_system_id_tax, Amounts, Block, Check, TaxStatement};
-use zether_prover::tax_fixtures::{
-    decoder_cases, equal_key_cases, fr, key, rule_cases, shape_cases, shift_cases, sigma_cases,
-    terms, wrap_cases, Case,
-};
+use zether_prover::tax_fixtures::{fr, key, terms, Case};
 use zether_prover::tax_proof::hooks::{fold_of, verify_form_without};
 use zether_prover::tax_proof::{prove_tax, verify_tax};
 use zether_prover::transcript::Transcript;
@@ -204,15 +201,27 @@ fn aud2_tax_fold_weights() {
 #[test]
 fn aud2_tax_negatives_alone() {
     let g = Gens::<C>::wide();
-    let y_c = Some(key(SECOND).y);
-    let mut cases: Vec<Case> = tax_cases(&g);
-    cases.extend(rule_cases(&g, y_c));
-    cases.extend(sigma_cases(&g, y_c));
-    cases.extend(shape_cases(&g, y_c));
-    cases.extend(decoder_cases(&g, y_c));
-    cases.extend(shift_cases(&g, y_c));
-    cases.extend(equal_key_cases(&g, y_c));
-    cases.extend(wrap_cases(&g, y_c).into_iter().map(|c| c.0));
+    // what the vector file holds is what is checked here, the built form's sections among it
+    let sections = tax_negatives(&g);
+    let names: Vec<_> = sections.iter().map(|s| s.0).collect();
+    let built = [
+        "decoder",
+        "rule",
+        "equalKeys",
+        "sigma",
+        "shape",
+        "shift",
+        "wrap",
+    ];
+    for name in ["second", "domain"].iter().chain(&built) {
+        assert!(names.contains(name), "no section {name}");
+    }
+    for (name, cases, values) in &sections {
+        assert!(!cases.is_empty(), "{name}: empty");
+        let want = if *name == "wrap" { cases.len() } else { 0 };
+        assert_eq!(values.len(), want, "{name}: values");
+    }
+    let cases: Vec<Case> = sections.into_iter().flat_map(|s| s.1).collect();
     let mut seen = std::collections::HashSet::new();
     for c in &cases {
         if seen.insert(c.control.1.clone()) {
