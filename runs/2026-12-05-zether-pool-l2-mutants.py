@@ -860,7 +860,7 @@ TASKS = {
         ),
         (
             "gas-pending-full-not-set",
-            [(TWH, "        _send(_hrow(2));\n        _pendingIs(htok[2], true, true);\n", "        _pendingIs(htok[2], true, true);\n")],
+            [(TWH, "        _send(_hrow(3));\n        _pendingIs(htok[2], true, true);\n", "        _pendingIs(htok[2], true, true);\n")],
             forge("test/zether/pool/PoolWithdrawHidden.t.sol", "test_sdkGas_withdrawHiddenPending"),
             "pendC before the credit",
         ),

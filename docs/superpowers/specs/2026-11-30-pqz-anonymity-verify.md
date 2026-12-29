@@ -236,13 +236,14 @@ every eligible shape of its key. **Dispositions:**
     ABI's one slot. On the other entries it also covers what a chain adds to a forge row, the shapes no pin holds and
     a pass shape's populated delivery.
 - **The other entries' own work is measured** since 2026-12-19 (L2 re-review R2-10, `pool_ceilings.py` `WORK_ENTRY`;
-  BUILT; UNAUDITED) on the forge pins of both figure sets, the largest rounded up to 5,000: NOTE-IN 615,000, WITHDRAW
-  520,000, WITHDRAW-COMMIT 580,000, WITHDRAW-HIDDEN 875,000 with one leg and 1,065,000 with two (measured at `n2304-kmax4096` since the Fable review's D-1; 1,075,000 extrapolated before), NOTE-OUT 1,110,000, the
-  link 835,000 (the spike's 100,000 for an entry that inserts and 200,000 for NOTE-OUT and the link before). No shape
-  moves from fit to over its figure; the smallest margin is 170,200 at `n2304-kmax4096` (WITHDRAW-HIDDEN A0C0L0U1 p2,
-  `floor-bound`) and 479,362 at `n2048-kmax1024` (WITHDRAW A1C0L1U0 p2). Per entry at `n2304-kmax4096`: NOTE-IN
-  2,894,790, WITHDRAW 688,568, WITHDRAW-COMMIT 305,404, WITHDRAW-HIDDEN 170,200, NOTE-OUT 4,993,375, the link
-  5,572,025.
+  BUILT; UNAUDITED) on the forge pins of both figure sets, the largest rounded up to 5,000; since 2026-12-29 the pins
+  hold the dearest case under their key (an auditor replaced once, a memo, a salt, a list and a log that are not zero):
+  NOTE-IN 630,000, WITHDRAW 520,000, WITHDRAW-COMMIT 580,000, WITHDRAW-HIDDEN 870,000 with one leg and 1,075,000 with
+  two (measured at `n2304-kmax4096` since the Fable review's D-1), NOTE-OUT 1,105,000, the link 835,000 (the spike's
+  100,000 for an entry that inserts and 200,000 for NOTE-OUT and the link before). No shape moves from fit to over its
+  figure; the smallest margin is 170,200 at `n2304-kmax4096` (WITHDRAW-HIDDEN A0C0L0U1 p2, `floor-bound`) and 479,362
+  at `n2048-kmax1024` (WITHDRAW A1C0L1U0 p2). Per entry at `n2304-kmax4096`: NOTE-IN 2,879,790, WITHDRAW 688,568,
+  WITHDRAW-COMMIT 305,404, WITHDRAW-HIDDEN 170,200, NOTE-OUT 4,508,375, the link 5,572,025.
 - The merged form's headroom under 2^24 at the installed prices, 332,904 to 1,057,896 at `n2304-kmax4096`, is
   reported in the record for the overview's §18 Q7, which stays the owner's.
 **After the Merkle hash op and the packed wire form** (owner 2026-12-07; BUILT: `pool_ceilings.py`, regenerated with the

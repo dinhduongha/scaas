@@ -3,9 +3,9 @@ pragma solidity ^0.8.24;
 
 import {Test, console2} from "forge-std/Test.sol";
 import {PqzSet} from "../../../src/pqz/PqzSet.sol";
-import {sgPinKey} from "../../gas/SdkGasOps.sol";
+import {pinWrite, sgPinKey} from "../../gas/SdkGasOps.sol";
 
-/// @notice The pool's pinned gas rows (PQP-0120): `test/vectors/pqz-pool-gas/<set>.json` (`POOL_GAS_WRITE=true` writes) and,
+/// @notice The pool's pinned gas rows (PQP-0120): `test/vectors/pqz-pool-gas/<set>.json` (`POOL_GAS_WRITE=true` writes: `pinWrite`) and,
 ///         at the design set, the SDK's `test/vectors/sdk_gas/PqzToken.json` (`sgPinKey`). `PqzPoolGas.t.sol` pins the
 ///         entries, `PqzPoolRelease.t.sol` the creations, which the deploy's fit check reads
 ///         (`DeployBase._checkPqzCreationFit`). UNAUDITED.
@@ -32,9 +32,7 @@ abstract contract PqzPoolPins is Test {
     function _pin(string memory k, uint256 v) internal {
         string memory f = _pinFile();
         if (vm.envOr("POOL_GAS_WRITE", false)) {
-            if (vm.exists(f)) vm.serializeJson(f, vm.readFile(f));
-            vm.writeJson(vm.serializeUint(f, k, v), f);
-            return;
+            return pinWrite(f, k, v);
         }
         uint256 want = vm.parseJsonUint(vm.readFile(f), string.concat(".", k));
         if (v != want) revert(string.concat(k, ": ", vm.toString(v), " != ", vm.toString(want)));

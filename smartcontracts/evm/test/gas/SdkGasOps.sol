@@ -69,9 +69,8 @@ function sgFileOf(string memory key) view returns (string memory) {
 function sgPinKey(string memory key, uint256 v) {
     string memory f = sgFileOf(key);
     if (SG_VM.envOr("SDK_GAS_WRITE", false)) {
-        if (SG_VM.exists(f)) SG_VM.serializeJson(f, SG_VM.readFile(f));
-        else SG_VM.createDir(SG_VM.envOr("SDK_GAS_OUT", SDK_GAS_DIR), true);
-        SG_VM.writeJson(SG_VM.serializeUint(f, key, v), f);
+        if (!SG_VM.exists(f)) SG_VM.createDir(SG_VM.envOr("SDK_GAS_OUT", SDK_GAS_DIR), true);
+        pinWrite(f, key, v);
     } else {
         uint256 want = SG_VM.parseJsonUint(SG_VM.readFile(f), string.concat(".", key));
         if (v != want) revert(string.concat(key, ": ", SG_VM.toString(v), " != ", SG_VM.toString(want)));
@@ -80,6 +79,20 @@ function sgPinKey(string memory key, uint256 v) {
         SG_VM.createDir("cache/test-fixtures", true);
         SG_VM.writeLine(SDK_GAS_SEEN_LOG, string.concat("|", sgContractOf(key), "\t", key, "|"));
     }
+}
+
+/// `key` of the pin file `f` set to `v`. forge overlaps the tests of one suite, with `--threads 1` too: a test that read the whole file and wrote
+/// it back undid what another had written in between, and the run passed. So a key that is there is written alone, by one call. A new
+/// key rewrites the file, to keep it sorted: a run that adds keys runs one test a process. After either, the same run without the
+/// write flag, at every set written, is what shows that no row is stale.
+function pinWrite(string memory f, string memory key, uint256 v) {
+    if (SG_VM.exists(f)) {
+        string memory j = SG_VM.readFile(f);
+        string memory at = string.concat(".", key);
+        if (SG_VM.keyExistsJson(j, at)) return SG_VM.writeJson(SG_VM.toString(v), f, at);
+        SG_VM.serializeJson(f, j);
+    }
+    SG_VM.writeJson(SG_VM.serializeUint(f, key, v), f);
 }
 
 /// `key` as measured: its file's value, `false` when absent.
