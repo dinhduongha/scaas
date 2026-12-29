@@ -274,8 +274,14 @@ library ZetherSecondAuditorVerifier {
         if (k.aud) F.eq(x, [F.SLOT_G, k.s + Y_A, y + 2, a + 2], [zv, zt, nc, r1], 4);
         // E6′_j  [z_tj]G − [c]D_aud_j − A_Daud_j        E6″_j  [z_vj]G + [z_tj]Y_c − [c]C_aud2_j − A_aud2_j
         if (k.aud || second) F.eq(x, [F.SLOT_G, y + 3, a + 3, 0], [zt, nc, r1, 0], 3);
-        if (second) F.eq(x, [F.SLOT_G, k.s + Y_C, y + 4, a + 4], [zv, zt, nc, r1], 4);
+        if (second) _legSecond(x, k, j);
         // E7_j  [z_vj]G + [z_gvj]Hb − [c]V_vj − A_Vvj
         F.eq(x, [F.SLOT_G, F.SLOT_HB, a, a + (second ? 5 : 4)], [zv, k.z[5 + 3 * j], nc, r1], 4);
+    }
+
+    /// @dev E6″_j; apart from `_leg`, whose stack is full in via-IR code generation.
+    function _legSecond(F.Fold memory x, Ctx memory k, uint256 j) private pure {
+        (uint256 a, uint256 y) = (k.a + _p(k, j), k.s + _y(k, j));
+        F.eq(x, [F.SLOT_G, k.s + Y_C, y + 4, a + 4], [k.z[4 + 3 * j], k.z[6 + 3 * j], F.R - x.c, F.R - 1], 4);
     }
 }
