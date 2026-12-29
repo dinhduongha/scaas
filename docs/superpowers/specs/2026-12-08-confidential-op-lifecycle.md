@@ -668,6 +668,21 @@ make an operation land that should not.
 
 **Change (owner 2026-12-09):** the margin's default is 180 s.
 
+**Change (controller call 2026-12-29, the owner may override; SPECIFIED; as built `live` reads `/args/validUntilBlock`
+alone, and a row whose proof's last block passed stays in flight until its envelope's `validUntil`).** (1) **The last
+block is read from the operation's own message, for every class**: in the arguments of a debit and of a hidden
+deposit's step 1; at the top of the struct of a public deposit, a step 2, a withdraw, a step A, a step B, a link
+and a taxed pool payout; in the signed operation of a ragequit. A row of a class whose place is not known to the
+reader is a fault by name, never "no last block". (2) **A row ends at the earliest of its deadlines.** Where an
+operation holds a proof with a last block and an envelope with a `validUntil`, and the proof's last block has
+passed at a final block, nothing can land it any more: the row leaves the in-flight state then, by the same rule
+that ends it at the envelope's `validUntil`, and its lane is free. Before that, `resume` first fetches a result by
+the request's id from every path and only then asks; past it, `resume` asks nothing. Tests: per class, a row
+one block before and one block after its last block at a final block (asked, then not asked and ended); a burn
+whose proof's last block is before its envelope's `validUntil` ended at the block, with the lane free; a class
+whose message keeps the block elsewhere than the reader looks is red in a test over every class. Mutants: the
+block read at one fixed place; the row held to the envelope's time; `resume` asking past the block.
+
 <a id="OPL-0004"></a>**OPL-0004 — The payer's nonce, one rule per step.** The payer's transaction of a self-relay
 takes its nonce at these points and no other:
 
