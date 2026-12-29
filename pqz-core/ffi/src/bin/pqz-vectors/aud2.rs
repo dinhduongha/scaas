@@ -589,19 +589,16 @@ fn opening_file() -> (String, String) {
             },
         );
         let b = b.expect("the guarded build");
-        let named: Vec<_> = (0..m)
-            .map(|j| pqz_ffi::tax_enc::Leg {
-                ua: &UAS[j],
-                pk: pk(j),
-                d: [0; 16],
-            })
-            .collect();
-        let grp = |g: usize| {
-            pqz_ffi::tax_enc::grp_seed(
-                &seed_enc,
-                g as u32 + 1,
-                if g == 0 { &named[..2] } else { &named[2..] },
-            )
+        // seed_grp(g), written out: the crate names it under feature test-hooks alone (PTX-0022)
+        let grp = |g: usize| -> [u8; 32] {
+            let mut x = b"SCAAS-PQZ-ENC-TAXGRP-V1".to_vec();
+            x.extend_from_slice(&seed_enc);
+            x.extend_from_slice(&(g as u32 + 1).to_be_bytes());
+            for j in if g == 0 { 0..2 } else { 2..m } {
+                x.extend_from_slice(&UAS[j]);
+                x.extend_from_slice(&keccak(&[&pk(j)[..]]));
+            }
+            shake256(&[&x], 32).try_into().unwrap()
         };
         let openings = b
             .openings

@@ -135,6 +135,7 @@ pub fn balance_groups(split: bool, legs: usize, a: &Auditors) -> [std::ops::Rang
 /// `Ok(None)`, the verdict on the inputs: another number of legs, two equal keys among all the statement names (compared before
 /// any draw), or `Enc`'s own refusal. `Err(NodeFault)`: a fault of this process, no verdict (Codex T4-2); what was encrypted
 /// before it is cleared, its ciphertexts too ([`EncMulti`]'s drop).
+#[cfg_attr(not(feature = "test-hooks"), allow(dead_code))] // the tests' entry: the builder calls the one for both auditors
 pub fn enc_tax(
     split: bool,
     pk_f: &[u8; PK_BYTES],
@@ -228,6 +229,7 @@ pub fn pool_groups_aud2(split: bool, legs: usize, a: &Auditors) -> [std::ops::Ra
 
 /// The encryption of a pool payout: no sender leg, every group from `seed_pay` by [`grp_seed`] on both key classes, each auditor
 /// copy at the window of its leg's index in its group. Answers and order as [`enc_tax`].
+#[cfg_attr(not(feature = "test-hooks"), allow(dead_code))] // the tests' entry: the builder calls the one for both auditors
 pub fn enc_tax_pool(
     split: bool,
     legs: &[Leg],
