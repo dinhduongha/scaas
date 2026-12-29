@@ -51,8 +51,10 @@ library ZetherSecondAuditorVerifier {
 
     // ------------------------------------------------------------------ Z_TX2
 
-    /// @notice Whether `proof` proves `statement` (SAU-0010), the statement's refusals included (SAU-0011). A point
-    ///         outside the group reverts `BadPoint`, as the built form.
+    /// @notice Whether `proof` proves `statement` (SAU-0010), the refusals by its points (SAU-0011) and a fee of
+    ///         2^64 or more included. A point outside the group reverts `BadPoint`, as the built form.
+    /// @dev The token's, not refused here: the amount and the recipient word 0, the memo hash there exactly in `HASH` mode,
+    ///      and without a beneficiary the fee a multiple of `M`.
     /// @param ip The built inner-product verifier. It decides the answer: a token passes its own immutable, never a caller's value.
     function verifyTransfer(IZetherInnerProductVerifier ip, bytes calldata statement, bytes calldata proof)
         external
@@ -74,13 +76,14 @@ library ZetherSecondAuditorVerifier {
         );
     }
 
-    /// @dev `M` of a statement and a proof of this form's op tag, id and lengths, else 0.
+    /// @dev `M` of a statement and a proof of this form's op tag, id and lengths, the fee `< 2^64` (E5 reads it mod `r`), else 0.
     function _legs(bytes calldata st, bytes calldata pr) private pure returns (uint256 m) {
         if (st.length < M_AT + 32) return 0;
         m = uint256(bytes32(st[M_AT:]));
         if (m == 0 || m > MAX_RECIPIENTS || st.length != M_AT + 32 + 5 * P * m) return 0;
         bytes32 op = bytes32(st);
         if ((op != OP_HASH && op != OP_BUNDLE) || bytes32(st[32:]) != ID) return 0;
+        if (_num(st, FEE_AT) >= L.W64) return 0;
         // Σ (6 + 6M)P + (4 + 3M)·32, then BP(v_1) … BP(v_M) and BP(b'), each 16P + 160
         if (pr.length != (6 + 6 * m) * P + (4 + 3 * m) * 32 + (m + 1) * (16 * P + 160)) return 0;
     }
@@ -181,13 +184,16 @@ library ZetherSecondAuditorVerifier {
     /// @dev SAU-0011 and the built refusals: `Y_f`, `D_out`, `Y_c` and every `Y_tj` a point other than `O`; no two keys equal
     ///      among `Y_f`, `Y_c` and the `Y_tj`, and `Y_c` not `Y_a`; then each leg's copies (`_copies`). Two legs to one key are
     ///      refused here in both forms, as by the reference verifiers; the built transfer verifier leaves them to its token.
+    ///      `Y_a` the key of a party is refused in the transfer; in the taxed form it is the token's, as the reference has it.
     function _statementHolds(Ctx memory k) private pure returns (bool) {
         bytes32[] memory h = k.h;
         (bytes32 yf, bytes32 yc) = (h[0], h[Y_C]);
         if (yf == F.O || h[D_OUT] == F.O || yc == F.O || yc == yf || yc == h[Y_A]) return false;
+        bytes32 ya = k.tax ? F.O : h[Y_A]; // `O`, no party's key, where this form does not compare it
+        if (yf == ya) return false;
         for (uint256 j; j < k.m; ++j) {
             bytes32 y = h[_y(k, j)];
-            if (y == F.O || y == yf || y == yc) return false;
+            if (y == F.O || y == yf || y == yc || y == ya) return false;
             for (uint256 o; o < j; ++o) {
                 if (h[_y(k, o)] == y) return false;
             }

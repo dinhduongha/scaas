@@ -127,8 +127,10 @@ contract ZetherSecondAuditorVerifierTest is Aud2Vectors {
         bool aud = !_isO(_sp(st, 1));
         bytes memory yc = _sp(st, 2);
         bool party = _eq(yc, _sp(st, 0));
+        bool auditorParty = aud && _eq(_sp(st, 1), _sp(st, 0));
         for (uint256 j; j < m; ++j) {
             party = party || _eq(yc, _lp(st, j, 0));
+            auditorParty = auditorParty || (aud && _eq(_sp(st, 1), _lp(st, j, 0)));
             _rule(_isO(_lp(st, j, 0)) || _eq(_lp(st, j, 0), _sp(st, 0)), "Y_to = O or Y_from");
             _rule(!aud && !_isO(_lp(st, j, 2)), "auditor off but C_aud or D_aud != O");
             _rule(_isO(_lp(st, j, 3)), "D_aud = O");
@@ -143,6 +145,7 @@ contract ZetherSecondAuditorVerifierTest is Aud2Vectors {
         _rule(_isO(yc), "Y_c = O");
         _rule(party, "SecondAuditorAsParty: Y_c is the sender's or a recipient's key");
         _rule(aud && _eq(yc, _sp(st, 1)), "SecondAuditorAsParty: Y_c = Y_a");
+        _rule(auditorParty, "AuditorKeyAsParty: the auditor key is the sender or a recipient");
     }
 
     // ------------------------------------------------------------------ the verifier's fold
@@ -320,7 +323,7 @@ contract ZetherSecondAuditorVerifierTest is Aud2Vectors {
             assertEq(rules.length + _broken().length, 0, "a control breaks nothing");
         }
         uint256 n = _count(j, ".rows");
-        assertEq(n, 51, "51 rows");
+        assertEq(n, 54, "54 rows");
         for (uint256 i; i < n; ++i) {
             _negative(j, _k(".rows", i, ""));
         }
@@ -370,7 +373,7 @@ contract ZetherSecondAuditorVerifierTest is Aud2Vectors {
     function test_aud2_domain() public {
         string memory j = vm.readFile(NEG);
         uint256 n = _count(j, ".domain");
-        assertEq(n, 6, "6 rows");
+        assertEq(n, 8, "8 rows");
         for (uint256 i; i < n; ++i) {
             string memory at = _k(".domain", i, "");
             string memory id = j.readString(string.concat(at, ".id"));
