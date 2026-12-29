@@ -32,7 +32,7 @@ use super::withdraw::{
 };
 use super::PqzPoolCompleteArgs;
 use crate::facade::pqz::{
-    pool_slot, PaidLeg, PqzKey, SinkCredit, POOL_LINKS, POOL_SPENDS, POOL_STEP_A,
+    pool_slot, PaidLeg, PqzHolderKey, SinkCredit, POOL_LINKS, POOL_SPENDS, POOL_STEP_A,
 };
 use crate::facade::pqz_pack::unpack;
 use crate::ua_portable::{
@@ -566,7 +566,7 @@ impl<const N: usize> PqzPoolRecordWords<N> {
 pub struct PqzPoolOwnNote<'a> {
     pub handle: &'a PqzPoolSpend,
     /// The depositor's PQZ key of the version step 1 debited.
-    pub key: &'a PqzKey,
+    pub key: PqzHolderKey<'a>,
     /// The delivery record's `creatorMemo` of a deposit for another owner.
     pub creator_memo: Option<&'a [u8]>,
 }
@@ -589,6 +589,8 @@ pub struct PqzPoolPayoutWords<'a> {
 }
 
 /// The entry's operation as the chain and its readers' records state it: what the statement is rebuilt from beside the request.
+// one borrowed view a call, never kept or listed
+#[allow(clippy::large_enum_variant)]
 pub enum PqzPoolVerifyOf<'a> {
     /// Step 2 of a hidden deposit: the token's `ragequitMode`, the deposit record's `depositor` and `commitment`, step 1's entry (as
     /// [`PqzPoolCompleteArgs::credit`]). `own`: needed from a single key; an `msig` member that did not build the deposit has none.
@@ -904,7 +906,7 @@ pub struct PqzPoolVerifiedProof {
 /// not this seed's (another deposit or leaf); `ProofNotValid` for a proof that is empty, over its relation's bound (before anything is
 /// hashed) or does not verify (PQP-0104); `Argument` for reads not agreed, a request that does not parse, an entry with a signature of
 /// its own, another token, verifier, epoch or a time outside the caps, records no statement is rebuilt from, a subject that is not
-/// VS-0003's or not this signer; `PolicyRefused` for a term that is not the one shown; `PqzSetMismatch`; `PqzScopedKeyUnsupported`
+/// VS-0003's or not this signer; `PolicyRefused` for a term that is not the one shown; `PqzSetMismatch`; `PqzKeyMismatch`
 /// for a step 2 on an `OFFCHAIN` token whose credit names another key than the one handed; `InternalFault` when the verifier could
 /// not run; the signer's own codes.
 #[allow(clippy::too_many_arguments)]

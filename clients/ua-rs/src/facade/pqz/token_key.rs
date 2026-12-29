@@ -6,12 +6,16 @@
 //! UNAUDITED.
 use super::*;
 
-/// The explicit acceptance [`crate::wallet::Wallet::pqz_token_key_without_opening`] takes: **the token's verifier can recover
-/// the holder's key of this token** from what the holder does with crafted credits, and then every chain observer reads the
-/// holder's amounts in this token. Nothing else is exposed: no other token's key, no funds (every debit still needs the
-/// holder's signature).
-#[derive(Clone, Copy, Debug)]
-pub struct AcceptTokenKeyExposure;
+/// The holder's acceptance of the exposure of its key of one token, `token` on the chain `chain_uid`, given with each call that
+/// decrypts under that key (PQP-0142): **the token's verifier can recover the holder's key of this token** from what the holder
+/// does with crafted credits, and then every chain observer reads the holder's amounts in this token. Nothing else is exposed:
+/// no other token's key, no funds (every debit still needs the holder's signature). It is the holder's word: nothing here keeps
+/// one, takes one of another token or chain, or makes one for the holder.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AcceptTokenKeyExposure {
+    pub chain_uid: [u8; 32],
+    pub token: [u8; 20],
+}
 
 /// The commands of [`PqzTokenKey::call`].
 const DEBITS: [&str; 4] = [
@@ -50,6 +54,7 @@ pub(crate) fn derive(
         key: PqzKey {
             account,
             index,
+            version: Some(version),
             pk,
             secret,
             session: Default::default(),
@@ -65,22 +70,32 @@ impl PqzTokenKey {
         self.key.pk()
     }
 
+    /// The key, for a call that decrypts under it: `TokenKeyExposureNotAccepted` unless `accept` names this handle's chain and
+    /// token.
+    pub(crate) fn accepted(&self, accept: Option<&AcceptTokenKeyExposure>) -> Result<&PqzKey> {
+        match accept {
+            Some(a) if (a.chain_uid, a.token) == (self.chain_uid, self.token) => Ok(&self.key),
+            _ => Err(Error::TokenKeyExposureNotAccepted),
+        }
+    }
+
     /// [`PqzKey::call`] of `proveTransfer`, `proveTransferMulti`, `proveBurn` or `proveRefresh` on this handle's token.
     /// `slot0` and `slot2` are the token's raw storage words, read at the request's block. Before any key use: `Argument` unless
     /// `slot0` says `OFFCHAIN`, own key and no opening and the request's `token` and `chainUid` are the handle's;
-    /// `PqzSetMismatch` unless `slot2` and the request's `psid` are `PQZL_ID`.
+    /// `PqzSetMismatch` unless `slot2` and the request's `psid` are `PQZL_ID`; `TokenKeyExposureNotAccepted` without `accept`.
     pub fn call(
         &self,
         cmd: &str,
         slot0: &Word,
         slot2: &Word,
         request_json: &[u8],
+        accept: Option<&AcceptTokenKeyExposure>,
     ) -> Result<String> {
         if !DEBITS.contains(&cmd) {
             return Err(Error::Argument);
         }
         let c = self.admit(cmd, slot0, slot2, request_json)?;
-        self.key.run(&c, &Draw::os()?)
+        self.accepted(accept)?.run(&c, &Draw::os()?)
     }
 
     /// [`Self::call`]'s checks, then the key they were made for.
@@ -90,8 +105,10 @@ impl PqzTokenKey {
         slot0: &Word,
         slot2: &Word,
         request_json: &[u8],
+        accept: Option<&AcceptTokenKeyExposure>,
     ) -> Result<(PqzCmd, &PqzKey)> {
-        Ok((self.admit(cmd, slot0, slot2, request_json)?, &self.key))
+        let c = self.admit(cmd, slot0, slot2, request_json)?;
+        Ok((c, self.accepted(accept)?))
     }
 
     /// The token's words and the request's, checked as [`Self::call`] says; no key use.
@@ -113,9 +130,29 @@ impl PqzTokenKey {
         Ok(c)
     }
 
+    /// Whether this is the key of `token` on `chain_uid` (public words).
+    pub(super) fn is_of(&self, chain_uid: &Word, token: &[u8; 20]) -> bool {
+        (chain_uid, token) == (&self.chain_uid, &self.token)
+    }
+
+    /// The key version.
+    pub fn version(&self) -> Option<u64> {
+        self.key.version()
+    }
+
+    /// The key's store, as an identity.
+    pub(super) fn store_id(&self) -> crate::wallet::StoreId {
+        self.key.store_id()
+    }
+
+    /// The key, for a call that applies it to no ciphertext: the re-encryption of what this holder encrypted itself.
+    pub(super) fn undecrypting(&self) -> &PqzKey {
+        &self.key
+    }
+
     /// The key, for an entry of this handle's own chain and token.
     pub(super) fn own(&self, chain_uid: &Word, token: &[u8; 20]) -> Result<&PqzKey> {
-        if (chain_uid, token) != (&self.chain_uid, &self.token) {
+        if !self.is_of(chain_uid, token) {
             return Err(Error::Argument);
         }
         Ok(&self.key)
@@ -145,12 +182,13 @@ impl PqzTokenKey {
         pay: &TaxPayment,
         mode: Mode,
         cache: &mut KeyCache,
+        accept: Option<&AcceptTokenKeyExposure>,
     ) -> core::result::Result<ProvenTax, TaxError> {
         self.admit("proveRefresh", slot0, slot2, debit)?;
         if r.class != (TokenKeyClass::OffchainToken { opening: false }) {
             return Err(Error::Argument.into());
         }
-        self.key
+        self.accepted(accept)?
             .prove_tax_drawn(debit, r, pay, mode, cache, &Draw::os()?)
     }
 }

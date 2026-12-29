@@ -48,7 +48,7 @@ use super::tree::{pool_dom, root_known, sink_key, TreePath, Trees};
 use super::typed::{digest_elem, payee_terms, PqzPoolDomain};
 use super::wire::PqzPoolRequest;
 use super::PqzPoolSpend;
-use crate::facade::pqz::{PqzKey, SinkCredit};
+use crate::facade::pqz::{PqzHolderKey, SinkCredit};
 use crate::facade::pqz_pack::pack;
 use crate::wallet::entries::abi_encode;
 use crate::wallet::{
@@ -104,7 +104,7 @@ pub enum PqzPoolOpening<'a> {
     /// PQZ key (`credit` as [`super::PqzPoolCompleteArgs`]'s).
     HiddenDeposit {
         deposit_no: u32,
-        key: &'a PqzKey,
+        key: PqzHolderKey<'a>,
         credit: &'a Value,
     },
     /// A received note: its delivery record.

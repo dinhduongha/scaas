@@ -11,30 +11,26 @@
 //! - **A cosigner's amount** ([`PqzKey::step1_amount`]) is read the same way from step 1's statement, before it lands: the
 //!   general check of a debit's leg (`leg.rs`).
 //!
-//! **What op 1 does not serve yet, no step here does either, and each is refused by name** before any key use (scaas-sdk plan
-//! P-T16-7): an opening token's split relation (`R_TXS`, `PQZL_SPLIT_ID`): `PqzOpeningUnsupported`, in both steps and at a
-//! cosigner's; and the scoped key of an `OFFCHAIN` token's holder (`pqz3k`'s handle, which proves no debit): on an `OFFCHAIN`
-//! token an account or an entry whose key is not this registry-class handle's is `PqzScopedKeyUnsupported`, in both steps.
+//! **The three key classes** (PQP-0142): each step takes the [`PqzHolderKey`] the token reads and asks [`PqzHolderKey::serves`]
+//! before any secret is used. The registry key and a token's own key run one path (`PQZL_ID`); a key with the opening the split
+//! relation (`PQZL_SPLIT_ID`): its balance through the holder check alone, the sink's opening its zero bytes, the leg encrypted
+//! apart under its own leg seed. Step 1 under a token's own key without the opening decrypts its balance, so it takes the holder's
+//! [`AcceptTokenKeyExposure`]; step 2 and a cosigner's check decrypt nothing and take none.
 //! UNAUDITED.
-use super::leg::{LegCheck, OwnLeg};
+use super::holder::{class_of, relation, OpeningAccount, KEY_MODES};
+use super::leg::{split_leg_opened, LegCheck, OwnLeg};
 use super::*;
 use crate::facade::pqz_pool::{Held, Leased};
+use crate::pqz3k::{
+    lanes, opening_blob, opening_memo_hash, DebitTerms, PqzKeyHandle, ReaderKeys, LAYOUT,
+};
 
-/// The value relation of a deposit's token: an opening token's by its own name, another build's `PqzSetMismatch`.
+/// The value relation of a deposit's token: the split one of an opening token, else this build's; another's `PqzSetMismatch`.
 pub(crate) fn step1_system(id: &Word) -> Result<Word> {
     if *id == PQZL_SPLIT_ID {
-        return Err(Error::PqzOpeningUnsupported);
+        return Ok(*id);
     }
     system(id)
-}
-
-/// A key that is not this handle's: on an `OFFCHAIN` token a scoped key, or another version's: this call cannot tell (review F4).
-fn not_this_key(offchain: bool) -> Error {
-    if offchain {
-        Error::PqzScopedKeyUnsupported
-    } else {
-        Error::Argument
-    }
 }
 
 /// Op 1's own `memoHash` word to the one step 1's statement carries.
@@ -49,6 +45,37 @@ pub(crate) struct Proved {
     pub(crate) memo: Vec<u8>,
     pub(crate) m1: Word,
     pub(crate) p: u64,
+    /// `O_a` on an opening token with the copy.
+    pub(crate) opening_auditor: Option<Vec<u8>>,
+}
+
+/// Step 1's debit, every public word checked and no key used.
+pub(crate) enum Step1<'a> {
+    /// Op 1 of `PQZL_ID`, under the registry key or a token's own (its acceptance given).
+    Plain(&'a PqzKey, Box<PqzCmd>),
+    Opening(&'a PqzKeyHandle, Box<OpeningStep1>),
+}
+
+/// What an opening token's step 1 debits and to whom.
+pub(crate) struct OpeningStep1 {
+    account: OpeningAccount,
+    terms: DebitTerms,
+    sink: ReaderKeys,
+    auditor: Option<ReaderKeys>,
+    amount: u64,
+    shield_in: u64,
+    mode: Mode,
+}
+
+/// The terms of an opening token's step 1 beside its account's words.
+pub(crate) struct OpeningTerms<'a> {
+    /// `send_counter` and `p_last` are the account's, whatever is given here.
+    pub(crate) debit: DebitTerms,
+    pub(crate) amount: u64,
+    pub(crate) shield_in: u64,
+    pub(crate) mode: Mode,
+    /// `(ua, key version, PQZ key, opening KEM key)` of the token's auditor, held to its record.
+    pub(crate) auditor: Option<(Word, u64, &'a [u8], &'a [u8])>,
 }
 
 /// A step-1 credit as its entry's words give it (public).
@@ -66,39 +93,114 @@ pub(crate) struct SinkCredit {
 }
 
 impl SinkCredit {
-    /// The step-1 credit of the entry `words` names, a location and its raw words (`proveDiscloseSender`'s without the leg's), public
-    /// data: `Argument` unless it is a one-leg entry to the sink, and [`not_this_key`] when the registered key `keyRecord` names is
-    /// not `key`.
-    pub(crate) fn of(words: &Value, key: Option<&[u8]>) -> Result<SinkCredit> {
+    /// The step-1 credit of the entry `words` names, a location and its raw words (`proveDiscloseSender`'s without the leg's, with the
+    /// token's `pqzOwnKey` and `pqzOpening`), public data: `Argument` unless it is a one-leg entry to the sink; `PqzKeyMismatch` when
+    /// `key` is not the one the token reads ([`PqzHolderKey::serves`]) or, on an `OFFCHAIN` token, not the registered one `keyRecord`
+    /// names (another version's of the depositor), which on a `PRECOMPILE` one is `Argument`.
+    pub(crate) fn of(words: &Value, key: Option<&PqzHolderKey>) -> Result<SinkCredit> {
         let f = Fields::new(
             words.as_object().ok_or(Error::Argument)?,
-            &[LOC, ENTRY].concat(),
+            &[LOC, ENTRY, &KEY_MODES].concat(),
         )?;
-        let id = step1_system(&f.word("psid")?)?;
+        let class = class_of(&f)?;
+        let id = f.word("psid")?;
+        relation(class, &id)?;
+        let (chain_uid, token) = (f.word("chainUid")?, f.arr("token")?);
+        if let Some(k) = key {
+            k.serves(class, &chain_uid, &token)?;
+        }
         let off = offchain(&f)?;
         let mut blobs = Blobs::new(&f)?;
         let registered = registered_key(&f.word("keyRecord")?, &mut blobs, off)?;
-        let e = entry(&f, &mut blobs)?;
+        let (salt, ct, aud) = if class.opening() {
+            opening_credit(&f, &mut blobs)?
+        } else {
+            let e = entry(&f, &mut blobs)?;
+            if e.m != 1 || e.owner(0)? != crate::pqz_pool_sink() {
+                return Err(Error::Argument);
+            }
+            let salt = e.r.get(..16).and_then(|x| x.try_into().ok());
+            (salt.ok_or(Error::Argument)?, e.ct(0, false)?, e.aud)
+        };
         blobs.done()?;
-        if key.is_some_and(|k| registered != k) {
-            return Err(not_this_key(off));
+        if key.is_some_and(|k| registered != k.pk()) {
+            return Err(if off {
+                Error::PqzKeyMismatch
+            } else {
+                Error::Argument
+            });
         }
-        if e.m != 1 || e.owner(0)? != crate::pqz_pool_sink() {
-            return Err(Error::Argument);
-        }
-        let salt = e.r.get(..16).and_then(|x| x.try_into().ok());
         Ok(SinkCredit {
             id,
-            ct: e.ct(0, false)?,
-            salt: salt.ok_or(Error::Argument)?,
-            aud: e.aud,
+            ct,
+            salt,
+            aud,
             chain_id: f.u64("chainId")?,
-            chain_uid: f.word("chainUid")?,
-            token: f.arr("token")?,
+            chain_uid,
+            token,
             from_ua: f.word("fromUA")?,
             send_counter: f.u64("sendCounter")?,
         })
     }
+
+    /// The leg the wallet's own step 1 encrypted, from `leg_seed` of the debited key's (CTR-PQZ-0019).
+    fn split_leg(&self, seed32: &[u8], pk_pool: &[u8]) -> Result<Option<(u64, Wiped)>> {
+        let counter = u64_word(self.send_counter);
+        let at = (&self.chain_uid, &self.token, &self.from_ua, &counter);
+        let seed = sink_seed(seed32, at, &self.salt, pk_pool)?;
+        let (u, v) = self.ct.split_at_checked(PK_BYTES).ok_or(Error::Argument)?;
+        split_leg_opened(&seed, pk_pool, self.aud, u, v)
+    }
+}
+
+/// `salt`, `u ‖ v_t` and whether the auditor's copy is there, of the entry `f` names on an opening token: a payment from the balance of
+/// `fromUA` at `sendCounter` to the sink. Every other blob is `Argument`.
+fn opening_credit(f: &Fields<'_>, blobs: &mut Blobs) -> Result<([u8; 16], Vec<u8>, bool)> {
+    let ptr = f.word("entryPtr")?;
+    only_low(&ptr, 29)?;
+    if lo_u64(&ptr, 28, 1)? > 1 {
+        return Err(Error::Argument);
+    }
+    let b = opening_blob(blobs.data(&lo_addr(&ptr, 0)?)?, LAYOUT).ok_or(Error::Argument)?;
+    let of = Origin::Balance {
+        from_ua: f.word("fromUA")?,
+        send_counter: f.u64("sendCounter")?,
+    };
+    let at = of.entry_ref(f.u64("chainId")?, &f.word("chainUid")?, &f.arr("token")?);
+    if b.origin != of || at != f.word("entryRef")? || b.to_ua != crate::pqz_pool_sink() {
+        return Err(Error::Argument);
+    }
+    let no = |_| Error::Argument;
+    let ct = [
+        &lanes::<PK_BYTES>(b.pu, "P(u)").map_err(no)?[..],
+        &lanes::<V_BYTES>(b.pvt, "P(v_t)").map_err(no)?[..],
+    ]
+    .concat();
+    if !coeffs_ok(&ct) {
+        return Err(Error::Argument);
+    }
+    Ok((
+        b.salt.try_into().map_err(|_| Error::Argument)?,
+        ct,
+        b.pva.is_some(),
+    ))
+}
+
+/// The leg seed of the step 1 at `(chainUid, token, fromUA, sendCounter)` under `salt` on an opening token (K3-0004), to the sink under
+/// `pk_pool`.
+fn sink_seed(
+    seed32: &[u8],
+    at: (&Word, &[u8; 20], &Word, &Word),
+    salt: &[u8; 16],
+    pk_pool: &[u8],
+) -> Result<Zeroizing<Word>> {
+    let (chain_uid, token, from_ua, counter) = at;
+    let seed = Zeroizing::new(seed_enc(seed32, chain_uid, token, from_ua, counter, salt)?);
+    Ok(Zeroizing::new(pqz_ffi::opening::leg_seed(
+        &seed,
+        &crate::pqz_pool_sink(),
+        pk_ref(pk_pool)?,
+    )))
 }
 
 /// A recovered sink leg: the amount and the leg's short vectors (wiped on drop).
@@ -119,15 +221,250 @@ impl SinkLeg {
     }
 }
 
-impl PqzKey {
-    /// Step 1's debit, parsed and checked as `proveTransfer`'s, no key used: `debit` its fields but the receiver's two, which
-    /// are set here (given: `Argument`). `Argument` too unless this handle holds the depositor's registered key; the two forms with
-    /// no prover by name (module doc).
-    pub(crate) fn step1_cmd(
-        &self,
+impl<'a> PqzHolderKey<'a> {
+    /// The class of the token whose account `account` is, once this is the key it reads.
+    pub(crate) fn of_account(&self, account: &Value) -> Result<TokenKeyClass> {
+        self.of_words(&Fields(account.as_object().ok_or(Error::Argument)?))
+    }
+
+    /// Step 1 of a token without the opening, parsed and checked as `proveTransfer`'s, no key used: `debit` its fields but the
+    /// receiver's two, which are set here (given: `Argument`). `accept`: the holder's, for a token's own key. `PqzKeyMismatch`, on a
+    /// `PRECOMPILE` token `Argument`, unless this handle holds the depositor's registered key.
+    pub(crate) fn step1_plain(
+        self,
         mut debit: Map<String, Value>,
         pk_pool: &[u8],
-    ) -> Result<PqzCmd> {
+        accept: Option<&AcceptTokenKeyExposure>,
+    ) -> Result<Step1<'a>> {
+        let class = self.of_words(&Fields(&debit))?;
+        let key = match self {
+            Self::Registry(k) => k,
+            Self::OwnKey(k) => k.accepted(accept)?,
+            Self::Opening(_) => return Err(Error::PqzKeyMismatch),
+        };
+        for k in KEY_MODES {
+            debit.remove(k);
+        }
+        let c = key.step1_cmd(debit, pk_pool)?;
+        if c.key.as_ref() != Some(&key.pk) {
+            return Err(match class {
+                TokenKeyClass::Registry => Error::Argument,
+                _ => Error::PqzKeyMismatch,
+            });
+        }
+        Ok(Step1::Plain(key, Box::new(c)))
+    }
+
+    /// Step 1 of an opening token from its `account`'s words ([`OpeningAccount`]), no key used.
+    pub(crate) fn step1_opening(
+        self,
+        account: &Value,
+        t: OpeningTerms<'_>,
+        pk_pool: &[u8],
+    ) -> Result<Step1<'a>> {
+        self.of_account(account)?;
+        let Self::Opening(k) = self else {
+            return Err(Error::PqzKeyMismatch);
+        };
+        let account = OpeningAccount::of(account)?;
+        let (uid, scope) = (k.chain_uid(), k.scope());
+        let auditor = t.auditor.map(|(ua, version, pk, kem)| {
+            crate::wallet::kem_pk_check(kem)?;
+            ReaderKeys::unsigned(ua, &uid, &scope, version, pk, kem.to_vec())
+        });
+        Ok(Step1::Opening(
+            k,
+            Box::new(OpeningStep1 {
+                terms: DebitTerms {
+                    send_counter: account.send_counter,
+                    p_last: account.p_last,
+                    ..t.debit
+                },
+                sink: ReaderKeys::sink(&uid, &scope, pk_pool)?,
+                auditor: auditor.transpose()?,
+                account,
+                amount: t.amount,
+                shield_in: t.shield_in,
+                mode: t.mode,
+            }),
+        ))
+    }
+
+    /// [`SinkCredit::of`] under this key; no key used.
+    pub(crate) fn sink_credit(&self, words: &Value) -> Result<SinkCredit> {
+        SinkCredit::of(words, Some(self))
+    }
+
+    /// The amount and the randomness of the credit `s` (module doc); `Argument` when it is not this key's encryption to
+    /// `pk_pool` byte for byte (another version's of the sender, another credit a node served).
+    ///
+    /// The leg outlives the store's guard: `l` is the lease of this key's store ([`Leased::covers`]), else `Argument`.
+    pub(crate) fn sink_leg(
+        &self,
+        s: &SinkCredit,
+        pk_pool: &[u8],
+        l: &Leased<'_>,
+    ) -> Result<SinkLeg> {
+        if !l.covers(self.store_id()) {
+            return Err(Error::Argument);
+        }
+        let opened = match self {
+            Self::Registry(k) => k.own_sink_leg(s, pk_pool),
+            Self::OwnKey(k) => k.undecrypting().own_sink_leg(s, pk_pool),
+            Self::Opening(k) => k.reencrypting(|seed32| s.split_leg(seed32, pk_pool)),
+        };
+        let (amount, enc) = opened?.ok_or(Error::Argument)?;
+        Ok(SinkLeg { amount, enc })
+    }
+
+    /// The amount step 1's statement `stmt` moves to the sink under `pk_pool`, checked ([`PqzKey::leg_amount`]). `PolicyRefused`: the
+    /// leg is not this key's own. Any other error is no verdict on it: `PqzKeyMismatch` for a key of another class or scope than the
+    /// statement's, `Argument` for a statement that is not op 1's to `pk_pool` by this key (another key of the group, another version),
+    /// each before the key's use; `KeyRevoked`; a fault.
+    pub(crate) fn step1_amount(&self, stmt: &[u8], pk_pool: &[u8]) -> Result<CheckedAmount> {
+        match self {
+            Self::Registry(k) => k.step1_amount(stmt, pk_pool),
+            Self::OwnKey(k) => {
+                let (uid, token) = stmt_at(stmt)?;
+                self.serves(
+                    TokenKeyClass::OffchainToken { opening: false },
+                    &uid,
+                    &token,
+                )?;
+                k.undecrypting().step1_amount(stmt, pk_pool)
+            }
+            Self::Opening(k) => k.step1_amount(stmt, pk_pool),
+        }
+    }
+}
+
+/// `(chainUid, token)` of a debit statement.
+fn stmt_at(stmt: &[u8]) -> Result<(Word, [u8; 20])> {
+    use pqz_ffi::stmt as st;
+    let w = |i: usize| -> Result<Word> {
+        let w = stmt.get(32 * i..32 * i + 32).ok_or(Error::Argument)?;
+        w.try_into().map_err(|_| Error::Argument)
+    };
+    let token = w(st::H_TOKEN)?;
+    only_low(&token, 20)?;
+    let low = token.last_chunk().ok_or(Error::Argument)?;
+    Ok((w(st::H_CHAIN_UID)?, *low))
+}
+
+impl Step1<'_> {
+    /// The leg seed of this deposit under `salt`, which a delivery to another owner carries on an opening token (PQP-0081); zero on one
+    /// without. `l`: the lease of the key's store.
+    pub(crate) fn seed_leg(
+        &self,
+        salt: &[u8; 16],
+        pk_pool: &[u8],
+        l: &Leased<'_>,
+    ) -> Result<Zeroizing<Word>> {
+        let Self::Opening(k, s) = self else {
+            return Ok(Zeroizing::new([0; 32]));
+        };
+        if !l.covers(k.store_id()) {
+            return Err(Error::Argument);
+        }
+        let counter = u64_word(s.terms.send_counter);
+        let (uid, ua, token) = (k.chain_uid(), k.ua(), s.account.token);
+        k.reencrypting(|seed32| sink_seed(seed32, (&uid, &token, &ua, &counter), salt, pk_pool))
+    }
+
+    /// Step 1's proof with the deposit's `salt` and its `memoHash` folded.
+    pub(crate) fn prove(&self, salt: [u8; 16], fold: Fold) -> Result<Proved> {
+        let (k, s) = match self {
+            Self::Plain(k, c) => return k.step1(c, salt, fold),
+            Self::Opening(k, s) => (k, s),
+        };
+        // as [`PqzKey::step1`]'s
+        let _lease = Held::new(k.lease());
+        let draw = Draw {
+            salt: Some(salt),
+            fold: Some(fold),
+            ..Draw::os()?
+        };
+        let op1 = |d: &crate::pqz3k::Debit| {
+            let auditor = s.auditor.as_ref();
+            k.op1(d, &s.terms, &s.sink, auditor, s.amount, s.mode, &draw, None)
+        };
+        let (p, r) = s
+            .account
+            .debit(k, s.shield_in, op1)
+            .map_err(|e| e.error())?;
+        let openings: Vec<&[u8]> = r.openings.iter().map(|o| &o[..]).collect();
+        Ok(Proved {
+            m1: opening_memo_hash(&r.memo, &r.own_tag, &openings),
+            opening_auditor: r.openings.get(1).cloned(),
+            stmt: r.stmt,
+            proof: r.proof,
+            own_tag: r.own_tag,
+            memo: r.memo,
+            p,
+        })
+    }
+}
+
+impl PqzKeyHandle {
+    /// [`PqzHolderKey::step1_amount`] of the split relation.
+    fn step1_amount(&self, stmt: &[u8], pk_pool: &[u8]) -> Result<CheckedAmount> {
+        let (d, at) = sink_debit(stmt, pk_pool)?;
+        let class_ok = at.id == PQZL_SPLIT_ID
+            && (self.is_in(&at.chain_uid, None) || self.is_in(&at.chain_uid, Some(&at.token)));
+        if !class_ok {
+            return Err(Error::PqzKeyMismatch);
+        }
+        if d.pk_f != self.pk() {
+            return Err(Error::Argument);
+        }
+        let v_t = d.v_t.ok_or(Error::Argument)?;
+        let _lease = Held::new(self.lease());
+        let leg = self.reencrypting(|seed32| {
+            let place = (&at.chain_uid, &at.token, &at.from_ua, &at.send_counter);
+            let seed = sink_seed(seed32, place, &at.salt, pk_pool)?;
+            split_leg_opened(&seed, pk_pool, d.form.audited(), d.u, v_t)
+        })?;
+        leg.map(|(a, _)| CheckedAmount::read(a))
+            .ok_or(Error::PolicyRefused)
+    }
+}
+
+/// Where a step 1's debit stands, from its statement's header.
+struct SinkAt {
+    id: Word,
+    chain_uid: Word,
+    token: [u8; 20],
+    from_ua: Word,
+    send_counter: Word,
+    salt: [u8; 16],
+}
+
+/// The op 1 `stmt` to the sink under `pk_pool`, else `Argument`.
+fn sink_debit<'a>(stmt: &'a [u8], pk_pool: &[u8]) -> Result<(pqz_ffi::stmt::Debit<'a>, SinkAt)> {
+    use pqz_ffi::stmt as st;
+    let Ok(st::Stmt::Debit(d)) = st::parse(1, stmt) else {
+        return Err(Error::Argument);
+    };
+    let w = |i: usize| d.header.get(i).copied().ok_or(Error::Argument);
+    // to the sink under its key; the token word's high bytes clear (Codex part A A-3, review OA-3)
+    if d.pk_t != Some(pk_pool) || w(st::H_TO)? != crate::pqz_pool_sink() {
+        return Err(Error::Argument);
+    }
+    let (_, token) = stmt_at(stmt)?;
+    let at = SinkAt {
+        id: step1_system(&w(st::H_ID)?)?,
+        chain_uid: w(st::H_CHAIN_UID)?,
+        token,
+        from_ua: w(st::H_FROM)?,
+        send_counter: w(st::H_SEND_COUNTER)?,
+        salt: *w(st::H_SALT)?.last_chunk().ok_or(Error::Argument)?,
+    };
+    Ok((d, at))
+}
+
+impl PqzKey {
+    /// Op 1's command of a step 1, the receiver's two fields set here.
+    fn step1_cmd(&self, mut debit: Map<String, Value>, pk_pool: &[u8]) -> Result<PqzCmd> {
         for (k, v) in [
             ("toUA", to_hex(&crate::pqz_pool_sink())),
             ("pkT", to_hex(pk_pool)),
@@ -136,21 +473,12 @@ impl PqzKey {
                 return Err(Error::Argument);
             }
         }
-        let off = {
-            let f = Fields(&debit);
-            step1_system(&f.word("psid")?)?;
-            offchain(&f)?
-        };
         let debit = crate::facade::json_bytes(|w| serde_json::to_writer(w, &debit))?;
-        let c = PqzCmd::from_json("proveTransfer", &debit)?;
-        if c.key.as_ref() != Some(&self.pk) {
-            return Err(not_this_key(off));
-        }
-        Ok(c)
+        PqzCmd::from_json("proveTransfer", &debit)
     }
 
     /// Step 1's proof: [`PqzKey::step1_cmd`]'s op 1 with the deposit's `salt` and its `memoHash` folded.
-    pub(crate) fn step1(&self, c: &PqzCmd, salt: [u8; 16], fold: Fold) -> Result<Proved> {
+    fn step1(&self, c: &PqzCmd, salt: [u8; 16], fold: Fold) -> Result<Proved> {
         // op 1 runs whole under the store's guard (`with_sk`); the lease is the pool's rule for every use of a secret
         let _lease = Held::new(self.lease());
         let d = Draw {
@@ -180,28 +508,12 @@ impl PqzKey {
             own_tag,
             memo,
             p: f.u64("p")?,
+            opening_auditor: None,
         })
     }
 
-    /// The step-1 credit of the entry `words` names ([`SinkCredit::of`]), no key used: `Argument` unless this handle holds the
-    /// registered key `keyRecord` names.
-    pub(crate) fn sink_credit(&self, words: &Value) -> Result<SinkCredit> {
-        SinkCredit::of(words, Some(&self.pk))
-    }
-
-    /// The amount and the randomness of the credit `s` (module doc); `Argument` when it is not this key's encryption to
-    /// `pk_pool` byte for byte (another version's of the sender, another credit a node served).
-    ///
-    /// The leg outlives the store's guard: `l` is the lease of this key's store ([`Leased::covers`]), else `Argument`.
-    pub(crate) fn sink_leg(
-        &self,
-        s: &SinkCredit,
-        pk_pool: &[u8],
-        l: &Leased<'_>,
-    ) -> Result<SinkLeg> {
-        if !l.covers(self.store_id()) {
-            return Err(Error::Argument);
-        }
+    /// The leg of the credit `s` under this key, inside a lease its caller holds; `None`: not this key's encryption.
+    fn own_sink_leg(&self, s: &SinkCredit, pk_pool: &[u8]) -> Result<Option<(u64, Wiped)>> {
         let (u, v) = s.ct.split_at_checked(PK_BYTES).ok_or(Error::Argument)?;
         let counter = u64_word(s.send_counter);
         let leg = OwnLeg {
@@ -218,45 +530,28 @@ impl PqzKey {
             u,
             v,
         };
-        let (amount, enc) = self.leg_opened(&leg)?.ok_or(Error::Argument)?;
-        Ok(SinkLeg { amount, enc })
+        self.leg_opened(&leg)
     }
 
-    /// The amount step 1's statement `stmt` moves to the sink under `pk_pool`, checked ([`PqzKey::leg_amount`]). `PolicyRefused`: the
-    /// leg is not this key's own. Any other error is no verdict on it: `Argument`, before the key's use, for a statement that is not
-    /// op 1's to `pk_pool` by this key (another key of the group, another version); `KeyRevoked`; a fault.
-    pub(crate) fn step1_amount(&self, stmt: &[u8], pk_pool: &[u8]) -> Result<CheckedAmount> {
-        use pqz_ffi::stmt as st;
-        let Ok(st::Stmt::Debit(d)) = st::parse(1, stmt) else {
-            return Err(Error::Argument);
-        };
-        let (Some(pk_t), Some(v_t)) = (d.pk_t, d.v_t) else {
-            return Err(Error::Argument);
-        };
-        let w = |i: usize| d.header.get(i).ok_or(Error::Argument);
-        // to the sink under its key; the token word's high bytes clear (Codex part A A-3, review OA-3)
-        if pk_t != pk_pool || *w(st::H_TO)? != crate::pqz_pool_sink() {
-            return Err(Error::Argument);
+    /// [`PqzHolderKey::step1_amount`] of `PQZL_ID`.
+    fn step1_amount(&self, stmt: &[u8], pk_pool: &[u8]) -> Result<CheckedAmount> {
+        let (d, at) = sink_debit(stmt, pk_pool)?;
+        if at.id == PQZL_SPLIT_ID {
+            return Err(Error::PqzKeyMismatch);
         }
-        only_low(w(st::H_TOKEN)?, 20)?;
-        let low = |i: usize, n: usize| w(i)?.get(32 - n..).ok_or(Error::Argument);
         let leg = OwnLeg {
-            id: &step1_system(w(st::H_ID)?)?,
-            chain_uid: w(st::H_CHAIN_UID)?,
-            token: low(st::H_TOKEN, 20)?
-                .try_into()
-                .map_err(|_| Error::Argument)?,
-            from_ua: w(st::H_FROM)?,
-            send_counter: w(st::H_SEND_COUNTER)?,
-            salt: low(st::H_SALT, 16)?
-                .try_into()
-                .map_err(|_| Error::Argument)?,
+            id: &at.id,
+            chain_uid: &at.chain_uid,
+            token: &at.token,
+            from_ua: &at.from_ua,
+            send_counter: &at.send_counter,
+            salt: &at.salt,
             pk_f: d.pk_f,
-            pk_t,
+            pk_t: pk_pool,
             aud: d.form.audited(),
             multi: None,
             u: d.u,
-            v: v_t,
+            v: d.v_t.ok_or(Error::Argument)?,
         };
         match self.leg_amount(&leg)? {
             LegCheck::Checked(amount) => Ok(amount),

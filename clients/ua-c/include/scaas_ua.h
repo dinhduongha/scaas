@@ -680,12 +680,12 @@ typedef struct {
 #define SCAAS_UA_ERR_PQZ_SEALER_UNUSABLE 53
 
 /**
- * "UAPqzOpeningUnsupported": a PQZ pool deposit on a token that carries openings, whose step 1 this build does not make: nothing derived, nothing signed (pqz-pool L3 Task 22: appended, ABI 8 kept).
+ * "UAPqzOpeningUnsupported": a member's part of a taxed payment on a PQZ token with openings, which the member call does not check yet: nothing signed (pqz-pool L3 Task 22: appended, ABI 8 kept).
  */
 #define SCAAS_UA_ERR_PQZ_OPENING_UNSUPPORTED 54
 
 /**
- * "UAPqzScopedKeyUnsupported": a PQZ pool deposit from an OFFCHAIN scope's key, whose step 1 this build does not make: nothing derived, nothing signed (pqz-pool L3 Task 22: appended, ABI 8 kept).
+ * "UAPqzScopedKeyUnsupported": no call of this build answers it (PQP-0142): the number is kept (pqz-pool L3 Task 22: appended, ABI 8 kept).
  */
 #define SCAAS_UA_ERR_PQZ_SCOPED_KEY_UNSUPPORTED 55
 
@@ -723,6 +723,16 @@ typedef struct {
  * "UAPqzFeeUnmatched": a debit of an OFFCHAIN token whose statement fits none of the verifier fees given, by the statement hash of its call's verdict: nothing checked further (PFS-0016: appended, ABI 9 kept).
  */
 #define SCAAS_UA_ERR_PQZ_FEE_UNMATCHED 62
+
+/**
+ * "UAPqzKeyMismatch": a PQZ key that is not the one the token reads: another class, another token's or chain's, or not the account's registered one: nothing used (PQP-0142: appended, ABI 9 kept).
+ */
+#define SCAAS_UA_ERR_PQZ_KEY_MISMATCH 63
+
+/**
+ * "UATokenKeyExposureNotAccepted": a call that decrypts under a token's own PQZ key without the opening, not given the holder's acceptance for that chain and token: nothing used (PQP-0142: appended, ABI 9 kept).
+ */
+#define SCAAS_UA_ERR_TOKEN_KEY_EXPOSURE_NOT_ACCEPTED 64
 
 #ifdef __cplusplus
 extern "C" {

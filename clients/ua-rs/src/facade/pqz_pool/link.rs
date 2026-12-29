@@ -23,7 +23,8 @@ use super::typed::PqzPoolDomain;
 use super::verify::verified;
 use super::withdraw::{lanes, Hash};
 use crate::facade::pqz::{
-    auditor_slot, lo_addr, lo_u64, load, only_low, pool_slot, PqzKey, PqzTokenKey, POOL_LINKS,
+    auditor_slot, lo_addr, lo_u64, load, only_low, pool_slot, AcceptTokenKeyExposure, PqzKey,
+    PqzTokenKey, POOL_LINKS,
 };
 use crate::facade::pqz_pack::{CTP, PKP};
 use crate::pqz3k::{PqzKeyHandle, Refused};
@@ -122,8 +123,10 @@ fn statement(
 
 impl PqzTokenKey {
     /// [`PqzKeyHandle::pool_link_read`] under the token's own key, on a token without the opening: `record` is the key record of `ua`
-    /// in the token's scope at the version the link record names, which this handle's key must be. `Argument` before the key for
-    /// every public check, another class of token among them.
+    /// in the token's scope at the version the link record names, which this handle's key must be. Before the key: `Argument` for
+    /// every public check, another class of token among them; `TokenKeyExposureNotAccepted` without `accept`, asked before the
+    /// proof is verified.
+    #[allow(clippy::too_many_arguments)]
     pub fn pool_link_read(
         &self,
         ua: &[u8; 32],
@@ -132,11 +135,11 @@ impl PqzTokenKey {
         domain: &PqzPoolDomain,
         op: &Value,
         proof: &[u8],
+        accept: Option<&AcceptTokenKeyExposure>,
     ) -> Result<u32> {
         let (ct, stmt) = self.pool_link_statement(ua, w, record, domain, op)?;
+        let key = self.accepted(accept)?;
         verified(14, &stmt, proof)?;
-        let t = w.token;
-        let key = self.of_words(&w.auditor.mode, &t.chain_uid, &t.token)?;
         let n = key.landed_link(&ct).map_err(|e| match e {
             Error::KeyRevoked => e,
             _ => Error::InternalFault,

@@ -385,6 +385,9 @@ mod handle {
     mod debit;
     /// The key held for an `msig`'s record with the opening.
     mod held;
+    /// One holder key for the three classes, at the pool's hidden deposit.
+    #[cfg(not(feature = "pqz-set-n2816-kmax65536"))]
+    mod pool;
     /// A group's debits: the proposal and the cosigner's checks.
     mod propose_debit;
     /// A group's key record: its proposal, the rotation, the warnings about backups.

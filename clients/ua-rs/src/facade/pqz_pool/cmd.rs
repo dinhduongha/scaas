@@ -30,7 +30,9 @@ use crate::facade::pool_door::{
     sign_exclusion, signer, structures, u64v, with_record_signer, with_request_custody, F,
     KEM_CUSTODY, MEMBERS_MAX,
 };
-use crate::facade::pqz::{Mode, PqzKey, PqzTokenKey, Verification, CMD_DEPTH, CMD_MAX};
+use crate::facade::pqz::{
+    AcceptTokenKeyExposure, Mode, PqzHolderKey, PqzTokenKey, Verification, CMD_DEPTH, CMD_MAX,
+};
 use crate::json::{members_json, sig_json};
 use crate::pqz3k::PqzKeyHandle;
 use crate::ua_portable::{InnerSig, MemberSig};
@@ -333,6 +335,8 @@ pub const PQZ_POOL_COMMANDS: &[PqzPoolCommand] = &[
             "account",
             "terms",
             "auditorKey",
+            "auditor",
+            "acceptTokenKeyExposure",
             "payee",
             "shown",
             "by",
@@ -494,13 +498,13 @@ pub fn pqz_pool_commands_json() -> String {
 }
 
 /// The key handles a command may take beside its door's own: the signers a `by` names by position, a UA key, the PQZ key
-/// (a depositor's or a cosigner's, the registry-class auditor's), the auditor's three-key handle, a payment KEM key. No
+/// (a depositor's or a cosigner's, of whichever class the token reads; the registry-class auditor's), the auditor's three-key handle, a payment KEM key. No
 /// secret crosses: each is a handle of the wallet's store.
 #[derive(Clone, Copy, Default)]
 pub struct PqzPoolHandles<'a> {
     pub signers: &'a [&'a dyn Signer],
     pub ua: Option<&'a UaKey>,
-    pub pqz: Option<&'a PqzKey>,
+    pub pqz: Option<PqzHolderKey<'a>>,
     pub auditor: Option<&'a PqzKeyHandle>,
     pub payment_kem: Option<&'a PaymentKemKey>,
     /// `poolSignVerifyRequest`'s alone, no key: what a call verified, handed back to the next one over the same proof
@@ -1444,7 +1448,7 @@ fn link_read(f: &F<'_>, h: &PqzPoolHandles<'_>) -> Result<Value> {
         (Some(a), None, None) => {
             a.pool_link_read(&ua, words, &domain(f)?, f.v("op")?, &f.hex("proof")?)
         }
-        (None, Some(k), Some(r)) if evidence == [false; 3] => {
+        (None, Some(PqzHolderKey::Registry(k)), Some(r)) if evidence == [false; 3] => {
             k.pool_link_read(&ua, words, &key_record(r)?)
         }
         _ => Err(Error::Argument),
@@ -1501,14 +1505,19 @@ fn link_words<T>(f: &F<'_>, go: impl FnOnce(&PqzPoolLinkWords<'_>) -> Result<T>)
 }
 
 /// `poolLinkRead` under the key of a token with its own key and no opening ([`PqzTokenKey::pool_link_read`]), its fields all
-/// given: `record` beside the link's own `domain`, `op` and `proof`. The deposit number.
-pub fn pqz_pool_token_link_read(json: &[u8], key: &PqzTokenKey) -> Result<u32> {
+/// given: `record` beside the link's own `domain`, `op` and `proof`. The deposit number. `accept`: the holder's, of that key's exposure.
+pub fn pqz_pool_token_link_read(
+    json: &[u8],
+    key: &PqzTokenKey,
+    accept: Option<&AcceptTokenKeyExposure>,
+) -> Result<u32> {
     let (_, v) = read("poolLinkRead", json, FREE, &PqzPoolHandles::default())?;
     let f = &F(&v);
     let ua = f.word("ua")?;
     link_words(f, |w| {
         let r = key_record(f.v("record")?)?;
-        key.pool_link_read(&ua, w, &r, &domain(f)?, f.v("op")?, &f.hex("proof")?)
+        let proof = f.hex("proof")?;
+        key.pool_link_read(&ua, w, &r, &domain(f)?, f.v("op")?, &proof, accept)
     })
 }
 
@@ -2981,6 +2990,15 @@ impl PqzPoolSpend {
     /// `by` absent: built unsigned, for an `msig`.
     fn deposit_hidden_cmd(&self, f: &F<'_>, h: &PqzPoolHandles<'_>) -> Result<Value> {
         let auditor_key = f.opt("auditorKey").map(hexv).transpose()?;
+        let auditor = opt_reader(f, "auditor")?;
+        let accept = f.opt("acceptTokenKeyExposure").map(|v| -> Result<_> {
+            let x = of(v, &["chainUid", "token"])?;
+            Ok(AcceptTokenKeyExposure {
+                chain_uid: x.word("chainUid")?,
+                token: x.arr("token")?,
+            })
+        });
+        let accept = accept.transpose()?;
         let payee = f.opt("payee").map(request).transpose()?;
         let token = token(f)?;
         let a = PqzPoolStep1Args {
@@ -2989,7 +3007,9 @@ impl PqzPoolSpend {
             key: h.pqz.ok_or(Error::Argument)?,
             account: f.v("account")?,
             terms: step1_terms(f.v("terms")?)?,
+            accept: accept.as_ref(),
             auditor_key: auditor_key.as_deref(),
+            auditor: auditor.as_ref().map(ReaderKey::get),
             payee: payee.as_ref(),
         };
         let shown = step1_shown(f, unchecked)?;
@@ -3001,6 +3021,7 @@ impl PqzPoolSpend {
         };
         Ok(
             json!({"stmt": hx(&d.stmt), "proof": hx(&d.proof), "p": n(d.p), "ownTag": hx(&d.own_tag), "memo": hx(&d.memo),
+            "openingAuditor": super::withdraw::opening_fields(d.opening_auditor.as_deref())?,
             "salt": hx(&d.salt), "commitment": ex(&d.commitment), "delivery": d.delivery,
             "opMemoHash": hx(&d.op_memo_hash), "auth": d.auth, "digest": hx(&d.digest), "keyVersion": n(d.key_version),
             "pqzKeyHash": hx(&d.pqz_key_hash), "signature": d.signature.as_ref().map(signature_json)}),

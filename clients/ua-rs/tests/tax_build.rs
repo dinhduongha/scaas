@@ -483,7 +483,7 @@ fn tax_payment_by_a_token_key() {
     use scaas_ua::facade::pqz::AcceptTokenKeyExposure;
     let mut b = buyer(1);
     let k =
-        b.w.pqz_token_key_without_opening(0, 0, &UID, &TOKEN, 0, AcceptTokenKeyExposure)
+        b.w.pqz_token_key_without_opening(0, 0, &UID, &TOKEN, 0)
             .unwrap();
     b.c = Chain::new();
     b.c.register(b.ua, &k.pk());
@@ -496,8 +496,23 @@ fn tax_payment_by_a_token_key() {
     (plain[9], plain[7], plain[6]) = (1, 1, 0);
     let pay = |slot0: &Word, slot2: &Word, r: &BuildRead| {
         let c = &mut KeyCache::default();
-        k.prove_tax_payment(slot0, slot2, debit.as_bytes(), r, &payment(), Mode::Hash, c)
+        let ok = AcceptTokenKeyExposure {
+            chain_uid: UID,
+            token: TOKEN,
+        };
+        let (p, m) = (payment(), Mode::Hash);
+        k.prove_tax_payment(slot0, slot2, debit.as_bytes(), r, &p, m, c, Some(&ok))
     };
+    let before = counters();
+    let accept = |chain_uid, token| Some(AcceptTokenKeyExposure { chain_uid, token });
+    for a in [None, accept(UID, [0x12; 20]), accept([0xC6; 32], TOKEN)] {
+        let (p, m, c) = (payment(), Mode::Hash, &mut KeyCache::default());
+        let d = debit.as_bytes();
+        let e = k.prove_tax_payment(&plain, &PQZL_ID, d, &r, &p, m, c, a.as_ref());
+        let not = Refused::Wallet(Error::TokenKeyExposureNotAccepted);
+        assert_eq!(e, Err(TaxError::Sender(not)), "the acceptance: {a:?}");
+    }
+    assert_eq!(counters(), before, "the key unused");
     let p = pay(&plain, &PQZL_ID, &r).unwrap();
     assert!(valid(&p) && p.openings().is_empty());
     drawn_anew("a token's key", &p, &pay(&plain, &PQZL_ID, &r).unwrap());

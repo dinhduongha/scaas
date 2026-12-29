@@ -228,9 +228,10 @@ appended with ABI 8 kept:
 - 51 `AnonRequestUnverified`: a payment request whose published-request check failed;
 - 52 `PqzSeedReused`: a PQZ pool payout whose seed this process already sealed for another credit;
 - 53 `PqzSealerUnusable`: the process's PQZ opening sealer is full or was left broken by a panic; restart the process;
-- 54 `PqzOpeningUnsupported`: a PQZ pool deposit on a token that carries openings, whose step 1 this build does not make;
-- 55 `PqzScopedKeyUnsupported`: a PQZ pool deposit from an `OFFCHAIN` account under a scoped key, whose step 1 this build does
-  not make;
+- 54 `PqzOpeningUnsupported`: a member's part of a taxed payment on a PQZ token that carries openings, which the member call does not
+  check yet;
+- 55 `PqzScopedKeyUnsupported`: no call answers it ([PQP-0142](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0142)); the
+  number is kept;
 - 56 `PqzSinkCreditNeeded`: a proving call on a token that carries openings, over a received note, without its line's deposit
   record or, of a hidden deposit, its step-1 credit; hand them; nothing proved;
 - 57 `HandoffMismatch` (appended with ABI 9 kept, as 58): a PQZ verifier request whose statement is not the one its entry and the
@@ -245,6 +246,10 @@ appended with ABI 8 kept:
 - 62 `PqzFeeUnmatched` (appended with ABI 9 kept): a debit of an `OFFCHAIN` token whose statement, rebuilt under each verifier
   fee given, never has the statement hash of its call's verdict
   ([PFS-0016](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0016)); nothing guessed.
+- 63 `PqzKeyMismatch`, 64 `TokenKeyExposureNotAccepted` (appended with ABI 9 kept;
+  [PQP-0142](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0142)): 63, a PQZ key that is not the one the token reads, of another
+  class, token or chain, or not the account's registered one; 64, a call that decrypts under a token's own key without the opening and
+  was not given the holder's acceptance for that chain and token; each before any use of the key.
 
 A fault of the library itself (a caught panic, a worker or memory fault) is `Internal` (10) in every binding.
 `scaas_ua_features()` returns the build's bits: 0 `wallet`, 1 `pq`, 2 `falcon`, 3 `zether`, 4 `pqz`,
@@ -862,8 +867,11 @@ but the rules both share (the payment KEM record, the published request, a group
   published request's are lines of `scripts/vector_refusals.py`, each signer's reader named (T25). The wrappers' tests build the
   default pool set and read its rows; the CI jobs of ua-c, ua-cxx and ua-dart-frb read the other two sets' rows over a build of
   each, beside `ua-rs`, `clientkeys` and the wasm32 run.
-- **Not built, refused by name:** on a token with openings the hidden deposit and an own deposit's step-1 credit in
-  `poolRecover` are `PqzOpeningUnsupported`; a hidden deposit from an `OFFCHAIN` account under a scoped key is `PqzScopedKeyUnsupported`.
+- **One holder key** ([PQP-0142](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0142), first part, UNAUDITED): in `ua-rs` the
+  pool's hidden deposit (both steps, a cosigner's check, the depositor's request of step 2, an own deposit's step-1 credit in
+  `poolRecover`) takes `PqzHolderKey`, the key of whichever class the token reads: the registry's, the token's own (its call names the
+  holder's acceptance of that key's exposure, `acceptTokenKeyExposure`) or a key with the opening. Another class's, token's or chain's
+  is `PqzKeyMismatch` before a use. The wrappers hand the registry key alone.
 - **Not built:** a reader of a verifier request's binary form (VS-0007): `ua-rs` encodes it, and decodes the JSON form alone.
 - **Not built:** the payer's resend of an opening (PQP-0039). `poolResendRead` and `poolImport` read and import one; no
   call seals a replacement opening of an own payment. Planned: the

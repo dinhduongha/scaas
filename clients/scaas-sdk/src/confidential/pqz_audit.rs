@@ -279,7 +279,7 @@ pub(super) fn taxed_parts(
 /// An auditor's key of the token's class.
 pub(super) enum TaxKey<'a> {
     Registry(&'a PqzKey),
-    Token(&'a PqzTokenKey),
+    Token(&'a PqzTokenKey, &'a AcceptTokenKeyExposure),
     Opening(&'a PqzKeyHandle),
 }
 
@@ -318,8 +318,8 @@ impl TaxedRead<'_> {
             };
             all.extend(match key {
                 TaxKey::Registry(k) => k.audit_tax(&at).map_err(Refused::Wallet)?,
-                TaxKey::Token(k) => {
-                    let read = k.audit_tax(self.chain_uid, self.token, &at);
+                TaxKey::Token(k, accepted) => {
+                    let read = k.audit_tax(self.chain_uid, self.token, &at, Some(accepted));
                     read.map_err(Refused::Wallet)?
                 }
                 TaxKey::Opening(k) => {
@@ -485,7 +485,8 @@ struct Reader {
 
 enum Key {
     Registry(Box<PqzKey>),
-    Token(Box<PqzTokenKey>),
+    /// its exposure accepted by the caller
+    Token(Box<PqzTokenKey>, AcceptTokenKeyExposure),
     Opening(Box<PqzKeyHandle>),
 }
 
@@ -493,7 +494,7 @@ impl Key {
     fn pk(&self) -> Vec<u8> {
         match self {
             Key::Registry(k) => k.pk(),
-            Key::Token(k) => k.pk(),
+            Key::Token(k, _) => k.pk(),
             Key::Opening(k) => k.pk(),
         }
     }
@@ -515,14 +516,19 @@ impl Reader {
         Ok(match class {
             Class::Registry => Key::Registry(Box::new(w.pqz_key_version(account, index, version)?)),
             Class::TokenKey if !accepted => return Err(SdkError::TokenKeyExposureNotAccepted),
-            Class::TokenKey => Key::Token(Box::new(w.pqz_token_key_without_opening(
-                account,
-                index,
-                &self.chain_uid,
-                &self.token,
-                version,
-                AcceptTokenKeyExposure,
-            )?)),
+            Class::TokenKey => Key::Token(
+                Box::new(w.pqz_token_key_without_opening(
+                    account,
+                    index,
+                    &self.chain_uid,
+                    &self.token,
+                    version,
+                )?),
+                AcceptTokenKeyExposure {
+                    chain_uid: self.chain_uid,
+                    token: self.token,
+                },
+            ),
             Class::Opening { own } => Key::Opening(Box::new(w.pqz_scoped_key(&Scope {
                 account,
                 index,
@@ -571,7 +577,7 @@ impl Reader {
         }
         .open(match key {
             Key::Registry(k) => TaxKey::Registry(k),
-            Key::Token(k) => TaxKey::Token(k),
+            Key::Token(k, accepted) => TaxKey::Token(k, accepted),
             Key::Opening(k) => TaxKey::Opening(k),
         })
         .map_err(fault)
@@ -593,7 +599,9 @@ impl Reader {
         .to_string();
         match key {
             Key::Registry(k) => k.audit_leg(words.as_bytes()),
-            Key::Token(k) => k.audit_leg(slot0, &raw.psid, words.as_bytes()),
+            Key::Token(k, accepted) => {
+                k.audit_leg(slot0, &raw.psid, words.as_bytes(), Some(accepted))
+            }
             // read whole, above
             Key::Opening(_) => Err(Error::Argument),
         }

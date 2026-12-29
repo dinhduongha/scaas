@@ -112,8 +112,27 @@ fn own_key(mut mode: [u8; 32], opening: bool) -> [u8; 32] {
     mode
 }
 fn token_key(w: &Wallet, version: u64) -> PqzTokenKey {
-    w.pqz_token_key_without_opening(1, 0, &UID, &TOKEN, version, AcceptTokenKeyExposure)
+    w.pqz_token_key_without_opening(1, 0, &UID, &TOKEN, version)
         .unwrap()
+}
+
+/// The holder's acceptance for the token [`token_key`] is of.
+const ACCEPT: AcceptTokenKeyExposure = AcceptTokenKeyExposure {
+    chain_uid: UID,
+    token: TOKEN,
+};
+
+/// None, another token's and another chain's.
+fn unaccepted() -> [Option<AcceptTokenKeyExposure>; 3] {
+    let (chain_uid, token) = ([0xC6; 32], [0x12; 20]);
+    [
+        None,
+        Some(AcceptTokenKeyExposure { token, ..ACCEPT }),
+        Some(AcceptTokenKeyExposure {
+            chain_uid,
+            ..ACCEPT
+        }),
+    ]
 }
 
 /// PQP-0036, CTR-PQZ-0037: the key of a token with its own key and no opening reads that token's landed link, by its proof, and no
@@ -131,7 +150,7 @@ fn token_key_reads_its_own_link() {
         ..pool_link::key_record(&k.pk(), VERSION)
     };
     let read = |p: &Page, r: &PqzPoolKeyRecord, proof: &[u8]| {
-        k.pool_link_read(&AUD, &p.view(&s.t), r, &DOMAIN, &b.op, proof)
+        k.pool_link_read(&AUD, &p.view(&s.t), r, &DOMAIN, &b.op, proof, Some(&ACCEPT))
     };
     let before = key_uses();
     for (what, f) in [
@@ -176,8 +195,23 @@ fn token_key_reads_its_own_link() {
     }
     let mut t = s.t;
     t.token = [0x12; 20];
-    let other = k.pool_link_read(&AUD, &page.view(&t), &record, &DOMAIN, &b.op, &b.proof);
+    let other = k.pool_link_read(
+        &AUD,
+        &page.view(&t),
+        &record,
+        &DOMAIN,
+        &b.op,
+        &b.proof,
+        Some(&ACCEPT),
+    );
     assert_eq!(other, Err(Error::Argument), "another token");
+    // PQP-0142: the holder's acceptance for this chain and token, given with the call
+    for a in unaccepted() {
+        let p = page.view(&s.t);
+        let e = k.pool_link_read(&AUD, &p, &record, &DOMAIN, &b.op, &b.proof, a.as_ref());
+        let not = Err(Error::TokenKeyExposureNotAccepted);
+        assert_eq!(e, not, "the acceptance: {a:?}");
+    }
     assert_eq!(key_uses(), before, "the key unused");
     assert_eq!(read(&page, &record, &b.proof), Ok(NO));
 
@@ -192,7 +226,7 @@ fn token_key_reads_its_own_link() {
         "record": {"scope": 3, "version": VERSION, "pqzKeyHash": hx(&record.pqz_key_hash), "openKemHash": hx(&[0; 32])},
         "domain": {"contract": hx(&DOMAIN.contract), "chainId": DOMAIN.chain_id, "chainUid": hx(&DOMAIN.chain_uid)},
         "op": b.op, "proof": hx(&b.proof)});
-    let read = |v: &Value| pqz_pool_token_link_read(v.to_string().as_bytes(), &k);
+    let read = |v: &Value| pqz_pool_token_link_read(v.to_string().as_bytes(), &k, Some(&ACCEPT));
     assert_eq!(read(&json), Ok(NO));
     // PFS-0031: its statement's hash, told without the key and whatever the proof is; another record's key has none
     let (told, before) = (
@@ -459,10 +493,21 @@ fn token_key_reads_its_own_payout() {
     let slot0 = own_key(history_word(&v["auditorMode"]), false);
     v = merge(v, json!({"pqzVerifyMode": 1, "auditorMode": hx(&slot0)}));
     let read = |slot0: &[u8; 32], v: &Value| {
-        k.audit_leg(slot0, &pqz_ffi::stmt::PQZL_ID, v.to_string().as_bytes())
+        k.audit_leg(
+            slot0,
+            &pqz_ffi::stmt::PQZL_ID,
+            v.to_string().as_bytes(),
+            Some(&ACCEPT),
+        )
     };
     assert_eq!(read(&slot0, &v), Ok(Some(PAID[1])));
     let before = key_uses();
+    for a in unaccepted() {
+        let id = pqz_ffi::stmt::PQZL_ID;
+        let e = k.audit_leg(&slot0, &id, v.to_string().as_bytes(), a.as_ref());
+        let not = Err(Error::TokenKeyExposureNotAccepted);
+        assert_eq!(e, not, "the acceptance: {a:?}");
+    }
     let registry = p.aud[1].audit_leg(v.to_string().as_bytes());
     assert_eq!(registry, Err(Error::Argument), "the registry's key");
     let opening = own_key(slot0, true);

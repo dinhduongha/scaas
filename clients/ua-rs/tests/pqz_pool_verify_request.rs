@@ -1704,10 +1704,12 @@ fn step2(w: &Wallet, ua: Word, account: u32) -> Step2 {
     let a = PqzPoolStep1Args {
         token: &t,
         modes,
-        key: &key,
+        key: (&key).into(),
+        accept: None,
         account: &own,
         terms,
         auditor_key: None,
+        auditor: None,
         payee: None,
     };
     let d = h.prove_and_sign_hidden_deposit(&a, &shown, None).unwrap();
@@ -1719,7 +1721,7 @@ fn step2(w: &Wallet, ua: Word, account: u32) -> Step2 {
             token: &t,
             domain: &DOMAIN,
             creator: false,
-            key: &key,
+            key: (&key).into(),
             deposit_no: DEPOSIT,
             commitment: &d.commitment,
             creator_memo: None,
@@ -1755,7 +1757,7 @@ impl Step2 {
             credit: &self.credit,
             own: own.then_some(PqzPoolOwnNote {
                 handle: &self.h,
-                key: &self.key,
+                key: (&self.key).into(),
                 creator_memo: None,
             }),
         }

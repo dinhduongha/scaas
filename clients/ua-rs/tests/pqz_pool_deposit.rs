@@ -280,10 +280,12 @@ impl World {
         PqzPoolStep1Args {
             token: &self.t,
             modes,
-            key: &self.key,
+            key: (&self.key).into(),
+            accept: None,
             account,
             terms,
             auditor_key: terms.auditor.then_some(&self.aud[..]),
+            auditor: None,
             payee: payee.map(|r| &r.r),
         }
     }
@@ -320,7 +322,7 @@ impl World {
             token: &self.t,
             domain: &DOMAIN,
             creator,
-            key: &self.key,
+            key: (&self.key).into(),
             deposit_no: no,
             commitment: &d.commitment,
             creator_memo: memo,
@@ -523,7 +525,8 @@ fn step1_memohash_folds_commitment_and_delivery() {
 }
 
 /// The sink reads nothing: the answer has no opening (its fields are listed whole in [`step1_answer_holds_no_secret`]) and
-/// the statement is op 1's of an ordinary token, no word longer; an opening token's is not built here, refused unused.
+/// the statement is op 1's of an ordinary token, no word longer; the registry key on an opening token is refused unused (that class's own
+/// step 1: `pqz3k.rs`'s `every_class_makes_both_steps`).
 #[test]
 fn step1_carries_no_opening_to() {
     let Some(w) = world() else { return };
@@ -533,13 +536,15 @@ fn step1_carries_no_opening_to() {
     assert!(!names.iter().any(|n| n.to_lowercase().contains("opening")));
     let mut account = w.c.own(&w.ua, 16);
     account["psid"] = hx(&st::PQZL_SPLIT_ID).into();
+    for k in ["pqzVerifyMode", "pqzOwnKey", "pqzOpening"] {
+        account[k] = 1.into();
+    }
     let (a, s) = (w.terms(), w.shown(w.terms(), None, LINEAGE, false));
     let before = uses();
     let by = PqzPoolSigner::Ua(&w.k);
     let e =
         w.h.prove_and_sign_hidden_deposit(&w.args(&account, a, None, LINEAGE), &s, Some(&by));
-    let opening = Some(Error::PqzOpeningUnsupported);
-    assert_eq!(e.err(), opening, "an opening token");
+    assert_eq!(e.err(), Some(Error::PqzKeyMismatch), "an opening token");
     assert_eq!(uses(), before);
 }
 
@@ -829,7 +834,9 @@ fn step1_answer_holds_no_secret() {
         key_version,
         pqz_key_hash,
         signature,
+        opening_auditor,
     } = w.step1(w.terms(), Some(&r), CREATOR);
+    assert!(opening_auditor.is_none(), "a token without the opening");
     assert_eq!((p, key_version), (1, 0));
     let c: Vec<u8> = commitment.iter().flat_map(|x| x.to_be_bytes()).collect();
     let all = [
@@ -1132,26 +1139,26 @@ fn a_scoped_key_is_refused_by_name() {
     let account = w.c.own(&w.ua, 16);
     let next = w._w.pqz_key(0, 1).unwrap();
     let before = uses();
-    for (offchain, want) in [
-        (true, Error::PqzScopedKeyUnsupported),
-        (false, Error::Argument),
-    ] {
+    for (offchain, want) in [(true, Error::PqzKeyMismatch), (false, Error::Argument)] {
         let mut t = w.terms();
         let (mut account, mut credit) = (account.clone(), credit.clone());
         if offchain {
             t.verification = Verification::Offchain { verifier_fee: 7 };
-            account["pqzVerifyMode"] = 1.into();
-            credit["pqzVerifyMode"] = 1.into();
+            // a token of its own key without the opening: the shared key always has it
+            for k in ["pqzVerifyMode", "pqzOwnKey"] {
+                account[k] = 1.into();
+                credit[k] = 1.into();
+            }
         }
         let mut shown = w.shown(t, None, LINEAGE, true);
         let vault = Some((w.vault().0, pqz_key_hash(&next.pk()).unwrap()));
         shown.lines = deposit_lines(LINEAGE, false, true, false, vault, None, None);
         let mut a = w.args(&account, t, None, LINEAGE);
-        a.key = &next;
+        a.key = (&next).into();
         let e = w.h.prove_and_sign_hidden_deposit(&a, &shown, None);
         assert_eq!(e.err(), Some(want), "step 1, OFFCHAIN: {offchain}");
         let mut a = w.complete(&d, &credit, None, false, 0);
-        a.key = &next;
+        a.key = (&next).into();
         let e = w.h.prove_deposit_complete(&a);
         assert_eq!(e.err(), Some(want), "step 2, OFFCHAIN: {offchain}");
     }
@@ -1165,7 +1172,8 @@ fn complete_other_set_psid() {
     let credit = w.land(&d);
     let before = uses();
     for (id, want) in [
-        (st::PQZL_SPLIT_ID, Error::PqzOpeningUnsupported),
+        // the split relation is an opening token's alone, which this one is not
+        (st::PQZL_SPLIT_ID, Error::PqzSetMismatch),
         ([9; 32], Error::PqzSetMismatch),
     ] {
         let mut c = credit.clone();
@@ -1628,14 +1636,19 @@ fn cosign_hidden_deposit_over_the_attestation() {
     // another deposit of the same terms: not the attested one
     let d2 = build();
     assert_eq!(sign(d2, &ok, &v, 0).err(), Some(Error::PolicyRefused));
-    // an opening token's statement, by name
-    let mut split = d.stmt.clone();
-    split[32..64].copy_from_slice(&st::PQZL_SPLIT_ID);
-    let e = g.slot(&c, g.index(&g.b), |by| {
-        cosign_hidden_deposit(&split, &d.proof, 0, None, LINEAGE, &ok, &v, by)
-    });
-    let opening = Some(Error::PqzOpeningUnsupported);
-    assert_eq!((e.err(), c.count()), (opening, 0), "an opening token's");
+    // the attested words under the opening tokens' relation are another deposit; another build's relation is refused by its name
+    for (id, want) in [
+        (st::PQZL_SPLIT_ID, Error::PolicyRefused),
+        ([9; 32], Error::PqzSetMismatch),
+    ] {
+        let mut split = d.stmt.clone();
+        split[32..64].copy_from_slice(&id);
+        let e = g.slot(&c, g.index(&g.b), |by| {
+            cosign_hidden_deposit(&split, &d.proof, 0, None, LINEAGE, &ok, &v, by)
+        });
+        let what = "another relation's";
+        assert_eq!((e.err(), c.count()), (Some(want), 0), "{what}");
+    }
     // an attestation of another role 1 (the public deposit's), a single key
     let public = keep(
         w.h.seal_and_sign_public_deposit(
@@ -1797,7 +1810,16 @@ fn a_cosigner_with_the_key_checks_the_amount() {
             lines: deposit_lines(LINEAGE, false, true, false, Some(w.vault()), who, line),
         };
         g.slot(&c, g.index(&w.k), |by| {
-            cosign_hidden_deposit(&d.stmt, &d.proof, 0, key, LINEAGE, &s, &v, by)
+            cosign_hidden_deposit(
+                &d.stmt,
+                &d.proof,
+                0,
+                key.map(Into::into),
+                LINEAGE,
+                &s,
+                &v,
+                by,
+            )
         })
         .err()
     };
@@ -2076,7 +2098,7 @@ fn hidden_deposit_commands_by_name() {
         false,
     );
     let with_key = PqzPoolHandles {
-        pqz: Some(&w.key),
+        pqz: Some((&w.key).into()),
         ..PqzPoolHandles::default()
     };
     let cmd = "poolHiddenDepositAmount";
@@ -2151,7 +2173,7 @@ fn hidden_deposit_commands_by_name() {
         };
         pqz_pool_call(cmd, body.to_string().as_bytes(), &h)
     };
-    let got: Value = serde_json::from_str(&call(Some(&w.key)).unwrap()).unwrap();
+    let got: Value = serde_json::from_str(&call(Some((&w.key).into())).unwrap()).unwrap();
     assert!(g.answered(&w.k, &got, &op1, &digest));
     assert_eq!(call(None).err(), Some(Error::Argument), "no key");
 }
@@ -2280,7 +2302,7 @@ fn hidden_deposit_of_two_wallets_refused() {
     assert_eq!(key.pk(), w.key.pk(), "the same key of another store");
     let run = |w: &World, h: &PqzPoolSpend, key: &PqzKey, by: Option<&dyn Signer>| {
         let mut a = w.args(&account, t, None, LINEAGE);
-        a.key = key;
+        a.key = key.into();
         let shown = w.shown(t, None, LINEAGE, by.is_none());
         let by = by.map(PqzPoolSigner::Ua);
         h.prove_and_sign_hidden_deposit(&a, &shown, by.as_ref())
@@ -2313,7 +2335,7 @@ fn hidden_deposit_of_two_wallets_refused() {
     let credit = w.land(&d);
     let step2 = |h: &PqzPoolSpend, key: &PqzKey| {
         let mut a = w.complete(&d, &credit, None, false, 0);
-        a.key = key;
+        a.key = key.into();
         h.prove_deposit_complete(&a).err()
     };
     let before = uses();
@@ -2443,7 +2465,7 @@ fn every_call_of_a_handle_and_a_key_checks_the_store() {
         .collect();
     files.sort();
     // the key types, and the module's structs that hold one
-    let mut keys = ["Signer", "PqzPoolSigner", "UaKey", "PqzKey"]
+    let mut keys = ["Signer", "PqzPoolSigner", "UaKey", "PqzKey", "PqzHolderKey"]
         .map(String::from)
         .to_vec();
     // twice: a struct may hold a list of another
@@ -2453,6 +2475,8 @@ fn every_call_of_a_handle_and_a_key_checks_the_store() {
             let holds = |k: &String| {
                 let form = |by: &str| body.contains(&format!(": &'a {by}{k}"));
                 form("")
+                    || body.contains(&format!(": {k}<'a>"))
+                    || body.contains(&format!("({k}<'a>"))
                     || form("dyn ")
                     || body.contains(&format!("(&'a {k}"))
                     || body.contains(&format!("[{k}<"))
@@ -4140,7 +4164,7 @@ mod v {
                         creator_memo: paid.then_some(&memo[..]),
                     }]
                 };
-                let with = own(Some((&w.key, &credit)));
+                let with = own(Some(((&w.key).into(), &credit)));
                 let read = PqzPoolRecoverRead {
                     token: &w.t,
                     creator: modes.creator,
@@ -4172,7 +4196,7 @@ mod v {
                 // the same key of the same seed opened in another store: refused before any key use
                 let again = wallet(WORDS);
                 let foreign = again.pqz_key(0, 0).unwrap();
-                let bad = own(Some((&foreign, &credit)));
+                let bad = own(Some(((&foreign).into(), &credit)));
                 let used = uses();
                 let bad = PqzPoolRecoverRead { own: &bad, ..read };
                 assert_eq!(

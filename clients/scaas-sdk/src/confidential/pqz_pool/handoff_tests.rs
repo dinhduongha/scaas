@@ -118,10 +118,12 @@ pub(in crate::confidential::pqz_pool) fn real() -> &'static Real {
         let a = PqzPoolStep1Args {
             token: &t,
             modes,
-            key: &key,
+            key: (&key).into(),
+            accept: None,
             account: &account,
             terms,
             auditor_key: None,
+            auditor: None,
             payee: None,
         };
         let d = h.prove_and_sign_hidden_deposit(&a, &shown, None).unwrap();
@@ -157,7 +159,7 @@ pub(in crate::confidential::pqz_pool) fn real() -> &'static Real {
                 token: &t,
                 domain: &domain,
                 creator: false,
-                key: &key,
+                key: (&key).into(),
                 deposit_no: 0,
                 commitment: &d.commitment,
                 creator_memo: None,

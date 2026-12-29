@@ -403,7 +403,8 @@ impl<'a> Words<'a> {
         let v = json!({"chainUid": chain, "token": token, "block": 0, "psid": hex(&f.system),
             "blobs": [{"address": hex(k.ptr.as_slice()), "code": hex(&key)},
                 {"address": hex(s.blob().as_slice()), "code": hex(&blob)}],
-            "keyRecord": hex(&record), "pqzVerifyMode": u8::from(f.space.scope.is_some()), "chainId": self.who.chain_id,
+            "keyRecord": hex(&record), "pqzVerifyMode": u8::from(f.space.scope.is_some()),
+            "pqzOwnKey": u8::from(f.space.number() == 3), "pqzOpening": u8::from(f.space.opening), "chainId": self.who.chain_id,
             "entryRef": hex(d.entryRef.as_slice()), "fromUA": hex(&self.who.ua), "sendCounter": d.sendCounter,
             "entryPtr": hex(&pad(&s.blob().into_array()))});
         let (_, (_, key)) = crate::confidential::pqz::holder(self.who.sdk, signer, d.keyVersion)?;
@@ -469,7 +470,7 @@ impl<'a> Words<'a> {
             let mut with = own.clone();
             set(&mut with, "credit", credit)?;
             let keys = PqzPoolHandles {
-                pqz: Some(&key),
+                pqz: Some((&key).into()),
                 ..Default::default()
             };
             row = match self.call(&ask(&with)?, &keys) {
@@ -484,7 +485,7 @@ impl<'a> Words<'a> {
                 }
                 Ok(r) => Some(r),
                 // the registered key of that version is another seed's or scope's: its amount is not this wallet's to read
-                Err(SdkError::Ua(Error::Argument | Error::PqzScopedKeyUnsupported)) => None,
+                Err(SdkError::Ua(Error::Argument | Error::PqzKeyMismatch)) => None,
                 Err(e) => return Err(e),
             };
         }

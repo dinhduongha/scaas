@@ -483,8 +483,13 @@ impl PqzKey {
 }
 
 impl token_key::PqzTokenKey {
-    /// [`PqzKey::read_sent_tax`] on this handle's token.
-    pub fn read_sent_tax(&self, at: &SentAt) -> Result<SentTax> {
-        self.own(&at.chain_uid, &at.token)?.read_sent_tax(at)
+    /// [`PqzKey::read_sent_tax`] on this handle's token; `TokenKeyExposureNotAccepted` without `accept`.
+    pub fn read_sent_tax(
+        &self,
+        at: &SentAt,
+        accept: Option<&AcceptTokenKeyExposure>,
+    ) -> Result<SentTax> {
+        self.own(&at.chain_uid, &at.token)?;
+        self.accepted(accept)?.read_sent_tax(at)
     }
 }

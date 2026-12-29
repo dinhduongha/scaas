@@ -1191,8 +1191,10 @@ key per scoped record, each domain-separated and derived from the wallet seed** 
 [`2026-11-13-pqz-three-keys.md`](../superpowers/specs/2026-11-13-pqz-three-keys.md) K3-0002, K3-0006b; key classes
 [CTR-PQZ-0037](../contracts/pq-zero-knowledge.md#CTR-PQZ-0037), records [CTR-UA-0043](../contracts/accounts.md#CTR-UA-0043)). Status:
 **SPECIFIED** for `clientkeys`, `ua-rs` and every `ua-*`; the debits under an `offchain-token` key without the opening **BUILT** in
-`ua-rs` (`Wallet::pqz_token_key_without_opening`, UNAUDITED: it takes the holder's explicit acceptance of CTR-PQZ-0037's exposure
-and runs only when the token's raw words say `OFFCHAIN`, own key and no opening). Extends [CLI-SGN-0049](#CLI-SGN-0049); the `registry` key is byte for byte
+`ua-rs` (`Wallet::pqz_token_key_without_opening`, UNAUDITED: every call that decrypts under
+the key takes the holder's explicit acceptance of CTR-PQZ-0037's exposure for that chain and token
+([PQP-0142](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0142)), and runs only when the token's raw words say `OFFCHAIN`,
+own key and no opening). Extends [CLI-SGN-0049](#CLI-SGN-0049); the `registry` key is byte for byte
 its rule.
 - `seed32 = HKDF-SHA256(ikm = BIP-39 seed, salt = "scaas.ua.pq.v1", info)`, `pk = KeyGen(seed32)` at the scope's set:
   `registry` `"scaas.ua.pqz-mlwe.v1" ‖ u32(account) ‖ u32(index) [‖ be64(v) for v ≥ 1]` (unchanged); `offchain-shared`

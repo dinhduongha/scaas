@@ -385,7 +385,7 @@ async fn prove(
             let signers: Vec<&dyn Signer> = key.iter().map(Key::signer).collect();
             let keys = PqzPoolHandles {
                 signers: &signers,
-                pqz: Some(&own.1),
+                pqz: Some((&own.1).into()),
                 ..PqzPoolHandles::default()
             };
             h.call("poolDepositHidden", &body, &keys)
@@ -642,7 +642,7 @@ fn amount_of(own: Option<&(Arc<OpenSeed>, PqzKey)>, stmt: &[u8]) -> Result<Optio
         return Ok(None);
     };
     let keys = PqzPoolHandles {
-        pqz: Some(k),
+        pqz: Some(k.into()),
         ..PqzPoolHandles::default()
     };
     let v = free(

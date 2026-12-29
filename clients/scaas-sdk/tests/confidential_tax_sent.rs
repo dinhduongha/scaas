@@ -24,7 +24,7 @@ use scaas_sdk::confidential::{
 use scaas_sdk::tax::invoice::{InvoiceReference, TaxSentReference};
 use scaas_sdk::SdkError;
 use scaas_ua::facade::pqz::{
-    pqz_set, AcceptTokenKeyExposure, AuditorRead, BuildRead, HiddenFee, KemLatest, KeyCache,
+    pqz_set, AuditorRead, BuildRead, HiddenFee, KemLatest, KeyCache,
     KeyRecord, Mode, PartyRead, PayReference, PaymentKemRead, PaymentKemRecord, ProvenTax, SealTo,
     Served, TaxPayment, TermsRead, TokenKeyClass,
 };
@@ -98,7 +98,7 @@ impl Class {
 
 fn own(w: &Wallet, i: u32, version: u64) -> scaas_ua::facade::pqz::PqzTokenKey {
     let (u, t) = (uid32(), a20(TOKEN));
-    w.pqz_token_key_without_opening(0, i, &u, &t, version, AcceptTokenKeyExposure)
+    w.pqz_token_key_without_opening(0, i, &u, &t, version)
         .unwrap()
 }
 

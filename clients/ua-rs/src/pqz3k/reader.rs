@@ -81,6 +81,41 @@ impl ReaderKeys {
         })
     }
 
+    /// The pool's sink as the recipient of a debit in `scope` on `chain_uid`, `pk` its key `pk_pool`: no kind, version 0, no
+    /// opening key, for it reads nothing (PQP-0020).
+    pub(crate) fn sink(
+        chain_uid: &[u8; 32],
+        scope: &[u8; 20],
+        pk: &[u8],
+    ) -> crate::wallet::Result<Self> {
+        let (ua, kem_pk) = (crate::pqz_pool_sink(), vec![]);
+        Self::unsigned(ua, chain_uid, scope, 0, pk, kem_pk)
+    }
+
+    /// A reader whose keys its caller held to their registry record by agreed reads (the pool's `key_on_record`), for `scope` on
+    /// `chain_uid`.
+    pub(crate) fn unsigned(
+        ua: [u8; 32],
+        chain_uid: &[u8; 32],
+        scope: &[u8; 20],
+        version: u64,
+        pk: &[u8],
+        kem_pk: Vec<u8>,
+    ) -> crate::wallet::Result<Self> {
+        let none = |_| crate::wallet::Error::Argument;
+        check_pk(pk).map_err(|_| crate::wallet::Error::Argument)?;
+        Ok(Self {
+            ua,
+            kind: 0,
+            scope: *scope,
+            chain_uid: *chain_uid,
+            version,
+            pk: Box::new(pk.try_into().map_err(none)?),
+            kem_pk,
+            agreed: true,
+        })
+    }
+
     pub fn ua(&self) -> [u8; 32] {
         self.ua
     }

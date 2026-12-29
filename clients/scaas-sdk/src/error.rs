@@ -433,6 +433,9 @@ impl From<scaas_ua::wallet::Error> for SdkError {
             scaas_ua::wallet::Error::KemHashMismatch => SdkError::KemHashMismatch,
             // the opening token refusal: `scaas-ua` raises it for a pool or debit call it does not build yet, the SDK for its reads
             scaas_ua::wallet::Error::PqzOpeningUnsupported => SdkError::PqzOpeningUnsupported,
+            scaas_ua::wallet::Error::TokenKeyExposureNotAccepted => {
+                SdkError::TokenKeyExposureNotAccepted
+            }
             // PQP-0104: one name whichever of the two checked the handed proof or handoff
             scaas_ua::wallet::Error::ProofNotValid => SdkError::ProofNotValid,
             scaas_ua::wallet::Error::HandoffMismatch => SdkError::HandoffMismatch,

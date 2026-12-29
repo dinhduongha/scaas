@@ -103,7 +103,7 @@ const GIVEN: &[(&str, &str, &str)] = &[
     (
         "deposit.rs",
         "hidden_deposit",
-        "letpre=Zeroizing::new(l.precommitment(set,m,a.token,salt,a.payee)?);letc=step1_commitment(set,m,&dom,&pre,beta)?;letd=l.deposit_delivery(set,a.token,a.payee,t.amount,beta,salt,&c)?;Ok((c,d))",
+        "letpre=Zeroizing::new(l.precommitment(set,m,a.token,salt,a.payee)?);letc=step1_commitment(set,m,&dom,&pre,beta)?;letseed=matcha.payee{Some(_)=>step1.seed_leg(&salt,&pk_pool,l)?,None=>Zeroizing::new([0;32]),};letd=l.deposit_delivery(set,a.token,a.payee,t.amount,beta,salt,&c,seed)?;Ok((c,d))",
     ),
     (
         "deposit.rs",
@@ -351,11 +351,15 @@ fn a_secret_is_reached_through_the_helper_alone() {
         let count = |x: &str| s.matches(x).count();
         // the helper takes the slot's lease; an import leases the store it fills, step 1 and a leg's check the PQZ key's: each a `Held`, whose
         // nesting is checked
-        let by_hand =
-            ["slot.rs", "viewkey.rs", "../pqz/step1.rs", "../pqz/leg.rs"].contains(&f.as_str());
+        let by_hand = match f.as_str() {
+            "slot.rs" | "viewkey.rs" | "../pqz/leg.rs" => 1,
+            // step 1's proof under a key without and with the opening, and a cosigner's check of the latter's leg
+            "../pqz/step1.rs" => 3,
+            _ => 0,
+        };
         assert_eq!(
             (count(".lease()"), count("Held::new(")),
-            (usize::from(by_hand), usize::from(by_hand)),
+            (by_hand, by_hand),
             "{f}: a lease taken by hand"
         );
         if f != "slot.rs" {

@@ -4,7 +4,7 @@
 //! inside one lease of its store. [`Sender`] is the sender's side of any debit and names no relation. UNAUDITED.
 use super::*;
 use crate::facade::pqz_sealer::seal_leg;
-use crate::pqz3k::{opening_memo_hash, DebitTerms, ReaderKeys};
+use crate::pqz3k::{opening_memo_hash, DebitTerms, ReaderKeys, OPENING};
 use pqz_ffi::fixture::{put_i16, put_i8};
 use pqz_ffi::opening::{enc_split, Credit, Role, Split};
 
@@ -176,7 +176,8 @@ fn transfer_header(
 /// Op 1 on an opening token: `amount` to `to` (its copy for `auditor` with the auditor on), the new balance `rest` to the
 /// sender, under split randomness from CTR-PQZ-0019's `seed_enc` of a fresh salt; `O_t`, `[O_a]` through the process's one
 /// sealer; `ownTag` over `u_f`, `memoHash` over the memo, `ownTag` and the openings. The caller checked the readers' keys, that
-/// the three keys differ, and the balance. `row`: a vector row's whole header in place of the one built here (feature `vectors`).
+/// the three keys differ, and the balance. To the pool's sink, which has no opening key, `O_t` is its zero bytes (`PqzCore`'s
+/// `_sinkOpening`), and `d.fold` folds the word of a hidden deposit's step 1 (PQP-0020). `row`: a vector row's whole header in place of the one built here (feature `vectors`).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn transfer(
     s: &Sender,
@@ -239,14 +240,21 @@ pub(crate) fn transfer(
     let openings = [Role::Recipient, Role::Auditor]
         .into_iter()
         .take(1 + usize::from(auditor.is_some()))
-        .map(|role| seal_leg(&seed, role, &credit, &c.own.u, v_f))
+        .map(|role| match role {
+            Role::Recipient if to.ua == crate::pqz_pool_sink() => Ok(vec![0; OPENING]),
+            _ => seal_leg(&seed, role, &credit, &c.own.u, v_f),
+        })
         .collect::<Result<Vec<_>>>()?;
     let own_tag = own_tag(s.seed32, &hd, &c.own.u[..], v_f)?;
-    *hd.get_mut(H_MEMO_HASH).ok_or(Error::Argument)? = opening_memo_hash(
+    let m = opening_memo_hash(
         &memo,
         &own_tag,
         &openings.iter().map(|o| &o[..]).collect::<Vec<_>>(),
     );
+    *hd.get_mut(H_MEMO_HASH).ok_or(Error::Argument)? = match &d.fold {
+        Some(fold) => fold(&m)?,
+        None => m,
+    };
     let stmt = Stmt::Debit(Debit {
         form,
         header: *row.unwrap_or(&hd),

@@ -187,7 +187,7 @@ async fn complete(
     let built = sdk
         .heavy(move || {
             let keys = PqzPoolHandles {
-                pqz: Some(&key),
+                pqz: Some((&key).into()),
                 ..PqzPoolHandles::default()
             };
             own.call("poolDepositComplete", &body, &keys)

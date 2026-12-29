@@ -238,7 +238,7 @@ pub(crate) async fn request_auth(
     let sign = |verified: &Verified| {
         let keys = PqzPoolHandles {
             signers: &signers,
-            pqz: Some(&key),
+            pqz: Some((&key).into()),
             verified: Some(verified),
             ..PqzPoolHandles::default()
         };

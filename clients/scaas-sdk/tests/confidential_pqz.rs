@@ -3099,7 +3099,6 @@ async fn a_debit_under_the_tokens_own_key_is_not_made_yet() {
             &uid,
             &a20(TOKEN),
             v,
-            scaas_ua::facade::pqz::AcceptTokenKeyExposure,
         )
         .unwrap()
         .pk();
