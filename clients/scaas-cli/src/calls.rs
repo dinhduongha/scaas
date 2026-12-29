@@ -537,6 +537,35 @@ pub fn confirms(cmd: &str) -> bool {
     CALLS.iter().any(|(c, _, k)| *c == cmd && k.is_some())
 }
 
+const EXPOSURE: Option<&str> = Some("accept_token_key_exposure");
+const EXPOSED: &str = "asks when --accept-token-key-exposure is true";
+
+/// The commands of no confirm class that ask in one case, and what `scaas commands` says of it: the flag that makes the case, or
+/// `None` where a field of the request does.
+const ASKS: &[(&str, Option<&str>, &str)] = &[
+    (
+        "confidential pqz-anon-tax-review",
+        None,
+        "asks when `by` in the request is an account of the user's own",
+    ),
+    ("confidential pqz-anon-audit-scan", EXPOSURE, EXPOSED),
+    ("confidential pqz-audit-read", EXPOSURE, EXPOSED),
+];
+
+/// When command `cmd` of no confirm class asks.
+pub fn asks(cmd: &str) -> Option<&'static str> {
+    let row = ASKS.iter().find(|(c, ..)| *c == cmd)?;
+    Some(row.2)
+}
+
+/// Whether command `cmd` with flags `m` may ask, as far as its flags tell: a request not read yet may.
+pub fn may_ask(cmd: &str, m: &Map<String, Value>) -> bool {
+    let no = |v: &Value| *v == Value::Bool(false) || v == "false";
+    let given = |f: &str| m.get(f).is_some_and(|v| !no(v));
+    let case = |(c, f, _): &(&str, Option<&str>, _)| *c == cmd && f.is_none_or(given);
+    confirms(cmd) || ASKS.iter().any(case)
+}
+
 /// The flags of command `cmd` whose value names a payment, which `scaas commands` notes.
 pub fn payment_flags(cmd: &str) -> impl Iterator<Item = &'static str> {
     records(cmd).iter().chain(of(PAYMENT_FLAGS, cmd)).copied()

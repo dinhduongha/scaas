@@ -3503,6 +3503,39 @@ fn every_command_declares_its_confirm_class() {
     );
 }
 
+/// A command of no confirm class whose body asks says when in `scaas commands`, and no other says so: read from the table's own
+/// text, so a new one cannot be left out. A seed's words have a typed answer of their own, which `--yes` never gives.
+#[test]
+fn a_command_that_asks_in_one_case_says_when() {
+    let table = include_str!("../src/calls.rs");
+    let table = &table[table.rfind("\ncalls! {").expect("the table")..];
+    let asks = [
+        "cx.ask(",
+        "cx.confirm",
+        "cx.exposure(",
+        "cx.own_",
+        "cx.pqz_",
+    ];
+    let c = commands();
+    let mut said = vec![];
+    for x in c["commands"].as_array().unwrap() {
+        let name = x["command"].as_str().unwrap();
+        let (_, row) = table.split_once(&format!("\n    \"{name}\" \"")).unwrap();
+        let body = row.split_once("=>").unwrap().1;
+        // to the next row
+        let end = body.find("\n    \"").unwrap_or(body.len());
+        let does = asks.iter().any(|a| body[..end].contains(a));
+        let when = x["asks"].as_str();
+        assert_eq!(when.is_some(), does && x["confirm"].is_null(), "{name}");
+        if let Some(when) = when {
+            assert!(when.starts_with("asks when "), "{name}: {when}");
+            said.push(name);
+        }
+    }
+    assert!(said.contains(&"confidential pqz-anon-tax-review"));
+    assert_eq!(said.len(), 3, "{said:?}");
+}
+
 /// A value of `T` with every field at its zero (false, 0, "", empty, absent, an enum's first variant): a signing command
 /// confirms before the SDK reads its request, so any value of the type reaches the confirm.
 fn zero<T: serde::de::DeserializeOwned + serde::Serialize>() -> Value {
@@ -4817,7 +4850,9 @@ fn salt_never_in_a_flag() {
         assert!(err(&o).contains(&want), "{what}: {}", err(&o));
         // stdin that gave the record answers no confirm, and in a session it carries the commands
         let before = w.asked();
+        // the review of a PQZ payment asks the account of an own sender, which only its record names
         if cmd[1].starts_with("prepare")
+            || cmd[1] == "pqz-anon-tax-review"
             || ["-pay", "-continue"].iter().any(|e| cmd[1].ends_with(e))
         {
             let o = run(&[], &[&file, "-"], &format!("{text}\ny\n"));

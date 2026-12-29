@@ -383,6 +383,21 @@ fn the_next_pqz_attempt_is_the_accounts_when_chosen() {
         err(&o)
     );
     assert!(linked(&o).is_empty(), "chosen for the user");
+    // `op revise` takes no sender for this pool: refused with the way on, no question asked that no answer could help
+    let flags = json!({"op": op, "change": "4", "own_account": own});
+    let mut revise = vec!["op".to_string(), "revise".into()];
+    revise.extend(as_flags(&flags));
+    let o = p.session(&[json!(revise)], "y\ny\n");
+    no(&o, "Argument", "revise");
+    let said = err(&o);
+    assert!(
+        said.contains("`confidential pqz-anon-withdraw-next --by`"),
+        "{said}"
+    );
+    assert!(
+        linked(&o).is_empty() && !said.contains("confirm?"),
+        "asked: {said}"
+    );
     let mine = call("withdraw-next", &json!({"op": op, "by": by_own(&own)}));
     let run = |a: &str| p.session(&quoted(mine.clone(), &path, submit("submit")), a);
     no(&run("n\n"), "NotConfirmed", "the account");
