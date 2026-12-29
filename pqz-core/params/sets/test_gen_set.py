@@ -430,7 +430,8 @@ a = g.digests({S!r})
 g.TAX_BLOCK = g.TAX_BLOCK[1::-1] + g.TAX_BLOCK[2:]
 b = g.digests({S!r})
 moved = sorted(k.split("/")[2] + k.split("-")[-4] for k in a if a[k] != b[k])
-assert a.keys() == b.keys() and moved == ["pqzh-pool-taxmds", "pqzh-pool-taxp2"], moved
+assert a.keys() == b.keys() and moved == [
+    "pqzh-pool-tax-aud2mds", "pqzh-pool-tax-aud2p2", "pqzh-pool-taxmds", "pqzh-pool-taxp2"], moved  # op 22 has op 17's tax block
 print("rows only")
 """,
     )
