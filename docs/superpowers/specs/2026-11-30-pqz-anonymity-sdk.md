@@ -1105,8 +1105,8 @@ asked in the request's first form, and names no signer UA: it stays the `at-send
 - **Refused at `Sdk::open`:** `Argument` for a `ua` of another form and for one UA twice in a chain;
   `EndpointScheme` for an endpoint that is not HTTPS, loopback excepted. An entry without an endpoint is read:
   its signer has no path and is not counted (PQP-0098 (a)).
-- **No store yet.** No store adapter is built (VS-0036), so the field names endpoints alone; a store's path is
-  SPECIFIED with its adapter.
+- **Its stores** (since 2026-12-29, BUILT, UNAUDITED): `stores`, a list, empty by default, of `{name, adapter,
+  place}`; the adapter built is `dir` (VS-0036). [PQP-0143](#PQP-0143) point 2 has the rule.
 - **Without a path the SDK says so by one name.** A signer the profile gives no path is not counted and not
   asked (PQP-0098). Where the token is `OFFCHAIN`, its verifier was read, and the profile gives no endpoint to
   any of that verifier's signers (the verifier itself, or every member of its `msig`), every pool call that
@@ -1475,7 +1475,7 @@ that arrives later on the store for the old digest used; the valid proof handed 
 verified and signed; the seven-field digest, and a result that verifies under another verifier refused.
 
 <a id="PQP-0143"></a>**PQP-0143 — The landing of `OFFCHAIN` tokens through the SDK: the rules that were missing**
-(controller calls 2026-12-29 where the rules above are silent, the owner may override each; SPECIFIED, nothing built;
+(controller calls 2026-12-29 where the rules above are silent, the owner may override each; points 2 and 3 BUILT, UNAUDITED, the rest SPECIFIED;
 the [landing plan](../plans/2026-12-29-offchain-pool-landing.md) and its entry record). Each point names the rule it
 adds to or changes and the code that follows; `P/` is `clients/scaas-sdk/src/confidential/pqz_pool/`, `O/` is
 `clients/scaas-sdk/src/op/`.

@@ -474,8 +474,15 @@ profile names a signer's path, with no request to a signer: `at-send` (the built
 request: nothing that lands leaves before the send to a node) and `at-request` (the authenticated request or a store:
 the operation is public from the verdict request on, whatever the answer). It is shown before the holder confirms.
 **Where a verifier's signers are asked** (BUILT, UNAUDITED; [PQP-0097's Change](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#pqz-signers)):
-the chain profile's `pqz_signers` names each signer's UA, its endpoints and the caps its operator tells. An authenticated request goes
-there alone; `verifiers` stays the list asked `at-send`. Where it names no path for any signer of the token's verifier, a pool call
+the chain profile's `pqz_signers` names each signer's UA, its endpoints, its stores and the caps its operator tells. An authenticated request goes
+there alone; `verifiers` stays the list asked `at-send`. **Its endpoints are asked first, in order with failover; a store takes the request
+only where every one of them failed in the round, or the signer has none** ([PQP-0143](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0143)
+points 2 and 3; BUILT, UNAUDITED): an endpoint that took a request and gave no result in 60 s of the head's time counts as failed, a renewal goes on
+behind the paths that failed, and a store is read only where the row records a put on it, written before the put is made. A store is
+`{name, adapter, place}`: `dir` is the one adapter built (`place`: a directory of this machine by its absolute path). It takes no credential,
+so there is no field for one; a place with user information, a query, a fragment or a scheme is `Argument` at `Sdk::open`. A row keeps an
+endpoint by its `label` (a hash of its URL without one) and a store by its `name`, so both stay as they are named. Whoever reads a store
+sees the whole request, before the operation lands and also where it never does. Where it names no path for any signer of the token's verifier, a pool call
 that needs a verdict is refused `SignerPathUnconfigured` before anything is built (`NoFittingPath` where those it reaches are below
 the verifier's threshold, or the chain takes no verdict of theirs; a hidden deposit's step 1 is `AnonDepositUnavailable` then), and a plain debit that would have been `at-request`
 stays `at-send`, its review carrying `commitment.reason` `signer-path-unconfigured`. A build that does not know the field refuses a chain

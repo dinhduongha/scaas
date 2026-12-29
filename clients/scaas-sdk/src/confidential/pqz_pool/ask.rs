@@ -5,22 +5,22 @@
 use super::carrier::signed_form;
 use super::price::{counted, Admission, Asked, Encoding, Verifier, Worst, SIG_MAX_FLOOR};
 use super::verifier::{
-    reach, read, read_with, renewal, times, About, Action, Life, On, Paths, Phase, Renewal, Side,
-    ENTRIES,
+    reach, read, read_with, renewal, times, About, Action, Direct, Life, On, Paths, Phase, Renewal,
+    Side, ENTRIES,
 };
-use crate::config::PqzSignerConfig;
+use crate::config::{PqzSignerConfig, PqzStoreConfig};
 use crate::op::row::STATEMENT_MOVED;
 use crate::op::state::REFUSAL_MAX;
 use crate::op::{addr20, hex, unhex};
 use crate::{EndpointConfig, Sdk, SdkError};
 use alloy::primitives::Bytes;
 use alloy::sol_types::SolValue;
-use scaas_rpc::verify::VerifyClient;
+use scaas_rpc::verify::{VerifyClient, VerifyStore};
 use scaas_rpc::NodeList;
 use scaas_ua::facade::pqz_pool::{pqz_statement_calldata, PqzPoolDomain};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 type W = [u8; 32];
@@ -38,7 +38,8 @@ pub(crate) struct Lean {
 
 impl Lean {
     /// Of the chain profile's list, `list` making one of an entry's endpoints. `Argument`: a UA that is not `0x` + 64 hex, or one named
-    /// twice; `EndpointScheme`: an endpoint that is not HTTPS, loopback excepted.
+    /// twice; two paths of one signer under one name; a store of no built adapter, or whose place is not its adapter's or carries a
+    /// credential ([`opened`]); `EndpointScheme`: an endpoint that is not HTTPS, loopback excepted.
     pub(crate) fn of(
         signers: &[PqzSignerConfig],
         list: impl Fn(&[EndpointConfig]) -> Result<NodeList, SdkError>,
@@ -59,8 +60,15 @@ impl Lean {
                 return Err(SdkError::Argument);
             }
             if !s.endpoints.is_empty() {
+                let names = distinct(s.endpoints.iter().map(endpoint_name).collect())?;
                 let client = VerifyClient::new(list(&s.endpoints)?)?;
-                out.paths.endpoints.insert(ua, client);
+                out.paths.endpoints.insert(ua, Direct { names, client });
+            }
+            if !s.stores.is_empty() {
+                distinct(s.stores.iter().map(|x| x.name.clone()).collect())?;
+                let stores = s.stores.iter().map(|x| Ok((x.name.clone(), opened(x)?)));
+                let stores = stores.collect::<Result<_, SdkError>>()?;
+                out.paths.stores.insert(ua, stores);
             }
         }
         Ok(out)
@@ -70,6 +78,52 @@ impl Lean {
     fn reaches(&self, side: &Side) -> bool {
         reach(side, &self.paths, |_| CAPS).iter().any(|r| r.path)
     }
+}
+
+/// An endpoint's name on a row: its label, else a hash of its URL, which may hold what no row keeps.
+pub(crate) fn endpoint_name(e: &EndpointConfig) -> String {
+    let of = |url: &String| hex(&scaas_ua::keccak256(url.as_bytes()));
+    e.label.clone().unwrap_or_else(|| of(&e.url))
+}
+
+/// A row finds a path by its name alone: `Argument` for one named twice, or by nothing.
+fn distinct(names: Vec<String>) -> Result<Vec<String>, SdkError> {
+    let set: BTreeSet<&String> = names.iter().collect();
+    match set.len() == names.len() && !names.iter().any(String::is_empty) {
+        true => Ok(names),
+        false => Err(SdkError::Argument),
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn unix() -> u64 {
+    let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+    t.map_or(0, |d| d.as_secs())
+}
+
+/// The store `s`. `dir`, the one built adapter: a directory that processes of this machine share, by its absolute path, its permissions its
+/// only credentials, so there is none to name. `Argument`: another adapter, a place that is none or that carries a credential (user
+/// information, a query), a directory that does not open.
+fn opened(s: &PqzStoreConfig) -> Result<Arc<dyn VerifyStore>, SdkError> {
+    let place = std::path::Path::new(&s.place);
+    let carries = s.place.contains(['@', '?', '#']) || s.place.contains("://");
+    if s.adapter != "dir" || !place.is_absolute() || carries {
+        return Err(SdkError::Argument);
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        // the client puts no row but its own, within the times its signer takes
+        let limits = scaas_rpc::verify_store::StoreLimits {
+            request_json: usize::MAX,
+            request_abi: usize::MAX,
+            request_max_secs: u64::MAX,
+            clock: Arc::new(unix),
+        };
+        let dir = scaas_rpc::verify_store::Dir::open(place, limits);
+        Ok(Arc::new(dir.map_err(|_| SdkError::Argument)?))
+    }
+    #[cfg(target_arch = "wasm32")]
+    Err(SdkError::Argument)
 }
 
 /// `SignerPathUnconfigured`: the chain profile names no path for any signer of the verifier `side`, an `OFFCHAIN` token's (`None`:
@@ -271,6 +325,7 @@ impl Ask {
         }
         let margin = sdk.limits.verdict_margin_secs;
         let phase = |l: &Life| l.phase(head, &side.ua, side.epoch, margin);
+        let behind = kept.lives.first().map(|l| l.behind(head));
         kept.lives.retain(|l| phase(l) != Phase::Over);
         let open = kept
             .lives
@@ -295,7 +350,8 @@ impl Ask {
         let waits = ask.kept.reread.is_some() || ask.kept.moved.is_some();
         if !held && !waits && (ask.kept.renew || !open) {
             match ask.renewed(message, pending, margin)? {
-                Some(l) => {
+                Some(mut l) => {
+                    l.goes_on_behind(behind.unwrap_or_default());
                     ask.kept.renew = false;
                     ask.kept.lives.insert(0, l);
                 }
@@ -415,6 +471,24 @@ impl Ask {
             SHARED.iter().for_each(|k| drop(r.remove(*k)));
         }
         serde_json::to_value(k).map_err(|_| SdkError::Internal)
+    }
+
+    /// Whether the last round recorded a put: the row is written, then [`Ask::put`].
+    pub(crate) fn due(&self) -> bool {
+        self.kept.lives.iter().any(Life::due)
+    }
+
+    /// Makes the puts recorded on the row, and the verdict once the chain takes it, as [`Ask::round`].
+    pub(crate) async fn put(&mut self, sdk: &Sdk) -> Result<Option<Value>, SdkError> {
+        let on = On {
+            domain: &self.domain,
+            registry: &self.registry,
+            side: &self.side,
+        };
+        for l in &mut self.kept.lives {
+            l.put(&on, (sdk, &self.chain), &self.lean.paths).await;
+        }
+        on.usable(sdk, &self.chain, &self.kept.lives).await
     }
 
     /// One round, and the verdict once the chain takes it: `{pqzVerdict, sig}`. `None`: none yet.

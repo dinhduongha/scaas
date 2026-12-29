@@ -32,6 +32,7 @@ fn signer(ua: W, urls: &[&str]) -> PqzSignerConfig {
                 auth: None,
             })
             .collect(),
+        stores: vec![],
         sig_max: None,
         request_max_secs: None,
         valid_max_secs: None,

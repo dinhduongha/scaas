@@ -156,8 +156,12 @@ pub struct ChainProfile {
 pub struct PqzSignerConfig {
     /// `0x` + 64 hex
     pub ua: String,
-    /// asked in order with failover; none: the signer has no path
+    /// asked first, in order with failover, each known to a row by its label (else a hash of its URL)
     pub endpoints: Vec<EndpointConfig>,
+    /// where the request is put when no endpoint took it; with none of either the signer has no path. A store sees the whole request
+    #[cfg_attr(feature = "uniffi", uniffi(default = []))]
+    #[cfg_attr(feature = "wasm", serde(default))]
+    pub stores: Vec<PqzStoreConfig>,
     /// the longest signature it takes, in bytes; `None`: 7,856, the least any signer sets
     #[cfg_attr(feature = "uniffi", uniffi(default = None))]
     #[cfg_attr(feature = "wasm", serde(default))]
@@ -170,6 +174,23 @@ pub struct PqzSignerConfig {
     #[cfg_attr(feature = "uniffi", uniffi(default = None))]
     #[cfg_attr(feature = "wasm", serde(default))]
     pub valid_max_secs: Option<u64>,
+}
+
+/// A store of a signer's requests and results (VS-0036, PQP-0143 point 2). It has no field for a credential: the one built adapter takes
+/// none, and a place that carries one is `Argument` at `Sdk::open`.
+#[cfg(feature = "pqz")]
+#[derive(Debug, Clone)]
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[cfg_attr(feature = "wasm", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "wasm", serde(deny_unknown_fields))]
+pub struct PqzStoreConfig {
+    /// its name among the signer's stores: a row keeps it, so it stays
+    pub name: String,
+    /// `dir`: rows as files in a directory that processes of this machine share
+    pub adapter: String,
+    /// `dir`: the directory's absolute path
+    pub place: String,
 }
 
 /// The release data of the Zether pool's proofs (ZAP-0078's Change of 2026-12-09 (b)).

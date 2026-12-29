@@ -1333,8 +1333,13 @@ async fn ask(sdk: &Sdk, r: &mut Row, row: &mut Row, read: &mut Row) -> Result<Va
         crate::confidential::pqz_pool::ask::Ask::open(sdk, &read.chain, &read.message, pending)
             .await?;
     keep_asked(sdk, a.kept()?, [&mut *r, &mut *row], read).await?;
-    let v = a.round(sdk).await;
-    keep_asked(sdk, a.kept()?, [r, row], read).await?;
+    let mut v = a.round(sdk).await;
+    keep_asked(sdk, a.kept()?, [&mut *r, &mut *row], read).await?;
+    // PQP-0143 point 3: a put is on the row before it is made
+    if matches!(v, Ok(None)) && a.due() {
+        v = a.put(sdk).await;
+        keep_asked(sdk, a.kept()?, [r, row], read).await?;
+    }
     v?.ok_or(SdkError::VerdictRefused)
 }
 

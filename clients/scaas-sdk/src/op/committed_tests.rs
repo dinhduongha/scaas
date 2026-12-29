@@ -4,6 +4,8 @@
 //! part of it: statement and proof are bytes. The control of every rule is the same burn `at-send`.
 use super::*;
 use crate::confidential::pqz_pool::ask::{stored, Ask, Lean};
+use crate::confidential::pqz_pool::verifier::Direct as Endpoints;
+use crate::config::{PqzSignerConfig, PqzStoreConfig};
 use scaas_rpc::verify::{self, StoreFuture, StoreReply, VerifyClient, VerifyStore};
 use scaas_rpc::FailureKind;
 use std::sync::Mutex;
@@ -118,7 +120,9 @@ async fn offchain() -> (T, Arc<Shelf>) {
 fn configure(sdk: &Sdk, shelf: &Arc<Shelf>) {
     let mut lean = Lean::default();
     let store: Arc<dyn VerifyStore> = shelf.clone();
-    lean.paths.stores.insert(NATIVE, vec![store]);
+    lean.paths
+        .stores
+        .insert(NATIVE, vec![("shelf".into(), store)]);
     sdk.lean
         .lock()
         .unwrap()
@@ -193,6 +197,8 @@ async fn at_request_row_written_committed_before_the_request_leaves() {
         assert_eq!(life["request"][k], row["request"][k], "{k}");
     }
     assert!(life["request"].get("proof").is_none(), "the proof once");
+    let put = &life["asked"][0]["puts"]["shelf"];
+    assert_eq!(put["made"], false, "the put on the row before it is made");
     assert_eq!(t.sdk.op().state(op.clone()).await.unwrap(), COMMITTED);
     assert_eq!(
         t.sdk.op().refusal(op.clone()).await.unwrap().as_deref(),
@@ -354,10 +360,12 @@ impl Direct {
         let l =
             scaas_rpc::NodeList::new(vec![e], scaas_rpc::Policy::Failover, 5_000, 5_000, 10_000);
         let client = VerifyClient::new(l.unwrap()).unwrap();
-        lean.paths.endpoints.insert(NATIVE, client);
+        let names = vec![url];
+        let direct = Endpoints { names, client };
+        lean.paths.endpoints.insert(NATIVE, direct);
         if store {
             let s: Arc<dyn VerifyStore> = shelf.clone();
-            lean.paths.stores.insert(NATIVE, vec![s]);
+            lean.paths.stores.insert(NATIVE, vec![("shelf".into(), s)]);
         }
         let mut m = t.sdk.lean.lock().unwrap();
         m.insert("local".into(), Arc::new(lean));
@@ -578,11 +586,14 @@ async fn a_verdict_after_the_refusal_is_used() {
         let mut now = statement();
         now[699] ^= u8::from(moved);
         views(&t, Ok(now));
+        *d.no.lock().unwrap() = Some("BUSY");
         let op = submitted(&t, true).await;
-        assert_eq!(d.posts(), 0, "the store first");
+        let puts = shelf.put.lock().unwrap().len();
+        assert_eq!((d.posts(), puts), (1, 1), "the endpoint first");
+        *d.no.lock().unwrap() = Some("STATEMENT_MISMATCH");
         later(&t, 61, 0);
         assert_eq!(t.sdk.op().resume().await.unwrap(), 0);
-        assert_eq!(d.posts(), 1, "its endpoint after a minute, refused");
+        assert_eq!(d.posts(), 2, "its endpoint after a minute, refused");
         if moved {
             later(&t, 1, 1);
             assert_eq!(t.sdk.op().resume().await.unwrap(), 0);
@@ -592,7 +603,7 @@ async fn a_verdict_after_the_refusal_is_used() {
         shelf.answers.store(true, SeqCst);
         assert_eq!(t.sdk.op().resume().await.unwrap(), 1, "moved: {moved}");
         bodies(&t, 1).await;
-        assert_eq!(d.posts(), 1);
+        assert_eq!(d.posts(), 2);
         let row = state::row(&t.sdk, &op).await.unwrap();
         assert_eq!(row.refusal, None);
     }
@@ -665,4 +676,115 @@ async fn a_moved_operation_ends_and_starts_anew() {
     bodies(&t, 1).await;
     let new = state::row(&t.sdk, &anew).await.unwrap();
     assert_eq!((new.batch, new.nonce), (row.batch, row.nonce));
+}
+
+/// PQP-0143 point 3: a renewal goes on where the last request stopped. With requests shorter than the endpoints' turns, two endpoints that
+/// take each and never answer, the store is reached over two renewals, and the operation lands once.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_renewal_goes_on_behind_the_endpoints_that_failed() {
+    let (t, shelf) = offchain().await;
+    let mut urls = vec![];
+    let posts: [Arc<Mutex<usize>>; 2] = Default::default();
+    for n in &posts {
+        let n = n.clone();
+        let answer = move |m: &str, _: &str, _: &[u8]| {
+            *n.lock().unwrap() += usize::from(m == "POST");
+            (202, br#"{"status":"pending"}"#.to_vec())
+        };
+        urls.push(fake_http::serve(Arc::new(answer)).await.0);
+    }
+    let e = urls
+        .iter()
+        .map(|u| scaas_rpc::Endpoint::new(u, scaas_rpc::Class::Named, None, None).unwrap());
+    let l = scaas_rpc::NodeList::new(
+        e.collect(),
+        scaas_rpc::Policy::Failover,
+        5_000,
+        5_000,
+        10_000,
+    );
+    let direct = Endpoints {
+        client: VerifyClient::new(l.unwrap()).unwrap(),
+        names: urls,
+    };
+    let mut lean = Lean::default();
+    let store: Arc<dyn VerifyStore> = shelf.clone();
+    lean.paths
+        .stores
+        .insert(NATIVE, vec![("shelf".into(), store)]);
+    lean.paths.endpoints.insert(NATIVE, direct);
+    lean.caps.insert(NATIVE, (7_856, 120, 600));
+    let mut m = t.sdk.lean.lock().unwrap();
+    m.insert("local".into(), Arc::new(lean));
+    drop(m);
+    let asked = || {
+        let puts = shelf.put.lock().unwrap().len();
+        (*posts[0].lock().unwrap(), *posts[1].lock().unwrap(), puts)
+    };
+    submitted(&t, true).await;
+    assert_eq!(asked(), (1, 0, 0));
+    // each time past the request's expiry: no round finds it open a minute after it was taken
+    later(&t, 120, 1);
+    assert_eq!(t.sdk.op().resume().await.unwrap(), 0);
+    assert_eq!(asked(), (1, 1, 0));
+    later(&t, 120, 1);
+    assert_eq!(t.sdk.op().resume().await.unwrap(), 0);
+    assert_eq!(asked(), (1, 1, 1));
+    shelf.answers.store(true, SeqCst);
+    assert_eq!(t.sdk.op().resume().await.unwrap(), 1);
+    bodies(&t, 1).await;
+    assert_eq!(asked(), (1, 1, 1));
+}
+
+/// PQP-0143 point 2: a chain profile that names a store alone lands the operation through it, the row and its result as files.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_profile_of_a_store_alone_lands_through_the_directory() {
+    use scaas_rpc::verify::{listed, request_row, Mailbox};
+    let (t, _) = offchain().await;
+    let root = std::env::temp_dir().join(format!("scaas-sdk-mail-{}", std::process::id()));
+    // the directory reads this machine's clock
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+    t.chain.lock().unwrap().timestamp = now.unwrap().as_secs();
+    let signer = PqzSignerConfig {
+        ua: hex(&NATIVE),
+        endpoints: vec![],
+        stores: vec![PqzStoreConfig {
+            name: "mail".into(),
+            adapter: "dir".into(),
+            place: root.to_str().unwrap().into(),
+        }],
+        sig_max: None,
+        request_max_secs: None,
+        valid_max_secs: None,
+    };
+    let lean = Lean::of(&[signer], |e| crate::list(e, scaas_rpc::Policy::Failover)).unwrap();
+    let mut m = t.sdk.lean.lock().unwrap();
+    m.insert("local".into(), Arc::new(lean));
+    drop(m);
+    let op = submitted(&t, true).await;
+    assert_eq!(t.sdk.op().state(op).await.unwrap(), COMMITTED);
+    // the signer's side of the same directory
+    let mail = scaas_rpc::verify_store::Dir::open(
+        &root,
+        scaas_rpc::verify_store::StoreLimits {
+            request_json: 1 << 20,
+            request_abi: 1 << 20,
+            request_max_secs: 600,
+            clock: Arc::new(|| 0),
+        },
+    )
+    .unwrap();
+    let rows = listed(&mail, &NATIVE, 9).await.unwrap();
+    assert_eq!(rows.len(), 1);
+    let row = request_row(&mail, &rows[0].row_id, |_| 1 << 20).await;
+    let row: Value = serde_json::from_slice(&row.unwrap().unwrap().0).unwrap();
+    let mut answer = result(&row["request"], &id_of(&row["request"]), None);
+    answer["expiresAt"] = row["expiresAt"].clone();
+    let answer = answer.to_string();
+    mail.put_result(answer.as_bytes(), verify::Encoding::Json)
+        .await
+        .unwrap();
+    assert_eq!(t.sdk.op().resume().await.unwrap(), 1);
+    bodies(&t, 1).await;
+    std::fs::remove_dir_all(root).unwrap();
 }

@@ -764,7 +764,7 @@ async fn exclusion_by_an_msig_holder() {
 #[tokio::test(flavor = "multi_thread")]
 async fn availability_names_what_does_not_fit() {
     use super::super::ask::Lean;
-    use super::super::verifier::Paths;
+    use super::super::verifier::{Direct, Paths};
     use crate::confidential::pool_read::tests::{get, put as put_word};
     use crate::confidential::verdict::slot_of;
     use crate::confidential::PqzAnonAvailability;
@@ -816,8 +816,12 @@ async fn availability_names_what_does_not_fit() {
     assert_eq!(is(&r.s).await.unwrap(), unreached);
     let e = Endpoint::new("http://127.0.0.1:9", Class::Named, None, None).unwrap();
     let l = NodeList::new(vec![e], Policy::Failover, 5_000, 5_000, 10_000).unwrap();
+    let direct = Direct {
+        names: vec!["v".into()],
+        client: scaas_rpc::verify::VerifyClient::new(l).unwrap(),
+    };
     let paths = Paths {
-        endpoints: BTreeMap::from([(eoa, scaas_rpc::verify::VerifyClient::new(l).unwrap())]),
+        endpoints: BTreeMap::from([(eoa, direct)]),
         ..Paths::default()
     };
     let lean = Arc::new(Lean {

@@ -2456,6 +2456,7 @@ async fn a_debit_below_the_threshold_is_refused_in_prepare() {
         pr.pqz_signers = vec![scaas_sdk::config::PqzSignerConfig {
             ua: hx(&k.ua().unwrap()),
             endpoints: pr.verifiers.clone(),
+            stores: vec![],
             sig_max: None,
             request_max_secs: None,
             valid_max_secs: Some(secs),

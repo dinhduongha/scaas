@@ -190,7 +190,9 @@ impl Quorum {
     /// One round of `life`; the chain is asked of a single key's verdict alone, so a quorum's has none.
     async fn round(&self, life: &mut Life, p: &Paths, head: u64) -> Vec<(W, Action)> {
         let sdk = on_chain(&fake_chain::fake()).await;
-        life.round(&self.on(), (&sdk, "local"), p, head).await
+        let out = life.round(&self.on(), (&sdk, "local"), p, head).await;
+        life.put(&self.on(), (&sdk, "local"), p).await;
+        out
     }
 
     /// `life` with slot `i`'s part held.
@@ -304,12 +306,16 @@ async fn endpoint(script: Vec<(u16, String)>) -> (String, Script, Seen) {
     (url, script, seen)
 }
 
-fn client(urls: &[&str]) -> VerifyClient {
+/// Each endpoint by its URL as its name.
+fn client(urls: &[&str]) -> Direct {
     let e = urls
         .iter()
         .map(|u| Endpoint::new(u, Class::Named, None, None).unwrap());
     let l = NodeList::new(e.collect(), Policy::Failover, 5_000, 5_000, 10_000).unwrap();
-    VerifyClient::new(l).unwrap()
+    Direct {
+        names: urls.iter().map(|u| (*u).to_owned()).collect(),
+        client: VerifyClient::new(l).unwrap(),
+    }
 }
 
 fn code(c: &str) -> (u16, String) {
@@ -327,6 +333,8 @@ fn pending() -> (u16, String) {
 struct Shelf {
     put: Mutex<Vec<Vec<u8>>>,
     rows: Mutex<Vec<String>>,
+    /// how often it was read
+    read: Mutex<usize>,
 }
 
 impl VerifyStore for Shelf {
@@ -335,6 +343,7 @@ impl VerifyStore for Shelf {
         Box::pin(async { Ok(()) })
     }
     fn results<'a>(&'a self, _: &'a W, _: &'a W) -> StoreFuture<'a, StoreReply> {
+        *self.read.lock().unwrap() += 1;
         let rows = self.rows.lock().unwrap().clone();
         let body = format!("[{}]", rows.join(",")).into_bytes();
         Box::pin(async { Ok(verify::whole(body)) })
@@ -346,10 +355,10 @@ fn store_row(result: &str) -> String {
     json!({"v": 1, "requestId": r["requestId"], "writer": r["writer"], "expiresAt": "1800090000", "result": r}).to_string()
 }
 
-fn paths(e: Vec<(W, VerifyClient)>, s: Vec<(W, Arc<Shelf>)>) -> Paths {
+fn paths(e: Vec<(W, Direct)>, s: Vec<(W, Arc<Shelf>)>) -> Paths {
     let stores = s
         .into_iter()
-        .map(|(ua, s)| (ua, vec![s as Arc<dyn VerifyStore>]));
+        .map(|(ua, s)| (ua, vec![("shelf".to_owned(), s as Arc<dyn VerifyStore>)]));
     Paths {
         endpoints: e.into_iter().collect(),
         stores: stores.collect(),
@@ -788,7 +797,8 @@ async fn a_refusal_over_the_auditor_reads_the_chain() {
     }
 }
 
-/// A store that shows only a refusal is silent: its signer's endpoint is asked at 60 s, and a part that arrives on the store wins.
+/// PQP-0143 point 3: no endpoint took the request, so it is on the store. A store that shows only a refusal is silent: its signer's
+/// endpoint is asked again at 60 s, and a part that arrives on the store wins.
 #[tokio::test]
 async fn store_silent_for_60s_asks_the_endpoint() {
     let q = Quorum::new(1, &[1], 0, 1);
@@ -799,13 +809,13 @@ async fn store_silent_for_60s_asks_the_endpoint() {
         .lock()
         .unwrap()
         .push(store_row(&refusal(&l, &ua, "VERDICT_ZERO")));
-    let (url, _, seen) = endpoint(vec![pending()]).await;
+    let (url, _, seen) = endpoint(vec![code("BUSY"), pending()]).await;
     let p = paths(vec![(ua, client(&[&url]))], vec![(ua, s.clone())]);
     assert_eq!(q.round(&mut l, &p, at(12, 1, 0)).await, []);
     assert_eq!(q.round(&mut l, &p, at(12, 1, 59)).await, []);
     assert_eq!(
         (seen.lock().unwrap().len(), s.put.lock().unwrap().len()),
-        (0, 1)
+        (1, 1)
     );
     let row: Value = serde_json::from_slice(&s.put.lock().unwrap()[0]).unwrap();
     assert_eq!(
@@ -813,7 +823,7 @@ async fn store_silent_for_60s_asks_the_endpoint() {
         (&l.request["verifier"], &l.request["expiresAt"])
     );
     assert_eq!(q.round(&mut l, &p, at(12, 2, 0)).await, []);
-    assert_eq!(seen.lock().unwrap().len(), 1);
+    assert_eq!(seen.lock().unwrap().len(), 2);
     // `the_same_through_a_store_across_a_restart`
     let mut l = restarted(&l);
     let part = answer(2, &l, &ua, 0, &q.sign(0, &l.expected));
@@ -835,7 +845,7 @@ async fn store_row_put_45s_before_expiry_no_dispatch_then_replacement() {
         let mut l = q.life(t(at(12, 2, 0), at(12, 10, 0)));
         let ua = uas(&l)[0];
         let s = Arc::new(Shelf::default());
-        let (url, _, seen) = endpoint(vec![pending()]).await;
+        let (url, _, seen) = endpoint(vec![code("BUSY")]).await;
         let e = if has_endpoint {
             vec![(ua, client(&[&url]))]
         } else {
@@ -844,7 +854,7 @@ async fn store_row_put_45s_before_expiry_no_dispatch_then_replacement() {
         let p = paths(e, vec![(ua, s.clone())]);
         q.round(&mut l, &p, at(12, 1, 15)).await;
         assert_eq!(q.round(&mut l, &p, at(12, 2, 15)).await, []);
-        assert_eq!(seen.lock().unwrap().len(), 0);
+        assert_eq!(seen.lock().unwrap().len(), usize::from(has_endpoint));
         assert_eq!(l.phase(at(12, 2, 15), &q.side.ua, 7, 180), Phase::Expired);
         s.rows
             .lock()
@@ -935,13 +945,13 @@ async fn a_junk_part_on_the_store_hides_nothing() {
         let (junk, good) = (part(&[7; 3_309]), part(&q.sign(0, &l.expected)));
         let s = Arc::new(Shelf::default());
         s.rows.lock().unwrap().push(store_row(&junk));
-        let first = if from_store { pending() } else { (200, junk) };
-        let (url, _, seen) = endpoint(vec![first, (200, good.clone())]).await;
+        let next = if from_store { pending() } else { (200, junk) };
+        let (url, _, seen) = endpoint(vec![code("BUSY"), next, (200, good.clone())]).await;
         let p = paths(vec![(ua, client(&[&url]))], vec![(ua, s.clone())]);
         q.round(&mut l, &p, at(12, 1, 0)).await;
         assert!(l.parts.is_empty() && l.asked[0].state != State::Held);
         assert_eq!(q.round(&mut l, &p, at(12, 2, 0)).await, []);
-        assert_eq!(seen.lock().unwrap().len(), 1, "asked at 60 s");
+        assert_eq!(seen.lock().unwrap().len(), 2, "asked again at 60 s");
         assert!(l.parts.is_empty());
         if from_store {
             s.rows.lock().unwrap().push(store_row(&good));
@@ -1000,6 +1010,7 @@ async fn a_junk_verdict_of_a_single_key_hides_nothing() {
     let p = paths(vec![], vec![(ua, s)]);
     c.lock().unwrap().on_rpc = Some(judge(true));
     l.round(&q.on(), (&sdk, "local"), &p, at(12, 1, 0)).await;
+    l.put(&q.on(), (&sdk, "local"), &p).await;
     assert!(l.verdicts.is_empty(), "no answer judges nothing");
     c.lock().unwrap().on_rpc = Some(judge(false));
     l.round(&q.on(), (&sdk, "local"), &p, at(12, 1, 1)).await;
@@ -1018,16 +1029,16 @@ async fn a_part_on_the_store_after_the_endpoints_refusal_wins() {
     let mut l = q.life(t(at(12, 5, 0), at(12, 10, 0)));
     let ua = uas(&l)[0];
     let s = Arc::new(Shelf::default());
-    let (url, _, seen) = endpoint(vec![code("NOT_THIS_VERIFIER")]).await;
+    let (url, _, seen) = endpoint(vec![code("BUSY"), code("SUBJECT_MISMATCH")]).await;
     let p = paths(vec![(ua, client(&[&url]))], vec![(ua, s.clone())]);
     q.round(&mut l, &p, at(12, 1, 0)).await;
     let ended = q.round(&mut l, &p, at(12, 2, 0)).await;
-    assert_eq!(ended, [(ua, Action::NextEndpoint)]);
+    assert_eq!(ended, [(ua, Action::FixRequest)]);
     let part = answer(2, &l, &ua, 0, &q.sign(0, &l.expected));
     s.rows.lock().unwrap().push(store_row(&part));
     assert_eq!(q.round(&mut l, &p, at(12, 6, 0)).await, []);
     assert_eq!(l.parts.len(), 1);
-    assert_eq!(seen.lock().unwrap().len(), 1, "not sent again");
+    assert_eq!(seen.lock().unwrap().len(), 2, "not sent again");
 }
 
 /// An endpoint that was only busy still serves the signer whichever way the two are asked; a signer ends once each of its endpoints
@@ -1058,32 +1069,139 @@ async fn a_busy_endpoint_is_no_endpoint_that_refused() {
     let (b, _, _) = endpoint(not).await;
     let p = paths(vec![(ua, client(&[&a, &b]))], vec![]);
     let mut l = l.clone();
-    assert_eq!(q.round(&mut l, &p, at(12, 1, 0)).await, []);
-    let ended = q.round(&mut l, &p, at(12, 1, 1)).await;
+    let ended = q.round(&mut l, &p, at(12, 1, 0)).await;
     assert_eq!(ended, [(ua, Action::NextEndpoint)]);
 }
 
-/// What an endpoint said it does not serve is this session's: after a restart with another list of endpoints the one now at its place is
-/// asked.
+/// A path is known by its name in the chain profile, never by its place: after a restart with the endpoints in another order the one
+/// that does not serve the request is not asked again, and the one now at its place is.
 #[tokio::test]
-async fn an_endpoint_ruled_out_is_not_another_after_a_restart() {
+async fn an_endpoint_ruled_out_is_known_by_its_name_after_a_restart() {
     let q = Quorum::new(1, &[1], 0, 1);
     let mut l = q.life(t(at(12, 5, 0), at(12, 10, 0)));
     let ua = uas(&l)[0];
-    let not = vec![code("NOT_THIS_VERIFIER")];
-    let [(a, _, _), (b, _, _)] = [endpoint(not).await, endpoint(vec![code("BUSY")]).await];
+    let good = (200, answer(2, &l, &ua, 0, &q.sign(0, &l.expected)));
+    let (a, _, seen) = endpoint(vec![code("NOT_THIS_VERIFIER")]).await;
+    let (b, _, _) = endpoint(vec![code("BUSY"), good]).await;
     let p = paths(vec![(ua, client(&[&a, &b]))], vec![]);
     assert_eq!(q.round(&mut l, &p, at(12, 1, 0)).await, []);
-    let good = (200, answer(2, &l, &ua, 0, &q.sign(0, &l.expected)));
-    let (new, _, _) = endpoint(vec![good]).await;
-    let p = paths(vec![(ua, client(&[&new]))], vec![]);
-    // the control: in the same session the place stays ruled out
-    let mut same = l.clone();
-    assert_eq!(q.round(&mut same, &p, at(12, 1, 1)).await, []);
-    assert_eq!(same.parts.len(), 0);
     let mut l = restarted(&l);
+    let p = paths(vec![(ua, client(&[&b, &a]))], vec![]);
     assert_eq!(q.round(&mut l, &p, at(12, 1, 1)).await, []);
     assert_eq!(l.parts.len(), 1);
+    assert_eq!(seen.lock().unwrap().len(), 1);
+}
+
+/// PQP-0143 point 3: a store adds a reader of the whole request, so while an endpoint takes it no store is written or read, in the round
+/// and after a restart.
+#[tokio::test]
+async fn no_store_is_touched_while_an_endpoint_has_the_request() {
+    let q = Quorum::new(1, &[1], 0, 1);
+    let mut l = q.life(t(at(12, 5, 0), at(12, 10, 0)));
+    let ua = uas(&l)[0];
+    let good = (200, answer(2, &l, &ua, 0, &q.sign(0, &l.expected)));
+    let (url, _, _) = endpoint(vec![pending(), pending(), good]).await;
+    let s = Arc::new(Shelf::default());
+    let p = paths(vec![(ua, client(&[&url]))], vec![(ua, s.clone())]);
+    assert_eq!(q.round(&mut l, &p, at(12, 1, 0)).await, []);
+    let mut l = restarted(&l);
+    assert_eq!(q.round(&mut l, &p, at(12, 1, 30)).await, []);
+    assert_eq!(q.round(&mut l, &p, at(12, 1, 59)).await, []);
+    assert_eq!(l.parts.len(), 1);
+    assert_eq!(
+        (s.put.lock().unwrap().len(), *s.read.lock().unwrap()),
+        (0, 0)
+    );
+}
+
+/// PQP-0143 point 3: "taken" lasts a minute. Then the next endpoint is asked, after the last one the store; the first one's late result
+/// is still fetched and is the one verdict.
+#[tokio::test]
+async fn a_taken_request_with_no_result_is_passed_over_after_a_minute() {
+    let q = Quorum::new(1, &[1], 0, 1);
+    let mut l = q.life(t(at(12, 9, 0), at(12, 15, 0)));
+    let ua = uas(&l)[0];
+    let (a, late, seen_a) = endpoint(vec![pending()]).await;
+    let (b, _, seen_b) = endpoint(vec![pending()]).await;
+    let s = Arc::new(Shelf::default());
+    let p = paths(vec![(ua, client(&[&a, &b]))], vec![(ua, s.clone())]);
+    let posts = |s: &Seen| {
+        let s = s.lock().unwrap();
+        s.iter().filter(|x| x.0.starts_with("POST")).count()
+    };
+    let puts = || s.put.lock().unwrap().len();
+    for (head, want) in [
+        (at(12, 1, 0), (1, 0, 0)),
+        (at(12, 1, 59), (1, 0, 0)),
+        (at(12, 2, 0), (1, 1, 0)),
+        (at(12, 2, 59), (1, 1, 0)),
+        (at(12, 3, 0), (1, 1, 1)),
+        (at(12, 3, 59), (1, 1, 1)),
+    ] {
+        l = restarted(&l);
+        assert_eq!(q.round(&mut l, &p, head).await, []);
+        assert_eq!((posts(&seen_a), posts(&seen_b), puts()), want, "{head}");
+    }
+    let good = answer(2, &l, &ua, 0, &q.sign(0, &l.expected));
+    s.rows.lock().unwrap().push(store_row(&good));
+    late.lock().unwrap()[0] = (200, good);
+    assert_eq!(q.round(&mut l, &p, at(12, 3, 59)).await, []);
+    assert_eq!(l.parts.len(), 1, "one result used of the two there");
+    // a store that no endpoint was asked before of is the only path left: the endpoints again a minute after the put
+    let mut l = q.life(t(at(12, 9, 0), at(12, 15, 0)));
+    late.lock().unwrap()[0] = code("BUSY");
+    let p = paths(
+        vec![(ua, client(&[&a]))],
+        vec![(ua, Arc::new(Shelf::default()))],
+    );
+    let before = posts(&seen_a);
+    for (head, n) in [(at(12, 4, 0), 1), (at(12, 4, 59), 1), (at(12, 5, 0), 2)] {
+        q.round(&mut l, &p, head).await;
+        assert_eq!(posts(&seen_a), before + n, "{head}");
+    }
+}
+
+/// Without a store in the chain profile nothing falls back: every endpoint blocked, the request waits and each round asks them again.
+#[tokio::test]
+async fn every_endpoint_blocked_and_no_store_waits() {
+    let q = Quorum::new(1, &[1], 0, 1);
+    let mut l = q.life(t(at(12, 5, 0), at(12, 10, 0)));
+    let ua = uas(&l)[0];
+    let (a, _, seen_a) = endpoint(vec![code("BUSY")]).await;
+    let (b, _, seen_b) = endpoint(vec![code("RATE_LIMITED")]).await;
+    let p = paths(vec![(ua, client(&[&a, &b]))], vec![]);
+    for n in 1..4 {
+        assert_eq!(q.round(&mut l, &p, at(12, 1, n)).await, []);
+        assert!(l.goes_on());
+        let seen = [&seen_a, &seen_b].map(|s| s.lock().unwrap().len());
+        assert_eq!(seen, [n as usize; 2]);
+    }
+}
+
+/// A put is on the row before it is made. A kill between the two costs one read that finds nothing, and the row goes on; after the put
+/// its result is read there.
+#[tokio::test]
+async fn a_kill_on_either_side_of_the_put() {
+    let q = Quorum::new(1, &[1], 0, 1);
+    let mut l = q.life(t(at(12, 5, 0), at(12, 10, 0)));
+    let ua = uas(&l)[0];
+    let s = Arc::new(Shelf::default());
+    let p = paths(vec![], vec![(ua, s.clone())]);
+    let sdk = on_chain(&fake_chain::fake()).await;
+    l.round(&q.on(), (&sdk, "local"), &p, at(12, 1, 0)).await;
+    assert!(l.due() && s.put.lock().unwrap().is_empty());
+    let mut l = restarted(&l);
+    assert!(!l.due(), "what was due is this call's");
+    l.round(&q.on(), (&sdk, "local"), &p, at(12, 1, 10)).await;
+    assert_eq!(*s.read.lock().unwrap(), 1);
+    l.put(&q.on(), (&sdk, "local"), &p).await;
+    assert_eq!(s.put.lock().unwrap().len(), 1);
+    let part = answer(2, &l, &ua, 0, &q.sign(0, &l.expected));
+    s.rows.lock().unwrap().push(store_row(&part));
+    let mut l = restarted(&l);
+    assert_eq!(q.round(&mut l, &p, at(12, 1, 20)).await, []);
+    assert_eq!(l.parts.len(), 1);
+    assert_eq!(s.put.lock().unwrap().len(), 1, "put once");
 }
 
 /// PQP-0105: a request that was sent and whose answer was lost is fetched by its id once expired, at each endpoint; one never sent is not.
@@ -1450,7 +1568,7 @@ async fn a_webauthn_signer_is_counted_and_asked_in_abi() {
     };
     slots[0].kind = 0x0100;
     let ua = slots[0].ua;
-    let (url, _, seen) = endpoint(vec![pending()]).await;
+    let (url, _, seen) = endpoint(vec![code("BUSY"), pending()]).await;
     let shelf = Arc::new(Shelf::default());
     let (both, store) = (
         paths(vec![(ua, client(&[&url]))], vec![(ua, shelf.clone())]),
@@ -1481,11 +1599,11 @@ async fn a_webauthn_signer_is_counted_and_asked_in_abi() {
     let row = json!({"v": 1, "verifier": r["verifier"], "expiresAt": r["expiresAt"], "request": r});
     let row = scaas_ua::facade::pqz_pool::pqz_request_row_abi(&row).unwrap();
     assert_eq!(*shelf.put.lock().unwrap(), [row]);
-    // the store has it: its signer's endpoint after a minute alone
-    assert!(seen.lock().unwrap().is_empty());
+    // the store has it: its signer's endpoint again after a minute alone
+    assert_eq!(seen.lock().unwrap().len(), 1);
     q.round(&mut l, &both, NOON + 60).await;
     let abi = pqz_request_abi(&l.request).unwrap();
-    let sent = seen.lock().unwrap()[0].clone();
+    let sent = seen.lock().unwrap()[1].clone();
     assert_eq!(sent.0, "POST /v1/pqz-verify");
     assert_eq!(sent.1, String::from_utf8_lossy(&abi));
     assert_eq!(shelf.put.lock().unwrap().len(), 1);

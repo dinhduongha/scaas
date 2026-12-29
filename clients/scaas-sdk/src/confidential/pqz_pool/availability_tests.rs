@@ -112,7 +112,7 @@ const MLDSA65: u16 = 0x0131;
 fn reached(w: &World, kinds: &[u16]) -> Vec<super::super::price::Signer> {
     use super::super::ask::Lean;
     use super::super::price::Signer;
-    use super::super::verifier::Paths;
+    use super::super::verifier::{Direct, Paths};
     let slot = |(index, kind): (u16, &u16)| Signer {
         index,
         ua: [index as u8 + 1; 32],
@@ -128,7 +128,10 @@ fn reached(w: &World, kinds: &[u16]) -> Vec<super::super::price::Signer> {
         5_000,
         10_000,
     );
-    let client = scaas_rpc::verify::VerifyClient::new(list.unwrap()).unwrap();
+    let client = Direct {
+        names: vec!["v".into()],
+        client: scaas_rpc::verify::VerifyClient::new(list.unwrap()).unwrap(),
+    };
     let paths = Paths {
         endpoints: slots.iter().map(|s| (s.ua, client.clone())).collect(),
         ..Paths::default()
