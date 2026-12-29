@@ -2,8 +2,8 @@
 //! The UniFFI surface (spec §16.1; plan T20b-T20h; feature `uniffi`), the one list every UniFFI generator reads: Python, Kotlin,
 //! Swift (official UniFFI), Java, C#, Go (third-party generators) over the async API, and with feature `sync-api` the sync
 //! surface (C++, `uniffi-bindgen-cpp`). Records, enums and the SDK's objects (`Prepared`, `PreparedOrder`, `RegistryWrite`,
-//! `SeedBackup`, the pools' `AnonReceive`, `ZetherAnonViewKey`, `PqzAnonViewKey` and `PqzAnonTaxReview`) derive UniFFI's traits where
-//! the SDK declares them; this module holds what the generators cannot take from the SDK directly:
+//! `SeedBackup`, the pools' `AnonReceive`, `ZetherAnonViewKey`, `PqzAnonViewKey`, `PqzAnonTaxReview` and `PqzAnonLinkReview`) derive
+//! UniFFI's traits where the SDK declares them; this module holds what the generators cannot take from the SDK directly:
 //! - the module objects (`Sdk`, `Vault`, `Account`, `Wallet`, `Op`, `Confidential`, `Dex`, `Admin`): binding objects of the
 //!   same names over the SDK's, their calls declared once in [`surface!`]: without `sync-api` each is the async call, spawned on
 //!   the SDK's runtime (spec §14); with `sync-api` each is its `<call>_blocking` twin (`crate::sync_cpp`), never both;
@@ -963,6 +963,40 @@ impl PqzAnonTaxReview {
     #[uniffi::method(name = "one_deposit")]
     pub fn binding_one_deposit(&self) -> bool {
         self.one_deposit()
+    }
+}
+
+#[cfg(feature = "pqz")]
+#[uniffi::export]
+impl PqzAnonLinkReview {
+    /// What the item is and what handing it over shows, for the confirmation before the proof.
+    #[uniffi::method(name = "fields")]
+    pub fn binding_fields(&self) -> Vec<ReviewField> {
+        self.fields()
+    }
+}
+
+#[cfg(all(feature = "pqz", not(feature = "sync-api")))]
+#[uniffi::export]
+impl PqzAnonLinkReview {
+    /// The new proof, as an export of one item for `pqz_anon_audit_import`; sent nowhere.
+    #[uniffi::method(name = "prove")]
+    pub async fn binding_prove(&self) -> Result<Vec<u8>, SdkError> {
+        self.prove().await
+    }
+}
+
+#[cfg(all(feature = "pqz", feature = "sync-api"))]
+#[uniffi::export]
+impl PqzAnonLinkReview {
+    /// The new proof, as an export of one item for `pqz_anon_audit_import`; sent nowhere (blocks the calling thread).
+    #[uniffi::method(name = "prove_blocking")]
+    pub fn binding_prove_blocking(
+        self: Arc<Self>,
+        cancel: Option<Arc<crate::sync_cpp::CancelToken>>,
+    ) -> Result<Vec<u8>, SdkError> {
+        let sdk = self.sdk.clone();
+        crate::sync_cpp::block(&sdk, cancel, async move { self.prove().await })
     }
 }
 

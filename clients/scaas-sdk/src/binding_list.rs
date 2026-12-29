@@ -250,6 +250,7 @@ macro_rules! binding_list {
                 #[cfg(feature = "pqz")] async pqz_anon_deposit_public / pqz_anon_deposit_public_blocking (req: PqzAnonDepositPublic) -> Arc<Prepared>;
                 #[cfg(feature = "pqz")] async pqz_anon_deposit_public_propose / pqz_anon_deposit_public_propose_blocking (req: PqzAnonDepositPublic, told: bool, from: Option<Arc<PqzAnonViewKey>>) -> PqzAnonGroupDepositPublic;
                 #[cfg(feature = "pqz")] async pqz_anon_import_opening / pqz_anon_import_opening_blocking (req: PqzAnonScanRequest, opening: String) -> PqzAnonNote;
+                #[cfg(feature = "pqz")] async pqz_anon_link_proof / pqz_anon_link_proof_blocking (req: PqzAnonScanRequest, nullifier: String) -> PqzAnonLinkAgain;
                 #[cfg(feature = "pqz")] async pqz_anon_notes / pqz_anon_notes_blocking (req: PqzAnonScanRequest) -> PqzAnonNotes;
                 #[cfg(feature = "pqz")] async pqz_anon_payee_terms / pqz_anon_payee_terms_blocking (chain: String, token: String, payee: AnonPayee) -> AnonPayeeTerms;
                 #[cfg(feature = "pqz")] async pqz_anon_publish_kem / pqz_anon_publish_kem_blocking (req: AnonReceiveRequest) -> Arc<AnonReceive>;

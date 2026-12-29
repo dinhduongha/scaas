@@ -450,9 +450,23 @@ free! {
     fn pqz_anon_tax_review_fields(r: Arc<PqzAnonTaxReview>) -> Vec<ReviewField> = Ok(r.fields());
     #[cfg(feature = "pqz")]
     fn pqz_anon_tax_review_one_deposit(r: Arc<PqzAnonTaxReview>) -> bool = Ok(r.one_deposit());
+    #[cfg(feature = "pqz")]
+    fn pqz_anon_link_review_fields(r: Arc<PqzAnonLinkReview>) -> Vec<ReviewField> = Ok(r.fields());
     fn seed_backup_reveal(b: Arc<SeedBackup>) -> Arc<SecretBytes> = b.reveal();
     fn seed_backup_challenge(b: Arc<SeedBackup>) -> Vec<u32> = b.challenge();
     fn seed_backup_verify(b: Arc<SeedBackup>, answers: Arc<SecretBytes>) -> bool = b.verify(answers);
+}
+
+/// The new proof of the link under the review `r`, as an export of one item for `pqz_anon_audit_import`; sent nowhere.
+#[cfg(feature = "pqz")]
+#[wasm_bindgen]
+pub fn pqz_anon_link_review_prove(r: JsValue) -> Promise {
+    future_to_promise(async move {
+        let r = (&W::<Arc<PqzAnonLinkReview>>(PhantomData))
+            .lift(r)
+            .map_err(err)?;
+        (&W::<Vec<u8>>(PhantomData)).lower(r.prove().await.map_err(err)?)
+    })
 }
 
 /// Drops the binding's reference of a handle, a pool's among them (a secret's last one zeroes it); whether it was held.

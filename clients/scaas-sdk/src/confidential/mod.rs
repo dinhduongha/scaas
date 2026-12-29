@@ -120,7 +120,7 @@ pub use pqz_pool::receive::PqzAnonVersions;
 #[cfg(feature = "pqz")]
 pub use pqz_pool::scan::{
     PqzAnonAmount, PqzAnonApart, PqzAnonAspLists, PqzAnonExit, PqzAnonNote, PqzAnonNoteId,
-    PqzAnonNoteState, PqzAnonNotes, PqzAnonOwes, PqzAnonScanRequest, PqzAnonSpend,
+    PqzAnonNoteState, PqzAnonNotes, PqzAnonOwes, PqzAnonScanRequest, PqzAnonSpend, PqzAnonTaxPaid,
 };
 #[cfg(feature = "pqz")]
 pub use pqz_pool::spend::{

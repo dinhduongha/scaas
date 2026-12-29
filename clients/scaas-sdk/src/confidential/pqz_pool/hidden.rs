@@ -21,7 +21,6 @@ use crate::confidential::pool_shelf::open_set;
 use crate::confidential::pqz::{field as slot, holder, read};
 use crate::confidential::pqz_debit::{binding_of, no_verdict, payer_key, salt_of, single_words};
 use crate::confidential::receive::{AnonPayee, AnonPayeeTerms};
-use crate::confidential::Confidential;
 use crate::op::gas::{with_margin, Figure, GasFrom, GasSources};
 use crate::op::pool_door::{linked, reviewed, ConfirmPayerLink, Way};
 use crate::op::quote::{payer_address, quote_inputs, self_relay};
@@ -775,7 +774,7 @@ fn envelope(p: &Prepared, domain: Value, stmt: &[u8]) -> Result<Value, SdkError>
     Ok(json!({"domain": domain, "stmt": hex(stmt), "message": message, "shown": shown}))
 }
 
-impl Confidential {
+impl super::super::Confidential {
     /// Prepares step 1 of a hidden deposit into the PQZ pool for a request, a payee's UA alone or oneself (PQP-0091, PQP-0116). Once it
     /// landed the note is made by [`Self::pqz_anon_deposit_complete`]. Nothing is sent on a refusal, and nothing is proved or signed
     /// but on `AnonPayeeDepositUnfit`, `AnonBlockTooSmall` and `GasAboveTxCap`, which look at the call as it is assembled:

@@ -19,9 +19,23 @@ const MODULES: [&str; 10] = [
     "UserProfile",
 ];
 
-/// `(object, call)` of every `pub async fn` (`asynchronous`) or plain `pub fn` in an `impl <Module>` block of `src/`, the
+/// The objects a call hands out by `Arc`, which the list does not name: their calls are written by hand in every binding.
+const HANDLES: [&str; 10] = [
+    "Prepared",
+    "PreparedOrder",
+    "RegistryWrite",
+    "SeedBackup",
+    "UnsignedRegistration",
+    "AnonReceive",
+    "ZetherAnonViewKey",
+    "PqzAnonViewKey",
+    "PqzAnonTaxReview",
+    "PqzAnonLinkReview",
+];
+
+/// `(object, call)` of every `pub async fn` (`asynchronous`) or plain `pub fn` in an `impl` block of `objects` in `src/`, the
 /// binding modules and the calls of a feature outside the SDK's default ones excluded. A macro-made call reads as `$f`: [`entry_points`] names those.
-fn exported(asynchronous: bool) -> BTreeSet<(String, String)> {
+fn exported(asynchronous: bool, objects: &[&str]) -> BTreeSet<(String, String)> {
     let prefix = if asynchronous {
         "pub async fn "
     } else {
@@ -53,7 +67,7 @@ fn exported(asynchronous: bool) -> BTreeSet<(String, String)> {
                 if let Some(rest) = t.strip_prefix("impl ") {
                     let ty = rest.split([' ', '{']).next().unwrap_or("");
                     let ty = ty.rsplit("::").next().unwrap_or("").to_string();
-                    obj = MODULES.contains(&ty.as_str()).then_some(ty);
+                    obj = objects.contains(&ty.as_str()).then_some(ty);
                 } else if let (Some(o), Some(rest)) = (&obj, t.strip_prefix(prefix)) {
                     let f: String = rest
                         .chars()
@@ -97,7 +111,7 @@ fn exported_async() -> BTreeSet<(String, String)> {
         // chain-uid-derived T6: feature `test-fixtures`, the debug-build tests' checkpoint opener, never a binding call
         ("Sdk", "open_with_checkpoints"),
     ];
-    exported(true)
+    exported(true, &MODULES)
         .into_iter()
         .filter(|(o, f)| !rust_only.contains(&(o.as_str(), f.as_str())))
         .collect()
@@ -150,6 +164,55 @@ fn every_typed_entry_point_is_listed() {
     );
 }
 
+/// `(object, call)` of every call `binding.rs` and `profile_binding.rs` write out, a blocking twin under its call's name.
+fn bound() -> BTreeSet<(String, String)> {
+    // the user profile objects' exports are src/profile_binding.rs's
+    let binding = std::fs::read_to_string("src/binding.rs").unwrap()
+        + &std::fs::read_to_string("src/profile_binding.rs").unwrap();
+    let mut exported_here = BTreeSet::new();
+    let mut obj: Option<String> = None;
+    for line in binding.lines() {
+        let t = line.trim_start();
+        if !line.starts_with(' ') {
+            obj = t
+                .strip_prefix("impl ")
+                .map(|r| r.split([' ', '{']).next().unwrap_or("").to_string());
+            continue;
+        }
+        if let (Some(o), Some(rest)) = (
+            &obj,
+            t.strip_prefix("pub fn ")
+                .or(t.strip_prefix("pub async fn ")),
+        ) {
+            let f: String = rest
+                .chars()
+                .take_while(|c| c.is_alphanumeric() || *c == '_')
+                .collect();
+            let f = f
+                .trim_start_matches("binding_")
+                .trim_end_matches("_blocking");
+            exported_here.insert((o.clone(), f.to_string()));
+        }
+    }
+    exported_here
+}
+
+/// Every call of a handle object is exported by hand in `binding.rs`; [`wasm_exports_every_binding_call`] holds the browser's to it.
+#[test]
+fn every_call_of_a_handle_object_is_exported() {
+    let mut calls = exported(false, &HANDLES);
+    calls.extend(exported(true, &HANDLES));
+    for o in HANDLES {
+        assert!(calls.iter().any(|(of, _)| of == o), "control: {o} is read");
+    }
+    let here = bound();
+    let missing: Vec<_> = calls.difference(&here).collect();
+    assert!(
+        missing.is_empty(),
+        "calls of a handle object without a binding export: {missing:?}"
+    );
+}
+
 /// Review B7: every plain `pub fn` of the SDK's module objects is exported by `binding.rs` (a method of the same object), or
 /// named Rust-only here.
 #[test]
@@ -175,28 +238,8 @@ fn every_sync_call_is_exported() {
         ("UserProfile", "set_sdk_hook"),
         ("UserProfile", "open_sets"),
     ];
-    // the user profile objects' exports are src/profile_binding.rs's
-    let binding = std::fs::read_to_string("src/binding.rs").unwrap()
-        + &std::fs::read_to_string("src/profile_binding.rs").unwrap();
-    let mut exported_here = BTreeSet::new();
-    let mut obj: Option<String> = None;
-    for line in binding.lines() {
-        let t = line.trim_start();
-        if !line.starts_with(' ') {
-            obj = t
-                .strip_prefix("impl ")
-                .map(|r| r.split([' ', '{']).next().unwrap_or("").to_string());
-            continue;
-        }
-        if let (Some(o), Some(rest)) = (&obj, t.strip_prefix("pub fn ")) {
-            let f: String = rest
-                .chars()
-                .take_while(|c| c.is_alphanumeric() || *c == '_')
-                .collect();
-            exported_here.insert((o.clone(), f.trim_end_matches("_blocking").to_string()));
-        }
-    }
-    let sync = exported(false);
+    let exported_here = bound();
+    let sync = exported(false, &MODULES);
     assert!(
         sync.len() > 5,
         "control: the source is read ({})",
@@ -220,17 +263,6 @@ fn every_sync_call_is_exported() {
 /// `SeedBackup`) as `<object>_<method>(handle)`, a free function under its name. Read from the two sources.
 #[test]
 fn wasm_exports_every_binding_call() {
-    let handle_objects = [
-        "Prepared",
-        "PreparedOrder",
-        "RegistryWrite",
-        "SeedBackup",
-        "UnsignedRegistration",
-        "AnonReceive",
-        "ZetherAnonViewKey",
-        "PqzAnonViewKey",
-        "PqzAnonTaxReview",
-    ];
     let snake = |s: &str| {
         let mut o = String::new();
         for (i, c) in s.chars().enumerate() {
@@ -290,7 +322,7 @@ fn wasm_exports_every_binding_call() {
             if m.ends_with("_blocking") {
                 continue;
             }
-            want.insert(match handle_objects.contains(&o.as_str()) {
+            want.insert(match HANDLES.contains(&o.as_str()) {
                 true => (String::new(), format!("{}_{m}", snake(o))),
                 false => (o.clone(), m),
             });
@@ -383,7 +415,7 @@ fn the_named_calls_are_rows() {
     }
     let pool = |of: &str| list.iter().filter(|r| r.1.starts_with(of)).count();
     assert_eq!(pool("zether_anon_"), 45, "the Zether pool's rows");
-    assert_eq!(pool("pqz_anon_"), 53, "the PQZ pool's rows");
+    assert_eq!(pool("pqz_anon_"), 54, "the PQZ pool's rows");
 }
 
 /// The lines of `src/binding_list.rs`: the rows, one per line.
@@ -499,6 +531,8 @@ fn every_language_names_the_lists_calls() {
         "ZetherAnonViewKey",
         "PqzAnonViewKey",
         "PqzAnonTaxReview",
+        "PqzAnonLinkAgain",
+        "PqzAnonLinkReview",
     ] {
         want.insert(name.to_lowercase().replace('_', ""));
     }

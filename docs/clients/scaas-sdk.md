@@ -738,7 +738,7 @@ E1 to E7, `src/confidential/{pqz_tax,tax_read,tax_seller}.rs`, `src/tax/`, `test
   `prove` makes a new valid proof over the ciphertext in state, as an export of one item for `pqz_anon_audit_import`. It names no
   sender and its last block is 0, so the token refuses it as a transaction. A wallet restored from its seed needs the scan and
   nothing kept. `Waits`: the scan was not given the auditor's key at the recorded version yet. The SDK sends the item nowhere. Its
-  command and binding row are PLANNED with the pool's own.
+  command and binding row are BUILT with the pool's others.
 - **The configuration.** Six calls of `admin` set a class, retire one, set the least amount, the fee floors, the token's tax
   account and one payee's; the warning on a least amount that hides too little comes before the signature.
 - **A payment from the pool** ([PPX-0013, PPX-0050, PPX-0060](../superpowers/specs/2026-12-22-pqz-pool-taxed-payment.md#PPX-0060);
@@ -755,7 +755,7 @@ E1 to E7, `src/confidential/{pqz_tax,tax_read,tax_seller}.rs`, `src/tax/`, `test
   - An exit of a note that is the change of a hidden withdraw says that it shows which deposit that payment came from (`warning.change`).
   - Its step B is held to the caps and quoted over its form's rows of the reference gas table; a verifier of a kind without a row is
     `GasUnquoted`, before step A.
-  - Its commands and binding rows are PLANNED with the pool's own.
+  - Its commands and binding rows are BUILT with the pool's others.
 - **PLANNED:** the seller's opening of its own amount (the caller hands it in today: `ua-rs` reads no single taxed credit of
   a registry key, and the SDK holds no scoped key); a payment on a token whose keys are scoped or whose credits carry a
   sealed opening; a payment by an `msig`.

@@ -21,7 +21,6 @@ use super::tries::Choice;
 use super::viewkey::PqzAnonViewKey;
 use crate::confidential::pool_shelf::{open_set, put, Scope, Shelf};
 use crate::confidential::receive::{AnonPayee, AnonPayeeTerms};
-use crate::confidential::Confidential;
 use crate::op::gas::MSIG;
 use crate::op::pool_door::reviewed;
 use crate::op::{
@@ -930,7 +929,7 @@ pub(crate) async fn post_asp_root(
     reviewed(sdk, kept.then_some(p).ok_or(SdkError::Internal)?).await
 }
 
-impl Confidential {
+impl super::super::Confidential {
     /// The terms of `payee` for `token`'s PQZ pool on `chain`, for the person to confirm (PQP-0114). `AnonRequestForeign`,
     /// `KemHashMismatch`, `AnonRequestNone`, `AnonRequestUnverified`.
     pub async fn pqz_anon_payee_terms(

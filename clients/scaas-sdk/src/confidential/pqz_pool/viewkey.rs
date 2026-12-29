@@ -588,7 +588,7 @@ async fn confirm(sdk: &Sdk, v: &PqzAnonViewKey, check: &str) -> Result<(), SdkEr
     Ok(())
 }
 
-impl crate::confidential::Confidential {
+impl super::super::Confidential {
     /// What the user is shown of the view key `scope` (PQP-0126), exported by its set's spend handle or by the wider imported
     /// `from`: the `check` to confirm, no bytes. `Argument`: `from` is another UA's, chain's or set's. `AnonTierRefused`,
     /// `ViewKeyCheckUnconfirmed`, `KemDedicationsUnconfirmed`; a shared or a full key's own read of the registry, whose failure

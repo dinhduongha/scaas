@@ -34,19 +34,27 @@ use std::sync::Arc;
 const SHOWS: &str = "that a holder of this withdrawal's seed made a second proof of its link: whoever hands it over is tied, by the way it is handed, to the withdrawal's owner";
 
 /// A landed link to be proved again.
-#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
+#[cfg_attr(feature = "wasm", derive(serde::Serialize))]
 pub enum PqzAnonLinkAgain {
     /// the scan was not given the auditor's key at the recorded version yet: after a later one
     Waits,
     /// shown, nothing proved
-    Ready { review: Arc<PqzAnonLinkReview> },
+    Ready {
+        #[cfg_attr(
+            feature = "wasm",
+            serde(serialize_with = "crate::wasm::handle::serialize")
+        )]
+        review: Arc<PqzAnonLinkReview>,
+    },
 }
 
 /// A link found and shown, nothing of it proved (opaque, of this process).
-#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Object))]
 pub struct PqzAnonLinkReview {
-    sdk: Arc<Sdk>,
+    pub(crate) sdk: Arc<Sdk>,
     handle: Arc<Handle>,
     fields: Vec<ReviewField>,
     key: W,
@@ -162,7 +170,6 @@ pub(super) async fn found(
     Ok(Some((key, body, review)))
 }
 
-#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 impl Confidential {
     /// Finds the landed link of the own spend under `nullifier` (a scan's) and shows it; [`PqzAnonLinkReview::prove`] then makes another
     /// valid proof of it for the auditor of its epoch, whose evidence of it is lost (PFS-0030). It runs a scan and asks nothing else:

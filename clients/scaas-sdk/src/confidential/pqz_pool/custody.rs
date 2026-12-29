@@ -13,7 +13,6 @@ use super::scan::word32;
 use super::viewkey::PqzAnonViewKey;
 use crate::confidential::pool_shelf::{open_set, stored, Scope, Shelf};
 use crate::confidential::receive::{facts, kem_hash_slot, member_id, msig_read, MsigRead};
-use crate::confidential::Confidential;
 use crate::op::{evm, final_block, KeyRef, ReviewField};
 use crate::text::hex;
 use crate::{Sdk, SdkError};
@@ -693,7 +692,7 @@ async fn custody_check(
     }
 }
 
-impl Confidential {
+impl super::super::Confidential {
     /// A member of an `msig` attests a record its own seed built (PQP-0090, PQP-0112): off chain, for the cosigners. Without
     /// `confirmed` nothing is signed and the answer is what to show the member; with it, the same text handed back, the attestation too.
     /// The member alone withdraws and recovers what the record leads to, with its own seed. `CustodyAttestationRefused`, nothing

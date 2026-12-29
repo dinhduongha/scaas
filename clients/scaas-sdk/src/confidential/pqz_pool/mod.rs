@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The PQZ pool in the SDK (PQZ anonymity L4; PQP-0117). The SDK derives no key, opens no delivery and computes no root: every
 //! one is `scaas-ua`'s. PQZ ≠ Zether. UNAUDITED.
+//!
+//! The calls that take or give an `Arc<PqzAnonViewKey>` or an `Arc<AnonReceive>` stand in `impl super::super::Confidential`: the Dart
+//! generator puts a handle in the module of the first function that names it, sorted by the impl's text, and by this text that is the
+//! binding's own `crate::api`; by a shorter one it is a module of this private one, which the generated code cannot name.
 
 pub(crate) mod ask;
 pub(crate) mod asp;

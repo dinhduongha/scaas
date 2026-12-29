@@ -391,7 +391,7 @@ async fn view_request(
     Ok(out)
 }
 
-impl crate::confidential::Confidential {
+impl super::super::Confidential {
     /// Plans the publication of the payment KEM version `req.version` (PQP-0116), dedicated to `req.token` or shared: version 1 first
     /// on a UA without it; with a published or pending request of the token under another version, its republication. Nothing is
     /// signed. `KemVersionDedicated`, `KemDedicationsUnconfirmed`, `KemKeyNotOwn`, `SubmitPathNone`, `WalletLocked`, a read's failure.
