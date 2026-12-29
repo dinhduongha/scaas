@@ -71,7 +71,7 @@ TASKS["B2"] = [
     ),
     (
         "leg-2-in-the-main-blob",
-        [(_VS, "let (blob, end) = if j == 2 {", "let (blob, end) = if j == 3 {")],
+        [(_VS, "let (blob, end) = if j == 2 && !r.feeShared {", "let (blob, end) = if j == 3 && !r.feeShared {")],
         vs("tax_disclose_owner_by_record"),
         "tax_disclose_owner_by_record",
     ),

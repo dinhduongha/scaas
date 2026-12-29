@@ -31,6 +31,7 @@ use super::rel::{
     pool_id, ChangeWit, Keys, LinkWit, NoteInWit, NoteOutWit, OutWit, Owner, RagequitWit, Wit,
     WithdrawWit,
 };
+pub use super::sink::{sink_key, sink_seed};
 use crate::fq::{Fq, Q};
 use crate::ring::{digits, encrypt, keypair, polys, Poly, N};
 
@@ -442,28 +443,6 @@ fn spend(n: PoolName, f: Flags, m: PoolMatrix, at: &At) -> Fixture {
         },
         wit: Wit::Withdraw(wit),
     }
-}
-
-/// the sink key's public seed (PQP-0005): keccak256(abi.encode("SCAAS-PQZ-POOL-SINK-V1", chainUid, keccak256(set name)))
-pub fn sink_seed(chain_uid: &[u8; 32]) -> [u8; 32] {
-    let s = b"SCAAS-PQZ-POOL-SINK-V1";
-    let mut head = [0u8; 32];
-    head[31] = 0x60;
-    let mut len = [0u8; 32];
-    len[24..].copy_from_slice(&(s.len() as u64).to_be_bytes());
-    let mut data = [0u8; 32];
-    data[..s.len()].copy_from_slice(s);
-    let set = crate::merkle::keccak(&[crate::set::NAME.as_bytes()]);
-    crate::merkle::keccak(&[&head, chain_uid, &set, &len, &data])
-}
-
-/// `pk_pool` of `chain_uid` (PQP-0005): `expand(sink_seed, N)`, the coefficients centred
-pub fn sink_key(chain_uid: &[u8; 32]) -> Vec<Poly> {
-    let c: Vec<i64> = h::expand(&sink_seed(chain_uid), N)
-        .iter()
-        .map(|f| crate::ring::centre(f.0))
-        .collect();
-    polys(&c)
 }
 
 /// op 8: a `β = 0` deposit of `at.note_in.value` (L0: `VALUE`), its digits encrypted to `at`'s `pk_pool` (PQP-0005's

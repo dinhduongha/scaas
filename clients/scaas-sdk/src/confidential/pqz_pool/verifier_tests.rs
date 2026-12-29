@@ -589,6 +589,8 @@ fn verdict_of_12_01_used_until_12_10() {
 fn every_answer_has_its_action() {
     use Action::*;
     let table = [
+        ("AUDITOR_KEY_MOVED", ReadChain, ReadChain),
+        ("AUDITOR_REFUSED", ReadChain, ReadChain),
         ("BAD_REQUEST", FixRequest, FixRequest),
         ("BODY_TIMEOUT", SameAgain, SameAgain),
         ("BODY_TOO_LARGE", FixRequest, FixRequest),
@@ -621,6 +623,7 @@ fn every_answer_has_its_action() {
         ("STATEMENT_VIEW_REVERTED", ReadChain, ReadChain),
         ("SUBJECT_MISMATCH", FixRequest, FixRequest),
         ("SUBJECT_SIG_INVALID", FixRequest, FixRequest),
+        ("UNKNOWN_ENTRY", FixRequest, NewRequest),
         ("UNKNOWN_RELEASE", NextEndpoint, NextEndpoint),
         ("UNKNOWN_REQUEST", SameAgain, SameAgain),
         ("VALID_UNTIL_RANGE", ShorterTimes, ShorterTimes),
@@ -765,6 +768,26 @@ async fn final_rpc_unavailable_never_resent() {
     }
 }
 
+/// VS-0018 step 6: a refusal over the auditor a payment names, direct or a record's, is the chain's state: that request is not sent
+/// again, and the signer is not ruled out for its statement, as a wrong request would be.
+#[tokio::test]
+async fn a_refusal_over_the_auditor_reads_the_chain() {
+    let q = Quorum::new(1, &[1], 0, 1);
+    let l = q.life(t(at(12, 2, 0), at(12, 10, 0)));
+    let ua = uas(&l)[0];
+    for c in ["AUDITOR_REFUSED", "AUDITOR_KEY_MOVED"] {
+        for answer in [code(c), (200, refusal(&l, &ua, c))] {
+            let mut l = l.clone();
+            let (url, _, seen) = endpoint(vec![answer]).await;
+            let p = paths(vec![(ua, client(&[&url]))], vec![]);
+            let out = q.round(&mut l, &p, at(12, 1, 0)).await;
+            assert_eq!(out, [(ua, Action::ReadChain)], "{c}");
+            assert_eq!(q.round(&mut l, &p, at(12, 1, 10)).await, []);
+            assert_eq!(seen.lock().unwrap().len(), 1, "{c}: not sent again");
+        }
+    }
+}
+
 /// A store that shows only a refusal is silent: its signer's endpoint is asked at 60 s, and a part that arrives on the store wins.
 #[tokio::test]
 async fn store_silent_for_60s_asks_the_endpoint() {
@@ -897,7 +920,7 @@ fn a_request_carries_each_value_under_its_own_name() {
         assert_eq!(hex(&abi), r["abi"], "{}", r["name"]);
         abis += 1;
     }
-    assert_eq!(abis, 2, "a step 2's and op 17's");
+    assert_eq!(abis, 19, "every row's");
 }
 
 /// PQP-0100, VS-0036: every field of a result is public, so a row with a junk signature is anyone's: it holds nothing, the store is read

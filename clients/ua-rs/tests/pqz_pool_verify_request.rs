@@ -312,6 +312,39 @@ fn own_signature_requests_have_an_id_and_an_abi_form() {
     assert_eq!(l.len(), 18);
 }
 
+/// VS-0005: the version tag of an `msig` and of a member `msig` is at most 8 bytes, in a request and in a row's signed form.
+#[test]
+fn a_version_tag_over_8_bytes_is_in_no_request() {
+    let f = rows();
+    let long = |sig: &Value, member: bool| {
+        let mut s = sig.clone();
+        let nine = json!(hx(&[1; 9]));
+        if member {
+            let l = s["members"].as_array_mut().unwrap().iter_mut();
+            let m = l.into_iter().find(|m| m["members"] != json!([]));
+            m.unwrap()["sig"] = nine;
+        } else {
+            s["signature"] = nine;
+        }
+        s
+    };
+    let mut wire = list(&f, "verifyWire").iter();
+    let q = wire.rfind(|r| r["name"] == "mtxPoolDepositComplete/msig");
+    let q = &q.unwrap()["request"];
+    let row = &list(&f, "verifyStoreRows")[0]["row"];
+    assert!(pqz_request_abi(q).is_ok() && pqz_request_row_abi(row).is_ok());
+    for member in [false, true] {
+        let mut x = q.clone();
+        x["requestSig"] = long(&q["requestSig"], member);
+        let got = pqz_request_abi(&x);
+        assert_eq!(got, Err(Error::Argument), "a request's, member {member}");
+        let mut x = row.clone();
+        x["signedForm"]["auth"] = long(&row["signedForm"]["auth"], member);
+        let got = pqz_request_row_abi(&x);
+        assert_eq!(got, Err(Error::Argument), "a row's, member {member}");
+    }
+}
+
 /// VS-0032: a store's row in ABI, with a signed form and without; nothing in it but the request's own copies and an own signature.
 #[test]
 fn a_store_row_has_an_abi_form() {

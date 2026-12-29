@@ -3053,6 +3053,15 @@ OTHER_WRITERS = {
         "n2304-kmax4096",
         "gen_wallet_state.sh (ua-rs tests/pqz_wallet_rows.rs write_wallet_rows); every binding's wallet rows",
     ),
+    # of no set: they stand in pqz/, which is n2048-kmax1024's directory
+    "verify_request.json": (
+        "n2048-kmax1024",
+        "clientkeys scripts/pqz-pool-vectors.mjs payments; scaas-pqz-verifier auth.rs, tests/lean_ids.rs",
+    ),
+    "verdict_wire.json": (
+        "n2048-kmax1024",
+        "scaas-pqz-verifier src/wire.rs, its tests; scaas-rpc and scaas-sdk read it",
+    ),
 }
 REQUIRED = ["state.json"] + [n for n, (s, _) in OTHER_WRITERS.items() if s == SET]
 

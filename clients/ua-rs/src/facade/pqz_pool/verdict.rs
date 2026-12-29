@@ -356,7 +356,7 @@ pub fn pqz_request_id(request: &Value) -> Result<[u8; 32]> {
 /// VS-0007's binary form of a whole request, what an endpoint takes as `application/x-scaas-pqzv-abi`: [`pqz_request_id`]'s fields
 /// and the entry's authentication (`pqzAuth` of a debit or step 1, `poolAuth` of a ragequit, `requestSig` of any other), a `UASig` by
 /// its named fields. It encodes; it checks no signature. `Argument` as [`pqz_request_id`], and for that authentication missing, empty
-/// or beside another, or of more than 16 slots at a level.
+/// or beside another, of more than 16 slots at a level or with a version tag over 8 bytes (VS-0005).
 pub fn pqz_request_abi(request: &Value) -> Result<Vec<u8>> {
     Ok(whole(request)?.1)
 }
@@ -387,7 +387,9 @@ pub fn pqz_request_row_abi(row: &Value) -> Result<Vec<u8>> {
     }
     let form = match form {
         Some(f) if p.of.auth.field() == "pqzAuth" && p.signed()? => {
-            let sig = abi_encode(&["UASig"], &[f.get("auth").ok_or(Error::Argument)?])?;
+            let auth = f.get("auth").ok_or(Error::Argument)?;
+            let sig = abi_encode(&["UASig"], &[auth])?;
+            tags_fit(auth)?;
             if sig.get(32..) == Some(&empty_sig()[..]) {
                 return Err(Error::Argument);
             }
@@ -462,6 +464,16 @@ pub fn pqz_direct_calldata(request: &Value, verdict: &Value) -> Result<Vec<u8>> 
     abi_call(p.of.name, &tys, &vals)
 }
 
+/// VS-0005: what stands in the signature's place beside `members`, in `sig` (an encoded `UASig`) and in each of its slots, is a version
+/// tag of at most 8 bytes (CTR-UA-0074); `Argument` otherwise.
+fn tags_fit(sig: &Value) -> Result<()> {
+    let list = |v: &'_ Value| v["members"].as_array().cloned().unwrap_or_default();
+    let fits =
+        |v: &Value, tag: &str| list(v).is_empty() || v[tag].as_str().is_some_and(|t| t.len() <= 18);
+    let ok = fits(sig, "signature") && list(sig).iter().all(|m| fits(m, "sig"));
+    ok.then_some(()).ok_or(Error::Argument)
+}
+
 /// A whole request's parts and its ABI form.
 fn whole(request: &Value) -> Result<(Parts<'_>, Vec<u8>)> {
     let p = Parts::of(request)?;
@@ -469,7 +481,9 @@ fn whole(request: &Value) -> Result<(Parts<'_>, Vec<u8>)> {
     if AUTH.iter().any(|n| *n != own && request.get(*n).is_some()) {
         return Err(Error::Argument);
     }
-    let sig = abi_encode(&["UASig"], &[request.get(own).ok_or(Error::Argument)?])?;
+    let auth = request.get(own).ok_or(Error::Argument)?;
+    let sig = abi_encode(&["UASig"], &[auth])?;
+    tags_fit(auth)?;
     // the tuple alone, without the offset of a lone dynamic value
     let sig = sig.get(32..).ok_or(Error::InternalFault)?;
     if sig == empty_sig() {

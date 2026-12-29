@@ -75,6 +75,10 @@ pub enum FailureKind {
     /// the answer failed the caller's check (an Arweave object whose SHA-256 is not `ctSha256`, CLI-RPC-0013:
     /// `EndpointAnswerRefused`): that endpoint's failure, so failover moves on
     AnswerRefused,
+    /// a store's row past its `expiresAt`, or a request row further ahead than the store's window (VS-0036)
+    RowExpiry,
+    /// a delete or a result row on a store's handle without the credential it takes (VS-0036)
+    NoCredential,
 }
 
 /// One endpoint's failure: its index and label, the kind, a short redacted text; a failover endpoint's revert keeps its data.

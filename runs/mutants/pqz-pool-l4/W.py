@@ -64,20 +64,20 @@ TASKS["W"] = [
     ),
     _s(
         'service-auditor-on-any-entry',
-        '    if named != [PAYMENTS.contains(&&*op.entry); 3] || op.auditor_check > Some(2) {',
-        '    if (named == [false; 3] && PAYMENTS.contains(&&*op.entry)) || op.auditor_check > Some(2) {',
+        '        _ => return Err(other()),\n    };\n    let (mut subject_role,',
+        '        _ => None,\n    };\n    let (mut subject_role,',
         'auditor_field_on_another_entry_is_bad_request',
     ),
     _s(
         'service-auditor-check-unbounded',
-        '|| op.auditor_check > Some(2) {',
-        '|| op.auditor_check > Some(3) {',
+        '    if check > 2 {',
+        '    if check > 3 {',
         'payment_without_an_auditor_field_is_bad_request',
     ),
     _s(
         'service-request-id-drops-the-auditor',
-        '    let args = tuple(&[t, Part::Static(ua.to_vec()), word(version), word(check)]);',
-        '    let args = tuple(&[t, Part::Static(vec![0; ua.len()]), word(version), word(check)]);',
+        'tuple(&[t, fixed(n.ua), word(n.key_version), word(n.check)])',
+        'tuple(&[t, fixed(B256::ZERO), word(n.key_version), word(n.check)])',
         'request_id_moves_with_each_auditor_field',
     ),
     _j(
@@ -94,14 +94,14 @@ TASKS["W"] = [
     ),
     _s(
         'service-field-of-another-entry-is-dropped',
-        'if r.v != 1 || beside || ',
-        'if r.v != 1 || ',
+        '(e, Some(n), None, None, None) if e.starts_with(SINGLE)',
+        '(e, Some(n), _, _, _) if e.starts_with(SINGLE)',
         'payment_with_another_field_or_signature_is_bad_request',
     ),
     _s(
         'service-another-signature-is-taken',
-        '(None, None, Some(s)) => !debit && single(s),',
-        '(None, None, Some(s)) => single(s),',
+        '    let auth = auth.filter(|_| auths.iter().all(Option::is_none));\n',
+        '',
         'payment_with_another_field_or_signature_is_bad_request',
     ),
     _j(

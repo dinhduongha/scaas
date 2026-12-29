@@ -309,13 +309,25 @@ VS-0014). A possible later fix: return the agreeing group, median first, for the
 
 **The lean routes and the stores** (`verify::VerifyClient`, `verify::VerifyStore`; **BUILT** on branch `pqz-pool-l4-build`,
 UNAUDITED, `tests/pqz_verify.rs` over the `lean` rows of `smartcontracts/vectors/pqz/verdict_wire.json`; the service's side is
-SPECIFIED, [VS-0020](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0020)). A request's bytes go to the endpoint the
+BUILT, UNAUDITED, [VS-0020](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0020)). A request's bytes go to the endpoint the
 caller names, JSON or ABI as given; a result is read within 64 KiB (1 KiB of framing in an answer or a row), its JSON nesting at
 most 6 on the raw bytes, every container counted and the outermost object among them
 ([VS-0036](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0036)), and only then parsed; a refusal keeps its status and code, whatever the status, for the caller's rule. An
 endpoint that is not HTTPS is `EndpointScheme`, a loopback one excepted; no redirect is followed. A store is an adapter of one
 trait, none named here: its collection reply is cut element by element, a row over its bound ends the reading, a disclosure's
 request is never put on one ([VS-0036](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0036)).
+
+**A signer's side of a store** (`verify::Mailbox`; **BUILT** on branch `verifier-lean`, UNAUDITED, `tests/verify_store.rs`).
+`Mailbox` is `VerifyStore` and the five calls a signer needs beside it: list the request rows of a verifier, read one, delete one,
+put a result row, delete one. `verify::listed` and `verify::request_row` read a listing and a row within their bounds, whatever the
+store sends: an element of a listing is at most 160 B, a reply at most `list_max` elements and 1 KiB, a row whose bytes are not its
+id's is `AnswerMalformed`. A credential belongs to a handle: a delete or a result row on a handle without it is `NoCredential`;
+listing, reading and putting a request take none. A row past its `expiresAt`, or a request row further ahead than the store's
+window, is `RowExpiry`. Where several result rows stand under one key, the reply is a JSON array of all of them, whatever their
+encoding (`verify::element`): a JSON row as it was put, an ABI row a JSON string of `0x` and its bytes in lowercase hex, read to
+133,124 B; `verify::results` passes over any other string. Two adapters stand in `verify_store`: `Memory`, one process's own rows, for tests, with or without
+credentials; `Dir` (feature `verify-dir`, not on wasm32), rows as files in a directory that processes of one machine share, which
+has no credentials but the directory's permissions and deletes what has expired. A later adapter passes the same suite.
 
 ## 8. Errors
 
@@ -335,6 +347,8 @@ Named, stable codes; the names shared with the app's endpoint lists are the same
 | `NodeRefused` | a scaas-node's error contract: `code`, `detail`, `revert_data` |
 | `NodeApiVersion` | a node's `api` this client does not speak |
 | `BodyTooLarge` | a request above the route's body cap, refused before sending |
+| `RowExpiry` | a store's row past its `expiresAt`, or a request row further ahead than the store's window ([VS-0036](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0036)) |
+| `NoCredential` | a delete, or a result row, on a store's handle without the credential it takes (VS-0036) |
 | `Argument` | a malformed input or configuration (a duplicate endpoint, `strict_majority` with one endpoint or without a pinned `chain_uid`, a list-wide credential, a blob transaction in network form, an operation that is not a JSON object) |
 
 `BroadcastRejected` is the code of a send's `Rejected` outcome ([CLI-RPC-0008](#CLI-RPC-0008)), not an error. The failure of one

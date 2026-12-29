@@ -38,6 +38,13 @@ use scaas_pqz_verifier::{
 #[path = "../../scaas-node/tests/fork_gate/mod.rs"]
 mod fork_gate;
 
+#[path = "common/anvil_lean.rs"]
+mod lean_routes;
+#[path = "common/anvil_pool.rs"]
+mod pool;
+#[path = "common/anvil_stage.rs"]
+mod stage;
+
 const CHAIN_ID: u64 = 31961;
 /// anvil's first test account (its well-known key): the deployer, owner and the transfer's sender.
 const DEPLOYER: &str = "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80";
@@ -291,6 +298,11 @@ async fn deploy_code(rpc: &str, code: Vec<u8>) -> Address {
 
 /// The repo's deploy script on the anvil (the node e2e's way): its book `deployments/local-<id>-testnet.json`.
 fn deploy(rpc: &str) -> Value {
+    deploy_with(rpc, &[])
+}
+
+/// The same with `env` set for the script.
+fn deploy_with(rpc: &str, env: &[(&str, &str)]) -> Value {
     let name = format!("local-{CHAIN_ID}-testnet");
     let status = Command::new("forge")
         .current_dir(sc())
@@ -313,6 +325,7 @@ fn deploy(rpc: &str) -> Value {
         // owner X1: the registry's txGasCap, the deploy book's value; a local anvil applies EIP-7825's 2^24
         .env("TX_GAS_CAP", "16777216")
         .env("DEPLOY_NAME", &name)
+        .envs(env.iter().copied())
         .status()
         .expect("forge in PATH");
     assert!(status.success(), "forge script failed");
@@ -553,6 +566,12 @@ impl Holder {
 
     /// The Falcon signature over the registry's `uaMessage(fndsa512, purpose, digest)`.
     async fn sign(&self, rpc: &str, registry: Address, purpose: &[u8], digest: B256) -> Vec<u8> {
+        self.sign_tag(rpc, registry, keccak256(purpose), digest)
+            .await
+    }
+
+    /// The same under the purpose's tag.
+    async fn sign_tag(&self, rpc: &str, registry: Address, tag: B256, digest: B256) -> Vec<u8> {
         use pqcrypto_falcon::falconpadded512 as falcon;
         use pqcrypto_traits::sign::DetachedSignature as _;
         let m = view(
@@ -560,7 +579,7 @@ impl Holder {
             registry,
             IUARegistry::uaMessageCall {
                 kind: UA_FNDSA512,
-                purposeTag: keccak256(purpose),
+                purposeTag: tag,
                 digest,
             },
         )
@@ -787,6 +806,15 @@ fn selectors_in_built_abi() {
     }
 }
 
+/// The proof bytes a registration stores, unchecked.
+fn stored_pop() -> Vec<u8> {
+    let p = read_json(&format!("{}/../vectors/ua/portable.json", sc()));
+    let name = format!("mldsa65/{}", pqz_ffi::stmt::SET);
+    let mut rows = p["registrations"].as_array().unwrap().iter();
+    let row = rows.find(|r| r["name"] == *name).unwrap();
+    alloy::hex::decode(row["pqzPop"].as_str().unwrap()).unwrap()
+}
+
 async fn post(app: &axum::Router, path: &str, body: String) -> (u16, Value) {
     let req = Request::post(path)
         .header("content-type", "application/json")
@@ -927,6 +955,9 @@ async fn verdict_lands(pq: bool) {
         },
     )
     .await;
+    let dir = std::env::temp_dir().join(format!("scaas-ver-anvil-{pq}-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let store = dir.join("records.sqlite");
     let cfg = Config::parse(&format!(
         r#"
 bind = "127.0.0.1:0"
@@ -940,6 +971,12 @@ valid_minutes = 5
 concurrency = 2
 queue = 8
 rate_per_minute = 1000
+entries = ["mtxConfidentialTransferSingle"]
+valid_max_secs = 1200
+sig_max = 7856
+record_store = {store:?}
+key_claims_max = 1000
+list_max = 100
 [releases]
 "{release}" = "{set}"
 "#,
@@ -1301,6 +1338,8 @@ rate_per_minute = 1000
         (keccak256(&stmt), keccak256(&proof), svc.ua(), epoch),
         "the verdict landed on chain"
     );
+    svc.settled().await;
+    std::fs::remove_dir_all(&dir).unwrap();
 }
 
 alloy::sol! {
@@ -1363,6 +1402,40 @@ async fn another_anvil(state: &std::path::Path) -> (Anvil, String) {
 /// of an agreed request are at `Depth(1)`, so each step mines two blocks on every node at the same timestamps (equal states give
 /// equal block hashes). One node's key record altered (the receiver's scoped key pointer's code; its blocks then differ) is
 /// outvoted and the verdict signed; two altered differently is `RPC_NO_MAJORITY`, nothing signed.
+/// Two more nodes of the state of `a`, one head hash on the three.
+async fn copies_of(a: &str) -> [(Anvil, String); 2] {
+    // anvil_dumpState answers gzipped JSON; --load-state reads the JSON (the RPC anvil_loadState refuses a body this large)
+    let dump =
+        alloy::hex::decode(raw(a, "anvil_dumpState", json!([])).await.as_str().unwrap()).unwrap();
+    let mut state = Vec::new();
+    std::io::Read::read_to_end(&mut flate2::read::GzDecoder::new(&dump[..]), &mut state).unwrap();
+    let file =
+        std::env::temp_dir().join(format!("scaas-ver-anvil-state-{}.json", std::process::id()));
+    std::fs::write(&file, state).unwrap();
+    let two = [another_anvil(&file).await, another_anvil(&file).await];
+    let _ = std::fs::remove_file(&file);
+    let head = |u: String| async move {
+        raw(&u, "eth_getBlockByNumber", json!(["latest", false])).await["hash"].clone()
+    };
+    let h = head(a.to_string()).await;
+    assert_eq!(
+        (head(two[0].1.clone()).await, head(two[1].1.clone()).await),
+        (h.clone(), h),
+        "the positive control: one state, one head hash"
+    );
+    two
+}
+
+/// Two blocks at `ts` on every node of `all`.
+async fn mine_on(all: &[String], ts: u64) {
+    for _ in 0..2 {
+        for u in all {
+            raw(u, "evm_setNextBlockTimestamp", json!([ts])).await;
+            raw(u, "evm_mine", json!([])).await;
+        }
+    }
+}
+
 async fn strict_majority_on_three_anvils(
     a: &str,
     cfg: &Config,
@@ -1372,37 +1445,9 @@ async fn strict_majority_on_three_anvils(
     to: B256,
     req: &Value,
 ) {
-    // anvil_dumpState answers gzipped JSON; --load-state reads the JSON (the RPC anvil_loadState refuses a body this large)
-    let dump =
-        alloy::hex::decode(raw(a, "anvil_dumpState", json!([])).await.as_str().unwrap()).unwrap();
-    let mut state = Vec::new();
-    std::io::Read::read_to_end(&mut flate2::read::GzDecoder::new(&dump[..]), &mut state).unwrap();
-    let file =
-        std::env::temp_dir().join(format!("scaas-ver-anvil-state-{}.json", std::process::id()));
-    std::fs::write(&file, state).unwrap();
-    let ((_b, b), (_c, c)) = (another_anvil(&file).await, another_anvil(&file).await);
-    let _ = std::fs::remove_file(&file);
-    let head = |u: String| async move {
-        raw(&u, "eth_getBlockByNumber", json!(["latest", false])).await["hash"].clone()
-    };
-    let h = head(a.to_string()).await;
-    assert_eq!(
-        (head(b.clone()).await, head(c.clone()).await),
-        (h.clone(), h),
-        "the positive control: one state, one head hash"
-    );
+    let [(_b, b), (_c, c)] = copies_of(a).await;
     let all = [a.to_string(), b.clone(), c.clone()];
-    let mine = |ts: u64| {
-        let all = all.clone();
-        async move {
-            for _ in 0..2 {
-                for u in &all {
-                    raw(u, "evm_setNextBlockTimestamp", json!([ts])).await;
-                    raw(u, "evm_mine", json!([])).await;
-                }
-            }
-        }
-    };
+    let mine = |ts: u64| mine_on(&all, ts);
     let ts = u64::from_str_radix(head_ts(a).await.trim_start_matches("0x"), 16).unwrap();
     let urls = [a.to_string(), b.clone(), c.clone()];
     let strict = Config {
@@ -1485,6 +1530,12 @@ valid_minutes = {}
 concurrency = {}
 queue = {}
 rate_per_minute = {}
+entries = ["mtxConfidentialTransferSingle"]
+valid_max_secs = 1200
+sig_max = 7856
+record_store = {:?}
+key_claims_max = 1000
+list_max = 100
 [releases]
 {releases}"#,
         c.bind,
@@ -1496,7 +1547,8 @@ rate_per_minute = {}
         c.valid_minutes,
         c.concurrency,
         c.queue,
-        c.rate_per_minute
+        c.rate_per_minute,
+        c.record_store
     ))
     .unwrap()
 }

@@ -1256,9 +1256,12 @@ business serving products from killed animals, fertilized eggs or bee products, 
 (new or second-hand), processes or finances such products or killing, sells or transports live animals for slaughter, or
 trades in human-derived products outside donation for medical treatment; nor to a company earning more than 10% of its
 own revenue from selling, distributing, marketing or transporting such products. Everything applies per company, not to
-its whole group, and a general-purpose service open to all (running a blockchain, a node or a relayer, hosting) is not
-excluded because one of its users is; that user stays excluded. Everyone else needs a Vegan Enterprise License (contact ha@dad.vn); the
-license has the exact terms. Contributions are accepted under the CLA in [CONTRIBUTING.md](CONTRIBUTING.md).
+its whole group; a sole proprietorship or a registered household business counts as a company, and a branch as part of its
+company. People who act together without registering an organization (a club, a community, a project team, a DAO) are
+judged as one organization, by what they do and receive together. An individual is judged by the income of their own
+business, not by wages. A general-purpose service open to all (running a blockchain, a node or a relayer, hosting) is not
+excluded because one of its users is; that user stays excluded. Everyone else needs a Vegan Enterprise License (contact
+ha@dad.vn); the license has the exact terms. Contributions are accepted under the CLA in [CONTRIBUTING.md](CONTRIBUTING.md).
 Third-party components keep their own licenses.
 
 **No patents.** The authors have filed no patent application on this work and will not file one. It is published as prior

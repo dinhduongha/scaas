@@ -928,7 +928,15 @@ refuse_shield_when_unserved = false                # opt-in
     hash (R-6, deferred with it), and a lying RPC could pass a key check (§6, CTR-PQZ-0030: the key record, its stored `pqzPop` bytes, `keyOwner`) that `OFFCHAIN` tokens trust the verifier for), `chain_id` (required; every endpoint must answer it at start or
     the service does not start), `chain_uid`, `registry` and `registry_generation` (1 to 16, [CTR-UA-0070](../contracts/accounts.md#CTR-UA-0070); at start the registry's
     `chainUid()` and `generation()` on every endpoint must equal them): the one chain and registry it serves, and the only inputs of the `UAAuth` digest it signs (never a hash read from the
-    chain). New refusals: `FOREIGN_REGISTRY` and `FOREIGN_CHAIN_UID` (the token's code names another registry or `chainUid`),
+    chain). Since the lean routes' step 2 ([VS-0019](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0019)) six more
+    keys are required, without a default: `entries` (what the service answers), `valid_max_secs` (60 to 3,600), `sig_max` (at
+    least 7,856), `record_store` (the signer's SQLite file, on a disk that outlives the process, the same file for every endpoint
+    of one signer), `key_claims_max` (how many PQZ keys that store holds: at the bound a request that names a new key is
+    `KEY_RECORD_FULL`, a restart frees nothing, the operator raises it) and `list_max` (how many request rows of one listing of a
+    mailbox store are read); a configuration without them does not start. A mailbox is an option: a table `[mailbox.<name>]` a
+    store, the one adapter built `dir` (a directory local processes share), each store polled `poll_ms` (default 2,000) after its
+    last pass ended. What the signer keeps by default, public keys and checked proofs, is bounded by `keep_keys_bytes` and
+    `keep_proofs_bytes` ([VS-0027](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0027)). New refusals: `FOREIGN_REGISTRY` and `FOREIGN_CHAIN_UID` (the token's code names another registry or `chainUid`),
     `BODY_TIMEOUT` (408: the body not read within 15 s; read before a queue place is taken), `KEY_RECORD_FULL` (503: the
     in-memory key ownership record holds 2^18 keys; a restart empties it).
     <a id="pqz-verifier-auditor-refusals"></a>**A payment that names its auditor** (ABS-0001, ABS-0007; BUILT, `tests/service.rs`

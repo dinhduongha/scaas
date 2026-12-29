@@ -56,7 +56,77 @@ concurrency = 2
 queue = 16
 rate_per_minute = 60
 
+# The request with its subject's authentication, POST /v1/pqz-verify (BUILT, UNAUDITED).
+# the entries this service answers, any other is OP_NOT_SERVED. For tokens with an anonymity pool add the pool's nine:
+# "mtxPoolDepositHidden", "mtxPoolDepositComplete", "mtxPoolWithdraw", "mtxPoolWithdrawStepA", "mtxPoolWithdrawHidden",
+# "mtxPoolWithdrawStepB", "mtxPoolRagequit", "mtxPoolLink", "mtxPoolPayWithTax"; a build of a set without a pool stops at them
+entries = [
+  "mtxConfidentialTransferSingle",
+  "mtxConfidentialTransferSingleCompact",
+  "mtxConfidentialTransfer",
+  "mtxConfidentialTransferCompact",
+  "mtxConfidentialPayWithTax",
+  "mtxUnshield",
+  "mtxUnshieldUnwrap",
+  "verifyTransferAmount",
+]
+# a request's expiresAt is at most this far ahead (default 600)
+request_max_secs = 600
+# required, 60 to 3600: a verdict's validUntil, which the request asks for, is at most this far ahead. A client keeps a
+# margin (180 s by default) between a verdict's end and its use, so leave it room
+valid_max_secs = 1200
+# required, at least 7856: the longest single signature a request may carry (a WebAuthn assertion may be longer)
+sig_max = 7856
+# an answer waits this long for the result, then says pending (default 2000)
+sync_wait_ms = 2000
+# a result is kept this long past the later of the request's two expiries (default 86400)
+result_keep_secs = 86400
+# required: the signer's record store, one SQLite file on a disk that outlives the process. Every endpoint of one signer uses
+# the same file: it holds each request's one answer, and which UA each PQZ key was accepted for
+record_store = "/var/lib/scaas-pqz-verifier/records.sqlite"
+# required: how many PQZ keys the store holds. Nothing is evicted and a restart frees nothing: at the bound a request that
+# names a new key is KEY_RECORD_FULL and one that names known keys still passes; raise it to go on (about 100 B a key)
+key_claims_max = 1000000
+# required, whether or not a mailbox is configured: how many request rows of one listing of a store are read; the rows over it
+# wait until earlier ones expire or are deleted
+list_max = 100
+# the pause between two passes over one store, and between two passes of the records' own work (default 2000)
+poll_ms = 2000
+
+# what the signer keeps (VS-0027), public data only, in the record store's file; each on by default, none required, and nothing kept
+# decides an answer. No backup, no warning, no guarantee: an item may be dropped or lost.
+# the kind and the public signing key of each UA it served
+# keep_signing_keys = true
+# each public PQZ key that passed its check, so that a restart does not check its registration proof again
+# keep_pqz_keys = true
+# the public KEM keys of each UA it served
+# keep_kem_keys = true
+# the arguments and the proof of each request it answered valid, a disclosure's never. A pool link's proof is served to whoever names
+# the link and the proof's hash; no other item is served, and no key
+# keep_proofs = true
+# the most bytes of all kept keys together (default 256 MiB: 12,103 UAs at 22,178 B) and of all kept proofs together (default 4 GiB:
+# at least 9,959 of the longest items, 431,232 B each); a full store drops its oldest items.
+# A disk smaller than both bounds fills, and then requests end VERIFIER_FAULT: size it for both, or lower them
+# keep_keys_bytes = 268435456
+# keep_proofs_bytes = 4294967296
+
 # the PQZ release (implementation) address of each token this verifier serves -> its parameter set; this build
 # verifies one set only (pqz-ffi's feature), and a release of another set is refused at start
 [releases]
 "0x0000000000000000000000000000000000000000" = "n2304-kmax4096"
+
+# the msig verifier this signer is a member of (VS-0050), none by default: a request naming it is answered with this signer's part.
+# An msig that serves keys the chain does not index needs a threshold above half its total weight
+# [msig]
+# ua = "0x0000000000000000000000000000000000000000000000000000000000000000"
+# index = 0
+# the registry that holds the msig and its generation, where they are not the ones above
+# registry = "0x0000000000000000000000000000000000000000"
+# registry_generation = 1
+
+# the mailbox (VS-0030), none by default: stores whose request rows this service answers, beside its direct routes. The name is
+# yours and stays: the record store keeps it for what it still owes the store. The one adapter built is `dir`: rows as files in a
+# directory that processes of this machine share, its permissions its only credentials
+# [mailbox.local]
+# adapter = "dir"
+# path = "/var/lib/scaas-pqz-mailbox"

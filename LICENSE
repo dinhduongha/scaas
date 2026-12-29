@@ -14,7 +14,28 @@ part of this license, and this English text controls.
 "Software" means the work made available under this license, in source or object form, including modifications and
 works derived from it.
 
-"You" means the individual or legal entity exercising rights under this license.
+"You" means the individual, Registered Organization or Unregistered Group exercising rights under this license.
+
+"Registered Organization" means a legal entity, and any other business or body that is registered in its own name or has
+its own tax number, whether or not it has legal personality (for example a company, a partnership, a sole
+proprietorship, a registered household business, a co-operative, an association or a public body). Each Registered
+Organization is judged on its own, also inside a corporate group. A branch, representative office or other dependent unit
+is part of the organization it belongs to, even if it has a tax number of its own.
+
+"Unregistered Group" means two or more persons (individuals, organizations or both) who act together for a common purpose
+that no Registered Organization carries out for them (for example a club, a community, a family business, an informal
+partnership, a project team or a DAO). Persons are not an Unregistered Group only because they use the same public
+network, service or software, or trade with each other. An Unregistered Group is treated as one organization:
+  (a) this license applies to what its members do for the common purpose;
+  (b) its Gross Revenue is everything received through that activity, in whoever's name, and its fiscal year is the
+      calendar year unless it keeps another;
+  (c) whoever uses the Software for the group relies on the group's eligibility, not on their own, and is responsible to
+      the Licensor for that use; and
+  (d) a member who falls under Section 2 on their own account may not use the Software, for the group or otherwise, but
+      does not exclude the group for that reason.
+
+An individual who uses the Software in work for an organization or a group, or for its benefit, relies on the eligibility
+of that organization or group, not on their own.
 
 "Your Group" means You together with every entity that controls You, that You control, or that is under common
 control with You. "Control" means direct or indirect ownership of more than 50% of the voting interests, or the power
@@ -22,7 +43,8 @@ to direct management and policies by contract or otherwise.
 
 "Gross Revenue" means Your own total revenue (not Your Group's) for Your most recently completed fiscal year,
 converted to United States dollars at the average exchange rate of that year. For an organization without revenue
-(for example a non-profit or a public body) it means its total annual expenditure.
+(for example a non-profit or a public body) it means its total annual expenditure. For an individual it means the income
+from their own business or professional activity, not wages or salary.
 
 "Animal" means any member of the animal kingdom other than humans, at any stage of life (including embryos, larvae
 and young), including mammals, birds, reptiles, amphibians, fish, crustaceans, molluscs, insects, arachnids, worms and
@@ -55,7 +77,8 @@ that prepares or serves food or drink.
 Animal Product, milk, eggs, wool and other animal fibres, and any product that contains one of them or that was tested on
 Animals.
 
-"Vegan Organization" means an organization that does not fall under Section 2 and meets (a) or (b):
+"Vegan Organization" means a Registered Organization, an Unregistered Group or an individual's own business that does not
+fall under Section 2 and meets (a) or (b):
   (a) Vegan sector: its principal business is in a sector in which Animal-Derived Products are customary (food and
       beverages, Food Service, cosmetics and personal care, fashion, textiles, footwear and accessories, household and
       cleaning products, pharmaceuticals and food supplements, pet food, or agriculture) and none of its products or
@@ -66,8 +89,8 @@ Animals.
       (ii)  its own operations use no Animal-Derived Product: the food and drink it provides or pays for (canteens,
             catering, events, hospitality), its gifts, and the goods it buys for its own use (such as uniforms,
             furniture, furnishings and vehicles), except where the law requires otherwise; and
-      (iii) it has adopted a written vegan policy covering (i) and (ii) and published it on its website or in its annual
-            report.
+      (iii) it has adopted a written vegan policy covering (i) and (ii) and published it on its website, in its annual
+            report or, if it has neither, in another place open to the public.
   A certification by a recognised third party (for example the Vegan Society Trademark, V-Label or PETA-Approved Vegan)
   is evidence for (a) and for (b)(i), but is not required. An organization whose business has no animal or plant
   alternative (for example construction, software, finance or logistics) is a Vegan Organization only under (b).
@@ -88,7 +111,7 @@ No rights are granted under this license, and You may not use the Software in an
       donation of organs, tissue, cells, blood or blood components for the medical treatment of humans, including the
       recovery of costs on a non-profit basis by hospitals and by blood, tissue and organ services.
 
-Entity level. This section applies to You, the individual or legal entity using the Software, not to Your Group: if
+Entity level. This section applies to You, the person, organization or group using the Software, not to Your Group: if
 another member of Your Group falls under this section, You are not excluded for that reason. You may not, however, use
 the Software for, on behalf of, or for the benefit of a member of Your Group that falls under this section, nor make it
 available to that member other than through a secondary service as described below.
@@ -120,6 +143,10 @@ If You choose the Apache License 2.0 terms, its patent license (Section 3 of tha
 on patent litigation, applies to You. Works You create that only call or link to the Software remain under the
 licenses You choose for them; the Software within them stays under this license.
 
+Use for others in Your Group. Your eligibility covers Your own activity. You may not use the Software for, on behalf of,
+or for the benefit of a member of Your Group that is not itself eligible under this section, nor make it available to that
+member other than through a secondary service (Section 2). That member needs a Vegan Enterprise License.
+
 4. Growth beyond the threshold
 
 If Your Gross Revenue for a completed fiscal year reaches USD 10,000,000 or more, and You are not eligible
@@ -132,15 +159,16 @@ without a grace period.
 Anyone not eligible under Section 3 may use the Software only under a separate written Vegan Enterprise License from the
 Licensor. To request one, contact the Licensor at ha@dad.vn or through https://github.com/dinhduongha/scaas. No Vegan Enterprise License is
 granted to anyone who falls under Section 2, and every Vegan Enterprise License contains the conditions of Section 2: a
-Vegan Enterprise licensee that later falls under Section 2 loses its rights as set out in Sections 4 and 6.
+Vegan Enterprise licensee that later falls under Section 2 loses its rights as set out in Sections 4 and 6. An
+Unregistered Group requests one through one or more named members, who accept it for the group.
 
 6. Eligibility, verification and termination
 
 You are responsible for determining in good faith whether You are eligible. On the Licensor's written request You
-will provide reasonable evidence of eligibility (for example financial statements or a description of Your
-business) within 30 days. Your rights under this license terminate automatically if You breach any of its terms or
-become ineligible, and the Licensor may reinstate them only in writing. Termination does not affect recipients who
-received the Software from You and remain eligible themselves.
+will provide reasonable evidence of eligibility (for example a tax registration, financial statements or a
+description of Your business or of the group and its members) within 30 days. Your rights under this license terminate
+automatically if You breach any of its terms or become ineligible, and the Licensor may reinstate them only in writing.
+Termination does not affect recipients who received the Software from You and remain eligible themselves.
 
 7. Other terms
 
