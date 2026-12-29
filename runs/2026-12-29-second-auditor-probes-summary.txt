@@ -25,23 +25,23 @@ A, B, C and D are in the first shape of the parameters (pool entries with extend
 
 contract                         built       A       B       C       D  chosen    line    left
 NormalZetherToken               21,190  23,209  23,209  23,278  23,465  22,929  35,386  12,457
-NormalZetherTokenA              23,349  23,376  23,376  23,376  23,376  23,451  35,570  12,119
+NormalZetherTokenA              23,349  23,376  23,376  23,376  23,376  26,145  35,570  9,425
 NormalZetherTokenO              23,647  24,511  24,139  23,647  23,647  24,349  35,570  11,221
 NormalZetherTokenP              25,448  25,475  25,475  25,475  25,475  25,475  35,570  10,095
 NormalZetherTokenZ              22,707  24,304  23,858  22,734  22,734  23,582  35,570  11,988
 WrappedZetherToken              28,528  30,785  30,785  30,854  31,042  30,516  35,386   4,870
-WrappedZetherTokenA             16,460  16,460  16,460  16,460  16,460  16,567  35,570  19,003
+WrappedZetherTokenA             16,460  16,460  16,460  16,460  16,460  19,434  35,570  16,136
 WrappedZetherTokenO             23,668  24,532  24,160  23,668  23,668  24,370  35,570  11,200
 WrappedZetherTokenP             25,995  26,022  26,022  26,022  26,022  26,022  35,570   9,548
 WrappedZetherTokenW             27,527  27,554  27,554  27,554  27,554  27,554  35,570   8,016
 WrappedZetherTokenZ             29,481  31,100  30,656  29,508  29,508  30,356  35,570   5,214
 NormalZetherRegulatedToken      29,579  32,697  32,697  32,800  33,000  32,352  35,386   3,034
-NormalZetherRegulatedTokenA     25,544  25,626  25,626  25,626  25,626  25,701  35,570   9,869
+NormalZetherRegulatedTokenA     25,544  25,626  25,626  25,626  25,626  28,395  35,570   7,175
 NormalZetherRegulatedTokenO     29,609  31,479  30,900  29,609  29,609  31,099  35,570   4,471
 NormalZetherRegulatedTokenP     31,124  31,235  31,235  31,235  31,235  31,235  35,570   4,335
 NormalZetherRegulatedTokenZ     27,524  30,278  29,647  27,606  27,606  28,839  35,570   6,731
 WrappedZetherRegulatedToken     34,677 38,021* 38,021* 38,124* 38,259*  23,160  35,386  12,226
-WrappedZetherRegulatedTokenA    18,855  18,855  18,855  18,855  18,855  18,960  35,570  16,610
+WrappedZetherRegulatedTokenA    18,855  18,855  18,855  18,855  18,855  21,829  35,570  13,741
 WrappedZetherRegulatedTokenO    29,645  31,515  30,936  29,645  29,645  31,135  35,570   4,435
 WrappedZetherRegulatedTokenP    31,686  31,797  31,797  31,797  31,797  31,797  35,570   3,773
 WrappedZetherRegulatedTokenW    30,001  30,083  30,083  30,083  30,083  30,083  35,570   5,487
@@ -95,22 +95,30 @@ FACE OF KIND 11 (Zether): 34,677 -> 23,160, room 12,226, built rc 0
 No other lever measured fits it: without via-IR it is over by 2,290 to 2,873 in every variant.
 On via-IR alone the build fails: the pool libraries enter the face's compile unit, ZetherPoolLib._creditState is too deep for the
 stack and PoseidonBls becomes 82,528 B, over forge's 65,536 B check.
-Way taken (runs/second-auditor-probes/pool_out.py): the pool's bodies move from ZetherLayer to a layer module O alone inherits,
-with 15 hooks to the token; module A supplies ZetherPoolLib's address and init selector to ZetherLib.init, which refuses an address
-without code; ZetherPoolTypes.R is the literal (a test must hold it equal to PoseidonBls.R). No transcript byte changes.
+Way taken (runs/second-auditor-probes/pool_out.py; the coordinator's ruling: no raw delegatecall to an argument in the init):
+the pool's bodies move from ZetherLayer to a layer module O alone inherits, with 15 hooks to the token. The init's pool part is the
+hook `_initPool`, whose default reverts BadInit; module A alone overrides it with the ordinary linked call ZetherPoolLib.init, at
+the point where ZetherLib.init ended before. ZetherPoolTypes.R is the literal (a test must hold it equal to PoseidonBls.R). No
+transcript byte changes. ZetherLib 32,644 -> 31,819 B, no DELEGATECALL left in it.
+An earlier form, ZetherLib.init with the library's address and selector as arguments, had smaller A modules (23,451, 16,567, 25,701,
+18,960 B) and is not taken.
+The init against today's code, kinds 2, 3, 10, 11, one creation each with a pool:
+  every storage write of the token equal in slot, value and order (33, 44, 36, 47 writes)
+  token's configuration wrong (shieldScale 0): BadInit() before and after; pool's wrong (mode 3): PoolConfigInvalid(1) before and
+  after; both wrong: BadInit() before and after. Other pairs of faults were not tried.
+  The hook is called from `_initRaw` only, which only `initialize` of module A reaches (by reading; no test of its own).
 Tests on the built tree with this change alone (no C, default build): test/zether/pool/*, ZetherNormal*, ZetherWrapped*,
-ZetherDeploy*, ZetherRevertPaths*, ZetherGasLimit*, LinkClosure*, modules/Modules*, modules/Groups*: 568 pass, 27 fail, 7 skipped.
-All 27 are pins, and they do move:
+ZetherDeploy*, ZetherRevertPaths*, ZetherGasLimit*, LinkClosure*, modules/Modules*, modules/Groups*: of the same 602 tests 26 fail
+and 7 are skipped. LinkClosure's two opcode asserts were log lines in this run, so that the scan reads every module; as asserts
+their two tests fail too. All are pins, and they move in the contract task:
   ASP root gas pin: 124005 -> 124082
   exclusion gas pin: 5027654 -> 5027698
   hidden deposit gas pin: 6062223 -> 6062802
   hidden withdraw gas pin: 4136464 -> 4136709
   linked withdraw gas pin: 3629678 -> 3629933
-  NormalZetherTokenO: DELEGATECALLs without a closure PUSH20: 0 -> 1
   ragequit gas pin: 673745 -> 673956
-  reserve >= measured x 1.25: 31464000 < 31468025
   withdraw gas pin: 3352831 -> 3353086
-  zether_createToken_fresh_pool_regular: 1910174 -> 1911048
+  zether_createToken_fresh_pool_regular: 1910174 -> 1918479
   zether_mtxPoolDepositHidden_fresh_bundle_first_regular: 6017183 -> 6017762
   zether_mtxPoolDepositPublic_fresh_all_first_regular: 2988835 -> 2988951
   zether_mtxPoolPayWithTax_fresh_c15_t3_ref0_regular: 6447591 -> 6448018
@@ -122,15 +130,36 @@ All 27 are pins, and they do move:
   zether_mtxPoolPayWithTax_fresh_c8_t3_ref2_regular: 6123790 -> 6124217
   zether_mtxPoolRagequit_fresh_public_regular: 628169 -> 628380
   zether_mtxPoolSetAspRoot_fresh_first_regular: 105353 -> 105430
-  zether_mtxPoolWithdraw_fresh_link_public_regular: 3567774 -> 3568029
-  zether_mtxPoolWithdraw_fresh_public_regular: 3302251 -> 3302506
   zether_mtxPoolWithdrawHidden_fresh_all_regular: 4072440 -> 4072685
   zether_mtxPoolWithdrawHidden_fresh_integrated_last_slot_regular: 4476653 -> 4476956
   zether_mtxPoolWithdrawHidden_fresh_pending_first_regular: 4080375 -> 4080620
+  zether_mtxPoolWithdraw_fresh_link_public_regular: 3567774 -> 3568029
+  zether_mtxPoolWithdraw_fresh_public_regular: 3302251 -> 3302506
   zether_poolExclude_direct_regular: 4995126 -> 4995170
-So each pool entry costs 44 to 579 gas more and a creation 874 more; the public-wrap reserve needs its next rounded figure
-(31,464,000 today, at least 31,468,025); one opcode pin of LinkClosure's module scan (NormalZetherTokenO: one DELEGATECALL
-whose target is an argument, 0 -> 1; the scan stops there, so the modules after it are not read yet).
+  the public-wrap reserve (below)
+So each pool entry costs 44 to 579 gas more and a creation with a pool 8,305 more.
+PUBLIC_WRAP_GAS (CTR-TOK-0032): the wrap's creation measures 6,292,470 in the source's comment and 6,301,175 here; x 1.25 rounded up
+to 1,000: 7,866,000 -> 7,877,000.
+LinkClosure's opcode pins, the scan read to its end, [DELEGATECALLs, those whose last PUSH20 before is no closure library]:
+  ZetherLib 1 -> 0; WrappedZetherTokenA [7, 0] -> [8, 0]; WrappedZetherRegulatedTokenA [8, 0] -> [9, 0]
+  NormalZetherTokenO, WrappedZetherTokenO [26, 0] -> [26, 1]; the regulated two [32, 0] -> [32, 1]; no other module moves
+The second figure of the four O modules: the target is always a linked library's constant, never a run-time value. The site is the
+shared call block of ZetherLayer._lib, built today too. runs/second-auditor-probes/delegate_targets.py walks the whole control flow
+with an abstract stack (0 unresolved jumps; 26, 26, 32, 32 sites reached, the scan's own count):
+  module                          site    its target's PUSH20s (offset in the default build)
+  NormalZetherTokenO              0x3167  ZetherLib 0x27e0; ZetherPoolLib 0x1317 0x26ac 0x26f6;
+                                          ZetherPoolSpendLib 0x16c2 0x178b 0x203f 0x2092 0x221d 0x2286
+  WrappedZetherTokenO             0x317c  ZetherLib 0x27f5; ZetherPoolLib 0x132c 0x26c1 0x270b;
+                                          ZetherPoolSpendLib 0x16d7 0x17a0 0x2054 0x20a7 0x2232 0x229b
+  NormalZetherRegulatedTokenO     0x39ff  ZetherLib 0x2ed3; ZetherPoolLib 0x160a 0x2d84 0x2de0; ZetherPoolTaxLib 0x1c27;
+                                          ZetherPoolSpendLib 0x19b5 0x1a7e 0x26dc 0x272b 0x28b0 0x292c
+  WrappedZetherRegulatedTokenO    0x3a23  ZetherLib 0x2ef7; ZetherPoolLib 0x162e 0x2da8 0x2e04; ZetherPoolTaxLib 0x1c4b;
+                                          ZetherPoolSpendLib 0x19d9 0x1aa2 0x2700 0x274f 0x28d4 0x2950
+Every other site of the four has one linked library as its only target. The scan flags the site because it takes the last PUSH20 in
+code order, which the new layout makes a constant that never reaches the call (0x2d85, 0x2d9a, 0x3604, 0x3628).
+In the A modules the init's call shares a site with GovernanceLib and RoleHolderLevelLib; all targets there are linked constants too.
+Positive control: the earlier form's ZetherLib, whose target was an argument, is refused by the script (rc 1).
+What the scan must learn: follow the stack to the call, as that script does, and require every possible target in the closure.
 Way not taken: the ten absorbs of _creditState as two calls of a five-point helper. The face is 23,160 too; 45 tests of PoolSigma,
 PoolWithdrawHidden, PoolDelivery and ZetherPoolDerive pass and three gas pins move by +1,934, but the release build ends rc 1 on
 PoseidonBls's via-IR twin unless forge's code_size_limit is raised (not tried).

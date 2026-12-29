@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 """THROW-AWAY (from smartcontracts/evm, before gen_faces.py): the Zether pool's bodies move from `ZetherLayer` to `ZetherPoolLayer`,
-which module O alone inherits, and `ZetherLib.init` reaches `ZetherPoolLib.init` at the address module A supplies: no source a
-face imports names a Zether pool library."""
+which module O alone inherits, and `ZetherPoolLib.init` leaves `ZetherLib.init` for a hook of the core, `_initPool`, which reverts
+but in module A: no source a face imports names a Zether pool library."""
 
 import re
 
@@ -41,9 +41,11 @@ for f in ("_withdrawPayees", "_relayerPayee"):
 s = (
     s.rstrip()[:-1]
     + """
-    /// @notice `ZetherPoolLib` and its `init`, for `ZetherLib.init`: module A alone overrides it with the linked library's address
-    ///         (`gen_faces.py`), so no source a face imports names a pool library. Here zero, which `ZetherLib.init` refuses.
-    function _poolInit() internal view virtual returns (address lib, bytes4 sel) {}
+    /// @notice The pool's part of the kind's init, right after `ZetherLib.init`: module A alone overrides it with the linked call to
+    ///         `ZetherPoolLib.init` (`gen_faces.py`), so no source a face imports names a pool library. Here it reverts.
+    function _initPool(bytes calldata) internal virtual {
+        revert IZetherToken.BadInit();
+    }
 }
 """
 )
@@ -103,51 +105,36 @@ open(PL, "w").write(
     + body
     + "}\n"
 )
-# ZetherLib.init: the pool library's address and selector come from the token
+# the pool's init leaves the library (its last statement) for the core's hook, at the same point of both creation paths; the public
+# wrap's check reads the `poolOn` it writes, so it follows the hook
 one(
     "src/zether/ZetherLib.sol",
     ('import {ZetherPoolLib} from "./pool/ZetherPoolLib.sol";\n', ""),
-    (
-        "function init(IFactoryToken.ConfidentialConfig memory c, IZetherVerifier v) public {",
-        "function init(IFactoryToken.ConfidentialConfig memory c, IZetherVerifier v, address poolLib, bytes4 poolInit) public {",
-    ),
-    (
-        "        ZetherPoolLib.init(c, TokenStore.$().kind);\n",
-        """        if (poolLib.code.length == 0) revert IZetherToken.BadInit();
-        (bool done, bytes memory e) = poolLib.delegatecall(abi.encodeWithSelector(poolInit, c, TokenStore.$().kind));
-        if (!done) {
-            assembly ("memory-safe") { revert(add(e, 32), mload(e)) }
-        }
-""",
-    ),
-    (
-        "function initNormalConf(bytes calldata initArgs, IZetherVerifier v)",
-        "function initNormalConf(bytes calldata initArgs, IZetherVerifier v, address poolLib, bytes4 poolInit)",
-    ),
-    ("        init(cfg.conf, v);\n", "        init(cfg.conf, v, poolLib, poolInit);\n"),
+    ("        ZetherPoolLib.init(c, TokenStore.$().kind);\n", ""),
 )
+CHECK = "        if (pub && !ZetherPoolStore.$().poolOn) revert IZetherToken.PublicWrapNeedsPool();\n"
 one(
     "src/zether/ZetherWrappedLib.sol",
-    (
-        "        uint256 valid,\n        uint256 roleBits\n    ) public {",
-        "        uint256 valid,\n        uint256 roleBits,\n        address poolLib,\n        bytes4 poolInit\n    ) public {",
-    ),
-    ("ZetherLib.init(cfg.conf, v);", "ZetherLib.init(cfg.conf, v, poolLib, poolInit);"),
+    ('import {ZetherPoolStore} from "./pool/ZetherPoolStore.sol";\n', ""),
+    (CHECK, ""),
 )
 one(
     "src/zether/WrappedZetherTokenCore.sol",
     (
-        "        ZetherWrappedLib.init(initArgs, _transferVerifier(), _registry(), kind(), _validBits(), _roleBits());",
-        "        (address l, bytes4 sel) = _poolInit();\n"
-        "        ZetherWrappedLib.init(initArgs, _transferVerifier(), _registry(), kind(), _validBits(), _roleBits(), l, sel);",
+        'import {ZetherLib} from "./ZetherLib.sol";\n',
+        'import {ZetherLib} from "./ZetherLib.sol";\nimport {ZetherPoolStore} from "./pool/ZetherPoolStore.sol";\n',
+    ),
+    (
+        "kind(), _validBits(), _roleBits());\n",
+        "kind(), _validBits(), _roleBits());\n        _initPool(initArgs);\n"
+        + CHECK.replace("pub", "TokenStore.$().creator == msg.sender"),
     ),
 )
 one(
     "src/zether/NormalZetherTokenCore.sol",
     (
-        "        (address holder, uint256 supply) = ZetherLib.initNormalConf(initArgs, _transferVerifier());",
-        "        (address l, bytes4 sel) = _poolInit();\n"
-        "        (address holder, uint256 supply) = ZetherLib.initNormalConf(initArgs, _transferVerifier(), l, sel);",
+        "ZetherLib.initNormalConf(initArgs, _transferVerifier());\n",
+        "ZetherLib.initNormalConf(initArgs, _transferVerifier());\n        _initPool(initArgs);\n",
     ),
 )
 G = "script/modules/gen_faces.py"
@@ -156,10 +143,11 @@ one(
     (
         'KFILE = {\n    "NormalToken"',
         'ZTH = lambda k: "Zether" in k  # noqa: E731\n'
-        'ZPOOL = lambda k: ("src/zether/pool/ZetherPoolLib.sol", "src/zether/pool/ZetherPoolLayer.sol") if ZTH(k) else ()  # noqa: E731\n'
-        'ZPOOL_INIT = """\n    /// the pool library `ZetherLib.init` calls, linked by this module and module O only\n'
-        "    function _poolInit() internal pure override returns (address, bytes4) {\n"
-        '        return (address(ZetherPoolLib), ZetherPoolLib.init.selector);\n    }\n"""\n'
+        'ZPOOL = lambda k: ("src/metatx/TokenStore.sol", "src/zether/pool/ZetherPoolLib.sol", "src/zether/pool/ZetherPoolLayer.sol") if ZTH(k) else ()  # noqa: E731\n'
+        'ZPOOL_INIT = """\n    /// the pool\'s part of the init (`_initRaw`): the linked call, in this module only\n'
+        "    function _initPool(bytes calldata initArgs) internal override {\n"
+        "        ZetherPoolLib.init(abi.decode(initArgs, (IFactoryToken.TokenConfig)).conf, TokenStore.$().kind);\n    }\n"
+        '"""\n'
         'ZPOOL_HOOKS = """\n' + "".join(bridge) + '"""\n'
         'KFILE = {\n    "NormalToken"',
     ),
