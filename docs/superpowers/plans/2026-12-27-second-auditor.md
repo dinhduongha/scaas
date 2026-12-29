@@ -384,7 +384,8 @@ routing; every entry declared in the ABI.
   codec of op 22 with its length read from the words; op 22's tags in the built bound test of a pool statement. **The
   opening-only list** is a named list in the generator (SAU-0021): two tags of op 22 and the two `S = 1`, `A = 1`
   forms of `R_TX_TAX2`, all at `n2048-kmax1024`. Tests: the built hint budget test over the new forms and tags,
-  holding each to its set's count (`32·S_AUD` with the state's copy, 64 without) but the list's entries, which it
+  holding each to its set's count (a PQZL form `32·S_AUD` with or without the state's copy; a pool tag `32·S_AUD`
+  with the state's copy and 64 without, SAU-0021) but the list's entries, which it
   names one by one; a tag or form over the count that is not on the list fails the generator, and so does an entry
   added to the list; the set of generated tags per set equal to SAU-0028's list (a fitting tag added fails it); no tag
   left out for a gas figure.

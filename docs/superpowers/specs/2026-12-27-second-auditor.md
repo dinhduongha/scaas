@@ -416,6 +416,15 @@ group: 64 / 96 / 128 / 128 at `n2048-kmax1024` / `n2304-kmax4096` / `n2560-kmax1
     balance the proof id does that: the `S = 1` forms verify under `PQZL_AUD2_SPLIT_ID` alone, which a token without
     the opening never takes ([SAU-0025](#SAU-0025)).
 - In a taxed payment's one-group forms the fee group holds the fee payee and the state's copy only, as built.
+- **The count a form is held to** (the core's reading, confirmed 2026-12-29). A PQZL form of this spec, the transfer
+  and the taxed payment from a balance, is held to its set's accepted count `32·S_AUD` a group, with the state's
+  copy and without it: a transfer with C alone fills it (`32·s`, `s = S_AUD`, the table's first row), which is 96 or
+  128 hints at the three larger sets, as the built transfer with the auditor. A tag of the pool is held to
+  `32·S_AUD` with the state's copy and to 64 without it, the built pool rule ([SAU-0028](#SAU-0028)). "64 without
+  the state's copy" is so the pool's rule alone; for a transfer with C alone it would refuse the groups of `S_AUD`
+  legs this rule and SAU-0022 give. Sound, because the accepted count is of hints on one `(r_g, e1_g)` whoever the
+  reading keys belong to: C's 16 a leg are counted as the state's auditor's are, and no group passes a count its set
+  accepted. The opening-only forms are the only exemption.
 
 <a id="SAU-0022"></a>**SAU-0022 — The transfer with C, `R_TXM2`, on a token without the opening.** `R_TXM`
 ([CTR-PQZ-0026](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0026)) with `M ∈ {1, 2, 4, 8}` legs, the row of
@@ -602,15 +611,33 @@ hash is written by hand.
   `keccak256("SCAAS-PQZ-OP-POOL-<NAME>-<flags>-V1")`, `<flags>` the four letters `A<0|1>C<0|1>L<0|1>U<0|1>`, a letter
   an op does not vary on being 0. Op 20 is `NOTE-OUT-AUD2` and varies on `U`, the state's copy: two tags. Op 21 is
   `WITHDRAW-HIDDEN-AUD2` and varies on `C` and `U`: four. One layout per `(op, opTag)`, and the decoder takes the
-  variant from that pair; the six tags are made by the generator, in the closed list with the built ones. Op 22's tags
+  variant from that pair; the six tags are made by the generator, in the closed list with the built ones. A layout's
+  length is no mark of its form (a payout with C alone is as long as the built one with the state's copy): the pair
+  and the id are, and each is a word of the statement. Op 22's tags
   are [SAU-0028](#SAU-0028)'s closed list: of ten possible names a set generates seven, five or six.
+- **The id word decides the grammar of ops 18 and 19, in the core too** (the core's reading, confirmed
+  2026-12-29). For a built op the PQZL core only hashes the statement's id word; for ops 18 and 19 it reads it:
+  `PQZL_AUD2_ID` is `S = 0`, `PQZL_AUD2_SPLIT_ID` is `S = 1`, any other word is refused by the codec's own name
+  before anything else is read. The form is then `(op, S, the header's words)`, `A` from `auditorOn`, `M` or `F`
+  from their words, and the length is required exact for that form; the proof limit is read from the same word.
+  The length cannot say `S`: at `n2048-kmax1024` the taxed forms `S = 0` and `S = 1` with `F = 0`, `A = 1` have one
+  statement length. Sound: the id word is a word of the statement, the transcript absorbs the statement whole, and
+  the two ids differ, so no statement is of two forms and a proof made under one grammar meets another challenge
+  and another relation under the other. The word is the token's, by its opening flag: the contract builds the
+  statement and a caller passes none. Every reader of a statement (the stmt codec, both cores, the precompile, the
+  software verifier) takes `S` from this word and from nothing else. Tests: at `n2048-kmax1024` a valid statement
+  and proof of the form `S = 0`, `F = 0`, `A = 1` with its id word replaced by the split id decodes as the split
+  form and its proof is refused, and the reverse; an id word that is neither is refused by name with no relation
+  chosen; the two lengths equal there (the test's premise, asserted). Mutants: `S` taken from the length; the id
+  compared after the form is chosen.
 - **Prices and codes.** Each op has its own price row
   ([CTR-PQZ-0011](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0011)) and each PQZL form its own ABDLOP code, assigned
   by the generator and distinct from every existing code. C's disclosure has no op of its own: it is the built
   disclosure op of `R_DR`, op 5, with its own op tag, under `PQZL_AUD2_ID` ([SAU-0050](#SAU-0050)). A price row is
   keyed by op, id and length, so op 5 under that id is a row of its own, calibrated with ops 18 to 22.
 - **Proof limit of the PQZL forms with C: 147,456 B (owner 2026-12-29).** A proof under `PQZL_AUD2_ID` or
-  `PQZL_AUD2_SPLIT_ID` is at most 147,456 B (144 KiB), at every set; the built PQZL ids keep `MAX_PROOF` 98,304 B and
+  `PQZL_AUD2_SPLIT_ID` is at most 147,456 B (144 KiB), at every set, C's disclosure under `PQZL_AUD2_ID` included
+  (the limit is the id's, not the op's); the built PQZL ids keep `MAX_PROOF` 98,304 B and
   the pool ids `MAX_PROOF_PQZH`, so no built bound, vector or refusal moves. The limit is the id's, read after the
   id as the built per-id limits are ([CTR-PQZ-0010](../../decisions/CTR-PQZ-0010.md)), in the cores, the precompile,
   the software verifier and the contracts alike. Why: `R_TXM2` with `M = 8`, `A = 1` is computed by the codegen at up
@@ -648,7 +675,11 @@ blob layout with `vAuditor`, proven inside the pool's circuit
 [PQP-0028](2026-11-30-pqz-anonymity-contract.md#PQP-0028)). With C the note-out statement gains `pk_c` and `v_c`
 (SAU-0020 at window 0 of the payout's `(r, e1)`) and the circuit the row that ties `v_c` to the payout's digits: a new
 circuit form under the ids of SAU-0025, in both pool hashes. The merged withdraw (op 21) and step B (op 20) each take
-it; step A's proof (op 9) is unchanged and only its `ctx` differs ([SAU-0033](#SAU-0033)). On an opening token the
+it; step A's proof (op 9) is unchanged and only its `ctx` differs ([SAU-0033](#SAU-0033)). **Where the two
+stand** (the core's reading, confirmed 2026-12-29): `pk_c` after `pk_a`, or after `pk_R` without the state's copy, and
+before `u`; `v_c` after `v_a`, or after `v_R`, and last: `… ‖ pk_R ‖ [pk_a] ‖ pk_c ‖ u ‖ v_R ‖ [v_a] ‖ v_c`, the order
+of SAU-0022 and SAU-0023. The tag says whether `pk_a` and `v_a` are there, so each `(op, opTag)` has one layout of
+one length and no field's place depends on a byte read before it. On an opening token the
 payout gains C's sealed opening as SAU-0023, and C's check there is SAU-0023's whole. 48 hints with both auditors, 32
 with C alone (SAU-0021). The payout's parent seed ([PQP-0064](2026-11-30-pqz-anonymity-ua-rs.md#PQP-0064)) of a payout
 with C is, in full:
