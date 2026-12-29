@@ -8,7 +8,7 @@
 ([CLI-TUI-0035](../../decisions/CLI-TUI-0035.md)), which close the spec's §28.16: [§ The tree as built, and the
 rulings of 2026-12-28](#the-tree-as-built-and-the-rulings-of-2026-12-28) says what changed and **holds wherever a
 task's older text differs**. That section and the edits of the same day have had no review; the text before them was
-reviewed (the L5–L7 round ended with no P0–P2 at `1ea979f9d`, re-read 12, 2026-12-13). Where it stands: the PQZ pool's L3 and L4 are in `dev`; **its L6 is not** (branch `pqz-pool-l6` and its lanes), and Part B waits for it;
+reviewed (the L5–L7 round ended with no P0–P2 at `1ea979f9d`, re-read 12, 2026-12-13). Where it stands: the PQZ pool's L3, L4 and **L6 are in `dev`** (L6: pull request 226, `79bb4c000`, read 2026-12-29);
 Part B waits for `clients/scaas-tui` in `dev` ([its plan](2026-12-28-scaas-tui-onto-dev.md)) and for the owner's order
 of the L7 code ([the order](2026-12-28-l7-order.md)). The spec is SPECIFIED, scaas-app's screens and the browser
 PLANNED; nothing of the pool is built in any client. Everything cryptographic below this layer is **UNAUDITED**
@@ -77,8 +77,8 @@ the merged tree again and corrects, in the plan's own commit, every name that mo
 |---|---|
 | L3 `ua-rs` (the display check, the view key's custody) | in `dev` (pull requests 152, 164, 171) |
 | L4 SDK (every call, state and refusal this plan names) | in `dev` (pull requests 175 and 197) |
-| L6 CLI and bindings | **not in `dev`**: branch `pqz-pool-l6` and its lanes `pqz-pool-l6-b`, `-c`, `-s`, under way; they still change SDK calls (the resend's rules, what a refused relayer holds) |
-| The taxed payment from a note | **not in `dev`**: Task 25 of lane `pqz-pool-l6-s`; its screens are [another plan](2026-12-28-taxed-payment-clients.md)'s |
+| L6 CLI and bindings | in `dev` (pull request 226, `79bb4c000`; read 2026-12-29). Its lanes changed SDK calls after this plan's reading (the resend's rules, what a refused relayer holds, the own account, a link proved again): each task reads the call's name and rule again on that tree before it builds |
+| The taxed payment from a note | in `dev` with L6 (pull request 226); its screens are [another plan](2026-12-28-taxed-payment-clients.md)'s |
 | The verifier-service round (the **(offchain)** steps) | as this plan's older text says; not read again here |
 | `clients/scaas-tui` | branch `scaas-tui`, not in `dev`: [its plan](2026-12-28-scaas-tui-onto-dev.md) |
 
@@ -141,7 +141,7 @@ test name in a task below is a proposal.
 **The rule as ruled** (PQP-0107, build order (b); owner 2026-12-09, Q1: no early start): no task starts before L6
 is merged into `dev` and reviewed clean; the spec adds "this spec closes only after L4 and L6 are reviewed clean".
 Part B waits for two more things: `clients/scaas-tui` in `dev`, and the owner's word for the L7 code. The screens
-are ruled (CLI-TUI-0035 (1)). Of the table below, the rows from L3 and L4 are in `dev` today; the rows from L6 are not. Lower outputs are taken by name; the task numbers
+are ruled (CLI-TUI-0035 (1)). Of the table below, the rows from L3, L4 and L6 are in `dev` today (L6 since pull request 226). Lower outputs are taken by name; the task numbers
 are those of the L3, L4 and L6 plans as they stood when this plan was written and follow those plans if they are
 renumbered.
 

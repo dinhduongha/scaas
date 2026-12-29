@@ -9,7 +9,8 @@ P2 and eight P3, each verified, the fixes in). Nothing of it is built. Everythin
 
 **Order** (owner 2026-12-29): the landing of `OFFCHAIN` PQZ pool tokens, through the SDK, the verifier service and the
 chain together, is done in the same round as [the second auditor](2026-12-27-second-auditor.md), right after the PQZ
-pool's L6 is in `dev`. This replaces the frame "The next round" of [the verifier service
+pool's L6 is in `dev`. It is: pull request 226 (`79bb4c000`), with the SDK's gas table (pull request 225), and `dev`
+is in `main` (pull request 228). This replaces the frame "The next round" of [the verifier service
 plan](2026-12-09-pqz-verifier-service.md), whose five points are Tasks 3 to 11 and 16 to 18 here.
 
 **Goal:** every pool operation of a token in verify mode `OFFCHAIN` lands through `clients/scaas-sdk` and
@@ -29,8 +30,8 @@ lifecycle](../specs/2026-12-08-confidential-op-lifecycle.md), [ARCH-POS-0015](..
 [CLI-SDK-0009](../../decisions/CLI-SDK-0009.md). The rows these specs lack are Task 1; no spec is reopened.
 
 **Read at:** `dev` `ed23abd9a`; the pool's L6 at `pqz-pool-l6-c` `22b5d51a4`; the verifier service at `verifier-keeps`
-`b5d977364`, which is in `dev` since `75d21ea3f`. The pool's L6 is not in `dev`: Task 0 reads every line of "Today"
-again on the base it starts from, and a line that no longer holds is corrected in the entry record, not assumed.
+`b5d977364`, which is in `dev` since `75d21ea3f`. The pool's L6 was not in `dev` at that reading and is now (pull
+request 226, `79bb4c000`): Task 0 reads every line of "Today" again on the base it starts from, and a line that no longer holds is corrected in the entry record, not assumed.
 
 **Tech stack:** Rust 1.100.1, alloy 2.6; `scaas-rpc` (`verify.rs`, the store interface); the local chain kit
 `pqz-core/nethermind/chain/local-chain.sh`; Python 3 stdlib (the mutant runner).
