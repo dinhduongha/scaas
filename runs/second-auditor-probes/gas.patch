@@ -1,0 +1,919 @@
+--- smartcontracts/evm/src/pqz/pool/PqzPoolStmtLib.sol
++++ smartcontracts/evm/src/pqz/pool/PqzPoolStmtLib.sol
+@@ -1,6 +1,7 @@
+ // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+ pragma solidity ^0.8.24;
+ 
++import {SecondAuditorGasProbe} from "../SecondAuditorGasProbe.sol";
+ import {ChainEnvCode} from "../../factory/ChainEnvCode.sol";
+ import {ZetherTypes} from "../../zether/ZetherTypes.sol";
+ import {PqzCore} from "../PqzCore.sol";
+@@ -241,6 +242,7 @@
+         }
+         uint256 vk = PqzCt.V / 32;
+         b = bytes.concat(b, unpack(out.u, PqzCt.PK / 32), unpack(out.vRecipient, vk), unpack(out.vAuditor, a ? vk : 0));
++        b = SecondAuditorGasProbe.stmt(b, "");
+     }
+ 
+     /// @notice PQP-0028, core §7.3: step A's statement (op 9, `WITHDRAW-COMMIT`): §7.3's body with `cw` (from `w`) in place
+@@ -277,6 +279,7 @@
+         }
+         uint256 vk = PqzCt.V / 32;
+         s = bytes.concat(s, unpack(out.u, PqzCt.PK / 32), unpack(out.vRecipient, vk), unpack(out.vAuditor, a ? vk : 0));
++        s = SecondAuditorGasProbe.stmt(s, "");
+     }
+ 
+     /// @notice PQP-0029, core §7.8: the link's statement (op 14, `LINK`, `432 + 16N` bytes): the header (`ctx` the `hashStruct`
+--- smartcontracts/evm/src/pqz/pool/PqzPoolTaxLib.sol
++++ smartcontracts/evm/src/pqz/pool/PqzPoolTaxLib.sol
+@@ -3,6 +3,7 @@
+ 
+ import {MetaTxLib} from "../../common/MetaTxLib.sol";
+ import {SSTORE2} from "../../common/SSTORE2.sol";
++import {SecondAuditorGasProbe} from "../SecondAuditorGasProbe.sol";
+ import {ChainEnvCode} from "../../factory/ChainEnvCode.sol";
+ import {IUALedger} from "../../metatx/IUALedger.sol";
+ import {ZetherTypes} from "../../zether/ZetherTypes.sol";
+@@ -147,7 +148,8 @@
+         _fields(b, out, f);
+         bytes memory head =
+             bytes.concat(_header(b, f), PqzPoolStmtLib._pi(l), abi.encode(r.cw), _block(b, out, f, r.recipient));
+-        return bytes.concat(head, _keys(b, f, r.recipient), ct);
++        bytes memory u = SecondAuditorGasProbe.l().split == 1 ? PqzPoolStmtLib.unpack(out.uPay, PqzCt.PK / 32) : bytes("");
++        return SecondAuditorGasProbe.stmt(bytes.concat(head, _keys(b, f, r.recipient), ct), u);
+     }
+ 
+     function _header(PqzPoolPayWithTax calldata b, Form memory f) private view returns (bytes memory) {
+@@ -293,6 +295,7 @@
+         _credits(b, f, r.recipient, main, feeBlob, ref);
+         PqzCore.PqzStorage storage c = PqzCore.$();
+         c.entryPtr[ref].blob = main;
++        SecondAuditorGasProbe.land(ref, true);
+         if (f.aud) PqzCore._recordShared(ref, r.auditorEpoch, 0); // ABS-0009: the shared auditor of step A's epoch
+         _records(b, out, f, r.auditorEpoch, main, feeBlob);
+         (l.spends[k].outBlob, l.spends[k].auditorEpoch) = (main, c.entryAuditorMeta[ref].epoch);
+@@ -362,7 +365,7 @@
+         Form memory f,
+         bytes32 payee,
+         uint64 va
+-    ) private pure returns (bytes memory m) {
++    ) private view returns (bytes memory m) {
+         m = bytes.concat(b.salt, o.uPay, o.vNet, o.vNetAuditor, payee);
+         m = bytes.concat(m, o.vTax, o.vTaxAuditor, b.taxAccount);
+         bytes memory kv = abi.encodePacked(b.payeeKeyVersion, b.taxKeyVersion);
+@@ -375,7 +378,7 @@
+         if (o.envPayee.length != 0) m = abi.encodePacked(m, o.envPayee, o.envPayeeKemVersion);
+         if (o.envTax.length != 0) m = abi.encodePacked(m, o.envTax, o.envTaxKemVersion);
+         return
+-            abi.encodePacked(m, o.sealedRef, _openings(o, f), bytes32(0), PqzPoolWithdrawLib._tailOf(kv, b.nullifier));
++            abi.encodePacked(m, o.sealedRef, _openings(o, f), SecondAuditorGasProbe.blob(f.open), bytes32(0), PqzPoolWithdrawLib._tailOf(kv, b.nullifier));
+     }
+ 
+     /// @dev PPX-0043: the seven words the payment landed under (44 bytes); state keeps only those in force.
+--- smartcontracts/evm/src/pqz/pool/PqzPoolWithdrawLib.sol
++++ smartcontracts/evm/src/pqz/pool/PqzPoolWithdrawLib.sol
+@@ -3,6 +3,7 @@
+ 
+ import {MetaTxLib} from "../../common/MetaTxLib.sol";
+ import {SSTORE2} from "../../common/SSTORE2.sol";
++import {SecondAuditorGasProbe} from "../SecondAuditorGasProbe.sol";
+ import {ChainEnvCode} from "../../factory/ChainEnvCode.sol";
+ import {ZetherTypes} from "../../zether/ZetherTypes.sol";
+ import {IUALedger} from "../../metatx/IUALedger.sol";
+@@ -205,6 +206,7 @@
+         }
+         PqzPoolDepositLib._deliver(w.delivery, ci, type(uint64).max);
+         emit IPqzPool.PoolStepA(w.nullifier, ci, w.recipient, w.fee, w.feeB);
++        SecondAuditorGasProbe.recordStepA(k, w.recipient);
+     }
+ 
+     /// @notice PQP-0028's step B checks before the token's hooks, in order: `nullifier` canonical; the step-A record known and
+@@ -368,6 +370,7 @@
+         PqzCore.PqzStorage storage s = PqzCore.$();
+         s.entryPtr[ref].blob = ptr;
+         if (s.auditorMode != ZetherTypes.AuditorMode.NONE) PqzCore._recordShared(ref, epoch, 0);
++        SecondAuditorGasProbe.land(ref, true);
+     }
+ 
+     /// @dev A payout's key versions, 8 bytes each: the recipient's `kv` and, with the auditor copy, that of `epoch`'s auditor.
+@@ -395,7 +398,7 @@
+         } else {
+             b = bytes.concat(b, new bytes(PqzCt.VP));
+         }
+-        return SSTORE2.write(bytes.concat(b, bytes32(0), tail));
++        return SSTORE2.write(bytes.concat(b, SecondAuditorGasProbe.blob(s.pqzOpening), bytes32(0), tail));
+     }
+ 
+     /// @dev PFS-0003: the end of a payout's blob, `vs ‖ origin ‖ u8(n)`: `vs` its `n` key versions, 8 bytes each, the origin the
+--- smartcontracts/evm/src/pqz/PqzTaxLib.sol
++++ smartcontracts/evm/src/pqz/PqzTaxLib.sol
+@@ -3,6 +3,7 @@
+ 
+ import {IUARegistry} from "../ua/IUARegistry.sol";
+ import {SSTORE2} from "../common/SSTORE2.sol";
++import {SecondAuditorGasProbe} from "./SecondAuditorGasProbe.sol";
+ import {MessageHashUtils} from "@openzeppelin/contracts/utils/cryptography/MessageHashUtils.sol";
+ import {ZetherTypes} from "../zether/ZetherTypes.sol";
+ import {ConfTaxLib} from "../regulated/ConfTaxLib.sol";
+@@ -277,7 +278,7 @@
+         bytes memory c = PqzCore._total(o, hint);
+         uint256 nk = 1 + o.legs + o.auditorOn;
+         o.stLen = HEAD + PqzCt.PK * (nk + 2 + (f.feeLeg ? 1 : 0) + (f.open ? 1 : 0)) + PqzCt.V
+-            * (2 + o.legs * (1 + o.auditorOn));
++            * (2 + o.legs * (1 + o.auditorOn)) + SecondAuditorGasProbe.grow();
+         buf = PqzCore._buffer(OP, o.stLen, proofLen);
+         PqzCore._header(buf, o, e);
+         PqzCore._mem(buf, 32, abi.encode(taxId())); // word 1: the tax id, not the token's `proofSystemId`
+@@ -304,6 +305,7 @@
+         off = _cat(buf, off, t.vNetAuditor);
+         off = _cat(buf, off, t.vTaxAuditor);
+         _cat(buf, off, t.vFeeAuditor);
++        SecondAuditorGasProbe.fill(buf, o.stLen, t.uPay, t.vTax);
+     }
+ 
+     /// @dev The part at `off` (none when its form lacks it), and the offset after it.
+@@ -427,6 +429,7 @@
+         PqzCore._entry(o, ref, main, t.sealedMemo);
+         _record(o, f, t, ref, main, feeBlob);
+         _emit(t, o, ref, main, feeBlob);
++        SecondAuditorGasProbe.land(ref, false);
+     }
+ 
+     /// @dev Both blobs' records, each naming the other; the versions of the landing's words and of its fee beside the entry's
+@@ -497,13 +500,13 @@
+     ///      with the offsets of the sender's `(u, v_f)`. Written in ascending order (each pack spills `32 − GROUP` zero bytes).
+     function _mainBlob(PqzCore.Op memory o, Form memory f, IPqzTaxedPayment.PqzPayWithTaxArgs calldata t)
+         private
+-        pure
++        view
+         returns (bytes memory blob, uint256 uf, uint256 vf)
+     {
+         bytes memory refs = _refs(t);
+         uint256 z = 112 + PqzCt.PKP + PqzCt.VP * 2 * (1 + o.auditorOn) + refs.length; // the length of `R`
+         (uf, vf) = f.open ? (z, z + PqzCt.PKP) : (16, z);
+-        bytes memory opens = _mainOpenings(f, t);
++        bytes memory opens = bytes.concat(_mainOpenings(f, t), SecondAuditorGasProbe.blob(f.open));
+         uint256 len = vf + PqzCt.VP + opens.length + PqzCore._tailLen(2 + o.auditorOn);
+         blob = new bytes(len + 32);
+         PqzCore._put(blob, 0, abi.encodePacked(o.salt));
+--- smartcontracts/evm/src/pqz/SecondAuditorGasProbe.sol
++++ smartcontracts/evm/src/pqz/SecondAuditorGasProbe.sol
+@@ -0,0 +1,102 @@
++// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
++pragma solidity ^0.8.24;
++
++import {SSTORE2} from "../common/SSTORE2.sol";
++import {ChainEnvCode} from "../factory/ChainEnvCode.sol";
++import {PqzCore} from "./PqzCore.sol";
++import {PqzCt} from "./PqzCt.sol";
++
++/// @notice THROW-AWAY gas probe of the second auditor (plan 2026-12-27-second-auditor.md, Task 0). Never merged. What a payment
++///         with C does beyond its twin, hung on the built entries by a switch in the token's own storage (`c`, 0 off): C's key read
++///         and in the statement, its copy (and its opening) in the op blob, the words of SAU-0034 and the event. Its calldata is
++///         appended to the call by the test. UNAUDITED.
++library SecondAuditorGasProbe {
++    struct L {
++        bytes32 c; // C's UA, 0: off
++        uint256 count; // C's entries before this one (one word a C, never fresh here)
++        uint256 split; // 1: the payment group in two (n2048-kmax1024)
++        uint256 payId; // 1: a fourth word
++        mapping(bytes32 => bytes32) ua;
++        mapping(bytes32 => uint256) meta;
++        mapping(bytes32 => bytes32) pay;
++        mapping(uint256 => bytes32) list;
++        mapping(bytes32 => bytes32[2]) stepA;
++    }
++
++    bytes32 internal constant ROOT = keccak256("scaas.probe.second-auditor");
++
++    event SecondAuditorNamed(bytes32 indexed secondAuditorUA, bytes32 indexed ref, uint64 index, bool pool);
++
++    function l() internal pure returns (L storage s) {
++        bytes32 r = ROOT;
++        assembly { s.slot := r }
++    }
++
++    function on() internal view returns (bool) {
++        return l().c != 0;
++    }
++
++    function key() internal view returns (address p) {
++        (p,) = PqzCore._creditKey(ChainEnvCode.registry(), l().c);
++    }
++
++    /// The statement bytes C adds: `pk_c`, one `v` and, split, the second group's `u`.
++    function grow() internal view returns (uint256) {
++        if (!on()) return 0;
++        return PqzCt.PK + PqzCt.V + (l().split == 1 ? PqzCt.PK : 0);
++    }
++
++    /// `buf`'s last `grow()` statement bytes, before a proof.
++    function fill(bytes memory buf, uint256 stLen, bytes calldata u, bytes calldata v) internal view {
++        uint256 g = grow();
++        if (g == 0) return;
++        PqzCore._key(buf, stLen - g, key());
++        PqzCore._cd(buf, stLen - g + PqzCt.PK, v);
++        if (l().split == 1) PqzCore._cd(buf, stLen - PqzCt.PK, u);
++    }
++
++    /// A pool statement with them: `u` the expanded second `u` (empty without the split).
++    function stmt(bytes memory s, bytes memory u) internal view returns (bytes memory) {
++        return on() ? bytes.concat(s, SSTORE2.read(key(), 0, PqzCt.PK), new bytes(PqzCt.V), u) : s;
++    }
++
++    /// The blob bytes: `P(v_c)`, C's key version, its opening on an opening token.
++    function blob(bool open) internal view returns (bytes memory b) {
++        if (!on()) return "";
++        b = new bytes(PqzCt.VP + 8 + (open ? 1_648 : 0));
++        for (uint256 i = 32; i <= b.length; i += 32) {
++            assembly ("memory-safe") { mstore(add(b, i), not(0)) }
++        }
++    }
++
++    function land(bytes32 ref, bool pool) internal {
++        L storage s = l();
++        bytes32 c = s.c;
++        if (c == 0) return;
++        uint256 n = s.count++;
++        s.ua[ref] = c;
++        s.meta[ref] = n | block.number << 64 | 1 << 128;
++        s.list[n] = ref;
++        if (s.payId == 1) s.pay[ref] = keccak256("payId");
++        if (s.split == 1) _other();
++        emit SecondAuditorNamed(c, ref, uint64(n), pool);
++    }
++
++    /// The second group's own blob: `P(u)`, two UAs, two key versions, the origin, the count.
++    function _other() private {
++        bytes memory b = new bytes(PqzCt.PKP + 32 + 16 + 65 + 1);
++        for (uint256 i = 32; i <= b.length; i += 32) {
++            assembly ("memory-safe") { mstore(add(b, i), not(0)) }
++        }
++        SSTORE2.write(b);
++    }
++
++    /// Step A's: C's key usable; C and the recipient beside the nullifier, the reference.
++    function recordStepA(bytes32 k, bytes32 recipient) internal {
++        L storage s = l();
++        if (s.c == 0) return;
++        key();
++        (s.stepA[k][0], s.stepA[k][1]) = (s.c, recipient);
++        if (s.payId == 1) s.pay[k] = keccak256("payId");
++    }
++}
+--- smartcontracts/evm/src/zether/pool/ZetherPoolTaxLib.sol
++++ smartcontracts/evm/src/zether/pool/ZetherPoolTaxLib.sol
+@@ -359,6 +359,35 @@
+         _credits(p, credit);
+         _taxRecord(p, credit, envelopePayee, envelopeTax, splitMemo);
+         _paid(p, changeIndex);
++        _probe(p.nullifier, credit.net.cA);
++    }
++
++    // ------------------------------------------------------------------ the THROW-AWAY probe of C's words (Task 0)
++
++    struct Probe {
++        bytes32 c;
++        uint256 count;
++        mapping(bytes32 => bytes32) ua;
++        mapping(bytes32 => uint256) meta;
++        mapping(uint256 => bytes32) list;
++    }
++
++    event SecondAuditorNamed(bytes32 indexed secondAuditorUA, bytes32 indexed ref, uint64 index, bool pool);
++
++    function _p() private pure returns (Probe storage s) {
++        assembly { s.slot := 0x5A05A0 }
++    }
++
++    function _probe(bytes32 nf, IZetherToken.G1 calldata) private {
++        Probe storage s = _p();
++        bytes32 c = s.c;
++        if (c == 0) return;
++        _key(c);
++        uint256 n = s.count++;
++        s.ua[nf] = c;
++        s.meta[nf] = n | block.number << 64 | 1 << 128;
++        s.list[n] = nf;
++        emit SecondAuditorNamed(c, nf, uint64(n), true);
+     }
+ 
+     function _paid(ZetherPoolTypes.ZetherPoolPayWithTax calldata p, uint32 changeIndex) private {
+@@ -397,6 +426,7 @@
+             _creditLeg(p.payee, credit.net, dW, p.nullifier), _creditLeg(p.taxAccount, credit.tax, dW, p.nullifier)
+         );
+         if (p.feePayee != 0) r = bytes.concat(r, _creditLeg(p.feePayee, credit.relayFee, dW, p.nullifier));
++        if (_p().c != 0) r = bytes.concat(r, abi.encode(credit.net.cA));
+         ZetherPoolStore.$().poolTaxCredits[p.nullifier] =
+             ZetherPoolStore.TaxCredit(SSTORE2.write(r), ZetherLib.$().auditorEpoch);
+     }
+--- smartcontracts/evm/src/zether/pool/ZetherPoolTaxVerifier.sol
++++ smartcontracts/evm/src/zether/pool/ZetherPoolTaxVerifier.sol
+@@ -92,6 +92,13 @@
+         x.f = new uint256[](x.s + 2 + 4 * x.m);
+         bytes memory pts = _points(s, credit, sigma, x.m);
+         x.aud = !_isZero(_at(pts, Y_A));
++        bool probe = _probe();
++        if (probe) {
++            // C's three points: the state auditor's of leg 0 again, so the vectors hold
++            pts = bytes.concat(pts, _at(pts, Y_A), _at(pts, LEGS + 3), _at(pts, _is(x.m, 0) + 2));
++            x.f = new uint256[](x.s + 5 + 4 * x.m);
++            _probeRefusals(x, pts);
++        }
+         if (!_responses(x, sigma) || !_refusals(x, pts)) return false;
+         IZetherTaxInnerProductVerifier.Range[] memory l = _poolRanges(w, x);
+         uint256 len;
+@@ -100,10 +107,36 @@
+         }
+         if (rangeProofs.length != len || !_transcript(x, s, pts, rangeProofs)) return false;
+         _link(x);
++        if (probe) _probeEq(x);
+         return
+             innerProduct.verifyFold(x.st, IZetherTaxInnerProductVerifier.TaxFold(x.rho, x.w, pts, x.f, l), rangeProofs);
+     }
+ 
++    // ------------------------------------------------------------------ the THROW-AWAY probe of C's line (Task 0)
++
++    function _probe() private view returns (bool on) {
++        assembly { on := sload(0x5A0) }
++    }
++
++    /// C's key against the four others, its two points not `O`, and what the transcript absorbs of it (the result dropped).
++    function _probeRefusals(Ctx memory x, bytes memory pts) private pure {
++        uint256 n = _is(x.m, x.m);
++        bool bad = _o(pts, n) || _o(pts, n + 1) || _o(pts, n + 2);
++        for (uint256 j; j < x.m; ++j) {
++            bad = _same(pts, n, _is(x.m, j)) || bad;
++        }
++        bad = _same(pts, n, Y_A) || bad;
++        bytes32 st = _pt(_pt(_pt(INIT, "Y_c", pts, n), "a70", pts, n + 1), "cA20", pts, n + 2);
++        st = T.absorb(st, "secondAuditorUA", abi.encode(st));
++        require(st != 0 || bad);
++    }
++
++    /// L7  [zV_0]G + [zT_0]Y_c − a7 − [e]cA2_0
++    function _probeEq(Ctx memory x) private pure {
++        uint256 n = x.a + _is(x.m, x.m);
++        _eq(x, [SLOT_G, n, n + 1, n + 2], [x.z[1], x.z[2], x.r - 1, x.r - x.c], 4);
++    }
++
+     // ------------------------------------------------------------------ the words and the list
+ 
+     function _words(TaxLinkStatement calldata s) private pure returns (Words memory w) {
+--- smartcontracts/evm/test/pqz/pool/SecondAuditorGas.t.sol
++++ smartcontracts/evm/test/pqz/pool/SecondAuditorGas.t.sol
+@@ -0,0 +1,497 @@
++// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
++pragma solidity ^0.8.24;
++
++import {console2, Vm} from "forge-std/Test.sol";
++import {GasBurner} from "../PqzStateGas.t.sol";
++import {noVerdict} from "../helpers/PqzVerdicts.sol";
++import {ecdsa} from "../../metatx/NamedEntry.t.sol";
++import {PqzPoolTaxFixture} from "./PqzPoolTaxFixture.sol";
++import {PqzTaxFixture} from "../../as/confidential/PqzTaxFixture.sol";
++import {PqzNamed} from "../helpers/PqzNamed.sol";
++import {MetaTxLib} from "../../../src/common/MetaTxLib.sol";
++import {IFactoryToken} from "../../../src/factory/IFactoryToken.sol";
++import {IPqzToken} from "../../../src/pqz/IPqzToken.sol";
++import {IUARegistry} from "../../../src/ua/IUARegistry.sol";
++import {IPqzTaxedPayment} from "../../../src/pqz/IPqzTaxedPayment.sol";
++import {IPqzPool} from "../../../src/pqz/pool/IPqzPool.sol";
++import {IPqzPoolTax} from "../../../src/pqz/pool/IPqzPoolTax.sol";
++import {
++    PqzPoolDigest,
++    PqzPoolOutput,
++    PqzPoolWithdrawHidden,
++    PqzPoolWithdrawStepA,
++    PqzPoolWithdrawStepB
++} from "../../../src/pqz/pool/PqzPoolTypes.sol";
++import {PqzPoolStore} from "../../../src/pqz/pool/PqzPoolStore.sol";
++import {PqzSet} from "../../../src/pqz/PqzSet.sol";
++import {PqzCt} from "../../../src/pqz/PqzCt.sol";
++import {SecondAuditorGasProbe} from "../../../src/pqz/SecondAuditorGasProbe.sol";
++
++using PqzNamed for IPqzTaxedPayment;
++
++/// `RowBurner`, and op 13's two digests at their own price.
++contract PoolOpBurner {
++    uint256 internal immutable ROW;
++    uint256 internal immutable NODE;
++
++    constructor(uint256 r, uint256 n) {
++        (ROW, NODE) = (r, n);
++    }
++
++    fallback(bytes calldata d) external returns (bytes memory) {
++        bool node = uint8(d[0]) == 13;
++        uint256 b = node ? NODE : ROW + 3 * ((d.length + 31) / 32) - 2_900;
++        uint256 g0 = gasleft();
++        while (g0 - gasleft() < b) {}
++        return node ? abi.encode(uint256(1), uint256(2), uint256(1), uint256(2)) : abi.encode(uint256(1));
++    }
++}
++
++/// @notice THROW-AWAY gas probe of the second auditor, PQZ (plan 2026-12-27-second-auditor.md, Task 0). Never merged. Each row is a
++///         whole transaction (`isolate`), its twin (C off) beside it; prints, pins nothing. C's calldata is appended to the call
++///         byte for byte as its fields would be encoded; its proof lengths are the size table's. Ops 18 to 22 have no price: a row
++///         takes its twin's (the two-group payment the fee form's). UNAUDITED.
++contract SecondAuditorGasTest is PqzPoolTaxFixture {
++    uint256 internal constant DEAR = 9_000_000;
++
++    /// A row's form: opening token, fee leg, state's auditor, C, envelopes.
++    struct Form {
++        bool s;
++        bool f;
++        bool a;
++        bool c;
++        uint8 env;
++        bool split;
++        bool ownFee;
++        bool extraU;
++    }
++
++    bool internal opening_;
++
++    function _isWrapped() internal pure override returns (bool) {
++        return false;
++    }
++
++    function _setNo() internal pure returns (uint256) {
++        return PqzSet.N == 2_048 ? 0 : PqzSet.N == 2_304 ? 1 : PqzSet.N == 2_560 ? 2 : 3;
++    }
++
++    /// n2816-kmax65536 has no pool: its taxed payments from the balance and its bytes only.
++    function setUp() public override {
++        if (PqzSet.HAS_POOL) super.setUp();
++        else PqzTaxFixture.setUp();
++    }
++
++    function _taxCfg() internal view override returns (IFactoryToken.TokenConfig memory) {
++        return PqzSet.HAS_POOL ? super._taxCfg() : PqzTaxFixture._taxCfg();
++    }
++
++    /// A row clears the fixture's mocks and a snapshot does not bring them back: every row's setup starts here.
++    function _remock() internal {
++        _mockMlDsa();
++        _mockSelfTest();
++        if (PqzSet.HAS_POOL) _mockPoolSelftest(PqzSet.POOL_SELFTEST);
++        for (uint8 op = 1; op <= 17; ++op) {
++            if (op != 6 && op != 13 && op != 15) _mockOp(op, 1);
++        }
++        PqzPoolDigest memory d = _c(0xD);
++        vm.mockCall(PQZ, abi.encodePacked(uint8(13)), abi.encode(d, d));
++    }
++
++    /// C on token `tok`: `more[2]`, 5 entries before this one.
++    function _on(bool split, bool payId) internal {
++        if (opening_) _scoped(more[2], address(tok), _spk(++keySeed), true);
++        uint256 r = uint256(SecondAuditorGasProbe.ROOT);
++        vm.store(address(tok), bytes32(r), more[2]);
++        vm.store(address(tok), bytes32(r + 1), bytes32(uint256(5)));
++        vm.store(address(tok), bytes32(r + 2), bytes32(uint256(split ? 1 : 0)));
++        vm.store(address(tok), bytes32(r + 3), bytes32(uint256(payId ? 1 : 0)));
++    }
++
++    function _pad(uint256 n) internal pure returns (uint256) {
++        return (n + 31) / 32 * 32;
++    }
++
++    /// C's fields as the ABI writes them: `words` static words (its UA whole, the rest short), one `bytes` copy of `v` bytes, the
++    /// opening of an opening token or an empty one, `u` bytes of a second group's `u` where the entry has that field.
++    function _extra(uint256 words, uint256 v, bool uField, uint256 u) internal view returns (bytes memory x) {
++        x = abi.encodePacked(keccak256("C"), _short(words - 1));
++        if (v == 0) return x;
++        x = bytes.concat(x, _short(2), _blob(501, v), new bytes(_pad(v) - v));
++        x = bytes.concat(x, _short(1 + 3 + 2));
++        if (opening_) x = bytes.concat(x, _blob(502, 1_568 + 48), new bytes(16));
++        if (uField) x = bytes.concat(x, _short(2), u == 0 ? bytes("") : _blob(503, u), new bytes(_pad(u) - u));
++    }
++
++    /// `n` words of two non-zero bytes: an offset, a length, a version.
++    function _short(uint256 n) internal pure returns (bytes memory x) {
++        for (uint256 i; i < n; ++i) {
++            x = bytes.concat(x, bytes32(uint256(0x1234)));
++        }
++    }
++
++    function _random(uint256 n) internal pure returns (bytes memory p) {
++        p = new bytes((n + 31) / 32 * 32);
++        for (uint256 i; i < n; i += 32) {
++            bytes32 w = keccak256(abi.encode("random", i));
++            assembly ("memory-safe") { mstore(add(add(p, 32), i), w) }
++        }
++        assembly ("memory-safe") { mstore(p, n) }
++    }
++
++    function _sigBytes() internal pure returns (IUARegistry.UASig memory s) {
++        s.signature = _random(3_309);
++    }
++
++    /// Sends `call`; prints its name, bytes, charged regular gas and state gas and, from a dearer twin of the call, what it executes.
++    function _row(string memory name, bytes memory call, uint256 price) internal {
++        vm.etch(ML65, address(new GasBurner(151_718 - 2_900)).code);
++        uint256 snap = vm.snapshotState();
++        (uint256 g, uint256 st) = _send(call, price);
++        vm.revertToState(snap);
++        uint256 exec = g;
++        if (price != 0 && g == 15_000 + 64 * call.length) {
++            (exec,) = _send(call, price + DEAR);
++            exec = exec > g ? exec - DEAR : 0; // 0: under the floor even so
++        }
++        console2.log(string.concat("SAUGAS ", PqzSet.NAME, " ", name, " bytes ", vm.toString(call.length)), g, st, exec);
++    }
++
++    function _send(bytes memory call, uint256 price) internal returns (uint256 g, uint256 st) {
++        if (price != 0) vm.etch(PQZ, address(new PoolOpBurner(price, 75_000)).code);
++        (bool ok, bytes memory ret) = address(tok).call(call);
++        if (!ok) {
++            assembly ("memory-safe") { revert(add(ret, 32), mload(ret)) }
++        }
++        Vm.Gas memory used = vm.lastCallGas();
++        (g, st) = (used.gasTotalUsed, uint256(int256(used.gasStateUsed)));
++    }
++
++    function _name(string memory form, bool s, bool f, bool a, uint8 env, bool c) internal pure returns (string memory) {
++        string memory x = string.concat(form, " S", s ? "1" : "0", "F", f ? "1" : "0", "A", a ? "1" : "0");
++        return string.concat(x, " env", vm.toString(env), c ? " C" : " twin");
++    }
++
++    // ------------------------------------------------------------------ the taxed payment from the balance
++
++    /// The proof of `R_TX_TAX2`, expected (the size table's), of `(S, F, A)`; its twin's is the built one, taken the same here.
++    function _taxPlen(bool s, bool f, bool a) internal pure returns (uint256) {
++        uint24[8][4] memory t = [
++            [uint24(46_200), 60_000, 61_400, 62_500, 59_300, 60_000, 73_000, 74_100],
++            [uint24(50_300), 51_000, 67_000, 68_200, 65_100, 65_800, 79_900, 81_000],
++            [uint24(53_900), 56_500, 72_300, 73_400, 70_200, 70_900, 86_900, 88_000],
++            [uint24(58_500), 61_300, 78_700, 79_800, 76_800, 77_500, 94_600, 95_700]
++        ];
++        return t[_setNo()][(s ? 4 : 0) + (f ? 2 : 0) + (a ? 1 : 0)];
++    }
++
++    /// Op 16's calibrated or provisional prices, S = 0: `(F, A)` = 00, 01, 10, 11.
++    function _taxPrice(bool f, bool a) internal pure returns (uint256) {
++        uint24[4] memory p = _setNo() == 1
++            ? [uint24(4_836_000), 5_166_000, 6_659_000, 6_604_000]
++            : [uint24(6_681_000), 6_126_000, 6_468_000, 6_270_000];
++        return p[(f ? 2 : 0) + (a ? 1 : 0)];
++    }
++
++    function _taxed(bool s, bool f, bool a, uint8 env, bool c) internal {
++        uint256 snap = vm.snapshotState();
++        _remock();
++        Form memory q = Form(s, f, a, c, env, c && a && !s && !f && PqzSet.S_AUD < 3, false, false);
++        if (c) _on(q.split, false);
++        IPqzTaxedPayment.PqzPayWithTaxArgs memory t = _pay(s, f, a, 1);
++        if (s && env != 0) t.sealedRef = _blob(77, 80);
++        if (!s && env != 0) _envelopes(t, true, env == 2);
++        bytes memory call = _taxedCall(q, t);
++        vm.clearMockedCalls();
++        if (!s && env != 0) _envelopes(t, true, env == 2);
++        _row(_name("taxed", s, f, a, env, c), call, s ? 0 : _taxPrice(f || q.split, a));
++        vm.revertToState(snap);
++    }
++
++    function _taxedCall(Form memory q, IPqzTaxedPayment.PqzPayWithTaxArgs memory t) internal returns (bytes memory) {
++        MetaTxLib.UAMetaTransaction memory m;
++        MetaTxLib.UAEnvelope memory u = _envOf(false);
++        (m.from, m.batch, m.nonce, m.validUntil) = (u.from, u.batch, u.nonce, u.validUntil);
++        m.data = _taxedData(q, t, u);
++        if (q.c) m.data = bytes.concat(m.data, _extra(3, PqzCt.V, true, q.split ? PqzCt.PK : 0));
++        return abi.encodeCall(tok.mtxExecute, (m, _uaSig(ecdsa(PK, tok.mtxDigest(m)))));
++    }
++
++    function _taxedData(Form memory q, IPqzTaxedPayment.PqzPayWithTaxArgs memory t, MetaTxLib.UAEnvelope memory u)
++        internal
++        returns (bytes memory)
++    {
++        bytes memory proof = _random(_taxPlen(q.s, q.f, q.a));
++        IPqzToken.PqzSignedVerdict memory v = noVerdict();
++        if (q.s) {
++            IPqzToken.PqzVerdict memory y = _verdict(tok, _tax().taxStatement(t, _uaBindingOf(tok, u)), proof);
++            y.proofSystemId = PqzSet.PQZL_TAX_SPLIT_ID;
++            v = _sign(tok, VKEY, y);
++        }
++        bytes32 aud = PqzNamed.aud(address(tok), t);
++        return
++            abi.encodeCall(IPqzTaxedPayment.mtxConfidentialPayWithTax, (t, aud, 0, 0, proof, _sigBytes(), "", v));
++    }
++
++    function _taxedForms(bool s) internal {
++        for (uint256 i; i < 8; ++i) {
++            (bool f, bool a, bool c) = (i & 1 != 0, i & 2 != 0, i & 4 != 0);
++            _taxed(s, f, a, 0, c);
++            _taxed(s, f, a, s ? 1 : 2, c);
++        }
++    }
++
++    function test_sau_taxed() public {
++        _taxedForms(false);
++    }
++
++    function test_sau_taxed_opening() public {
++        opening_ = true;
++        _useOffchain(true, "gas");
++        _taxedForms(true);
++    }
++
++    /// The bytes of a relayed transfer to `m` payees, no execution: the built twin (the committed vector's proof), C beside the
++    /// state's auditor (the real proof: its built relation's), C alone (the size table's expected proof). The owner's signature is
++    /// an ML-DSA-65 one, as every row here.
++    function test_sau_transferBytes() public {
++        _bytes(4, true, false);
++        _bytes(4, true, true);
++        _bytes(8, true, false);
++        _bytes(8, true, true);
++        _bytes(8, false, true);
++    }
++
++    function _plenTransfer(uint256 m, bool a, bool c) internal pure returns (uint256) {
++        uint24[4][5] memory t = [
++            [uint24(58_285), 63_907, 54_847, 59_502],
++            [uint24(83_100), 65_299, 70_600, 77_000],
++            [uint24(85_138), 80_289, 72_745, 79_207],
++            [uint24(134_034), 96_101, 104_376, 113_515],
++            [uint24(85_200), 80_300, 72_700, 79_100]
++        ];
++        return t[!a ? 4 : (m == 8 ? 2 : 0) + (c ? 1 : 0)][PqzSet.N == 2_816 ? 3 : _setNo()];
++    }
++
++    function _bytes(uint256 m, bool a, bool c) internal {
++        uint256 per = !(a && c) ? PqzSet.S_AUD : PqzSet.N == 2_048 ? 1 : 2;
++        uint256 g = (m + per - 1) / per;
++        uint256 n = _multi(m, g, a, _plenTransfer(m, a, c)).length + (c ? 64 + 192 * m : 0);
++        string memory x = string.concat("SAUGAS ", PqzSet.NAME, " transfer bytes M", vm.toString(m), a ? " A1" : " A0");
++        console2.log(string.concat(x, c ? " C" : " twin", " groups, bytes"), g, n);
++    }
++
++    function _multi(uint256 m, uint256 g, bool a, uint256 plen) internal view returns (bytes memory) {
++        IPqzToken.PqzMultiArgs memory t;
++        t.u = new bytes[](g);
++        for (uint256 i; i < g; ++i) {
++            t.u[i] = new bytes(PqzCt.PK);
++        }
++        t.legs = new IPqzToken.PqzLeg[](m);
++        for (uint256 j; j < m; ++j) {
++            (t.legs[j].v, t.legs[j].vAuditor) = (new bytes(PqzCt.V), new bytes(a ? PqzCt.V : 0));
++        }
++        t.vFrom = new bytes(PqzCt.V);
++        MetaTxLib.UAMetaTransaction memory x;
++        x.data = abi.encodeCall(
++            IPqzToken.mtxConfidentialTransfer, (t, 0, 0, 0, new bytes(plen), _sigBytes(), "", noVerdict())
++        );
++        return abi.encodeCall(tok.mtxExecute, (x, _uaSig(ecdsa(PK, bytes32(uint256(1))))));
++    }
++
++    // ------------------------------------------------------------------ the pool's payouts
++
++    /// The greatest proof of an op 17 form (`f`, own fee group `g2`) or of the plain step B (`k` 2), and C's: three rows more at most.
++    function _poolPlen(uint256 k, bool a, bool c) internal pure returns (uint256) {
++        // plain step B; TAX; TAX-FEE one group; two groups without and with the state's auditor
++        uint24[5][3] memory t = [
++            [uint24(191_184), 192_636, 193_362, 236_196, 236_922],
++            [uint24(206_248), 207_688, 208_408, 248_728, 249_448],
++            [uint24(231_676), 233_384, 234_238, 296_580, 297_434]
++        ];
++        uint256 row = [uint256(726), 720, 854][_setNo()];
++        if (k == 2 && a && _setNo() == 2) return 235_092 + (c ? 3 * row : 0);
++        return t[_setNo()][k == 3 && a ? 4 : k] + (c ? 3 * row : 0);
++    }
++
++    function _poolTaxed(bool s, bool f, bool a, uint8 env, bool c) internal {
++        uint256 snap = vm.snapshotState();
++        _remock();
++        Form memory q = Form(s, f, a, c, env, false, false, false);
++        // C in the payee's group: with the state's auditor a set of S_AUD 2 splits the group on a token without the opening; at
++        // S_AUD 3 the fee leg takes a group of its own there
++        q.split = c && a && !s && PqzSet.S_AUD < 3;
++        q.ownFee = f && (s || (a && PqzSet.S_AUD < 3) || (c && a && PqzSet.S_AUD == 3));
++        // the fee leg's own group at S_AUD 3 with both auditors is no built form of the token: its `u` is C's second group here
++        q.extraU = (q.split && !f) || (c && a && f && !s && PqzSet.S_AUD == 3);
++        _stepA(2, f ? 0 : FEEB);
++        if (c) _on(q.extraU, false);
++        Pay memory p = _pp(s, f, a, 2);
++        if (s && env != 0) p.o.sealedRef = _blob(77, 80);
++        if (!s && env != 0) _envs(p, true, true);
++        bytes memory call = _poolTaxedCall(q, p);
++        vm.clearMockedCalls();
++        if (!s && env != 0) _envs(p, true, true);
++        _row(_name("pool taxed", s, f, a, env, c), call, s ? 0 : q.ownFee || q.split ? 11_105_000 : 7_447_000);
++        vm.revertToState(snap);
++    }
++
++    function _poolTaxedCall(Form memory q, Pay memory p) internal returns (bytes memory call) {
++        bytes memory proof = _blob(5, _poolPlen(q.ownFee || q.split ? 3 : q.f ? 2 : 1, q.a, q.c));
++        IPqzToken.PqzSignedVerdict memory v = noVerdict();
++        if (q.s) {
++            IPqzToken.PqzVerdict memory y = _verdict(tok, _ptax().poolPayWithTaxStatement(p.b, p.o), proof);
++            y.proofSystemId = _ptax().poolTaxPsid();
++            v = _sign(tok, VKEY, y);
++        }
++        call = abi.encodeCall(IPqzPoolTax.mtxPoolPayWithTax, (p.b, p.o, proof, v));
++        if (q.c) call = bytes.concat(call, _extra(2, PqzCt.VP, true, q.extraU ? PqzCt.PKP : 0));
++    }
++
++    function _poolTaxedForms(bool s, bool a) internal {
++        for (uint256 i; i < 4; ++i) {
++            _poolTaxed(s, i & 1 != 0, a, 0, i & 2 != 0);
++            _poolTaxed(s, i & 1 != 0, a, s ? 1 : 2, i & 2 != 0);
++        }
++    }
++
++    function test_sau_poolTaxed() public {
++        if (!PqzSet.HAS_POOL) return;
++        _poolTaxedForms(false, true);
++        aMode = 0;
++        _remock();
++        _fresh("gas0");
++        _poolTaxedForms(false, false);
++    }
++
++    function test_sau_poolTaxed_opening() public {
++        if (!PqzSet.HAS_POOL) return;
++        opening_ = true;
++        _useOffchain(true, "gas");
++        _poolTaxedForms(true, true);
++        aMode = 0;
++        _remock();
++        _fresh("gas0");
++        _poolTaxedForms(true, false);
++    }
++
++    function _stepB(bool s, bool a, bool c) internal {
++        uint256 snap = vm.snapshotState();
++        _remock();
++        _stepA(2, FEEB);
++        if (c) _on(false, false); // the reference is step A's word
++        (PqzPoolWithdrawStepB memory b, PqzPoolOutput memory o) = _untaxed(2, a);
++        if (s) {
++            o.openingTo = _opening(20);
++            if (a) o.openingAuditor = _opening(40);
++            b.openingsHash = keccak256(abi.encode(o.openingTo, o.openingAuditor));
++        }
++        bytes memory proof = _blob(5, _poolPlen(0, a, c));
++        IPqzToken.PqzSignedVerdict memory v = noVerdict();
++        if (s) {
++            IPqzToken.PqzVerdict memory y = _verdict(tok, _pool().poolStepBStatement(b, o), proof);
++            y.proofSystemId = _pool().poolPsid();
++            v = _sign(tok, VKEY, y);
++        }
++        bytes memory call = abi.encodeCall(IPqzPool.mtxPoolWithdrawStepB, (b, o, proof, v));
++        if (c) call = bytes.concat(call, _extra(2, PqzCt.VP, false, 0));
++        vm.clearMockedCalls();
++        _row(_name("pool step B", s, false, a, 0, c), call, s ? 0 : [uint256(5_117_000), 6_390_000, 5_187_000][_setNo()]);
++        vm.revertToState(snap);
++    }
++
++    function _stepARow(bool s, bool a, bool c) internal {
++        uint256 snap = vm.snapshotState();
++        _remock();
++        if (c) _on(false, true);
++        PqzPoolWithdrawStepA memory x = _sa(2, FEEB);
++        // the dearest built vector's length, the tree's first insert (its call's bytes less the 1,636 of the other fields)
++        bytes memory proof = _blob(5, [uint256(216_704), 222_208, 250_560][_setNo()]);
++        IPqzToken.PqzSignedVerdict memory v = noVerdict();
++        if (s) {
++            IPqzToken.PqzVerdict memory y = _verdict(tok, _pool().poolStepAStatement(x), proof);
++            y.proofSystemId = _pool().poolPsid();
++            v = _sign(tok, VKEY, y);
++        }
++        bytes memory call = abi.encodeCall(IPqzPool.mtxPoolWithdrawStepA, (x, proof, v));
++        if (c) call = bytes.concat(call, _extra(3, 0, false, 0));
++        vm.clearMockedCalls();
++        _row(_name(pLink ? "pool step A link" : "pool step A", s, false, a, 0, c), call, s ? 0 : [uint256(9_844_000), 10_978_000, 9_907_000][_setNo()]);
++        vm.revertToState(snap);
++    }
++
++    /// The merged payout: a token without feature 23 has it; here the stored form is set.
++    function _merged(bool a, bool c) internal {
++        uint256 snap = vm.snapshotState();
++        _remock();
++        _setMerged();
++        if (c) _on(false, true);
++        PqzPoolWithdrawHidden memory x;
++        (x.chainUid, x.token, x.root) = (_uid(), address(tok), _lastRoot());
++        (x.nullifier, x.changeLeaf, x.salt, x.recipient) = (_nf(2), _c(8), SALT, bob);
++        x.validUntilBlock = uint64(block.number + 50);
++        (, PqzPoolOutput memory o) = _untaxed(2, a);
++        uint256 plen = _setNo() == 0 ? 228_210 : _setNo() == 1 ? (a ? 239_368 : 238_648) : 277_792;
++        bytes memory proof = _blob(5, plen);
++        bytes memory call = abi.encodeCall(IPqzPool.mtxPoolWithdrawHidden, (x, o, proof, noVerdict()));
++        if (c) call = bytes.concat(call, _extra(3, PqzCt.VP, false, 0));
++        vm.clearMockedCalls();
++        _row(_name("pool merged", false, false, a, 0, c), call, [uint256(9_556_000), 10_420_000, 10_223_000][_setNo()]);
++        vm.revertToState(snap);
++    }
++
++    function _lastRoot() internal view returns (PqzPoolDigest memory) {
++        (PqzPoolDigest[30] memory roots, uint64 n) = _pool().poolRoots();
++        return roots[(n - 1) % 30];
++    }
++
++    function _setMerged() internal {
++        bytes32 slot = _formSlot();
++        uint256 w = uint256(vm.load(address(tok), slot));
++        assertEq(uint8(w >> 168), 2, "the two-step form");
++        vm.store(address(tok), slot, bytes32(w ^ (uint256(3) << 168)));
++        assertEq(_pool().poolWithdrawForm(), 1, "the merged form");
++    }
++
++    function _formSlot() internal pure returns (bytes32 r) {
++        PqzPoolStore.Layout storage l = PqzPoolStore.layout();
++        assembly { r := l.slot }
++        r = bytes32(uint256(r) + 330); // `on`, `sinkPointer`, `withdrawForm`
++    }
++
++    function _plain(bool s, bool a) internal {
++        for (uint256 i; i < 2; ++i) {
++            _stepARow(s, a, i == 1);
++            _stepB(s, a, i == 1);
++            if (!s) _merged(a, i == 1);
++        }
++    }
++
++    function test_sau_pool() public {
++        if (!PqzSet.HAS_POOL) return;
++        _plain(false, true);
++        aMode = 0;
++        _remock();
++        _fresh("gas0");
++        _plain(false, false);
++    }
++
++    function test_sau_pool_link() public {
++        if (!PqzSet.HAS_POOL) return;
++        pLink = true;
++        _fresh("gasL");
++        _stepARow(false, true, false);
++        _stepARow(false, true, true);
++    }
++
++    function test_sau_pool_opening() public {
++        if (!PqzSet.HAS_POOL) return;
++        opening_ = true;
++        _useOffchain(true, "gas");
++        _plain(true, true);
++        aMode = 0;
++        _remock();
++        _fresh("gas0");
++        _plain(true, false);
++    }
++}
+--- smartcontracts/evm/test/zether/pool/SecondAuditorPoolGas.t.sol
++++ smartcontracts/evm/test/zether/pool/SecondAuditorPoolGas.t.sol
+@@ -0,0 +1,54 @@
++// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
++pragma solidity ^0.8.24;
++
++import {console2, Vm} from "forge-std/Test.sol";
++import {PoolTaxEntryBase} from "./harness/PoolTaxEntryFixture.t.sol";
++
++/// @notice THROW-AWAY gas probe of the second auditor, Zether (plan 2026-12-27-second-auditor.md, Task 0). Never merged. The taxed
++///         payment from the pool with C beside its twin: C's line of the link is the state auditor's of leg 0 once more, so the
++///         twin's vectors hold; `cA2_0`, `a7` and C's UA are appended to the call. Prints, pins nothing. UNAUDITED.
++contract SecondAuditorPoolGasTest is PoolTaxEntryBase {
++    function setUp() public {
++        _gasScenario();
++        _kemRecords();
++    }
++
++    function test_sau_zetherPoolTaxed() public {
++        for (uint256 i; i < 30; ++i) {
++            _row(trows[i].name, false);
++            _row(trows[i].name, true);
++        }
++    }
++
++    /// `deps[ENV_ZETHER_POOL_TAX]` (6) in the clone's own env (`ChainEnvCode`: the count at 138, 20 B a dep).
++    function _taxVerifier(address t) internal view returns (address v) {
++        bytes memory b = t.code;
++        uint256 at = 139 + 20 * 6;
++        assembly ("memory-safe") { v := shr(96, mload(add(add(b, 32), at))) }
++    }
++
++    function _row(string memory name, bool on) internal {
++        uint256 snap = vm.snapshotState();
++        TCall memory c = _ready(name);
++        bytes memory d = _data(c);
++        if (on) {
++            address v = _taxVerifier(c.t);
++            vm.store(v, bytes32(uint256(0x5A0)), bytes32(uint256(1)));
++            vm.store(c.t, bytes32(uint256(0x5A05A0)), _id(alice));
++            vm.store(c.t, bytes32(uint256(0x5A05A1)), bytes32(uint256(5)));
++            d = bytes.concat(d, _id(alice), abi.encode(c.credit.net.cA, c.sigma.net.a4));
++        }
++        vm.prank(RELAYER);
++        (bool ok, bytes memory ret) = c.t.call(d);
++        if (!ok) {
++            assembly ("memory-safe") { revert(add(ret, 32), mload(ret)) }
++        }
++        Vm.Gas memory g = vm.lastCallGas();
++        console2.log(
++            string.concat("SAUGAS zether pool taxed ", name, on ? " C" : " twin", " bytes ", vm.toString(d.length)),
++            g.gasTotalUsed,
++            uint256(int256(g.gasStateUsed))
++        );
++        vm.revertToState(snap);
++    }
++}
