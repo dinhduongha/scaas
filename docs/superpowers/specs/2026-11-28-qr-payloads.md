@@ -1,6 +1,7 @@
 # QR payloads in SCaaS clients: design
 
-**Status:** SPECIFIED or PLANNED per section; nothing built. A frame written now, built after the pre-freeze tag and before
+**Status:** SPECIFIED or PLANNED per section. BUILT, UNAUDITED (2026-12-29): the format core's `pay-request` in `clients/scaas-qr`,
+its vectors, and the SDK's and the CLI's calls for an invoice on the amount-hidden path; nothing else. A frame written now, built after the pre-freeze tag and before
 the freeze (owner 2026-11-28). Its rules are [CLI-QR-0001](../../decisions/CLI-QR-0001.md) to
 [CLI-QR-0008](../../decisions/CLI-QR-0008.md) in decisions.md; this spec carries the design, the figures, the reasons and the
 owner's questions and rulings (§12). Sources: the payment references and PayMeta ([metatx §6](../../contracts/metatx.md#CTR-MTX-0003),
@@ -1106,7 +1107,7 @@ hand-off (`op hand-off`, class `sign`) given to that relayer, the payee when it 
 
 ## 10. Vectors
 
-**PLANNED** ([CLI-QR-0008](../../decisions/CLI-QR-0008.md)). The byte format changes everywhere at once: clientkeys holds the JS
+**PLANNED** but for the `pay-request`'s rows, which are BUILT ([CLI-QR-0008](../../decisions/CLI-QR-0008.md)). The byte format changes everywhere at once: clientkeys holds the JS
 reference of the format core and generates `smartcontracts/vectors/qr/`; `scaas-qr`'s tests and the SDK's QR and import tests
 read the same rows, and `--check` regenerates and compares. Every negative row stands beside its positive control and changes
 one thing.

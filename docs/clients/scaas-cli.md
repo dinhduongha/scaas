@@ -109,7 +109,11 @@ their reason. One table in `src/calls.rs` produces the dispatch, that list and t
 - **An ASP's list for a pool scan** is given as files: `confidential zether-anon-scan --asp-file <path>`, once a list. One that is
   unreadable, too large or refused by the SDK is named under `asp_files_refused` and ends neither the scan nor the other lists.
 - **A pool command that proves** loads the reference string of the chain profile first, once a process (a session: once);
-  with no source named there it is `PoolTranscript`.
+  with no source named there it is `PoolTranscript`. `confidential zether-anon-load-reference` tells on stderr how far its load is.
+- **An invoice as a carrier** (BUILT; the QR spec's [§8.6](../superpowers/specs/2026-11-28-qr-payloads.md)): `qr pay-request` and
+  `qr sign-request` make one from named fields, `qr export --format text` or `uri` writes an issued one, `qr import --file` reads a
+  `.scaasqr` text (`-`: a paste, the readable URI too). `qr import` signs and sends nothing, with `--yes` too. Each answer holds a
+  salt and goes to `--out-file` or `--stdout`. Images and the other kinds are not built.
 - **A group's pool deposit** is built by one member (`confidential zether-anon-deposit-propose`, which first says that this
   member's seed alone will hold and recover the note), attested and checked (`zether-anon-custody-attest`,
   `zether-anon-custody-check`), then signed by `zether-anon-deposit-public` with the proposal as `--group`.
