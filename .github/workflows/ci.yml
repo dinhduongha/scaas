@@ -769,7 +769,7 @@ jobs:
           python3 ../../scripts/size_gate.py --self-test
           sh script/release.sh --self-test
           # forge writes its errors into the redirected file too: show its head when the build fails
-          script/release.sh forge build src --sizes --json > "$RUNNER_TEMP"/sizes.json || { head -c 6000 "$RUNNER_TEMP"/sizes.json; exit 1; }
+          script/release.sh forge build src --sizes --json > "$RUNNER_TEMP"/sizes.json || { python3 -I -c 'import json, sys; [print(e["formattedMessage"][:1500]) for e in json.load(open(sys.argv[1]))["errors"] if e["severity"] == "error"]' "$RUNNER_TEMP"/sizes.json || head -c 6000 "$RUNNER_TEMP"/sizes.json; exit 1; }
           FOUNDRY_OUT=out/release python3 ../../scripts/size_gate.py "$RUNNER_TEMP"/sizes.json size-baseline
       # metatx-split R4: the faces are what their generator writes, and name the errors of the
       # linked libraries and the listed ones of the contracts a token calls
