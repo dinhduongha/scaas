@@ -1486,17 +1486,18 @@ only if its regular gas is at most 2^24 = 16,777,216 and regular plus state gas 
 ([ARCH-POS-0033](../../decisions/ARCH-POS-0033.md)); 60 M is the reference block. State gas is 1,530 per stored byte
 and 97,920 per new slot. Every payment with C adds two record words and the list word (three slots, about 0.3 M) and
 one count update; a transfer or a pool payout with a `payId` that is not 0 a fourth slot (about 0.1 M); the credit
-index's word of a Zether leg and the origin in a PQZ blob are every payment's, with or without C, once the
-payment-from-state round is built, and are not in the "today" column (SAU-0034). Sources of the "today" column: the
+index's word of a Zether leg and the origin in a PQZ blob are every payment's, with or without C, since the
+payment-from-state round (SAU-0034): the two Zether transfer rows of the "today" column hold them (the probe was run
+again after that round), the other rows are as read on 2026-12-27 and were not read again. Sources of the "today" column: the
 pins in `smartcontracts/evm/test/as/confidential/PqzTaxGas.t.sol`, `test/vectors/sdk_gas/`,
-`test/vectors/pqz-pool-gas/`, `smartcontracts/evm/runs/2026-12-26-zether-gas-probe.txt` (tracked; its rows `bls12381
+`test/vectors/pqz-pool-gas/`, `smartcontracts/evm/runs/2026-12-28-zether-gas-probe.txt` (tracked; its rows `bls12381
 direct bundle on M=1` and `M=8`), the pins of `ZetherTaxGas.t.sol` and `test/vectors/sdk_gas/ZetherToken.json` for the
 taxed and the pool rows, and [pq-zero-knowledge.md](../../contracts/pq-zero-knowledge.md) §9.3 and §9.6.
 
 | Form with C | Today (its one-auditor twin), regular + state | C adds, about | Fit at 60 M |
 |---|---|---|---|
-| Zether, one payee (`M = 1`, full record) | 2.80 M + 3.82 M | one point (128 B), 3 MSM points, three slots: 0.07 M + 0.5 M | fits |
-| Zether, eight payees, full record | 9.47 M + 25.07 M | eight points, three slots: 0.4 M + 1.9 M | fits; the built largest `M` per record mode to be measured again |
+| Zether, one payee (`M = 1`, full record) | 2.82 M + 4.01 M | one point (128 B), 3 MSM points, three slots: 0.07 M + 0.5 M | fits |
+| Zether, eight payees, full record | 9.59 M + 25.95 M | eight points, three slots: 0.4 M + 1.9 M | fits; the built largest `M` per record mode to be measured again |
 | Zether, taxed, dearest form | 7.48 M + 13.30 M | one point: 0.05 M + 0.5 M | fits |
 | Zether, pool payout, dearest | 4.46 M + 7.44 M | one point and one link line: 0.05 M + 0.5 M | fits |
 | PQZ `n2304-kmax4096`, one payee, `PRECOMPILE` | 9.17 M + 21.44 M | 100 B stored, three slots: 0.3 to 0.7 M + 0.45 M | fits |

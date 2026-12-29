@@ -1,6 +1,8 @@
 # A payment is found from contract state
 
-**Status:** SPECIFIED, nothing built. Date 2026-12-27. The rules PFS-0001 to PFS-0031 are defined here. Ruling:
+**Status:** BUILT, UNAUDITED, on the EVM (the contracts, `zether-prover`, `ua-rs`, `clientkeys`, the SDK with its CLI, the
+verifier service and the node, as [ARCH-POS-0049](../../decisions/ARCH-POS-0049.md) lists them; in `dev`); no other chain
+family has a credit or a record the rule speaks of yet (§8). Date 2026-12-27. The rules PFS-0001 to PFS-0031 are defined here. Ruling:
 [ARCH-POS-0049](../../decisions/ARCH-POS-0049.md) (owner 2026-12-27). Plan:
 [2026-12-27-payment-from-state.md](../plans/2026-12-27-payment-from-state.md). What the owner ruled and what is a
 controller call the owner may override is listed in §1; what is left as built, with its cost, in §7.

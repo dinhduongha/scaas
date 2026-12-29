@@ -489,6 +489,14 @@ stays Ready) and by its clause for a row past its commitment point.
 the attach (`PreparedStale`: the quote's fee cap is below the chain's base fee). Each `resume` then asks a verdict
 and stops at the same point; the exit is a `resend` on the same path with a new quote.
 
+**A statement the token no longer builds** (`StatementMoved`; BUILT, UNAUDITED; [PQP-0100](2026-11-30-pqz-anonymity-sdk.md#PQP-0100)'s
+row for `STATEMENT_VIEW_REVERTED` and `STATEMENT_MISMATCH`). After such a refusal the SDK reads the token's statement
+view again at a final block, by the operation's own arguments. Equal to the proved statement: a new request. Another
+statement, or a revert: the row's refusal is `StatementMoved`, with the revert's words where there is one, and it is
+final for the row: no verifier is asked again for it and nothing more of it is put or posted. A burn, a pool deposit
+and a ragequit show it and end at their own validity. A PQZ payment's row with it opens its nonce to the existing
+rebuild, as a moved auditor key does ([OPL-0005](#OPL-0005); `op/row.rs` `refused`); no other kind's row does.
+
 **An expired verdict.** Before every send of a row that holds a verdict request, the SDK checks that the attached
 verdict still holds: its `validUntil` not past and its epoch equal to the token's at the final block. If not, it asks
 and attaches again as steps 8 and 9, **with no new holder signature**: `pqzAuth` binds the statement and the proof,

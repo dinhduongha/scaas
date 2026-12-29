@@ -890,7 +890,9 @@ authorization, and `ctx` carries what the payer would have signed.** A pool spen
   below. **A changed build asks again:**
   a rebuild of step B after a refusal (a new split, another tax account, a rotated key, another class) shows
   the changed values and waits, the warnings of [PPX-0050](#PPX-0050) counted again for the rebuilt payment's
-  class and fee mode among them; an unchanged resend does not.
+  class and fee mode among them; an unchanged resend does not. A step B built with a new `validUntilBlock`, after
+  the confirmed one has passed, is not a changed build and asks nothing: the last block is no value the person
+  confirmed, and every confirmed value is the same (as built, `PqzAnonTaxContinue.valid_blocks`).
 - **The auditor is fixed when step A lands, not when it is confirmed.** Step A's struct names no auditor and no
   epoch; the token records the epoch current at landing (PQP-0028). An auditor replaced after the confirmation
   and before step A lands is so the record's auditor, and the link and either step B encrypt to it. No field of
@@ -1871,7 +1873,11 @@ and the confirmation are settled before step A is sent.**
 - **Between the steps**, on a refusal that shows a changed value (PTX-0009, PTX-0015, a key version): the build read again, a new split of `w`, the
   changed values shown and confirmed again, never silently. When no split exists, report `POOL_TAX_SUM` with the ways out of
   [PPX-0021](#PPX-0021). The SDK never sends the untaxed step B on its own: that is the user's choice, shown as
-  "pays the seller without tax".
+  "pays the seller without tax". **A restored or pruned install** (controller call 2026-12-28, the owner may
+  override; BUILT, UNAUDITED, `pqz_pool/owed.rs`): a plain `pqz_anon_withdraw_owed` of a spend whose step-A row this
+  wallet does not hold cannot know whether it was begun as a taxed payment, so its review carries
+  `warning.origin_unknown`: this wallet has no record of how the payment was begun, and if it was begun as a taxed
+  one, this pays the seller without tax.
 - **Defaults** as part 1's SDK: no fee leg for a fee of 0; `payId` on with a fresh salt; the envelopes and the
   reference off unless asked; and those of [PPX-0050](#PPX-0050).
 - **Reading.** The scan of [PQP-0117](2026-11-30-pqz-anonymity-sdk.md#PQP-0117) takes event 6 and the record, by
