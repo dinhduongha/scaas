@@ -4,7 +4,7 @@ verify per_item not added | killed | ../../scripts/capped cargo test --locked --
 the signer's verify row reads no count | killed | e2d9383a5 dirty | ../../scripts/capped cargo test --locked --offline -j2 --lib gas_per_item_adds_gas_times_its_count | panicked at src/op/gas.rs:1703:9:
 an attached signature's count read as the operation's | killed | ../../scripts/capped cargo test --locked --offline -j2 --lib gas_per_item_adds_gas_times_its_count
 not saturating | killed | ../../scripts/capped cargo test --locked --offline -j2 --lib gas_per_item_adds_gas_times_its_count
-an unknown count falls through (no refusal) | killed | ../../scripts/capped cargo test --locked --offline -j2 --lib gas_per_item_adds_gas_times_its_count
+an unknown count falls through (no refusal) | killed | dfefba9cf | ../../scripts/capped cargo test --locked --offline -j2 --lib gas_per_item_adds_gas_times_its_count | panicked at src/op/gas.rs:3339:13:
 an unknown count read as 0 | killed | ../../scripts/capped cargo test --locked --offline -j2 --lib gas_per_item_adds_gas_times_its_count
 the count unbounded | killed | ../../scripts/capped cargo test --locked --offline -j2 --lib gas_per_item_adds_gas_times_its_count
 the bound off by one | killed | ../../scripts/capped cargo test --locked --offline -j2 --lib gas_per_item_adds_gas_times_its_count
