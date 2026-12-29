@@ -1427,7 +1427,7 @@ fn withdraw_call(
     }
     if let Some(c) = second.filter(|_| !forge.any_second_key) {
         // the state's auditor is a party of a payment that carries its copy (SAU-0004, SAU-0006)
-        c.check(&[&[st.y_rcpt][..], if copy { &[ya] } else { &[] }].concat())?;
+        c.check(&[st.y_rcpt, ya][..1 + usize::from(copy)])?;
     }
     // t_w, dWa, a3 and zT serve either copy
     let own_t = copy || second.is_some();

@@ -540,6 +540,35 @@ pub struct SecondEntry<C: ZCurve> {
 }
 
 impl<C: ZCurve> SecondEntry<C> {
+    /// The copy of a pool credit with a second auditor (SAU-0050), from the points of its stored record: the credit's, or a
+    /// taxed credit's of two or three legs, whose leg 0 alone holds a copy for C; the first six are the leg's six points.
+    pub fn of_pool_credit(
+        chain_id: u64,
+        chain_uid: [u8; 32],
+        token: [u8; 20],
+        nullifier: [u8; 32],
+        record: &[u8],
+        second_auditor: [u8; 32],
+    ) -> Result<Self, ZError> {
+        let n = point_len::<C>();
+        if ![6, 11, 16].contains(&(record.len() / n)) || record.len() % n != 0 {
+            return Err(ZError::BadStatement(
+                "not the record of a pool credit with a second auditor",
+            ));
+        }
+        let point = |i: usize| decode_point::<C>(&record[i * n..(i + 1) * n]);
+        Ok(Self {
+            chain_id,
+            chain_uid,
+            token,
+            entry_ref: nullifier,
+            index: 0,
+            c_aud2: point(5)?,
+            d_aud: point(4)?,
+            second_auditor,
+        })
+    }
+
     /// The leg under `y_c`, refused unless `toUA(y_c)` is the record's word.
     fn under(&self, y_c: &G<C>) -> Result<Entry<C>, ZError> {
         if y_c.is_zero() || ua_of::<C>(y_c) != self.second_auditor {

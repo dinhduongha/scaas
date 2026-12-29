@@ -193,7 +193,7 @@ fn second_credit_forms() {
     ] {
         let (s, c) = (stmt(copy), auditor(X_C, pay_id));
         // the key is the built circuit's own
-        assert_eq!(keys(id).1.circuit_id(), id);
+        assert_eq!(keys(id).1.circuit_id(), Some(id));
         let (o, t) = (0u8..)
             .map(|seed| prove(id, &s, &c, seed, Forge::default()))
             .find(|(o, _)| ge_r(&o.withdraw.digest) == copy)
@@ -607,7 +607,7 @@ fn second_credit_bytes() {
     };
     let (pk, vk) = keys(8);
     let o = prove_withdraw_second_bytes(pk, 8, &sb, &cb, &wb).unwrap();
-    let check = |c: &SecondAuditorBytes, o| verify_withdraw_second_bytes(vk, 8, &sb, c, o);
+    let check = |c: &SecondAuditorBytes, o: &_| verify_withdraw_second_bytes(vk, 8, &sb, c, o);
     assert_eq!(check(&cb, &o), Ok(()));
     let off = points(&g()).off_subgroup;
     for point in [off, [0; 128]] {
