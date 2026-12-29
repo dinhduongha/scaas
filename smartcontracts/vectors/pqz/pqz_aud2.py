@@ -510,7 +510,11 @@ def check_pool_stmts(j, d):
         K.cmp(bad, f"{tag} C's fields", len(own), 2)
         if sum(n.startswith("u") for n in tv) != sum(n.startswith("u") for n in fv):
             continue  # another split of the legs
-        K.cmp(bad, f"{tag} field names", [n for n in fv if n not in own], list(tv))
-        for nm in set(tv) - {"opTag", "proofSystemId", "ctx"}:
-            K.cmp(bad, f"{tag} {nm} = the twin's", fv[nm] == tv[nm], True)
+        # by position: op 22 names its groups u_1, u_2 (SAU-0028), op 17 u_pay, u_fee
+        tname = {"u_1": "u_pay", "u_2": "u_fee"} if op == 22 else {}
+        rest = [n for n in fv if n not in own]
+        K.cmp(bad, f"{tag} field names", [tname.get(n, n) for n in rest], list(tv))
+        for nm, tn in zip(rest, tv):
+            if nm not in ("opTag", "proofSystemId", "ctx"):
+                K.cmp(bad, f"{tag} {nm} = the twin's {tn}", fv[nm] == tv[tn], True)
     return bad
