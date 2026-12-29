@@ -4902,9 +4902,10 @@ fn generate() -> (Vec<(String, String)>, bool, String) {
 /// Files in a vectors directory that another writer owns, with the test that checks each (review 3w u5-1): `--check`
 /// names them and passes them over; any other file this generator did not write is `EXTRA` and fails. The third field
 /// is the one set whose directory holds the file (T-05: verdict.json and verifier_fee.json live in pqz/n2304-kmax4096/
-/// only), `None` every set (T-41: state.json at all four); a file at another set is `EXTRA`, a missing one `MISSING`.
+/// only; the verifier service's two files are of no set and stand in pqz/, n2048-kmax1024's directory), `None` every set
+/// (T-41: state.json at all four); a file at another set is `EXTRA`, a missing one `MISSING`.
 /// Keep equal to `OTHER_WRITERS` in `smartcontracts/vectors/pqz/pqz_kat.py`.
-const OTHER_WRITERS: [(&str, &str, Option<&str>); 4] = [
+const OTHER_WRITERS: [(&str, &str, Option<&str>); 6] = [
     ("state.json", "written by forge PqzStateVectors.t.sol, checked by pqz_kat.py check_state and ua-rs", None),
     ("verdict.json", "written by forge PqzVerdictVectors.t.sol, checked by clientkeys pqz-verdict.test.js and scaas-node pqz.rs", Some("n2304-kmax4096")),
     (
@@ -4916,6 +4917,16 @@ const OTHER_WRITERS: [(&str, &str, Option<&str>); 4] = [
         "wallet_state.json",
         "written by gen_wallet_state.sh (ua-rs tests/pqz_wallet_rows.rs write_wallet_rows), read by every binding's wallet rows",
         Some("n2304-kmax4096"),
+    ),
+    (
+        "verify_request.json",
+        "written by clientkeys scripts/pqz-pool-vectors.mjs payments, checked by scaas-pqz-verifier (auth.rs, tests/lean_ids.rs)",
+        Some("n2048-kmax1024"),
+    ),
+    (
+        "verdict_wire.json",
+        "written by scaas-pqz-verifier src/wire.rs and checked by its tests, read by scaas-rpc and scaas-sdk",
+        Some("n2048-kmax1024"),
     ),
 ];
 
