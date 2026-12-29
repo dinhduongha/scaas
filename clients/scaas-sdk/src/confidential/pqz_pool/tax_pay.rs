@@ -634,7 +634,7 @@ fn feasible(f: PqzPoolTaxFeasible, few: u64) -> (Option<ReviewField>, String) {
 
 /// The hidden fee's share of the whole amount paid, in millionths, never below what it is.
 fn share(s: &PqzPoolTaxShown) -> u128 {
-    let fee = u128::from(s.hidden_fee) * 1_000_000;
+    let fee = u128::from(s.hidden_fee) * 10u128.pow(6);
     fee.div_ceil(u128::from(s.total).max(1))
 }
 

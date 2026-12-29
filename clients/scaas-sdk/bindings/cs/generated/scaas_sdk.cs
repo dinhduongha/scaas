@@ -61733,7 +61733,7 @@ internal record PqzAnonCustodyRecord {
     
     public record Request (
         uint Seq,
-        ulong KemVersion,
+        ulong KemVersionValue,
         string KemPkHash,
         uint K,
         string AK
@@ -61792,7 +61792,7 @@ class FfiConverterTypePqzAnonCustodyRecord : FfiConverterRustBuffer<PqzAnonCusto
             case PqzAnonCustodyRecord.Request variant_value:
                 return 4
                     + FfiConverterUInt32.INSTANCE.AllocationSize(variant_value.Seq)
-                    + FfiConverterUInt64.INSTANCE.AllocationSize(variant_value.KemVersion)
+                    + FfiConverterUInt64.INSTANCE.AllocationSize(variant_value.KemVersionValue)
                     + FfiConverterString.INSTANCE.AllocationSize(variant_value.KemPkHash)
                     + FfiConverterUInt32.INSTANCE.AllocationSize(variant_value.K)
                     + FfiConverterString.INSTANCE.AllocationSize(variant_value.AK);
@@ -61820,7 +61820,7 @@ class FfiConverterTypePqzAnonCustodyRecord : FfiConverterRustBuffer<PqzAnonCusto
             case PqzAnonCustodyRecord.Request variant_value:
                 stream.WriteInt(4);
                 FfiConverterUInt32.INSTANCE.Write(variant_value.Seq, stream);
-                FfiConverterUInt64.INSTANCE.Write(variant_value.KemVersion, stream);
+                FfiConverterUInt64.INSTANCE.Write(variant_value.KemVersionValue, stream);
                 FfiConverterString.INSTANCE.Write(variant_value.KemPkHash, stream);
                 FfiConverterUInt32.INSTANCE.Write(variant_value.K, stream);
                 FfiConverterString.INSTANCE.Write(variant_value.AK, stream);

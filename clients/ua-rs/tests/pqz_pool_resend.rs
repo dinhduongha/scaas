@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! `pool_resend` (the PQZ pool's L6 plan, Task 21; PQP-0039, PQP-0115): the opening of an own payment sealed once more to the
 //! request it paid, read by the payee's own import against the words at its position. UNAUDITED.
-#![cfg(not(feature = "pqz-set-n2816-kmax65536"))]
+#![cfg(all(feature = "pqz", not(feature = "pqz-set-n2816-kmax65536")))]
 use pqz_ffi::pool::hash as ph;
 use scaas_ua::facade::pqz_pool::{
     deposit_lines, Elem, PqzPoolDeliveryWords, PqzPoolDepositWords, PqzPoolDomain, PqzPoolHandles,
