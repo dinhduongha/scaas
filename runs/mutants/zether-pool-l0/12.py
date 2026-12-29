@@ -10,6 +10,11 @@ def m12(name, edits, test, expect=None):
     return (name, edits, f"{R_POOL} --test sigma {test}", expect or f"---- {test} stdout ----")
 
 
+def m12c(name, edits, test, expect):
+    """The same fault on the form with a second auditor (SAU-0013), killed by `test` in tests/aud2_credit.rs."""
+    return (name, edits, f"{R_POOL} --test aud2_credit {test}", expect)
+
+
 def reduced(ctx):
     """`sig-digest-reduced`: a transcript absorbs `digest mod r` at one call site."""
     return ctx.replace("&st.digest,\n", "&fr_bytes(&Fr::from_be_bytes_mod_order(&st.digest)),\n", 1).replace(
@@ -19,11 +24,12 @@ def reduced(ctx):
 
 DEP_SIGMA = "        &st.digest,\n        deposit_items(st, &b, &ccp, leaf, &a1, &a2),\n"
 DEP_POK = "        &st.digest,\n        1,\n        &proof.to_bytes(),\n"
-CR_SIGMA = "                &digest,\n                credit_items(st, &y, &b, &cr, &a),\n"
+CR_SIGMA = "                &digest,\n                credit_items(st, &y, &b, &cr, &a, own),\n"
+CR_EQ4 = "        !(copy || second.is_some()) || lc(&[g], &[s.z_t]) == rhs(s.a[2], e, c.d_wa),\n"
 AU_SIGMA = "                &digest,\n                audit_items(st, &ya, &b, &c_a, &d_a, &ccp, [&a1, &a2, &a3]),\n"
 W_POK2 = "                &digest,\n                2,\n                &pb,\n                &b,\n"
 W_POK3 = "                &digest,\n                3,\n                &pb,\n                &b,\n"
-H_RCPT = "                st.recipient,\n                fr_bytes(&p.wmemo),\n                st.relayer,\n                u256(st.fee),\n"
+H_RCPT = "            st.recipient,\n            fr_bytes(&p.wmemo),\n            st.relayer,\n            u256(st.fee),\n"
 P_RCPT = "                st.recipient,\n                u256(amount),\n                st.relayer,\n                u256(st.fee),\n"
 
 
@@ -58,7 +64,8 @@ TASKS["12"] = [
     m12("sig-skip-entry-digest", [(SIG, '    t.absorb("stmt", stmt.to_vec());\n', "")],
         "pok_negatives", "another entry's digest accepted"),
     m12("sig-zero-challenge-ok", [(SIG, "    if e.is_zero() {\n", "    if false {\n")], "zero_challenge_refused"),
-    # Codex Z-1, Fable FZ-7: one transcript absorbs digest mod r
+    # Codex Z-1, Fable FZ-7: one transcript absorbs digest mod r (the credit's with a second auditor: its runner's list Z3,
+    # transcript-absorbs-the-reduced-word)
     m12("sig-digest-reduced-credit", [(SIG, CR_SIGMA, reduced(CR_SIGMA))], "hidden_withdraw_linked",
         "the digest not absorbed unreduced"),
     m12("sig-digest-reduced-auditor", [(SIG, AU_SIGMA, reduced(AU_SIGMA))], "hidden_withdraw_linked",
@@ -83,8 +90,9 @@ TASKS["12"] = [
     drop_eq("sig-drop-eq-credit-2", "        lc(&[g], &[s.z_s]) == rhs(s.a[0], e, c.d_w),\n", "credit_wrong_s"),
     drop_eq("sig-drop-eq-credit-3", "        !copy || lc(&[g, ya], &[s.z_w, s.z_t]) == rhs(s.a[3], e, c.c_wa),\n",
             "credit_copy_wrong_w"),
-    drop_eq("sig-drop-eq-credit-4", "        !copy || lc(&[g], &[s.z_t]) == rhs(s.a[2], e, c.d_wa),\n",
-            "credit_copy_wrong_t"),
+    drop_eq("sig-drop-eq-credit-4", CR_EQ4, "credit_copy_wrong_t"),
+    m12c("sig-drop-eq-credit-4-second", [(SIG, CR_EQ4, "        true,\n")], "second_credit_each_equation",
+         "line 4, the state's copy true"),
     drop_eq("sig-drop-eq-credit-5", "        lc(&[b.0, b.1, b.2], &[s.z_w, s.z_r0, s.z_r1]) == rhs(s.a[4], e, c.ccp_w),\n",
             "cp_value_mismatch_credit"),
     # Fable FZ-3: the reference without the PoK and the Σ calls
@@ -95,17 +103,20 @@ TASKS["12"] = [
     m12("c-free-ctx", [(f"{POOL}/src/circuit/ragequit.rs", "            self.ctx,\n", "")], "retarget_refused",
         "ragequit ctx retargeted"),
     m12("pr-digest-skip-recipient",
-        [(SIG, H_RCPT, H_RCPT.replace("                st.recipient,\n", "", 1)),
+        [(SIG, H_RCPT, H_RCPT.replace("            st.recipient,\n", "", 1)),
          (SIG, P_RCPT, P_RCPT.replace("                st.recipient,\n", "", 1))],
         "retarget_refused", "the call's digest"),
     m12("pr-digest-skip-fee",
-        [(SIG, H_RCPT, H_RCPT.replace("                u256(st.fee),\n", "", 1)),
+        [(SIG, H_RCPT, H_RCPT.replace("            u256(st.fee),\n", "", 1)),
          (SIG, P_RCPT, P_RCPT.replace("                u256(st.fee),\n", "", 1))],
         "retarget_refused", "the call's digest"),
     m12("pr-digest-skip-relayer",
-        [(SIG, H_RCPT, H_RCPT.replace("                st.relayer,\n", "", 1)),
+        [(SIG, H_RCPT, H_RCPT.replace("            st.relayer,\n", "", 1)),
          (SIG, P_RCPT, P_RCPT.replace("                st.relayer,\n", "", 1))],
         "retarget_refused", "the call's digest"),
+    *(m12c(f"pr-digest-skip-{field}-second", [(SIG, H_RCPT, H_RCPT.replace(f"            {line},\n", "", 1))],
+           "second_credit_forms", "circuit 8: digest")
+      for field, line in (("recipient", "st.recipient"), ("fee", "u256(st.fee)"), ("relayer", "st.relayer"))),
     # Codex Y-9: one role's preparation reused across calls
     m12("pr-reuse-cp-v", [(SIG, R0, reuse(R0, "(r0, r1)"))], "calls_fresh_per_role", "role 1 (v): cCp repeated"),
     m12("pr-reuse-cp-w", [(SIG, R0W, reuse(R0W, "(r0w, r1w)"))], "calls_fresh_per_role", "role 2 (w): cCpW repeated"),

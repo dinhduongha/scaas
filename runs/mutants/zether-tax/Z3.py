@@ -10,8 +10,38 @@ def proofs(name):
     return zp("--test tax_proofs", name)
 
 
-_check = "    p.check(&key.y)?;\n    p.check_amounts(key)?;\n"
-_blinds = "    draw_blinds(&stmt, &mut w, rng)?;\n    let proof = prove_core(gens, &stmt, &st, &w, |_| (), false, rng)?;\n"
+def second(name):
+    """The same fault on the form with a second auditor (SAU-0012), killed by a test of tests/aud2_tax.rs."""
+    return zp("--test aud2_tax", name)
+
+
+# both forms' builder is `build`: the checks, then `assemble`, which draws the salt
+_check = "    p.check(&key.y, y_c)?;\n    p.check_amounts(key)?;\n"
+_draw = "    assemble(key, p, y_c, p.values(), b_prime, rng)\n"
+_late = "    let built = assemble(key, p, y_c, p.values(), b_prime, rng)?;\n" + _check + "    Ok(built)\n"
+_order = [
+    (
+        ZETHER,
+        '    tr.absorb("statement", stmt);\n    tr.absorb("sigma.commit", &commits);\n',
+        '    tr.absorb("sigma.commit", &commits);\n    tr.absorb("statement", stmt);\n',
+    ),
+    (
+        PROOF,
+        '    tr.absorb("statement", statement);\n    tr.absorb("sigma.commit", &m.commit_bytes_with(&a_aud2));\n',
+        '    tr.absorb("sigma.commit", &m.commit_bytes_with(&a_aud2));\n    tr.absorb("statement", statement);\n',
+    ),
+]
+_gas = [
+    (
+        PROOF,
+        _check,
+        _check
+        + "    let relayed = matches!(p.header.binding, Binding::Relayed(_));\n"
+        "    crate::zether::check_gas::<C>(\n        crate::zether::TransferMode::Hash,\n        p.auditor,\n"
+        "        relayed,\n        p.legs().len(),\n        false,\n        10_000_000,\n    )?;\n",
+    ),
+    (ZETHER, "fn check_gas<C: ZCurve>(", "pub(crate) fn check_gas<C: ZCurve>("),
+]
 
 TASKS["Z3"] = [
     (
@@ -29,7 +59,7 @@ TASKS["Z3"] = [
     ),
     (
         "witness-check-after-the-salt",
-        [(PROOF, _check, ""), (PROOF, _blinds, _blinds + _check)],
+        [(PROOF, _check, ""), (PROOF, _draw, _late)],
         proofs("tax_refused_before_the_salt"),
         "a random byte drawn",
     ),
@@ -47,20 +77,15 @@ TASKS["Z3"] = [
     ),
     (
         "statement-after-the-commitments",
-        [
-            (
-                ZETHER,
-                '    tr.absorb("statement", stmt);\n    tr.absorb("sigma.commit", &commits);\n',
-                '    tr.absorb("sigma.commit", &commits);\n    tr.absorb("statement", stmt);\n',
-            ),
-            (
-                PROOF,
-                '    tr.absorb("statement", statement);\n    tr.absorb("sigma.commit", &m.commit_bytes());\n',
-                '    tr.absorb("sigma.commit", &m.commit_bytes());\n    tr.absorb("statement", statement);\n',
-            ),
-        ],
+        _order,
         proofs("tax_transcript_order"),
         "the transcript's operations",
+    ),
+    (
+        "statement-after-the-commitments-second",
+        _order,
+        second("aud2_tax_statement_and_transcript_order"),
+        "assertion `left == right` failed",
     ),
     (
         "V_Y-with-the-upper-rate",
@@ -70,20 +95,11 @@ TASKS["Z3"] = [
     ),
     (
         "transfer-gas-cap-applied",
-        [
-            (
-                PROOF,
-                _check,
-                _check
-                + "    let relayed = matches!(p.header.binding, Binding::Relayed(_));\n"
-                "    crate::zether::check_gas::<C>(\n        crate::zether::TransferMode::Hash,\n        p.auditor,\n"
-                "        relayed,\n        p.legs().len(),\n        false,\n        10_000_000,\n    )?;\n",
-            ),
-            (ZETHER, "fn check_gas<C: ZCurve>(", "pub(crate) fn check_gas<C: ZCurve>("),
-        ],
+        _gas,
         proofs("tax_build_ignores_gas_table"),
         "per-transaction cap",
     ),
+    ("transfer-gas-cap-applied-second", _gas, second("aud2_tax_roundtrip"), "GasCap {"),
     (
         "weight-not-advanced",
         [(PROOF, "        self.w *= self.rho;\n", "")],
