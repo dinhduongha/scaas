@@ -86,6 +86,7 @@ fn by_relayer(message: &Value, request: &Value) -> bool {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
     use serde_json::json;
