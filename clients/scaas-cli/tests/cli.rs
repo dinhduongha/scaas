@@ -379,6 +379,13 @@ fn one_command_per_sdk_call_both_ways() {
     let c = commands();
     let mut cli = BTreeSet::new();
     let mut names = BTreeSet::new();
+    // the QR spec's §8.6 names these four itself
+    let named = [
+        ("qr import", "Confidential::tax_invoice_read"),
+        ("qr export", "Confidential::tax_invoice_carrier"),
+        ("qr pay-request", "Confidential::tax_invoice_request"),
+        ("qr sign-request", "Confidential::tax_invoice_sign"),
+    ];
     for x in c["commands"].as_array().unwrap() {
         assert!(
             cli.insert(x["sdk"].as_str().unwrap().to_string()),
@@ -396,7 +403,9 @@ fn one_command_per_sdk_call_both_ways() {
             .unwrap()
             .replace('_', "-");
         assert!(
-            n.ends_with(&call) || n.ends_with(&call.trim_start_matches("admin-")),
+            n.ends_with(&call)
+                || n.ends_with(&call.trim_start_matches("admin-"))
+                || named.contains(&(n, x["sdk"].as_str().unwrap())),
             "{n} is not named after {call}"
         );
     }
@@ -3283,6 +3292,8 @@ fn confirm_class(sdk: &str) -> Option<&'static str> {
             "zether_tax_invoice",
             // the SDK's client calls, Part 2: with the seller's UA key, which also spends
             "pqz_tax_invoice",
+            // Part 1: the payee's own key
+            "tax_invoice_sign",
         ]
         .contains(&f)
         || sdk == "Vault::remove"
@@ -4112,6 +4123,9 @@ fn every_signing_command_asks_first() {
                     a.extend(as_flags(&zero::<scaas_sdk::confidential::ZetherTaxInvoiceRequest>()));
                     Run::One(a)
                 }
+                "qr sign-request" => zf(&["qr", "sign-request", "--stdout"],
+                    json!({"chain": "local", "signer": {"Holder": {"key": {"Ua": {"seed": seed, "kind": 0x0101, "account": 0, "index": 0}}}},
+                        "invoice": zero::<scaas_sdk::tax::invoice::TaxInvoice>()})),
                 "confidential pqz-tax-invoice" => {
                     let mut a = s(&["confidential", "pqz-tax-invoice", "--stdout"]);
                     a.extend(as_flags(&zero::<scaas_sdk::confidential::PqzTaxInvoiceRequest>()));
@@ -4605,7 +4619,11 @@ fn salted_records(w: &World) -> Vec<(Vec<&'static str>, &'static str, Value, Vec
     use serde_json::json;
     let word = |b: &str| format!("0x{}", b.repeat(32));
     let reference = json!({"salt": SALT, "pay_no": word("07")});
-    let to_buyer = || ["--chain", "local", "--buyer", &word("cd")].map(String::from).to_vec();
+    let to_buyer = || {
+        ["--chain", "local", "--buyer", &word("cd")]
+            .map(String::from)
+            .to_vec()
+    };
     let issued = json!({"signed": null, "invoice": {"chain_uid": fake_chain::uid(), "token": format!("0x{}", "c1".repeat(20)),
         "to": word("ab"), "payer": null, "amount": "100", "tax_rate_ppm": 100_000, "tax_amount": null, "reference": reference,
         "valid_until": null}});
@@ -4906,6 +4924,174 @@ fn salt_never_in_a_flag() {
     }
 }
 
+/// The QR spec's §8.6 for an invoice: signed by its payee once asked, exported as a `.scaasqr` text and read back as it was; the
+/// salt only where it is told to go; reading asks nothing, of a node or of the person, with `--yes` too.
+#[cfg(feature = "dev-chain-profiles")]
+#[test]
+fn qr_commands_carry_an_invoice() {
+    use serde_json::json;
+    let w = World::new("qr");
+    let (_, _, issued, _) = (salted_records(&w).into_iter())
+        .find(|r| r.0[1] == "zether-tax-invoice-check")
+        .unwrap();
+    let mut invoice = issued["invoice"].clone();
+    let mut n = 0;
+    let mut new = || {
+        n += 1;
+        w.dir.join(format!("qr-{n}")).to_str().unwrap().to_string()
+    };
+    let quiet = |o: &Output, what: &str| {
+        assert!(
+            !(out(o) + &err(o)).contains(&SALT[2..10]),
+            "{what}: the salt is shown"
+        );
+    };
+    let read = |f: &str| std::fs::read_to_string(f).unwrap();
+    // the payee is the signer's own UA
+    let key = json!({"Holder": {"key": {"Ua": {"seed": w.seed, "kind": 0x0101, "account": 0, "index": 0}}}}).to_string();
+    invoice["to"] = zether_world::hex(&registry_world::ua(registry_world::P256)).into();
+    let plain = w.file("plain", &invoice.to_string(), 0o600);
+    let open = ["--unlock", &w.seed, "--passphrase-fd", "4"];
+    let sign = |options: &[&str], f: &str, answer: &str| {
+        let a = [
+            "qr",
+            "sign-request",
+            "--chain",
+            "local",
+            "--signer",
+            &key,
+            "--invoice-file",
+            &plain,
+            "--out-file",
+            f,
+        ];
+        w.by(&[&open, options].concat(), &a, answer)
+    };
+    let before = w.asked();
+    let f = new();
+    let o = sign(&[], &f, "n\n");
+    assert_eq!(code(&o), "NotConfirmed", "{}", err(&o));
+    quiet(&o, "the question");
+    assert_eq!(
+        lines(&o)[0]["invoice"]["amount"],
+        "100",
+        "what is signed is shown"
+    );
+    assert!(std::fs::metadata(&f).is_err(), "a file without the answer");
+    let signed = new();
+    let o = sign(&["--yes"], &signed, "");
+    assert_eq!(code(&o), "Ok", "{}", err(&o));
+    quiet(&o, "the signature");
+    let v: Value = serde_json::from_str(&read(&signed)).unwrap();
+    assert_eq!((&v["invoice"], v["signed"].is_object()), (&invoice, true));
+    // its carrier: a text file as it is, no readable form for what is signed, and nowhere without a sink
+    let export = |f: &[&str]| {
+        w.run(
+            &[
+                &[
+                    "qr",
+                    "export",
+                    "--chain",
+                    "local",
+                    "--invoice-file",
+                    &signed,
+                ],
+                f,
+            ]
+            .concat(),
+            "",
+        )
+    };
+    let text = new();
+    assert_eq!(
+        code(&export(&["--format", "text", "--out-file", &text])),
+        "Ok"
+    );
+    assert!(read(&text).starts_with("scaas:") && read(&text).ends_with('\n'));
+    assert_eq!(
+        code(&export(&["--format", "uri", "--stdout"])),
+        "QrNoReadableForm"
+    );
+    assert_eq!(code(&export(&["--format", "png", "--stdout"])), "Argument");
+    assert_eq!(code(&export(&[])), "Argument");
+    let import = |g: &[&str], from: &str, more: &[&str], stdin: &str| {
+        let a = ["qr", "import", "--chain", "local", "--file", from];
+        w.by(
+            &[&["--unlock", &w.seed, "--passphrase-fd", "4"], g].concat(),
+            &[&a, more].concat(),
+            stdin,
+        )
+    };
+    for g in [&[][..], &["--yes"]] {
+        let back = new();
+        let o = import(g, &text, &["--out-file", &back], "");
+        assert_eq!(code(&o), "Ok", "{}", err(&o));
+        assert_eq!(lines(&o), [json!({ "file": back })], "nothing else is done");
+        let v: Value = serde_json::from_str(&read(&back)).unwrap();
+        let whole: Value = serde_json::from_str(&read(&signed)).unwrap();
+        assert_eq!(
+            v,
+            json!({"invoice": whole, "signature": "Present", "from_chat": false})
+        );
+    }
+    let o = import(&[], "-", &["--stdout"], &read(&text));
+    assert_eq!(lines(&o)[0]["signature"], "Present", "{}", err(&o));
+    assert_eq!(code(&import(&[], &text, &[], "")), "Argument", "no sink");
+    // not a request, and one past the format's bound
+    for (body, why) in [
+        ("https://example.org".to_string(), "QrNotScaas"),
+        ("a".repeat(512 * 1024 + 1), "FileTooLarge"),
+    ] {
+        let f = w.file("other", &body, 0o600);
+        assert_eq!(code(&import(&[], &f, &["--stdout"], "")), why);
+    }
+    // one nobody signed: from its named fields
+    let o = w.run(
+        &[
+            "qr",
+            "pay-request",
+            "--chain",
+            "local",
+            "--invoice-file",
+            &plain,
+            "--format",
+            "text",
+            "--stdout",
+        ],
+        "",
+    );
+    assert_eq!(code(&o), "Ok", "{}", err(&o));
+    let f = w.file("unsigned", lines(&o)[0].as_str().unwrap(), 0o600);
+    let v = lines(&import(&[], &f, &["--stdout"], ""))[0].clone();
+    assert_eq!(
+        (&v["signature"], &v["invoice"]["invoice"]),
+        (&json!("Absent"), &invoice)
+    );
+    // the readable form of one without a reference: taken as a paste, never as a line of a file
+    let mut bare = invoice.clone();
+    (bare["reference"], bare["tax_rate_ppm"]) = (Value::Null, Value::Null);
+    let bare = w.file("bare", &bare.to_string(), 0o600);
+    let a = [
+        "qr",
+        "pay-request",
+        "--chain",
+        "local",
+        "--invoice-file",
+        &bare,
+        "--format",
+        "uri",
+        "--stdout",
+    ];
+    let o = w.run(&a, "");
+    let line = lines(&o)[0].as_str().unwrap().to_string();
+    let o = import(&[], "-", &["--stdout"], &line);
+    assert_eq!(lines(&o)[0]["signature"], "Absent", "{}", err(&o));
+    let f = w.file("line", &line, 0o600);
+    assert_eq!(code(&import(&[], &f, &["--stdout"], "")), "QrMalformed");
+    assert_eq!(w.asked(), before, "a node was asked");
+    assert!(w.chain.lock().unwrap().bodies.is_empty());
+}
+
 /// The L6 plan's Part E: `scaas commands` says of every flag of the taxed Zether commands whose value names a payment that the
 /// process list shows it, and of no other; a record's file form is listed beside its flag.
 #[test]
@@ -4916,6 +5102,7 @@ fn amount_flags_name_the_process_list() {
             "zether_anon_tax_review" | "zether_anon_tax_pay" => vec!["req"],
             "zether_tax_match" => vec!["credit", "meant"],
             "zether_tax_invoice_check" | "pqz_tax_invoice_check" => vec!["invoice"],
+            "tax_invoice_carrier" | "tax_invoice_request" | "tax_invoice_sign" => vec!["invoice"],
             "zether_tax_invoice" | "pqz_tax_invoice" => vec!["amount", "pay_no", "tax_amount"],
             // the amounts the pool hides; a withdraw's own amount is public
             "zether_anon_deposit_hidden" => vec!["amount"],

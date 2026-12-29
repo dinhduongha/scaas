@@ -396,6 +396,9 @@ pub const RECORDS: &[(&str, &[&str])] = &[
     ("confidential pqz-invoice-offer", &["invoice"]),
     ("confidential pqz-tax-invoice-check", &["invoice"]),
     ("confidential zether-invoice-offer", &["invoice"]),
+    ("qr pay-request", &["invoice"]),
+    ("qr sign-request", &["invoice"]),
+    ("qr export", &["invoice"]),
     (
         "confidential pqz-tax-seller-match",
         &["received", "invoice", "opened"],
@@ -460,6 +463,10 @@ const PAYMENT_FLAGS: &[(&str, &[&str])] = &[
 pub const SINKS: &[(&str, bool)] = &[
     ("confidential zether-tax-invoice", true),
     ("confidential pqz-tax-invoice", true),
+    ("qr pay-request", true),
+    ("qr sign-request", true),
+    ("qr export", true),
+    ("qr import", true),
     ("confidential zether-tax-credits", true),
     ("confidential zether-tax-sent", true),
     ("confidential zether-tax-review", false),
@@ -766,6 +773,25 @@ fn ok() -> Out {
     named("ok", true)
 }
 
+/// The most bytes of a `.scaasqr` text (the QR format's own bound, which the SDK applies again).
+const QR_FILE_MAX: u64 = 512 * 1024;
+
+/// A carrier in the form `format` names, `text` (a `.scaasqr`) or `uri` (the readable one); each of its forms without it.
+fn carried(c: InvoiceCarried, format: Option<String>) -> Out {
+    match format.as_deref() {
+        None => js(c),
+        Some("text") => js(c.text),
+        Some("uri") => match c.readable {
+            Some(line) => js(line),
+            None => Err(Fail::cli(
+                "QrNoReadableForm",
+                "a request the readable form cannot hold",
+            )),
+        },
+        Some(_) => Err(Fail::cli("Argument", "--format text | uri")),
+    }
+}
+
 /// The most bytes of an ASP's leaf list: as many 36-byte records as the SDK rebuilds a tree of.
 const ASP_LIST_MAX: u64 = 360_000;
 /// The same count of a PQZ pool's records, whose label is 64 bytes.
@@ -803,7 +829,10 @@ async fn load_reference(cx: &Cx, chain: String) -> Result<(), Fail> {
         let anew = now.start != told.start;
         if anew || now.received >= told.received + now.size / 10 {
             let from = if anew { ", another source" } else { "" };
-            eprintln!("reference string: {} of {} bytes{from}", now.received, now.size);
+            eprintln!(
+                "reference string: {} of {} bytes{from}",
+                now.received, now.size
+            );
             told = now;
         }
     }
@@ -1272,6 +1301,27 @@ calls! { cx;
     };
     "confidential zether-tax-invoice-check" "Confidential::zether_tax_invoice_check" {chain: String, buyer: String, invoice: IssuedInvoice} => js(sdk(cx)?.confidential().zether_tax_invoice_check(chain, buyer, invoice).await?);
     "confidential zether-invoice-offer" "Confidential::zether_invoice_offer" {chain: String, buyer: String, invoice: IssuedInvoice} => js(sdk(cx)?.confidential().zether_invoice_offer(chain, buyer, invoice).await?);
+    // ---- an invoice's carrier (CLI-SDK-0043 to CLI-SDK-0045; the QR spec's §8.6 names the commands)
+    "qr import" "Confidential::tax_invoice_read" {chain: String, file: String} => {
+        let text = cx.text_file(&file, QR_FILE_MAX)?;
+        // what comes by stdin is a paste, where a readable URI is one of the forms (the QR spec's §8.2)
+        let carrier = match file.as_str() {
+            "-" => InvoiceCarrier::Text { text },
+            _ => InvoiceCarrier::File { text },
+        };
+        js(sdk(cx)?.confidential().tax_invoice_read(chain, carrier)?)
+    };
+    "qr export" "Confidential::tax_invoice_carrier" {chain: String, invoice: IssuedInvoice, format: Option<String>} => {
+        carried(sdk(cx)?.confidential().tax_invoice_carrier(chain, invoice)?, format)?
+    };
+    "qr pay-request" "Confidential::tax_invoice_request" {chain: String, invoice: TaxInvoice, format: Option<String>} => {
+        carried(sdk(cx)?.confidential().tax_invoice_request(chain, invoice)?, format)?
+    };
+    "qr sign-request" "Confidential::tax_invoice_sign" {chain: String, signer: InvoiceSigner, invoice: TaxInvoice} @sign => {
+        let shown = json!({"invoice": invoice, "signer": signer, "key": "signed with the payee's own key, the key that also spends"});
+        cx.confirm(crate::without_salt(shown))?;
+        js(sdk(cx)?.confidential().tax_invoice_sign(chain, signer, invoice).await?)
+    };
     // ---- the Zether pool (ZAP-0077, ZAP-0082)
     "confidential zether-anon-publish-kem" "Confidential::zether_anon_publish_kem" (r: AnonReceiveRequest) @op => {
         let plan = sdk(cx)?.confidential().zether_anon_publish_kem(r.clone()).await?;

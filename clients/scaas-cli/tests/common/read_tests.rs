@@ -434,7 +434,8 @@ fn the_reference_load_says_how_far_it_is() {
     let serve = std::thread::spawn(move || {
         let (mut c, _) = l.accept().unwrap();
         let _ = c.read(&mut [0; 4096]).unwrap();
-        let head = format!("HTTP/1.1 200 OK\r\ncontent-length: {size}\r\nconnection: close\r\n\r\n");
+        let head =
+            format!("HTTP/1.1 200 OK\r\ncontent-length: {size}\r\nconnection: close\r\n\r\n");
         c.write_all(head.as_bytes()).unwrap();
         for part in bytes.chunks(size.div_ceil(5)) {
             c.write_all(part).unwrap();
@@ -445,14 +446,23 @@ fn the_reference_load_says_how_far_it_is() {
         p["zether_pool"] = json!({"transcript": [{"url": url}], "transcript_sha256": sha, "valid_blocks": [64, 128]});
     });
     let v = only(&pool_cmd(&w, "reference", &["--chain", "local"]));
-    assert_eq!(v, json!({"size": size, "received": 0, "start": 0, "loaded": false}));
+    assert_eq!(
+        v,
+        json!({"size": size, "received": 0, "start": 0, "loaded": false})
+    );
     let o = pool_cmd(&w, "load-reference", &["--chain", "local"]);
     serve.join().unwrap();
     assert_eq!(only(&o), json!({"ok": true}), "{}", err(&o));
     let said = err(&o);
-    let told: Vec<&str> = said.lines().filter(|l| l.starts_with("reference string: ")).collect();
+    let told: Vec<&str> = said
+        .lines()
+        .filter(|l| l.starts_with("reference string: "))
+        .collect();
     assert_eq!(told[0], format!("reference string: {size} bytes to load"));
-    assert_eq!(told[told.len() - 1], format!("reference string: loaded, {size} bytes"));
+    assert_eq!(
+        told[told.len() - 1],
+        format!("reference string: loaded, {size} bytes")
+    );
     assert!((3..=13).contains(&told.len()), "{told:?}");
 }
 
