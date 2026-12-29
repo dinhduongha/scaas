@@ -709,9 +709,22 @@ async fn resend_answers_case_by_case() {
         path: SubmitPath::Gateway,
         ..q
     };
-    assert_eq!(code(op.resend(b.clone(), gateway).await), "Argument");
+    let r = op.resend(b.clone(), gateway.clone()).await;
+    assert_eq!(code(r), "Argument");
     assert_eq!(o.posts(), posts, "no gateway is given it");
-    assert_eq!(row(&b).await.payer, second.payer);
+    let mut judged = row(&b).await;
+    assert_eq!(judged.payer, second.payer);
+    // with a verdict beside it, the same answer before anybody is asked for another
+    judged.op_json = json!({});
+    judged.verdict =
+        Some(json!({"request": {"token": low(TOKEN)}, "attached": {"pqzVerdict": {}}}));
+    state::force(&o.w.sdk, &judged).await.unwrap();
+    assert_eq!(code(op.resend(b.clone(), gateway).await), "Argument");
+    assert_eq!(
+        (o.posts(), row(&b).await),
+        (posts, judged),
+        "with a verdict"
+    );
 }
 
 /// PQP-0092: a `NAMED_ASP` root that left the window ends nothing. No list at the head includes the label: no new proof whatever

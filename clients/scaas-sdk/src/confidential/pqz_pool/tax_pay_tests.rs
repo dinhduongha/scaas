@@ -588,6 +588,85 @@ async fn pool_tax_resplit_prompt() {
     ready(p.next(p.on(&nf)).await.unwrap());
 }
 
+/// PPX-0030: a raise of the least amount announced and not in force is shown with its value and its time. The controls: none, and one
+/// in force by the read. A record written before it was kept opens and knows of none.
+#[tokio::test(flavor = "multi_thread")]
+async fn pool_tax_announced_raise_of_the_least_amount_is_shown() {
+    let p = Paying::new(FITS).await;
+    let now = p.w.node.c.lock().unwrap().timestamp;
+    for (pending, eta, want) in [(0, 0, false), (50u64, now + 1_000, true), (50, now, false)] {
+        let min = (0u64, pending, eta, 1u16).abi_encode();
+        p.answer(TOKEN, confMinAmtCall {}, min);
+        let r = PqzAnonTaxPay {
+            payment: format!("until {want} {eta}"),
+            ..p.ask()
+        };
+        let f = p.review(r).await.unwrap().fields();
+        let seen = |n: &str| shown(&f, n);
+        let of = |v: u64| want.then(|| v.to_string());
+        assert_eq!(seen("payment.minAmtAnnounced"), of(pending), "at {eta}");
+        assert_eq!(seen("payment.minAmtChangesAt"), of(eta), "at {eta}");
+    }
+    let mut ask = p.ask();
+    ask.payment = "older".into();
+    let r = p.review(ask).await.unwrap();
+    let held = r.ready.lock().unwrap();
+    let Some(Ready::StepA(a)) = held.as_ref() else {
+        panic!("a step A")
+    };
+    let mut old = serde_json::to_value(&a.bound.record.read).unwrap();
+    assert!(old
+        .as_object_mut()
+        .unwrap()
+        .remove("min_announced")
+        .is_some());
+    let old: Read = serde_json::from_value(old).unwrap();
+    assert_eq!(old.min_announced, None);
+}
+
+/// PPX-0030: the hidden fee is shown as an amount and as a share of the whole amount paid, rounded up.
+#[tokio::test(flavor = "multi_thread")]
+async fn pool_tax_hidden_fee_is_shown_as_a_share() {
+    let p = Paying::new(FITS).await;
+    let r = p.review(p.ask()).await.unwrap();
+    assert_eq!(shown(&r.fields(), "payment.hiddenFeePpm"), Some("0".into()));
+    let held = r.ready.lock().unwrap();
+    let Some(Ready::StepA(a)) = held.as_ref() else {
+        panic!("a step A")
+    };
+    // no fee stands beside the own account: the values as a relayer's payment has them
+    let mut s = a.prepared.shown().clone();
+    (s.hidden_fee, s.total) = (3, NET + DUE + 3);
+    let f = fields(&s, &a.step.terms, &a.bound.record.read, &[], FEW).unwrap();
+    assert_eq!(shown(&f, "payment.hiddenFee"), Some("3".into()));
+    let ppm = shown(&f, "payment.hiddenFeePpm");
+    assert_eq!(ppm, Some("26549".into()), "3 of 113");
+}
+
+/// PPX-0050: a step B shown again counts against the caller's own threshold, given at the review; none: 10.
+#[tokio::test(flavor = "multi_thread")]
+async fn pool_tax_step_b_shown_again_keeps_the_threshold() {
+    for (least, want) in [(None, Some("2".to_owned())), (Some(2), None)] {
+        let mut p = Paying::new(FITS).await;
+        p.class(0, 200_000);
+        p.w.sim.paid(V, false, (1, 7));
+        p.w.land();
+        p.w.scan().await;
+        let mut ask = p.ask();
+        ask.least_deposits = least;
+        let r = p.review(ask).await.unwrap();
+        assert_eq!(shown(&r.fields(), "deposits.feasible"), want, "{least:?}");
+        let a = p.pay(r, false).await.unwrap();
+        let nf = p.land(&a).await;
+        let other = PqzAnonTaxContinue {
+            terms: Some(terms(NET + 5, DUE - 5)),
+            ..p.on(&nf)
+        };
+        let r = anew(p.next(other).await.unwrap());
+        assert_eq!(shown(&r.fields(), "deposits.feasible"), want, "{least:?}");
+    }
+}
+
 /// PPX-0013: a seller's key the scan saw replaced makes the kept read serve no more: nothing is rebuilt before the person saw the new
 /// one, and then the payment is shown again.
 #[tokio::test(flavor = "multi_thread")]

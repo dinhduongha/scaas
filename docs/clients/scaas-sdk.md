@@ -754,6 +754,9 @@ E1 to E7, `src/confidential/{pqz_tax,tax_read,tax_seller}.rs`, `src/tax/`, `test
     it, or one that landed, is named in `warning.paid` before the step B of either kind, which is asked for anew.
   - `pqz_anon_withdraw_owed` refuses a payment that this wallet's row knows as a taxed one. Without a row of its step A (a restored
     wallet, a pruned one) it builds the plain step B and says so: `warning.origin_unknown`, it may pay the seller without tax.
+  - It shows a raise of the least amount already announced with its time (`payment.minAmtAnnounced`, `payment.minAmtChangesAt`), as
+    a change of the class, and the hidden fee also as millionths of the whole amount (`payment.hiddenFeePpm`). A record kept before
+    the raise was in it knows of none.
   - The review counts the deposits that can have funded the payment, from the scanned pages; one, possibly one or unknown is
     confirmed on its own (`one_deposit`). The count of a step A is kept with it, and after a restore it is unknown.
   - An exit of a note that is the change of a hidden withdraw says that it shows which deposit that payment came from (`warning.change`).

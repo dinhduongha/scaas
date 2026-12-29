@@ -14,6 +14,7 @@ def _t(name):
 _REVIEW = _t("tax_pay::tests::pool_tax_review_sees_the_attempts_from_a_balance")
 _STEP_B = _t("tax_pay::tests::pool_tax_step_b_waits_for_a_payment_from_a_balance")
 _NAMES = _t("tax_pay::tests::pool_tax_step_b_names_a_payment_from_a_balance")
+_RAISE = _t("tax_pay::tests::pool_tax_announced_raise_of_the_least_amount_is_shown")
 
 TASKS["ra"] = [
     (
@@ -81,5 +82,42 @@ TASKS["ra"] = [
         [(f"{_P}/owed.rs", "        review.extend(twice);", "        review.extend(twice.filter(|_| unknown));")],
         _NAMES,
         "untaxed, consumed",
+    ),
+    (
+        "tax-announced-raise-dropped",
+        [(f"{_C}/tax_read.rs", "(min.eta > now).then_some(", "(min.eta > now && min.version == 0).then_some(")],
+        _RAISE,
+        "assertion `left == right` failed: at",
+    ),
+    (
+        "tax-raise-in-force-as-announced",
+        [(f"{_C}/tax_read.rs", "(min.eta > now).then_some(", "(min.eta > 0).then_some(")],
+        _RAISE,
+        "assertion `left == right` failed: at",
+    ),
+    (
+        "tax-hidden-fee-share-of-the-net",
+        [(f"{_P}/tax_pay.rs", "u128::from(s.total).max(1)", "u128::from(s.net).max(1)")],
+        _t("tax_pay::tests::pool_tax_hidden_fee_is_shown_as_a_share"),
+        "3 of 113",
+    ),
+    (
+        "tax-step-b-again-at-the-default-threshold",
+        [(f"{_P}/tax_pay.rs", "let few = least.unwrap_or(FEW);", "let few = least.map_or(FEW, |_| FEW);")],
+        _t("tax_pay::tests::pool_tax_step_b_shown_again_keeps_the_threshold"),
+        "Some(2)",
+    ),
+    (
+        # an entry built for the own account, with a verdict beside it
+        "resend-verdict-skips-the-door",
+        [
+            (
+                f"{_S}/op/submit.rs",
+                "if matches!(quote.path, SubmitPath::Gateway) && !row.op_json.is_null() {",
+                "if matches!(quote.path, SubmitPath::Gateway) && !row.op_json.is_null() && row.verdict.is_none() {",
+            )
+        ],
+        _t("tries::tests::resend_answers_case_by_case"),
+        'right: "Argument"',
     ),
 ]
