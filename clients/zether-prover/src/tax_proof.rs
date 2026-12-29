@@ -3,12 +3,14 @@
 //! over the taxed statement (ZTX-0012), the range proofs of its block (ZTX-0013), one transcript and one merged check
 //! (ZTX-0014). The statement and the list are [`crate::tax`]. UNAUDITED.
 
-use ark_ff::{One, Zero};
+use ark_ff::{Field, One, Zero};
 use rand_core::{CryptoRng, RngCore};
 use zeroize::Zeroizing;
 
+use crate::aud2::{binds_auditor2, check_second_key, second_copies};
+use crate::aud2_tax::op_tag_tax_aud2;
 use crate::bulletproofs::{self as bp, msm, nz_challenge, Gens, RangeProof, NMAX, NMAX_EXT};
-use crate::curve::{generator, keccak256, secret_mul, ua_of, Fr, ZCurve, G};
+use crate::curve::{generator, keccak256, point_len, secret_mul, ua_of, Fr, ZCurve, G};
 use crate::elgamal::Ciphertext;
 use crate::keys::ZetherKey;
 use crate::nonce::Nonces;
@@ -41,7 +43,12 @@ fn is_bound(r: &&Range) -> bool {
 
 impl<C: ZCurve> TaxProof<C> {
     pub fn encode(&self) -> Vec<u8> {
-        let mut b = self.multi.encode();
+        self.encode_with(&[])
+    }
+
+    /// With the commitments `A_aud2` of the first legs' copies for a second auditor (SAU-0012: leg 0's).
+    pub(crate) fn encode_with(&self, a_aud2: &[G<C>]) -> Vec<u8> {
+        let mut b = self.multi.encode_with(a_aud2);
         self.bounds.iter().for_each(|p| b.extend(p.encode()));
         b
     }
@@ -61,18 +68,27 @@ impl<C: ZCurve> TaxProof<C> {
     }
 
     pub fn decode(b: &[u8], ranges: &Ranges) -> Result<Self, ZError> {
-        if b.len() != Self::wire_len(ranges) {
+        Self::decode_with(b, ranges, 0).map(|(p, _)| p)
+    }
+
+    pub(crate) fn decode_with(
+        b: &[u8],
+        ranges: &Ranges,
+        copies: usize,
+    ) -> Result<(Self, Vec<G<C>>), ZError> {
+        let more = copies * point_len::<C>();
+        if b.len() != Self::wire_len(ranges) + more {
             return Err(ZError::BadProof("tax proof length"));
         }
-        let (prefix, mut rest) = b.split_at(Self::prefix_len(ranges));
-        let multi = MultiTransferProof::decode(prefix, legs_of(ranges))?;
+        let (prefix, mut rest) = b.split_at(Self::prefix_len(ranges) + more);
+        let (multi, a_aud2) = MultiTransferProof::decode_with(prefix, legs_of(ranges), copies)?;
         let mut bounds = Vec::new();
         for r in ranges.iter().filter(is_bound) {
             let (p, tail) = rest.split_at(RangeProof::<C>::wire_len(r.width));
             bounds.push(RangeProof::decode(r.width, p)?);
             rest = tail;
         }
-        Ok(Self { multi, bounds })
+        Ok((Self { multi, bounds }, a_aud2))
     }
 
     /// The range proofs in the list's order.
@@ -99,16 +115,18 @@ fn check_gens<C: ZCurve>(gens: &Gens<C>, ranges: &[Range]) -> Result<usize, ZErr
 
 /// Σ and the block's range proofs over the statement's bytes. Each range proof is of the list's combination, value and
 /// blinding both formed from the legs' (ZTX-0013: no blinding is drawn). `low_bits`: without the range check of a value, the
-/// test hooks' alone.
-fn prove_core<C: ZCurve, R: RngCore + CryptoRng>(
+/// test hooks' alone. `y_c`: leg 0 has a copy for the second auditor, whose commitment comes with the proof.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn prove_core<C: ZCurve, R: RngCore + CryptoRng>(
     gens: &Gens<C>,
     stmt: &[u8],
     st: &TaxStatement<C>,
+    y_c: Option<G<C>>,
     w: &MultiTransferWitness<C>,
     commitments: impl FnOnce(&mut [[G<C>; 5]]),
     low_bits: bool,
     rng: &mut R,
-) -> Result<TaxProof<C>, ZError> {
+) -> Result<(TaxProof<C>, Vec<G<C>>), ZError> {
     let ranges = st.block.range_list();
     check_gens(gens, &ranges)?;
     let points = SigmaPoints {
@@ -117,8 +135,10 @@ fn prove_core<C: ZCurve, R: RngCore + CryptoRng>(
         acc: st.acc,
         d_out: st.d_out,
         legs: &st.legs,
+        second: y_c.map(|y_c| (y_c, 1)),
     };
-    let (sigma, mut tr, mut n) = prove_sigma_multi(gens, stmt, &points, w, commitments, rng)?;
+    let (mut sigma, mut tr, mut n) = prove_sigma_multi(gens, stmt, &points, w, commitments, rng)?;
+    let a_aud2 = std::mem::take(&mut sigma.aud2);
     let mut proofs = Vec::with_capacity(ranges.len());
     for r in ranges.iter() {
         let v = Zeroizing::new(r.value_fr::<C>(&w.v, &w.b_prime));
@@ -131,10 +151,11 @@ fn prove_core<C: ZCurve, R: RngCore + CryptoRng>(
     }
     let bounds = proofs.split_off(legs_of(&ranges) + 1);
     let bp_b = proofs.pop().ok_or(ZError::BadStatement("no range proof"))?;
-    Ok(TaxProof {
+    let proof = TaxProof {
         multi: sigma.with_ranges(proofs, bp_b),
         bounds,
-    })
+    };
+    Ok((proof, a_aud2))
 }
 
 /// The one MSM of the merged check (CTR-ZTH-0053): a scalar per slot, the next equation's weight a power of `ρ`. Its first
@@ -186,6 +207,11 @@ impl<C: ZCurve> Fold<C> {
             self.f[slot] += self.w * s;
         }
         self.w *= self.rho;
+    }
+
+    /// The next equation under the weight of the one before it: a verifier's fault, for the test hooks alone.
+    pub fn share_weight(&mut self) {
+        self.w *= self.rho.inverse().expect("a challenge that is not 0");
     }
 
     /// BP-1 and BP-2 of every range proof, in wire order, each over its row's combination of the legs' commitments (slots
@@ -267,26 +293,28 @@ pub fn verify_tax<C: ZCurve>(
     statement: &[u8],
     proof: &[u8],
 ) -> Result<Transcript, ZError> {
-    verify_but(gens, statement, proof, None).map(|(tr, _)| tr)
+    verify_but(gens, statement, proof, false, None).map(|(tr, _)| tr)
 }
 
-/// [`verify_tax`], with `skip` one check left out ([`hooks::verify_without`]). Also `ρ`.
-fn verify_but<C: ZCurve>(
+/// [`verify_tax`], with `second` [`crate::aud2_tax::verify_tax_second`], with `skip` one check left out
+/// ([`hooks::verify_without`]). Also `ρ`.
+pub(crate) fn verify_but<C: ZCurve>(
     gens: &Gens<C>,
     statement: &[u8],
     proof: &[u8],
+    second: bool,
     skip: Option<Check>,
-) -> Result<(Transcript, Fr<C>), ZError> {
-    let st = Body::<C>::decode(statement, skip)?;
+) -> Result<(Transcript, Fold<C>), ZError> {
+    let st = Body::<C>::decode(statement, second, skip)?;
     st.refusals(skip)?;
     let ranges = st.block.range_list();
     check_gens(gens, &ranges)?;
-    let p = TaxProof::<C>::decode(proof, &ranges)?;
+    let (p, a_aud2) = TaxProof::<C>::decode_with(proof, &ranges, usize::from(second))?;
     let m = &p.multi;
 
     let mut tr = Transcript::new();
     tr.absorb("statement", statement);
-    tr.absorb("sigma.commit", &m.commit_bytes());
+    tr.absorb("sigma.commit", &m.commit_bytes_with(&a_aud2));
     let c = nz_challenge::<C>(&mut tr, "sigma.c")?;
     // a fork that absorbs the whole proof, so nothing the prover chose depends on ρ
     let mut fork = tr.clone();
@@ -309,6 +337,9 @@ fn verify_but<C: ZCurve>(
         .iter()
         .map(|l| f.slots([l.y_t, l.c_out, l.c_aud, l.d_aud]))
         .collect();
+    // of leg 0 alone: Y_c, C_aud2_0, A_aud2_0
+    let copy = st.second.zip(a_aud2.first());
+    let copy = copy.map(|((y_c, c_aud2), a)| f.slots([y_c, c_aud2, *a]));
 
     let one = Fr::<C>::one();
     let on = |e: Equation| skip != Some(Check::Sigma(e));
@@ -319,24 +350,32 @@ fn verify_but<C: ZCurve>(
     if on(Equation::E2) {
         f.equation([(g, m.z_s), (d_out, -c), (a_d, -one)]);
     }
-    for ((z, s), l) in m.legs.iter().zip(&sigma).zip(&legs) {
+    for (j, ((z, s), l)) in m.legs.iter().zip(&sigma).zip(&legs).enumerate() {
         let [v_v, a_out, a_aud, a_daud, a_vv] = *s;
         let [y_t, c_out, c_aud, d_aud] = *l;
         // E3_j  [z_vj]G + [z_s]Y_j − [c]C_out_j − A_out_j
         if on(Equation::E3) {
             f.equation([(g, z.z_v), (y_t, m.z_s), (c_out, -c), (a_out, -one)]);
         }
-        if st.auditor_on() {
-            // E6_j  [z_vj]G + [z_tj]Y_a − [c]C_aud_j − A_aud_j        E6′_j  [z_tj]G − [c]D_aud_j − A_Daud_j
-            if on(Equation::E6) {
-                f.equation([(g, z.z_v), (y_a, z.z_t), (c_aud, -c), (a_aud, -one)]);
+        let copy = copy.filter(|_| j == 0);
+        // E6_j  [z_vj]G + [z_tj]Y_a − [c]C_aud_j − A_aud_j
+        if st.auditor_on() && on(Equation::E6) {
+            f.equation([(g, z.z_v), (y_a, z.z_t), (c_aud, -c), (a_aud, -one)]);
+        }
+        // E6′_j  [z_tj]G − [c]D_aud_j − A_Daud_j, of the leg with C's copy without the state's too
+        let randomness = st.auditor_on() || copy.is_some();
+        if randomness && on(Equation::E6Prime) {
+            f.equation([(g, z.z_t), (d_aud, -c), (a_daud, -one)]);
+        }
+        // E6″_0  [z_v0]G + [z_t0]Y_c − [c]C_aud2_0 − A_aud2_0
+        if let Some([y_c, c_aud2, a_aud2]) = copy.filter(|_| on(Equation::E6Second)) {
+            if skip == Some(Check::SecondWeight) {
+                f.share_weight();
             }
-            if on(Equation::E6Prime) {
-                f.equation([(g, z.z_t), (d_aud, -c), (a_daud, -one)]);
-            }
-        } else if !(z.a_aud.is_zero() && z.a_daud.is_zero() && z.z_t.is_zero())
-            && skip != Some(Check::ProofWithoutAuditor)
-        {
+            f.equation([(g, z.z_v), (y_c, z.z_t), (c_aud2, -c), (a_aud2, -one)]);
+        }
+        let unread = z.a_aud.is_zero() && (randomness || z.a_daud.is_zero() && z.z_t.is_zero());
+        if !(st.auditor_on() || unread) && skip != Some(Check::ProofWithoutAuditor) {
             return Err(ZError::Verify("auditor off but A_aud, A_Daud or z_t != 0"));
         }
         // E7_j  [z_vj]G + [z_gvj]Hb − [c]V_j − A_Vj
@@ -364,7 +403,7 @@ fn verify_but<C: ZCurve>(
     let v: Vec<usize> = sigma.iter().map(|s| s[0]).collect();
     f.ranges(&mut tr, &ranges, p.ranges(), &v, Some(v_b), skip)?;
     f.holds()?;
-    Ok((tr, rho))
+    Ok((tr, f))
 }
 
 /// A taxed payment to build (`mtxConfidentialPayWithTax`). Every amount, `balance` and the inner fee are in shielded units: an
@@ -420,7 +459,7 @@ impl<C: ZCurve> TaxPayment<C> {
         l
     }
 
-    fn values(&self) -> Zeroizing<Vec<Fr<C>>> {
+    pub(crate) fn values(&self) -> Zeroizing<Vec<Fr<C>>> {
         Zeroizing::new(self.legs().iter().map(|l| Fr::<C>::from(l.1)).collect())
     }
 
@@ -433,7 +472,7 @@ impl<C: ZCurve> TaxPayment<C> {
         }
     }
 
-    fn y_aud(&self) -> G<C> {
+    pub(crate) fn y_aud(&self) -> G<C> {
         if self.auditor {
             self.token_auditor
         } else {
@@ -443,11 +482,14 @@ impl<C: ZCurve> TaxPayment<C> {
 
     /// Every refusal of the builder that needs no secret but the amounts, before anything is drawn (PTX-0012, ZTX-0016).
     /// A recipient's KEM key is not checked here: [`seal_envelopes`] refuses one that is not scheme 1's by its length and
-    /// scheme byte, after the draw and before any byte leaves.
-    fn check(&self, y_from: &G<C>) -> Result<(), ZError> {
+    /// scheme byte, after the draw and before any byte leaves. `y_c`: the second auditor's key (SAU-0011, SAU-0031).
+    fn check(&self, y_from: &G<C>, y_c: Option<&G<C>>) -> Result<(), ZError> {
         let h = &self.header;
         // a direct call's word is the auditor's of its copies (ABS-0011), no other
-        let word = binds_auditor(&h.binding, &self.y_aud());
+        let word = match y_c {
+            None => binds_auditor(&h.binding, &self.y_aud()),
+            Some(_) => binds_auditor2(&h.binding, &self.y_aud()),
+        };
         if !word || h.amount != 0 || h.recipient != [0u8; 32] {
             return Err(ZError::BadStatement("tax: another operation's header"));
         }
@@ -481,6 +523,9 @@ impl<C: ZCurve> TaxPayment<C> {
         }
         let mut keys = vec![*y_from];
         keys.extend(self.legs().iter().map(|l| l.0));
+        if let Some(y_c) = y_c {
+            check_second_key(y_c, &self.y_aud(), &keys)?;
+        }
         if !self.token_auditor.is_zero() {
             keys.push(self.token_auditor);
         }
@@ -525,17 +570,12 @@ pub fn prove_tax<C: ZCurve, R: RngCore + CryptoRng>(
     p: &TaxPayment<C>,
     rng: &mut R,
 ) -> Result<TaxBuilt<C>, ZError> {
-    p.check(&key.y)?;
-    p.check_amounts(key)?;
-    check_gens(gens, &p.block.ranges()?)?;
-    let b = Fr::<C>::from(p.balance);
-    let b_prime = b - Fr::<C>::from(p.amounts().total());
-    let (st, mut w, envelopes) = assemble(key, p, p.values(), b_prime, rng)?;
+    let (st, _, mut w, envelopes) = build(gens, key, p, None, rng)?;
     st.token_rules(&p.token_auditor)?;
     let stmt = st.encode();
-    Body::<C>::decode(&stmt, None)?.refusals(None)?;
+    Body::<C>::decode(&stmt, false, None)?.refusals(None)?;
     draw_blinds(&stmt, &mut w, rng)?;
-    let proof = prove_core(gens, &stmt, &st, &w, |_| (), false, rng)?;
+    let (proof, _) = prove_core(gens, &stmt, &st, None, &w, |_| (), false, rng)?;
     Ok(TaxBuilt {
         statement: st,
         proof,
@@ -544,22 +584,65 @@ pub fn prove_tax<C: ZCurve, R: RngCore + CryptoRng>(
     })
 }
 
-/// The salt, `s` and every `t_j`, the memo, the statement and its witness, for the leg values `vs` (the amounts of `p` but
-/// for the test hooks'); the blinds are [`draw_blinds`]'s.
-fn assemble<C: ZCurve, R: RngCore + CryptoRng>(
+/// What [`assemble`] gives: the statement, `C_aud2_0` with a second auditor, the witness, the envelopes.
+type Assembled<C> = (
+    TaxStatement<C>,
+    Option<G<C>>,
+    MultiTransferWitness<C>,
+    Vec<Envelope>,
+);
+
+/// The builder's checks, then [`assemble`] of the payment's own amounts.
+pub(crate) fn build<C: ZCurve, R: RngCore + CryptoRng>(
+    gens: &Gens<C>,
     key: &ZetherKey<C>,
     p: &TaxPayment<C>,
+    y_c: Option<&G<C>>,
+    rng: &mut R,
+) -> Result<Assembled<C>, ZError> {
+    p.check(&key.y, y_c)?;
+    p.check_amounts(key)?;
+    check_gens(gens, &p.block.ranges()?)?;
+    let b_prime = Fr::<C>::from(p.balance) - Fr::<C>::from(p.amounts().total());
+    assemble(key, p, y_c, p.values(), b_prime, rng)
+}
+
+/// The salt, `s` and every `t_j`, the memo, the statement and its witness, for the leg values `vs` (the amounts of `p` but
+/// for the test hooks'); the blinds are [`draw_blinds`]'s. `y_c`: leg 0's copy for the second auditor, under the leg's `t_0`,
+/// drawn without the state's copies too.
+pub(crate) fn assemble<C: ZCurve, R: RngCore + CryptoRng>(
+    key: &ZetherKey<C>,
+    p: &TaxPayment<C>,
+    y_c: Option<&G<C>>,
     mut vs: Zeroizing<Vec<Fr<C>>>,
     b_prime: Fr<C>,
     rng: &mut R,
-) -> Result<(TaxStatement<C>, MultiTransferWitness<C>, Vec<Envelope>), ZError> {
+) -> Result<Assembled<C>, ZError> {
     let g = generator::<C>();
     let (mut header, y_aud, ua) = (p.header.clone(), p.y_aud(), key.ua());
     let legs: Zeroizing<Vec<(G<C>, u64)>> =
         Zeroizing::new(p.legs().iter().map(|(y, v)| (*y, *v as u64)).collect());
     let env = p.envelope_salts();
-    let ctx = tax_salt_context::<C>(&header, &p.acc, &y_aud, &legs, &p.block, p.tax_class, &env);
-    let n_t = if p.auditor { legs.len() } else { 0 };
+    let mut auditors = vec![&y_aud];
+    auditors.extend(y_c);
+    let ctx = tax_salt_context::<C>(
+        &header,
+        &p.acc,
+        &auditors,
+        &legs,
+        &p.block,
+        p.tax_class,
+        &env,
+    );
+    let ctx = match y_c {
+        None => ctx,
+        Some(_) => crate::secret_cat(&[&op_tag_tax_aud2(), &ctx]),
+    };
+    let n_t = if p.auditor {
+        legs.len()
+    } else {
+        usize::from(y_c.is_some())
+    };
     let (salt, s, mut t) = draw_salt::<C, R>(&key.x, &header, &ua, n_t, &ctx, rng)?;
     t.resize(legs.len(), Fr::<C>::zero());
     let memo = seal_memo::<C>(&key.x, &header, &ua, &salt, p.auditor, &legs)?;
@@ -572,7 +655,7 @@ fn assemble<C: ZCurve, R: RngCore + CryptoRng>(
     )?;
     (header.salt, header.memo_hash) = (salt, keccak256(&memo));
     let sum: Fr<C> = vs.iter().sum();
-    let st = TaxStatement {
+    let mut st = TaxStatement {
         header,
         block: Block {
             env_hash: env_hash(&envelopes),
@@ -598,11 +681,12 @@ fn assemble<C: ZCurve, R: RngCore + CryptoRng>(
         memo,
         decoy_fee: 0,
     };
-    Ok((st, w, envelopes))
+    let c_aud2 = y_c.and_then(|y_c| second_copies(&mut st.legs[..1], &w, y_c).pop());
+    Ok((st, c_aud2, w, envelopes))
 }
 
 /// `γ_N`, `γ_T`, `[γ_F]`, `γ_b`, hedged over the final statement as the multi-recipient transfer's.
-fn draw_blinds<C: ZCurve, R: RngCore + CryptoRng>(
+pub(crate) fn draw_blinds<C: ZCurve, R: RngCore + CryptoRng>(
     stmt: &[u8],
     w: &mut MultiTransferWitness<C>,
     rng: &mut R,
@@ -618,11 +702,28 @@ fn draw_blinds<C: ZCurve, R: RngCore + CryptoRng>(
 #[cfg(feature = "test-hooks")]
 pub mod hooks {
     use super::*;
+    use crate::aud2_tax::encode_second;
+
+    impl<C: ZCurve> Fold<C> {
+        pub(crate) fn rho(&self) -> Fr<C> {
+            self.rho
+        }
+
+        /// The weight of the line whose own commitment is `a`: minus the scalar the MSM has there.
+        pub(crate) fn weight_of(&self, a: &G<C>) -> Fr<C> {
+            let own = self.points.iter().zip(&self.f).filter(|(p, _)| *p == a);
+            -own.map(|(_, s)| *s).sum::<Fr<C>>()
+        }
+    }
 
     /// Changes the statement and the witness between the build and the proof.
     pub type Edit<C> = Box<dyn FnOnce(&mut TaxStatement<C>, &mut MultiTransferWitness<C>)>;
     /// Changes each leg's `V_j A_out_j A_aud_j A_Daud_j A_Vj` before they are absorbed.
     pub type Commitments<C> = Box<dyn FnOnce(&mut [[G<C>; 5]])>;
+
+    /// Changes `(Y_c, C_aud2_0)` after [`Edit`], which has changed the statement and the witness it sees.
+    pub type EditSecond<C> =
+        Box<dyn FnOnce(&mut (G<C>, G<C>), &TaxStatement<C>, &MultiTransferWitness<C>)>;
 
     /// What a forged build changes from the honest one of its payment. Every change is made before the proof, which is over
     /// the changed statement.
@@ -637,6 +738,9 @@ pub mod hooks {
         /// Bytes after the statement.
         pub tail: Vec<u8>,
         pub commitments: Option<Commitments<C>>,
+        /// The second auditor's key: a statement and a proof of `Z_TX_TAX2` (SAU-0012).
+        pub y_c: Option<G<C>>,
+        pub edit_second: Option<EditSecond<C>>,
     }
 
     impl<C: ZCurve> Default for Forge<C> {
@@ -648,6 +752,8 @@ pub mod hooks {
                 words: Vec::new(),
                 tail: Vec::new(),
                 commitments: None,
+                y_c: None,
+                edit_second: None,
             }
         }
     }
@@ -663,11 +769,19 @@ pub mod hooks {
         let vs = how.v.map_or_else(|| p.values(), Zeroizing::new);
         let fee = Fr::<C>::from(p.header.fee);
         let rest = Fr::<C>::from(p.balance) - vs.iter().sum::<Fr<C>>() - fee;
-        let (mut st, mut w, _) = assemble(key, p, vs, how.b_prime.unwrap_or(rest), rng)?;
+        let b_prime = how.b_prime.unwrap_or(rest);
+        let (mut st, c_aud2, mut w, _) = assemble(key, p, how.y_c.as_ref(), vs, b_prime, rng)?;
         if let Some(edit) = how.edit {
             edit(&mut st, &mut w);
         }
-        let mut stmt = st.encode();
+        let mut second = how.y_c.zip(c_aud2);
+        if let (Some(second), Some(edit)) = (&mut second, how.edit_second) {
+            edit(second, &st, &w);
+        }
+        let mut stmt = match second {
+            None => st.encode(),
+            Some((y_c, c_aud2)) => encode_second(&st, &y_c, &c_aud2),
+        };
         for (i, word) in how.words {
             stmt[32 * i..32 * i + 32].copy_from_slice(&word);
         }
@@ -678,8 +792,9 @@ pub mod hooks {
                 f(l)
             }
         };
-        let proof = prove_core(gens, &stmt, &st, &w, commitments, true, rng)?;
-        Ok((stmt, proof.encode()))
+        let y_c = second.map(|s| s.0);
+        let (proof, a_aud2) = prove_core(gens, &stmt, &st, y_c, &w, commitments, true, rng)?;
+        Ok((stmt, proof.encode_with(&a_aud2)))
     }
 
     /// The salt a build with these fields draws from `rng`: the context's encoder and the draw alone, with synthetic fields
@@ -696,9 +811,36 @@ pub mod hooks {
         rng: &mut R,
     ) -> Result<(Vec<u8>, [u8; 16]), ZError> {
         let o = G::<C>::zero();
-        let ctx = tax_salt_context::<C>(h, acc, &o, legs, block, tax_class, envelopes);
+        let ctx = tax_salt_context::<C>(h, acc, &[&o], legs, block, tax_class, envelopes);
         let (salt, _, _) = draw_salt::<C, R>(&key.x, h, &key.ua(), 0, &ctx, rng)?;
         Ok((ctx.to_vec(), salt))
+    }
+
+    /// The salt a taxed payment with a second auditor draws from `rng` when its context starts with `tag`.
+    pub fn salt_of_second<C: ZCurve, R: RngCore + CryptoRng>(
+        key: &ZetherKey<C>,
+        p: &TaxPayment<C>,
+        y_c: &G<C>,
+        tag: &[u8],
+        rng: &mut R,
+    ) -> Result<[u8; 16], ZError> {
+        let legs: Vec<_> = p.legs().iter().map(|(y, v)| (*y, *v as u64)).collect();
+        let (h, env) = (&p.header, p.envelope_salts());
+        let auditors = [&p.y_aud(), y_c];
+        let ctx = tax_salt_context::<C>(h, &p.acc, &auditors, &legs, &p.block, p.tax_class, &env);
+        let ctx = crate::secret_cat(&[tag, &ctx]);
+        Ok(draw_salt::<C, R>(&key.x, h, &key.ua(), 0, &ctx, rng)?.0)
+    }
+
+    /// [`verify_tax`] without `check`; `second`: of `Z_TX_TAX2`.
+    pub fn verify_form_without<C: ZCurve>(
+        gens: &Gens<C>,
+        statement: &[u8],
+        proof: &[u8],
+        second: bool,
+        check: Check,
+    ) -> Result<(), ZError> {
+        verify_but(gens, statement, proof, second, Some(check)).map(|_| ())
     }
 
     /// [`verify_tax`] without `check`.
@@ -708,7 +850,39 @@ pub mod hooks {
         proof: &[u8],
         check: Check,
     ) -> Result<(), ZError> {
-        verify_but(gens, statement, proof, Some(check)).map(|_| ())
+        verify_form_without(gens, statement, proof, false, check)
+    }
+
+    /// `ρ` of the merged check of a valid proof and the weight each sigma line took in it, in the check's order: minus the
+    /// scalar its MSM has at the line's own commitment. `second`: of `Z_TX_TAX2`.
+    pub fn fold_of<C: ZCurve>(
+        gens: &Gens<C>,
+        statement: &[u8],
+        proof: &[u8],
+        second: bool,
+    ) -> Result<(Fr<C>, Vec<(String, Fr<C>)>), ZError> {
+        let (_, f) = verify_but(gens, statement, proof, second, None)?;
+        let ranges = Body::<C>::decode(statement, second, None)?
+            .block
+            .range_list();
+        let (p, a_aud2) = TaxProof::<C>::decode_with(proof, &ranges, usize::from(second))?;
+        let m = &p.multi;
+        let mut lines = vec![("E1".to_string(), m.a_y), ("E2".into(), m.a_d)];
+        for (j, l) in m.legs.iter().enumerate() {
+            let copy = a_aud2.get(j).map(|a| ("E6''", *a));
+            let own = [("E3", l.a_out), ("E6", l.a_aud), ("E6'", l.a_daud)];
+            let own = own.into_iter().chain(copy).chain([("E7", l.a_vv)]);
+            lines.extend(own.map(|(e, a)| (format!("{e}_{j}"), a)));
+        }
+        lines.extend([
+            ("E4".into(), m.a_deb),
+            ("E5".into(), m.a_bal),
+            ("E8".into(), m.a_vb),
+        ]);
+        lines.retain(|(_, a)| !a.is_zero());
+        let weights = lines.into_iter().map(|(e, a)| (e, f.weight_of(&a)));
+        let weights = weights.collect();
+        Ok((f.rho, weights))
     }
 
     /// `ρ` of the merged check of a valid proof (the transcript's vector rows).
@@ -717,6 +891,6 @@ pub mod hooks {
         statement: &[u8],
         proof: &[u8],
     ) -> Result<Fr<C>, ZError> {
-        verify_but(gens, statement, proof, None).map(|(_, rho)| rho)
+        fold_of(gens, statement, proof, false).map(|(rho, _)| rho)
     }
 }

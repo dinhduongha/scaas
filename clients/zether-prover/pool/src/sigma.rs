@@ -37,6 +37,8 @@ use sha3::{Digest, Keccak256};
 pub const INIT_SIGMA: &str = "SCAAS-ZETHER-POOL-SIGMA-V1";
 pub const INIT_AUDIT: &str = "SCAAS-ZETHER-POOL-AUDIT-V1";
 pub const INIT_CREDIT: &str = "SCAAS-ZETHER-POOL-CREDIT-V1";
+/// The credit with a second auditor's copy (SAU-0013): used by no other transcript.
+pub const INIT_CREDIT_AUD2: &str = "SCAAS-ZETHER-POOL-CREDIT-AUD2-V1";
 pub const INIT_OPENING: &str = "SCAAS-ZETHER-POOL-OPENING-V1";
 
 /// The Zether token's EIP-712 domain name and version (`SaltedEIP712`, CTR-MTX-0002; zether-prover `envelope.rs`).
@@ -48,6 +50,9 @@ const WITHDRAW_TYPE: &[u8] = b"ZetherPoolWithdraw(bytes32 chainUid,bytes32 root,
 const WITHDRAW_CTX_TYPE: &[u8] = b"ZetherPoolWithdrawCtx(ZetherPoolWithdraw w,bytes32 deliveryHash,bytes32 auditorLinkHash)ZetherPoolWithdraw(bytes32 chainUid,bytes32 root,bytes32 aspRoot,bytes32 nullifier,bytes32 changeLeaf,uint8 leg,bytes32 recipient,uint64 amount,bytes32 relayer,uint64 fee,uint64 validUntilBlock)";
 const HIDDEN_TYPE: &[u8] = b"ZetherPoolWithdrawHidden(bytes32 chainUid,bytes32 root,bytes32 aspRoot,bytes32 nullifier,bytes32 changeLeaf,bytes32 recipient,bytes32 wMemo,bytes32 relayer,uint64 fee,uint64 validUntilBlock)";
 const HIDDEN_CTX_TYPE: &[u8] = b"ZetherPoolWithdrawHiddenCtx(ZetherPoolWithdrawHidden w,bytes32 creditHash,bytes32 deliveryHash,bytes32 auditorLinkHash)ZetherPoolWithdrawHidden(bytes32 chainUid,bytes32 root,bytes32 aspRoot,bytes32 nullifier,bytes32 changeLeaf,bytes32 recipient,bytes32 wMemo,bytes32 relayer,uint64 fee,uint64 validUntilBlock)";
+/// SAU-0033: the built struct's fields, then the second auditor and the payment reference's commitment.
+const SECOND_TYPE: &[u8] = b"ZetherPoolWithdrawHiddenSecondAuditor(bytes32 chainUid,bytes32 root,bytes32 aspRoot,bytes32 nullifier,bytes32 changeLeaf,bytes32 recipient,bytes32 wMemo,bytes32 relayer,uint64 fee,uint64 validUntilBlock,bytes32 secondAuditorUA,bytes32 payId)";
+const SECOND_CTX_TYPE: &[u8] = b"ZetherPoolWithdrawHiddenSecondAuditorCtx(ZetherPoolWithdrawHiddenSecondAuditor w,bytes32 creditHash,bytes32 deliveryHash,bytes32 auditorLinkHash)ZetherPoolWithdrawHiddenSecondAuditor(bytes32 chainUid,bytes32 root,bytes32 aspRoot,bytes32 nullifier,bytes32 changeLeaf,bytes32 recipient,bytes32 wMemo,bytes32 relayer,uint64 fee,uint64 validUntilBlock,bytes32 secondAuditorUA,bytes32 payId)";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SigmaError {
@@ -254,12 +259,39 @@ mod hooks {
         pub c_wa: Option<Fr>,
         /// `dWa = t_w′·G`.
         pub d_wa: Option<Fr>,
+        /// `cWa2 = w′·G + t_w·Y_c`.
+        pub c_wa2: Option<Fr>,
         /// `cA = label′·G + t·Y_a`.
         pub c_a: Option<Fr>,
         /// `dA = t′·G`.
         pub d_a: Option<Fr>,
         /// `forgedCpOnPublicRow`: the first column also carries `δ` on `nf`'s row, the public `nf` shifted by `−δ`.
         pub cp_on_nf: Option<Fr>,
+        /// The second auditor's key let through whatever it is.
+        pub any_second_key: bool,
+        /// `t_w`, `k_w` and `k_t` themselves, in every point and response they enter.
+        pub t_w: Option<Fr>,
+        pub k_w: Option<Fr>,
+        pub k_t: Option<Fr>,
+        /// `a4 = x·G` where the state's copy is absent, absorbed as it is.
+        pub a4: Option<Fr>,
+    }
+
+    /// The refusals of a credit with a second auditor by its points alone (SAU-0011, SAU-0013): no line shows what each names.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub enum CreditRule {
+        /// `Y_c` is a key, its word's, and no party's.
+        SecondKey,
+        /// `dWa = O`.
+        DWaZero,
+        /// `cWa2 = O`.
+        CWa2Zero,
+        /// `a3 = O`.
+        A3Zero,
+        /// `a6 = O`.
+        A6Zero,
+        /// `a4` is a point exactly with the state's copy.
+        A4Presence,
     }
 
     /// A link's equations, numbered as the verifier checks them.
@@ -267,7 +299,7 @@ mod hooks {
     pub enum Link {
         /// 1 `C_out`, 2 `cCp`.
         Deposit,
-        /// 1 `cW`, 2 `dW`, 3 `cWa`, 4 `dWa`, 5 `cCpW`.
+        /// 1 `cW`, 2 `dW`, 3 `cWa`, 4 `dWa`, 5 `cCpW`, 6 `cWa2` (with a second auditor).
         Credit,
         /// 1 `cA`, 2 `dA`, 3 `cCp`.
         Auditor,
@@ -279,6 +311,7 @@ mod hooks {
         pub sigma: bool,
         pub pok: bool,
         pub eq: Option<(Link, u8)>,
+        pub rule: Option<CreditRule>,
     }
 
     impl Skip {
@@ -289,9 +322,9 @@ mod hooks {
 }
 
 #[cfg(feature = "test-hooks")]
-pub use hooks::{Draw, Forge, Link, Record, Skip, Trace};
+pub use hooks::{CreditRule, Draw, Forge, Link, Record, Skip, Trace};
 #[cfg(not(feature = "test-hooks"))]
-use hooks::{Forge, Link, Skip};
+use hooks::{CreditRule, Forge, Link, Skip};
 #[cfg(not(feature = "test-hooks"))]
 pub(crate) use hooks::{Record, Trace};
 
@@ -998,6 +1031,49 @@ pub struct CreditSigma {
     pub pok: OpeningPok,
 }
 
+/// The second auditor of a hidden withdraw (SAU-0013, SAU-0033) and the reference it is paid under: what its statement holds
+/// beside a [`WithdrawStmt`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SecondAuditor {
+    pub y_c: G1Affine,
+    /// The UA the statement names; `y_c` must be its key.
+    pub ua: [u8; 32],
+    /// 0 for none (SAU-0041).
+    pub pay_id: [u8; 32],
+}
+
+impl SecondAuditor {
+    fn check(&self, parties: &[G1Affine]) -> Result<(), SigmaError> {
+        second_key(&self.y_c, &self.ua, parties)
+    }
+}
+
+/// SAU-0011: the second auditor's key is a key, its word's, and neither a party's nor the state's auditor's.
+pub(crate) fn second_key(
+    y_c: &G1Affine,
+    ua: &[u8; 32],
+    parties: &[G1Affine],
+) -> Result<(), SigmaError> {
+    key_ok(y_c, "Y_c: O or off the subgroup")?;
+    if zether_ua(y_c) != *ua {
+        return Err(SigmaError::Input("secondAuditorUA: not the UA of Y_c"));
+    }
+    if parties.contains(y_c) {
+        return Err(SigmaError::Input(
+            "SecondAuditorAsParty: Y_c is a party's or the state's auditor's key",
+        ));
+    }
+    Ok(())
+}
+
+/// What a second auditor adds to the credit and its Σ link (SAU-0013): `cWa2 = w·G + t_w·Y_c`, `a6 = k_w·G + k_t·Y_c`. With it
+/// `dWa`, `a3` and `zT` are there without the state's copy too, and that copy's presence is read from `cWa` alone.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SecondCopy {
+    pub c_wa2: G1Affine,
+    pub a6: G1Affine,
+}
+
 /// `ZetherPoolAuditorLink` (ZAP-0040).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AuditorLink {
@@ -1105,13 +1181,16 @@ pub(crate) fn auditor_link_hash(link: Option<[&G1Affine; 3]>) -> [u8; 32] {
     })
 }
 
-/// ZAP-0019's `ZetherPoolWithdrawCtx` or ZAP-0061's `ZetherPoolWithdrawHiddenCtx` under the token's domain.
+/// ZAP-0019's `ZetherPoolWithdrawCtx` or ZAP-0061's `ZetherPoolWithdrawHiddenCtx` under the token's domain; with a second
+/// auditor and its copy `cWa2` SAU-0033's `ZetherPoolWithdrawHiddenSecondAuditorCtx`, `creditHash` over the five points, then
+/// `cWa2`.
 fn digest_parts(
     var: Variant,
     st: &WithdrawStmt,
     p: &WithdrawPublic,
     credit: Option<&Credit>,
     link: Option<[&G1Affine; 3]>,
+    second: Option<(&SecondAuditor, &G1Affine)>,
 ) -> Result<[u8; 32], SigmaError> {
     let asp = if var.association {
         fr_bytes(&p.asp_root)
@@ -1124,29 +1203,34 @@ fn digest_parts(
             keccak(
                 &[c.c_w, c.d_w, c.c_wa, c.d_wa, c.ccp_w]
                     .iter()
+                    .chain(second.map(|s| s.1))
                     .flat_map(g1_bytes)
                     .collect::<Vec<_>>(),
             )
         });
-        let w = keccak(
-            &[
-                keccak(HIDDEN_TYPE),
-                st.domain.chain_uid,
-                fr_bytes(&p.root),
-                asp,
-                fr_bytes(&p.nf),
-                fr_bytes(&p.change_leaf),
-                st.recipient,
-                fr_bytes(&p.wmemo),
-                st.relayer,
-                u256(st.fee),
-                u256(st.valid_until),
-            ]
-            .concat(),
-        );
+        let (w_type, ctx_type) = match second {
+            None => (HIDDEN_TYPE, HIDDEN_CTX_TYPE),
+            Some(_) => (SECOND_TYPE, SECOND_CTX_TYPE),
+        };
+        let mut w = [
+            keccak(w_type),
+            st.domain.chain_uid,
+            fr_bytes(&p.root),
+            asp,
+            fr_bytes(&p.nf),
+            fr_bytes(&p.change_leaf),
+            st.recipient,
+            fr_bytes(&p.wmemo),
+            st.relayer,
+            u256(st.fee),
+            u256(st.valid_until),
+        ]
+        .to_vec();
+        w.extend(second.into_iter().flat_map(|(c, _)| [c.ua, c.pay_id]));
+        let w = keccak(&w.concat());
         keccak(
             &[
-                keccak(HIDDEN_CTX_TYPE),
+                keccak(ctx_type),
                 w,
                 credit_hash,
                 st.delivery_hash,
@@ -1190,12 +1274,22 @@ pub fn withdraw_digest(
     st: &WithdrawStmt,
     out: &WithdrawProof,
 ) -> Result<[u8; 32], SigmaError> {
+    digest_as(var, st, out, None)
+}
+
+fn digest_as(
+    var: Variant,
+    st: &WithdrawStmt,
+    out: &WithdrawProof,
+    second: Option<(&SecondAuditor, &SecondCopy)>,
+) -> Result<[u8; 32], SigmaError> {
     digest_parts(
         var,
         st,
         &out.public,
         out.credit.as_ref().map(|c| &c.0),
         out.link.as_ref().map(|l| [&l.c_a, &l.d_a, &l.ccp]),
+        second.map(|(c, x)| (c, &x.c_wa2)),
     )
 }
 
@@ -1225,15 +1319,17 @@ fn audit_items(
     ]
 }
 
-/// `Y_a` is absorbed when the credit carries the auditor copy, else `O`.
+/// `Y_a` is absorbed when the credit carries the auditor copy, else `O`. With a second auditor (SAU-0013) `Y_c` and its UA after
+/// `keyEpoch`, `cWa2` after `dWa`, `a6` last.
 fn credit_items(
     st: &WithdrawStmt,
     ya: &G1Affine,
     b: &Bases,
     c: &Credit,
     a: &[G1Affine; 5],
+    second: Option<(&SecondAuditor, &SecondCopy)>,
 ) -> Items {
-    vec![
+    let mut items = vec![
         ("G", pt(&gen())),
         ("Y_rcpt", pt(&st.y_rcpt)),
         ("recipient", st.recipient.to_vec()),
@@ -1252,7 +1348,19 @@ fn credit_items(
         ("a3", pt(&a[2])),
         ("a4", pt(&a[3])),
         ("a5", pt(&a[4])),
-    ]
+    ];
+    if let Some((c, x)) = second {
+        let own = [("Y_c", pt(&c.y_c)), ("secondAuditorUA", c.ua.to_vec())];
+        for (after, new) in [
+            ("keyEpoch", &own[..]),
+            ("dWa", &[("cWa2", pt(&x.c_wa2))]),
+            ("a5", &[("a6", pt(&x.a6))]),
+        ] {
+            let at = items.iter().position(|i| i.0 == after).expect("a label") + 1;
+            items.splice(at..at, new.iter().cloned());
+        }
+    }
+    items
 }
 
 /// The auditor link's Σ (ZAP-0040) over `points = (cA, dA, cCp)` and the PoK of its `cCp` (role 3), each with its own fresh
@@ -1319,9 +1427,15 @@ fn withdraw_call(
     var: Variant,
     st: &WithdrawStmt,
     wit: WithdrawWit,
+    second: Option<&SecondAuditor>,
     seed: &mut [u8; 32],
     forge: Forge,
-) -> Result<(WithdrawProof, Trace), SigmaError> {
+) -> Result<(WithdrawProof, Option<SecondCopy>, Trace), SigmaError> {
+    if second.is_some() && !var.hidden {
+        return Err(SigmaError::Input(
+            "circuitId: a second auditor takes a hidden withdraw's",
+        ));
+    }
     key_is(pk.vk.circuit_id(), var.id().id())?;
     let (mut plonk_rng, mut rng) = rngs(seed)?;
     let mut tr = Trace::default();
@@ -1343,6 +1457,12 @@ fn withdraw_call(
     if var.link || copy {
         key_ok(&ya, "Y_a: O or off the subgroup")?;
     }
+    if let Some(c) = second.filter(|_| !forge.any_second_key) {
+        // the state's auditor is a party of a payment that carries its copy (SAU-0004, SAU-0006)
+        c.check(&[st.y_rcpt, ya][..1 + usize::from(copy)])?;
+    }
+    // t_w, dWa, a3 and zT serve either copy
+    let own_t = copy || second.is_some();
     let honest = publics(var, st, &wit)?;
     let (g, w, o) = (gen(), Fr::from(wit.w), G1Affine::zero());
 
@@ -1358,9 +1478,10 @@ fn withdraw_call(
         ccps.push(cp::commit(w, r0w, r1w, &pk.vk.cp_bases[0]));
         secrets.0 = Fr::rand(&mut rng);
         tr.log("credit", 2, &["s"], &[secrets.0]);
-        if copy {
+        if own_t {
             secrets.1 = Fr::rand(&mut rng);
             tr.log("credit", 2, &["t_w"], &[secrets.1]);
+            secrets.1 = forge.t_w.unwrap_or(secrets.1);
         }
     }
     if var.link {
@@ -1394,13 +1515,14 @@ fn withdraw_call(
         } else {
             o
         },
-        d_wa: if copy {
+        d_wa: if own_t {
             lca(&[g], &[forge.d_wa.unwrap_or(t_w)])
         } else {
             o
         },
         ccp_w: ccps[0],
     });
+    let c_wa2 = second.map(|c| lca(&[g, c.y_c], &[forge.c_wa2.unwrap_or(wl), t_w]));
     let ll = forge.sigma_value.unwrap_or(wit.label);
     let link_pts = var.link.then(|| {
         (
@@ -1417,6 +1539,7 @@ fn withdraw_call(
         &public,
         credit.as_ref(),
         link_pts.as_ref().map(|l| [&l.0, &l.1, &l.2]),
+        second.zip(c_wa2.as_ref()),
     )?;
     let ctx = Fr::from_be_bytes_mod_order(&digest);
     public.ctx = ctx;
@@ -1426,6 +1549,7 @@ fn withdraw_call(
     let pb = proof.to_bytes();
 
     // the credit's Σ (ZAP-0065) and the PoK of cCpW (role 2)
+    let mut copy2 = None;
     let credit = match credit {
         Some(cr) => {
             let b = pk.vk.cp_bases[0];
@@ -1442,23 +1566,37 @@ fn withdraw_call(
                 &["k_w", "k_s", "k_0", "k_1"],
                 &[kw, ks, k0, k1],
             );
-            let kt = if copy { Fr::rand(&mut rng) } else { Fr::zero() };
-            if copy {
+            let kt = if own_t {
+                Fr::rand(&mut rng)
+            } else {
+                Fr::zero()
+            };
+            if own_t {
                 tr.log("credit Σ", 2, &["k_t"], &[kt]);
             }
+            let (kw, kt) = (forge.k_w.unwrap_or(kw), forge.k_t.unwrap_or(kt));
             let a = [
                 lca(&[g], &[ks]),
                 lca(&[g, st.y_rcpt], &[kw, ks]),
-                if copy { lca(&[g], &[kt]) } else { o },
-                if copy { lca(&[g, ya], &[kw, kt]) } else { o },
+                if own_t { lca(&[g], &[kt]) } else { o },
+                if copy {
+                    lca(&[g, ya], &[kw, kt])
+                } else {
+                    forge.a4.map_or(o, |x| lca(&[g], &[x]))
+                },
                 lca(&[b.0, b.1, b.2], &[kw, k0, k1]),
             ];
             let y = if copy { ya } else { o };
+            if let (Some(c), Some(c_wa2)) = (second, c_wa2) {
+                let a6 = lca(&[g, c.y_c], &[kw, kt]);
+                copy2 = Some(SecondCopy { c_wa2, a6 });
+            }
+            let own = second.zip(copy2.as_ref());
             let (e, rec) = run(
-                INIT_CREDIT,
+                credit_init(second.is_some()),
                 &st.domain,
                 &digest,
-                credit_items(st, &y, &b, &cr, &a),
+                credit_items(st, &y, &b, &cr, &a, own),
             );
             tr.transcripts.push(rec);
             let e = e?;
@@ -1479,7 +1617,7 @@ fn withdraw_call(
                 a,
                 z_w: kw + e * wl,
                 z_s: ks + e * s,
-                z_t: if copy { kt + e * t_w } else { Fr::zero() },
+                z_t: if own_t { kt + e * t_w } else { Fr::zero() },
                 z_r0: k0 + e * r0,
                 z_r1: k1 + e * r1,
                 pok,
@@ -1510,7 +1648,15 @@ fn withdraw_call(
         credit,
         link,
     };
-    Ok((out, tr))
+    Ok((out, copy2, tr))
+}
+
+fn credit_init(second: bool) -> &'static str {
+    if second {
+        INIT_CREDIT_AUD2
+    } else {
+        INIT_CREDIT
+    }
 }
 
 /// P1's withdraw entry, every variant (circuits 0–15): a hidden-amount withdraw (8–15), a public-amount one with the
@@ -1525,7 +1671,8 @@ pub fn prove_withdraw(
     if var.hidden {
         recipient_ok(st)?;
     }
-    Ok(withdraw_call(pk, var, st, wit, &mut *os_seed()?, Forge::default())?.0)
+    let mut seed = os_seed()?;
+    Ok(withdraw_call(pk, var, st, wit, None, &mut seed, Forge::default())?.0)
 }
 
 /// Test only: the withdraw entry with its trace, from `seed` (P6) or fresh, with a forgery.
@@ -1542,7 +1689,8 @@ pub fn prove_withdraw_traced(
         Some(x) => zeroize::Zeroizing::new(x),
         None => os_seed()?,
     };
-    withdraw_call(pk, var, st, wit, &mut seed, forge)
+    let (out, _, tr) = withdraw_call(pk, var, st, wit, None, &mut seed, forge)?;
+    Ok((out, tr))
 }
 
 pub(crate) fn audit_ok(
@@ -1575,17 +1723,31 @@ fn credit_ok(
     b: &Bases,
     digest: &[u8; 32],
     (c, s): &(Credit, CreditSigma),
-    skip: Option<u8>,
+    second: Option<(&SecondAuditor, &SecondCopy)>,
+    skip: Skip,
 ) -> Result<(), SigmaError> {
+    use CreditRule::*;
     let o = G1Affine::zero();
-    let copy = !c.c_wa.is_zero() || !c.d_wa.is_zero();
+    // with a second auditor `dWa` is there without the state's copy too (SAU-0013)
+    let copy = !c.c_wa.is_zero() || (second.is_none() && !c.d_wa.is_zero());
     let ya = if copy {
         st.y_a.ok_or(SigmaError::BadCreditSigma)?
     } else {
         o
     };
     // without the copy: a3 = a4 = O, zT = 0 (ZAP-0065); with it, both points
-    let shape = if copy {
+    let shape = if let Some((second, x)) = second {
+        let on = |rule| skip.rule != Some(rule);
+        let refused = [
+            (SecondKey, second.check(&[st.y_rcpt, ya]).is_err()),
+            (DWaZero, c.d_wa.is_zero()),
+            (CWa2Zero, x.c_wa2.is_zero()),
+            (A3Zero, s.a[2].is_zero()),
+            (A6Zero, x.a6.is_zero()),
+            (A4Presence, copy == s.a[3].is_zero()),
+        ];
+        copy != ya.is_zero() && !refused.iter().any(|(rule, bad)| *bad && on(*rule))
+    } else if copy {
         !c.c_wa.is_zero() && !c.d_wa.is_zero()
     } else {
         s.a[2].is_zero() && s.a[3].is_zero() && s.z_t.is_zero()
@@ -1594,10 +1756,10 @@ fn credit_ok(
         return Err(SigmaError::BadCreditSigma);
     }
     let (e, _) = run(
-        INIT_CREDIT,
+        credit_init(second.is_some()),
         &st.domain,
         digest,
-        credit_items(st, &ya, b, c, &s.a),
+        credit_items(st, &ya, b, c, &s.a, second),
     );
     let e = e.map_err(|_| SigmaError::BadCreditSigma)?;
     let g = gen();
@@ -1605,10 +1767,14 @@ fn credit_ok(
         lc(&[g, st.y_rcpt], &[s.z_w, s.z_s]) == rhs(s.a[1], e, c.c_w),
         lc(&[g], &[s.z_s]) == rhs(s.a[0], e, c.d_w),
         !copy || lc(&[g, ya], &[s.z_w, s.z_t]) == rhs(s.a[3], e, c.c_wa),
-        !copy || lc(&[g], &[s.z_t]) == rhs(s.a[2], e, c.d_wa),
+        // under a second auditor without the state's copy too: the one line that holds dWa to its copy's t_w
+        !(copy || second.is_some()) || lc(&[g], &[s.z_t]) == rhs(s.a[2], e, c.d_wa),
         lc(&[b.0, b.1, b.2], &[s.z_w, s.z_r0, s.z_r1]) == rhs(s.a[4], e, c.ccp_w),
+        second.is_none_or(|(second, x)| {
+            lc(&[g, second.y_c], &[s.z_w, s.z_t]) == rhs(x.a6, e, x.c_wa2)
+        }),
     ];
-    holds(&eqs, skip)
+    holds(&eqs, skip.eq_of(Link::Credit))
         .then_some(())
         .ok_or(SigmaError::BadCreditSigma)
 }
@@ -1618,8 +1784,12 @@ fn withdraw_verify(
     var: Variant,
     st: &WithdrawStmt,
     out: &WithdrawProof,
+    second: Option<(&SecondAuditor, &SecondCopy)>,
     skip: Skip,
 ) -> Result<(), SigmaError> {
+    if second.is_some() && !var.hidden {
+        return Err(SigmaError::BadProof);
+    }
     key_is(vk.circuit_id(), var.id().id())?;
     let nb = var.hidden as usize + var.link as usize;
     if vk.cp_bases.len() != nb
@@ -1640,13 +1810,14 @@ fn withdraw_verify(
         recipient_ok(st)?;
     }
     if let Some((c, _)) = &out.credit {
-        if (!c.c_wa.is_zero() || !c.d_wa.is_zero()) != st.credit_copy {
+        let copy = !c.c_wa.is_zero() || (second.is_none() && !c.d_wa.is_zero());
+        if copy != st.credit_copy {
             return Err(SigmaError::AuditorCopy);
         }
     }
     // the contract's public inputs: its fields, `fee` and `poolId` from the statement, `ctx` from the digest; the
     // result carries the same, or is refused (review Z-10)
-    let digest = withdraw_digest(var, st, out).map_err(|_| SigmaError::BadProof)?;
+    let digest = digest_as(var, st, out, second).map_err(|_| SigmaError::BadProof)?;
     // the fields the variant does not prove are zero, as the honest builder sets them (review CX2 C-4)
     let public = WithdrawPublic {
         fee: Fr::from(st.fee),
@@ -1678,7 +1849,11 @@ fn withdraw_verify(
         return Err(SigmaError::BadProof);
     }
     if let Some((c, _)) = &out.credit {
-        if c.d_w.is_zero() || c.ccp_w.is_zero() {
+        let absent = |p: &G1Affine, rule| p.is_zero() && skip.rule != Some(rule);
+        let own = second.is_some_and(|(_, x)| {
+            absent(&c.d_wa, CreditRule::DWaZero) || absent(&x.c_wa2, CreditRule::CWa2Zero)
+        });
+        if c.d_w.is_zero() || c.ccp_w.is_zero() || own {
             return Err(SigmaError::BadCredit);
         }
     }
@@ -1694,7 +1869,7 @@ fn withdraw_verify(
             )?;
         }
         if let Some(c) = &out.credit {
-            credit_ok(st, &vk.cp_bases[0], &digest, c, skip.eq_of(Link::Credit))?;
+            credit_ok(st, &vk.cp_bases[0], &digest, c, second, skip)?;
         }
     }
     if do_pok {
@@ -1734,7 +1909,7 @@ pub fn verify_withdraw(
     st: &WithdrawStmt,
     out: &WithdrawProof,
 ) -> Result<(), SigmaError> {
-    withdraw_verify(vk, var, st, out, Skip::default())
+    withdraw_verify(vk, var, st, out, None, Skip::default())
 }
 
 /// Test only: the reference withdraw verifier with the checks `skip` names dropped.
@@ -1746,7 +1921,7 @@ pub fn verify_withdraw_skipping(
     out: &WithdrawProof,
     skip: Skip,
 ) -> Result<(), SigmaError> {
-    withdraw_verify(vk, var, st, out, skip)
+    withdraw_verify(vk, var, st, out, None, skip)
 }
 
 // ---- the withdraws in bytes (zether-pool L3 Task 17; ZAP-0074: `ua-rs` and this crate exchange bytes only) ----
@@ -1762,6 +1937,99 @@ pub fn withdraw_variant(id: u8) -> Result<Variant, SigmaError> {
         association: id & 2 != 0,
         link: id & 1 != 0,
     })
+}
+
+// ---- the hidden withdraw with a second auditor (SAU-0013) ----
+
+/// The output of [`prove_withdraw_second`]: the hidden withdraw's, with the second auditor's copy and its commitment. The
+/// circuit, its public inputs and its key are the hidden withdraw's own (8 to 15).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SecondWithdrawProof {
+    pub withdraw: WithdrawProof,
+    pub copy: SecondCopy,
+}
+
+impl SecondWithdrawProof {
+    /// The stored credit record (SAU-0038): `R_w2 = Y_rcpt ‖ cW ‖ dW ‖ cWa ‖ dWa ‖ cWa2`, 768 B.
+    pub fn record(&self, y_rcpt: &G1Affine) -> Option<Vec<u8>> {
+        let (c, _) = self.withdraw.credit.as_ref()?;
+        let points = [y_rcpt, &c.c_w, &c.d_w, &c.c_wa, &c.d_wa, &self.copy.c_wa2];
+        Some(points.iter().flat_map(|p| g1_bytes(p)).collect())
+    }
+}
+
+/// The statement digest of a hidden withdraw with a second auditor (SAU-0033), whole: the circuit takes it mod `r`.
+pub fn second_withdraw_digest(
+    var: Variant,
+    st: &WithdrawStmt,
+    second: &SecondAuditor,
+    out: &SecondWithdrawProof,
+) -> Result<[u8; 32], SigmaError> {
+    digest_as(var, st, &out.withdraw, Some((second, &out.copy)))
+}
+
+/// [`prove_withdraw`] with a copy of the credit's amount for `second` (circuits 8 to 15): its key is checked before anything is
+/// encrypted, and the copy is made here, from the witness's own `w`.
+pub fn prove_withdraw_second(
+    pk: &ProvingKey,
+    var: Variant,
+    st: &WithdrawStmt,
+    second: &SecondAuditor,
+    wit: WithdrawWit,
+) -> Result<SecondWithdrawProof, SigmaError> {
+    recipient_ok(st)?;
+    let mut seed = os_seed()?;
+    let forge = Forge::default();
+    let (withdraw, copy, _) = withdraw_call(pk, var, st, wit, Some(second), &mut seed, forge)?;
+    let copy = copy.ok_or(SigmaError::Prover)?;
+    Ok(SecondWithdrawProof { withdraw, copy })
+}
+
+/// Test only: [`prove_withdraw_second`] with its trace, from `seed` or fresh, with a forgery.
+#[cfg(feature = "test-hooks")]
+pub fn prove_withdraw_second_traced(
+    pk: &ProvingKey,
+    var: Variant,
+    st: &WithdrawStmt,
+    second: &SecondAuditor,
+    wit: WithdrawWit,
+    seed: Option<[u8; 32]>,
+    forge: Forge,
+) -> Result<(SecondWithdrawProof, Trace), SigmaError> {
+    let mut seed = match seed {
+        Some(x) => zeroize::Zeroizing::new(x),
+        None => os_seed()?,
+    };
+    let (withdraw, copy, tr) = withdraw_call(pk, var, st, wit, Some(second), &mut seed, forge)?;
+    let copy = copy.ok_or(SigmaError::Prover)?;
+    Ok((SecondWithdrawProof { withdraw, copy }, tr))
+}
+
+/// The reference verifier of a hidden withdraw with a second auditor: [`verify_withdraw`]'s checks over its own digest, the
+/// credit's points (`BadCredit`), the key's refusals and the six lines (`BadCreditSigma`).
+pub fn verify_withdraw_second(
+    vk: &VerifyingKey,
+    var: Variant,
+    st: &WithdrawStmt,
+    second: &SecondAuditor,
+    out: &SecondWithdrawProof,
+) -> Result<(), SigmaError> {
+    let own = Some((second, &out.copy));
+    withdraw_verify(vk, var, st, &out.withdraw, own, Skip::default())
+}
+
+/// Test only: [`verify_withdraw_second`] with the checks `skip` names dropped.
+#[cfg(feature = "test-hooks")]
+pub fn verify_withdraw_second_skipping(
+    vk: &VerifyingKey,
+    var: Variant,
+    st: &WithdrawStmt,
+    second: &SecondAuditor,
+    out: &SecondWithdrawProof,
+    skip: Skip,
+) -> Result<(), SigmaError> {
+    let own = Some((second, &out.copy));
+    withdraw_verify(vk, var, st, &out.withdraw, own, skip)
 }
 
 /// [`WithdrawStmt`] in bytes: each point in ZAP-0036's 128-byte G1, each word big-endian; `y_rcpt` on the hidden
@@ -2115,6 +2383,68 @@ pub fn verify_withdraw_bytes(
 ) -> Result<(), SigmaError> {
     let st = st.parse()?;
     verify_withdraw(vk, withdraw_variant(id)?, &st, &out.parse(&st)?)
+}
+
+/// [`SecondAuditor`] in bytes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SecondAuditorBytes {
+    pub y_c: [u8; 128],
+    pub ua: [u8; 32],
+    pub pay_id: [u8; 32],
+}
+
+impl SecondAuditorBytes {
+    pub(crate) fn parse(&self) -> Result<SecondAuditor, SigmaError> {
+        Ok(SecondAuditor {
+            y_c: g1_in(&self.y_c, "Y_c")?,
+            ua: self.ua,
+            pay_id: self.pay_id,
+        })
+    }
+}
+
+/// [`SecondWithdrawProof`] in bytes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SecondWithdrawBytes {
+    pub withdraw: WithdrawBytes,
+    pub c_wa2: [u8; 128],
+    pub a6: [u8; 128],
+}
+
+/// [`prove_withdraw_second`] in bytes, `circuitId` `id` (8 to 15).
+pub fn prove_withdraw_second_bytes(
+    pk: &ProvingKey,
+    id: u8,
+    st: &WithdrawStmtBytes,
+    second: &SecondAuditorBytes,
+    wit: &WithdrawWitBytes,
+) -> Result<SecondWithdrawBytes, SigmaError> {
+    let (var, second) = (withdraw_variant(id)?, second.parse()?);
+    let o = prove_withdraw_second(pk, var, &st.parse()?, &second, wit.parse()?)?;
+    Ok(SecondWithdrawBytes {
+        withdraw: WithdrawBytes::of(&o.withdraw),
+        c_wa2: g1_bytes(&o.copy.c_wa2),
+        a6: g1_bytes(&o.copy.a6),
+    })
+}
+
+/// [`verify_withdraw_second`] in bytes, after ZAP-0036's decoding of all (a decoding refusal is `Input`).
+pub fn verify_withdraw_second_bytes(
+    vk: &VerifyingKey,
+    id: u8,
+    st: &WithdrawStmtBytes,
+    second: &SecondAuditorBytes,
+    out: &SecondWithdrawBytes,
+) -> Result<(), SigmaError> {
+    let (st, second) = (st.parse()?, second.parse()?);
+    let out = SecondWithdrawProof {
+        withdraw: out.withdraw.parse(&st)?,
+        copy: SecondCopy {
+            c_wa2: g1_in(&out.c_wa2, "cWa2")?,
+            a6: g1_in(&out.a6, "a6")?,
+        },
+    };
+    verify_withdraw_second(vk, withdraw_variant(id)?, &st, &second, &out)
 }
 
 // ---- the ragequits in bytes (zether-pool L3 Task 18; ZAP-0074: `ua-rs` and this crate exchange bytes only) ----
