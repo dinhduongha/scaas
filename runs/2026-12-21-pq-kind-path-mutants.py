@@ -24,7 +24,6 @@ def py(test, *cases):
 
 
 TASKS = {}
-PREPARE = {}
 LOCAL_ONLY = ()
 ORDER = ["2", "3", "4", "5", "6", "8", "9", "10", "11", "12", "13", "14", "16", "17", "19", "21"]
 DEFS = Path(__file__).parent / "mutants" / "pq-kind-path"
@@ -32,6 +31,10 @@ for _task in ORDER:
     _path = DEFS / f"{_task}.py"
     exec(compile(_path.read_text(), str(_path), "exec"), globals())  # noqa: S102 (our own definition files)
 assert sorted(p.stem for p in DEFS.glob("*.py")) == sorted(ORDER), "a definition file outside ORDER"
+# script/test_pq_verifiers.py reads the verifiers' artifacts from forge's out/, which a fresh runner has not built: without
+# them the baseline is red and the cell stops (CI run 52460673592, task 21)
+PREP_OUT = f"cd {EVM} && forge build src/pqz/PqzKeyVerifier.sol src/ua/MlDsa.sol src/ua/FnDsa.sol"
+PREPARE = {t: PREP_OUT for t, ms in TASKS.items() if any("test_pq_verifiers.py" in m[2] for m in ms)}
 
 if __name__ == "__main__":
     task = os.environ.get("PKP_TASK", "")
