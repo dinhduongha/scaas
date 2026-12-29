@@ -973,8 +973,7 @@ fn setup(ar: &Ar, r: &Rel, keys: &[PolyMat; 3]) -> Result<SvRel, Error> {
             s.burn = r.code == crate::OP_BURN;
             s.split = r.op == crate::OP_TRANSFER && r.code & rel::CODE_SPLIT != 0
                 || r.op == crate::OP_TRANSFER_AUD2 && r.aud2.is_some_and(|x| x.split); // K3-0004: the leg's group 0, the sender's group 1
-            s.txm = r.op == crate::OP_TRANSFER_MULTI
-                || r.op == crate::OP_TRANSFER_AUD2 && !s.split;
+            s.txm = r.op == crate::OP_TRANSFER_MULTI || r.op == crate::OP_TRANSFER_AUD2 && !s.split;
             let lpg = rel::lpg(a); // legs per group (R0-1)
             let g = if let Some(x) = r.aud2 {
                 s.tax = (r.op == crate::OP_TRANSFER_TAX_AUD2).then_some(x.fee);
@@ -1011,8 +1010,8 @@ fn setup(ar: &Ar, r: &Rel, keys: &[PolyMat; 3]) -> Result<SvRel, Error> {
             (s.debit, s.legs, s.groups, s.aud) = (true, m, g, a);
             s.nvec = NVEC + m.saturating_sub(1) + (g - 1);
             s.n = NPK * (1 + g);
-            s.m =
-                16 * (m + 1 + a * m + c + 2) + s.tax.map_or(0, |f| 16 + TAX_POS * (2 + usize::from(f)));
+            s.m = 16 * (m + 1 + a * m + c + 2)
+                + s.tax.map_or(0, |f| 16 + TAX_POS * (2 + usize::from(f)));
             s.nblk = 2 + 2 * g + m + 1 + a * m + c;
             s.dsel = e;
             s.pstart = e2f + 1 + a * m + c;
@@ -2195,7 +2194,11 @@ mod tests {
     fn hint_bound_unreachable_by_encoding() {
         for r in RELS.iter() {
             let m = int_u64(&r.p.quad_eval.quad_many.dcompress.m).unwrap();
-            assert!(2 * m - 1 > 8 * crate::MAX_PROOF_AUD2 as u64, "{}: m = {m}", r.name);
+            assert!(
+                2 * m - 1 > 8 * crate::MAX_PROOF_AUD2 as u64,
+                "{}: m = {m}",
+                r.name
+            );
         }
     }
 

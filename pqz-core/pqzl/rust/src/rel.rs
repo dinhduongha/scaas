@@ -1557,8 +1557,7 @@ fn witness(t: &mut Pub, r: &Rel, wit: &[u8], s1: &mut PolyVec) -> Result<bool, E
         _ => {
             // the debit relations (R_TX, R_TX0, R_TXS, R_TXS0, R_BURN, R_TXM): one l2 slack per block
             h = shape_of(r)?;
-            let want =
-                (1 + h.groups) * 3 * N + 32 * (h.bits - h.e) + 16 * h.legs + 16;
+            let want = (1 + h.groups) * 3 * N + 32 * (h.bits - h.e) + 16 * h.legs + 16;
             if wit.len() != want || !debit_witness(t, wit, s1, r)? {
                 return Ok(false);
             }
@@ -1642,9 +1641,7 @@ impl Ctx {
     ) -> Result<Vec<u8>, Error> {
         let ri = rel_of(op, stmt).ok_or(Error::Input)?;
         let r = &RELS[ri];
-        if cfg!(target_arch = "wasm32")
-            && r.legs > crate::WASM_MAX_LEGS
-        {
+        if cfg!(target_arch = "wasm32") && r.legs > crate::WASM_MAX_LEGS {
             return Err(Error::Input);
         }
         let tb = r.p.tbox;

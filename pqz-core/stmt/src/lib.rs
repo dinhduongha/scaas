@@ -1274,12 +1274,12 @@ pub fn decode_input(b: &[u8]) -> Result<Input<'_>, Reject> {
     })
 }
 
+/// the payments with the second auditor
+pub mod aud2;
 /// the anonymity pool's statements (core section 7)
 pub mod pool;
 /// the taxed confidential payment's statement
 pub mod tax;
-/// the payments with the second auditor
-pub mod aud2;
 
 #[cfg(test)]
 mod tests;

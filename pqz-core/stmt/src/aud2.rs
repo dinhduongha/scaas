@@ -57,9 +57,9 @@ pub fn aud2_form(
     fee: bool,
     aud: bool,
 ) -> Option<&'static Aud2Form> {
-    AUD2_FORMS.iter().find(|f| {
-        (f.op, f.split, f.place.len(), f.fee, f.aud) == (op, split, legs, fee, aud)
-    })
+    AUD2_FORMS
+        .iter()
+        .find(|f| (f.op, f.split, f.place.len(), f.fee, f.aud) == (op, split, legs, fee, aud))
 }
 
 /// A statement of op 18 or 19 ([`parse_aud2`], [`Aud2::encode`]).
@@ -299,7 +299,10 @@ pub fn parse_aud2(op: u8, stmt: &[u8]) -> Result<Aud2<'_>, Reject> {
     let ls = lens(form);
     let mut o = 0;
     let mut objs = [&[][..]; 11];
-    for i in (0..11).filter(|&i| taxed || i != U_F).chain((!taxed).then_some(U_F)) {
+    for i in (0..11)
+        .filter(|&i| taxed || i != U_F)
+        .chain((!taxed).then_some(U_F))
+    {
         objs[i] = &body[o..o + ls[i]];
         o += ls[i];
     }

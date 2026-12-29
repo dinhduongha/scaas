@@ -591,9 +591,9 @@ impl Body {
     /// C's part of ops 20 to 22
     pub fn second(&self) -> Option<&SecondCopy> {
         match self {
-            Body::NoteOutAud2(_, c) | Body::WithdrawHiddenAud2(_, c) | Body::NoteOutTaxAud2(_, c) => {
-                Some(c)
-            }
+            Body::NoteOutAud2(_, c)
+            | Body::WithdrawHiddenAud2(_, c)
+            | Body::NoteOutTaxAud2(_, c) => Some(c),
             _ => None,
         }
     }
@@ -1192,8 +1192,12 @@ mod tests {
             ],
             _ => &[],
         };
-        let op22 = got.iter().filter(|(n, _)| n.op() == OP_POOL_NOTE_OUT_TAX_AUD2);
-        let op22: Vec<_> = op22.map(|&(n, f)| (n.name(), f.u, opening_only(&op_tag(n, f)))).collect();
+        let op22 = got
+            .iter()
+            .filter(|(n, _)| n.op() == OP_POOL_NOTE_OUT_TAX_AUD2);
+        let op22: Vec<_> = op22
+            .map(|&(n, f)| (n.name(), f.u, opening_only(&op_tag(n, f))))
+            .collect();
         let mut want = taxed.to_vec();
         want.sort();
         let mut sorted = op22.clone();
@@ -1206,7 +1210,11 @@ mod tests {
             let len = layout(n, f).iter().map(|x| x.1).sum::<usize>();
             assert_eq!(stmt_len(n, f), len, "{p}");
             assert_eq!(from_op_tag(n.op(), &op_tag(n, f)), Some((n, f)), "{p}");
-            assert_eq!(from_op_tag(n.op() ^ 1, &op_tag(n, f)), None, "{p}: another op's tag");
+            assert_eq!(
+                from_op_tag(n.op() ^ 1, &op_tag(n, f)),
+                None,
+                "{p}: another op's tag"
+            );
             let twin = match n {
                 PoolName::NoteOutAud2 => PoolName::NoteOut,
                 PoolName::WithdrawHiddenAud2 => PoolName::WithdrawHidden,
@@ -1214,7 +1222,11 @@ mod tests {
                 PoolName::NoteOutTaxFeeAud2 => PoolName::NoteOutTaxFee,
                 PoolName::NoteOutTaxSplitAud2 => {
                     // one leg group more than op 17's
-                    assert_eq!(len, stmt_len(PoolName::NoteOutTax, f) + 16 * crate::N + V, "{p}");
+                    assert_eq!(
+                        len,
+                        stmt_len(PoolName::NoteOutTax, f) + 16 * crate::N + V,
+                        "{p}"
+                    );
                     continue;
                 }
                 _ => PoolName::NoteOutTaxFee2,
@@ -1260,7 +1272,12 @@ mod tests {
         };
         assert_eq!(rows.len(), set::POOL_TAX_AUD2.len());
         for &(n, u, len) in rows {
-            assert_eq!(stmt_len(n, flags(false, false, false, u)), len, "{n:?} U{}", u as u8);
+            assert_eq!(
+                stmt_len(n, flags(false, false, false, u)),
+                len,
+                "{n:?} U{}",
+                u as u8
+            );
         }
     }
 

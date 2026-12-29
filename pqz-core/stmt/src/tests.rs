@@ -1853,7 +1853,11 @@ fn aud2_forms_round_trip() {
         }
         assert_eq!(parse(f.op, &b).unwrap(), Stmt::Aud2(x));
         // the limit of the id, at its boundary
-        assert!(5 + b.len() + aud2::MAX_PROOF_AUD2 <= MAX_INPUT, "{}", f.name);
+        assert!(
+            5 + b.len() + aud2::MAX_PROOF_AUD2 <= MAX_INPUT,
+            "{}",
+            f.name
+        );
         let at = |n: usize| decode_input(&input(f.op, &b, &vec![1; n])).err();
         assert_eq!(at(aud2::MAX_PROOF_AUD2), None, "{}", f.name);
         assert_eq!(at(aud2::MAX_PROOF_AUD2 + 1), Some(Reject::ProofLength));
@@ -1934,10 +1938,18 @@ fn aud2_ids_serve_only_theirs() {
             aud2::PQZL_AUD2_SPLIT_ID
         };
         if let Ok(x) = aud2::parse_aud2(f.op, &with(&b, 32, &other)) {
-            assert!(x.form.split != f.split && x.form.stmt == f.stmt, "{}", f.name);
+            assert!(
+                x.form.split != f.split && x.form.stmt == f.stmt,
+                "{}",
+                f.name
+            );
         }
         for op in (0..=23).filter(|&op| op != f.op) {
-            assert!(decode_input(&input(op, &b, &[1])).is_err(), "{} under op {op}", f.name);
+            assert!(
+                decode_input(&input(op, &b, &[1])).is_err(),
+                "{} under op {op}",
+                f.name
+            );
         }
     }
 }
@@ -1997,7 +2009,11 @@ fn aud2_every_rule_rejects() {
         rej(&ok[..32], Reject::ProofSystemId, "no id");
         rej(&ok[..640], Reject::Length, "no word after the header");
         rej(&w(H_AUDITOR_ON, 2), Reject::AuditorOn, "auditorOn 2");
-        rej(&w(H_AUDITOR_ON, 1 << 64), Reject::AuditorOn, "auditorOn 2^64");
+        rej(
+            &w(H_AUDITOR_ON, 1 << 64),
+            Reject::AuditorOn,
+            "auditorOn 2^64",
+        );
         let flip = w(H_AUDITOR_ON, 1 - f.aud as u128);
         rej(&flip, Reject::Length, "auditorOn flipped");
         rej(&ok[..ok.len() - 1], Reject::Length, "a byte short");
@@ -2015,7 +2031,11 @@ fn aud2_every_rule_rejects() {
         if taxed {
             rej(&w(H_TO, 1), Reject::MustBeZero("toUA"), "toUA");
             let payee2 = if f.fee { [0u8; 32] } else { [0x33; 32] };
-            rej(&with(&ok, 640 + 64, &payee2), Reject::Length, "feePayee is F");
+            rej(
+                &with(&ok, 640 + 64, &payee2),
+                Reject::Length,
+                "feePayee is F",
+            );
             rej(&w(23, 1_000_001), Reject::TaxWord("taxRateLo"), "a rate");
         }
         rej(&w(H_FEE, 1 << 64), Reject::Fee, "fee");
