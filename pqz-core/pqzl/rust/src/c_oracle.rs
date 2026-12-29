@@ -3,11 +3,11 @@
 //!
 //! The C core keeps its arena, sticky error and caches in globals, so every call takes one process-wide lock and runs
 //! on a thread with a 16 MiB stack (the prover's frames exceed a test thread's 2 MiB), as `pqz-ffi::pqzl` does. The
-//! core is initialised at the first call on a 1 GiB arena (pqz-ffi's prover arena: `R_TXM8` prove peaks at 836 MB)
-//! and kept for the process; untouched pages stay unmapped. Setup failures (arena, `pqz_init`, thread) panic: the
+//! core is initialised at the first call on an [`ARENA`] and kept until a call needs the room its caches hold; untouched pages stay unmapped. Setup failures (arena, `pqz_init`, thread) panic: the
 //! oracle is test code and must never pass a failure off as a verdict.
 use crate::{Enc, Error, Key, CT_BYTES, MAX_PROOF_AUD2, POLYVEC_BYTES, V_BYTES};
 use std::boxed::Box;
+use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use std::sync::Mutex;
 use std::vec;
 use std::vec::Vec;
@@ -16,6 +16,10 @@ extern "C" {
     fn pqz_init(arena: *mut u8, len: usize) -> i32;
     fn pqz_in_caps(x: *const u32) -> i32;
     fn pqz_max_proof(stmt: *const u8) -> usize;
+    fn pqz_arena_peak_bytes() -> usize;
+    fn pqz_arena_peak_reset();
+    fn pqz_arena_used() -> usize;
+    fn pqz_prove_arena_bytes(op: u8, stmt: *const u8, stmt_len: usize) -> u64;
     fn pqz_prove(
         op: u8,
         stmt: *const u8,
@@ -153,7 +157,8 @@ extern "C" {
 /// 3 GiB of capacity (reserved, touched only as used), as the C bench's `PQZ_ARENA_MB=3072`: R_TAX111 at n2816-kmax65536
 /// with every relation loaded needs over 2 GiB (pqz-gate run 51457025413). Before the tax forms, for R_TXM M = 8: the C
 /// prover's M = 8 arena peak is 937 MB at n2304-kmax4096 and 1,094 MB at n2560-kmax16384 (over 1 GiB: the arena's
-/// fail-stop trap, SIGILL, in cheat_b1)
+/// fail-stop trap, SIGILL, in cheat_b1). R_TXM2 M = 8, A = 1 at n2048-kmax1024 (eight groups) does not fit: [`c_prove`]
+/// refuses it, unless the test asks for a larger arena ([`c_arena`])
 pub const ARENA: usize = 3 << 30;
 pub const STACK: usize = 16 << 20;
 
@@ -161,9 +166,25 @@ pub const STACK: usize = 16 << 20;
 /// first call.
 static CORE: Mutex<Option<Vec<u128>>> = Mutex::new(None);
 
-/// Runs `f` under the lock on a 16 MiB-stack thread with the core initialised.
-// ponytail: one thread per call (scoped, so `f` may borrow); a persistent worker as pqz-ffi's if call overhead matters
+/// [`c_arena`]'s size
+static ARENA_BYTES: AtomicUsize = AtomicUsize::new(ARENA);
+
+/// The arena of the calls that follow is of `bytes`, on a core started again.
+pub fn c_arena(bytes: usize) {
+    let mut core = CORE.lock().unwrap_or_else(|e| e.into_inner());
+    ARENA_BYTES.store(bytes, Relaxed);
+    *core = None;
+}
+
+/// [`with_core_room`] for a call that needs little
 fn with_core<T: Send>(f: impl FnOnce() -> T + Send) -> T {
+    with_core_room(0, f)
+}
+
+/// Runs `f` under the lock on a 16 MiB-stack thread with the core initialised and `room` bytes of its arena free: the core
+/// keeps the keys and tables of every relation it ran, so it is started again where they are in the way.
+// ponytail: one thread per call (scoped, so `f` may borrow); a persistent worker as pqz-ffi's if call overhead matters
+fn with_core_room<T: Send>(room: usize, f: impl FnOnce() -> T + Send) -> T {
     let mut guard = CORE.lock().unwrap_or_else(|e| e.into_inner());
     let core: &mut Option<Vec<u128>> = &mut guard;
     std::thread::scope(|sc| {
@@ -171,15 +192,20 @@ fn with_core<T: Send>(f: impl FnOnce() -> T + Send) -> T {
             .name("pqz-oracle".into())
             .stack_size(STACK)
             .spawn_scoped(sc, || {
+                let bytes = ARENA_BYTES.load(Relaxed);
+                // SAFETY: reads one global, under CORE's lock
+                if core.is_some() && unsafe { pqz_arena_used() }.saturating_add(room) > bytes {
+                    *core = None;
+                }
                 if core.is_none() {
                     let mut arena: Vec<u128> = Vec::new();
                     arena
-                        .try_reserve_exact(ARENA / 16)
+                        .try_reserve_exact(bytes / 16)
                         .expect("c_oracle: arena");
-                    // SAFETY: the arena lives in CORE for the rest of the process, and every libpqz call runs under
-                    // CORE's lock
+                    // SAFETY: the arena lives in CORE until the core is started again here on another, before any other
+                    // call; every libpqz call runs under CORE's lock
                     assert_eq!(
-                        unsafe { pqz_init(arena.as_mut_ptr().cast(), ARENA) },
+                        unsafe { pqz_init(arena.as_mut_ptr().cast(), bytes / 16 * 16) },
                         0,
                         "c_oracle: pqz_init"
                     );
@@ -193,6 +219,25 @@ fn with_core<T: Send>(f: impl FnOnce() -> T + Send) -> T {
     })
 }
 
+/// `pqz_prove_arena_bytes`: the arena the C prover and the reference verifier need for the statement's relation (0: no such relation)
+pub fn c_prove_arena(op: u8, stmt: &[u8]) -> usize {
+    // SAFETY: a read-only buffer with its length; no arena and no global written
+    let n = unsafe { pqz_prove_arena_bytes(op, stmt.as_ptr(), stmt.len()) };
+    usize::try_from(n).unwrap_or(usize::MAX)
+}
+
+/// The core's arena holds the C prover and the C reference verifier (`pqz_verify`) of this statement's relation; the
+/// specialised verifier needs far less
+pub fn c_fits(op: u8, stmt: &[u8]) -> bool {
+    c_prove_arena(op, stmt) <= ARENA_BYTES.load(Relaxed)
+}
+
+/// The arena's peak in bytes over the calls since the last [`c_prove`] began, that one included
+pub fn c_arena_peak() -> usize {
+    // SAFETY: reads one global
+    with_core(|| unsafe { pqz_arena_peak_bytes() })
+}
+
 /// A C return code as this crate's `Error` (`pqz_rt.h`).
 fn rc(code: i32) -> Result<(), Error> {
     match code {
@@ -204,12 +249,20 @@ fn rc(code: i32) -> Result<(), Error> {
     }
 }
 
+/// `Err(Memory)` for a relation whose prover the arena does not hold ([`c_fits`]): the core would stop the process.
+/// Every prove is held to the arena `pqz_prove_arena_bytes` names.
 pub fn c_prove(op: u8, stmt: &[u8], wit: &[u8], rnd32: &[u8; 32]) -> Result<Vec<u8>, Error> {
+    let room = c_prove_arena(op, stmt);
+    if !c_fits(op, stmt) {
+        return Err(Error::Memory);
+    }
     let mut proof = vec![0u8; MAX_PROOF_AUD2];
     let mut len = proof.len();
     // SAFETY: every pointer / length pair describes a live buffer; proof has room for MAX_PROOF_AUD2 bytes, the longest
-    rc(with_core(|| unsafe {
-        pqz_prove(
+    let (code, used) = with_core_room(room, || unsafe {
+        pqz_arena_peak_reset();
+        let before = pqz_arena_used();
+        let code = pqz_prove(
             op,
             stmt.as_ptr(),
             stmt.len(),
@@ -218,16 +271,25 @@ pub fn c_prove(op: u8, stmt: &[u8], wit: &[u8], rnd32: &[u8; 32]) -> Result<Vec<
             rnd32.as_ptr(),
             proof.as_mut_ptr(),
             &mut len,
-        )
-    }))?;
+        );
+        (code, pqz_arena_peak_bytes() - before)
+    });
+    assert!(
+        room == 0 || used <= room,
+        "op {op}: the C prover used {used} B of the arena, computed {room} B"
+    );
+    rc(code)?;
     proof.truncate(len);
     Ok(proof)
 }
 
+/// Panics for a relation the arena does not hold ([`c_fits`]): no verdict, and not the core's trap.
 pub fn c_verify(op: u8, stmt: &[u8], proof: &[u8]) -> bool {
+    assert!(c_fits(op, stmt), "op {op}: the arena does not hold it");
     // SAFETY: read-only buffers with their lengths
-    with_core(|| unsafe { pqz_verify(op, stmt.as_ptr(), stmt.len(), proof.as_ptr(), proof.len()) })
-        == 1
+    with_core_room(c_prove_arena(op, stmt), || unsafe {
+        pqz_verify(op, stmt.as_ptr(), stmt.len(), proof.as_ptr(), proof.len())
+    }) == 1
 }
 
 pub fn c_verify_fast(op: u8, stmt: &[u8], proof: &[u8]) -> bool {

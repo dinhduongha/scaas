@@ -130,8 +130,12 @@ once:
   eight taxed forms loaded too: 1,514,163,408 / 1,663,265,888 / 1,895,315,888 / 2,160,060,064 B, 1.60 / 1.45 / 0.99 / 0.99 ×
   then, 2.21 / 2.01 / 1.77 / 1.55 × now. The size is address space, not resident memory: a process holds the pages it has
   touched, up to about the peak of what it ran. The first prove or generic verify moves the core to it,
-  once. Running out inside LaZer stops the process (a trap: no write may follow a failed allocation), so the size is
-  set above the largest relation's peak.
+  once. Running out inside LaZer stops the process (a trap: no write may follow a failed allocation), so the prover and
+  the generic verifier compute a form's need first (`pqzl::relation_arena`, from its length): over the arena, `prove` gives
+  `ProveError::PqzlArena`, which names the backend that proves it, and `verify_generic` a node fault, before anything is
+  allocated; where only the keys and tables kept from other relations are in the way, the core starts again. Today that is one form at one set: `aud2m81` (op 18, `M` = 8 with an
+  auditor and a second one, eight groups) at n2048-kmax1024, computed 3,921 MB. The specialised verifier keeps the form
+  (peak 79 MB) and the Rust backend, the default, proves it (`tests/arena_refusal.rs`).
 - wasm32 has one 512 MiB arena for both. There, `prove` refuses PQZL multi-recipient transfers above the set's
   `[pqzl_c] wasm_max_legs` (`ProveError::Statement(Reject::Legs)`); larger M is for native clients. Measured: at
   n2816-kmax65536 1 (C wasm32 peaks R_TXM M = 1 / 2 / 4: 481 / 501 / 530 MiB, gate `fnv/cwasm`); at n2048-kmax1024 /

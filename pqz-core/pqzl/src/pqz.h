@@ -159,6 +159,11 @@ int pqz_init(void *arena, size_t arena_len);
 size_t pqz_arena_peak_bytes(void);
 void pqz_arena_peak_reset(void); /* diagnostics: the next pqz_arena_peak_bytes covers the calls that follow */
 
+/* the arena in bytes that pqz_prove or pqz_verify of this statement's relation needs on a core that holds no other
+   relation's keys (0: no such relation), computed from the relation's length; too small an arena stops the process, so a
+   caller asks first. The specialised verifier needs far less */
+uint64_t pqz_prove_arena_bytes(uint8_t op, const uint8_t *stmt, size_t stmt_len);
+
 /* rnd32: 32 bytes of CSPRNG output. The masks are hedged (CTR-PQZ-0019): derived from rnd32, a hash of the witness and
    the statement digest, so a repeated rnd32 never repeats masks across witnesses or statements; equal inputs give
    equal proofs (deterministic, the KATs fix rnd32) */

@@ -176,11 +176,14 @@ for l in sys.stdin:
 # the core's relations as two bit masks, a process each (the arena holds one half's keys and tables; a wasm32 memory ends at
 # 4 GiB): the 24 before the second auditor, then its 18 forms (PQZ_AUD2_FORMS)
 RELS="16777215 4398029733888"
+# the native C core's arena (capacity: the pages used are the forms' own): R_TXM2 M = 8, A = 1 at n2048-kmax1024 needs up to
+# 4.0 GB (pqz_prove_arena_bytes), so at that set fnv, ct and diff run where a process may hold it (CI; here CAPPED_MEM=6G)
+ARENA_MB=6144
 # C = Rust = wasm32 on the bench proofs: the C core's pqz_bench, the Rust bench and the Rust bench in wasm32 (node) print
 # the same proofs_fnv per relation (2 proofs of each of the 42 relations: R_TXS / R_TXS0, the eight forms of R_TX_TAX and the
 # 18 of the payments with the second auditor included); a core_only set and n2816-kmax65536 also the C core
 # in wasm32 (cwasm)
-fnv() { (cd pqzl && part fnv/c sh -c "./build.sh native > /dev/null && for m in $RELS; do PQZ_ARENA_MB=3072 $PB/native/pqz_bench 2 1 \$m || exit 1; done > '../$R-fnv-c.jsonl'" &&
+fnv() { (cd pqzl && part fnv/c sh -c "./build.sh native > /dev/null && for m in $RELS; do PQZ_ARENA_MB=$ARENA_MB $PB/native/pqz_bench 2 1 \$m || exit 1; done > '../$R-fnv-c.jsonl'" &&
     cd rust && part fnv/rust sh -c "CARGO_TARGET_DIR=target/$PQZ_SET cargo build -j2 --release --offline $NODEF --features '${FEAT}bench' --bin bench &&
     for m in $RELS; do target/$PQZ_SET/release/bench 2 1 \$m || exit 1; done > '../../$R-fnv-rust.jsonl'" &&
     part fnv/wasm sh -c "(cd wasm && CARGO_TARGET_DIR=target/$PQZ_SET cargo build -j2 --release --offline --target wasm32-unknown-unknown \
@@ -211,7 +214,7 @@ for l in open(sys.argv[1]):
 sys.exit(1 if bad else 0)'
 sv() { (cd pqzl && sv/check_sv_fixes.sh); }
 # the guards of fix E (G-1) and of the round-2 memory-safety fixes, at the set (review 3w u1-1)
-ctg() { (cd pqzl && for m in $RELS; do PQZ_ARENA_MB=3072 test/ct.sh "gate-$L-$m" "$m" 1 1 || return 1; done); } # the C side: fnv's arena (every relation loaded: R_TAX111 at n2816-kmax65536 needs over 2 GiB)
+ctg() { (cd pqzl && for m in $RELS; do PQZ_ARENA_MB=$ARENA_MB test/ct.sh "gate-$L-$m" "$m" 1 1 || return 1; done); } # the C side: fnv's arena (every relation loaded: R_TAX111 at n2816-kmax65536 needs over 2 GiB)
 ubg() { (cd pqzl && test/ub_test.sh "gate-$L"); }
 # the PQZH prover's constant-time checks at the set (early audit 2026-12-02 Fable PQH-2): Ligero runs/ct.sh (memcheck,
 # every relation, 0 secret-dependent reports, every proof verifies) and the wasm32 64-bit div / rem count of the crate

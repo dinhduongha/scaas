@@ -177,7 +177,10 @@ static int
 aud2_split (const uint8_t *stmt)
 {
   static const uint8_t id[2][32] = { PQZ_PROOF_SYSTEM_AUD2_ID, PQZ_PROOF_SYSTEM_AUD2_SPLIT_ID };
-  return memcmp (stmt + 32, id[0], 32) == 0 ? 0 : memcmp (stmt + 32, id[1], 32) == 0 ? 1 : -1;
+  unsigned d[2] = { 0, 0 }; /* a loop: memcmp is not among the library's symbols (check_symbols.sh) */
+  for (unsigned i = 0; i < 32; i++)
+    d[0] |= stmt[32 + i] ^ id[0][i], d[1] |= stmt[32 + i] ^ id[1][i];
+  return d[0] == 0 ? 0 : d[1] == 0 ? 1 : -1;
 }
 
 /* MAX_PROOF of the statement's proofSystemId (its first PQZ_PREFIX_BYTES bytes are read), as pqz-stmt's max_proof: the two ids with
@@ -1792,6 +1795,20 @@ witness (txst_t *T, const rel_t *R, const uint8_t *wit, size_t wit_len, polyvec_
       break;
     }
   return set_upsilon (R->P, s1, st, ln);
+}
+
+/* The quadratic systems LaZer holds have about (2 m1)^2 / 2 polynomials each, of which a part grows with the lines of A
+   (K a block): a m1^2 + b m1 K + c, fitted from above to the peaks of every form of ops 18 and 19 at n2048-kmax1024 and
+   n2560-kmax16384 and of R_TXM16 (runs/2026-12-29-second-auditor-pqz-arena.txt); tests/aud2.rs holds every prove of the C
+   core to it. wasm32's structures are smaller: 0.77 of the native peak for R_TXM M = 2 at three sets. */
+uint64_t
+pqz_prove_arena_bytes (uint8_t op, const uint8_t *stmt, size_t stmt_len)
+{
+  const rel_t *R = rel_of (op, stmt, stmt_len);
+  if (R == NULL)
+    return 0;
+  const uint64_t m1 = R->P->tbox->m1, b = 7600 * m1 * m1 + 25000 * m1 * K + ((uint64_t)16 << 20);
+  return sizeof (void *) == 4 ? b / 5 * 4 : b;
 }
 
 int

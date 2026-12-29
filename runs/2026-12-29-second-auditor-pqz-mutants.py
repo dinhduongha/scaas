@@ -221,6 +221,31 @@ _GROUPS = (
         (CSV, "(a2 != NULL ? (a2->win >> 4 * (j)) & 15", "(a2 != NULL && S->tax ? (a2->win >> 4 * (j)) & 15"),
     ],
 )
+_ARENA = cargo(
+    "ffi", f"--no-default-features --features pqzl-c,set-{N2048},prove,test-hooks --test arena_refusal"
+)
+_C_RS = "pqz-core/ffi/src/pqzl/c.rs"
+TASKS["P1"] += [
+    (
+        "the-c-prover-without-the-arena-check",
+        [(_C_RS, "room(op, stmt).ok_or(crate::ProveError::PqzlArena(ARENA_REFUSED))?", "room(op, stmt).unwrap_or(0)")],
+        _ARENA,
+        "PqzlArena",
+    ),
+    (
+        "the-generic-verifier-without-the-arena-check",
+        [(_C_RS, "room(op, stmt).ok_or(NodeFault)?", "room(op, stmt).unwrap_or(0)")],
+        _ARENA,
+        "Err(NodeFault)",
+    ),
+    (
+        "the-arena-bound-under-the-need",
+        [("pqz-core/pqzl/src/pqz_rel.c", "b = 7600 * m1 * m1", "b = 5600 * m1 * m1")],
+        pl(FORMS, "c"),
+        "of the arena, computed",
+    ),
+]
+
 TASKS["P2"] = (
     four("c-copies-at-window-0", window0("j > 0", "j > 0"), FORMS, "aud2m2")
     + four("c-row-untied", _UNTIED, COPY, "another amount")

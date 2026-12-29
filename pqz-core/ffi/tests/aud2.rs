@@ -1110,7 +1110,14 @@ fn served_by_id() {
     let mut same = vec![];
     for (i, f) in AUD2_FORMS.iter().enumerate() {
         let c = pqz_ffi::fixture::aud2_case(i).expect(f.name);
-        let p = pqz_ffi::prove(f.op, &c.stmt, &c.wit, &[7; 32]).expect(f.name);
+        let p = match pqz_ffi::prove(f.op, &c.stmt, &c.wit, &[7; 32]) {
+            // `pqzl-c` alone (tests/arena_refusal.rs, which also holds the default backend to this form)
+            Err(pqz_ffi::ProveError::PqzlArena(why)) if cfg!(not(feature = "pqzl-rust")) => {
+                eprintln!("{}: {why}", f.name);
+                continue;
+            }
+            p => p.expect(f.name),
+        };
         eprintln!("{} proof {} B", f.name, p.len());
         assert_eq!(pqzl::verify_fast(f.op, &c.stmt, &p), Ok(true), "{}", f.name);
         assert_eq!(served(f.op, &c.stmt, &p), !f.split, "{}", f.name);

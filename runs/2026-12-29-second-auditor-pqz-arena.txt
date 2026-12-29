@@ -1,0 +1,81 @@
+# The C core's arena per form with the second auditor, against the computed need (pqz_prove_arena_bytes, pqzl/src/pqz_rel.c). UNAUDITED
+# 2026-12-29, pqzl tests/aud2.rs aud2_every_form with feature c-oracle, a core started again for each form: the peak of its prove, its
+# reference verifier and its specialised verifier. A memory figure, no timing. need = 7600 m1^2 + 25000 m1 K + 16 MiB (native)
+# fitted to n2048-kmax1024 (M <= 8, A = 0 and below), n2560-kmax16384 and R_TXM16 (3,830 MiB, m1 = 690); n2304-kmax4096 and n2816-kmax65536 are checks
+# pqz-ffi's C arena: 3,192 MiB = 3,347,054,592 B (set.toml prove_arena_mib, unchanged)
+set | form | m1 | measured peak B | computed need B | need / peak
+n2048-kmax1024 | aud2m10 | 153 | 304,231,664 | 317,085,616 | 1.0423
+n2048-kmax1024 | aud2m11 | 155 | 310,467,280 | 323,367,216 | 1.0416
+n2048-kmax1024 | aud2m20 | 158 | 319,999,296 | 332,903,616 | 1.0403
+n2048-kmax1024 | aud2m21 | 228 | 573,832,864 | 594,255,616 | 1.0356
+n2048-kmax1024 | aud2m40 | 234 | 599,466,016 | 620,122,816 | 1.0345
+n2048-kmax1024 | aud2m41 | 374 | 1,325,130,320 | 1,379,034,816 | 1.0407
+n2048-kmax1024 | aud2m80 | 386 | 1,402,077,120 | 1,457,946,816 | 1.0398
+n2048-kmax1024 | aud2m81 | 666 | over 3 GiB (C prover: not run at this form) | 3,920,602,816 | -
+n2048-kmax1024 | aud2s0 | 219 | below the need (not measured alone) | 556,480,816 | -
+n2048-kmax1024 | aud2s1 | 221 | below the need (not measured alone) | 564,768,816 | -
+n2048-kmax1024 | aud2t000 | 174 | below the need (not measured alone) | 386,074,816 | -
+n2048-kmax1024 | aud2t001 | 244 | below the need (not measured alone) | 664,450,816 | -
+n2048-kmax1024 | aud2t010 | 252 | below the need (not measured alone) | 701,007,616 | -
+n2048-kmax1024 | aud2t011 | 258 | below the need (not measured alone) | 729,063,616 | -
+n2048-kmax1024 | aud2t100 | 240 | below the need (not measured alone) | 646,537,216 | -
+n2048-kmax1024 | aud2t101 | 244 | below the need (not measured alone) | 664,450,816 | -
+n2048-kmax1024 | aud2t110 | 318 | below the need (not measured alone) | 1,039,719,616 | -
+n2048-kmax1024 | aud2t111 | 324 | below the need (not measured alone) | 1,073,794,816 | -
+n2304-kmax4096 | aud2m10 | 170 | 371,585,680 | 389,417,216 | 1.0480
+n2304-kmax4096 | aud2m11 | 172 | 378,449,408 | 396,415,616 | 1.0475
+n2304-kmax4096 | aud2m20 | 175 | 388,884,128 | 407,027,216 | 1.0467
+n2304-kmax4096 | aud2m21 | 179 | 402,859,184 | 421,388,816 | 1.0460
+n2304-kmax4096 | aud2m40 | 259 | 728,705,232 | 759,692,816 | 1.0425
+n2304-kmax4096 | aud2m41 | 267 | 764,466,000 | 798,873,616 | 1.0450
+n2304-kmax4096 | aud2m80 | 353 | 1,228,162,064 | 1,281,505,616 | 1.0434
+n2304-kmax4096 | aud2m81 | 443 | 1,820,198,832 | 1,906,969,616 | 1.0477
+n2304-kmax4096 | aud2s0 | 244 | 660,451,792 | 688,850,816 | 1.0430
+n2304-kmax4096 | aud2s1 | 246 | 669,266,848 | 698,098,816 | 1.0431
+n2304-kmax4096 | aud2t000 | 192 | 464,140,784 | 469,743,616 | 1.0121
+n2304-kmax4096 | aud2t001 | 196 | 480,358,432 | 485,138,816 | 1.0100
+n2304-kmax4096 | aud2t010 | 277 | 845,260,512 | 849,217,616 | 1.0047
+n2304-kmax4096 | aud2t011 | 283 | 877,234,496 | 880,153,616 | 1.0033
+n2304-kmax4096 | aud2t100 | 266 | 776,774,048 | 793,922,816 | 1.0221
+n2304-kmax4096 | aud2t101 | 270 | 796,894,352 | 813,817,216 | 1.0212
+n2304-kmax4096 | aud2t110 | 351 | 1,249,482,608 | 1,269,004,816 | 1.0156
+n2304-kmax4096 | aud2t111 | 357 | 1,287,310,576 | 1,306,689,616 | 1.0151
+n2560-kmax16384 | aud2m10 | 188 | 448,732,864 | 473,391,616 | 1.0550
+n2560-kmax16384 | aud2m11 | 190 | 456,280,336 | 481,137,216 | 1.0545
+n2560-kmax16384 | aud2m20 | 193 | 467,721,744 | 492,869,616 | 1.0538
+n2560-kmax16384 | aud2m21 | 197 | 483,735,744 | 508,725,616 | 1.0517
+n2560-kmax16384 | aud2m40 | 203 | 507,676,112 | 532,965,616 | 1.0498
+n2560-kmax16384 | aud2m41 | 293 | 916,695,664 | 962,229,616 | 1.0497
+n2560-kmax16384 | aud2m80 | 305 | 981,201,104 | 1,028,767,216 | 1.0485
+n2560-kmax16384 | aud2m81 | 485 | 2,176,712,896 | 2,289,487,216 | 1.0518
+n2560-kmax16384 | aud2s0 | 270 | 801,323,184 | 840,817,216 | 1.0493
+n2560-kmax16384 | aud2s1 | 272 | 810,997,040 | 851,055,616 | 1.0494
+n2560-kmax16384 | aud2t000 | 209 | 543,991,872 | 557,752,816 | 1.0253
+n2560-kmax16384 | aud2t001 | 213 | 562,169,072 | 574,581,616 | 1.0221
+n2560-kmax16384 | aud2t010 | 303 | 1,001,070,768 | 1,017,525,616 | 1.0164
+n2560-kmax16384 | aud2t011 | 309 | 1,035,719,088 | 1,051,432,816 | 1.0152
+n2560-kmax16384 | aud2t100 | 291 | 921,692,176 | 951,352,816 | 1.0322
+n2560-kmax16384 | aud2t101 | 295 | 943,476,320 | 973,167,216 | 1.0315
+n2560-kmax16384 | aud2t110 | 385 | 1,489,926,080 | 1,528,287,216 | 1.0257
+n2560-kmax16384 | aud2t111 | 391 | 1,531,052,576 | 1,569,672,816 | 1.0252
+n2816-kmax65536 | aud2m10 | 205 | 529,114,032 | 561,667,216 | 1.0615
+n2816-kmax65536 | aud2m11 | 207 | 537,284,304 | 570,129,616 | 1.0611
+n2816-kmax65536 | aud2m20 | 210 | 550,342,912 | 582,937,216 | 1.0592
+n2816-kmax65536 | aud2m21 | 214 | 566,924,656 | 600,226,816 | 1.0587
+n2816-kmax65536 | aud2m40 | 220 | 592,752,416 | 626,617,216 | 1.0571
+n2816-kmax65536 | aud2m41 | 318 | 1,076,386,560 | 1,135,119,616 | 1.0546
+n2816-kmax65536 | aud2m80 | 330 | 1,145,655,552 | 1,207,417,216 | 1.0539
+n2816-kmax65536 | aud2m81 | 526 | 2,555,464,608 | 2,698,114,816 | 1.0558
+n2816-kmax65536 | aud2s0 | 295 | 951,359,424 | 1,002,667,216 | 1.0539
+n2816-kmax65536 | aud2s1 | 297 | 961,913,088 | 1,013,865,616 | 1.0540
+n2816-kmax65536 | aud2t000 | 227 | 635,743,504 | 658,097,616 | 1.0352
+n2816-kmax65536 | aud2t001 | 231 | 655,335,456 | 676,420,816 | 1.0322
+n2816-kmax65536 | aud2t010 | 328 | 1,164,128,608 | 1,195,215,616 | 1.0267
+n2816-kmax65536 | aud2t011 | 334 | 1,201,284,368 | 1,232,002,816 | 1.0256
+n2816-kmax65536 | aud2t100 | 317 | 1,086,932,928 | 1,129,193,616 | 1.0389
+n2816-kmax65536 | aud2t101 | 321 | 1,110,513,424 | 1,152,988,816 | 1.0382
+n2816-kmax65536 | aud2t110 | 418 | 1,745,836,624 | 1,804,479,616 | 1.0336
+n2816-kmax65536 | aud2t111 | 424 | 1,790,110,688 | 1,849,474,816 | 1.0332
+n2048-kmax1024 aud2m81, Rust's proof (134,034 B): the C specialised verifier accepts it, peak 79,433,152 B; the C reference verifier needs over 3 GiB
+too. pqzl-c refuses the prover and the reference verifier of this one form by name (ffi/tests/arena_refusal.rs); every other form fits at every set.
+C prover beside Rust on it: pqzl tests/aud2.rs aud2_c_core_proves_the_largest_form (ignored by default; a step of CI's pqz job), not run yet

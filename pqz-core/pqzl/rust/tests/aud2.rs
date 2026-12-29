@@ -183,16 +183,22 @@ fn honest(k: &[Key], f: &Aud2Form) -> (Vec<u8>, Vec<u8>) {
     pay(k, f, &am, BALANCE, rest, &honest_copies(f, &am))
 }
 
-/// the Rust prove; with `c-oracle` the C core gives the same proof, or refuses what Rust refuses (C has one input error)
+/// the Rust prove; with `c-oracle` the C core gives the same proof, or refuses what Rust refuses (C has one input error), or
+/// has no room for the relation and says so
 fn prove(ctx: &mut Ctx, op: u8, st: &[u8], w: &[u8]) -> Result<Vec<u8>, Error> {
     let p = ctx.prove(op, st, w, &[9; 32]);
     #[cfg(feature = "c-oracle")]
     {
         let c = pqzl::c_oracle::c_prove(op, st, w, &[9; 32]);
-        let want = p.clone().map_err(|e| match e {
-            Error::Tax(_) => Error::Input,
-            e => e,
-        });
+        let want = if pqzl::c_oracle::c_fits(op, st) {
+            p.clone().map_err(|e| match e {
+                Error::Tax(_) => Error::Input,
+                e => e,
+            })
+        } else {
+            eprintln!("op {op}, {} B: the C prover was not run", st.len());
+            Err(Error::Memory)
+        };
         assert!(c == want, "C prove != Rust prove");
     }
     p
@@ -204,14 +210,13 @@ fn verify(ctx: &mut Ctx, op: u8, st: &[u8], pf: &[u8]) -> Result<bool, Error> {
     #[cfg(feature = "sv")]
     assert_eq!(ctx.try_verify_fast(op, st, pf), g, "verify_fast != verify");
     #[cfg(feature = "c-oracle")]
-    assert_eq!(
-        [
-            Ok(pqzl::c_oracle::c_verify(op, st, pf)),
-            Ok(pqzl::c_oracle::c_verify_fast(op, st, pf))
-        ],
-        [g, g],
-        "C's verifiers != verify"
-    );
+    {
+        use pqzl::c_oracle as c;
+        assert_eq!(Ok(c::c_verify_fast(op, st, pf)), g, "C's verify_fast");
+        if c::c_fits(op, st) {
+            assert_eq!(Ok(c::c_verify(op, st, pf)), g, "C's verify");
+        }
+    }
     g
 }
 
@@ -253,6 +258,8 @@ fn aud2_every_form_proves_and_verifies() {
     let (k, mut ctx) = (keys(), Ctx::new());
     let mut max = 0;
     for f in AUD2_FORMS {
+        #[cfg(feature = "c-oracle")]
+        pqzl::c_oracle::c_arena(pqzl::c_oracle::ARENA); // a new core: the peak below is this form's alone
         let (st, w) = honest(&k, f);
         let pf = prove(&mut ctx, f.op, &st, &w).expect(f.name);
         assert_eq!(verify_row(&mut ctx, f.op, &st, &pf), Ok(true), "{}", f.name);
@@ -264,6 +271,13 @@ fn aud2_every_form_proves_and_verifies() {
             pf.len()
         );
         max = max.max(pf.len());
+        #[cfg(feature = "c-oracle")]
+        eprintln!(
+            "{}: C arena peak {} B, computed {} B",
+            f.name,
+            pqzl::c_oracle::c_arena_peak(),
+            pqzl::c_oracle::c_prove_arena(f.op, &st)
+        );
         assert!(pf.len() <= MAX_PROOF_AUD2, "{}", f.name);
         assert!(
             5 + st.len() + MAX_PROOF_AUD2 <= MAX_INPUT,
@@ -481,4 +495,30 @@ fn aud2_tax_rows() {
             );
         }
     }
+}
+
+/// The C prover and the C reference verifier beside Rust on the form whose C prover is the largest: at n2048-kmax1024
+/// `c_oracle::ARENA` does not hold it, so the tests above leave it to this one. The arena is the computed bound itself: a
+/// bound under the need stops the process. Up to 4.2 GB at n2048-kmax1024, so it is run by hand and in CI's `pqz` job:
+///
+/// `cargo test --release --no-default-features --features set-n2048-kmax1024,sv,test-hooks,c-oracle --test aud2 -- --ignored aud2_c_core_proves_the_largest_form`
+#[cfg(feature = "c-oracle")]
+#[test]
+#[ignore = "about 4 GB at n2048-kmax1024"]
+fn aud2_c_core_proves_the_largest_form() {
+    use pqzl::c_oracle as c;
+    let (k, mut ctx) = (keys(), Ctx::new());
+    let f = form("aud2m81");
+    let (st, w) = honest(&k, f);
+    c::c_arena(c::c_prove_arena(f.op, &st).next_multiple_of(16));
+    let pf = prove(&mut ctx, f.op, &st, &w).unwrap();
+    assert!(c::c_fits(f.op, &st), "the control: C ran");
+    eprintln!(
+        "{} ({}): C arena peak {} B",
+        f.name,
+        pqzl::SET,
+        c::c_arena_peak()
+    );
+    assert_eq!(verify(&mut ctx, f.op, &st, &pf), Ok(true));
+    c::c_arena(c::ARENA);
 }

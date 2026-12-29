@@ -483,6 +483,9 @@ pub enum ProveError {
     Statement(Reject),
     /// PQZL: the core's error code (pqz_rt.h: 1 internal, 2 arena / memory, 3 input, 4 rejection cap; -1 node fault)
     Pqzl(i32),
+    /// PQZL, C backend: the core's arena does not hold this form's prover (its text names the backend that proves it);
+    /// decided from the statement's form alone, before anything is allocated
+    PqzlArena(&'static str),
     /// PQZH: Ligero's message (every decryption-dependent failure is the one `pqzh_ligero::cs::NOT_DECRYPTABLE`)
     Pqzh(&'static str),
     /// a panic below (caught)
@@ -491,7 +494,8 @@ pub enum ProveError {
 
 /// Prove `stmt` (op `op`) with the prover-API witness `wit` (pqz.h layouts, [`fixture`]) and 32 bytes of CSPRNG
 /// output; the proof system is the statement's `proofSystemId`. On wasm32 a PQZL op 7 statement with M >
-/// `pqzl::WASM_PQZL_MAX_LEGS` is refused (`Statement(Reject::Legs)`). Deterministic in its inputs (both provers hedge
+/// `pqzl::WASM_PQZL_MAX_LEGS` is refused (`Statement(Reject::Legs)`); the C backend (`pqzl-c`) refuses a form whose prover its
+/// arena does not hold (`PqzlArena`). Deterministic in its inputs (both provers hedge
 /// `rnd32` with the statement and the witness, CTR-PQZ-0019). Panics are caught on native builds; wasm32 builds with
 /// `panic = "abort"`, so there a panic traps the instance and the cores' clearing guards (`Wiped`) do not run: the
 /// embedder must drop the instance and its memory after a trap (review 3w u3-7).
@@ -529,7 +533,7 @@ pub fn prove(op: u8, stmt: &[u8], wit: &[u8], rnd32: &[u8; 32]) -> Result<Vec<u8
         ]
         .contains(&id)
         {
-            pqzl::prove(op, stmt, wit, rnd32).map_err(ProveError::Pqzl)
+            pqzl::prove(op, stmt, wit, rnd32)
         } else {
             pqzh::prove(op, stmt, wit, rnd32).map_err(ProveError::Pqzh)
         }

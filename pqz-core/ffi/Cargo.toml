@@ -202,6 +202,11 @@ required-features = ["fndsa-multi", "test-hooks"]
 name = "ffi"
 required-features = ["prove", "test-hooks"]
 
+# the C core's prover arena against each form's computed need (plan 2026-12-27-second-auditor, P2)
+[[test]]
+name = "arena_refusal"
+required-features = ["prove", "test-hooks"]
+
 # pqz-pool L0 Task 16: the one pool dispatch, prove and rows
 [[test]]
 name = "pool_vectors"
