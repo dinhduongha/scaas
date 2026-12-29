@@ -6,7 +6,9 @@
 what can be known of an invoice with no request: whether its signature holds (a wrong one is refused with
 nothing read), its chain, its expiry against the device's clock, its payer against the buyer, its fields'
 form. (2) **The offer** is another call: it reads the invoice's token (its classes and its scale) and answers
-every class the invoice can be paid in, each with its mode and bounds and whether it is retired, whether an
+every class the invoice can be paid in, each with its mode and bounds and whether it is retired (as built, 2026-12-29:
+the retired classes are a field of their own, `retired`, and `classes` holds the live ones only, so a caller that
+lists `classes` offers no retired one), whether an
 untaxed payment is a choice, the price and whether it may be edited; it marks none, with several classes and
 with one. It makes that read only for an invoice that passed (1), and its requests name the token alone, never
 the payee, the price or the reference. What it answered is read again by the payment's review, which says what
