@@ -1353,7 +1353,9 @@ async fn pool_tax_step_b_is_quoted_over_its_forms_rows() {
         by: Some(anyone),
         ..p.on(&nf)
     };
-    let b = ready(p.next(next).await.unwrap());
+    // another sender than the confirmed one is shown first
+    let r = anew(p.next(next).await.unwrap());
+    let b = p.pay(r, true).await.unwrap();
     let n = crate::op::submit::unsigned(&b).unwrap().calldata.len() as u64;
     let (c, ..) = evm(&p.w.sdk, "local").unwrap();
     // the form without an opening, a hidden fee or an auditor's copy, as the reference table has it
@@ -1396,7 +1398,9 @@ async fn pool_tax_step_b_is_quoted_over_its_forms_rows() {
     r.await.unwrap();
     let row = state::row(&p.w.sdk, &id).await.unwrap();
     assert_eq!(row.path, "self");
-    assert!(row.gas_limit >= Some(q.gas_limit), "{:?}", row.gas_limit);
+    // the row's own bytes as they are sent: no signature stands beside a step B's, which the quote left 96 bytes for
+    let own = tx.regular(n, execution) + form.gas - execution;
+    assert_eq!(row.gas_limit, Some(own + own / 2));
 }
 
 /// The same in the call itself: a step B row of the confirmed relayer that can still land ends it before a proof; with the row expired
