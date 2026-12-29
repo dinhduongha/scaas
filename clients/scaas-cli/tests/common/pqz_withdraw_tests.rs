@@ -408,7 +408,7 @@ fn a_landed_pqz_link_is_proved_again_when_asked() {
     let mut notes = scan["notes"].as_array().unwrap().iter();
     let nf = notes.find_map(|n| n["spends"].get(0)).unwrap()["nullifier"].clone();
     op_of(&p.owed(&nf, json!("Relayer"), "y\n"));
-    // the profile as it is before the landed link is read
+    // the user profile as it is before the landed link is read
     let before = ["one", "two"].map(|n| {
         let to = p.w.dir.join(n).to_str().unwrap().to_string();
         let mut cp = std::process::Command::new("cp");
@@ -492,7 +492,7 @@ fn a_landed_pqz_link_is_proved_again_when_asked() {
     assert_ne!(items[0]["links"][0]["proof"], items[1]["links"][0]["proof"]);
     assert_eq!((p.posts(), p.sent()), (vec![2], 0));
 
-    // read by a profile that has not read it yet: under an auditor the scan does not hold, a state and no item
+    // read by a user profile that has not read it yet: under an auditor the scan does not hold, a state and no item
     let [one, two] = before;
     let epoch = |e: u32| {
         for x in &mut p.s.lock().unwrap().spends {

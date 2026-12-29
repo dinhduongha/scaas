@@ -473,7 +473,7 @@ signatures (`0x0101` to `0x0105`), a PQZ pool scan (60 KiB), a payment KEM key (
 (key 51). **ML-DSA-65 is not covered**: its key goes 195 KiB down, its signature 152; what they leave below 64 KiB stays until other calls
 overwrite it, on wasm32 until `lock()`. On wasm32 a clear that would not fit the stack left takes less, or nothing; elsewhere 64 KiB is
 an eighth of the smallest thread shipped to (512 KiB on iOS). **Outside, stated:** registers, a frame deeper than the clear, a hole in the
-frame it starts from, a copy moved to the heap before it; a secret used in none of these (an app-core or profile key once `AppKeys`
+frame it starts from, a copy moved to the heap before it; a secret used in none of these (an app-core or user profile key once `AppKeys`
 copied it out; a sender's KEM shared secret, a TreeKEM path secret, the SDK's classical roots, a FROST share, anything exported to the
 caller); a crate's key type rebuilt for one operation and its heap temporaries, the
 scrypt work buffer (128 MiB at `N = 2^17`, the crate offers no caller buffer), caller buffers, Windows (no `VirtualLock`, reports 0),
