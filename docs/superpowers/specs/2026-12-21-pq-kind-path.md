@@ -304,7 +304,9 @@ deploy).** Normative: [scaas-sdk.md](../../clients/scaas-sdk.md#pq-kind-path).
   cache parts, so a `fndsa512` row measured on a precompile would also answer a registry whose Falcon verifier is the
   Solidity one, an under-quote. As built, one answer covers every ML-DSA kind of an operation and is "cached" when any of
   them names no precompile: correct for the cached kind, and for the other it finds no `cache` row and falls back to
-  the whole estimate (the safe side, no figure).
+  the whole estimate (the safe side, no figure). Since the P-256 rows are in the table (2026-12-29), `solidity` is
+  no Falcon path only: a P-256 kind (`0x0100`, `0x0101`) whose verifier found no P256VERIFY at its deployment is read
+  the same way, its registry writes having a second row on that path (`op/gas.rs` `twin_path`).
 - **KP-14. A chain's gas rows are measured on its declared paths.** The rows of a declaring chain carry, per signer
   kind, the path the chain declares; the reference table's ML-DSA rows, which assume the precompile, answer only for a
   kind whose verifier names one.

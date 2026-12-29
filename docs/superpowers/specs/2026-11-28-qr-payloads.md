@@ -384,6 +384,12 @@ Caution, as §5.2 (3) states for a signer that cannot be checked. The missing pi
 signing call for the Zether key under the existing purpose, is work of the Zether round; no signature scheme
 is defined here. A payee of any other signing kind on a Zether token is not affected.
 
+**Change (2026-12-29; BUILT in `ua-rs`, `7490ece8c`, UNAUDITED).** That call exists for the invoice: `ZetherKey::sign_pay_request`
+signs an invoice's fields (`TaxInvoice`, an amount-hidden `pay-request`) with the Zether key's Schnorr signature over the
+UA message of the existing purpose and the request's digest, only for the fields the person was shown and only where
+the payee is that key's own UA (`Argument` otherwise, the key not used). The paragraph above stands for a request
+those fields do not hold.
+
 **The payee's signature** (optional on every path, §12 Q3). Sign the request as issued with this EIP-712 type
 string, including the path, presence and value of the suggestion and every applicable pool field.
 
@@ -634,6 +640,17 @@ is the [UASig](../../contracts/accounts.md#CTR-UA-0036) map of `keyData` (bytes)
 `members` (array). Each member is a map of `index` (uint), `sig` (bytes) and `members` (array of maps
 containing only `index` and `sig` of the same types). Preserve member order, enforce uint16 indices
 and include unused byte strings and arrays as empty values.
+
+**The signature object names no kind** (the SDK's reading, confirmed 2026-12-29). The reader finds the signer's kind
+from `to`: over the closed list of signing kinds whose key the object carries in `keyData`, it derives the UA of
+`(kind, keyData)` and takes the kind whose UA equals `to`, then verifies the signature under that kind's rule. This is
+sound because a UA commits to its kind and its key: two kinds give one UA for one `keyData` only by a collision of
+the UA's hash, so at most one kind is found and no signer chooses the rule it is checked by. No kind found (a
+`keyData` that derives `to` under none, or a kind that stores its key in the registry and carries none) is a signer
+that cannot be checked here: §5.2 (3), shown as unsigned with the Caution, never as verified. Tests: a signature
+valid under kind A with `to` derived under kind B refused; an object with an empty `keyData` for a stored-key kind
+shown unsigned; the list of kinds tried equal to the kinds `ua-rs` verifies (a kind added to one and not the other
+fails).
 
 **Bulk.** The info map has a `bulk` field exactly when `pool.bundle` is present. It is a map of `len` (uint,
 encoded bulk object length), `k` (uint, source fragment count under §5.4) and `pins` (map). Each pin's key
@@ -1311,5 +1328,12 @@ cannot carry),
 `QrTokenNotAllowed` (a token the request's token policy does not allow), `QrAmountNotAllowed` (an amount other than the one
 the request's token policy binds),
 `QrPayerMismatch`, `QrExpired`, `QrSourceRefused`, `QrNeedsScaas`, `QrNotFound` (no QR in an image), `QrImageTooLarge`,
-`QrTerminalTooSmall`; and the existing `ChainProfileMismatch` (a different chain pair, unknown chain key or
+`QrTerminalTooSmall`, `QrNotBuilt` (a payload kind, a path or a frame this format defines and the build in hand does not
+read or make, a repair frame among them: refused whole, nothing of it used; added 2026-12-29); and the existing `ChainProfileMismatch` (a different chain pair, unknown chain key or
 unlisted hand-off contract, the message telling which) and `Import*` refusals of the hand-off import.
+
+**An invoice of another chain has two names, one a layer** (2026-12-29, as built; a naming question for the controller
+if one name is wanted). The carrier's reader, which holds the payload's chain pair, refuses it `ChainProfileMismatch`
+as above. The SDK's invoice check, which is given an invoice's fields and no payload, answers `QrTokenNotAllowed`:
+the token is none of this chain's. Both refuse before any node is asked and before anything is signed, and a client
+that reads a QR meets the reader's name first.

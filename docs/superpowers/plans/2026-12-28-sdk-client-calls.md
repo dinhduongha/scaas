@@ -229,8 +229,10 @@ before any read. **Mutant:** a request made by the notice call.
 
 ### Task 4.2: The CLI and the bindings, both pools
 
-Read 2026-12-28: the PQZ pool's notice call has neither a CLI command nor a binding entry in `dev`, so a client
-that links a binding reaches neither pool's text. Made whole here (controller call 2026-12-28).
+Read 2026-12-28: the PQZ pool's notice call had neither a CLI command nor a binding entry in `dev`. Read again
+2026-12-29: the PQZ pool's L6 landed both (`confidential pqz-anon-view-key-import-notice`, the binding row
+`pqz_anon_view_key_import_notice`), so this task builds the Zether pool's command and entry and only checks the
+PQZ pool's against the properties below.
 
 **Required properties:** for the Zether pool's notice call and for the PQZ pool's, each under its own name: one
 CLI command (class none; it prints the text for a scope and asks nothing) and one binding entry, under the CLI's

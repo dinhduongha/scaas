@@ -97,6 +97,9 @@ at most 1 MiB (`OutputTooLarge`, nothing printed). A handoff with one proof at t
 373,616 to 405,712 hex characters; a three-job group's is 1,185,040 hex characters
 ([job-api.md](../../node/job-api.md#NODE-JOB-0032)). A call is an `EXCLUDED` row when a single value its rule allows
 cannot pass a limit and no file form below carries it (the handoff calls), so the list is the same in every build.
+A record that can hold a pool proof (the `group` of `pqz_anon_deposit_hidden`, the request of the two custody
+calls) also has the file form `--<name>-file <file>`, `-` for stdin, held to 1 MiB, so its call is a command
+(`calls.rs` `RECORDS`).
 **The dedication calls are not among them** (controller call 2026-12-27, the owner may override; was: excluded, on
 the premise that a list of 1,024 entries passes as one argument). The CLI takes a list as one flag repeated, one
 entry an argument (`flex.rs`), so an entry is held to the limit and the list is not: both dedication confirms are
@@ -194,7 +197,9 @@ behaviour is today's, `--yes` answering every confirm but a seed's reveal.
    **Answered for the ASP root's leaf list** (controller call 2026-12-13, the owner may override; review P-7): §28.9's
    "The ASP lists". **Answered for the dedications** (controller call 2026-12-27, the owner may override): they need
    no file form, a list being one flag repeated (§28.9's limits), and their two calls are commands. The handoffs keep
-   their `EXCLUDED` rows while the rest stays open.
+   their `EXCLUDED` rows while the rest stays open. **Answered for a record with a pool proof** (2026-12-29, built):
+   the hidden deposit's `group` and the two custody calls' request take the record file form of §28.9 and are
+   commands; `pqz_anon_request_auth` stays an `EXCLUDED` row.
 4. **The view key's file**: PQP-0122 creates it new and refuses an existing path and a symlink (review P-1). Should
    an explicit option allow overwriting an existing file?
 5. **The wrappers without PQZ key code.** Which wrappers cover the pool? **Answered** (owner 2026-12-09
