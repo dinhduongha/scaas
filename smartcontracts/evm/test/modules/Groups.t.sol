@@ -133,9 +133,9 @@ contract GroupsTest is Test {
     /// `oRegNames`, kinds 10 and 11 only). Task 14: the four views of the resolution. Task 17: the public deposit and its
     /// six views. Task 18: the hidden deposit. Task 19: the withdraw and `poolNullifier`. Task 20: the ragequit.
     /// Task 21: `poolAuditorLink`. Task 22: the hidden withdraw and `poolCredit`. Task 23: the ASP root and `poolAspRoots`. Task 24:
-    /// `poolDeposits`. Task 26: `poolSpends`. The second auditor (SAU-0030): the hidden withdraw with it; its views go from the face
-    /// to their library, in no module; 24 -> 25.
-    string[25] internal oNames = [
+    /// `poolDeposits`. Task 26: `poolSpends`. The second auditor (SAU-0030): the hidden withdraw with it and its three views;
+    /// 24 -> 28.
+    string[28] internal oNames = [
         "poolOn",
         "poolConfig",
         "poolSink",
@@ -160,17 +160,23 @@ contract GroupsTest is Test {
         "poolAspRoots",
         "poolDeposits",
         "poolSpends",
-        "mtxPoolWithdrawHiddenSecondAuditor"
+        "mtxPoolWithdrawHiddenSecondAuditor",
+        "poolWithdrawHiddenSecondAuditorStatement",
+        "poolCreditSecondAuditor",
+        "poolCreditSecondAuditorSpends"
     ];
     /// Task 24: the exclusion and its window, kinds 10 and 11 only (ZAP-0025); ZPX-0013: the taxed payment and its two views;
-    /// SAU-0030: the same with a second auditor, its views as above.
+    /// SAU-0030: the same with a second auditor and its three views.
     string[] internal oRegNames = [
         "poolExclude",
         "poolAssocRoots",
         "mtxPoolPayWithTax",
         "poolTaxedSpends",
         "poolTaxed",
-        "mtxPoolPayWithTaxSecondAuditor"
+        "mtxPoolPayWithTaxSecondAuditor",
+        "poolPayWithTaxSecondAuditorStatement",
+        "poolTaxedSecondAuditor",
+        "poolTaxedSecondAuditorSpends"
     ];
 
     function create(bytes memory init) external returns (address a) {

@@ -143,4 +143,16 @@ TASKS["Z8t"] = [
         _land8t,
         "test_lands_perForm",
     ),
+    (
+        "the-page-forwarded-to-the-single-view",
+        [
+            (
+                f"{_EVM}/pool/ZetherPoolLayer.sol",
+                "ZetherPoolSecondAuditorTaxLib.poolTaxedSecondAuditorSpends.selector",
+                "ZetherPoolSecondAuditorTaxLib.poolTaxedSecondAuditor.selector",
+            )
+        ],
+        _tax8("test_pages_byPosition"),
+        "test_pages_byPosition",
+    ),
 ]

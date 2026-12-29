@@ -29,8 +29,6 @@ import "../zether/ZetherSecondAuditorTaxLib.sol";
 import "../zether/ZetherTaxLib.sol";
 import "../zether/ZetherTypes.sol";
 import "../zether/pool/IZetherPoolTax.sol";
-import "../zether/pool/ZetherPoolSecondAuditorLib.sol";
-import "../zether/pool/ZetherPoolSecondAuditorTaxLib.sol";
 import "../zether/pool/ZetherPoolTypes.sol";
 
 /// @notice The events and errors of `NormalZetherRegulatedToken` before the split (d142b57c) that its core does not declare: the face's ABI lists them
@@ -1789,10 +1787,7 @@ contract NormalZetherRegulatedToken is NormalZetherRegulatedTokenCore, INormalZe
         ZetherPoolTypes.ZetherPoolDelivery calldata,
         ZetherPoolTypes.ZetherPoolAuditorLink calldata
     ) external view returns (bytes32 _p0) {
-        _forwardViewAs(
-            address(ZetherPoolSecondAuditorLib),
-            ZetherPoolSecondAuditorLib.poolWithdrawHiddenSecondAuditorStatement.selector
-        );
+        _forwardView(_MO);
         assembly ("memory-safe") { revert(0, 0) }
     }
 
@@ -1831,7 +1826,7 @@ contract NormalZetherRegulatedToken is NormalZetherRegulatedTokenCore, INormalZe
         view
         returns (IZetherSecondAuditor.ZetherPoolCreditSecondAuditorRecord memory _p0)
     {
-        _forwardView(address(ZetherPoolSecondAuditorLib));
+        _forwardView(_MO);
         assembly ("memory-safe") { revert(0, 0) }
     }
 
@@ -1840,7 +1835,7 @@ contract NormalZetherRegulatedToken is NormalZetherRegulatedTokenCore, INormalZe
         view
         returns (IZetherSecondAuditor.ZetherPoolCreditSecondAuditorRecord[] memory _p0, uint64 _p1)
     {
-        _forwardView(address(ZetherPoolSecondAuditorLib));
+        _forwardView(_MO);
         assembly ("memory-safe") { revert(0, 0) }
     }
 
@@ -1893,10 +1888,7 @@ contract NormalZetherRegulatedToken is NormalZetherRegulatedTokenCore, INormalZe
         ZetherPoolTypes.ZetherPoolDelivery calldata,
         ZetherPoolTypes.ZetherPoolAuditorLink calldata
     ) external view returns (bytes32 _p0) {
-        _forwardViewAs(
-            address(ZetherPoolSecondAuditorTaxLib),
-            ZetherPoolSecondAuditorTaxLib.poolPayWithTaxSecondAuditorStatement.selector
-        );
+        _forwardView(_MO);
         assembly ("memory-safe") { revert(0, 0) }
     }
 
@@ -1911,7 +1903,7 @@ contract NormalZetherRegulatedToken is NormalZetherRegulatedTokenCore, INormalZe
     }
 
     function poolTaxedSecondAuditor(bytes32) external view returns (ZetherPoolTypes.ZetherPoolTaxedSpend memory _p0) {
-        _forwardView(address(ZetherPoolSecondAuditorTaxLib));
+        _forwardView(_MO);
         assembly ("memory-safe") { revert(0, 0) }
     }
 
@@ -1920,7 +1912,7 @@ contract NormalZetherRegulatedToken is NormalZetherRegulatedTokenCore, INormalZe
         view
         returns (ZetherPoolTypes.ZetherPoolTaxedSpend[] memory _p0, uint64 _p1)
     {
-        _forwardView(address(ZetherPoolSecondAuditorTaxLib));
+        _forwardView(_MO);
         assembly ("memory-safe") { revert(0, 0) }
     }
 }

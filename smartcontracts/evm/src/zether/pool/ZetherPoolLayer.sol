@@ -40,6 +40,7 @@ abstract contract ZetherPoolLayer {
     function _zpFromPool(ZetherTypes.UA to, uint256 fee) internal virtual;
     function _zpEnv() internal view virtual returns (ZetherLib.Env memory);
     function _zpLib(address lib, bytes4 sel, bytes memory tail) internal virtual returns (bytes memory);
+    function _zpForwardViewAs(address lib, bytes4 sel) internal view virtual;
 
     // ZAP-0066: the pool's views, module O's bodies (CTR-TOK-0030's Change of 2026-12-06), each the linked library's
 
@@ -151,6 +152,72 @@ abstract contract ZetherPoolLayer {
 
     function _poolTaxedBody(bytes32 nf) internal view returns (ZetherPoolTypes.ZetherPoolTaxedSpend memory) {
         return ZetherPoolTaxLib.poolTaxed(nf);
+    }
+
+    // The second auditor's views (SAU-0038, SAU-0039): the library answers with the call's own calldata, and its answer is the
+    // call's. They run here, not from the face: a pool library the face names enters the release build of kind 11's face, whose
+    // code generation the pool's built libraries do not pass.
+
+    function _poolWithdrawHiddenSecondAuditorStatementBody(
+        ZetherPoolTypes.ZetherPoolWithdrawHidden calldata,
+        ZetherPoolTypes.ZetherPoolCredit calldata,
+        IZetherSecondAuditor.ZetherPoolWithdrawHiddenSecondAuditorArgs calldata,
+        ZetherPoolTypes.ZetherPoolDelivery calldata,
+        ZetherPoolTypes.ZetherPoolAuditorLink calldata
+    ) internal view returns (bytes32) {
+        _zpForwardViewAs(
+            address(ZetherPoolSecondAuditorLib),
+            ZetherPoolSecondAuditorLib.poolWithdrawHiddenSecondAuditorStatement.selector
+        );
+    }
+
+    function _poolCreditSecondAuditorBody(bytes32)
+        internal
+        view
+        returns (IZetherSecondAuditor.ZetherPoolCreditSecondAuditorRecord memory)
+    {
+        _zpForwardViewAs(
+            address(ZetherPoolSecondAuditorLib), ZetherPoolSecondAuditorLib.poolCreditSecondAuditor.selector
+        );
+    }
+
+    function _poolCreditSecondAuditorSpendsBody(uint32, uint32)
+        internal
+        view
+        returns (IZetherSecondAuditor.ZetherPoolCreditSecondAuditorRecord[] memory, uint64)
+    {
+        _zpForwardViewAs(
+            address(ZetherPoolSecondAuditorLib), ZetherPoolSecondAuditorLib.poolCreditSecondAuditorSpends.selector
+        );
+    }
+
+    function _poolPayWithTaxSecondAuditorStatementBody(
+        ZetherPoolTypes.ZetherPoolPayWithTax calldata,
+        ZetherPoolTypes.ZetherPoolTaxCredit calldata,
+        IZetherSecondAuditorTax.ZetherPoolPayWithTaxSecondAuditorArgs calldata,
+        ZetherPoolTypes.ZetherPoolDelivery calldata,
+        ZetherPoolTypes.ZetherPoolAuditorLink calldata
+    ) internal view returns (bytes32) {
+        _zpForwardViewAs(
+            address(ZetherPoolSecondAuditorTaxLib),
+            ZetherPoolSecondAuditorTaxLib.poolPayWithTaxSecondAuditorStatement.selector
+        );
+    }
+
+    function _poolTaxedSecondAuditorBody(bytes32) internal view returns (ZetherPoolTypes.ZetherPoolTaxedSpend memory) {
+        _zpForwardViewAs(
+            address(ZetherPoolSecondAuditorTaxLib), ZetherPoolSecondAuditorTaxLib.poolTaxedSecondAuditor.selector
+        );
+    }
+
+    function _poolTaxedSecondAuditorSpendsBody(uint32, uint32)
+        internal
+        view
+        returns (ZetherPoolTypes.ZetherPoolTaxedSpend[] memory, uint64)
+    {
+        _zpForwardViewAs(
+            address(ZetherPoolSecondAuditorTaxLib), ZetherPoolSecondAuditorTaxLib.poolTaxedSecondAuditorSpends.selector
+        );
     }
 
     function _poolAspRootsBody() internal view returns (bytes32[30] memory, uint64) {

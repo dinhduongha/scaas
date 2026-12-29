@@ -116,6 +116,7 @@ ZPOOL_HOOKS = "\n    // `ZetherPoolLayer`'s hooks: the token's functions of the 
         ("FromPool", "ZetherTypes.UA to, uint256 fee", "", ""),
         ("Env", "", "view", "ZetherLib.Env memory"),
         ("Lib", "address lib, bytes4 sel, bytes memory tail", "", "bytes memory"),
+        ("ForwardViewAs", "address lib, bytes4 sel", "view", ""),
     )
 )
 KFILE = {
@@ -893,5 +894,28 @@ for k in KFILE:
                 bad += 1
         else:
             open(path, "w").write(txt)
-print("faces", "checked" if CHECK else "written", len(KFILE) * 2 + 3, "files", bad, "differ")
+
+
+def closure(path, seen):
+    """`path` and every source of this tree it imports, at any depth."""
+    if path not in seen:
+        seen.add(path)
+        for m in re.finditer(r'^import\s+(?:[^"\';]*from\s+)?"(\.[^"]+)"', open(path).read(), re.M):
+            closure(os.path.normpath(os.path.join(os.path.dirname(path), m[1])), seen)
+    return seen
+
+
+# The rule of `ZPOOL` and `POOL_HASH`, held: no pool body, library or verifier is in what a face compiles. The release build
+# generates via-IR code for the whole closure of kind 11's and kind 13's faces, and the default build does not show what that
+# refuses (2026-12-30: six views sent from the face to two pool libraries stopped the release).
+for k in KFILE:
+    hit = [
+        p
+        for p in sorted(closure(f"{KFILE[k]}/{k}.sol", set()))
+        if p in POOL_HASH(k) or re.fullmatch(r"src/zether/pool/(?!I[A-Z])\w+(Lib|Layer|Verifier)\.sol", p)
+    ]
+    for p in hit:
+        print(f"{k}: the face's sources reach {p}: run that entry in module O")
+    bad += len(hit)
+print("faces", "checked" if CHECK else "written", len(KFILE) * 2 + 3, "files", bad, "differ or break a rule")
 sys.exit(1 if bad else 0)

@@ -27,7 +27,6 @@ import "./ZetherAuditorLib.sol";
 import "./ZetherSecondAuditorLib.sol";
 import "./ZetherTypes.sol";
 import "./ZetherWrappedLib.sol";
-import "./pool/ZetherPoolSecondAuditorLib.sol";
 import "./pool/ZetherPoolTypes.sol";
 
 /// @notice The events and errors of `WrappedZetherToken` before the split (d142b57c) that its core does not declare: the face's ABI lists them
@@ -1748,10 +1747,7 @@ contract WrappedZetherToken is WrappedZetherTokenCore, IWrappedZetherTokenAbi {
         ZetherPoolTypes.ZetherPoolDelivery calldata,
         ZetherPoolTypes.ZetherPoolAuditorLink calldata
     ) external view returns (bytes32 _p0) {
-        _forwardViewAs(
-            address(ZetherPoolSecondAuditorLib),
-            ZetherPoolSecondAuditorLib.poolWithdrawHiddenSecondAuditorStatement.selector
-        );
+        _forwardView(_MO);
         assembly ("memory-safe") { revert(0, 0) }
     }
 
@@ -1790,7 +1786,7 @@ contract WrappedZetherToken is WrappedZetherTokenCore, IWrappedZetherTokenAbi {
         view
         returns (IZetherSecondAuditor.ZetherPoolCreditSecondAuditorRecord memory _p0)
     {
-        _forwardView(address(ZetherPoolSecondAuditorLib));
+        _forwardView(_MO);
         assembly ("memory-safe") { revert(0, 0) }
     }
 
@@ -1799,7 +1795,7 @@ contract WrappedZetherToken is WrappedZetherTokenCore, IWrappedZetherTokenAbi {
         view
         returns (IZetherSecondAuditor.ZetherPoolCreditSecondAuditorRecord[] memory _p0, uint64 _p1)
     {
-        _forwardView(address(ZetherPoolSecondAuditorLib));
+        _forwardView(_MO);
         assembly ("memory-safe") { revert(0, 0) }
     }
 }

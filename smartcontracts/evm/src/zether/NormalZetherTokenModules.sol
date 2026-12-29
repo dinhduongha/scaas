@@ -25,7 +25,6 @@ import "./ZetherSecondAuditorLib.sol";
 import "./ZetherTypes.sol";
 import "./pool/ZetherPoolLayer.sol";
 import "./pool/ZetherPoolLib.sol";
-import "./pool/ZetherPoolSecondAuditorLib.sol";
 import "./pool/ZetherPoolTypes.sol";
 
 /// @title NormalZetherTokenP: the body module P of NormalZetherToken (the signed pipeline, named transfers and pay; T66b, spec 2026-11-09-t66b-library-organisation.md §4.2):
@@ -984,6 +983,10 @@ contract NormalZetherTokenO is NormalZetherTokenCore, ZetherPoolLayer {
         return _lib(lib, sel, tail);
     }
 
+    function _zpForwardViewAs(address lib, bytes4 sel) internal view override {
+        _forwardViewAs(lib, sel);
+    }
+
     function mtxPoolDepositHidden(
         IZetherToken.ZetherMulti calldata t,
         bytes calldata transferProof,
@@ -1168,5 +1171,33 @@ contract NormalZetherTokenO is NormalZetherTokenCore, ZetherPoolLayer {
         bytes calldata proof
     ) external onlyDelegated {
         _mtxPoolWithdrawHiddenSecondAuditorBody(w, credit, a, sigma, delivery, link, proof);
+    }
+
+    function poolWithdrawHiddenSecondAuditorStatement(
+        ZetherPoolTypes.ZetherPoolWithdrawHidden calldata w,
+        ZetherPoolTypes.ZetherPoolCredit calldata credit,
+        IZetherSecondAuditor.ZetherPoolWithdrawHiddenSecondAuditorArgs calldata a,
+        ZetherPoolTypes.ZetherPoolDelivery calldata delivery,
+        ZetherPoolTypes.ZetherPoolAuditorLink calldata link
+    ) external view onlyDelegated returns (bytes32 _p0) {
+        return _poolWithdrawHiddenSecondAuditorStatementBody(w, credit, a, delivery, link);
+    }
+
+    function poolCreditSecondAuditor(bytes32 nf)
+        external
+        view
+        onlyDelegated
+        returns (IZetherSecondAuditor.ZetherPoolCreditSecondAuditorRecord memory _p0)
+    {
+        return _poolCreditSecondAuditorBody(nf);
+    }
+
+    function poolCreditSecondAuditorSpends(uint32 from, uint32 n)
+        external
+        view
+        onlyDelegated
+        returns (IZetherSecondAuditor.ZetherPoolCreditSecondAuditorRecord[] memory _p0, uint64 _p1)
+    {
+        return _poolCreditSecondAuditorSpendsBody(from, n);
     }
 }

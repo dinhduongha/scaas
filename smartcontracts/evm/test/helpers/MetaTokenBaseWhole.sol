@@ -31,8 +31,6 @@ import "../../src/zether/ZetherTaxLib.sol";
 import "../../src/zether/ZetherTypes.sol";
 import "../../src/zether/ZetherWrappedLib.sol";
 import "../../src/zether/pool/IZetherPoolTax.sol";
-import "../../src/zether/pool/ZetherPoolSecondAuditorLib.sol";
-import "../../src/zether/pool/ZetherPoolSecondAuditorTaxLib.sol";
 import "../../src/zether/pool/ZetherPoolTypes.sol";
 
 /// @notice Tests only: `MetaTokenBase` with its chain's entries in one contract (no modules), for a fixture.

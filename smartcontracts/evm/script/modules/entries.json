@@ -9165,7 +9165,7 @@
     "sel": "6ab3fe86",
     "sig": "poolWithdrawHiddenSecondAuditorStatement(ZetherPoolTypes.ZetherPoolWithdrawHidden,ZetherPoolTypes.ZetherPoolCredit,IZetherSecondAuditor.ZetherPoolWithdrawHiddenSecondAuditorArgs,ZetherPoolTypes.ZetherPoolDelivery,ZetherPoolTypes.ZetherPoolAuditorLink)",
     "name": "poolWithdrawHiddenSecondAuditorStatement",
-    "decl": "ZetherPoolSecondAuditorLib",
+    "decl": "ZetherLayer",
     "kept": false,
     "mut": "view",
     "guard": "",
@@ -9189,9 +9189,7 @@
     ],
     "vis": "external",
     "domain": "zether-pool",
-    "group": "O",
-    "lib": "ZetherPoolSecondAuditorLib",
-    "libsel": true
+    "group": "O"
    },
    {
     "sel": "1301b87d",
@@ -9341,7 +9339,7 @@
     "sel": "430522e2",
     "sig": "poolCreditSecondAuditor(bytes32)",
     "name": "poolCreditSecondAuditor",
-    "decl": "ZetherPoolSecondAuditorLib",
+    "decl": "ZetherLayer",
     "kept": false,
     "mut": "view",
     "guard": "",
@@ -9357,14 +9355,13 @@
     ],
     "vis": "external",
     "domain": "zether-pool",
-    "group": "O",
-    "lib": "ZetherPoolSecondAuditorLib"
+    "group": "O"
    },
    {
     "sel": "bcbb3427",
     "sig": "poolCreditSecondAuditorSpends(uint32,uint32)",
     "name": "poolCreditSecondAuditorSpends",
-    "decl": "ZetherPoolSecondAuditorLib",
+    "decl": "ZetherLayer",
     "kept": false,
     "mut": "view",
     "guard": "",
@@ -9382,8 +9379,7 @@
     ],
     "vis": "external",
     "domain": "zether-pool",
-    "group": "O",
-    "lib": "ZetherPoolSecondAuditorLib"
+    "group": "O"
    }
   ],
   "WrappedZetherToken": [
@@ -14540,7 +14536,7 @@
     "sel": "6ab3fe86",
     "sig": "poolWithdrawHiddenSecondAuditorStatement(ZetherPoolTypes.ZetherPoolWithdrawHidden,ZetherPoolTypes.ZetherPoolCredit,IZetherSecondAuditor.ZetherPoolWithdrawHiddenSecondAuditorArgs,ZetherPoolTypes.ZetherPoolDelivery,ZetherPoolTypes.ZetherPoolAuditorLink)",
     "name": "poolWithdrawHiddenSecondAuditorStatement",
-    "decl": "ZetherPoolSecondAuditorLib",
+    "decl": "ZetherLayer",
     "kept": false,
     "mut": "view",
     "guard": "",
@@ -14564,9 +14560,7 @@
     ],
     "vis": "external",
     "domain": "zether-pool",
-    "group": "O",
-    "lib": "ZetherPoolSecondAuditorLib",
-    "libsel": true
+    "group": "O"
    },
    {
     "sel": "1301b87d",
@@ -14716,7 +14710,7 @@
     "sel": "430522e2",
     "sig": "poolCreditSecondAuditor(bytes32)",
     "name": "poolCreditSecondAuditor",
-    "decl": "ZetherPoolSecondAuditorLib",
+    "decl": "ZetherLayer",
     "kept": false,
     "mut": "view",
     "guard": "",
@@ -14732,14 +14726,13 @@
     ],
     "vis": "external",
     "domain": "zether-pool",
-    "group": "O",
-    "lib": "ZetherPoolSecondAuditorLib"
+    "group": "O"
    },
    {
     "sel": "bcbb3427",
     "sig": "poolCreditSecondAuditorSpends(uint32,uint32)",
     "name": "poolCreditSecondAuditorSpends",
-    "decl": "ZetherPoolSecondAuditorLib",
+    "decl": "ZetherLayer",
     "kept": false,
     "mut": "view",
     "guard": "",
@@ -14757,8 +14750,7 @@
     ],
     "vis": "external",
     "domain": "zether-pool",
-    "group": "O",
-    "lib": "ZetherPoolSecondAuditorLib"
+    "group": "O"
    }
   ],
   "NormalPqzToken": [
@@ -37129,7 +37121,7 @@
     "sel": "6ab3fe86",
     "sig": "poolWithdrawHiddenSecondAuditorStatement(ZetherPoolTypes.ZetherPoolWithdrawHidden,ZetherPoolTypes.ZetherPoolCredit,IZetherSecondAuditor.ZetherPoolWithdrawHiddenSecondAuditorArgs,ZetherPoolTypes.ZetherPoolDelivery,ZetherPoolTypes.ZetherPoolAuditorLink)",
     "name": "poolWithdrawHiddenSecondAuditorStatement",
-    "decl": "ZetherPoolSecondAuditorLib",
+    "decl": "ZetherLayer",
     "kept": false,
     "mut": "view",
     "guard": "",
@@ -37153,9 +37145,7 @@
     ],
     "vis": "external",
     "domain": "zether-pool",
-    "group": "O",
-    "lib": "ZetherPoolSecondAuditorLib",
-    "libsel": true
+    "group": "O"
    },
    {
     "sel": "1301b87d",
@@ -37305,7 +37295,7 @@
     "sel": "430522e2",
     "sig": "poolCreditSecondAuditor(bytes32)",
     "name": "poolCreditSecondAuditor",
-    "decl": "ZetherPoolSecondAuditorLib",
+    "decl": "ZetherLayer",
     "kept": false,
     "mut": "view",
     "guard": "",
@@ -37321,14 +37311,13 @@
     ],
     "vis": "external",
     "domain": "zether-pool",
-    "group": "O",
-    "lib": "ZetherPoolSecondAuditorLib"
+    "group": "O"
    },
    {
     "sel": "bcbb3427",
     "sig": "poolCreditSecondAuditorSpends(uint32,uint32)",
     "name": "poolCreditSecondAuditorSpends",
-    "decl": "ZetherPoolSecondAuditorLib",
+    "decl": "ZetherLayer",
     "kept": false,
     "mut": "view",
     "guard": "",
@@ -37346,8 +37335,7 @@
     ],
     "vis": "external",
     "domain": "zether-pool",
-    "group": "O",
-    "lib": "ZetherPoolSecondAuditorLib"
+    "group": "O"
    },
    {
     "sel": "ff36ce99",
@@ -37471,7 +37459,7 @@
     "sel": "67c567b7",
     "sig": "poolPayWithTaxSecondAuditorStatement(ZetherPoolTypes.ZetherPoolPayWithTax,ZetherPoolTypes.ZetherPoolTaxCredit,IZetherSecondAuditorTax.ZetherPoolPayWithTaxSecondAuditorArgs,ZetherPoolTypes.ZetherPoolDelivery,ZetherPoolTypes.ZetherPoolAuditorLink)",
     "name": "poolPayWithTaxSecondAuditorStatement",
-    "decl": "ZetherPoolSecondAuditorTaxLib",
+    "decl": "ZetherLayer",
     "kept": false,
     "mut": "view",
     "guard": "",
@@ -37495,9 +37483,7 @@
     ],
     "vis": "external",
     "domain": "zether-pool",
-    "group": "O",
-    "lib": "ZetherPoolSecondAuditorTaxLib",
-    "libsel": true
+    "group": "O"
    },
    {
     "sel": "e40848fe",
@@ -37551,7 +37537,7 @@
     "sel": "e2d7bd10",
     "sig": "poolTaxedSecondAuditor(bytes32)",
     "name": "poolTaxedSecondAuditor",
-    "decl": "ZetherPoolSecondAuditorTaxLib",
+    "decl": "ZetherLayer",
     "kept": false,
     "mut": "view",
     "guard": "",
@@ -37567,14 +37553,13 @@
     ],
     "vis": "external",
     "domain": "zether-pool",
-    "group": "O",
-    "lib": "ZetherPoolSecondAuditorTaxLib"
+    "group": "O"
    },
    {
     "sel": "b6d2926c",
     "sig": "poolTaxedSecondAuditorSpends(uint32,uint32)",
     "name": "poolTaxedSecondAuditorSpends",
-    "decl": "ZetherPoolSecondAuditorTaxLib",
+    "decl": "ZetherLayer",
     "kept": false,
     "mut": "view",
     "guard": "",
@@ -37592,8 +37577,7 @@
     ],
     "vis": "external",
     "domain": "zether-pool",
-    "group": "O",
-    "lib": "ZetherPoolSecondAuditorTaxLib"
+    "group": "O"
    }
   ],
   "WrappedZetherRegulatedToken": [
@@ -43965,7 +43949,7 @@
     "sel": "6ab3fe86",
     "sig": "poolWithdrawHiddenSecondAuditorStatement(ZetherPoolTypes.ZetherPoolWithdrawHidden,ZetherPoolTypes.ZetherPoolCredit,IZetherSecondAuditor.ZetherPoolWithdrawHiddenSecondAuditorArgs,ZetherPoolTypes.ZetherPoolDelivery,ZetherPoolTypes.ZetherPoolAuditorLink)",
     "name": "poolWithdrawHiddenSecondAuditorStatement",
-    "decl": "ZetherPoolSecondAuditorLib",
+    "decl": "ZetherLayer",
     "kept": false,
     "mut": "view",
     "guard": "",
@@ -43989,9 +43973,7 @@
     ],
     "vis": "external",
     "domain": "zether-pool",
-    "group": "O",
-    "lib": "ZetherPoolSecondAuditorLib",
-    "libsel": true
+    "group": "O"
    },
    {
     "sel": "1301b87d",
@@ -44141,7 +44123,7 @@
     "sel": "430522e2",
     "sig": "poolCreditSecondAuditor(bytes32)",
     "name": "poolCreditSecondAuditor",
-    "decl": "ZetherPoolSecondAuditorLib",
+    "decl": "ZetherLayer",
     "kept": false,
     "mut": "view",
     "guard": "",
@@ -44157,14 +44139,13 @@
     ],
     "vis": "external",
     "domain": "zether-pool",
-    "group": "O",
-    "lib": "ZetherPoolSecondAuditorLib"
+    "group": "O"
    },
    {
     "sel": "bcbb3427",
     "sig": "poolCreditSecondAuditorSpends(uint32,uint32)",
     "name": "poolCreditSecondAuditorSpends",
-    "decl": "ZetherPoolSecondAuditorLib",
+    "decl": "ZetherLayer",
     "kept": false,
     "mut": "view",
     "guard": "",
@@ -44182,8 +44163,7 @@
     ],
     "vis": "external",
     "domain": "zether-pool",
-    "group": "O",
-    "lib": "ZetherPoolSecondAuditorLib"
+    "group": "O"
    },
    {
     "sel": "ff36ce99",
@@ -44307,7 +44287,7 @@
     "sel": "67c567b7",
     "sig": "poolPayWithTaxSecondAuditorStatement(ZetherPoolTypes.ZetherPoolPayWithTax,ZetherPoolTypes.ZetherPoolTaxCredit,IZetherSecondAuditorTax.ZetherPoolPayWithTaxSecondAuditorArgs,ZetherPoolTypes.ZetherPoolDelivery,ZetherPoolTypes.ZetherPoolAuditorLink)",
     "name": "poolPayWithTaxSecondAuditorStatement",
-    "decl": "ZetherPoolSecondAuditorTaxLib",
+    "decl": "ZetherLayer",
     "kept": false,
     "mut": "view",
     "guard": "",
@@ -44331,9 +44311,7 @@
     ],
     "vis": "external",
     "domain": "zether-pool",
-    "group": "O",
-    "lib": "ZetherPoolSecondAuditorTaxLib",
-    "libsel": true
+    "group": "O"
    },
    {
     "sel": "e40848fe",
@@ -44387,7 +44365,7 @@
     "sel": "e2d7bd10",
     "sig": "poolTaxedSecondAuditor(bytes32)",
     "name": "poolTaxedSecondAuditor",
-    "decl": "ZetherPoolSecondAuditorTaxLib",
+    "decl": "ZetherLayer",
     "kept": false,
     "mut": "view",
     "guard": "",
@@ -44403,14 +44381,13 @@
     ],
     "vis": "external",
     "domain": "zether-pool",
-    "group": "O",
-    "lib": "ZetherPoolSecondAuditorTaxLib"
+    "group": "O"
    },
    {
     "sel": "b6d2926c",
     "sig": "poolTaxedSecondAuditorSpends(uint32,uint32)",
     "name": "poolTaxedSecondAuditorSpends",
-    "decl": "ZetherPoolSecondAuditorTaxLib",
+    "decl": "ZetherLayer",
     "kept": false,
     "mut": "view",
     "guard": "",
@@ -44428,8 +44405,7 @@
     ],
     "vis": "external",
     "domain": "zether-pool",
-    "group": "O",
-    "lib": "ZetherPoolSecondAuditorTaxLib"
+    "group": "O"
    }
   ],
   "NormalPqzRegulatedToken": [
@@ -57840,8 +57816,6 @@
   "IZetherSecondAuditor": "src/zether/IZetherSecondAuditor.sol",
   "IZetherSecondAuditorTax": "src/zether/IZetherSecondAuditor.sol",
   "ZetherSecondAuditorLib": "src/zether/ZetherSecondAuditorLib.sol",
-  "ZetherSecondAuditorTaxLib": "src/zether/ZetherSecondAuditorTaxLib.sol",
-  "ZetherPoolSecondAuditorLib": "src/zether/pool/ZetherPoolSecondAuditorLib.sol",
-  "ZetherPoolSecondAuditorTaxLib": "src/zether/pool/ZetherPoolSecondAuditorTaxLib.sol"
+  "ZetherSecondAuditorTaxLib": "src/zether/ZetherSecondAuditorTaxLib.sol"
  }
 }

@@ -30,8 +30,6 @@ import "../zether/ZetherTypes.sol";
 import "../zether/pool/IZetherPoolTax.sol";
 import "../zether/pool/ZetherPoolLayer.sol";
 import "../zether/pool/ZetherPoolLib.sol";
-import "../zether/pool/ZetherPoolSecondAuditorLib.sol";
-import "../zether/pool/ZetherPoolSecondAuditorTaxLib.sol";
 import "../zether/pool/ZetherPoolTypes.sol";
 
 /// @title NormalZetherRegulatedTokenP: the body module P of NormalZetherRegulatedToken (the signed pipeline, named transfers and pay; T66b, spec 2026-11-09-t66b-library-organisation.md §4.2):
@@ -1281,6 +1279,10 @@ contract NormalZetherRegulatedTokenO is NormalZetherRegulatedTokenCore, ZetherPo
         return _lib(lib, sel, tail);
     }
 
+    function _zpForwardViewAs(address lib, bytes4 sel) internal view override {
+        _forwardViewAs(lib, sel);
+    }
+
     function mtxPoolDepositHidden(
         IZetherToken.ZetherMulti calldata t,
         bytes calldata transferProof,
@@ -1513,6 +1515,34 @@ contract NormalZetherRegulatedTokenO is NormalZetherRegulatedTokenCore, ZetherPo
         _mtxPoolWithdrawHiddenSecondAuditorBody(w, credit, a, sigma, delivery, link, proof);
     }
 
+    function poolWithdrawHiddenSecondAuditorStatement(
+        ZetherPoolTypes.ZetherPoolWithdrawHidden calldata w,
+        ZetherPoolTypes.ZetherPoolCredit calldata credit,
+        IZetherSecondAuditor.ZetherPoolWithdrawHiddenSecondAuditorArgs calldata a,
+        ZetherPoolTypes.ZetherPoolDelivery calldata delivery,
+        ZetherPoolTypes.ZetherPoolAuditorLink calldata link
+    ) external view onlyDelegated returns (bytes32 _p0) {
+        return _poolWithdrawHiddenSecondAuditorStatementBody(w, credit, a, delivery, link);
+    }
+
+    function poolCreditSecondAuditor(bytes32 nf)
+        external
+        view
+        onlyDelegated
+        returns (IZetherSecondAuditor.ZetherPoolCreditSecondAuditorRecord memory _p0)
+    {
+        return _poolCreditSecondAuditorBody(nf);
+    }
+
+    function poolCreditSecondAuditorSpends(uint32 from, uint32 n)
+        external
+        view
+        onlyDelegated
+        returns (IZetherSecondAuditor.ZetherPoolCreditSecondAuditorRecord[] memory _p0, uint64 _p1)
+    {
+        return _poolCreditSecondAuditorSpendsBody(from, n);
+    }
+
     function mtxPoolPayWithTaxSecondAuditor(
         ZetherPoolTypes.ZetherPoolPayWithTax calldata p,
         ZetherPoolTypes.ZetherPoolTaxCredit calldata credit,
@@ -1524,5 +1554,33 @@ contract NormalZetherRegulatedTokenO is NormalZetherRegulatedTokenCore, ZetherPo
         bytes calldata proof
     ) external onlyDelegated {
         _mtxPoolPayWithTaxSecondAuditorBody(p, credit, a, sigma, rangeProofs, delivery, link, proof);
+    }
+
+    function poolPayWithTaxSecondAuditorStatement(
+        ZetherPoolTypes.ZetherPoolPayWithTax calldata p,
+        ZetherPoolTypes.ZetherPoolTaxCredit calldata credit,
+        IZetherSecondAuditorTax.ZetherPoolPayWithTaxSecondAuditorArgs calldata a,
+        ZetherPoolTypes.ZetherPoolDelivery calldata delivery,
+        ZetherPoolTypes.ZetherPoolAuditorLink calldata link
+    ) external view onlyDelegated returns (bytes32 _p0) {
+        return _poolPayWithTaxSecondAuditorStatementBody(p, credit, a, delivery, link);
+    }
+
+    function poolTaxedSecondAuditor(bytes32 nf)
+        external
+        view
+        onlyDelegated
+        returns (ZetherPoolTypes.ZetherPoolTaxedSpend memory _p0)
+    {
+        return _poolTaxedSecondAuditorBody(nf);
+    }
+
+    function poolTaxedSecondAuditorSpends(uint32 from, uint32 n)
+        external
+        view
+        onlyDelegated
+        returns (ZetherPoolTypes.ZetherPoolTaxedSpend[] memory _p0, uint64 _p1)
+    {
+        return _poolTaxedSecondAuditorSpendsBody(from, n);
     }
 }
