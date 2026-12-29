@@ -1,10 +1,16 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""Task 4: who signs a request, the first one and every renewal (PQP-0104, PQP-0143 point 4). `sdk` is 3.py's."""
+"""Task 4: who signs a request, the first one and every renewal (PQP-0104, PQP-0143 point 4)."""
 
 TASKS["4"] = [
     (
         "request-signed-by-the-notes-owner",
-        [(f"{POOL}/auth.rs", "if *subject != recipient && *subject != relayer {", "if false && *subject != recipient && *subject != relayer {")],
+        [
+            (
+                f"{POOL}/auth.rs",
+                "if *subject != recipient && *subject != relayer {",
+                "if false && *subject != recipient && *subject != relayer {",
+            )
+        ],
         sdk("a_payout_is_signed_by_a_party_of_it_alone"),
         "a_payout_is_signed_by_a_party_of_it_alone",
     ),
@@ -61,7 +67,13 @@ TASKS["4"] = [
     ),
     (
         "late-handoff-asked",
-        [(f"{POOL}/ask.rs", "expires > head && expires <= head.saturating_add(least.0),", "expires <= head.saturating_add(least.0),")],
+        [
+            (
+                f"{POOL}/ask.rs",
+                "expires > head && expires <= head.saturating_add(least.0),",
+                "expires <= head.saturating_add(least.0),",
+            )
+        ],
         sdk("a_handed_signature_is_checked_by_the_sender"),
         "a_handed_signature_is_checked_by_the_sender",
     ),

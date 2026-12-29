@@ -15,11 +15,23 @@ sys.path.insert(0, str(Path(__file__).parent))
 from mutants_lib import main
 
 SVC = "scaas-pqz-verifier"
+SDK = "clients/scaas-sdk"
+POOL = f"{SDK}/src/confidential/pqz_pool"
 
 
 def svc(target, test):
     """One test of the service crate, in its test file `target`."""
     return f"CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path {SVC}/Cargo.toml --test {target} {test}"
+
+
+def sdk(test, target="--lib"):
+    """One test of the SDK, its own or of the file `target`, in a lean set of features."""
+    return (
+        "CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_DEV_CODEGEN_UNITS=256 scripts/capped cargo test --locked -j1"
+        f" --manifest-path {SDK}/Cargo.toml --no-default-features"
+        " --features vault,account,wallet,pqz,pqz-set-n2304-kmax4096,admin,vectors,file-store"
+        f" {target} -- {test}"
+    )
 
 
 TASKS = {}

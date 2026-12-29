@@ -1,20 +1,6 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 """Task 3: a signer's stores in the chain profile, its endpoints first (PQP-0143 points 2 and 3)."""
 
-SDK = "clients/scaas-sdk"
-POOL = f"{SDK}/src/confidential/pqz_pool"
-
-
-def sdk(test, target="--lib"):
-    """One test of the SDK, its own or of the file `target`, in a lean set of features."""
-    return (
-        "CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_DEV_CODEGEN_UNITS=256 scripts/capped cargo test --locked -j1"
-        f" --manifest-path {SDK}/Cargo.toml --no-default-features"
-        " --features vault,account,wallet,pqz,pqz-set-n2304-kmax4096,admin,vectors,file-store"
-        f" {target} -- {test}"
-    )
-
-
 TASKS["3"] = [
     (
         "store-written-while-an-endpoint-answers",
@@ -55,7 +41,13 @@ TASKS["3"] = [
     ),
     (
         "renewal-from-the-first-endpoint",
-        [(f"{POOL}/ask.rs", "l.goes_on_behind(std::mem::take(&mut self.behind));", "let _ = (&mut l, std::mem::take(&mut self.behind));")],
+        [
+            (
+                f"{POOL}/ask.rs",
+                "l.goes_on_behind(std::mem::take(&mut self.behind));",
+                "let _ = (&mut l, std::mem::take(&mut self.behind));",
+            )
+        ],
         sdk("a_renewal_goes_on_behind_the_endpoints_that_failed"),
         "a_renewal_goes_on_behind_the_endpoints_that_failed",
     ),

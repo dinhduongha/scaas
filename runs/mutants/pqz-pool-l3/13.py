@@ -47,8 +47,8 @@ TASKS["13"] = [
         [
             (
                 _D13,
-                "        let r = a.key.step1(&cmd, salt, fold)?;\n",
-                "        let early = by.map(|s| s.sign_auth(&[0; 32])).transpose()?;\n        let r = a.key.step1(&cmd, salt, fold)?;\n",
+                "        let r = step1.prove(salt, fold)?;\n",
+                "        let early = by.map(|s| s.sign_auth(&[0; 32])).transpose()?;\n        let r = step1.prove(salt, fold)?;\n",
             ),
             (_D13, "        let signature = by.map(|s| s.sign_auth(&digest)).transpose()?;\n", "        let signature = early;\n"),
         ],
@@ -75,7 +75,7 @@ TASKS["13"] = [
     ),
     # the comparisons before the keys
     ("step1-terms-compared-late", [(_D13, "        shown_is(shown.terms == *t)?;\n", "")], _CHANGED, "pool: no key used"),
-    ("step1-lines-unchecked", [(_D13, "        shown_is(shown.lines == lines)?;\n        let cmd", "        let _ = &lines;\n        let cmd")], _CHANGED, "changed: line 0 not shown"),
+    ("step1-lines-unchecked", [(_D13, "        shown_is(shown.lines == lines)?;\n        let pk_pool", "        let _ = &lines;\n        let pk_pool")], _CHANGED, "changed: line 0 not shown"),
     ("line-lock-dropped", [(_D13, "        if modes.named_asp {\n", "        if false {\n")], _CHANGED, "the lines of NAMED_ASP under LINEAGE"),
     ("step1-account-of-another", [(_D13, '            || !is("ua", &t.depositor)\n', "")], _BEFORE, "ua"),
     (
@@ -123,7 +123,7 @@ TASKS["13"] = [
     ),
     (
         "delivery-anchored-to-the-precommitment",
-        [(_D13, "a.payee, t.amount, beta, salt, &c)?;", "a.payee, t.amount, beta, salt, &pre)?;")],
+        [(_D13, "a.payee, t.amount, beta, salt, &c, seed)?;", "a.payee, t.amount, beta, salt, &pre, seed)?;")],
         _STEP2,
         "the payee opens it",
     ),
@@ -161,13 +161,13 @@ TASKS["13"] = [
     ),
     (
         "credit-u-unchecked",
-        [(_L13, "        let same = enc.0.u[..].ct_eq(l.u) & v_eq;\n", "        let same = v_eq;\n")],
+        [(_L13, "    let same = enc.0.u[..].ct_eq(u) & v_eq;\n", "    let _ = u;\n    let same = v_eq;\n")],
         _DIGITS,
         "byte 7 changed",
     ),
     (
         "credit-v-unchecked",
-        [(_L13, "        let same = enc.0.u[..].ct_eq(l.u) & v_eq;\n", "        let _ = v_eq;\n        let same = enc.0.u[..].ct_eq(l.u);\n")],
+        [(_L13, "    let same = enc.0.u[..].ct_eq(u) & v_eq;\n", "    let _ = v_eq;\n    let same = enc.0.u[..].ct_eq(u);\n")],
         _DIGITS,
         "byte 18439 changed",  # the first of v_t's changed bytes at n2304-kmax4096
     ),
