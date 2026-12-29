@@ -703,6 +703,24 @@ async fn a_debit_is_its_paths_row_and_its_verifiers_check() {
         );
         assert_eq!(figure(&c, e, Check::Unquoted), None, "{e}");
     }
+    // both slots sign and both are checked, of one kind or of two: 15,000 and 11,443 a slot, 174,000 the one kind and 2,356,000 the
+    // other, and the memory of their bytes, 1,512 and 586
+    for (kinds, gas, bytes) in [
+        ([MLDSA65, MLDSA65], 387_398, 7_040),
+        ([MLDSA65, 0x0132], 2_568_472, 4_384),
+    ] {
+        let v = Verifier::Msig {
+            version: 0,
+            threshold: 2,
+            slots: reached(&w, &kinds),
+        };
+        let k = check(&c, v);
+        assert_eq!(k, Check::Of { gas, bytes }, "{kinds:x?}");
+        let (r, t) = of(figure(&c, "mtxUnshield", eoa));
+        let more = gas + (bytes - 96) * byte;
+        let got = of(figure(&c, "mtxUnshield", k));
+        assert_eq!(got, (r + more, t + more), "{kinds:x?}: the quote");
+    }
     let mut bare = c.clone();
     bare.gas.verify.retain(|v| v.signer != MLDSA65);
     assert_eq!(check(&bare, one(MLDSA65)), Check::Unquoted);
