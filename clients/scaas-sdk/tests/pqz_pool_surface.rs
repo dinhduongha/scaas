@@ -61,7 +61,9 @@ fn surface_is_exactly_pqp_0116() {
         .collect();
     let src = sources("src");
     let mut built = BTreeSet::new();
-    for (p, text) in &src {
+    // the bindings' own calls repeat the names: `binding` holds them to the library's
+    let own = |p: &str| !p.ends_with("binding.rs") && !p.contains("/wasm/");
+    for (p, text) in src.iter().filter(|(p, _)| own(p)) {
         for l in text.lines().map(str::trim_start) {
             let f = l
                 .strip_prefix("pub async fn ")
