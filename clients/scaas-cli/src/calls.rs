@@ -777,12 +777,12 @@ fn ok() -> Out {
 const QR_FILE_MAX: u64 = 512 * 1024;
 
 /// A carrier in the form `format` names, `text` (a `.scaasqr`) or `uri` (the readable one); each of its forms without it.
-fn carried(c: InvoiceCarried, format: Option<String>) -> Out {
+fn carried(c: InvoiceCarried, format: Option<String>) -> Result<Out, Fail> {
     match format.as_deref() {
-        None => js(c),
-        Some("text") => js(c.text),
+        None => Ok(js(c)),
+        Some("text") => Ok(js(c.text)),
         Some("uri") => match c.readable {
-            Some(line) => js(line),
+            Some(line) => Ok(js(line)),
             None => Err(Fail::cli(
                 "QrNoReadableForm",
                 "a request the readable form cannot hold",
