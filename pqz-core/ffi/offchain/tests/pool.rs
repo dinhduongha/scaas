@@ -68,7 +68,7 @@ fn inputs() -> Vec<(String, Vec<u8>)> {
     let mut v = Vec::new();
     for (n, op, s, pf) in &ps {
         v.push((n.clone(), st::input(*op, s, pf)));
-        for o in (1..=15u8).filter(|o| o != op) {
+        for o in (1..=17u8).filter(|o| o != op) {
             v.push((format!("{n} as op {o}"), st::input(o, s, pf)));
         }
         for id in [
@@ -165,10 +165,13 @@ fn same_answers_as_precompile() {
         positives().len(),
         "the stored positives, and nothing else, accepted"
     );
-    assert_eq!(ops.into_iter().collect::<Vec<_>>(), [8, 9, 10, 11, 12, 14]);
+    assert_eq!(
+        ops.into_iter().collect::<Vec<_>>(),
+        [8, 9, 10, 11, 12, 14, 17]
+    );
 }
 
-/// PQP-0119's stored cheat proofs (the design set's 79) framed: both entries answer an ordinary refusal (final review
+/// PQP-0119's stored cheat proofs (the design set's 101) framed: both entries answer an ordinary refusal (final review
 /// B-6; pqz-ffi's tests/pool_vectors.rs gives them to the pool verify below the frame)
 #[test]
 fn cheats_refused_by_both_entries() {
@@ -185,7 +188,7 @@ fn cheats_refused_by_both_entries() {
         assert_eq!(precompile(&x), Ok([0; 32]), "{}", r["name"]);
         assert_eq!(verify_offchain(&x), Ok(false), "{}", r["name"]);
     }
-    assert_eq!(rows.len(), 79, "the cheat rows");
+    assert_eq!(rows.len(), 101, "the cheat rows");
 }
 
 /// op 15 (owner 2026-12-08: the self-test moved from op 13): `pool_selftest_digest()` is the native word for

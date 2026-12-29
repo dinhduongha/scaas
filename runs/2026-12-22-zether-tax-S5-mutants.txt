@@ -1,0 +1,8 @@
+# S5 mutants at commit 133f02c9c (name | outcome | test)
+an-id-call-that-fails-taken | killed | forge test --match-path 'test/v2/Factory.t.sol' --match-test '^test_env_taxVerifierIdUnanswered\('
+an-id-of-two-words-taken | killed | forge test --match-path 'test/v2/Factory.t.sol' --match-test '^test_env_taxVerifierIdUnanswered\('
+the-zero-auditor-on-an-own-key | killed | forge test --match-path 'test/pqz/PqzThreeKeys.t.sol' --match-test '^test_config_zeroAuditor_everyKeyClass\('
+the-self-call-s-token-behind-the-fee | killed | forge test --match-path 'test/ua/UALedger.t.sol' --match-test '^test_feeRecipientTokenItself_feeZero\('
+the-typed-token-behind-the-fee | killed | forge test --match-path 'test/ua/UALedger.t.sol' --match-test '^test_feeRecipientTokenItself_feeZero\('
+the-typed-token-under-no-fee-mode | killed | forge test --match-path 'test/ua/UALedger.t.sol' --match-test '^test_feeRecipientTokenItself_feeZero\('
+6 mutants, 6 killed, 0 survived (0 killed elsewhere), 0 not loaded

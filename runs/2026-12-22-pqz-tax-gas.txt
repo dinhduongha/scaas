@@ -1,0 +1,28 @@
+# pqz-tax plan Task C15 (PTX-0041, the spec's section 8): the gas of a taxed confidential payment per form, default set n2304-kmax4096.
+# test/as/confidential/PqzTaxGas.t.sol: the whole relayed transaction (`mtxExecute`, one ECDSA envelope), every account and slot cold
+# (isolate). The op 16 precompile costs its row, by statement length, of the last schedule of pqz-core/nethermind/chain/engine-pqz.json
+# (provisional, not calibrated) and the input charge; ML-DSA-65 its price; proof and buyer's signature are pseudo-random bytes. The buyer
+# was never debited and has one shield pending; KYC off; the payment KEM records are mocked. Limits, each on its own: regular at most
+# 2^24 = 16,777,216 (EIP-7825); regular + state at most the block's limit (EIP-8037). S: opening token; F: hidden fee leg; A: auditor on;
+# env: envelopes, or 1 the sealed reference on S1. UNAUDITED. "was": the figure at 8c9f48a8d, op 16 interpolated on op 1's price.
+# Refreshed to the pins at 731d57a57: the eight S0 rows are 22 regular gas above part 1's, which its spec and plan still quote (the entry of
+# the pool's taxed payment moved the dispatch); the S1 rows and every state figure are unchanged.
+form | regular (was) | state | regular + state | 60 M block | 100 M block
+S0F0A0 env 0 | 7,667,434 (8,599,654) | 22,200,300 | 29,867,734 | fits | fits
+S0F0A1 env 0 | 7,965,856 (8,748,266) | 22,494,060 | 30,459,916 | fits | fits
+S0F0A1 env 1 | 8,001,475 (8,783,873) | 25,076,700 | 33,078,175 | fits | fits
+S0F0A1 env 2 | 8,036,815 (8,819,213) | 27,659,340 | 35,696,155 | fits | fits
+S0F1A0 env 0 | 8,368,444 (11,737,745) | 43,152,120 | 51,520,564 | fits | fits
+S0F1A1 env 0 | 9,437,528 (11,981,488) | 43,598,880 | 53,036,408 | fits | fits
+S0F1A1 env 1 | 9,476,268 (12,020,216) | 46,181,520 | 55,657,788 | fits | fits
+S0F1A1 env 2 | 9,523,546 (12,067,494) | 48,764,160 | 58,287,706 | fits | fits
+S1F0A0 env 0 | 7,234,456 (unchanged) | 47,512,620 | 54,747,076 | fits | fits
+S1F0A1 env 0 | 7,402,392 (unchanged) | 50,327,820 | 57,730,212 | fits | fits
+S1F0A1 env 1 | 7,408,536 (unchanged) | 50,450,220 | 57,858,756 | fits | fits
+S1F1A0 env 0 | 9,474,968 (unchanged) | 70,985,880 | 80,460,848 | OVER | fits
+S1F1A1 env 0 | 9,776,024 (unchanged) | 76,475,520 | 86,251,544 | OVER | fits
+S1F1A1 env 1 | 9,782,168 (unchanged) | 76,597,920 | 86,380,088 | OVER | fits
+# every form is under both limits asserted (2^24; 100 M). No form is refused by the entry for a gas or block reason (PTX-0041).
+# the debit bound (PqzSet.PQZ_DEBIT_MIN_GAS 6,359,000): under the cheapest form with a precompile call, 7,667,434 less its 151,718 ML-DSA-65
+# check. The dearest such form leaves a signer's check 16,777,216 - (9,523,546 - 151,718) = 7,405,388 regular gas; the registry admits an
+# msig of a dearer check (up to about 9.3 M), which signs op 1 and not this form: information, no parameter moved.

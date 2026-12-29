@@ -49,9 +49,7 @@ abstract contract NormalTokenCore is MetaTokenBase {
             cfg.rescueTo,
             cfg.roles,
             _validBits(),
-            _roleBits(),
-            _contractOnlyBits(),
-            _registry()
+            _roleBits()
         );
         if (cfg.initialSupply != 0) _mint(cfg.initialHolder, cfg.initialSupply);
     }

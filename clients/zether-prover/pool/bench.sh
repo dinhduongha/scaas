@@ -6,10 +6,11 @@
 # Builds zether-pool-bench and the wasm32 test-hooks build (wasm-bindgen 0.2.130, nodejs), runs the native batch
 # (src/bin/zether-pool-bench.rs) and the wasm32 batch (smoke/bench.cjs), then verifies every wasm32 case's last proof
 # natively from its bytes (ZAP-0035). A timed run refuses to start a batch at a 1-minute load of 6 or more. Lines go to
-# $BENCH_OUT (default: a new temp dir), native.jsonl and wasm32.jsonl. A timing run only with the owner's go.
+# $BENCH_OUT (default: a new temp dir), native.jsonl and wasm32.jsonl. A timing run only with the owner's go. CAPPED: the
+# wrapper of each heavy step (default scripts/capped; `env` for none); BENCH_SMOKE=1: any load, the figures mean nothing.
 set -euo pipefail
 cd "$(dirname "$0")"
-CAPPED=../../../scripts/capped
+CAPPED=${CAPPED:-../../../scripts/capped}
 TARGET_DIR=$(cargo metadata --locked --format-version 1 --no-deps | sed -n 's/.*"target_directory":"\([^"]*\)".*/\1/p')
 BINDGEN="${WASM_BINDGEN:-$HOME/.cargo/bin/wasm-bindgen}"
 OUT=${BENCH_OUT:-$(mktemp -d)}
@@ -17,7 +18,7 @@ mkdir -p "$OUT"
 dry=0
 for a in "$@"; do [ "$a" = --dry ] && dry=1; done
 quiet() {
-    [ $dry = 1 ] && return
+    [ $dry = 1 ] || [ "${BENCH_SMOKE:-}" = 1 ] && return
     read -r l _ </proc/loadavg
     awk -v l="$l" 'BEGIN { exit !(l < 6) }' || { echo "[bench] load $l >= 6: not timing" >&2 && exit 3; }
     echo "[bench] load $l" >&2

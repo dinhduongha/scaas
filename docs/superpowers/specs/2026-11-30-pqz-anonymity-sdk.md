@@ -290,13 +290,25 @@ over the admissible lists (the two maxima may come from different lists) and che
 
 <a id="PQP-0091"></a>**PQP-0091 — The hidden deposit as one operation.** The SDK prices step 2 first (§10's continuations at
 the verifier's maximum proof length, Codex R2-1, R3-1: a step 2 that would not fit refuses the operation with zero
-sends, and the wallet has shown the token's deposit availability before funding), then sends step 1, waits for its
+sends, and the wallet has shown the token's deposit availability before funding; every other proving `prepare`:
+[CLI-SDK-0042](../../clients/scaas-sdk.md#CLI-SDK-0042)), then sends step 1, waits for its
 receipt, reads `depositNo` from the `poolDepositAt(ua, i)` whose record's `commitment` and salt equal the ones it built
 (review P-7: two wallets of one UA may each send a step 1 in the same block), proves step 2, records its `proofHash`
 with the statement (PQP-0094's handoff check) and sends it on a path NODE-JOB-0030 names for step 2 (a gateway's door,
 [NODE-GW-0003](../../node/gateway.md#NODE-GW-0003), controller call 65; a job-API submitter; or self-relay from a native
-payer: step 2 is unsigned). **Before step 1** the SDK requires one such path for step 2 (a gateway counts only when its `GET /v1/gateway` lists
-that it takes step 2 for this token, review R2-X-2); a self-relay counts only when CLI-SDK-0009's own figure for the budgeted step-2 transaction, its margin included, passes both caps (at `n2304-kmax4096` the generated maximum proof alone, 206,248 B, is 13,199,872 gas at 64 gas a byte and 19,799,808 with the half margin, over 2^24 before any other calldata byte [computed, Codex B-2; round-2 review P-16]: `GasAboveTxCap`, so that payer is no path), else it refuses the whole
+payer: step 2 is unsigned; from the L6 plan's Task 27 that payer is the own account of
+["The own account"](#own-account), a path only when chosen and confirmed).
+**Before step 1** the SDK requires one such path for step 2 (a gateway counts only when its `GET /v1/gateway` lists
+that it takes step 2 for this token, review R2-X-2); a self-relay counts only when the budgeted step-2 transaction
+passes both caps as CLI-SDK-0009 holds them (BUILT, [its Change of 2026-12-27](../../decisions/CLI-SDK-0009.md)):
+its regular figure, the chain's own `max(floor, standard)` with no margin, against the regular cap, and its whole
+figure, that plus the state gas, against the total cap. At `n2304-kmax4096` the generated maximum proof, 206,248 B, is
+13,199,872 gas at 64 gas a byte, and the step 2 landed on the local copy, 204,292 B of calldata, counted 13,089,688:
+under 2^24, so there a native payer is a path. Before that Change the figure carried the half margin (19,799,808 for
+that proof alone, over 2^24 before any other calldata byte [computed, Codex B-2; round-2 review P-16]:
+`GasAboveTxCap`) and that payer was no path. Step 1's own two checks are held to the caps before its proof too, and a
+holder kind with no verify row on the chain's path is `GasUnquoted` there, on a gateway path as well (that entry's
+second Change). With no path it refuses the whole
 operation `SubmitPathNone` ([CLI-SDK-0009](../../clients/scaas-sdk.md#CLI-SDK-0009)) with zero sends (review X-2: a funded
 step 1 with no step-2 path leaves the credit in the sink). A failure of step 2 is retried with no deadline (on `OFFCHAIN` a quorum raised over the cap after
 step 1 is waited out without broadcasts, §18 Q9 = (a), PQP-0094; an expired verdict is renewed over the same proof,
@@ -413,7 +425,8 @@ of `poolRoots()` read that way; one node per path build, failover between builds
 The roots of the leaf tree, of the association tree and of an ASP list are computed by `ua-rs`'s public tree calls
 (PQP-0115, controller call 68), never by SDK code. **Which block** (controller call 66, review Z-2): every read that
 feeds a scan, an acceptance, a recovery or anything shown as a balance is made at one **final** block
-([CLI-SDK-0010](../../clients/scaas-sdk.md#CLI-SDK-0010)), so a note is shown as received only from final blocks; the
+([CLI-SDK-0010](../../clients/scaas-sdk.md#CLI-SDK-0010)), so a note is shown as received only from final blocks (a read longer than
+the node serves that block: PQP-0117's Change of 2026-12-23); the
 proof's root alone is read at the **head**: the leaf pages from the wallet's last final checkpoint to the head and the
 newest root of `poolRoots()` there, the root recomputed from them and checked against it, never fed to a decapsulation
 and never shown. The 30-root window and the chain refuse a stale or reorganised root (`UnknownRoot`, the node's
@@ -473,7 +486,15 @@ error. With no first spend of the operation in state, the dead attempt's row is 
 after it, and the caller's second call is the control: a first submission, proved and sent. With one in state (the
 group whose step B is `broadcast`: a compatible step A landed through another sender), the row is landed or
 consumed by PQP-0116's facts, the caller's second call is refused for the spent note with zero proofs, and the
-journaled step B settles (fix re-read 5, P-R31). A pending obligation after a job of it read `dead` (a pending step 2,
+journaled step B settles (fix re-read 5, P-R31). **The withdraw request names the note's position** (controller
+call 2026-12-27 on review row S1-02 of the L4 round's PR 2; owner: no, the owner may override; SPECIFIED: as built
+a later call alone compares it): the leaf index of the note's live note as the note list showed it
+(`PqzAnonNote.position`), a required field of the first call too. The first call compares it with the line's live
+note before any proof, and a difference is the refusal of a spent note, `Argument`, with zero proofs. Reason: a
+note is named by its line, and once a withdraw of it landed and was scanned the line's live note is that withdraw's
+change, so the same first call repeated would pay a second time out of the change. Test: the same first call
+twice, the first landed and scanned in between: `Argument`, zero proofs; the control, the call that names the
+position the list shows then, proves. A pending obligation after a job of it read `dead` (a pending step 2,
 the credit unconsumed; a pending step B; a pending link): still pending and shown so, completed by its own rule:
 a step 2 whose job ended by the job's time bound, its struct live and its proof-bound inputs unchanged: zero new
 proofs, the kept proof posted again and landed; its struct expired: one new proof, the control; a step B after a
@@ -516,15 +537,18 @@ and "no verified witness" only where no verified list of the window includes the
 R3-4, R4-4):
 not only the version but the UA is chosen by the pages, never by a match: for every page it scans, the reader fetches
 the whole PQZ key-version list of **every UA the page names publicly as a hidden-payout recipient** (a ragequit's
-depositor included), and of every auditor epoch's UA, and the key bytes of every `(ua, version)` those blobs record,
-in position order on the same schedule as the page, matched or not; and, for every **pending** obligation the pages
-show (a step-A record not consumed, a link record not landed), the **current** key record of the recipient it names
-and of its epoch auditor at the token's scope (the version list, then the current version's key bytes and, on an
-opening scope, its opening KEM key), at every incremental read while the obligation pends, matched or not, so a
-restored spender re-proves a step B or a link after a rotation with no read keyed by its own match; and, at every
-incremental read, the **current** key record of the token's **active auditor** at the token's scope (its version
-list, the current version's key bytes and, on an opening scope, its opening KEM key), whether or not a blob or an
-obligation names that version yet, so a build after an auditor rotation needs no build-time read (Codex R4-4); so the
+depositor included; a list is read as the versions `latest − 2048` to `latest`, `ua-rs`'s bound of a list of known
+versions and a stated limit: 2026-12-26, as built), and of every auditor epoch's UA, and the key bytes of every
+`(ua, version)` those blobs record,
+in position order on the same schedule as the page, matched or not; and, for every **pending** obligation the pages show
+(a step-A record not consumed, a link record not landed) and for the token's **active auditor**, the keys of the
+recipient and of the epoch auditor at the token's scope by [PKR-0001 to
+PKR-0006](2026-12-23-pqz-pool-key-refresh.md#PKR-0002) (2026-12-23, the key-refresh spec; SPECIFIED; this replaces the
+read of each one's current key record at every incremental read): at every scheduled read the tails of the registry's
+rotation lists ([CTR-UA-0078](../../contracts/accounts.md#CTR-UA-0078)), the current word of each followed UA a tail
+names, in PKR-0002's order, and key bytes only where a word names an entry not held, matched or not, so a restored
+spender re-proves a step B or a link after a rotation with no read keyed by its own match, and a build after an auditor
+rotation needs no build-time read (Codex R4-4); so the
 key reads are a function of the pages and the token's configuration alone, and two wallets with different matches
 over the same pages make the same reads. **A destination** (every proposed recipient of a hidden payout, **whether or
 not** the scanned history names it: a recipient paid at version 1 may have rotated to version 2 with nothing pending,
@@ -553,20 +577,27 @@ refuses; nothing is spent), but on the **two-step** form step A spends the nulli
 step B reads its key, so it leaves a **recoverable pending payout**: the step-A record stays with no deadline, and the
 spending wallet re-proves step B at the recipient's current version, which the pending-obligation reads above supply
 (PQP-0028's rotation path), never lost. **The cache** (Codex R3-5): every cached pointer's bytes and every cached key
-record is an observation at a block, keyed by the chain and, for a key, by `(registry, scope, ua, version)` (one
+record is an observation at a block, keyed by the chain and, for a key, by PKR-0001's name (the token's registry, the key class and scope, the UA, the
+version and the pointer; 2026-12-23, was `(registry, scope, ua, version)`) (one
 `(ua, version)` names different keys at different scopes and registry generations), and carries the canonical
-checkpoint it was learned under; when a checkpoint is discarded as no longer canonical (below), every entry learned
-after the checkpoint the reader resumes from is dropped and fetched again on the replay (SSTORE2 writes by `CREATE`,
+checkpoint it was learned under; when a checkpoint is discarded as no longer canonical (below), the reader rereads from position 0 (owner
+2026-12-22; owner: yes; PQP-0117's Change of that day: this replaces "the checkpoint the reader resumes from"), and
+every entry learned under the discarded checkpoint is dropped and fetched again on that reread (SSTORE2 writes by `CREATE`,
 so a replacement branch can put other bytes at the same pointer, and a key version first published on an orphaned
-branch can be another key on the canonical one). Keep entries learned at or below a canonical checkpoint.
+branch can be another key on the canonical one). Keep entries learned under a checkpoint that is canonical.
 Reuse them without refetching on a canonical page reread, subject to the
 [replay read policy](../../decisions/ARCH-POS-0031.md#delivery-replay-policy) for delivery replay.
 The kept openings follow the same rollback rule (Codex E-6): after a
-discarded checkpoint every entry of the box (an opened delivery's, a replacement opening's) for a position past the
-checkpoint resumed from is checked again against the replayed canonical leaf and deposit record before it is shown or
-used, and one that no longer matches is kept apart, never counted. A wallet never
+discarded checkpoint every entry of the box (an opened delivery's, a replacement opening's) is checked again
+against the reread canonical leaf and deposit record before it is shown or
+used, and one that no longer matches is kept apart, never counted (PQP-0117's Change of 2026-12-22 says which
+entry is deleted and which is kept, marked unused). A wallet never
 calls a statement view (PQP-0061) with its own note values (the SDK builds statements locally with the Rust builder;
-the views serve relayers, verifiers and tests). Cost [estimate]: ≈ 14–19 KB per hidden deposit or hidden payout blob
+the views serve relayers, verifiers and tests). **One word has no view** (2026-12-26, BUILT in
+`pqz_pool/pages.rs`, UNAUDITED): the step-1 credit `sinkCredit[depositNo]` is read as a storage word at its slot of the
+pool's namespace, the slot pinned by `test/v2/layout/namespaces.json`, with the blob's code, for every hidden deposit of
+a page, matched or not; `ua-rs` parses the word. No view is added for it.
+Cost [estimate]: ≈ 14–19 KB per hidden deposit or hidden payout blob
 without openings (§10's state figures at ≈ 1,530 gas per byte) and **≈ 30 KB on an opening token** (the design set's
 op-1 blob with the auditor is 30,165 B [cited, `pq-zero-knowledge.md` CTR-PQZ-0040's stored sizes]), so a first scan of
 10^5 such entries reads ≈ 1.4–1.9 GB, or ≈ 3.0 GB on an opening token, plus ≈ 18 KB per distinct `(ua, version)` key
@@ -575,7 +606,8 @@ and incremental scans resume from the wallet's stored checkpoint (review P-11): 
 is ≈ 14–19 GB, ≈ 30 GB on an opening token [estimate, the figures above], a stated limit on a phone. Building an entry
 reads nothing keyed either (a ragequit takes its
 record and leaf from the pages it holds). **Checkpoints** (Codex ALL-12): a reader's checkpoint (its last position
-per list) is bound to the block it was read at (number and hash) and to `assocEpoch` (under `NAMED_ASP`, `aspSeq`);
+per list, among them a cursor for each registry rotation list of each generation, of each pool's scan,
+[PKR-0002](2026-12-23-pqz-pool-key-refresh.md#PKR-0002)) is bound to the block it was read at (number and hash) and to `assocEpoch` (under `NAMED_ASP`, `aspSeq`);
 every incremental read runs at one block. The lists are append-only except fields that change in place behind a
 cursor: a step 2 shows as its leaf in the leaf pages (the wallet computes the leaf of a pending deposit it opened), a
 link or a step B as a new spend log entry (events 4, 5), an exclusion as a new `assocEpoch`, on which the reader rereads
@@ -610,7 +642,8 @@ the reader's own notes, so they name nothing a node does not already see. At eve
 association root, and a difference (a node that served inconsistent pages) discards the read and fails over to
 another node, one full reread from 0 at one block as the last resort (controller call 39); a checkpoint whose
 block is no longer canonical is
-discarded and the reader resumes from its last canonical one, so a delivery reorganised to a reused position is read
+discarded and the reader rereads from position 0 (owner 2026-12-22; owner: yes; it replaces "resumes from its
+last canonical one"), so a delivery reorganised to a reused position is read
 again. An excluded note stays in the wallet with its exit, its depositor's ragequit where one exists, never silently
 dropped.
 **Delivery coverage.** Apply [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md#delivery-coverage)
@@ -631,6 +664,18 @@ Repeat with the first node also returning a same-length substitution in version 
 Its failed opening advances version 1's coverage. At the same pointer and note root the majority
 returns the genuine bytes and both versions. Recover both notes exactly once, as on a fresh scan,
 including the sink check on an opening token.
+**Change (spec fix 2026-12-22; owner: no): the versions a scan tries.** "Each verified `pqz-pool` payment KEM
+version" below is every family-2 version the scanned UA has published, never version 1 alone: at the scan's final
+block the reader takes the UA's list by the registry's `paymentKemVersions(ua, 2, …)` view, the read the next
+paragraph and PQP-0080 name (the rule for this pool; the `payKemList[ua][2]` words are what that view returns, and
+a reader that takes them as storage words reads the same rows), its count held to PQP-0126's bound of 2,048
+versions before any element is read, and each listed version's `kemPkHash`, keyed by its own or its watched UA,
+under ARCH-POS-0015's decryption-read rule; it tries each version whose key it holds or derives and skips, with no
+fault, a version of another seed. A list above the bound refuses the scan (`Argument`) for every handle of that
+UA, on a group UA for every member (a stated limit).
+The `UAStore` rows read as words are rows of `smartcontracts/evm/test/v2/layout/namespaces.json`, PLANNED until
+added. [ZAP-0056](2026-11-30-zether-anonymity-sdk.md#ZAP-0056)'s Change of this day is the rule and carries the
+tests; the registry and its rows are one for both families.
 **Per record** try each verified `pqz-pool` payment KEM version whose retained prefix ends before this record
 (`paymentKemVersions(ua, 2, …)`, PQP-0080). Decapsulate and open under the record's anchor (PQP-0081), take `(v, β, ρ, k, depositNo)` (the
 record's `depositNo` for a deposit, the sealed one for a pass), rebuild the leaf with `a_k` of the sealed `k` (a sealed `k = 0` is dropped as a bad record; a sealed positive `k` of any size is taken, PQP-0090) under the version of the key that opened the record (PQP-0090: `d_k` from
@@ -647,7 +692,8 @@ leg, `v_a` under the auditor key at the recorded version and `O_a` (CTR-PQZ-0040
 pass of a hidden-deposit line runs the same check on the label's step-1 credit with the digits recovered from `v_t`
 (Codex RR-3), in `poolScan`'s two calls (PQP-0112; Codex re-read of 2026-12-14, A-2): the first returns the sealed deposit number and
 accepts nothing, and the SDK hands the second that deposit's record and credit from the pages and pointer bytes it
-holds, with no read the number chooses; a record that fails is dropped as any bad record. **A record of a
+holds, with no read the number chooses; a record that fails is dropped as any bad record. A proving call over a
+received note takes the same words and runs the check again (owner 2026-12-24; PQP-0112). **A record of a
 hidden deposit still `status = 1`** (Fable re-review R-6) precedes its leaf: the wallet checks `C_11(C_7(a_k, ρ), β)` (`a_k` under the opening key's version, as above)
 against the deposit record's `commitment` (from the deposit pages) at once, keeps the opened record with the deposit
 number, and watches the leaf pages for the leaf it computes, then checks it as above (an incremental scan never drops a
@@ -730,6 +776,239 @@ relayer's `requestSig`) and sends it, after showing what that links (§13; revie
 party waits for a later quote (review P-R2-1; test: an `OFFCHAIN`
 payout to another UA offers only those exits). A self-relay of any spend follows PQP-0093's rule above (owner 2026-12-02).
 
+<a id="own-account"></a>**The own account** (PQP-0093's self-relay, for every pool entry; controller call 2026-12-27,
+from the owner's rule of 2026-12-02 and ZAP-0059's
+["The own account"](2026-11-30-zether-anonymity-sdk.md#own-account), one rule for both pools; owner: no, the owner may
+override; **status SPECIFIED** except where a line says BUILT; the
+[L6 plan](../plans/2026-12-09-pqz-anonymity-l6.md)'s Task 27).
+The user's own native account sends a pool entry only by the user's explicit choice for that one operation. The
+account, and what the chain then shows beside it for good, are shown and confirmed before a scan opens anything and
+before anything is proved. Its build pays no relayer: a first spend goes at `fee = 0` and step 1 at an envelope fee of
+0, and a continuation keeps the fee its first spend fixed (on an `OFFCHAIN` token step 1's transfer still carries the
+verifier's fee, which is no relayer's). A path that leaves the choice to the SDK (`SubmitPath::Auto`) never resolves
+to it, and nothing goes to it as a fallback. In this pool every signer of an entry is a PQ UA
+([CTR-PQZ-0012](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0012)), never the sending account's native id: an
+own-account entry always shows a tie the chain did not hold, so the confirmation that names the account is asked for
+every entry (ZAP's exception for a signer that is the account itself has no case here).
+
+| Entry | Its authority | Built for the own account | What the chain ties to the account | As built at `2977dd645` |
+|---|---|---|---|---|
+| step 1 of a hidden deposit, `mtxPoolDepositHidden` | the depositor's signature over its envelope | the envelope at `fee = 0`, no relayer and no fee recipient bound; the transfer's verifier fee on an `OFFCHAIN` token stays | the depositor's UA and that deposit | `Auto`'s payer sends it where the chain profile lists no gateway, with no confirmation |
+| step 2, `mtxPoolDepositComplete` | its proof; nobody signs | the bytes a gateway would get | that deposit, and so its depositor's UA | the hidden deposit's `payer` counts as step 2's path with no display; `Auto`'s payer sends it where no gateway lists it (`pool_door::self_relays`), with no confirmation |
+| the public deposit, `mtxPoolDepositPublic` | the depositor's `poolAuth` | the bytes a gateway would get | the depositor's UA and the denomination | `Auto`'s payer, as step 2 (test `a_signed_direct_entry_has_three_paths_or_none`) |
+| a first spend: `mtxPoolWithdraw`, `mtxPoolWithdrawHidden`, `mtxPoolWithdrawStepA`, a taxed payout's step A among them | its proof, which binds `relayer` | `relayer` the account, `fee = 0` | the withdrawal: its nullifier, its recipient and, where public, its amount | BUILT as the carrier's choice (`PqzAnonCarrier::Own`, its `linked`), never by `Auto`; the refusal of a missing display comes after the scan; CLI-SDK-0042's check before the scan is built on neither path |
+| what a first spend owes: the link `mtxPoolLink`, step B `mtxPoolWithdrawStepB` (the hidden payout's credit), the taxed step B `mtxPoolPayWithTax` | its proof over the record | `relayer` the account, or `relayer = 0` sent through the linked submit; the fee is the one the first spend fixed | the withdrawal's record, whose recipient is public already; for the taxed step B the purchase and its seller | BUILT for the link and step B (`PqzAnonOwedBy::Anyone`, `Own`; the display's word is checked before any read); the taxed step B is not built |
+| the ragequit `mtxPoolRagequit`, the depositor's half of a cooperative exit among them | the depositor's `poolAuth` | the bytes a gateway would get | the depositor's UA and that exit | `Auto`'s payer, as step 2; its `prepare` proves before a path is known and answers `SubmitPathNone` at the submit |
+| the ASP's root, `mtxPoolPostAspRoot` | `aspUA`'s signature | the bytes a gateway would get | the ASP's UA | `Auto`'s payer, as step 2 |
+
+- **The choice** is the user's, made for one operation, and names the account that sends. `SubmitPath::Auto` with a
+  payer goes to a gateway that takes the entry and otherwise answers `SubmitPathNone`: zero sends, nothing proved, the
+  detail naming the two ways (a gateway that lists the entry; the own account, chosen). After `SubmitPathNone`,
+  `NoFreeRelayer`, a gateway's refusal or a timeout the own account sends only on a new choice. A job-API submitter
+  (PQP-0124) is not the own account and keeps its path.
+- **Where the choice is given** (controller call 2026-12-28; owner: no, the owner may override). Every call whose
+  `prepare` proves, or reads the pool's pages for the entry, takes it in its request: a field that names the account,
+  the confirmation beside it, as the Zether pool's `own_account`. Those are a hidden deposit,
+  `pqz_anon_deposit_complete`, a first spend and its next attempt, what a spend owes, the ragequit and the depositor's
+  half of a cooperative exit. So `prepare` knows the path before it proves: with no gateway that takes the entry and
+  no such field it answers `SubmitPathNone` there, and with the field it reads no announce. An entry prepared so goes
+  on that account's path alone. The path alone carries the choice only for the public deposit and the ASP's root,
+  whose `prepare` proves nothing: their submit names the account (`Op::submit_linked`). As built at `2977dd645`: a
+  first spend, what it owes and a hidden deposit have a field for it (the carrier, `PqzAnonOwedBy`, the deposit's
+  `payer`, this last with no confirmation); the ragequit and step 2 have none; `Op::submit_linked` answers `Argument`
+  for step 2, the public deposit, the ragequit and the ASP's root, which ask no confirmation today.
+- **A hidden deposit is one operation of two transactions.** The choice is made before step 1 and says which of the
+  two the account sends: step 1, step 2 or both, each shown. The own account counts as step 2's path (PQP-0091) only
+  so chosen and confirmed, and only where its quote passes both caps; with no gateway and no submitter for step 2 and
+  no such choice the operation is `SubmitPathNone` before step 1. A landed step 1 loses nothing by that: step 2 has no
+  deadline, and `pqz_anon_deposit_complete` takes the own account on a new choice.
+- **What is shown, and when.** The review names the sending account, the table's fourth column and the lines of the
+  next point. The confirmation names that account; without it, or with one that names another: `ConfirmationMissing`,
+  zero sends. Where the request carries the choice it comes before any read of the pool, before the scan opens
+  anything and before anything is proved. For the public deposit and the ASP's root it comes before anything is signed
+  or leaves the device. A continuation at `relayer = 0` names no sender in its bytes, so its submit names the account
+  too (`Op::submit_linked`, BUILT).
+- **What every own-account review says** (one set of lines for both pools, the same in ZAP-0059's
+  ["The own account"](2026-11-30-zether-anonymity-sdk.md#own-account); SPECIFIED; controller call 2026-12-28; owner:
+  no, the owner may override). The account's other transactions stand beside this one for good, and an account that
+  sends both a deposit and the withdrawal of its note ties the two through itself: the pool then hides nothing for
+  that note.
+  Where the wallet's own operation records hold a deposit into the token's pool sent by this account (for a deposit's
+  review, a withdrawal), the review says so and names them. Those records alone are read, never a node, so a restored
+  wallet shows the general line alone. On an `OFFCHAIN` token an entry that names the account as its `relayer` has its
+  verdict request signed by the account (VS-0003): the review says that the verifier service holds the account, the
+  nullifier and the recipient before anything lands, and keeps them where the verdict is refused or the user stops.
+- **What is built.** A first spend names the account as its `relayer`, at `fee = 0`, as PQP-0093 has it; this is not
+  the Zether pool's `relayer = 0`, for two reasons. The token takes a named relayer's call from that address alone
+  (PQP-0026), so no other account can send the bytes. And on an `OFFCHAIN` token the verdict request of a first spend
+  is signed by its bound relayer (VS-0003), so `relayer = 0` would leave a payout to another party with nobody to sign
+  it (`withdraw::bound_relayer`). One form on both verify modes. `feeB` and `feeL`, which pay whoever carries the
+  continuations, stay the person's figures, 0 among them. A continuation's fee was fixed by its first spend and no
+  build changes it; above 0 it names the fee's recipient, the person's choice, shown, else `Argument`. A taxed payout
+  by the own account is a step A as above and a taxed step B with no fee leg. Step 1's envelope binds no relayer and
+  carries a fee of 0. No gateway is asked: an own-account operation reads no announce and posts nothing, so a wallet
+  with no gateway in its chain profile builds and sends it.
+- **What a copy can do.** To an entry that names the account, nothing: no other sender is taken. An entry that names
+  no sender may be sent first by whoever sees it pending, with the same effect and nothing to take: its fields are
+  under its signature or its proof. The user's transaction then fails and costs its gas, the operation ends landed on
+  the chain's facts ("When an operation ends" in PQP-0116), and the failed transaction still shows the account beside
+  the call.
+- **Attempts.** A first spend built for a gateway is never sent by the own account: its proof names that relayer. The
+  own account is the operation's next attempt (`pqz_anon_withdraw_next`): a new proof, one nullifier, at most one
+  lands, the earlier attempts that may still land shown. While one of them may still land, the review of the
+  own-account attempt says (both pools; SPECIFIED; controller call 2026-12-28): that attempt's relayer can land it
+  first and take its fee; the account's transaction then fails, costs its gas and still shows the account beside the
+  nullifier and the recipient; and the block after which that attempt can no longer land, since waiting for it at a
+  final block avoids both. It says too, waiting or not, that a gateway given any attempt of this operation knows its
+  nullifier and so ties its client to the account. A later attempt through a gateway carries the same nullifier, and
+  its review says the same of that gateway.
+- **`resend`.** The account that already sent an entry may `resend` it with no second question, by the generic
+  `Op::resend`. Any other own account sends a kept entry that names no sender only on the confirmation that names it,
+  through the linked resend (`Op::resend_linked`, the Zether pool's call): a second own account, and equally the own
+  account after a gateway was given the entry, which is a new choice and never a fallback. Without it:
+  `ConfirmationMissing`, zero sends. The review of such a resend says that the gateway may still land the entry first:
+  the account's transaction then fails, costs its gas and still shows the account beside the call. Both pools take
+  this form (Task 27 moves the Zether pool's fee-0 entries to it). For an entry that names the first account another
+  account's send is a rebuild. An entry built for the own account is never posted to a gateway and never quoted on
+  another path: `Argument`.
+  **Which answer, case by case** (controller call 2026-12-28; owner: no, the owner may override; SPECIFIED, Task 27,
+  except where a line says built). The name says what would make the send go: `ConfirmationMissing` where the
+  confirmation that names the account is all that is missing, `Argument` where no confirmation can make these bytes
+  go from that account. Both pools answer so; they differ only where their entries do.
+  (a) *The first attempt named a gateway* (a first spend of any form, a continuation that names a relayer): the own
+  account cannot land it, since the token takes those bytes from that relayer's address alone (PQP-0026). `Op::resend`,
+  `Op::resend_imported` and `Op::resend_linked` on the own account's path each answer `Argument`, zero sends, at the
+  quote as at the submit, and the linked one before it asks for anything a display would have to show; the detail
+  names the way, the next attempt on the own account (`pqz_anon_withdraw_next`). Built for the first two
+  (`op/submit.rs`); the linked one answers `Argument` for every PQZ row today. The Zether pool's withdraw is not this
+  case: its proof binds who is paid and not who sends, so its own account sends the kept bytes through the linked
+  resend, and the fee still goes to that relayer (ZAP-0059). Its twin of this case is a hidden deposit built for a
+  gateway: `Argument`.
+  (b) *The first attempt named the own account* (`relayer` the account, `fee = 0`): that account's `Op::resend` sends
+  the same bytes again with nothing asked (built), and `Op::resend_linked` naming that account does the same; a
+  confirmation naming another account is `ConfirmationMissing`; any other account, own or not, is `Argument` (its
+  send is a rebuild); a gateway is `Argument`.
+  (c) *The next attempt switched to the own account*: this is no resend. `pqz_anon_withdraw_next` with the account as
+  its carrier makes a new proof at `relayer` the account and `fee = 0` ("Attempts" above); without the confirmation
+  that names the account it is `ConfirmationMissing` before the scan, zero proofs, the pool's pages not read. The row
+  it writes is case (b)'s from then on, and the gateway's row stays case (a)'s.
+  (d) *An entry that names no sender* (step 2, the public deposit, the ragequit, the ASP's root, a continuation at
+  `relayer = 0`), given to a gateway or sent by another own account: the generic `Op::resend` on the own account is
+  `ConfirmationMissing`, and `Op::resend_linked` on its confirmation sends.
+  As built at `2977dd645`: `Op::resend_linked` refuses every PQZ row, and the generic `Op::resend` moves step 2, a
+  public deposit, a ragequit and an ASP's root from a gateway to a payer's account with no question.
+- **Gas.** [CLI-SDK-0042](../../decisions/CLI-SDK-0042.md) holds before the scan opens anything, on the own-account
+  path as on a gateway's: ["The gas check before the pages"](#gas-before-pages) below says for each entry where its
+  row comes from and what is built. Then the own account's quote decides as for every self-relay (CLI-SDK-0009): the
+  two caps as CLI-SDK-0009 holds them, `FeeAboveCap`, `PayerDelegated`, and with no figure `GasUnquoted`, zero sends.
+- **The quote and the submit agree** for every pool entry and every path: what the quote prices the submit takes, and
+  what the submit refuses the quote refuses under the same name.
+- **What a consumer of `Auto { payer }` changes.** Where a gateway takes the entry, nothing but the gas check before
+  the pages, which refuses there what the chain would not take. Where none does, the answer is `SubmitPathNone` in the
+  place of a send from the payer, for step 1, step 2, the public deposit, the ragequit and the ASP's root; and a
+  hidden deposit's `payer` is no path for step 2 by being named. A consumer that wants the own account shows the
+  review's lines, takes the person's choice for that operation, names the account with its confirmation in the call's
+  request (in the linked submit for the public deposit and the ASP's root) and passes `SubmitPath::SelfRelay` of that
+  account. It never does so on its own after a refusal, and its retry on the own account after a gateway is the linked
+  resend, never the generic one. Operations outside the pool keep CLI-SDK-0009's `Auto`.
+- **Outside this rule:** the registry writes of a payment KEM version and of a published request (standalone writes no
+  gateway route takes, controller call 304) and the exclusion (a governance operation, CTR-GOV-0034).
+
+**Tests** (required properties; a local chain; "no gateway" is a chain profile that lists none; every case counts the
+sends, the proofs and the requests of its trace). (1) No gateway, the own account chosen and confirmed: a hidden
+deposit with both steps, a public deposit, a withdraw of each form with what it owes, a ragequit of each payout, an
+ASP's root and a taxed payout each land; the trace holds no announce read and no post; each first spend records the
+account as its relayer and a fee of 0. (2) No gateway and no choice, for each: `SubmitPathNone`, zero sends, zero
+proofs (a call whose `prepare` proves answers it there), the detail naming the two ways; the same with
+`SubmitPath::Auto` and a payer; a hidden deposit that names a payer without the choice: `SubmitPathNone` before step
+1; after `NoFreeRelayer` and after a gateway's refusal, no send from the own account without a new choice. (3) The own
+account without its confirmation, and with one naming another account: `ConfirmationMissing`, zero sends, and for
+every call whose request carries the choice zero proofs and the pool's pages not read. (4) A third account sends a
+pending ragequit and a pending continuation at `relayer = 0` first: the same effect, nothing to the third account, the
+user's transaction failed, the operation landed; a first spend's bytes from a third account: `PoolNotRelayer`. (5)
+After a gateway's attempt that timed out and may still land, the own account through `pqz_anon_withdraw_next`: one
+operation, two attempts, at most one lands, and the review holds the three lines of "Attempts" with that attempt's
+last block and the line on the gateway; the gateway lands its attempt first: its fee paid, the account's transaction
+failed, the operation landed once; past that block at a final block the review holds the gateway's line alone. (6)
+`resend` by the account that sent: sent, nothing asked; a ragequit from a second own account on its confirmation:
+sent, and without it `ConfirmationMissing`; a ragequit and a step 2 first given to a gateway, then resent on the
+own-account path: by the generic `resend` `ConfirmationMissing` and zero sends, by the linked one on its confirmation
+sent; an own-account entry to a gateway: `Argument`, zero posts; a first spend built for a gateway, on the own
+account's path: `Argument` from the generic, the imported and the linked resend alike, zero sends, nothing asked,
+the detail naming the next attempt; then `pqz_anon_withdraw_next` with the account, confirmed: a second row of the
+group at `relayer` the account, which that account's `resend` sends again unasked and a second own account's answers
+`Argument`; a continuation at `relayer = 0` given to a gateway: as the ragequit.
+(7) Every pool entry on each path: the quote and the
+submit answer alike. (8) No row and no figure: `GasUnquoted`, zero sends; the tests of "The gas check before the
+pages" run on the own account's path as on a gateway's. (9) With the `OFFCHAIN` steps (the L6 plan's Task 16; at
+`2977dd645` a first spend on an `OFFCHAIN` token is `VerdictRefused` whoever carries it, `spend::verdict`): an
+own-account withdraw to another party's account, its verdict request signed by the account, lands, and its review
+names the verifier service. (10) In each pool every own-account review holds the general line; with a recorded deposit
+sent by the account it names that deposit, and its trace holds no request made for that line. Mutants, one change
+each: the own account taken where `SubmitPath::Auto` names a payer; taken after `SubmitPathNone`; a hidden deposit's
+payer counted as step 2's path unchosen; the confirmation not asked, or asked after the scan; an announce read on the
+own-account path; a relayer's fee above 0 in an own-account first spend or in step 1's envelope; a first spend built
+at `relayer = 0`; the quote accepting what the submit refuses; a proof made where the answer is `SubmitPathNone`; the
+generic `resend` taking an entry from a gateway to the own account unasked; the linked `resend` signing a
+transaction for a first spend that names a gateway; a second own account taken as the one that sent; a relayer that
+refused at its intake taken again while that attempt can still land; the lines of an attempt that may still
+land dropped; the line on a deposit and its withdrawal dropped.
+
+<a id="gas-before-pages"></a>**The gas check before the pages** ([CLI-SDK-0042](../../decisions/CLI-SDK-0042.md) in
+this pool, its Change of 2026-12-28: one rule for every entry whose `prepare` reads the pool's pages, on a gateway's
+path and on the own account's; controller call 2026-12-28; owner: no, the owner may override; **SPECIFIED**, the
+[L6 plan](../plans/2026-12-09-pqz-anonymity-l6.md)'s Task 27).
+Before the scan opens anything, before a note or a credit is read and before the proof, `prepare` holds the gas figure
+of the entry's shape to the cap: `GasAboveTxCap`, zero proofs, nothing opened. Without a row nothing is refused here
+and the quote decides, as CLI-SDK-0042 has it. The shape comes from the request, the signing key and the token's own
+words, read from the token before the pages: never from a note, and never by a read keyed by a nullifier or a deposit
+number of the wallet's own (the **Privacy** rule of PQP-0092). A landed link proved again makes no transaction and has
+no row.
+
+**Which figure.** On every path, a gateway's and the own account's, the row without its margin: the figure
+[CLI-SDK-0009](../../decisions/CLI-SDK-0009.md) holds to the caps since its Change of 2026-12-27, regular gas to the
+regular cap and regular + state to the total cap, which is also what the pool's `Fit` computes. The margin is on the
+gas limit alone, which is cut to the total cap, so no margin decides a refusal. The reason: a withdraw cannot be split
+as a multi transfer can, so the margin must not end it ([ARCH-POS-0018](../../decisions/ARCH-POS-0018.md)). With the
+reference rows and a regular cap of 2^24 = 16,777,216 the row `mtxPoolWithdraw`,
+`A=1,C=1,L=1,hashMatrix=p2,delivery=empty,path=precompile`, has regular gas 11,446,000, which the chain takes: it is
+built on both paths and lands self-relayed. With the margin it was 17,169,000 [computed from the reference table at
+`2977dd645`], the one pool row of the PQZ token's table between the cap / 1.5 and the cap, refused on the own
+account's path before that Change. The name is `GasAboveTxCap`. On an `OFFCHAIN` token the pool's built
+`Fit` check of the same entry is the check: it moves before the pages, keeps its own name (`NoFittingPath`,
+`AnonExitUnfit`, `AnonContinuationUnfit`) and the entry is not checked twice. A taxed payout's step B keeps its own
+rule (PTX-0041).
+
+**After the answers that need no note.** A step that has landed answers "landed", and one whose first spend is still
+out answers that it waits, whatever its row: the check stands after them and before the first note or credit is read.
+
+| Entry | Its row's shape comes from | As built at `2977dd645` |
+|---|---|---|
+| a first spend and its next attempt | the payout in the request with the token's `poolWithdrawForm()`; the delivery; the token's mode words | the form and the head read's mode words (association, ragequit, link, auditor, opening) come after the scan, since that read takes the kept leaf count; the one check, `Fit::takes`, is after the scan, answers `NoFittingPath` and passes a token with no verifier side |
+| the ragequit; the depositor's half of a cooperative exit | the payout in the request (public or hidden), the signing key's kind, the token's mode words | `fit.exit` after the scan; the depositor's half on an `OFFCHAIN` token alone |
+| the holder's half of a cooperative exit | as the ragequit's, but its signer is the depositor, whom only the pages name: before the scan the row at the shortest signature a depositor's key can have, so it is refused only where no depositor could send it; the depositor's half then holds its own kind | no check |
+| what a spend owes: the link, step B | from the nullifier's public record in the committed pages or, while the first spend is not in them, from the wallet's own row of that spend: which of the two is owed, whether a step A came before, and whether the first spend's fee and the step's own (`feeL`, `feeB`) are above 0; then the token's mode words. The call runs no scan; the check is before any note is read | `Fit::takes` on an `OFFCHAIN` token alone, after the wallet's notes were read |
+| step 2 | one shape, and PQP-0091's figure: the budgeted step-2 transaction that step 1's look ahead priced, by the same computation on each path, so a deposit is not stopped between its two transactions by two figures. The call runs no scan; the check is before the credit is opened | `Fit::takes` on an `OFFCHAIN` token alone |
+
+**An entry already owed stays owed.** A link, a step B or a step 2 whose row no longer fits is refused by
+`GasAboveTxCap`, and the refusal says that the step stays owed: no record, no kept operation and no pending credit is
+dropped, `pqz_anon_withdraw_owed` and `pqz_anon_deposit_complete` answer it again, and it goes once its row fits.
+
+**Tests** (required properties; a `PRECOMPILE` token; an entry that is sent, on a gateway's path and on the own
+account's). For each of the five rows, the cap lowered under the path's figure: `GasAboveTxCap`, zero proofs, the
+calls that open a note or a credit counted at zero and, for the kinds that scan, no page request in the trace. A row
+under the cap whose figure with the margin is above it: built on both paths, and on the own account's it lands
+self-relayed with a gas limit at most the total cap (the reference row above at a cap of 2^24 is one). On an `OFFCHAIN` token the entry's `Fit` refusal comes
+before the pages under its own name, and `GasAboveTxCap` is not asked beside it. The holder's half: refused where the
+shortest signature's row is above the cap, proved where only a longer kind's is. An owed link, an owed step B and a
+pending step 2 refused so are answered again by their calls and land after the cap is raised; the refusal's detail
+says the step stays owed; a landed link and a landed step 2 whose rows are above the cap answer "landed". Step 1's
+look ahead and step 2's check give one answer for one cap. The check's own reads are the token's words alone: no read
+keyed by a nullifier or by a deposit number. Mutants, one change each: the check after the scan in a first spend, in
+the ragequit, in the depositor's half and in the holder's half; after the notes are read in the owed call; after the
+credit is opened in step 2; an owed step dropped on the refusal; the margin added on either path; the check put
+before the "landed" answer.
+
 ## 20. Client behaviour toward the verifier service (SPECIFIED)
 
 <a id="PQP-0096"></a>**PQP-0096 — What a client does toward the verifier service.** **Status: SPECIFIED**, rewritten on
@@ -795,12 +1074,70 @@ slots (`msigOf`, `memberAccepted`), read at one block on the client's RPC list u
 [ARCH-POS-0015](../../decisions/ARCH-POS-0015.md) (failover by default, never mixing nodes; the strict-majority option where
 the client sets it), as §10's admission reads; a read that cannot be made sends nothing (`RECIPIENT_UNVERIFIED`).
 **Paths come from configuration:** per chain and verifier or member UA, the client's configuration names the signer's
-endpoints (the chain profile's verifier list, [CLI-SDK-0010](../../clients/scaas-sdk.md#CLI-SDK-0010)), asked in order
+endpoints (the chain profile's signer list, the Change below;
+[CLI-SDK-0010](../../clients/scaas-sdk.md#CLI-SDK-0010)), asked in order
 with failover, and the stores (VS-0036 adapters) it puts requests into (never a disclosure's request, VS-0030); nothing names a path on chain. The verdict needs
 no majority: it is self-authenticating (`requireAuthorized`). The token refuses a verdict of a verifier it no longer
 names, of another epoch or of a changed shape (CTR-PQZ-0028, VS-0054), so neither the client nor the service pre-checks
 those (VS-0018). **A pool wallet never calls a pool statement view** with its own note values: it builds the statement
 locally (PQP-0092), and only a verifier, a relayer or a test calls the views (R1-2).
+
+<a id="pqz-signers"></a>**Change (controller call 2026-12-26; owner: no, the owner may override; BUILT with
+the L4 round's PR 2, UNAUDITED): the signers' paths are a field of the chain profile.** Before it no production
+build named a signer's path: the SDK's table of them was filled by tests alone, so every `OFFCHAIN` operation was
+`at-send` without a word of why, and no signer of an `OFFCHAIN` token was counted. The chain profile's `verifiers` is one list for the chain,
+asked in the request's first form, and names no signer UA: it stays the `at-send` path and is not this field.
+
+- **The field** (feature `pqz`): `pqz_signers`, a list, empty by default. An entry names one signer of the
+  chain: `ua`, the verifier's or the `msig` member's UA (`0x` and 64 hex digits); `endpoints`, asked in order
+  with failover; and three caps its operator tells, each optional: `sig_max` (absent: 7,856 B, the least any
+  signer sets, VS-0005), `request_max_secs` (absent: 600, VS-0004's default) and `valid_max_secs` (absent: 300,
+  the least that (d) of PQP-0098 counts, since VS-0004 gives that cap no default: a `verdictValidUntil` within
+  it is in range at every signer that is counted). It is release data of the app, as `verifiers` and `tokens`
+  are. It holds no secret but an endpoint's own credential, which no log line and no `Debug` output shows.
+- **Refused at `Sdk::open`:** `Argument` for a `ua` of another form and for one UA twice in a chain;
+  `EndpointScheme` for an endpoint that is not HTTPS, loopback excepted. An entry without an endpoint is read:
+  its signer has no path and is not counted (PQP-0098 (a)).
+- **No store yet.** No store adapter is built (VS-0036), so the field names endpoints alone; a store's path is
+  SPECIFIED with its adapter.
+- **Without a path the SDK says so by one name.** A signer the profile gives no path is not counted and not
+  asked (PQP-0098). Where the token is `OFFCHAIN`, its verifier was read, and the profile gives no endpoint to
+  any of that verifier's signers (the verifier itself, or every member of its `msig`), every pool call that
+  would ask them is refused `SignerPathUnconfigured`: a hidden deposit before step 1, a withdraw and every
+  other spend, a ragequit with a public or a hidden payout, and the continuation of an operation already begun
+  (step 2 alone, what a first spend still owes), which is resumed once the profile names a path. It is decided
+  before anything is built or a note is opened: zero sends, zero requests. The name is a new code of
+  `SdkError`, for this case alone. `AnonDepositUnavailable`, `AnonContinuationUnfit` and `AnonExitUnfit` keep
+  their own cases, an operation that does not fit, and never stand for a profile that names no path. A
+  verifier some of whose signers have a path, with no admissible list among them, stays as PQP-0098 says. A
+  token that is not `OFFCHAIN` never gets the name. `pqz_anon_availability` is an answer, not a refusal: "not
+  available", with the signers as unreached. A plain debit is not refused: its `commitment` is decided in
+  `prepare` from the configuration and the token's verifier
+  ([lifecycle](2026-12-08-confidential-op-lifecycle.md#OPL-0005), its Change of 2026-12-26). Where the profile
+  names a signer path, the verifier is read there with the other public reads, before the facade is called
+  and with no request to a signer; where it names none, nothing is read. With paths that reach members below
+  the verifier's threshold it is refused in `prepare` (`NO_FITTING_PATH`, PQP-0098). With no path for any signer of that
+  verifier the debit stays `at-send` through `verifiers`, and its review carries beside `commitment` a second
+  field, `commitment.reason`, with the one value `signer-path-unconfigured`, the refusal's own words; the
+  field is absent in every other case.
+- **An older profile file.** The profile carries no version. A build that knows the field reads a profile
+  without it as the empty list: it opens, and on an `OFFCHAIN` token it gets the answers above. A build that
+  does not know the field, an older one or one without feature `pqz`, refuses the whole profile that carries
+  it, as with `zether_pool`: both file forms refuse a field they do not know. So a release puts the field only
+  into a profile that no such build reads.
+
+*Tests:* `pqz_signers_refused_at_open` (a malformed UA; one UA twice; an HTTP endpoint; the control:
+loopback HTTP opens); `pqz_signers_absent_is_named` (an `OFFCHAIN` token and an empty list: availability
+unreached; a hidden deposit, step 2 alone, a withdraw, what a first spend owes and a ragequit with each payout
+`SignerPathUnconfigured`, each with zero sends, zero requests and no note opened; a debit's review `at-send`
+with `commitment.reason` `signer-path-unconfigured`; the controls: with a path for the token's verifier each
+goes on and the review has no such field, a verifier whose paths reach members below its threshold keeps
+`NO_FITTING_PATH`, and a token that is not `OFFCHAIN` goes on with the empty list); `pqz_signers_absent_caps` (an
+entry without caps is counted and asked within 7,856 B, 600 s and 300 s); `profile_without_signers_opens`;
+`profile_with_signers_refused_without_the_feature`. *Mutants:* an empty list leaves `at-send` without its
+reason; the later of two entries of one UA wins; an entry without an endpoint is counted; an absent
+`valid_max_secs` is taken as the largest VS-0004 allows; `SignerPathUnconfigured` given as the operation's
+own unfit code.
 
 <a id="PQP-0098"></a>**PQP-0098 (was the second half of VS-0034) — What a client checks before it counts a signer** (D-V7,
 pool §10; the SDK's and any relayer's rule). For each signer a client would count (a single-key verifier, or an `msig`
@@ -824,7 +1161,28 @@ when it signs (PQP-0104); a list with a member the wallet cannot bound within `s
 authenticator whose longest assertion exceeds it) is not counted (R6-1). A signer that fails (a), (b), (c) or (d) is not
 asked. With no countable list, or when the signers that pass cannot reach the threshold with their worst admissible
 list within the gas fit (§10), the SDK refuses a deposit before step 1 (`AnonDepositUnavailable`, zero sends) and any
-later request `NO_FITTING_PATH` (SDK-local, zero requests sent). The lists priced are §10's, over its eligible
+later request `NO_FITTING_PATH` (SDK-local, zero requests sent); a profile that names no path for any signer of
+the verifier has a name of its own, `SignerPathUnconfigured` ([PQP-0097's Change](#pqz-signers)).
+**When `NO_FITTING_PATH` is decided** (controller call 2026-12-26; owner: no, the owner may override; BUILT with
+the L4 round's PR 2, UNAUDITED: before it no code raised it): from the same reads as `SignerPathUnconfigured`,
+which comes first, and before a note is opened, for a withdraw, an own ragequit with either payout, the signing
+of a handed ragequit, step 2 alone and what a first spend owes (this last after its record is found, before
+the proof). A plain debit whose verifier's paths reach members below its threshold is refused in `prepare`,
+before the proof, where it was committed at `submit` and then `VerdictRefused`, its lane held for nothing; the
+gas fit of a debit's lists is not judged there, being built for the pool's entries. Where no gas row prices an
+entry its lists are not judged either, and its quote names it. An operation over its limits with no verdict
+counted keeps its own name (`AnonContinuationUnfit`, `AnonExitUnfit`), and `pqz_anon_availability` then gives
+no quorum figure. So a hidden ragequit that is over only with its verdict lists is `NO_FITTING_PATH`, where
+§10 said `AnonExitUnfit`: the public exit may still fit, and an app offers it on either name. At `submit` or
+a resume, where the profile or the verifier changed since `prepare`, the row is refused by the same two names,
+zero requests; `VerdictRefused` is left for what only a signer's answer shows (signers that ended the
+statement, times cut shorter). *Tests:* each call above with paths below the threshold and with
+lists over the gas fit, `NO_FITTING_PATH` with no note opened and zero requests, the deposit
+`AnonDepositUnavailable`; a debit refused in `prepare` with no proof built; a hidden ragequit over with its
+lists refused by this name and its public exit admitted; a row prepared with a path and resumed without one;
+the controls with one more member's endpoint, asked. *Mutants:* the lists' refusal given as the operation's
+own unfit code; a debit below the threshold shown `at-request`; the check after the note is opened. The lists
+priced are §10's, over its eligible
 members: a signer that fails (a), (b), (c) or (d) and a variable-length member §10 leaves out are outside every list, never
 asked, and their parts never assembled (PQP-0099; Codex C-9). Pins: §10's boundary rows; a depositor's WebAuthn
 authenticator bounded at 1,024 B counted, one whose longest assertion is 8,192 B not counted against a signer at the
@@ -889,7 +1247,7 @@ answer alone. **The action per answer** (VS-0018's steps, VS-0011's records, VS-
 | `CHAIN_MISMATCH`, `NOT_THIS_VERIFIER`, `OP_NOT_SERVED`, `NOT_A_TOKEN`, `UNKNOWN_RELEASE`, `FOREIGN_REGISTRY`, `FOREIGN_CHAIN_UID` | steps 2 and 3: that endpoint does not serve the request | the signer's next configured endpoint; none left: that signer is not reached (PQP-0098) |
 | `BODY_TOO_LARGE`, `JSON_TOO_DEEP`, `BAD_REQUEST`, `STATEMENT_LENGTH`, `PROOF_TOO_LARGE`, `SUBJECT_MISMATCH`, `SUBJECT_SIG_INVALID` | steps 1, 2 and 4: the request is wrong | never sent again unchanged; a new request only after the client fixed what it built |
 | `RPC_UNAVAILABLE`, `RPC_NO_MAJORITY`, `VERIFIER_FAULT`, `KEY_RECORD_FULL`, a quota hook's code | a final `refused` record (steps 5 to 9; a final record never changes) | a new request (another `expiresAt`, so another `requestId`) after a back-off, or another member; never the same request, which its record answers again |
-| `STATEMENT_VIEW_REVERTED`, `STATEMENT_MISMATCH` | step 6 | read the chain again: a new request once the client's own rebuild at a newer block equals the statement, else the op is rebuilt (the state moved) |
+| `STATEMENT_VIEW_REVERTED`, `STATEMENT_MISMATCH` | step 6 | read the chain again: a new request once the client's own rebuild at a newer block equals the statement, else the op is rebuilt (the state moved); for a step B and a link the chain is read again by the next scheduled scan ([PKR-0004](2026-12-23-pqz-pool-key-refresh.md#PKR-0004)) |
 | `KEY_*`, `POP_*`, `KEY_SINK_MISMATCH` | step 7 | no new request over that statement to that signer (a key the statement names fails CTR-PQZ-0030 there) |
 | `VERDICT_ZERO` | step 8 | no new request over that proof to that signer; other members' results still fetched until `verdictValidUntil`; never a re-prove for this answer alone |
 | `RESULT_TOO_LARGE` | step 9 | asked in JSON: a new request in ABI (PQP-0098 sizes first, so this is rare); asked in ABI: that signer is not counted |
@@ -903,7 +1261,21 @@ below) and assembles parts (PQP-0099). A relayer-bound withdraw, step A, step B 
 verdict: its `poolNoteOut` request is the bound relayer's (PQP-0102), which checks the proof itself at intake and obtains the
 verdict after it, before its first simulation ([PQP-0170](2026-12-08-pqz-anonymity-node.md#PQP-0170); reachability, PQP-0133), a dependent child's only once its parent's record is canonical (NODE-JOB-0032); a state refusal the
 simulation names (a root out of the window) is then read as the job's `reason` (PQP-0131), not as the intake's answer; the
-wallet shows the node's refusal by name and builds again for another relayer (PQP-0093). While such a job waits at its relayer, the SDK builds the next attempt for another
+wallet shows the node's refusal by name and builds again for another relayer (PQP-0093).
+**A relayer that was given an attempt holds it while that attempt can still land, whatever it answered** (one rule
+for both pools, ZAP-0060; controller call 2026-12-28; owner: no, the owner may override; SPECIFIED, the L6 plan's
+Task 27: `pqz_pool/relay.rs` `next` frees a relayer on an intake refusal at once today). A refusal at the intake is
+the gateway's word: it was given the whole entry, and here it is the one address that can land it (PQP-0026), so a
+refused attempt is live until its last block has passed at a final block, as every attempt is. The next attempt
+therefore goes to the next relayer of the list that holds no such attempt, a refusing one among them, and with none
+`NoFreeRelayer`, whose detail names the first block at which a relayer is free again and the own account as the
+other way. What a second attempt would give the relayer that refused: no new link, since the nullifier is the one
+it has, but a second proof it alone can land, with a fresh salt and, where the fee moved, the choice between two
+fees; and its refusals would decide how often the wallet proves for it. In this pool no intake answer is a stale
+root (a root out of the window is a job's `reason` after admission, above), so the Zether pool's case of a proof
+that can no longer land before its last block does not arise at the intake. The same for every form of a first
+spend (public, hidden, a taxed payout's step A) and for a continuation that names its relayer.
+While such a job waits at its relayer, the SDK builds the next attempt for another
 relayer ([PQP-0170](2026-12-08-pqz-anonymity-node.md#PQP-0170)'s stated limit and
 [NODE-JOB-0030](../../node/job-api.md#NODE-JOB-0030) hold the node's admission rule, restated nowhere here; fix re-reads 6
 and 7, P-R38, P-R41), or builds nothing when the list has no other (`Op::revise` then answers `NoFreeRelayer` with zero proofs and posts,
@@ -919,7 +1291,11 @@ relayer): the client rebuilds `PqzVerdict` from its own request (the type's seve
 equal and if the signature
 verifies (`requireAuthorized(verifier, PURPOSE_PQZ_VERDICT, digest, sig)` by `eth_call`, a part as VS-0051). The
 `proofSystemId` by entry (D-V13, pool PQP-0061): the token's value `proofSystemId()` for every op outside the pool (step 1
-included), its `poolPsid()` for ops 8–12 and 14 (VS-0003's map); a verdict built with the other id is refused by the token
+included) but the taxed payment (op 16), whose verdict names the token's tax id (VS-0003); its `poolPsid()` for ops 8–12 and 14
+(VS-0003's map); the taxed ids are read with the rest of the token's configuration, `proofSystemIdTax()` for op 16
+and `poolTaxPsid()` for op 17 ([PPX-0063](2026-12-22-pqz-pool-taxed-payment.md#PPX-0063)): a view that reverts or
+answers 0 says that the token has no taxed entry, and no request is made for one (2026-12-26, BUILT in
+`pqz_pool/verifier.rs`, UNAUDITED); a verdict built with the other id is refused by the token
 (`PqzVerdictMismatch(2)`). A result whose epoch or verifier is not the one the client now reads is never an answer
 (VS-0011, PQP-0105). Nothing in a result is trusted for having come from a store or an endpoint; an unsigned refusal is a
 hint only (PQP-0100). **`ua-rs`**, the one signer, signs nothing new for a debit (its `pqzAuth` is the op's, after the
@@ -1085,38 +1461,264 @@ on chain facts ([CLI-SDK-0018](../../clients/scaas-sdk.md#CLI-SDK-0018)). Inputs
 (PQP-0112). The contract's errors reach the caller under their own names
 ([CLI-SDK-0013](../../clients/scaas-sdk.md#CLI-SDK-0013)); the SDK pre-checks nothing the contract enforces, and refuses on
 its own, with zero sends, only what no contract can see (a continuation that would not fit, an off-chain request that
-does not match):
+does not match), and the one pre-check below the table (a public destination):
 
 | Step | Call | Inputs | Output | The SDK's own refusals |
 |---|---|---|---|---|
-| availability | `pqz_anon_availability` | token | available or not; the continuation that does not fit; the largest fitting quorum (§10) | — |
+| availability | `pqz_anon_availability` | token | available or not; the continuation that does not fit; the largest fitting quorum (§10) | `AnonDepositUnavailable` (a read the answer needs cannot be made: nothing is taken as available), `GasUnquoted` (a part with no measured row on the chain: never taken as fitting); SPECIFIED, drafted and not built (2026-12-26) |
 | payment request (spend handle or either view key, PQP-0126) | `pqz_anon_request` | token, own UA, payment KEM version, `k`, whether it offers a hidden PQZ-account payout | the request's named fields (PQP-0092), the payment KEM key `kemPk` among them (controller call 64), with the payout-key bundle when offered | `KemKeyNotOwn` (PQP-0090's same-seed check), `PayoutBundleNotCurrent`, `KemVersionDedicated` (a version dedicated to another pool, or another version for a pool with a dedicated one; on a per-version view handle, a pool that none of its carried entries dedicates to its version, decided from the carried entries before any read, nothing issued and no `k` taken; PQP-0126 and its Change of 2026-12-14, owner: yes), `KemDedicationsUnconfirmed` (a wallet restored from the seed before the user confirms the dedications, or any handle under a version first seen outside the versions its sealed store knows and not yet confirmed there; PQP-0126, controller calls 71, 76, 81; on a shared or a full view handle, every pool of a chain whose registry lists a version that neither the handle's `knownVersions` nor a carried entry names, decided from the issuance's own read of that chain's `paymentKemVersions`, nothing issued and no `k` taken, until a new export is imported, the confirm call not lifting it; PQP-0126's second Change of 2026-12-14, owner: yes, controller call 297), `ViewKeyCheckUnconfirmed` (an imported view handle whose `check` the user has not yet confirmed equal to the value the exporting device showed; PQP-0126, verdict P-1) |
 | dedications (PQP-0126, controller calls 76, 81) | `pqz_anon_dedications_confirm` (the spend handle or a view handle) | own UA, the entries (`chainUid`, token, version each; an empty list is a valid answer; at most 1,024, controller call 82) | the entries shown; on the spend handle they are then added to the sealed store (PQP-0117) for versions not yet confirmed, the versions the registry lists that no entry names being shared; on a view handle nothing is kept and no version's status changes (PQP-0126's definition of the confirm call; fix re-read 4, P-10) | `Argument` (an entry naming a version the registry does not list for the UA, or, on a per-version handle, another version; an entry that contradicts one the handle holds; a list with two versions for one `(chainUid, token)` or one version for two pools, of one chain or of two; more than 1,024 entries; reviews R4-S-1, R4-U-1) |
 | published request (owner 2026-12-02, ZAP-0054, PQP-0080) | `pqz_anon_publish_request` (the spend handle: it signs), `pqz_anon_published_request` (anyone: the read) | token, own UA, payment KEM version, `k` (`seq` from the token's current count; `kemPkHash` the own key's hash by default, an option of the call leaves it zero, ZAP-0054, owner 2026-12-13); for the read, the payee UA and token | operation (the registry's `setPaymentRequest`, fee 0 allowed; a standalone registry write, which no gateway route takes (controller call 304, replacing 303): the SDK self-relays it from a native payer to `holderOf(ua)` (CLI-SDK-0009, CTR-UA-0065) and with no payer sends nothing, `SubmitPathNone`; a record signed with `ua-rs` is public data that anyone lands, a server-side client as the job API's plain `registry` row, [NODE-GW-0003](../../node/gateway.md#ua-standalone-writes)); the signed record kept as pending in the sealed store until it lands or is dead (the token's count passed its `seq`), its display saying that anyone may land a pending one (controller call 80, review R4-C-1); for the read the request's named fields, verified (ZAP-0054's payer rule), no bundle, its chain word the registry's and its token the one asked | as `pqz_anon_request`'s (a pool's dedication covers its published request, controller call 74); for the read `AnonRequestNone` (none published), `AnonRequestUnverified` (a record or key whose signature does not verify under the UA's key data, or an `msig` structure not tied to the id without the majority option; controller call 79), `KemHashMismatch` |
-| hidden deposit (step 1, then step 2) | `pqz_anon_deposit_hidden` | token, amount, payee (a request, a payee UA whose published request the SDK reads and verifies, PQP-0092, or none for self), relay path | the deposit number and, once step 2 lands, the leaf index | `AnonDepositUnavailable` (step 2 or another continuation would not fit, or a fit read could not be made, §10), `AnonPayeeDepositUnfit` (the owner's Q7 restriction, §10), `AnonRequestForeign` (chain word or token, PQP-0092), `KemHashMismatch` (the request's `kemPk` against its `kemPkHash`), `AnonRequestNone` (a payee UA with none published), `AnonRequestUnverified` (a published request that does not verify, ZAP-0054), `AnonBlockTooSmall` (§10's block rule), `SubmitPathNone` (no path for step 2, PQP-0091) |
-| step 2 alone (resume, recovery) | `pqz_anon_deposit_complete` | token, deposit number | the leaf index | none: it waits (PQP-0091) |
+| hidden deposit (step 1, then step 2) | `pqz_anon_deposit_hidden` | token, amount, payee (a request, a payee UA whose published request the SDK reads and verifies, PQP-0092, or none for self), relay path | the deposit number and, once step 2 lands, the leaf index | `SignerPathUnconfigured` (an `OFFCHAIN` token whose verifier's signers have no path in the chain profile, [PQP-0097's Change](#pqz-signers)); `AnonDepositUnavailable` (step 2 or another continuation would not fit, or a fit read could not be made, §10), `AnonPayeeDepositUnfit` (the owner's Q7 restriction, §10), `AnonRequestForeign` (chain word or token, PQP-0092), `KemHashMismatch` (the request's `kemPk` against its `kemPkHash`), `AnonRequestNone` (a payee UA with none published), `AnonRequestUnverified` (a published request that does not verify, ZAP-0054), `AnonBlockTooSmall` (§10's block rule), `SubmitPathNone` (no path for step 2, PQP-0091) |
+| step 2 alone (resume, recovery) | `pqz_anon_deposit_complete` | token, deposit number | the leaf index | none but `SignerPathUnconfigured` (an `OFFCHAIN` token whose verifier's signers have no path in the chain profile, [PQP-0097's Change](#pqz-signers)) and `NoFittingPath` (PQP-0098): it waits (PQP-0091) |
 | a submitter's handoff (PQP-0094) | `pqz_anon_request_auth` | the retained request inputs | the five fields to attach | `HandoffMismatch` (another deposit, leaf or statement), `ProofNotValid` (a proof outside the set's lengths or one that fails, PQP-0104) |
 | public deposit | `pqz_anon_deposit_public` | token, denomination, payee (as the hidden deposit's: a request, a payee UA alone, or none for self; review R4-X-3) | deposit number, leaf index | `AnonRequestForeign`, `KemHashMismatch`, `AnonRequestNone`, `AnonRequestUnverified` |
-| withdraw (public, merged, two-step, linked; the form from `poolWithdrawForm()` and the link) | `pqz_anon_withdraw` | token, note, recipient, payout (a public amount, or a hidden credit with the recipient's request), relayer and fee schedule, `change` (`kept`, or under `CREATOR` `passed` with the payee's request, PQP-0033; review P-4; with a passed change whose amount the payer chose, the chosen change `q`, PQP-0093) | one operation over its one to three transactions | `AnonContinuationUnfit` (§10), `PayoutBundleRequired` (a note-only request for a hidden payout, PQP-0090), `PayoutBundleMismatch` (PQP-0092), `AnonRequestForeign`, `KemHashMismatch` (a passed change's request, PQP-0092); a self-relay only after the confirmation that names the link (PQP-0093) |
-| ragequit | `pqz_anon_ragequit`; the cooperative exit (PQP-0030; controller call 127) as `pqz_anon_ragequit_prove` (the owner: a proof over the statement with payout 1, handed to the depositor) and `pqz_anon_ragequit_sign` (the depositor) | token, note or deposit number, payout (public or hidden; the cooperative exit public only); for `…_prove` the two shown terms, the deposit's depositor and the note's value (PQP-0114); for `…_sign` the handoff | operation; `…_prove` returns the handoff: the complete typed operation it proved over, `PqzPoolRagequit` with every field (`chainUid`, `token`, `depositor`, `depositNo`, `leafIndex`, `nullifier`, payout 1, `amount`, `keyVersion`, `salt`, `openingsHash`, `validUntilBlock`; PQP-0109; Codex U-1, Fable F10-2, controller call 144), and the proof, its length within the set's bound (PQP-0104), so a depositor's wallet sharing no private state with the owner's builds the entry from it (Codex T-7) | `AnonExitUnfit` (priced with the depositor's key class and the quorum, §10); `HandoffMismatch` (`…_sign`, before it signs: a `chainUid`, token or depositor other than the token's and the signing UA's, a record for `depositNo` whose depositor is not the signing UA or whose `status ≠ 2`, `leafIndex ≥ nextIndex`, a spent nullifier, a payout other than 1, an `amount` other than the value the depositor confirmed, a `validUntilBlock` already passed, or a proof longer than the bound or failing locally against the statement rebuilt from the typed operation and the stored leaf by the contract-equivalent checks: the call PQP-0104 uses, `pqz-offchain`'s `verify_offchain` (PQP-0052's one pool dispatch, the precompile's `verify_input` too) with op 12, the token's `poolPsid` and the rebuilt statement, after `1 ≤ len(proof) ≤ max_proof_len` of op 12's relation at the token's set (PQP-0052), so it accepts what the precompile or the verifier accepts (PQP-0060; Fable F11-5); PQP-0094's local check; Codex U-2, controller call 145) |
-| scanning | `pqz_anon_scan`, `pqz_anon_notes` | token; under `NAMED_ASP` each posted root's leaf list from the caller, with its size limit (PQP-0092) | notes and their states (PQP-0117) | `AspListRefused` (local, the list dropped, PQP-0092) |
-| a replacement opening | `pqz_anon_import_opening` (payee), `pqz_anon_resend_opening` (payer: the opening sealed to the request's custody version, PQP-0039, with the payee's `kemPk` kept from the paid payment request, never read again, call 64; review R4-Z-1) | token, the opening or the delivery's position | the merged note; the bytes for any off-chain channel | `OpeningRefused` (local only, PQP-0092) |
+| withdraw (public, merged, two-step, linked; the form from `poolWithdrawForm()` and the link) | `pqz_anon_withdraw` | token, note with the position the note list showed for it (required, PQP-0092), recipient, payout (a public amount, or a hidden credit with the recipient's request), relayer and fee schedule, `change` (`kept`, or under `CREATOR` `passed` with the payee's request, PQP-0033; review P-4; with a passed change whose amount the payer chose, the chosen change `q`, PQP-0093) | one operation over its one to three transactions | `ReceiverUnregistered` (a public destination, below the table; SPECIFIED); `SignerPathUnconfigured` (an `OFFCHAIN` token whose verifier's signers have no path in the chain profile, [PQP-0097's Change](#pqz-signers)); `NoFittingPath` (`NO_FITTING_PATH`, PQP-0098: the verifier's paths below its threshold, or its lists over the gas fit); `AnonContinuationUnfit` (§10, with no verdict counted), `PayoutBundleRequired` (a note-only request for a hidden payout, PQP-0090), `PayoutBundleMismatch` (PQP-0092), `AnonRequestForeign`, `KemHashMismatch` (a passed change's request, PQP-0092); `Argument` (the position named is not the line's live note: the note is spent, PQP-0092); a self-relay only after the confirmation that names the link (PQP-0093) |
+| what a first spend still owes (PQP-0092, PQP-0093; [PKR-0003](2026-12-23-pqz-pool-key-refresh.md#PKR-0003), [PKR-0004](2026-12-23-pqz-pool-key-refresh.md#PKR-0004); BUILT with the L4 round's PR 2, UNAUDITED) | `pqz_anon_withdraw_owed` | token, the own spend by its nullifier (a scan's, or a sent withdraw's), who sends it (the next relayer that takes it at its fixed fee, or an account the person names) | one operation a call: the auditor's link first, then step B, until the answer is that it landed. A wallet restored from its seed needs a scan before it and nothing else. The SDK proves and sends a continuation only at this call: it makes no request of its own because one is owed | `SignerPathUnconfigured` (an `OFFCHAIN` token whose verifier's signers have no path in the chain profile, [PQP-0097's Change](#pqz-signers)); `NoFittingPath` (`NO_FITTING_PATH`, PQP-0098: the verifier's paths below its threshold, or its lists over the gas fit); `Argument` (no such spend of this wallet; a last block less than its relayer's margin past the first spend's), `NoFreeRelayer`, `ConfirmationMissing` (an account of the person's own without the display of what it links) |
+| ragequit | `pqz_anon_ragequit`; the cooperative exit (PQP-0030; controller call 127) as `pqz_anon_ragequit_prove` (the owner: a proof over the statement with payout 1, handed to the depositor) and `pqz_anon_ragequit_sign` (the depositor) | token, note or deposit number, payout (public or hidden; the cooperative exit public only); the note's value the person confirmed, a required field whatever the payout (one request for both), compared with the scanned note before anything is proved, `Argument` otherwise (controller call 2026-12-27; BUILT `6b3138608`, UNAUDITED; below the SDK, `ua-rs` takes it for a credit, PQP-0114 "The value of a credit", and holds a public payout's amount in the signed struct); for `…_prove` the two shown terms, the deposit's depositor and the note's value (PQP-0114); for `…_sign` the handoff | operation; `…_prove` returns the handoff: the complete typed operation it proved over, `PqzPoolRagequit` with every field (`chainUid`, `token`, `depositor`, `depositNo`, `leafIndex`, `nullifier`, payout 1, `amount`, `keyVersion`, `salt`, `openingsHash`, `validUntilBlock`; PQP-0109; Codex U-1, Fable F10-2, controller call 144), and the proof, its length within the set's bound (PQP-0104), so a depositor's wallet sharing no private state with the owner's builds the entry from it (Codex T-7) | `SignerPathUnconfigured` (an `OFFCHAIN` token whose verifier's signers have no path in the chain profile, [PQP-0097's Change](#pqz-signers)); `NoFittingPath` (for the own exit and for `…_sign`; `NO_FITTING_PATH`, PQP-0098: the verifier's paths below its threshold, or its lists over the gas fit); `AnonExitUnfit` (priced with the depositor's key class, over with no verdict counted, §10); `HandoffMismatch` (`…_sign`, before it signs: a `chainUid`, token or depositor other than the token's and the signing UA's, a record for `depositNo` whose depositor is not the signing UA or whose `status ≠ 2`, `leafIndex ≥ nextIndex`, a spent nullifier, a payout other than 1, an `amount` other than the value the depositor confirmed, a `validUntilBlock` already passed, or a proof longer than the bound or failing locally against the statement rebuilt from the typed operation and the stored leaf by the contract-equivalent checks: the call PQP-0104 uses, `pqz-offchain`'s `verify_offchain` (PQP-0052's one pool dispatch, the precompile's `verify_input` too) with op 12, the token's `poolPsid` and the rebuilt statement, after `1 ≤ len(proof) ≤ max_proof_len` of op 12's relation at the token's set (PQP-0052), so it accepts what the precompile or the verifier accepts (PQP-0060; Fable F11-5); PQP-0094's local check; Codex U-2, controller call 145) |
+| scanning | `pqz_anon_scan`, `pqz_anon_notes`, `pqz_anon_replay` (the user's own reread from position 0, on the wallet's spend handle; none on an imported view handle; PQP-0117's Change of 2026-12-27, (4)) | token; under `NAMED_ASP` each posted root's leaf list from the caller, with its size limit (PQP-0092) | notes and their states (PQP-0117) | `AspListRefused` (local, the list dropped, PQP-0092) |
+| a replacement opening | `pqz_anon_import_opening` (payee), `pqz_anon_resend_opening` (payer: the opening sealed to the request's custody version, PQP-0039, with the payee's `kemPk` kept from the paid payment request, never read again, call 64; review R4-Z-1) | payee: token and the replacement's bytes. Payer: token and the own payment by its delivery's position (a hidden deposit by its number), never an opening | payee: the merged note. Payer: the bytes for any off-chain channel | payee: `OpeningRefused` (local only, PQP-0092). Payer: `Argument` (no own payment there as of the last scan, or no kept request of it; below the table) |
 | payment KEM version | `pqz_anon_publish_kem` | own UA, version and, on the user's choice, the pool (`chainUid`, token) it is dedicated to (PQP-0126) | operation (on a UA without version 1, version 1 first, as the first-receive row below; PQP-0080; the registry's `setPaymentKemKey`, a standalone registry write, sent as the published request's row above states; test: a registered UA with no native payer publishing a KEM version, then a request, beside a gateway that announces every route: `SubmitPathNone`, zero sends and zero posts; with a native payer each self-relayed to `holderOf(ua)`, the control; a mutant that posts the write to `/v1/ua/register` killed by the first; controller call 304); when that pool has a published or a pending request, its republication under the version (one `setPaymentRequest`, confirmed by the user), sent once the version's record has landed (final by the chain's rule), shown as pending until it lands; the [payment notice](../../decisions/ARCH-POS-0031.md#late-dedication-notice) shows the latest published version or, at count zero, that payment by UA is unavailable (`AnonRequestNone`), and warns about any signed pending request even if republication is declined or fails (controller calls 77, 80, 84) | `KemVersionDedicated` (check [PQP-0126](2026-11-30-pqz-anonymity-ua-rs.md#PQP-0126) before publication or reuse of a held version. Refuse a number already used in any registry the wallet uses or dedicated in the sealed store unless the dedication is for the identical `(chainUid, token)`. A different chain conflicts even at the same token address. Send nothing on conflict) |
 | payment KEM at UA registration (owner 2026-12-02; owner: yes; ZAP-0054, PQP-0080) | the account module's registration, ZAP-0077's row (one row for both families: `payment_kem.pqz_pool`, `true` by default); it is built unsigned by `review_register`, reviewed with its quote, then signed unchanged by `prepare_register`, ZAP-0077's next row (owner 2026-12-13: the user sees the review first, then decides to sign); family 2's entry with version 1 and its `kemPkHash`, or the family named as left out, is among the review's rows, and `payment_kem.pqz_pool` off or a registry that lists no family 2 signs no family-2 record (round-3 reread P3-1; round-5 rereads P5-1, P5-2, P5-4, P5-5); as that row also: only what the value's writes carry is signed, a pending cache part puts the proof in `storePqzPop`, a part or a proof stored meanwhile is landed and not refused, and no signed calldata leaves the device before the user confirms sending that write: a fresh random placeholder in the signer's own format, at the longest the signer can produce, in every request before it and no `OpStack` L1 data fee read on any write's bytes (it is the bound computed from the envelope's length, for every write), the shared sender as built after it (a refusal at its simulation sends nothing, keeps the operation for `resend` and, for a write that carries a signature, says the endpoint has seen it; a record landed by another sender is `Landed` on a decisive read, `Reverted` only with the record absent at or after the failed receipt's block; the later writes resumed from the entries and the proof kept in `sdk.state`, each confirmed again), no `Linea` fee request of its own in the registration,  `registerWebAuthn` as `register`, a stored key row carrying its payment KEM entries, a payment-only value signing one record and no PoP, `setPaymentKemKey` sent to the UA's holder (owner 2026-12-13; round-6 rereads P6-2, P6-3, P6-4, Z6-1; round-7 rereads P7-1 to P7-5; round-8 rereads P8-1 to P8-3, P8-5, Z8-4; round-9 rereads P9-1 to P9-6; round-10 rereads P10-1 to P10-5, Z10-1 to Z10-4; round-11 rereads P11-1 to P11-5, Z11-1 to Z11-4; round-12 rereads P12-1 to P12-3, Z12-1 to Z12-3) | — | the family-2 entry at version 1, as ZAP-0077's row (the families from `paymentKemFamilies()`, a group UA none by default, the split sent as `register`, `storePqzPop`, then one `setPaymentKemKey` per entry; a registry without the view refused `RegistryReleaseUnsupported`; a UA registered from a registration blob (a sponsored registration: the receiver's blob, sent by the sender) carries none, the blob's `v: 1` omitting `paymentKems`, its wallet sending `setPaymentKemKey` itself at first receive, controller call 108; controller calls 87, 90, 92, 98) | as ZAP-0077's row |
 | first receive (owner 2026-12-02; ZAP-0054, PQP-0080) | `pqz_anon_request`, `pqz_anon_publish_request` and `pqz_anon_publish_kem` on a UA whose family-2 version 1 is not registered (absent from `paymentKemAt` for `(ua, 2, 1)`: registered without it, from a registration blob included, or an older UA; a dedicated version published first does not count, so the trigger is never `paymentKemCount(ua, 2) == 0`; ZAP-0077's row, one rule for both families; Codex re-read of 2026-12-14, B-5, C-3) | as the call's own | first, before any send, apply the payment KEM row's dedication check to the requested dedication, including a held record, and check the sealed store for version 1. Version 1 dedicated to another pool (on any chain, PQP-0126) is `KemVersionDedicated` with zero sends (round-2 review P-9); then version 1's `setPaymentKemKey` (the shared version; PQP-0114's row confirmed), final by the chain's rule; then, for a call that names or publishes a dedicated version, that version's `setPaymentKemKey` once version 1's has landed, sent only when `paymentKemAt` holds no record of that version (a version already registered, such as a dedicated version 7 published before version 1, is never sent again: the registry refuses a used version, `UAKemVersion`; fix re-read P-2); then only the request the call names, under its version, once that version's record has landed or is the one already held (PQP-0090's issuance check reads it): a user who wants the pool on its own key from the first request calls `pqz_anon_publish_kem` with the pool first and requests under that version, so no shared-version address is issued for it; for an `msig` or a group-key UA (`0x0110`–`0x0113`, `0x0121`) only on the group's explicit choice, PQP-0090's custody terms shown before any participant signs the record (controller call 87, review R5-X-3) | on a view handle `AnonTierRefused`, zero sends; `KemVersionDedicated` (above). Tests (P-9): `pqz_anon_publish_kem` with a number dedicated to another pool on another chain refused, zero sends, and with the same dedication taken; a first receive whose store holds version 1 dedicated to another pool refused, zero sends, and with version 1 undedicated sent (the positive control). Tests (B-5, C-3): a first `pqz_anon_request` and a first `pqz_anon_publish_request` each under a dedicated version on a UA with no version: version 1 registered first, then the dedicated one, and only the dedicated request issued; `pqz_anon_publish_kem` of a dedicated version 7 on a UA with no version: version 1 registered before it, and a later request for another pool under version 1 issued with no further registration (red under the count trigger, which never registers version 1); the same calls on a UA that already has version 1: no second version-1 send. Tests (fix re-read P-2; re-read 3, P-8), each starting from a UA that holds version 7 alone, dedicated to T, with no published or pending request: `pqz_anon_request` and `pqz_anon_publish_request` for T under version 7: version 1's record the only `setPaymentKemKey` sent, then the request issued under the held record of 7; `pqz_anon_publish_kem` of that same dedication: version 1's record the only write, no request and no republication (none was published or pending), then a `pqz_anon_request` for T under 7 issued as the control (each red when 7 is sent again: `UAKemVersion`) |
 | group custody (PQP-0090, PQP-0112; review X-6) | `pqz_anon_custody_attest` (the building member), `pqz_anon_custody_check` (each cosigner, before it approves the group's deposit, KEM version or published request) | the `msig`, the role (1 the deposit, 2 the family-2 KEM record, 3 a published family-2 request) and the record itself as named fields, never a bare digest (role 1 the prepared deposit operation, role 2 the `UAPaymentKemRecord`, role 3 the `UAPaymentRequestRecord`; `ua-rs` rebuilds the digest and shows the record, PQP-0112; Codex D-2, E-1); for the check the same record, from the transaction the cosigner is asked to approve, the attestation and, for role 1, the payee the cosigner is shown (the proposal's request, or self), with which `ua-rs` rebuilds role 1's record (PQP-0112's "Role 1 binds the payee", controller call 298) | the `PqzPoolCustody` attestation; the attesting member, shown with who can spend, recover and ragequit (PQP-0090); a role-2 attestation the cosigner approves is kept in its sealed store (PQP-0117) | `CustodyAttestationRefused` (on `…_attest`: a record this handle's seed did not make, PQP-0112's three role checks, nothing signed; on `…_check`: it does not verify under the member's registered key, names no member of that `msig`, or carries another digest than the one asked (PQP-0090's vector; review R2-X-3), for role 1 the payee shown to the cosigner included (a request replaced in the proposal alone; test: the builder's deposit and attestation checked beside another payee's valid request, and beside "self", each refused and nothing approved, the builder's request approved and its payee shown; a mutant that checks the deposit digest alone killed by the swap), or for role 3 names another member than the role-2 attestation this cosigner kept for the version (reviews R3-X-2, R4-X-2); the cosigner approves nothing); with no kept role-2 attestation for the version, "the version's member is not verified" and no approval by default (controller call 83) |
 | issuer and ASP | `admin::pqz_anon_exclude`, `admin::pqz_anon_post_asp_root` | exclusion takes token, deposit number and `ref`. ASP posting takes token and root | exclusion direct or through the router's `mtxPqzPoolExclude` (CTR-GOV-0034). ASP posting by `aspUA` through `mtxPoolPostAspRoot` (PQP-0038) | — |
-| auditor | `pqz_anon_audit_scan`, `pqz_anon_audit_export`, `pqz_anon_audit_import` | token; the export | amounts, endpoints and links read; the three unread cases of PQP-0036 | — |
+| auditor | `pqz_anon_audit_scan`, `pqz_anon_audit_export`, `pqz_anon_audit_import` | token; the export | amounts, endpoints and links read; the three unread cases of PQP-0036; an amount this build has no read of is `NoRead`, never a zero ("The auditor's scan" below) | a reader without a key handle for the token's scope, by name ("The auditor's scan" below) |
+| a payee's terms before a deposit (PQP-0114; BUILT with the L4 round's PR 2, UNAUDITED) | `pqz_anon_payee_terms` | token, the payee (as the deposits take it) | the payee's terms, for the person to confirm | `AnonRequestForeign`, `KemHashMismatch`, `AnonRequestNone`, `AnonRequestUnverified` |
+| what each payment KEM version is for (PQP-0126; built) | `pqz_anon_versions` | own UA, token | the use of each payment KEM version of the UA on the chain (shared, or the pool it is dedicated to) and the token's payment notice | — |
+| the steps of a receiving call (the request, published-request, payment KEM and first-receive rows; PQP-0117; built) | `pqz_anon_receive_quote`, `pqz_anon_receive_submit`, `pqz_anon_receive_owed`, `pqz_anon_receive_next`, `pqz_anon_receive_resume` | the call's plan as it was shown, with the terms the person confirmed; for a later step, the owed call | the quote of the registry write the plan's first step sends, or none where it sends nothing; the first step signed and sent, the later ones owed; the calls whose later steps wait, with no read of the chain; the next owed step as a plan to show; that step sent on the confirmation this process still holds | `ConfirmationMissing` (other terms than the confirmed ones; a resume after a restart: the step is planned, shown and confirmed again), `PreparedUnknown` (the steps changed since the plan was shown, it was submitted before, or it is another pool's) |
+| the calls of an imported view handle (PQP-0126; built) | `pqz_anon_view_scan`, `pqz_anon_view_notes`, `pqz_anon_view_request`, `pqz_anon_view_import_opening`, `pqz_anon_view_dedications_confirm` | the imported handle, then the inputs of the call each stands for | as `pqz_anon_scan`, `pqz_anon_notes`, `pqz_anon_request`, `pqz_anon_import_opening` and `pqz_anon_dedications_confirm` on that handle: a full key's notes as watched, an incoming key's received notes; the dedications are held to what the key carried, nothing is kept and no version's use changes | `ViewKeyCheckUnconfirmed`, `KemVersionDedicated`, `KemDedicationsUnconfirmed`, `AnonTierRefused`; `OpeningRefused` (the opening's import, as on the spend handle) |
+| a withdraw's relayers, its next attempt and its state (PQP-0092, PQP-0093; BUILT with the L4 round's PR 2, UNAUDITED) | `pqz_anon_withdraw_relayers`, `pqz_anon_withdraw_next`, `pqz_anon_withdraw_state` | token and the payout's form; the withdraw by one of its operations and who sends the next attempt (an account the person names, or the next relayer that holds no job of it); the withdraw by one of its transactions | the relayers with their fees, for the person to confirm; the next attempt prepared from what was confirmed and kept, its relayer and fees in the review beside every earlier attempt that can still land; the withdraw over all its attempts, told from the pool's records at a final block, with a gateway's report beside it that ends nothing | `SubmitPathNone`, `NoFreeRelayer`, `WalletLocked`; `Argument` (a job of it read `dead`, it ended, the new fees leave no chosen change, or there is no such withdraw): nothing is proved or posted |
+| the own account's send (PQP-0093 ["The own account"](#own-account); controller call 2026-12-27, the owner may override; SPECIFIED but the first spend's and its continuations' choice, which are BUILT) | the calls of the rows above that make an operation (both deposits and step 2, the withdraw with its next attempt and what it owes, the ragequit and the depositor's half of the cooperative exit, the ASP's root) and the taxed payout's | the row's own inputs, and the user's choice of the own account in place of a relayer: the native account that sends, named by the user; for a hidden deposit which of its two steps | operation; a first spend with `relayer` the account and `fee = 0`, step 1 at an envelope fee of 0 with nothing bound, the entries that name no sender as built for a gateway | `ConfirmationMissing` (no confirmation that names the sending account, or one that names another; zero sends, and nothing read or proved where the entry is built for its path); `SubmitPathNone` (no gateway takes the entry and no own account was chosen: never a fallback, never `Auto`); `Argument` (a relayer and the own account both named; an own-account entry on another path); `GasUnquoted`, `FeeAboveCap`, `PayerDelegated` as CLI-SDK-0009's self-relay |
+| a landed link proved again (["A landed link proved again"](#link-again); PFS-0030; SPECIFIED) | `pqz_anon_link_proof` (the spend handle) | token, the nullifier of an own spend | an export of the auditor's kept evidence holding one item: the link, its `PqzPoolLinkOpen` with a last block of 0, a new proof; sent nowhere | `AnonTierRefused`; `Argument` (no such spend in the scan, no landed link, a `PRECOMPILE` token, a commitment or ciphertext that is not the record's): nothing proved |
 | view keys (ruling 17, PQP-0126) | `pqz_anon_view_key_export` (the spend handle; a full view key for either incoming key; a shared incoming key for a per-version one; the dedication entries of the export's scope from the sealed store, controller call 71, and for a shared or a full key the versions that store knows, `knownVersions`, controller call 297), `pqz_anon_view_key_import` (the watching device), `pqz_anon_view_key_check_confirm` (the imported handle, once, after the user compared; verdict P-1) | own UA, tier and, for an incoming key, the shared scope or one version (a pool's dedicated version); the export's bytes and the chain whose registry the import checks (PQP-0126), and for the import the watched UA, named by the caller: every read of the import is keyed by that UA, so a client shows PQP-0126's notice with it before the call (round-3 reread P3-2); for the confirm call the handle and the `check` its display showed | the bytes, after PQP-0114's row, which shows their `check`, is confirmed; a view handle of that tier for that chain's pools, its import display showing the `check` `ua-rs` recomputed (all 32 bytes, 64 hex digits, to compare with the exporting device's) and, for a shared or a full key, listing every registered version with its status (dedicated by a carried entry, shared when `knownVersions` alone names it, unconfirmed when neither does, with the notice that the handle issues nothing on this chain until a new export; PQP-0126, controller calls 81, 297), for a per-version key naming the pools it issues for (its carried entries) or saying that it watches only, with no version shown as unconfirmed and no such notice (PQP-0126's first Change of 2026-12-14, C-1 (b); fix re-read 4, P-11); for the confirm call the confirmation kept with the handle (PQP-0117) | `AnonTierRefused` (a tier or scope above the handle's: a full key from an incoming handle, the shared key or another version from a per-version handle); for the export `KemDedicationsUnconfirmed` (the exporting handle's dedications are not confirmed, PQP-0126: a wallet restored from the seed before the confirm call, or a version of the export's scope first seen and not yet confirmed there; its list would be read as complete, each version its `knownVersions` alone names taken as shared; the gate is the request's, read included: a shared or a full export first makes the issuance's read of the UA's `paymentKemVersions` at one final block, so a version another device of the same seed published since this handle's last scan is seen and refuses the export until confirmed (on a view handle, a full handle's export of the shared incoming key, until a new import: `pqz_anon_dedications_confirm` keeps nothing there; PQP-0126's second Change of 2026-12-14; fix re-read 4, P-10), and a failed read exports nothing; a per-version export makes no such read; Codex re-read of 2026-12-14, B-1, C-2, and its fix re-read, P-1; as ZAP-0077's row); `ViewKeyCheckUnconfirmed` (an export from an imported handle whose `check` is not confirmed; a request the same, above); for the confirm call `Argument` (a value other than the handle's `check`); `Argument` from `ua-rs` (more than 1,024 dedication entries, or a list that is not well formed; controller calls 81, 82; a `knownVersions` list of more than 2,048 versions, out of ascending order or with a duplicate, at export and at import; at import, bytes whose `ua` is not the named one, nothing kept; test: an import naming another UA than the bytes' refused, every recorded read keyed by the named UA, the bytes' own UA named as the control; P3-2) |
-| on a view handle (either tier; review X-3): `pqz_anon_deposit_hidden`, `pqz_anon_deposit_complete`, `pqz_anon_request_auth`, `pqz_anon_deposit_public`, `pqz_anon_withdraw`, `pqz_anon_ragequit`, `pqz_anon_ragequit_prove`, `pqz_anon_ragequit_sign`, `pqz_anon_resend_opening`, `pqz_anon_publish_kem`, `pqz_anon_publish_request`, `pqz_anon_custody_attest` (each proves, signs or seals for another party); a view handle keeps `pqz_anon_availability`, `pqz_anon_request`, the scans, `pqz_anon_import_opening`, `pqz_anon_custody_check`, `pqz_anon_dedications_confirm` and the view-key calls; the issuer, ASP and auditor calls take their own keys, never a pool handle | — | — | — | `AnonTierRefused` (the handle's tier lacks the right; zero sends) |
+| on a view handle (either tier; review X-3): `pqz_anon_deposit_hidden`, `pqz_anon_deposit_complete`, `pqz_anon_request_auth`, `pqz_anon_deposit_public`, `pqz_anon_withdraw`, `pqz_anon_ragequit`, `pqz_anon_ragequit_prove`, `pqz_anon_ragequit_sign`, `pqz_anon_resend_opening`, `pqz_anon_link_proof`, `pqz_anon_publish_kem`, `pqz_anon_publish_request`, `pqz_anon_custody_attest` (each proves, signs or seals for another party); a view handle keeps `pqz_anon_availability`, `pqz_anon_request`, the scans, `pqz_anon_import_opening`, `pqz_anon_custody_check`, `pqz_anon_dedications_confirm` and the view-key calls; the issuer, ASP and auditor calls take their own keys, never a pool handle | — | — | — | `AnonTierRefused` (the handle's tier lacks the right; zero sends) |
+
+**A public destination is checked before the proof** (BUILT, `5f400f90d`, UNAUDITED, but for a fee recipient that a
+relayer supplies on a first spend, which is not checked; controller call 2026-12-27; owner: no, the owner may
+override). The receiver check every payment prepare makes ([SDK spec](2026-11-17-scaas-sdk.md) §7.1; owner 2026-11-19,
+R3) is made for each derived id a pool spend pays in public units, the recipient of a public payout and a fee
+recipient: one that no generation of the registry line holds, or any on a chain profile naming no registry, is
+`ReceiverUnregistered`, and one whose kind does not sign `ReceiverKindNotAccepted` (§7.1 of that spec), with no proof
+made and nothing sent. The token reverts `UANotRegistered` or `UAKindNotAccepted` for it
+([contract file](2026-11-30-pqz-anonymity-contract.md), "Public payout destination"), today after the proof. It is the
+one condition of the contract the SDK checks first, because the proof is the cost. The read is of a registry record,
+public data keyed by the payee, which PQP-0092 allows ("Nothing secret of the payee"); it is never made for a hidden
+payout, whose destination is not looked up (PQP-0092, "A destination"). The token's revert stays the guard. *Test,
+by property:* a public withdraw to a derived id nothing registered is refused by that name with the prover never
+called (a call counter), nothing sent and the note live; once that id is registered the same withdraw lands; a native
+id passes with no registry read; the trace of a hidden payout holds no read keyed by its destination. Mutants: the
+check after the proof; the fee recipient left out; the check made for a hidden payout.
+
+**The calls as built and as drafted** (2026-12-26, the PQZ pool L4 round, read at `ec1990f64`; where a line adds to
+a rule it is a controller call: owner: no, the owner may override; all of it UNAUDITED).
+
+- **View keys (BUILT).** `pqz_anon_view_key_terms` answers what the user is shown of a key before its export
+  (PQP-0114's row: the `check`, no bytes), and the export takes back the `check` that was confirmed: `Argument` for
+  another, or for a key that changed since. `pqz_anon_view_key_import_notice` gives PQP-0126's notice for the named
+  UA; it asks nothing of a node, and the import is `ConfirmationMissing` before any read until its caller states
+  that the user was shown it. An imported handle is one per chain, tier and scope, never one per token. The
+  `check` confirmation is kept under the `check` itself, with no version list beside it, so it holds for the same
+  bytes imported again.
+- **The submitter's handoff (BUILT).** What `pqz_anon_request_auth` takes holds the step-2 struct (deposit number,
+  leaf, last block), the statement and the proof with their two hashes, the verifier and its epoch as the submitter
+  read them, the signers to ask with their limits, the last `verdictValidUntil` and the job's origin. It has no
+  field for the family, the registry, the release, the set or the class, which PQP-0094 lets a submitter send: the
+  wallet takes those from the token it names and from its own reads, and trusts nothing handed.
+- **A payer's resend (BUILT with the L6 round's Task 21, UNAUDITED).** `ua-rs`'s `poolResend` rebuilds an own payment
+  from the seed and the payment's kept terms, holds it to the words on chain and seals its opening again to the paid
+  request. `pqz_anon_resend_opening` makes no request at all: it works on the pages of the last scan and on the request
+  as this wallet kept it. So a payment made on another device, or before a restore, has no resend here (`Argument`). A
+  deposit goes by its number, a landed one or a passed change also by its leaf's index. A deposit still in the sink is
+  held to its commitment, which does not bind the amount: the amount is the payer's kept word until the leaf is in the
+  tree. A resend has no creator memo.
+- **The group custody (BUILT with the L6 round's Task 20, UNAUDITED).** `pqz_anon_custody_attest` and
+  `pqz_anon_custody_check` take the record by its named fields, and read the `msig`, its current structure and its
+  members' keys themselves at one final block: no caller hands a member set. The attestation is shown first and is
+  signed once the caller gives back the text it was shown.
+- **The auditor's scan (BUILT with the L4 round's PR 2, UNAUDITED).** What the
+  auditor is promised stands as [PQP-0035](2026-11-30-pqz-anonymity-contract.md#PQP-0035) and
+  [PQP-0036](2026-11-30-pqz-anonymity-contract.md#PQP-0036) state it: the amounts of hidden deposits and of
+  hidden payouts, the endpoints, the links. Two things the build does not give, each a limit of the build
+  and none a change of that promise, after the read that was the third:
+  - *A hidden payout on an opening token* is read (BUILT with the L6 round's Task 23, UNAUDITED; `NoRead` until
+    then, controller call 2026-12-26)*.* The read is the opening `O_a` in the payout's blob (PQP-0027's layout),
+    checked as a deposit's sink credit is: `O_a` alone is opened, the ciphertexts are compared and never decrypted,
+    the PQZ key is not used (ARCH-POS-0013). The auditor is the one of the epoch in the spend's record, the
+    recipient's keys are the registered ones of the version the blob names, and a copy that does not pass is
+    `Refused`, never a number.
+  - *Two readers have no derived three-key handle* and read with a key of their own (written with the L6 round's Task 24,
+    UNAUDITED; refused whole until then, controller call 2026-12-26)*.* An `msig` auditor's request names the `msig` with one
+    `Member` slot, whose seed is the wallet that holds the group's PQZ keys; nothing is signed. The key is the held one the
+    record was made from ([MOK-0014](2026-12-23-pqz-msig-opening-keys.md#MOK-0014)), found by the registered key's hash and
+    never derived for the `msig`; a version this wallet does not hold is `NotThisKey` at its place. On a token whose keys are
+    a scope's, every page has to be one a strict majority of the chain's nodes gave (MOK-0003), else the scan is refused whole
+    with `ReadNotAgreed`; on a token with its own key and no opening no held key exists, and it is `Argument`. The auditor of
+    such a token by a single key reads on the caller's word alone, `accept_token_key_exposure`, as
+    [ABS-0017](2026-12-24-auditor-by-sender.md#ABS-0017) takes it: without it the scan refuses whole on the token's
+    configuration, before any key is derived, with `TokenKeyExposureNotAccepted`; with it the answer says what the key is
+    exposed to. A link there is read only after its landed proof verified, with this key too (PQP-0036).
+  - *A taxed payout's amounts are not in the scan yet* (controller call 2026-12-26)*.* A spend of event 6
+    ([PPX-0043](2026-12-22-pqz-pool-taxed-payment.md#PPX-0043)) is listed with its link, and the scan answers
+    `NoRead` for its amount (the one `NoRead` left), decided from the event before any key is used: never
+    `Refused`, which would be a statement about a copy that nobody checked, and never the untaxed reader's
+    answer over a taxed blob. `N`,
+    `T` and `F` are the auditor's by the blob record
+    ([PPX-0044](2026-12-22-pqz-pool-taxed-payment.md#PPX-0044), the auditor's row); that read is the third
+    cell of the L6 plan's Task 24, built with its Task 25.
+- **Gas rows: what is measured, and what is not.** The reference table (forge, with stand-ins,
+  `clients/scaas-sdk/gas/reference/PqzToken.json`) has rows for the pool's entries at an empty delivery; a step 1
+  without an auditor has its rows at association step 0 on both paths and none at step 1 or 2. The round's local
+  landing (`clients/scaas-sdk/runs/2026-12-09-pqz-pool-l4-landing.txt`; `n2304-kmax4096`, the software and the
+  precompile configuration) landed a public deposit, a hidden deposit with its step 2, a public withdraw, a withdraw
+  with its link, a public and a hidden ragequit, each within its quote's gas limit, and found three figures the
+  reference table lacks. It measured them as that copy's own rows, rounded up to 1,000 (regular; regular + state;
+  software, then precompile):
+  - `mtxPoolWithdraw` `A=0,C=1,L=1,hashMatrix=mds,delivery=empty,path=precompile`: 6,180,000 in both; 9,122,000,
+    9,125,000;
+  - `mtxPoolRagequit` `payout=hidden,C=1,U=0,hashMatrix=mds,path=precompile`: 7,449,000, 7,450,000; 28,909,000,
+    28,910,000;
+  - an `mldsa65` signature checked in software: 5,828,000.
+
+  A copy's rows are that chain's and not the reference table's. The two variants get their reference rows by a forge
+  gas run, as every gas pin does (isolated, at the repository's gas limit, old → new in the commit); the software
+  `mldsa65` check has no reference row by the owner's ruling of 2026-12-01
+  ([ARCH-POS-0033](../../decisions/ARCH-POS-0033.md)) and stays a chain's own row. **Not measured on any chain:** a
+  populated delivery on any entry; an opening token's value proof and payout parts (`op1=pqzl-split`, `opening=1`);
+  outside the pool, a PQZ debit with its `pqzAuth` checked in software (CLI-SDK-0009's second Change of 2026-12-27:
+  its quote is the row and the kind's verify row twice, a sum and not a landing). The first two are `GasUnquoted`, so
+  a deposit for another owner is not available until a row is measured (PQP-0120); so are the three PQZ entries
+  without a row, the multi transfers and the taxed payment. A forge gas pin is a computed figure, not a timing:
+  AGENTS.md's "no calibration without asking" speaks of measurements that other work can skew, so the run waits for
+  no word of the owner (controller call 2026-12-26).
+- **Where a withdraw's link is confirmed (BUILT with the L4 round's PR 2, UNAUDITED).** A self-relay binds its account as the relayer in
+  the proof, so the confirmation that names the link (PQP-0093) is an input of the prepare: the person was shown
+  what that account's transaction links and chose it, before anything is proven. A continuation with
+  `relayer = 0`, whose bytes any account may send, goes from the person's own account only through the linked
+  submit, whose confirmation names that account; without the display it is `ConfirmationMissing`.
+- **The head reads of a spend and of an exclusion (BUILT with the L4 round's PR 2, UNAUDITED).** A withdraw is proved on one read at the
+  head: the token's words, its rings, the leaves after the kept ones and, under `CHAIN_DERIVED`, every deposit, the
+  same requests whatever the note. The exclusion's path (PQP-0037) is rebuilt from the token's whole deposit pages
+  at one head block and held to its newest association root; the deposit's number is in no request of its own.
+- **The exits (BUILT with the L4 round's PR 2, UNAUDITED).** A ragequit with a hidden payout is sealed to the depositor's own key as the
+  registry holds it at the head the exit is proved on. The depositor's check of a cooperative exit's handoff
+  (`check_ragequit_handoff`: the statement rebuilt from the operation and the stored leaf, the proof verified over
+  it) is a call of the `ua-rs` crate that the SDK makes; PQP-0115's surface has no command for it.
+- **Who signs as a depositor and as the ASP (BUILT, UNAUDITED; a stored external key SPECIFIED as refused).** The
+  token takes a pool signature only from a holder of
+  [CTR-PQZ-0012](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0012) (`UAPqzHolder`): a single-key PQ UA, or an
+  `msig` that is PQ-eligible. The calls that sign as the depositor (the hidden and the public deposit, the ragequit, the
+  cooperative exit's signature) and `admin::pqz_anon_post_asp_root` sign for both. An `msig` that is not eligible as it
+  stands is `UAPqzHolder`, met before anything is proved, signed or sent.
+  - **An `msig`'s deposit has one builder.** `pqz_anon_deposit_public_propose` and
+    `pqz_anon_deposit_hidden_propose` build it on one member's wallet and sign nothing. The caller says that the person
+    was told what that means (`ConfirmationMissing` otherwise). For a hidden one that wallet holds the `msig`'s PQZ key.
+    The member attests what it built, and every member prepares the deposit from the same named fields, the built part
+    and the attestation.
+  - **Each slot signs over the attestation checked again.** The check runs when the deposit is prepared, over a final
+    block when a slot signs, and inside `ua-rs`'s cosigner call over the structures that slot signs under. A failure is
+    `CustodyAttestationRefused` and no key is used. The review names the attesting member and who can spend, recover and
+    take back the note.
+  - **A hidden deposit takes two signatures of each slot:** the debit's `PqzAuth` and the envelope. A member's
+    `MemberSig` text holds both.
+  - **The amount** is recovered and compared where the signing wallet holds the `msig`'s PQZ key. Elsewhere the review
+    says that it is the building member's word. The review also says that the building member's mnemonic does not recover
+    a pending step 1 alone: the vault or backup entry of the `msig`'s PQZ key of that version is needed too.
+  - **One structure.** A member's signature of a pool operation names the version of the structure, and of an inner
+    `msig`'s, that it was made under. Two versions together are `PreparedStale`, before any send.
+  - **Limits.** No call of the SDK installs an `msig`'s PQZ key: a wallet has it from its restored vault or from
+    `ua-rs`'s share call. A ragequit with a hidden payout is signed on the device that proved it; members on other
+    devices sign the public one through the cooperative exit's handoff.
+  - For a native key and a Zether key `Argument` is the token's own refusal met before a send: neither is a holder.
+    A stored external key stays `Argument` with them (controller call 2026-12-26; SPECIFIED).
 
 **The paths of the signed direct entries** (PQP-0124; Codex E-4). A ragequit, a public deposit and an ASP root are
 direct calls with the signature in their arguments and no envelope twin (an exclusion is not one of them: it is relayed
 as the router's `mtxPqzPoolExclude`, the issuer and ASP row). The SDK sends one by self-relay from a native payer,
 through a job-API submitter, or at a gateway whose announce lists the entry; with none of them `SubmitPathNone`, zero
-sends. Door A takes such an entry as a `call` job when the gateway's announce lists it in `fee0_entries` for the token
+sends. That is the built form: `Auto`'s payer sends the entry where no gateway lists it. By
+["The own account"](#own-account) (SPECIFIED) the payer sends only as the user's chosen and confirmed own account,
+never by `Auto`.
+Door A takes such an entry as a `call` job when the gateway's announce lists it in `fee0_entries` for the token
 (owner 2026-12-13, [PQP-0169](2026-12-08-pqz-anonymity-node.md#PQP-0169): its signature checked before any proof work,
 under the fee-0 rule); a gateway that does not list it is no path for it.
+
+<a id="link-again"></a>**A landed link proved again** (the withdrawer's side of
+[PFS-0030](2026-12-27-payment-from-state.md#PFS-0030)'s replacement; what the lines below add is a controller call of
+2026-12-28; owner: no, the owner may override; **SPECIFIED**, the [L6 plan](../plans/2026-12-09-pqz-anonymity-l6.md)'s
+Task 28; the prover below the SDK is BUILT, `ua-rs`'s `PqzPoolSpend::prove_link`, UNAUDITED).
+On an `OFFCHAIN` token state keeps a link's ciphertext and never its proof; the record is to keep the proof's hash
+([PFS-0031](2026-12-27-payment-from-state.md#PFS-0031): SPECIFIED, the payment-from-state plan's Task E1;
+`PqzPoolLinkRecord` holds none at `2977dd645`), and nobody is bound to keep the link's transaction. The link's owner,
+the wallet that made the withdraw, makes another proof at one call, `pqz_anon_link_proof`: its inputs the token and
+the nullifier of an own spend, nothing else.
+
+- **From state, through the scan alone** (controller call 2026-12-28; the **Privacy** rule of PQP-0092). The call runs
+  the pool's scan on to a final block, whole ordered pages from the reader's last position as every scan, and takes
+  every word from what that scan committed: the token's words; the spend's record, for its `salt`; the link's record
+  (`linkCommit`, `linked`, the auditor's epoch, the key version); the ciphertext at its pointer, whose bytes the pages
+  fetch for every record; the auditor of that epoch and its PQZ key at the recorded version, which the scan reads and
+  keeps for every landed link, whoever reads (`pages.rs`'s `recorded`, `Kept::key`; key records are never deleted,
+  PQP-0036). Each of these words is kept at `2977dd645`. The call makes no read keyed by the nullifier
+  (`poolNullifier`, `poolLink`), no pointer read and no key read of its own: its requests are the same whichever own
+  nullifier it names.
+- **From the wallet's own secrets:** the pool seed on the spend branch, which gives `ρ_l` and the link's encryption
+  seed from the nullifier, the salt and the key's hash (PQP-0036); and from its own committed scan (PQP-0117) the
+  nullifier and the deposit number `n` of the note it spent. Nothing kept from the first proof is used: a wallet
+  restored from its seed needs a scan and nothing else.
+- **Held before the proof:** the record's `linkCommit` is the commitment the wallet derives for `n`, and the
+  ciphertext it makes again equals the stored bytes. Where either differs nothing is proved and nothing is given out.
+- **The new proof** is another op-14 proof over the same record, key and ciphertext, made with fresh randomness
+  (PFS-0031's condition), so its hash is not the record's `proofHash`. Its `PqzPoolLinkOpen` names `relayer = 0`,
+  `feeRecipient = 0` and `validUntilBlock = 0`: no record keeps the landing call's three words (PQP-0036), and a last
+  block of 0 is refused by the token at every block (`PoolExpired`: the pool's common checks hold `block.number ≤
+  validUntilBlock`), so the item is evidence and never a transaction. 0 is expired, never "no bound": a pool of any
+  family keeps that reading, and a test pins it at the token. Its statement differs from the landed one's in that
+  context word alone. The second proof is safe by more than fresh bytes: the prover draws its masks from its random
+  bytes hashed with the op, the statement and the witness (CTR-PQZ-0019's hedge, `pqzh/ligero`'s `Rng`), so a repeated
+  seed still gives unrelated masks for two statements whose context words differ. Without that hedge one seed over the
+  two statements would open the witness, `n` with it; a change of the prover keeps it.
+- **Whoever reads it verifies it against state, never against the hash.** PQP-0036 says so for a read ("any proof that
+  verifies against those state inputs shows the stored ciphertext well formed, with any `ctx`") and PFS-0031's fourth
+  case for the import; they are the one place for it. That is enough for the auditor's reader: the proof ties the
+  ciphertext in state to the commitment in state under the key in state, and the context word guards a landing call's
+  sender and fee, which a read does not use. It is not enough for a misconduct report, which takes the landing call
+  (PFS-0031); a replacement is shown as not the landed one and never stands in for kept landed evidence.
+- **The output** is an export of the auditor's kept evidence in PFS-0030's form that holds this one item (the link in
+  its own field, the `PqzPoolLinkOpen`, the proof, no landing place), so `pqz_anon_audit_import` reads it as any
+  export. The SDK sends it nowhere.
+- **To whom, and what it tells.** The item is public data: every word but the proof is in state or was in the landing
+  call, and the proof shows nothing of `n`. It serves the auditor of the record's epoch, who alone reads `n` from the
+  stored ciphertext, as after the landed proof. To anyone it shows that a holder of that withdraw's spend seed made a
+  second proof of that link, so whoever hands it over is tied, by the channel, to that withdrawal's owner. The review
+  says so before the proof is made.
+- **Nothing is decrypted.** The call encrypts to a public key and proves. The stored ciphertext is compared as bytes:
+  the wallet holds no key for it. `n` is the wallet's own, from its scan under PQP-0092's rules, and the call opens
+  nothing of its own. No ciphertext, key or number named by another party is an input
+  ([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md)).
+- **Refused by name, nothing proved;** no promise that every link can be proved again. `AnonTierRefused`: a view
+  handle (`ρ_l` is on the spend branch). `Argument`: no spend of this wallet under that nullifier in its committed
+  scan; no landed link at the final block (what is owed is `pqz_anon_withdraw_owed`'s); a `PRECOMPILE` token (the
+  chain verified the proof, and no reader takes one); a commitment or a ciphertext that differs from the record's. It
+  waits, nothing proved: the scan has not been given the auditor's key at the recorded version yet. **The case seed
+  and state do not recover:** a note whose opening reached the wallet only off chain (a replacement opening, PQP-0039)
+  and was not imported again after a restore. The scan then holds no such note, so neither its nullifier nor `n`:
+  `Argument`, and `n` is never searched for against `linkCommit`.
+
+**Tests** (required properties). After a restore from the seed and a scan, the item of a landed link is imported by
+the auditor's reader, verified and read, `n` equal to the landed read's, shown as not the landed one. Two calls give
+two proof hashes and one ciphertext, equal to the stored bytes. After the auditor's rotation the item is made for the
+recorded version and reads. The trace holds the scan's ordered pages and nothing else, no read keyed by a nullifier
+and no post; the calls for two own nullifiers from one committed position give one request trace; no key is applied to
+a ciphertext (counted). At the token (forge): `mtxPoolLink` with a last block of 0, on a link not yet landed, reverts
+`PoolExpired`, and with the current block it lands, the control. At the prover: one random seed and one witness with
+two context words give unrelated first commitments on op 14 (`hedged_and_deterministic` holds op 7 and a changed
+witness alone). Each refusal above by its name, with zero proofs: a view handle; another wallet's spend; a spend whose
+opening was imported and is not in the restored wallet; a link not landed; a `PRECOMPILE` token; a node that answers
+another key for the recorded version in the scan's read (the ciphertext made again differs). Mutants, one change each:
+the sender words taken from the caller; a last block above 0; the current key version taken for the recorded one; the
+comparison with the stored ciphertext skipped; a link not landed taken; `n` searched for when the scan has no note;
+the item made on a view handle; a fixed randomness source; a read keyed by the nullifier.
 
 **When an operation ends** (review Z-3; CLI-SDK-0018's terminal facts read as the pool has them): every pool entry but
 step 1 is a direct call, with no executed event and no lane nonce of the user's, so its facts are the consumption
@@ -1169,11 +1771,22 @@ clear: each own deposit (deposit number, salt, step state, the step-2 proof's `p
 outgoing deposit for another owner (deposit number, value, leaf index, the payee's UA and request; its opening in `ua-rs`'s vault,
 by position; Fable F10-3, F11-7), each passed change (its delivery's position, the payee's UA and the paid request, kept for PQP-0039's resend as the deposit's is; ZAP-0078 is the Zether design's record), each note with its line (PQP-0091), each pending obligation of a spend (a step A without step B, a withdraw or step A
 without its link) with what re-proving needs, each verifier request with its verified parts while usable (PQP-0105),
-the auditor's verified link evidence (PQP-0036), the checkpoints and caches of PQP-0092, replacement
+the auditor's verified link evidence (PQP-0036), the checkpoints and caches of PQP-0092 (a scan's place is one
+sealed item: its checkpoints, the sources asked, the reader's own payment KEM versions it tried and each word's
+evidence. The rotation keys it follows are items of their own, one per key part and named by the hash of its
+content, removed once no word and no followed UA names them, so no item grows with the keys followed towards the
+store's limit of 16,777,216 B an item; of all these the key bytes alone may stand in clear. Controller call
+2026-12-27 on review rows S2-02 and S2-03 of the L4 round's PR 2; SPECIFIED: as built the place is one item in
+clear that holds every part), the UA, version and part
+hashes each pending step B or link attempt sealed to, the nodes or groups PKR-0005's round asked with the endpoint that
+did not answer and a stopped long read's checkpoint (PKR-0004 to PKR-0006), replacement
 openings (the vault, outside seed-only recovery) and unrequested notes, apart; **the payment requests this handle
 issued** (Codex C-11: per request the pool, the payment KEM version and `k`, off chain or published; PQP-0090's next
 unused `k` of a version is the one above the highest `k` of it kept, or seen in an accepted delivery (a scanned or
-imported note) or in a published request, on every handle (round-2 review P-11; test: an older box handed back after a
+imported note) or in a published request (the token's last 1,024 published requests of the UA are read; a UA with
+more takes its
+next `k` above the highest of those and of its own store, a stated limit: 2026-12-26, as built), on every handle
+(round-2 review P-11; test: an older box handed back after a
 request was issued and paid: the next request takes a `k` above the paid one), and PQP-0093's "a delivery to an address it gave no
 request for" is a delivery whose pool, version and `k` match none kept), outside seed-only recovery; the payment KEM versions dedicated to
 a pool (PQP-0126: chain, token and version; as display data only, the dedication point, the block at which the
@@ -1238,6 +1851,214 @@ by a sealed entry that holds no value and is barred from proving. The records th
 whole (the dedication list, a role-2 attestation, the `check` confirmation) is sealed under the UA's scope, no pool
 (Codex re-read of 2026-12-14, A-4).
 
+**Change (controller call 2026-12-26; owner: no, the owner may override; SPECIFIED): names that say nothing, one
+sealed index in ranges.** The items of **Kept** take the form of
+[ZAP-0078](2026-11-30-zether-anonymity-sdk.md#ZAP-0078)'s Change of 2026-12-25 (a) (the Zether pool's rule, BUILT), this
+pool's records and calls in place of the Zether pool's. On a plain `SecureStore` an item's name is random and says
+nothing; which item holds which record, and the checkpoints, are one sealed index per scope with its head; the index's
+own record holds the lowest names and the others rest in ranges, so the Change of 2026-12-14 above holds for the names
+as for the entries; what a plain store still shows is what that rule lists. What differs is PQP-0112's alone (its Change
+of this day): the seal is this pool's record form under an index type, and the two names found without an index take
+this pool's label. **A refused index** has that rule's consequence and its stated limit: `PoolIndexRefused` to every
+read and write, never read as empty or as fewer names; a scan writes the pool's again from the chain, and
+`pqz_anon_dedications_confirm` begins the UA's again; a `SecureStore` lists nothing, so what the index named and neither
+the chain nor the seed gives (the records of **Kept** that are outside seed-only recovery, a verifier request among
+them) is lost to the wallet with it, as to a wallet restored from its seed alone, and no recovery from the store is
+built or planned. Tests: that rule's, in this pool's terms.
+
+**Change (spec fix 2026-12-22; owner: no): following a line across scans**
+([PQP-0112](2026-11-30-pqz-anonymity-ua-rs.md#PQP-0112)'s Change of this day;
+[ZAP-0078](2026-11-30-zether-anonymity-sdk.md#ZAP-0078)'s is the Zether pool's, one rule). "Each note with its
+line" of **Kept** is a line record in PQP-0112's record form: the public outputs `poolRecover` returned, the live
+note's position and nullifier among them, beside the sealed entry of its live opening. A scan from a checkpoint
+matches each line's kept nullifier against the spend records from its lower end to the read's spend count (the
+new pages for a live line, from its kept ordinal for a waiting one), locally; hands `poolRecover`,
+for each match, that line's entry, the record, the leaf count and the words at the entry's position and the
+record's change position, named by index; commits what it returns with the checkpoint; and matches, from its floor, each
+nullifier a line gained in the scan, until the loop ends as below. It hands no input of a line's root and no line that matched nothing. The words come from whole
+pages only, the scan's final read or the pages kept under a canonical checkpoint. **A discarded checkpoint always
+rereads from position 0** (owner 2026-12-22; owner: yes; ZAP-0078's rule and its list of what the ruling removed:
+the cut to a surviving checkpoint, the restart of a line at its root, "resumes from its last canonical one"): the
+line records, the head entries, the checkpoint with its coverage and the kept pages are dropped and every list is
+read again from position 0, by every reader alike. **The read-policy case** (spec fix 2026-12-22; owner: no;
+ZAP-0078's paragraph of that name, word for word, with its tests and mutant in this pool's terms): a checkpoint,
+or a kept leaf or spend page, whose inputs came from a source or under an agreement setting that the current
+read policy does not accept counts as discarded and is reread from position 0
+([ARCH-POS-0031](../../decisions/ARCH-POS-0031.md#delivery-replay-policy)); both record their agreement setting
+and an identifier of their sources in the sealed store; a move to a weaker policy keeps them; the cause is a
+setting and not a line, so it tells a node nothing about the client. The notes shown equal a fresh wallet's over the same final read. The rule is a spend or a full handle's
+(an incoming handle has no nullifier). The nullifier is secret-derived, no public output: it rests sealed in the
+line record and is never logged or sent. These rules of ZAP-0078's Change bind here word for word (fix of
+2026-12-22, review P2-1, P2-3, re-review R1 to R4): **what a match covers** (a note is shown live only after its
+nullifier was compared with every spend record from its floor to the read's spend count, whichever call gave the
+line that nullifier, and is shown waiting until then; the floor is one above the record that made a change, the
+starting checkpoint's spend count for a root at or above its leaf count, and 0 for any other root: a fresh scan's,
+an imported opening's, a later-listed version's delivery's; so "the new pages" above holds for
+a live line's kept nullifier alone, and a waiting line is matched from its kept ordinal); **what a scan may
+read** (re-review S1: neither the requests a scan, an import or a recovery sends nor their time depends on the
+wallet's own lines; they are a function of the call, the checkpoint, the public state read and the reader's UA
+with its public registry records; the leaf pages and the spend pages below the checkpoint are kept by rule, used
+only at the checkpoint's counts, and every match and named word below the checkpoint comes from them, never from
+a read a line asks for; the reads below a checkpoint that remain are ZAP-0078's list, the two `poolDeposits`
+rereads of PQP-0092 for its (b); a read short of its own counts fails for every reader; no delivery record below
+the checkpoint is read for a line, and where a `CREATOR` continuation needs one ZAP-0078's case binds: an
+imported opening spent below the checkpoint waits for the next reread from position 0, a stated limit. The pages
+are always kept (owner 2026-12-22; owner: yes). Kept per spend log position: its key, its event and the nullifier record, the
+words a match and a continuation use; per leaf, its words. The byte figures are the L4 plan's to pin from
+PQP-0009's sizes, ZAP-0078 gives the Zether pool's); **the loop ends** (a line is matched again only on a nullifier other than the one
+handed; a line returned waiting or as it was is handed once more with the named evidence, then kept as waiting
+with its record's ordinal and shown waiting; at most two calls per spend record of the ranges matched); **a
+record behind its checkpoint** (the checkpoint carries `linesDigest`, ZAP-0078's bytes, over the live and waiting
+line records and their entries, written by every commit that writes one of them, taken again before any match, a
+difference dropping the pool scope's line records, head entries and checkpoint and rereading from position 0; a
+store put back whole is consistent and not detected); **a mismatch and a discarded checkpoint delete only what a reread writes
+again** (never an imported replacement opening, an outgoing deposit's opening or an opened delivery's entry, nor
+another record of the scope: the reread is handed them as roots); **not yet visible is not unmatched**
+(re-review S2; ZAP-0078's three results, "unmatched" for "stale": a read whose final block is below the
+checkpoint's is behind and changes nothing; an entry at or above the read's leaf count is handed to no call and
+neither it nor its line record is deleted, its note shown waiting until a later read passes it; only an entry
+below the leaf count that `ua-rs` returns unmatched is proven so, and then an opened delivery's entry is deleted
+and found again from its delivery record; **an imported replacement opening and an outgoing deposit's opening are
+never deleted** (owner 2026-12-22; owner: yes): proven unmatched, the entry keeps its stored bytes and is marked
+unused, a record of the pool scope beside it ("kept apart, never counted" of PQP-0092's cache rule), its line
+record dropped, its note not shown, handed to no call that follows a line; **only a reread from position 0 clears
+the mark**: it has `ua-rs` recheck every imported and outgoing entry, marked or not, against its own pages before
+any call takes one, a matched entry losing its mark and becoming a root of floor 0, while a scan from a
+checkpoint leaves the mark, the word at the position being a kept one that cannot change under a canonical
+checkpoint; a head entry returned unmatched in a scan from a canonical checkpoint is a digest mismatch, with ZAP-0078's
+stated limits and distinctions, the same here (reviews T1, T2, T4, T5): a head at or above the checkpoint's leaf
+count is checked against a word of the scan's own read, so a node that lies in page content can make this wallet
+alone reread, which shows that node one bit; a non-head entry contradicted by a kept word is deleted or marked
+with no reread, being an input and not the scan's own result; in the default mode one node's block hash discards
+the checkpoint, at the cost of a reread from 0 and no loss, and the majority option removes that; an imported
+opening whose leaf landed again at another position stays marked, a new import being the way back); and what a
+continued line is named by (PQP-0112's Change (2)).
+Tests: ZAP-0078's, in this pool's terms, the earlier-pair case with its control, the waiting case, the four
+gains below the checkpoint with their controls and the mismatch over an imported opening among them, and those
+of re-review 2 (the request sequence computed from public inputs with its planted read, the kept counts, the
+short read, the discarded checkpoint reread from position 0 with and without lines, the entry above a lagging
+read's leaf count, the read behind the checkpoint, the imported entry proven unmatched kept and marked unused
+with the deleted opened-delivery entry as its control, the mark cleared only by a reread from position 0).
+
+**As built (2026-12-26; controller call; owner: no, the owner may override; UNAUDITED): this pool keeps no line
+record, so no `linesDigest` and no stored mark.** The pages are kept, as the owner ruled, and each call follows
+every line again over them from its root (an own deposit by its record's public depositor, a received note by its
+kept entry). No line record exists that could fall behind its checkpoint, so the checkpoint carries no
+`linesDigest`. The owner's rule on the openings stands: an imported replacement opening and an outgoing deposit's
+opening are never deleted. The "unused" mark and its clearing by a reread from position 0 are how the text above
+carried that rule out on a line record, and with no line record this note replaces them (review row PP-7). One
+proven unmatched keeps its stored bytes and is shown by no scan in which it does not
+rebuild; it carries no "unused" mark, being tried again at every call, which answers as the mark did while the
+checkpoint stands (the kept word at its position cannot change under it) and shows the note again when a later
+read rebuilds it. A scanned entry proven unmatched is deleted and its record tried again, as above. The tests above
+that name a line record, the digest or the mark are read in these terms.
+
+**Change (controller 2026-12-23; owner: no, the owner may override): a history longer than one read**
+([ZAP-0056](2026-11-30-zether-anonymity-sdk.md#ZAP-0056)'s Change of this day is the rule, its seven points; here
+what differs in this pool, from `PqzPoolStore` and its libraries; revised the same day after the Codex reading,
+W1-1 to W1-3). A reader never refuses an honest history for its length: it reads a list in runs of one fixed size
+at one pinned final block, keeps the runs when the source no longer serves that block, pins a newer final block
+and goes on, and commits nothing before the whole is checked at the last pinned block. **A newer pin is an
+incremental read from the older one**, by **Checkpoints**' rules above, the retained runs standing where a
+checkpoint's pages stand. *Leaf pages:* written once, proven by the note root at the last pin. *Delivery records*
+(`leafIndex`, `depositNo`, the pointer and its code) are written once and never again: a hidden deposit's record
+is written at step 1 and stays as written, its `leafIndex` the sentinel `2^32 − 1`. *The completion log and the spend log* are append-only. *Deposit
+pages:* `status` and `leafIndex` change once, at step 2, and each step 2 appends its `depositNo` to the
+completion log; `excluded` changes once, and moves `assocEpoch` when the record's leaf is in the association tree.
+So at the later pin the reader applies the completion entries appended since by **Checkpoints** (a), reading again
+the single pages those entries name, and rereads the deposit pages from position 0 when `assocEpoch` moved.
+**One field has no counter:** where `poolAssocStep() = 2`, `excluded` of a record still `status = 1` moves with
+nothing (PQP-0037); it is covered as **Checkpoints** covers it and no better: at that record's completion, and by
+the sweep (b), a first scan's pass over every page counting as one, so up to a sweep interval late (the stated
+limit there). *Spend records:* the record a spend-log position returns changes when a link or a step B lands, and
+each appends an entry (events 4, 5) that returns the record as it then stands; the reader takes the record of a
+key from the last entry that names it, as **Checkpoints** has it, and rereads no older page for it. *No list:* the
+counters, the root rings, `assocEpoch`, `aspSeq`, the pause word and the registry records,
+accepted from the last pin only (an earlier pin's values serve the comparison between pins). The spend and delivery records, which no root proves, count from an earlier pin only with the evidence of
+the read-policy case above, from the same source or strict majority that serves the last pin (the pins one read
+for replay evidence only, each bounded RPC read keeping its own pin and deadline; under the majority option each
+later read asks for the same agreeing group, by CLI-RPC-0005), else
+they are read again under
+the replay policy before any coverage advances; a newer block that does not hold the older block's
+runs as its prefix restarts the read from position 0. A run of deliveries is dropped only when every trial the
+accepted registry list requires has been made on it; the list is read before the trials and again at the last
+pin, and a version that appeared in between gets its trials on whole pages in order, whatever matched before. The
+final pass (those words, the scanned UA's registry list, each list's tail since the pin before, one page per completion
+entry in it, and each registry rotation list's tail since the pin before with the words it names and their parts,
+[PKR-0006](2026-12-23-pqz-pool-key-refresh.md#PKR-0006)) is bounded by what the chain appended in one pin's life.
+**Progress is not judged (owner 2026-12-23; this replaces "the outstanding work under it has not shrunk over three
+consecutive pins" and its numbers):** a source counts as failed only by a failed call, a timeout or a contradicting
+answer at a pin it still serves (PKR-0003; a lost pin fails no source), or by a length below its own cursor. A read
+takes at most B pins (default 16; controller call 2026-12-23, the owner may override), a lost pin counted. On a failure
+the next source of the list is then taken, with the restart and evidence rules above (the move drops the read's missing
+marks), and with none left the scan ends by `EndpointAllFailed`
+([CLI-RPC-0004](../../clients/scaas-rpc.md#CLI-RPC-0004), `EndpointNoMajority` under the majority option,
+[CLI-RPC-0005](../../clients/scaas-rpc.md#CLI-RPC-0005)) with nothing committed. When the pins are spent, or no source
+is left, the read keeps its checkpoint and the next scheduled scan resumes from it at the next source of PKR-0005's
+round; a source failed wrongly or kept too long is a stated limit (2026-12-23-pqz-pool-key-refresh §6, point 4;
+[ARCH-POS-0047](../../decisions/ARCH-POS-0047.md)).
+**The open point is closed (2026-12-23; Codex W2-2):** [PQP-0092](#PQP-0092)'s **Which keys** reads a pending
+obligation's keys by the registry's rotation lists ([PKR-0001 to
+PKR-0007](2026-12-23-pqz-pool-key-refresh.md#PKR-0002)), so that part of the final pass is bounded by the appends. With
+it: a scan commits without a part recorded missing (PKR-0005); "the registry records, accepted from the last pin only"
+reads with PKR-0006's confirmed words and standing parts; the note states gain PKR-0005's waits; the scan's time may not
+follow what the wallet owes (PKR-0002). The new pin,
+its reads and the run's size do not depend on what the wallet holds. Memory is one run plus what **Kept** keeps
+and the evidence records.
+
+**Change (2026-12-22): a step that is owed and not yet signed.** A later step of a registry sequence (a first
+receive: the dedicated version after version 1, the request after its version; `pqz_anon_publish_kem`'s
+republication) is signed only once the record it waits for is final, with no row held (OPL-0001's Change of
+2026-12-09); what tells the SDK after a lock or a restart that it is owed was not named (spec fix; owner: no, but
+for the ruling below). **Kept** gains one **owed-step record** per such call, in PQP-0112's record form under the
+UA's scope, with the content, the life and the tests of
+[ZAP-0078](2026-11-30-zether-anonymity-sdk.md#ZAP-0078)'s Change of this day, family 2 and this pool's calls in
+place of the Zether pool's: the group id, the call, the chain, the UA, each owed step's kind and named inputs and
+the record it waits for; no signature, no built transaction, no key, no secret; no row and no state of the
+lifecycle page; written with the first step's row, a step leaving it with its own row, deleted when none is left
+or when a waited step ended with its record absent. It authorizes nothing. **After a restart, a new
+confirmation** (owner 2026-12-22; owner: yes): after a wallet restart an owed step is confirmed again by the user
+before it is signed; nothing of the record is signed or sent on its own. **What a restart is** (spec fix
+2026-12-22; owner: no): a new process; the first confirmation is held in the memory of the process that took it
+and never written, as ZAP-0078 states it. **An unlock within the session** (the writer's reading, not the owner's
+ruling; owner: no, the owner may override): no restart; the step is signed at the unlock with no new
+confirmation.
+
+**Change (2026-12-27): nothing that a key decided decides a request** (controller calls; owner: no, the owner may
+override; SPECIFIED; under [ARCH-POS-0013](../../decisions/ARCH-POS-0013.md) and
+[CLI-UAL-0037](../../clients/ua-libraries.md#CLI-UAL-0037)'s Change of this day; the review of this pool's reads, its
+rows 7 to 11 and the mechanism it calls `doubt`). (1) **A refusal after a key was used is final for that run** and is
+never the ground for a request, in that run or a later one. A flag, a list or a checkpoint kept in the store that
+changes what is asked next counts as a request: no scan is marked to start again, at position 0 or at another source,
+because something of the wallet's did not read. (2) **A record or a blob that does not read is that line's own
+state:** `waiting`, the name a matched line has already, with no amount and no balance, and no second name that tells
+which check failed; an audit row has its unread result. **A kept received note whose public check fails in a later
+scan is not deleted** (controller call 2026-12-27, one case more): it is shown `waiting`, without an amount. A note
+that an earlier false source invented therefore waits too, until the user's own reread of (4), which starts from an
+empty state; that limit is recorded here, and no text offers the reread for it. The scan goes on, commits, and its
+checkpoint advances as for any reader. Only public words lead to asking again (a length, a version, a public key, a
+missing key version, an op-14 proof checked before the key), and only where the check is made on every record of the
+read alike: a public check of the records that this wallet holds or has just matched is a check after the key. (3)
+**No second source for a blob.** A lying node is answered by the strict-majority option of
+[ARCH-POS-0015](../../decisions/ARCH-POS-0015.md), whose comparison ends before a key is used; failover stays the
+default, and under it one source can keep a payment unread until a reread. Where false words do read, the residual is
+the source's ([CLI-UAL-0038](../../clients/ua-libraries.md#CLI-UAL-0038)). (4) **A full reread is the user's own
+call,** `pqz_anon_replay` (built, UNAUDITED; the Zether pool's is `zether_anon_replay`): one call per pool scope, on
+the wallet's spend handle. An auditor's next audit goes on from it, and an imported view handle has none. It drops
+what a discarded checkpoint drops and reads every list from position 0 at one final block, with the requests of a
+fresh wallet, whatever the store holds. It takes its source as any scan does, by the read policy, never "another than
+last time": a source chosen after a refusal follows the outcome. Neither the SDK nor an app starts, schedules or
+offers it from a line's state. **What it gives away:** its source sees that this reader read everything again, and a
+source that served a word that did not read learns from it that it did not: one answer a reread. So a reread is no
+remedy for a line that waits, since the same source gives the same words; the remedy is the majority option or another
+list of sources, settings chosen with no regard to a line. A user who rereads at each refusal answers a lying source
+once each time, and 288 answers recover a PQZ key: that is within the trust of CLI-UAL-0038, and no code may do it for
+the user. (5) **`ua-rs`:** the public checks are a call that takes no key, whose failure may lead to a request; after
+the key there is one refusal. (6) **Test,** per reader (a spend or full handle, each view handle, the audit, an
+import): the requests of this run and of the next one are equal for a word that reads and for one that does not, each
+word of a record and of a blob altered in turn. Mutants: the checkpoint held back after a refusal; a kept flag that
+starts the next scan at 0; the public check made only on the wallet's own records.
+
 <a id="PQP-0118"></a>**PQP-0118 — Quotes and gas rows.** A quote takes the chain profile's gas rows for the entry and the
 variant of PQP-0120 (regular and state apart, [ARCH-POS-0033](../../decisions/ARCH-POS-0033.md)) by CLI-SDK-0009's gas-table
 rule; with no measured row, CLI-SDK-0009's estimate rule (the app's figure and the margin), never a figure in SDK code,
@@ -1250,7 +2071,10 @@ column. The token's `hashMatrix` and, on a withdraw and a step A, the change's d
 populated for a `CREATOR` pass) are columns of PQP-0120 like the flags (Codex re-read of 2026-12-14, B-8): `poolConfig()` and the
 operation's own fields give them, so the SDK reads both and never quotes a pass from the kept change's row. The key field is CLI-SDK-0009's format's to carry (a key outside the format is `GasFieldUnknown`), added with the
 pool's gas rows. The fit checks before the first irreversible step (§10's pricing) compute the actual or budgeted
-calldata floor and the standard side from the same rows, the proof budget and the authorization shape.
+calldata floor and the standard side from the same rows, the proof budget and the authorization shape. An operation's
+quote holds that same figure to the regular cap, and a hidden deposit's `pqzAuth` is priced as the second signature
+its entry has checked, by the holder's kind on this chain (BUILT, UNAUDITED;
+[CLI-SDK-0009](../../decisions/CLI-SDK-0009.md)'s Changes of 2026-12-27).
 
 **Tests** (review P-9; as L3's PQP-0115 for its layer): each refusal of PQP-0116's last column has a negative that can
 fail beside its positive control, and a killed mutant run through `scripts/mutant_guard.py`: `KemKeyNotOwn` (a

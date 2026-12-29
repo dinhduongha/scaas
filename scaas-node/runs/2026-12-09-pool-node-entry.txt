@@ -1,0 +1,75 @@
+Pool node round: the entry record of both pools (Task 0 of docs/superpowers/plans/2026-12-09-pqz-anonymity-node.md
+and of docs/superpowers/plans/2026-12-09-zether-anonymity-node.md), one record for both.
+Entry commit: 0e25f26b8 (dev, 2026-12-25). An inventory: it decides no open point. UNAUDITED.
+
+1. L2 in dev, and the review that found it clean
+  PQZ pool    | L2 merged ac0d30873 (PR #119, 2026-12-21); Task 4b 7d7ae5850 (PR #124, 2026-12-22); its earlier parts
+              | 12c1797a8 (PR #74), 1eacb44f7 (PR #87), c1771683d (PR #93). Review round of 2026-12-18: every P1 and P2
+              | fixed, closing re-review (Fable) 0 P0, 0 P1, 0 P2, 5 P3. Task 4b, round of 2026-12-21: Fable R1
+              | "Approve", Codex R1 "No P0-P2 remains". L3 is in dev too (PRs #152, #164, #171).
+  Zether pool | L2 merged cff94f389 (PR #91, 2026-12-14); its counter b2a1d9c5a (PR #143) and a4016bbda (PR #147,
+              | 2026-12-23). Review round of 2026-12-13: Codex "No remaining P0-P2 finding", its P3 rows fixed; the counter,
+              | round of 2026-12-23: Fable and Opus, 0 P0-P2, "ready". L3 is in dev too (PR #115).
+  The entry gate is open for both.
+
+2. Open point 1's table (the same in both plans), at the entry commit
+  part                 | docs/node/                              | the code                                   | owner's ruling
+  durable EVM door     | SPECIFIED (gateway.md, NODE-GW-0003)    | POST /v1/op, /v1/ua-metatx: in-memory      | none on the row;
+                       |                                         | queue; only /v1/ops writes ~gateway rows   | the plans have it as SH-1
+  job API              | SPECIFIED (job-api.md)                  | [api] parsed and checked; no listener,     | none: (job API) waits
+                       |                                         | no /v1/jobs, no /v1/info                   |
+  GET /v1/gateway      | SPECIFIED (gateway.md)                  | no route                                   | none: (announce) waits
+  admin API            | SPECIFIED (README.md, roles)            | /healthz, /readyz, /metrics only           | none: (admin API) waits
+  PostgreSQL, MySQL    | store.md, backends                      | src/store/sqlite.rs, migrations/sqlite     | none: (backends) waits
+                       |                                         | (0001_store_v2, 0002_auditor_hold) only    |
+  sponsor policies     | "not built" (NODE-GW-0003)              | none                                       | none: (sponsor) waits
+  events feed          | SPECIFIED (README.md, indexer-feeds.md) | the indexer writes to the client sink      | none: (feed) waits
+  Nothing moved on any row since 2026-12-09.
+
+3. The open points: what each blocks, what it does not (none decided here)
+  1 | reading (a) or (b) blocks: SH-7 (announce), SH-9 and SH-10 (job API, feed), the cancel of SH-4, the admin-route
+    | half of the settings, the PostgreSQL / MySQL half of SH-2, a fee-0 pool entry on a public chain. It does not block:
+    | SH-1, SH-2 on SQLite, SH-3, SH-4 without the cancel, SH-5, the wire rows, the pools' own settlement.
+  2 | (a pool entry whose fee rule is no fee token) blocks only the intake's answer to it, in SH-6 and SH-7.
+  3 | closed (owner 2026-12-13, PQP-0169).
+  4 | (PQZ; the parameter set of the node's local proof checks) blocks the op-14 check of Task 7 and the poolNoteOut check
+    | of Part F. pqz-offchain (pqz-core/ffi/offchain) verifies ONE set in one build: n2304-kmax4096 by default, another by
+    | --no-default-features --features pqz-ffi/pqzl-rust,pqz-ffi/set-<set>. It does not block Parts A to E otherwise.
+  5 | (PQZ; the node's client of the lean routes) blocks Part F only, which waits for the verifier-service round anyway.
+  Before any pool code: Task 1 of each plan and SH-D (the amendments of docs/node/, written and reviewed). Not started.
+
+4. The lists, both ways
+  guard::tests::allow_lists_equal_the_selector_audit_both_directions and guard_allow_lists_per_registry: green. The pool
+  entries are rows of typed.rs and of selector_audit/ on both kinds: PQZ mtxPoolDepositPublic, DepositHidden,
+  DepositComplete, Withdraw, WithdrawHidden, WithdrawStepA, WithdrawStepB, Link, Ragequit, PostAspRoot, PayWithTax;
+  Zether mtxPoolDepositPublic, DepositHidden, Withdraw, WithdrawHidden, Ragequit, SetAspRoot, PayWithTax; the router's
+  mtxPqzPoolExclude and mtxZetherPoolExclude. No row is missing on either side: nothing to report to L2.
+  The unsigned entries answer POOL_INTAKE_NOT_BUILT at the gateway (src/gateway.rs), as gateway.md says.
+
+5. Shared parts and inputs
+  SH-1 to SH-11, SH-D: none in dev (no commit "pool-node SH-<n>", no pool module in src/).
+  NODE-JOB-0030 to NODE-JOB-0036 are in docs/node/ (SPECIFIED). indexer-feeds.md has the PQZ pool's rows; no Zether
+  pool section. pool_tokens and hidden_fee_ua: in no file of docs/node/ and of src/.
+  S5's file (smartcontracts/vectors/pqz/verdict_wire.json): does not exist.
+  ZAP-0090's typed digests: smartcontracts/vectors/zether-pool/typed.json. Proofs and signatures of the tests:
+  smartcontracts/vectors/zether-pool/{entries*,proofs*}.json, and ua-rs' L3 calls; the PQZ pool's:
+  smartcontracts/vectors/pqz-pool/{n2048-kmax1024,n2304-kmax4096,n2560-kmax16384}.
+
+6. Where the plans of 2026-12-09 no longer match the merged code
+  - "L2 pending" and the waits for L3: outdated, both are in dev. The rows Task 2 of each plan was to add exist (L2 added
+    them); what is left of Task 2 is the kind and settlement side.
+  - PQP-0124's and ZAP-0084's tables lack mtxPoolPayWithTax (both pools, 2026-12-22 to 12-24) and the fields the tax and
+    auditor rounds added: a Zether plan's "six rows" are seven.
+  - Hidden deposits and payments name their auditor (ABS-0010): auditorUA and auditorCheck on both families, on PQZ
+    auditorKeyVersion too. The plans' key checks and settlement pins still speak of the token's auditorUA().
+  - AuditorListConsent signs a keyVersion (ABS-0006, 83dcb79a3): a consent of a moved key is refused AuditorKeyMoved.
+  - Task groups that joined the round since: PF1, PF2, PV1 (PQZ), P16 to P18 (Zether), and the fee-file key
+    hidden_fee_ua (Task F2) they build on.
+
+7. Baseline at the entry commit (cargo test --lib, by filter; the whole suite is CI's)
+  filter    | rc | passed | failed
+  typed::   | 0  | 63     | 0
+  guard::   | 0  | 57     | 0
+  gateway:: | 0  | 25     | 0
+  store::   | 0  | 39     | 0
+  pqz::     | 0  | 4      | 0

@@ -125,7 +125,7 @@ contract UAAllowlist5aTest is UALedgerBase {
         assertEq(wrpL.totalSupply(), 6_000);
         assertEq(tok.balanceOfUA(uaB), 4_000);
         assertEq(tok.balanceOf(address(wrpL)), 6_000);
-        (,, uint256 reserve,,) = wrpL.legOf(address(tok));
+        (,, uint256 reserve,,,) = wrpL.legOf(address(tok));
         assertEq(reserve, 6_000);
     }
 
@@ -155,7 +155,7 @@ contract UAAllowlist5aTest is UALedgerBase {
         assertEq(w.totalSupply(), 1_501 - 999);
         assertEq(tok.balanceOfUA(uaB), 666);
         assertEq(tok.balanceOf(address(w)), 1_001 - 666);
-        (,, uint256 reserve,,) = w.legOf(address(tok));
+        (,, uint256 reserve,,,) = w.legOf(address(tok));
         assertEq(reserve, 1_001 - 666);
     }
 

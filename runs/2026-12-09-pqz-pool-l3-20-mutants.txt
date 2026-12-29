@@ -1,0 +1,7 @@
+# 20 mutants at commit 2526e736c (name | outcome | test)
+envelope-skips-auth-rebuild | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact envelope_not_signed_when_fields_rebuild_other_auth
+env-compares-the-record-digest | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact group_envelope_signed_on_the_attested_deposit_digest
+exclude-expect-skips-chainword | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_typed -- --exact exclude_refused_on_changed_term
+group-kem-version-default-signs | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_typed -- --exact group_kem_version_needs_custody_terms
+export-step-for-scope-0-only | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_viewkey -- --exact export_terms_name_the_publish_step_for_every_form
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded

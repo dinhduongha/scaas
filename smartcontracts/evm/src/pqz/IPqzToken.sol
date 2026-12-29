@@ -178,6 +178,13 @@ interface IPqzToken is IConfidentialToken {
         bool hasPrev;
     }
 
+    /// @notice PFS-0009: the id whose public balance or underlying paid (a contract that called; the signer, never the relayer), and
+    ///         what it shielded into the slot in a row, in shielded units.
+    struct ShieldPayer {
+        bytes32 payer;
+        uint64 amount;
+    }
+
     /// @notice Proven credit `index` of `(ua, keyVersion)` (group 3g: the receiver's current version); its bytes `u ‖ v_t`
     ///         are in state (`pqzPendingCt`, the op blob of `entryRef`; plan 5h D1 / D2).
     event Credited(bytes32 indexed ua, uint64 indexed index, uint64 keyVersion, bytes32 entryRef);
@@ -190,6 +197,15 @@ interface IPqzToken is IConfidentialToken {
     event PqzSkipped(bytes32 indexed ua, uint64 indexed keyVersion, uint64 index);
 
     error BadInit();
+    /// @notice PWR-0011: a public creation (`creatorId == pad(factory())`) whose pool resolved to off.
+    error PublicWrapNeedsPool();
+    /// @notice PWR-0011: a public creation on an env registry with no home for `0x0142`, or whose home's `0x0142` verifier
+    ///         does not answer the release's `PqzSet.PQZL_ID`.
+    error PublicWrapNeedsKeyKind(uint16 kind);
+    /// @notice PWR-0011: a public creation whose proof system is not the release set's PQZL.
+    error PublicWrapNeedsPqzl();
+    /// @notice PWR-0010: `publicWrapConfig` of a confidential token of this factory (kinds 2-5, 10-13).
+    error UnderlyingConfidential(address underlying);
     /// @notice PWR-0016, the publish order on-chain (a kind 4 / 5 pool release's `validateEnv` under an env with a
     ///         verifier): the env's verifier not bound to `PqzSafety.PQZ` (its `PRECOMPILE()` read; op 6 is not asked,
     ///         PWR-0016's Change of 2026-12-16); op 15 failing (a starved call too); op 15 answered with anything but
@@ -233,6 +249,11 @@ interface IPqzToken is IConfidentialToken {
     error AuditorForbidden();
     /// F-4: with the auditor copies on, the auditor UA is neither the sender nor a recipient (op 1, op 7)
     error AuditorAsParty(bytes32 ua);
+    /// @notice ABS-0001: the named auditor's key moved between the signing and the landing. Final when `signedVersion <
+    ///         currentVersion`, for a version only grows; the other way it is a key version the chain does not hold (yet).
+    error AuditorKeyMoved(bytes32 auditorUA, uint64 signedVersion, uint64 currentVersion);
+    /// @notice ABS-0003: the entry's auditor has another key than the one it consented with; it is enrolled again.
+    error AuditorConsentRequired(bytes32 auditorUA);
     error TransferEntryDisabled(uint8 disclosureMode);
     error AuthRejected();
     error ProofRejected();
@@ -259,7 +280,7 @@ interface IPqzToken is IConfidentialToken {
     /// @notice Group 3h (PP-4): a `proofStore` other than 0 `NONE` and 1 `LOG`.
     error ProofStoreInvalid(uint8 proofStore);
     /// @notice Group 3h (spec §4.2, PP-4, C7): under `proofStore` `LOG`, each debit's verified statement header (its first 640
-    ///         bytes) and the calldata proof, `blob` the debit's op blob, `sendCounter` its counter (the record's key).
+    ///         bytes; a taxed payment's 1,024, PTX-0034) and the calldata proof, `blob` the debit's op blob, `sendCounter` its counter (the record's key).
     event PqzDebitProof(
         address indexed blob, bytes32 indexed ua, uint64 indexed sendCounter, bytes header, bytes proof
     );
@@ -332,9 +353,15 @@ interface IPqzToken is IConfidentialToken {
     error VerifierFeeNotReady(uint64 eta);
 
     /// @notice Multi-recipient, in the token's default storage mode. Every proof-carrying entry takes the verdict pair last
-    ///         (group 3f, spec §5.3): empty and never read on a `PRECOMPILE` token, required on an `OFFCHAIN` one.
+    ///         (group 3f, spec §5.3): empty and never read on a `PRECOMPILE` token, required on an `OFFCHAIN` one. Every payment
+    ///         names its auditor (ABS-0001, ABS-0015): `auditorUA` on the token's list now, `auditorKeyVersion` its key's
+    ///         current version, `auditorCheck` 0 none, 1 the sender's assigned auditor, 2 every recipient's; `pqzAuth` signs
+    ///         the three, and they are 0 without the auditor copies.
     function mtxConfidentialTransfer(
         PqzMultiArgs calldata t,
+        bytes32 auditorUA,
+        uint64 auditorKeyVersion,
+        uint8 auditorCheck,
         bytes calldata proof,
         IUARegistry.UASig calldata pqzAuth,
         bytes calldata accHint,
@@ -343,6 +370,9 @@ interface IPqzToken is IConfidentialToken {
     /// @notice Multi-recipient, commit-reveal on every token.
     function mtxConfidentialTransferCompact(
         PqzMultiArgs calldata t,
+        bytes32 auditorUA,
+        uint64 auditorKeyVersion,
+        uint8 auditorCheck,
         bytes calldata proof,
         IUARegistry.UASig calldata pqzAuth,
         bytes calldata accHint,
@@ -351,6 +381,9 @@ interface IPqzToken is IConfidentialToken {
     /// @notice Single-recipient, in the token's default storage mode.
     function mtxConfidentialTransferSingle(
         PqzTransferArgs calldata t,
+        bytes32 auditorUA,
+        uint64 auditorKeyVersion,
+        uint8 auditorCheck,
         bytes calldata proof,
         IUARegistry.UASig calldata pqzAuth,
         bytes calldata accHint,
@@ -359,6 +392,9 @@ interface IPqzToken is IConfidentialToken {
     /// @notice Single-recipient, commit-reveal on every token.
     function mtxConfidentialTransferSingleCompact(
         PqzTransferArgs calldata t,
+        bytes32 auditorUA,
+        uint64 auditorKeyVersion,
+        uint8 auditorCheck,
         bytes calldata proof,
         IUARegistry.UASig calldata pqzAuth,
         bytes calldata accHint,
@@ -384,8 +420,8 @@ interface IPqzToken is IConfidentialToken {
     /// @notice Group 3h (PP-4): the `proofStore` the next debit runs under, 0 `NONE` or 1 `LOG` (absent before 3h: the release
     ///         probe, C9).
     function proofStore() external view returns (uint8);
-    /// @notice Group 3h (spec §5, O10): a holder of bit 24 `PQZ_PROOF` sets the mode the next debit runs under, `NONE` <->
-    ///         `LOG`; the current value is a no-op (no event). Through the router as `mtxSetProofStore`.
+    /// @notice Group 3h (spec §5, O10): a holder of bit 24 `PQZ_PROOF` sets the mode the next debit runs under, `NONE`
+    ///         or `LOG`; the current value is a no-op (no event). Through the router as `mtxSetProofStore`.
     function setProofStore(uint8 next, bytes32 chainUid_) external;
     /// @notice Bit 32 `AUDITOR` (CTR-PQZ-0043, CTR-GOV-0031): a holder proposes `newAuditor` as the auditor of `epoch`
     ///         (`auditorEpoch + 1`), then confirms it with the same call after `max(factory noticePeriod, grantDelay)` and
@@ -396,7 +432,38 @@ interface IPqzToken is IConfidentialToken {
     ///         token with its opening KEM key) are checked at the proposal and at the apply.
     function setAuditorUA(bytes32 newAuditor, uint32 epoch, IUARegistry.UASig calldata consent, bytes32 chainUid_)
         external;
-    /// @notice The auditor UA of `entryRef`'s epoch (CTR-PQZ-0043); an unknown or opt-out `entryRef` answers epoch 0's.
+    // The token's auditor list and its assignments (ABS-0003 to ABS-0006): a holder of bit 32, its chain word, one use a call.
+    /// @notice `auditor` joins the list after the same delay as `setAuditorUA`, or comes back with a new consent. `consent` is its
+    ///         signature (purpose `PURPOSE_AUDITOR_CONSENT`) over the typed `AuditorListConsent(address token,bytes32
+    ///         auditor,uint64 keyVersion,bytes32 chainUid)` of this token, `keyVersion` its current one; its key as at
+    ///         `setAuditorUA`, no other auditor's (`KeyReused`).
+    function enrolAuditorUA(bytes32 auditor, IUARegistry.UASig calldata consent, bytes32 chainUid_) external;
+    /// @notice A disabled entry back on the list after the delay, its key unchanged (`AuditorConsentRequired`).
+    function enableAuditor(bytes32 auditorUA, bytes32 chainUid_) external;
+    /// @notice An enabled or waiting entry off the list at once.
+    function disableAuditor(bytes32 auditorUA, bytes32 chainUid_) external;
+    /// @notice `ua`'s own auditor, 0 for none.
+    function setUaAuditor(bytes32 ua, bytes32 auditorUA, bytes32 chainUid_) external;
+    /// @notice The group `ua` belongs to, 0 for none.
+    function setUaAuditorGroup(bytes32 ua, uint32 group, bytes32 chainUid_) external;
+    /// @notice The auditor of `group` (1 or more), 0 for none.
+    function setGroupAuditor(uint32 group, bytes32 auditorUA, bytes32 chainUid_) external;
+    /// @notice Whether a payment may name `auditorUA` now, and whether as the shared auditor.
+    function auditorListed(bytes32 auditorUA) external view returns (bool listed, bool shared);
+    /// @notice The entry: enabled (it counts from `eta` on) and the key version its auditor consented with.
+    function listedAuditor(bytes32 auditorUA) external view returns (bool enabled, uint64 eta, uint64 keyVersion);
+    /// @notice The auditor of `ua` now (ABS-0002): its own (`level` 2), its group's (1), the shared one (0); the current version
+    ///         of that auditor's key.
+    function auditorOf(bytes32 ua) external view returns (uint8 level, bytes32 auditorUA, uint64 keyVersion);
+    /// @notice The stored assignment and group of `ua`, whether or not the auditor is enabled.
+    function uaAuditorState(bytes32 ua) external view returns (bytes32 auditorUA, uint32 group);
+    function groupAuditor(uint32 group) external view returns (bytes32 auditorUA);
+    /// @notice The record of an audited entry (ABS-0008): the list auditor's UA, 0 for the shared auditor's.
+    function entryAuditorUA(bytes32 entryRef) external view returns (bytes32 auditorUA);
+    /// @notice The record's word: `shared` (written on a token created with bit 32), the payment's flag, the shared line's epoch.
+    function entryAuditorMeta(bytes32 entryRef) external view returns (bool shared, uint8 auditorCheck, uint32 epoch);
+    /// @notice The recorded auditor of `entryRef` (ABS-0008, CTR-PQZ-0043): the list auditor, else the shared one of the recorded
+    ///         epoch; an unknown or opt-out `entryRef` answers epoch 0's.
     function auditorUAOf(bytes32 entryRef) external view returns (bytes32);
     /// @notice The current `auditorEpoch` and the stored proposal (set-auditor spec §8): `pending` the proposed UA; `status`
     ///         0 none, 1 waiting, 2 confirmable (`[eta, eta + 7 days]`), 3 expired, 4 void (its proposer lost the bit, or bit
@@ -407,8 +474,15 @@ interface IPqzToken is IConfidentialToken {
         returns (uint32 epoch, bytes32 pending, uint64 eta, bytes32 proposer, uint8 status);
     /// @notice Pending slot `i` of `(ua, keyVersion)`: `blob(160) ‖ uOff(16) ‖ vOff(16) ‖ block(64)`, for every `i <
     ///         pendingCount` (group 3h PP-1: kept for good); 0 for an unwritten index. Bit 63 of `block` is the skip mark
-    ///         (CTR-PQZ-0041): the creation block is `block & (2^63 − 1)`.
+    ///         (CTR-PQZ-0041): the creation block is `block & (2^63 − 1)`. A shield's slot (`vOff = 0`) has the shields of one block
+    ///         summed in the low 64 bits of `blob` and, in `uOff`, the number of its payers' records less one (PFS-0009).
     function pqzPending(bytes32 ua, uint64 keyVersion, uint64 i) external view returns (uint256);
+    /// @notice PFS-0009: who paid the shields summed in slot `index`, in their order, from record `from` on, at most `max`; the
+    ///         amounts sum to the slot's. Empty for a proven credit's slot, an unwritten one and `from` past the end.
+    function pqzShieldPayers(bytes32 ua, uint64 keyVersion, uint64 index, uint256 from, uint256 max)
+        external
+        view
+        returns (ShieldPayer[] memory);
     /// @notice The `acc` ciphertext of `(ua, keyVersion)` from state.
     function pqzAcc(bytes32 ua, uint64 keyVersion) external view returns (bytes memory);
     /// @notice Entry `i` of `(ua, keyVersion)` as a ciphertext from state.
@@ -443,6 +517,12 @@ interface IPqzToken is IConfidentialToken {
     function pqzCancelVerifier(bytes32 chainUid_) external;
     function pqzRevokeVerifier(bytes32 chainUid_) external;
     function pqzVerifyConfig() external view returns (PqzVerifyConfig memory);
+    /// @notice PFS-0015: the version of `verifierFee` in force (0: the token never had a fee), and the fee of a version with the block
+    ///         and the time from which it is in force. The versions count from 1; the first whose block is 0 is past the last one.
+    function verifierFeeVersion() external view returns (uint16);
+    function verifierFeeAt(uint16 version) external view returns (uint64 fee, uint64 fromBlock, uint64 inForceFrom);
+    /// @notice PFS-0031: the verifier of a `pqzVerifierEpoch`; 0 for a revoked epoch, one not reached, and on a `PRECOMPILE` token.
+    function verifierAt(uint32 epoch) external view returns (bytes32);
     /// @notice Round 3t (CTR-PQZ-0036): the admin sets an `OFFCHAIN` token's verifier fee within `[0, verifierFeeMax]`: a
     ///         decrease (to 0 included) at once, an increase proposed by the first call and confirmed by the same call of the
     ///         same proposer in the same admin generation within `[eta, eta + noticePeriod]`; the current value cancels a live

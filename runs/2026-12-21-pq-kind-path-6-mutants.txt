@@ -1,0 +1,5 @@
+# 6 mutants at commit b93320506 (name | outcome | test)
+hedera-gate-removed | killed | ../scripts/capped cargo test --test e2e_hedera fork_gate_refuses_osaka -- --ignored
+pqvault-gate-removed | killed | ../../scripts/capped cargo test --test e2e fork_gate_refuses_osaka -- --ignored
+names-a-test-rule-removed | killed | python3 -I script/test_send_sites.py gated_sites_name_a_test
+3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded

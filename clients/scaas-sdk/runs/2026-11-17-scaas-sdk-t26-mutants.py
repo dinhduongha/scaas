@@ -351,7 +351,7 @@ MUTANTS = [
     ),
     (
         "A-7: a write target falls back on a failed read",
-        [(LINE, "            Ok(line().await?.map_or(registry, |(h, _, _)| h))", "            Ok(line().await.unwrap_or(None).map_or(registry, |(h, _, _)| h))")],
+        [(LINE, "Ok(line().await?.map_or(registry, |(h, _, _)| h)),", "Ok(line().await.unwrap_or(None).map_or(registry, |(h, _, _)| h)),")],
         T + " --lib account::register::tests::write_targets_follow_the_line",
     ),
     (
@@ -406,7 +406,7 @@ MUTANTS = [
     ),
     (
         "B2-9: a transfer skips the receiver check",
-        [(OPS, "                crate::line::receiver_registered(&sdk, &req.chain, &id32(&req.to)?).await?;\n                let kind = kind_of(&sdk, &req.chain, \"UAMetaTransfer\", token).await?;\n                let mut m", "                let kind = kind_of(&sdk, &req.chain, \"UAMetaTransfer\", token).await?;\n                let mut m")],
+        [("clients/scaas-sdk/src/line.rs", "\"UAMetaTransfer\" | \"UAOperatorTransfer\" =>", "\"UAOperatorTransfer\" =>")],
         T + " --test account_ops pay_to_unregistered_derived_ua",
     ),
     (
@@ -531,17 +531,17 @@ MUTANTS = [
     ),
     (
         "B2-1: no transaction row still quoted",
-        [(GAS, "    let Some(tx) = tx_gas(chain, opt_in, tables) else {\n        return Ok(None);\n    };\n    let r = lookup_in", "    let tx = tx_gas(chain, opt_in, tables).unwrap_or(TxGas { intrinsic: 21_000, per_byte: 64, from: GasFrom::Chain });\n    let r = lookup_in")],
+        [(GAS, "    let Some(tx) = tx_gas(chain, opt_in, tables) else {\n        return Ok(None);\n    };\n    let n = len.bytes(", "    let tx = tx_gas(chain, opt_in, tables).unwrap_or(TxGas { intrinsic: 21_000, per_byte: 64, standard_byte: 64, from: GasFrom::Chain });\n    let n = len.bytes(")],
         T + " --lib op::tests::no_transaction_row_no_figure",
     ),
     (
         "B2-1: the L1 component not added",
-        [(QUO, "            q.gas_limit = own.saturating_add(super::gas::with_margin(l1));", "            q.gas_limit = own.max(l1 & 0);")],
+        [(QUO, "            let l1 = l1_gas(&pool, to, data).await?;", "            let l1 = l1_gas(&pool, to, data).await? & 0;")],
         T + " --lib op::tests::in_estimate_adds_the_l1_component",
     ),
     (
         "B2-1: Linea's fees not taken",
-        [(QUO, "        Some(crate::L1Fee::Linea) => {", "        Some(crate::L1Fee::Linea) if false => {")],
+        [(QUO, "        Some(crate::L1Fee::Linea) if !registration => {", "        Some(crate::L1Fee::Linea) if false && !registration => {")],
         T + " --test l1_fee linea_fees_are_linea_estimate_gas",
     ),
     (
@@ -642,7 +642,7 @@ MUTANTS = [
     ),
     (
         "B2-8: sign_order on the prepare's clock",
-        [(DEX, "                    *now = at;", "                    let _ = (now, at);")],
+        [(DEX, "        *now = at;", "        let _ = (now, at);")],
         T + " --test dex",
     ),
     (
@@ -657,7 +657,7 @@ MUTANTS = [
     ),
     (
         "B-13: every poll scans from the row's start",
-        [(FOL, "                            .insert(row.op.clone(), at.saturating_add(1));", "                            .insert(row.op.clone(), 0);")],
+        [(FOL, ".insert(row.op.clone(), at.saturating_add(1));", ".insert(row.op.clone(), 0);")],
         T + " --lib op::tests::a_poll_scans_only_the_blocks_after_the_last",
     ),
     (

@@ -10,6 +10,9 @@ import {PqzSet} from "../../../src/pqz/PqzSet.sol";
 import {IPqzToken} from "../../../src/pqz/IPqzToken.sol";
 import {NormalPqzToken} from "../../../src/pqz/NormalPqzToken.sol";
 import {IPqzPool} from "../../../src/pqz/pool/IPqzPool.sol";
+import {GovernanceBits} from "../../../src/governance/GovernanceBits.sol";
+import {IConfidentialTax} from "../../../src/regulated/IRegulatedToken.sol";
+import {EnvKit} from "../../helpers/EnvKit.sol";
 import {ZetherTypes} from "../../../src/zether/ZetherTypes.sol";
 import {nid} from "../../helpers/Ids.sol";
 import {PqzRegFixture} from "../../as/confidential/PqzRegFixture.sol";
@@ -103,6 +106,57 @@ abstract contract PqzPoolEntriesBase is PqzRegFixture, PqzPoolPrecompileKit {
         return n;
     }
 
+    // ------------------------------------------------------------------ the taxed tokens (the pqz-tax plan, Task PC6)
+
+    /// The value of the note `pqz-pool-vectors` spends in a two-step withdraw (`W + FEE + FEE_B + CHANGE` of
+    /// `pqzh_ligero::pool::fixture`): a taxed token's first denomination, so that its script needs the public deposit alone.
+    uint64 internal constant TAX_NOTE = 678_187_630_108;
+    string internal taxed; // the suffix of the taxed token `_make` makes; empty for every other token
+
+    /// The taxed tokens of the design set, after every token of `_variants()`: kind 12, one per tag of op 17 (`-TAX`,
+    /// `-TAX-FEE`, `-TAX-FEE2`, auditor off and on), over both key classes, both verify modes and both matrices. The other
+    /// sets have none yet.
+    function _taxVariants() internal pure returns (V[] memory r, string[] memory suffix) {
+        if (keccak256(bytes(PqzSet.NAME)) != keccak256("n2304-kmax4096")) return (r, suffix);
+        (r, suffix) = (new V[](6), new string[](6));
+        (r[0], suffix[0]) = (V(12, true, 0, ALL, false, false, false), "-TAX");
+        (r[1], suffix[1]) = (V(12, false, 0, ALL, false, false, true), "-TAX");
+        (r[2], suffix[2]) = (V(12, true, 1, ALL, false, false, false), "-TAX-FEE");
+        (r[3], suffix[3]) = (V(12, false, 1, ALL, false, false, true), "-TAX-FEE");
+        (r[4], suffix[4]) = (V(12, true, 0, ALL, false, false, false), "-TAX-FEE2");
+        (r[5], suffix[5]) = (V(12, true, 1, ALL, false, false, true), "-TAX-FEE2");
+    }
+
+    /// The taxed token of `v` and `suffix`: features 23, 33 and 34, class 1 at 8 %, `minAmt` 10, the fee floors (1 %, 0), the
+    /// tax account `carol`, all in force at once; the opening where the fee leg has a group of its own.
+    function _makeTaxed(V memory v, string memory suffix) internal returns (address t) {
+        (taxed, vOpening) = (suffix, keccak256(bytes(suffix)) == keccak256("-TAX-FEE2"));
+        t = _make(v);
+        (taxed, vOpening) = ("", false);
+        _taxTerms(t);
+    }
+
+    /// Features 23, 33 and 34 on `c`, every grant at once.
+    function _taxOn(IFactoryToken.TokenConfig memory c) internal pure {
+        (c.grantDelay, c.reg.taxRecipient) = (0, nid(address(0x7A0)));
+        c.features |= (uint256(1) << GovernanceBits.TAX) | (uint256(1) << GovernanceBits.RELAY_FEE_MIN)
+            | (uint256(1) << GovernanceBits.TAX_ACCOUNT);
+    }
+
+    /// `_makeTaxed`'s terms on `t`, in force at once.
+    function _taxTerms(address t) internal {
+        vm.mockCall(address(factory), abi.encodeCall(IOpenFactory.noticePeriod, ()), abi.encode(uint64(0)));
+        bytes32 c = EnvKit.codeUidOf(t);
+        vm.prank(ownerA);
+        NormalPqzToken(t).grantRole(GovernanceBits.RELAY_FEE_MIN, nid(issuer), c);
+        vm.startPrank(issuer);
+        IConfidentialTax(t).setConfTaxAccount(carol, c);
+        IConfidentialTax(t).setConfTaxClass(1, 1, 80_000, 0, false, 0, c);
+        IConfidentialTax(t).setConfMinAmt(10, c);
+        IConfidentialTax(t).setConfFeeFloors(10_000, 0, c);
+        vm.stopPrank();
+    }
+
     /// The stable name of a combination (its salt is the keccak of it).
     function _name(V memory v) internal pure returns (string memory) {
         string memory a = v.assoc == ALL ? "all-A0" : v.assoc == CHAIN ? "chain-A1" : "named-A1";
@@ -136,6 +190,10 @@ abstract contract PqzPoolEntriesBase is PqzRegFixture, PqzPoolPrecompileKit {
         if (v.assoc == NAMED) p.aspUA = carol;
         p.denominations = new uint64[](2);
         (p.denominations[0], p.denominations[1]) = (1_000_000, 1_000_000_000);
+        if (bytes(taxed).length != 0) {
+            _taxOn(c);
+            (p.denominations[0], p.denominations[1]) = (TAX_NOTE, 2 * TAX_NOTE);
+        }
         c.conf.pqzPool = p;
         uint64 ver = _wrapCfg(v.kind, c);
         // CHAIN_DERIVED under p2: the token reads poolAssocStep() = 2 at creation (PqzPoolInitLib._assocStep), then
@@ -145,7 +203,9 @@ abstract contract PqzPoolEntriesBase is PqzRegFixture, PqzPoolPrecompileKit {
         address mv = IUARegistry(address(reg)).verifierOf(UAKinds.MLDSA65);
         (, bytes memory real) = mv.staticcall(pc);
         if (two) vm.mockCallRevert(mv, pc, "");
-        t = factory.createToken(IOpenFactory.TokenKind(v.kind), ver, abi.encode(c), keccak256(bytes(_name(v))));
+        t = factory.createToken(
+            IOpenFactory.TokenKind(v.kind), ver, abi.encode(c), keccak256(bytes(string.concat(_name(v), taxed)))
+        );
         if (two) vm.mockCall(mv, pc, real);
         assertEq(IPqzPool(t).poolAssocStep(), v.assoc != CHAIN ? 0 : two ? 2 : 1, _name(v));
         _holders(t);

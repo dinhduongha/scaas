@@ -1,19 +1,19 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The circuit cache's file reader over hand-made bytes (final L0 + L1 review A-4, E-3): a count that wraps a `usize` is
 //! `FileFormat`, and a refused file leaves no form in the process. A process of its own: the forms are per process. UNAUDITED.
-use pqz_stmt::pool::OP_TAGS;
+use pqz_stmt::pool::variants;
 use pqzh_ligero::pool::circuit_cache::{deserialise, CircuitCacheError, MAGIC};
 use pqzh_ligero::pool::cs::interned;
 
 const ELL: usize = 1000;
 
 /// a file whose forms table is `form` and whose first variant has `m` rows, `nv` virtual slots of form 0, one linear
-/// constraint of form 0 and, if any, one salt term of constraint `e`; every other variant absent
+/// constraint of form 0 and, if any, one scaled term of constraint `e`; every other variant absent
 fn file(form: &[(u64, u64)], m: u64, nv: usize, e: Option<u64>) -> Vec<u8> {
     let mut o = MAGIC.to_vec();
     let u32le = |o: &mut Vec<u8>, x: usize| o.extend((x as u32).to_le_bytes());
     u32le(&mut o, ELL);
-    u32le(&mut o, 2 * OP_TAGS.len());
+    u32le(&mut o, 2 * variants().count());
     u32le(&mut o, 1);
     u32le(&mut o, form.len());
     for (s, c) in form {
@@ -27,13 +27,14 @@ fn file(form: &[(u64, u64)], m: u64, nv: usize, e: Option<u64>) -> Vec<u8> {
     (0..nv).for_each(|_| u32le(&mut o, 0));
     u32le(&mut o, 1); // lin
     u32le(&mut o, 0);
-    u32le(&mut o, e.iter().len()); // salt word 0
+    u32le(&mut o, e.iter().len()); // the first word that scales a form
     for x in e.iter().flat_map(|&e| [e, 0, 1]) {
         o.extend(x.to_le_bytes());
     }
-    u32le(&mut o, 0); // salt word 1
+    u32le(&mut o, 0); // the second
+    u32le(&mut o, 0); // the third
     u32le(&mut o, 0); // rings
-    o.extend(vec![0u8; 2 * OP_TAGS.len() - 1]);
+    o.extend(vec![0u8; 2 * variants().count() - 1]);
     o
 }
 

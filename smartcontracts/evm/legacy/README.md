@@ -459,7 +459,8 @@ Hedera children, `OpenFactoryV2`) and the old `ZetherToken` with `ZetherMetaTx`,
   with solc 0.8.38 and OpenZeppelin 5.7.0, admin the native UA of `0xAb92b0E9bD2E18F7003c30dAFE93Ef9bc3e1248C`, rescuer the
   dev EOA; keccak `0xb1b6e85f…3fc663c6`, CREATE2 address `0xf687dc5A3CdA3ac47032AD9DD07730aAeCEa0e73`), before the owner's
   rebuild of 2026-12-03 with the first admin `0xc2c7d325ab26063a7e6b0385a829b97f92902788` (CTR-GOV-25's Change of
-  2026-12-03; owner: backup, not delete). The SCaaS testnet genesis still carries this vault until its next reset. Not built.
+  2026-12-03; owner: backup, not delete). The prepared SCaaS testnet genesis carried this vault until
+  2026-12-26 (NET-EVM-0002's Change of that day). Not built.
 - `fndsa-precompile/`: the Draft ML-DSA probe and the verify-only carry of a later generation (`DeployBase`'s Draft probe
   and `gen_verify_only` carry, `pq_verifiers.py`'s `verify-only` and `differential`, the `deploy.sh evm` chain step under
   `UA_GEN_BOOK`, their tests) as they stood at `291d72d6c`, refused by name this round by the Falcon precompile spec
@@ -473,3 +474,7 @@ Hedera children, `OpenFactoryV2`) and the old `ZetherToken` with `ZetherMetaTx`,
   had no caller since both pools were built (zether-pool L2 T14 `bacf66124`, pqz-pool L2 T6 `0f68ffadd`): each token's
   init now checks its pool field itself (`PqzStateLib.init`, `ZetherPoolLib.init`, `PqzPoolInitLib.resolve`). Removed from
   `src/` on the owner's word (backup, not delete); the removal leaves every contract's bytecode unchanged. Not built.
+- `pqz-none-fee/`: `proofStore` value 2 `NONE_FEE` (PTX-0034), its storage `taxedFees`, its view `taxedFeeOf` and their tests, as
+  excerpts of the files at `422e03b0d`. Replaced by the versions of the verifier fee (PFS-0015,
+  `docs/superpowers/specs/2026-12-27-payment-from-state.md`): the fee of every landing comes from state on every token, so no
+  option is needed for it. Not built.

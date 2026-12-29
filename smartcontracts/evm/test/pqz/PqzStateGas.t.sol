@@ -23,6 +23,10 @@ import {WrappedPqzToken} from "../../src/pqz/WrappedPqzToken.sol";
 import {MockERC20} from "../helpers/Mocks.sol";
 import {TYPED_OPS, domainOf} from "../metatx/NamedEntry.t.sol";
 import {EnvKit} from "../helpers/EnvKit.sol";
+import {PqzNamed} from "./helpers/PqzNamed.sol";
+
+using PqzNamed for NormalPqzToken;
+using PqzNamed for IPqzToken;
 
 /// Task 7b: a stand-in for a precompile with a known price: burns `B` gas, answers 1 (`_precompiles`).
 contract GasBurner {
@@ -550,7 +554,16 @@ contract PqzStatePinGasTest is PqzSlots {
     {
         return abi.encodeCall(
             IPqzToken.mtxConfidentialTransferSingle,
-            (_ts(_payload(p, 0, from, bob, carol, _out(77, aud), "")), proof, _pqAuth(), hint, noVerdict())
+            (
+                _ts(_payload(p, 0, from, bob, carol, _out(77, aud), "")),
+                PqzNamed.shared(address(tok), aud),
+                0,
+                0,
+                proof,
+                _pqAuth(),
+                hint,
+                noVerdict()
+            )
         );
     }
 
@@ -632,7 +645,16 @@ contract PqzStatePinGasTest is PqzSlots {
     function test_gas_op1_compact() public {
         bytes memory d = abi.encodeCall(
             IPqzToken.mtxConfidentialTransferSingleCompact,
-            (_ts(_payload(0, 0, carol, bob, alice, _out(78, true), _memo())), hex"c0de", _pqAuth(), "", noVerdict())
+            (
+                _ts(_payload(0, 0, carol, bob, alice, _out(78, true), _memo())),
+                PqzNamed.shared(address(tok), true),
+                0,
+                0,
+                hex"c0de",
+                _pqAuth(),
+                "",
+                noVerdict()
+            )
         );
         _log("op 1 COMPACT (HASH), auditor, fee, fresh ref", _gas(d));
     }
@@ -640,7 +662,16 @@ contract PqzStatePinGasTest is PqzSlots {
     function test_gas_op1_shieldIn() public {
         bytes memory d = abi.encodeCall(
             IPqzToken.mtxConfidentialTransferSingle,
-            (_ts(_payload(0, 100, carol, bob, alice, _out(80, true), "")), hex"c0de", _pqAuth(), "", noVerdict())
+            (
+                _ts(_payload(0, 100, carol, bob, alice, _out(80, true), "")),
+                PqzNamed.shared(address(tok), true),
+                0,
+                0,
+                hex"c0de",
+                _pqAuth(),
+                "",
+                noVerdict()
+            )
         );
         _log("op 1 BUNDLE, auditor, fee, shieldIn 100, fresh ref", _gas(d));
     }
@@ -670,6 +701,9 @@ contract PqzStatePinGasTest is PqzSlots {
                         out
                     )
                 ),
+                PqzNamed.shared(address(tok), aud),
+                0,
+                0,
                 proof,
                 _pqAuth(),
                 "",
@@ -947,9 +981,16 @@ contract PqzStatePinGasTest is PqzSlots {
         // verdict pair last on every proof entry (its empty encoding: 480 B of calldata, +30,720 at the EIP-7976 floor of 64
         // per byte), op 7 COMPACT with M = 4 and no auditor copies, its fee paid by an `mldsa65` UA, needs 16,786,328 >
         // 2^24 (16,755,608 before 3f: the same floor less 480 x 64): published as M <= 3 for that combination at this set;
-        // every other row fits.
-        if (viaUA && keccak256(bytes(what)) == keccak256("PqzTransferCompact M = 4, no auditor")) {
-            assertGe(g, TX_CAP, string.concat(what, ": the recorded limit (owner 2026-11-08) no longer holds"));
+        // every other row fits. The named auditor's three words (96 B, +6,144; CTR-GOV-0037) put the plain form of the same
+        // combination over too, 16,776,088 -> 16,782,232 (recorded 2026-12-25): M <= 3 for both forms, so M = 2 at most
+        // (PQZH's op 7 takes M = 1, 2, 4), whose rows fit.
+        bytes32 w = keccak256(bytes(what));
+        if (
+            viaUA
+                && (w == keccak256("PqzTransferCompact M = 4, no auditor")
+                    || w == keccak256("PqzTransfer M = 4, no auditor"))
+        ) {
+            assertGe(g, TX_CAP, string.concat(what, ": the recorded limit no longer holds"));
             return;
         }
         assertLt(g, TX_CAP, what);
@@ -959,17 +1000,29 @@ contract PqzStatePinGasTest is PqzSlots {
     function _nOp1(bool aud, bool compact, string memory key) internal freed {
         IPqzToken.PqzTransferArgs memory t = _ts(_payload(0, 0, carol, bob, alice, _out(77, aud), ""));
         if (compact) t.sealedMemo = _slice(_blob(1, 64), 0, PqzCore.SEALED);
-        bytes memory proof = _pf("pqzh", key);
         string memory op = compact ? "PqzTransferSingleCompact" : "PqzTransferSingle";
-        IUARegistry.UASig memory sig = _signN(op, address(tok), abi.encode(_hashT(t), keccak256(proof), keccak256("")));
-        bytes memory d = viaUA
-            ? abi.encodeWithSignature(
-                _abiOf(string.concat("UA", op)), _uaEnvN(), t, proof, _pqAuth(), bytes(""), _feeAuth(), noVerdict()
-            )
-            : abi.encodeWithSignature(
-                _abiOf(string.concat("UA", op)), _envN(), t, proof, _pqAuth(), bytes(""), sig, noVerdict()
-            );
+        bytes memory d = _nOp1Data(op, t, _pf("pqzh", key));
         _fits(key, string.concat(op, aud ? ", auditor" : ", no auditor"), address(tok), d);
+    }
+
+    /// The entry's calldata, the named auditor (ABS-0001) after the args: the shared one with the auditor copies, else none.
+    function _nOp1Data(string memory op, IPqzToken.PqzTransferArgs memory t, bytes memory proof)
+        internal
+        view
+        returns (bytes memory)
+    {
+        bytes32 a = PqzNamed.aud(address(tok), t);
+        string memory abi_ = _abiOf(string.concat("UA", op));
+        if (viaUA) {
+            return abi.encodeWithSignature(
+                abi_, _uaEnvN(), t, a, uint64(0), uint8(0), proof, _pqAuth(), bytes(""), _feeAuth(), noVerdict()
+            );
+        }
+        bytes memory words = abi.encode(_hashT(t), a, uint64(0), uint8(0), keccak256(proof), keccak256(""));
+        IUARegistry.UASig memory sig = _signN(op, address(tok), words);
+        return abi.encodeWithSignature(
+            abi_, _envN(), t, a, uint64(0), uint8(0), proof, _pqAuth(), bytes(""), sig, noVerdict()
+        );
     }
 
     function _nOp7(uint256 m, bool aud, bool compact, string memory key) internal freed {
@@ -986,17 +1039,29 @@ contract PqzStatePinGasTest is PqzSlots {
             )
         );
         if (compact) t.sealedMemo = _slice(_blob(2, 352), 0, 2 + 40 * m);
-        bytes memory proof = _pf("pqzh", key);
         string memory op = compact ? "PqzTransferCompact" : "PqzTransfer";
-        IUARegistry.UASig memory sig = _signN(op, address(tok), abi.encode(_hashM(t), keccak256(proof), keccak256("")));
-        bytes memory d = viaUA
-            ? abi.encodeWithSignature(
-                _abiOf(string.concat("UA", op)), _uaEnvN(), t, proof, _pqAuth(), bytes(""), _feeAuth(), noVerdict()
-            )
-            : abi.encodeWithSignature(
-                _abiOf(string.concat("UA", op)), _envN(), t, proof, _pqAuth(), bytes(""), sig, noVerdict()
-            );
+        bytes memory d = _nOp7Data(op, t, _pf("pqzh", key));
         _fits(key, string.concat(op, " M = ", vm.toString(m), aud ? ", auditor" : ", no auditor"), address(tok), d);
+    }
+
+    /// As `_nOp1Data`, for op 7.
+    function _nOp7Data(string memory op, IPqzToken.PqzMultiArgs memory t, bytes memory proof)
+        internal
+        view
+        returns (bytes memory)
+    {
+        bytes32 a = PqzNamed.aud(address(tok), t);
+        string memory abi_ = _abiOf(string.concat("UA", op));
+        if (viaUA) {
+            return abi.encodeWithSignature(
+                abi_, _uaEnvN(), t, a, uint64(0), uint8(0), proof, _pqAuth(), bytes(""), _feeAuth(), noVerdict()
+            );
+        }
+        bytes memory words = abi.encode(_hashM(t), a, uint64(0), uint8(0), keccak256(proof), keccak256(""));
+        IUARegistry.UASig memory sig = _signN(op, address(tok), words);
+        return abi.encodeWithSignature(
+            abi_, _envN(), t, a, uint64(0), uint8(0), proof, _pqAuth(), bytes(""), sig, noVerdict()
+        );
     }
 
     function _nBurnArgs() internal view returns (IPqzToken.PqzBurnArgs memory) {
@@ -1066,6 +1131,7 @@ contract PqzStatePinGasTest is PqzSlots {
             _nOp7(2, true, false, "M2-on");
             _nOp7(2, false, false, "M2-off");
             _nOp7(2, true, true, "M2-on");
+            _nOp7(2, false, true, "M2-off"); // with the plain M = 2 above: the largest M that fits where M = 4 does not
             _nOp7(4, false, false, "M4-off");
             _nOp7(4, false, true, "M4-off");
             _nBurn(1, MetaTxLib.pad(address(0xD00D)), "BURN");

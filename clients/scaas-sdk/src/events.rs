@@ -48,6 +48,27 @@ pub enum Event {
         chain: String,
         items: Vec<crate::wallet::HistoryItem>,
     },
+    /// A scan at a final block found a change of a received note of the pool of `token` (ZAP-0078): `note` by its leaf
+    /// position, which its `Debug` leaves out (CLI-SDK-0002). Ids and public data alone; none for a hidden set, nor for a delivery that is no note of the account. A
+    /// scan that reads the pool again from its first record repeats the events of what it finds.
+    #[cfg(feature = "zether-anon")]
+    ZetherAnonNoteChanged {
+        account: String,
+        chain: String,
+        token: String,
+        note: crate::confidential::pool_notes::ZetherAnonNoteRef,
+        change: ZetherAnonNoteChange,
+    },
+    /// A scan at a final block found a change of a received note of the PQZ pool of `token` (PQP-0117): `note` its identity.
+    /// Ids and public data alone; none for a hidden set, nor for a delivery that is no note of the account.
+    #[cfg(feature = "pqz")]
+    PqzAnonNoteChanged {
+        account: String,
+        chain: String,
+        token: String,
+        note: crate::confidential::PqzAnonNoteId,
+        change: PqzAnonNoteChange,
+    },
     /// Another process changed `sdk.state` (R17): its `rev` now.
     StateChanged {
         rev: u64,
@@ -61,6 +82,34 @@ pub enum Event {
     /// A keychain item the user profile no longer uses (a platform key dropped by a re-seal) could not be removed; the next
     /// protected open removes it (review A-7, plan W7). No field.
     ProfileKeychainStale,
+}
+
+/// What happened to a received note of a Zether pool.
+#[cfg(feature = "zether-anon")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
+pub enum ZetherAnonNoteChange {
+    /// a delivery opened to a note of this account
+    Received,
+    /// its line ended by a ragequit: the depositor's (`CREATOR`), or the cooperative exit
+    Revoked,
+    /// its label left the association set, or every held list of the window
+    Excluded,
+}
+
+/// What happened to a received note of a PQZ pool.
+#[cfg(feature = "pqz")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
+pub enum PqzAnonNoteChange {
+    /// a delivery opened to a note of this account
+    Received,
+    /// its line ended by a ragequit: the depositor's (`CREATOR`), or the cooperative exit
+    Revoked,
+    /// its label left the association set, or every held list of the window
+    Excluded,
 }
 
 /// An operation's state (spec §13.5, CLI-SDK-0018): terminal only on a chain fact from a decisive read at the chain profile's final
@@ -157,6 +206,10 @@ pub enum InFlight {
     /// transaction refused at the attach: `Op::refusal` names why; core-l0 G-1): nothing has left the SDK; `resume` or
     /// `resend` asks again, `Op::drop_unsent` ends it
     VerdictPending,
+    /// an `OFFCHAIN` PQZ operation whose verdict request carries its own signature (the review's `commitment` `at-request`), written
+    /// ahead before that request left, no verdict attached yet: a verifier or a reader of a store may land it, so nothing drops it and
+    /// it holds its nonce until a chain fact; `resume` or `resend` asks on
+    VerdictCommitted,
 }
 
 /// One subscriber's queue.
@@ -185,6 +238,51 @@ impl Subscription {
             Ok(Ok(e)) => Some(e),
             Ok(Err(broadcast::error::RecvError::Lagged(missed))) => Some(Event::Lagged { missed }),
             Ok(Err(broadcast::error::RecvError::Closed)) | Err(_) => None,
+        }
+    }
+}
+
+#[cfg(all(test, any(feature = "zether-anon", feature = "pqz")))]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    /// CLI-SDK-0002: which record of a pool is this wallet's own is in no log line of its event, of either pool.
+    #[test]
+    fn a_note_event_names_no_position() {
+        let of = || ("0xaa".to_owned(), "local".to_owned(), "0xbb".to_owned());
+        let mut all = vec![];
+        #[cfg(feature = "zether-anon")]
+        {
+            let (account, chain, token) = of();
+            all.push(Event::ZetherAnonNoteChanged {
+                account,
+                chain,
+                token,
+                note: crate::confidential::pool_notes::ZetherAnonNoteRef::Root { root: 4_242 },
+                change: ZetherAnonNoteChange::Received,
+            });
+        }
+        #[cfg(feature = "pqz")]
+        for note in [
+            crate::confidential::PqzAnonNoteId::Deposit { deposit_no: 4_242 },
+            crate::confidential::PqzAnonNoteId::Leaf { index: 4_242 },
+        ] {
+            let (account, chain, token) = of();
+            all.push(Event::PqzAnonNoteChanged {
+                account,
+                chain,
+                token,
+                note,
+                change: PqzAnonNoteChange::Received,
+            });
+        }
+        for e in &all {
+            let line = format!("{e:?}");
+            assert!(line.contains("Received"), "control: {line}");
+            assert!(!line.contains("4242"), "a position in a log line: {line}");
+            let app = serde_json::to_string(e).unwrap();
+            assert!(app.contains("4242"), "the app reads it: {app}");
         }
     }
 }

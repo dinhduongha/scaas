@@ -10,15 +10,23 @@ import "../../src/confidential/IConfidentialToken.sol";
 import "../../src/factory/IFactoryToken.sol";
 import "../../src/governance/IGovernance.sol";
 import "../../src/metatx/ERC20MetaTx.sol";
+import "../../src/pqz/IPqzTaxedPayment.sol";
 import "../../src/pqz/IPqzToken.sol";
+import "../../src/pqz/PqzAuditorLib.sol";
+import "../../src/pqz/PqzWrappedLib.sol";
+import "../../src/pqz/pool/IPqzPoolTax.sol";
 import "../../src/pqz/pool/PqzPoolTypes.sol";
 import "../../src/regulated/IRegulatedToken.sol";
 import "../../src/trade/ITradeToken.sol";
 import "../../src/ua/IUARegistry.sol";
 import "../../src/zether/ITransferDisclosure.sol";
+import "../../src/zether/IZetherTaxToken.sol";
 import "../../src/zether/IZetherToken.sol";
 import "../../src/zether/IZetherVerifier.sol";
+import "../../src/zether/ZetherAuditorLib.sol";
 import "../../src/zether/ZetherTypes.sol";
+import "../../src/zether/ZetherWrappedLib.sol";
+import "../../src/zether/pool/IZetherPoolTax.sol";
 import "../../src/zether/pool/ZetherPoolTypes.sol";
 
 /// @notice Tests only: `ERC20MetaTx` with its chain's entries in one contract (no modules), for a fixture.

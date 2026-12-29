@@ -29,8 +29,8 @@ contract GroupsTest is Test {
         "WrappedPqzRegulatedToken"
     ];
     /// R on 8-13: the regulated layer's entries (`RegulatedBase` and the kind's `disableFeature`), the same on every kind;
-    /// round 3s (spec 2026-11-10-token-lists.md §6.1): 14 -> 18, + `enableFeature`, `listFlagsOf`, `setAllowed`, `setDenied`.
-    string[18] internal rNames = [
+    /// round 3s (spec 2026-11-10-token-lists.md §6.1): 14 -> 18, + `enableFeature`, `listFlagsOf`, `setAllowed`, `setDenied`; PFS-0023: 19, + `operatorRefOf`.
+    string[19] internal rNames = [
         "canReceive",
         "disableFeature",
         "enableFeature",
@@ -39,6 +39,7 @@ contract GroupsTest is Test {
         "freezeOf",
         "isFrozen",
         "listFlagsOf",
+        "operatorRefOf",
         "operatorTransfer",
         "order",
         "pause",
@@ -50,13 +51,42 @@ contract GroupsTest is Test {
         "unfreeze",
         "unpause"
     ];
+    /// The taxed confidential payment's configuration (`IConfidentialTax`, PTX-0005 to PTX-0008) and its versions (PFS-0010): R
+    /// too, on kinds 10 to 13 only.
+    string[16] internal confTaxNames = [
+        "setConfTaxClass",
+        "retireConfTaxClass",
+        "confTaxClasses",
+        "confTaxClass",
+        "confTaxClassAt",
+        "liveTaxClassCount",
+        "setConfMinAmt",
+        "setConfFeeFloors",
+        "confMinAmt",
+        "confMinAmtAt",
+        "confFeeFloors",
+        "confFeeFloorsAt",
+        "setConfTaxAccount",
+        "setTaxAccountOf",
+        "confTaxAccount",
+        "taxAccountOf"
+    ];
+    /// The taxed PQZ payment (PTX-0030 to PTX-0035), both forms and the views: R too, on kinds 12 and 13 only.
+    string[6] internal pqzTaxNames = [
+        "mtxConfidentialPayWithTax",
+        "mtxConfidentialPayWithTax",
+        "taxStatement",
+        "proofSystemIdTax",
+        "taxedBlob",
+        "taxedEntry"
+    ];
     /// S on 5, 12 and 13: the PQZ state, the four setters and the views but `verifyTransferAmount`; on 13 without `underlyings`
     /// (kind 13 restates it from the wrapped layer: its W holds it); on 12 (owner 2026-11-13) without the three wrap-only
     /// entries at the end (`unshieldUnwrapStatement`, `unwrapBinding`, `underlyings`).
     // round 3t: + setVerifierFee (gen_faces.py S_SETTERS)
     // the three-key model (CTR-PQZ-0041): + `pqzSkipped`
-    // set-auditor A4 (CTR-PQZ-0043): + `setAuditorUA`, `auditorUAOf`, `auditorState`, before the wrapped kinds' three
-    string[38] internal sNames = [
+    // CTR-GOV-0037: `setAuditorUA`, `auditorUAOf`, `auditorState` (set-auditor A4) left S for the face's forward to `PqzAuditorLib`
+    string[39] internal sNames = [
         "auditorMode",
         "auditorUA",
         "burnStatement",
@@ -73,6 +103,7 @@ contract GroupsTest is Test {
         "pqzEntryBlob",
         "pqzPending",
         "pqzPendingCt",
+        "pqzShieldPayers",
         "pqzSkipped",
         "pqzRevokeVerifier",
         "pqzSetVerifier",
@@ -89,9 +120,9 @@ contract GroupsTest is Test {
         "transferSingleStatement",
         "transferStatement",
         "verifier",
-        "setAuditorUA",
-        "auditorUAOf",
-        "auditorState",
+        "verifierAt",
+        "verifierFeeAt",
+        "verifierFeeVersion",
         "unshieldUnwrapStatement",
         "unwrapBinding",
         "underlyings"
@@ -129,8 +160,9 @@ contract GroupsTest is Test {
         "poolDeposits",
         "poolSpends"
     ];
-    /// Task 24: the exclusion and its window, kinds 10 and 11 only (ZAP-0025).
-    string[] internal oRegNames = ["poolExclude", "poolAssocRoots"];
+    /// Task 24: the exclusion and its window, kinds 10 and 11 only (ZAP-0025); ZPX-0013: the taxed payment and its two views.
+    string[] internal oRegNames =
+        ["poolExclude", "poolAssocRoots", "mtxPoolPayWithTax", "poolTaxedSpends", "poolTaxed"];
 
     function create(bytes memory init) external returns (address a) {
         assembly ("memory-safe") {
@@ -213,7 +245,17 @@ contract GroupsTest is Test {
             }
             assertTrue(r != type(uint256).max, string.concat(faces[k], ": R"));
             string[] memory rs = _entries(kindModuleNames(k)[r]);
-            assertEq(rs.length, rNames.length, string.concat(faces[k], "R: the regulated entries and no other"));
+            uint256 tax = k >= 10 ? confTaxNames.length : 0;
+            uint256 pay = k >= 12 ? pqzTaxNames.length : 0;
+            assertEq(
+                rs.length, rNames.length + tax + pay, string.concat(faces[k], "R: the regulated entries and no other")
+            );
+            for (uint256 i; i < tax; ++i) {
+                assertTrue(_has(rs, confTaxNames[i]), string.concat(faces[k], "R: ", confTaxNames[i]));
+            }
+            for (uint256 i; i < pay; ++i) {
+                assertTrue(_has(rs, pqzTaxNames[i]), string.concat(faces[k], "R: ", pqzTaxNames[i]));
+            }
             for (uint256 i; i < rNames.length; ++i) {
                 assertTrue(_has(rs, rNames[i]), string.concat(faces[k], "R: ", rNames[i]));
             }
@@ -314,7 +356,8 @@ contract GroupsTest is Test {
         "poolCompletions",
         "poolSpends"
     ];
-    string[] internal pqzORegNames = ["poolExclude"];
+    /// `poolExclude`, then the pool's taxed payment (PPX-0040): 1 -> 4.
+    string[] internal pqzORegNames = ["poolExclude", "mtxPoolPayWithTax", "poolPayWithTaxStatement", "poolTaxPsid"];
 
     /// O holds exactly the pool's rows on 2, 3, 10, 11 (Zether) and on 4, 5, 12, 13 (PQZ), and no other module of those kinds
     /// holds one; no other kind has O. On the PQZ kinds step 1's signed twin (`POOL_STEP1_TWIN`) is no O row: it runs in Q on
@@ -419,9 +462,9 @@ contract GroupsTest is Test {
         for (uint256 i; i < ms.length; ++i) {
             string[] memory sigs = _entries(names[i]);
             for (uint256 j; j < sigs.length; ++j) {
-                // 4,096 zero bytes: the longest static head, `mtxPoolWithdrawHidden`'s (99 words, zether-pool T22), fits
+                // 8,192 zero bytes: the longest static head, `mtxPoolPayWithTax`'s (ZPX-0010, over 128 words), fits
                 (bool ok, bytes memory ret) =
-                    impl.call(bytes.concat(bytes4(keccak256(bytes(sigs[j]))), new bytes(4096)));
+                    impl.call(bytes.concat(bytes4(keccak256(bytes(sigs[j]))), new bytes(8192)));
                 string memory what = string.concat(n, ".", sigs[j], " -> ", vm.split(names[i], ":")[1]);
                 assertTrue(ok, what);
                 assertEq(ret, abi.encode(i + 1), what);

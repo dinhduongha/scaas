@@ -182,7 +182,9 @@ abstract contract ZetherNormalSuite is ZetherFixture {
         _fund(tok, alice, 500);
         tok.mtxRollOver(ZetherTypes.UA.unwrap(alice.ua), 1);
         Tx memory t = _proveTransfer(tok, alice, bob, 100, 500, carol.ua, 0);
-        bytes memory st = stm.transferStatementSingle(address(tok), _zSingle(t.payload, carol.ua), 0);
+        bytes memory st = stm.transferStatementSingle(
+            address(tok), _zSingle(t.payload, carol.ua), _namedAud(_zSingle(t.payload, carol.ua)), 0, 0
+        );
         bytes memory head = new bytes(512);
         for (uint256 i; i < 512; ++i) {
             head[i] = st[i];
@@ -195,7 +197,8 @@ abstract contract ZetherNormalSuite is ZetherFixture {
                 ZUID,
                 address(tok),
                 keccak256("ZTX_V1_DIRECT"),
-                bytes32(0)
+                // ABS-0011: a direct payment with a copy signs its auditor and flag
+                keccak256(abi.encode(keccak256("SCAAS-ZETHER-AUDITOR-V1"), audUA, uint8(0)))
             ),
             abi.encode(
                 uint256(0), uint256(1), FEE, carol.ua, uint256(0), address(0), uint256(uint128(salt)), bytes32(0)
@@ -216,7 +219,9 @@ abstract contract ZetherNormalSuite is ZetherFixture {
         bytes memory tampered = bytes.concat(t.payload);
         tampered[102] ^= 0x01; // the salt
         vm.expectRevert(IZetherToken.ProofRejected.selector);
-        tok.mtxConfidentialTransferSingle(_zSingle(tampered, carol.ua), t.proof);
+        tok.mtxConfidentialTransferSingle(
+            _zSingle(tampered, carol.ua), _namedAud(_zSingle(tampered, carol.ua)), 0, t.proof
+        );
         bytes32 ref = _ref(tok, alice, 0);
         vm.expectEmit(true, true, true, true, address(tok));
         emit IConfidentialToken.ConfidentialTransfer(
@@ -664,9 +669,13 @@ abstract contract ZetherNormalSuite is ZetherFixture {
         Tx memory on = _proveTransfer(tok, alice, bob, 123, 500, _none(), 0);
         // a proof of one choice does not pass under the other (Y_a is in the statement)
         vm.expectRevert(IZetherToken.ProofRejected.selector);
-        tok.mtxConfidentialTransferSingle(_zSingle(t.payload, _none()), on.proof);
+        tok.mtxConfidentialTransferSingle(
+            _zSingle(t.payload, _none()), _namedAud(_zSingle(t.payload, _none())), 0, on.proof
+        );
         vm.expectRevert(IZetherToken.ProofRejected.selector);
-        tok.mtxConfidentialTransferSingle(_zSingle(on.payload, _none()), t.proof);
+        tok.mtxConfidentialTransferSingle(
+            _zSingle(on.payload, _none()), _namedAud(_zSingle(on.payload, _none())), 0, t.proof
+        );
         bytes32 ref = _direct(tok, t, _none());
         assertTrue(_holds(tok, bob, 123, false));
         assertTrue(_vta(ref, 123, ITransferDisclosure.OpeningKind.SENDER_S, abi.encode(t.s)));
@@ -793,7 +802,9 @@ abstract contract ZetherNormalSuite is ZetherFixture {
         bytes4 legacyAuth = bytes4(keccak256("requireZetherAuthorized(bytes32,bytes32,bytes,bool)"));
         vm.expectCall(address(reg), abi.encodeWithSelector(legacyAuth), 0);
         vm.expectCall(address(reg), abi.encodeWithSelector(IUARegistry.requireAuthorized.selector), 0);
-        tok.mtxConfidentialTransferSingle(_zSingle(t1.payload, _none()), t1.proof);
+        tok.mtxConfidentialTransferSingle(
+            _zSingle(t1.payload, _none()), _namedAud(_zSingle(t1.payload, _none())), 0, t1.proof
+        );
         (bytes memory pl, bytes memory pr) = _proveUnshield(tok, alice, 20, 70, address(0xD00D), _none(), 0);
         tok.mtxUnshield(_zBurn(pl, _none()), 20, bytes32(uint256(uint160(address(0xD00D)))), pr);
         (uint256 a,) = _bal(alice);

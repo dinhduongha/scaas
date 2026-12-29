@@ -226,8 +226,8 @@ func TestLoadRefusesWrongAbiOrFeatures(t *testing.T) {
 	}
 }
 
-func TestAbiVersionIs8AndFeatures(t *testing.T) {
-	if ABI() != 8 {
+func TestAbiVersionIs9AndFeatures(t *testing.T) {
+	if ABI() != 9 {
 		t.Fatal(ABI())
 	}
 	f := Features()
@@ -1379,6 +1379,27 @@ func TestZetherWordsOnTheForgeRows(t *testing.T) {
 	for _, c := range raw {
 		if _, err := alice.Call(c, "{}"); code(err) != "UAArgument" {
 			t.Fatal(c, err)
+		}
+	}
+	// ABS-0016: the auditor's read of an entry, its known answers and its refusals
+	auds := map[string]*ZetherKey{"auditor": must(w.ZetherKey(60, 0, 8)), "dave": must(w.ZetherKey(60, 1, 8))}
+	for _, k := range auds {
+		defer k.Close()
+	}
+	reads, refusals := rows(st["auditorRead"]), rows(st["auditorReadRefused"])
+	if len(reads) == 0 || len(refusals) == 0 {
+		t.Fatal("no auditorRead rows")
+	}
+	for _, r := range reads {
+		var out any
+		must0(json.Unmarshal([]byte(must(auds[r["key"].(string)].Call("auditorRead", js(r["request"])))), &out))
+		if js(out) != js(r["answer"]) {
+			t.Fatal(r["name"], out)
+		}
+	}
+	for _, r := range refusals {
+		if _, err := auds[r["key"].(string)].Call("auditorRead", js(r["request"])); code(err) != r["error"] {
+			t.Fatal(r["name"], err)
 		}
 	}
 }

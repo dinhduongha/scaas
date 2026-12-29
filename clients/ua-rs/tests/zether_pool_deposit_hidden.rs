@@ -235,6 +235,7 @@ fn shown_terms_changed_by_one_refused() {
             d.outgoing.is_some(),
             "LINEAGE, another owner: its outgoing entry"
         );
+        assert_eq!(format!("{d:?}"), "HiddenDeposit { .. }", "its name alone");
     }
 }
 
@@ -494,6 +495,113 @@ mod proving {
         assert_ne!(a.deposit.pok[..128], b.deposit.pok[..128], "the PoK nonces");
         assert_ne!(a.deposit.proof, b.deposit.proof, "the PLONK blinding");
         assert_ne!(a.deposit.ccp, b.deposit.ccp, "the CP blinders");
+    }
+
+    /// The product's own call, every draw the operating system's: two hidden deposits of one form share no salt, no part of
+    /// the transfer's proof and no point of the deposit's. With an auditor: without one two of its points are `O` by format.
+    #[test]
+    fn two_product_deposits_share_nothing() {
+        let (w, p) = (wallet(), pool());
+        let k = alice(&w);
+        let hd = spend(&w, &p, k.ua());
+        let acct = account(&p, &k);
+        let ks = keys();
+        let y_aud = h(&p.rows["auditorY"]);
+        let mut form = args(&p, &acct, None);
+        form.auditor = Some(&y_aud);
+        let mut seen = shown(None);
+        seen.auditor = true;
+        let [a, b] = [(); 2].map(|()| hd.deposit_hidden(&k, &ks, &form, &seen).unwrap());
+        assert_ne!(a.leaf, b.leaf, "the note's own salt");
+        assert_ne!(a.transfer, b.transfer, "the transfer's salt");
+        let points = |o: &HiddenDeposit| {
+            let d = &o.deposit;
+            [
+                &d.ccp[..],
+                &d.a1,
+                &d.a2,
+                &d.pok[..128],
+                &d.proof[..13 * 128],
+            ]
+            .concat()
+        };
+        for (what, x, y) in [
+            (
+                "transfer",
+                a.transfer_proof.clone(),
+                b.transfer_proof.clone(),
+            ),
+            ("deposit", points(&a), points(&b)),
+        ] {
+            assert_eq!(x.len(), y.len());
+            for (i, (x, y)) in x.chunks(128).zip(y.chunks(128)).enumerate() {
+                assert_ne!(x, y, "{what}: part {i} of two product deposits repeated");
+            }
+        }
+    }
+
+    /// A generator with `left` draws in it, then none.
+    struct Failing {
+        rng: ChaCha20Rng,
+        left: usize,
+        drawn: usize,
+    }
+    impl rand_core::RngCore for Failing {
+        fn next_u32(&mut self) -> u32 {
+            unreachable!("a draw that cannot fail")
+        }
+        fn next_u64(&mut self) -> u64 {
+            unreachable!("a draw that cannot fail")
+        }
+        fn fill_bytes(&mut self, _: &mut [u8]) {
+            unreachable!("a draw that cannot fail")
+        }
+        fn try_fill_bytes(&mut self, b: &mut [u8]) -> Result<(), rand_core::Error> {
+            if self.drawn == self.left {
+                return Err(core::num::NonZeroU32::new(rand_core::Error::CUSTOM_START)
+                    .unwrap()
+                    .into());
+            }
+            self.drawn += 1;
+            self.rng.try_fill_bytes(b)
+        }
+    }
+    impl rand_core::CryptoRng for Failing {}
+
+    /// A generator that fails is `Rng` at each prover of the call: the transfer's (the first draw), the deposit's (the operating
+    /// system's) and the signature (the last draw).
+    #[test]
+    fn failed_generator_is_no_argument() {
+        let _ = wallet();
+        let fix = read("../smartcontracts/vectors/zether-pool/entries-fixture.json");
+        let keys = PoolKeys::vectors_test_string();
+        let r = &fix["rows"][0];
+        let zk = ZetherKey::vectors_from_secret(&h(&r["x"]).try_into().unwrap()).unwrap();
+        let failing = |left| Failing {
+            rng: ChaCha20Rng::seed_from_u64(1),
+            left,
+            drawn: 0,
+        };
+        let run = |left| {
+            let mut rng = failing(left);
+            let got = vectors_deposit_hidden_row(&zk, &keys, r, &delivery(r), &mut rng, None);
+            (got.err(), rng.drawn)
+        };
+        let (got, draws) = run(usize::MAX);
+        assert_eq!(got, None);
+        assert_eq!(run(0).0, Some(Error::Rng), "the transfer");
+        assert_eq!(run(draws - 1).0, Some(Error::Rng), "the signature");
+        zether_pool::sigma::fail_os_seed(true);
+        let got = run(usize::MAX).0;
+        zether_pool::sigma::fail_os_seed(false);
+        assert_eq!(got, Some(Error::Rng), "the deposit");
+        // the handle's own call: its first draw is this test path's deposit seed, the second the transfer's
+        let (w, p) = (wallet(), pool());
+        let k = alice(&w);
+        let (hd, acct) = (spend(&w, &p, k.ua()), account(&p, &k));
+        let (a, mut rng) = (args(&p, &acct, None), failing(1));
+        let got = hd.vectors_deposit_hidden(&k, &keys, &a, &shown(None), &mut rng);
+        assert_eq!(got.err(), Some(Error::Rng), "the call's transfer");
     }
 
     /// The product call over alice's words: the label of the hidden source at her `sendCounter`, the transfer accepted

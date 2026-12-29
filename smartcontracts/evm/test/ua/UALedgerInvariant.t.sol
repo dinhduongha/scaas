@@ -318,7 +318,7 @@ contract UALedgerHandler is Test {
 
     /// `wrpL`'s leg: rate and reserve.
     function _legL() internal view returns (uint256 n, uint256 d, uint256 r) {
-        (uint96 n_, uint96 d_, uint256 r_,,) = WrappedToken(address(wrpL)).legOf(address(tok));
+        (uint96 n_, uint96 d_, uint256 r_,,,) = WrappedToken(address(wrpL)).legOf(address(tok));
         (n, d, r) = (n_, d_, r_);
     }
 
@@ -626,7 +626,7 @@ contract UALedgerInvariantTest is UALedgerBase {
 
     function invariant_T_V3_2_ledgerLeg() public view {
         _check(NormalToken(address(wrpL)));
-        (,, uint256 reserve,,) = wrpL.legOf(address(tok));
+        (,, uint256 reserve,,,) = wrpL.legOf(address(tok));
         assertEq(tok.balanceOf(address(wrpL)), reserve, "leg balance == reserve (no donation)");
     }
 
@@ -637,7 +637,7 @@ contract UALedgerInvariantTest is UALedgerBase {
 
     /// CTR-TOK-0005 on the ledger leg: the leg balance covers the reserve, the reserve covers the supply.
     function invariant_ledgerLegSolvent() public view {
-        (,, uint256 reserve,,) = wrpL.legOf(address(tok));
+        (,, uint256 reserve,,,) = wrpL.legOf(address(tok));
         assertGe(tok.balanceOf(address(wrpL)), reserve, "leg balance >= reserve");
         assertGe(wrpL.collateralValue(), wrpL.totalSupply(), "collateral >= supply");
     }

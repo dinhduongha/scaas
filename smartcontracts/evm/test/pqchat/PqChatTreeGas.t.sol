@@ -83,7 +83,8 @@ contract PqChatTreeGasTest is PqChatTreeModel {
     /// ARCH-POS-0033 (the tree's size per session and path-less Adds per mode: slot 3 read for the size and the mode, the
     /// path array of 10): regular 5,285,585 -> 5,288,916, state and slots unchanged.
     /// ZAP-0054 Tasks 25a-25b (the registry face's payment selectors in its dispatch: each member key read dearer): regular 5,288,916 -> 5,293,799.
-    uint256 internal constant FIXTURE_REGULAR = 5_293_799;
+    /// CTR-UA-0079 (`UAKinds.kemAdmissible` in its tighter form, about -19,140 a key admitted, 20 keys): regular 5,293,799 -> 4,910,929.
+    uint256 internal constant FIXTURE_REGULAR = 4_910_929;
     uint256 internal constant FIXTURE_STATE = 17_002_890;
     uint256 internal constant FIXTURE_SLOTS = 145;
     /// The bound on a tree of 512 (R8) at 20 changes (C10, owner 2026-11-25), 20 Adds spread over 20 subtrees of 16 and 16
@@ -93,7 +94,8 @@ contract PqChatTreeGasTest is PqChatTreeModel {
     /// ZAP-0054 Tasks 25a-25b (the registry face's payment selectors in its dispatch: each member key read dearer): regular 7,964,701 -> 7,972,832.
     /// ZAP-0054 Task 25c (the six registration selectors move the face's dispatch back; registrationOf's attrs in
     /// IUARegistrationRead's shape, each member key read cheaper): regular 7,972,832 -> 7,970,016.
-    uint256 internal constant BOUND_REGULAR = 7_970_016;
+    /// CTR-UA-0079 (`UAKinds.kemAdmissible` in its tighter form, about -19,140 a key admitted, 20 keys): regular 7,970,016 -> 7,586,552.
+    uint256 internal constant BOUND_REGULAR = 7_586_552;
     uint256 internal constant BOUND_STATE = 28_655_370;
     uint256 internal constant BOUND_SLOTS = 264;
     /// A-8: the last live leaf at the spec's bound, the verify's regular gas included, on a tree of 512 at 20 changes (C10,
@@ -977,7 +979,7 @@ contract PqChatTreeGasTest is PqChatTreeModel {
     }
 }
 
-/// The rows near the limits at 512 as `burnFill` arguments (with `TREE_REPLICA=1`): for each row's forge figures (the verify
+/// The rows near the limits at 512 as `burnFill` arguments (with `TREE_REPLICA=1`; CI: contract-evm-pins): for each row's forge figures (the verify
 /// included in regular), the hash rounds and new slots whose one transaction has the same regular gas (within 0.1 %) and
 /// state gas (within one slot), printed for the Nethermind run. **UNAUDITED.**
 contract PqChatTreeGasReplicaTest is Test {
@@ -1038,7 +1040,7 @@ contract PqChatTreeGasReplicaTest is Test {
 /// The positive control of the cap, apart from the rows' world (whose setUp deploys more than 2^24 of gas, state included,
 /// in one transaction). **UNAUDITED.**
 contract PqChatTreeGasCapTest is Test {
-    /// Under `--enable-tx-gas-limit` (the gate sets `TREE_GAS_CAP=1`): a call of more than 2^24 regular gas fails, so the cap
+    /// Under `--enable-tx-gas-limit` (CI, contract-evm-pins, sets `TREE_GAS_CAP=true`): a call of more than 2^24 regular gas fails, so the cap
     /// is in force; and a call of about 2.9 M regular and 24.5 M state gas (250 new slots) fails too, so forge's flag takes
     /// state gas into the cap, which EIP-8037 does not: why the rows run without it. Without the variable it is skipped.
     function test_txCapInForce() public {

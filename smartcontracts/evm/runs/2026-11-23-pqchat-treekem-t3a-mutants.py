@@ -60,6 +60,7 @@ M = [
     ("the tree module's constructor check dropped", [(P, "        if (tree_.code.length == 0 || PqChatTree(tree_).FACTORY() != factory_) revert PqChatEnv();\n", "")]),
 ]
 
+guard.takes(("check",), span=len(M))
 if sys.argv[1:] == ["check"]:
     for name, reps in M:
         for f, a, _ in reps:

@@ -1,0 +1,13 @@
+# 4 mutants at commit 8e0ac902d (name | outcome | test)
+unaccounted-index-rolled | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k handle::debit::a_rollover_accounts_for_each_index
+mark-without-its-skip | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k handle::debit::a_rollover_accounts_for_each_index
+outcome-of-other-bytes | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k handle::debit::a_rollover_accounts_for_each_index
+outcome-of-another-handle | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k handle::debit::a_rollover_accounts_for_each_index
+mark-from-unfinalized-reads | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k handle::debit::a_rollover_accounts_for_each_index
+mark-from-one-nodes-check | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k handle::debit::a_rollover_accounts_for_each_index
+token-without-openings | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k handle::debit::a_rollover_accounts_for_each_index
+roll-shown-not-compared | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k handle::debit::a_rollover_accounts_for_each_index
+mark-hashed-once | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k handle::debit::a_rollover_accounts_for_each_index
+fault-counted-as-a-skip | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k handle::check_that_did_not_run_is_refused_not_skipped
+marks-of-another-handle | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k handle::debit_gates_the_secret
+11 mutants, 11 killed, 0 survived (0 killed elsewhere), 0 not loaded

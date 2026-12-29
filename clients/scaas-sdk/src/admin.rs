@@ -8,15 +8,29 @@
 //! builders (every field named, no other); a creation's `initHash` is the keccak of the config or initializer call `scaas-ua`
 //! encodes. Also: the router's `UACancelNonce` and its keyed `UACancelNonceFor` (CTR-GOV-0033: a lane in the map the router checks
 //! for an op on `target`, read as `mtxNonceFor`), the CREATE3 preview ([`Admin::create3_address`]), the rescue vault
-//! ([`Admin::sign_rescue_vault`]) and the set-auditor consent ([`Admin::sign_auditor_consent`]). Off by default. UNAUDITED.
-use crate::op::{addr20, evm, hex, key_opened, unhex, KeyRef, Op, Prepared};
+//! ([`Admin::sign_rescue_vault`]) and an auditor's consents ([`Admin::sign_zether_auditor_consent`], [`Admin::sign_zether_auditor_list_consent`],
+//! [`Admin::sign_pqz_auditor_consent`]). Off by default. UNAUDITED.
+use crate::op::{addr20, evm, hex, key_opened, KeyRef, Op, Prepared, ReviewField, Source};
 use crate::wallet::ops::{draft, from_of, id32, ids, kind_of, put_envelope, Envelope};
 use crate::{Sdk, SdkError};
+use alloy::primitives::Address;
+use scaas_rpc::pool::BlockChoice;
+use scaas_rpc::Purpose;
 use scaas_ua::wallet::entries::{entry, entry_rows};
 use serde_json::{json, Map, Value};
 use std::sync::Arc;
 
 pub mod delay;
+#[cfg(any(feature = "zether-anon", feature = "pqz"))]
+pub mod exclusion;
+pub mod pool;
+/// PQZ anonymity L4 Task 29: the ASP root
+#[cfg(feature = "pqz")]
+pub mod pqz_anon;
+pub mod records;
+/// Zether anonymity L4 Task 26: the exclusion and the ASP root
+#[cfg(feature = "zether-anon")]
+pub mod zether_anon;
 
 /// The admin module.
 #[derive(Clone)]
@@ -73,7 +87,9 @@ fn small(s: &str) -> Result<Value, SdkError> {
 }
 
 /// The field types of the request structs: `s` a scalar as its text (hex, or decimal for a uint), `n` a uint of at most 32
-/// bits, `b` a bool, `v` a list of scalars, `j` / `xj` a struct as named-field JSON text, `x` an unsigned scalar.
+/// bits, `b` a bool, `v` a list of scalars, `j` / `xj` a struct as named-field JSON text, `x` an unsigned scalar, `po` the
+/// create-token request's pool ([`pool`]: `"default"`, `"custom"`, `"off"`; `None` is `"default"`), `o` a 32-byte word that may be
+/// left out: `None` is signed as 0, "none given" (PFS-0021).
 macro_rules! ty {
     (s) => { String };
     (n) => { String };
@@ -82,6 +98,8 @@ macro_rules! ty {
     (j) => { String };
     (x) => { String };
     (xj) => { String };
+    (po) => { Option<String> };
+    (o) => { Option<String> };
 }
 
 /// A field into the signed message (`fields`) or the entry's unsigned arguments (`extra`).
@@ -106,6 +124,14 @@ macro_rules! put {
     };
     (xj, $k:expr, $v:expr, $f:ident, $x:ident) => {
         $x.insert($k.into(), nested(&$v)?);
+    };
+    (po, $k:expr, $v:expr, $f:ident, $x:ident) => {
+        if let Some(p) = $v {
+            $x.insert($k.into(), json!(p));
+        }
+    };
+    (o, $k:expr, $v:expr, $f:ident, $x:ident) => {
+        $f.insert($k.into(), json!($v.unwrap_or_else(|| hex(&[0; 32]))));
     };
 }
 
@@ -135,6 +161,12 @@ macro_rules! take {
     };
     (xj, $k:expr, $m:ident, $x:ident) => {
         $x[$k].to_string()
+    };
+    (po, $k:expr, $m:ident, $x:ident) => {
+        $x.get($k).map(text)
+    };
+    (o, $k:expr, $m:ident, $x:ident) => {
+        Some(text(&$m[$k]))
     };
 }
 
@@ -214,17 +246,29 @@ UaGrantRole, admin_ua_grant_role, "UAGrantRole" { target: s => "target", bit: n 
     UaForceTransfer, admin_ua_force_transfer, "UAForceTransfer" { target: s => "target", record_id: s => "recordId", amount: s => "amount" }
     UaPause, admin_ua_pause, "UAPause" { target: s => "target", ref_id: s => "ref", until: s => "until" }
     UaUnpause, admin_ua_unpause, "UAUnpause" { target: s => "target", ref_id: s => "ref" }
-    UaRecordOrder, admin_ua_record_order, "UARecordOrder" { target: s => "target", order_id: s => "orderId", document_hash: s => "documentHash", subject: s => "subject", beneficiary: s => "beneficiary", max_amount: s => "maxAmount", freeze_until: s => "freezeUntil" }
+    UaRecordOrder, admin_ua_record_order, "UARecordOrder" { target: s => "target", order_id: s => "orderId", document_hash: o => "documentHash", subject: s => "subject", beneficiary: s => "beneficiary", max_amount: s => "maxAmount", freeze_until: s => "freezeUntil" }
     UaRevokeOrder, admin_ua_revoke_order, "UARevokeOrder" { target: s => "target", record_id: s => "recordId", reason_ref: s => "reasonRef" }
     UaOperatorTransfer, admin_ua_operator_transfer, "UAOperatorTransfer" { target: s => "target", account: s => "account", to: s => "to", amount: s => "amount", ref_id: s => "ref" }
     UaSetTaxRate, admin_ua_set_tax_rate, "UASetTaxRate" { target: s => "target", rate_ppm: n => "ratePpm" }
     UaSetTaxRecipient, admin_ua_set_tax_recipient, "UASetTaxRecipient" { target: s => "target", tax_recipient: s => "taxRecipient" }
+    UaSetConfTaxClass, admin_ua_set_conf_tax_class, "UASetConfTaxClass" { target: s => "target", tax_class: n => "taxClass", tax_mode: n => "taxMode", rate_min_ppm: n => "rateMinPpm", rate_max_ppm: n => "rateMaxPpm", capped: b => "capped", floor: s => "floor" }
+    UaRetireConfTaxClass, admin_ua_retire_conf_tax_class, "UARetireConfTaxClass" { target: s => "target", tax_class: n => "taxClass" }
+    UaSetConfMinAmt, admin_ua_set_conf_min_amt, "UASetConfMinAmt" { target: s => "target", min_amt: s => "minAmt" }
+    UaSetConfFeeFloors, admin_ua_set_conf_fee_floors, "UASetConfFeeFloors" { target: s => "target", fee_rate_ppm: n => "feeRatePpm", fee_floor: s => "feeFloor" }
+    UaSetConfTaxAccount, admin_ua_set_conf_tax_account, "UASetConfTaxAccount" { target: s => "target", account: s => "account" }
+    UaSetTaxAccountOf, admin_ua_set_tax_account_of, "UASetTaxAccountOf" { target: s => "target", seller: s => "seller", account: s => "account" }
     UaPqzSetVerifier, admin_ua_pqz_set_verifier, "UAPqzSetVerifier" { target: s => "target", next: s => "next" }
     UaPqzCancelVerifier, admin_ua_pqz_cancel_verifier, "UAPqzCancelVerifier" { target: s => "target" }
     UaPqzRevokeVerifier, admin_ua_pqz_revoke_verifier, "UAPqzRevokeVerifier" { target: s => "target" }
     UaSetProofStore, admin_ua_set_proof_store, "UASetProofStore" { target: s => "target", next: n => "next" }
     UaSetAuditorKey, admin_ua_set_auditor_key, "UASetAuditorKey" { target: s => "target", new_key: s => "newKey", epoch: n => "epoch", pop: x => "pop" }
     UaSetAuditorUA, admin_ua_set_auditor_ua, "UASetAuditorUA" { target: s => "target", new_auditor: s => "newAuditor", epoch: n => "epoch", consent: xj => "consent" }
+    UaEnrolAuditorKey, admin_ua_enrol_auditor_key, "UAEnrolAuditorKey" { target: s => "target", key: s => "key", pop: x => "pop" }
+    UaEnableAuditor, admin_ua_enable_auditor, "UAEnableAuditor" { target: s => "target", auditor_ua: s => "auditorUA" }
+    UaDisableAuditor, admin_ua_disable_auditor, "UADisableAuditor" { target: s => "target", auditor_ua: s => "auditorUA" }
+    UaSetUaAuditor, admin_ua_set_ua_auditor, "UASetUaAuditor" { target: s => "target", ua: s => "ua", auditor_ua: s => "auditorUA" }
+    UaSetUaAuditorGroup, admin_ua_set_ua_auditor_group, "UASetUaAuditorGroup" { target: s => "target", ua: s => "ua", group: n => "group" }
+    UaSetGroupAuditor, admin_ua_set_group_auditor, "UASetGroupAuditor" { target: s => "target", group: n => "group", auditor_ua: s => "auditorUA" }
     UaSetVerifierFee, admin_ua_set_verifier_fee, "UASetVerifierFee" { target: s => "target", next: s => "next" }
     UaSetWrapLimits, admin_ua_set_wrap_limits, "UASetWrapLimits" { target: s => "target", legs: j => "legs", net_unwrap: b => "netUnwrap", wrap_list: b => "wrapList", unwrap_list: b => "unwrapList" }
     UaSetWrapMember, admin_ua_set_wrap_member, "UASetWrapMember" { target: s => "target", account: s => "account", can_wrap: b => "canWrap", can_unwrap: b => "canUnwrap" }
@@ -243,7 +287,7 @@ UaGrantRole, admin_ua_grant_role, "UAGrantRole" { target: s => "target", bit: n 
     UaSetClassKindEnabled, admin_ua_set_class_kind_enabled, "UASetClassKindEnabled" { target: s => "target", contract_class: n => "contractClass", kind: n => "kind", on: b => "on" }
     UaSetKycProvider, admin_ua_set_kyc_provider, "UASetKycProvider" { target: s => "target", provider: s => "provider", enabled: b => "enabled" }
     UaSetCompliance, admin_ua_set_compliance, "UASetCompliance" { target: s => "target", accounts: v => "accounts", flags: v => "flags", until: v => "until" }
-    UaCreateToken, admin_ua_create_token, "UACreateToken" { target: s => "target", kind: n => "kind", version: s => "version", salt: s => "salt", config: xj => "config" }
+    UaCreateToken, admin_ua_create_token, "UACreateToken" { target: s => "target", kind: n => "kind", version: s => "version", salt: s => "salt", config: xj => "config", pool: po => "pool" }
     UaCreateDex, admin_ua_create_dex, "UACreateDex" { target: s => "target", version: s => "version", salt: s => "salt", config: xj => "config" }
     UaCreateInstance, admin_ua_create_instance, "UACreateInstance" { target: s => "target", contract_class: n => "contractClass", kind: n => "kind", version: s => "version", salt: s => "salt", init_call: x => "init_call" }
     UaSetChainEntries, admin_ua_set_chain_entries, "UASetChainEntries" { target: s => "target", entries: j => "entries" }
@@ -308,6 +352,47 @@ pub struct AuditorConsent {
     pub epoch: u32,
 }
 
+/// An auditor's consent to enter a Zether token's auditor list (ABS-0006): `AuditorListConsent(token, auditor,
+/// keyVersion, chainUid)` in the token's domain, no epoch; `keyVersion` is 0, since on Zether the auditor's UA is its key.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[serde(deny_unknown_fields)]
+pub struct AuditorListConsent {
+    /// the auditor's Zether UA (`kind` 0x0141)
+    pub signer: KeyRef,
+    pub chain: String,
+    pub token: String,
+}
+
+/// The named warning of a `minAmt` that leaves an outsider one possible amount of a payment (PTX-0005), in the review the holder
+/// signs from.
+pub const MIN_AMT_LEAVES_ONE_AMOUNT: &str = "MIN_AMT_LEAVES_ONE_AMOUNT";
+/// What a wallet shows with it.
+pub const MIN_AMT_LEAVES_ONE_AMOUNT_TEXT: &str =
+    "with the token's ceiling and a tax class in force, this least amount leaves at most one \
+possible price: anyone can tell what every such payment is worth";
+
+/// Whether the `minAmt` of the message `m` leaves one amount on its target, by the target's ceiling and classes at the latest
+/// block. A read that fails is its error, never "no warning".
+async fn one_amount(sdk: &Sdk, chain: &str, m: &Map<String, Value>) -> Result<bool, SdkError> {
+    use crate::tax::terms;
+    use scaas_ua::tax::TaxClass;
+    let text = |k: &str| m.get(k).and_then(Value::as_str).ok_or(SdkError::Argument);
+    let target = Address::from(addr20(&text("target")?.to_ascii_lowercase())?);
+    let min: u64 = text("minAmt")?.parse().map_err(|_| SdkError::Argument)?;
+    let (_, _, pool) = evm(sdk, chain)?;
+    let p = &pool;
+    let (classes, max) =
+        crate::line::read_one(p, BlockChoice::Latest, Purpose::Plain, |at| async move {
+            let classes = terms::classes(p, &at, target).await?;
+            let classes: Vec<_> = classes.iter().map(TaxClass::from).collect();
+            let max = crate::line::view_at(p, &at, target, terms::maxShieldedCall {}).await?;
+            Ok((classes, max))
+        })
+        .await?;
+    Ok(terms::collapses(&classes, min, max.saturating_to()))
+}
+
 impl Admin {
     /// A router row: `from` the signer's id, `fields`, `chainUid` the chain profile's where the struct has one, the envelope; a
     /// creation's `initHash` the keccak of what `scaas-ua` encodes of its config or initializer call.
@@ -316,9 +401,22 @@ impl Admin {
         &self,
         r: Row,
         fields: Map<String, Value>,
-        extra: Map<String, Value>,
+        mut extra: Map<String, Value>,
         env: Envelope,
     ) -> Result<Arc<Prepared>, SdkError> {
+        // public-wraps spec §3: the pool's `mode` written and `AUDITOR_BLIND_TO_POOL` decided from the request alone,
+        // before any read
+        let blind = if r.name == "UACreateToken" {
+            let p = extra.remove("pool");
+            let kind = fields
+                .get("kind")
+                .and_then(Value::as_u64)
+                .ok_or(SdkError::Argument)?;
+            let config = extra.get_mut("config").ok_or(SdkError::Argument)?;
+            pool::apply(kind, p.as_ref().and_then(Value::as_str), config)?
+        } else {
+            false
+        };
         let Row {
             name,
             signer,
@@ -357,6 +455,11 @@ impl Admin {
                     (false, Some(_)) => return Err(SdkError::Argument),
                 }
                 put_envelope(&mut m, &batch, &env);
+                // PTX-0005: what the value leaves an outsider to guess, from the token's own terms, before anything is prepared
+                let one_amount = match name {
+                    "UASetConfMinAmt" => one_amount(&sdk, &chain, &m).await?,
+                    _ => false,
+                };
                 let extra = Value::Object(extra);
                 if row.plan.contains("init!") || row.plan.contains("initcall!") {
                     // the entry built once unsigned at nonce 0 names the initHash of the config it encodes
@@ -380,7 +483,24 @@ impl Admin {
                 }
                 let mut d = draft(chain, name, kind, router, m, signer);
                 d.extra = extra;
-                Op::prepare(&sdk, d).await
+                let p = Op::prepare(&sdk, d).await?;
+                if blind {
+                    p.add_review(ReviewField {
+                        name: "warning".into(),
+                        value: pool::AUDITOR_BLIND_TO_POOL.into(),
+                        display: pool::AUDITOR_BLIND_TO_POOL_TEXT.into(),
+                        source: Source::Derived,
+                    });
+                }
+                if one_amount {
+                    p.add_review(ReviewField {
+                        name: "warning".into(),
+                        value: MIN_AMT_LEAVES_ONE_AMOUNT.into(),
+                        display: MIN_AMT_LEAVES_ONE_AMOUNT_TEXT.into(),
+                        source: Source::Derived,
+                    });
+                }
+                Ok(p)
             })
             .await
     }
@@ -448,7 +568,7 @@ impl Admin {
     /// `auditor-consent`, JSON (the `consent` argument). `PqzAuditorNative` for a native (address) auditor, before any read;
     /// `Argument` for another domain kind.
     pub async fn sign_pqz_auditor_consent(&self, req: AuditorConsent) -> Result<String, SdkError> {
-        self.consent(req, "pqz").await
+        self.consent(req, "pqz", false).await
     }
 
     /// The new auditor's consent on a Zether token (`AuditorConsent`, for `UASetAuditorKey`): the Zether key's proof of
@@ -458,10 +578,32 @@ impl Admin {
         &self,
         req: AuditorConsent,
     ) -> Result<String, SdkError> {
-        self.consent(req, "zether").await
+        self.consent(req, "zether", false).await
     }
 
-    async fn consent(&self, req: AuditorConsent, want: &'static str) -> Result<String, SdkError> {
+    /// The auditor's consent to a Zether token's auditor list (`AuditorListConsent`, for `UAEnrolAuditorKey`): the Zether key's
+    /// proof of possession over it, `0x` hex (the `pop` argument), by `scaas-ua`'s Zether facade (`auditorListPop`); neither
+    /// it nor [`Admin::sign_zether_auditor_consent`]'s verifies as the other. `Argument` for another domain kind.
+    pub async fn sign_zether_auditor_list_consent(
+        &self,
+        req: AuditorListConsent,
+    ) -> Result<String, SdkError> {
+        let req = AuditorConsent {
+            signer: req.signer,
+            chain: req.chain,
+            token: req.token,
+            epoch: 0,
+        };
+        self.consent(req, "zether", true).await
+    }
+
+    /// `list`: a Zether token's list consent, which has no epoch.
+    async fn consent(
+        &self,
+        req: AuditorConsent,
+        want: &'static str,
+        list: bool,
+    ) -> Result<String, SdkError> {
         // a group auditor has no consent path (M16; PLANNED)
         if matches!(req.signer, KeyRef::BlsMulti { .. }) {
             return Err(SdkError::Argument);
@@ -482,10 +624,16 @@ impl Admin {
                 }
                 let (chain_id, uid) = ids(&sdk, &req.chain)?;
                 let from = from_of(&sdk, &req.signer, "UASetAuditorUA").await?;
-                let m = json!({"token": hex(&token), "auditor": from, "epoch": req.epoch, "chainUid": hex(&uid)});
+                #[cfg(not(feature = "pqz"))]
+                let _ = from;
+                #[cfg(not(feature = "zether"))]
+                let _ = list;
+                #[cfg(not(any(feature = "pqz", feature = "zether")))]
+                let _ = (chain_id, uid);
                 match kind {
                     #[cfg(feature = "pqz")]
                     "pqz" => {
+                        let m = json!({"token": hex(&token), "auditor": from, "epoch": req.epoch, "chainUid": hex(&uid)});
                         let td = scaas_ua::wallet::scaas_typed_data(
                             "AuditorConsent",
                             Some(crate::op::domain_name(kind)?),
@@ -510,7 +658,8 @@ impl Admin {
                         // an `msig` auditor: its `UASig{"", "", members}` by the slots named (`account::msig`)
                         #[cfg(feature = "account")]
                         if let KeyRef::Msig { ua, slots } = &req.signer {
-                            let s = crate::account::msig::sign_typed(&sdk, &req.chain, ua, slots, &td, &ex)
+                            let check = crate::account::msig::Check::Entry(&td, &ex);
+                            let s = crate::account::msig::sign_typed(&sdk, &req.chain, ua, slots, &check)
                                 .await?;
                             return Ok(scaas_ua::json::uasig_json(&s));
                         }
@@ -525,12 +674,18 @@ impl Admin {
                             return Err(SdkError::Argument);
                         };
                         let (_s, key) = crate::confidential::handle(&sdk, seed, *account)?;
-                        let q = json!({"curve": "bls12381", "chainId": chain_id.to_string(), "chainUid": hex(&uid),
-                            "token": hex(&token), "epoch": req.epoch});
-                        let out = key.call("auditorPop", q.to_string().as_bytes())?;
+                        let mut q = json!({"curve": "bls12381", "chainId": chain_id.to_string(), "chainUid": hex(&uid),
+                            "token": hex(&token)});
+                        let cmd = if list {
+                            "auditorListPop"
+                        } else {
+                            crate::confidential::set(&mut q, "epoch", json!(req.epoch))?;
+                            "auditorPop"
+                        };
+                        let out = key.call(cmd, q.to_string().as_bytes())?;
                         let v: Value = serde_json::from_str(&out).map_err(|_| SdkError::Internal)?;
                         let pop = v.get("pop").and_then(Value::as_str).ok_or(SdkError::Internal)?;
-                        unhex(pop)?;
+                        crate::op::unhex(pop)?;
                         Ok(pop.to_string())
                     }
                     _ => Err(SdkError::FeatureMissing),

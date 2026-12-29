@@ -88,7 +88,20 @@ a = "–"
 name = "L2 contract and deploy (Part U)"
 s = "F◐C◐"
 p = "F◐C◐"
-b = "branch pqz-pool-l2-u"
+b = "dev"
+a = "–"
+
+[[feature]]
+name = "UA kinds: a declared path per PQ kind"
+specs = ["2026-12-21-pq-kind-path.md"]
+plans = ["2026-12-21-pq-kind-path.md"]
+note = "Owner rulings of 2026-12-21 (ARCH-POS-0044's Change, ARCH-POS-0046): a chain profile declares each PQ verify kind's path, fail closed per kind; classical Zether refused without EIP-2537; NET-EVM-0006's Change: EIP-2537 and EIP-8037 checked on the live chain. Spec written by Fable; one Fable review round (areas A, B) and two re-reviews (R1, R2) fixed, no P0 to P2 left; the owner accepted the spec's four open defaults the same day. Plan written by Opus, not reviewed. Built on branch `pq-kind-path` (plan Tasks 1 to 19, a real positive on a Nethermind copy); the round's code review and CI matrix (Task 21) pending; UNAUDITED"
+
+[[feature.part]]
+name = "Profile, deploy, readers, live fork gate, Zether refusal"
+s = "F◐C–"
+p = "F–C–"
+b = "branch pq-kind-path"
 a = "–"
 
 [[feature]]
@@ -107,13 +120,13 @@ a = "–"
 name = "UA kinds: `fndsa512-multi`"
 specs = ["2026-12-13-fndsa-multi-l01.md"]
 plans = ["2026-12-13-fndsa-multi-l01.md"]
-note = "Spec and plan written by Fable; Codex six passes, a fresh Fable verifier per finding, approve with fixes 2026-12-13 (one P3 open). No Fable review round recorded"
+note = "Spec and plan written by Fable; Codex six passes, a fresh Fable verifier per finding, approve with fixes 2026-12-13 (one P3 open). No Fable review round recorded. Built and merged into `dev` (PR #106, 2026-12-16), and `dev` into `main` (PR #120, 2026-12-21)"
 
 [[feature.part]]
 name = "L0 aggregate proof, L1 precompile"
 s = "F?C✓"
 p = "F?C✓"
-b = "branch fndsa-multi-build"
+b = "dev"
 a = "–"
 
 [[feature]]
@@ -150,8 +163,18 @@ a = "–"
 
 [[feature]]
 name = "Signers: `ua-rs` and the `ua-*` libraries"
-specs = ["2026-11-05-ua-rs-sign.md", "2026-11-06-no-decryption-oracle.md", "2026-11-17-ua-rs-native.md"]
-plans = ["2026-11-05-ua-rs-sign.md", "2026-11-17-ua-rs-native.md", "2026-10-12-ua-roadmap.md"]
+specs = [
+  "2026-11-05-ua-rs-sign.md",
+  "2026-11-06-no-decryption-oracle.md",
+  "2026-11-17-ua-rs-native.md",
+  "2026-12-27-group-signing-musig2-frost.md",
+]
+plans = [
+  "2026-11-05-ua-rs-sign.md",
+  "2026-11-17-ua-rs-native.md",
+  "2026-10-12-ua-roadmap.md",
+  "2026-12-27-group-signing-musig2-frost.md",
+]
 rules = ["clients/ua-libraries.md"]
 note = "`ua-rs-sign`'s closing review T21 PLANNED; `ua-rs-native`'s T13 pending. No decryption oracle: in the ua-rs-sign plan (T15b to T15m); the reading layer outside this repository SPECIFIED"
 
@@ -233,8 +256,8 @@ a = "–"
 [[feature]]
 name = "Governance"
 specs = ["2026-11-02-governance.md", "2026-11-04-governance-ua-identity.md"]
-plans = ["2026-11-03-governance.md"]
-note = "Spec reviewed by Claude, Codex and agy (2026-11-03), then a final Fable review; identity by UA ruled by the owner (2026-11-04)"
+plans = ["2026-11-03-governance.md", "2026-12-24-role-holder-level.md"]
+note = "Spec reviewed by Claude, Codex and agy (2026-11-03), then a final Fable review; identity by UA ruled by the owner (2026-11-04). The role-holder level (CTR-GOV-0038) is planned, not built, its plan not reviewed"
 
 [[feature.part]]
 s = "F◐C◐"
@@ -255,6 +278,7 @@ specs = [
   "2026-11-13-pqz-three-keys.md",
   "2026-11-17-set-auditor.md",
   "2026-11-16-pqz3k-handle-store.md",
+  "2026-12-23-pqz-msig-opening-keys.md",
 ]
 plans = [
   "2026-10-14-p6e-relations.md",
@@ -265,6 +289,7 @@ plans = [
   "2026-10-20-pqz-state-redesign.md",
   "2026-11-04-ua-mtx-merge.md",
   "2026-11-17-set-auditor.md",
+  "2026-12-23-pqz-msig-opening.md",
 ]
 rules = ["contracts/pq-zero-knowledge.md"]
 note = "A:e = the early runs of audit units 10 and 11 (`pqz-core`, 2026-12-02). Key versions and proof path: in the ua-mtx-merge plan (3g, 3h); state redesign part B replaced by the set `n2304-kmax4096`"
@@ -316,6 +341,13 @@ name = "L3 three-key handle store"
 s = "F◐C◐"
 p = "–"
 b = "dev"
+a = "–"
+
+[[feature.part]]
+name = "L3 `msig` holders of opening tokens"
+s = "F–C–"
+p = "–"
+b = "–"
 a = "–"
 
 [[feature]]
@@ -375,7 +407,7 @@ a = "–"
 name = "Public wraps"
 specs = ["2026-12-04-public-wraps.md"]
 plans = ["2026-12-04-public-wraps.md"]
-note = "Spec and plan join `dev` with branch `docs-to-dev-20261214`. S◐: the publish order PWR-0016 as rewritten by the owner rulings of 2026-12-14 had five Codex rounds (2026-12-14: three P2, then one, one, one and three, each fixed; the last three by the owner ruling of that day: the SDK's approval check withdrawn, the order enforced on-chain by the release's `validateEnv`, SPECIFIED); its re-review is owed. This row is the review record the spec refers to. Part B waits for the pool releases (PWR-0011)"
+note = "Spec and plan join `dev` with branch `docs-to-dev-20261214`. S◐: the publish order PWR-0016 as rewritten by the owner rulings of 2026-12-14 had five Codex rounds (2026-12-14: three P2, then one, one, one and three, each fixed; the last three by the owner ruling of that day: the SDK's approval check withdrawn, the order enforced on-chain by the release's `validateEnv`, SPECIFIED); its re-review is owed. This row is the review record the spec refers to. Code: Part A and Part B built on branch `public-wraps-build`; the round-end code review done (2026-12-21: Fable areas A to G, Codex areas A, C, D, E, F and G; the findings verified and fixed in fix round R1, then the owner ruling of 2026-12-21 on Codex A-1, A-3 and E-5; a Fable re-review of the R1 fixes found no P0 to P2, its five P3 rows fixed); the PR into `dev` pending; UNAUDITED"
 
 [[feature.part]]
 name = "Part A: factory entry, node, SDK"
@@ -388,7 +420,7 @@ a = "–"
 name = "Part B: token hook"
 s = "F◐C◐"
 p = "F◐C◐"
-b = "–"
+b = "branch public-wraps-build"
 a = "–"
 
 [[feature]]
@@ -404,6 +436,7 @@ specs = [
   "2026-11-30-pqz-anonymity-cli-bindings.md",
   "2026-11-30-pqz-anonymity-clients.md",
   "2026-12-08-pqz-anonymity-node.md",
+  "2026-12-23-pqz-pool-key-refresh.md",
 ]
 plans = [
   "2026-11-30-pqz-anonymity-spike.md",
@@ -416,8 +449,9 @@ plans = [
   "2026-12-09-pqz-anonymity-l6.md",
   "2026-12-09-pqz-anonymity-l7.md",
   "2026-12-09-pqz-anonymity-node.md",
+  "2026-12-23-pqz-pool-key-refresh.md",
 ]
-note = "L0/L1 merged (PR #87), UNAUDITED. C◐ on L1 and L2: Codex read only the earlier single-file spec. C✓ on the L3 and L4 specs: after its rounds of 2026-12-12 and 2026-12-13 Codex read both specs whole again on 2026-12-14 at `2691f7eed` (3 P1 and 14 P2 rows); the rows are fixed on branch `pqz-l3l4-spec-fix-20261214`, C-1 (a per-version view key and a pool dedicated elsewhere) by the owner's ruling of 2026-12-14, a per-version view handle issuing only for a pool its bytes dedicate to it, and P-7 by the owner's ruling of the same day, a shared or a full view handle failing closed on a version its bytes do not know (controller call 297); Codex read the fix diffs in re-reads 1 to 5 and ended clean at re-read 5 (2026-12-14, no P0 to P2 at `bf8e24267`; its five P3 rows fixed after it, `43d04bc60`, not read again). L1's op 13 plan (pqz-merkle-hash): Codex, 8 rounds, clean 2026-12-08. L2 Task 25d merged into `dev` (PR #100). L3 plan: in `dev` with its review fixes (PR #99); its Codex review ended clean at re-read 4 (2026-12-14, no P0 to P2 at `633fca194`; its one P3 row, F-4, fixed after it, not read again); the L3 and L4 plans' paragraphs restated from the spec fixes of 2026-12-14 were read by Codex in those fix diffs (re-reads 1 to 5, clean at re-read 5; the P3 fixes after it not read again). P C◐ on L4 records that read alone, a part of the plan. The `n2816-kmax65536` pool is parked (PR #102): three sets have a pool. L5 to L7: Fable reviewed the specs (2026-12-08, fixed in revision 2); Codex reviewed specs and plans (2026-12-13, fixes `fc3e8f6bb`, then rounds to round 12, `84b16ce6c`); a clean round on the current text is not recorded. Node spec: the owner cancelled its Codex review"
+note = "L0/L1 merged (PR #87), L2 merged (PR #119, 2026-12-21; `dev` into `main` PR #120, 2026-12-21), UNAUDITED. C◐ on L1 and L2: Codex read only the earlier single-file spec. C✓ on the L3 and L4 specs: after its rounds of 2026-12-12 and 2026-12-13 Codex read both specs whole again on 2026-12-14 at `2691f7eed` (3 P1 and 14 P2 rows); the rows are fixed on branch `pqz-l3l4-spec-fix-20261214`, C-1 (a per-version view key and a pool dedicated elsewhere) by the owner's ruling of 2026-12-14, a per-version view handle issuing only for a pool its bytes dedicate to it, and P-7 by the owner's ruling of the same day, a shared or a full view handle failing closed on a version its bytes do not know (controller call 297); Codex read the fix diffs in re-reads 1 to 5 and ended clean at re-read 5 (2026-12-14, no P0 to P2 at `bf8e24267`; its five P3 rows fixed after it, `43d04bc60`, not read again). L1's op 13 plan (pqz-merkle-hash): Codex, 8 rounds, clean 2026-12-08. L2 Task 25d merged into `dev` (PR #100). L3 plan: in `dev` with its review fixes (PR #99); its Codex review ended clean at re-read 4 (2026-12-14, no P0 to P2 at `633fca194`; its one P3 row, F-4, fixed after it, not read again); the L3 and L4 plans' paragraphs restated from the spec fixes of 2026-12-14 were read by Codex in those fix diffs (re-reads 1 to 5, clean at re-read 5; the P3 fixes after it not read again). P C◐ on L4 records that read alone, a part of the plan. The `n2816-kmax65536` pool is parked (PR #102): three sets have a pool. L5 to L7: Fable reviewed the specs (2026-12-08, fixed in revision 2); Codex reviewed specs and plans (2026-12-13, fixes `fc3e8f6bb`, then rounds to round 12, `84b16ce6c`); a clean round on the current text is not recorded. Node spec: the owner cancelled its Codex review"
 
 [[feature.part]]
 name = "L0 core"
@@ -437,7 +471,7 @@ a = "–"
 name = "L2 contract"
 s = "F✓C◐"
 p = "F◐C◐"
-b = "branch pqz-pool-l2"
+b = "dev"
 a = "–"
 
 [[feature.part]]
@@ -455,7 +489,14 @@ b = "–"
 a = "–"
 
 [[feature.part]]
-name = "L5 to L7 app, CLI and bindings, clients"
+name = "L5 app cores (dependency tests)"
+s = "F◐C◐"
+p = "F–C◐"
+b = "branch pools-l5"
+a = "–"
+
+[[feature.part]]
+name = "L6 and L7 CLI and bindings, clients"
 s = "F◐C◐"
 p = "F–C◐"
 b = "–"
@@ -466,6 +507,64 @@ name = "node"
 s = "F◐C–"
 p = "F?C?"
 b = "–"
+a = "–"
+
+[[feature]]
+name = "Auditor named by the sender from the token's auditor list"
+specs = ["2026-12-24-auditor-by-sender.md"]
+plans = ["2026-12-24-auditor-by-sender.md"]
+note = "Every payment names its auditor, signed by the sender; the token checks its auditor list and the current key; per-UA and per-group assignments are the wallet's defaults (CTR-GOV-0037); PQZ and Zether, pools excepted. Nothing built"
+
+[[feature.part]]
+name = "PQZ and Zether tokens"
+s = "F–C–"
+p = "F–C–"
+b = "–"
+a = "–"
+
+[[feature]]
+name = "Second auditor on a confidential payment"
+specs = ["2026-12-27-second-auditor.md"]
+plans = ["2026-12-27-second-auditor.md"]
+note = "A payer may add a third party with its own copy on chain to one payment: one payee, taxed, several payees, pool payout, taxed pool payout; Zether and PQZ apart; payments with one auditor unchanged (CTR-GOV-0039). S, P: Fable and Codex read the four first forms; the taxed pool payout's revision and its fixes were read by Fable alone (two reviewers, approve), the last P3 fixes not read again. Nothing built"
+
+[[feature.part]]
+name = "PQZ and Zether tokens"
+s = "F◐C◐"
+p = "F◐C◐"
+b = "–"
+a = "–"
+
+[[feature]]
+name = "PQZ taxed confidential payment"
+specs = ["2026-12-22-pqz-taxed-payment.md", "2026-12-22-pqz-pool-taxed-payment.md"]
+plans = ["2026-12-22-pqz-taxed-payment.md"]
+note = "Part 1: the shared rule block and `R_TX_TAX` (from the confidential balance). Part 2: `R_NOTE_OUT_TAX`, the taxed step B of the PQZ pool; sizes at `n2304-kmax4096` measured by a research spike. Code and tests of both parts are in `dev`, from the core up to the SDK; each spec's status line says what is built and measured"
+
+[[feature.part]]
+name = "from the confidential balance (`R_TX_TAX`)"
+s = "F◐C✓"
+p = "F◐C✓"
+b = "dev◐"
+a = "–"
+
+[[feature.part]]
+name = "from the PQZ pool (`R_NOTE_OUT_TAX`)"
+s = "F◐C✓"
+p = "F◐C✓"
+b = "dev◐"
+a = "–"
+
+[[feature]]
+name = "Zether taxed confidential payment"
+specs = ["2026-12-22-zether-taxed-payment.md", "2026-12-22-zether-pool-taxed-payment.md"]
+plans = ["2026-12-22-zether-taxed-payment.md"]
+note = "Part 1: `Z_TX_TAX` (from the confidential balance) on kinds 10 and 11; the shared rules are the PQZ spec's, taken by id. Part 2: the pool route `Z_POOL_OUT_TAX`, the hidden withdraw's circuit unchanged. Code and tests of both parts are in `dev`, from `zether-prover` up to the SDK; the specs' figures are not that code's measured rows unless a section says so, and their section tags follow the code with its writers"
+
+[[feature.part]]
+s = "F◐C✓"
+p = "F◐C✓"
+b = "dev◐"
 a = "–"
 
 [[feature]]
@@ -492,7 +591,7 @@ plans = [
   "2026-12-09-zether-anonymity-l7.md",
   "2026-12-09-zether-anonymity-node.md",
 ]
-note = "L0 merged (PR #72), L2 merged (PR #91; Task 12 LegoGroth16 PLANNED), UNAUDITED. L1: none needed (EIP-2537). L3 plan: in `dev` as written (2026-12-09); its Codex review ended clean at re-read 7 (2026-12-14, no P0 to P2 at `5c3bf674f`; its three P3 rows fixed after it, `e43d2beea`, not read again); fix rounds 1 to 8 merged into `dev` (PR #99); the 2026-12-14 paragraphs were read by Codex in the fix diffs (below). L5 to L7: Fable reviewed the specs (2026-12-08, fixed in revision 2); Codex reviewed specs and plans (2026-12-13, fixes `3e45aa6fd`, then rounds to round 12, `84b16ce6c`); a clean round on the current text is not recorded. C◐ on L2: Codex read only the earlier single-file spec. C✓ on the L3 and L4 specs: Codex read both specs whole with the overview on 2026-12-14 (three areas, at `92318a636`: one P1 and the P2 rows of the custody, resend, recovery, fee and view-key classes); the fixes, with their PQZ twins and the node-doc rows, on branch `zether-l3l4-spec-fix-20261214`, were read by Codex in re-reads 1 to 8 and ended clean at re-read 8 (2026-12-14, no P0 to P2 at `f40311e70`; controller calls 298 to 310 of the overviews; its three P3 rows not yet fixed). P C◐ on L4 records the same read alone, a part of the plan. Node spec: the owner cancelled its Codex review"
+note = "L0 merged (PR #72), L2 merged (PR #91; Task 12 LegoGroth16 PLANNED), L3 built and merged (PR #115, 2026-12-17), UNAUDITED. L1: none needed (EIP-2537). L3 plan: in `dev` as written (2026-12-09); its Codex review ended clean at re-read 7 (2026-12-14, no P0 to P2 at `5c3bf674f`; its three P3 rows fixed after it, `e43d2beea`, not read again); fix rounds 1 to 8 merged into `dev` (PR #99); the 2026-12-14 paragraphs were read by Codex in the fix diffs (below). L5 to L7: Fable reviewed the specs (2026-12-08, fixed in revision 2); Codex reviewed specs and plans (2026-12-13, fixes `3e45aa6fd`, then rounds to round 12, `84b16ce6c`); a clean round on the current text is not recorded. C◐ on L2: Codex read only the earlier single-file spec. C✓ on the L3 and L4 specs: Codex read both specs whole with the overview on 2026-12-14 (three areas, at `92318a636`: one P1 and the P2 rows of the custody, resend, recovery, fee and view-key classes); the fixes, with their PQZ twins and the node-doc rows, on branch `zether-l3l4-spec-fix-20261214`, were read by Codex in re-reads 1 to 8 and ended clean at re-read 8 (2026-12-14, no P0 to P2 at `f40311e70`; controller calls 298 to 310 of the overviews; its three P3 rows not yet fixed). P C◐ on L4 records the same read alone, a part of the plan. Node spec: the owner cancelled its Codex review"
 
 [[feature.part]]
 name = "L0 core"
@@ -512,7 +611,7 @@ a = "–"
 name = "L3 `ua-rs`"
 s = "F✓C✓"
 p = "F?C✓"
-b = "–"
+b = "dev"
 a = "–"
 
 [[feature.part]]
@@ -523,7 +622,14 @@ b = "–"
 a = "–"
 
 [[feature.part]]
-name = "L5 to L7 app, CLI and bindings, clients"
+name = "L5 app cores (dependency tests)"
+s = "F◐C◐"
+p = "F–C◐"
+b = "branch pools-l5"
+a = "–"
+
+[[feature.part]]
+name = "L6 and L7 CLI and bindings, clients"
 s = "F◐C◐"
 p = "F–C◐"
 b = "–"
@@ -557,6 +663,18 @@ b = "dev"
 a = "–"
 
 [[feature]]
+name = "A payment is found from contract state"
+specs = ["2026-12-27-payment-from-state.md"]
+plans = ["2026-12-27-payment-from-state.md"]
+note = "Owner 2026-12-27 (ARCH-POS-0049): every credit leads to its payment (Zether index for every transfer, PQZ origin in the blob), old tax terms kept by version, the order record stores its order, the verifier fee by version (`NONE_FEE` removed), a pool link's proof hash in state on an `OFFCHAIN` token, a shield's payer in state, the latest reference of each administrative act. Nothing built; reviewed 2026-12-27 (two Fable areas, findings verified), the fixes are in the text"
+
+[[feature.part]]
+s = "F–C–"
+p = "F–C–"
+b = "–"
+a = "–"
+
+[[feature]]
 name = "The node"
 rules = ["node/README.md"]
 note = "Rules only; each spec above has its node part. No dedicated review. The pools' node specs are in the pool rows"
@@ -570,8 +688,8 @@ a = "–"
 [[feature]]
 name = "The verifier service"
 specs = ["2026-11-06-attested-verify.md", "2026-11-30-pqz-verifier-service.md"]
-plans = ["2026-11-04-ua-mtx-merge.md", "2026-12-09-pqz-verifier-service.md"]
-note = "Today's `scaas-pqz-verifier`: the `OFFCHAIN` mode (ua-mtx-merge group 3f). The lean service: Codex R25 to R29 not clean, Fable R30, applied with no further round (owner); its plan not reviewed"
+plans = ["2026-11-04-ua-mtx-merge.md", "2026-12-09-pqz-verifier-service.md", "2026-12-16-verifier-pq-sign.md"]
+note = "Today's `scaas-pqz-verifier`: the `OFFCHAIN` mode (ua-mtx-merge group 3f); its PQ verdict key (plan verifier-pq-sign) merged into `dev` (PR #114, 2026-12-16). The lean service: Codex R25 to R29 not clean, Fable R30, applied with no further round (owner); its plan not reviewed"
 
 [[feature.part]]
 name = "`OFFCHAIN` mode"
@@ -756,8 +874,15 @@ a = "–"
 
 [[feature]]
 name = "`scaas-tui`"
-specs = ["2026-11-17-scaas-tui.md"]
-plans = ["2026-11-17-scaas-tui.md"]
+specs = ["2026-11-17-scaas-tui.md", "2026-12-27-gas-fee-accounts-chat-chains.md", "2026-12-28-taxed-payment-clients.md"]
+plans = [
+  "2026-11-17-scaas-tui.md",
+  "2026-12-28-scaas-tui-onto-dev.md",
+  "2026-12-28-l7-order.md",
+  "2026-12-28-gas-fee-accounts-chat-chains.md",
+  "2026-12-28-taxed-payment-clients.md",
+  "2026-12-28-sdk-client-calls.md",
+]
 note = "Built on branch `scaas-tui`, not merged"
 
 [[feature.part]]

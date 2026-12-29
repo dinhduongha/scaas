@@ -10,6 +10,10 @@ import {IConfidentialToken, IConfidentialWrappedToken} from "../confidential/ICo
 import {IPqzToken, IPqzWrappedToken} from "./IPqzToken.sol";
 import {IPqzPool} from "./pool/IPqzPool.sol";
 import {PqzStateLib} from "./PqzStateLib.sol";
+import {PqzSet} from "./PqzSet.sol";
+import {PqzPoolStore} from "./pool/PqzPoolStore.sol";
+import {TokenStore} from "../metatx/TokenStore.sol";
+import {PublicWrapConfig} from "../factory/PublicWrapConfig.sol";
 
 /// @title The hot-path-free code of `WrappedPqzToken` behind external calls (size lever 1, owner 2026-11-01): the init path
 ///        and the selector table, the two parts of the token no signed op runs.
@@ -22,7 +26,7 @@ library PqzWrappedLib {
 
     /// @notice The kind's init from the factory's raw `initArgs`: `initialSupply` and `initialHolder` empty, `reg` too on a
     ///         plain kind, `legs`, the rate and `conf` are checked by the two libraries. `kind` and the masks are the token's
-    ///         own (`kind()`, `_validBits()`, `_roleBits()`, `_contractOnlyBits()`; regulated-kinds spec §2.4), never fixed
+    ///         own (`kind()`, `_validBits()`, `_roleBits()`; regulated-kinds spec §2.4), never fixed
     ///         here. Never on Hedera (`PqzLayer` refuses that env).
     function init(
         bytes calldata initArgs,
@@ -31,14 +35,48 @@ library PqzWrappedLib {
         address factory,
         uint8 kind,
         uint256 valid,
-        uint256 roleBits,
-        uint256 contractOnly
+        uint256 roleBits
     ) public {
         IFactoryToken.TokenConfig memory cfg = abi.decode(initArgs, (IFactoryToken.TokenConfig));
         if (cfg.initialSupply != 0 || cfg.initialHolder != address(0)) revert IFactoryToken.ConfigFieldForOtherKind(1);
         requireRegOfKind(kind, cfg.reg);
-        WrappedLib.initToken(cfg, false, kind, valid, roleBits, contractOnly, registry);
+        WrappedLib.initToken(cfg, false, kind, valid, roleBits);
         PqzStateLib.init(cfg.conf, registry, verifier, factory);
+        // PWR-0011: a public wrap has a pool, or is not created
+        if (TokenStore.$().creator == msg.sender && !PqzPoolStore.layout().on) revert IPqzToken.PublicWrapNeedsPool();
+    }
+
+    /// @notice PWR-0013's reserve of one kind 5 creation, one literal per set (`PqzSet.NAME`), each the measured creation
+    ///         (regular + state, no reservoir, the priced stand-in at the set's schedule, the pool on with its sink
+    ///         pointer stored; at `n2816-kmax65536` the least gas limit that reaches `PublicWrapNeedsPool`) times 1.25
+    ///         rounded up to 1,000; a name of no set `type(uint256).max`. Pinned by test 13 (`PublicWrapsKind5.t.sol`).
+    function publicWrapGas() internal pure returns (uint256) {
+        return gasOf(PqzSet.NAME);
+    }
+
+    function gasOf(string memory name) internal pure returns (uint256) {
+        bytes32 h = keccak256(bytes(name));
+        if (h == keccak256("n2048-kmax1024")) return GAS_N2048;
+        if (h == keccak256("n2304-kmax4096")) return GAS_N2304;
+        if (h == keccak256("n2560-kmax16384")) return GAS_N2560;
+        if (h == keccak256("n2816-kmax65536")) return GAS_N2816;
+        return type(uint256).max;
+    }
+
+    /// measured: 10,732,222 (6,748,102 regular + 3,984,120 state)
+    uint256 internal constant GAS_N2048 = 13_416_000;
+    /// measured: 9,833,945 (5,849,825 regular + 3,984,120 state)
+    uint256 internal constant GAS_N2304 = 12_293_000;
+    /// measured: 10,701,423 (6,717,303 regular + 3,984,120 state)
+    uint256 internal constant GAS_N2560 = 13_377_000;
+    /// measured: 7,287,366, the least gas limit that reaches `PublicWrapNeedsPool` (no pool at this set; the call
+    /// reverts, so its 3,870,499 used leaves out the state gas its frames charged and gave back)
+    uint256 internal constant GAS_N2816 = 9_110_000;
+
+    /// @notice PWR-0008 / PWR-0009 / PWR-0010: the release's public default config of `underlying` at `d` decimals, kind
+    ///         5's column; `factory` the implementation's `FACTORY`.
+    function publicWrapConfig(address factory, address underlying, uint8 d) public view returns (bytes memory) {
+        return PublicWrapConfig.config(factory, underlying, d, true);
     }
 
     /// @notice `mtxSelectors()` of the kind: `WrappedToken`'s eight, then the PQZ ops and the two leg paths, each `ABSOLUTE`

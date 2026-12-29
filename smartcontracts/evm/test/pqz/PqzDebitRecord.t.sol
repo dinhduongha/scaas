@@ -18,6 +18,10 @@ import {IOpenFactory} from "../../src/factory/IOpenFactory.sol";
 import {GovernanceBits} from "../../src/governance/GovernanceBits.sol";
 import {MockERC20} from "../helpers/Mocks.sol";
 import {UACall} from "../ua/UACall.sol";
+import {PqzNamed} from "./helpers/PqzNamed.sol";
+
+using PqzNamed for NormalPqzToken;
+using PqzNamed for IPqzToken;
 
 /// Group 3h, T58 (spec 2026-11-06-pqz-proof-path §2, §11.1; CTR-PQZ-0033 draft): every pending slot kept for good (PP-1), one
 /// debit record per debit (PP-2). The PQZ precompile is mocked (`PqzFixture`). UNAUDITED.

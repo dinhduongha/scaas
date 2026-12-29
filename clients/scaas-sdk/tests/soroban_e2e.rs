@@ -235,6 +235,8 @@ async fn a_hand_off_a_self_relay_and_a_native_send_land_on_the_local_network() {
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
+        #[cfg(feature = "pqz")]
+        pqz_signers: vec![],
         gas_opt_in: vec![],
         dexes: vec![],
         wrappers: vec![],
@@ -245,6 +247,8 @@ async fn a_hand_off_a_self_relay_and_a_native_send_land_on_the_local_network() {
         }],
         l1_fee: None,
         pinned_reads: true,
+        #[cfg(feature = "zether-anon")]
+        zether_pool: None,
         disabled_kinds: vec![],
         family_params: Some(FamilyParams::Soroban {
             passphrase: passphrase(),

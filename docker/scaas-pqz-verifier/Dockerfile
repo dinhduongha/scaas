@@ -97,7 +97,8 @@ ARG COMMIT=unknown
 ARG PQZ_SET
 ARG FFI_SHA256
 ARG SELFTEST
-RUN mkdir -p /etc/scaas-pqz-verifier
+RUN mkdir -p /etc/scaas-pqz-verifier /var/lib/scaas-pqz-verifier \
+  && chown 10002:10002 /var/lib/scaas-pqz-verifier && chmod 0700 /var/lib/scaas-pqz-verifier
 COPY --from=build /out/scaas-pqz-verifier /usr/local/bin/scaas-pqz-verifier
 COPY --from=build /src/LICENSE /usr/share/doc/scaas-pqz-verifier/LICENSE
 COPY --from=build /src/pqz-core/NOTICE /usr/share/doc/scaas-pqz-verifier/NOTICE-pqz-core.txt

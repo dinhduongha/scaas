@@ -11,6 +11,8 @@ import {UAKinds} from "../../../src/ua/UAKinds.sol";
 import {PqzSet} from "../../../src/pqz/PqzSet.sol";
 import {NormalPqzToken} from "../../../src/pqz/NormalPqzToken.sol";
 import {IPqzPool} from "../../../src/pqz/pool/IPqzPool.sol";
+import {IPqzPoolTax} from "../../../src/pqz/pool/IPqzPoolTax.sol";
+import {GovernanceBits} from "../../../src/governance/GovernanceBits.sol";
 import {PqzPoolStore} from "../../../src/pqz/pool/PqzPoolStore.sol";
 import {PqzPoolTree} from "../../../src/pqz/pool/PqzPoolTree.sol";
 import {PqzPoolDigest, POOL_SINK} from "../../../src/pqz/pool/PqzPoolTypes.sol";
@@ -19,6 +21,7 @@ import {PqzRegFixture} from "../../as/confidential/PqzRegFixture.sol";
 import {PQZ_UID} from "../helpers/PqzRegistryBase.sol";
 import {Catalogue, pqzEnv} from "../../helpers/Catalogue.sol";
 import {EnvKit} from "../../helpers/EnvKit.sol";
+import {nid} from "../../helpers/Ids.sol";
 import {PqzPoolFixture} from "./PqzPoolFixture.sol";
 
 Vm constant VM = Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
@@ -408,6 +411,43 @@ abstract contract PqzPoolInitRegCases is PqzRegFixture {
         p = _pc();
         p.hashMatrix = 1;
         assertEq(_new(p).poolWithdrawForm(), 2, "Poseidon2");
+    }
+
+    /// `_new` with features 23, 33, 34 and the public tax recipient the kind asks for beside 23.
+    function _newTaxed(IFactoryToken.PqzPoolConfig memory p) internal returns (address t) {
+        IFactoryToken.TokenConfig memory c = _regCfg();
+        c.conf.pqzPool = p;
+        c.features |= (uint256(1) << GovernanceBits.TAX) | (uint256(1) << GovernanceBits.RELAY_FEE_MIN)
+            | (uint256(1) << GovernanceBits.TAX_ACCOUNT);
+        c.reg.taxRecipient = nid(address(0x7A0));
+        t = factory.createToken(_kind(), 1, abi.encode(c), bytes32(++regSalt));
+    }
+
+    /// PPX-0002: created with feature 23 a pool token is two-step whatever else would merge it (without 23: the table's first
+    /// row, form 1 where the set merges); `poolTaxPsid()` is the matrix's tax id with or without the feature, 0 without a pool.
+    function test_form_taxFeature_twoStep() public {
+        vm.skip(!PqzSet.HAS_POOL);
+        _mockPoolSelftest(PqzSet.POOL_SELFTEST);
+        assertEq(IPqzPool(_newTaxed(_pc())).poolWithdrawForm(), 2);
+        address plain = address(_new(_pc()));
+        assertEq(IPqzPool(plain).poolWithdrawForm(), _form1(), "control");
+        assertEq(IPqzPoolTax(plain).poolTaxPsid(), PqzSet.PQZH_POOL_TAX_ID_MDS);
+        IFactoryToken.PqzPoolConfig memory p = _pc();
+        p.hashMatrix = 1;
+        assertEq(IPqzPoolTax(_newTaxed(p)).poolTaxPsid(), PqzSet.PQZH_POOL_TAX_ID_P2);
+        assertEq(IPqzPoolTax(address(tok)).poolTaxPsid(), 0, "no pool");
+        assertFalse(IPqzPool(address(tok)).poolOn());
+    }
+
+    /// The form is fixed at creation: feature 23 disabled later leaves the token two-step.
+    function test_form_taxDisabledLater_staysTwoStep() public {
+        vm.skip(!PqzSet.HAS_POOL);
+        _mockPoolSelftest(PqzSet.POOL_SELFTEST);
+        address t = _newTaxed(_pc());
+        bytes32 c = EnvKit.codeUidOf(t);
+        vm.prank(ownerA);
+        NormalPqzToken(t).disableFeature(GovernanceBits.TAX, c);
+        assertEq(IPqzPool(t).poolWithdrawForm(), 2);
     }
 
     /// Controller call 12's four rows on a `CHAIN_DERIVED` token (Poseidon2, so step 2 is taken): no verifier, a

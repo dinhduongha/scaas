@@ -1,12 +1,13 @@
 /* SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0 */
 /*
- * The libFuzzer targets `pool_op8` … `pool_op12`, `pool_op14` and `pool_op15` (pqz-pool L1 Task 25; PQP-0050, PQP-0051;
+ * The libFuzzer targets `pool_op8` … `pool_op12`, `pool_op14`, `pool_op15` and `pool_op17` (pqz-pool L1 Task 25; PQP-0050, PQP-0051;
  * op 15 the pool self-test, op 13 until the owner's numbering of 2026-12-08): each fixes the op byte
  * POOL_OP and feeds `u8(POOL_OP) || data` into the C ABI pqz_precompile (pqz_ffi.h) twice; src/lib.rs's precompile
  * oracle checks the two results (status, determinism, the verdict: `...01` exactly for the unmodified honest inputs,
  * the pool's stored positives among them; op 15's digest exactly for `0f 00000000`; `...00` otherwise).
  * Seeds (seeds.py, at run time): the op's stored positives and named negatives of smartcontracts/vectors/pqz-pool/<set>/
- * without their op byte; op 15: its exact input and two neighbours. -max_len as precompile's.
+ * without their op byte; op 15: its exact input and two neighbours; op 17: also one decodable statement per form. -max_len as precompile's.
+ * `tax_op16` (R_TX_TAX, not a pool op) is the same body under its own name OP_TARGET.
  */
 #include <stdlib.h>
 #include <string.h>
@@ -18,10 +19,13 @@ void pqz_fuzz_check(const uint8_t *data, size_t len, int rc1, const uint8_t *out
 
 #define STR2(x) #x
 #define STR(x) STR2(x)
+#ifndef OP_TARGET
+#define OP_TARGET "pool_op" STR(POOL_OP)
+#endif
 
 int LLVMFuzzerInitialize(int *argc, char ***argv) {
     (void)argc, (void)argv;
-    pqz_fuzz_init("pool_op" STR(POOL_OP));
+    pqz_fuzz_init(OP_TARGET);
     return 0;
 }
 

@@ -1,0 +1,8 @@
+# A6 mutants at commit d47a3c9d7 (name | outcome | test)
+PW-A6-1-token-kind-swapped | killed | "$CAPPED" node --test clients/clientkeys/test/public-wraps.test.js
+PW-A6-2-salt-without-d | killed | "$CAPPED" node --test clients/clientkeys/test/public-wraps.test.js
+PW-A6-3-six-places-permuted | killed | "$CAPPED" node --test clients/clientkeys/test/public-wraps.test.js
+PW-A6-4-calldata-token-kind | killed | "$CAPPED" node --test clients/clientkeys/test/public-wraps.test.js
+PW-A6-5a-three-word-decoder-takes-192 | killed | "$CAPPED" node --test clients/clientkeys/test/public-wraps.test.js
+PW-A6-5b-three-places-permuted | killed | "$CAPPED" node --test clients/clientkeys/test/public-wraps.test.js
+6 mutants, 6 killed, 0 survived (0 killed elsewhere), 0 not loaded

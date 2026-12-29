@@ -1,0 +1,38 @@
+The PQZ holder's debits by ua-rs's release entries on the local PQZ Nethermind copy (task pqz-opening-debits, commit 6).
+Local only, by hand. UNAUDITED. Receipts only, no timing claim, no calibration.
+
+Copy: script/onchain/mldsa_on_copy.sh init, up, deploy, run "pqzkeys,pqzwallet,pqzspend", down; one signer, chain 1337,
+image scaas/nethermind-pqz:2.2.0-pooll2-n2304-kmax4096 (id 9c95515d897f), docker --memory 1700m, engine
+pqz-core/nethermind/chain/engine-pqz.json; deploy with TX_GAS_CAP=16777216 (the copy refuses no gas up to its block limit:
+GEN_TX_CAP_UNKNOWN without it): 175 transactions, its explorer step not configured (VERIFY_NOT_CONFIGURED). Set n2304-kmax4096.
+The registry's ML-DSA paths on it: cache (as the deploy found them). Tree: this commit's. Records unproven only in pqzwallet (D3).
+
+group     | result
+pqzkeys   | ok 273/273 txs, negatives 26/26 (kind 5 published by an earlier run on the same copy, see below)
+pqzwallet | ok 30/30 txs
+pqzspend  | ok 73/73 txs; every debit: the token's statement view = the wallet's statement, its proof verifies and with one bit
+          | changed does not, then the verdict is signed
+
+s2 = offchain-shared, s3o = offchain-token with the opening, s3n = offchain-token without it. frank: shield 100 and a junk
+credit; roll over with the junk marked; 40 to grace with the auditor's copy (s2 commit-reveal, s3o bundle; s3n without);
+grace accepts 40, sends 15 back; frank registers key version 1 with its R_REG proof, migrates 75, burns 20 from it.
+transaction | gasUsed | calldata bytes
+s2 mtxRollOverSigned(frank, 2, [1]) | 11,637,579 | 3,780
+s2 op 1 frank v0 → UA v0 (40) | 56,847,605 | 107,204
+s2 op 1 grace v0 → UA v0 (15) | 52,934,068 | 105,028
+s2 op 1 frank v0 → UA v1 (75) | 52,831,714 | 105,028
+s2 burn frank v1 (20) | 28,891,731 | 69,124
+s3o mtxRollOverSigned(frank, 2, [1]) | 11,640,057 | 3,780
+s3o op 1 frank v0 → UA v0 (40) | 56,520,400 | 107,140
+s3o op 1 grace v0 → UA v0 (15) | 52,932,266 | 105,028
+s3o op 1 frank v0 → UA v1 (75) | 52,834,313 | 105,060
+s3o burn frank v1 (20) | 28,892,142 | 69,092
+s3n mtxRollOver(frank, 1) | 5,609,226 | 100
+s3n op 1 frank v0 → UA v0 (40) | 30,182,696 | 70,372
+s3n op 1 grace v0 → UA v0 (15) | 29,273,855 | 70,372
+s3n op 1 frank v0 → UA v1 (75) | 29,176,207 | 70,404
+s3n burn frank v1 (20) | 28,892,370 | 69,124
+
+Seen on the way, not changed here: on a fresh copy pqzkeys stops once with "nonce too low" after its continuation run (forge
+sends continuePqz()'s transactions from test key 1, whose counter mldsa_on_pqz.py keeps from before); a second run, kind 5
+then published, passes.

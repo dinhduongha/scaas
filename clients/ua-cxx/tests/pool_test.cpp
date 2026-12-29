@@ -343,7 +343,7 @@ static void commands_are_the_facade_list() {
             FAIL("doors " + c.dump());
     }
     EQ(got, names, "the list");
-    EQ(names.size(), 53, "count");
+    EQ(names.size(), 55, "count");
 }
 
 static void refusals_at_the_door() {
@@ -951,9 +951,9 @@ static void custody_rows() {
         json asked;
         int role = r["role"].get<int>();
         if (role == 1) {
-            asked = {{"deposit", {{"digest", r["asked"]}, {"payee", r["payee"]}}}};
+            asked = {{"deposit", merge(r["record"], {{"payee", r["payee"]}})}};
         } else if (role == 2) {
-            asked = {{"kemRecord", {{"digest", r["asked"]}}}};
+            asked = {{"kemRecord", r["record"]}};
         } else {
             json req = nullptr;
             for (auto &[k, q] : sc["requests"].items())
@@ -1012,7 +1012,12 @@ static void custody_attest_rows() {
             rec = {{"request", {{"record", r["record"]}, {"registered", reg}}}};
         json ta = twin["attestation"];
         json shown = {{"msig", sc["msig"]}, {"member", ta["message"]["member"]}, {"role", role}};
+        // the decoded record first (shown without its record signs nothing), then the attestation over it (Codex P4-3)
         Out o = spend_cmd(s, "poolCustodyAttest", {{"record", rec}, {"shown", shown}}, h);
+        if (o.first == "") {
+            shown["record"] = o.second["record"];
+            o = spend_cmd(s, "poolCustodyAttest", {{"record", rec}, {"shown", shown}}, h);
+        }
         if (r["outcome"] == "Argument") {
             EQ(o, Out("UAArgument", nullptr), name);
             continue;
@@ -1113,7 +1118,7 @@ static void payment_rows() {
     json aK = D["seeds"][0]["versions"][0]["addresses"][0]["a"];
     json pk = D["paymentKem"][0]["versions"];
     std::string hashes[2] = {hx(keccak256(bytes(pk[0]["kemPk"]))), hx(keccak256(bytes(pk[1]["kemPk"])))};
-    EQ(s["rows"].size(), 19, "published rows");
+    EQ(s["rows"].size(), 23, "published rows");
     for (auto &r : s["rows"]) {
         std::string name = r["name"].get<std::string>();
         json body = merge(pick(r, {"words", "code", "payee", "seq", "agreed"}),
@@ -1286,7 +1291,7 @@ static void state_read() {
             ++sets;
         }
     }
-    EQ(json::array({st["histories"].size(), sets, handles, notes}), json::array({17, 28, 118, 1061}), "counts");
+    EQ(json::array({st["histories"].size(), sets, handles, notes}), json::array({19, 30, 126, 1061}), "counts");
 }
 
 // --- the proving keys (each ctest test is its own process: keys_through_the_abi's refusals see an empty slot) ---
@@ -1358,6 +1363,8 @@ static void proving_end_to_end() {
         FAIL("a changed opening proved");
 }
 
+#include "pqz_pool_rows.hpp"
+
 int main(int argc, char **argv) {
     std::map<std::string, void (*)()> tests{
         {"binding_refuses_the_test_only_library", binding_refuses_the_test_only_library},
@@ -1379,7 +1386,20 @@ int main(int argc, char **argv) {
         {"entry_rows", entry_rows},
         {"state_read", state_read},
         {"release_proofs", release_proofs},
-        {"proving_end_to_end", proving_end_to_end}};
+        {"proving_end_to_end", proving_end_to_end},
+        {"pqz_surface_is_full", pqz_surface_is_full},
+        {"pqz_door_refusals", pqz_door_refusals},
+        {"pqz_pool_purposes_refused_on_the_digest_door", pqz_pool_purposes_refused_on_the_digest_door},
+        {"pqz_typed_rows", pqz_typed_rows},
+        {"pqz_typed_ops_and_payment_rows", pqz_typed_ops_and_payment_rows},
+        {"pqz_derivation_rows", pqz_derivation_rows},
+        {"pqz_view_key_rows", pqz_view_key_rows},
+        {"pqz_wire_rows", pqz_wire_rows},
+        {"pqz_published_request_rows", pqz_published_request_rows},
+        {"pqz_asp_rows", pqz_asp_rows},
+        {"pqz_delivery_rows", pqz_delivery_rows},
+        {"pqz_key_handles_in_their_slots", pqz_key_handles_in_their_slots},
+        {"pqz_proves_and_reads", pqz_proves_and_reads}};
     if (argc != 2 || !tests.count(argv[1])) {
         std::fprintf(stderr, "usage: pool_test <name>\n");
         return 2;

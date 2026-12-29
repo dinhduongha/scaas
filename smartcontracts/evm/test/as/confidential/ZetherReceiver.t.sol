@@ -19,7 +19,13 @@ import {TokenStore} from "../../../src/metatx/TokenStore.sol";
 import {MetaTokenBase} from "../../../src/metatx/MetaTokenBase.sol";
 import {IZetherToken} from "../../../src/zether/IZetherToken.sol";
 import {ZetherTypes} from "../../../src/zether/ZetherTypes.sol";
+import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import {IUALedger} from "../../../src/metatx/IUALedger.sol";
 import {nid} from "../../helpers/Ids.sol";
+
+interface IUALedgerTo {
+    function transferToUA(bytes32 to, uint256 amount) external returns (bool);
+}
 
 /// Plan T30 (regulated-kinds spec §4, §4.1; CTR-GOV-0017, CTR-GOV-0018; I9): on kinds 10 and 11 with `DENYLIST` and `FREEZE`, no
 /// check reads a ring member, a leg or a `yTo`: a transfer whose decoys are a frozen and a denied account succeeds, and each
@@ -107,6 +113,96 @@ abstract contract ZetherReceiverSuite is ZetherRegFixture {
             }
             vm.revertToState(snap);
         }
+    }
+
+    /// The checks before a move of the entries the face keeps (`transfer`, `transferFrom`, `approve`, `transferToUA`): kind 10
+    /// compiles them in, kind 11 calls `ZetherTaxLib.checkMove`, `checkSender` and `checkDerivedReceiver` for them (owner
+    /// 2026-12-24); one expected answer for both, error by error, each beside the call that passes.
+    function test_keptEntriesChecked() public {
+        address holder = address(0xB0B0);
+        _public(tok, holder, 100);
+        _public(tok, address(this), 100);
+        _keptPass(holder);
+        uint256 snap = vm.snapshotState();
+
+        uint64 until = _pause();
+        bytes memory e = abi.encodeWithSelector(IRegulatedToken.TokenPaused.selector, until);
+        _keptRefused(holder, address(0xCAFE), cId, e, e, e);
+        vm.revertToState(snap);
+
+        _freeze(nid(holder));
+        e = abi.encodeWithSelector(IRegulatedToken.Frozen.selector, nid(holder));
+        _keptRefused(holder, address(0xCAFE), cId, e, e, "");
+        vm.revertToState(snap);
+        _freeze(nid(address(this))); // `approve`'s payer
+        _keptRefused(
+            holder,
+            address(0xCAFE),
+            cId,
+            "",
+            "",
+            abi.encodeWithSelector(IRegulatedToken.Frozen.selector, nid(address(this)))
+        );
+        vm.revertToState(snap);
+
+        _keptRefused(holder, DENIED, dId, _deniedErr(nid(DENIED)), _deniedErr(dId), "");
+        if (_lists()) {
+            _attestDenied(nid(holder));
+            _keptRefused(holder, address(0xCAFE), cId, _deniedErr(nid(holder)), _deniedErr(nid(holder)), "");
+        } else {
+            vm.mockCallRevert(address(creg), bytes(""), bytes("down"));
+            e = abi.encodeWithSelector(IRegulatedToken.ComplianceRegistryUnavailable.selector, address(creg));
+            _keptRefused(holder, address(0xCAFE), cId, e, e, "");
+            vm.clearMockedCalls();
+        }
+        vm.revertToState(snap);
+
+        // the receiver of `transferToUA`: a registered SIGNING derived id
+        bytes32 unknown = keccak256("no such id") | bytes32(uint256(1) << 255);
+        bytes32 native = nid(address(0xCAFE));
+        _keptRefused(
+            holder,
+            address(0xCAFE),
+            unknown,
+            "",
+            abi.encodeWithSelector(IUALedger.UANotRegistered.selector, unknown),
+            ""
+        );
+        _keptRefused(
+            holder, address(0xCAFE), native, "", abi.encodeWithSelector(IUALedger.UANotRegistered.selector, native), ""
+        );
+        _keptPass(holder);
+    }
+
+    function _keptPass(address holder) private {
+        _keptRefused(holder, address(0xCAFE), cId, "", "", "");
+    }
+
+    /// `transfer` and `transferFrom` of `holder` to `to` answer `move`, `transferToUA` to `ua` answers `toUA`, this contract's
+    /// `approve` answers `payer`; "" passes and moves 1.
+    function _keptRefused(
+        address holder,
+        address to,
+        bytes32 ua,
+        bytes memory move,
+        bytes memory toUA,
+        bytes memory payer
+    ) private {
+        _answer(holder, abi.encodeCall(IERC20.transfer, (to, 1)), move);
+        _answer(holder, abi.encodeCall(IUALedgerTo.transferToUA, (ua, 1)), toUA);
+        _answer(address(this), abi.encodeCall(IERC20.approve, (address(factory), 1)), payer);
+        // an allowance set in storage: OpenZeppelin's `_allowances`, slot 1
+        bytes32 slot = keccak256(abi.encode(address(this), keccak256(abi.encode(holder, uint256(1)))));
+        vm.store(address(tok), slot, bytes32(uint256(1)));
+        assertEq(tok.allowance(holder, address(this)), 1, "the allowance slot");
+        _answer(address(this), abi.encodeCall(IERC20.transferFrom, (holder, to, 1)), move);
+    }
+
+    function _answer(address who, bytes memory cd, bytes memory want) private {
+        vm.prank(who);
+        (bool ok, bytes memory ret) = address(tok).call(cd);
+        assertEq(ok, want.length == 0, "passes iff no refusal is expected");
+        assertEq(ret, want.length == 0 ? abi.encode(true) : want);
     }
 
     /// CTR-GOV-0017: bit 8 is outside the confidential kinds' mask; the kind answers its id and `IRegulatedToken`.

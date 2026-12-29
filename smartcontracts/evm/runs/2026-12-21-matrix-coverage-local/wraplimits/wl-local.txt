@@ -1,0 +1,31 @@
+wl setup factory 0x1FB2afdC723509657D10825314877086259C4653 leg 0x8f8B9aF2B299ADc3002b8D497a0E4bE05e9CeE05 notice 3600 profile full
+wl p1 H1 WrappedToken 0xcD7cF0961e040A75870A06572a3ab9d1178638FA
+wl p1 H5 WrappedPqzToken 0x73e0724Bd3c226ECB0780fBff89644EA72a2dC04
+wl p1 H13 WrappedPqzRegulatedToken 0x3ca8C6120fD45cB04757Ad6D28D25eE37C9bF77e
+wl p1 H1 proposed, eta 1797868314
+wl p1 H5 proposed, eta 1797868314
+wl p1 H13 proposed, eta 1797868314
+wl p2 H1 read back: b(a2) 90 Q, b(a1) 100 Q, b(A5) 0, a2's long window 50 Q left, the token-wide short window over, pending live
+wl p2 H5 read back: b(a2) 90 Q, b(a1) 100 Q, b(A5) 0, a2's long window 50 Q left, the token-wide short window over, pending live
+wl p2 H13 read back: b(a2) 90 Q, b(a1) 100 Q, b(A5) 0, a2's long window 50 Q left, the token-wide short window over, pending live
+wl p2 H1 a4 E 1000000 zero at 1798041480
+wl p2 H5 a4 E 1000000 zero at 1798041480
+wl p2 H13 a4 E 1000000 zero at 1798041480
+wl p3 H1 read back: b(a4) 100 Q, a2's long window full, the merchant a redeemer
+wl p3 H1 a4 E at p3 970000
+wl p3 H5 read back: b(a4) 100 Q, a2's long window full, the merchant a redeemer
+wl p3 H5 a4 E at p3 970000
+wl p3 H13 read back: b(a4) 100 Q, a2's long window full, the merchant a redeemer
+wl p3 H13 a4 E at p3 970000
+wl p4 H1 read back: the wrapper list on, the merchant not a wrapper, a2 a wrapper, pending live
+wl p4 H5 read back: the wrapper list on, the merchant not a wrapper, a2 a wrapper, pending live
+wl p4 H13 read back: the wrapper list on, the merchant not a wrapper, a2 a wrapper, pending live
+wl p5 H1 a4 E at H/2 500000
+wl p5 H5 a4 E at H/2 500000
+wl p5 H13 a4 E at H/2 500000
+wl p6 H1 caps P 0xe8D2cf0becf440Ba6F9032c0301aD1FD0AedE5dE totalWrapped 2000000 = totalSupply, cap 200 Q
+wl p6 H5 caps P 0xfD65160F7E3F94d252b59bF2617064AdeA00B861 totalWrapped 2000000 = totalSupply, cap 200 Q
+wl p6 H13 caps P 0x14a10751175C1Fa1BbDf14a934dE09DeE9Aa6078 totalWrapped 2000000 = totalSupply, cap 200 Q
+wl p6 H1 a4 E at H 0, b 800000
+wl p6 H5 a4 E at H 0, b 800000
+wl p6 H13 a4 E at H 0, b 800000

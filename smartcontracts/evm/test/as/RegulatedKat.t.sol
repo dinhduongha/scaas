@@ -8,6 +8,7 @@ import {IGovernance} from "../../src/governance/IGovernance.sol";
 import {GovernanceLib} from "../../src/governance/GovernanceLib.sol";
 import {GovernanceBits} from "../../src/governance/GovernanceBits.sol";
 import {MetaTokenBase} from "../../src/metatx/MetaTokenBase.sol";
+import {NormalToken} from "../../src/metatx/NormalToken.sol";
 import {MetaTxLib} from "../../src/common/MetaTxLib.sol";
 import {IFactoryToken} from "../../src/factory/IFactoryToken.sol";
 import {IOpenFactory} from "../../src/factory/IOpenFactory.sol";
@@ -60,16 +61,16 @@ contract RegulatedKatTest is RegFixture {
         return last ? "}\n" : "},\n";
     }
 
-    function _state(IRegulatedToken.FreezeState memory s) internal view returns (string memory) {
-        return string.concat(
+    function _state(IRegulatedToken.FreezeState memory s) internal view returns (string memory j) {
+        j = string.concat(
             "{",
             _kv("until", _u(s.until)),
             _c("episodeStart", _u(s.episodeStart)),
             _c("issuerCooldownUntil", _u(s.issuerCooldownUntil)),
             _c("recordBacked", _b(s.recordBacked)),
-            _c("recordId", _h(s.recordId)),
-            "}"
+            _c("recordId", _h(s.recordId))
         );
+        return string.concat(j, _c("ref", _h(s.ref)), _c("refAct", vm.toString(s.refAct)), "}");
     }
 
     function _controls() internal view returns (uint8) {
@@ -121,6 +122,7 @@ contract RegulatedKatTest is RegFixture {
             _c("maxBatch", vm.toString(RegulatedLib.MAX_LIST_BATCH)),
             "}"
         );
+        j = string.concat(j, _c("interfaceId", _q(vm.toString(abi.encodePacked(type(IRegulatedToken).interfaceId)))));
         j = string.concat(j, ",\n    ", _kv("actions", a), _c("controls", c), _c("listFlags", l), "},\n");
     }
 
@@ -155,6 +157,123 @@ contract RegulatedKatTest is RegFixture {
             "  ],\n"
         );
         _back(s);
+    }
+
+    // ------------------------------------------------------------------ stored records (payment-from-state PFS-0020, PFS-0021)
+
+    /// 0 is "none given": JSON `null`.
+    function _orNull(bytes32 x) internal view returns (string memory) {
+        return x == 0 ? "null" : _h(x);
+    }
+
+    /// The answer of `order(rid)`, its bytes and its fields.
+    function _orderRow(string memory name, bytes32 rid, bool last) internal view returns (string memory j) {
+        IRegulatedToken.OrderRecord memory o = _r(t8).order(rid);
+        j = string.concat("    {", _kv("name", _q(name)), _c("recordId", _h(rid)));
+        j = string.concat(j, _c("subject", _h(o.subject)), _c("beneficiary", _h(o.beneficiary)));
+        j = string.concat(j, _c("freezeUntil", _u(o.freezeUntil)), _c("revoked", _b(o.revoked)));
+        j = string.concat(j, _c("maxAmount", _u(o.maxAmount)), _c("executed", _u(o.executed)));
+        j = string.concat(j, _c("orderId", _h(o.orderId)), _c("documentHash", _orNull(o.documentHash)));
+        j = string.concat(j, _c("reasonRef", _orNull(o.reasonRef)));
+        j = string.concat(j, _c("abi", _q(vm.toString(abi.encode(o)))), _end(last));
+    }
+
+    /// An order of `alice` for `bob` with no document hash, named by its id.
+    function _bareOrder() internal returns (bytes32) {
+        bytes32 id = keccak256("scaas.regulated-kat.order.2");
+        bytes32 uid = EnvKit.codeUidOf(t8);
+        vm.prank(compliance);
+        _r(t8).recordOrder(id, 0, nid(alice), nid(bob), 1000, uint64(N + 1 days), uid);
+        return keccak256(abi.encode(id, nid(alice), nid(bob)));
+    }
+
+    /// `rid` force-transferred against, then revoked.
+    function _useAndRevoke(bytes32 rid) internal {
+        bytes32 uid = EnvKit.codeUidOf(t8);
+        _freezeRecord(t8, nid(alice), rid);
+        vm.prank(issuer);
+        _r(t8).forceTransfer(rid, 7, uid);
+        vm.prank(compliance);
+        _r(t8).revokeOrder(rid, keccak256("scaas.regulated-kat.reason"), uid);
+    }
+
+    function _orders() internal returns (string memory j) {
+        uint256 s = vm.snapshotState();
+        bytes32 with = _order(t8, ORDER, acct, ben, 1000, uint64(N + 1 days));
+        bytes32 without = _bareOrder();
+        j = string.concat('  "orders": [\n', _orderRow("with a document hash", with, false));
+        j = string.concat(j, _orderRow("no document hash given", without, false));
+        _useAndRevoke(without);
+        j = string.concat(j, _orderRow("no document hash given, used and revoked", without, true), "  ],\n");
+        _back(s);
+    }
+
+    /// PFS-0023: a view's answer, the reference it names (`null`: none) and the act's byte.
+    function _refRow(string memory name, string memory view_, bytes memory out, uint64 until, bytes32 ref, uint8 act)
+        internal
+        view
+        returns (string memory j)
+    {
+        j = string.concat("    {", _kv("name", _q(name)), _c("view", _q(view_)));
+        j = string.concat(j, _c("until", _u(until)), _c("ref", _orNull(ref)));
+        j = string.concat(j, _c("act", vm.toString(act)), _c("abi", _q(vm.toString(out))), _end(ref == "moved"));
+    }
+
+    function _frozenRow(string memory name) internal view returns (string memory) {
+        IRegulatedToken.FreezeState memory s = _r(t8).freezeOf(acct);
+        return _refRow(name, "freezeOf", abi.encode(s), s.until, s.ref, s.refAct);
+    }
+
+    function _pausedRow(string memory name) internal view returns (string memory) {
+        IRegulatedToken.RegulatedConfig memory c = _r(t8).regulatedConfig();
+        return _refRow(name, "regulatedConfig", abi.encode(c), c.pausedUntil, c.pauseRef, c.pauseAct);
+    }
+
+    function _records() internal returns (string memory j) {
+        uint256 s = vm.snapshotState();
+        bytes32 uid = EnvKit.codeUidOf(t8);
+        bytes32 rid = _order(t8, ORDER, acct, ben, 1000, uint64(N + 90 days));
+        j = string.concat('  "records": [\n', _frozenRow("never frozen"), _pausedRow("never paused"));
+        vm.startPrank(issuer);
+        _r(t8).freeze(acct, "froze", rid, uid);
+        j = string.concat(j, _frozenRow("a freeze"));
+        _r(t8).pause("stop", uint64(N + 1 days), uid);
+        j = string.concat(j, _pausedRow("a pause"));
+        _r(t8).unpause("go", uid);
+        j = string.concat(j, _pausedRow("an unpause"));
+        vm.stopPrank();
+        vm.prank(compliance);
+        _r(t8).revokeOrder(rid, "why", uid);
+        j = string.concat(j, _frozenRow("a freeze ended by a revoked order"));
+        vm.warp(N + 31 days);
+        vm.startPrank(issuer);
+        _r(t8).freeze(acct, "again", 0, uid);
+        _r(t8).unfreeze(acct, "ended", uid);
+        vm.stopPrank();
+        j = string.concat(j, _frozenRow("an unfreeze"));
+        bytes32 none = _r(t8).operatorRefOf(acct);
+        j = string.concat(j, _refRow("no operator transfer", "operatorRefOf", abi.encode(none), 0, none, 0));
+        _back(s);
+        j = string.concat(j, _operatorRow(), "  ],\n");
+        _back(s);
+    }
+
+    /// An operator transfer's reference, under the account debited, of a kind-8 token made with `OPERATOR_TRANSFER`.
+    function _operatorRow() internal returns (string memory) {
+        IFactoryToken.TokenConfig memory c = _cfg8();
+        c.features |= uint256(1) << GovernanceBits.OPERATOR_TRANSFER;
+        address t = f.createToken(IOpenFactory.TokenKind.NORMAL_REGULATED, 1, abi.encode(c), "refs");
+        bytes32 uid = EnvKit.codeUidOf(t);
+        vm.prank(ownerA);
+        NormalToken(t).grantRole(GovernanceBits.OPERATOR_TRANSFER, nid(issuer), uid);
+        vm.warp(N + GD);
+        vm.prank(ownerA);
+        NormalToken(t).grantRole(GovernanceBits.OPERATOR_TRANSFER, nid(issuer), uid);
+        vm.prank(issuer);
+        _r(t).operatorTransfer(nid(alice), nid(bob), 1, "moved", uid);
+        bytes32 ref = _r(t).operatorRefOf(nid(alice));
+        // the section's last row
+        return _refRow("an operator transfer", "operatorRefOf", abi.encode(ref), 0, ref, 0);
     }
 
     // ------------------------------------------------------------------ the R truth table (spec §3.2, §5)
@@ -929,7 +1048,10 @@ contract RegulatedKatTest is RegFixture {
             "{\n",
             '  "note": "Generated by smartcontracts/evm/test/as/RegulatedKat.t.sol (WRITE_REGULATED_KAT=true) from a real kind-8 token',
             " and the canonical ComplianceRegistry; never edit by hand. Regulated-kinds spec 3.1, 3.3, 3.6, 5, 7. recordId:",
-            " keccak256(abi.encode(orderId, subject, beneficiary)), the key the token stores the order under. receiver: canReceive(account)",
+            " keccak256(abi.encode(orderId, subject, beneficiary)), the key the token stores the order under. orders: order(recordId), its return bytes",
+            " (abi) and its fields, null where no document hash was given or no revocation. records: freezeOf, regulatedConfig and operatorRefOf, the",
+            " return bytes, the latest act's reference (null: none) and its byte (a freeze record 1 freeze, 2 unfreeze, 3 ended by a",
+            " revoked order; the pause 1 pause, 2 unpause). receiver: canReceive(account)",
             " (ok, reason) of a token with KYC (bit 28, round 3s) on or off and its masks (0 = none); ok equals hasFlags(account,",
             " requiredFlags, deniedFlags), KYC off true with no call; reason 1 not attested or flags missing, 2 expired, 3 KYC provider",
             " disabled, 4 denied. lists: canReceive of a token with ALLOWLIST / DENYLIST on or off (no KYC) for each listFlagsOf byte",
@@ -949,6 +1071,10 @@ contract RegulatedKatTest is RegFixture {
         j = _constants();
         j = string.concat(j, _recordIds());
         vm.warp(N);
+        j = string.concat(j, _orders());
+        vm.warp(N);
+        j = string.concat(j, _records());
+        vm.warp(N);
         j = string.concat(j, _receivers());
         vm.warp(N);
         j = string.concat(j, _lists(), _enableable());
@@ -960,6 +1086,7 @@ contract RegulatedKatTest is RegFixture {
 
     /// The file equals what the token builds; `WRITE_REGULATED_KAT=true` writes it first.
     function test_regulatedKatEqualsTheToken() public {
+        assertTrue(NormalToken(t8).supportsInterface(type(IRegulatedToken).interfaceId), "constants.interfaceId");
         string memory j = _build();
         if (vm.envOr("WRITE_REGULATED_KAT", false)) vm.writeFile(OUT, j);
         assertEq(

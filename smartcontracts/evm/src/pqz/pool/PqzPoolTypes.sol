@@ -210,6 +210,55 @@ struct PqzPoolWithdrawStepB {
     uint64 validUntilBlock;
 }
 
+/// PPX-0041: the taxed step B, `ctx` only: the parties, the class and the term words the payer proved against. The payee is the
+/// step-A record's recipient, no argument.
+struct PqzPoolPayWithTax {
+    bytes32 chainUid;
+    address token;
+    PqzPoolDigest nullifier;
+    bytes16 salt;
+    bytes32 taxAccount;
+    bytes32 feePayee; // 0 without a fee leg, as `feeKeyVersion`, `feeRateLo` and `feeFloor`
+    uint64 payeeKeyVersion;
+    uint64 taxKeyVersion;
+    uint64 feeKeyVersion;
+    uint8 taxClass;
+    uint32 taxRateLo;
+    uint64 taxFloor;
+    uint32 taxRateHi;
+    uint64 taxCap;
+    uint64 minAmt;
+    uint32 feeRateLo;
+    uint64 feeFloor;
+    bytes32 payId;
+    bytes32 openingsHash; // keccak256(abi.encode(the five openings in the output's order)), 0 without the opening
+    address relayer;
+    bytes32 feeRecipient; // of the record's public `feeB`
+    uint64 validUntilBlock;
+}
+
+/// PPX-0041: the taxed step B's output, every ciphertext in PQP-0027's wire form; a field its form does not use is empty or 0
+struct PqzPoolTaxOutput {
+    bytes uPay;
+    bytes vNet;
+    bytes vTax;
+    bytes vNetAuditor;
+    bytes vTaxAuditor;
+    bytes vFee;
+    bytes vFeeAuditor;
+    bytes uFee; // only where the fee leg is a randomness group of its own
+    IPqzToken.PqzOpening openingPayee;
+    IPqzToken.PqzOpening openingTax;
+    IPqzToken.PqzOpening openingAuditor;
+    IPqzToken.PqzOpening openingFee;
+    IPqzToken.PqzOpening openingFeeAuditor;
+    bytes envPayee; // a token without the opening
+    uint64 envPayeeKemVersion;
+    bytes envTax;
+    uint64 envTaxKemVersion;
+    bytes sealedRef; // an opening token
+}
+
 /// PQP-0029: the auditor link, `ctx` only
 struct PqzPoolLinkOpen {
     bytes32 chainUid;
@@ -242,6 +291,7 @@ struct PqzPoolDepositRecord {
     uint8 source;
     uint8 status;
     bool excluded;
+    bytes32 excludeRef; // the reference of its exclusion (PFS-0023), 0 for none
 }
 
 /// the nullifier record of `keccak256(abi.encode(nf))`
@@ -276,6 +326,8 @@ struct PqzPoolLinkRecord {
     uint32 auditorEpoch;
     bool linked;
     uint64 keyVersion;
+    bytes32 proofHash; // PFS-0031: of the link's verdict on an `OFFCHAIN` token, with its verifier epoch; else 0
+    uint32 pqzVerifierEpoch;
 }
 
 /// a delivery record and its bytes as stored (PQP-0081, read back from its SSTORE2 pointer)
@@ -285,7 +337,7 @@ struct PqzPoolDeliveryRecord {
     PqzPoolDelivery delivery;
 }
 
-/// a spend log position: its full key, its event (1 withdraw, 2 ragequit, 3 step A, 4 link landed, 5 step B landed) and the
+/// a spend log position: its full key, its event (1 withdraw, 2 ragequit, 3 step A, 4 link landed, 5 step B landed, 6 taxed step B landed) and the
 /// records under the key as of the block read
 struct PqzPoolSpendRecord {
     bytes32 key;
@@ -365,6 +417,13 @@ library PqzPoolTyped {
     bytes32 internal constant WITHDRAW_STEP_B_TYPEHASH = keccak256(
         abi.encodePacked(
             "PqzPoolWithdrawStepB(bytes32 chainUid,address token,PqzPoolDigest nullifier,uint64 recipientKeyVersion,bytes32 openingsHash,address relayer,bytes32 feeRecipient,uint64 validUntilBlock)",
+            G
+        )
+    );
+    /// PPX-0041; pinned by `PqzPoolTax.t.sol` and the `typed.json` rows
+    bytes32 internal constant PAY_WITH_TAX_TYPEHASH = keccak256(
+        abi.encodePacked(
+            "PqzPoolPayWithTax(bytes32 chainUid,address token,PqzPoolDigest nullifier,bytes16 salt,bytes32 taxAccount,bytes32 feePayee,uint64 payeeKeyVersion,uint64 taxKeyVersion,uint64 feeKeyVersion,uint8 taxClass,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,bytes32 openingsHash,address relayer,bytes32 feeRecipient,uint64 validUntilBlock)",
             G
         )
     );
@@ -509,6 +568,17 @@ library PqzPoolTyped {
                     WITHDRAW_STEP_B_TYPEHASH, s.chainUid, s.token, hashDigest(s.nullifier), s.recipientKeyVersion
                 ),
                 abi.encode(s.openingsHash, s.relayer, s.feeRecipient, s.validUntilBlock)
+            )
+        );
+    }
+
+    function ctxOfPayWithTax(PqzPoolPayWithTax memory s) internal pure returns (bytes32) {
+        return keccak256(
+            bytes.concat(
+                abi.encode(PAY_WITH_TAX_TYPEHASH, s.chainUid, s.token, hashDigest(s.nullifier), s.salt),
+                abi.encode(s.taxAccount, s.feePayee, s.payeeKeyVersion, s.taxKeyVersion, s.feeKeyVersion, s.taxClass),
+                abi.encode(s.taxRateLo, s.taxFloor, s.taxRateHi, s.taxCap, s.minAmt, s.feeRateLo, s.feeFloor),
+                abi.encode(s.payId, s.openingsHash, s.relayer, s.feeRecipient, s.validUntilBlock)
             )
         );
     }

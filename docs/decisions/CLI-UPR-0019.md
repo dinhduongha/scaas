@@ -23,4 +23,4 @@ Change (2026-12-15, Z4-24, owner: no, SPECIFIED). The flat manifest would refuse
 ordinary names and tombstones filled the part. To preserve the owner's 2026-12-14 no-eviction and
 no-count-limit rules, the [profile store](../clients/scaas-sdk.md#pool-manifests) indexes pool records
 in bounded pages under the anchored SDK manifest. Zether and PQZ have separate roots. The ordinary
-manifest limit stays in force. This extension is not built.
+manifest limit stays in force. Status: the store's part BUILT on branch `zether-pool-l4-profile`, UNAUDITED (`clients/scaas-profile/src/store/pool.rs`; a page is an item of part `profile` named `pool:<tree>:<id>:<rev mod 2>`, so writing rev + 1 leaves the published page readable; its id is its path in a 16-way trie over the record's file name, at most 64 steps; the records sealed under the part labels `pool.zether` and `pool.pqz`; tests `tests/pool.rs`, `tests/store.rs` `pool_rows`; vectors `vectors/profile/items.json` `pool_pages`, `pool_manifests`, `pool_records`, `pool_page_refusals`); the SDK's records over it are not built.

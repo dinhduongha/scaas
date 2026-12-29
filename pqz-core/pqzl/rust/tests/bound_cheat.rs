@@ -60,6 +60,41 @@ fn cheat(
     p
 }
 
+/// (b) on R_TX_TAX with every object, the form (1, 1, 1): each of its 15 exact-l2 blocks alone just above its bound (s_f, e_f,
+/// (r, e1) of the payment group, of the fee group, of the sender's own, e2 of the three legs, of v_f, of the three copies).
+/// The honest prover refuses the witness, the hook prover proves it, every verifier rejects the proof. No fixture is kept
+#[test]
+fn tax_l2_blocks() {
+    use pqzl::{Error, OP_TRANSFER_TAX as OP};
+    let mut ctx = Ctx::new();
+    let rel = pqzl::bench::TAX_REL + 7;
+    let b = Bench::new().unwrap();
+    let (_, _, honest, w) = b.instance(rel);
+    let mut prove = |st: &[u8], w: &[u8], want: bool, what: &str| {
+        let pf =
+            cheat(&mut ctx, 5, OP, st, w, &[0x5c; 32]).unwrap_or_else(|e| panic!("{what}: {e:?}"));
+        for (n, g) in verdicts(&mut ctx, OP, st, &pf) {
+            assert_eq!(g, Ok(want), "{what}: {n}");
+        }
+        ctx.prove(OP, st, w, &[0x5c; 32]).err()
+    };
+    assert_eq!(prove(honest, w, true, "the control"), None);
+    for z in 0..15 {
+        let (_, st, w) = Bench::over(rel, z).unwrap();
+        assert_ne!(st, honest, "block {z}: the bump changed no statement byte");
+        assert_eq!(
+            prove(&st, &w, false, &format!("block {z}")),
+            Some(Error::Input),
+            "block {z}"
+        );
+    }
+    assert_eq!(
+        Bench::over(rel, 15).unwrap().1,
+        honest,
+        "a block beyond the form's 15"
+    );
+}
+
 #[test]
 fn bound_cheats() {
     let rows = common::pqzl_rows();

@@ -15,6 +15,7 @@ import {PqChatTree} from "../../src/pqchat/PqChatTree.sol";
 import {PqChatTreeViews} from "../../src/pqchat/PqChatTreeViews.sol";
 import {PqChatTreeMembers} from "../../src/pqchat/PqChatTreeMembers.sol";
 import {PqTopicsBase} from "./PqTopicsBase.sol";
+import {sizeBaseline} from "../../script/SizeBaseline.sol";
 
 /// A CREATE2 in its own call, so `vm.lastCallGas` is that deployment's transaction (`isolate = true`).
 contract Create2Once {
@@ -106,7 +107,6 @@ contract PqChatGasTest is PqTopicsBase {
     // -> 2,351,908; state 51,879,240 -> 52,252,560 (+244 x 1,530); asked x 1.05 57,334,691 of 60 M.
     // ARCH-POS-0033 (`addPathList` in pages, its five-argument forwarder): 33,776 -> 33,840 B; regular 2,351,908 -> 2,356,069;
     // state 52,252,560 -> 52,350,480 (+64 x 1,530); asked x 1.05 57,441,876 of 60 M.
-    uint256 internal constant RUNTIME = 33_840;
     uint256 internal constant RELEASE_REGULAR = 2_356_069;
     uint256 internal constant RELEASE_STATE = 52_350_480;
     // owner 2026-11-10 (group 3p): the topic `name` bound 128 -> 512 B, one PUSH2 for a PUSH1 twice:
@@ -135,9 +135,10 @@ contract PqChatGasTest is PqTopicsBase {
     // ARCH-POS-0033 (`addPathList` in pages): PqChatTree 34,436 -> 35,280 B, regular 2,272,849 -> 2,326,942, state 52,870,680
     // -> 54,162,000 (+844 x 1,530), asked x 1.05 59,313,389 of 60 M; PqChatTreeViews (`pathListOf` across the pages) 9,761
     // -> 9,962 B, 666,697 -> 681,260, 15,117,930 -> 15,425,460 (+201 x 1,530), asked x 1.05 16,912,056
-    uint256 internal constant TREE_RUNTIME = 35_280;
-    uint256 internal constant TREE_REGULAR = 2_326_942;
-    uint256 internal constant TREE_STATE = 54_162_000; // asked x 1.05 59,313,389
+    // CTR-UA-0079 (`UAKinds.kemAdmissible` in its tighter form): PqChatTree 35,280 -> 35,167 B, regular 2,326,942 -> 2,318,620,
+    // state 54,162,000 -> 53,989,110 (-113 x 1,530), asked x 1.05 59,123,116
+    uint256 internal constant TREE_REGULAR = 2_318_620;
+    uint256 internal constant TREE_STATE = 53_989_110; // asked x 1.05 59,123,116
     uint256 internal constant VIEWS_RUNTIME = 9_962;
     uint256 internal constant VIEWS_REGULAR = 681_260;
     uint256 internal constant VIEWS_STATE = 15_425_460; // asked x 1.05 16,912,056
@@ -517,7 +518,7 @@ contract PqChatGasTest is PqTopicsBase {
         assertLt(regular * 105 / 100, 1 << 24, "regular gas x 1.05 under 2^24 (EIP-7825)");
         assertLe(asked, 60_000_000, "the release transaction asks at most 60 M");
         if (!vm.envOr("GAS_MEASURE", false)) {
-            assertEq(r.code.length, RUNTIME, "the PqChat runtime (size-baseline/ row)");
+            assertEq(r.code.length, sizeBaseline("PqChat"), "the PqChat runtime (size-baseline/ row)");
             assertApproxEqAbs(regular, RELEASE_REGULAR, SLACK, "deployImplementation regular");
             assertEq(state, RELEASE_STATE, "deployImplementation state");
         }
@@ -527,7 +528,7 @@ contract PqChatGasTest is PqTopicsBase {
     /// same rule; the onchain script sends them so, with an explicit limit (`PqChat.s.sol` `_module`).
     function test_gas_deployModule() public {
         _deployModule("PqChatTopics", type(PqChatTopics).creationCode, MODULE_RUNTIME, MODULE_REGULAR, MODULE_STATE);
-        _deployModule("PqChatTree", type(PqChatTree).creationCode, TREE_RUNTIME, TREE_REGULAR, TREE_STATE);
+        _deployModule("PqChatTree", type(PqChatTree).creationCode, sizeBaseline("PqChatTree"), TREE_REGULAR, TREE_STATE);
         _deployModule("PqChatTreeViews", type(PqChatTreeViews).creationCode, VIEWS_RUNTIME, VIEWS_REGULAR, VIEWS_STATE);
         _deployModule(
             "PqChatTreeMembers", type(PqChatTreeMembers).creationCode, MEMBERS_RUNTIME, MEMBERS_REGULAR, MEMBERS_STATE
@@ -551,7 +552,7 @@ contract PqChatGasTest is PqTopicsBase {
         assertLt(regular * 105 / 100, 1 << 24, string.concat(name, ": regular gas x 1.05 under 2^24 (EIP-7825)"));
         assertLe(asked, 60_000_000, string.concat(name, ": the module transaction asks at most 60 M"));
         if (!vm.envOr("GAS_MEASURE", false)) {
-            assertEq(m.code.length, rt, string.concat("the ", name, " runtime (size-baseline/ row)"));
+            assertEq(m.code.length, rt, string.concat("the ", name, " runtime"));
             assertApproxEqAbs(regular, pr, SLACK, string.concat("deploy ", name, " regular"));
             assertEq(state, ps, string.concat("deploy ", name, " state"));
         }
@@ -566,6 +567,7 @@ contract PqChatGasTest is PqTopicsBase {
         // 188,761 / 1,328,040 (state -2 x 97,920)
         // Fable D P3-1 (the `creating()` staticcall in `initialize`): regular 188,761 -> 189,561
         // CTR-CHAT-0023 (the `sigStore` argument and its check): regular 189,561 -> 189,995
-        _row("createInstance PqChat", 189_995, 1_328_040);
+        // public wraps A1 (PWR-0018: the creation engine in OpenFactoryLib, one DELEGATECALL more): regular 189,995 -> 194,933
+        _row("createInstance PqChat", 194_933, 1_328_040);
     }
 }

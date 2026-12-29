@@ -8,6 +8,7 @@ import {PqzSet} from "../../../src/pqz/PqzSet.sol";
 import {IPqzToken} from "../../../src/pqz/IPqzToken.sol";
 import {NormalPqzToken} from "../../../src/pqz/NormalPqzToken.sol";
 import {IPqzPool} from "../../../src/pqz/pool/IPqzPool.sol";
+import {IPqzPoolTax} from "../../../src/pqz/pool/IPqzPoolTax.sol";
 import {PQZ_UID} from "../helpers/PqzRegistryBase.sol";
 import {PqzPoolPrecompile} from "./PqzPoolPrecompile.sol";
 import {PqzCore} from "../../../src/pqz/PqzCore.sol";
@@ -27,14 +28,20 @@ import {PqzPoolEntriesBase} from "./PqzPoolEntriesBase.sol";
 ///         token as one TRIVIAL entry: the stage reads that account from the file (Q3), it never rebuilds it. UNAUDITED.
 contract PqzPoolEntriesFixtureTest is PqzPoolEntriesBase {
     address[] internal toks;
-    V[] internal vs;
+    string[] internal names;
 
     function setUp() public virtual override {
         super.setUp();
         V[] memory list = _variants();
         for (uint256 i; i < list.length; ++i) {
-            vs.push(list[i]);
+            names.push(_name(list[i]));
             toks.push(_make(list[i]));
+        }
+        string[] memory suffix;
+        (list, suffix) = _taxVariants();
+        for (uint256 i; i < list.length; ++i) {
+            names.push(string.concat(_name(list[i]), suffix[i]));
+            toks.push(_makeTaxed(list[i], suffix[i]));
         }
     }
 
@@ -69,22 +76,43 @@ contract PqzPoolEntriesFixtureTest is PqzPoolEntriesBase {
     }
 
     /// `items` joined into a JSON array, one per line at `ind`
-    function _arr(string[] memory items, string memory ind) internal pure returns (string memory s) {
-        if (items.length == 0) return "[]";
-        s = "[\n";
-        for (uint256 i; i < items.length; ++i) {
-            s = string.concat(s, ind, "  ", items[i], i + 1 < items.length ? ",\n" : "\n");
-        }
-        s = string.concat(s, ind, "]");
+    function _arr(string[] memory items, string memory ind) internal pure returns (string memory) {
+        return items.length == 0 ? "[]" : _join("[\n", items, ind, "]");
     }
 
     /// `fields` joined into a JSON object
-    function _obj(string[] memory fields, string memory ind) internal pure returns (string memory s) {
-        s = "{\n";
-        for (uint256 i; i < fields.length; ++i) {
-            s = string.concat(s, ind, "  ", fields[i], i + 1 < fields.length ? ",\n" : "\n");
+    function _obj(string[] memory fields, string memory ind) internal pure returns (string memory) {
+        return _join("{\n", fields, ind, "}");
+    }
+
+    /// One allocation of the joined length: a concat per item copies the file so far each time (EVM memory limit).
+    function _join(string memory open, string[] memory items, string memory ind, string memory close)
+        internal
+        pure
+        returns (string memory)
+    {
+        uint256 n = bytes(open).length + bytes(ind).length + bytes(close).length;
+        for (uint256 i; i < items.length; ++i) {
+            n += bytes(ind).length + 2 + bytes(items[i]).length + (i + 1 < items.length ? 2 : 1);
         }
-        s = string.concat(s, ind, "}");
+        bytes memory r = new bytes(n);
+        uint256 at = _put(r, 0, open);
+        for (uint256 i; i < items.length; ++i) {
+            at = _put(r, _put(r, _put(r, at, ind), "  "), items[i]);
+            at = _put(r, at, i + 1 < items.length ? ",\n" : "\n");
+        }
+        require(_put(r, _put(r, at, ind), close) == n, "joined length");
+        return string(r);
+    }
+
+    /// `s` copied into `r` at `at`; the offset after it.
+    function _put(bytes memory r, uint256 at, string memory s) private pure returns (uint256) {
+        uint256 len = bytes(s).length;
+        require(at + len <= r.length, "joined bound");
+        assembly ("memory-safe") {
+            mcopy(add(add(r, 32), at), add(s, 32), len)
+        }
+        return at + len;
     }
 
     /// The bytes of an SSTORE2-style pointer: its code after the STOP byte.
@@ -139,8 +167,8 @@ contract PqzPoolEntriesFixtureTest is PqzPoolEntriesBase {
             "entries-fixture.schema.json. Test seeds and public words only. One token per distinct (kind, verify mode, matrix, ",
             "options) combination the entry rows name (controller Q2 of 2026-12-14), salt keccak256(name): "
         );
-        for (uint256 i; i < vs.length; ++i) {
-            s = string.concat(s, i == 0 ? "" : ", ", _name(vs[i]));
+        for (uint256 i; i < names.length; ++i) {
+            s = string.concat(s, i == 0 ? "" : ", ", names[i]);
         }
         s = string.concat(s, ". UNAUDITED.");
     }
@@ -149,10 +177,10 @@ contract PqzPoolEntriesFixtureTest is PqzPoolEntriesBase {
         address t = toks[i];
         IPqzPool p = IPqzPool(t);
         string[] memory f = new string[](21);
-        f[0] = _kv("variant", _q(_name(vs[i])));
-        f[1] = _kv("kind", _n(vs[i].kind));
+        f[0] = _kv("variant", _q(names[i]));
+        f[1] = _kv("kind", _n(NormalPqzToken(t).kind()));
         f[2] = _kv("address", _a(t));
-        f[3] = _kv("create3Salt", _w(keccak256(bytes(_name(vs[i])))));
+        f[3] = _kv("create3Salt", _w(keccak256(bytes(names[i]))));
         f[4] = _kv("domainSeparator", _w(_separator(t)));
         f[5] = _kv("verifyMode", _n(IPqzToken(t).pqzVerifyConfig().pqzVerifyMode));
         f[6] = _kv("auditorMode", _n(uint8(NormalPqzToken(t).auditorMode())));
@@ -446,12 +474,19 @@ contract PqzPoolEntriesFixtureTest is PqzPoolEntriesBase {
         string memory j = vm.readFile(string.concat(dir, "entries.json"));
         for (uint256 i; i < toks.length; ++i) {
             string memory tk = string.concat(".tokens[", vm.toString(i), "]");
-            assertEq(vm.parseJsonString(j, string.concat(tk, ".variant")), _name(vs[i]), "the fixture's order");
-            uint256 seen; // bit 0 a step-1 row checked, bit 1 a pool-op row
-            for (uint256 k; seen != 3; ++k) {
+            assertEq(vm.parseJsonString(j, string.concat(tk, ".variant")), names[i], "the fixture's order");
+            // bit 0 a step-1 row checked, bit 1 a pool-op row, bit 2 a taxed step B's: a taxed token's script has no step 1
+            uint256 seen;
+            uint256 all = _isTaxed(i) ? 6 : 3;
+            for (uint256 k; seen != all; ++k) {
                 seen |= _rowHeader(j, dir, string.concat(tk, ".rows[", vm.toString(k), "]"), toks[i], seen);
             }
         }
+    }
+
+    /// The taxed tokens come after `_variants()`'s.
+    function _isTaxed(uint256 i) internal pure returns (bool) {
+        return i >= _variants().length;
     }
 
     /// the row's header checked when it is the token's first of its class (bit 0 op 1, bit 1 a pool op); the bit
@@ -461,11 +496,12 @@ contract PqzPoolEntriesFixtureTest is PqzPoolEntriesBase {
         returns (uint256 bit)
     {
         uint256 op = vm.parseJsonUint(j, string.concat(row, ".op"));
-        bit = op == 1 ? 1 : (op >= 8 && op <= 12) || op == 14 ? 2 : 0;
+        bit = op == 1 ? 1 : (op >= 8 && op <= 12) || op == 14 ? 2 : op == 17 ? 4 : 0;
         if (bit == 0 || seen & bit != 0) return 0;
         string memory file = string.concat(dir, vm.parseJsonString(j, string.concat(row, ".rowFile")));
         bytes memory st = vm.parseJsonBytes(vm.readFile(file), ".stmt");
-        _headerIs(st, t, op == 1 ? NormalPqzToken(t).proofSystemId() : IPqzPool(t).poolPsid(), op == 1);
+        bytes32 id = op == 17 ? IPqzPoolTax(t).poolTaxPsid() : IPqzPool(t).poolPsid();
+        _headerIs(st, t, op == 1 ? NormalPqzToken(t).proofSystemId() : id, op == 1);
     }
 
     function _headerIs(bytes memory st, address t, bytes32 id, bool op1) internal view {

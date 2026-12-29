@@ -89,7 +89,7 @@ abstract contract PqzWalletKit is PqzKeysKit {
         internal
         returns (IUARegistry.UASig memory)
     {
-        return _uaSig(mlSeed_, UAKinds.PURPOSE_ZETHER_AUTH, _authDigest(t, op, st));
+        return _uaSig(mlSeed_, UAKinds.PURPOSE_ZETHER_AUTH, _authDigest(t, op, st, bytes32(0)));
     }
 
     // as PqzKeysSetup / PqzKeysRoll (their helpers live in those contracts, not in the kit)

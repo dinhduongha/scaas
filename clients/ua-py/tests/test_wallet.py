@@ -163,8 +163,8 @@ class Load(unittest.TestCase):
             with self.subTest(label), self.assertRaises(W.LibraryMismatch):
                 W.check_build(abi, feats)
 
-    def test_abi_version_is_8_and_features_bits(self):
-        self.assertEqual(W.abi_version(), 8)
+    def test_abi_version_is_9_and_features_bits(self):
+        self.assertEqual(W.abi_version(), 9)
         f = W.features()
         self.assertTrue(f & W.FEATURE["wallet"] and f & W.FEATURE["pq"])
         self.assertFalse(f & W.FEATURE["external"], "MD-13: no external key in this round")
@@ -972,6 +972,14 @@ class Zether(Case):
         self.assertEqual(code(lambda: bob.call("balance", words("alice"))), "UAArgument", "another holder's words")
         for c in raw:
             self.assertEqual(code(lambda: alice.call(c, {})), "UAArgument", c)
+        # ABS-0016: the auditor's read of an entry, its known answers and its refusals
+        auds = {"auditor": self.keep(w.zether_key(60, 0, 8)), "dave": self.keep(w.zether_key(60, 1, 8))}
+        self.assertTrue(rows["auditorRead"] and rows["auditorReadRefused"])
+        for r in rows["auditorRead"]:
+            self.assertEqual(json.loads(auds[r["key"]].call("auditorRead", r["request"])), r["answer"], r["name"])
+        for r in rows["auditorReadRefused"]:
+            got = code(lambda: auds[r["key"]].call("auditorRead", r["request"]))
+            self.assertEqual(got, r["error"], r["name"])
 
     def test_cache_box_rows(self):
         for r in ZJ["cacheBox"]:
@@ -1295,7 +1303,15 @@ class Pqz(Case):
         self.assertEqual(code(lambda: kb.call("provenOpen", wide)), "UAArgument", "more than K_MAX parts")
         # a forged ownTag: one bit of A v0's accBlob tag
         c = bytearray(own0)
-        c[len(c) - 1 - 32 - 8 * c[-1]] ^= 1
+        # `P(v_f) || ownTag || kv(8n) || fromUA || be8(sendCounter) || 1 || n`: the tag stands between the account's own v_f and the
+        # origin (PFS-0003), so the byte below it is P(v_f)'s last, and the sender's UA follows the versions
+        tag = len(c) - 1 - 41 - 32 - 8 * c[-1]
+        self.assertEqual(tag, 1 + acc_v + vp, "the byte below is P(v_f)'s last")
+        after = tag + 32 + 8 * c[-1]
+        self.assertEqual(
+            hx(bytes(c[after : after + 32])), a0["open"]["ua"], "the origin after the tag and the versions"
+        )
+        c[tag] ^= 1
         self.assertEqual(
             code(lambda: ka0.call("provenOpen", with_code(a0["open"], acc, c))), "UAArgument", "a forged ownTag"
         )

@@ -254,6 +254,10 @@ def run(mid):
 
 
 if __name__ == "__main__":
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../../scripts"))
+    import mutant_guard  # noqa: E402
+
+    mutant_guard.takes(("list", "reparse", "run"), MUTANTS)
     if len(sys.argv) < 2 or sys.argv[1] == "list":
         for k, v in MUTANTS.items():
             print(v[0], k)

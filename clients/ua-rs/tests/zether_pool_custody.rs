@@ -224,15 +224,24 @@ fn run_check(row: &Value, ms: &[CustodyMember]) -> scaas_ua::wallet::Result<Cust
         None => ms,
     };
     let asked = b32(&row["asked"]);
+    let rec = &row["record"];
     let p = payee(row.get("payee").unwrap_or(&Value::Null));
-    let req;
+    let (req, dom, kem);
     let kept = row.get("kept").filter(|k| !k.is_null()).map(attestation);
     let a = match num(&row["role"]) {
-        1 => CustodyAsked::Deposit {
-            digest: asked,
-            payee: p.as_ref(),
-        },
-        2 => CustodyAsked::KemRecord { digest: asked },
+        1 => {
+            dom = door_domain(&rec["domain"]);
+            CustodyAsked::Deposit {
+                domain: &dom,
+                deposit: &rec["deposit"],
+                payee: p.as_ref(),
+            }
+        }
+        2 => {
+            kem = kem_record(rec);
+            assert_eq!(kem.kem_pk_hash, b32(&rec["kemPkHash"]));
+            CustodyAsked::KemRecord(&kem)
+        }
         _ => {
             req = request_asked(&asked);
             CustodyAsked::Request {
@@ -287,8 +296,9 @@ fn door_check_rows() {
         let mut att = a["message"].clone();
         att["signature"] = a["signature"].clone();
         let asked = match num(&r["role"]) {
-            1 => serde_json::json!({"deposit": {"digest": r["asked"], "payee": r.get("payee")}}),
-            2 => serde_json::json!({"kemRecord": {"digest": r["asked"]}}),
+            1 => serde_json::json!({"deposit": {"domain": r["record"]["domain"],
+                "deposit": r["record"]["deposit"], "payee": r.get("payee")}}),
+            2 => serde_json::json!({"kemRecord": r["record"]}),
             _ => {
                 let q = sc["requests"]
                     .as_object()
@@ -327,6 +337,103 @@ fn door_check_rows() {
             .map_err(|e| e.code().to_string());
         assert_eq!(got, want, "{}", r["name"]);
     }
+}
+
+/// Group F: the check rebuilds the digest from the record asked. Another depositor's deposit, another UA's or family's KEM
+/// record, a `kemPkHash` that is not its key's, a field missing or added, or a chain word that is not the domain's is
+/// refused under a member's genuine attestation of that very record; one changed field under the row's attestation too.
+#[test]
+fn check_rebuilds_the_record_it_is_asked() {
+    let (s, ms) = (scene(), members());
+    let by_a = |a: CustodyAttestation| CustodyAttestation {
+        signature: s
+            .a
+            .sign_digest(&custody_digest(&a), AllowRawDigest)
+            .unwrap(),
+        ..a
+    };
+    let row = check_row("role1/native");
+    let genuine = attestation(&row["attestation"]);
+    let dom = door_domain(&row["record"]["domain"]);
+    let dep = &row["record"]["deposit"];
+    let run = |deposit: &Value, a: &CustodyAttestation| {
+        let asked = CustodyAsked::Deposit {
+            domain: &dom,
+            deposit,
+            payee: None,
+        };
+        outcome(check(&[], &ms, &asked, a)).0
+    };
+    assert_eq!(run(dep, &genuine), "verified");
+    // A's genuine attestation of the changed deposit itself: what refuses it is the record's own check
+    let attested = |deposit: &Value| {
+        let td = scaas_ua::wallet::scaas_typed_data(
+            "ZetherPoolDepositPublic",
+            Some("SCaaS ZetherToken"),
+            &dom.contract,
+            dom.chain_id,
+            &dom.chain_uid,
+            deposit,
+        )
+        .unwrap();
+        let own = scaas_ua::facade::zether_pool::typed::custody_deposit(
+            &msig(),
+            &genuine.member,
+            &td,
+            None,
+        )
+        .unwrap();
+        let rec = b32(&own.signed.unwrap().to_value()["message"]["recordDigest"]);
+        by_a(CustodyAttestation {
+            record_digest: rec,
+            ..genuine.clone()
+        })
+    };
+    assert_eq!(run(dep, &attested(dep)), "verified", "the control");
+    let with = |k: &str, v: Value| {
+        let mut d = dep.clone();
+        d[k] = v;
+        d
+    };
+    let other = serde_json::json!(format!("0x{}", "11".repeat(32)));
+    for k in ["depositor", "chainUid"] {
+        let d = with(k, other.clone());
+        assert_eq!(run(&d, &attested(&d)), "Argument", "{k}");
+    }
+    let mut less = dep.clone();
+    less.as_object_mut().unwrap().remove("nonce");
+    for (what, d) in [
+        (
+            "another denomination",
+            with("denomination", serde_json::json!(7)),
+        ),
+        ("a digest beside the fields", with("digest", other)),
+        ("a field missing", less),
+    ] {
+        assert_eq!(run(&d, &genuine), "Argument", "{what}");
+    }
+
+    let row = check_row("role2/native");
+    let genuine = attestation(&row["attestation"]);
+    let run = |k: &PaymentKemRecord| {
+        let d =
+            scaas_ua::ua_portable::payment_kem_record_digest(&k.ua, k.family, k.version, &k.kem_pk)
+                .unwrap();
+        let a = by_a(CustodyAttestation {
+            record_digest: d,
+            ..genuine.clone()
+        });
+        outcome(check(&[], &ms, &CustodyAsked::KemRecord(k), &a)).0
+    };
+    let k = || kem_record(&row["record"]);
+    assert_eq!(run(&k()), "verified", "the control");
+    assert_eq!(run(&PaymentKemRecord { ua: [9; 32], ..k() }), "Argument");
+    assert_eq!(run(&PaymentKemRecord { family: 2, ..k() }), "Argument");
+    let hash = PaymentKemRecord {
+        kem_pk_hash: [9; 32],
+        ..k()
+    };
+    assert_eq!(run(&hash), "Argument", "not its key's hash");
 }
 
 /// The member shown is the verified attestation's, whatever order the members are listed in (here C first).
@@ -387,7 +494,8 @@ fn native_member_attestation_verified_by_address() {
         ..a.clone()
     };
     let asked = CustodyAsked::Deposit {
-        digest: b32(&row["asked"]),
+        domain: &door_domain(&row["record"]["domain"]),
+        deposit: &row["record"]["deposit"],
         payee: None,
     };
     assert_eq!(code(check(&[], &ms, &asked, &by_d)), "Argument");
@@ -435,7 +543,8 @@ fn role1_each_term_changed_alone_refused() {
     let a = attestation(&row["attestation"]);
     let ok = |p: &PayeeTerms| {
         let asked = CustodyAsked::Deposit {
-            digest: b32(&row["asked"]),
+            domain: &door_domain(&row["record"]["domain"]),
+            deposit: &row["record"]["deposit"],
             payee: Some(p),
         };
         outcome(check(&[], &ms, &asked, &a)).0
@@ -486,6 +595,9 @@ fn role3_kept_attestation_counts_only_while_landed() {
 /// Counts the signatures it is asked for, then signs as the key it wraps.
 struct Counting<'a>(&'a dyn Signer, AtomicUsize);
 impl Signer for Counting<'_> {
+    fn wallet_store(&self) -> Option<scaas_ua::wallet::StoreId> {
+        self.0.wallet_store()
+    }
     fn key_ref(&self) -> KeyRef {
         self.0.key_ref()
     }
@@ -501,6 +613,14 @@ fn domain_of(d: &Value) -> PoolDomain {
         contract: b20(&d["verifyingContract"]),
         chain_id: num(&d["chainId"]),
         chain_uid: b32(&d["salt"]),
+    }
+}
+/// A `checks` row's domain, in the door's fields.
+fn door_domain(d: &Value) -> PoolDomain {
+    PoolDomain {
+        contract: b20(&d["contract"]),
+        chain_id: num(&d["chainId"]),
+        chain_uid: b32(&d["chainUid"]),
     }
 }
 fn kem_record(r: &Value) -> PaymentKemRecord {
@@ -551,8 +671,7 @@ fn attesting_rows() {
                 registered: &reg,
             },
         };
-        let got =
-            s.h.custody_attest(&key, rec, &terms(&s.h, &key, num(&r["role"]) as u8));
+        let got = attest_confirmed(&s.h, &key, rec, &terms(&s.h, &key, num(&r["role"]) as u8));
         let n = key.1.load(Ordering::SeqCst);
         if r["outcome"] == "Argument" {
             assert_eq!((code(got), n), ("Argument".into(), 0), "{}", r["name"]);
@@ -566,6 +685,28 @@ fn attesting_rows() {
         let twin = check_row(&format!("role{}/native", r["role"]));
         assert_eq!(*a, attestation(&twin["attestation"]), "{}", r["name"]);
         assert_eq!(got.record["role"], r["role"], "{}", r["name"]);
+        // Codex P4-3: the decoded record the member confirms, each field changed alone: refused, nothing signed
+        let decoded = s.h.custody_decode(rec).unwrap();
+        assert_eq!(
+            decoded, got.record["record"],
+            "{}: the fields attested",
+            r["name"]
+        );
+        let rows = each_leaf_changed(&decoded);
+        assert!(rows.len() >= 3, "{}: fields to change", r["name"]);
+        for (path, changed) in rows {
+            let k2 = Counting(&s.a, AtomicUsize::new(0));
+            let role = num(&r["role"]) as u8;
+            let e =
+                s.h.custody_attest(&k2, rec, &terms(&s.h, &k2, role), &changed);
+            let n = k2.1.load(Ordering::SeqCst);
+            assert_eq!(
+                (code(e), n),
+                ("Argument".into(), 0),
+                "{}: {path}",
+                r["name"]
+            );
+        }
     }
 }
 fn kem_record_or_none(r: &Value) -> Option<PaymentKemRecord> {
@@ -582,23 +723,24 @@ fn ua_member_attests_by_ua_message() {
     let s = scene();
     let t = typed();
     let r = &t["custody"]["attesting"][0];
-    let got =
-        s.h.custody_attest(
-            &s.b,
-            CustodyRecord::Deposit {
-                domain: &domain_of(&r["domain"]),
-                deposit: &r["deposit"],
-                payee: None,
-                delivery: &r["delivery"],
-                creator: false,
-            },
-            &terms(&s.h, &s.b, 1),
-        )
-        .unwrap();
+    let got = attest_confirmed(
+        &s.h,
+        &s.b,
+        CustodyRecord::Deposit {
+            domain: &domain_of(&r["domain"]),
+            deposit: &r["deposit"],
+            payee: None,
+            delivery: &r["delivery"],
+            creator: false,
+        },
+        &terms(&s.h, &s.b, 1),
+    )
+    .unwrap();
     let row = check_row("role1/ua");
     assert_eq!(got.attestation, attestation(&row["attestation"]));
     let asked = CustodyAsked::Deposit {
-        digest: b32(&row["asked"]),
+        domain: &door_domain(&row["record"]["domain"]),
+        deposit: &row["record"]["deposit"],
         payee: None,
     };
     let (o, m) = outcome(check(&[], &members(), &asked, &got.attestation));
@@ -615,7 +757,8 @@ fn attesting_call_takes_no_digest() {
     let dom = domain_of(&r["domain"]);
     let call = |dep: &Value| {
         let key = Counting(&s.a, AtomicUsize::new(0));
-        let c = code(s.h.custody_attest(
+        let c = code(attest_confirmed(
+            &s.h,
             &key,
             CustodyRecord::Deposit {
                 domain: &dom,
@@ -652,7 +795,8 @@ fn role1_payee_deposit_attested_for_its_payee_only() {
     let r = &t["custody"]["attesting"][0];
     let dom = domain_of(&r["domain"]);
     let call = |dep: &Value, p: Option<&PayeeTerms>| {
-        s.h.custody_attest(
+        attest_confirmed(
+            &s.h,
             &s.a,
             CustodyRecord::Deposit {
                 domain: &dom,
@@ -696,7 +840,8 @@ fn role3_foreign_seed_refused_whatever_its_word() {
     ));
     let call = |q: &PaymentRequestRecord, reg: &Word| {
         let key = Counting(&s.a, AtomicUsize::new(0));
-        let c = code(s.h.custody_attest(
+        let c = code(attest_confirmed(
+            &s.h,
             &key,
             CustodyRecord::Request {
                 record: q,
@@ -731,7 +876,8 @@ fn ua_member_key_data_bound_to_its_id() {
     let mut ms = members();
     let row = check_row("role1/ua");
     let asked = CustodyAsked::Deposit {
-        digest: b32(&row["asked"]),
+        domain: &door_domain(&row["record"]["domain"]),
+        deposit: &row["record"]["deposit"],
         payee: None,
     };
     let a = attestation(&row["attestation"]);
@@ -752,4 +898,53 @@ fn ua_member_key_data_bound_to_its_id() {
         ..a.clone()
     };
     assert_eq!(code(check(&[], &ms, &asked, &by_d)), "Argument");
+}
+
+/// `custody_attest` with the record's decoded fields as `custody_decode` gives them, the fields the member confirms
+/// (Codex P4-3); a record the rebuild refuses has none, and is refused before they are compared.
+fn attest_confirmed(
+    h: &scaas_ua::wallet::ZetherPoolSpend,
+    key: &dyn scaas_ua::wallet::Signer,
+    r: scaas_ua::wallet::CustodyRecord<'_>,
+    t: &scaas_ua::wallet::CustodyShown,
+) -> scaas_ua::wallet::Result<scaas_ua::wallet::CustodyAttested> {
+    let confirmed = h.custody_decode(r).unwrap_or_default();
+    h.custody_attest(key, r, t, &confirmed)
+}
+
+/// Every leaf of a JSON value, each changed alone (a string's last character, a number + 1, a boolean flipped, a null set).
+fn each_leaf_changed(v: &Value) -> Vec<(String, Value)> {
+    fn walk(v: &Value, path: &str, root: &Value, out: &mut Vec<(String, Value)>) {
+        match v {
+            Value::Object(m) => {
+                for (k, x) in m {
+                    walk(x, &format!("{path}/{k}"), root, out)
+                }
+            }
+            Value::Array(a) => {
+                for (i, x) in a.iter().enumerate() {
+                    walk(x, &format!("{path}/{i}"), root, out)
+                }
+            }
+            leaf => {
+                let changed = match leaf {
+                    Value::String(s) => {
+                        let mut t = s.clone();
+                        let last = t.pop().unwrap_or('0');
+                        t.push(if last == '0' { '1' } else { '0' });
+                        Value::String(t)
+                    }
+                    Value::Number(n) => serde_json::json!(n.as_u64().unwrap_or(0) + 1),
+                    Value::Bool(b) => Value::Bool(!b),
+                    _ => serde_json::json!(0),
+                };
+                let mut r = root.clone();
+                *r.pointer_mut(path).unwrap() = changed;
+                out.push((path.to_string(), r));
+            }
+        }
+    }
+    let mut out = Vec::new();
+    walk(v, "", v, &mut out);
+    out
 }

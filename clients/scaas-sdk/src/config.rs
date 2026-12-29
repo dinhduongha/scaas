@@ -132,6 +132,63 @@ pub struct ChainProfile {
         serde(default = "crate::config::pinned_reads_default")
     )]
     pub pinned_reads: bool,
+    /// the Zether pool's release row; `None`: no pool proof is made on this chain (feature `zether-anon`)
+    #[cfg(feature = "zether-anon")]
+    #[cfg_attr(feature = "uniffi", uniffi(default = None))]
+    #[cfg_attr(feature = "wasm", serde(default))]
+    pub zether_pool: Option<ZetherPoolRelease>,
+    /// where the signers of the chain's PQZ verifiers take authenticated requests (PQP-0097; feature `pqz`), release data as
+    /// `verifiers`, which stays the list asked without one. One entry a signer; a signer not here has no path and is not asked.
+    /// `Argument` at `Sdk::open`: a UA out of its form or named twice; `EndpointScheme`: an endpoint not HTTPS, loopback excepted
+    #[cfg(feature = "pqz")]
+    #[cfg_attr(feature = "uniffi", uniffi(default = []))]
+    #[cfg_attr(feature = "wasm", serde(default))]
+    pub pqz_signers: Vec<PqzSignerConfig>,
+}
+
+/// One signer of a PQZ verifier, the verifier itself or a member of its `msig`, and the caps its operator tells (VS-0004, VS-0005).
+#[cfg(feature = "pqz")]
+#[derive(Debug, Clone)]
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[cfg_attr(feature = "wasm", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "wasm", serde(deny_unknown_fields))]
+pub struct PqzSignerConfig {
+    /// `0x` + 64 hex
+    pub ua: String,
+    /// asked in order with failover; none: the signer has no path
+    pub endpoints: Vec<EndpointConfig>,
+    /// the longest signature it takes, in bytes; `None`: 7,856, the least any signer sets
+    #[cfg_attr(feature = "uniffi", uniffi(default = None))]
+    #[cfg_attr(feature = "wasm", serde(default))]
+    pub sig_max: Option<u32>,
+    /// the longest a request of it lives, in seconds; `None`: 600
+    #[cfg_attr(feature = "uniffi", uniffi(default = None))]
+    #[cfg_attr(feature = "wasm", serde(default))]
+    pub request_max_secs: Option<u64>,
+    /// the longest a verdict of it is valid, in seconds; `None`: 300
+    #[cfg_attr(feature = "uniffi", uniffi(default = None))]
+    #[cfg_attr(feature = "wasm", serde(default))]
+    pub valid_max_secs: Option<u64>,
+}
+
+/// The release data of the Zether pool's proofs (ZAP-0078's Change of 2026-12-09 (b)).
+#[cfg(feature = "zether-anon")]
+#[derive(Debug, Clone)]
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[cfg_attr(feature = "wasm", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "wasm", serde(deny_unknown_fields))]
+pub struct ZetherPoolRelease {
+    /// where the release's transcript file is, each URL the whole file's own: the first that serves it with the hash below
+    pub transcript: Vec<EndpointConfig>,
+    /// `POOL_TRANSCRIPT_SHA256`, `0x` + 64 hex
+    pub transcript_sha256: String,
+    /// the set of `validUntilBlock` offsets of a withdraw on this chain, in blocks (ZAP-0052); `None`:
+    /// `Limits::pool_valid_blocks`
+    #[cfg_attr(feature = "uniffi", uniffi(default = None))]
+    #[cfg_attr(feature = "wasm", serde(default))]
+    pub valid_blocks: Option<Vec<u64>>,
 }
 
 /// `ChainProfile::pinned_reads`'s default (a JS chain profile without the field): trusted.
@@ -453,6 +510,9 @@ pub struct PositionReader {
 pub struct GasBase {
     pub entry: String,
     pub kind: String,
+    /// a pool entry's variant (PQP-0118, ZAP-0078: "The row's key"): the values of the entry's measured columns, in the table's
+    /// order; `None`: an entry without one
+    pub variant: Option<String>,
     pub fresh: bool,
     pub gas: u64,
     /// the part that grows with an input's length (owner 2026-11-19, ruling B)
@@ -545,8 +605,25 @@ pub struct GasLine {
     pub write: bool,
 }
 
-/// A verify row's paths.
-const GAS_VERIFY_PATHS: [&str; 3] = ["cache", "precompile", "fallback"];
+/// A verify row's paths. `uncached`: an ML-DSA verifier's check from the FIPS key, which no registry accepts (`UAKeyNotCached`,
+/// CTR-UA-0023); carried for the reader, never quoted.
+const GAS_VERIFY_PATHS: [&str; 5] = [
+    "cache",
+    "precompile",
+    "fallback",
+    GAS_SOLIDITY_PATH,
+    GAS_UNCACHED_PATH,
+];
+const GAS_UNCACHED_PATH: &str = "uncached";
+/// The Falcon kinds, fndsa512 and fndsa1024: their verifier (`FndsaVerifier`) names a precompile or none (Solidity).
+pub(crate) const FNDSA: [u16; 2] = [0x0132, 0x0135];
+/// The P-256 kinds, webauthn-p256 and p256: their verifiers run the chain's P256VERIFY (0x100), or OpenZeppelin's Solidity check
+/// where it had none when they were deployed (`P256Precompile`).
+pub(crate) const P256: [u16; 2] = [0x0100, 0x0101];
+/// A Falcon verify row's verifier path without a precompile (spec 2026-12-21-pq-kind-path KP-13, A-6): at depth 0 only, never
+/// a write row's (`GasTable::parse`); a Falcon row's `path` at depth 0 is its verifier's, `precompile` or `solidity` (a row
+/// without one is a `solidity` row), deeper the line's (`op::gas::verify_row`).
+pub(crate) const GAS_SOLIDITY_PATH: &str = "solidity";
 /// The deepest line: `MAX_GENERATION` (16) less one.
 const GAS_DEPTH_MAX: u64 = 15;
 
@@ -594,8 +671,9 @@ const GAS_MARGIN_MAX: u64 = 100_000;
 /// `mtxCreateToken`'s `extra.config.legs`), `accounts` (`uas` of `mtxRollOverBatch`, a list parameter `accounts`),
 /// `entries` (a PQZ rollover's `n` and its `skip` marks), `members` (a `0x0121` signer's n; not read by the SDK yet),
 /// `env_items` (an env publish's four `Env` arrays), `orders` (a DEX cancel's orders), `wraps` (an app call's `wraps`
-/// argument, wave-2 review B-2).
-pub(crate) const GAS_ITEMS: [&str; 7] = [
+/// argument, wave-2 review B-2), `slots` (the new storage slots a pool entry may create beyond its measured run's: the pool's
+/// pricing counts them, `confidential::pqz_pool::price`).
+pub(crate) const GAS_ITEMS: [&str; 8] = [
     "legs",
     "accounts",
     "entries",
@@ -603,6 +681,7 @@ pub(crate) const GAS_ITEMS: [&str; 7] = [
     "env_items",
     "orders",
     "wraps",
+    "slots",
 ];
 /// A per-item part's largest `gas`: EIP-7825's transaction cap, 2^24 (a Zether leg is about 3.1 M).
 const GAS_PER_ITEM_MAX: u64 = 1 << 24;
@@ -623,6 +702,7 @@ const GAS_TOP_KEYS: &[&str] = &[
 const GAS_BASE_KEYS: &[&str] = &[
     "entry",
     "kind",
+    "variant",
     "fresh",
     "gas",
     "measured",
@@ -702,7 +782,8 @@ fn rounded(gas: u64, measured: u64) -> bool {
 
 impl GasTable {
     /// Parses and checks a gas table file: at most 1 MiB and 1,024 rows (base and verify together); the format and version
-    /// 2; `name`, `entry` and `kind` 1–64 characters of `[A-Za-z0-9_:.-]`; `signer` a `u16`; each `gas` a multiple of 1,000
+    /// 2; `name`, `entry`, `kind` and a base row's optional `variant` (ZAP-0078: a part of its key) 1–64 characters of
+    /// `[A-Za-z0-9_:.-]`; `signer` a `u16`; each `gas` a multiple of 1,000
     /// with `measured <= gas < measured + 1000` (owner 2026-11-19: rounded up to the next 1,000), a base row's positive (a
     /// verify row's may be 0: the reference signer's own row); `source` present; a base row's optional `per_byte` names an
     /// input of [`GasPerByte`] with a `gas` of 1–1,000 and its `source`; a base row's optional `save`, `fee_extra` and
@@ -770,6 +851,10 @@ impl GasTable {
             let row = GasBase {
                 entry: name(r, "entry")?,
                 kind: name(r, "kind")?,
+                variant: match r.get("variant") {
+                    None => None,
+                    Some(v) => Some(variant(v)?),
+                },
                 fresh: r.get("fresh")?.as_bool()?,
                 gas: figure(r).filter(|g| *g > 0)?,
                 save: match r.get("save") {
@@ -813,7 +898,22 @@ impl GasTable {
             {
                 return None;
             }
-            if rows.base.iter().any(|o| o.key() == row.key()) {
+            // a key twice only as bands of one count, each reaching further than the one before (its first point twice that
+            // one's `measured_max`: `op::gas` prices a count between them there)
+            let top = |b: &GasBase| {
+                b.per_item
+                    .as_ref()
+                    .map(|p| (p.item.clone(), p.measured_max))
+            };
+            let after = |o: &GasBase| match (top(o), top(&row)) {
+                (Some((i, Some(m))), Some((j, Some(n)))) => i == j && m < n,
+                _ => false,
+            };
+            if rows
+                .base
+                .iter()
+                .any(|o| o.key() == row.key() && o.variant == row.variant && !after(o))
+            {
                 return None;
             }
             rows.base.push(row);
@@ -867,6 +967,14 @@ impl GasTable {
             if row.per_item.as_ref().is_some_and(|p| p.regular.is_some()) {
                 return None;
             }
+            // KP-13: `solidity` is a Falcon or a P-256 verifier's path, never a line's (depth > 0) nor a write's
+            if row.line.path.as_deref() == Some(GAS_SOLIDITY_PATH)
+                && !([FNDSA, P256].concat().contains(&row.signer)
+                    && row.line.depth == 0
+                    && !row.line.write)
+            {
+                return None;
+            }
             if rows
                 .verify
                 .iter()
@@ -883,6 +991,13 @@ impl GasTable {
         };
         Some((t, named))
     }
+}
+
+/// A row's `variant`: 1 to 128 characters of `[A-Za-z0-9_:.-]` and, of a column named by its value, `=` and `,`.
+fn variant(v: &serde_json::Value) -> Option<String> {
+    let s = v.as_str()?;
+    let known = |b: u8| b.is_ascii_alphanumeric() || b"_:.-=,".contains(&b);
+    ((1..=128).contains(&s.len()) && s.bytes().all(known)).then(|| s.to_owned())
 }
 
 /// A row's `item` and `per_item` (owner 2026-11-19, I1), together: `Some(None)` when the row has neither, or on a fault refused
@@ -998,6 +1113,25 @@ pub struct Limits {
     /// spends nothing natively (`FeeAboveCap`: fail closed). EVM's self-relay keeps `max_cost`
     #[serde(default)]
     pub max_native_cost: Vec<NativeCap>,
+    /// the set of `validUntilBlock` offsets of a pool withdraw, in blocks from the current one (ZAP-0052; owner 2026-12-24): a
+    /// withdraw names one of them, never a block of its own. `ZetherPoolRelease::valid_blocks` of a chain profile overrides the set
+    #[cfg(feature = "zether-anon")]
+    #[serde(default = "pool_valid_blocks")]
+    pub pool_valid_blocks: Vec<u64>,
+    /// how long past the chain head's time a PQZ verdict must still be valid to be attached or sent, in seconds (OPL-0003;
+    /// owner 2026-12-09, default 180): the block that includes the transaction is later than the head
+    #[serde(default = "verdict_margin")]
+    pub verdict_margin_secs: u64,
+}
+
+fn verdict_margin() -> u64 {
+    180
+}
+
+/// `Limits::pool_valid_blocks`'s default (owner 2026-12-24).
+#[cfg(feature = "zether-anon")]
+fn pool_valid_blocks() -> Vec<u64> {
+    vec![256, 1024, 4096]
 }
 
 /// One chain's native cost cap (`Limits::max_native_cost`).
@@ -1039,6 +1173,9 @@ impl Default for Limits {
             event_queue: 1_024,
             state_retention_secs: 90 * 86_400,
             max_native_cost: vec![],
+            #[cfg(feature = "zether-anon")]
+            pool_valid_blocks: pool_valid_blocks(),
+            verdict_margin_secs: verdict_margin(),
         }
     }
 }

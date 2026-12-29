@@ -10,7 +10,8 @@ from their views into a `mktemp -d` directory, Task 9's stage `entries --script`
     row keyed to the copy, PQ_TEST_PROFILE_JSON); the tokens of the plan's table: D (kinds 4, 5: DEFAULT), D0 (12, 13:
     DEFAULT, pool off), R (12, 13: CUSTOM, the other fields the default), C (each kind: one denomination, the public
     deposit and the public withdraw of its note), L (12, 13: CHAIN_DERIVED, the auditor link, bit 5, the exclusions
-    direct and through the GovernanceRouter, the excluded depositor's ragequit), A (each kind that takes NAMED_ASP), O
+    direct and through the GovernanceRouter, the excluded depositor's ragequit), T (12, 13: the taxed step B, op 17,
+    PPX-0040: a public fee of the record or a hidden fee leg, with and without an auditor; one more OFFCHAIN), A (each kind that takes NAMED_ASP), O
     (each kind: OFFCHAIN, a verdict per proof); a paid relayer's form on D and R (`+relay` spends: relayer the sender,
     the fee to bob's UA) and step 1's signed twin (a UAEnvelope, fee to the sender) on D;
   - `cache`: the registry's ML-DSA-65 verifier on the expanded-key cache (no PRECOMPILE()), so CHAIN_DERIVED reads
@@ -24,6 +25,10 @@ replay (NullifierSpent) on the final state. Every pool view each token answers i
 state their call met). Progress lines per step; addresses and transaction hashes only.
   python3 -I script/onchain/pqzpool.py --net local --rpc http://<copy signer>:8545
   python3 -I script/onchain/pqzpool.py self-test
+  python3 -I script/onchain/pqzpool.py split <rpc> <records.jsonl>   (the EIP-8037 split of each landed record over 2^24)
+--offchain-only on a node without the plugin (OP_SELFTEST unanswered): e2e's deploy with NO_PQZ and ZERO_DEP (no
+PqzKeyVerifier, no 0x0142 kind, the releases on deps [0, sink], ML-DSA on the cached key, no PQ_TEST_PROFILE_JSON), the
+holders registered with their pqz-mlwe keys unproven (CTR-PQZ-0030), then the O tokens.
 Env: EVM_OUT (the release build), POOL_VECTORS (default pqz-core/ffi/target/<set>/release/pqz-pool-vectors, built at the
 copy's set with prove,test-hooks,pqzh), PQZ_PROVE (default pqz-core/ffi/target/release/examples/pqz_prove), POOL_HELPERS_OUT
 (the OnchainForwarder / OnchainWallet artifacts, default EVM_OUT). A missing or stale build is refused by name
@@ -41,7 +46,7 @@ import types
 HERE = os.path.dirname(os.path.abspath(__file__))
 EVM = os.path.abspath(os.path.join(HERE, "../.."))
 ROOT = os.path.abspath(os.path.join(EVM, "../.."))
-SEED = os.path.join(EVM, "runs/2026-12-09-pqz-pool-l2-onchain-entries/coverage.json")
+SEED = os.path.join(EVM, "runs/2026-12-26-onchain-tax/entries/coverage.json")
 KINDS = ("NormalPqzToken", "WrappedPqzToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken")
 GROUP = "pqzpool"
 
@@ -320,6 +325,8 @@ def _hooks():
             if off and once(self.t, "verdict-id"):
                 cases.append(("the verdict under the PQZL id", r["args"], self.verdict(st, proof, False),
                               ERR["PqzVerdictMismatch"]))  # fmt: skip
+            if r["entry"] == TAXED:
+                taxed_refusals(self, r, build, st, proof)
             for what, args, sv, err in cases:
                 try:
                     _, data = build(args, proof, sv)
@@ -344,6 +351,8 @@ def _hooks():
             ):
                 paused(self.t, data, f"row {r['k']} {r['entry']}")
             rc = P.Rows.send(self, r, data, what, to)
+            if r["entry"] == TAXED:
+                neg(self.t, data, "PoolStepAConsumed()", f"row {r['k']} {r['entry']}: a second payment of the record")
             if r["entry"] in SPENDS:
                 LASTSPEND[self.t.lower()] = (data, f"row {r['k']} {r['entry']}")
             return rc
@@ -352,6 +361,18 @@ def _hooks():
             if TWIN.get(self.t.lower()) != r["depositNo"]:
                 return P.Rows.e_mtxPoolDepositHidden(self, r)
             return twin_step1(self, r)
+
+        def out(self, p, r):
+            return P.val(p, self.file(r)["out"]) if r["entry"] == TAXED else P.Rows.out(self, p, r)
+
+        def e_mtxPoolPayWithTax(self, r):
+            tk = self.tk
+            self.tk = dict(tk, poolPsid=P.TOK.view(self.t, "poolTaxPsid"))  # the id an OFFCHAIN token's verdict names
+            try:
+                self._proved(r, TAXED, "poolPayWithTaxStatement", 2)
+            finally:
+                self.tk = tk
+            taxed_record(self, r)
 
         def e_poolExclude(self, r):
             a = r["args"]
@@ -375,6 +396,73 @@ def _hooks():
                 f"mtxPqzPoolExclude({nxt}) through the router, the one-use grant's second exclusion", tok=self.t)  # fmt: skip
 
     return Rows
+
+
+TAXED = "mtxPoolPayWithTax"
+
+
+def taxed_refusals(rows, r, build, st, proof):
+    """The taxed step B's own refusals, one change each from the call that lands next: a wrong tax amount (the payee's
+    ciphertext in the tax leg), each rule word, the tax account, a class never added."""
+    a, o, t = r["args"], rows.file(r)["out"], rows.t
+    ps = P.TOK.f(TAXED)["inputs"]
+    sv = rows.verdict(st, proof)
+    off = t.lower() in P.OFF
+    cd = P.TOK.cd(TAXED, P.val(ps[0], a), P.val(ps[1], dict(o, vTax=o["vNet"])), proof, sv)
+    neg(
+        t,
+        cd,
+        ("PqzVerdictMismatch(uint8)", 3) if off else "ProofRejected()",
+        f"row {r['k']} {TAXED}: another tax amount",
+    )
+    alice = rows.U["alice"].ua
+    acct = ("TaxAccountMismatch(bytes32,bytes32)", bytes.fromhex(a["taxAccount"][2:]), alice)
+    for what, ch, err in (
+        ("a tax rate below the class's", dict(taxRateLo=int(a["taxRateLo"]) - 1), "TaxTermsMismatch()"),
+        ("a minAmt that is not in force", dict(minAmt=int(a["minAmt"]) - 1), "TaxTermsMismatch()"),
+        ("another tax account", dict(taxAccount="0x" + alice.hex()), acct),
+        ("a class never added", dict(taxClass=9), ("ConfTaxClassUnknown(uint8)", 9)),
+    ):
+        neg(t, build(dict(a, **ch), proof, sv)[1], err, f"row {r['k']} {TAXED}: {what}")
+
+
+def taxed_record(rows, r):
+    """After the taxed step B: the entry's record, its blobs by hash, and the amounts the payee, the tax account and a fee
+    payee decrypt from their newest pending credit: the tax exactly 8 % of the net amount, the fee at least 1 %."""
+    t, a, what = rows.t, r["args"], f"{rows.tk['variant']} row {r['k']} {TAXED}"
+    blob, rec, _ = P.TOK.view(t, "taxedEntry", bytes.fromhex(r["entryRef"][2:]))
+    same = {k: rec[k] for k in r["record"]} == {
+        k: v if not isinstance(v, str) else v.lower() for k, v in r["record"].items()
+    }
+    E.check(same, f"{what}: taxedEntry's record = the stage's")
+    E.check(E.kc(E.code_bytes(blob)[1:]).hex() == r["mainBlobKeccak"][2:], f"{what}: the main blob = the stage's")
+    fee_to = int(a["feePayee"], 16)
+
+    def got(ua):
+        u = rows.by_ua[ua.lower()]
+        sk = P.SCOPED.get((u.ua, t.lower()), (0, u.s))[1]
+        n = E.Client(t, "").state(u)["pendingCount"] - 1
+        ct = E.call(t, E.cd("pqzPendingCt(bytes32,uint64,uint64)", ["w"] * 3, u.ua, E.kv_of(u), n))
+        return E.bal(sk, E.dec_bytes(ct))
+
+    n, x = got(r["payee"]), got(a["taxAccount"])
+    E.check(x == n * 80_000 // 10**6 > 0, f"{what}: the payee opens {n}, the tax account {x}")
+    if fee_to:
+        f = got(a["feePayee"])
+        E.check(f >= n * 10_000 // 10**6 > 0, f"{what}: the fee payee opens {f}")
+
+
+def tax_terms(sd, t, account):
+    """Class 1 (T1, 8 %), minAmt 10, the fee floor 1 % and the tax account, by the issuer seat: the stage's terms."""
+    sd.send(t, E.cd("grantRole(uint8,bytes32,bytes32)", ["w"] * 3, 33, E.pad(P.ROLES["issuer"]), E.chain_word(t)),
+            "grantRole(RELAY_FEE_MIN, the issuer seat)")  # fmt: skip
+    for sig, args in (
+        ("setConfTaxAccount(bytes32,bytes32)", (account,)),
+        ("setConfTaxClass(uint8,uint8,uint32,uint32,bool,uint64,bytes32)", (1, 1, 80_000, 0, 0, 0)),
+        ("setConfMinAmt(uint64,bytes32)", (10,)),
+        ("setConfFeeFloors(uint32,uint64,bytes32)", (10_000, 0)),
+    ):
+        _seat(t, sig, ["w"] * len(args), *args, what=f"{sig.split('(')[0]} (the issuer seat)")
 
 
 def TOKEN_DEPOSITS(t):  # noqa: N802
@@ -521,14 +609,17 @@ def tusd(sd):
     return P.ROLES["tusd"]
 
 
-def mk(pq, sd, fac, aud, U_, tag, kind, cfg, amode, *, off=False, freeze=False, pause=False, fund=True, probe=False):
+def mk(
+    pq, sd, fac, aud, U_, tag, kind, cfg, amode, *, off=False, freeze=False, pause=False, fund=True, probe=False, tax=""
+):
     """A pool token of `kind` (4, 5, 12, 13) named `<tag>-k<kind>`: kinds 5 and 13 wrap the tUSD leg, 12 and 13 the
-    issuer seat with FREEZE (bit 5) / PAUSE (bit 7) where asked; OFFCHAIN: the holders' scoped records; funded."""
-    name = f"{tag}-k{kind}"
+    issuer seat with FREEZE (bit 5) / PAUSE (bit 7) where asked; OFFCHAIN: the holders' scoped records; funded. `tax`: the
+    name's suffix, by which the stage takes the form of the taxed step B; features 23 and 33 and the stage's terms."""
+    name = f"{tag}-k{kind}{tax}"
     feat = {4: 1 | 2 | 4, 5: 1, 12: 1 | 2 | 4, 13: 1}[kind] | (1 << 24) | ((1 << 5) if freeze else 0) | (
-        (1 << 7) if pause else 0)  # fmt: skip
+        (1 << 7) if pause else 0) | ((1 << 23 | 1 << 33) if tax else 0)  # fmt: skip
     legs = [(tusd(sd), 1, 1)] if kind in (5, 13) else []
-    reg = REGF if kind in (12, 13) else None
+    reg = [*REGF[:4], E.pad(sd.addr) if tax else 0] if kind in (12, 13) else None
     iss = E.pad(P.ROLES["issuer"]) if kind in (12, 13) else 0
     kw = dict(cfg_reg=reg, off=off, issuer=iss, feat=feat, legs=legs)
     if probe:
@@ -549,6 +640,8 @@ def mk(pq, sd, fac, aud, U_, tag, kind, cfg, amode, *, off=False, freeze=False, 
         sd.send(t, E.cd("setGrant(uint8,bytes32,(uint128,uint128,uint128,uint128,uint32,uint64,uint32,bool,bytes32),"
                         "bytes32)", ["w", "w", ("t", ["w"] * 9), "w"], 5, E.pad(P.ROLES["wallet"]), g,
                         E.chain_word(t)), f"{name}: setGrant(FREEZE, the OnchainWallet, one use) by the admin")  # fmt: skip
+    if tax:
+        tax_terms(sd, t, U_["carol"].ua)
     if fund:
         P.fund(sd, t, U_["alice"].ua, P.FUND)
     return name, kind, t, None
@@ -616,6 +709,19 @@ def tokens(pq, sd, fac, aud, U_):
                         denominations=P.DENOMS), 2, freeze=True, pause=True)  # fmt: skip
         E.check(P.TOK.view(t, "poolAssocStep") == 1, f"{n}: poolAssocStep() = 1 (the precompile path)")
         script(n, spends=[form(t)], excluded="RAGEQUIT-PUB", depositAfterExclusion=True)
+        staged.append((n, k, t))
+    # T: feature 23, so the two-step form (PPX-0002); its step B is op 17
+    for kind, tax, aud_, o in (
+        (12, "-TAX", 2, {}),
+        (12, "-TAX-FEE", 0, {}),
+        (13, "-TAX", 0, {}),
+        (13, "-TAX-FEE", 2, {}),
+        (12, "-off-TAX", 2, dict(off=True)),
+    ):
+        if only and not only & ({"T"} if not o else {"T", "O"}):
+            continue
+        n, k, t, _ = mk(pq, sd, fac, aud, U_, "T", kind, custom(), aud_, tax=tax, **o)
+        script(n, spends=["WITHDRAW-COMMIT+relay"], public=False, **rl)
         staged.append((n, k, t))
     # A: NAMED_ASP, aspUA carol, on each kind that takes it
     for kind in ks("A", 4, 5, 12, 13):
@@ -713,7 +819,7 @@ PHASE = ["precompile"]
 def flows(pq, sd, reg, create, U_, aud, DEC, sk, tusd_):
     """e2e.py's section 7 replaced: this phase's tokens, the fixture, the stage, the rows, the final checks."""
     global W_NOTE, REGF, DEPOSIT_HIDDEN_TH
-    P.TOK = P.Abi(("NormalPqzToken",), ("IPqzPool", "IPqzPool"))
+    P.TOK = P.Abi(("NormalPqzToken",), ("IPqzPool", "IPqzPool"), ("IPqzPoolTax",), ("IPqzTaxedPayment",))
     W_NOTE, REGF = P.W_NOTE, [0, 0, 0, E.kc("scaas.onchain.terms"), 0]
     DEPOSIT_HIDDEN_TH = E.keccak256(
         ("UAPqzPoolDepositHidden(bytes32 from,PqzTransferArgs args,PqzPoolDigest commitment,PqzPoolDelivery delivery,"
@@ -762,6 +868,40 @@ def on_deploy(reg):
     flows(pq, sd, reg, None, U_, U_["aud"], None, sk, None)
 
 
+def unproven(c):
+    """A node without the PQZ precompile (ARCH-POS-0018; CTR-PQZ-0030): e2e's deploy ran to the releases with NO_PQZ and
+    ZERO_DEP (no PqzKeyVerifier, no 0x0142 kind, the releases on deps [0, sink]). Each holder registers as e2e's `pqz_ua`
+    (ML-DSA-65, its pqz-mlwe key, KEM v0, the R_REG proof's hash), the proof not sent: its key stays unproven, as an
+    OFFCHAIN token takes it. Then this group's flows on that registry."""
+    reg, sd, pq = c["reg"], c["sd"], c["pq"]
+    sk = lambda tag: E.kc("p6g-e2e-7622/", tag)  # noqa: E731
+    E.log("\n## 2. holders without the PQZ precompile: register alone, the pqz-mlwe key unproven")
+    for n in ("alice", "bob", "aud", "carol"):
+        pk, s_, e_, _ = P.K.keygen(sk("pqz-" + n))
+        ms = sk("ml-" + n)
+        mlpk = pq.ml_pk(65, ms)
+        ua = E.words(E.call(reg, E.cd("uaOf(uint16,bytes)", ["w", "b"], E.MLDSA65, mlpk)))[0]
+        kem = E.admitted(b"\x01" + (E.kc("kem", ms) * 50)[:1600])
+        rs = E.portable("reg", kind=E.MLDSA65, ua=ua, pqzKey=pk, kemPk=kem)
+        proof = pq.prove(3, P.K.build_register(rs, pk), P.K.i8(s_) + P.K.i16(e_))
+        for part in range(E.ML_PARTS[E.MLDSA65] if E.MLDSA65 in E.ML_CACHED else 0):
+            sd.send(reg, E.cd("cacheExpandedKey(uint16,bytes,uint256)", ["w", "b", "w"], E.MLDSA65, mlpk, part),
+                    f"cacheExpandedKey {n} part {part}")  # fmt: skip
+        m = E.portable("pop", kind=E.MLDSA65, ua=ua, pqzKey=pk, pqzPopHash=E.kc(proof), kemPk=kem)
+        g = E.reg_args(
+            E.MLDSA65, mlpk, pqzKey=pk, pqzPop=proof, kemPk=kem, pop=pq.ml_sign(65, ms, E.kc(E.TAG[E.MLDSA65], m))
+        )
+        sd.send(reg, E.register_cd(g["args"], b""), f"register {n} (0x0131 + pqz-mlwe key unproven + KEM v0)")
+        if g["kemFill"]:
+            f = g["kemFill"]
+            sd.send(reg, E.cd(E.SET_KEM, E.SET_KEM_T, E.hb(f["ua"]), 0, E.kem_v(f["kem"]), E.sig_v(f["sig"])),
+                    f"setKemKey {n} v0 (fills the hash commit)")  # fmt: skip
+        w = E.words(E.call(reg, E.cd("pqzKeyOf(bytes32)", ["w"], ua)))
+        E.check(w[2] == E.kc(proof) and int.from_bytes(w[3], "big") == 0, f"{n} pqzKeyOf: version 0, unproven")
+    E.check(E.words(E.call(reg, E.cd("uaCount(uint16)", ["w"], E.PQZ_MLWE)))[0] == bytes(32), "uaCount(0x0142) = 0")
+    on_deploy(reg)
+
+
 def phase(net, rpc, ph, reuse=None):
     global E, Q, P
     sys.path.insert(0, HERE)
@@ -783,6 +923,9 @@ def phase(net, rpc, ph, reuse=None):
     E.proof_path = flows
     if os.environ.get("ONCHAIN_PQ_KEYS"):
         os.environ["E2E_KEYS"] = os.environ["ONCHAIN_PQ_KEYS"]
+    if os.environ.get("PQZPOOL_NO_PQZ"):
+        E.NO_PQZ = E.ZERO_DEP = True
+        E.AFTER_RELEASES = unproven
     rc = 0
     try:
         if reuse:  # a rerun on an earlier phase's deploy (pool_e2e's `reuse`, this group's flows)
@@ -810,17 +953,26 @@ def phase(net, rpc, ph, reuse=None):
     return 1 if rc or bad or E.FAILS else 0
 
 
+def _call(rpc, m, p):
+    import urllib.request
+
+    body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": m, "params": p}).encode()
+    x = json.load(urllib.request.urlopen(urllib.request.Request(rpc, body, {"content-type": "application/json"})))
+    if "error" in x:
+        raise RuntimeError(x["error"].get("message", ""))
+    return x["result"]
+
+
+def plugin(rpc):
+    """Whether the node answers the PQZ precompile's OP_SELFTEST (an account without code answers an empty word)."""
+    return _call(rpc, "eth_call", [{"to": "0x000000000000000000000000000000005caa0f01", "data": "0x0600000000"},
+                                   "latest"]) != "0x"  # fmt: skip
+
+
 def profile(rpc):
     """A copy of the SCaaS testnet keeps its ML-DSA precompiles: its chain-uids.json row keyed to the copy's chain id
     and block 0 (a test chain only; e2e.py and pq_verifiers.py read it as PQ_TEST_PROFILE_JSON)."""
-    import urllib.request
-
-    def call(m, p):
-        body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": m, "params": p}).encode()
-        return json.load(
-            urllib.request.urlopen(urllib.request.Request(rpc, body, {"content-type": "application/json"}))
-        )["result"]
-
+    call = lambda m, p: _call(rpc, m, p)  # noqa: E731
     row = next(
         c for c in json.load(open(os.path.join(EVM, "chain-uids.json")))["chains"] if c["key"] == "scaas-testnet"
     )
@@ -828,10 +980,58 @@ def profile(rpc):
         "hash"], "keepsOwnPrecompiles": True, "ownPrecompiles": row["ownPrecompiles"]})  # fmt: skip
 
 
+def split(rpc, recs, cap=1 << 24):
+    """The EIP-8037 split of every landed record above `cap` (each alone in its block): ragequitfit.split on the receipt,
+    the block and the node's trace (`trace_transaction`; this node's frames count the regular gas only, so the trace names
+    the standard term). A trace the node no longer holds (pruned state) or a creation leaves the trace out: the side at or
+    below `cap` is then the standard term when only one is (both at most `cap`: unnamed, and both fit). Checks max(standard, calldata floor) <= `cap` (EIP-7825) and
+    standard + state <= the block's gas limit (inclusion); a record the reading cannot split is printed SPLIT_UNREAD."""
+    sys.path.insert(0, HERE)
+    import ragequitfit as R  # noqa: E402
+
+    c = lambda m, *p: _call(rpc, m, list(p))  # noqa: E731
+    print("what | tx | block | receipt | standard | state | floor | trace | block limit | verdict")
+    bad = 0
+    for r in map(json.loads, open(recs)):
+        if r.get("status") != 1 or r.get("gas", 0) <= cap:
+            continue
+        rc = c("eth_getTransactionReceipt", r["tx"])
+        b = c("eth_getBlockByNumber", rc["blockNumber"], False)
+        tx = c("eth_getTransactionByHash", r["tx"])
+        data, lim, total = bytes.fromhex(tx["input"][2:]), int(b["gasLimit"], 16), int(rc["gasUsed"], 16)
+        tr, how = None, "a creation"
+        if tx.get("to"):
+            try:
+                tr, how = c("trace_transaction", r["tx"]), "read"
+            except RuntimeError as e:
+                how = f"none ({str(e)[:40]})"
+        head = f"{r.get('what', '')} | {r['tx']} | {int(rc['blockNumber'], 16)} | {total:,}"
+        try:
+            std, st, fl = R.split(rc, b, data, tr, cap)
+        except ValueError as e:
+            std, st, fl = None, None, R.floor_of(len(data))
+            how += f"; {e}"
+        blk = int(b["gasUsed"], 16)
+        if std is None and max(blk, fl) <= cap and total <= lim:  # both parts at most the block's, at most `cap`
+            print(f"{head} | <= {blk:,} | <= {blk:,} | {fl:,} | {how} | {lim:,} | fits (parts unnamed, both <= cap)")
+            continue
+        if std is None:
+            print(f"SPLIT_UNREAD {head} | - | - | {fl:,} | {how} | {lim:,} | block {blk:,}")
+            bad += 1
+            continue
+        ok = max(std, fl) <= cap and std + (st or 0) <= lim
+        print(f"{head} | {std:,} | {'-' if st is None else f'{st:,}'} | {fl:,} | {how} | {lim:,} | "
+              f"{'fits' if ok else 'FINDING'}")  # fmt: skip
+        bad += not ok
+    return 1 if bad else 0
+
+
 def main():
     a = sys.argv[1:]
     if a == ["self-test"]:
         return self_test()
+    if a[:1] == ["split"] and len(a) == 3:
+        return split(a[1], a[2])
     import argparse
 
     ap = argparse.ArgumentParser()
@@ -847,10 +1047,20 @@ def main():
     rc = 0
     if x.offchain_only:
         os.environ["PQZPOOL_OFFCHAIN_ONLY"] = "1"
+        # a node without the plugin (no PQZ, no ML-DSA precompiles): e2e's deploy without them, the holders unproven
+        if not plugin(x.rpc):
+            os.environ["PQZPOOL_NO_PQZ"] = "1"
+            os.environ.pop("PQ_TEST_PROFILE_JSON", None)
+            print("[pqzpool] no PQZ precompile on the node: NO_PQZ + ZERO_DEP, ML-DSA on the cached key", flush=True)
     for ph in ("precompile",) if x.offchain_only else ("precompile", "cache"):
         env = dict(os.environ, DEPLOY_SALT=os.environ.get("PQZPOOL_SALT_" + ph.upper()) or "0x" + _kc(
             f"scaas.onchain.pqzpool.{ph}.{time.time_ns()}".encode()).hex())  # fmt: skip
-        if ph == "precompile" and x.net == "local" and not env.get("PQ_TEST_PROFILE_JSON"):
+        if (
+            ph == "precompile"
+            and x.net == "local"
+            and not env.get("PQ_TEST_PROFILE_JSON")
+            and not env.get("PQZPOOL_NO_PQZ")
+        ):
             env["PQ_TEST_PROFILE_JSON"] = profile(x.rpc)
         if ph == "cache":
             env.pop("PQ_TEST_PROFILE_JSON", None)

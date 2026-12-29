@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! ua-rs-sign T15: the PQZ facade (spec §10.2, §8.2, §8.4; feature `pqz`). The PQZ key is the UA PQ rule with
 //! `utf8("scaas.ua.pqz-mlwe.v1")` (CTR-PQZ-0013); `seed32` lives in the wallet's arena, so `lock()` revokes the handle; command
-//! JSON is read through the bounded reader (1 MiB, depth 8) and an allow-list of fields per command, so no key field reaches
+//! JSON is read through the bounded reader (4 MiB, depth 8) and an allow-list of fields per command, so no key field reaches
 //! pqz-core; every proof made here verifies through pqz-ffi's precompile, and two proofs of one statement differ (`rnd32` from
 //! the OS RNG); a `proofSystemId` or deployed set of another build is `PqzSetMismatch`. Under feature `vectors` the vector
 //! files of this build's set (`smartcontracts/vectors/pqz/<set>/`) are rebuilt through the facade at the generator's keys and
@@ -519,7 +519,7 @@ fn base_request(k: &PqzKey, cmd: &str) -> Value {
 
 /// A words command's minimal well-formed request for `k` (T15e): `k` is the holder `0xA1…` of a chain with one TRIVIAL entry
 /// and one op 1 entry (zero ciphertexts, the auditor copy on, a commit-reveal memo) of which `k` is sender, receiver and auditor;
-/// the blob ends with 3h's tail `ownTag ‖ kv ‖ u8(n)` (zero tag, both keys at version 0, `n` = 2).
+/// the blob ends with 3h's tail `ownTag ‖ kv ‖ origin ‖ u8(n)` (zero tag, both keys at version 0, `n` = 2).
 fn words_request(k: &PqzKey, cmd: &str) -> Value {
     use pqz_chain::*;
     let ua = [0xA1; 32];
@@ -533,6 +533,7 @@ fn words_request(k: &PqzKey, cmd: &str) -> Value {
         ua.to_vec(),
         vec![0u8; pqz_pack::VP],
         vec![0u8; 32 + 16],
+        of_balance(&ua, 0),
         vec![2],
     ]
     .concat();
@@ -1231,6 +1232,224 @@ fn transfer_multi_memo_and_sender_disclosure() {
         call(&a, "rawProveTransferMulti", &three).err(),
         Some(Error::Argument)
     );
+}
+
+/// CLI-SGN-0089, the check of a debit's leg by itself (no pool): op 1's leg and each of op 7's give their amounts; each input of the
+/// encryption changed alone is `Refused`; a question the key cannot answer and a locked store are errors, for a true leg and a false
+/// one alike. Nothing is decrypted.
+#[cfg(feature = "vectors")]
+#[test]
+fn a_leg_is_checked_or_refused_or_a_fault() {
+    use scaas_ua::facade::pqz::{vectors_decrypts, LegCheck, OwnLeg};
+    unlock();
+    let w = wallet();
+    let [a, b, c, z] = [0, 1, 2, 3].map(|i| w.pqz_key(i, 0).unwrap());
+    let to = json!([{"pk": hx(&b.pk()), "ua": hx(&[0xB0; 32]), "amount": 250}, {"pk": hx(&z.pk()), "ua": hx(&[0xB1; 32]), "amount": 40}]);
+    let req = merge(
+        header(9),
+        json!({"proofSystemId": hx(&PQZL_ID), "legs": to, "pkA": hx(&c.pk()), "T": hx(&balance(&a, 1000)), "mode": "HASH", "memoHash": hx(&[0xD1; 32])}),
+    );
+    let stmt = h(&call(&a, "rawProveTransferMulti", &req).unwrap()["stmt"]);
+    let Stmt::Multi(m) = st::parse(7, &stmt).unwrap() else {
+        panic!()
+    };
+    let req = merge(
+        header(8),
+        json!({"proofSystemId": hx(&PQZL_ID), "toUA": hx(&[0xB0; 32]), "pkT": hx(&b.pk()), "T": hx(&balance(&a, 1000)), "amount": 77, "memoHash": hx(&[0; 32])}),
+    );
+    let one = h(&call(&a, "rawProveTransfer", &req).unwrap()["stmt"]);
+    let Stmt::Debit(d) = st::parse(1, &one).unwrap() else {
+        panic!()
+    };
+    let (sm, s1): ([u8; 16], [u8; 16]) = (
+        m.header[st::H_SALT][16..].try_into().unwrap(),
+        d.header[st::H_SALT][16..].try_into().unwrap(),
+    );
+    let (apk, bpk, cpk, zpk) = (a.pk(), b.pk(), c.pk(), z.pk());
+    let (c8, c9) = (st::u64_word(8), st::u64_word(9));
+    let leg7 = |j: usize| OwnLeg {
+        id: &PQZL_ID,
+        chain_uid: &[0xC1; 32],
+        token: &[0x11; 20],
+        from_ua: &[0xA1; 32],
+        send_counter: &c9,
+        salt: &sm,
+        pk_f: &apk,
+        pk_t: [&bpk, &zpk][j],
+        aud: true,
+        multi: Some((2, j)),
+        u: m.u(j / st::legs_per_group(true)),
+        v: m.v(j),
+    };
+    let leg1 = OwnLeg {
+        send_counter: &c8,
+        salt: &s1,
+        pk_t: d.pk_t.unwrap(),
+        aud: d.form.audited(),
+        multi: None,
+        u: d.u,
+        v: d.v_t.unwrap(),
+        ..leg7(0)
+    };
+    // op 7 with M = 4 (OA-4), proved before the count of decryptions starts
+    let (k4, k5) = (w.pqz_key(4, 0).unwrap(), w.pqz_key(5, 0).unwrap());
+    let four = json!([{"pk": hx(&b.pk()), "ua": hx(&[0xB0; 32]), "amount": 1}, {"pk": hx(&z.pk()), "ua": hx(&[0xB1; 32]), "amount": 2},
+        {"pk": hx(&k4.pk()), "ua": hx(&[0xB2; 32]), "amount": 3}, {"pk": hx(&k5.pk()), "ua": hx(&[0xB3; 32]), "amount": 4}]);
+    let req4 = merge(
+        header(9),
+        json!({"proofSystemId": hx(&PQZL_ID), "legs": four, "pkA": hx(&c.pk()), "T": hx(&balance(&a, 1000)), "mode": "HASH", "memoHash": hx(&[0xD1; 32])}),
+    );
+    let stmt4 = h(&call(&a, "rawProveTransferMulti", &req4).unwrap()["stmt"]);
+    let Stmt::Multi(m4) = st::parse(7, &stmt4).unwrap() else {
+        panic!()
+    };
+    let s4: [u8; 16] = m4.header[st::H_SALT][16..].try_into().unwrap();
+    let decrypts = vectors_decrypts();
+    let read = |l: &OwnLeg| match a.vectors_leg_amount(l) {
+        Ok(LegCheck::Checked(x)) => Ok(Some(x.get())),
+        Ok(LegCheck::Refused) => Ok(None),
+        Err(e) => Err(e),
+    };
+    assert_eq!(read(&leg1), Ok(Some(77)), "op 1");
+    assert_eq!(
+        (read(&leg7(0)), read(&leg7(1))),
+        (Ok(Some(250)), Ok(Some(40))),
+        "op 7"
+    );
+    let flip = |x: &[u8], at: usize| {
+        let mut x = x.to_vec();
+        x[at] ^= 1;
+        x
+    };
+    for (n, l) in [("op 1", leg1), ("op 7", leg7(1))] {
+        let (u, v) = (flip(l.u, 7), flip(l.v, 7));
+        // the counter word as the statement holds it: +1, and +2^64 (its high bytes are no less the word: CTR-PQZ-0019, A-1)
+        let (next, high) = (flip(l.send_counter, 31), flip(l.send_counter, 23));
+        let (next, high): ([u8; 32], [u8; 32]) =
+            (next.try_into().unwrap(), high.try_into().unwrap());
+        for (what, x) in [
+            (
+                "chainUid",
+                OwnLeg {
+                    chain_uid: &[0xC2; 32],
+                    ..l
+                },
+            ),
+            (
+                "token",
+                OwnLeg {
+                    token: &[0x12; 20],
+                    ..l
+                },
+            ),
+            (
+                "fromUA",
+                OwnLeg {
+                    from_ua: &[0xA2; 32],
+                    ..l
+                },
+            ),
+            (
+                "sendCounter",
+                OwnLeg {
+                    send_counter: &next,
+                    ..l
+                },
+            ),
+            (
+                "sendCounter + 2^64",
+                OwnLeg {
+                    send_counter: &high,
+                    ..l
+                },
+            ),
+            (
+                "salt",
+                OwnLeg {
+                    salt: &[7; 16],
+                    ..l
+                },
+            ),
+            ("recipient's key", OwnLeg { pk_t: &cpk, ..l }),
+            ("u", OwnLeg { u: &u, ..l }),
+            ("v", OwnLeg { v: &v, ..l }),
+            ("v cut", OwnLeg { v: &l.v[8..], ..l }),
+            // cut at its end: the high digits must not go missing (OA-1, A-2)
+            (
+                "v cut at its end",
+                OwnLeg {
+                    v: &l.v[..l.v.len() - 8],
+                    ..l
+                },
+            ),
+            ("v empty", OwnLeg { v: &[], ..l }),
+            ("u empty", OwnLeg { u: &[], ..l }),
+        ] {
+            assert_eq!(read(&x), Ok(None), "{n}: {what} changed");
+        }
+        let argument = Err(Error::Argument);
+        assert_eq!(
+            read(&OwnLeg { pk_f: &bpk, ..l }),
+            argument,
+            "{n}: another key debited"
+        );
+        assert_eq!(
+            read(&OwnLeg { pk_t: &[], ..l }),
+            argument,
+            "{n}: no recipient's key"
+        );
+    }
+    // The limit the docs state (review F1, OA-2): a genuine leg with `Δ·δ` added to lane i of `v` is the encryption of digit
+    // `d_i + δ` under the same randomness: `Checked` as that amount while `d_i + δ ≤ 15`, else `Refused`. Op 1's 77 is 0x4D.
+    let shift = |v: &[u8], i: usize, d: u64| {
+        let mut v = v.to_vec();
+        let lane = u64::from_be_bytes(v[8 * i..8 * i + 8].try_into().unwrap());
+        let moved = (lane % st::Q + d * st::DELTA.unsigned_abs()) % st::Q;
+        v[8 * i..8 * i + 8].copy_from_slice(&moved.to_be_bytes());
+        v
+    };
+    let (up, over) = (shift(leg1.v, 1, 1), shift(leg1.v, 0, 3));
+    assert_eq!(
+        read(&OwnLeg { v: &up, ..leg1 }),
+        Ok(Some(0x5D)),
+        "digit 1 moved by 1"
+    );
+    assert_eq!(
+        read(&OwnLeg { v: &over, ..leg1 }),
+        Ok(None),
+        "digit 0 moved past 15"
+    );
+    // op 7 with M = 4: leg 3 sits in the second group of three legs (OA-4)
+    let fpk = k5.pk();
+    let leg3 = OwnLeg {
+        salt: &s4,
+        pk_t: &fpk,
+        multi: Some((4, 3)),
+        u: m4.u(3 / st::legs_per_group(true)),
+        v: m4.v(3),
+        ..leg7(1)
+    };
+    assert_eq!(read(&leg3), Ok(Some(4)), "op 7, M = 4: leg 3");
+    let past = OwnLeg {
+        multi: Some((2, 2)),
+        ..leg7(0)
+    };
+    assert_eq!(read(&past), Err(Error::Argument), "no such leg");
+    let other = OwnLeg {
+        multi: Some((2, 1)),
+        ..leg7(0)
+    };
+    assert_eq!(read(&other), Ok(None), "leg 0 as leg 1");
+    assert_eq!(vectors_decrypts(), decrypts, "nothing decrypted");
+    w.lock();
+    let v = flip(leg1.v, 7);
+    for (what, l) in [("true", leg1), ("false", OwnLeg { v: &v, ..leg1 })] {
+        assert_eq!(
+            read(&l),
+            Err(Error::KeyRevoked),
+            "a locked store, a {what} leg"
+        );
+    }
 }
 
 /// T15b (F10, owner 2026-11-06): an op 7 request for `M` legs of `mode`, from a balance of 1,000 (the raw form: `memoHash` given).
@@ -1948,10 +2167,19 @@ fn pick_decoys() {
 
 /// Plan T16 part 3: `pqz_auth_message` of each debit statement row and its `auth_proof` (the bytes `proofHash` binds,
 /// ARCH-POS-0033) gives, typed in the token's domain, the row's `auth_digest` (`PqzCore.authDigest`, pqz-core `pqz-vectors`);
-/// another proof gives another digest; a refused `op` and a statement shorter than its header are `Argument`.
+/// another proof gives another digest; the named auditor (ABS-0001) is the row's, 0 without the copies; a refused `op`, a
+/// statement shorter than its header and an auditor named without its copy are `Argument`.
 #[test]
 fn pqz_auth_message_rows() {
-    use scaas_ua::facade::pqz::pqz_auth_message;
+    use scaas_ua::facade::pqz::{pqz_auth_message, NamedAuditor};
+    // the rows' named auditor (pqz-core `pqz-vectors`, `AUTH_AUDITOR`)
+    let on = NamedAuditor {
+        ua: scaas_ua::keccak256(b"pqz-vectors: PqzAuth.auditorUA"),
+        key_version: 7,
+        check: 2,
+    };
+    let none = NamedAuditor::default();
+    let mut audited = 0;
     let set = pqz_set().name;
     for (file, op) in [
         ("statement_transfer", 1u8),
@@ -1977,8 +2205,10 @@ fn pqz_auth_message_rows() {
                 "{file}"
             );
             let proof = hex::decode(r["auth_proof"].as_str().unwrap()).unwrap();
-            let m = pqz_auth_message(op, &stmt, &proof).unwrap();
             let w = |i: usize| &stmt[i * 32..i * 32 + 32];
+            let aud = if w(14)[31] == 1 { &on } else { &none };
+            audited += usize::from(aud == &on);
+            let m = pqz_auth_message(op, &stmt, &proof, aud).unwrap();
             let chain_id = u64::from_be_bytes(w(2)[24..].try_into().unwrap());
             let td = scaas_ua::wallet::scaas_typed_data(
                 "PqzAuth",
@@ -1994,21 +2224,177 @@ fn pqz_auth_message_rows() {
                 r["auth_digest"]["pqzl"].as_str().unwrap(),
                 "{file}"
             );
-            let other = pqz_auth_message(op, &stmt, &proof[1..]).unwrap();
+            let other = pqz_auth_message(op, &stmt, &proof[1..], aud).unwrap();
             assert_ne!(
                 m["proofHash"], other["proofHash"],
                 "{file}: the proof is bound"
             );
         }
     }
+    assert!(audited > 0, "a row with the auditor's copies");
     let stmt = vec![0u8; 700];
-    assert!(pqz_auth_message(1, &stmt, b"p").is_ok(), "control");
+    assert!(pqz_auth_message(1, &stmt, b"p", &none).is_ok(), "control");
     assert_eq!(
-        pqz_auth_message(3, &stmt, b"p").unwrap_err(),
+        pqz_auth_message(1, &stmt, b"p", &on).unwrap_err(),
+        Error::Argument,
+        "an auditor named without its copy"
+    );
+    assert_eq!(
+        pqz_auth_message(3, &stmt, b"p", &none).unwrap_err(),
         Error::Argument
     );
     assert_eq!(
-        pqz_auth_message(1, &stmt[..639], b"p").unwrap_err(),
+        pqz_auth_message(1, &stmt[..639], b"p", &none).unwrap_err(),
         Error::Argument
     );
+}
+
+/// CLI-SGN-0089: a cosigner of an `msig`'s op 1 and op 7. With the group's PQZ key each leg's amount is recovered from the
+/// statement; without it the amounts are the building member's word, flagged; either way the signature is the slot's of `PqzAuth`.
+/// A leg that does not compare, a debit of another UA, another op and a token with the opening give nothing to sign; what the
+/// statement alone refuses is refused before the key is used, and nothing is decrypted.
+#[cfg(feature = "vectors")]
+#[test]
+fn an_msig_cosigner_checks_the_amounts_or_is_told_they_are_not() {
+    use scaas_ua::facade::pqz::{
+        vectors_decrypts, vectors_key_uses, CosignLeg, CosignTerms, NamedAuditor,
+    };
+    use scaas_ua::ua_portable::check_authorization_current;
+    use scaas_ua::wallet::{scaas_purpose, scaas_typed_data, Slot, UaKey};
+    unlock();
+    let w = wallet();
+    let [a, b, c, z] = [0, 1, 2, 3].map(|i| w.pqz_key(i, 0).unwrap());
+    let id = |k: &UaKey| scaas_ua::derive_ua(0x0131, &k.key_data(), false).unwrap();
+    // the members ascend by their ids
+    let mut keys = [0, 1].map(|i| w.ua_key(0x0131, 0, i).unwrap());
+    keys.sort_by_key(id);
+    let [k0, k1] = keys;
+    let msig = |t| scaas_ua::encode_msig(t, &[(0x0131, id(&k0), 1), (0x0131, id(&k1), 1)]);
+    let (first, other) = (msig(1), msig(2));
+    let group = scaas_ua::derive_ua(0x0120, &first, false).unwrap();
+    let from = json!({"fromUA": hx(&group), "proofSystemId": hx(&PQZL_ID), "T": hx(&balance(&a, 1000)), "memoHash": hx(&[0xD1; 32])});
+    let out = |cmd: &str, ctr: u64, own: Value| {
+        let o = call(&a, cmd, &merge(header(ctr), merge(from.clone(), own))).unwrap();
+        (h(&o["stmt"]), h(&o["proof"]))
+    };
+    let to = json!([{"pk": hx(&b.pk()), "ua": hx(&[0xB0; 32]), "amount": 250}, {"pk": hx(&z.pk()), "ua": hx(&[0xB1; 32]), "amount": 40}]);
+    let seven = json!({"legs": to, "mode": "HASH", "pkA": hx(&c.pk())});
+    let seven = out("rawProveTransferMulti", 9, seven);
+    let one =
+        json!({"toUA": hx(&[0xB0; 32]), "pkT": hx(&b.pk()), "pkA": hx(&c.pk()), "amount": 77});
+    let one = out("rawProveTransfer", 8, one);
+    let burn = json!({"amount": 5, "recipient": hx(&[7; 32])});
+    let burn = out("rawProveBurn", 9, burn);
+    let leg = |k: &PqzKey, amount| CosignLeg {
+        pqz_key_hash: scaas_ua::key_hash_of(0x0142, &k.pk()).unwrap().unwrap(),
+        amount,
+    };
+    let sign = |t: &CosignTerms, first: &[u8]| {
+        let slot = Slot::Member { index: 1, key: &k1 };
+        t.cosign(first, &|_, _| None, &|_| None, None, &slot)
+    };
+    let decrypts = vectors_decrypts();
+    let aud = NamedAuditor {
+        ua: [0xA0; 32],
+        key_version: 3,
+        check: 0,
+    };
+    let none = NamedAuditor::default();
+    for (op, (s, p), want) in [
+        (1, &one, vec![leg(&b, 77)]),
+        (7, &seven, vec![leg(&b, 250), leg(&z, 40)]),
+    ] {
+        let checked = CosignTerms::checked(op, s, p, &aud, &a).unwrap();
+        assert!(checked.amounts_checked(), "op {op}");
+        assert!(checked.legs() == want, "op {op}: each leg in its order");
+        let text = format!("{checked:?}");
+        assert!(!text.contains("77") && !text.contains("250"), "{text}");
+        // without the key: the member's word, which may lie, and the flag says that nobody checked it
+        let lie: Vec<u64> = want.iter().map(|l| l.amount + 1).collect();
+        let stated = CosignTerms::stated(op, s, p, &aud, &lie).unwrap();
+        assert!(!stated.amounts_checked(), "op {op}");
+        assert_eq!(stated.legs()[0].amount, want[0].amount + 1);
+        assert!(stated.legs()[0].pqz_key_hash == want[0].pqz_key_hash);
+        for n in [0, want.len() + 1] {
+            let e = CosignTerms::stated(op, s, p, &aud, &vec![1; n]).err();
+            assert_eq!(e, Some(Error::Argument), "op {op}: {n} amounts");
+        }
+
+        // the slot's signature is the group's authorization of `PqzAuth` in the token's domain
+        let auth = scaas_ua::facade::pqz::pqz_auth_message(op, s, p, &aud).unwrap();
+        assert_eq!((checked.auth(), stated.auth()), (&auth, &auth));
+        assert_eq!(auth["auditorUA"], hx(&aud.ua), "op {op}: the auditor named");
+        assert_eq!(auth["auditorKeyVersion"], "3");
+        let (token, uid) = ([0x11; 20], [0xC1; 32]);
+        let td = scaas_typed_data("PqzAuth", None, &token, 22779, &uid, &auth).unwrap();
+        let (purpose, digest) = (scaas_purpose(&td).unwrap(), td.digest().unwrap());
+        let domain = scaas_ua::Domain {
+            generation: 1,
+            chain_id: 22779,
+            registry: [0x22; 20],
+            chain_uid: uid,
+        };
+        let member = |m: [u8; 32]| {
+            let k = [&k0, &k1].into_iter().find(|k| id(k) == m)?;
+            Some((0x0131, k.key_data().to_vec()))
+        };
+        for t in [&checked, &stated] {
+            let sig = [sign(t, &first).unwrap()];
+            let ok = check_authorization_current(
+                &first,
+                &group,
+                &purpose,
+                &digest,
+                &[],
+                &sig,
+                &domain,
+                &member,
+                &|_, _| None,
+                Some(&|_, _| true),
+            );
+            assert!(ok.is_ok(), "op {op}: {ok:?}");
+            assert_eq!(sign(t, &other).err(), Some(Error::Argument), "another msig");
+        }
+
+        // each leg's `u` and `v` changed alone: nothing to approve
+        let parts: Vec<&[u8]> = match st::parse(op, s).unwrap() {
+            Stmt::Debit(d) => vec![d.u, d.v_t.unwrap()],
+            Stmt::Multi(m) => vec![m.u(0), m.v(0), m.v(1)],
+            _ => panic!("a transfer"),
+        };
+        for (i, x) in parts.iter().enumerate() {
+            let mut moved = s.clone();
+            moved[x.as_ptr() as usize - s.as_ptr() as usize + 7] ^= 1;
+            let e = CosignTerms::checked(op, &moved, p, &aud, &a).err();
+            assert_eq!(e, Some(Error::PolicyRefused), "op {op}: part {i}");
+        }
+        let uses = vectors_key_uses();
+        let mut split = s.clone();
+        split[32..64].copy_from_slice(&st::PQZL_SPLIT_ID);
+        let e = CosignTerms::checked(op, &split, p, &aud, &a).err();
+        assert_eq!(e, Some(Error::PqzSetMismatch), "op {op}: the opening");
+        let e = CosignTerms::stated(op, &split, p, &aud, &lie).err();
+        assert_eq!(e, Some(Error::PqzSetMismatch), "op {op}: the opening");
+        let e = CosignTerms::checked(op, s, p, &aud, &b).err();
+        assert_eq!(e, Some(Error::Argument), "op {op}: another PQZ key");
+        assert_eq!(vectors_key_uses(), uses, "op {op}: before the key");
+    }
+    // PQP-0005: a hidden pool deposit's step 1 is signed by its own checked call, never here
+    let mut sunk = one.0.clone();
+    sunk[st::H_TO * 32..][..32].copy_from_slice(&scaas_ua::pqz_pool_sink());
+    let sunk = CosignTerms::stated(1, &sunk, &one.1, &aud, &[77]).unwrap();
+    assert_eq!(
+        sign(&sunk, &first).err(),
+        Some(Error::Argument),
+        "to the pool's sink"
+    );
+    // op 2 names its amount in the clear
+    let e = CosignTerms::checked(2, &burn.0, &burn.1, &none, &a).err();
+    assert_eq!(e, Some(Error::Argument));
+    let e = CosignTerms::stated(2, &burn.0, &burn.1, &none, &[5]).err();
+    assert_eq!(e, Some(Error::Argument));
+    assert_eq!(vectors_decrypts(), decrypts, "nothing decrypted");
+    w.lock();
+    let e = CosignTerms::checked(1, &one.0, &one.1, &aud, &a).err();
+    assert_eq!(e, Some(Error::KeyRevoked), "a locked store is no verdict");
 }

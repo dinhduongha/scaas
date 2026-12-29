@@ -25,7 +25,9 @@ sealed unsafe class TestDoor
     readonly delegate* unmanaged<byte*, byte*, IntPtr*, int> _fromMnemonic;
     readonly delegate* unmanaged<IntPtr, void> _walletFree, _spendFree;
     readonly delegate* unmanaged<IntPtr, byte*, byte*, byte*, IntPtr*, int> _poolSpend;
-    readonly delegate* unmanaged<IntPtr, IntPtr, byte*, byte*, byte*, nuint*, int> _call;
+    readonly delegate* unmanaged<IntPtr, IntPtr, byte*, byte*, byte*, nuint*, int> _call, _pqzCall;
+    readonly delegate* unmanaged<IntPtr, byte*, IntPtr*, int> _pqzSpend;
+    readonly delegate* unmanaged<IntPtr, void> _pqzSpendFree;
 
     internal TestDoor(string path)
     {
@@ -37,6 +39,9 @@ sealed unsafe class TestDoor
         _poolSpend = (delegate* unmanaged<IntPtr, byte*, byte*, byte*, IntPtr*, int>)NativeLibrary.GetExport(lib, "scaas_ua_wallet_pool_spend");
         _spendFree = (delegate* unmanaged<IntPtr, void>)NativeLibrary.GetExport(lib, "scaas_ua_pool_spend_free");
         _call = (delegate* unmanaged<IntPtr, IntPtr, byte*, byte*, byte*, nuint*, int>)NativeLibrary.GetExport(lib, "scaas_ua_vectors_pool_call");
+        _pqzCall = (delegate* unmanaged<IntPtr, IntPtr, byte*, byte*, byte*, nuint*, int>)NativeLibrary.GetExport(lib, "scaas_ua_vectors_pqz_pool_call");
+        _pqzSpend = (delegate* unmanaged<IntPtr, byte*, IntPtr*, int>)NativeLibrary.GetExport(lib, "scaas_ua_wallet_pqz_pool_spend");
+        _pqzSpendFree = (delegate* unmanaged<IntPtr, void>)NativeLibrary.GetExport(lib, "scaas_ua_pqz_pool_spend_free");
     }
 
     static byte[] Z(string s) => Encoding.UTF8.GetBytes(s + "\0");
@@ -60,24 +65,34 @@ sealed unsafe class TestDoor
         return s;
     }
 
-    /// <summary>(the status name, "" for ok; the JSON answer).</summary>
-    internal (string, string) Call(IntPtr w, IntPtr s, string cmd, string request)
+    internal IntPtr PqzSpend(IntPtr w, byte[] ua)
     {
-        var buf = new byte[1 << 20];
+        IntPtr s;
+        fixed (byte* a = ua) Assert.Equal("", Name(_pqzSpend(w, a, &s)));
+        return s;
+    }
+
+    internal void FreePqzSpend(IntPtr s) => _pqzSpendFree(s);
+
+    /// <summary>(the status name, "" for ok; the JSON answer), of the Zether pool's test door or (pqz) the PQZ pool's.</summary>
+    internal (string, string) Call(IntPtr w, IntPtr s, string cmd, string request, bool pqz = false)
+    {
+        var call = pqz ? _pqzCall : _call;
+        var buf = new byte[1052672];
         nuint n = (nuint)buf.Length;
         int st;
-        fixed (byte* c = Z(cmd), r = Z(request), o = buf) st = _call(w, s, c, r, o, &n);
+        fixed (byte* c = Z(cmd), r = Z(request), o = buf) st = call(w, s, c, r, o, &n);
         if (st == ErrBuffer)
         {
             buf = new byte[(int)n];
-            fixed (byte* c = Z(cmd), r = Z(request), o = buf) st = _call(w, s, c, r, o, &n);
+            fixed (byte* c = Z(cmd), r = Z(request), o = buf) st = call(w, s, c, r, o, &n);
         }
         return st != 0 ? (Name(st), "") : ("", Encoding.UTF8.GetString(buf, 0, (int)n - 1));
     }
 }
 
 [Collection("wallet")]
-public class PoolTests : IDisposable
+public partial class PoolTests : IDisposable
 {
     static readonly string Root = FindRoot();
     static readonly BigInteger R = BigInteger.Parse("073eda753299d7d483339d80809a1d80553bda402fffe5bfeffffffff00000001", System.Globalization.NumberStyles.HexNumber);
@@ -214,12 +229,15 @@ public class PoolTests : IDisposable
     // --- the surface and the door ---
 
     [Fact]
-    public void StatusCodes44To51()
+    public void StatusCodes44To62()
     {
         string[] names = ["UAPoolTranscript", "UAPoolCircuit", "UAPoolKeyMismatch", "UAPoolProof", "UAKemHashMismatch", "UAAnonRequestForeign",
-            "UALeafMismatch", "UAAnonRequestUnverified"];
+            "UALeafMismatch", "UAAnonRequestUnverified",
+            "UAPqzSeedReused", "UAPqzSealerUnusable", "UAPqzOpeningUnsupported", "UAPqzScopedKeyUnsupported",
+            "UAPqzSinkCreditNeeded", "UAHandoffMismatch", "UAProofNotValid",
+            "UAPaymentKemFamily", "UAPaymentRequestToken", "UAPaymentRequestLength", "UAPqzFeeUnmatched"];
         for (var i = 0; i < names.Length; i++) Assert.Equal(names[i], UaLib.StatusName(44 + i));
-        Assert.Equal("UAStatusUnknown", UaLib.StatusName(52));
+        Assert.Equal("UAStatusUnknown", UaLib.StatusName(63));
     }
 
     [Fact]
@@ -245,7 +263,7 @@ public class PoolTests : IDisposable
             Assert.True(d != 0 && (d & ~15) == 0, Js(c));
         }
         Assert.Equal(names, lst.Select(c => S(c!["name"])).ToList());
-        Assert.Equal(53, names.Count);
+        Assert.Equal(55, names.Count);
     }
 
     [Fact]
@@ -915,8 +933,8 @@ public class PoolTests : IDisposable
             JsonObject asked;
             switch (I(r["role"]))
             {
-                case 1: asked = new() { ["deposit"] = new JsonObject { ["digest"] = C(r["asked"]), ["payee"] = C(r["payee"]) } }; break;
-                case 2: asked = new() { ["kemRecord"] = new JsonObject { ["digest"] = C(r["asked"]) } }; break;
+                case 1: asked = new() { ["deposit"] = Merge(r["record"]!, new JsonObject { ["payee"] = C(r["payee"]) }) }; break;
+                case 2: asked = new() { ["kemRecord"] = C(r["record"]) }; break;
                 default:
                     {
                         JsonNode? req = null;
@@ -962,7 +980,13 @@ public class PoolTests : IDisposable
             };
             var ta = twin["attestation"]!;
             var shown = new JsonObject { ["msig"] = C(sc["msig"]), ["member"] = C(ta["message"]!["member"]), ["role"] = role };
-            var (st, got) = Sp(s, "poolCustodyAttest", new JsonObject { ["record"] = rec, ["shown"] = shown }, h);
+            // the decoded record first (shown without its record signs nothing), then the attestation over it (Codex P4-3)
+            var (st, got) = Sp(s, "poolCustodyAttest", new JsonObject { ["record"] = C(rec), ["shown"] = C(shown) }, h);
+            if (st == "")
+            {
+                shown["record"] = C(got!["record"]);
+                (st, got) = Sp(s, "poolCustodyAttest", new JsonObject { ["record"] = rec, ["shown"] = shown }, h);
+            }
             if (S(r["outcome"]) == "Argument")
             {
                 Eq(r["name"]!, A(st, got), A("UAArgument", null));
@@ -1049,7 +1073,7 @@ public class PoolTests : IDisposable
         var pk = Rows(Rows(D["paymentKem"])[0]!["versions"]);
         string[] hashes = [Hx(Kk(B(pk[0]!["kemPk"]))), Hx(Kk(B(pk[1]!["kemPk"])))];
         var sr = Rows(s["rows"]);
-        Assert.Equal(19, sr.Count);
+        Assert.Equal(23, sr.Count);
         foreach (var r in sr)
         {
             var body = Merge(Pick(r!, "words", "code", "payee", "seq", "agreed"), new JsonObject { ["chainUid"] = C(s["chainUid"]), ["token"] = C(s["token"]) });
@@ -1192,6 +1216,6 @@ public class PoolTests : IDisposable
                 sets++;
             }
         }
-        Eq("counts", A(Rows(st["histories"]).Count, sets, handles, notes), A(17, 28, 118, 1061));
+        Eq("counts", A(Rows(st["histories"]).Count, sets, handles, notes), A(19, 30, 126, 1061));
     }
 }

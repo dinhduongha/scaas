@@ -6,7 +6,7 @@
 import { keccak_256, concatBytes, hex as hexOf } from "./bytes.js";
 import { encodeType, hashStruct } from "./evm.js";
 import { uaMessage } from "./ua.js";
-import { PqChatError, TYPE_STRINGS, DS_C, PURPOSE_PQCHAT, structHash, checkKemPk } from "./pqchat.js";
+import { PqChatError, TYPE_STRINGS, DS_C, PURPOSE_PQCHAT, structHash } from "./pqchat.js";
 
 /** The sizes a tree session signs in `treeLeaves` (ARCH-POS-0033, owner 2026-11-30: 512, depth 9; 1,024, depth 10);
  *  `used ≤ treeLeaves ≤ TREE_LEAVES_MAX` (owner, R-ruling of 2026-11-23; R8: 256 -> 512, owner 2026-11-25). */
@@ -444,28 +444,9 @@ export function genesisCtx(session) {
 
 // ------------------------------------------------------------------ the key admission check (§8, C19, C32)
 
-/** `p = 2^255 − 19`. */
-export const P25519 = 2n ** 255n - 19n;
-/** The canonical X25519 values of small order (0, 1, the two of order 8, p − 1): an all-zero output in kem.rs. */
-export const SMALL_ORDER_X25519 = Object.freeze([
-  0n,
-  1n,
-  325606250916557431795983626356110631294008115727848805560023387167927233504n,
-  39382357235489614581723060781553021112529911719440698176882885853963445705823n,
-  P25519 - 1n,
-]);
-
-/** The public admission check of a scheme-1 `kemPk`, the same in the contract, `ua-rs` and here: scheme byte 1, 1,601 B,
- *  every 12-bit coefficient of `ek` below 3,329 (checkKemPk, P14); `pk_X` canonical (bit 255 clear, below p) and of none of
- *  the five small orders. A rule on bytes: it does not make an admitted key the only one its secret opens (R15). */
-export function admitKemKey(kemPk) {
-  const k = checkKemPk(kemPk);
-  const u = k.pkX.reduceRight((a, b) => (a << 8n) | BigInt(b), 0n);
-  if (u >> 255n) refuse("pkX bit 255");
-  if (u >= P25519) refuse("pkX not below p");
-  if (SMALL_ORDER_X25519.includes(u)) refuse("pkX small order");
-  return k;
-}
+// CTR-UA-0079: the registry's rule too, one definition (`kemAdmission` in ua.js); `admitKemKey` is `checkKemPk` by the tree's name.
+export { P25519, SMALL_ORDER_X25519 } from "./ua.js";
+export { checkKemPk as admitKemKey } from "./pqchat.js";
 
 // ------------------------------------------------------------------ the JSON form of tree.json
 

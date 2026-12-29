@@ -125,7 +125,8 @@ contract PqChatSigGasTest is PqChatBase {
         // CTR-CHAT-0032 (the linked PqChatLib): rekey regular 392,088 -> 395,729
         // ARCH-POS-0033 (the session's `uint16 treeLeaves`, one word more in calldata and the record): createSession 396,184 / 9,796,590 -> 398,232 / 9,845,550
         // ZAP-0054 Tasks 25a-25b (the registry face's payment selectors in its dispatch: each member key read dearer): rekey regular 395,729 -> 396,309
-        _pair(chat, fn, 666, "sstore2, FN-DSA-512", [uint256(398_232), 9_845_550, 396_309, 9_698_670]);
+        // UAKinds.name() compares the derived kinds first (one tag): rekey regular 396,309 -> 395,800
+        _pair(chat, fn, 666, "sstore2, FN-DSA-512", [uint256(398_232), 9_845_550, 395_800, 9_698_670]);
     }
 
     /// leave, remove and postMessage, ML-DSA-65-sized signatures, at `c`: a 3-member session, a removal, a message, a leave.

@@ -1,0 +1,18 @@
+# Group PC of the Zether taxed payment (P6 to P9), its end (UNAUDITED code): step | commit | rc | counts
+merge of zether-tax 12ccae1cb (part 1 whole) | 0e1d8b82b | 0 | forge ZetherTax*, ZetherDeploy, ZetherPoolTax*, LinkClosure 192 passed; node typed, guard, submit 244 passed; ua-rs 55, zether-prover typed_ops 9, clientkeys 38 passed; typed_ops.json identical
+zether-pool-vectors tax-plains, taxes, taxes-gas --check; its unit tests; clippy | f65a1e4ec | 0 | 1, 19 and 30 rows current; 3 passed; 0 warnings
+forge test PoolWithdrawTax, PoolWithdrawTaxGas (the new entry, real proofs) | f65a1e4ec | 0 | 51 passed
+forge test --match-path 'test/zether/**' with the Zether, order and router sdk_gas files, default set | the tree of f65a1e4ec before its gas pins moved | 1 | 112 suites: 1,002 passed, 31 failed (gas pins alone), 7 skipped
+the gas pins of kinds 10 and 11 and of the pool, moved | f65a1e4ec | 0 | 35 passed; 424 rows by -111 to +133, 20 new rows
+forge test test/as (kinds 10 and 11's), test/modules, test/gas8037, WrapLimitsKinds, TypedOps | f65a1e4ec | 0 | 725 passed (one probe's calldata lengthened, 8 passed again)
+forge test test/v2 (7 files), test/governance (8 files) | f65a1e4ec | 0 | 276 passed (GovDeploy's six dependencies -> seven, 37 passed again with ZetherDeploy)
+Factory, LinkClosure, ZetherDeploy (the set-sensitive files this group edits) at n2048-kmax1024, n2560-kmax16384, n2816-kmax65536 | f65a1e4ec | 0 | 51 passed at each
+size_gate.py over script/release.sh's build | f65a1e4ec | 0 | 244 contracts, 0 errors; NormalZetherRegulatedToken 28,716 -> 30,058 B, O 26,515 -> 29,323; WrappedZetherRegulatedToken 33,837 -> 35,170 (line 35,386), O 26,536 -> 29,359; ZetherPoolTaxLib 25,790 (new); ZetherPoolLib, ZetherPoolSpendLib not moved
+deploy.sh evm on anvil, release build, CI's environment | f65a1e4ec | 0 | 143 transactions; kinds 10 and 11 published on seven dependencies
+node typed::, guard::, submit::; clippy --all-targets | f65a1e4ec | 0 | 244 passed; 0 warnings
+SDK op::, surface | this commit | 0 | 130 passed (mtxConfidentialPayWithTax classified: red since d8094986f); generate.py --check ok
+gen_faces.py --check; docs_check.py check, paths; format.sh --check sol rust py yaml js | f65a1e4ec | 0 | 27 files, 0 differ; 0 errors; ok
+mutants PC | f65a1e4ec | 0 | 5 killed of 5
+red and not this group's: the sdk_gas rows of GovernanceRouter (its six tax ops, dd43b1b62) but the pool exclusion's, and of PQZ kind 12 (1a730500d); not moved here
+not run here, CI's: the full matrix (every forge directory, the whole set-sensitive list, node e2e, the other clients)
+gas per form beside the spec's estimates: 2026-12-22-zether-pool-tax-gas-summary.txt

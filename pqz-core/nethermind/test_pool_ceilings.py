@@ -316,6 +316,18 @@ class PoolCeilings(unittest.TestCase):
         with self.assertRaisesRegex(P.InputError, "LINK A0C0L0U0 mds: no max-proof-len.json row"):
             self.vectors(short_len)
 
+    def test_taxed_payout_has_no_ceiling_yet(self):
+        """op 17's vector rows are skipped, and no other row (its prices and ceilings come with the plugin's rows)"""
+        for s, v in self.j["sets"].items():
+            with open(os.path.join(P.POOL_VEC, s, "max-proof-len.json")) as f:
+                rows = json.load(f)["rows"]
+            key = [(r["relation"], r["flags"], r["matrix"]) for r in rows]
+            taxed = {k for k, r in zip(key, rows, strict=True) if r["op"] == P.TAX_OP}
+            self.assertTrue(taxed, s)
+            self.assertEqual({k[0] for k in taxed}, {"NOTE-OUT-TAX", "NOTE-OUT-TAX-FEE", "NOTE-OUT-TAX-FEE2"}, s)
+            got = {(r["relation"], r["flags"], r["matrix"]) for r in v["rows"]}
+            self.assertEqual(got, set(key) - taxed, s)
+
     def test_missing_input_is_error(self):
         src = os.path.join(P.POOL_VEC, N2304)
         with tempfile.TemporaryDirectory() as t:
@@ -479,7 +491,8 @@ class PoolCeilings(unittest.TestCase):
                 own = e - sum(i["gas"] for i in x["execution"][1:])
                 dear[(rel, nv)] = max(dear.get((rel, nv), 0), own)
                 n += 1
-        self.assertEqual(n, 55, "the pins of the other entries (54 and the Fable review's D-1 merged two-leg pin)")
+        # the scripts' 54, the merged two-leg withdraw with the creator's memo and without (2), the public withdraw without it (8)
+        self.assertEqual(n, 54 + 2 + 8, "the pins of the other entries")
         for key, work in P.WORK_ENTRY.items():
             if key == ("NOTE-OUT", 1):
                 continue

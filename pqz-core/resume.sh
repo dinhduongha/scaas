@@ -15,8 +15,8 @@ gate_tree() {
     (cd "$GATE_TOP" && set -- . ':(exclude,glob)**/runs/**' ':(exclude,glob)**/.gitignore' ':(exclude,glob)**/*.md' &&
         git ls-files -s -- "$@" && git diff --binary --no-ext-diff --no-textconv -- "$@" &&
         git ls-files -o --exclude-standard -z -- "$@" | xargs -0r sha256sum &&
-        # the two gate scripts under runs/ that step cth runs (L0+L1 review cx V-10)
-        set -- pqz-core/pqzh/ligero/runs/ct.sh pqz-core/pqzh/ligero/runs/wasm_div.py &&
+        # the gate scripts under runs/ that steps cth (L0+L1 review cx V-10) and ct-pool (PQZ L2 Task 4b R1-1) run
+        set -- pqz-core/pqzh/ligero/runs/ct.sh pqz-core/pqzh/ligero/runs/wasm_div.py pqz-core/ffi/runs/ct-pool-hash.sh &&
         git ls-files -s -- "$@" && git diff --binary --no-ext-diff --no-textconv -- "$@" &&
         echo "fz=$GATE_FZ" && for v in $GATE_ENV; do echo "$v=$(printenv "$v" || echo '<unset>')"; done) |
         sha256sum | cut -c1-16 | sed "s/^/$PQZ_SET-/"

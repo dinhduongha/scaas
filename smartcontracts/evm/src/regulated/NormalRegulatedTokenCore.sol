@@ -31,10 +31,6 @@ abstract contract NormalRegulatedTokenCore is NormalTokenCore, RegulatedBase {
         return GovernanceBits.NORMAL_ROLES | REG_ROLES;
     }
 
-    function _contractOnlyBits() internal pure override returns (uint256) {
-        return REG_CONTRACT_ONLY;
-    }
-
     // ------------------------------------------------------------------ restated for the two bases (solc: a function both
     // paths mention): the regulated layer's, then the base kind's
 

@@ -136,9 +136,9 @@ public class WalletTests : IDisposable
     }
 
     [Fact]
-    public void AbiVersionIs8AndFeatures()
+    public void AbiVersionIs9AndFeatures()
     {
-        Assert.Equal(8u, UaLib.AbiVersion());
+        Assert.Equal(9u, UaLib.AbiVersion());
         var f = UaLib.Features();
         Assert.True((f & UaLib.FeatureWallet) != 0 && (f & UaLib.FeaturePq) != 0 && (f & UaLib.FeatureExternal) == 0 && (f & UaLib.FeatureVectors) == 0);
         Assert.Equal("UAKindUnavailable", Code(() => UaLib.ExternalKeyNew("{\"kind\":257,\"keyData\":\"0x\"}")));
@@ -859,6 +859,17 @@ public class WalletTests : IDisposable
         Assert.Equal(row["bob"].GetProperty("pending").GetRawText(), Amount(bob, "pendingBalance", "bob"));
         Assert.Equal("UAArgument", Code(() => bob.Call("balance", Words("alice"))));
         foreach (var c in raw) Assert.Equal("UAArgument", Code(() => alice.Call(c, "{}")));
+        // ABS-0016: the auditor's read of an entry, its known answers and its refusals
+        var auds = new Dictionary<string, ZetherKey> { ["auditor"] = Keep(w.ZetherKey(60, 0, 8)), ["dave"] = Keep(w.ZetherKey(60, 1, 8)) };
+        Assert.NotEmpty(Rows(st, "auditorRead"));
+        Assert.NotEmpty(Rows(st, "auditorReadRefused"));
+        foreach (var r in Rows(st, "auditorRead"))
+        {
+            var got = JsonNode.Parse(auds[S(r, "key")].Call("auditorRead", r.GetProperty("request").GetRawText()));
+            Assert.True(JsonNode.DeepEquals(got, JsonNode.Parse(r.GetProperty("answer").GetRawText())), S(r, "name"));
+        }
+        foreach (var r in Rows(st, "auditorReadRefused"))
+            Assert.Equal(S(r, "error"), Code(() => auds[S(r, "key")].Call("auditorRead", r.GetProperty("request").GetRawText())));
     }
 
     /// <summary>T15g (ARCH-POS-0013): <c>balance</c> on a forge row (smartcontracts/vectors/pqz/n2304-kmax4096/state.json): in

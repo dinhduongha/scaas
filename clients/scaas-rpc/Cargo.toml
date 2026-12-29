@@ -26,6 +26,8 @@ substrate = []
 # SDK plan T36 (decisions CLI-SDK-0033 (32)): Esplora REST and Bitcoin Core JSON-RPC reads, the cross-check
 bitcoin = []
 node-client = []
+# the verifier's store as files in a directory local processes share (VS-0036); nothing of it on wasm32
+verify-dir = ["node-client"]
 # chains-arweave plan T19 (T41.arweave): the gateway reader and the bundler uploader (CLI-RPC-0013, CLI-RPC-0014); the data item's
 # verifying parser and the object's sizes are scaas-ua's (`fam-arweave`, no wallet)
 arweave = ["scaas-ua/fam-arweave"]
@@ -47,7 +49,7 @@ hmac = "0.13"
 sha2 = "0.11"
 base64 = "0.23"
 getrandom = "0.2"
-alloy = { version = "~2.6", default-features = false, features = [
+alloy = { version = "~2.8", default-features = false, features = [
   "std",
   "provider-http",
   "rpc-types",
@@ -77,7 +79,7 @@ getrandom = { version = "0.2", features = ["js"] }
 
 [dev-dependencies]
 # tests/anvil.rs signs one transfer with anvil's dev key (never a normal dependency: the crate signs nothing)
-alloy = { version = "~2.6", default-features = false, features = ["signer-local", "network", "consensus", "reqwest"] }
+alloy = { version = "~2.8", default-features = false, features = ["signer-local", "network", "consensus", "reqwest"] }
 # tests/tls.rs: a local CA and TLS server (ring only; no aws-lc-rs)
 rcgen = { version = "0.14", default-features = false, features = ["crypto", "pem", "ring"] }
 tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }

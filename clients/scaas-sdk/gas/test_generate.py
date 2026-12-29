@@ -7,6 +7,7 @@ verify delta; I1 part 2 / K2: `per_item` keyed by `<kind>:<entry>` only (Zether'
 has), the new items `env_items` and `orders` taken, an unknown one refused, an overshoot pinned by the harness stated as an
 assumption; the registry line's verify rows (CTR-UA-0065). Run: python3 clients/scaas-sdk/gas/test_generate.py"""
 
+import json
 import os
 import sys
 
@@ -58,19 +59,49 @@ def table(
     return t if full else {(r["kind"], r["entry"], r["fresh"]): r for r in t["base"][1:]}
 
 
+def bands():
+    """A counted entry whose cost steps: a row a band of the count, under the entry's own name, in rising order."""
+
+    def pins(upper):
+        m = {"verify_native_sig_bytes": 96}
+        for band, points in (("send_le2", {1: 100, 2: 110}), ("send_le8", upper)):
+            m.update({**lanes("pqz", band, "normal", 5_000), f"pqz_{band}_per_item_normal": 10})
+            for n, g in points.items():
+                m.update({f"pqz_{band}_n{n}_{lane}_normal": g for lane in ("fresh", "used")})
+        return m
+
+    inputs = {
+        "bands": {"send_le2": "send", "send_le8": "send"},
+        "per_item": {"pqz:send_le2": "legs", "pqz:send_le8": "legs"},
+        "measurements": "m.json",
+        **{"name": "t", "family": "evm", "assumptions": [], "ua_signer": 0x0108, "transaction": TX},
+        "ua_native": {"kinds": ["pqz"], "entries": []},
+        **{"per_byte": {}, "save": [], "verify": [], "margin": {}, "stand_in": {}},
+        "base": [{"kinds": ["pqz"], "entries": ["send_le2", "send_le8"]}],
+    }
+    rows = generate.table(inputs, pins({4: 900, 8: 1_000}))["base"]
+    got = [(r["entry"], r["per_item"]["measured_max"]) for r in rows if r["kind"] == "pqz" and r["fresh"]]
+    assert got == [("send", 2), ("send", 8)], got
+    # the reader prices a count between two bands at twice the lower one's last: the upper one's first point, or no table
+    for first in (3, 5):
+        assert refused(lambda n=first: generate.table(inputs, pins({n: 900, 8: 1_000}))), first
+
+
 def lanes(kind, entry, variant, fresh):
     return {f"{kind}_{entry}_fresh_{variant}": fresh, f"{kind}_{entry}_used_{variant}": fresh - 100}
 
 
-def refused(f):
+def refused(f, name=""):
+    """Whether `f` ends in a refusal that says `name`."""
     try:
         f()
-    except SystemExit:
-        return True
+    except SystemExit as e:
+        return name in str(e)
     return False
 
 
 def main():
+    bands()
     m = {**lanes("token", "mtxPay", "normal", 10_000), **lanes("token", "mtxPay", "normal_reg", 12_000)}
     m.update(lanes("zether", "mtxPay", "normal", 10_000))
     m["token_mtxPay_ua_normal"] = 15_000  # 15,000 - 10,000 - 1,000 = 4,000
@@ -197,6 +228,103 @@ def main():
     r = table(c2, kinds=("account",), entries=("reg",), per_item={"account:reg": "members"})[("account", "reg", True)]
     assert "regular" not in r and "regular" not in r["per_item"], "no points: none"
     assert "measured_max" not in r["per_item"], "no counted points: no bound"
+    # CLI-SDK-0009's Change of 2026-12-27: a named row loses the holder's check it was measured with, in both figures and in its
+    # sources; the row and the check, each rounded up apart, are never under the measurement; another row is as it was
+    hc = {"key": V, "entries": ["pqz:debit"], "note": "less the check"}
+    for total, check in ((10_000, 1_000), (10_400, 1_300), (10_999, 1_001)):
+        rows = [
+            {
+                "kind": kind,
+                "entry": "debit",
+                "gas": generate.ceil1000(total),
+                "measured": total,
+                "source": "m.json#a,b",
+                "stand_in": "si",
+                "regular": {"gas": 9_000, "measured": total - 2_000, "source": "m.json#a_regular,b_regular"},
+            }
+            for kind in ("pqz", "zether")
+        ]
+        kept = json.dumps(rows[1])
+        generate.without_check({"holder_check": hc}, {V: check}, rows)
+        assert json.dumps(rows[1]) == kept, "a row that is not named"
+        r = rows[0]
+        assert (r["measured"], r["regular"]["measured"]) == (total - check, total - 2_000 - check), r
+        for part, was in ((r, total), (r["regular"], total - 2_000)):
+            assert was <= part["gas"] + generate.ceil1000(check) < was + 2_000, r
+        assert (r["source"], r["stand_in"]) == (f"m.json#a-{V},b-{V}", "si; less the check"), r
+        assert r["regular"]["source"] == f"m.json#a_regular-{V},b_regular-{V}", r
+    small = [{"kind": "pqz", "entry": "debit", "measured": 1_000, "regular": {"measured": 1_000}}]
+    assert refused(lambda: generate.without_check({"holder_check": hc}, {V: 1_000}, small)), (
+        "a figure that holds no check"
+    )
+    assert refused(lambda: generate.without_check({"holder_check": hc}, {V: 1}, [])), "a named row that is not there"
+    # a row measured with a check that is not taken off keeps its figures and says that the quote adds the check again; a row
+    # of the holder-check list never says so, and no entry is in both lists
+    kc = {"note": "keeps the check of {check}", "entries": {"gov_router:pause": "a wallet", "zether:deposit": "its UA"}}
+    rows = [
+        {"kind": k, "entry": e, "gas": 9_000, "measured": 8_500, "source": "m.json#a", "regular": {"measured": 7_000}}
+        for k, e in (("gov_router", "pause"), ("zether", "deposit"), ("zether", "pause"))
+    ]
+    rows[1]["stand_in"] = "si"
+    rows.append({**json.loads(kept), "kind": "pqz"})
+    was = json.loads(json.dumps(rows))
+    generate.without_check({"holder_check": hc, "kept_check": kc}, {V: 1_000}, rows)
+    notes = ["keeps the check of a wallet", "si; keeps the check of its UA", None, "si; less the check"]
+    assert [r.get("stand_in") for r in rows] == notes, rows
+    for r, w in zip(rows[:3], was):
+        assert {**r, "stand_in": None} == {**w, "stand_in": None}, "a kept row's figures and sources"
+    both = {**kc, "entries": {"pqz:debit": "x"}}
+    assert refused(lambda: generate.without_check({"holder_check": hc, "kept_check": both}, {V: 1}, was[3:])), (
+        "an entry in both lists"
+    )
+    assert refused(lambda: generate.without_check({"kept_check": kc}, {}, was[:1])), "a kept row that is not there"
+    # a PQZ taxed payment: a row a form and a row a part, each the worst of its variants; a public fee on the forms that hide
+    # none, a derived signer less its check on every form; the forms on the holder-check list lose that check, a part does not
+    forms = [f"S{i >> 2}F{i >> 1 & 1}A{i & 1}" for i in range(8)]
+    hc = {"key": V, "entries": [f"pqz.{x[1]}{x[3]}{x[5]}:tax" for x in forms], "note": "less the check"}
+    inputs = {"ua_signer": 0x0108, "taxed": {"tax": {"envelope": True, "stand_in": "si", "parts": ["log"]}}}
+    m = {V: 1_000}
+    for i, x in enumerate(forms):
+        for what, more in (("fresh", 0), ("ua", 1_700), *((("fee", 40),) if x[3] == "0" else ())):
+            for v, g in (("a", 9_000 + i), ("b", 8_000)):
+                m[f"pqz_tax_{what}_{x}_{v}"] = g + more
+                m[f"pqz_tax_{what}_{x}_{v}_regular"] = g + more - 5_000
+                m[f"pqz_tax_{what}_{x}_{v}_state"] = 5_000
+    for v, g in (("a", 300), ("b", 700)):
+        m |= {f"pqz_tax_part_log_{v}": g, f"pqz_tax_part_log_{v}_regular": g, f"pqz_tax_part_log_{v}_state": 0}
+
+    def taxed(m):
+        rows = generate.taxed_rows(inputs, m, "m.json")
+        generate.without_check({"holder_check": hc}, m, rows)
+        return {r["kind"]: r for r in rows}
+
+    rows = taxed(m)
+    assert list(rows) == [f"pqz.{x[1]}{x[3]}{x[5]}" for x in forms] + ["pqz.log"], list(rows)
+    for i, r in enumerate(list(rows.values())[:8]):
+        assert (r["measured"], r["regular"]["measured"]) == (8_000 + i, 3_000 + i), r
+        assert r["ua_extra"]["measured"] == 700 and ("fee_extra" in r) == (r["kind"][5] == "0"), r
+        assert (
+            r["stand_in"] == "si; less the check"
+            and r["source"] == f"m.json#{','.join(f'pqz_tax_fresh_{forms[i]}_{v}-{V}' for v in 'ab')}"
+        )
+    assert (rows["pqz.log"]["measured"], rows["pqz.log"]["gas"], "stand_in" in rows["pqz.log"]) == (700, 1_000, False)
+    # a form, a fee, a derived signer, a part not measured: each by its own refusal, not a later step's
+    for gone, name in (
+        ("fresh_S0F1A1", "no measurement for pqz_tax_fresh_S0F1A1_"),
+        ("fee_S1F0A0", "pqz_tax_S1F0A0_: a public fee"),
+        ("ua_S1F1A1", "pqz_tax_S1F1A1_: a public fee"),
+        ("part_log", "no measurement for pqz_tax_part_log"),
+    ):
+        assert refused(lambda g=gone: taxed({k: v for k, v in m.items() if f"pqz_tax_{g}" not in k}), name), gone
+    assert refused(lambda: taxed({**m, V: 9_500})), "a form that holds no check"
+    state = taxed({k: 0 if "part_log" in k and k.endswith("_regular") else v for k, v in m.items()})["pqz.log"]
+    assert "regular" not in state and state["measured"] == 700, "a part of state gas alone has no split"
+    # an entry without a lane's envelope: no fee and no derived signer asked for
+    inputs["taxed"]["tax"]["envelope"] = False
+    bare = taxed({k: v for k, v in m.items() if "_fee_" not in k and "_ua_" not in k})
+    assert not any("fee_extra" in r or "ua_extra" in r for r in bare.values()) and len(bare) == 9, bare
+    inputs["taxed"]["tax"]["envelope"] = True
+    assert refused(lambda: taxed({**m, "pqz_tax_fee_S0F1A0_a": 9_042})), "a public fee on a form that hides one"
     # a fresh-only group (the registry writes): its fresh rows alone, no used lane asked for; the control refuses it
     f = {"kem_register_fresh_full": 2_000, "kem_register_fresh_full_regular": 50}
     nat = {"kinds": [], "entries": ["register"]}
@@ -218,8 +346,6 @@ def main():
     assert refused(lambda: table(u, kinds=("app",), entries=("createSession",), native=nat))
     # review R2-B-5: the committed measurement's points inside the createSession grid are under the row's regular line; one
     # raised above it refuses the table (the control: as measured, it builds)
-    import json
-
     with open(os.path.join(generate.ROOT, "clients", "scaas-sdk", "gas", "inputs.json")) as f:
         inputs = json.load(f)
     real = generate.load_measurements(os.path.join(generate.ROOT, inputs["measurements"]))
@@ -276,6 +402,21 @@ def main():
         with open(os.path.join(d, "C.json"), "w") as f:
             json.dump({"x": 2}, f)
         assert refused(lambda: generate.load_measurements(d))
+    # ARCH-POS-0018: a kind's check on the registry's cached key is a row of its own, its path named; not measured, refused
+    soft = {
+        "measurements": "m.json", "name": "t", "family": "evm", "assumptions": [], "per_item": {}, "per_byte": {}, "save": [],
+        "verify": [], "verify_paths": {"cache": [0x0131]}, "margin": {}, "stand_in": {"305": "the precompile's"}, "base": [],
+        "ua_signer": 0x0108, "ua_native": {"kinds": [], "entries": []}, "transaction": TX,
+    }  # fmt: skip
+    pins = {V: 1_000, "verify_native_sig_bytes": 96, "verify_0x0131_sig_bytes": 3_328}
+    rows = [
+        r for r in generate.table(soft, {**pins, "verify_0x0131_cache_delta": 5_001})["verify"] if r["signer"] == 0x0131
+    ]
+    want = {"signer": 0x0131, "gas": 6_000, "measured": 5_001, "sig_bytes": 3_328, "path": "cache"}
+    assert rows == [{**want, "source": rows[0]["source"]}] and rows[0]["source"].endswith(
+        "#verify_0x0131_cache_delta"
+    ), rows
+    assert refused(lambda: generate.table(soft, pins), "verify_0x0131_cache_delta"), "a cached check not measured"
     # review X-6: `--out <file>.json` takes the one v2 document, unsplit, so a module's own entries need no contract
     # (CLI-SDK-0009); any other path the reference directory
     mod = dict(t, base=[{"kind": "nft", "entry": "mint"}])

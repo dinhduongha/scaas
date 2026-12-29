@@ -4,6 +4,9 @@
 # struct).
 _S = f"{UA}/src/wallet/pool/signed.rs"
 _POL = f"{UA}/src/wallet/policy.rs"
+# the group records moved to group_record.rs and the exclusion's signature to policy.rs `metatx_sig` (pqz-pool L3 Task 20: one rule for
+# both pool families)
+_G = f"{UA}/src/wallet/pool/group_record.rs"
 _ASP = ua_test("--test zether_pool_display asp_root_row")
 _EXC = ua_test("--test zether_pool_display exclusion_row")
 _GEN = ua_test("--test zether_pool_routes generic_route_refuses_the_pool_structs")
@@ -61,9 +64,9 @@ TASKS["19"] = [
         "excl-purpose-zether-pool",
         [
             (
-                _S,
-                '        KeyRef::Ua { .. } => ua_sig(key, None, &crate::purpose_tag("metatx")?, &digest),',
-                "        KeyRef::Ua { .. } => crate::wallet::uasig::ua_sig_pool(key, None, &digest),",
+                _POL,
+                '            super::ua_sig(key, None, &crate::purpose_tag("metatx")?, digest)\n',
+                "            super::uasig::ua_sig_pool(super::sign::PoolFamily::Zether, key, None, digest)\n",
             )
         ],
         _EXC,
@@ -97,7 +100,7 @@ TASKS["19"] += [
     ("disp-kem-hash-unchecked", [(_K, *_off("shown.kem_pk_hash != *kem_pk_hash"))], _KV, "kem version: kemPkHash"),
     (
         "disp-kemversion-unchecked",
-        [(_K, "        kem_shown(shown, key.family, key.version, &key.kem_pk_hash())?;\n", "")],
+        [(_K, "    kem_shown(shown, key.family, key.version, &key.kem_pk_hash())?;\n    key.record_digest()", "    let _ = shown;\n    key.record_digest()")],
         _KV,
         "kem version: family",
     ),
@@ -115,19 +118,19 @@ TASKS["19"] += [
     ),
     (
         "disp-kemgroup-terms-unrequired",
-        [(_S, "    if !shown.custody_terms || group_of(by) != Some(record.ua) {", "    if group_of(by) != Some(record.ua) {")],
+        [(_G, "    if !shown.custody_terms || group_of(by) != Some(record.ua) {", "    if group_of(by) != Some(record.ua) {")],
         _GK,
         "group kem: custody terms, native true",
     ),
     (
         "disp-kemgroup-unchecked",
-        [(_S, "    kem_shown(shown, record.family, record.version, &record.kem_pk_hash)?;\n", "")],
+        [(_G, "    kem_shown(shown, record.family, record.version, &record.kem_pk_hash)?;\n", "")],
         _GK,
         "group kem: family, native true",
     ),
     (
         "kemgroup-ua-unbound",
-        [(_S, " || group_of(by) != Some(record.ua)", "")],
+        [(_G, " || group_of(by) != Some(record.ua)", "")],
         _GK,
         "group kem: another UA's record, native true",
     ),
@@ -135,7 +138,7 @@ TASKS["19"] += [
     # an explicit hash check beside it was equivalent (survived at 6095293ca) and is gone
     (
         "kemgroup-hash-unbound",
-        [(_S, *_off("td.digest()? != *digest"))],
+        [(_G, *_off("td.digest()? != *digest"))],
         _GK,
         "group kem: a kemPkHash not its key's, native true",
     ),
@@ -145,7 +148,7 @@ TASKS["19"] += [
 # each killed by its row of tests/zether_pool_display.rs. The two records and ZetherPoolCustody on the generic route
 # have no line to mutate (no check of sign_scaas names a portable record: generic_route_refuses_the_records pins it).
 _I = f"{UA}/src/wallet/pool/issue.rs"
-_C = f"{UA}/src/wallet/pool/custody.rs"
+_C = f"{UA}/src/wallet/pool/custody_rule.rs"
 _PR = ua_test("--test zether_pool_display published_request_row")
 _GPR = ua_test("--test zether_pool_display group_published_request_row")
 _CU = ua_test("--test zether_pool_display custody_row")
@@ -163,36 +166,37 @@ TASKS["19"] += [
         "group pubreq: zero word without the limit, native true",
     ),
     (
+        # re-anchored after B6: its own-seed check sits between the shown terms and the signature
         "disp-pubreq-unchecked",
-        [(_I, "        request_shown(shown, r)?;\n        signed(key, r)", "        signed(key, r)")],
+        [(_I, "        request_shown(shown, r)?;\n        // the address against", "        // the address against")],
         _PR,
         "pubreq: chain",
     ),
     (
         "disp-pubreq-cosign-unchecked",
-        [(_I, "        request_shown(shown, r)?;\n        self.sign_member", "        self.sign_member")],
+        [(_I, "        request_shown(shown, r)?;\n        custody.of_request", "        custody.of_request")],
         _PR,
         "pubreq cosign: chain",
     ),
     (
         "disp-pubreq-group-unchecked",
-        [(_S, "    request_shown(shown, record)?;\n", "")],
+        [(_G, "    request_shown(shown, record)?;\n", "")],
         _GPR,
         "group pubreq: zero word without the limit, native true",
     ),
     (
         "pubreq-group-ua-unbound",
-        [(_S, *_off("group_of(by) != Some(record.ua)"))],
+        [(_G, *_off("group_of(by) != Some(record.ua) || record.seq != count"))],
         _GPR,
         "group pubreq: another UA's request, native true",
     ),
     (
         "pubreq-group-word-unchecked",
-        [(_S, *_off("record.kem_pk_hash != [0; 32] && record.kem_pk_hash != *registered"))],
+        [(_G, "        || (record.kem_pk_hash != [0; 32] && record.kem_pk_hash != *registered)\n", "")],
         _GPR,
         "group pubreq: another word, native true",
     ),
-    ("disp-custody-msig-unchecked", [(_C, *_off("terms.msig != self.ua"))], _CU, "custody: msig"),
+    ("disp-custody-msig-unchecked", [(_C, *_off("terms.msig != ua"))], _CU, "custody: msig"),
     ("disp-custody-member-unchecked", [(_C, *_off("terms.member != member"))], _CU, "custody: member"),
     ("disp-custody-role-unchecked", [(_C, *_off("terms.role != role"))], _CU, "custody: role"),
 ]

@@ -3,6 +3,7 @@
 //! The chain reads go through `scaas_rpc::evm::EvmPool` (CLI-RPC-0001, plan T5): the endpoint list, failover, identity, the
 //! bounded transport; this file keeps the lane key, signing and sending, and the reads over the node's own types.
 use alloy::eips::eip2718::Encodable2718;
+use alloy::eips::BlockNumberOrTag;
 use alloy::network::{EthereumWallet, NetworkTransactionBuilder, TransactionBuilder};
 use alloy::primitives::{Address, Bytes, B256, U256};
 use alloy::providers::{DynProvider, Provider};
@@ -13,9 +14,12 @@ use alloy::transports::TransportError;
 use anyhow::{anyhow, Result};
 use scaas_rpc::evm::EvmPool;
 
-use crate::abi::{decode_revert, IMtxIds, IToken, IUALedger};
+use crate::abi::{decode_revert, IToken, IUALedger};
+use crate::adapter::NoReading;
 use crate::config::ChainCfg;
+use crate::mark::{self, Ask, Mark};
 use crate::submit::MetaRef;
+use crate::typed::Bound;
 
 pub use scaas_rpc::endpoint::redact_urls;
 pub use scaas_rpc::evm::{is_contract, BlockGas, SimError};
@@ -49,6 +53,74 @@ pub struct Chain {
     /// The lane's final block (`finality.mode`): `tag` the `finalized` block, `depth` the head less `finality.depth`,
     /// `instant` the head.
     final_choice: scaas_rpc::pool::BlockChoice,
+}
+
+/// The gas of one read of a job's mark: the contract is the job's own choice. Of the views of ours, read in the contracts, the dearest
+/// is the Zether pool's `poolAspRoots`: 31 cold slots, about 65,000 gas; the others read one record. A contract that needs more gives no reading; it is not an endpoint that does not answer.
+const NONCE_GAS: u64 = 1_000_000;
+
+/// The gas of any other view ([`Chain::call_view`]): the dearest of ours is a tree commit's `pathListOf`, 512 hashes and their targets,
+/// about 1,300,000.
+const VIEW_GAS: u64 = 10_000_000;
+
+/// `answer` says that the EVM halted: the contract's fault within the gas it had, not the endpoint's. The names are geth's, Anvil's and
+/// Nethermind's.
+fn halted(answer: &str) -> bool {
+    let answer = answer.to_lowercase();
+    HALTS.iter().any(|t| answer.contains(t))
+}
+const HALTS: &[&str] = &[
+    "out of gas",
+    "gas required exceeds allowance",
+    "gas uint64 overflow",
+    // Anvil and Reth, before every halt's own name
+    "evm error",
+    "invalid opcode",
+    "invalid instruction",
+    "invalid jump destination",
+    "stack underflow",
+    "stack limit reached",
+    "write protection",
+    "return data out of bounds",
+    "max call depth exceeded",
+];
+
+fn failover_read(view: &str) -> anyhow::Error {
+    anyhow!("FAILOVER_ANSWER: {view} read on a failover endpoint (the first endpoint did not answer); read again")
+}
+
+type At = scaas_rpc::pool::ReadAt<B256>;
+
+/// A request of read `at` that failed: that endpoint's failure, so the whole read moves to the next one.
+fn read_failed(at: &At, why: &str) -> scaas_rpc::pool::ReadError {
+    use scaas_rpc::{EndpointFailure, FailureKind};
+    scaas_rpc::pool::ReadError::Failure(EndpointFailure::new(
+        at.endpoint,
+        FailureKind::Transport,
+        why,
+    ))
+}
+
+/// The own `(timestamp, number)` of the block read `at` names, by its hash, from the endpoint that answers the read (`p`). On
+/// Arbitrum the contracts' `block.number` is the L1's: where the header has an `l1BlockNumber`, that one alone counts.
+async fn block_head(
+    p: &DynProvider,
+    at: &At,
+) -> std::result::Result<(u64, u64), scaas_rpc::pool::ReadError> {
+    let b: serde_json::Value = p
+        .raw_request("eth_getBlockByHash".into(), (at.hash, false))
+        .await
+        .map_err(|e| read_failed(at, &e.to_string()))?;
+    let word = |k: &str| {
+        b[k].as_str()
+            .and_then(|t| u64::from_str_radix(t.trim_start_matches("0x"), 16).ok())
+            .ok_or_else(|| read_failed(at, &format!("block without a {k}")))
+    };
+    let n = match b["l1BlockNumber"].is_null() {
+        true => "number",
+        false => "l1BlockNumber",
+    };
+    Ok((word("timestamp")?, word(n)?))
 }
 
 impl Chain {
@@ -196,9 +268,14 @@ impl Chain {
         self.pool.seen_head()
     }
 
-    /// [`Chain::read`] of one `eth_call` from `from` (with `gas` when given), classified by [`classify`].
-    pub async fn call_tx(&self, tx: TransactionRequest) -> std::result::Result<Bytes, SimError> {
-        self.pool.call_tx(tx).await
+    /// [`Chain::read`] of one `eth_call` from `from` (with `gas` when given), classified by [`classify`]. A simulation of what may be sent
+    /// runs at `pending`, behind what waits in the pool; what is read as a fact is read at `latest`.
+    pub async fn call_tx(
+        &self,
+        tx: TransactionRequest,
+        at: BlockNumberOrTag,
+    ) -> std::result::Result<Bytes, SimError> {
+        self.pool.call_tx(tx, at).await
     }
 
     /// `eth_call` + `eth_estimateGas` từ địa chỉ relayer.
@@ -257,17 +334,45 @@ impl Chain {
         Ok(Some(a))
     }
 
-    /// A view call; a revert is the contract's answer (`SimError::Revert`), anything else the transport's.
+    /// One read of a contract that a job may have chosen, at most `gas`: a revert, or a halt within that gas ([`halted`]), is the
+    /// contract's answer (`SimError::Revert`), the answering endpoint's; anything else the transport's. `at` is always named: alloy
+    /// asks at `pending` when no block is, a state that holds what waits in the pool, the lane's own transactions too.
+    async fn bounded(
+        &self,
+        to: Address,
+        data: Bytes,
+        gas: u64,
+        at: BlockNumberOrTag,
+    ) -> std::result::Result<Bytes, SimError> {
+        let tx = TransactionRequest::default()
+            .with_to(to)
+            .with_input(data)
+            .with_gas_limit(gas);
+        let out = self.pool.raw_read(|p| {
+            let tx = tx.clone();
+            async move {
+                match p.call(tx).block(at.into()).await.map_err(|e| classify(&e)) {
+                    // an answer: the next endpoint is not asked, and no other's failure hides it
+                    Err(SimError::Transport(r)) if halted(&r) => Ok(Err(r)),
+                    out => out.map(Ok),
+                }
+            }
+        });
+        out.await?.map_err(SimError::Revert)
+    }
+
+    /// A view call at the latest block within [`VIEW_GAS`], as [`Chain::bounded`] answers.
     pub async fn call_view<C: SolCall>(
         &self,
         to: Address,
         call: C,
     ) -> std::result::Result<C::Return, SimError> {
         let out = self
-            .call_tx(
-                TransactionRequest::default()
-                    .with_to(to)
-                    .with_input(call.abi_encode()),
+            .bounded(
+                to,
+                call.abi_encode().into(),
+                VIEW_GAS,
+                BlockNumberOrTag::Latest,
             )
             .await?;
         C::abi_decode_returns(&out).map_err(|e| SimError::Revert(format!("decode: {e}")))
@@ -288,10 +393,65 @@ impl Chain {
         C::abi_decode_returns(&out.value).map_err(|e| anyhow!("decode: {e}"))
     }
 
-    /// `eth_call` of calldata built by ABI type (group 3f: a PQZ token's statement views, `crate::pqz`).
-    pub async fn call_raw(&self, to: Address, data: Bytes) -> std::result::Result<Bytes, SimError> {
-        self.call_tx(TransactionRequest::default().with_to(to).with_input(data))
+    /// PWR-0014 step 2, one logical read: on one endpoint at one block (its `latest`, pinned by hash, EIP-1898), `data` called to
+    /// `to` from the lane at exactly `gas` (a contract revert is the answer, decoded); when `then` takes that revert, `view` called
+    /// to `to` on the same endpoint at the same block. A transport error, a revert of `view` or a block that moved is that
+    /// endpoint's failure, failed over as a plain read ([`Chain::read`]); none left: `SimError::Transport`.
+    pub async fn call_then_view(
+        &self,
+        to: Address,
+        data: Bytes,
+        gas: u64,
+        view: Bytes,
+        then: fn(&str) -> bool,
+    ) -> std::result::Result<(std::result::Result<Bytes, String>, Option<Bytes>), SimError> {
+        let (pool, from) = (&self.pool, self.address);
+        let a = pool
+            .read_at_block(
+                scaas_rpc::pool::BlockChoice::Latest,
+                scaas_rpc::Purpose::Plain,
+                |at| {
+                    let (data, view) = (data.clone(), view.clone());
+                    async move {
+                        let (p, block) = (
+                            pool.endpoint(at.endpoint, at.deadline),
+                            scaas_rpc::evm::pinned(&at),
+                        );
+                        let failed = |why: String| read_failed(&at, &why);
+                        let tx = TransactionRequest::default()
+                            .with_from(from)
+                            .with_to(to)
+                            .with_input(data)
+                            .with_gas_limit(gas);
+                        let sim = match p.call(tx).block(block).await {
+                            Ok(b) => Ok(b),
+                            Err(e) => match classify(&e) {
+                                SimError::Revert(r) => Err(r),
+                                SimError::Transport(t) => return Err(failed(t)),
+                            },
+                        };
+                        let second = match &sim {
+                            Err(r) if then(r) => Some(
+                                p.call(TransactionRequest::default().with_to(to).with_input(view))
+                                    .block(block)
+                                    .await
+                                    .map_err(|e| failed(format!("{e}")))?,
+                            ),
+                            _ => None,
+                        };
+                        Ok((sim, second))
+                    }
+                },
+            )
             .await
+            .map_err(|e| SimError::Transport(e.to_string()))?;
+        Ok(a.value)
+    }
+
+    /// `eth_call`, at the latest block, of calldata built by ABI type (group 3f: a PQZ token's statement views, `crate::pqz`).
+    pub async fn call_raw(&self, to: Address, data: Bytes) -> std::result::Result<Bytes, SimError> {
+        let tx = TransactionRequest::default().with_to(to).with_input(data);
+        self.call_tx(tx, BlockNumberOrTag::Latest).await
     }
 
     /// `eth_call` from the lane with exactly `gas` (sizing `mtxSettle`, `guard::settle_gas`).
@@ -307,6 +467,7 @@ impl Chain {
                 .with_to(to)
                 .with_input(data)
                 .with_gas_limit(gas),
+            BlockNumberOrTag::Pending,
         )
         .await
     }
@@ -366,58 +527,145 @@ impl Chain {
             .map_err(|e| anyhow!("{e}"))
     }
 
-    async fn view<C: SolCall>(&self, to: Address, call: C) -> Result<C::Return> {
-        self.call_view(to, call).await.map_err(|e| anyhow!("{e}"))
+    /// One bounded read, at the latest block, of a contract that the job names: `Err` of the inner result when the contract gives none.
+    async fn record_read(&self, to: Address, data: Bytes) -> Result<Result<Bytes, String>> {
+        match self
+            .bounded(to, data, NONCE_GAS, BlockNumberOrTag::Latest)
+            .await
+        {
+            Ok(out) => Ok(Ok(out)),
+            Err(SimError::Revert(r)) => Ok(Err(r)),
+            Err(e) => Err(anyhow!("{e}")),
+        }
     }
 
-    /// The subject's next nonce on its lane (R80), by the contract's kind (ua-mtx-merge plan T14): `mtxNonce(bytes32 id, batch)`
-    /// on a token, the router and a mandate wallet (one nonce map on ids, CTR-UA-0026: an address envelope's `from` padded),
-    /// `mtxNonce(address, batch)` on `SmartKeyAccount`. A router op of a derived subject (G1, CTR-GOV-0033): `mtxNonceFor(target,
-    /// from, batch)`, the map of the registry the router checks it on (a native id has one map, `mtxNonce`).
-    pub async fn subject_nonce(&self, m: &MetaRef) -> Result<U256> {
-        if let Some(target) = m.gov_target.filter(|_| m.from[..12] != [0u8; 12]) {
-            return self
-                .view(
-                    m.token,
-                    crate::abi::IGovRouterNonce::mtxNonceForCall {
-                        target,
-                        from: m.from,
-                        lane: m.batch,
-                    },
-                )
-                .await;
-        }
-        if m.addr_nonce {
-            return self
-                .view(
-                    m.token,
-                    IToken::mtxNonceCall {
-                        from: Address::from_word(m.from),
-                        batch: m.batch,
-                    },
-                )
-                .await;
-        }
-        self.view(
-            m.token,
-            IMtxIds::mtxNonceCall {
-                from: m.from,
-                batch: m.batch,
-            },
-        )
-        .await
+    /// The call that reads `m`; an order's digest and the pool's `aspUA` are read first.
+    async fn mark_call(&self, m: &Mark) -> Result<Bytes> {
+        let none = |e: String| NoReading::new(format!("{}: {e}", m.view));
+        Ok(match &m.ask {
+            Ask::Call(data) => data.clone(),
+            Ask::Order { hash, dex } => {
+                let h = crate::guard::order_digest(self, m.at, *hash, *dex).await;
+                let h = h.map_err(|e| match e {
+                    crate::guard::Refusal::Policy(r) => none(r).into(),
+                    crate::guard::Refusal::Transport(r) => anyhow!("{r}"),
+                })?;
+                IToken::pulledCall { orderHash: h }.abi_encode().into()
+            }
+            Ask::AspNonce { batch } => {
+                let asked = mark::IPqzMarks::poolConfigCall {}.abi_encode();
+                let config = self.record_read(m.at, asked.into()).await?.map_err(none)?;
+                let asp = mark::word_at(&config, mark::ASP_WORD).map_err(none)?;
+                mark::nonce_of(asp.into(), *batch).into()
+            }
+        })
     }
 
-    /// R80: `m`'s subject nonce is spent (`mtxNonce > nonce`). Fable recheck 7 R7-1: a "not spent" read while a failover endpoint
+    /// R80: `m` is used at the latest block ([`crate::mark`]). A contract that refuses the view, answers something else, needs more than [`NONCE_GAS`], or
+    /// an address without code gives no reading ([`NoReading`]). Fable recheck 7 R7-1: a "not used" read while a failover endpoint
     /// answered is no verdict (it may be a block behind another relayer's landing): `Err`, which every caller treats as unread;
-    /// a "spent" stands (a nonce only grows).
-    pub async fn nonce_spent(&self, m: &MetaRef) -> Result<bool> {
-        let mark = self.failover_answers();
-        let spent = self.subject_nonce(m).await? > m.nonce;
-        if !spent && self.failover_answers() != mark {
-            return Err(anyhow!("FAILOVER_ANSWER: mtxNonce read on a failover endpoint (the first endpoint did not answer); read again"));
+    /// a "used" stands (a mark is never taken back). No reading there is no verdict either.
+    pub async fn mark_used(&self, m: &Mark) -> Result<bool> {
+        let before = self.failover_answers();
+        let read = async {
+            let data = self.mark_call(m).await?;
+            let out = self.record_read(m.at, data).await?;
+            let used = out.and_then(|out| m.used(&out));
+            used.map_err(|e| NoReading::new(format!("{}: {e}", m.view)).into())
+        };
+        let used = read.await;
+        if !matches!(used, Ok(true)) && self.failover_answers() != before {
+            return Err(failover_read(m.view));
         }
-        Ok(spent)
+        used
+    }
+
+    /// `m` is used in the pending state: by a transaction that waits in the network, when [`Chain::mark_used`] reads it unused. No
+    /// answer is no "unused", a revert among them: the latest block's state gave one.
+    pub async fn mark_pending(&self, m: &Mark) -> Result<bool> {
+        let data = self.mark_call(m).await?;
+        let out = self
+            .bounded(m.at, data, NONCE_GAS, BlockNumberOrTag::Pending)
+            .await
+            .map_err(|e| anyhow!("{}: {e}", m.view))?;
+        m.used(&out).map_err(|e| anyhow!("{}: {e}", m.view))
+    }
+
+    /// NODE-LANE-0009 (submit-lanes.md#expiry-read), the read that ends a job past its own `validUntil`: `(spent, past)`, the
+    /// mark used, and the block past `until`, the deadline the bytes sign (inclusive: a block at `until` still takes them).
+    /// One logical read on one endpoint: its latest block named by hash, that block's own timestamp and number and the nonce in its
+    /// state, so unspent and past is final. `m` `None` (a job with no mark): the block alone; with no `until` either,
+    /// nothing is asked. "Not spent" on a failover endpoint's answer stays unread, as [`Chain::mark_used`]'s.
+    pub async fn spent_past(&self, m: Option<&Mark>, until: Option<Bound>) -> Result<(bool, bool)> {
+        if m.is_none() && until.is_none() {
+            return Ok((false, false));
+        }
+        let (mark, pool) = (self.failover_answers(), &self.pool);
+        let ask = match m {
+            Some(m) => Some((m, self.mark_call(m).await?)),
+            None => None,
+        };
+        let ask = ask.as_ref();
+        let (spent, past) = pool
+            .read_at_block(
+                scaas_rpc::pool::BlockChoice::Latest,
+                scaas_rpc::Purpose::Plain,
+                |at| async move {
+                    let p = pool.endpoint(at.endpoint, at.deadline);
+                    let (time, number) = block_head(&p, &at).await?;
+                    let past = until.is_some_and(|u| u.past(time, number));
+                    let Some((m, data)) = ask else {
+                        return Ok((Ok(false), past));
+                    };
+                    let out = p
+                        .call(
+                            TransactionRequest::default()
+                                .with_to(m.at)
+                                .with_input(data.clone())
+                                .with_gas_limit(NONCE_GAS),
+                        )
+                        .block(scaas_rpc::evm::pinned(&at))
+                        .await;
+                    let used = match out.map_err(|e| classify(&e)) {
+                        Ok(out) => m.used(&out),
+                        Err(SimError::Revert(r)) => Err(r),
+                        Err(SimError::Transport(r)) if halted(&r) => Err(r),
+                        Err(SimError::Transport(e)) => return Err(read_failed(&at, &e)),
+                    };
+                    Ok((used, past))
+                },
+            )
+            .await
+            .map_err(|e| anyhow!("{e}"))?
+            .value;
+        let view = m.map_or("the block", |m| m.view);
+        if spent != Ok(true) && self.failover_answers() != mark {
+            return Err(failover_read(view));
+        }
+        match spent {
+            Ok(spent) => Ok((spent, past)),
+            Err(e) => Err(NoReading::new(format!("{view}: {e}")).into()),
+        }
+    }
+
+    /// The timestamp of the first endpoint's latest block. A failover endpoint's answer is unread: two endpoints are not one clock.
+    pub async fn head_time(&self) -> Result<u64> {
+        let (mark, pool) = (self.failover_answers(), &self.pool);
+        let read = pool
+            .read_at_block(
+                scaas_rpc::pool::BlockChoice::Latest,
+                scaas_rpc::Purpose::Plain,
+                |at| async move {
+                    let p = pool.endpoint(at.endpoint, at.deadline);
+                    Ok(block_head(&p, &at).await?.0)
+                },
+            )
+            .await
+            .map_err(|e| anyhow!("{e}"))?;
+        if self.failover_answers() != mark {
+            return Err(anyhow!("FAILOVER_ANSWER: the head's time read on a failover endpoint (the first endpoint did not answer); read again"));
+        }
+        Ok(read.value)
     }
 
     /// `MetaTransactionExecuted` (a UA subject: `UAMetaTransactionExecuted`) of `(from, batch, nonce)` trong `lookback`
@@ -684,6 +932,14 @@ pub(crate) mod tests {
     }
 
     /// A fake RPC answering each request with `f(request)` (a `result` or an `error` member), counting the requests.
+    /// The word that [`Mark::nonce`] compares.
+    async fn next_nonce(c: &Chain, m: &MetaRef) -> U256 {
+        let k = Mark::nonce(m);
+        let data = c.mark_call(&k).await.unwrap();
+        let out = c.record_read(k.at, data).await.unwrap().unwrap();
+        mark::word_at(&out, 0).unwrap()
+    }
+
     pub(crate) async fn fake_rpc(
         f: fn(&Value) -> Value,
     ) -> (String, std::sync::Arc<std::sync::atomic::AtomicUsize>) {
@@ -1017,18 +1273,20 @@ pub(crate) mod tests {
             "control: the first endpoint's head does"
         );
         assert_eq!(
-            c.subject_nonce(&MetaRef {
-                token: Address::ZERO,
-                from: B256::ZERO,
-                batch: U256::ZERO,
-                nonce: U256::ZERO,
-                digest: None,
-                ua: true,
-                addr_nonce: false,
-                gov_target: None
-            })
-            .await
-            .unwrap(),
+            next_nonce(
+                &c,
+                &MetaRef {
+                    token: Address::ZERO,
+                    from: B256::ZERO,
+                    batch: U256::ZERO,
+                    nonce: U256::ZERO,
+                    digest: None,
+                    ua: true,
+                    addr_nonce: false,
+                    gov_target: None
+                }
+            )
+            .await,
             U256::from(5),
             "the subject nonce view fails over too"
         );
@@ -1063,21 +1321,326 @@ pub(crate) mod tests {
         let (unspent, _) = fake_rpc(at(3)).await;
         let (spent, _) = fake_rpc(at(4)).await;
         assert!(
-            !chain_of(&[&unspent]).nonce_spent(&m).await.unwrap(),
+            !chain_of(&[&unspent])
+                .mark_used(&Mark::nonce(&m))
+                .await
+                .unwrap(),
             "control: the first endpoint's answer"
         );
         let e = chain_of(&["http://127.0.0.1:9", &unspent])
-            .nonce_spent(&m)
+            .mark_used(&Mark::nonce(&m))
             .await
             .unwrap_err();
         assert!(e.to_string().starts_with("FAILOVER_ANSWER"), "{e:#}");
         assert!(
             chain_of(&["http://127.0.0.1:9", &spent])
-                .nonce_spent(&m)
+                .mark_used(&Mark::nonce(&m))
                 .await
                 .unwrap(),
             "spent on a failover endpoint stands"
         );
+    }
+
+    /// The contract a job names may loop: the read names its gas, and "out of gas" within it is the contract's answer, no reading, at the
+    /// latest block and at a pinned one. Control: another error of the endpoint is no answer.
+    #[tokio::test]
+    async fn a_nonce_view_that_runs_out_of_its_gas_gives_no_reading() {
+        let m = MetaRef {
+            token: Address::ZERO,
+            from: B256::ZERO,
+            batch: U256::ZERO,
+            nonce: U256::from(3),
+            digest: None,
+            ua: true,
+            addr_nonce: false,
+            gov_target: None,
+        };
+        fn answer(r: &Value, why: &str) -> Value {
+            let mut b =
+                serde_json::from_str::<Value>(include_str!("../tests/vectors/hedera_testnet.json"))
+                    .unwrap()["block"]
+                    .clone();
+            b["number"] = json!("0x10");
+            match r["method"].as_str().unwrap() {
+                "eth_blockNumber" => json!({"result": "0x10"}),
+                "eth_call" if r["params"][0]["gas"] == format!("{NONCE_GAS:#x}") => {
+                    json!({"error": {"code": -32000, "message": why}})
+                }
+                _ => json!({"result": b}),
+            }
+        }
+        let (loops, _) = fake_rpc(|r| answer(r, "out of gas")).await;
+        // `eth_call` of `0xfe` on Anvil 1.9.0
+        let (halts, _) = fake_rpc(|r| answer(r, "EVM error InvalidFEOpcode")).await;
+        let (down, _) = fake_rpc(|r| answer(r, "upstream timeout")).await;
+        for (url, read) in [(&loops, false), (&halts, false), (&down, true)] {
+            let c = chain_of(&[url]);
+            let now = c.mark_used(&Mark::nonce(&m)).await.unwrap_err();
+            let past = c
+                .spent_past(Some(&Mark::nonce(&m)), Some(Bound::Time(1)))
+                .await;
+            for e in [now, past.unwrap_err()] {
+                assert_eq!(!e.is::<NoReading>(), read, "{e:#}");
+            }
+        }
+    }
+
+    /// alloy asks at `pending` when no block is named. A mark and a view are read at the latest block, so a transaction in the pool uses
+    /// nothing; [`Chain::mark_pending`] and a simulation ask the pending state.
+    #[tokio::test]
+    async fn a_mark_and_a_view_are_read_at_the_latest_block() {
+        let (url, _) = fake_rpc(|r| {
+            if r["method"] != "eth_call" {
+                return json!({"result": "0x10"});
+            }
+            let at = if r["params"][1] == "latest" { 3 } else { 4 };
+            if at == 4 && r["params"][0]["to"] == format!("{:#x}", Address::repeat_byte(1)) {
+                return json!({"error": {"code": 3, "message": "execution reverted", "data": "0x"}});
+            }
+            json!({"result": format!("0x{at:064x}")})
+        })
+        .await;
+        let c = chain_of(&[&url]);
+        let mut m = Mark::nonce(&MetaRef {
+            token: Address::ZERO,
+            from: B256::ZERO,
+            batch: U256::ZERO,
+            nonce: U256::from(3),
+            digest: None,
+            ua: true,
+            addr_nonce: false,
+            gov_target: None,
+        });
+        assert!(!c.mark_used(&m).await.unwrap());
+        assert!(c.mark_pending(&m).await.unwrap());
+        // a pending state that gives no reading is not "unused"
+        m.at = Address::repeat_byte(1);
+        assert!(!c.mark_used(&m).await.unwrap());
+        assert!(c.mark_pending(&m).await.is_err());
+        let view = c.call_view(Address::ZERO, IToken::chainUidCall {}).await;
+        assert_eq!(view.unwrap(), B256::from(U256::from(3)));
+        let raw = c.call_raw(Address::ZERO, Bytes::new()).await.unwrap();
+        assert_eq!(raw[31], 3);
+        // what may be sent is simulated behind the pool
+        let gas = c.call_with_gas(Address::ZERO, Bytes::new(), 1).await;
+        assert_eq!(gas.unwrap()[31], 4);
+    }
+
+    /// Every view names its gas, and a halt within it is the contract's answer, of the endpoint that gave it: the next one is not asked. An
+    /// answer from a failover endpoint is known as one. Control: an endpoint's own failure.
+    #[tokio::test]
+    async fn a_view_that_halts_is_the_contracts_answer() {
+        fn answer(r: &Value, why: &str) -> Value {
+            let gas = json!(format!("{VIEW_GAS:#x}"));
+            match r["method"] == "eth_call" && r["params"][0]["gas"] == gas {
+                true => json!({"error": {"code": -32000, "message": why}}),
+                false => json!({"result": "0x10"}),
+            }
+        }
+        let view = |c: Chain| async move {
+            let read = c.call_view(Address::ZERO, IToken::chainUidCall {}).await;
+            (read.unwrap_err(), c.failover_answers())
+        };
+        let (down, _) = fake_rpc(|r| answer(r, "upstream timeout")).await;
+        let (ok, _) = fake_rpc(|_| json!({"result": "0x10"})).await;
+        for (rpc, why) in [
+            (fake_rpc(|r| answer(r, "out of gas")).await, "out of gas"),
+            (
+                fake_rpc(|r| answer(r, "invalid opcode: INVALID")).await,
+                "invalid opcode: INVALID",
+            ),
+            (
+                fake_rpc(|r| answer(r, "EVM error OutOfGas")).await,
+                "EVM error OutOfGas",
+            ),
+        ] {
+            let url = rpc.0;
+            let first = view(chain_of(&[&url, &ok])).await;
+            assert_eq!(first, (SimError::Revert(why.into()), 0));
+            let second = view(chain_of(&[&down, &url])).await;
+            assert_eq!(second, (SimError::Revert(why.into()), 1));
+            let both = view(chain_of(&[&url, &down])).await;
+            assert_eq!(both, (SimError::Revert(why.into()), 0));
+        }
+        let (e, _) = view(chain_of(&[&down])).await;
+        assert!(matches!(e, SimError::Transport(_)), "{e:?}");
+    }
+
+    /// An ASP root's nonce is of the UA that the pool names: `poolConfig()` first, then that UA's nonce. A token without a pool gives no
+    /// reading.
+    #[tokio::test]
+    async fn an_asp_roots_nonce_is_of_the_pools_asp() {
+        use alloy::sol_types::SolValue;
+        alloy::sol! {
+            struct PoolConfig { uint8 mode; uint8 hashMatrix; uint8 hashKind; uint8 ragequitMode; uint8 associationMode;
+                bytes32 aspUA; bool auditorLink; uint64[] denominations; uint64 maxFee; }
+        }
+        const ASP: B256 = B256::repeat_byte(0xa5);
+        const BATCH: U256 = U256::from_limbs([9, 0, 0, 0]);
+        fn answer(r: &Value, with_pool: bool, next: u64) -> Value {
+            let call = &r["params"][0];
+            let data = call["input"].as_str().or(call["data"].as_str());
+            if r["method"] != "eth_call" {
+                return json!({"result": "0x10"});
+            }
+            let nonce = alloy::hex::encode_prefixed(mark::nonce_of(ASP, BATCH));
+            if data == Some(&nonce) {
+                return json!({"result": format!("0x{next:064x}")});
+            }
+            let config = PoolConfig {
+                mode: 1,
+                hashMatrix: 1,
+                hashKind: 1,
+                ragequitMode: 1,
+                associationMode: 1,
+                aspUA: ASP,
+                auditorLink: true,
+                denominations: vec![5],
+                maxFee: 6,
+            };
+            let config = config.abi_encode();
+            let n = if with_pool { config.len() } else { 32 };
+            json!({"result": alloy::hex::encode_prefixed(&config[..n])})
+        }
+        let m = Mark {
+            at: Address::repeat_byte(0x70),
+            view: "mtxNonce",
+            ask: Ask::AspNonce { batch: BATCH },
+            word: 0,
+            above: U256::from(3),
+        };
+        type Answer = fn(&Value) -> Value;
+        let rows: [(Answer, Option<bool>); 3] = [
+            (|r| answer(r, true, 4), Some(true)),
+            (|r| answer(r, true, 3), Some(false)),
+            (|r| answer(r, false, 4), None),
+        ];
+        for (rpc, want) in rows {
+            let (url, _) = fake_rpc(rpc).await;
+            match (chain_of(&[&url]).mark_used(&m).await, want) {
+                (Ok(got), Some(want)) => assert_eq!(got, want),
+                (Err(e), None) => assert!(e.is::<NoReading>(), "{e:#}"),
+                (read, want) => panic!("{read:?} {want:?}"),
+            }
+        }
+    }
+
+    /// Row M-13 (NODE-LANE-0009, submit-lanes.md#expiry-read), [`Chain::spent_past`]: the nonce is read in the state of the block
+    /// whose own timestamp was compared, named by its hash (the fakes answer another number to `latest`), at the endpoint that
+    /// gave the header. A head at the deadline is not past it. The first endpoint past the deadline but failing the state read
+    /// moves the whole read to the next one, whose own head is not past it: its answer is the next one's alone. "Not spent" on a
+    /// failover answer is unread, "spent" there stands.
+    #[tokio::test]
+    async fn an_expiry_read_is_one_block_of_one_endpoint() {
+        const T: u64 = 1_000;
+        fn head(r: &Value, time: u64) -> Option<Value> {
+            let block = || {
+                let mut b = serde_json::from_str::<Value>(include_str!(
+                    "../tests/vectors/hedera_testnet.json"
+                ))
+                .unwrap()["block"]
+                    .clone();
+                (b["number"], b["timestamp"]) = (json!("0x10"), json!(format!("{time:#x}")));
+                json!({"result": b})
+            };
+            match r["method"].as_str()? {
+                "eth_blockNumber" => Some(json!({"result": "0x10"})),
+                "eth_getBlockByNumber" if r["params"][0] == "0x10" => Some(block()),
+                "eth_getBlockByNumber" if r["params"][0] == "latest" => Some(block()),
+                "eth_getBlockByHash" => Some(block()),
+                _ => None,
+            }
+        }
+        /// The nonce at the pinned block, else (`latest`) `other`.
+        fn state(r: &Value, pinned: u64, other: u64) -> Value {
+            let n = match r["params"][1]["blockHash"].is_string() {
+                true => pinned,
+                false => other,
+            };
+            json!({"result": format!("0x{n:064x}")})
+        }
+        let m = MetaRef {
+            token: Address::ZERO,
+            from: B256::ZERO,
+            batch: U256::ZERO,
+            nonce: U256::from(3),
+            digest: None,
+            ua: true,
+            addr_nonce: false,
+            gov_target: None,
+        };
+        let (at, _) = fake_rpc(|r| head(r, T).unwrap_or_else(|| state(r, 3, 4))).await;
+        let (at_spent, _) = fake_rpc(|r| head(r, T).unwrap_or_else(|| state(r, 4, 3))).await;
+        let (past, _) = fake_rpc(|r| head(r, T + 1).unwrap_or_else(|| state(r, 3, 4))).await;
+        let (spent, _) = fake_rpc(|r| head(r, T + 1).unwrap_or_else(|| state(r, 4, 3))).await;
+        let (no_state, _) = fake_rpc(|r| {
+            head(r, T + 1).unwrap_or(json!({"error": {"code": -32000, "message": "no state"}}))
+        })
+        .await;
+        for (m, name) in [(Some(&m), "a nonce"), (None, "a `call` job")] {
+            let read = chain_of(&[&at])
+                .spent_past(m.map(Mark::nonce).as_ref(), Some(Bound::Time(T)))
+                .await
+                .unwrap();
+            assert_eq!(read, (false, false), "{name}: a head at the deadline");
+            let read = chain_of(&[&past])
+                .spent_past(m.map(Mark::nonce).as_ref(), Some(Bound::Time(T)))
+                .await
+                .unwrap();
+            assert_eq!(
+                read,
+                (false, true),
+                "{name}: past it, in that block's state"
+            );
+        }
+        let read = |urls: &[&str]| {
+            let c = chain_of(urls);
+            async move {
+                c.spent_past(Some(&Mark::nonce(&m)), Some(Bound::Time(T)))
+                    .await
+            }
+        };
+        assert_eq!(read(&[&spent]).await.unwrap(), (true, true));
+        assert_eq!(
+            read(&[&no_state, &at_spent]).await.unwrap(),
+            (true, false),
+            "the header and the state are one endpoint's"
+        );
+        assert_eq!(read(&[&no_state, &spent]).await.unwrap(), (true, true));
+        let e = read(&[&no_state, &past]).await.unwrap_err();
+        assert!(e.to_string().starts_with("FAILOVER_ANSWER"), "{e:#}");
+        assert!(read(&[&no_state]).await.is_err(), "unread is no answer");
+        // a bound in blocks: the head is block 16; a header with an L1 number answers that one alone, below its own number or above (RC-7)
+        let (l1_above, _) = fake_rpc(|r| {
+            let mut b = head(r, T).unwrap_or_else(|| state(r, 3, 3));
+            if b["result"].is_object() {
+                b["result"]["l1BlockNumber"] = json!("0x20");
+            }
+            b
+        })
+        .await;
+        let (l1, _) = fake_rpc(|r| {
+            let mut b = head(r, T).unwrap_or_else(|| state(r, 3, 3));
+            if b["result"].is_object() {
+                b["result"]["l1BlockNumber"] = json!("0x5");
+            }
+            b
+        })
+        .await;
+        for (url, n, want) in [
+            (&at, 16, false),
+            (&at, 15, true),
+            (&l1, 15, false),
+            (&l1, 5, false),
+            (&l1, 4, true),
+            (&l1_above, 31, true),
+            (&l1_above, 32, false),
+        ] {
+            let read = chain_of(&[url])
+                .spent_past(None, Some(Bound::Block(n)))
+                .await;
+            assert_eq!(read.unwrap(), (false, want), "block {n}");
+        }
     }
 
     /// G1 (CTR-GOV-0033): a router op of a derived subject reads `mtxNonceFor(target, from, batch)` (the map of the registry the
@@ -1120,17 +1683,17 @@ pub(crate) mod tests {
         );
         let t = Some(Address::repeat_byte(0x70));
         assert_eq!(
-            c.subject_nonce(&m(derived, t)).await.unwrap(),
+            next_nonce(&c, &m(derived, t)).await,
             U256::from(7),
             "derived, router op: mtxNonceFor"
         );
         assert_eq!(
-            c.subject_nonce(&m(native, t)).await.unwrap(),
+            next_nonce(&c, &m(native, t)).await,
             U256::from(3),
             "native: mtxNonce"
         );
         assert_eq!(
-            c.subject_nonce(&m(derived, None)).await.unwrap(),
+            next_nonce(&c, &m(derived, None)).await,
             U256::from(3),
             "no router target: mtxNonce"
         );
@@ -1653,7 +2216,7 @@ pub(crate) mod tests {
             .meta
             .unwrap_or_else(|| panic!("{name}: no lane"));
         let (url, seen) = nonce_rpc().await;
-        let n = chain(&url, None).subject_nonce(&m).await.unwrap();
+        let n = next_nonce(&chain(&url, None), &m).await;
         let call = seen.lock().unwrap().pop().unwrap();
         assert!(seen.lock().unwrap().is_empty(), "one read");
         assert_eq!(

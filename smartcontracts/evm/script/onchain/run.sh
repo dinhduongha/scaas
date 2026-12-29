@@ -51,6 +51,10 @@ else
     exit 1
 fi
 CHAIN=$(cast chain-id --rpc-url "$RPC")
+# KP-23 (spec 2026-12-21-pq-kind-path): the live fork gate before the first transaction, the probe built into the group's out; the
+# groups' sender, test key 1 (OnchainBase: ONCHAIN_K1, default 1)
+SENDER=$(cast wallet address --private-key "$(cast to-uint256 "${ONCHAIN_K1:-1}")")
+python3 -I script/fork_live_gate.py "$RPC" --from "$SENDER" --out "out/onchain-$lg" || exit 1
 B=broadcast/$g.s.sol/$CHAIN/run-latest.json
 L=$OUTD/$lg-$net.log
 rm -f "$B"
@@ -71,7 +75,7 @@ echo "[$net/$lg] forge $g.s.sol on chain $CHAIN …"
 t0=$(date +%s)
 # --slow (one transaction per receipt) on a local chain only; a remote target sends each forge run at once (owner 2026-11-15:
 # a run is one unit, the groups stay sequential)
-SLOW=--slow
+SLOW="--slow --start-fresh" # a local chain is new each run: an unfinished record of a former one never blocks it
 [ "${ONCHAIN_REMOTE:-0}" != 1 ] || SLOW=
 . script/onchain/fee.sh # a remote target: a fee with headroom (fee.sh)
 remote_fee "$RPC"
@@ -106,5 +110,8 @@ if [ -f "$B" ]; then
     grep -E '^BAD' "$L" | sed "s/^/[$net\/$lg] FAIL /" || true
     echo "[$net/$lg] $([ $rc = 0 ] && echo ok || echo FAIL) $(grep -c . "$OUTD/records-$net-$lg.jsonl") records, \
 $(grep '^negatives:' "$L" | tail -1) ($(($(date +%s) - t0))s)"
+else
+    rc=1
+    echo "[$net/$lg] FAIL no broadcast record $B"
 fi
 exit $rc

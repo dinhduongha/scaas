@@ -4,12 +4,17 @@
 [`2026-12-13-t30-calib.md`](2026-12-13-t30-calib.md) and the rule over passes of
 [CTR-PQZ-0011](../../../docs/decisions/CTR-PQZ-0011.md#calibration-passes).
 
+**Since 2026-12-26** the script also reads op 11's rows of the two quiet passes of that day, and op 11 `0217a990` 55,856
+is 6,390,000 (5,541,000 in the run below), by [op11-raise](../../../docs/decisions/CTR-PQZ-0011.md#op11-raise). No other
+figure of this note moves.
+
 ## 1. Inputs
 
 | input | file |
 |---|---|
 | pool passes 1, 2 per pool set (ops 8 to 15) | `2026-12-13-calib-l1final-<set>-pass{1,2}-ops89101112131415-engine-pqz.json` |
 | n2304-kmax4096 passes 3, 4, 7, 8 (`--pool-rows`, ops 9, 10, 13); passes 5 and 6 discarded by the owner (host not quiet) | `2026-12-13-calib-l1p95-n2304-kmax4096-pass<N>-…-engine-pqz.json` |
+| n2304-kmax4096, op 11 only: the two quiet passes of 2026-12-26 | `2026-12-26-calib-taxcal-n2304-kmax4096-pass{1,2}-{mds,p2}-engine-pqz.json` |
 | the noisy-pass figures of the two rows over a ceiling | `2026-12-13-t30-noisy.json` (`2026-12-13-t30-noisy.py --check` matches) |
 | the PQ verify price table (`pq_price.py`, rc 0, nothing withheld) | `2026-12-13-t30-pq-prices.json`: fndsa512 18,000, fndsa1024 21,904 |
 | Task 12's EVM-side bounds | `../pool-evm-bounds/bounds.json` |
@@ -135,7 +140,7 @@ poolAppendMdsGas 78000, poolAppendP2Gas 90000, poolPathMdsGas 71000, poolPathP2G
 | 9 | 1ac4d8e7 | 448: 5,297,000, 480: 6,348,000, 512: 8,144,000, 520: 5,935,000, 544: 8,276,000, 552: 5,432,000, 576: 8,599,000, 584: 7,768,000, 608: 8,460,000, 616: 7,804,000, 648: 8,399,000, 680: 8,292,000 |
 | 10 | 0217a990 | 37432: 10,420,000, 37464: 9,744,000, 55992: 10,327,000, 56024: 9,932,000 |
 | 10 | 1ac4d8e7 | 37432: 8,772,000, 37464: 9,112,000, 55992: 8,893,000, 56024: 8,961,000 |
-| 11 | 0217a990 | 37296: 5,368,000, 55856: 5,541,000 |
+| 11 | 0217a990 | 37296: 5,368,000, 55856: 6,390,000 (5,541,000 before 2026-12-26) |
 | 11 | 1ac4d8e7 | 37296: 5,436,000, 55856: 5,900,000 |
 | 12 | 0217a990 | 480: 2,627,000, 37464: 6,605,000, 56024: 6,105,000 |
 | 12 | 1ac4d8e7 | 480: 2,439,000, 37464: 6,123,000, 56024: 6,309,000 |

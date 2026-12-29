@@ -9,6 +9,7 @@
 //! its drop-the-constraint mutant with a fresh proof under the mutated builder: its stored bytes are replayed against
 //! the real verifier only (L0 review Codex E-12). UNAUDITED.
 
+use super::At;
 use super::{creator, hidden, note_in, ragequit_link as rq, withdraw as wd};
 use crate::fq::Q;
 use crate::pool::hooks::Cheat;
@@ -357,6 +358,67 @@ fn ragequit_link_rows(v: &mut Vec<CheatRow>) {
     add("cheat_link_enc", OP_LN, f.make(), None);
 }
 
+/// op 17's (spec 2026-12-22-pqz-pool-taxed-payment PPX-0015; tests/pool_tax.rs, every shape there): each kind of refused payment
+/// once, on the shape with every leg, copy and group; then the shared group's third window, and the two hooks. The set of
+/// `cheat.json`, n2304-kmax4096, has all three shapes with the auditor
+fn tax_rows(v: &mut Vec<CheatRow>) {
+    use super::tax::{Lie, Tax};
+    use pqz_stmt::pool::{Body, PoolName};
+    let mut add = |test: &str, case: &str, t: &Tax, lie: Lie, cheat: Option<Cheat>| {
+        let mut fx = t.build(&At::l0(), lie);
+        if case == "cw" {
+            if let Body::NoteOutTax(b) = &mut fx.stmt.body {
+                b.cw[7] ^= 1;
+            }
+        }
+        let name = format!("pool_tax::{test}/{} {case}", t.name.name());
+        v.push(row(name, fx.op, (fx.bytes(), fx.wit), cheat));
+    };
+    let two = Tax::new(PoolName::NoteOutTaxFee2, true, PoolMatrix::Mds);
+    for (case, amounts) in [
+        ("L", [1_009, 99, 17]),
+        ("U", [1_009, 101, 17]),
+        ("M", [499, 49, 17]),
+        ("F", [1_009, 100, 16]),
+    ] {
+        let t = Tax {
+            amounts: amounts.to_vec(),
+            ..two.clone()
+        };
+        add("a_bound_broken_is_refused", case, &t, Lie::None, None);
+    }
+    let lying = "a_lying_sender_is_refused";
+    add(lying, "sum", &two, Lie::Sum, None);
+    add(lying, "cw", &two, Lie::None, None);
+    for j in 0..3 {
+        add(lying, &format!("leg {j}"), &two, Lie::Leg(j), None);
+        add(lying, &format!("copy {j}"), &two, Lie::Copy(j), None);
+        add(
+            "auditor_windows",
+            &format!("{j}"),
+            &two,
+            Lie::Window(j),
+            None,
+        );
+    }
+    for g in 0..2 {
+        add(lying, &format!("u {g}"), &two, Lie::U(g), None);
+    }
+    let shared = Tax::new(PoolName::NoteOutTaxFee, true, PoolMatrix::Mds);
+    add(lying, "leg 2", &shared, Lie::Leg(2), None);
+    add(lying, "copy 2", &shared, Lie::Copy(2), None);
+    add("auditor_windows", "2", &shared, Lie::Window(2), None);
+    let mut t = Tax::new(PoolName::NoteOutTax, false, PoolMatrix::Mds);
+    t.amounts[1] = 99;
+    for (case, c) in [
+        ("digit", Cheat::TaxHighDigit),
+        ("carry", Cheat::TaxEndCarry),
+    ] {
+        let test = "no_digit_above_15_and_no_end_carry";
+        add(test, case, &t, Lie::None, Some(c));
+    }
+}
+
 /// every cheat row, in the test files' order
 pub fn cheats() -> Vec<CheatRow> {
     let mut v = Vec::new();
@@ -365,5 +427,6 @@ pub fn cheats() -> Vec<CheatRow> {
     hidden_rows(&mut v);
     note_in_rows(&mut v);
     ragequit_link_rows(&mut v);
+    tax_rows(&mut v);
     v
 }

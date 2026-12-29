@@ -10,8 +10,9 @@
 //! - **Containers.** Share `i` goes to member `i`'s own single-key UA KEM key (MD-11: an `msig` holds no KEM key) in a T8
 //!   container of purpose [`PURPOSE_PQZ_SHARE`], signed by the operator's UA key; the plaintext is `{v: 1, msigUa, version,
 //!   pqzKeyHash, k, n, index, share}` (`0x` hex), so the header `(msig ua, version, pqzKeyHash, k, n, index)` is under the
-//!   sender's signature and the AEAD tag. A member hands its share on to the one who rebuilds by
-//!   [`KemKeyPair::reseal_pqz_share`] (the share never leaves the library in the clear).
+//!   sender's signature and the AEAD tag. A member keeps its share
+//!   ([`crate::wallet::Wallet::keep_pqz_share`]) and hands it on to the one who rebuilds by
+//!   [`crate::wallet::Wallet::reseal_pqz_share`] (the share never leaves the library in the clear).
 //! - **Rebuild.** [`crate::wallet::Wallet::reconstruct_pqz_seed`] opens k or more containers, refuses fewer than the header's k,
 //!   mixed headers, a header other than the expected `(msig ua, version, pqzKeyHash)` and repeated indices, interpolates, and
 //!   installs the result only if its key hashes to the registered `pqzKeyHash`. The key lives in the rebuilder's wallet
@@ -40,12 +41,14 @@
 use super::pqz::PqzKey;
 use crate::ua_portable::{Accepted, Current, Members, MsigStructure};
 use crate::wallet::{
-    bounded, from_hex, seal_container, to_hex, ContainerExpect, ContainerSigner, Error, KemKeyPair,
-    Recipient, RecipientId, Result, SealedContainer, SecretStore, UaKey,
+    bounded, from_hex, seal_container, to_hex, ContainerExpect, ContainerSigner, Error,
+    ExpectedSender, KemKeyPair, Recipient, RecipientId, Result, SealedContainer, SecretStore,
+    UaKey,
 };
 use rand_core::{OsRng, RngCore};
 use serde_json::Value;
 use std::sync::Arc;
+use subtle::ConstantTimeEq;
 use zeroize::Zeroizing;
 
 /// The purpose of a PQZ share container.
@@ -130,13 +133,17 @@ pub struct ShareHeader {
     pub n: u8,
 }
 
-struct Share {
-    h: ShareHeader,
+pub(crate) struct Share {
+    pub(crate) h: ShareHeader,
     index: u8,
     y: Zeroizing<[u8; 32]>,
 }
 
 impl Share {
+    /// Whether `o` is this same point of the same backup header.
+    pub(crate) fn same(&self, o: &Share) -> bool {
+        self.h == o.h && self.index == o.index && bool::from(self.y.ct_eq(&*o.y))
+    }
     fn to_json(&self) -> Zeroizing<String> {
         let h = &self.h;
         let mut s = Zeroizing::new(format!(
@@ -308,12 +315,42 @@ pub fn seed_backup_warning(
     (!backups.iter().any(|b| b.covers(ua, version, &kh))).then_some(SEED_BACKUP_MISSING)
 }
 
-fn os_coeffs(k: u8) -> Result<Zeroizing<Vec<[u8; 32]>>> {
+pub(crate) fn os_coeffs(k: u8) -> Result<Zeroizing<Vec<[u8; 32]>>> {
     let mut c = Zeroizing::new(vec![[0u8; 32]; usize::from(k).saturating_sub(1)]);
     for x in c.iter_mut() {
         OsRng.try_fill_bytes(x).map_err(|_| Error::Rng)?;
     }
     Ok(c)
+}
+
+/// Share `i + 1` of `seed32` sealed to `recipients[i]`, `coeffs` the polynomial's `header.k − 1` higher coefficients; the caller
+/// holds a lease of the seed's store and checked `header` and `recipients`.
+pub(crate) fn deal(
+    seed32: &[u8; 32],
+    coeffs: &[[u8; 32]],
+    header: ShareHeader,
+    recipients: &[Recipient],
+    sender: &UaKey,
+    created: u64,
+) -> Result<PqzSeedBackup> {
+    let ys = split_with(seed32, coeffs, header.n);
+    crate::wallet::copied();
+    let signer = ContainerSigner::Key(sender);
+    let shares = recipients
+        .iter()
+        .zip(ys)
+        .zip(1u8..)
+        .map(|((r, y), index)| {
+            let pt = Share {
+                h: header,
+                index,
+                y,
+            }
+            .to_json();
+            seal_container(r, PURPOSE_PQZ_SHARE, &signer, created, pt.as_bytes(), None)
+        })
+        .collect::<Result<Vec<_>>>()?;
+    Ok(PqzSeedBackup { header, shares })
 }
 
 impl PqzKey {
@@ -375,25 +412,15 @@ impl PqzKey {
             n,
         };
         let _lease = self.lease(); // the leaf's copy and its shares, through the seals (T21 L82)
-        let ys = split_with(&*self.leaf()?, &coeffs(k)?, n);
-        crate::wallet::copied();
         let created = crate::wallet::now()?;
-        let signer = ContainerSigner::Key(sender);
-        let shares = recipients
-            .iter()
-            .zip(ys)
-            .zip(1u8..)
-            .map(|((r, y), index)| {
-                let pt = Share {
-                    h: header,
-                    index,
-                    y,
-                }
-                .to_json();
-                seal_container(r, PURPOSE_PQZ_SHARE, &signer, created, pt.as_bytes(), None)
-            })
-            .collect::<Result<Vec<_>>>()?;
-        Ok(PqzSeedBackup { header, shares })
+        deal(
+            &*self.leaf()?,
+            &coeffs(k)?,
+            header,
+            recipients,
+            sender,
+            created,
+        )
     }
 
     /// Test-only (feature `vectors`): [`PqzKey::seal_seed_backup`] with the given polynomial coefficients.
@@ -413,31 +440,69 @@ impl PqzKey {
     }
 }
 
-impl KemKeyPair {
-    /// A member's share container `c` (opened by this key as `expect` says; purpose [`PURPOSE_PQZ_SHARE`]) sealed again, the same
-    /// payload, to `to` (the one who rebuilds the key) and signed by `sender`. The share stays inside the library. Errors as
-    /// [`KemKeyPair::open_container`] and [`seal_container`]; `Argument` for another purpose or a malformed payload.
-    #[allow(clippy::too_many_arguments)]
-    pub fn reseal_pqz_share(
-        &self,
-        c: &SealedContainer,
-        expect: &ContainerExpect,
-        members: &Members,
-        current: &Current,
-        accepted: Option<&Accepted>,
-        to: &Recipient,
-        sender: &UaKey,
-    ) -> Result<SealedContainer> {
-        let s = open_share(self, c, expect, members, current, accepted)?;
+/// The share in `c`, sealed to `kk` and signed by the single key `from`.
+pub(crate) fn open_share_from(
+    kk: &KemKeyPair,
+    c: &SealedContainer,
+    from: &[u8; 32],
+) -> Result<Share> {
+    let expect = ContainerExpect {
+        purpose: PURPOSE_PQZ_SHARE,
+        sender: ExpectedSender::Ua(*from),
+        recipient: kk.recipient(),
+    };
+    open_share(kk, c, &expect, &|_| None, &|_| None, None)
+}
+
+impl Share {
+    /// This share, the same payload, sealed to `to` and signed by `sender` now ([`crate::wallet::Wallet::reseal_pqz_share`]).
+    pub(crate) fn seal_to(&self, to: &Recipient, sender: &UaKey) -> Result<SealedContainer> {
+        let created = crate::wallet::now()?;
         seal_container(
             to,
             PURPOSE_PQZ_SHARE,
             &ContainerSigner::Key(sender),
-            crate::wallet::now()?,
-            s.to_json().as_bytes(),
+            created,
+            self.to_json().as_bytes(),
             None,
         )
     }
+}
+
+impl KemKeyPair {
+    /// The header of a share container `c` sealed to this key: the group, the version and the key it is of, for the read
+    /// [`crate::wallet::Wallet::keep_pqz_share`] needs. Its signature is its named sender's, whom nothing here trusts.
+    pub fn pqz_share_header(&self, c: &SealedContainer) -> Result<ShareHeader> {
+        Ok(open_share_from(self, c, &c.sender_ua)?.h)
+    }
+}
+
+/// `seed32` from `shares`, all of the header (`msig_ua`, `version`, `pqz_key_hash`) with one `k` and `n`, the indices distinct, at
+/// least `k` of them; else `Argument`, nothing combined. The caller checks the key it gives.
+pub(crate) fn combine_shares(
+    shares: &[Share],
+    msig_ua: &[u8; 32],
+    version: u64,
+    pqz_key_hash: &[u8; 32],
+) -> Result<Zeroizing<[u8; 32]>> {
+    let first = shares.first().ok_or(Error::Argument)?.h;
+    let want = (first.msig_ua == *msig_ua)
+        && first.version == version
+        && first.pqz_key_hash == *pqz_key_hash;
+    if !want || shares.iter().any(|s| s.h != first) || shares.len() < usize::from(first.k) {
+        return Err(Error::Argument);
+    }
+    let points: Vec<(u8, &[u8; 32])> = shares.iter().map(|s| (s.index, &*s.y)).collect();
+    if points
+        .iter()
+        .enumerate()
+        .any(|(i, p)| points.iter().skip(i + 1).any(|q| q.0 == p.0))
+    {
+        return Err(Error::Argument);
+    }
+    #[cfg(feature = "vectors")]
+    COMBINED.with(|n| n.set(n.get() + 1));
+    Ok(combine(&points))
 }
 
 /// [`crate::wallet::Wallet::reconstruct_pqz_seed`].
@@ -461,24 +526,8 @@ pub(crate) fn reconstruct(
         .iter()
         .map(|c| open_share(kk, c, expect, members, current, accepted))
         .collect::<Result<Vec<_>>>()?;
-    let first = shares.first().ok_or(Error::Argument)?.h;
-    let want = (first.msig_ua == *msig_ua)
-        && first.version == version
-        && first.pqz_key_hash == *pqz_key_hash;
-    if !want || shares.iter().any(|s| s.h != first) || shares.len() < usize::from(first.k) {
-        return Err(Error::Argument);
-    }
-    let points: Vec<(u8, &[u8; 32])> = shares.iter().map(|s| (s.index, &*s.y)).collect();
-    if points
-        .iter()
-        .enumerate()
-        .any(|(i, p)| points.iter().skip(i + 1).any(|q| q.0 == p.0))
-    {
-        return Err(Error::Argument);
-    }
-    #[cfg(feature = "vectors")]
-    COMBINED.with(|n| n.set(n.get() + 1));
-    super::pqz::install(store, &combine(&points), pqz_key_hash)
+    let seed32 = combine_shares(&shares, msig_ua, version, pqz_key_hash)?;
+    super::pqz::install(store, &seed32, pqz_key_hash)
 }
 
 #[cfg(feature = "vectors")]

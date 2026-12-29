@@ -6,11 +6,14 @@
 //! the send runs on as a task and reports as `Event::OpState`. An operation ends only on a chain fact. UNAUDITED.
 pub(crate) mod bls_multi;
 pub(crate) mod external;
-mod follow;
+pub(crate) mod follow;
 pub(crate) mod gas;
 mod handoff;
+pub(crate) mod pool_door;
 mod prepared;
 pub(crate) mod quote;
+pub(crate) mod rebuild;
+pub(crate) mod row;
 pub(crate) mod state;
 pub(crate) mod submit;
 #[cfg(test)]
@@ -18,13 +21,22 @@ mod tests;
 
 pub use crate::events::{InFlight, OpState};
 pub use bls_multi::BlsMultiPart;
-pub use gas::{GasFrom, GasSources};
+pub use gas::GasSources;
+#[cfg(any(feature = "zether-anon", feature = "pqz"))]
+pub(crate) use gas::NATIVE_EVM;
 pub use handoff::{ImportExpect, SignedOpBlob, HANDOFF_MAX};
+#[cfg(any(feature = "zether-anon", feature = "pqz"))]
+pub use pool_door::ConfirmPayerLink;
 #[cfg(feature = "dex")]
 pub(crate) use prepared::flatten;
 pub(crate) use prepared::{domain_name, field, Draft, ExpectFn};
+#[cfg(any(feature = "pqz", feature = "zether"))]
+pub(crate) use prepared::{envelope, Kept, Reads};
 pub use prepared::{Prepared, ReviewField, Source};
+#[cfg(feature = "zether")]
+pub(crate) use quote::Limits;
 pub use quote::{SubmitPath, SubmitQuote};
+pub use row::GasFrom;
 pub use submit::ConfirmImportedResign;
 
 use crate::{ChainProfile, Sdk, SdkError};
@@ -319,8 +331,7 @@ pub(crate) fn addr20(s: &str) -> Result<[u8; 20], SdkError> {
 /// router op of a derived id (G1, CTR-GOV-0033) `mtxNonceFor(address,bytes32,uint256)` with its `target`, the map of the
 /// registry the router checks it on.
 pub(crate) fn nonce_call(kind: &str, from: &[u8], batch: U256, target: Option<[u8; 20]>) -> Bytes {
-    let derived = from.len() == 32 && from.get(..12).is_some_and(|h| h.iter().any(|b| *b != 0));
-    let router_target = target.filter(|_| kind == "gov_router" && derived);
+    let router_target = state::lane_target(kind, from, target);
     let sig: &[u8] = if kind == "account" {
         b"mtxNonce(address,uint256)"
     } else if router_target.is_some() {
@@ -367,7 +378,10 @@ pub(crate) async fn lane_nonce(
     let tx = alloy::rpc::types::TransactionRequest::default()
         .with_to(contract)
         .with_input(nonce_call(kind, from, batch, target));
-    let w = pool.call_tx(tx).await.map_err(sim)?;
+    let w = pool
+        .call_tx(tx, alloy::eips::BlockNumberOrTag::Pending)
+        .await
+        .map_err(sim)?;
     if w.len() != 32 {
         return Err(SdkError::Rpc(scaas_rpc::RpcError::EndpointAllFailed {
             last: None,

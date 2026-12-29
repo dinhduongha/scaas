@@ -123,7 +123,7 @@ contract PqzScopedKeysTest is UARegistryBase {
     }
 
     function _kem(uint256 salt) internal pure returns (IUARegistry.KemKey memory k) {
-        (k.scheme, k.mlkemEk, k.x25519) = (1, _bytes(0xcee + salt, 1568), keccak256(abi.encode("x", salt)));
+        k = UACall.admitted(_bytes(0xcee + salt, 1568), keccak256(abi.encode("x", salt)));
     }
 
     function _class(address scope) internal pure returns (uint8) {

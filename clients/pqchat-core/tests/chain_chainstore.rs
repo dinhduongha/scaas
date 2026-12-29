@@ -290,3 +290,18 @@ async fn chain_chainstore_over_matrix_and_pqchatstore() {
     }
     println!("[chainstore] ok: both stores, bob read the store; no code and a PqChat refused");
 }
+
+/// KP-23 (spec 2026-12-21-pq-kind-path, plan Task 6): the harness refuses an anvil at osaka by the live fork gate's name,
+/// before any broadcast (the deploy key's nonce 0, read before the anvil stops).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "needs anvil, forge, cast and python3 (local)"]
+async fn fork_gate_refuses_osaka() {
+    let e = match start_on("osaka", &[]).await {
+        Err(e) => e,
+        Ok(_) => panic!("an anvil at osaka passed the gate"),
+    };
+    assert!(
+        e.contains("[fork-gate] FAIL FORK_NO_EIP8037") && e.ends_with("nonce: 0"),
+        "{e}"
+    );
+}

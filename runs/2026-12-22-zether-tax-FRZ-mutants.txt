@@ -1,0 +1,7 @@
+# FRZ mutants at commit 56c43d67b (name | outcome | test)
+freeze-contract-only-again | killed | forge test --match-path 'test/zether/pool/PoolExclude.t.sol' --match-test '^test_nativeHolder_excludes\('
+freeze-contract-only-again-single-key | killed | forge test --match-path 'test/zether/pool/PoolExclude.t.sol' --match-test '^test_singleKeyHolder_excludesRelayed\('
+force-out-of-the-mask-too | killed | forge test --match-path 'test/zether/pool/PoolExclude.t.sol' --match-test '^test_holderForms\('
+no-contract-only-bit | killed | forge test --match-path 'test/zether/pool/PoolExclude.t.sol' --match-test '^test_holderForms\('
+exclusion-by-anybody | killed | forge test --match-path 'test/zether/pool/PoolExclude.t.sol' --match-test '^test_nativeHolder_excludes\('
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded

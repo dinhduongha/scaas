@@ -19,6 +19,7 @@ use k256::ecdsa::SigningKey;
 use scaas_ua::wallet::MlDsaSigner;
 use zeroize::Zeroizing;
 
+use crate::msig::{member_auth_digest, purpose_member};
 use crate::WireSig;
 
 /// `secp256k1` (`UAKinds.SECP256K1`): today's native verdict key, the control (VS-0014).
@@ -43,6 +44,11 @@ pub trait VerdictSigner: Send + Sync {
     }
     /// The `UASig` of the `PqzVerdict` digest `digest` (the token's domain), `registry` the registry's `UAAuth` domain.
     fn sign_verdict(&self, registry: &Eip712Domain, digest: B256) -> anyhow::Result<WireSig>;
+    /// The signature of the member digest `md` under `PURPOSE_MEMBER` (VS-0051), `registry` the domain of the registry that holds the
+    /// `msig`.
+    fn sign_member(&self, _registry: &Eip712Domain, _md: B256) -> anyhow::Result<Bytes> {
+        anyhow::bail!("the verifier key: no key of an msig member (nothing signed)")
+    }
 }
 
 impl VerdictSigner for Box<dyn VerdictSigner> {
@@ -57,6 +63,9 @@ impl VerdictSigner for Box<dyn VerdictSigner> {
     }
     fn sign_verdict(&self, registry: &Eip712Domain, digest: B256) -> anyhow::Result<WireSig> {
         (**self).sign_verdict(registry, digest)
+    }
+    fn sign_member(&self, registry: &Eip712Domain, md: B256) -> anyhow::Result<Bytes> {
+        (**self).sign_member(registry, md)
     }
 }
 
@@ -77,9 +86,19 @@ impl VerdictSigner for VerdictKey {
             members: vec![],
         })
     }
+    /// A native member's: over its own `UAAuth` of `md`.
+    fn sign_member(&self, registry: &Eip712Domain, md: B256) -> anyhow::Result<Bytes> {
+        let auth = member_auth_digest(registry, self.ua(), md);
+        Ok(self.sign_hash(&auth).to_vec().into())
+    }
 }
 
-/// A post-quantum verdict key (VS-0014): one ML-DSA key in `ua-rs`'s per-key signer, built for `PURPOSE_PQZ_VERDICT` alone.
+/// What the key signs: a verdict, and a member's part of one.
+fn purposes() -> [[u8; 32]; 2] {
+    [crate::purpose_pqz_verdict().0, purpose_member().0]
+}
+
+/// A post-quantum verdict key (VS-0014): one ML-DSA key in `ua-rs`'s per-key signer, built for [`purposes`] alone.
 pub struct PqVerdictKey(MlDsaSigner);
 
 impl PqVerdictKey {
@@ -90,7 +109,7 @@ impl PqVerdictKey {
             matches!(kind, MLDSA44 | MLDSA65),
             "the verifier key: kind {kind:#06x} is not mldsa44 or mldsa65"
         );
-        let k = MlDsaSigner::from_seed(kind, &secret, &[crate::purpose_pqz_verdict().0])
+        let k = MlDsaSigner::from_seed(kind, &secret, &purposes())
             .map_err(|_| anyhow::anyhow!("the verifier key: not a 32-byte ML-DSA seed"))?;
         drop(secret);
         Ok(Self(k))
@@ -124,6 +143,12 @@ impl VerdictSigner for PqVerdictKey {
             signature: sig.into(),
             members: vec![],
         })
+    }
+    /// A derived member's: over `uaMessage(kind, PURPOSE_MEMBER, md)`, which no registry's domain enters.
+    fn sign_member(&self, _registry: &Eip712Domain, md: B256) -> anyhow::Result<Bytes> {
+        let sig = self.0.sign_ua(&purpose_member().0, &md.0);
+        let sig = sig.map_err(|e| anyhow::anyhow!("the verifier key: {e} (nothing signed)"))?;
+        Ok(sig.into())
     }
 }
 
@@ -178,19 +203,13 @@ pub fn load_mnemonic(
     {
         anyhow::bail!("{what}: word {} is not in the BIP-39 English list", i + 1);
     }
-    let signer = MlDsaSigner::from_mnemonic(
-        text,
-        "",
-        kind,
-        account,
-        index,
-        &[crate::purpose_pqz_verdict().0],
-    )
-    .map_err(|e| match e {
-        // 24 words of the list: ua-rs's only refusal left is the checksum
-        scaas_ua::wallet::Error::Argument => anyhow::anyhow!("{what}: bad checksum (BIP-39)"),
-        e => anyhow::anyhow!("{what}: no key derived ({e:?})"),
-    })?;
+    let signer = MlDsaSigner::from_mnemonic(text, "", kind, account, index, &purposes()).map_err(
+        |e| match e {
+            // 24 words of the list: ua-rs's only refusal left is the checksum
+            scaas_ua::wallet::Error::Argument => anyhow::anyhow!("{what}: bad checksum (BIP-39)"),
+            e => anyhow::anyhow!("{what}: no key derived ({e:?})"),
+        },
+    )?;
     Ok(Box::new(PqVerdictKey(signer)))
 }
 

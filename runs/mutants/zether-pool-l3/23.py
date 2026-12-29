@@ -68,7 +68,7 @@ TASKS["23"] = [
     ),
     (
         "link-above-bound-as-absent",
-        [(_ZS, '                    json!({"keyEpoch": r.key_epoch, "aboveBound": true})', "                    Value::Null")],
+        [(_ZS, 'Ok(json!({"aboveBound": true}))', "Ok(Value::Null)")],
         _T23,
         "copy_above_the_bound",
     ),

@@ -10,6 +10,7 @@ import {PqzOffchainBase} from "../pqz/helpers/PqzOffchainBase.sol";
 import {PQZ_UID} from "../pqz/helpers/PqzRegistryBase.sol";
 import {PqzLayer} from "../../src/pqz/PqzLayer.sol";
 import {PqzCore} from "../../src/pqz/PqzCore.sol";
+import {IPqzTaxedPayment} from "../../src/pqz/IPqzTaxedPayment.sol";
 import {IPqzToken} from "../../src/pqz/IPqzToken.sol";
 import {NormalPqzToken} from "../../src/pqz/NormalPqzToken.sol";
 import {WrappedPqzToken} from "../../src/pqz/WrappedPqzToken.sol";
@@ -39,43 +40,48 @@ import {EnvKit} from "../helpers/EnvKit.sol";
 import {Holder} from "../as/helpers/RegFixture.sol";
 import {UACall} from "../ua/UACall.sol";
 import {nid} from "../helpers/Ids.sol";
+import {PqzNamed} from "../pqz/helpers/PqzNamed.sol";
+
+using PqzNamed for NormalPqzToken;
+using PqzNamed for IPqzToken;
+using PqzNamed for IPqzTaxedPayment;
 
 /// Test only: the masks `GovernanceLib` receives from each PQZ kind (bit 24 on 4, 5, 12, 13).
 contract Bit24Masks4 is NormalPqzToken {
     constructor(address f_, bytes memory a) NormalPqzToken(f_, a) {}
 
-    function masks() external pure returns (uint256, uint256, uint256, uint256) {
-        return (_validBits(), _roleBits(), _contractOnlyBits(), _delayedRelaxBits());
+    function masks() external pure returns (uint256, uint256, uint256) {
+        return (_validBits(), _roleBits(), _delayedRelaxBits());
     }
 }
 
 contract Bit24Masks5 is WrappedPqzToken {
     constructor(address f_, bytes memory a) WrappedPqzToken(f_, a) {}
 
-    function masks() external pure returns (uint256, uint256, uint256, uint256) {
-        return (_validBits(), _roleBits(), _contractOnlyBits(), _delayedRelaxBits());
+    function masks() external pure returns (uint256, uint256, uint256) {
+        return (_validBits(), _roleBits(), _delayedRelaxBits());
     }
 }
 
 contract Bit24Masks12 is NormalPqzRegulatedToken {
     constructor(address f_, bytes memory a) NormalPqzRegulatedToken(f_, a) {}
 
-    function masks() external pure returns (uint256, uint256, uint256, uint256) {
-        return (_validBits(), _roleBits(), _contractOnlyBits(), _delayedRelaxBits());
+    function masks() external pure returns (uint256, uint256, uint256) {
+        return (_validBits(), _roleBits(), _delayedRelaxBits());
     }
 }
 
 contract Bit24Masks13 is WrappedPqzRegulatedToken {
     constructor(address f_, bytes memory a) WrappedPqzRegulatedToken(f_, a) {}
 
-    function masks() external pure returns (uint256, uint256, uint256, uint256) {
-        return (_validBits(), _roleBits(), _contractOnlyBits(), _delayedRelaxBits());
+    function masks() external pure returns (uint256, uint256, uint256) {
+        return (_validBits(), _roleBits(), _delayedRelaxBits());
     }
 }
 
 /// Group 3h, T61 (spec 2026-11-06-pqz-proof-path §5, O10; CTR-PQZ-0035 draft): bit 24 `PQZ_PROOF`, valid on the PQZ kinds 4, 5,
 /// 12, 13 only; any holder (EOA, single-key UA, `msig`, contract), granted with the issuer seat (`ISSUER_BITS`), never
-/// contract-only, never delay-relaxed; `setProofStore(next)` gated by `use(24)`, `NONE` <-> `LOG` from the next debit, the
+/// delay-relaxed; `setProofStore(next)` gated by `use(24)`, `NONE` <-> `LOG` from the next debit, the
 /// current value a no-op without an event; disabling the bit freezes the value; relayed by the router as `mtxSetProofStore`
 /// over `UASetProofStore` (fee mode `NONE`), the token's allow-list unchanged. The PQZ precompile is mocked. UNAUDITED.
 contract GovProofBitTest is PqzOffchainBase {
@@ -177,7 +183,7 @@ contract GovProofBitTest is PqzOffchainBase {
     // ------------------------------------------------------------------ the kinds
 
     function _validKind(uint8 k) internal {
-        (uint256 v, uint256 r, uint256 c, uint256 d) = k == 4
+        (uint256 v, uint256 r, uint256 d) = k == 4
             ? new Bit24Masks4(address(f), kindArgs(4, address(f), "")).masks()
             : k == 5
                 ? new Bit24Masks5(address(f), kindArgs(5, address(f), "")).masks()
@@ -187,13 +193,28 @@ contract GovProofBitTest is PqzOffchainBase {
         uint256 m = uint256(1) << BIT;
         assertTrue(v & m != 0, "valid");
         assertTrue(r & m != 0, "a role bit (a power)");
-        assertEq(c & m, 0, "never contract-only");
         assertEq(d & m, 0, "never delay-relaxed");
         assertTrue(GovernanceBits.ISSUER_BITS & m != 0, "granted with the issuer seat");
         NormalPqzToken t = _tok24(k, nId, true, 0);
         assertTrue(IGovernance(address(t)).features() & m != 0);
         assertTrue(IGovernance(address(t)).hasRole(BIT, nId), "init grants it to the issuer");
         assertTrue(IGovernance(address(t)).validBits() & m != 0);
+        _readsLevel(address(t));
+    }
+
+    /// CTR-GOV-0038: `roleHolderLevel()` of every kind answers the three stored fields (bytes 20 to 29 of the governance
+    /// storage's slot 4), each in its place.
+    function _readsLevel(address t) internal {
+        uint64 eta = uint64(block.timestamp) + 1 days;
+        vm.store(
+            t,
+            bytes32(uint256(0x0a3a361961b35589cdb03530b6f9e23a4db6ca9a0dad5ddf5d7761c7fabc8700) + 4),
+            bytes32(uint256(eta) << 176 | uint256(1) << 168 | uint256(2) << 160)
+        );
+        (uint8 level, uint8 pending, uint64 at) = IGovernance(t).roleHolderLevel();
+        assertEq(level, 2, "level");
+        assertEq(pending, 1, "pending");
+        assertEq(at, eta, "eta");
     }
 
     function test_bit24_validKinds_4() public {
@@ -228,6 +249,7 @@ contract GovProofBitTest is PqzOffchainBase {
         ];
         for (uint256 i; i < 8; ++i) {
             assertEq(IGovernance(impls[i]).validBits() & m, 0, vm.toString(i));
+            _readsLevel(impls[i]);
         }
         // the creation path: a PQZ kind's config with the bit, on kind 4's own factory refused nowhere else (the control)
         _tok24(4, 0, true, 0);
@@ -373,7 +395,7 @@ contract GovProofBitTest is PqzOffchainBase {
         assertEq(uint8(uint256(vm.load(address(t), PqzCore._STORAGE)) >> 176), 0, "byte 22, pqzVerifyMode, untouched");
     }
 
-    function _debit(NormalPqzToken t, uint64 k, bool wantLog) internal {
+    function _debit(NormalPqzToken t, uint64 k, uint8 mode) internal {
         IPqzToken.PqzTransferArgs memory a = _ts(_payloadFor(t, alice, bob, bytes32(0), _out(40 + k, false)));
         vm.recordLogs();
         t.mtxConfidentialTransferSingle(a, PROOF, _pqAuth(), "", noVerdict());
@@ -382,20 +404,20 @@ contract GovProofBitTest is PqzOffchainBase {
         for (uint256 i; i < ls.length; ++i) {
             if (ls[i].emitter == address(t) && ls[i].topics[0] == EV_PROOF) ++n;
         }
-        assertEq(n, wantLog ? 1 : 0, "the debit logs by the mode set before it");
-        assertEq(t.pqzDebitRecord(alice, k).proofStore, wantLog ? PqzCore.LOG : PqzCore.NONE, "its record");
+        assertEq(n, mode == PqzCore.LOG ? 1 : 0, "the debit logs by the mode set before it");
+        assertEq(t.pqzDebitRecord(alice, k).proofStore, mode, "its record");
     }
 
     /// `NONE` -> `LOG` -> `NONE`, each effective from the next debit.
     function test_proofStore_change_appliesNextDebit() public {
         NormalPqzToken t = _tok24(4, nId, true, 0);
         _shieldOn(t, alice, 10);
-        _debit(t, 0, false);
+        _debit(t, 0, PqzCore.NONE);
         _routerSet(nId, address(t), PqzCore.LOG);
-        _debit(t, 1, true);
-        _debit(t, 2, true);
+        _debit(t, 1, PqzCore.LOG);
+        _debit(t, 2, PqzCore.LOG);
         _routerSet(nId, address(t), PqzCore.NONE);
-        _debit(t, 3, false);
+        _debit(t, 3, PqzCore.NONE);
     }
 
     /// Disabling the bit freezes the current value: no holder can change it, debits go on in it.
@@ -408,7 +430,7 @@ contract GovProofBitTest is PqzOffchainBase {
         vm.expectRevert(abi.encodeWithSelector(IGovernance.FeatureNotSet.selector, BIT));
         t.setProofStore(mode == PqzCore.NONE ? PqzCore.LOG : PqzCore.NONE, EnvKit.codeUidOf(address(t)));
         assertEq(t.proofStore(), mode, "frozen");
-        _debit(t, 0, mode == PqzCore.LOG);
+        _debit(t, 0, mode);
     }
 
     function test_disable24_freezesValue_none() public {
@@ -443,15 +465,23 @@ contract GovProofBitTest is PqzOffchainBase {
                 assertTrue(s[j] != IPqzToken.setProofStore.selector, "not allow-listed");
             }
             assertEq(keccak256(abi.encode(s)), pin[i], vm.toString(ks[i]));
+            if (i < 2) continue;
+            // the regulated kinds: the base kind's list, then the taxed payment
+            assertEq(s[s.length - 1], IPqzTaxedPayment.mtxConfidentialPayWithTax.selector);
+            assembly ("memory-safe") { mstore(s, sub(mload(s), 1)) }
+            assertEq(keccak256(abi.encode(s)), pin[i - 2], "the base kind's list before it");
         }
     }
 
     // keccak256(abi.encode(mtxSelectors().selectors)) at 6dbb5d3d (T60), before bit 24: 10 entries on 4 and 12, 18 on 5 and 13;
     // the three-key model (CTR-PQZ-0040, -0041): the two single-transfer selectors move (`PqzTransferArgs`) and `mtxRollOverSigned`
     // is appended, 11 / 19: 4 0xf6b2b024… -> 0x7af66375…, 5 0x2138d643… -> 0xeb88d7e0…; pqz-pool L2 Task 10 (PQP-0020) appends
-    // `mtxPoolDepositHidden`, 12 / 20: 4 0x7af66375… -> 0xa4971055…, 5 0xeb88d7e0… -> 0x2b101408…
-    bytes32 internal constant MTX_SELECTORS_4 = 0xa4971055978865f5dcac49a55ff2b3995659534c0fe43c33245f4c4a5359441d;
-    bytes32 internal constant MTX_SELECTORS_5 = 0x2b101408ab04d36e49699d6800228b094cfbf4183714e93d9fec43771851d24a;
-    bytes32 internal constant MTX_SELECTORS_12 = MTX_SELECTORS_4;
-    bytes32 internal constant MTX_SELECTORS_13 = MTX_SELECTORS_5;
+    // `mtxPoolDepositHidden`, 12 / 20: 4 0x7af66375… -> 0xa4971055…, 5 0xeb88d7e0… -> 0x2b101408…; the taxed payment (PTX-0030)
+    // appends `mtxConfidentialPayWithTax` on 12 and 13 only, 13 / 21: 12 0xa4971055… -> 0x3355ad38…, 13 0x2b101408… -> 0x20f1cbac…
+    // CTR-GOV-0037 (the payments' three auditor fields move their selectors, the lists' order kept):
+    // 4 0xa4971055… -> 0x44f83839…, 5 0x2b101408… -> 0x54fb2572…, 12 0x3355ad38… -> 0xe7c3c51a…, 13 0x20f1cbac… -> 0xcca0a5e1…
+    bytes32 internal constant MTX_SELECTORS_4 = 0x44f83839973450749a6dc3b8eb717647c8844c6c7bbb21532a20db920e27e5ec;
+    bytes32 internal constant MTX_SELECTORS_5 = 0x54fb257271b0e03fcb0f01dde28a4abc197b16c2f758846c307da1e7db502492;
+    bytes32 internal constant MTX_SELECTORS_12 = 0xe7c3c51a2b56e4aefbd48e4e513f354732c25557dde8b7a76861cc91f6d5ea95;
+    bytes32 internal constant MTX_SELECTORS_13 = 0xcca0a5e172002377ac957fd13ae91e2193d3ad9422e272c261c52ed16ca7a23a;
 }

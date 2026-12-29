@@ -1,0 +1,38 @@
+pq-kind-path plan Task 1 (R2-6): does Nethermind's eth_estimateGas of a plain creation hold the EIP-8037 code deposit
+as state gas, does it take a block parameter, and how does it answer a `from` that holds nothing? Measured 2026-12-21
+at ea4cee5e6 plus this commit's harness change (nothing of the tree is built or deployed by the probe). No timing claim.
+
+Harness: runs/2026-12-21-eip8037-estimate-probe.sh in its RPC mode (RPC_URL, SIGNER_JSON), from smartcontracts/evm
+under scripts/capped. Creation as in runs/2026-12-21-eip8037-estimate-probe.txt: the 5-byte init code
+PUSH2 R, PUSH0, RETURN (0x61 RRRR 5f f3), R zero bytes of runtime, one calldata cost for every R.
+
+Copy: pqz-core/nethermind/chain/copy.sh with COPY=<work tree>/scratchpad/kp1-copy (git-ignored), COPY_PROJECT=kp1,
+COPY_PORT=18725, COPY_SUBNET=10.76.25; compose memory 1700m per node, 64m nginx.
+  copy.sh init
+  copy.sh genesis0 pqz-core/nethermind/chain/engine-pqz.json
+  python3 -I smartcontracts/evm/script/onchain/copygen.py <copy dir>   (the Amsterdam transitions from timestamp 1,
+      eip8037TransitionTimestamp among them; without them the copy charges no EIP-8037 state gas)
+  copy.sh up scaas/nethermind-pqz:2.2.0-pooll2-n2304-kmax4096 genesis.pqz0.json
+  RPC_URL=http://127.0.0.1:18725 SIGNER_JSON=<copy dir>/signer.json ../../scripts/capped sh runs/2026-12-21-eip8037-estimate-probe.sh
+  copy.sh down   (no -v; data kept under the git-ignored copy directory)
+Image: scaas/nethermind-pqz:2.2.0-pooll2-n2304-kmax4096, id sha256:9c95515d897f9ddc239ff737c50d1e458c5fc78827a74d6d60961d8625c6cc8d
+Client (web3_clientVersion): Nethermind/v2.2.0+1d2aff00-f/linux-x64/dotnet10.0.13; chain 22779.
+Genesis hash: 0x446eca0ecba95e1264df63c7beedd55cfacc0e65e9d829245749d3e9cdd16219 (the copy's own: throwaway signer).
+Block gas limit: 200,000,000 at genesis; 198,830,992 at the head when the run started (block ~6).
+Sender: the copy's throwaway signer (genesis-funded, 10^30 wei); its key read from signer.json, never printed.
+Unfunded `from`: 0x000000000000000000000000000000000000c0de, balance 0, nonce 0 on the copy.
+
+R | estimate (from, data) | estimate at head <n> | estimate from unfunded | receipt gasUsed | runtime bytes on chain
+1000 | 1752938 | 1752938 at 6 | 1752938 | 1737977 status 1 block 8 | 1000
+4000 | 6380238 | 6380238 at 8 | 6380238 | 6328842 status 1 block 10 | 4000
+
+Read:
+- E1 = 1,752,938, E2 = 6,380,238, E2 - E1 = 4,627,300: inside the window 4,200,000 to 5,100,000 (owner ruling 4 of
+  the plan). Slope 4,627,300 / 3,000 = 1,542.43 gas per runtime byte. The plan goes on.
+- The block parameter (the head's number as hex) is accepted and gives the same figures as the call without it.
+- The unfunded `from` is not refused and gets the same figures as the funded sender: the estimate does not depend on
+  the sender's balance or nonce (review focus 4).
+- The receipts equal anvil 1.9.0's at amsterdam exactly (1,737,977 and 6,328,842): the gas used is the same on both
+  clients. Nethermind's estimate lies above the gas used by 14,961 (R = 1,000) and 51,396 (R = 4,000), about 0.85 %
+  and 0.81 %; anvil's estimate equals the gas used. Each creation sent with Nethermind's estimate as its gas limit
+  landed (status 1) with R bytes of code. The receipts' slope, 4,590,865 / 3,000 = 1,530.29, is anvil's.

@@ -71,7 +71,7 @@ contract RatesTest is V2Fixture {
         vm.expectEmit(address(t));
         emit IWrappedToken.RateChanged(address(usdc), 1, 1, 101, 100);
         _execute();
-        (uint96 num, uint96 den,,,) = t.legOf(address(usdc));
+        (uint96 num, uint96 den,,,,) = t.legOf(address(usdc));
         assertEq(num, 101);
         assertEq(den, 100);
         (u,,, e) = t.pendingRate();

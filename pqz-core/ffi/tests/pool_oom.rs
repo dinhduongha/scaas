@@ -14,7 +14,7 @@ use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst};
 
 use pqz_ffi::{pool, NodeFault};
-use pqz_stmt::pool::{Flags, PoolName, OP_TAGS};
+use pqz_stmt::pool::{variants, Flags, PoolName};
 use pqzh_ligero::pool::fixture::honest;
 use pqzh_ligero::pool::{rel, PoolMatrix};
 use pqzh_ligero::Params;
@@ -100,7 +100,7 @@ fn pool_verifier_out_of_memory_is_a_fault() {
     // matrix, within the precheck; the largest printed (byte counts, not a timing)
     let p = Params::proven();
     let mut top = (0, String::new());
-    for (n, f) in OP_TAGS {
+    for (n, f) in variants() {
         for m in [PoolMatrix::Mds, PoolMatrix::P2] {
             let x = honest(n, f, m);
             let st = x.bytes();

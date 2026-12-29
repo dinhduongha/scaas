@@ -137,8 +137,8 @@ TASKS = {
             [
                 (
                     LIB,
-                    '.map_err(|e| refuse("VERIFIER_FAULT", format!("{e:#}")))?;',
-                    ".unwrap_or_else(|_| WireSig { key_data: Bytes::new(), signature: vec![0x1b; 65].into(), members: vec![] });",
+                    ' .map_err(|e| refuse("VERIFIER_FAULT", format!("{e:#}")))?;',
+                    " .unwrap_or_else(|_| WireSig { key_data: Bytes::new(), signature: vec![0x1b; 65].into(), members: vec![] });",
                 )
             ],
             f"{SVC} --test service signing_failure_fails_closed",
@@ -241,8 +241,8 @@ TASKS = {
             [
                 (
                     KEY,
-                    "        account,\n        index,\n        &[crate::purpose",
-                    "        0,\n        index,\n        &[crate::purpose",
+                    "kind, account, index, &purposes()",
+                    "kind, 0, index, &purposes()",
                 )
             ],
             SEEDF,
@@ -253,8 +253,8 @@ TASKS = {
             [
                 (
                     KEY,
-                    "        account,\n        index,\n        &[crate::purpose",
-                    "        account,\n        0,\n        &[crate::purpose",
+                    "kind, account, index, &purposes()",
+                    "kind, account, 0, &purposes()",
                 )
             ],
             SEEDF,
@@ -505,7 +505,7 @@ TASKS = {
                 (
                     LIB,
                     "        RpcPolicy::StrictMajority => {\n            agree(",
-                    "        RpcPolicy::StrictMajority => on_nodes(chain, |at| usable_at(at, signer, registry)).await,\n        #[allow(unreachable_patterns)]\n        _ => {\n            agree(",
+                    "        RpcPolicy::StrictMajority => on_nodes(chain, false, |at| usable_at(at, signer, registry)).await,\n        #[allow(unreachable_patterns)]\n        _ => {\n            agree(",
                 ),
             ],
             USABLE,
@@ -516,7 +516,7 @@ TASKS = {
             [
                 (
                     LIB,
-                    "        RpcPolicy::Failover => on_nodes(chain, |at| usable_at(at, signer, registry)).await,\n        RpcPolicy::StrictMajority => {",
+                    "        RpcPolicy::Failover => on_nodes(chain, false, |at| usable_at(at, signer, registry)).await,\n        RpcPolicy::StrictMajority => {",
                     "        RpcPolicy::Failover | RpcPolicy::StrictMajority => {",
                 )
             ],
@@ -693,8 +693,8 @@ TASKS = {
             [
                 (
                     LIB,
-                    "RpcPolicy::StrictMajority => Some(strict_pool(chain.nodes())?),",
-                    'RpcPolicy::StrictMajority => Some(strict_pool(chain.nodes()).expect("strict")),',
+                    "RpcPolicy::StrictMajority => Some(Arc::new(strict_pool(chain.nodes())?)),",
+                    'RpcPolicy::StrictMajority => Some(Arc::new(strict_pool(chain.nodes()).expect("strict"))),',
                 )
             ],
             f"{SVC} --test service strict_majority_over_one_node_is_refused_by_the_constructor",

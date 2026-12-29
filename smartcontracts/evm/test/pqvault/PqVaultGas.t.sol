@@ -12,6 +12,7 @@ import {IPqVault} from "../../src/pqvault/IPqVault.sol";
 import {PqVault} from "../../src/pqvault/PqVault.sol";
 import {PqVaultTypes} from "../../src/pqvault/PqVaultTypes.sol";
 import {PqVaultBase} from "./PqVaultBase.sol";
+import {sizeBaseline} from "../../script/SizeBaseline.sol";
 
 /// PqVault plan V6 (spec §5.14, §5.15): gas rows of `PqVault`, `isolate = true`, so each figure is one transaction's:
 
@@ -229,7 +230,8 @@ contract PqVaultGasTest is PqVaultBase {
         _register(p, UAKinds.FNDSA512, key, a, _pop(p, UAKinds.FNDSA512, key, a), "");
         // ZAP-0054 Task 25c (UAAttrs.paymentKems: the face's deeper calldata checks, the attrs copied for UARegistered, the
         // entries' loop): regular 459,203 -> 462,195
-        _row("register a per-vault FN-DSA-512 UA with its KEM key (stand-in verifier)", 462_195, 5_405_490);
+        // CTR-UA-0079 (the KEM key check at registration): regular 462,195 -> 566,205; its tighter form: 566,205 -> 547,067
+        _row("register a per-vault FN-DSA-512 UA with its KEM key (stand-in verifier)", 547_067, 5_405_490);
     }
 
     // ----- the release -----
@@ -282,7 +284,7 @@ contract PqVaultGasTest is PqVaultBase {
             // 2,204,192 -> 2,208,353; state 50,482,350 -> 50,532,840 (+33 x 1,530)
             // Contract toolchain round 2026-11-29 (solc 0.8.38, OpenZeppelin 5.7.0 codegen): 32,652 -> 32,573 B; regular
             // 2,208,353 -> 2,202,112; state 50,532,840 -> 50,411,970 (-79 x 1,530)
-            assertEq(r.code.length, 32_573, "the PqVault runtime (size-baseline/ row)");
+            assertEq(r.code.length, sizeBaseline("PqVault"), "the PqVault runtime (size-baseline/ row)");
             assertApproxEqAbs(regular, 2_202_112, SLACK, "deployImplementation regular");
             assertEq(state, 50_411_970, "deployImplementation state");
         }
@@ -292,6 +294,7 @@ contract PqVaultGasTest is PqVaultBase {
         bytes memory init = abi.encodeCall(IPqVault.initialize, (MetaTxLib.pad(STRANGER)));
         vm.prank(STRANGER);
         f.createInstance(IOpenFactory.ReleaseId(4, 0, 1), "gas", init);
-        _row("createInstance PqVault", 189_493, 1_328_040);
+        // public wraps A1 (PWR-0018: the creation engine in OpenFactoryLib, one DELEGATECALL more): regular 189,493 -> 194,387
+        _row("createInstance PqVault", 194_387, 1_328_040);
     }
 }

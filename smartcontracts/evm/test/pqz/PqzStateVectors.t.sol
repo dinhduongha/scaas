@@ -20,6 +20,10 @@ import {MockERC20} from "../helpers/Mocks.sol";
 import {IFactoryToken} from "../../src/factory/IFactoryToken.sol";
 import {GovernanceBits} from "../../src/governance/GovernanceBits.sol";
 import {IOpenFactory} from "../../src/factory/IOpenFactory.sol";
+import {PqzNamed} from "./helpers/PqzNamed.sol";
+
+using PqzNamed for NormalPqzToken;
+using PqzNamed for IPqzToken;
 
 /// @notice ua-rs-sign T15e (spec no-decryption-oracle §4.4, §5): the PQZ state vectors of the build's set. A token in several
 ///         account states (`acc` never debited, a reference to the last debit's blob, materialised by a rollover; TRIVIAL and
@@ -555,13 +559,13 @@ contract PqzStateVectorsTest is PqzSlots {
         );
     }
 
-    /// An op blob's tail `ownTag ‖ be64 kv ‖ u8(n)` (spec §3.2), read here from its code and held to what the statement used
+    /// An op blob's tail `ownTag ‖ be64 kv ‖ [origin] ‖ u8(n)` (spec §3.2, PFS-0003), read here from its code and held to what the statement used
     /// (`kv`), with `rOf`'s length.
     function _tail(string memory name, address ptr, uint64[] memory kv, bool last) internal {
         bytes memory c = ptr.code;
         uint256 n = uint8(c[c.length - 1]);
         assertEq(n, kv.length, string.concat(name, ": n"));
-        uint256 t = c.length - 1 - (33 + 8 * n); // the tail's start in the data (c = STOP ‖ data)
+        uint256 t = c.length - 1 - PqzCore._tailLen(n); // the tail's start in the data (c = STOP ‖ data)
         string memory ks;
         for (uint256 i; i < n; ++i) {
             uint64 v = uint64(bytes8(_slice(c, 1 + t + 32 + 8 * i, 8)));

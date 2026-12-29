@@ -7,7 +7,7 @@ code authority is `clients/ua-rs/src/lib.rs` `KINDS`; the vectors are `smartcont
 ([NET-ALL-0020](README.md#NET-ALL-0020)). What each chain supports today is [chain-support.md](chain-support.md).
 
 Status tags: **BUILT** (in code, tested), **SPECIFIED** (normative, code pending), **PLANNED** (direction). §1 states SCaaS
-status, read from the code and the component docs on 2026-11-27. §2 to §4 are background about other systems: not normative,
+status, read from the code and the component docs on 2026-11-27, its post-quantum, Zether and PQZ rows again on 2026-12-25. §2 to §4 are background about other systems: not normative,
 nothing in them is a SCaaS rule.
 
 **Contents**
@@ -26,7 +26,8 @@ verifier on EVM chains (the chains where a kind fits or is disabled: [chain-supp
 `ua-rs` (every `KINDS` row) and the `clientkeys` reference; **Other families** what the non-EVM families verify. The subject
 signatures each non-EVM family verifies today are the table of [networks README §1](README.md#families-and-chains); PQ kinds and
 `bls12381-multi` on those families belong to each family's `ua-<family>` round ([ARCH-POS-0018](../decisions/ARCH-POS-0018.md): a
-missing host function means a software path, not a disabled kind).
+missing host function means a software path, not a disabled kind). What is built, estimated or not yet surveyed per family, for
+each PQ kind, Zether, PQZ and the two anonymity pools: [chain-support.md §3.2](chain-support.md#pq-confidential).
 
 | Scheme | Kinds | Key (B) | EVM | Clients | Other families |
 |---|---|---|---|---|---|
@@ -40,10 +41,10 @@ missing host function means a software path, not a disabled kind).
 | Weighted t-of-n BLS12-381 multi-signature | `0x0121` `bls12381-multi` ([CTR-UA-0047](../contracts/accounts.md#CTR-UA-0047)) | variable | BUILT (EIP-2537 chains; disabled on Hedera) | BUILT | PLANNED ([CTR-UA-0054](../contracts/accounts.md#CTR-UA-0054)) |
 | Weighted multi-kind multisig | `0x0120` `msig` (members of any MEMBER kind, PQ ones included) | variable | BUILT | BUILT | BUILT on Soroban; NEAR, Algorand: their rounds ([NET-ALL-0084](README.md#NET-ALL-0084) row 10) |
 | ML-DSA (FIPS 204) | `0x0130` `mldsa44`, `0x0131` `mldsa65`, `0x0134` `mldsa87` ([CTR-UA-0023](../contracts/accounts.md#CTR-UA-0023), [CTR-UA-0039](../contracts/accounts.md#CTR-UA-0039)) | 1,312; 1,952; 2,592 | BUILT (EIP-8355 precompile where probed, else Solidity on a cached expanded key; disabled where the cap does not fit) | BUILT | BUILT on Soroban by its host functions, all three ([NET-SOR-0018](soroban.md#NET-SOR-0018)); NEAR, Algorand: their rounds (`ua-near`, `ua-algorand`); the rest family rounds |
-| FN-DSA / Falcon (specification v1.2, third NIST round) | `0x0132` `fndsa512`, `0x0135` `fndsa1024` ([CTR-UA-0040](../contracts/accounts.md#CTR-UA-0040)) | 897; 1,793 | BUILT (Solidity) | BUILT | PLANNED |
-| SLH-DSA-SHA2-128s (FIPS 205) | `0x0133` `slhdsa128s` | 32 | BUILT (Solidity on SHA-256) | BUILT | PLANNED |
-| Classical Zether account (Schnorr, BLS12-381 G1) | `0x0141` `zether-bls12381` | 128 | BUILT (EIP-2537 chains) | BUILT | PLANNED (`zether-<family>`) |
-| PQZ key (MLWE), **a scheme, not a kind** | `0x0142` `pqz-mlwe` ([CTR-PQZ-0013](../contracts/pq-zero-knowledge.md#CTR-PQZ-0013)) | 16,384 – 22,528 by set | BUILT (the PQZ precompile on the SCaaS testnet; other EVM chains: [chain-support.md](chain-support.md) PQZ column) | BUILT | none ([chain-support.md](chain-support.md) PQZ column) |
+| FN-DSA / Falcon (specification v1.2, third NIST round) | `0x0132` `fndsa512`, `0x0135` `fndsa1024` ([CTR-UA-0040](../contracts/accounts.md#CTR-UA-0040)) | 897; 1,793 | BUILT (Solidity) | BUILT | Soroban: `fndsa512` stored relayer-checked, never a signer, `fndsa1024` refused ([NET-SOR-0027](soroban.md#NET-SOR-0027)); the rest PLANNED ([chain-support.md §3.2](chain-support.md#pq-confidential)) |
+| SLH-DSA-SHA2-128s (FIPS 205) | `0x0133` `slhdsa128s` | 32 | BUILT (Solidity on SHA-256) | BUILT | Soroban: stored relayer-checked, never a signer ([NET-SOR-0027](soroban.md#NET-SOR-0027)); the rest PLANNED ([chain-support.md §3.2](chain-support.md#pq-confidential)) |
+| Classical Zether account (Schnorr, BLS12-381 G1) | `0x0141` `zether-bls12381` | 128 | BUILT (EIP-2537 chains) | BUILT | Soroban: stored relayer-checked until `zether-soroban` ([NET-SOR-0027](soroban.md#NET-SOR-0027)); the rest PLANNED (`zether-<family>`) |
+| PQZ key (MLWE), **a scheme, not a kind** | `0x0142` `pqz-mlwe` ([CTR-PQZ-0013](../contracts/pq-zero-knowledge.md#CTR-PQZ-0013)) | 16,384 – 22,528 by set | BUILT (the PQZ precompile on the SCaaS testnet; other EVM chains: [chain-support.md](chain-support.md) PQZ column) | BUILT | Soroban: the key and its proof stored unproven, in state ([NET-SOR-0026](soroban.md#NET-SOR-0026)); no family verifies it yet: PLANNED, measured or estimated per family in [chain-support.md §3.2](chain-support.md#pq-confidential) |
 | KEM: ML-KEM-1024 + X25519 (X-Wing-style combiner) | not a kind: the KEM record of a PQ-holder UA, scheme byte `0x01` ([CTR-UA-0032](../contracts/accounts.md#CTR-UA-0032)); scheme `0x02` (ML-KEM-1024 + HQC + X25519) reserved and refused | 1,601 (`kemPk`) | BUILT (registry records) | BUILT (`ua-rs` `wallet::kem`, `clientkeys`) | PLANNED (family rounds) |
 
 The node's mesh transport uses X25519MLKEM768 (TLS key exchange, [gossip.md](../node/gossip.md)); it is transport, not a key
@@ -102,7 +103,7 @@ Cellframe numbers key types separately from signature types: `DAP_ENC_KEY_TYPE_S
 | GRAM (TON) | Ed25519 in wallet contracts ([ton.md](ton.md)) | TVM `CHKSIGNS` (Ed25519) and `P256_CHKSIGNS` ([NET-ALL-0020](README.md#NET-ALL-0020)) |
 | NEAR | Ed25519, secp256k1 and, since nearcore 2.13.0 (2026-07-09), ML-DSA-65 access keys and transaction signatures [S11] | host function `ml_dsa_verify` (ML-DSA-65, empty context, message as given) since nearcore 2.14.0, 2026-10-26 [S11] |
 | Algorand | Ed25519 | opcodes `ed25519verify_bare`, `ecdsa_verify` (secp256k1, secp256r1), `falcon_verify` (deterministic Falcon-1024 from AVM v12, deterministic Falcon-512 from v14) and `mldsa_verify` (ML-DSA-44, ML-DSA-65; AVM v14) [S12]; the activation of v14 on MainNet was not checked |
-| Cosmos | secp256k1 accounts (ADR-036 signing, [cosmos.md](cosmos.md)) | no PQ function callable from CosmWasm ([chain-support.md](chain-support.md) PQ column: family round) |
+| Cosmos | secp256k1 accounts (ADR-036 signing, [cosmos.md](cosmos.md)) | no PQ function callable from CosmWasm ([chain-support.md §3.2](chain-support.md#pq-confidential): family round) |
 
 NEAR's ML-DSA-65 and Soroban's ML-DSA host functions verify the message as given with the FIPS 204 empty context, which matches
 the `mldsa*` kinds' signing over the 32-byte `pq_msg` ([CTR-UA-0023](../contracts/accounts.md#CTR-UA-0023)); Algorand's

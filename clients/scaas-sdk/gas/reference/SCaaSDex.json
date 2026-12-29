@@ -5,7 +5,7 @@
       "kind": "dex",
       "fresh": true,
       "gas": 12000,
-      "measured": 11059,
+      "measured": 11135,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#dex_mtxCancelOrders_fresh_dex",
       "item": "orders",
       "per_item": {
@@ -16,8 +16,8 @@
         "measured_max": 8
       },
       "regular": {
-        "gas": 11000,
-        "measured": 10947,
+        "gas": 12000,
+        "measured": 11023,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#dex_mtxCancelOrders_fresh_dex_regular,dex_mtxCancelOrders_n1_fresh_dex_regular,dex_mtxCancelOrders_n1_used_dex_regular,dex_mtxCancelOrders_n2_fresh_dex_regular,dex_mtxCancelOrders_n2_used_dex_regular,dex_mtxCancelOrders_n4_fresh_dex_regular,dex_mtxCancelOrders_n4_used_dex_regular,dex_mtxCancelOrders_n8_fresh_dex_regular,dex_mtxCancelOrders_n8_used_dex_regular"
       }
     },
@@ -26,7 +26,7 @@
       "kind": "dex",
       "fresh": false,
       "gas": 12000,
-      "measured": 11059,
+      "measured": 11135,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#dex_mtxCancelOrders_used_dex",
       "item": "orders",
       "per_item": {
@@ -37,8 +37,8 @@
         "measured_max": 8
       },
       "regular": {
-        "gas": 11000,
-        "measured": 10947,
+        "gas": 12000,
+        "measured": 11023,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#dex_mtxCancelOrders_n1_fresh_dex_regular,dex_mtxCancelOrders_n1_used_dex_regular,dex_mtxCancelOrders_n2_fresh_dex_regular,dex_mtxCancelOrders_n2_used_dex_regular,dex_mtxCancelOrders_n4_fresh_dex_regular,dex_mtxCancelOrders_n4_used_dex_regular,dex_mtxCancelOrders_n8_fresh_dex_regular,dex_mtxCancelOrders_n8_used_dex_regular,dex_mtxCancelOrders_used_dex_regular"
       }
     },
@@ -47,11 +47,11 @@
       "kind": "dex",
       "fresh": true,
       "gas": 131000,
-      "measured": 130566,
+      "measured": 130555,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#dex_mtxInvalidateNonces_fresh_dex",
       "regular": {
         "gas": 33000,
-        "measured": 32646,
+        "measured": 32635,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#dex_mtxInvalidateNonces_fresh_dex_regular"
       }
     },
@@ -60,11 +60,11 @@
       "kind": "dex",
       "fresh": false,
       "gas": 131000,
-      "measured": 130566,
+      "measured": 130555,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#dex_mtxInvalidateNonces_used_dex",
       "regular": {
         "gas": 33000,
-        "measured": 32646,
+        "measured": 32635,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#dex_mtxInvalidateNonces_used_dex_regular"
       }
     }

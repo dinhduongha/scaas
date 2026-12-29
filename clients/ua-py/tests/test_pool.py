@@ -173,9 +173,20 @@ class WalletPool(PoolRows):
             "UAAnonRequestForeign",
             "UALeafMismatch",
             "UAAnonRequestUnverified",
+            "UAPqzSeedReused",
+            "UAPqzSealerUnusable",
+            "UAPqzOpeningUnsupported",
+            "UAPqzScopedKeyUnsupported",
+            "UAPqzSinkCreditNeeded",
+            "UAHandoffMismatch",
+            "UAProofNotValid",
+            "UAPaymentKemFamily",
+            "UAPaymentRequestToken",
+            "UAPaymentRequestLength",
+            "UAPqzFeeUnmatched",
         ]
-        self.assertEqual([W.status_name(s) for s in range(44, 52)], names)
-        self.assertEqual(W.status_name(52), "UAStatusUnknown")
+        self.assertEqual([W.status_name(s) for s in range(44, 63)], names)
+        self.assertEqual(W.status_name(63), "UAStatusUnknown")
 
     def test_binding_refuses_the_test_only_library(self):
         V()
@@ -193,7 +204,7 @@ class WalletPool(PoolRows):
         names = re.findall(r'\bc\(\s*"([A-Za-z]+)",', block[: block.index("\n];")])
         lst = json.loads(W.pool_commands())
         self.assertEqual([c["name"] for c in lst], names)
-        self.assertEqual(len(names), 53)
+        self.assertEqual(len(names), 55)
         self.assertEqual(len(set(names)), len(names))
         for c in lst:
             self.assertTrue(c["doors"] and c["doors"] & ~15 == 0, c)
@@ -849,9 +860,9 @@ class PoolTyped(PoolRows):
         a = r["attestation"]
         att = {**a["message"], "signature": a["signature"]}
         if r["role"] == 1:
-            asked = {"deposit": {"digest": r["asked"], "payee": r.get("payee")}}
+            asked = {"deposit": {**r["record"], "payee": r.get("payee")}}
         elif r["role"] == 2:
-            asked = {"kemRecord": {"digest": r["asked"]}}
+            asked = {"kemRecord": r["record"]}
         else:
             req = next(
                 q
@@ -961,7 +972,7 @@ class PoolPayment(PoolRows):
         a_k = D["seeds"][0]["versions"][0]["addresses"][0]["a"]
         hashes = [hx(kk(b(v["kemPk"]))) for v in D["paymentKem"][0]["versions"][:2]]
         rows = s["rows"]
-        self.assertEqual(len(rows), 19)
+        self.assertEqual(len(rows), 23)
         for r in rows:
             body = {"words": r["words"], "code": r["code"], "chainUid": s["chainUid"], "payee": r["payee"]}
             body.update({"token": s["token"], "seq": r["seq"], "agreed": r["agreed"]})
@@ -1008,6 +1019,10 @@ class PoolCustodyAttest(PoolRows):
                 rec = {"request": {"record": r["record"], "registered": reg}}
             shown = {"msig": sc["msig"], "member": twin["attestation"]["message"]["member"], "role": role}
             st_, o = self.spend_cmd(s, "poolCustodyAttest", {"record": rec, "shown": shown}, h)
+            if st_ == "":  # the decoded record first, then the attestation over it (Codex P4-3)
+                st_, o = self.spend_cmd(
+                    s, "poolCustodyAttest", {"record": rec, "shown": {**shown, "record": o["record"]}}, h
+                )
             if r["outcome"] == "Argument":
                 self.assertEqual((st_, o), ("UAArgument", None), r["name"])
                 continue
@@ -1139,7 +1154,7 @@ class PoolStateRead(PoolRows):
                     self.assertEqual(len(kept), len(got_notes), f)
                     handles, notes = handles + 1, notes + len(e["notes"])
                 sets += 1
-        self.assertEqual((len(self.S["histories"]), sets, handles, notes), (17, 28, 118, 1061))
+        self.assertEqual((len(self.S["histories"]), sets, handles, notes), (19, 30, 126, 1061))
 
 
 if __name__ == "__main__":

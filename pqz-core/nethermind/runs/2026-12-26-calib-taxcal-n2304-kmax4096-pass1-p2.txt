@@ -1,0 +1,37 @@
+# P6f calibration (2026-12-26-calib-taxcal-n2304-kmax4096-pass1-p2) 2026-12-26 05:53:39Z  host da5e967020df  cpus 4  .NET 10.0.13
+# libpqz_ffi.so /opt/pqz-calibrate/libpqz_ffi.so sha256 4a3967fbd5c2570e438a4c995b1e732f3b1d7719d5fa48c04bc4ca545a630343; n = 1000 per set; cold self-test 0 processes
+# model name	: AMD Ryzen 5 7235HS
+t_ecMul median 0.016 ms (p99 0.021, n 10000) ⇒ 0.372 M gas per ms; min of 5 medians after 2 s warm-up: 0.016 0.016 0.016 0.016 0.016
+# rows 0: 
+
+| op | id | stmtLen [M, auditorOn] | forms | valid n | p50 valid ms | p95 valid ms | p99 valid ms | p99 adversarial ms | worst adversarial set | t_row ms | gas | + calldata floor of the largest honest input (direct tx) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+
+# --pool-rows: 7 of the set's pool rows, 11:0217a990:55856, 17:4ed40e29:112048, 17:4ed40e29:56240, 17:4ed40e29:74800, 17:4ed40e29:74928, 17:4ed40e29:93232, 17:4ed40e29:93616
+| op | id | stmtLen | valid inputs | valid n | p50 valid ms | p95 valid ms | p99 valid ms | p99 adversarial ms | worst adversarial set | t_row ms | gas | gas at p95 (information) | peak MiB | dispositions per shape (Task 30 Step 2) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 11 | 0217a990 | 55856 | NOTE-OUT A0C0L0U1 p2 | 1 | 12.432 | 13.945 | 15.091 | 1.669 | NOTE-OUT A0C0L0U1 p2: proof bit flips (1000) | 15.091 | 5,620,000 | 5,194,000 | 1999.105 | NOTE-OUT A0C0L0U1 p2 basic: ok: 5,273,375 under its 7825-margin ceiling |
+| 17 | 4ed40e29 | 56240 | NOTE-OUT-TAX A0C0L0U0 P2 | 1 | 13.002 | 14.675 | 15.640 | 1.948 | NOTE-OUT-TAX A0C0L0U0 P2: proof bit flips (1000) | 15.640 | 5,825,000 | 5,466,000 | 1997.672 |  |
+| 17 | 4ed40e29 | 74800 | NOTE-OUT-TAX-FEE A0C0L0U0 P2 | 1 | 13.520 | 15.217 | 16.495 | 1.999 | NOTE-OUT-TAX-FEE A0C0L0U0 P2: proof bit flips (1000) | 16.495 | 6,143,000 | 5,667,000 | 1998.652 |  |
+| 17 | 4ed40e29 | 74928 | NOTE-OUT-TAX A0C0L0U1 P2 | 1 | 13.559 | 15.247 | 16.707 | 2.729 | NOTE-OUT-TAX A0C0L0U1 P2: proof bit flips (1000) | 16.707 | 6,222,000 | 5,679,000 | 1999.547 |  |
+| 17 | 4ed40e29 | 93232 | NOTE-OUT-TAX-FEE2 A0C0L0U0 P2 | 1 | 21.388 | 24.158 | 26.272 | 3.597 | NOTE-OUT-TAX-FEE2 A0C0L0U0 P2: proof bit flips (1000) | 26.272 | 9,784,000 | 8,997,000 | 2002.418 |  |
+| 17 | 4ed40e29 | 93616 | NOTE-OUT-TAX-FEE A0C0L0U1 P2 | 1 | 14.677 | 17.463 | 19.995 | 2.250 | NOTE-OUT-TAX-FEE A0C0L0U1 P2: proof bit flips (1000) | 19.995 | 7,447,000 | 6,504,000 | 2002.453 |  |
+| 17 | 4ed40e29 | 112048 | NOTE-OUT-TAX-FEE2 A0C0L0U1 p2 | 1 | 21.770 | 23.993 | 25.722 | 2.981 | NOTE-OUT-TAX-FEE2 A0C0L0U1 p2: proof bit flips (1000) | 25.722 | 9,580,000 | 8,936,000 | 2002.195 |  |
+
+| op 13 | mode | matrix | p99 by shape (ms) | p99 controls (ms) | price p99 ms | gas |
+|---|---|---|---|---|---|---|
+| 13 | unknown selector | - | - | 0.001 | - | - |
+| 13 | APPEND | mds | append-31 0.180, append-32 0.178 | 0.001 | 0.180 (append-31) | 68,000 |
+| 13 | APPEND | p2 | append-31 0.215, append-32 0.185 | 0.003 | 0.215 (append-31) | 81,000 |
+| 13 | PATH | mds | path 0.171 | 0.002 | 0.171 (path) | 64,000 |
+| 13 | PATH | p2 | path 0.210 | 0.002 | 0.210 (path) | 79,000 |
+op 13: 4 mode and matrix cases, 112 valid inputs, 58 controls
+op 15: the set's digest (8e3a5f4c4ba23a0f…, PqzSetIds.PoolSelftest 8e3a5f4c4ba23a0f…)
+pool rows 7; smallest 5,620,000
+--pool-rows: a part of the pool rows, no poolSelftestGas written
+
+OP_SELFTEST warm (cached): p50 0.000 ms, p99 0.001 ms; no op 1 .. 7 row timed: no selftestGas written
+
+sanity: every t_row ≤ 60 ms; every honest and MAX_PROOF input fits a direct transaction
+# image scaas/nethermind-pqz:2.2.0-taxcal-n2304-kmax4096-calib sha256:0607a808072de0793388c45b360c8b72efca9194f905ded03f448a48a18462e1; host load before: 1.21 3.78 10.74, after: 2.77 3.41 9.52
+# quiet (CTR-PQZ-0011 #calibration-passes): start 1-minute load 1.21; capped slots held at the start: none; at the end: none

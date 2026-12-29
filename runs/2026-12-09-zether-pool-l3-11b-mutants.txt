@@ -8,3 +8,6 @@ pub-request-kemhash-zero-refused | killed | CARGO_INCREMENTAL=0 ../../scripts/ca
 pub-digest-without-kemhash | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_published
 pub-seq-not-the-index | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_published
 8 mutants, 8 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 11b mutants at commit f7b191869 (name | outcome | test)
+pub-stored-key-alone-accepted | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_published
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

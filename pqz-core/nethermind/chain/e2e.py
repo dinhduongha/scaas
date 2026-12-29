@@ -62,6 +62,7 @@ CHAIN_ID = 22779
 PK44, SIG44, PK65, SIG65 = 1312, 2420, 1952, 3309
 FAILS = []
 RPC = "http://127.0.0.1:18545"
+OUT = "out"  # smartcontracts/evm's forge out directory (artifact(); the live fork gate's probe)
 _last = [0.0]
 _lock = threading.Lock()
 
@@ -421,12 +422,32 @@ def cmd_stock(a):
     check(st != "0x" + SELFTEST, "stock image: OP_SELFTEST does NOT return the hash (probe failure recorded)")
 
 
+GATED = []  # the RPCs the live fork gate passed on in this run
+
+
+def fork_gate(addr):
+    """KP-23 (spec 2026-12-21-pq-kind-path, plan Task 5): once per RPC, before the first transaction: the probe built into
+    smartcontracts/evm/out (this module's artifacts), then the live fork gate (smartcontracts/evm/script/fork_live_gate.py)
+    on RPC's chain, from `addr`. A refusal ends the run by name, nothing sent."""
+    if RPC in GATED:
+        return
+    sys.path.insert(0, os.path.join(ROOT, "smartcontracts/evm/script"))
+    import fork_live_gate as FG  # noqa: PLC0415  (the gate's one implementation)
+
+    try:
+        log(FG.entry([FG.F.http_node(RPC)], addr, OUT))
+    except FG.Refused as e:
+        raise SystemExit(f"[fork-gate] FAIL {e}") from None
+    GATED.append(RPC)
+
+
 class Sender:
     """Legacy EIP-155 transactions signed here (eth.py): calldata of 300+ KB cannot pass through cast's argv."""
 
     def __init__(self, key):
         self.key = int(key.removeprefix("0x"), 16)
         self.addr = address(self.key)
+        fork_gate(self.addr)
         self.nonce = int(rpc("eth_getTransactionCount", [self.addr, "pending"]), 16)
 
     def send(self, to, data_hex, gas):
@@ -595,6 +616,12 @@ PQ5 = (  # name, kind, pq_signatures.json row, ML-DSA cache parts (PqUA.mldsaPar
 )
 
 
+def left_out(dep, name):
+    """pq-kind-path KP-3: the deploy's fit rule left the kind out (`<kind>_path` `not installed`); pqkinds skips it, as
+    smartcontracts/evm/script/onchain/verifiers.py does (review D-7)."""
+    return dep.get(f"{name}_path") == "not installed"
+
+
 def cmd_pqkinds(a):
     """Pool L2 plan U5 (fndsa-precompile FP-11): the five PQ verify kinds on a deploy (`--deploy`, its JSON): each by its
     named field `<kind>_verifier`, `KIND()` and `PRECOMPILE()` against `<kind>_path`, the registry's `verifierOf`; then a
@@ -626,6 +653,9 @@ def cmd_pqkinds(a):
 
     rows = 0
     for name, kind, row, parts in PQ5:
+        if left_out(dep, name):
+            log(f"skip  {name}: not installed (cap {dep.get(f'{name}_cap')}, budget {dep.get(f'{name}_budget')})")
+            continue
         v = dep.get(f"{name}_verifier")
         if not v:
             check(False, f"{name}: the deploy JSON names no {name}_verifier")

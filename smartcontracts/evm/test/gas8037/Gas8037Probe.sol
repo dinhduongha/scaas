@@ -51,7 +51,7 @@ contract Gas8037Probe {
     /// what `GAS` returned at the frame's entry
     event Entry(uint256 gasLeft);
     /// the floor rule (`SigCheck._erc1271`, `UAStore.capped` / `voCall`, `UAKinds`, `PairingVerifiers._safe`,
-    /// `RegulatedBase._regCall`, `OpenFactory._supports`, `ZetherLib._answers`): `left` at the check, the cap, what the cold
+    /// `RegulatedLib.regCall`, `OpenFactory._supports`, `ZetherLib._answers`): `left` at the check, the cap, what the cold
     /// callee got, and `ref` what a second cold callee of the same code got from a call with ample gas (the full cap)
     event Floor(uint256 left, uint256 cap, uint256 ref, uint256 got);
     /// the 63/64 inference (`PqzCore.requireHolder` / `verdictStatus`, `UAStore.verdict` / `via`): `ok`, inferred starved

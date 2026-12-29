@@ -9,12 +9,15 @@ with no `TASKS`, the runner imported from its root and its `__main__` block not 
 one baseline per distinct command, not per mutant; inside a capped scope a command naming scripts/capped is refused, not
 inside CI's pass-through scope (review CX-3, the workflow's own env read). A control marked "survives" is scored apart and
 `--prepare` runs a runner's PREPARE[task] before the sweep's run (review CX-4). A deadline under a session reaps the test
-inside the container (review CX-5, fake docker and dotnet).
+inside the container (review CX-5, fake docker and dotnet). Every list's rows load, but for those of finished rounds that
+runs/mutants-not-loading.txt names (EveryListLoads). Beside the runner: the path of the C core's archive in two pqz-core
+scripts (ArchivePath).
 Run: python3 -I runs/test_mutants_lib.py"""
 
 import contextlib
 import importlib.util
 import io
+import json
 import os
 import re
 import signal
@@ -29,11 +32,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def workflow_steps():
-    """.github/workflows/mutants.yml's task job, one dict a step (name, run, env), read without a YAML library (CI's
+def workflow_steps(name="task", after="summary"):
+    """.github/workflows/mutants.yml's job `name` (the job `after` follows it), one dict a step (name, run, env), read without a YAML library (CI's
     docs job has none): a step starts at `      - `; `run: |` takes the deeper lines after it, `env:` its `KEY: value`"""
     text = (ROOT / ".github" / "workflows" / "mutants.yml").read_text()
-    job = text.split("\n  task:\n", 1)[1].split("\n  summary:\n", 1)[0]
+    job = text.split(f"\n  {name}:\n", 1)[1].split(f"\n  {after}:\n", 1)[0]
     steps = []
     for chunk in job.split("\n      - ")[1:]:
         st, key, lines = {"run": "", "env": {}}, None, chunk.split("\n")
@@ -101,10 +104,179 @@ class UnknownName(unittest.TestCase):
         self.assertNotIn("the previous record", self.record.read_text(), "the whole list's run kept the old record")
 
 
+class UnknownArgument(unittest.TestCase):
+    """Every mutant runner refuses a mode or an argument it does not know, before it touches a file: an old list without
+    `check` took the word for "run all" and mutated the work tree of someone else's session. The check is one function,
+    scripts/mutant_guard.py `takes`."""
+
+    # started in place under this hook: a write, a delete or a command other than a read of git ends the runner at once
+    HOOK = r"""
+import os, re, runpy, sys
+def hook(e, a):
+    bad = e in ("os.system", "os.exec", "os.posix_spawn", "os.fork", "os.remove", "os.rename", "os.rmdir", "shutil.rmtree")
+    if e == "subprocess.Popen":
+        cmd = a[1] if isinstance(a[1], str) else " ".join(map(str, a[1]))
+        bad = not re.match(r"git (-C \S+ )?(rev-parse|diff|status|ls-files|show)\b", cmd)
+    if e == "os.mkdir" or e == "open" and a[0] != "/dev/null":
+        w = e == "os.mkdir" or (a[2] & (os.O_WRONLY | os.O_RDWR | os.O_CREAT) if a[1] is None else set(str(a[1])) & set("wax+"))
+        bad = bool(w)
+    if bad:
+        print("TOUCHED", e, str(a)[:200], flush=True)
+        os._exit(99)
+sys.argv = sys.argv[1:]
+sys.path[0] = os.path.dirname(os.path.abspath(sys.argv[0]))
+sys.dont_write_bytecode = True
+sys.addaudithook(hook)
+"""
+    AS_MAIN = 'runpy.run_path(sys.argv[0], run_name="__main__")'
+    LISTS = re.compile(r"(^|/)(scripts?|runs|research|wallet-wasm)/(.*[-_/])?mutants?([-_][^/]*)?\.(py|sh)$")
+    NOT_RUNNERS = re.compile(r"^runs/mutants/|/legacy/|(^|/)(test_)?mutants_lib\.py$|/pqc_mutants\.py$|mutants-run\.py$|/mutant_guard\.py$")
+    ARGS = (["no-such-word"], ["check", "no-such-word"], ["run", "no-such-word"])
+
+    @classmethod
+    def runners(cls, end):
+        out = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split("\n")
+        return [f for f in out if f.endswith(end) and cls.LISTS.search(f"/{f}") and not cls.NOT_RUNNERS.search(f"/{f}"[1:])]
+
+    def start(self, f, args, env=None):
+        p = subprocess.run([sys.executable, "-c", self.HOOK + self.AS_MAIN, f, *args], cwd=ROOT, env={**os.environ, **(env or {})},
+                           capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=120)
+        text = p.stdout + p.stderr
+        # a runner of several tasks names them first: started again with its first one
+        if env is None and (m := re.search(r"^(\w+_TASK)(?: must be|:) one of \W*(\w+)", text, re.M)):
+            return self.start(f, args, {m[1]: m[2]})
+        return p.returncode, text
+
+    def test_python_runners(self):
+        from concurrent.futures import ThreadPoolExecutor
+
+        fs = self.runners(".py")
+        self.assertGreater(len(fs), 450)
+        with ThreadPoolExecutor(os.cpu_count()) as ex:
+            res = ex.map(lambda x: (*x, *self.start(*x)), [(f, a) for f in fs for a in self.ARGS])
+        said = 0
+        bad = []
+        for f, a, rc, text in res:
+            said += "unknown argument" in text
+            if rc in (0, 99):
+                bad.append(f"{f} {' '.join(a)}: rc {rc} {text.strip()[-200:]}")
+        self.assertEqual(bad, [], "a runner that does not refuse")
+        # the others end before their list is read (a stale anchor, a task's file read by name): the refusal is the rule
+        self.assertGreater(said / len(fs) / len(self.ARGS), 0.85)
+
+    def test_shell_runners(self):
+        fs = self.runners(".sh")
+        self.assertGreater(len(fs), 40)
+        for f in fs:  # in a directory of its own, with no tool but what reads the command line
+            with self.subTest(f), tempfile.TemporaryDirectory() as d:
+                for g in (f, "scripts/mutant_guard.py", *(str(x.relative_to(ROOT)) for x in (ROOT / f).parent.glob("t*_mutants.py"))):
+                    (Path(d) / g).parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy(ROOT / g, Path(d) / g)
+                (Path(d) / "bin").mkdir()
+                for tool in ("python3", "dirname", "git", "bash"):
+                    (Path(d) / "bin" / tool).symlink_to(shutil.which(tool))
+                subprocess.run(["git", "init", "-q", d], check=True)
+                p = subprocess.run([shutil.which("bash"), f, "no-such-word"], cwd=d, env={"PATH": f"{d}/bin", "HOME": d},
+                                   capture_output=True, text=True, timeout=60)
+                self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+                self.assertIn("unknown argument no-such-word", p.stdout)
+                self.assertEqual(p.stderr, "", "something ran before the refusal")
+
+    def test_the_hook_can_fail(self):
+        with tempfile.TemporaryDirectory() as d:
+            for body in ("open('x', 'w')", "import subprocess; subprocess.run(['true'])", "import os; os.mkdir('x')"):
+                (Path(d) / "m.py").write_text(body)
+                self.assertEqual(self.start(f"{d}/m.py", ["check"])[0], 99, body)
+
+    def test_takes(self):
+        spec = importlib.util.spec_from_file_location("guard_takes", ROOT / "scripts" / "mutant_guard.py")
+        G = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(G)
+
+        def rc(args, *a, **k):
+            try:
+                with contextlib.redirect_stdout(io.StringIO()):
+                    G.takes(*a, argv=["r", *args], **k)
+            except SystemExit as e:
+                return e.code
+            return 0
+
+        for args in ([], ["check"], ["run"], ["run", "a", "b"], ["b"]):
+            self.assertEqual(rc(args, ("check", "run"), ("a", "b")), 0, args)
+        for args in (["chek"], ["--run"], [""], ["check", "c"], ["run", "a", "c"], ["a", "run"]):
+            self.assertEqual(rc(args, ("check", "run"), ("a", "b")), 2, args)
+        for args in ([], ["1", "5"], ["5", "5"], ["check"]):
+            self.assertEqual(rc(args, ("check",), span=5), 0, args)
+        for args in (["1"], ["0", "2"], ["2", "1"], ["1", "6"], ["1", "2", "3"], ["check", "1", "2"]):
+            self.assertEqual(rc(args, ("check",), span=5), 2, args)
+        self.assertEqual(rc(["check"]), 2, "a runner that takes no argument")
+
+
+class EveryListLoads(unittest.TestCase):
+    """A change of the code that moves a mutated line leaves its row without a mutant, and nobody learns it until the list is run
+    again: every row of every list on the shared runner is loaded here, on every pull request (the docs job). A change
+    that moves a mutated line points its row at the line's new place; where the list is a finished round's, or the check is gone
+    for good, it names the row in runs/mutants-not-loading.txt instead, one `runner | task | row | why` a line."""
+
+    KNOWN = ROOT / "runs" / "mutants-not-loading.txt"
+    MOVED = (
+        "the code moved: point these rows at the line's new place, or, for a finished round's list or a check that is gone "
+        "for good, add each to runs/mutants-not-loading.txt with ` | <the reason>` in this commit"
+    )
+    # no list on the shared `check`: a retired one, and one with a `check` of its own
+    maxDiff = None
+    WITHOUT = {"runs/2026-12-01-gas8037-b4-sdk-mutants.py", "runs/2026-12-04-core-l0-mutants.py"}
+    ROWS = r"""
+import json
+f, seen = sys.argv[0], {}
+def start(name):
+    try:
+        return runpy.run_path(f, run_name=name)
+    except SystemExit:
+        return {}
+g = start("a_list")
+L = sys.modules["mutants_lib"]
+check, tasks = L.check, g.get("TASKS")
+if isinstance(tasks, dict):
+    seen = {k: v for k, v in tasks.items() if k != "all"}
+elif tasks:
+    seen = {k: g["load"](k) for k in tasks}
+else:
+    L.main = lambda task, mutants, *a, **k: seen.update({task: mutants})
+    L.check = lambda mutants: seen.setdefault("one", []).extend(mutants) or []
+    start("__main__")
+print("\n@@" + json.dumps([[k, m[0], bool(check([m]))] for k, v in seen.items() for m in v]))
+"""
+
+    @classmethod
+    def rows(cls, f):
+        """(task, row, whether it does not load) of the runner `f`; None: it ended before its rows were read."""
+        p = subprocess.run([sys.executable, "-c", UnknownArgument.HOOK + cls.ROWS, f, "check"], cwd=ROOT,
+                           capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=120)
+        m = re.search(r"^@@(.*)$", p.stdout, re.M)
+        return json.loads(m[1]) if m else None
+
+    def test_no_row_stops_loading(self):
+        from concurrent.futures import ThreadPoolExecutor
+
+        fs = [f for f in UnknownArgument.runners(".py") if re.search("mutants_lib|pqc_mutants", (ROOT / f).read_text())]
+        self.assertGreater(len(fs), 280)
+        with ThreadPoolExecutor(os.cpu_count()) as ex:
+            got = dict(zip(fs, ex.map(self.rows, fs)))
+        self.assertEqual({f for f, rows in got.items() if not rows}, self.WITHOUT, "a list whose rows were not read")
+        self.assertGreater(sum(map(len, filter(None, got.values()))), 8000)
+        now = {f"{f} | {t} | {row}" for f, rows in got.items() for t, row, stale in rows or [] if stale}
+        lines = [x.rsplit(" | ", 1) for x in self.KNOWN.read_text().splitlines() if not x.startswith("#")]
+        self.assertEqual([x for x in lines if len(x) != 2 or not x[1].strip()], [], "a line without its reason")
+        known = {x[0] for x in lines}
+        self.assertEqual(sorted(now - known), [], self.MOVED)
+        self.assertEqual(sorted(known - now), [], f"these load again or are gone: take them out of {self.KNOWN.name}")
+
+
 class NoTestRan(unittest.TestCase):
-    """Follow-up of the sdk-gas-split review: a run that ran no test proves nothing, so it is refused (rc 2, nothing
-    written) for the baseline and a mutant alike, read from each runner's own count (forge, cargo, node, pytest /
-    unittest)."""
+    """Follow-up of the sdk-gas-split review: a run that ran no test proves nothing, read from each runner's own count
+    (forge, cargo, node, pytest / unittest). A baseline of none fails the rows of its own command, the other rows run; a
+    mutant's run of none is refused (rc 2, nothing written)."""
 
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
@@ -151,10 +323,45 @@ class NoTestRan(unittest.TestCase):
         ):
             self.assertFalse(z(text), text)
 
-    def test_baseline_of_no_test_refused(self):
-        rc = self.lib.run("t", [("m", [("n.txt", "1", "2")], "echo 'ℹ tests 0'")], None, "p")
-        self.assertEqual(rc, 2)
-        self.assertEqual(self.record.read_text(), "the previous record\n")
+    # two rows whose baseline ran nothing (none; all filtered out), around one that is killed by its own test
+    MIXED = [
+        ("none", [("n.txt", "1", "2")], "echo 'ℹ tests 0'"),
+        ("kills", [("n.txt", "1", "2")], "echo 'ℹ tests 1'; grep -q 1 n.txt || { echo FAILED; exit 1; }"),
+        ("filtered", [("n.txt", "1", "2")], "echo 'test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 9 filtered out'"),
+        ("control", [("n.txt", "1", "2")], "echo 'ℹ tests 0' ", "", "survives"),
+    ]
+
+    def test_baseline_of_no_test_fails_its_own_rows_only(self):
+        rc = self.lib.run("t", self.MIXED, None, "p")
+        rec = self.record.read_text()
+        self.assertEqual(rc, 1, rec)
+        for name in ("none", "filtered", "control"):
+            self.assertIn(f"\n{name} | not run (its baseline ran no test) | ", rec)
+        self.assertIn("\nkills | killed | ", rec)
+        self.assertIn("3 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded, 2 not run; ", rec)
+        self.assertEqual(self.lib.run("t", self.MIXED, {"kills"}, "p"), 0, "the row whose baseline runs is whole alone")
+
+    def test_lanes_baseline_of_no_test_fails_its_own_rows_only(self):
+        lib, d = self.lib, self.tmp
+        shutil.copy(d / "n.txt", d / "scripts" / "n.txt")
+
+        class Here(lib.Lanes):
+            def root(self, k):
+                return d / "scripts"
+
+            def prepare(self, k):
+                pass
+
+            def command(self, cmd, k):
+                return f"cd scripts && {{ {cmd}; }}"
+
+        rc = lib.run_lanes("t", self.MIXED[:3], None, "p", Here(), 1)
+        rec = self.record.read_text()
+        self.assertEqual(rc, 1, rec)
+        for name in ("none", "filtered"):
+            self.assertIn(f"\n{name} | not run (its baseline ran no test) | ", rec)
+        self.assertIn("\nkills | killed | ", rec)
+        self.assertIn(", 2 not run\n", rec)
 
     def test_mutant_of_no_test_refused(self):
         cmd = "printf 'ℹ tests %s\\n' \"$(cat n.txt)\""
@@ -258,7 +465,7 @@ class Session(unittest.TestCase):
         self.assertEqual((self.tmp / "ran.txt").read_text(), "2\n", "a later mutant ran")
         self.assertEqual(self.record.read_text(), "the previous record\n")
         # only a line that starts with it: a test suite quoting the text (this one, as a mutant's command) is no abort
-        quoted = "echo \"x [mutants] ABORT quoted\"; test \"$(cat n.txt)\" = 1 && printf 'ℹ tests 1\\n'"
+        quoted = "echo \"x [mutants] ABORT quoted\"; test \"$(cat n.txt)\" = 1 && printf 'ℹ tests 1\\n' || { echo FAIL: m; false; }"
         with mock.patch.dict(os.environ, {"CAPPED_SCOPE": "", "CAPPED_PASSTHROUGH": ""}):
             rc = self.lib.run("t", [("q", [("n.txt", "1", "2")], quoted)], None, "p")
         self.assertEqual(rc, 0)
@@ -268,7 +475,7 @@ class Session(unittest.TestCase):
         # review CX-4: a control row marked "survives" (a mutation a narrower test is shown not to see) is not scored:
         # its survival passes the run, the other rows are scored as before; the same control killed fails the run
         ok = "printf 'ℹ tests %s\\n' \"$(cat n.txt)\""
-        killer = "test \"$(cat n.txt)\" = 1 && printf 'ℹ tests 1\\n'"
+        killer = "test \"$(cat n.txt)\" = 1 && printf 'ℹ tests 1\\n' || { echo FAIL: m; false; }"
         muts = [("kill", [("n.txt", "1", "2")], killer, ""), ("ctl", [("n.txt", "1", "3")], ok, "", "survives")]
         with mock.patch.dict(os.environ, {"CAPPED_SCOPE": "", "CAPPED_PASSTHROUGH": ""}):
             rc = self.lib.run("t", muts, None, "p")
@@ -603,6 +810,230 @@ class LocalOnly(unittest.TestCase):
         self.assertIn("m | survived", self.record.read_text())
 
 
+class Verdict(unittest.TestCase):
+    """A kill needs a failed test: a red run that shows none, or that a signal from outside ended, is `not run (...)` and the
+    run exits non-zero (zether-pool L4's lists on a machine short of memory)."""
+
+    setUp, tearDown = NoTestRan.setUp, NoTestRan.tearDown
+
+    def verdict(self, rc, text, *ex, timeout=None):
+        return self.lib.verdict(mock.Mock(returncode=rc, timeout=timeout), text, list(ex))
+
+    def test_table(self):
+        sig, none = "not run (ended by a signal)", "not run (no failed test)"
+        cargo = "test a ... FAILED\ntest result: FAILED. 0 passed; 1 failed\nerror: test failed, to rerun pass `--lib`\n"
+        died = "error: test failed, to rerun pass `--lib`\n\nCaused by:\n  process didn't exit successfully: `t` (signal: %s)\n"
+        for want, rc, text, *ex in (
+            ("killed", 101, cargo),
+            ("killed", 101, cargo + "left: 1", "left: 1"),
+            ("killed elsewhere", 101, cargo, "another text"),
+            ("killed", 1, "[FAIL: x] test_a() (gas: 1)\nSuite result: FAILED. 0 passed; 1 failed\n"),
+            ("killed", 1, "✖ a (1ms)\n"),
+            ("killed", 1, "FAIL: test_a (x.Y)\nAssertionError: 1 != 2\n"),
+            ("killed", 1, "--- FAIL: TestA (0.00s)\n"),
+            ("killed", 1, "00:00 +0 -1: test/a_test.dart: loads [E]\n"),
+            ("killed", 3, "drift: a.json\n", "drift:"),  # a script that names its own failure
+            ("killed", 101, died % "6, SIGABRT: process abort signal"),  # the test's own end: a stack overflow, an abort
+            ("killed", 101, died % "11, SIGSEGV: invalid memory reference"),
+            (sig, 101, died % "9, SIGKILL: kill"),
+            (sig, 101, "error: could not compile `x` (lib)\n  process didn't exit successfully: `rustc` (signal: 9, SIGKILL: kill)"),
+            (sig, 137, cargo),
+            (sig, -15, cargo),
+            (sig, 1, "sh: line 1:  4242 Killed                  forge test\n"),
+            (sig, 1, "Killed\n"),
+            ("not loaded", 101, "error[E0609]: no field `other`\nerror: could not compile `x`\n"),
+            (none, 1, "error: failed to download `x`\n"),
+            (none, 1, "", ""),
+            ("survived", 0, "test result: ok. 1 passed; 0 failed\n"),
+        ):
+            self.assertEqual(self.verdict(rc, text, *ex), want, (rc, text, ex))
+        self.assertEqual(self.verdict(-9, "", timeout=5), "killed (timeout 5 s)", "ARCH-POS-0023: recorded apart")
+
+    def test_a_run_without_a_failed_test_is_no_kill(self):
+        for end, why in (("echo gone; exit 1", "no failed test"), ("echo FAIL: a; kill -9 $$", "ended by a signal")):
+            cmd = f"if [ $(cat n.txt) = 0 ]; then {end}; else echo 'ℹ tests 1'; fi"
+            rc = self.lib.run("t", [("m", [("n.txt", "1", "0")], cmd)], None, "p")
+            rec = self.record.read_text()
+            self.assertEqual(rc, 1, rec)
+            self.assertIn(f"m | not run ({why})", rec)
+            self.assertIn("1 mutants, 0 killed, 0 survived (0 killed elsewhere), 0 not loaded, 1 not run", rec)
+
+    def test_an_unknown_mode_is_refused(self):
+        for argv in (["r", "runn"], ["r", "--run"], ["r", ""]):
+            with mock.patch.object(sys, "argv", argv), contextlib.redirect_stdout(io.StringIO()):
+                with self.assertRaises(SystemExit) as e:
+                    self.lib.main("t", [("m", [], "true")], "p")
+            self.assertEqual(e.exception.code, 2, argv)
+
+
+class Why(unittest.TestCase):
+    """A row that is no clean kill says on the console what its run printed that matters: the runs of a cargo test end in
+    their compile lines (stderr after stdout), which pushed the failure out of the log's last 6000 characters. The verdict itself reads
+    the whole output (the positive control here is a row killed by a text far above them)."""
+
+    setUp, tearDown = NoTestRan.setUp, NoTestRan.tearDown
+    PANIC = "thread 'a::b' (7) panicked at tests/a.rs:9:5:\nassertion `left == right` failed: another leaf\n  left: \"Ok\"\n right: \"Mismatch\"\n"
+    RED = f"running 1 test\ntest a::b ... FAILED\n\nfailures:\n\n---- a::b stdout ----\n\n{PANIC}note: run with X\n\ntest result: FAILED. 0 passed; 1 failed\n"
+    GREEN = "running 1 test\ntest a::b ... ok\n\ntest result: ok. 1 passed; 0 failed\n"
+    LONG = "\x1b[1m\x1b[92m   Compiling\x1b[0m some-crate v0.1.0\n" * 400
+
+    def ran(self, red, expect, rc=101, err="", lanes=False, base=0):
+        """(the console, the log) of one mutant whose run prints `red`, 20,000 characters of compile lines and `err`"""
+        d = self.tmp
+        for f, x in (("red", red), ("green", self.GREEN), ("long", self.LONG + err)):
+            (d / f).write_text(x)
+        cmd = f"cd {d}; cat long >&2; [ $(cat {'scripts/' if lanes else ''}n.txt) = 1 ] && {{ cat green; exit {base}; }}; cat red; exit {rc}"
+        rows, out = [("m", [("n.txt", "1", "2")], cmd, *([expect] if expect else []))], io.StringIO()
+        with contextlib.redirect_stdout(out):
+            if lanes:
+                shutil.copy(d / "n.txt", d / "scripts" / "n.txt")
+                here = type("Here", (self.lib.Lanes,), {"root": lambda s, k: d / "scripts", "prepare": lambda s, k: None, "command": lambda s, c, k: c})
+                self.lib.run_lanes("t", rows, None, "p", here(), 1)
+            else:
+                self.lib.run("t", rows, None, "p")
+        return out.getvalue(), (d / "runs" / "p-t-mutants.log").read_text()
+
+    def test_killed_elsewhere_names_the_test_and_the_message(self):
+        want = "\n[mutants] t m: killed elsewhere\n    | expected: 'the wanted text'\n    | test a::b ... FAILED\n"
+        for lanes in (False, True):
+            con, log = self.ran(self.RED, "the wanted text", lanes=lanes)
+            self.assertIn(want, con)
+            for ln in self.PANIC.splitlines():
+                self.assertIn(f"\n    | {ln}\n", con)
+                self.assertIn(f"\n    | {ln}\n", log)
+            self.assertNotIn("Compiling", con)
+        self.assertNotIn("    | ", self.record.read_text(), "the record keeps one line a row")
+
+    def test_a_clean_kill_by_a_text_the_log_cuts_says_nothing_more(self):
+        for lanes in (False, True):
+            con, _ = self.ran(self.RED, "another leaf", lanes=lanes)
+            self.assertIn("\n[mutants] t m: killed\n", con)
+            self.assertNotIn("    | ", con)
+
+    def test_not_loaded_names_the_first_errors(self):
+        err = "\x1b[1m\x1b[91merror[E0609]\x1b[0m\x1b[1m: no field `other`\x1b[0m\n  --> src/a.rs:3:4\n" + "error: could not compile `x` (lib)\n"
+        con, _ = self.ran("", None, err=err + "warning: later\n" * 900)
+        self.assertIn("\n[mutants] t m: not loaded\n    | error[E0609]: no field `other`\n    |   --> src/a.rs:3:4\n", con)
+
+    def test_survived_shows_what_ran(self):
+        con, _ = self.ran(self.GREEN, None, rc=0)
+        self.assertIn("\n[mutants] t m: survived\n    | running 1 test\n    | test a::b ... ok\n", con)
+
+    def test_a_red_baseline_says_why(self):
+        self.GREEN = self.RED
+        for lanes in (False, True):
+            con, _ = self.ran(self.RED, None, base=101, lanes=lanes)
+            self.assertRegex(con, r"FAIL baseline red \(rc=101\).*\n    \| test a::b \.\.\. FAILED\n")
+            self.assertIn("\n    |  right: \"Mismatch\"\n", con)
+
+    def test_bounded(self):
+        red = "".join(f"test t{i} ... FAILED\n" for i in range(99)) + ("panicked at a.rs:1:1:\n" + "x" * 5000 + "\n") * 99
+        con, _ = self.ran(red, "gone")
+        said = [x for x in con.split("\n") if x.startswith("    | ")]
+        self.assertEqual(len(said), 40)
+        self.assertLessEqual(max(map(len, said)), 206)
+        self.assertIn("    | ... and 89 more failed tests", said)
+        self.assertIn("    | panicked at a.rs:1:1:", said)
+
+
+class Sweep(unittest.TestCase):
+    """The sweep's cells (`--plan`), and the workflow's own `list` and `summary` steps run by hand on a small runner: every
+    planned mutant has one row in one cell, or the summary is red."""
+
+    TASKS = {"a": [(f"m{i}", f"c{i // 2}") for i in range(7)], "b": [("x", "c"), ("y", "c")]}
+
+    def setUp(self):
+        ListTasks.setUp(self)
+        rows = {t: [(n, [], c) for n, c in ms] for t, ms in self.TASKS.items()}
+        (self.tmp / "runs" / "s-mutants.py").write_text(f"TASKS = {rows!r}\n")
+
+    tearDown = ListTasks.tearDown
+
+    def sh(self, step, **env):
+        out = self.tmp / "gh"
+        out.write_text("")
+        p = subprocess.run(
+            ["bash", "-c", step], cwd=self.tmp, capture_output=True, text=True,
+            env={**os.environ, "GITHUB_OUTPUT": str(out), "GITHUB_STEP_SUMMARY": str(self.tmp / "sum"), **env},
+        )
+        return p.returncode, out.read_text(), p.stdout + p.stderr
+
+    def cells(self, tasks="all", shards="1", names="", timeout="", ok=True):
+        step = next(st["run"] for st in workflow_steps("list", "task") if "--list-tasks" in st["run"])
+        rc, out, log = self.sh(step, RUNNER="runs/s-mutants.py", SELECTOR="T", TASKS=tasks, SHARDS=shards, NAMES=names, TIMEOUT=timeout)
+        self.assertEqual(rc == 0, ok, log)
+        return json.loads(out.removeprefix("cells=")) if ok else log
+
+    def test_one_cell_a_task_by_default(self):
+        self.assertEqual(self.cells(), [{"task": t, "shard": 1, "names": None} for t in ("a", "b")])
+
+    def test_every_name_in_one_shard_and_a_command_whole(self):
+        for n in ("2", "3", "9"):
+            cells = [c for c in self.cells(shards=n) if c["task"] == "a"]
+            self.assertEqual(sorted(x for c in cells for x in c["names"]), sorted(x for x, _ in self.TASKS["a"]))
+            self.assertEqual(len(cells), min(int(n), 4), "no empty cell")
+            of = dict(self.TASKS["a"])
+            cmds = [{of[x] for x in c["names"]} for c in cells]
+            self.assertEqual(sum(map(len, cmds)), len(set().union(*cmds)), "a command in two cells")
+
+    def test_names_cut_one_task(self):
+        self.assertEqual(self.cells("a", names="m1, m6"), [{"task": "a", "shard": 1, "names": ["m1", "m6"]}])
+        self.cells("a", names="m1 nope", ok=False)
+        self.cells("all", names="m1", ok=False)
+        self.cells("a", shards="0", ok=False)
+        self.cells("a", names="$(id)", ok=False)
+        self.cells("a", timeout="1h", ok=False)
+
+    def summary(self, cells, results, flat=False):
+        shutil.rmtree(self.tmp / "out", ignore_errors=True)
+        for (t, i), (rc, rows) in results.items():
+            d = self.tmp / "out" / ("" if flat else f"mutants-task-{t}-{i}")
+            d.mkdir(parents=True)
+            (d / "result.json").write_text(json.dumps({"task": t, "rc": rc, "local_only": None, "records": ["r.txt"]}))
+            k = sum(o.startswith("killed") for _, o in rows)
+            (d / "r.txt").write_text(
+                "# t mutants at commit 1 (name | outcome | test)\nold | survived | c\n1 mutants, 0 killed, 1 survived (x\n"
+                "# t mutants at commit 2 (name | outcome | test)\n" + "".join(f"{n} | {o} | c\n" for n, o in rows)
+                + f"{len(rows)} mutants, {k} killed, {len(rows) - k} survived (0 killed elsewhere), 0 not loaded\n"
+            )
+        step = next(st["run"] for st in workflow_steps("summary", "end of file") if "CELLS" in st["run"])
+        rc, _, log = self.sh(step, CELLS=json.dumps(cells), RUNNER="r", RUN_URL="u")
+        return rc, log
+
+    def test_summary_adds_the_shards_up(self):
+        cells = self.cells("a", shards="2")
+        good = {("a", c["shard"]): (0, [(n, "killed") for n in c["names"]]) for c in cells}
+        rc, log = self.summary(cells, good)
+        self.assertEqual(rc, 0, log)
+        self.assertIn("1 | a | 7 | 0 | 0\n", log)
+        lost = {**good, ("a", 2): (0, good["a", 2][1][1:])}
+        rc, log = self.summary(cells, lost)
+        self.assertEqual(rc, 1, "a planned mutant without a row")
+        self.assertIn(f"(no row: {good['a', 2][1][0][0]})", log)
+        twice = {**good, ("a", 2): (0, good["a", 2][1] + good["a", 1][1][:1])}
+        self.assertEqual(self.summary(cells, twice)[0], 1, "a mutant of another cell")
+        self.assertEqual(self.summary(cells, {("a", 1): good["a", 1]})[0], 1, "a cell without a result")
+        rc, log = self.summary(cells, {**good, ("a", 1): (1, [(n, "survived") for n, _ in good["a", 1][1]])})
+        self.assertEqual(rc, 1)
+        self.assertIn("(failed cells: 1)", log)
+        late = {**good, ("a", 1): (0, [(n, "killed (timeout 9 s)") for n, _ in good["a", 1][1]])}
+        self.assertIn("(ended by the deadline alone: ", self.summary(cells, late)[1])
+
+    def test_summary_of_a_single_artifact(self):
+        """download-artifact extracts a pattern's only artifact into `out/`: read there for a plan of one cell, and for no other."""
+        one = self.cells("a", names="m1")
+        for flat in (True, False):
+            rc, log = self.summary(one, {("a", 1): (0, [("m1", "killed")])}, flat)
+            self.assertEqual(rc, 0, log)
+            self.assertIn("1 | a | 1 | 0 | 0\n", log)
+        self.assertEqual(self.summary(one, {("a", 1): (1, [("m1", "survived")])}, True)[0], 1, "a survivor")
+        self.assertEqual(self.summary(one, {("a", 1): (0, [("m2", "killed")])}, True)[0], 1, "another mutant's row")
+        self.assertEqual(self.summary(one, {})[0], 1, "no result")
+        two = self.cells("a", shards="2")
+        rows = [(n, "killed") for n in two[0]["names"]]
+        self.assertEqual(self.summary(two, {("a", 1): (0, rows)}, True)[0], 1, "one artifact of two cells")
+
+
 class LanesControls(unittest.TestCase):
     """A control row ("survives") is scored by the serial run alone: the parallel lanes refuse one by name, and `main`
     sends a selection that holds one to the serial run."""
@@ -639,6 +1070,65 @@ class LanesControls(unittest.TestCase):
         # controls of the route: no control row, or a named subset that leaves it out, goes to the lanes
         self.assertEqual(self.route(muts[:1]), (False, True))
         self.assertEqual(self.route(muts, ["kill"]), (False, True))
+
+    def test_main_refuses_an_empty_expected_text(self):
+        self.assertEqual(self.route([("kill", [], "true", "")]), (False, False))
+        # the controls: a text, no text named, and a control row's
+        for row in [("kill", [], "true", "x"), ("kill", [], "true"), ("ctl", [], "true", "", "survives")]:
+            self.assertNotEqual(self.route([row]), (False, False))
+
+
+class ArchivePath(unittest.TestCase):
+    """The C core's archive for the symbol scan (feature pqzl-c) in pqz-core/ffi/run.sh and pqz-core/artifact/reproduce.sh:
+    each script's own case arm, run on a made-up target/. cargo 1.100.1 moved a build script's output from
+    build/<crate>-<hash>/out to build/<crate>/<hash>/out. The newest archive is scanned; with none the real scan refuses."""
+
+    OLD, NEW = "pqz-ffi-0a", "pqz-ffi/0b"
+    SCRIPTS = ("ffi/run.sh", "artifact/reproduce.sh")
+
+    def scan(self, script, dirs, stub=True):
+        """the arm's exit status and output with an archive in each of `dirs`, oldest first; `stub`: a scan that prints its path"""
+        text = (ROOT / "pqz-core" / script).read_text()
+        if script == "artifact/reproduce.sh":  # the arm stands inside sh -c "...": undo that quoting
+            text = re.sub(r'\\([$"])', r"\1", text)
+        arms = re.findall(r"""\*'pqz-ffi feature "pqzl-c"'\*\)(.*?);;""", text, re.S)
+        self.assertEqual(len(arms), 1, script)
+        with tempfile.TemporaryDirectory() as tmp:
+            ffi, check = Path(tmp).resolve() / "ffi", Path(tmp) / "pqzl" / "check_symbols.sh"
+            ffi.mkdir()
+            check.parent.mkdir()
+            check.write_text("#!/bin/sh\necho \"$1\"\n")
+            check.chmod(0o755)
+            if not stub:
+                shutil.copy(ROOT / "pqz-core" / "pqzl" / "check_symbols.sh", check)
+            for i, d in enumerate(dirs):
+                a = ffi / "target" / "release" / "build" / d / "out" / "libpqz.a"
+                a.parent.mkdir(parents=True)
+                a.touch()
+                os.utime(a, (1000 + i, 1000 + i))
+            sh = f'set -u; f=0; TD=$(pwd)/target; OUT() {{ "$@"; }}\n{arms[0]}\n[ $? = 0 ] && [ $f = 0 ]'
+            p = subprocess.run(["sh", "-c", sh], cwd=ffi, capture_output=True, text=True)
+            return p.returncode, (p.stdout + p.stderr).replace(f"{ffi}/target/release/build/", "").strip()
+
+    def test_the_newest_archive_of_either_layout(self):
+        for script in self.SCRIPTS:
+            for dirs in (
+                [self.OLD],
+                [self.NEW],
+                [self.OLD, self.NEW],
+                [self.NEW, self.OLD],
+                [self.OLD, "pqz-ffi-0c"],
+                [self.NEW, "pqz-ffi/0a"],
+            ):
+                with self.subTest(script=script, dirs=dirs):
+                    self.assertEqual(self.scan(script, dirs), (0, f"{dirs[-1]}/out/libpqz.a"))
+
+    def test_no_archive_is_refused(self):
+        for script in self.SCRIPTS:
+            with self.subTest(script=script):
+                rc, out = self.scan(script, [], stub=False)
+                self.assertNotEqual(rc, 0)
+                self.assertIn("check_symbols: no such file:", out)
 
 
 if __name__ == "__main__":

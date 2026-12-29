@@ -1,0 +1,4 @@
+# RH2 mutants at commit cf5aab7b8 (name | outcome | test)
+level-clause-dropped-bit5 | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolExclude.t.sol' --match-test 'test_poolToken_bit5_everyLevelAndGrantee'
+level-clause-dropped-bit34 | killed | ../../scripts/capped forge test --match-path 'test/as/confidential/ZetherTaxConfig.t.sol' --match-test 'test_bit34_msigHolder_kinds10_11'
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded

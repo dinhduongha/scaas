@@ -264,6 +264,25 @@ std::string metaPayId(const std::string &input) {
 std::string servicePull(const std::string &input) {
     return jsonCall([&] { return ffi::service_pull(input); });
 }
+Bytes publicWrapAddress(const Bytes &factory, const Bytes &underlying, uint8_t wrapKind, uint8_t d) {
+    return call([&] { return bytes(ffi::public_wrap_address(sl(factory), sl(underlying), wrapKind, d)); });
+}
+Bytes createPublicWrapsCalldata(const Bytes &underlying, uint8_t wrapKind) {
+    return call([&] { return bytes(ffi::create_public_wraps_calldata(sl(underlying), wrapKind)); });
+}
+namespace {
+PublicWrapPlaces placesAt(const Bytes &b, size_t at) {
+    auto p = b.begin() + at;
+    return {Bytes(p, p + 20), Bytes(p + 20, p + 40), Bytes(p + 40, p + 60)};
+}
+} // namespace
+PublicWraps decodePublicWraps(const Bytes &ret) {
+    Bytes b = call([&] { return bytes(ffi::decode_public_wraps(sl(ret))); });
+    return {placesAt(b, 0), placesAt(b, 60)};
+}
+PublicWrapPlaces decodeCreatedPublicWraps(const Bytes &ret) {
+    return placesAt(call([&] { return bytes(ffi::decode_created_public_wraps(sl(ret))); }), 0);
+}
 Bytes encodeMsig(uint16_t th, const std::vector<Member> &ms) {
     std::vector<ffi::Member> v;
     for (auto &m : ms)

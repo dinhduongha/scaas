@@ -56,11 +56,13 @@ chain in *italics*.
 **Change (owner 2026-12-05; SPECIFIED):** TRON moves out of the EVM tiers into its own non-EVM family TRON (TVM)
 ([networks/README.md §1.2](README.md#families-non-evm)).
 
-Anvil (31337) is a test tool, not a tier. A chain moves tier when its facts change (a fork, a new block gas limit, a measurement).
+Anvil (31337) is a test tool, not a tier; so are the two local chains of [NET-EVM-0022](#NET-EVM-0022). A chain moves
+tier when its facts change (a fork, a new block gas limit, a measurement).
 
 | Chain | Chain id | Foundry profile | Gas | Finality gate | Status |
 |---|---|---|---|---|---|
 | **SCaaS testnet** (private reference chain; tier 1) | 22779 | `scaas-testnet` (Solidity `amsterdam`, [NET-EVM-0006](#NET-EVM-0006)) | free (base fee 0) | depth 1, quorum 1 | BUILT, first target |
+| `scaas-testnet-pre`; `scaas-testnet-noprecompile` (local test chains, no tier; [NET-EVM-0022](#NET-EVM-0022)) | 22780; 22781 | the SCaaS testnet's contracts and genesis parameters; the second without the plugin | free (base fee 0) | depth 1, quorum 1 | SPECIFIED |
 | Anvil (tests) | 31337 (also 1337) | — | — | depth | BUILT (dev only) |
 | *Gnosis Chain* (tier 3) | 100 | `gnosis` (`amsterdam`; Pectra since 2025-04-30, then Fusaka; deploy after its Glamsterdam fork) | native xDAI (stable value) | `tag finalized` (~160–240 s), quorum ≥ 2 independent RPCs | seeded `draft` until the operator gate passes |
 | *Celo* (tier 3) | 42220 | `celo` (`amsterdam`; `prague` by the probe of 2026-11-22, runtime 65,536 B, block 30 M: `mldsa44`, `mldsa65`, `mldsa87` and PQZ disabled, owner 2026-11-22, decisions CLI-SDK-0032; deploy after its Glamsterdam fork) | CELO; fee currencies optional | `l1_batch` (PLANNED) | seeded `draft` |
@@ -166,10 +168,10 @@ is always the hard value. Gas is never assumed: Zether-sized transactions do not
 <a id="private-chain"></a><a id="private-7622"></a>
 
 <a id="NET-EVM-0002"></a>**NET-EVM-0002** — **The private reference chain is chain id 22779 (`0x58fb`); its identity is the pair
-(chain id 22779, genesis hash `0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2`, the genesis of
+(chain id 22779, genesis hash `0xa9962a6f3fa82855de575ef258272b5265b709d3c104100b930623a15986d87d`, the genesis of
 `pqz-core/nethermind/chain/scaas-testnet/genesis.json` as `pqz-core/nethermind/chain/genesis-hash.py` computes it; the
 client test vectors keep the earlier `0x24e43dcbfc9624b23bf89409acd104d6e5671e2c41d8c192373d65519321c464` as a fixed
-constant), from which its one word `chain_uid` `0xe3faa0cd65abc095cd5b5908719593572b79c73ecfaf616b244157287a0d2e19` is
+constant), from which its one word `chain_uid` `0x3bd22be9dbf3e28db2172bd3c14ead8428c066d503820c9c9f956cc2578cb7f5` is
 derived ([NET-ALL-0022](README.md#NET-ALL-0022)), profile `scaas-testnet`.** Owner ruling 2026-10-07 (a private chain id of our own); the ids are owner ruling
 2026-11-26 ([NET-EVM-0021](../decisions/NET-EVM-0021.md)): the SCaaS testnet is 22779 and the future SCaaS mainnet 22777
 (`0x58f9`, `scaas-mainnet`); the name `scaas-testnet` is owner ruling 2026-10-31. Status: the repository is SPECIFIED for
@@ -190,6 +192,42 @@ future mainnet, chain id 22777, will be `scaas-mainnet`.
 <a id="NET-EVM-0003"></a>**NET-EVM-0003** — **The first target chain is the private PoA chain; public chains follow, and
 CI builds the `scaas-testnet` profile.** Owner decision. Gas is free there, so gas is not a constraint for the first
 deployments (confidential payments run there first), and precompile measurements need no faucet.
+
+<a id="NET-EVM-0022"></a>**NET-EVM-0022** — **Two long-lived local chains: `scaas-testnet-pre` (22780) and
+`scaas-testnet-noprecompile` (22781).** Owner ruling 2026-12-17 ([entry](../decisions/NET-EVM-0022.md)). Status:
+SPECIFIED; the kit that makes and runs them is on branch `local-test-chains` (`3e4789540`, no chain started yet), and
+nothing here is BUILT before it is in `dev`.
+
+| Chain | Chain id | Node | What runs on it |
+|---|---|---|---|
+| `scaas-testnet-pre` | 22780 (`0x58fc`) | Nethermind with the PQZ and pool plugin | the dry run before a reset of the SCaaS testnet; the `PRECOMPILE` runs |
+| `scaas-testnet-noprecompile` | 22781 (`0x58fd`) | the stock pinned Nethermind, no plugin | the software path of [ARCH-POS-0018](../decisions/ARCH-POS-0018.md); `OFFCHAIN` tokens; the node and the verifier service together |
+
+- **Long-lived.** A chain's data stays between runs, on the machine's home volume and outside every work tree. A run
+  ends by stopping the chain, never by wiping it.
+- **Agents may reset them.** They are not the live SCaaS testnet stack, which no agent touches. A reset is the restore
+  of a kept state: the chain is stopped and put back to the copy taken after its first start (`clean`), with the same
+  genesis, chain id and `chain_uid`. That is enough: test signatures of an earlier run may replay after it, and no
+  value stands on these chains. A new genesis is a new chain ([NET-ALL-0025](README.md#NET-ALL-0025)): a new
+  `extraData` nonce and a new row.
+- **Own chain ids.** Nothing signed for one of them replays on the SCaaS testnet, on the SCaaS mainnet or on the other
+  one; `chain_uid` binds each besides ([NET-ALL-0022](README.md#NET-ALL-0022)). 22780 and 22781 were free on
+  chainid.network on 2026-12-27.
+- **They replace the throwaway copies.** A run that built a copy of the SCaaS testnet and removed it (a copy keeps the
+  SCaaS testnet's chain id and differs in its genesis hash only) uses one of the two instead.
+- **Test chains only**, like every chain today: no value, public test keys as signers and deployers, never exposed.
+  Neither is a tier, a deploy target of a release or a row of the support table. Each is a test row of
+  [`chain-uids.json`](../../smartcontracts/evm/chain-uids.json) (`network` `testnet`, `private`), so its genesis and
+  its `chain_uid` are the same on every machine.
+- **The SCaaS testnet's genesis, two differences.** Each genesis is the SCaaS testnet's next reset's with its own
+  name, chain ids, signer and `extraData` nonce; `scaas-testnet-noprecompile` also leaves out the PQZ engine. So both
+  carry the `RescueVault` of the genesis `alloc` ([NET-EVM-0014](#NET-EVM-0014): admin test key 1, rescuer test key
+  2), and both are `amsterdam` without a chain profile file, as the SCaaS testnet is.
+- **Precompiles.** The row of `scaas-testnet-pre` lists the SCaaS testnet's own precompiles at the same addresses. The
+  row of `scaas-testnet-noprecompile` lists none: every PQ verify kind takes its software path and a PQZ token is
+  `OFFCHAIN`; a `PRECOMPILE` run is refused there by name.
+- **Memory.** A run against one of the two broadcasts in a 3 GB scope (`MATRIX_REMOTE_MEM`), because the pool's
+  provers run in it; every other remote target keeps 1 GB. One chain at a time beside builds.
 
 <a id="NET-EVM-0004"></a>**NET-EVM-0004** — **A single-signer PoA chain is named honestly.** With one Clique signer the
 chain is not a decentralized blockchain in any sense — it is a hashed, signed database: fine for demos and internal
@@ -281,15 +319,16 @@ so a transaction priced at 1 wei is never mined; clients price at least `baseFee
   `pqz-core/nethermind/chain/engine-pqz.json`, UNAUDITED; no live chain runs it before the owner's next reset). The
   genesis schedule carries the ML-DSA prices 111,712 / 151,712 / 203,712, each + 6 per message word
   ([CTR-PQZ-0011](../decisions/CTR-PQZ-0011.md#calibration-raise)). Schedule 1 adds the PQZ pool's rows (ops 8 to 12
-  and 14, 2,439,000 to 11,004,000 + 3 per word), `poolSelftestGas`, the Merkle hash op 13's four fixed prices (71,000
+  and 14, 2,439,000 to 11,004,000 + 3 per word), the taxed payments' (ops 16 and 17, 4,836,000 to 11,105,000 + 3 per
+  word, calibrated 2026-12-26: [CTR-PQZ-0011](../decisions/CTR-PQZ-0011.md#tax-calibration)), `poolSelftestGas`, the Merkle hash op 13's four fixed prices (71,000
   to 90,000) and two Falcon precompiles: `FNDSA512` `0x000000000000000000000000000000005caa0015` (18,000 + 64 per
   message word) and `FNDSA1024` `0x000000000000000000000000000000005caa0016` (21,904 + 64 per message word), input
   `pk ‖ sig ‖ msg` with the round-3 padded signature, always a 32-byte word
   ([pq-zero-knowledge.md §9.2](../contracts/pq-zero-knowledge.md#fndsa-precompiles)).
   The deploy side is BUILT on branch `pqz-pool-l2-u`, UNAUDITED
   ([accounts.md](../contracts/accounts.md#fndsa-precompile-path)): a verifier calls a Falcon precompile only where the
-  chain profile lists it as active. No chain profile in `chain-uids.json` lists a Falcon address, so no verifier deployed on
-  a listed chain calls them; the path has run on a local copy of the chain only
+  chain profile lists it as active. In `chain-uids.json` the SCaaS testnet's row alone lists the two Falcon addresses, for
+  the genesis of its next reset; until that reset the path has run on a local copy of the chain only
   (`runs/2026-12-05-pqz-pool-l2-U5-copy.txt`). Not measured: lower caps on the precompile path (kept at the Solidity
   caps) and the per-chain gas rows of a Falcon verify by precompile.
 - <a id="NET-EVM-0015"></a>**NET-EVM-0015** — **The SCaaS chains keep their PQ precompiles in the `0x…5caa` range; a Draft EIP's
@@ -312,8 +351,8 @@ so a transaction priced at 1 wei is never mined; clients price at least `baseFee
   `smartcontracts/evm/chain-uids.json` says whether the chain keeps its own PQ precompiles, `keepsOwnPrecompiles`
   (a boolean), and lists each one under `ownPrecompiles.<kind>` (`mldsa44`, `mldsa65`, `mldsa87`, `fndsa512`, `fndsa1024`)
   as `{address, activation}`: the kind's own `0x…5caa` address and the timestamp of the chain-spec schedule that first
-  carries its gas key (0: from genesis). The SCaaS testnet's row: `keepsOwnPrecompiles: true`; `mldsa44` and `mldsa65`
-  at activation 0, `mldsa87` at 1794801450; no Falcon entry, because its chain spec carries no Falcon key. A listed,
+  carries its gas key (0: from genesis). The SCaaS testnet's row: `keepsOwnPrecompiles: true`; `mldsa44`, `mldsa65` and
+  `mldsa87` at activation 0; `fndsa512` and `fndsa1024` at 1797164400 (its chain spec's second schedule). A listed,
   active entry is the kind's deploy candidate ([CTR-UA-0069](../contracts/accounts.md#CTR-UA-0069)); a kind without one
   verifies in Solidity. The two flags are `MLDSA_PRECOMPILE` (the three ML-DSA kinds) and `FNDSA_PRECOMPILE` (the two
   Falcon kinds), each `on|off`, default `on`, read once in `DeployBase`
@@ -322,6 +361,59 @@ so a transaction priced at 1 wei is never mined; clients price at least `baseFee
   `test/ua/UADeploy.t.sol` `test_profile_matches_testnet_chainspec` compares the testnet row's addresses and activations
   with `pqz-core/nethermind/chain/scaas-testnet/genesis.json`, an absent key included; `test_flag_value_refused`,
   `test_one_flag_off_is_solidity_for_its_kinds`.
+  <a id="pq-paths"></a>**Change (owner 2026-12-21, [ARCH-POS-0044](../decisions/ARCH-POS-0044.md)'s Change of that
+  day; BUILT on branch `pq-kind-path`: the field and its validation `f91727968` (`test_deploybook.py`), the readers of
+  the table `87ad291f4` (`test_pq_paths_readers.py`, scaas-rpc's `evm_chain_profiles.rs`), the run-time chain profile in
+  the chain step `81975228d` and in `DeployBase` `c0d2877e8`; UNAUDITED;
+  [spec](../superpowers/specs/2026-12-21-pq-kind-path.md)): a row may declare the path of each PQ verify kind,
+  `pqPaths`.** Some chains serve only some PQ precompiles, each at an address of that chain's
+  own. A row of `smartcontracts/evm/chain-uids.json` may hold `pqPaths`, an object with exactly the five kinds as
+  keys (`mldsa44`, `mldsa65`, `mldsa87`, `fndsa512`, `fndsa1024`). A kind's value is an object: `path` `precompile`
+  with `address` (20 bytes, not zero: where this chain serves the kind) and `source` (where the chain specifies the
+  precompile: a pointer for the reviewer, read by no code and no evidence; the deploy runs its own checks); or the kind's software path with no address, `path` `cache` for an ML-DSA kind (the
+  registry's check over the cached expanded key) and `solidity` for a Falcon kind. What a declared path leads to is
+  the deploy rule of [accounts.md](../contracts/accounts.md#pq-kind-path).
+  - **Complete or absent.** A row without `pqPaths` keeps the fields and the two flags above. A row with it declares
+    all five kinds and holds neither `keepsOwnPrecompiles` nor `ownPrecompiles`, so a kind never has two sources.
+  - **Validation** (`script/deploybook.py`, where `CHAIN_ROW_PRECOMPILES` is checked; refused by name,
+    `CHAIN_ROW_PQ_PATHS`): a field that is not an object; a kind missing or a key that is no kind; a `path` that is
+    not one of the kind's two; a `precompile` without its address or its `source`; a software path with an address;
+    two kinds at one address; `pqPaths` beside `keepsOwnPrecompiles` or `ownPrecompiles`; a key repeated in the
+    text, `pqPaths` itself on the row or any key within it (the JSON reader keeps the last silently, so this case is
+    the Python check's alone: `deploy.sh` runs it before forge, whose reader cannot see it). A declared address that
+    equals a Draft EIP's number (EIP-8355's `0x12`, `0x13`, `0x14`) is not refused: the chain profile states where that
+    chain serves the kind, and the deploy's checks (no code, the edge rows) hold for it as for any address
+    ([CTR-UA-0069](../contracts/accounts.md#CTR-UA-0069)'s Change of 2026-12-21, owner).
+  - **A run-time test chain profile** takes the same field under the confinement of
+    [CTR-UA-0069](../contracts/accounts.md#CTR-UA-0069), and the same validation: it never passes through the table,
+    so the sender applies the table's check to it and `DeployBase` refuses the same cases on the chain profile it reads.
+    `deploy.sh` and the chain step also refuse, before any send, a non-empty chain profile text that is no JSON object,
+    `PQ_PROFILE_JSON`, and a `genesisHash` that is not 32 bytes of hex, `PQ_PROFILE_GENESIS` (such a chain profile
+    matches no chain and would be dropped silently, the flags deciding); `DeployBase` refuses the second by the same
+    name, so a bare forge run does too (review A-4, D-4, D-5).
+  - **Other precompiles.** The same shape for every other primitive with a precompile is PLANNED, each in its own
+    round (the spec's §9); until then the `PQZ` self-test, the P-256 probe and `eip2537` decide as built.
+  - **What each listed chain declares today** (BUILT data, read at `b4a7b17ca`; `eip2537` and `disabledKinds` are in
+    `src/chains/<key>/chain-profile.json`). No row declares `pqPaths`; `scaas-testnet`'s alone lists the Falcon
+    precompiles (2026-12-26, with the genesis of its next reset). The rows of the two local chains come with their kit
+    ([NET-EVM-0022](#NET-EVM-0022)): `scaas-testnet-pre` lists what `scaas-testnet` lists,
+    `scaas-testnet-noprecompile` nothing.
+
+    | Chains | PQ verify kinds: the row | Path of each kind, the rule's result | `eip2537` (a record; no deploy code reads it) |
+    |---|---|---|---|
+    | `scaas-testnet` | `keepsOwnPrecompiles`; `ownPrecompiles`: `mldsa44`, `mldsa65`, `mldsa87` (activation 0) at `0x…5caa0012` / `13` / `14`, `fndsa512`, `fndsa1024` (1797164400) at `0x…5caa0015` / `16` | ML-DSA: the precompile under `MLDSA_PRECOMPILE=on` (set `mldsa-on`), the cache under `off` (set `mldsa-off`); Falcon: the precompile under `FNDSA_PRECOMPILE=on`, Solidity under `off` | no file (`amsterdam` by [NET-EVM-0018](#NET-EVM-0018)'s exception, which carries it) |
+    | `ethereum-mainnet`, `ethereum-testnet`, `ethereum-hoodi`, `base-testnet`, `linea-*`, `moonbeam-*` | nothing listed | ML-DSA: cache; Falcon: Solidity | `true` |
+    | `base-mainnet`, `celo-*`, `op-*`, `arbitrum-*` | nothing listed | Falcon: Solidity; `mldsa44`, `mldsa65`, `mldsa87` in `disabledKinds` (owner 2026-11-22) | `true` |
+    | `avalanche-mainnet`, `polkadot-hub-*` | nothing listed | ML-DSA: cache; Falcon: Solidity | `false` |
+    | `avalanche-testnet` | nothing listed | Falcon: Solidity; the three ML-DSA kinds in `disabledKinds` | `false` |
+    | `bsc-*`, `gnosis-*`, `polygon-*`, `opbnb-*`, `etc-*`, `hedera-*` | nothing listed | no `chain-profile.json` | not declared |
+
+    The path column is what the rule gives where a deploy is taken. A chain whose chain profile says `cancun` or `osaka`,
+    or that has no chain profile file, takes none ([NET-EVM-0006](#NET-EVM-0006)); every chain profile with
+    `eip2537: false` is one of them. The SCaaS testnet's row stays as it is: one chain carries two deploy sets there, which a declared path per kind
+    would fix to one. A `pqPaths` row for a chain that serves one ML-DSA precompile (the owner's example is BNB Smart
+    Chain with ML-DSA-65) waits for that chain to serve it, for its `chain-profile.json` at `amsterdam`, and for the deploy's
+    own checks to pass there; `bsc-mainnet`'s README records no precompile today.
 - **P-256** (RIP-7212 / EIP-7951 at `0x100`): present on the SCaaS testnet; probed per chain (`has_p256_precompile`); without it
   OpenZeppelin's Solidity verifier costs ~200–330 k gas ([passkeys](README.md#webauthn)).
 
@@ -367,11 +459,17 @@ and on a chain id that `chain-uids.json` lists more than once the admin's run st
 siblings are configured. Status: **BUILT** on branch `ua-mtx-merge` (T71–T74, `test/v2/ChainNeutral.t.sol`,
 `ChainNeutralFactory.t.sol`; `DeployBase` writes and checks the list).
 
+A release with a taxed payment names it in its row (kinds 10 to 13; **BUILT**, `DeployBase._taxFields`, UNAUDITED):
+`taxedEntry`, `minAmtSetter` and `proofSystemIdTax`, and with the pool `taxedPoolEntry`. A Zether kind's pool id is
+`poolProofSystemIdTax`; a PQZ kind names its set (`pqzSet`), the id of a token with sealed openings
+(`proofSystemIdTaxSplit`) and one pool id per hash matrix (`poolProofSystemIdTaxMds`, `poolProofSystemIdTaxP2`). The
+fields are additive: every reader of the list takes a row's address and code hash, so a row without them stays valid.
+
 <a id="NET-EVM-0014"></a>**NET-EVM-0014** — **Only test networks get the `RescueVault` in the genesis `alloc`; mainnet 22777
 (`scaas-mainnet`) and every `*-mainnet` chain never do.** Owner ruling 2026-11-14; status **BUILT** (vector, patch tool and
 their tests; the SCaaS testnet's reset 4 is the first chain made with it). On the SCaaS testnet the genesis carries the
 `RescueVault` ([CTR-GOV-0025](../decisions/CTR-GOV-0025.md)) at `RescueLib.SCAAS_DEV_RESCUE`
-`0xEA6267e8E26fee29babCD5dA1AEEdaA02168D099` (owner 2026-12-03: a new first admin, same code; was `0xf687dc5A3CdA3ac47032AD9DD07730aAeCEa0e73`, owner 2026-11-29: rebuilt with OpenZeppelin 5.7.0; before it `0xd33d17991f57BefB4CcBb3E57c477c10BdE5B465`; the committed `pqz-core/nethermind/chain/scaas-testnet/genesis.json` still carries `0xf687…0e73` until the next reset, the owner's call): its runtime code exactly as the CREATE2 deploy of the committed
+`0xEA6267e8E26fee29babCD5dA1AEEdaA02168D099` (owner 2026-12-03: a new first admin, same code; was `0xf687dc5A3CdA3ac47032AD9DD07730aAeCEa0e73`, owner 2026-11-29: rebuilt with OpenZeppelin 5.7.0; before it `0xd33d17991f57BefB4CcBb3E57c477c10BdE5B465`; in the committed `pqz-core/nethermind/chain/scaas-testnet/genesis.json` since 2026-12-26, on the chain from its next reset): its runtime code exactly as the CREATE2 deploy of the committed
 `rescue-vault-init.hex` leaves it (nonce 1), and the storage its constructor would write for admin = the native UA of test key
 `0x…01` (slot 0) and rescuer = test key `0x…02` (slot 1, `seq` 0 in its upper bytes). The account is the vector
 `smartcontracts/vectors/governance/rescue_vault_testnet_alloc.json` (`test_testnetGenesisAlloc` makes and checks it);
@@ -414,6 +512,66 @@ precompiles `0x0b`–`0x11`), on top of the Glamsterdam rule above and for a con
 too; a chain without it is not a deployment target, so no EVM software path for BLS12-381 is built (classical Zether, its
 pool, BLS multi-signatures). Glamsterdam includes it (EIP-2537 shipped in Prague). The deploy check that probes the
 precompiles before a release is PLANNED (with `forkcheck.py`'s checks).
+<a id="fork-live-gate"></a>**Change (owner 2026-12-21; BUILT on branch `pq-kind-path`: the gate `f287db164`
+(`script/fork_live_gate.py`, `test_fork_live_gate.py`), the send sites and their completeness test `2bf2f4778`
+(`send_sites.json`, `test_send_sites.py`), the senders `bf679b7a3`, `12f609223` and `b93320506`
+(`test_entry_gates.py`, `test_deploy_pqchatstore.py`); passed on a Nethermind copy,
+`smartcontracts/evm/runs/2026-12-22-pq-kind-path-copy.txt`; UNAUDITED;
+[spec](../superpowers/specs/2026-12-21-pq-kind-path.md) §7): every EVM deploy target runs Amsterdam, and the deploy
+checks on the live chain that EIP-2537 and EIP-8037 are active; without either it is refused.**
+- **The declared fork is not enough.** The built gate (`script/forkcheck.py set-gate`, `FORKCHECK_SET_FORK`) reads the
+  chain profile's `evmFork` only and passes `scaas-testnet`, the two local chains of [NET-EVM-0022](#NET-EVM-0022)
+  (with their kit) and `local-…-testnet` without a chain profile file. A chain can declare Amsterdam and lack one of
+  its EIPs: the SCaaS testnet runs Amsterdam without EIP-7954.
+- **Two live checks, before any transaction of the run**, by zero-send calls at one pinned block over the node
+  list ([ARCH-POS-0015](../decisions/ARCH-POS-0015.md)). Both always run, and a refusal names each that failed.
+  - EIP-2537 (BLS12-381): the BLS12-381 rows of `script/UAPrecompileProbe.sol`, by an `eth_call` with no `to`; not
+    passed is `FORK_NO_EIP2537`.
+  - EIP-8037 (state gas): two `eth_estimateGas` calls of one fixture creation, at 1,000 and at 4,000 runtime bytes,
+    with one calldata cost. Each call names `from` and `data` only. The slope between them, in gas
+    per runtime byte, must be inside 1,400 to 1,700, both ends inclusive (4,200,000 ≤ the difference ≤ 5,100,000,
+    in integers; the window accepted by the owner 2026-12-21, widened only by the owner); outside, on either side, is `FORK_NO_EIP8037`. A chain with EIP-8037 charges the code deposit as state gas, 1,530 per
+    byte, and its estimate holds it; a chain before it charges 200. What a chain adds to every estimate cancels in
+    the slope. Both creations total far below 2^24 gas, so EIP-7825 plays no part. Measured on anvil 1.9.0: 1,530.29
+    at `amsterdam`, 200.10 at `osaka` (`smartcontracts/evm/runs/2026-12-21-eip8037-estimate-probe.txt`); on a
+    Nethermind copy of the SCaaS testnet, E2 − E1 = 4,627,300, 1,542.43 per byte
+    (`smartcontracts/evm/runs/2026-12-21-eip8037-estimate-probe-nethermind.txt`).
+- **Every sender.** The gate is not `deploy.sh evm`'s alone: it binds every entry that sends a transaction creating
+  one of these contracts on an EVM chain, the chain step run alone, the scripts of `script/pqz/` and
+  `script/onchain/`, `deploy_pqchatstore.py`, `deploy.sh hedera` and the test harnesses that broadcast on an anvil of their own included
+  (the list and its completeness test: the spec's KP-23). No sender runs on a chain before Amsterdam
+  ([ARCH-POS-0033](../decisions/ARCH-POS-0033.md), which superseded [NET-EVM-0018](#NET-EVM-0018)):
+  `deploy_pqchatstore.py`'s own local gate moves from `cancun` to `amsterdam`. `forkcheck.py`'s check (4) runs cases on
+  a throwaway anvil at an older fork, the backup's own chain: it is no deploy target and the gate does not bind it
+  (owner 2026-12-21).
+- **One rule on every EVM chain.** The SCaaS testnet and the local chains get both checks; no key is exempt.
+- **Fail closed.** Nodes are compared by each node's verdict, never by an estimate's number. Under failover one node
+  answers the whole gate, and a gate call it refuses or fails refuses the run under the check's name: the gate does
+  not move to the next node. Under `--rpc-agree` a check passes only on a strict majority of "passes" verdicts among
+  the listed nodes. An entry that knows its chain passes `--chain` and `--block0`: a node reporting another chain id
+  or block 0 refuses the run, `FORK_GATE_CHAIN`, before either check (another chain id at once, whatever its block-0
+  read does), and under `--rpc-agree` a node whose identity read fails gives no verdict while the denominator stays
+  the full list. The chain step is bound to the pair `deploy.sh` gated, which gates once per deploy
+  (`pq_verifiers.deploy_sh`, imported, gates no second time; the step's command line run alone always gates): each
+  node's own pair is checked in the read, and a node or a read of another pair refuses the run by the same name,
+  outside failover and the vote. Before each send the step identifies every node of the send list again, then each
+  node right before each of its attempts (the transport never posts a signed transaction twice; a 429 or 503 on it is
+  asked again by the sender, at most five more times, `Retry-After` honoured, as `e2e.py` does): one on another pair
+  refuses the run, `FORK_GATE_CHAIN`, with no further send; one whose identity read fails gets no send (no further
+  attempt) and is named in the log (reviews E-8, E-10, R4-1). `deploy_pqchatstore.py` sends the same way, bound to
+  the pair its gate passed on (review E-11). `e2e.py` refuses a chain read after its gate that gives another pair, by
+  the same name, before it takes the chain's uid (review E-9), and identifies its RPC against the gated pair before
+  every attempt of a signed transaction, retries included (review E-12). `deploy.sh evm` exports `CHAIN_UID` (the
+  gated pair's word, which the simulation then requires) and reads the chain id and block 0 again before each forge
+  batch, `FORK_GATE_CHAIN` on another pair, `FORK_GATE_READ` when either read fails (reviews A-11, R4-2). These reads
+  do not close the window between a check and the send after it: an RPC that changes chain inside it is an untrusted
+  RPC, under the rule of the spec's
+  [§7](../superpowers/specs/2026-12-21-pq-kind-path.md#rpc-identity-window) (owner 2026-12-22). A missing probe
+  artifact, or a failed build of it, is `FORK_GATE_PROBE_MISSING`, never a pass (review D-5).
+- **Zether.** [ARCH-POS-0046](../decisions/ARCH-POS-0046.md) is the Zether-specific name of the EIP-2537 half,
+  `ZETHER_NO_EIP2537`, where a forge run still meets a failing probe
+  ([zether.md](../contracts/zether.md#zether-no-eip2537)). The Change of 2026-11-30 above is unchanged, and this is
+  its deploy check, no longer PLANNED without a spec.
 **Change (owner 2026-12-05; SPECIFIED):** Hedera has no exception: HSCS has no EIP-2537, so Hedera is not a deployment
 target, like every other EVM chain without it ([networks/hedera.md](hedera.md)).
 **Change (owner 2026-12-08, [ARCH-POS-0044](../decisions/ARCH-POS-0044.md); the plugin BUILT; the deploy side BUILT on
@@ -455,7 +613,8 @@ precompile means [ARCH-POS-0018](../decisions/ARCH-POS-0018.md)'s software path,
 SCaaS set still waits for the chain's Amsterdam fork. Design: the [spec](../superpowers/specs/2026-11-21-avax-polkadot-arweave.md) §4.5.
 How it is built (controller calls, ARCH-POS-0020 Change of T4): a chain profile states its fork and caps in
 `smartcontracts/evm/src/chains/<key>/chain-profile.json` (`evmFork`, `codeSizeLimit`, `initCodeSizeLimit`, `txGasCap` (null: none) and
-the recorded `blockGasLimit`; a key without the file is refused by name, `FORKCHECK_PROFILE`, except the reset chain `scaas-testnet`
+the recorded `blockGasLimit`; a key without the file is refused by name, `FORKCHECK_PROFILE`, except the reset chain `scaas-testnet`,
+the two local chains of [NET-EVM-0022](#NET-EVM-0022) (with their kit)
 and a local anvil `local-…-testnet`, which are `amsterdam`; `avalanche-mainnet` and `avalanche-testnet` are `cancun`, 24,576 B and
 49,152 B, no transaction cap), and `deploy.sh` refuses a whole set on any other fork (`FORKCHECK_SET_FORK`); a contract declares its precompiles in
 `smartcontracts/evm/release-data/<Contract>.json` (`precompiles`: address, input, known output; a file without the list is
@@ -484,8 +643,9 @@ release's creation as one transaction, not real receipts, measured on branch `go
 `test_releaseGasPerKind`, `test_everyKindsReleaseFitsTwoHundredMillion`): regular gas (the frame's `gasTotalUsed` × 64/63) and
 EIP-8037 state gas (the code deposit at 1,530 per byte and the new account), their total, and that total × 1.05
 (the explicit gas limit `deploy.sh` sends, [NET-EVM-0011](#NET-EVM-0011)), the gas the transaction asks of the block. The factory's `deployTokenImplementation`
-adds its own frame and a slot or two. A kind fits when regular × 1.05 < 2^24 (EIP-7825) and total × 1.05 ≤ 200,000,000. Anvil's
-own `gasUsed` does not charge EIP-8037, so it says nothing here; the one run over a real client (the SCaaS testnet, Nethermind, the pre-round
+adds its own frame and a slot or two. A kind fits when regular × 1.05 < 2^24 (EIP-7825) and total × 1.05 ≤ 200,000,000. Anvil 1.8.5's
+own `gasUsed` did not charge EIP-8037, so it said nothing here (anvil 1.9.0 charges the code deposit at 1,530 per byte in
+its estimate and its receipt, `smartcontracts/evm/runs/2026-12-21-eip8037-estimate-probe.txt`; the releases are not measured again on it); the one run over a real client (the SCaaS testnet, Nethermind, the pre-round
 sizes, `runs/2026-10-31-fs3-t13-pqz-7622-public-rpc.txt`) gave `UARegistry` 58.1 M, `NormalToken` 61.1 M, `WrappedPqzToken` 96.5 M.
 
 | Kind (contract) | Runtime | Init | Deploy gate need | Regular | State | Total | Total × 1.05 | 200 M block |
@@ -596,7 +756,7 @@ counts a release deploy whose `CREATE2` address already has code as done and sen
 open to anyone once approved, so a front-runner cannot fail the plan). Each release transaction stays at most 60 M asked
 (NET-EVM-0011).
 
-Zether (built, P3; UNAUDITED; any chain with EIP-2537, owner ruling 2026-10-31): opt in with `DEPLOY_ZETHER=1` (default off; on Hedera, or where the precompile probe finds no EIP-2537, the script refuses before deploying anything). It deploys `ZetherStatements`, `ZetherDisclosure` and per curve the inner-product, transfer and burn verifiers; when the deployer is the registrar it publishes per curve an env of `NORMAL_ZETHER` and `WRAPPED_ZETHER` (the UA registry, whose Zether kinds it enables there; `deps` = transfer, burn, inner-product verifier, disclosure, [CTR-ZTH-0020](../contracts/zether.md#CTR-ZTH-0020); env 1, BLS12-381), has the factory deploy the two confidential implementations on it (BLS12-381 as version 1 of each kind; the curve is the release's `curve()`) and enables both kinds, with the keys `zether_registry` (= `ua_registry`), `zether_disclosure`, `zether_statements`, `zether_inner_product_verifier_<curve>`, `zether_verifier_<curve>` (transfer), `zether_burn_verifier_<curve>`, `implementation_normal_zether_<curve>`, `implementation_wrapped_zether_<curve>` (`<curve>` = `bls12381`; plan 5g-Z1). The implementations exceed 24,576 B and the BLS inner-product verifier's deploy (the generators) uses ~14 M gas, so each of its transactions carries an explicit gas limit ([NET-EVM-0011](#NET-EVM-0011); forge's default estimate ×1.30 exceeded the Osaka per-transaction cap of 16,777,216, EIP-7825; the largest implementation, `WrappedPqzToken`, 13,467,833 gas measured through `deployTokenImplementation` (plan 5g-Z2; 63,975 B of init code with the env), is deployed by `script/pqz/e2e.py`, which sets its own limit; at 72,160 B it needs `CHAIN_CODE_LIMIT=131072` and a chain without EIP-7954) and the anvil needs `--code-size-limit 131072` (`scripts/e2e-zether.sh`); `ZetherDeploy.t` checks each deploy fits. `scripts/e2e-zether.sh` runs the
+Zether (built, P3; UNAUDITED; any chain with EIP-2537, owner ruling 2026-10-31): opt in with `DEPLOY_ZETHER=1` (default off; before deploying anything the script refuses it on Hedera first, `DEPLOY_ZETHER: not on Hedera`, then where the precompile probe finds no EIP-2537 by name, `ZETHER_NO_EIP2537` ([zether.md](../contracts/zether.md#zether-no-eip2537); review D-3)). It deploys `ZetherStatements`, `ZetherDisclosure` and per curve the inner-product, transfer and burn verifiers; when the deployer is the registrar it publishes per curve an env of `NORMAL_ZETHER` and `WRAPPED_ZETHER` (the UA registry, whose Zether kinds it enables there; `deps` = transfer, burn, inner-product verifier, disclosure, [CTR-ZTH-0020](../contracts/zether.md#CTR-ZTH-0020); env 1, BLS12-381), has the factory deploy the two confidential implementations on it (BLS12-381 as version 1 of each kind; the curve is the release's `curve()`) and enables both kinds, with the keys `zether_registry` (= `ua_registry`), `zether_disclosure`, `zether_statements`, `zether_inner_product_verifier_<curve>`, `zether_verifier_<curve>` (transfer), `zether_burn_verifier_<curve>`, `implementation_normal_zether_<curve>`, `implementation_wrapped_zether_<curve>` (`<curve>` = `bls12381`; plan 5g-Z1). The implementations exceed 24,576 B and the BLS inner-product verifier's deploy (the generators) uses ~14 M gas, so each of its transactions carries an explicit gas limit ([NET-EVM-0011](#NET-EVM-0011); forge's default estimate ×1.30 exceeded the Osaka per-transaction cap of 16,777,216, EIP-7825; the largest implementation, `WrappedPqzToken`, 13,467,833 gas measured through `deployTokenImplementation` (plan 5g-Z2; 63,975 B of init code with the env), is deployed by `script/pqz/e2e.py`, which sets its own limit; at 72,160 B it needs `CHAIN_CODE_LIMIT=131072` and a chain without EIP-7954) and the anvil needs `--code-size-limit 131072` (`scripts/e2e-zether.sh`); `ZetherDeploy.t` checks each deploy fits. `scripts/e2e-zether.sh` runs the
 e2e (UA-3, rewritten for UA-8; the full lifecycle since 2026-10-31): by default a fresh anvil 31337 (200 M gas: the
 `WRAPPED_ZETHER` release asks about 105 M) and this deploy, or with `RPC` + `PRIVATE_KEY` a chain already deployed (the SCaaS
 testnet); `script/ZetherE2E.s.sol` through `--ffi` registers six BLS12-381 Zether UAs with the clientkeys portable PoP (no
@@ -722,7 +882,9 @@ BUILT on branch `ua-mtx-merge`, UNAUDITED).
   [`chain-uids.json`](../../smartcontracts/evm/chain-uids.json) has the key `<chain>-mainnet` or `<chain>-testnet`
   (`ethereum-mainnet`, `ethereum-testnet` = Sepolia, `polygon-testnet` = Amoy, `avalanche-testnet` = Fuji, …); a second testnet
   keeps its own name (`ethereum-hoodi`); the full name stays in `name` ("Polygon Amoy"); every row carries
-  `"network": "mainnet" | "testnet"`; `scaas-testnet` stays and 22777 will be `scaas-mainnet`. `src/chains/<key>/` uses the
+  `"network": "mainnet" | "testnet"`; `scaas-testnet` stays and 22777 will be `scaas-mainnet`;
+  the two local chains keep that name with a suffix for what differs, `scaas-testnet-pre` and
+  `scaas-testnet-noprecompile` ([NET-EVM-0022](#NET-EVM-0022)), and each has its own book `deployments/<key>.json`, a name no companion of `scaas-testnet` takes. `src/chains/<key>/` uses the
   same keys. **Books (BUILT, branch `ua-mtx-3q`):** `deployments/<key>.json` replaces `deployments/<chainid>.json`: `<key>.json` is the chain's
   book and a companion is `<key>-<what>.json` (`scaas-testnet.json`, `scaas-testnet-t66b-releases.json`,
   `scaas-testnet-zether-e2e.json`, `scaas-testnet-pqz.json`); a Hedera chain's book is its `<key>.json` too
@@ -773,6 +935,9 @@ BUILT on branch `ua-mtx-merge`, UNAUDITED).
   `mldsa-off` and the precompile path's registrations run by real transactions on `mldsa-on`. Test
   `script/test_deploybook.py` `set_label_either_flag_other_refused`. Tests
   `script/test_deploybook.py`, `script/onchain/test_vcheck.py`, `runs/2026-11-16-scaas-testnet-reset5/prepa-anvil.sh sets`.
+  Change (owner 2026-12-21, [ARCH-POS-0044](../decisions/ARCH-POS-0044.md)'s Change of that day; BUILT on branch
+  `pq-kind-path`, `81975228d` and `c0d2877e8`, `test_deploybook.py`, `test_pq_verifiers.py`; UNAUDITED): the deploy sets are unchanged and are the rule of a row without `pqPaths`; a row that declares `pqPaths`
+  carries no set, and a set label there is refused ([NET-EVM-0015](#pq-paths)).
 - **The relayer's gas share.** A relayed op crosses more call frames (a PQZ op: clone, implementation, P, the self-call,
   clone, implementation, Q, its library, the precompile: 7 frames against 5), and each frame keeps 1/64 of the gas it passes
   on, about 10.4 % of the gas sent against 7.6 % before. A relayer that sets its limit from `eth_estimateGas` changes nothing;
@@ -797,6 +962,13 @@ rule of [CTR-UA-0023](../contracts/accounts.md#fndsa-precompile-path)'s Change; 
   NET-EVM-0015 keeps the `0x…5caa` addresses when a Final address is added). A verifier deployed against a chain-own
   address relies on that commitment; where a precompile is removed anyway, a verify-only kind falls back to its holder
   ([CTR-UA-0068](../contracts/accounts.md#CTR-UA-0068)).
+- **A declared path per kind** (owner 2026-12-21; BUILT on branch `pq-kind-path`, `81975228d` and `c0d2877e8`,
+  `test_pq_verifiers.py` and `UADeploy.t.sol`; UNAUDITED). A row that declares `pqPaths`
+  ([NET-EVM-0015](#pq-paths)) fixes each kind's path: the sender simulates and sends only the wrappers of the kinds
+  declared `precompile`, at the declared addresses, and a reverted simulation refuses `PQ_PROBE_FAILED <kind>` with
+  nothing sent; the remedy is to declare that kind's software path in the row. On such a row the two flags and a
+  deploy-set label are refused, `PQ_FLAG_WITH_PATHS`
+  ([accounts.md](../contracts/accounts.md#pq-kind-path)).
 - **Draft addresses: refused.** A chain row in `smartcontracts/evm/chain-uids.json` that sets `probe_draft_precompiles`
   stops the deploy by name, `DRAFT_PROBE_UNAVAILABLE`, where `DeployBase` reads the chain profile and before any registry
   transaction; the remedy is to remove the flag. On `deploy.sh evm` the sender has run by then and may have sent a

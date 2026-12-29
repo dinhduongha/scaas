@@ -940,7 +940,7 @@ takes **any UA, the native id of an address included**, under the recipient rule
 zero beneficiary pays no fee. A padded address that is neither pool, or a registered SIGNING derived UA, is paid
 `fee · shieldScale` from `SHIELD_POOL` on its public balance; a registered Zether UA is such a UA, so it is paid as
 before. Anything else is refused with the unshield's own errors: `SHIELD_POOL` `ShieldPoolNotPayable`, `UA_POOL`
-`UAPoolNotPayable`, the token itself by the move, a derived UA that is not a registered SIGNING UA by the ledger's
+`UAPoolNotPayable`, the token itself `TransferToSelf` (also with a fee of 0, where nothing moves), a derived UA that is not a registered SIGNING UA by the ledger's
 one receiver rule. The check that the beneficiary is registered as `zether-bls12381` (`AccountNotRegistered`)
 guarded the confidential credit of before plan 5h, which no longer exists, and leaves. Nothing else moves: `fee`
 stays `confidentialFee()` and public in the statement; the relation, the statement bytes and the `proofSystemId`s
@@ -1460,6 +1460,33 @@ refuse a point outside the subgroup ([§9.1](#merged-check)). Never on Hedera (`
 Hedera env; `DEPLOY_ZETHER` refuses a Hedera deploy; the Hedera registry gets no `zether-bls12381`; regression test
 `test/zether/ZetherNoEip2537.t.sol`).
 
+<a id="zether-no-eip2537"></a>**Change (owner 2026-12-21, [ARCH-POS-0046](../decisions/ARCH-POS-0046.md); the
+contracts' refusals and the registry's kind predicate BUILT as above; the name `ZETHER_NO_EIP2537` BUILT on branch
+`pq-kind-path`, `1a14b4d1c` (`script/DeployBase.sol`; `test/ua/UADeploy.t.sol`'s
+`test_kp17_zether_no_eip2537_named` and `test_probeFailureDisables`); UNAUDITED;
+[spec](../superpowers/specs/2026-12-21-pq-kind-path.md) §7).** An EVM chain without EIP-2537
+refuses classical Zether, and no software BLS12-381 verify is built for it: the owner's confirmation under
+[ARCH-POS-0018](../decisions/ARCH-POS-0018.md), for every such chain alike. It covers the UA kind `zether-bls12381`
+(`0x0141`), every Zether token kind and the Zether pool; the other BLS12-381 kinds keep their own rules, and a
+`zether-<family>` on another family's own host functions is not touched.
+
+- **The fork gate comes first.** Every EVM deploy target runs Amsterdam, whose fork carries EIP-2537, and the deploy
+  checks it on the live chain before anything is sent, `FORK_NO_EIP2537`
+  ([NET-EVM-0006](../networks/evm.md#fork-live-gate)'s Change of 2026-12-21). `ZETHER_NO_EIP2537` is the
+  Zether-specific name beside it, for a forge run that still meets a failing probe.
+- **Derived from the live probe.** A chain has EIP-2537 for this rule when `UAPrecompileProbe` passes on it. No list
+  names chains or kinds, and no deploy code reads the profile's `eip2537`, which stays a record.
+- **At the deploy.** `DEPLOY_ZETHER` where the probe does not pass is refused by name, `ZETHER_NO_EIP2537`, before
+  any registry, factory or Zether transaction of the forge run; it replaced the unnamed message built before. The
+  chain step's own creations may already be on chain by then.
+- **The kind follows the same probe (BUILT).** A generation-1 registry holds `zether-bls12381` exactly where the probe
+  passes, `_checkGen1Kinds` requires it under the same result, and only the `DEPLOY_ZETHER` step calls
+  `setTokenKindEnabled` for a Zether token kind. A registry deploy without `DEPLOY_ZETHER` asks for no Zether and is
+  not refused by this name.
+- **The contracts stay the authority.** The deploy checks are extra guards. On a chain without the precompiles the
+  verifier's constructor reverts and a token's `initialize` reverts `VerifierUnsupportedOnThisChain`, whoever enabled
+  the kind (`test/zether/ZetherNoEip2537.t.sol`).
+
 - `OpenFactory.tokenKindEnabled(NORMAL_ZETHER / WRAPPED_ZETHER)` starts `false`; `setTokenKindEnabled` (registrar) is the
   generic gate of every kind (plan 5g-Z2): enabling the Zether kinds is an admin act per chain; creating a `*_ZETHER`
   token reverts when the kind is off (`KindDisabled`).
@@ -1776,7 +1803,7 @@ BUNDLE token (the `NONE` form, `mtxConfidentialTransferNoBundle`, is retired: re
 </details>
 
 - **Per extra recipient** (slope M = 1 → 8, auditor on): bn254 Compact ≈ 1.57 M, BUNDLE ≈ 1.71 M (NONE ≈ 1.53 M, retired);
-  BLS12-381 Compact ≈ 1.84 M, BUNDLE ≈ 2.16 M (NONE ≈ 1.80 M, retired) — against ≈ 3.35 M / 3.97 M for another separate transfer.
+  BLS12-381 Compact ≈ 0.75 M, BUNDLE ≈ 0.97 M of regular gas (2026-12-28) — against ≈ 3.35 M / 2.70 M for another separate transfer.
 - **What P3b added** (against P3): the commit-reveal memo +72 k at M = 1, +274 k at M = 8 (either curve: storage); the
   salt in a stored `R` +26 k (one slot); the 480-byte header and the salt in calldata ≈ +3 k.
 - **The auditor scan:** the multi cells carry ≈ 1 k per leg for the `C_aud` scan that picks `Y_a` ([CTR-ZTH-0042](#CTR-ZTH-0042)).
@@ -1799,7 +1826,7 @@ BUNDLE token (the `NONE` form, `mtxConfidentialTransferNoBundle`, is retired: re
 
   The record adds ≈ 13–16 k REGULAR gas (the CREATE; the BLS12-381 rows of the prover's table are measured with it,
   `HASH_RECORD_GAS` = 17,000 rides on the legacy bn254 rows only) and ≈ 1.19 M (M = 1) to 8.04 M (M = 8) STATE gas (≈ 1,560–1,810 per stored byte of `R`, the new data contract included): state gas is not
-  counted against the 2^24 cap, but a sender's gas limit must cover it (`ZetherGasLimit` `test_edge_*` settle every largest `M` at 2^24 + 40 M, §19 above). Auditor out, M = 1 / 8:
+  counted against the 2^24 cap, but a sender's gas limit must cover it (`ZetherGasLimit` `test_edge_*` settle every largest `M` at 2^24 + 60 M, §19 above). Auditor out, M = 1 / 8:
   regular 3,573,473 → 3,586,271 / 15,034,712 → 15,050,840, state 2,056,320 → 3,245,130 / 10,477,440 → 18,520,650. BUNDLE
   is unchanged (its `bytes` was already state). Commit-reveal is still the cheaper form in regular gas, and now the dearer
   one only by its memo in state gas at small `M`; the cost buys the ciphertext rule (the receiver and the auditor no
@@ -1814,73 +1841,103 @@ BUNDLE token (the `NONE` form, `mtxConfidentialTransferNoBundle`, is retired: re
   (refund 58,080), `register` of a Zether UA 205,514 / 1,545,300, wrap-shield 246,991 / 1,077,120. The regular gas is
   within ~2 % of the "auditor out" rows below (8,493,722 and 5,479,837: every leg fresh, a beneficiary); the state gas is
   lower by the legs already credited.
-- **EIP-7825 under Amsterdam (EIP-8037, EIP-7976; review C3-3), re-measured 2026-10-27 on the `…/v3` code (controller; CTR-ZTH-0034):** 2^24 = 16,777,216 caps a transaction's REGULAR gas (intrinsic 21,000, the calldata floor, execution); EIP-8037 state gas (new slots 97,920 each, code 1,530 per byte: every recipient's first credit, the SSTORE2 record) comes on top, so the transaction's gas LIMIT is larger and comes from `eth_estimateGas`, never from the prover's table. Measured (`ZetherGasLimit.t.sol`, `ZETHER_GAS_PROBE=1`, run log `smartcontracts/evm/runs/2026-10-27-zether-gas-v3.txt`): each call its own transaction (forge `isolate`: cold accounts and slots, calldata floor EIP-7623 / EIP-7976), inner fee paid, every account's first credit, limit 2^24 + 40 M; `vm.lastCallGas()` reports the regular gas (`gasTotalUsed`) and the state gas (`gasStateUsed`) apart. Forge gas is deterministic. The prover's `gas_limits` hold the REGULAR column (BLS12-381), takes the relayed column when the request carries an `envelopeBinding`, and refuses a build over the cap less a 1 % margin (167,772 gas; 16,609,444), naming the cheaper forms that fit (controller ruling, pending the owner). Forge does not enforce the regular cap on a transaction above it, so `test_edge_*` settles every form's largest `M` (direct and relayed, auditor on and out) at 2^24 + 40 M and asserts its reported regular gas is within the cap less the margin. The 1/64 holdbacks of the clone → implementation → `ZetherLib` → verifier frames (and `mtxExecute`'s two more) fall on the verifier call, which comes early; the binding constraint is the total, so the margin is the only allowance for them. **State gas has no field in the prover API**: wallets take the gas limit from `eth_estimateGas`; the state column below is the figure to expect (it grows ≈ 2.15 M per recipient, 97,920 per slot, and is ≈ 1.2 × the regular gas at M = 8). Largest `M` (direct / relayed), regular gas at that `M` and at `M + 1`, and the state gas at `M`:
+- **EIP-7825 under Amsterdam (EIP-8037, EIP-7976; review C3-3), re-measured 2026-12-28 at `52b4de116` (the later `911ca85a4` moves a transfer by hundreds of gas at most, no `M` with it) with every transfer's origin and credit references in state (PFS-0001, PFS-0002; CTR-ZTH-0034; before, 2026-12-26, `smartcontracts/evm/runs/2026-12-26-zether-gas-probe.txt`):** 2^24 = 16,777,216 caps a transaction's REGULAR gas (intrinsic 21,000, the calldata floor, execution); EIP-8037 state gas (new slots 97,920 each, code 1,530 per byte: every recipient's first credit, the SSTORE2 record) comes on top, so the transaction's gas LIMIT is larger and comes from `eth_estimateGas`, never from the prover's table. Measured (`ZetherGasLimit.t.sol`, `ZETHER_GAS_PROBE=true`, run log `smartcontracts/evm/runs/2026-12-28-zether-gas-probe.txt`): each call its own transaction (forge `isolate`: cold accounts and slots, calldata floor EIP-7623 / EIP-7976), inner fee paid, every account's first credit, limit 2^24 + 60 M; `vm.lastCallGas()` reports the regular gas (`gasTotalUsed`) and the state gas (`gasStateUsed`) apart. Forge gas is deterministic. The prover's `gas_limits` hold the REGULAR column (BLS12-381), takes the relayed column when the request carries an `envelopeBinding`, and refuses a build over the cap less a 1 % margin (167,772 gas; 16,609,444), naming the cheaper forms that fit (controller ruling, pending the owner). Forge does not enforce the regular cap on a transaction above it, so `test_edge_*` settles every form's largest `M` (direct and relayed, auditor on and out) at 2^24 + 60 M and asserts its reported regular gas is within the cap less the margin. The 1/64 holdbacks of the clone → implementation → `ZetherLib` → verifier frames (and `mtxExecute`'s two more) fall on the verifier call, which comes early; the binding constraint is the total, so the margin is the only allowance for them. **State gas has no field in the prover API and its table does not hold it**: a transfer the prover builds may still be over the block gas limit (regular + state), which the SDK checks against the block's limit ([CLI-SDK-0042](../clients/scaas-sdk.md#CLI-SDK-0042)) and any other sender by `eth_estimateGas`, which gives the gas limit too; the state column below is the figure to expect (it grows ≈ 2.3 M per recipient, a bundle with the auditor ≈ 3.1 M; 97,920 per slot). Sixteen recipients are the statement's own bound (`MAX_RECIPIENTS`), so a form that fits there has no `M + 1`. The bundle with the auditor stops at 14, direct and relayed: at 15 it takes 16,650,761 and 16,812,229, over the cap less the margin by 41,317 and 202,785. Largest `M` (direct / relayed), regular gas at that `M` and at `M + 1`, and the state gas at `M`:
 
 | Curve | Form | Aud. | max `M` | regular at max | regular at max + 1 | state at max |
 |---|---|---|---|---|---|---|
-| BLS12-381 | Compact | on | 8 / 8 | 15,746,755 / 15,845,170 | 17,478,898 / 17,582,157 | 18,520,650 / 18,716,490 |
-| BLS12-381 | Compact | out | 8 / 8 | 15,050,888 / 15,149,411 | 16,690,653 / 16,793,840 | 18,520,650 / 18,716,490 |
-| BLS12-381 | BUNDLE | on | 7 / 7 | 15,539,766 / 15,633,050 | 17,493,789 / 17,591,776 | 22,032,000 / 22,227,840 |
-| BLS12-381 | BUNDLE | out | 8 / 8 | 16,157,755 / 16,255,778 | 17,941,923 / 18,044,925 | 18,800,640 / 18,996,480 |
+| BLS12-381 | Compact | on | 16 / 16 | 14,173,578 / 14,344,535 | — / — | 37,615,050 / 37,810,890 |
+| BLS12-381 | Compact | out | 16 / 16 | 13,948,497 / 14,119,854 | — / — | 37,615,050 / 37,810,890 |
+| BLS12-381 | BUNDLE | on | 14 / 14 | 15,622,911 / 15,776,567 | 16,650,761 / 16,812,229 | 44,749,440 / 44,945,280 |
+| BLS12-381 | BUNDLE | out | 16 / 16 | 16,180,347 / 16,349,783 | — / — | 38,482,560 / 38,678,400 |
 
-Before (Osaka minimum gas limits, predating `…/v3` and the regular / state split; not comparable gas-for-gas): Compact on 7 / 7, out 8 / 7, BUNDLE on 6 / 6, out 7 / 6. The largest total transaction (regular + state) is BUNDLE with the auditor, M = 7, relayed: 15.6 M + 22.2 M = 37.9 M. Per `M`, regular and state gas:
+**The SDK's own check** ([CLI-SDK-0042](../clients/scaas-sdk.md#CLI-SDK-0042)) holds the quote's figure, without a margin, to the caps before the proof. With the reference rows, a regular cap of 2^24 and a block gas limit of 60,000,000 it refuses no transfer up to the rows' largest measured count, 16 legs, in either form; the prover's table above still refuses a BUNDLE with the auditor past 14.
 
-<details><summary>Per-<code>M</code> regular and state gas, BLS12-381 (2026-10-27)</summary>
+Before, of 2026-12-26 (no origin, no index): the same but BUNDLE with the auditor 15 / 14; a transfer now takes 27 k more regular gas at `M` = 1 and ≈ 12.5 k more per further recipient, and 195,840 + 97,920 per further recipient more state gas. Of 2026-10-27: Compact 8 / 8 with or without the auditor, BUNDLE on 7 / 7, out 8 / 8 (Osaka minimum gas limits, before the regular / state split, not comparable gas-for-gas: Compact on 7 / 7, out 8 / 7, BUNDLE on 6 / 6, out 7 / 6). The largest total transaction (regular + state) is BUNDLE with the auditor, M = 14, relayed: 15.8 M + 44.9 M = 60.7 M. Per `M`, regular and state gas:
+
+<details><summary>Per-<code>M</code> regular and state gas, BLS12-381 (2026-12-28)</summary>
 
 **Compact, auditor on** (regular / state gas; `M` past the cap less the margin, 16,609,444, is refused):
 
 | `M` | direct regular | direct state | relayed regular | relayed state |
 |---|---|---|---|---|
-| 1 | 3,668,948 | 3,245,130 | 3,739,409 | 3,440,970 |
-| 2 | 5,395,844 | 5,497,290 | 5,469,533 | 5,693,130 |
-| 3 | 7,112,613 | 7,651,530 | 7,189,978 | 7,847,370 |
-| 4 | 8,832,001 | 9,805,770 | 8,913,154 | 10,001,610 |
-| 5 | 10,553,767 | 11,960,010 | 10,638,882 | 12,155,850 |
-| 6 | 12,280,288 | 14,114,250 | 12,369,693 | 14,310,090 |
-| 7 | 14,017,143 | 16,366,410 | 14,110,830 | 16,562,250 |
-| 8 | 15,746,755 | 18,520,650 | 15,845,170 | 18,716,490 |
-| 9 | 17,478,898 | 20,674,890 | 17,582,157 | 20,870,730 |
+| 1 | 2,626,065 | 3,440,970 | 2,705,673 | 3,636,810 |
+| 2 | 3,362,110 | 5,791,050 | 3,445,757 | 5,986,890 |
+| 3 | 4,091,796 | 8,043,210 | 4,179,691 | 8,239,050 |
+| 4 | 4,827,420 | 10,295,370 | 4,920,076 | 10,491,210 |
+| 5 | 5,569,033 | 12,547,530 | 5,666,842 | 12,743,370 |
+| 6 | 6,318,842 | 14,799,690 | 6,421,651 | 14,995,530 |
+| 7 | 7,082,300 | 17,149,770 | 7,190,699 | 17,345,610 |
+| 8 | 7,842,312 | 19,401,930 | 7,956,706 | 19,597,770 |
+| 9 | 8,607,984 | 21,654,090 | 8,728,478 | 21,849,930 |
+| 10 | 9,392,184 | 24,004,170 | 9,518,973 | 24,200,010 |
+| 11 | 10,170,612 | 26,256,330 | 10,303,962 | 26,452,170 |
+| 12 | 10,955,834 | 28,508,490 | 11,096,064 | 28,704,330 |
+| 13 | 11,747,167 | 30,760,650 | 11,894,660 | 30,956,490 |
+| 14 | 12,557,351 | 33,110,730 | 12,712,242 | 33,306,570 |
+| 15 | 13,361,937 | 35,362,890 | 13,524,745 | 35,558,730 |
+| 16 | 14,173,578 | 37,615,050 | 14,344,535 | 37,810,890 |
 
 **Compact, auditor out** (regular / state gas; `M` past the cap less the margin, 16,609,444, is refused):
 
 | `M` | direct regular | direct state | relayed regular | relayed state |
 |---|---|---|---|---|
-| 1 | 3,586,211 | 3,245,130 | 3,656,636 | 3,440,970 |
-| 2 | 5,229,117 | 5,497,290 | 5,302,974 | 5,693,130 |
-| 3 | 6,860,942 | 7,651,530 | 6,938,139 | 7,847,370 |
-| 4 | 8,493,722 | 9,805,770 | 8,574,923 | 10,001,610 |
-| 5 | 10,128,010 | 11,960,010 | 10,213,185 | 12,155,850 |
-| 6 | 11,765,713 | 14,114,250 | 11,854,974 | 14,310,090 |
-| 7 | 13,412,496 | 16,366,410 | 13,506,363 | 16,562,250 |
-| 8 | 15,050,888 | 18,520,650 | 15,149,411 | 18,716,490 |
-| 9 | 16,690,653 | 20,674,890 | 16,793,840 | 20,870,730 |
+| 1 | 2,615,376 | 3,440,970 | 2,695,030 | 3,636,810 |
+| 2 | 3,342,939 | 5,791,050 | 3,426,935 | 5,986,890 |
+| 3 | 4,063,490 | 8,043,210 | 4,151,797 | 8,239,050 |
+| 4 | 4,789,327 | 10,295,370 | 4,882,171 | 10,491,210 |
+| 5 | 5,520,060 | 12,547,530 | 5,617,857 | 12,743,370 |
+| 6 | 6,257,954 | 14,799,690 | 6,361,175 | 14,995,530 |
+| 7 | 7,008,896 | 17,149,770 | 7,117,651 | 17,345,610 |
+| 8 | 7,755,211 | 19,401,930 | 7,870,062 | 19,597,770 |
+| 9 | 8,506,597 | 21,654,090 | 8,627,302 | 21,849,930 |
+| 10 | 9,275,921 | 24,004,170 | 9,402,866 | 24,200,010 |
+| 11 | 10,038,223 | 26,256,330 | 10,171,951 | 26,452,170 |
+| 12 | 10,806,704 | 28,508,490 | 10,947,270 | 28,704,330 |
+| 13 | 11,580,310 | 30,760,650 | 11,728,038 | 30,956,490 |
+| 14 | 12,371,841 | 33,110,730 | 12,527,093 | 33,306,570 |
+| 15 | 13,157,027 | 35,362,890 | 13,320,299 | 35,558,730 |
+| 16 | 13,948,497 | 37,615,050 | 14,119,854 | 37,810,890 |
 
 **BUNDLE, auditor on** (regular / state gas; `M` past the cap less the margin, 16,609,444, is refused):
 
 | `M` | direct regular | direct state | relayed regular | relayed state |
 |---|---|---|---|---|
-| 1 | 3,866,396 | 3,818,880 | 3,936,711 | 4,014,720 |
-| 2 | 5,806,396 | 6,854,400 | 5,880,167 | 7,050,240 |
-| 3 | 7,748,737 | 9,889,920 | 7,825,701 | 10,085,760 |
-| 4 | 9,693,084 | 12,925,440 | 9,773,852 | 13,121,280 |
-| 5 | 11,639,701 | 15,960,960 | 11,724,153 | 16,156,800 |
-| 6 | 13,588,563 | 18,996,480 | 13,677,358 | 19,192,320 |
-| 7 | 15,539,766 | 22,032,000 | 15,633,050 | 22,227,840 |
-| 8 | 17,493,789 | 25,067,520 | 17,591,776 | 25,263,360 |
+| 1 | 2,822,981 | 4,014,720 | 2,902,334 | 4,210,560 |
+| 2 | 3,772,216 | 7,148,160 | 3,855,590 | 7,344,000 |
+| 3 | 4,726,774 | 10,281,600 | 4,814,670 | 10,477,440 |
+| 4 | 5,687,386 | 13,415,040 | 5,779,740 | 13,610,880 |
+| 5 | 6,653,399 | 16,548,480 | 6,750,666 | 16,744,320 |
+| 6 | 7,625,855 | 19,681,920 | 7,728,139 | 19,877,760 |
+| 7 | 8,603,912 | 22,815,360 | 8,711,835 | 23,011,200 |
+| 8 | 9,588,215 | 25,948,800 | 9,701,881 | 26,144,640 |
+| 9 | 10,578,422 | 29,082,240 | 10,697,840 | 29,278,080 |
+| 10 | 11,574,514 | 32,215,680 | 11,700,678 | 32,411,520 |
+| 11 | 12,577,143 | 35,349,120 | 12,709,664 | 35,544,960 |
+| 12 | 13,586,111 | 38,482,560 | 13,725,229 | 38,678,400 |
+| 13 | 14,601,441 | 41,616,000 | 14,747,620 | 41,811,840 |
+| 14 | 15,622,911 | 44,749,440 | 15,776,567 | 44,945,280 |
+| 15 | 16,650,761 | 47,882,880 | 16,812,229 | 48,078,720 |
 
 **BUNDLE, auditor out** (regular / state gas; `M` past the cap less the margin, 16,609,444, is refused):
 
 | `M` | direct regular | direct state | relayed regular | relayed state |
 |---|---|---|---|---|
-| 1 | 3,703,599 | 3,035,520 | 3,774,010 | 3,231,360 |
-| 2 | 5,479,837 | 5,287,680 | 5,553,524 | 5,483,520 |
-| 3 | 7,256,826 | 7,539,840 | 7,333,778 | 7,735,680 |
-| 4 | 9,034,673 | 9,792,000 | 9,115,525 | 9,987,840 |
-| 5 | 10,813,764 | 12,044,160 | 10,898,552 | 12,240,000 |
-| 6 | 12,593,845 | 14,296,320 | 12,682,676 | 14,492,160 |
-| 7 | 14,375,144 | 16,548,480 | 14,468,428 | 16,744,320 |
-| 8 | 16,157,755 | 18,800,640 | 16,255,778 | 18,996,480 |
-| 9 | 17,941,923 | 21,052,800 | 18,044,925 | 21,248,640 |
+| 1 | 2,732,232 | 3,231,360 | 2,811,811 | 3,427,200 |
+| 2 | 3,593,141 | 5,581,440 | 3,676,803 | 5,777,280 |
+| 3 | 4,458,711 | 7,931,520 | 4,546,610 | 8,127,360 |
+| 4 | 5,329,060 | 10,281,600 | 5,421,672 | 10,477,440 |
+| 5 | 6,204,253 | 12,631,680 | 6,301,852 | 12,827,520 |
+| 6 | 7,084,803 | 14,981,760 | 7,187,471 | 15,177,600 |
+| 7 | 7,970,347 | 17,331,840 | 8,078,478 | 17,527,680 |
+| 8 | 8,861,173 | 19,681,920 | 8,975,051 | 19,877,760 |
+| 9 | 9,757,049 | 22,032,000 | 9,876,804 | 22,227,840 |
+| 10 | 10,658,098 | 24,382,080 | 10,784,531 | 24,577,920 |
+| 11 | 11,564,913 | 26,732,160 | 11,697,421 | 26,928,000 |
+| 12 | 12,477,176 | 29,082,240 | 12,616,430 | 29,278,080 |
+| 13 | 13,394,262 | 31,432,320 | 13,541,003 | 31,628,160 |
+| 14 | 14,317,364 | 33,782,400 | 14,470,965 | 33,978,240 |
+| 15 | 15,245,919 | 36,132,480 | 15,407,589 | 36,328,320 |
+| 16 | 16,180,347 | 38,482,560 | 16,349,783 | 38,678,400 |
 
 </details>
 
@@ -1898,7 +1955,7 @@ Before (Osaka minimum gas limits, predating `…/v3` and the regular / state spl
 </details>
 
 - **Per extra recipient** (slope M = 1 → 8, auditor on): bn254 Compact ≈ 1.57 M, BUNDLE ≈ 1.71 M (NONE ≈ 1.53 M, retired);
-  BLS12-381 Compact ≈ 1.84 M, BUNDLE ≈ 2.16 M (NONE ≈ 1.80 M, retired) — against ≈ 3.35 M / 3.97 M for another separate transfer.
+  BLS12-381 Compact ≈ 0.75 M, BUNDLE ≈ 0.97 M of regular gas (2026-12-28) — against ≈ 3.35 M / 2.70 M for another separate transfer.
 - **What P3b added** (against P3): the commit-reveal memo +72 k at M = 1, +274 k at M = 8 (either curve: storage); the
   salt in a stored `R` +26 k (one slot); the 480-byte header and the salt in calldata ≈ +3 k.
 - **The auditor scan:** the multi cells carry ≈ 1 k per leg for the `C_aud` scan that picks `Y_a` ([CTR-ZTH-0042](#CTR-ZTH-0042)).
@@ -1921,21 +1978,15 @@ Before (Osaka minimum gas limits, predating `…/v3` and the regular / state spl
 
   The record adds ≈ 13–16 k REGULAR gas (the CREATE; the BLS12-381 rows of the prover's table are measured with it,
   `HASH_RECORD_GAS` = 17,000 rides on the legacy bn254 rows only) and ≈ 1.19 M (M = 1) to 8.04 M (M = 8) STATE gas (≈ 1,560–1,810 per stored byte of `R`, the new data contract included): state gas is not
-  counted against the 2^24 cap, but a sender's gas limit must cover it (`ZetherGasLimit` `test_edge_*` settle every largest `M` at 2^24 + 40 M, §19 above). Auditor out, M = 1 / 8:
+  counted against the 2^24 cap, but a sender's gas limit must cover it (`ZetherGasLimit` `test_edge_*` settle every largest `M` at 2^24 + 60 M, §19 above). Auditor out, M = 1 / 8:
   regular 3,573,473 → 3,586,271 / 15,034,712 → 15,050,840, state 2,056,320 → 3,245,130 / 10,477,440 → 18,520,650. BUNDLE
   is unchanged (its `bytes` was already state). Commit-reveal is still the cheaper form in regular gas, and now the dearer
   one only by its memo in state gas at small `M`; the cost buys the ciphertext rule (the receiver and the auditor no
   longer depend on logs or calldata).
 - **Leaving the auditor out** (OPTIONAL only) saves E6 per leg (bn254 ≈ 27–28 k, BLS12-381 ≈ 41–45 k) and, where the
   record is stored, the zero `C_aud` words: single −68 k / −122 k, BUNDLE M = 8 −405 k / −1.0 M (bn254 / BLS12-381).
-- **EIP-7825 under Amsterdam (EIP-8037, EIP-7976; review C3-3):** 2^24 = 16,777,216 caps a transaction's REGULAR gas (intrinsic, calldata floor, execution); state gas (new slots 97,920 each, code 1,530 per byte) comes on top, so the gas LIMIT is larger and comes from `eth_estimateGas`. The largest admitted cells need 21.4 M to 34.3 M in total (BLS12-381, `ZetherGasLimit` `test_edge_*` settle at a 36 M limit). The per-`M` columns below were measured on Osaka (one gas dimension) before the audited `…/v3` legs; read them as the bound on a transfer's REGULAR gas (the safe side: a cell one past an edge may fit under Amsterdam and is still refused); a re-measurement with a regular / state split is a gas run on the owner's go. The cells above are gas used; a transaction needs a higher limit. The clone runs clone → implementation → `ZetherLib` → verifier, and frames that hold back 1/64 of their gas (EIP-150) put the gas needed ≈ 3 % above the gas used (cold); `mtxExecute` adds the envelope and two more such frames (≈ 6 %). Measured (`ZetherGasLimit.t.sol`, `ZETHER_GAS_PROBE=1`): each call its own transaction (forge `isolate`: cold accounts and slots, 21,000 + calldata with the calldata floor: EIP-7623, EIP-7976 under Amsterdam), binary search on the gas limit, inner fee paid, every account's first credit. The prover keeps these limits per `M` (`gas_limits`), takes the relayed column when the request carries an `envelopeBinding`, and refuses a build over the cap less a 1 % margin (167,772), naming the cheaper forms that fit (controller ruling, pending the owner); `test_edge_*` sends every largest `M` at a limit of 36 M (the regular cap 2^24 is the EVM's, inside it). Largest `M`, and the minimum gas limit at that `M` and at `M + 1`, direct / relayed:
-
-| Curve | Form | Aud. | max `M` | limit at max | limit at max + 1 |
-|---|---|---|---|---|---|
-| BLS12-381 | Compact | on | 7 / 7 | 15,076,920 / 15,615,982 | 16,924,647 / 17,525,754 |
-| BLS12-381 | Compact | out | 8 / 7 | 16,563,056 / 15,290,789 | 18,365,576 / 17,153,058 |
-| BLS12-381 | BUNDLE | on | 6 / 6 | 15,188,797 / 15,728,743 | 17,372,899 / 17,985,178 |
-| BLS12-381 | BUNDLE | out | 7 / 6 | 16,482,217 / 14,941,807 | 18,539,733 / 17,066,376 |
+- **EIP-7825 under Amsterdam:** the largest `M` of each form and the regular and state gas per `M` are above (re-measured 2026-12-28); the rows before the
+  regular / state split are kept for bn254 alone.
 
 <details><summary>Legacy bn254 rows (minimum gas limits as measured on Osaka before UA-6; <code>legacy/ua6/</code>; not re-measured: no bn254 verifier is deployed any more, and the prover keeps them with its <code>HASH_RECORD_GAS</code> stop-gap on compact)</summary>
 
@@ -1952,8 +2003,8 @@ Before (Osaka minimum gas limits, predating `…/v3` and the regular / state spl
 - **Prover** (release `zether-cli proveTransferMulti`, one process per call; median of 3 on the SCaaS testnet host, AMD
   Ryzen 5 7235HS): bn254 single 74 ms, M = 1/2/4/8 = 75 / 114 / 181 / 322 ms; BLS12-381 single 162 ms, M = 1/2/4/8 =
   159 / 231 / 361 / 660 ms.
-- **After the metatx split (T8, measured 2026-10-27, `ZETHER_GAS_PROBE=1`, `smartcontracts/evm/runs/2026-10-27-metatx-split-zether-probe.txt`):** the direct rows are unchanged to the gas; the relayed BLS12-381 rows rose by +8.2 k to +8.7 k (M=1 3,739,409 to 3,747,629; M=8 15,845,170 to 15,853,660; M=9 17,582,157 to 17,590,811; no auditor M=1 3,656,636 to 3,664,904, M=9 16,793,840 to 16,802,362), 0.05 to 0.22 %, inside the 1 % margin (167,772 gas). No row crosses CAP - MARGIN = 16,609,444, so every `max_recipients` is unchanged and the table rows were not re-pinned; the relayed rows above are now that much below the measured figures (still inside `GAS_MARGIN`).
-- **`uaExecute` relay (review C3-2):** the relayed column is the `mtxExecute` one; `_uaAuthorize` adds the UA signer kind's verify cap on top (`fndsa512` 2.5 M, `mldsa65` 5.95 M on a chain without the precompile, `mldsa87` 0.25 M on its precompile, a provisional estimate, [CTR-UA-0039](accounts.md#CTR-UA-0039); `fndsa1024` 5.25 M, provisional, [CTR-UA-0040](accounts.md#CTR-UA-0040); [accounts.md](accounts.md)). ESTIMATES from those caps, not measured with the audited `…/v3` legs (a gas run on the owner's go). The prover **requires** `uaSigner` on every relayed `proveTransferMulti` (`"ecdsa"` = the `mtxExecute` envelope, adds 0; `"fndsa512"` | `"mldsa65"` | `"mldsa44"` | `"slhdsa128s"` | `"ed25519"` | `"p256"` | `"webauthn-p256"` = `uaExecute` with that kind's gen-1 cap from [accounts.md](accounts.md) verify-cap table, lines 1440-1455: 2.5 M / 5.95 M / 4.25 M / 1.4 M / 0.21 M / 0.4 M / 0.4 M, estimates), or a numeric `uaSignerGas` for any other kind (an `msig`: Σ of its members' caps) and refuses a relayed build without it; it counts the kind's cap: BLS12-381 compact with the auditor at M = 7 is 15.6 M relayed and about 18.1 M through an `fndsa512` UA, so it is refused. A chain with a precompile verifies for far less: the cap is a documented over-estimate there (no per-chain logic). CTR-ZTH-0038 / §19 cover the `mtxExecute` path only.
+- **After the metatx split (T8, measured 2026-10-27, `ZETHER_GAS_PROBE=1`, `smartcontracts/evm/runs/2026-10-27-metatx-split-zether-probe.txt`):** the direct rows are unchanged to the gas; the relayed BLS12-381 rows rose by +8.2 k to +8.7 k (M=1 3,739,409 to 3,747,629; M=8 15,845,170 to 15,853,660; M=9 17,582,157 to 17,590,811; no auditor M=1 3,656,636 to 3,664,904, M=9 16,793,840 to 16,802,362), 0.05 to 0.22 %, inside the 1 % margin (167,772 gas). No row crosses CAP - MARGIN = 16,609,444, so every `max_recipients` is unchanged and the table rows were not re-pinned; the relayed rows of that day were that much below the measured figures (inside `GAS_MARGIN`); the re-measurement of 2026-12-26 above holds it.
+- **`uaExecute` relay (review C3-2):** the relayed column is the `mtxExecute` one; `_uaAuthorize` adds the UA signer kind's verify cap on top (`fndsa512` 2.5 M, `mldsa65` 5.95 M on a chain without the precompile, `mldsa87` 0.25 M on its precompile, a provisional estimate, [CTR-UA-0039](accounts.md#CTR-UA-0039); `fndsa1024` 5.25 M, provisional, [CTR-UA-0040](accounts.md#CTR-UA-0040); [accounts.md](accounts.md)). ESTIMATES from those caps, not measured with the audited `…/v3` legs (a gas run on the owner's go). The prover **requires** `uaSigner` on every relayed `proveTransferMulti` (`"ecdsa"` = the `mtxExecute` envelope, adds 0; `"fndsa512"` | `"mldsa65"` | `"mldsa44"` | `"slhdsa128s"` | `"ed25519"` | `"p256"` | `"webauthn-p256"` = `uaExecute` with that kind's gen-1 cap from [accounts.md](accounts.md) verify-cap table, lines 1440-1455: 2.5 M / 5.95 M / 4.25 M / 1.4 M / 0.21 M / 0.4 M / 0.4 M, estimates), or a numeric `uaSignerGas` for any other kind (an `msig`: Σ of its members' caps) and refuses a relayed build without it; it counts the kind's cap: a BLS12-381 bundle with the auditor at M = 14 is 15.6 M relayed and about 18.1 M through an `fndsa512` UA, so it is refused. A chain with a precompile verifies for far less: the cap is a documented over-estimate there (no per-chain logic). CTR-ZTH-0038 / §19 cover the `mtxExecute` path only.
 
 **(b) Disclosure** (`ZetherDisclosure.verifyTransferAmount`, `test_gasDisclose*`): an on-chain call from a contract
 (`Escrow3P.measure`: `token.disclosure()`, then `gasleft()` around the call), every opening true, on the real leg
@@ -2063,8 +2114,9 @@ Exported by the prover (`clients/zether-prover/vectors/`, copied into `smartcont
   of the contracts' `kat.py` files (`tests/s2_crosscheck.rs`).
 
 In `smartcontracts/vectors/zether/` (cross-language rows): `state.json` (storage words of a token, written by
-`test/zether/ZetherStateVectors.t.sol`) and `auditor_pop.json` (the auditor's proof of possession, written by `zether-cli
-auditor-pop`).
+`test/zether/ZetherStateVectors.t.sol`; its `epochs` section holds the shared auditor's entries and a listed auditor's) and
+`auditor_pop.json` (the auditor's proofs of possession over `AuditorConsent` and `AuditorListConsent`, and the binding word of
+a direct payment that names its auditor; written by `zether-cli auditor-pop`).
 
 The contracts check: a correct vector ⇒ `verifyTransfer/verifyBurn == true`; flipping any bit of proof/statement ⇒
 `false` or revert. Since `n_v = 64` the transfer/disclosure vectors carry a balance of `2^44 + 10^6` and an amount of
@@ -2105,6 +2157,9 @@ interface IZetherToken is IERC20MetaTx {  // target; built (P3): standalone, the
     function disclosure() external view returns (ITransferDisclosure);   // implementation immutable (CTR-ZTH-0043)
     function transferEntry(bytes32 entryRef) external view returns (bytes memory R);   // R from state (inline or SSTORE2), empty if unknown
     function transferMemo(bytes32 entryRef) external view returns (bytes memory);       // commit-reveal sender memo (CTR-ZTH-0050)
+    function creditAt(ZetherTypes.UA account, uint64 pendingSeq) external view returns (bytes32 ref); // PFS-0001, PFS-0007: the `entryRef` of the transfer, or the nullifier of the pool payout, behind a credit (`entryOrigin` has a sender, or `poolNullifier` a kind); 0 for a shield
+    function shieldAt(ZetherTypes.UA account, uint64 pendingSeq) external view returns (bytes32 payer, uint64 amount, uint64 blockNumber); // PFS-0008: a shield's record; 0 for a transfer
+    function entryOrigin(bytes32 entryRef) external view returns (bytes32 fromUA, uint64 counter); // PFS-0002: who paid, at which counter
     function totalShielded() external view returns (uint256);
     function registered(ZetherTypes.UA account) external view returns (bool);
     function accountState(ZetherTypes.UA account) external view returns (AccountState memory);
@@ -2192,9 +2247,10 @@ Zether envelopes (`metatx`/`ua_metatx` jobs naming a PQ Zether token are never e
 ## 23. Anonymity pool (`zetherPool`)
 
 **Status: BUILT on branch `zether-pool-l2` (the Zether anonymity design's L2 plan, `superpowers/plans/2026-12-05-zether-anonymity-l2.md`,
-Tasks 1–27, 31 (Step 0, Step 1) and 35, and Task 32's measurable rows), UNAUDITED; the release's anvil e2e (Task 31
-Steps 2–4), the integrated-maximum gas row, the on-chain group (Task 36) and
-[ZAP-0010's sender counter](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0010) are SPECIFIED.** The rules are the spec's ([L2 contract](../superpowers/specs/2026-11-30-zether-anonymity-contract.md), ZAP-0001 … ZAP-0085; the
+Tasks 1–27, 31 (Step 0, Step 1) and 35, Task 32's measurable rows, and Task 18's follow-up,
+[ZAP-0010's sender counter](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0010)), UNAUDITED; the
+release's anvil e2e (Task 31 Steps 2–4), the integrated-maximum gas row, the on-chain group (Task 36) and the auditor's
+reader of that counter ([ZAP-0074](../superpowers/specs/2026-11-30-zether-anonymity-ua-rs.md#deposit-auditor-read)) are SPECIFIED.** The rules are the spec's ([L2 contract](../superpowers/specs/2026-11-30-zether-anonymity-contract.md), ZAP-0001 … ZAP-0085; the
 [overview](../superpowers/specs/2026-11-30-zether-anonymity.md)); this section names what is built and where, and restates
 no rule.
 

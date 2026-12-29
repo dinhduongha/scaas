@@ -306,7 +306,7 @@ run ffi-native.txt ffi sh -c "cargo test $C --lib && cargo build $C \
   && echo \"test hooks in the production cdylib (must be 0): \$(strings -a target/release/libpqz_ffi.so | grep -cE 'TEST_ARENA|TEST_FAIL_WORKER')\" \
   && F=\$(cargo tree --locked --offline -e features -i pqz-ffi --prefix none) \
   && case \$F in \
-       *'pqz-ffi feature \"pqzl-c\"'*) ../pqzl/check_symbols.sh \"\$(pwd)/\$(ls -t target/release/build/pqz-ffi-*/out/libpqz.a | head -1)\" ;; \
+       *'pqz-ffi feature \"pqzl-c\"'*) ../pqzl/check_symbols.sh \"\$(pwd)/\$(ls -t target/release/build/pqz-ffi-*/out/libpqz.a target/release/build/pqz-ffi/*/out/libpqz.a 2>/dev/null | head -1)\" ;; \
        *'pqz-ffi feature \"pqzl-rust\"'*) echo 'symbols ok: no C core in this build (default backend pqzl-rust, CTR-PQZ-0009: feature pqzl-c off)' ;; \
        *) echo 'C core in this build: unknown (no PQZL backend feature in cargo tree)'; false ;; \
      esac \

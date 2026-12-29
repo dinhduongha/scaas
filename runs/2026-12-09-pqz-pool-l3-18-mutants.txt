@@ -1,0 +1,6 @@
+# 18 mutants at commit 2526e736c (name | outcome | test)
+import-skips-leaf-check | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_import -- --exact sealed::wrong_amount_refused
+import-position-from-the-record-only | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_import -- --exact wrong_position_refused
+import-key-before-the-pool-check | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test no_oracle -- --exact import_refusal_before_key
+import-keys-by-leaf-index | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_import -- --exact sealed::two_pending_replacements_completed_in_reverse_order
+4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded

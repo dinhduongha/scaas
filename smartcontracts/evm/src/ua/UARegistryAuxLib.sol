@@ -258,6 +258,7 @@ library UARegistryAuxLib {
         s.pqzKeySig[ua][version] = SSTORE2.writeChunks(stored);
         s.pqzKeyUsed[ua][h] = true;
         s.pqzVersions[ua].latest = version;
+        if (version == 0) s.pqzRotations.push(ua); // CTR-UA-0078
         emit IUARegistry.UAPqzKeyAdded(ua, version, h, pqzPopHash, pqzKey, stored);
     }
 
@@ -512,6 +513,7 @@ library UARegistryAuxLib {
         if (c.kemPk.length != 0) s.scopedOpenKem[ua][scope][version] = SSTORE2.write(c.kemPk);
         s.pqzKeyUsed[ua][c.h] = true;
         s.scopedVersions[ua][scope].latest = version;
+        if (version == 0) s.scopedRotations[scope].push(ua); // CTR-UA-0078
         emit IUARegistry.UAPqzScopedKeyAdded(
             ua, scope, version, c.h, pqzPopHash, pqzKey, openKem, validUntilBlock, _portableBytes(sig)
         );
@@ -623,6 +625,7 @@ library UARegistryAuxLib {
         }
         if (version < vs.current) return;
         vs.current = version;
+        s.scopedRotations[scope].push(ua); // CTR-UA-0078: on equality too, whatever `listed` said
         emit IUARegistry.UAPqzScopedKeyCurrent(ua, scope, version);
     }
 

@@ -4,7 +4,7 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../../frb_generated.dart';
-import 'account/smart.dart';
+import '../../lib.dart';
 import 'error.dart';
 import 'events.dart';
 
@@ -45,11 +45,23 @@ abstract class Op implements RustOpaqueInterface {
     required BlsMultiPart part_,
   });
 
+  /// When the operation expires by the chain's time (OPL-0008; its envelope's `validUntil`, unix seconds): until then, or until
+  /// its lane's nonce is spent, an operation in flight may still land, whatever a verifier, a gateway or an endpoint answered
+  /// (but for one `InFlight { VerdictPending }`: nothing that can land it has left the SDK). A PQZ debit names a last
+  /// block too, `args.validUntilBlock` in its review: past it the token refuses it, before this time, and [`Op::resume`] no
+  /// longer sends it. `None`: it names no deadline. `Argument`: no such operation.
+  Future<BigInt?> deadline({required String op});
+
   /// Ends a row whose signed bytes never left the SDK (core-l0 G-1; CLI-SDK-0010: an at-send row never sent ends as any unsent
   /// row does): an `OFFCHAIN` PQZ debit written ahead whose verdict was never attached (`InFlight { VerdictPending }`); the
-  /// row is removed, nothing is sent then or later. `Argument` for any other row (its bytes may be public: a chain fact ends
-  /// it).
+  /// row is removed, nothing is sent then or later. `Argument` for any other row, a `VerdictCommitted` one whether or not its
+  /// request had left (its bytes may be public: a chain fact ends it).
   Future<void> dropUnsent({required String op});
+
+  /// The holder's answer to a preview that is not sent (BCF-0006): cancelled, or refused by its `prepare`. An application
+  /// calls it after every `prepare` of a confidential operation that it does not submit, an error included: on wasm32 the
+  /// watch reads nothing from the start of such a `prepare` until this call or a `submit`. Nothing when no preview is open.
+  Future<void> endPreview();
 
   /// The user's word to follow an operation imported with a profile (user-profiles spec §10.1, §14; CLI-UPR-0018; owner
   /// 2026-11-28): its row, marked `imported` at the import, becomes `sent`, so [`Op::state`] reads its chain facts and
@@ -70,7 +82,8 @@ abstract class Op implements RustOpaqueInterface {
   /// family (`ChainProfileMismatch`); the contract a listed token of the chain profile (`ChainProfileMismatch`); a confidential kind or a
   /// struct the token rows do not hold (`ImportKindRefused`); a pay or transfer to none of `expect.payee` (`ImportNotPayee`);
   /// a `relayer` bound to another address than the payer's (`ImportRelayerBound`); a fee (`ImportFeeRefused`); fewer than
-  /// 120 s left on the chain's clock (`ImportExpired`); its lane nonce spent (`ImportConsumed`); then `scaas-ua` rebuilds
+  /// 120 s left on the chain's clock (`ImportExpired`); its lane nonce spent at the final block (`ImportConsumed`), or passed above it only (`PreparedStale`: import again once that
+  /// is final, this operation itself may be what waits); then `scaas-ua` rebuilds
   /// the typed data and the calldata from the named fields, and the calldata simulated from the payer must not revert
   /// (`ImportedOpRefused`); a signer kind the chain profile disables is `KindDisabled`. The review lists the signed fields, `handed_off` and the simulation's gas. `ChainUnknown`;
   /// `Argument` for a payer that is not an EVM native key.
@@ -126,9 +139,11 @@ abstract class Op implements RustOpaqueInterface {
   /// endpoint's revert text, the contract's error as the node decodes it (`MissingRole(1, …)`) else its data, or the gas it
   /// needed above the signed limit; at most 512 characters, an endpoint's words (shown, never parsed), cut and stripped of
   /// control and format characters on read too, whatever the row holds (reviews R2-E-1, R2-F-1, R3-E-1). For an `OFFCHAIN`
-  /// PQZ debit waiting for its verdict (`InFlight { VerdictPending }`, core-l0 G-1): the code of why none is attached
-  /// (`VerdictRefused`, `PreparedStale`, ...). `None` for an operation never refused so (an import's reason is dropped at
-  /// the import). `Argument`: no such operation.
+  /// PQZ debit waiting for its verdict (`InFlight { VerdictPending }` or `{ VerdictCommitted }`, core-l0 G-1): the code of why none is attached
+  /// (`VerdictRefused`, `PreparedStale`, ...); `StatementMoved`, then the revert's words where there is one: the token no longer builds
+  /// the statement that was proved, so no verifier is asked again and a payment may be built again (PQP-0100). For one every gateway refused (`InFlight { GivenUpByEveryNode }`): the first
+  /// refusal's code, detail and revert data. `None` for an operation never refused so (an import's reason is dropped at the
+  /// import). `Argument`: no such operation.
   Future<String?> refusal({required String op});
 
   /// `registerBlsMulti` of the group `key_data` (`0x` hex) on `chain` by the self-relay `quote`
@@ -153,6 +168,8 @@ abstract class Op implements RustOpaqueInterface {
   /// per-transaction cap `GasAboveTxCap`, a cost above the caps `FeeAboveCap`, nothing written or sent; a row without the
   /// signer's kind and unsigned length (written before Q5), or neither `signed` nor `sent` (an `imported` one before
   /// [`Op::follow_imported`]): `Argument`.
+  /// A pool entry that names no sender goes from another own account than the one that sent it only by [`Op::resend_linked`]
+  /// (`ConfirmationMissing` here).
   /// A followed imported gateway operation self-relayed is `ConfirmationMissing` (review B-2: the payer would sign the
   /// export author's `contract` and `calldata`): [`Op::resend_imported`]. A self-relay refused at its simulation whose
   /// nonce, given back, a later write of its payer took in this session: `PreparedStale` (review R2-B-1).
@@ -172,13 +189,39 @@ abstract class Op implements RustOpaqueInterface {
     required ConfirmImportedResign confirm,
   });
 
+  /// [`Op::resend`] of a pool entry by the user's own account (ZAP-0059, ZAP-0084, PQP-0093), the one that sent it or another: the
+  /// stored call bytes, their proof, relayer and fee unchanged, the outer transaction alone signed. `link` names the payer the display
+  /// showed beside the entry, with the word that a gateway given the entry may still land it first; an imported row also asks
+  /// `imported`, as [`Op::resend_imported`] does (`ConfirmationMissing`: either missing or of another name). `Argument` for a hidden
+  /// deposit built for a gateway, for a spend of the PQZ pool that names another relayer, whose way is its operation's next attempt on
+  /// the own account ([`crate::confidential::Confidential::pqz_anon_withdraw_next`]), and for any other operation.
+  Future<void> resendLinked({
+    required String op,
+    required SubmitQuote quote,
+    required ConfirmPayerLink link,
+    ConfirmImportedResign? imported,
+  });
+
   /// Sends every row still `signed` (a send cut by a restart), its first send, the same bytes; a row `sent` is not sent
   /// again (spec §13.4). Returns how many were sent.
   Future<int> resume();
 
+  /// The person's revision of a pool withdraw that carries a chosen change (ZAP-0059, PQP-0093): its next attempt with another
+  /// `change`, another `payout` or both, prepared as `zether_anon_withdraw_next` or `pqz_anon_withdraw_next` prepares one. Only its
+  /// `submit` replaces what the operation keeps. `own_account` and `own_link` as on `zether_anon_withdraw_next`, `Argument` for a PQZ
+  /// operation. That call's refusals; `Argument` also for an operation without a chosen change
+  /// and for a revision the note, the fees and the two amounts do not add up for.
+  Future<ArcPrepared> revise({
+    required String op,
+    String? change,
+    String? payout,
+    String? ownAccount,
+    ConfirmPayerLink? ownLink,
+  });
+
   /// The operation's state now (spec §13.5), its row updated and `Event::OpState` emitted when it changed. A terminal state
-  /// is final: it is not read again. An `imported` one is not read before [`Op::follow_imported`] (user-profiles spec §10.1):
-  /// `InFlight { Imported }`. `Argument`: no such operation.
+  /// is final: it is not read again, but for a taxed payment's `Reverted`, which the same bytes may still land after. An `imported`
+  /// one is not read before [`Op::follow_imported`] (user-profiles spec §10.1): `InFlight { Imported }`. `Argument`: no such operation.
   Future<OpState> state({required String op});
 
   /// Signs `prepared` under its check, writes the operation's row (state `signed`) and returns its id (spec §13.4, R17;
@@ -205,6 +248,25 @@ abstract class Op implements RustOpaqueInterface {
     required SubmitQuote quote,
     required List<BlsMultiPart> parts,
     required bool surplus,
+  });
+
+  /// [`Op::submit_bls_multi`] of a Zether pool entry sent by the user's own account (ZAP-0059): `link` as [`Op::submit_linked`]'s.
+  /// `Argument` for any other operation.
+  Future<String> submitBlsMultiLinked({
+    required ArcPrepared prepared,
+    required SubmitQuote quote,
+    required List<BlsMultiPart> parts,
+    required bool surplus,
+    required ConfirmPayerLink link,
+  });
+
+  /// [`Op::submit`] of a pool entry sent by the user's own account (ZAP-0059, PQP-0093 "The own account"): `link` names the payer the display
+  /// showed beside the entry, else `ConfirmationMissing`, nothing written or sent. An entry prepared for that account needs no second
+  /// one, nor does one whose signer is that account's native id: [`Op::submit`] sends both. `Argument` for any other operation.
+  Future<String> submitLinked({
+    required ArcPrepared prepared,
+    required SubmitQuote quote,
+    required ConfirmPayerLink link,
   });
 }
 
@@ -247,6 +309,25 @@ class ConfirmImportedResign {
       other is ConfirmImportedResign &&
           runtimeType == other.runtimeType &&
           contract == other.contract;
+}
+
+/// The confirmation a pool entry's self-relay asks (ZAP-0059): the account that will send it, as the display showed it beside
+/// the entry. The account is public, so the chain ties it to the entry.
+class ConfirmPayerLink {
+  /// the payer's address
+  final String payer;
+
+  const ConfirmPayerLink({required this.payer});
+
+  @override
+  int get hashCode => payer.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ConfirmPayerLink &&
+          runtimeType == other.runtimeType &&
+          payer == other.payer;
 }
 
 @freezed
@@ -453,7 +534,8 @@ sealed class SubmitPath with _$SubmitPath {
   const SubmitPath._();
 
   /// a gateway when the chain profile has one and the entry is one a gateway takes (door A), else a self-relay by `payer` when
-  /// given, else `SubmitPathNone`
+  /// given, else `SubmitPathNone`. A Zether pool entry never goes by `payer` here: its own account is only chosen, by `SelfRelay`
+  /// (ZAP-0059 "The own account")
   const factory SubmitPath.auto({KeyRef? payer}) = SubmitPath_Auto;
 
   /// the chain profile's gateways, the same body to each
@@ -472,12 +554,13 @@ class SubmitQuote {
   /// the payer's address (a self-relay): linked on chain to the subject
   final String? payer;
 
-  /// the self-relay transaction's gas limit (`gas`); 0 on the gateway path, where the holder sends no transaction
+  /// the self-relay transaction's gas limit: `gas` (with the L1 part of a chain that counts it as gas), cut to the total cap
+  /// where that is lower (CLI-SDK-0009); 0 on the gateway path, where the holder sends no transaction
   final BigInt gasLimit;
 
-  /// the bound of `gas_limit`'s regular part, with the margin (EIP-8037; ARCH-POS-0033): the part held to the regular cap
-  /// (`Limits::max_regular_gas`, else the chain profile's `tx_gas_cap`: EIP-7825 caps the regular gas only); the whole
-  /// `gas_limit` where no measured row splits it (the safe side), and `gas_from` then names the estimate or the app's figure
+  /// the transaction's regular gas as the chain counts it, no margin on it (EIP-8037; CLI-SDK-0009): what is held to the regular
+  /// cap (`Limits::max_regular_gas`, else the chain profile's `tx_gas_cap`: EIP-7825 caps the regular gas only); the whole
+  /// figure where no measured row splits it (the safe side), and `gas_from` then names the estimate or the app's figure
   /// as the base; 0 on the gateway path
   final BigInt regularGas;
 

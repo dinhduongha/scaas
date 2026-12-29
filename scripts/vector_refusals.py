@@ -15,10 +15,11 @@ The check fails when (RFP-0008 points 1-4):
    that signer's tree (`<path under clients/<signer>/>::<name>`; the name found as a definition in that file: `def`,
    `fn`, `func`, `function`, `void` + name + `(`, `test(` + a quoted title starting with it, or a name of a CMake
    `foreach(t ...)` list of tests; a name inside another name, a comment or a string is none, by the file's language).
+   A list whose readers are not signers names them in `others`, checked the same way under clients/.
 
-Scope today (zether-pool L3 Task 26, controller call 26a): the lists of the zether-pool L3 layer. S6's own round adds
-the lines of every other file and then widens FILES to the whole tree (outside legacy/). Its self-test:
-scripts/test_vector_refusals.py. UNAUDITED tooling."""
+Scope today: the lists of the zether-pool L3 layer (its Task 26, controller call 26a) and of the pqz-pool L3 layer (its
+Task 25). S6's own round adds the lines of every other file and then widens FILES to the whole tree (outside legacy/).
+Its self-test: scripts/test_vector_refusals.py. UNAUDITED tooling."""
 
 import argparse
 import json
@@ -65,6 +66,8 @@ def vocab(codes=True, words=(), accepted=()):
 # 25n); the spend and view doors reach a Qt app through ua-cxx's C++ API compiled into ua-qt, whose readers of those
 # lists run in ua-qt's own build (CMakeLists.txt: tst_pool_cxx, review D-2).
 DART_NONE = NONE + " (builders, digests and the display check only; ua-dart-frb reads it)"
+_WIRE_NONE = NONE + " (the verifier service's door; the line's `others` read it)"
+_FILE_NONE = NONE + " (the records alone, `asp`; the bytes are the SDK's, the line's `others`)"
 ZP_NONE = NONE + " (the pool's wallet calls are ua-rs')"
 
 
@@ -96,6 +99,37 @@ _REQ = (
     f"{_QT}::test_delivery_rows",
     f"{_FRB}::delivery_rows",
 )
+
+# pqz-pool L3 Task 25 (P-8, P-22): the PQZ pool's readers. ua-py runs ua-c's own reader (its class `PqzPool` on this
+# binding's door); ua-qt the C++ readers in its own build; ua-dart has no call for these lists (its own readers, of the
+# typed rows, the digests and the display check, are in docs/clients/ua-libraries.md). A binding's build links one pool
+# set and refuses another's token (PqzSetMismatch): a set's rows are its own build's. Every wrapper's tests build _SET; CI
+# also runs ua-c's, ua-cxx's and ua-dart-frb's readers over a build at each other set (.github/workflows/ci.yml).
+_QC, _QCXX, _QCS = "tests/pqz_pool_rows.py", "tests/pqz_pool_rows.hpp", "Scaas.Ua.Tests/PqzPoolTests.cs"
+_QGO, _QFRB = "wallet/pqz_pool_test.go", "test/pqz_pool_test.dart"
+_SET = "n2304-kmax4096"
+
+
+def pqz_wrappers(name):
+    """The wrappers' readers of `name` (snake case), in [`readers`]' order from ua-c on."""
+    camel = "".join(w.capitalize() for w in name.split("_"))
+    return (
+        f"{_QC}::test_{name}",
+        f"{_QCXX}::pqz_{name}",
+        f"{_QTC}::pqz_{name}",
+        f"{_QCS}::Pqz{camel}",
+        f"../ua-c/{_QC}::test_{name}",
+        f"{_QGO}::TestPqzPool{camel}",
+        f"{_QFRB}::{name}",
+    )
+
+
+def pqz_at(set_, name):
+    """[`pqz_wrappers`] at the set every wrapper's build links; at another, the three readers CI builds there."""
+    c, cxx, qt, cs, py, go, frb = pqz_wrappers(name)
+    none = NONE + f" (this set's build only; this wrapper's tests build {_SET})"
+    return (c, cxx, qt, cs, py, go, frb) if set_ == _SET else (c, cxx, none, none, none, none, frb)
+
 
 # One line per list: file (under smartcontracts/vectors/), path (dotted keys), class, outcome fields (every one on every
 # row, or with "one_of" exactly one of them on each row), readers.
@@ -257,6 +291,144 @@ TABLE = [
         ),
     },
     {
+        # zether-pool L6 Task 25a (ABS-0016, ZTX-0032): the auditor's read of an entry, each refused row beside the accepted
+        # row of `auditorRead` it differs from (`twin`); every reader runs both lists
+        "file": "zether/state.json",
+        "path": "auditorReadRefused",
+        "class": "refusal",
+        "fields": {"error": vocab(codes=False, words=("UAArgument",))},
+        "readers": {
+            "ua-rs": "tests/facade_zether_state.rs::auditor_read_answers_or_refuses_its_rows",
+            "clientkeys": NONE + " (no Zether decryption on raw words: the words commands are zether-prover's)",
+            "ua-c": f"{_C}::test_words_commands_on_the_forge_rows",
+            "ua-cxx": "tests/wallet_test.cpp::zether_words",
+            "ua-qt": NONE + " (its tests run no words command; its C++ calls are ua-cxx's)",
+            "ua-cs": "Scaas.Ua.Tests/WalletTests.cs::ZetherWordsOnTheForgeRows",
+            "ua-py": "tests/test_wallet.py::test_words_commands_on_the_forge_rows",
+            "ua-go": "wallet/wallet_test.go::TestZetherWordsOnTheForgeRows",
+            "ua-dart": NONE + " (builders, digests and the display check only; ua-dart-frb reads it)",
+            "ua-dart-frb": "test/wallet_test.dart::zether_words",
+            "zether-prover": "tests/state.rs::auditor_read_answers_or_refuses_its_rows",
+        },
+    },
+    {
+        # pqz-pool L3 Task 3 (PQP-0126): the view key import's refusals beside their accept twins, one file for every pool
+        # build; the wrappers reach the pool through ua-c's pool door (controller call 3)
+        "file": "pqz-pool/viewkeys.json",
+        "path": "viewKeyMalformed",
+        "class": "mixed",
+        "fields": {"error": vocab(), "accept": vocab(codes=False, accepted=(True,))},
+        "one_of": True,
+        "readers": readers(
+            "tests/pqz_pool_viewkey.rs::viewkey_refusals",
+            "test/pqz-pool-forms.test.js::the malformed view keys and their accept twins",
+            *pqz_wrappers("view_key_rows"),
+        ),
+    },
+    *[
+        # pqz-pool L3 Task 5 (PQP-0115): the payment request, its bundle and the resend, each malformed form beside its
+        # accept twin, per pool set (a_k's q and the bundle's key length are the set's)
+        {
+            "file": f"pqz-pool/{s}/requests.json",
+            "path": path,
+            "class": "mixed",
+            "fields": {"error": vocab(), "accept": vocab(codes=False, accepted=(True,))},
+            "one_of": True,
+            "readers": readers(
+                "tests/pqz_pool_wire.rs::wire_refusals",
+                "test/pqz-pool-forms.test.js::the payment request and resend forms",
+                *pqz_at(s, "wire_rows"),
+            ),
+        }
+        for s in ("n2048-kmax1024", "n2304-kmax4096", "n2560-kmax16384")
+        for path in ("requests", "resends")
+    ],
+    *[
+        # pqz-pool L3 Task 8 (PQP-0081): the delivery's open and the creator memo's, each malformed form beside its accept
+        # twin, per pool set
+        {
+            "file": f"pqz-pool/{s}/delivery.json",
+            "path": path,
+            "class": "mixed",
+            "fields": {"error": vocab(), "accept": vocab(codes=False, accepted=(True,))},
+            "one_of": True,
+            "readers": readers(
+                "tests/pqz_pool_delivery.rs::delivery_refusals",
+                title,
+                *pqz_at(s, "delivery_rows"),
+            ),
+        }
+        for s in ("n2048-kmax1024", "n2304-kmax4096", "n2560-kmax16384")
+        for path, title in (
+            ("deliveries", "test/pqz-pool-delivery.test.js::the deliveries, every row with its outcome"),
+            ("memos", "test/pqz-pool-delivery.test.js::the creator memos, every row with its outcome"),
+        )
+    ],
+    *[
+        # pqz-pool L3 Task 10 (PQP-0038): an ASP's list, each refused one beside its accept twin, per pool set
+        {
+            "file": f"pqz-pool/{s}/trees.json",
+            "path": "asp",
+            "class": "mixed",
+            "fields": {"error": vocab(), "accept": vocab(codes=False, accepted=(True,))},
+            "one_of": True,
+            "readers": readers(
+                "tests/pqz_pool_tree.rs::asp_rows",
+                "test/pqz-pool-trees.test.js::the ASP lists, every row with its outcome",
+                *pqz_at(s, "asp_rows"),
+            ),
+        }
+        for s in ("n2048-kmax1024", "n2304-kmax4096", "n2560-kmax16384")
+    ],
+    *[
+        # pqz-pool L6 Task 22 (PQP-0038): the same list as the bytes its ASP publishes, each refused form beside its accept
+        # twin, per pool set; no signer takes the bytes, their one reader is the SDK's, over the build's set
+        {
+            "file": f"pqz-pool/{s}/trees.json",
+            "path": "aspFile",
+            "class": "mixed",
+            "fields": {
+                "error": vocab(codes=False, words=("AspListRefused",)),
+                "accept": vocab(codes=False, accepted=(True,)),
+            },
+            "one_of": True,
+            "readers": {r: _FILE_NONE for r in SIGNERS},
+            "others": ("scaas-sdk/src/confidential/pqz_pool/rows_tests.rs::rows_asp_file",),
+        }
+        for s in ("n2048-kmax1024", "n2304-kmax4096", "n2560-kmax16384")
+    ],
+    *[
+        # pqz-pool L3 Task 21 (PQP-0113, PQP-0119): the verifier request's class and `requestId`, each refusal beside its twin
+        {
+            "file": f"pqz-pool/{s}/typed-signer.json",
+            "path": "verifyRefusals",
+            "class": "mixed",
+            "fields": {"error": vocab(), "accept": vocab(codes=False, accepted=(True,))},
+            "one_of": True,
+            "readers": readers(
+                "tests/pqz_pool_verify_request.rs::verify_request_refusals",
+                "test/pqz-pool-signed.test.js::requestId covers every bound field and no authentication field; the refusals",
+                *pqz_at(s, "typed_rows"),
+            ),
+        }
+        for s in ("n2048-kmax1024", "n2304-kmax4096", "n2560-kmax16384")
+    ],
+    *[
+        # pqz-pool L4 (VS-0007, VS-0032): changes of a request no direct call and no store row is made of; the two builders have no door
+        {
+            "file": f"pqz-pool/{s}/typed-signer.json",
+            "path": "verifyFormRefusals",
+            "class": "refusal",
+            "fields": {"error": vocab(accepted=ABSENT)},
+            "readers": readers(
+                "tests/pqz_pool_verify_request.rs::form_refusals",
+                "test/pqz-pool-signed.test.js::the direct calls and store rows that are refused",
+                *([NONE] * 7),
+            ),
+        }
+        for s in ("n2048-kmax1024", "n2304-kmax4096", "n2560-kmax16384")
+    ],
+    {
         # the published-request check over the registry's storage words (Task 11b); clientkeys has no such check
         "file": "ua/payment_request_state.json",
         "path": "rows",
@@ -273,6 +445,57 @@ TABLE = [
             f"{_GO}::TestPoolPaymentRows",
             f"{_FRB}::payment_rows",
         ),
+    },
+    {
+        # the same check for payment KEM family 2 (pqz-pool L3 Task 7, controller call 6), its rows written by the same
+        # forge test
+        "file": "ua/payment_request_state_family2.json",
+        "path": "rows",
+        "class": "mixed",
+        "fields": {"outcome": vocab(accepted=("built",))},
+        "readers": readers(
+            "tests/pqz_pool_published.rs::published_request_verified",
+            NONE + " (no published-request check over storage words)",
+            *pqz_wrappers("published_request_rows"),
+        ),
+    },
+    {
+        # the verdict exchange (VWF-0002): the verifier service's refusals of a request, its code and HTTP status; no signer
+        # has the entry point, its readers are the service and the clients' double of it
+        "file": "pqz/verdict_wire.json",
+        "path": "requestRefusals",
+        "class": "refusal",
+        "fields": {"error": vocab(), "status": vocab(codes=False, accepted=(400,))},
+        "readers": {s: _WIRE_NONE for s in SIGNERS},
+        "others": (
+            "../scaas-pqz-verifier/src/wire.rs::verdict_wire_file_reads_back",
+            "scaas-sdk/tests/verdict_wire.rs::fake_verifier_refuses_a_refusal_rows_body_with_its_code",
+        ),
+    },
+    {
+        # step 1 of the lean routes (VWF-0012), as text or in ABI: the service is its one reader
+        "file": "pqz/verdict_wire.json",
+        "path": "lean.requestRefusals",
+        "class": "refusal",
+        "fields": {"error": vocab(), "status": vocab(codes=False, accepted=(400,))},
+        "readers": {s: _WIRE_NONE for s in SIGNERS},
+        "others": ("../scaas-pqz-verifier/src/wire.rs::lean_refusal_rows",),
+    },
+    {
+        # what the service writes, no input refused
+        "file": "pqz/verdict_wire.json",
+        "path": "errorBodies",
+        "class": "not a refusal list",
+        "fields": {},
+        "readers": {s: _WIRE_NONE for s in SIGNERS},
+    },
+    {
+        # the same of the lean routes (VWF-0012)
+        "file": "pqz/verdict_wire.json",
+        "path": "lean.errorBodies",
+        "class": "not a refusal list",
+        "fields": {},
+        "readers": {s: _WIRE_NONE for s in SIGNERS},
     },
 ]
 FILES = sorted({line["file"] for line in TABLE})  # the tripwire's reach (controller call 26a)
@@ -411,8 +634,10 @@ def check(vectors, clients, table=TABLE, files=None):
                     errs.append(f"{where} row {name}: no outcome field {field!r} (point 1)")
                 elif v is not ABSENT and not in_vocab(v, voc):
                     errs.append(f"{where} row {name}: {field} {v!r} outside its vocabulary (point 1)")
-        for s in SIGNERS:
-            cell = line["readers"].get(s, "")
+        cells = [(s, line["readers"].get(s, "")) for s in SIGNERS]
+        # a list whose readers are not signers names them on its line (RFP-0008): paths under clients/
+        cells += [(".", cell) for cell in line.get("others", ())]
+        for s, cell in cells:
             if cell.startswith(NONE):
                 continue
             rel, _, test = cell.partition("::")

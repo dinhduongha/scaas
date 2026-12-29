@@ -12,8 +12,8 @@ import {EnvKit} from "../../helpers/EnvKit.sol";
 import {ZetherFixture, ZUID} from "../helpers/ZetherFixture.sol";
 
 /// @notice zether-pool L2 Task 13 (ZAP-0009 "The slot", CTR-TOK-0029's Change, owner 2026-12-06): the env takes a fifth
-///         dependency, `deps[ENV_ZETHER_POOL]` (index 4, the Zether pool's verifier set), and no sixth; a Zether release
-///         validates four (no pool verifier set published) or five with code at the fifth. UNAUDITED.
+///         dependency, `deps[ENV_ZETHER_POOL]` (index 4, the Zether pool's verifier set); the format holds seven since the taxed payment (ZTX-0025), no eighth, and a
+///         release of kinds 2 and 3 still validates four (no pool verifier set published) or five with code at the fifth. UNAUDITED.
 contract PoolEnvCapTest is ZetherFixture {
     function setUp() public {
         _deploy(false);
@@ -42,12 +42,13 @@ contract PoolEnvCapTest is ZetherFixture {
         assertEq(factory.latestTokenEnvVersion(IOpenFactory.TokenKind.NORMAL_ZETHER), 3);
     }
 
-    /// Green before and after the change: the bound still binds (five accepted is `test_envTakesFiveDeps`).
-    function test_envRefusesSix() public {
-        IFactoryToken.Env memory e = _env(6);
+    /// The format's bound (seven published is the control); kinds 2 and 3 refuse six and seven at `validateEnv`.
+    function test_envRefusesEight() public {
+        _publish(2, _env(7));
+        IFactoryToken.Env memory e = _env(8);
         vm.prank(registrar);
         vm.expectRevert(IOpenFactory.EnvInvalid.selector);
-        factory.publishTokenEnv(IOpenFactory.TokenKind.NORMAL_ZETHER, 2, EnvKit.uidOf(address(factory)), e);
+        factory.publishTokenEnv(IOpenFactory.TokenKind.NORMAL_ZETHER, 3, EnvKit.uidOf(address(factory)), e);
     }
 
     function test_cloneOfFiveDepsInitializes() public {
@@ -75,8 +76,10 @@ contract PoolEnvCapTest is ZetherFixture {
         c = instanceEnv(_env(3), ZUID, address(0));
         vm.expectRevert(IZetherToken.BadInit.selector);
         normalImpl.validateEnv(c);
-        c = instanceEnv(_env(6), ZUID, address(0));
-        vm.expectRevert(IZetherToken.BadInit.selector);
-        normalImpl.validateEnv(c);
+        for (uint256 n = 6; n < 8; ++n) {
+            c = instanceEnv(_env(n), ZUID, address(0));
+            vm.expectRevert(IZetherToken.BadInit.selector);
+            normalImpl.validateEnv(c);
+        }
     }
 }

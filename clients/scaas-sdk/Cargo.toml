@@ -36,6 +36,9 @@ evm = ["wallet", "scaas-rpc/evm", "scaas-rpc/node-client", "dep:alloy", "scaas-u
 # `scaas.zether` (`ROOT`, `LAYOUT`) are zether-prover's, the prover `scaas-ua`'s facade runs
 zether = ["evm", "scaas-ua/zether", "dep:zether-prover"]
 # T16: the PQZ reading layer reads through `scaas-rpc`'s EVM pool and the operations are `wallet`'s, as `zether`
+# Zether anonymity L4 Task 1 (ZAP-0077): the Zether pool's calls (`zether_anon_*`), over `zether` and no dependency of its own;
+# the pool crate and its second arkworks major already come with `zether` (`scaas-ua/zether`)
+zether-anon = ["zether"]
 pqz = ["evm", "scaas-ua/pqz"]
 pqz-set-n2048-kmax1024 = ["scaas-ua/pqz-set-n2048-kmax1024"]
 pqz-set-n2304-kmax4096 = ["scaas-ua/pqz-set-n2304-kmax4096"]
@@ -139,7 +142,7 @@ base64 = "0.23"
 uniffi = { version = "=0.31.2", optional = true }
 # T9: the EVM reads of `account` (the restore scan); T10: the operations of `wallet` (logs, blocks, `U256`); the version and
 # features scaas-rpc takes
-alloy = { version = "~2.6", default-features = false, features = [
+alloy = { version = "~2.8", default-features = false, features = [
   "std",
   "rpc-types",
   "network",
@@ -180,6 +183,10 @@ base64 = "0.23"
 # scrypt (N = 2^17) and the ML-KEM / arkworks code crawl unoptimised: the dependencies built at opt-level 3, as ua-rs
 [profile.dev.package."*"]
 opt-level = 3
+
+[[test]]
+name = "pqz_pool_landing"
+required-features = ["pqz", "account"]
 
 [[test]]
 name = "sets"
@@ -234,12 +241,16 @@ name = "wallet_ops"
 required-features = ["evm"]
 
 [[test]]
+name = "public_wraps"
+required-features = ["evm"]
+
+[[test]]
 name = "e2e"
 required-features = ["evm"]
 
 [[test]]
 name = "history"
-required-features = ["evm"]
+required-features = ["evm", "file-store"]
 
 [[test]]
 name = "confidential"
@@ -247,6 +258,26 @@ required-features = ["zether"]
 
 [[test]]
 name = "confidential_pqz"
+required-features = ["pqz"]
+
+[[test]]
+name = "confidential_pqz_pool"
+required-features = ["pqz", "pqz-set-n2304-kmax4096"]
+
+[[test]]
+name = "confidential_tax"
+required-features = ["pqz"]
+
+[[test]]
+name = "confidential_tax_sent"
+required-features = ["pqz"]
+
+[[test]]
+name = "confidential_tax_read"
+required-features = ["pqz"]
+
+[[test]]
+name = "confidential_tax_invoice"
 required-features = ["pqz"]
 
 [[test]]

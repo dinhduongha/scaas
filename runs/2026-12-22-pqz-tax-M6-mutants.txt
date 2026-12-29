@@ -1,0 +1,7 @@
+# M6 mutants at commit 1a7cf342f (name | outcome | test)
+leg-seed-to-an-unchecked-kem-record | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k leg_seed_sealed_per_cosigner_in_force
+proof-not-verified | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k cosigner_refuses_each_lie_of_the_operator
+statement-of-the-proposal | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k cosigner_rebuilds_statement
+v-t-not-compared | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k cosigner_refuses_each_lie_of_the_operator
+openings-not-compared | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k cosigner_refuses_each_lie_of_the_operator
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded

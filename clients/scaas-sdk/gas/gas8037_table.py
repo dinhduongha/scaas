@@ -5,6 +5,7 @@ profile whether it fits (regular <= the transaction cap, regular + state <= the 
 smartcontracts/evm/test/vectors/sdk_gas/*.json, the SDK table clients/scaas-sdk/gas/reference/, the chain profiles and the
 round's forge logs (git-ignored, smartcontracts/evm/runs/2026-11-30-gas8037-*.log); writes
 clients/scaas-sdk/gas/gas-8037-table.json. Nothing it reads is changed (the pins and reference.json move in plan task 4).
+A log that is not here keeps the committed table's rows of it; a table that would lose a committed row is never written.
 
   python3 -I clients/scaas-sdk/gas/gas8037_table.py           write the table
   python3 -I clients/scaas-sdk/gas/gas8037_table.py --self-check
@@ -16,6 +17,7 @@ lowered by a chain profile's own `txGasCap` below it; the total cap is the block
 gas, NET-EVM-0017). The SCaaS testnet's block: 200,000,000 (its config, the M20 runner's TargetBlockGasLimit).
 """
 
+import collections
 import glob
 import json
 import os
@@ -99,10 +101,27 @@ def reference_rows():
 
 
 def lines(f):
-    if not os.path.exists(f):
-        return []
     with open(f) as fh:
         return fh.readlines()
+
+
+def kept(f, part, mine):
+    """The committed table's rows of the log `f` when it is not here (the logs are git-ignored); None: read the log."""
+    if os.path.exists(f):
+        return None
+    print(f"[table] {os.path.basename(f)} is not here: its committed rows are kept", file=sys.stderr)
+    with open(OUT) as fh:
+        return [{k: v for k, v in r.items() if k != "misfit"} for r in json.load(fh)[part] if mine(r)]
+
+
+def lost(new, old):
+    """What `new` lacks of `old`: a row name (as often as it stands there) or a proof-hash row (set, system, form)."""
+
+    def names(t):
+        c = collections.Counter(r["row"] for r in t["rows"])
+        return c + collections.Counter((r["set"], r["system"], r["form"]) for r in t["proof_hash"])
+
+    return sorted(map(str, names(old) - names(new)))
 
 
 LINE = re.compile(r"^\s*(.*?)\s*gas: regular / state / total (\d+) (\d+) (\d+)")
@@ -111,6 +130,9 @@ FULL = re.compile(r"^\s*full tx regular / state / total (\d+) (\d+) (\d+)")
 
 def pqz_rows(s):
     f = os.path.join(RUNS, f"2026-11-30-gas8037-pqz-{s}.log")
+    old = kept(f, "rows", lambda r: r["row"].startswith(f"pqz {s} "))
+    if old is not None:
+        return old
     rows, test = [], ""
     for ln in lines(f):
         t = re.match(r"\[PASS\] (test_\w+)", ln)
@@ -129,6 +151,9 @@ TREE = re.compile(r"GAS (.*) (regular|state|regular with the verify): (\d+)$")
 
 def tree_rows(label, leaves, contract, prefix="tree"):
     f = os.path.join(RUNS, label)
+    old = kept(f, "rows", lambda r: r["row"].startswith(f"{prefix} {leaves} ({contract}): "))
+    if old is not None:
+        return old
     d = {}
     for ln in lines(f):
         t = TREE.search(ln.strip())
@@ -154,6 +179,9 @@ def tree_rows(label, leaves, contract, prefix="tree"):
 
 def proofhash_rows():
     f = os.path.join(RUNS, "2026-11-30-gas8037-proofhash.log")
+    old = kept(f, "proof_hash", lambda r: True)
+    if old is not None:
+        return old
     g = {}
     for ln in lines(f):
         t = re.search(r"PROOFHASH (\d+) (\d+) (\d+)", ln)
@@ -208,6 +236,12 @@ def self_check():
     assert r["total"] == 66_000_000
     assert misfit(r, p) == ["a:total", "b:total", "c:regular"], misfit(r, p)
     assert misfit(row("y", CAP, 0), p) == ["c:regular"]
+    with open(OUT) as fh:
+        t = json.load(fh)
+    assert lost(t, t) == []
+    for part, i in (("rows", 0), ("rows", -1), ("proof_hash", 0)):  # one row of each kind taken out is seen
+        cut = {**t, part: t[part][:i] + t[part][i + 1 :] if i >= 0 else t[part][:-1]}
+        assert len(lost(cut, t)) == 1, part
     pr = chain_profiles()
     assert pr["arbitrum-mainnet"] == (CAP, 32_000_000) and pr["moonbeam-mainnet"] == (CAP, 52_000_000)
     print("self-check ok")
@@ -223,6 +257,10 @@ if __name__ == "__main__":
         sys.exit(0 if same else 1)
     else:
         t = build()
+        with open(OUT) as fh:
+            gone = lost(t, json.load(fh))
+        if gone:
+            sys.exit(f"[table] REFUSED: {len(gone)} committed rows would be lost, the first: {gone[0]}")
         with open(OUT, "w") as fh:
             json.dump(t, fh, indent=1)
             fh.write("\n")

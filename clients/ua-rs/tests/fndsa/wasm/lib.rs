@@ -21,6 +21,25 @@ mod pool_delivery;
 #[path = "../../zether_pool_derive.rs"]
 mod pool_derive;
 
+// pqz-pool L3 Task 24 (PQP-0115): the PQZ pool's derivation, view key, wire and delivery readers, called by `pqz_pool`; one
+// pool set a build (feature `pqz-set-<set>`).
+#[cfg(feature = "pqz")]
+#[allow(dead_code, unused_imports)]
+#[path = "../../pqz_pool_delivery.rs"]
+mod pqz_pool_delivery;
+#[cfg(feature = "pqz")]
+#[allow(dead_code, unused_imports)]
+#[path = "../../pqz_pool_seeds.rs"]
+mod pqz_pool_seeds;
+#[cfg(feature = "pqz")]
+#[allow(dead_code, unused_imports)]
+#[path = "../../pqz_pool_viewkey.rs"]
+mod pqz_pool_viewkey;
+#[cfg(feature = "pqz")]
+#[allow(dead_code, unused_imports)]
+#[path = "../../pqz_pool_wire.rs"]
+mod pqz_pool_wire;
+
 use scaas_ua::pq;
 use serde_json::Value;
 use wasm_bindgen::prelude::wasm_bindgen;
@@ -75,6 +94,9 @@ pub fn run() -> String {
 extern "C" {
     #[wasm_bindgen(js_namespace = performance)]
     fn now() -> f64;
+    #[cfg(feature = "pqz")]
+    #[wasm_bindgen(js_namespace = console)]
+    fn error(s: &str);
 }
 
 /// tests/fndsa/timing.rs under the engine (Node's `performance.now`, in ns); a measurement, not a gate.
@@ -94,6 +116,44 @@ pub(crate) fn vector(name: &str) -> &'static str {
         "ua/keys.json" => file!("ua/keys.json"),
         "zether-pool/derivations.json" => file!("zether-pool/derivations.json"),
         "zether-pool/delivery.json" => file!("zether-pool/delivery.json"),
+        #[cfg(feature = "pqz")]
+        "pqz-pool/viewkeys.json" => file!("pqz-pool/viewkeys.json"),
+        #[cfg(feature = "pqz")]
+        "pqz-pool/n2048-kmax1024/seeds.json" => file!("pqz-pool/n2048-kmax1024/seeds.json"),
+        #[cfg(feature = "pqz")]
+        "pqz-pool/n2304-kmax4096/seeds.json" => file!("pqz-pool/n2304-kmax4096/seeds.json"),
+        #[cfg(feature = "pqz")]
+        "pqz-pool/n2560-kmax16384/seeds.json" => file!("pqz-pool/n2560-kmax16384/seeds.json"),
+        #[cfg(feature = "pqz")]
+        "pqz-pool/n2048-kmax1024/notes.json" => file!("pqz-pool/n2048-kmax1024/notes.json"),
+        #[cfg(feature = "pqz")]
+        "pqz-pool/n2304-kmax4096/notes.json" => file!("pqz-pool/n2304-kmax4096/notes.json"),
+        #[cfg(feature = "pqz")]
+        "pqz-pool/n2560-kmax16384/notes.json" => file!("pqz-pool/n2560-kmax16384/notes.json"),
+        #[cfg(feature = "pqz")]
+        "pqz-pool/n2048-kmax1024/derive.json" => file!("pqz-pool/n2048-kmax1024/derive.json"),
+        #[cfg(feature = "pqz")]
+        "pqz-pool/n2304-kmax4096/derive.json" => file!("pqz-pool/n2304-kmax4096/derive.json"),
+        #[cfg(feature = "pqz")]
+        "pqz-pool/n2560-kmax16384/derive.json" => file!("pqz-pool/n2560-kmax16384/derive.json"),
+        #[cfg(feature = "pqz")]
+        "pqz-pool/n2048-kmax1024/step1.json" => file!("pqz-pool/n2048-kmax1024/step1.json"),
+        #[cfg(feature = "pqz")]
+        "pqz-pool/n2304-kmax4096/step1.json" => file!("pqz-pool/n2304-kmax4096/step1.json"),
+        #[cfg(feature = "pqz")]
+        "pqz-pool/n2560-kmax16384/step1.json" => file!("pqz-pool/n2560-kmax16384/step1.json"),
+        #[cfg(feature = "pqz-set-n2048-kmax1024")]
+        "pqz-pool/n2048-kmax1024/requests.json" => file!("pqz-pool/n2048-kmax1024/requests.json"),
+        #[cfg(feature = "pqz-set-n2048-kmax1024")]
+        "pqz-pool/n2048-kmax1024/delivery.json" => file!("pqz-pool/n2048-kmax1024/delivery.json"),
+        #[cfg(feature = "pqz-set-n2304-kmax4096")]
+        "pqz-pool/n2304-kmax4096/requests.json" => file!("pqz-pool/n2304-kmax4096/requests.json"),
+        #[cfg(feature = "pqz-set-n2304-kmax4096")]
+        "pqz-pool/n2304-kmax4096/delivery.json" => file!("pqz-pool/n2304-kmax4096/delivery.json"),
+        #[cfg(feature = "pqz-set-n2560-kmax16384")]
+        "pqz-pool/n2560-kmax16384/requests.json" => file!("pqz-pool/n2560-kmax16384/requests.json"),
+        #[cfg(feature = "pqz-set-n2560-kmax16384")]
+        "pqz-pool/n2560-kmax16384/delivery.json" => file!("pqz-pool/n2560-kmax16384/delivery.json"),
         other => panic!("{other}"),
     }
 }
@@ -112,4 +172,23 @@ pub fn pool() -> String {
     pool_delivery::rows::box_key_and_aad_known_answers();
     pool_delivery::rows::record_key_and_aad_known_answers();
     "ok pool: 3 derivation readers, 6 delivery readers".into()
+}
+
+/// pqz-pool L3 Task 24: tests/pqz_pool_{seeds,viewkey,wire,delivery}.rs's row readers and their refusal lists in wasm32, at the
+/// build's set (seeds: the three pool sets; view keys: every set's one file). A failed assertion traps, pqz_pool.cjs prints
+/// `FAIL`. Under `vectors`: no product call, no secret crosses to JS.
+#[cfg(feature = "pqz")]
+#[wasm_bindgen]
+pub fn pqz_pool() -> String {
+    // the failed row by name (a trap alone names none)
+    std::panic::set_hook(Box::new(|i| error(&i.to_string())));
+    pqz_pool_seeds::v::seeds_rows();
+    pqz_pool_viewkey::viewkey_rows();
+    pqz_pool_viewkey::viewkey_refusals();
+    pqz_pool_wire::request_rows();
+    pqz_pool_wire::resend_rows();
+    pqz_pool_wire::wire_refusals();
+    pqz_pool_delivery::delivery_rows();
+    pqz_pool_delivery::delivery_refusals();
+    format!("ok {}: 8 readers", pqz_ffi::stmt::SET)
 }

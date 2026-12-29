@@ -18,6 +18,7 @@ import "./ITransferDisclosure.sol";
 import "./IZetherToken.sol";
 import "./IZetherVerifier.sol";
 import "./NormalZetherTokenCore.sol";
+import "./ZetherAuditorLib.sol";
 import "./ZetherTypes.sol";
 import "./pool/ZetherPoolTypes.sol";
 
@@ -505,10 +506,6 @@ contract NormalZetherTokenA is NormalZetherTokenCore {
         return _grantDelayBody();
     }
 
-    function grantOf(uint8 bit, bytes32 holder) external view onlyDelegated returns (IGovernance.Grant memory _p0) {
-        return _grantOfBody(bit, holder);
-    }
-
     function grantRole(uint8 bit, bytes32 account, bytes32 chainUid_) external onlyDelegated {
         _grantRoleBody(bit, account, chainUid_);
     }
@@ -570,15 +567,6 @@ contract NormalZetherTokenA is NormalZetherTokenCore {
         return _pendingAdminBody();
     }
 
-    function pendingGrant(uint8 bit, bytes32 account)
-        external
-        view
-        onlyDelegated
-        returns (uint64 _p0, bytes32 _p1, bytes32 _p2, bool _p3)
-    {
-        return _pendingGrantBody(bit, account);
-    }
-
     function renounceAdmin(bytes32 chainUid_) external onlyDelegated {
         _renounceAdminBody(chainUid_);
     }
@@ -604,6 +592,10 @@ contract NormalZetherTokenA is NormalZetherTokenCore {
         onlyDelegated
     {
         _setGrantBody(bit, holder, terms, chainUid_);
+    }
+
+    function setRoleHolderLevel(uint8 level, bytes32 chainUid_) external onlyDelegated {
+        _setRoleHolderLevelBody(level, chainUid_);
     }
 
     function supportsInterface(bytes4 id) external view onlyDelegated returns (bool _p0) {
@@ -655,21 +647,8 @@ contract NormalZetherTokenZ is NormalZetherTokenCore {
         return _auditorKeyBody();
     }
 
-    function auditorKeyOf(bytes32 entryRef) external view onlyDelegated returns (bytes memory _p0) {
-        return _auditorKeyOfBody(entryRef);
-    }
-
     function auditorMode() external view onlyDelegated returns (ZetherTypes.AuditorMode _p0) {
         return _auditorModeBody();
-    }
-
-    function auditorState()
-        external
-        view
-        onlyDelegated
-        returns (uint32 epoch, bytes32 pending, uint64 eta, bytes32 proposer, uint8 status)
-    {
-        return _auditorStateBody();
     }
 
     function burnVerifier() external view onlyDelegated returns (IZetherBurnVerifier _p0) {
@@ -707,52 +686,61 @@ contract NormalZetherTokenZ is NormalZetherTokenCore {
     function mtxConfidentialTransfer(
         MetaTxLib.UAEnvelope calldata e,
         IZetherToken.ZetherMulti calldata t,
+        bytes32 auditorUA,
+        uint8 auditorCheck,
         bytes calldata proof,
         IUARegistry.UASig calldata auth
     ) external onlyDelegated returns (bytes32 _p0) {
-        return _mtxConfidentialTransferBody(e, t, proof, auth);
+        return _mtxConfidentialTransferBody(e, t, auditorUA, auditorCheck, proof, auth);
     }
 
-    function mtxConfidentialTransfer(IZetherToken.ZetherMulti calldata t, bytes calldata proof)
-        external
-        onlyDelegated
-        returns (bytes32 _p0)
-    {
-        return _mtxConfidentialTransferBody(t, proof);
+    function mtxConfidentialTransfer(
+        IZetherToken.ZetherMulti calldata t,
+        bytes32 auditorUA,
+        uint8 auditorCheck,
+        bytes calldata proof
+    ) external onlyDelegated returns (bytes32 _p0) {
+        return _mtxConfidentialTransferBody(t, auditorUA, auditorCheck, proof);
     }
 
     function mtxConfidentialTransferCompact(
         MetaTxLib.UAEnvelope calldata e,
         IZetherToken.ZetherMulti calldata t,
+        bytes32 auditorUA,
+        uint8 auditorCheck,
         bytes calldata proof,
         IUARegistry.UASig calldata auth
     ) external onlyDelegated returns (bytes32 _p0) {
-        return _mtxConfidentialTransferCompactBody(e, t, proof, auth);
+        return _mtxConfidentialTransferCompactBody(e, t, auditorUA, auditorCheck, proof, auth);
     }
 
-    function mtxConfidentialTransferCompact(IZetherToken.ZetherMulti calldata t, bytes calldata proof)
-        external
-        onlyDelegated
-        returns (bytes32 _p0)
-    {
-        return _mtxConfidentialTransferCompactBody(t, proof);
+    function mtxConfidentialTransferCompact(
+        IZetherToken.ZetherMulti calldata t,
+        bytes32 auditorUA,
+        uint8 auditorCheck,
+        bytes calldata proof
+    ) external onlyDelegated returns (bytes32 _p0) {
+        return _mtxConfidentialTransferCompactBody(t, auditorUA, auditorCheck, proof);
     }
 
     function mtxConfidentialTransferSingle(
         MetaTxLib.UAEnvelope calldata e,
         IZetherToken.ZetherSingle calldata t,
+        bytes32 auditorUA,
+        uint8 auditorCheck,
         bytes calldata proof,
         IUARegistry.UASig calldata auth
     ) external onlyDelegated returns (bytes32 _p0) {
-        return _mtxConfidentialTransferSingleBody(e, t, proof, auth);
+        return _mtxConfidentialTransferSingleBody(e, t, auditorUA, auditorCheck, proof, auth);
     }
 
-    function mtxConfidentialTransferSingle(IZetherToken.ZetherSingle calldata t, bytes calldata proof)
-        external
-        onlyDelegated
-        returns (bytes32 _p0)
-    {
-        return _mtxConfidentialTransferSingleBody(t, proof);
+    function mtxConfidentialTransferSingle(
+        IZetherToken.ZetherSingle calldata t,
+        bytes32 auditorUA,
+        uint8 auditorCheck,
+        bytes calldata proof
+    ) external onlyDelegated returns (bytes32 _p0) {
+        return _mtxConfidentialTransferSingleBody(t, auditorUA, auditorCheck, proof);
     }
 
     function mtxRollOver(MetaTxLib.UAEnvelope calldata e, bytes32 ua, uint256 n, IUARegistry.UASig calldata auth)
@@ -857,13 +845,6 @@ contract NormalZetherTokenZ is NormalZetherTokenCore {
         return _sendCounterBody(ua);
     }
 
-    function setAuditorKey(bytes calldata newKey, uint32 epoch, bytes calldata pop, bytes32 chainUid_)
-        external
-        onlyDelegated
-    {
-        _setAuditorKeyBody(newKey, epoch, pop, chainUid_);
-    }
-
     function shieldScale() external view onlyDelegated returns (uint256 _p0) {
         return _shieldScaleBody();
     }
@@ -874,6 +855,23 @@ contract NormalZetherTokenZ is NormalZetherTokenCore {
 
     function transferEntry(bytes32 entryRef) external view onlyDelegated returns (bytes memory _p0) {
         return _transferEntryBody(entryRef);
+    }
+
+    function creditAt(ZetherTypes.UA ua, uint64 pendingSeq) external view onlyDelegated returns (bytes32 _p0) {
+        return _creditAtBody(ua, pendingSeq);
+    }
+
+    function shieldAt(ZetherTypes.UA ua, uint64 pendingSeq)
+        external
+        view
+        onlyDelegated
+        returns (bytes32 payer, uint64 amount, uint64 blockNumber)
+    {
+        return _shieldAtBody(ua, pendingSeq);
+    }
+
+    function entryOrigin(bytes32 entryRef) external view onlyDelegated returns (bytes32 fromUA, uint64 counter) {
+        return _entryOriginBody(entryRef);
     }
 
     function transferMemo(bytes32 entryRef) external view onlyDelegated returns (bytes memory _p0) {

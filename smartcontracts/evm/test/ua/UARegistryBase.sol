@@ -159,6 +159,10 @@ contract MockPredecessor {
 
     /// And CTR-UA-0074's structure by version.
     function msigAt(bytes32, uint64) external pure returns (IUARegistry.MsigStructure memory s, uint256) {}
+
+    /// And CTR-UA-0078's two list lengths.
+    function pqzRotationCount() external pure returns (uint256) {}
+    function pqzScopedRotationCount(address) external pure returns (uint256) {}
 }
 
 abstract contract UARegistryBase is Test {

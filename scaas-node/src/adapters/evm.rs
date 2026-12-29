@@ -87,7 +87,7 @@ impl EvmAdapter {
         self.guard.pqz_fill(chain, &mut w).await?; // group 3f: a PQZ debit's verdict, before the simulation
         let gas = guard::gas(chain, &w, self.max_gas).await?;
         let mut meta = json!({"to": format!("{:#x}", w.to), "gas": gas});
-        if self.guard.relay_priced(chain.address(), &w)? {
+        if let Some(p) = self.guard.priced(chain, &w).await? {
             // this runner signs once and never replaces, so the quote at the fee ceiling covers the one send; the
             // build-time fees are frozen in `meta` for `sign` (a runner that replaces must clamp at `fee_ceiling`)
             if self.guard.op_stack() {
@@ -98,8 +98,7 @@ impl EvmAdapter {
                 .fees()
                 .await
                 .map_err(|e| SimError::Transport(format!("fees: {e:#}")))?;
-            self.guard
-                .relay_covers(chain.address(), &w, gas, guard::fee_ceiling(fees.0), 0)?;
+            p.covers(gas, guard::fee_ceiling(fees.0), 0)?;
             meta["fees"] = json!([fees.0.to_string(), fees.1.to_string()]);
         }
         Ok(Built {
@@ -161,6 +160,11 @@ impl ChainAdapter for EvmAdapter {
         self.guard.load_services(&self.chains[0]).await
     }
 
+    fn unreadable(&self, job: &Job, _lane: usize) -> Option<String> {
+        let w = self.guard.work(job, self.fee_recipient);
+        w.err().map(|e| format!("bad payload: {e:#}"))
+    }
+
     fn refresh_tokens(&self, nc: &crate::external_pull::NodeConfig) {
         if let Ok(mut t) = self.tokens.write() {
             *t = nc
@@ -178,13 +182,15 @@ impl ChainAdapter for EvmAdapter {
     }
 
     /// Fable E N-1: the `Submitter`'s classifier ([`guard::revert_verdict`]); a job that does not parse is `dead` as built.
+    /// Whether the job was sent is the runner's to know (`claim_end`): `dead` here is the refusal alone, and a nonce the contract does
+    /// not answer is left to it.
     /// Fable recheck 5 R5-1: a `dead` read while a failover endpoint answered is back in the queue (`FAILOVER_ANSWER`).
     async fn revert_verdict(&self, job: &Job, reason: String) -> guard::Verdict {
         let (Ok(w), Ok(chain)) = (self.guard.work(job, self.fee_recipient), self.lane(0)) else {
             return guard::Verdict::Dead(format!("simulation: {reason}"));
         };
         let mark = chain.failover_answers();
-        match guard::revert_verdict(chain, &w, reason).await {
+        match guard::revert_verdict(chain, &w, reason, None).await {
             guard::Verdict::Dead(r) if chain.failover_answers() != mark => {
                 guard::Verdict::Requeue(failover_answer(&r))
             }
@@ -369,7 +375,7 @@ mod tests {
     /// genesis of its own.
     #[tokio::test]
     async fn an_unpinned_profile_is_checked_at_lane_start() {
-        let scaas: B256 = "0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2"
+        let scaas: B256 = "0xa9962a6f3fa82855de575ef258272b5265b709d3c104100b930623a15986d87d"
             .parse()
             .unwrap();
         for (id, zero, ok) in [

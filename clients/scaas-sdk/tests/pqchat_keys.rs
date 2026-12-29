@@ -116,12 +116,16 @@ fn chain_profile(url: String, genesis: String) -> ChainProfile {
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
+        #[cfg(feature = "pqz")]
+        pqz_signers: vec![],
         gas_opt_in: vec![],
         dexes: vec![],
         wrappers: vec![],
         tokens: vec![],
         l1_fee: None,
         pinned_reads: true,
+        #[cfg(feature = "zether-anon")]
+        zether_pool: None,
         disabled_kinds: vec![],
         family_params: None,
     }
@@ -547,8 +551,8 @@ async fn message_envelope_payload_and_content_rows() {
                 text,
             )
             .await;
-        // a record whose ciphertext passes the 16,384-B bucket is refused when signed: its typed data's JSON passes the
-        // EIP-712 bound of 64 KiB (ua-rs `eip712::MAX_LEN`), so S5 sends at most 16,380 B of content
+        // a record whose ciphertext passes the 16,384-B bucket is refused when signed: its typed data's JSON passes a
+        // record's bound of 64 KiB (ua-rs `pqchat::TYPED_MAX`), so S5 sends at most 16,380 B of content
         let p = c["paddedLength"].as_u64().unwrap();
         let want = if p <= 16384 {
             Ok(p + 16)

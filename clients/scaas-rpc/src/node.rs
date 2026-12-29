@@ -17,7 +17,7 @@ pub const OP_BODY_MAX: usize = 1_310_720;
 
 /// The body cap of `route`.
 fn cap_of(route: &str) -> usize {
-    if route == "/v1/op" {
+    if matches!(route, "/v1/op" | "/v1/jobs") {
         OP_BODY_MAX
     } else {
         BODY_MAX
@@ -121,6 +121,82 @@ impl NodeClient {
         self.submit_at(i, "/v1/op", body).await
     }
 
+    /// `POST /v1/jobs` of the one job `job` to node `i` under its credential (job-api.md §5.1): the `uid` to follow, this job's, or that of
+    /// the namespace's live job of the same operation (`DUPLICATE_DIGEST`). `NodeRefused`: any other refusal, of the request or the item.
+    pub async fn submit_job_at(&self, i: usize, job: &Value) -> Result<u64, RpcError> {
+        object(job, "a job")?;
+        let body = format!(r#"{{"jobs":[{job}]}}"#).into_bytes();
+        let cap = cap_of("/v1/jobs");
+        if body.len() > cap {
+            let len = body.len();
+            return Err(RpcError::BodyTooLarge { len, cap });
+        }
+        let post = reqwest::Method::POST;
+        let r = self
+            .http
+            .request(
+                &self.list,
+                i,
+                post,
+                "/v1/jobs",
+                Some(body),
+                ANSWER_MAX,
+                None,
+            )
+            .await;
+        let (status, v) = r.map_err(failed)?;
+        let item = if (200..300).contains(&status) {
+            v["results"][0].clone()
+        } else {
+            v
+        };
+        let code = item["code"].as_str().or(item["error"].as_str());
+        match (code, item["uid"].as_u64()) {
+            (None | Some("DUPLICATE_DIGEST"), Some(uid)) => Ok(uid),
+            (Some(_), _) => Err(match answer(i, status.max(400), item) {
+                NodeOutcome::Refused(e) => e,
+                NodeOutcome::Unreachable(f) => failed(f),
+                NodeOutcome::Queued { .. } => RpcError::argument("not a refusal"),
+            }),
+            (None, None) => Err(failed(EndpointFailure::new(
+                i,
+                crate::FailureKind::AnswerMalformed,
+                "a job's answer without its uid",
+            ))),
+        }
+    }
+
+    /// `GET /v1/jobs/{uid}` of node `i`: the job's `state`, its word (a hint that ends nothing); `None`: none of this namespace.
+    pub async fn job_at(&self, i: usize, uid: u64) -> Result<Option<String>, RpcError> {
+        let (get, path) = (reqwest::Method::GET, format!("/v1/jobs/{uid}"));
+        let r = self
+            .http
+            .request(&self.list, i, get, &path, None, ANSWER_MAX, None)
+            .await;
+        let malformed = || {
+            let why = "a job without its state, or another job";
+            failed(EndpointFailure::new(
+                i,
+                crate::FailureKind::AnswerMalformed,
+                why,
+            ))
+        };
+        match r.map_err(failed)? {
+            (404, _) => Ok(None),
+            (s, v) if (200..300).contains(&s) => match v["state"].as_str() {
+                Some(state) if v["uid"].as_u64() == Some(uid) => {
+                    Ok(Some(crate::error::endpoint_text(state)))
+                }
+                _ => Err(malformed()),
+            },
+            (s, v) => Err(match answer(i, s, v) {
+                NodeOutcome::Refused(e) => e,
+                NodeOutcome::Unreachable(f) => failed(f),
+                NodeOutcome::Queued { .. } => malformed(),
+            }),
+        }
+    }
+
     /// `POST /v1/ops {chain, op}` to gateway `i` (plan T28): `chain` a family chain key (`sui:testnet`), `op` the family's
     /// `signed_op` payload, serialised once, byte for byte.
     pub async fn submit_ops_at(
@@ -205,13 +281,18 @@ impl NodeClient {
             .await
     }
 
+    /// [`Self::gateway_at`] of each gateway of `at`, side by side: one that never answers costs one request's bound, not one a
+    /// gateway.
+    pub async fn gateways_at(&self, at: &[usize]) -> Vec<(usize, Result<Value, RpcError>)> {
+        let each = at
+            .iter()
+            .map(|&i| async move { (i, self.gateway_at(i).await) });
+        futures::future::join_all(each).await
+    }
+
     /// `GET /v1/gateway` of gateway `i` alone (NODE-GW-0005): what it announces, never another gateway's answer (a client checks
     /// each gateway's `chain_uid` against its own pinned chain profile before it posts there).
     pub async fn gateway_at(&self, i: usize) -> Result<Value, RpcError> {
-        let failed = |f| RpcError::EndpointAllFailed {
-            last: Some(f),
-            failover_revert: None,
-        };
         match self
             .http
             .request(
@@ -396,6 +477,14 @@ impl NodeClient {
     }
 }
 
+/// One endpoint's failure as the call's.
+fn failed(f: EndpointFailure) -> RpcError {
+    RpcError::EndpointAllFailed {
+        last: Some(f),
+        failover_revert: None,
+    }
+}
+
 /// The longest `revert_data` kept from a gateway (T13 S4): a custom error with 127 words of arguments.
 const REVERT_DATA_MAX: usize = 4096;
 
@@ -540,16 +629,26 @@ impl NodeClient {
         route: &str,
         body: Vec<u8>,
     ) -> Result<SubmitOutcome, RpcError> {
+        let to: Vec<usize> = match fanout {
+            Fanout::First => vec![0],
+            Fanout::All => (0..self.list.len()).collect(),
+        };
+        self.post_to(&to, route, body).await
+    }
+
+    /// The same bytes to the gateways `to`, concurrently, merged.
+    async fn post_to(
+        &self,
+        to: &[usize],
+        route: &str,
+        body: Vec<u8>,
+    ) -> Result<SubmitOutcome, RpcError> {
         if body.len() > cap_of(route) {
             return Err(RpcError::BodyTooLarge {
                 len: body.len(),
                 cap: cap_of(route),
             });
         }
-        let to: Vec<usize> = match fanout {
-            Fanout::First => vec![0],
-            Fanout::All => (0..self.list.len()).collect(),
-        };
         let outcomes = futures::future::join_all(to.iter().map(|&i| {
             let body = body.clone();
             async move { (i, self.submit_at(i, route, body).await) }
@@ -582,6 +681,71 @@ impl NodeClient {
         })
     }
 
+    /// `POST /v1/op {chain, intent_id, op}` of a pool entry (ZAP-0090): the same bytes to the gateways `to` by their index and to
+    /// no other; `intent_id` the id the caller computed (`0x` + 64 hex), which a gateway's answer never replaces. `Argument`:
+    /// no gateway, one not in the list, an id of another form; nothing sent.
+    pub async fn submit_pool_op(
+        &self,
+        chain: u64,
+        op: &Value,
+        intent_id: &str,
+        to: &[usize],
+    ) -> Result<SubmitOutcome, RpcError> {
+        object(op, "op")?;
+        intent_form(intent_id)?;
+        if to.is_empty() || to.iter().any(|&i| i >= self.list.len()) {
+            return Err(RpcError::argument("a pool entry names its gateways"));
+        }
+        let body = format!(
+            r#"{{"chain":{chain},"intent_id":"{intent_id}","op":{}}}"#,
+            serde_json::to_string(op).expect("a Value serialises")
+        )
+        .into_bytes();
+        self.post_to(to, "/v1/op", body).await
+    }
+
+    /// `GET /v1/intents/{intent_id}` of gateway `i` alone (ZAP-0091): what it reports of the job, a hint that ends nothing;
+    /// `None`: it does not know the id. An answer of another id or without a state is malformed.
+    pub async fn intent_at(
+        &self,
+        i: usize,
+        intent_id: &str,
+    ) -> Result<Option<IntentStatus>, RpcError> {
+        intent_form(intent_id)?;
+        let path = format!("/v1/intents/{intent_id}");
+        let get = reqwest::Method::GET;
+        let r = self
+            .http
+            .request(&self.list, i, get, &path, None, ANSWER_MAX, None)
+            .await;
+        match r {
+            Err(f) => Err(failed(f)),
+            Ok((404, _)) => Ok(None),
+            Ok((s, v)) if (200..300).contains(&s) => {
+                let of = v["intent_id"].as_str();
+                let state = v["state"].as_str().filter(|s| !s.is_empty());
+                match state {
+                    Some(s) if of.is_some_and(|x| x.eq_ignore_ascii_case(intent_id)) => {
+                        Ok(Some(IntentStatus {
+                            state: crate::error::endpoint_text(s),
+                            reason: v["reason"].as_str().map(crate::error::endpoint_text),
+                        }))
+                    }
+                    _ => Err(failed(EndpointFailure::new(
+                        i,
+                        crate::FailureKind::AnswerMalformed,
+                        "a job's status without its state, or of another job",
+                    ))),
+                }
+            }
+            Ok((s, v)) => match answer(i, s, v) {
+                NodeOutcome::Refused(e) => Err(e),
+                NodeOutcome::Unreachable(f) => Err(failed(f)),
+                NodeOutcome::Queued { .. } => Err(RpcError::argument("not a 2xx")),
+            },
+        }
+    }
+
     /// The merge over `sent_to`, every gateway the bytes were sent to (whatever it answered at submit); `states` what each one
     /// reports now (`None`: not reachable). Pure; never terminal.
     pub fn merged_state(sent_to: &[usize], states: &[(usize, Option<IntentState>)]) -> MergedState {
@@ -603,6 +767,196 @@ impl NodeClient {
         }
         MergedState::InFlight
     }
+}
+
+// ---------------------------------------------------------------- the Zether pool's door (ZAP-0089 to ZAP-0091)
+
+/// What a gateway reports of a door-A pool job (ZAP-0091), its words (shown, never parsed for an end): `state`, and `reason`,
+/// the waiting reason while `queued`, the error of a terminal row.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IntentStatus {
+    pub state: String,
+    pub reason: Option<String>,
+}
+
+fn intent_form(id: &str) -> Result<(), RpcError> {
+    if is_hex(Some(&Value::from(id)), Some(64)) {
+        Ok(())
+    } else {
+        Err(RpcError::argument("an intent id is 0x and 64 hex digits"))
+    }
+}
+
+/// The least fee a gateway takes of each priced pool entry, in token units (ZAP-0089, controller call 302); `None`: the entry
+/// is no fee token there, no minimum is announced and this gateway is no path for it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ZetherPoolFeeMin {
+    #[serde(default, deserialize_with = "minimum")]
+    pub withdraw: Option<u64>,
+    #[serde(default, deserialize_with = "minimum")]
+    pub withdraw_hidden: Option<u64>,
+    #[serde(default, deserialize_with = "minimum")]
+    pub deposit_hidden: Option<u64>,
+    /// the taxed payment's (ZPX-0015), in token **base** units, over its public and its hidden fee together
+    #[serde(default, deserialize_with = "minimum")]
+    pub pay_with_tax: Option<u128>,
+}
+
+/// A Zether pool token as one gateway announces it (ZAP-0089): what the intake applies when it answers, authenticated by
+/// nothing beyond the transport. `relayer` is the native id of the chain's `fee_recipient`, 32 zero bytes when it is unset.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ZetherPoolToken {
+    pub token: String,
+    pub design: String,
+    #[serde(deserialize_with = "native_id")]
+    pub relayer: [u8; 32],
+    pub fee_min: ZetherPoolFeeMin,
+    pub fee0_entries: Vec<String>,
+    /// the Zether account a taxed payment's hidden fee is paid to there (ZPX-0015); `None`: the gateway names none, or 32 zero
+    /// bytes, and counts no hidden fee
+    #[serde(default, deserialize_with = "account_id")]
+    pub hidden_fee_ua: Option<[u8; 32]>,
+}
+
+/// A decimal string of a `T`.
+fn minimum<'de, D: serde::Deserializer<'de>, T>(d: D) -> Result<Option<T>, D::Error>
+where
+    T: std::str::FromStr<Err: std::fmt::Display>,
+{
+    let s: String = serde::Deserialize::deserialize(d)?;
+    if s.is_empty() || !s.bytes().all(|b| b.is_ascii_digit()) {
+        return Err(serde::de::Error::custom("a minimum is a decimal string"));
+    }
+    s.parse().map(Some).map_err(serde::de::Error::custom)
+}
+
+/// `0x` + 64 hex digits; all zero is none.
+fn account_id<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<[u8; 32]>, D::Error> {
+    Ok(Some(id32(d)?).filter(|id| *id != [0; 32]))
+}
+
+/// `0x` + 64 hex digits whose first 12 bytes are zero.
+fn native_id<'de, D: serde::Deserializer<'de>>(d: D) -> Result<[u8; 32], D::Error> {
+    let id = id32(d)?;
+    if id[..12] != [0; 12] {
+        return Err(serde::de::Error::custom("not a native id"));
+    }
+    Ok(id)
+}
+
+fn id32<'de, D: serde::Deserializer<'de>>(d: D) -> Result<[u8; 32], D::Error> {
+    let v: Value = serde::Deserialize::deserialize(d)?;
+    let h = v.as_str().filter(|_| is_hex(Some(&v), Some(64)));
+    let h = h.ok_or_else(|| serde::de::Error::custom("not a 32-byte id"))?;
+    let mut id = [0u8; 32];
+    for (i, b) in id.iter_mut().enumerate() {
+        *b = u8::from_str_radix(&h[2 + 2 * i..4 + 2 * i], 16).map_err(serde::de::Error::custom)?;
+    }
+    Ok(id)
+}
+
+/// The Zether object of `token` in the chain object `chain` of a gateway's announce (`GET /v1/gateway`); `None`: the gateway
+/// lists no such pool token. `AnswerMalformed`: a missing or unknown field, a value out of form, the token listed twice.
+pub fn zether_pool_token(
+    chain: &Value,
+    token: &[u8; 20],
+) -> Result<Option<ZetherPoolToken>, crate::FailureKind> {
+    // the other pool design's objects have their own fields
+    pool_object(chain, token, |d| d.is_none_or(|d| d == "zether"))
+}
+
+/// The one object of `token` under the announce's `pool_tokens` whose `design` is `of`.
+fn pool_object<T: serde::de::DeserializeOwned>(
+    chain: &Value,
+    token: &[u8; 20],
+    of: impl Fn(Option<&str>) -> bool,
+) -> Result<Option<T>, crate::FailureKind> {
+    let malformed = crate::FailureKind::AnswerMalformed;
+    let Some(list) = chain.get("pool_tokens") else {
+        return Ok(None);
+    };
+    let want = format!(
+        "0x{}",
+        token.iter().map(|b| format!("{b:02x}")).collect::<String>()
+    );
+    let mut own = list.as_array().ok_or(malformed)?.iter().filter(|o| {
+        o["token"]
+            .as_str()
+            .is_some_and(|t| t.eq_ignore_ascii_case(&want))
+            && of(o["design"].as_str())
+    });
+    match (own.next(), own.next()) {
+        (None, _) => Ok(None),
+        (Some(o), None) => serde::Deserialize::deserialize(o)
+            .map(Some)
+            .map_err(|_| malformed),
+        _ => Err(malformed),
+    }
+}
+
+// ---------------------------------------------------------------- the PQZ pool's announce (PQP-0128)
+
+/// The least fee a gateway takes of each priced PQZ pool entry, in token units (PQP-0128, controller call 302); `None`: the entry
+/// is no fee token there, and this gateway is no path for it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PqzPoolFeeMin {
+    /// the public withdraw's
+    #[serde(default, deserialize_with = "minimum")]
+    pub fee: Option<u64>,
+    /// the merged hidden withdraw's
+    #[serde(default, rename = "feeHidden", deserialize_with = "minimum")]
+    pub fee_hidden: Option<u64>,
+    /// step A's
+    #[serde(default, rename = "feeA", deserialize_with = "minimum")]
+    pub fee_a: Option<u64>,
+    /// step B's
+    #[serde(default, rename = "feeB", deserialize_with = "minimum")]
+    pub fee_b: Option<u64>,
+    /// the link's
+    #[serde(default, rename = "feeL", deserialize_with = "minimum")]
+    pub fee_l: Option<u64>,
+}
+
+/// A PQZ pool token as one gateway announces it (PQP-0128): what the intake applies when it answers, authenticated by nothing
+/// beyond the transport.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PqzPoolToken {
+    pub token: String,
+    pub design: String,
+    /// the chain's lane addresses: a relayer-bound entry names one of them
+    #[serde(deserialize_with = "addresses")]
+    pub relayers: Vec<[u8; 20]>,
+    pub fee_min: PqzPoolFeeMin,
+    pub release_margin_blocks: u64,
+    pub fee0_entries: Vec<String>,
+}
+
+fn addresses<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<[u8; 20]>, D::Error> {
+    let l: Vec<Value> = serde::Deserialize::deserialize(d)?;
+    let one = |v: &Value| {
+        let h = v.as_str().filter(|_| is_hex(Some(v), Some(40)))?;
+        let mut a = [0u8; 20];
+        for (i, b) in a.iter_mut().enumerate() {
+            *b = u8::from_str_radix(h.get(2 + 2 * i..4 + 2 * i)?, 16).ok()?;
+        }
+        (a != [0; 20]).then_some(a)
+    };
+    l.iter()
+        .map(|v| one(v).ok_or_else(|| serde::de::Error::custom("not a lane address")))
+        .collect()
+}
+
+/// The PQZ object of `token` in the chain object `chain` of a gateway's announce; `None`: the gateway lists no such pool token.
+/// `AnswerMalformed`: a missing or unknown field, a value out of form, the token listed twice.
+pub fn pqz_pool_token(
+    chain: &Value,
+    token: &[u8; 20],
+) -> Result<Option<PqzPoolToken>, crate::FailureKind> {
+    pool_object(chain, token, |d| d == Some("pqz"))
 }
 
 // ---------------------------------------------------------------- the PQZ verifier client (spec §6.1; owner 2026-11-19, C1)

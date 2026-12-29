@@ -1,0 +1,8 @@
+# C6 mutants at commit 1a730500d (name | outcome | test)
+bit-23-maps | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/as/confidential/PqzTaxConfig.t.sol' --match-test 'test_taxAccount_bit34Only'
+an-eoa-holds-bit-34 | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/as/confidential/PqzTaxConfig.t.sol' --match-test 'test_taxAccount_bit34Only'
+the-auditor-accepted | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/as/confidential/PqzTaxConfig.t.sol' --match-test 'test_taxAccount_invalid'
+the-seller-as-its-own-account | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/as/confidential/PqzTaxConfig.t.sol' --match-test 'test_taxAccount_invalid'
+default-zero-while-a-class-exists | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/as/confidential/PqzTaxConfig.t.sol' --match-test 'test_defaultAccount_zeroWhileClassExists_refused'
+default-zero-once-every-class-is-retired | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/as/confidential/PqzTaxConfig.t.sol' --match-test 'test_defaultAccount_zeroWithRetiredClassOnly_refused'
+6 mutants, 6 killed, 0 survived (0 killed elsewhere), 0 not loaded

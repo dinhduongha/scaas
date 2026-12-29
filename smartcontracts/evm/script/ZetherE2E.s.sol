@@ -14,6 +14,7 @@ import {IOpenFactory} from "../src/factory/IOpenFactory.sol";
 import {IFactoryToken} from "../src/factory/IFactoryToken.sol";
 import {GovernanceLib} from "../src/governance/GovernanceLib.sol";
 import {GovernanceBits} from "../src/governance/GovernanceBits.sol";
+import {GovernanceRouter} from "../src/governance/GovernanceRouter.sol";
 import {TokenStore} from "../src/metatx/TokenStore.sol";
 import {IUARegistry} from "../src/ua/IUARegistry.sol";
 import {UAKinds} from "../src/ua/UAKinds.sol";
@@ -239,6 +240,28 @@ contract ZetherE2E is ZetherPoolProofs {
             RELAY_FEE,
             address(0)
         );
+    }
+
+    /// @dev The router envelope of the sender's native id (lane 0, fee 0, no named relayer) and its signature over the
+    ///      operation `th` with the words `args` (the target first).
+    function _byMe(GovernanceRouter gr, bytes32 th, bytes memory args)
+        internal
+        view
+        returns (MetaTxLib.UAEnvelope memory e, IUARegistry.UASig memory s)
+    {
+        (e.from, e.validUntil) = (MetaTxLib.pad(me), block.timestamp + 1 days);
+        e.nonce = gr.mtxNonce(e.from, 0);
+        bytes32 sh = keccak256(
+            bytes.concat(
+                abi.encode(th, e.from),
+                args,
+                abi.encode(e.batch, e.nonce, e.validUntil, e.mode, address(0), e.fee, address(0))
+            )
+        );
+        (bytes32 sep,) = _separator(address(gr));
+        (uint8 v, bytes32 r, bytes32 q) =
+            vm.sign(vm.envUint("PRIVATE_KEY"), keccak256(abi.encodePacked(hex"1901", sep, sh)));
+        s.signature = abi.encodePacked(r, q, v);
     }
 
     /// The UA binding of `m` (CTR-ZTH-0051, R35: `SCAAS-ZETHER-UA-ENVELOPE-V1`, `from` as `bytes32`, every field but `data`, an
@@ -678,6 +701,10 @@ contract ZetherE2E is ZetherPoolProofs {
         return string.concat('"', k, '":"', vm.toString(v), '"');
     }
 
+    /// The auditor fields of a named payment on a token without one (ABS-0001).
+    string internal constant NO_AUDITOR =
+        ',"auditorUA":"0x0000000000000000000000000000000000000000000000000000000000000000","auditorCheck":0';
+
     /// `namedCall` of `op` (a merged entry, R35) through the real prover: its digest signed by the payer here (a raw signature:
     /// `UASig{signature}`), then the entry's calldata, submitted by the deployer.
     function _named(
@@ -752,7 +779,7 @@ contract ZetherE2E is ZetherPoolProofs {
                 )
             )
         );
-        bytes memory ret = _named("UAZetherTransferSingle", m, out, "", "named single transfer alice -> bob 15");
+        bytes memory ret = _named("UAZetherTransferSingle", m, out, NO_AUDITOR, "named single transfer alice -> bob 15");
         require(abi.decode(ret, (bytes32)) == out.readBytes32(".entryRef"), "named single: entryRef");
         bal -= NAMED_SINGLE;
         _expect(t, 0, bal, 0, "alice after the named single transfer");
@@ -772,7 +799,7 @@ contract ZetherE2E is ZetherPoolProofs {
                 t, bal, string.concat(',"mode":"compact"', _bindingOf(m), ',"uaSigner":"ecdsa"', _recipients(who, amt))
             )
         );
-        _named("UAZetherTransferCompact", m, out, "", "named multi transfer Compact M = 2 (bob 10 + 1 decoy)");
+        _named("UAZetherTransferCompact", m, out, NO_AUDITOR, "named multi transfer Compact M = 2 (bob 10 + 1 decoy)");
         bal -= NAMED_MULTI;
         _expect(t, 0, bal, 0, "alice after the named Compact transfer");
         _expect(

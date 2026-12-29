@@ -5,6 +5,8 @@ import {IFactoryToken, pqzPoolFirstSet, ENV_PQZ_POOL_SINK} from "../../factory/I
 import {ChainEnvCode} from "../../factory/ChainEnvCode.sol";
 import {IUARegistry} from "../../ua/IUARegistry.sol";
 import {UAKinds} from "../../ua/UAKinds.sol";
+import {GovernanceLib} from "../../governance/GovernanceLib.sol";
+import {GovernanceBits} from "../../governance/GovernanceBits.sol";
 import {IOpenFactory} from "../../factory/IOpenFactory.sol";
 import {TokenStore} from "../../metatx/TokenStore.sol";
 import {ZetherTypes} from "../../zether/ZetherTypes.sol";
@@ -67,7 +69,8 @@ library PqzPoolInitLib {
     /// @dev PQP-0003, PQP-0005: the sink key's pointer checked against the expansion (`PoolSinkKeyMismatch()`: no code,
     ///      other bytes, or an env of one dependency), `π`, `poolPsid`, the empty roots (the association ring under
     ///      `CHAIN_DERIVED`) and the withdraw form: merged only for `ALL`, no link, Cauchy, `PRECOMPILE` and the set's
-    ///      `POOL_MERGED_WITHDRAW` (the flag, never the set's name).
+    ///      `POOL_MERGED_WITHDRAW` (the flag, never the set's name), and a token created without feature 23 (PPX-0002: a
+    ///      taxed step B needs step A's record; the form is fixed here, a later disable leaves it two-step).
     function _build(PqzPoolStore.Layout storage l, IFactoryToken.PqzPoolConfig memory p, bool offchain) private {
         bytes32 uid = ChainEnvCode.chainUid();
         address ptr = ChainEnvCode.dep(ENV_PQZ_POOL_SINK);
@@ -80,8 +83,9 @@ library PqzPoolInitLib {
         l.psid = p.hashMatrix == 0 ? PqzSet.PQZH_POOL_ID_MDS : PqzSet.PQZH_POOL_ID_P2;
         _pushEmpty(l.notes, p.hashMatrix);
         if (p.associationMode == CHAIN_DERIVED) _pushEmpty(l.assoc, p.hashMatrix);
-        bool merged =
-            p.associationMode == 0 && !p.auditorLink && p.hashMatrix == 0 && !offchain && PqzSet.POOL_MERGED_WITHDRAW;
+        bool taxed = GovernanceLib.$().features & (uint256(1) << GovernanceBits.TAX) != 0;
+        bool merged = p.associationMode == 0 && !p.auditorLink && p.hashMatrix == 0 && !offchain && !taxed
+            && PqzSet.POOL_MERGED_WITHDRAW;
         l.withdrawForm = merged ? 1 : 2;
     }
 

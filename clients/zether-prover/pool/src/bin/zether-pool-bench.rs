@@ -4,7 +4,8 @@
 //! - `zether-pool-bench [--dry] [--n N] [id...]`: each `circuitId` (default 0–18) in its own process, one JSON line
 //!   each on stdout: gates, domain, p50 / p99 over `N` proofs (default 20; nearest rank, so p99 of 20 is the
 //!   slowest) and the absolute `VmHWM` after the keys were made (`setupVmHwmKiB`) and over the proofs alone, the mark
-//!   reset after the setup (`proveVmHwmKiB`). Every proof is verified, outside the clock. `--dry`: one proof each,
+//!   reset after the setup (`proveVmHwmKiB`). Every proof is verified, outside that clock: `verifyP50Ms` / `verifyP99Ms`
+//!   of the product verifier with the keys loaded, and `verifyVmHwmKiB` over the last proof's calls alone. `--dry`: one proof each,
 //!   verified, also from its bytes, no clock and no memory figure.
 //! - `zether-pool-bench --case <id> [--dry] [--n N]`: one case in this process.
 //! - `zether-pool-bench --check <file>`: the wasm32 runner's lines (`smoke/bench.cjs`); each case's last proof
@@ -41,19 +42,25 @@ fn one(id: u8, n: usize, dry: bool) -> Value {
     let setup = vm_hwm_kib();
     // `5` resets the peak resident size to the current one (proc(5) clear_refs), so the mark below is the proofs'
     let reset = std::fs::write("/proc/self/clear_refs", "5").is_ok();
-    let mut ms = vec![];
+    let (mut ms, mut verify_ms) = (vec![], vec![]);
     let mut last = None;
     for i in 0..n {
         let t = Instant::now();
         c.prove()
             .unwrap_or_else(|m| die(format!("case {id} proof {i}: {m}")));
         ms.push(t.elapsed().as_secs_f64() * 1e3);
+        let t = Instant::now();
         last = Some(
             c.verify()
                 .unwrap_or_else(|m| die(format!("case {id} proof {i}: {m}"))),
         );
+        verify_ms.push(t.elapsed().as_secs_f64() * 1e3);
     }
     let prove = vm_hwm_kib();
+    let reset_again = std::fs::write("/proc/self/clear_refs", "5").is_ok();
+    c.verify()
+        .unwrap_or_else(|m| die(format!("case {id}, again: {m}")));
+    let verify = vm_hwm_kib();
     let mut o =
         json!({"target": "native", "circuitId": id, "gates": c.gates(), "domain": c.domain()});
     if dry {
@@ -64,10 +71,18 @@ fn one(id: u8, n: usize, dry: bool) -> Value {
         o["verified"] = json!(n);
     } else {
         ms.sort_by(f64::total_cmp);
+        verify_ms.sort_by(f64::total_cmp);
         o["proofs"] = json!(n);
         o["p50Ms"] = json!((rank(&ms, 0.5) * 10.0).round() / 10.0);
         o["p99Ms"] = json!((rank(&ms, 0.99) * 10.0).round() / 10.0);
+        o["verifyP50Ms"] = json!((rank(&verify_ms, 0.5) * 10.0).round() / 10.0);
+        o["verifyP99Ms"] = json!((rank(&verify_ms, 0.99) * 10.0).round() / 10.0);
         o["setupVmHwmKiB"] = json!(setup);
+        o["verifyVmHwmKiB"] = if reset_again {
+            json!(verify)
+        } else {
+            Value::Null
+        };
         o["proveVmHwmKiB"] = if reset { json!(prove) } else { Value::Null };
     }
     eprintln!("[bench] native case {id}: ok");

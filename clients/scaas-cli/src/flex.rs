@@ -56,7 +56,8 @@ impl<'de> Deserializer<'de> for Flex {
         match self.0 {
             Value::Array(a) => v.visit_seq(FlexSeq(a.into_iter())),
             Value::String(s) if s.starts_with("0x") => v.visit_seq(HexSeq(s, None)),
-            o @ Value::String(_) => v.visit_seq(FlexSeq(vec![o].into_iter())),
+            // a flag given once is a list of one
+            o @ (Value::String(_) | Value::Object(_)) => v.visit_seq(FlexSeq(vec![o].into_iter())),
             o => o.deserialize_seq(v),
         }
     }
@@ -273,7 +274,8 @@ pub fn flags(words: &[String]) -> Result<Flags, Error> {
         let name = w
             .strip_prefix("--")
             .filter(|n| !n.is_empty())
-            .ok_or_else(|| err(format!("a --flag, not {}", short(w))))?;
+            // the word itself is not quoted: a secret or a record typed without its flag
+            .ok_or_else(|| err(format!("word {} after the command is no --flag", i + 1)))?;
         let (name, inline) = match name.split_once('=') {
             Some((n, v)) => (n, Some(v.to_string())),
             None => (name, None),

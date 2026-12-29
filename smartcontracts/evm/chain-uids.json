@@ -1,5 +1,5 @@
 {
-  "description": "Live EVM chains (and Hedera) queried from public RPCs; each value matched on two sources unless noted. Per row: genesisHash is block 0's hash as the chain's EVM RPC reports it (eth_getBlockByNumber 0x0), and chainUid is the chain's chain_uid, keccak256(\"scaas.chain-uid.v1\" || genesisHash || uint256(chainId)) (NET-ALL-22), written by `python3 -I script/deploybook.py chain-uid <genesisHash> <chainId>`, never by hand (CHAIN_UID_DERIVATION). One chainUid identifies one chain: ETH/ETC and Avalanche/Fuji share a genesisHash and get two words. A chain that keeps its own PQ precompiles (fndsa-precompile FP-9, NET-EVM-0015) says so in keepsOwnPrecompiles and lists each one under ownPrecompiles.<kind> (mldsa44, mldsa65, mldsa87, fndsa512, fndsa1024): its own address and activation, the timestamp of the chain-spec schedule that first carries its gas key; DeployBase takes a listed, active one as the kind's candidate (test/ua/UADeploy.t.sol checks the SCaaS testnet row against pqz-core/nethermind/chain/scaas-testnet/genesis.json).",
+  "description": "Live EVM chains (and Hedera) queried from public RPCs; each value matched on two sources unless noted. Per row: genesisHash is block 0's hash as the chain's EVM RPC reports it (eth_getBlockByNumber 0x0), and chainUid is the chain's chain_uid, keccak256(\"scaas.chain-uid.v1\" || genesisHash || uint256(chainId)) (NET-ALL-22), written by `python3 -I script/deploybook.py chain-uid <genesisHash> <chainId>`, never by hand (CHAIN_UID_DERIVATION). One chainUid identifies one chain: ETH/ETC and Avalanche/Fuji share a genesisHash and get two words. A chain that keeps its own PQ precompiles (fndsa-precompile FP-9, NET-EVM-0015) says so in keepsOwnPrecompiles and lists each one under ownPrecompiles.<kind> (mldsa44, mldsa65, mldsa87, fndsa512, fndsa1024): its own address and activation, the timestamp of the chain-spec schedule that first carries its gas key; DeployBase takes a listed, active one as the kind's candidate (test/ua/UADeploy.t.sol checks the SCaaS testnet row against pqz-core/nethermind/chain/scaas-testnet/genesis.json). A row may instead declare pqPaths (spec 2026-12-21-pq-kind-path KP-1, docs/networks/evm.md#pq-paths): exactly the five kinds, each {path: precompile, address (20 bytes, not zero), source} or its software path with no address (cache for an ML-DSA kind, solidity for a Falcon kind), never beside keepsOwnPrecompiles or ownPrecompiles; deploybook.py refuses a malformed one (CHAIN_ROW_PQ_PATHS). No row declares it.",
   "verified": "2026-10-08",
   "method": "eth_chainId + eth_getBlockByNumber(\"0x0\").hash = genesisHash (a row's note names another source); chainUid derived from both (deploybook.py chain-uid)",
   "privateNote": "NET-ALL-25: every row's `private` is true for a chain SCaaS runs (its genesis carries a unique extraData nonce, and its genesisHash is in no other row, whatever that row's chain id: CHAIN_UID_PRIVATE), false for a public chain (public chains may share a genesisHash; their chain ids give them two chainUid words). No two rows share a chainUid (CHAIN_PAIR_TAKEN).",
@@ -11,8 +11,8 @@
       "network": "testnet",
       "testnet": true,
       "private": true,
-      "genesisHash": "0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2",
-      "chainUid": "0xe3faa0cd65abc095cd5b5908719593572b79c73ecfaf616b244157287a0d2e19",
+      "genesisHash": "0xa9962a6f3fa82855de575ef258272b5265b709d3c104100b930623a15986d87d",
+      "chainUid": "0x3bd22be9dbf3e28db2172bd3c14ead8428c066d503820c9c9f956cc2578cb7f5",
       "genesisTimestamp": null,
       "keepsOwnPrecompiles": true,
       "ownPrecompiles": {
@@ -26,13 +26,21 @@
         },
         "mldsa87": {
           "address": "0x000000000000000000000000000000005caa0014",
-          "activation": 1794801450
+          "activation": 0
+        },
+        "fndsa512": {
+          "address": "0x000000000000000000000000000000005caa0015",
+          "activation": 1797164400
+        },
+        "fndsa1024": {
+          "address": "0x000000000000000000000000000000005caa0016",
+          "activation": 1797164400
         }
       },
       "sources": [
-        "pqz-core/nethermind/chain/genesis-hash.py of pqz-core/nethermind/chain/scaas-testnet/genesis.json (2026-11-26, before the reset; confirm with eth_getBlockByNumber 0x0 after it)"
+        "pqz-core/nethermind/chain/genesis-hash.py of pqz-core/nethermind/chain/scaas-testnet/genesis.json (2026-12-26, before the reset; confirm with eth_getBlockByNumber 0x0 after it)"
       ],
-      "note": "Chain id 22779 from the reset before the pre-freeze tag (owner 2026-11-26, NET-EVM-02 Change): the reset-4 genesis with chainId 0x58fb and the extraData nonce keccak256('scaas-testnet:22779:2026-11-26') (NET-ALL-25), so the hash moves from reset 4's 0x9ae9048b\u20265b13. Reset 4 2026-11-15 (TODO 3zd: image 2.2.0-pqz9, the RescueVault in the genesis alloc, NET-EVM-14, so the state root and the hash move; smartcontracts/evm/runs/2026-11-15-reset4.txt); before it 0xf1f491ab\u20263164 (2026-10-31 reset: image 2.2.0-pqz6, the CREATE2 deployer 0x4e59b448\u2026 in the genesis alloc, EIP-7702 off), 0xa17faef4\u20262ac2 (2026-10-22 reset, genesis gasLimit 200 M). Client test vectors keep the earlier 0x24e43dcb\u2026c464 as a fixed constant (owner 2026-10-22)"
+      "note": "Chain id 22779 from the reset before the pre-freeze tag (owner 2026-11-26, NET-EVM-02 Change): the reset-4 genesis with chainId 0x58fb and the extraData nonce keccak256('scaas-testnet:22779:2026-11-26') (NET-ALL-25), so the hash moves from reset 4's 0x9ae9048b\u20265b13; the RescueVault of 2026-12-03 in its alloc since 2026-12-26 (before it 0x4fae5254\u20261ab2, never a chain's). Reset 4 2026-11-15 (TODO 3zd: image 2.2.0-pqz9, the RescueVault in the genesis alloc, NET-EVM-14, so the state root and the hash move; smartcontracts/evm/runs/2026-11-15-reset4.txt); before it 0xf1f491ab\u20263164 (2026-10-31 reset: image 2.2.0-pqz6, the CREATE2 deployer 0x4e59b448\u2026 in the genesis alloc, EIP-7702 off), 0xa17faef4\u20262ac2 (2026-10-22 reset, genesis gasLimit 200 M). Client test vectors keep the earlier 0x24e43dcb\u2026c464 as a fixed constant (owner 2026-10-22)"
     },
     {
       "key": "ethereum-mainnet",
@@ -512,6 +520,59 @@
         "https://testnet.mirrornode.hedera.com/api/v1/blocks/0"
       ],
       "note": "genesisHash DERIVED as mainnet's; Hedera testnet is reset periodically (this genesis: 2024-02-01) \u2014 a reset is a new chain_uid"
+    },
+    {
+      "key": "scaas-testnet-pre",
+      "name": "SCaaS testnet pre (local)",
+      "chainId": 22780,
+      "network": "testnet",
+      "testnet": true,
+      "private": true,
+      "genesisHash": "0xc14429066ed990318c4498d7dfa86f9cc6ad34802dae4f0d5a08f8fb6ed7079c",
+      "chainUid": "0x73de88283af5e114cc07a7eedef8b885402a3211ef91413fd6e62bde0d23c25a",
+      "genesisTimestamp": null,
+      "keepsOwnPrecompiles": true,
+      "ownPrecompiles": {
+        "mldsa44": {
+          "address": "0x000000000000000000000000000000005caa0012",
+          "activation": 0
+        },
+        "mldsa65": {
+          "address": "0x000000000000000000000000000000005caa0013",
+          "activation": 0
+        },
+        "mldsa87": {
+          "address": "0x000000000000000000000000000000005caa0014",
+          "activation": 0
+        },
+        "fndsa512": {
+          "address": "0x000000000000000000000000000000005caa0015",
+          "activation": 1797164400
+        },
+        "fndsa1024": {
+          "address": "0x000000000000000000000000000000005caa0016",
+          "activation": 1797164400
+        }
+      },
+      "sources": [
+        "pqz-core/nethermind/chain/copy-genesis.py --chain scaas-testnet-pre, hashed by genesis-hash.py (copy-genesis.py --check compares this row)"
+      ],
+      "note": "A long-lived chain on a developer's machine (pqz-core/nethermind/chain/local-chain.sh), no public RPC: the dry run before a reset of the SCaaS testnet. Its genesis is that reset's (engine.Pqz, forks, prices, test accounts, RescueVault) with its own chain id, public test-key signer and extraData nonce keccak256('scaas-testnet-pre:22780:2026-12-27'). Test only."
+    },
+    {
+      "key": "scaas-testnet-noprecompile",
+      "name": "SCaaS testnet without precompiles (local)",
+      "chainId": 22781,
+      "network": "testnet",
+      "testnet": true,
+      "private": true,
+      "genesisHash": "0x0bcc940570bd6a66531911b1139c162d9e21bfb41569519449c35576b137955f",
+      "chainUid": "0xb7f5b6f3aca60cae2976af6eac2806748c44e1fa12ea11761e1ca9b3fdd5894f",
+      "genesisTimestamp": null,
+      "sources": [
+        "pqz-core/nethermind/chain/copy-genesis.py --chain scaas-testnet-noprecompile, hashed by genesis-hash.py (copy-genesis.py --check compares this row)"
+      ],
+      "note": "As scaas-testnet-pre, on the stock Nethermind without the PQZ plugin and without engine.Pqz: no SCaaS precompile, every PQ kind on its software path (ARCH-POS-18), PQZ tokens OFFCHAIN. extraData nonce keccak256('scaas-testnet-noprecompile:22781:2026-12-27'). Test only."
     }
   ],
   "unreachable": [

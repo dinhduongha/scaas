@@ -2,7 +2,7 @@
 """P6g Tasks 7-8 (plan docs/superpowers/plans/2026-10-16-p6g-contracts.md, D7 / D15): deploy the PQZ contracts on
 the SCaaS testnet and run the e2e with REAL proofs. Python stdlib (python3 -I); P6f's eth.py (Keccak, RLP, secp256k1, legacy
 EIP-155 transactions: calldata of 100-300 KB cannot pass cast's argv); pqz_kat.py (P6e) for KeyGen, Enc, Dec and the
-witnesses; pqz-ffi's example `pqz_prove` (feature prove) for the proofs; `mldsa.mjs` (@noble/post-quantum 0.7.1) for the
+witnesses; pqz-ffi's example `pqz_prove` (feature prove) for the proofs; `mldsa.mjs` (@noble/post-quantum 0.8.0) for the
 ML-DSA signatures. Statements are always read from the token's own views, so the proofs cover exactly what the
 contracts build.
 
@@ -67,6 +67,8 @@ sys.path.insert(0, os.path.join(ROOT, "pqz-core/nethermind/chain"))
 sys.path.insert(0, os.path.join(ROOT, "smartcontracts/vectors/pqz"))
 sys.path.insert(0, os.path.join(EVM, "script"))
 import deploybook  # noqa: E402
+import fork_live_gate as FG  # noqa: E402
+import forkcheck as FC  # noqa: E402
 from pq_probe_gas import probe_gas  # noqa: E402
 from eth import _mul, address, keccak256, legacy_tx, sign  # noqa: E402
 import pqz_kat as K  # noqa: E402
@@ -98,7 +100,9 @@ CAP_ML_CACHE = (4_250_000, 5_950_000, 8_850_000, 2_500_000, 5_250_000)
 ML_PARTS = {0x0130: 1, 0x0131: 2, 0x0134: 3}  # PqUA.mldsaParts
 EXTRA_KINDS = ()  # kinds j past ML-DSA-44 / -65 the registry also takes (pool L2 Task 30: 2, 3, 4)
 EXTRA_CLASSICAL = ()  # (kind, verifier contract, its source file or None, cap) beside secp256k1 (Task 30's msig members)
-NO_PQZ = False  # a chain without the PQZ precompile (Task 30's OFFCHAIN rows): no self-test read, no 0x0142 verifier
+# a chain without the PQZ precompile (Task 30's OFFCHAIN rows, pqoff): no self-test read, no 0x0142 verifier, the holders'
+# pqz-mlwe keys unproven (CTR-PQZ-0030); with ZERO_DEP
+NO_PQZ = False
 AFTER_RELEASES = None  # called with {sd, pq, reg, fac} once the releases are published, in place of sections 2-7
 # the registry's txGasCap (owner X1): the local chain's per-transaction cap, from the env as the deploy book gives it (a local
 # test chain under EIP-7825 when unset)
@@ -174,6 +178,17 @@ def tok_key(ua, tok):
     """The PQZ key `tok` reads for `ua`: its class-3 key of `tok` when registered here, else `pqz_key` (class 1)."""
     k = SCOPED.get((ua, tok.lower()))
     return pqz_key(ua) if k is None else k[0]
+
+
+def named_aud(tok, on):
+    """The three words a payment names (ABS-0001, ABS-0010): with the auditor copies the token's shared auditor, the version
+    of its key `tok_key` reads and flag 0 (not read against the assignment); without them zero."""
+    if not on:
+        return [ZERO32, 0, 0]
+    ua = hb(call(tok, cd("auditorUA()", [])))
+    if (ua, tok.lower()) in SCOPED:
+        return [ua, 0, 0]
+    return [ua, int.from_bytes(words(call(REG[0], cd("pqzKeyOf(bytes32)", ["w"], ua)))[0], "big"), 0]
 
 
 def hb(s):
@@ -256,6 +271,7 @@ if (a.fn === 'args') {
 } else console.log(a.fn === 'verify' ? P.verifyUA(a.name, h('pk'), h('purpose'), h('digest'), h('sig')) : B.hex(a.fn === 'typed' ? E.hashTypedData(E.OP_BUILDERS[(a.op === 'UARollOver' ? 'uaPqzRollOver' : a.op.replace(/^UA/, 'ua').replace(/^[A-Z]/, (c) => c.toLowerCase())) + 'TypedData'](a.at))
   : a.fn === 'msig' ? U.encodeMsig(a.threshold, a.members)
   : a.fn === 'reg' ? U.pqzRegMessage({ ...o, kind: a.kind })
+  : a.fn === 'paykem' ? (await import(process.argv[1] + '/src/payment-request.js')).paymentKemRecordDigest({ ua: o.ua, family: a.family, version: a.version, kemPk: o.kemPk })
   : a.fn === 'kem' ? U.kemRecordMessage(a.kind, { ua: o.ua, version: a.kemVersion, kemPk: o.kemPk })
   : a.fn === 'keyreg' ? U.uaMessage(0x0142, U.PQZ_KEY_TAG, U.pqzKeyDigest({ ua: o.ua, pqzKeyHash: U.keyHashOf(0x0142, o.pqzKey) }))
   : a.fn === 'keyrec' ? U.pqzKeyRecordMessage(a.kind, { ua: o.ua, pqzKey: o.pqzKey, pqzPopHash: h('pqzPopHash') }).message
@@ -306,6 +322,19 @@ def kem_v(k):
 def kem_key(kem):
     """`KemKey{scheme, mlkemEk, x25519}` of the assembled `scheme ‖ ek ‖ x25519`."""
     return [kem[0], kem[1:-32], kem[-32:]]
+
+
+def admitted(pk):
+    """The key of any 1,601 B pattern, admitted by the public key check (CTR-UA-0079), as forge `UACall.admitted`: scheme 1,
+    every coefficient of `ek[0:1536]` below 2,048, `pk_X` in [2, 2^254)."""
+    k = bytearray(pk)
+    for i in range(1, 1537, 3):
+        k[i + 1] &= 0xF7
+        k[i + 2] &= 0x7F
+    k[0] = 1
+    k[1569] |= 2
+    k[1600] &= 0x3F
+    return bytes(k)
 
 
 def sig_v(s):
@@ -388,6 +417,9 @@ MULTI_T = ("t", ["w"] * 9 + [("a", "b"), ("a", ("t", ["w", "b", "b"])), "b", "b"
 BURN_S = "(uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes,bytes)"  # PqzBurnArgs
 BURN_T = ("t", ["w"] * 7 + ["b", "b"])
 AUTH_S, AUTH_T = f"bytes,{UASIG_S},bytes", ["b", UASIG_T, "b"]  # proof, pqzAuth, accHint: after the op's own parameters
+# ABS-0001: a payment names its auditor (UA, key version, check flag) between `args` and `proof` (`named_aud`)
+AUD_S, AUD_T = "bytes32,uint64,uint8", ["w", "w", "w"]
+PAY_S, PAY_T = f"{AUD_S},{AUTH_S}", AUD_T + AUTH_T
 # group 3f (spec §5.1, §5.3): `PqzSignedVerdict{PqzVerdict pqzVerdict; UASig sig}`, last on every proof-carrying entry (direct:
 # after `accHint`; signed: after `auth`); PqzVerdict(token, chainId, proofSystemId, statementHash, proofHash, pqzVerifierEpoch,
 # validUntil). The empty one (every field 0, an empty `UASig`) on a PRECOMPILE token, which never reads it.
@@ -403,8 +435,8 @@ UNWRAP = ("t", ["w", "w", "w", "w"])
 API = dict(
     shield="mtxShield(bytes32,uint256)",
     wrapShield="mtxWrapShield(address,uint256,bytes32)",
-    transfer=f"mtxConfidentialTransfer({MULTI_S},{AUTH_S},{SV_S})",  # op 7 (M legs)
-    transferSingle=f"mtxConfidentialTransferSingle({TRANSFER_S},{AUTH_S},{SV_S})",  # op 1
+    transfer=f"mtxConfidentialTransfer({MULTI_S},{PAY_S},{SV_S})",  # op 7 (M legs)
+    transferSingle=f"mtxConfidentialTransferSingle({TRANSFER_S},{PAY_S},{SV_S})",  # op 1
     unshield=f"mtxUnshield({BURN_S},uint256,bytes32,{AUTH_S},{SV_S})",  # amount, recipient id (zero-padded address = native)
     unshieldUnwrap=f"mtxUnshieldUnwrap({BURN_S},{UNWRAP_S},{AUTH_S},{SV_S})",
     rollOver="mtxRollOver(bytes32,uint64,uint256)",  # group 3g T52: (ua, keyVersion, n), (ua, keyVersion, half)
@@ -412,8 +444,8 @@ API = dict(
     # views (names kept by 3b); the recipient word of the burn statements is a bytes32 id since UA-5c (b)
     burnStmt=f"burnStatement({BURN_S},uint256,bytes32,bytes32)",
     unwrapStmt=f"unshieldUnwrapStatement({BURN_S},{UNWRAP_S},bytes32)",
-    singleStmt=f"transferSingleStatement({TRANSFER_S},bytes32)",
-    multiStmt=f"transferStatement({MULTI_S},bytes32)",
+    singleStmt=f"transferSingleStatement({TRANSFER_S},{AUD_S},bytes32)",
+    multiStmt=f"transferStatement({MULTI_S},{AUD_S},bytes32)",
     discStmt="disclosureStatement(bytes32,uint256,uint256,uint8,uint64)",  # group 3g T53: + keyVersion
     verifyAmt="verifyTransferAmount(bytes32,uint256,uint256,uint8,uint64,bytes)",  # PRECOMPILE (OFFCHAIN: PqzVerdictRequired)
     verifyAmtV=f"verifyTransferAmount(bytes32,uint256,uint256,uint8,uint64,bytes,{SV_S})",  # group 3f, spec §5.4
@@ -544,11 +576,36 @@ def require_pinned(name, a, libs):
 PROVEN = []  # group 3h T65: (op, statement, proof) of every proof this run made, in order
 
 
+def origin_of(blob):
+    """PFS-0003: an op blob's origin with its kind byte, before the count: `fromUA(32) ‖ sendCounter(8) ‖ 1` of a payment from a
+    balance, a pool payout's nullifier (64) and 2, empty for a blob that credits nobody; another kind is refused."""
+    if blob[-1] == 0:
+        return b""
+    size = {1: 41, 2: 65}.get(blob[-2])
+    if size is None or len(blob) <= size:
+        raise SystemExit(f"BLOB_ORIGIN: the blob names no payment (kind {blob[-2]})")
+    return blob[-1 - size : -1]
+
+
 def tail_of(blob):
-    """Group 3h C5: an op blob's tail `ownTag(32) ‖ kv(8·n) ‖ u8(n)`, read from its last byte: (the bytes before it, ownTag, kv)."""
+    """Group 3h C5: an op blob's tail `ownTag(32) ‖ kv(8·n) ‖ [origin] ‖ u8(n)`, read from its last byte: (the bytes before it,
+    ownTag, kv); the origin is `origin_of`'s."""
     n = blob[-1]
-    kv = [int.from_bytes(blob[len(blob) - 1 - 8 * (n - i) : len(blob) - 1 - 8 * (n - i - 1)], "big") for i in range(n)]
-    return blob[: len(blob) - 33 - 8 * n], blob[len(blob) - 33 - 8 * n : len(blob) - 1 - 8 * n], kv
+    at = len(blob) - tail_len(blob)
+    kv = [int.from_bytes(blob[at + 32 + 8 * i : at + 40 + 8 * i], "big") for i in range(n)]
+    return blob[:at], blob[at : at + 32], kv
+
+
+def tail_len(blob):
+    return 33 + 8 * blob[-1] + len(origin_of(blob))
+
+
+def entry_of(tok, blob):
+    """`PqzCore.entryRefOf` of the payment from a balance the blob's origin names, on `tok` of this run's chain."""
+    o = origin_of(blob)
+    if o[-1] != 1:
+        raise SystemExit("BLOB_ORIGIN: not a payment from a balance")
+    return kc(kc("SCAAS-PQZ-ENTRY-V1"), W(CTX[0]), W(CTX[1]), pad(tok), o[:32], bytes(24), o[32:40])
 
 
 UNWRAP_F = "underlying recipient amount minOut".split()
@@ -561,8 +618,8 @@ def struct(names, vals):
     d = dict(zip(names, vals))
     if "salt" in d:
         d["salt"] = d["salt"][:16]
-    for k in ("openingTo", "openingAuditor"):  # the three-key model: a PqzOpening is a struct of its own, by name
-        if k in d and not isinstance(d[k], dict):
+    for k in d:  # the three-key model: a PqzOpening is a struct of its own, by name
+        if k.startswith("opening") and not isinstance(d[k], dict):
             d[k] = dict(zip(("mlkemCt", "x25519Eph", "sealedSeed"), d[k]))
             if isinstance(d[k]["x25519Eph"], int):  # NO_OPENING's ABI word 0: the typed field is a bytes32
                 d[k]["x25519Eph"] = d[k]["x25519Eph"].to_bytes(32, "big")
@@ -576,7 +633,9 @@ def flat(*names):
 
 
 def conf(names):
-    return lambda p: dict(args=struct(names, p[0]), proof=p[1], accHint=p[3])
+    return lambda p: dict(
+        args=struct(names, p[0]), auditorUA=p[1], auditorKeyVersion=p[2], auditorCheck=p[3], proof=p[4], accHint=p[6]
+    )
 
 
 NAMED = dict(
@@ -585,15 +644,15 @@ NAMED = dict(
     # group 3g T52 (KV-10): the PQZ rollover and prepare name the key version (typed_ops.json's `UAPqzRollOver` row)
     RollOver=("RollOver", "bytes32,uint64,uint256", ["w", "w", "w"], flat("ua", "keyVersion", "n")),
     PrepareAcc=("PrepareAcc", "bytes32,uint64,uint256", ["w", "w", "w"], flat("ua", "keyVersion", "half")),
-    PqzTransferSingle=("ConfidentialTransferSingle", f"{TRANSFER_S},{AUTH_S}", [TRANSFER_T] + AUTH_T, conf(TRANSFER_F)),
+    PqzTransferSingle=("ConfidentialTransferSingle", f"{TRANSFER_S},{PAY_S}", [TRANSFER_T] + PAY_T, conf(TRANSFER_F)),
     PqzTransferSingleCompact=(
         "ConfidentialTransferSingleCompact",
-        f"{TRANSFER_S},{AUTH_S}",
-        [TRANSFER_T] + AUTH_T,
+        f"{TRANSFER_S},{PAY_S}",
+        [TRANSFER_T] + PAY_T,
         conf(TRANSFER_F),
     ),
-    PqzTransfer=("ConfidentialTransfer", f"{MULTI_S},{AUTH_S}", [MULTI_T] + AUTH_T, conf(MULTI_F)),
-    PqzTransferCompact=("ConfidentialTransferCompact", f"{MULTI_S},{AUTH_S}", [MULTI_T] + AUTH_T, conf(MULTI_F)),
+    PqzTransfer=("ConfidentialTransfer", f"{MULTI_S},{PAY_S}", [MULTI_T] + PAY_T, conf(MULTI_F)),
+    PqzTransferCompact=("ConfidentialTransferCompact", f"{MULTI_S},{PAY_S}", [MULTI_T] + PAY_T, conf(MULTI_F)),
     # `Payout` in the call (one `calldata` struct), `amount` and `recipient` flat in the signed struct
     PqzUnshield=(
         "Unshield",
@@ -674,11 +733,36 @@ def check(ok, what):
     return ok
 
 
+def on_gated_pair():
+    """Review R3-E-12 (KP-23; owner ruling 2026-12-22): right before each attempt of a signed transaction, retries
+    included, RPC reports the pair its gate passed on (PAIR[RPC]): True; None when its identity read failed (no attempt
+    then). Another pair, or none gated: FORK_GATE_CHAIN, nothing sent. Accepted residual (the spec's §7): a backend
+    switch to the same chain id between this read and the write."""
+    pair = PAIR.get(RPC)
+    if pair is None:
+        raise SystemExit("[fork-gate] FAIL FORK_GATE_CHAIN: a send on an RPC no gate passed on; nothing sent")
+    same = FG._same_chain(FC.http_node(RPC), *pair)
+    if same is False:
+        raise SystemExit(
+            f"[fork-gate] FAIL FORK_GATE_CHAIN: the RPC reports another chain than the gated {pair[0]} / {pair[1]} "
+            "right before a send; nothing sent"
+        )
+    return same
+
+
 def rpc(method, params=()):
     body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": list(params)}).encode()
+    raw = method == "eth_sendRawTransaction"
     for attempt in range(
         30
     ):  # a rate-limited RPC (an nginx in front, HTTP 429) or a refused connection (nothing sent): retry
+        if raw and not on_gated_pair():  # R3-E-12: every attempt identifies RPC first; no identity, no attempt
+            if attempt == 29:
+                raise SystemExit(
+                    "[fork-gate] FAIL FORK_GATE_CHAIN: the RPC gave no identity before a send; nothing sent"
+                )
+            time.sleep(0.2 * (attempt + 1))
+            continue
         try:
             r = json.load(
                 urllib.request.urlopen(
@@ -890,10 +974,38 @@ def require_release_gas(name):
 # ------------------------------------------------------------------ transactions
 
 
+GATED = []  # the run's RPC once the live fork gate passed on it
+PAIR = {}  # RPC -> the (chain id, block 0 hash) its gate passed on: the chain step is bound to it (review R1-E-7)
+
+
+def fork_gate(addr):
+    """KP-23 (plan Task 5): once per run and RPC, before the first transaction of this module's senders and of every
+    entry that imports them (public_wraps_e2e.py, onchain/pq.py, mldsa_on.py and mldsa_on_pqz.py, onchain/sched.py):
+    the probe built into this run's out directory (EVM_OUT), then the live fork gate on RPC's chain, from `addr`. A
+    refusal ends the run by name, nothing sent."""
+    if RPC in GATED:
+        return
+    nodes = [FC.http_node(RPC)]
+    try:  # FG.entry's steps, keeping the pair
+        cid, b0 = FG.first_chain(nodes)
+        # review R3-3: a run that took its chain (set_ctx) before its first sender gates on that chain alone
+        if CTX[0] is not None and CTX != [cid, bytes.fromhex(deploybook.chain_uid(b0, cid)[2:])]:
+            raise FG.Refused(
+                f"FORK_GATE_CHAIN: the RPC reads chain {cid} / {b0}, not the run's chain {CTX[0]}; nothing sent"
+            )
+        FG.build_probe(OUT_DIR)
+        log(FG.gate(nodes, addr, False, cid, b0, OUT_DIR))
+    except FG.Refused as e:
+        raise SystemExit(f"[fork-gate] FAIL {e}") from None
+    GATED.append(RPC)
+    PAIR[RPC] = (cid, b0.lower())
+
+
 class Sender:
     def __init__(self, key):
         self.key = key
         self.addr = address(key)
+        fork_gate(self.addr)
         self.nonce = int(rpc("eth_getTransactionCount", [self.addr, "pending"]), 16)
 
     def send(self, to, data, what, gas=None):
@@ -1207,11 +1319,12 @@ def verdict_hashes(v, uid):
     return sep, sh, kc(b"\x19\x01", sep, sh)
 
 
-def verdict(tok, stmt, proof):
+def verdict(tok, stmt, proof, psid=None):
     """The `PqzSignedVerdict` of `proof` over `stmt` (the bytes `tok`'s statement view returned for this op): the empty one
     on a PRECOMPILE token; on an OFFCHAIN token (`--zero-dep`) the `PqzVerdict` of spec §5.2 at the token's current
     `pqzVerifierEpoch`, valid `VERDICT_LIFE` s, signed by `VERIFIER` (the deployer EOA, a native id: its 65-byte low-s ECDSA
-    over the registry's `uaAuthDigest(ua, PURPOSE_PQZ_VERDICT, digest)`, empty keyData and members)."""
+    over the registry's `uaAuthDigest(ua, PURPOSE_PQZ_VERDICT, digest)`, empty keyData and members). `psid`: the statement's
+    proof system id where it is not the token's `proofSystemId()` (op 16, a regulated token's view)."""
     c = words(call(tok, cd("pqzVerifyConfig()", [])), 4)  # mode, verifier, fixed_, pqzVerifierEpoch, ...
     if int.from_bytes(c[0], "big") == 0:
         return NO_VERDICT
@@ -1220,7 +1333,7 @@ def verdict(tok, stmt, proof):
     v = [
         tok,
         CTX[0],
-        hb(call(tok, cd("proofSystemId()", []))),
+        psid or hb(call(tok, cd("proofSystemId()", []))),
         keccak256(stmt),
         keccak256(proof),
         int.from_bytes(c[3], "big"),
@@ -1522,7 +1635,7 @@ def row_call(op, r, d):
         if base == "PqzUnshield"
         else [pyv("Unwrap", m["unwrap"], ts)]
         if base == "PqzUnshieldUnwrap"
-        else []
+        else [hb(m["auditorUA"]), int(m["auditorKeyVersion"]), int(m["auditorCheck"])]
     )
     return (
         e,
@@ -1556,10 +1669,11 @@ def named_rows():
         )
     a = V["ops"]["PqzAuth"]
     m = a["message"]
-    head = b"".join(W(pyv(f["type"], m[f["name"]], a["types"])) for f in a["types"]["PqzAuth"][1:-2])
+    head = b"".join(W(pyv(f["type"], m[f["name"]], a["types"])) for f in a["types"]["PqzAuth"][1:-5])
     # the row gives the body's and the proof's hashes, `K.auth_digest` hashes the body (empty here) and the proof (b"p")
     kec, K.kec = K.kec, lambda x: hb(m["proofHash"] if x == b"p" else m["bodyHash"])
-    got = K.auth_digest(m["op"], head, b"p")
+    named = (hb(m["auditorUA"]), int(m["auditorKeyVersion"]), int(m["auditorCheck"]))
+    got = K.auth_digest(m["op"], head, b"p", named)
     K.kec = kec
     check(
         len(head) == 640 and K.PQZ_AUTH_TYPEHASH == hb(a["typehash"]) and got == hb(a["domains"]["pqz"]["digest"]),
@@ -1613,7 +1727,8 @@ def verdict_rows():
 
 def release_rows():
     """ua-mtx-merge T33 (regulated-kinds spec §6.1): the releases `run` publishes, the regulated PQZ kinds 12 and 13 among
-    them: `RegulatedLib` linked in each regulated one's init code (so in its env's link closure) and in no base kind's, and
+    them: `RegulatedLib`, `ConfTaxLib` (PTX-0006), `PqzTaxLib` (PTX-0030) and `PqzPoolTaxLib` (PPX-0040) linked in each regulated one's init code (so in its env's link closure)
+    and in no base kind's, and
     each regulated release's `implArgs` the `ComplianceRegistry` runtime's code hash, the pin of test/as/Registry.t.sol."""
     check([k for k, _ in RELEASES] == [0, 4, 5, 12, 13], f"releases: kinds {[k for k, _ in RELEASES]}")
     pin = re.search(
@@ -1626,11 +1741,11 @@ def release_rows():
     for kind, name in RELEASES:
         mods = kind_modules(kind)
         closure = release_closure(kind, name)
-        reg = "RegulatedLib" in closure
+        reg, tax = "RegulatedLib" in closure, {"ConfTaxLib", "PqzTaxLib", "PqzPoolTaxLib"} <= set(closure)
         check(
-            len(mods) >= 3 and reg == (kind >= 8),
+            len(mods) >= 3 and reg == tax == (kind >= 8),
             f"{name} (kind {kind}): {len(mods)} modules, closure {len(closure)} contracts, RegulatedLib "
-            f"{'in it' if reg else 'not in it'}",
+            f"{'in it' if reg else 'not in it'}, ConfTaxLib, PqzTaxLib and PqzPoolTaxLib {'in it' if tax else 'not in it'}",
         )
         ms = ["0x" + f"{i + 1:040x}" for i in range(len(mods))]
         a = impl_args(kind, ms)
@@ -2012,6 +2127,8 @@ def publish_releases(sd, D, fac, reg, uid, deps_of, first_key=None):
 def run(kd, kr, ke):
     t0 = time.time()
     pin_release(os.path.join(EVM, OUT_DIR))
+    # KP-23: the live fork gate after the build's pins (local), before the chain's reads, its book and the first send
+    fork_gate(address(kd))
     chain = int(rpc("eth_chainId"), 16)
     g = rpc("eth_getBlockByNumber", ["0x0", False])
     uid = set_ctx(chain, g and g["hash"])
@@ -2020,7 +2137,10 @@ def run(kd, kr, ke):
         f"# P6g e2e on chain {chain}, {time.strftime('%Y-%m-%d %H:%M:%S %z')}; genesis {g['hash']}; head "
         f"{int(head['number'], 16)}, gasLimit {int(head['gasLimit'], 16):,}, baseFee {int(head['baseFeePerGas'], 16)}"
     )
-    check(chain == 22779, "chain id 22779")
+    check(
+        chain in (22779, 22780, 22781),
+        f"chain id {chain}: the SCaaS testnet, a copy of it or a local chain (local-chain.sh)",
+    )
     book = deploybook.resolve(
         chain, g["hash"]
     )  # NET-EVM-0013: the book's key before anything is sent (a copy: DEPLOY_NAME)
@@ -2050,7 +2170,7 @@ def run(kd, kr, ke):
     # 0x0142 below), then FP-9's per-kind rule through its address function (ml_path): never a fixed address
     import pq_verifiers as PV  # noqa: E402  (here: it imports this module by name)
 
-    PV.run([PV.F.http_node(RPC)], sd.key, False, dict(os.environ, PQ_VERIFIERS="kinds"))
+    PV.run([PV.F.http_node(RPC)], sd.key, False, dict(os.environ, PQ_VERIFIERS="kinds"), PAIR[RPC])  # the gated pair
     sd.nonce = int(rpc("eth_getTransactionCount", [sd.addr, "pending"]), 16)  # the sender's creations went first
     ts = int(rpc("eth_getBlockByNumber", ["latest", False])["timestamp"], 16)
     prof = PV.profile(chain, g["hash"], os.environ)
@@ -2087,7 +2207,7 @@ def run(kd, kr, ke):
     # checks, `pqz_key`'s proven key), and that needs the verifier, so the run still needs the PQZ precompile chain; what
     # --zero-dep runs is the token side of a chain without one (an OFFCHAIN token never calls the precompile). On a chain
     # without the precompile PqzKeyVerifier cannot pass its self-test: there the registry has no 0x0142 kind and the holders'
-    # keys stay unproven (an OFFCHAIN token takes them, spec §6), a registration form this script does not build.
+    # keys stay unproven (an OFFCHAIN token takes them, spec §6): NO_PQZ, no storePqzPop, sections 2 and 3 as they are.
     reg_stmt = bytes.fromhex(json.load(open(os.path.join(K.VEC_DIR, "statement_register.json")))["rows"][0]["stmt"])
     reg_proof = bytes.fromhex(json.load(open(os.path.join(K.VEC_DIR, "proof_pqzl.json")))["rows"][4]["proof"])
     pqv = None
@@ -2190,9 +2310,7 @@ def run(kd, kr, ke):
         pk, s, e, _ = K.keygen(seed)
         mlpk = pq.ml_pk(65, mlseed)
         ua = words(call(reg, cd("uaOf(uint16,bytes)", ["w", "b"], MLDSA65, mlpk)))[0]
-        kem = (
-            b"\x01" + (kc("kem", mlseed) * 50)[:1600]
-        )  # the register KEM key, version 0 (owner 2026-10-31; scheme byte 1 + any 1,600 bytes here)
+        kem = admitted(b"\x01" + (kc("kem", mlseed) * 50)[:1600])  # the register KEM key, version 0 (owner 2026-10-31)
         proof = pq.prove(
             3, K.build_register(portable("reg", kind=MLDSA65, ua=ua, pqzKey=pk, kemPk=kem), pk), K.i8(s) + K.i16(e)
         )
@@ -2220,14 +2338,14 @@ def run(kd, kr, ke):
         ph = kc(proof)
         check(hb(g["args"]["attrs"]["pqzPopHash"]) == ph, f"{name} registrationArgs: pqzPopHash = keccak256(proof)")
         full_cd = build(g["args"])
-        full = not SPLIT and full_register_fits(reg, full_cd)
+        full = not SPLIT and not NO_PQZ and full_register_fits(reg, full_cd)
         sd.send(
             reg,
             full_cd if full else build(g["args"], b""),
             f"{g['entry']} {name} ({kind:#06x} + pqz-mlwe key{(' + KEM v0' + (' hash commit' if g['kemFill'] else '')) if kem else ''}, R_REG "
-            f"{len(proof):,} B, {'one call' if full else 'proof by storePqzPop'})",
+            f"{len(proof):,} B, {'one call' if full else 'not sent, unproven' if NO_PQZ else 'proof by storePqzPop'})",
         )
-        if not full:
+        if not full and not NO_PQZ:
             sd.send(reg, cd("storePqzPop(bytes32,uint64,bytes)", ["w", "w", "b"], ua, 0, proof), f"storePqzPop {name}")
         if g["kemFill"]:
             f = g["kemFill"]
@@ -2240,13 +2358,13 @@ def run(kd, kr, ke):
         check(int.from_bytes(rec[-1], "big") != 0, f"{name} = {ua.hex()[:16]}… recordOf: PQZ key pointer set")
         pk_of = words(call(reg, cd("pqzKeyOf(bytes32)", ["w"], ua)))
         check(
-            pk_of[2] == ph and int.from_bytes(pk_of[3], "big") == 1 and int.from_bytes(pk_of[0], "big") == 0,
-            f"{name} pqzKeyOf: version 0 current, proof hash set, proven",
+            pk_of[2] == ph and pk_of[3] == W(0 if NO_PQZ else 1) and int.from_bytes(pk_of[0], "big") == 0,
+            f"{name} pqzKeyOf: version 0 current, proof hash set, {'unproven' if NO_PQZ else 'proven'}",
         )
         check(
             [int.from_bytes(w, "big") for w in words(call(reg, cd("checkedOf(bytes32)", ["w"], ua)))]
-            == [1, 1, 1 if kem else 0],
-            f"{name} checkedOf = (chain, chain, {'chain' if kem else 'none'})",
+            == [1, 0 if NO_PQZ else 1, 1 if kem else 0],
+            f"{name} checkedOf = (chain, {'none' if NO_PQZ else 'chain'}, {'chain' if kem else 'none'})",
         )
         check(
             kem_of_ret(call(reg, cd("kemKeyOf(bytes32)", ["w"], ua))) == (0, kem, b""),
@@ -2298,7 +2416,7 @@ def run(kd, kr, ke):
                 f"registerMsig {name}, 2-of-2 {mk:#06x} on the cached key: over the registry's limit, UAKeyData(0x0120)"
             )
             return neg(sd.addr, reg, register_msig_cd(g["args"], b""), want, what)
-        k = b"\x01" + (kc("kem", seed) * 50)[:1600]
+        k = admitted(b"\x01" + (kc("kem", seed) * 50)[:1600])
         with_kem = dict(
             g["args"],
             attrs=dict(
@@ -2330,7 +2448,7 @@ def run(kd, kr, ke):
     }
     alice, bob, aud, carol = U["alice"], U["bob"], U["aud"], U["carol"]
     # UA8-D5: a second KEM record, signed by the holder (real ML-DSA-65) over the portable KEM message
-    kem2 = b"\x01" + (kc("kem2", alice.seed) * 50)[:1600]  # scheme 1
+    kem2 = admitted(b"\x01" + (kc("kem2", alice.seed) * 50)[:1600])
     ksig = pq.ml_sign(
         65, alice.seed, kc(TAG[MLDSA65], portable("kem", kind=MLDSA65, ua=alice.ua, kemVersion=2, kemPk=kem2))
     )
@@ -2362,18 +2480,19 @@ def run(kd, kr, ke):
         dec_bytes(call(reg, cd("pqzKeySigOf(bytes32,uint64)", ["w", "w"], dave.ua, 0))) == dsig,
         "dave pqzKeySigOf(0) = the setPqzKey signature",
     )
-    sd.send(
-        reg,
-        cd("storePqzPop(bytes32,uint64,bytes)", ["w", "w", "b"], dave.ua, 0, dproof),
-        f"storePqzPop dave (R_REG {len(dproof):,} B over PURPOSE_PQZ_KEY)",
-    )
-    w = words(call(reg, cd("pqzKeyOf(bytes32)", ["w"], dave.ua)))
-    check(w[2] == dph and int.from_bytes(w[3], "big") == 1, "dave pqzKeyOf: proven")
-    check(
-        [int.from_bytes(x, "big") for x in words(call(reg, cd("checkedOf(bytes32)", ["w"], dave.ua)))] == [1, 1, 0],
-        "dave checkedOf = (chain, chain, none)",
-    )
-    check(pqz_key(dave.ua) == dpk, "dave: the key a PQZ token reads (pqzKeyOf, proven) is the added key")
+    if not NO_PQZ:
+        sd.send(
+            reg,
+            cd("storePqzPop(bytes32,uint64,bytes)", ["w", "w", "b"], dave.ua, 0, dproof),
+            f"storePqzPop dave (R_REG {len(dproof):,} B over PURPOSE_PQZ_KEY)",
+        )
+        w = words(call(reg, cd("pqzKeyOf(bytes32)", ["w"], dave.ua)))
+        check(w[2] == dph and int.from_bytes(w[3], "big") == 1, "dave pqzKeyOf: proven")
+        check(
+            [int.from_bytes(x, "big") for x in words(call(reg, cd("checkedOf(bytes32)", ["w"], dave.ua)))] == [1, 1, 0],
+            "dave checkedOf = (chain, chain, none)",
+        )
+        check(pqz_key(dave.ua) == dpk, "dave: the key a PQZ token reads (pqzKeyOf, proven) is the added key")
     dave.pk, dave.s, dave.e = dpk, ds, de  # version 0's key (group 3g: the rotation of §6c)
     # op 7 decoys (P6g op 7): five more PQZ holders
     DEC = [pqz_ua(f"decoy{i}", sk(f"pqz-decoy{i}"), sk(f"ml-decoy{i}")) for i in range(5)]
@@ -2415,7 +2534,7 @@ def run(kd, kr, ke):
     # carol, before the decoys) joins the 0x0131 list at his ML-DSA-65 register and the 0x0142 list when storePqzPop
     # proves his key (setPqzKey alone lists nothing, UA8-D8; first real-node run 2026-10-31: fs3 Task 13)
     for kind, uas in (
-        (PQZ_MLWE, [u.ua for u in list(U.values()) + [dave] + DEC]),
+        (PQZ_MLWE, [] if NO_PQZ else [u.ua for u in list(U.values()) + [dave] + DEC]),  # proven keys only
         (MLDSA65, [u.ua for u in ml65 + [dave] + DEC]),
         (MLDSA44, [ml44.ua]),
         (SECP256K1, [sec_ua]),
@@ -2458,7 +2577,8 @@ def run(kd, kr, ke):
         words(call(reg, cd("uaAt(uint16,uint256)", ["w", "w"], MSIG, 0)))[0] == erin.ua,
         "registry list of kind 0x0120: erin",
     )
-    check(pqz_key(erin.ua) == erin.pk, "erin: the key a PQZ token reads is the msig's")
+    if not NO_PQZ:
+        check(pqz_key(erin.ua) == erin.pk, "erin: the key a PQZ token reads is the msig's")
 
     # ML-DSA verify gas through the registry (both levels, precompile path)
     for u in (ml44, U["alice"]):
@@ -3010,6 +3130,7 @@ def transfer(pq, s, C, frm, to, ben, v, aud_on, what, binding=ZERO32, send=True,
     tx = FEE if ben != b"\0" * 32 else 0
     ben_ua = ben.ua if isinstance(ben, UA) else ben
     blen = K.CT_BYTES + K.V_BYTES * (2 if aud_on else 1)
+    named = named_aud(tok, aud_on)
     v3 = K.PK_BYTES + K.V_BYTES  # `out` = u ‖ v_t ‖ v_f ‖ [v_a]
     hdr = (
         lambda out: [
@@ -3032,7 +3153,7 @@ def transfer(pq, s, C, frm, to, ben, v, aud_on, what, binding=ZERO32, send=True,
             NO_OPENING,
         ]
     )
-    view = lambda t: dec_bytes(call(tok, cd(API["singleStmt"], [TRANSFER_T, "w"], t, binding)))  # noqa: E731
+    view = lambda t: dec_bytes(call(tok, cd(API["singleStmt"], [TRANSFER_T] + AUD_T + ["w"], t, *named, binding)))  # noqa: E731
     st0 = view(hdr(probe(blen)))
     fee = fee_word(st0)
     tOff = K.HEADER_BYTES + K.PK_BYTES * (3 if aud_on else 2)
@@ -3042,8 +3163,7 @@ def transfer(pq, s, C, frm, to, ben, v, aud_on, what, binding=ZERO32, send=True,
     assert rest >= 0, (b, v, fee)
     aud_pk = None
     if aud_on:
-        a_ua = bytes.fromhex(call(tok, cd("auditorUA()", []))[2:])
-        aud_pk = tok_key(a_ua, tok)
+        aud_pk = tok_key(named[0], tok)
     pks = [to.pk, frm.pk] + ([aud_pk] if aud_on else [])
     vals = [v, rest] + ([v] if aud_on else [])
     r_, e1, e2, _ = K.enc_sample(os.urandom(32), len(pks))
@@ -3065,10 +3185,10 @@ def transfer(pq, s, C, frm, to, ben, v, aud_on, what, binding=ZERO32, send=True,
         + bytes(K.digits(rest))
     )
     proof = pq.prove(1, stmt, wit)
-    auth = ua_sig(pq, frm, P_ZAUTH, K.auth_digest(1, stmt, proof))
+    auth = ua_sig(pq, frm, P_ZAUTH, K.auth_digest(1, stmt, proof, named))
     hint = C.hint(frm)
     sv = verdict(tok, stmt, proof)  # also in `data` for mtxExecute (send=False): its inner call takes the verdict too
-    data = cd(API["transferSingle"], [TRANSFER_T] + AUTH_T + [SV_T], pl, proof, auth, hint, sv)
+    data = cd(API["transferSingle"], [TRANSFER_T] + PAY_T + [SV_T], pl, *named, proof, auth, hint, sv)
     log(
         f"      {what}: balance {b} → {rest} (+{v} to {to.name}, fee {fee}, shieldIn {shield_in}), p {p}, rolled {stt['rolled']}, "
         f"hint {len(hint)} B, proof {len(proof):,} B"
@@ -3087,7 +3207,7 @@ def transfer(pq, s, C, frm, to, ben, v, aud_on, what, binding=ZERO32, send=True,
     rc = (
         signed.send(
             "PqzTransferSingleCompact" if compact else "PqzTransferSingle",
-            [pl, proof, auth, hint],
+            [pl, *named, proof, auth, hint],
             f"{C.name} {what}",
             sv,
         )
@@ -3099,8 +3219,11 @@ def transfer(pq, s, C, frm, to, ben, v, aud_on, what, binding=ZERO32, send=True,
     blob = dec_bytes(call(tok, cd("pqzEntryBlob(bytes32)", ["w"], ref)))
     head, tag, kv = tail_of(blob)
     check(
-        head == bundle + pack(vs[1]) and tag == OWN_TAG and len(kv) == 1 + (1 if aud_on else 0),
-        f"{C.name} pqzEntryBlob(ref) = R ‖ v_f ‖ ownTag ‖ kv {kv} ‖ n as built, packed ({len(blob):,} B)",
+        head == bundle + pack(vs[1])
+        and tag == OWN_TAG
+        and len(kv) == 1 + (1 if aud_on else 0)
+        and entry_of(tok, blob) == ref,
+        f"{C.name} pqzEntryBlob(ref) = R ‖ v_f ‖ ownTag ‖ kv {kv} ‖ the origin of ref ‖ n as built, packed ({len(blob):,} B)",
     )
     return rc, ref, bundle, (r_, e1, e2)
 
@@ -3168,11 +3291,12 @@ def transfer_multi(pq, s, C, frm, legs, ben, aud_on, what, signed=None, at=None,
     mind = int(call(tok, cd("minDecoyFee()", [])), 16)
     assert DEC_FEE >= mind, (DEC_FEE, mind)
     ben_ua = ben.ua if isinstance(ben, UA) else ben
+    named = named_aud(tok, aud_on)
     olen = K.PK_BYTES * g + K.V_BYTES * (m + 1) + (K.V_BYTES * m if aud_on else 0)
     hdr = lambda out: multi_args(
         p, frm.ua, ben_ua, DEC_FEE, salt, [u.ua for u, _ in legs], g, aud_on, out, sealed, kv_of(frm)
     )  # noqa: E731
-    view = lambda t: dec_bytes(call(tok, cd(API["multiStmt"], [MULTI_T, "w"], t, binding)))  # noqa: E731
+    view = lambda t: dec_bytes(call(tok, cd(API["multiStmt"], [MULTI_T] + AUD_T + ["w"], t, *named, binding)))  # noqa: E731
     tOff = K.HEADER_BYTES + K.PK_BYTES * (1 + m + (1 if aud_on else 0))
     st0 = view(hdr(probe(olen)))
     fee = fee_word(st0)
@@ -3182,7 +3306,7 @@ def transfer_multi(pq, s, C, frm, legs, ben, aud_on, what, signed=None, at=None,
     assert rest >= 0, (b, legs, fee)
     aud_pk = None
     if aud_on:
-        aud_pk = tok_key(bytes.fromhex(call(tok, cd("auditorUA()", []))[2:]), tok)
+        aud_pk = tok_key(named[0], tok)
     e = K.enc_multi(frm.pk, K.digits(rest), [(u.pk, K.digits(a)) for u, a in legs], aud_pk, os.urandom(32))
     out = b"".join(e["us"]) + b"".join(e["vs"]) + e["v_f"] + (b"".join(e["v_as"]) if aud_on else b"")
     pl = hdr(out)
@@ -3201,10 +3325,10 @@ def transfer_multi(pq, s, C, frm, legs, ben, aud_on, what, signed=None, at=None,
     t0 = time.time()
     proof = pq.prove(7, stmt, wit)
     tp = time.time() - t0
-    auth = ua_sig(pq, frm, P_ZAUTH, K.auth_digest(7, stmt, proof))
+    auth = ua_sig(pq, frm, P_ZAUTH, K.auth_digest(7, stmt, proof, named))
     hint = C.hint(frm)
     sv = verdict(tok, stmt, proof)
-    data = cd(API["transfer"], [MULTI_T] + AUTH_T + [SV_T], pl, proof, auth, hint, sv)
+    data = cd(API["transfer"], [MULTI_T] + PAY_T + [SV_T], pl, *named, proof, auth, hint, sv)
     log(
         f"      {what}: M {m}, balance {b} → {rest}, header fee {fee}, hint {len(hint)} B, proof {len(proof):,} B in {tp:.2f} s, "
         f"calldata {len(data):,} B"
@@ -3226,7 +3350,9 @@ def transfer_multi(pq, s, C, frm, legs, ben, aud_on, what, signed=None, at=None,
         )
     )
     rc = (
-        signed.send("PqzTransferCompact" if compact else "PqzTransfer", [pl, proof, auth, hint], f"{C.name} {what}", sv)
+        signed.send(
+            "PqzTransferCompact" if compact else "PqzTransfer", [pl, *named, proof, auth, hint], f"{C.name} {what}", sv
+        )
         if signed
         else s.send(tok, data, f"{C.name} {what}")
     )
@@ -3235,8 +3361,11 @@ def transfer_multi(pq, s, C, frm, legs, ben, aud_on, what, signed=None, at=None,
     blob = dec_bytes(call(tok, cd("pqzEntryBlob(bytes32)", ["w"], ref)))
     head, tag, kv = tail_of(blob)
     check(
-        head == bundle + pack(e["v_f"]) and tag == OWN_TAG and len(kv) == len(legs) + (1 if aud_on else 0),
-        f"{C.name} pqzEntryBlob(ref) = R ‖ v_f ‖ ownTag ‖ kv {kv} ‖ n as built, packed ({len(blob):,} B)",
+        head == bundle + pack(e["v_f"])
+        and tag == OWN_TAG
+        and len(kv) == len(legs) + (1 if aud_on else 0)
+        and entry_of(tok, blob) == ref,
+        f"{C.name} pqzEntryBlob(ref) = R ‖ v_f ‖ ownTag ‖ kv {kv} ‖ the origin of ref ‖ n as built, packed ({len(blob):,} B)",
     )
     return rc, ref, bundle, e
 
@@ -3375,7 +3504,7 @@ def key_code(ua, v):
 
 def r_len(d):
     """`rOf`'s length of an op blob's data: before `P(v_f)` and the tail."""
-    return len(d) - (33 + 8 * d[-1]) - psize(K.V_BYTES)
+    return len(d) - tail_len(d) - psize(K.V_BYTES)
 
 
 def acc_of(d):
@@ -3397,12 +3526,12 @@ def t_rebuild(tok, ua, r, shift=0, shield=None, version=None):
 
 # the direct entries' parameters (API) and the position of `proof` among them
 CALL_T = {
-    "op1": [TRANSFER_T] + AUTH_T + [SV_T],
-    "op7": [MULTI_T] + AUTH_T + [SV_T],
+    "op1": [TRANSFER_T] + PAY_T + [SV_T],
+    "op7": [MULTI_T] + PAY_T + [SV_T],
     "burn": [BURN_T, "w", "w"] + AUTH_T + [SV_T],
     "unwrap": [BURN_T, UNWRAP] + AUTH_T + [SV_T],
 }
-PROOF_AT = {"op1": 1, "op7": 1, "burn": 3, "unwrap": 2}
+PROOF_AT = {"op1": 4, "op7": 4, "burn": 3, "unwrap": 2}
 
 
 def calldata(txh):
@@ -3816,9 +3945,16 @@ CTX = [None, None]  # chainId, chainUid of this run (set by set_ctx only)
 
 def set_ctx(chain, block0):
     """This run's chain: CTX = [chain id, chain_uid], the word derived from the RPC's block 0 hash and the chain id
-    (NET-ALL-0022, deploybook.chain_uid); a missing or zero block 0 refused. Every tool sets CTX here only. Returns the word."""
+    (NET-ALL-0022, deploybook.chain_uid); a missing or zero block 0 refused. Every tool sets CTX here only. Returns the word.
+    Once the live fork gate passed on RPC, the pair must be the gated one (review R2-E-9: a read between the gate and the
+    chain step saw another chain): FORK_GATE_CHAIN, nothing sent."""
     if not block0 or int(block0, 16) == 0:
         raise SystemExit(f"BLOCK0_MISSING: the RPC gave no block 0 hash for chain {chain} ({block0!r})")
+    if RPC in PAIR and PAIR[RPC] != (chain, block0.lower()):
+        raise SystemExit(
+            f"[fork-gate] FAIL FORK_GATE_CHAIN: the RPC now reads chain {chain} / {block0}, not the gated "
+            f"{PAIR[RPC][0]} / {PAIR[RPC][1]}; nothing sent"
+        )
     CTX[:] = [chain, bytes.fromhex(deploybook.chain_uid(block0, chain)[2:])]
     return CTX[1]
 
@@ -3835,8 +3971,16 @@ def e2e_profile(PV, chain, block0, env):
 def ml_path(PV, j, prof, flag_on, ts, code):
     """FP-9's per-kind rule for ML-DSA kind `j` (0, 1), through the sender's address function: a candidate listed and
     active (`ts` the head's timestamp) with the flag `on` gives the wrapper at the computed address, code required there
-    (`PQ_WRAPPER_MISSING <kind>`); otherwise the production cache path at its caps (MD-11): (None, cap)."""
-    c = PV.candidate(prof, j) if flag_on else None
+    (`PQ_WRAPPER_MISSING <kind>`); otherwise the production cache path at its caps (MD-11): (None, cap). A profile that
+    declares `pqPaths` (pq-kind-path KP-20): the declared path alone, the flag not read: `precompile` gives the wrapper on the
+    declared address (code required there), never the cache; the software path gives the cache."""
+    dec = PV.declared(prof)
+    # pq-kind-path KP-20: the profile's pqPaths alone (no flag, no activation), as the chain step reads it
+    if dec is not None:
+        e = dec[PV.KINDS[j][1]]
+        c = (e["address"].lower(), 0) if e["path"] == deploybook.PQ_PRECOMPILE else None
+    else:
+        c = PV.candidate(prof, j) if flag_on else None
     if c is not None and ts >= c[1]:
         at = PV.wrapper_address(j, c[0], PV.CAPS[j])
         if code(at) in ("0x", None):
@@ -3888,6 +4032,35 @@ def ml_path_rows():
     check(
         e2e_profile(PV, chain, g1, env) is None and e2e_profile(PV, chain, g0, env) == rt,
         "runtime_profile_other_genesis_unused: a profile keyed to another block-zero hash: chain-uids.json alone",
+    )
+    decl = "0x" + "00" * 17 + "0b0b65"
+    paths = {
+        "mldsa44": {"path": "cache"},
+        "mldsa65": {"path": "precompile", "address": decl.upper().replace("0X", "0x"), "source": "test"},
+        "mldsa87": {"path": "cache"},
+        "fndsa512": {"path": "solidity"},
+        "fndsa1024": {"path": "solidity"},
+    }
+    dprof = {"chainId": chain, "genesisHash": g0, "pqPaths": paths}
+    dw = PV.wrapper_address(1, decl, PV.CAPS[1])
+
+    def missing(f):
+        try:
+            f()
+        except SystemExit as e:
+            return str(e.code).startswith("PQ_WRAPPER_MISSING mldsa65")
+        return False
+
+    check(
+        all(
+            ml_path(PV, 1, dprof, on, 0, lambda a: "0x60" if a == dw else "0x") == (dw, PV.CAPS[1])
+            for on in (True, False)
+        )
+        and missing(lambda: ml_path(PV, 1, dprof, True, 0, none))
+        and all(ml_path(PV, 0, dprof, on, 100, some) == (None, CAP_ML_CACHE[0]) for on in (True, False))
+        and dw != PV.wrapper_address(1, PV.own(1), PV.CAPS[1]),
+        "declared_paths_decide: pqPaths (KP-20): mldsa65 declared precompile, the wrapper on the declared address whatever the "
+        "flag, none there refused, never the cache; mldsa44 declared cache: the cache whatever the flag",
     )
     lc = next(r for r in deploybook.rows() if r["key"] == "scaas-testnet")  # a test chain, listed
     lenv = {"PQ_TEST_PROFILE_JSON": json.dumps(dict(rt, chainId=int(lc["chainId"]), genesisHash=lc["genesisHash"]))}

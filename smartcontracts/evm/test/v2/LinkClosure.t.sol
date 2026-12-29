@@ -6,9 +6,13 @@ import {PqzPoolPermP2} from "../../src/pqz/pool/PqzPoolPermP2.sol";
 import {Test} from "forge-std/Test.sol";
 import {DeployHarness} from "../helpers/DeployHarness.sol";
 import {OpenFactory} from "../../src/factory/OpenFactory.sol";
+import {OpenFactoryLib} from "../../src/factory/OpenFactoryLib.sol";
 import {IOpenFactory} from "../../src/factory/IOpenFactory.sol";
 import {IFactoryToken} from "../../src/factory/IFactoryToken.sol";
 import {GovernanceLib} from "../../src/governance/GovernanceLib.sol";
+import {RoleHolderLevelLib} from "../../src/governance/RoleHolderLevelLib.sol";
+import {GovernanceRouterLib} from "../../src/governance/GovernanceRouterLib.sol";
+import {WrapLimitsHashLib} from "../../src/governance/WrapLimitsHashLib.sol";
 import {GovernanceBits} from "../../src/governance/GovernanceBits.sol";
 import {TokenStore} from "../../src/metatx/TokenStore.sol";
 import {WrappedLib} from "../../src/metatx/WrappedLib.sol";
@@ -38,19 +42,29 @@ import {UARegistryAuxLib} from "../../src/ua/UARegistryAuxLib.sol";
 import {UARegistryRegLib} from "../../src/ua/UARegistryRegLib.sol";
 import {UARegistryPayLib} from "../../src/ua/UARegistryPayLib.sol";
 import {RegulatedLib} from "../../src/regulated/RegulatedLib.sol";
+import {ConfTaxLib} from "../../src/regulated/ConfTaxLib.sol";
+import {FaceLedgerLib} from "../../src/metatx/FaceLedgerLib.sol";
+import {PqzAuditorLib} from "../../src/pqz/PqzAuditorLib.sol";
+import {ZetherAuditorLib} from "../../src/zether/ZetherAuditorLib.sol";
+import {ZetherTaxLib} from "../../src/zether/ZetherTaxLib.sol";
+import {ZetherPoolTaxLib} from "../../src/zether/pool/ZetherPoolTaxLib.sol";
+import {PqzTaxLib} from "../../src/pqz/PqzTaxLib.sol";
+import {PqzPoolTaxLib} from "../../src/pqz/pool/PqzPoolTaxLib.sol";
 import {ZetherPoolKeys} from "../../src/zether/pool/keys/ZetherPoolKeys.sol";
 import {ZetherPoolKeysPart0} from "../../src/zether/pool/keys/ZetherPoolKeysPart0.sol";
 import {ZetherPoolKeysPart1} from "../../src/zether/pool/keys/ZetherPoolKeysPart1.sol";
 import {ZetherPoolKeysPart2} from "../../src/zether/pool/keys/ZetherPoolKeysPart2.sol";
 import {SmartKeyAccountFactory} from "../../src/account/SmartKeyAccountFactory.sol";
 import {ZUID} from "../zether/helpers/ZetherFixture.sol";
-import {closureLibs, registryClosureLibs, regArgs} from "../helpers/Catalogue.sol";
+import {closureLibs, dexClosureLibs, registryClosureLibs, regArgs} from "../helpers/Catalogue.sol";
 import {kindModuleNames, deployKindModules, deployDexModules} from "../../script/KindModules.sol";
 import {ITokenModules} from "../../src/metatx/ITokenModule.sol";
 import {PqzKeyVerifierStandIn} from "../governance/GovDeploy.t.sol";
 import {PqzSafety} from "../../src/pqz/PqzSafety.sol";
 import {PqzSet} from "../../src/pqz/PqzSet.sol";
 import {IUARegistry} from "../../src/ua/IUARegistry.sol";
+import {ZetherPoolStore} from "../../src/zether/pool/ZetherPoolStore.sol";
+import {ZetherPoolTypes} from "../../src/zether/pool/ZetherPoolTypes.sol";
 import {UAKinds} from "../../src/ua/UAKinds.sol";
 import {Catalogue} from "../helpers/Catalogue.sol";
 
@@ -87,13 +101,24 @@ contract LinkClosureTest is Test {
         "UARegistryRegLib",
         "UARegistryPayLib",
         "RegulatedLib",
+        "ConfTaxLib",
+        "ZetherTaxLib",
+        "ZetherPoolTaxLib",
+        "PqzTaxLib",
+        "PqzPoolTaxLib",
         "ZetherPoolKeys",
         "ZetherPoolKeysPart0",
         "ZetherPoolKeysPart1",
         "ZetherPoolKeysPart2",
         "ZetherPoolLib",
         "PoseidonBls",
-        "ZetherPoolSpendLib"
+        "ZetherPoolSpendLib",
+        "RoleHolderLevelLib",
+        "GovernanceRouterLib",
+        "WrapLimitsHashLib",
+        "PqzAuditorLib",
+        "FaceLedgerLib",
+        "ZetherAuditorLib"
     ];
 
     function _addr(string memory n) internal pure returns (address a) {
@@ -123,6 +148,11 @@ contract LinkClosureTest is Test {
         if (h == keccak256("UARegistryRegLib")) return address(UARegistryRegLib);
         if (h == keccak256("UARegistryPayLib")) return address(UARegistryPayLib);
         if (h == keccak256("RegulatedLib")) return address(RegulatedLib);
+        if (h == keccak256("ConfTaxLib")) return address(ConfTaxLib);
+        if (h == keccak256("ZetherTaxLib")) return address(ZetherTaxLib);
+        if (h == keccak256("ZetherPoolTaxLib")) return address(ZetherPoolTaxLib);
+        if (h == keccak256("PqzTaxLib")) return address(PqzTaxLib);
+        if (h == keccak256("PqzPoolTaxLib")) return address(PqzPoolTaxLib);
         if (h == keccak256("ZetherPoolKeys")) return address(ZetherPoolKeys);
         if (h == keccak256("ZetherPoolKeysPart0")) return address(ZetherPoolKeysPart0);
         if (h == keccak256("ZetherPoolKeysPart1")) return address(ZetherPoolKeysPart1);
@@ -130,6 +160,12 @@ contract LinkClosureTest is Test {
         if (h == keccak256("ZetherPoolLib")) return address(ZetherPoolLib);
         if (h == keccak256("PoseidonBls")) return address(PoseidonBls);
         if (h == keccak256("ZetherPoolSpendLib")) return address(ZetherPoolSpendLib);
+        if (h == keccak256("RoleHolderLevelLib")) return address(RoleHolderLevelLib);
+        if (h == keccak256("GovernanceRouterLib")) return address(GovernanceRouterLib);
+        if (h == keccak256("WrapLimitsHashLib")) return address(WrapLimitsHashLib);
+        if (h == keccak256("PqzAuditorLib")) return address(PqzAuditorLib);
+        if (h == keccak256("FaceLedgerLib")) return address(FaceLedgerLib);
+        if (h == keccak256("ZetherAuditorLib")) return address(ZetherAuditorLib);
         revert(string.concat("unknown library ", n));
     }
 
@@ -492,7 +528,13 @@ contract LinkClosureTest is Test {
     /// compiled in; the split by flow, controller call 32: new, 1; `ZetherPoolLib` stays 7, its deposits insert by the
     /// same site) and in `PqzStateLib` (exactly 1, -> `PqzPoolInitLib.resolve`, the pool's resolution at `initialize`, its
     /// link reference; pqz-pool L2 Task 6: 0 -> 1) and in `PqzPoolDepositLib` (exactly 1, -> `PqzPoolStmtLib.noteIn`, step 2's
-    /// statement, its link reference; pqz-pool L2 Task 11: 0 -> 1).
+    /// statement, its link reference; pqz-pool L2 Task 11: 0 -> 1) and in `PqzPoolTaxLib` (exactly 2, -> `ConfTaxLib`'s
+    /// `requireLive` and `requireTerms`, its link reference; pqz-tax PC4). CTR-GOV-0037 (the verdict's check and the named
+    /// auditor's checks in linked libraries, each its own link reference): `PqzAuditorLib` new, 1 (-> `GovernanceLib.useLimited`);
+    /// `PqzBurnLib` 0 -> 1 and `PqzPoolDepositLib` 1 -> 2 (-> `PqzPoolStmtLib.requireVerdict`); `PqzTransferLib`, `PqzTaxLib`
+    /// and `PqzViewLib` 0 -> 2 (-> `PqzPoolStmtLib` as before, -> `PqzAuditorLib.landing`). PFS-0011 (payment from state B2,
+    /// 422e03b0d; `ConfTaxLib.versionsNow`, its link reference, one site each): `ZetherTaxLib` and `ZetherPoolTaxLib` 5 -> 6,
+    /// `PqzTaxLib` 2 -> 3.
     function test_libraryOpcodes() public view {
         for (uint256 n; n < names.length; ++n) {
             string memory name = names[n];
@@ -505,20 +547,40 @@ contract LinkClosureTest is Test {
             // RegulatedLib: plan T28's bodies inline `GovernanceUse.use`, whose one call to `GovernanceLib.useLimited` is
             // its only DELEGATECALL (0 -> 1; its link reference, already in every regulated kind's closure); round 3s:
             // `setList` checks the role as `use` does without its feature test, its own `useLimited` call (1 -> 2)
+            // ConfTaxLib (PTX-0006): `GovernanceUse.use`'s one call to `useLimited`
+            // ZetherAuditorLib (ABS-0003): `GovernanceUse.use`'s one call to `useLimited`; FaceLedgerLib, GovernanceRouterLib, WrapLimitsHashLib: none
+            // ZetherTaxLib (ZTX-0025): its one call to `ZetherLib.validateEnv` and five to `ConfTaxLib` (1 -> 5; B2: 5 -> 6)
+            // ZetherPoolTaxLib (ZPX-0011): its six calls to linked libraries (B2: 5 -> 6), everything else inlined
             // ZetherPoolKeys (zether-pool L2 Task 9): its calls to the three part libraries' `key`, one DELEGATECALL site
             uint256 want = h == keccak256("ZetherPoolLib")
                 ? 7
                 : h == keccak256("MtxPipelineLib") || h == keccak256("ZetherWrappedLib")
                     || h == keccak256("PqzWrappedLib") || h == keccak256("WrappedLib") || h == keccak256("RegulatedLib")
+                    || h == keccak256("PqzPoolTaxLib") || h == keccak256("PqzPoolDepositLib")
+                    || h == keccak256("PqzTransferLib") || h == keccak256("PqzViewLib")
                     ? 2
                     : h == keccak256("UARegistryAuxLib") || h == keccak256("UARegistryRegLib")
                         || h == keccak256("ZetherPoolKeys") || h == keccak256("UARegistryPayLib")
                         || h == keccak256("ZetherLib") || h == keccak256("ZetherPoolSpendLib")
-                        || h == keccak256("PqzStateLib") || h == keccak256("PqzPoolDepositLib")
+                        || h == keccak256("PqzStateLib") || h == keccak256("PqzAuditorLib")
+                        || h == keccak256("ConfTaxLib") || h == keccak256("PqzBurnLib")
+                        || h == keccak256("ZetherAuditorLib")
                         ? 1
-                        : 0;
+                        : h == keccak256("ZetherTaxLib") || h == keccak256("ZetherPoolTaxLib")
+                            ? 6
+                            : h == keccak256("PqzTaxLib") ? 3 : 0;
             assertEq(delegates, want, string.concat(name, ": DELEGATECALL count"));
         }
+    }
+
+    /// PWR-0018 obligation 2: `OpenFactoryLib` (the factory's own library, in no release's closure) creates, writes the
+    /// factory's index and emits since the creation engine moved into it, and still holds no SELFDESTRUCT, no CALLCODE
+    /// and no DELEGATECALL of its own (the same scan as above, on its deployed code).
+    function test_openFactoryLibOpcodes() public view {
+        (uint256 delegates, bool destruct, bool callcode) = _walk(address(OpenFactoryLib).code);
+        assertFalse(destruct, "OpenFactoryLib: SELFDESTRUCT");
+        assertFalse(callcode, "OpenFactoryLib: CALLCODE");
+        assertEq(delegates, 0, "OpenFactoryLib: DELEGATECALL count");
     }
 
     /// T66b §4.5 (M5), the opcode scan of every body module of every kind and of the DEX's D, on the deployed code
@@ -537,8 +599,7 @@ contract LinkClosureTest is Test {
             }
         }
         (address[] memory d,) = deployDexModules(address(0xFAC));
-        address[] memory dl = new address[](2);
-        (dl[0], dl[1]) = (address(GovernanceLib), address(TradeLib));
+        address[] memory dl = dexClosureLibs();
         seen += _scanModule("SCaaSDexGovernanceModule", d[0].code, dl, pins);
         seen += _scanModule("SCaaSDexLiquidityModule", d[1].code, dl, pins);
         assertEq(seen, vm.parseJsonKeys(pins, ".").length - 1, "every pinned module scanned");
@@ -617,6 +678,8 @@ contract LinkClosureTest is Test {
         // `ZetherPoolLib`'s data (Task 14): `H_pool`'s hash-to-curve DST, the store slot and the BLS12-381 modulus `p`
         // follow the code; `p`'s bytes hold 0xfe / 0xff, so the code ends before the DST
         end = _before(c, end, "SCAAS-ZETHER-POOL-SINK-V1");
+        // `ZetherPoolTaxLib`'s data (ZPX-0013): the store's counters slot then BLS12-381's `r`, whose bytes hold 0xfe / 0xff
+        end = _before(c, end, abi.encode(uint256(ZetherPoolStore.SLOT) + 5, ZetherPoolTypes.R));
         // pqz-pool L2 Task 7: the pool's empty-subtree tables (`PqzPoolPerm*.Z`, 2,112 B each) are data after the code
         // (`PqzPoolInitLib` pushes `z_32`), and their bytes hold 0xfe / 0xff: cut at the first exact copy of either
         end = _before(c, end, PqzPoolPermMds.Z);

@@ -110,6 +110,14 @@ for (const set of SETS) {
     });
   });
 
+  test(`${set}: opening.json's tax rows = the taxed payments built natively, every reader's opening`, () => {
+    const want = [...K.tax.rows, ...(K.tax.pool_rows ?? [])].map((r) =>
+      r.openings.map((o) => ({ role: o.role, leg: o.leg, opening: h0(o.opening) })),
+    );
+    assert.deepEqual([want.length, want.flat().length], K.tax.pool_rows ? [5, 19] : [3, 12]);
+    assert.deepEqual(C.tax, want);
+  });
+
   test(`${set}: every case, wasm = native (pqz-ffi opening::check_recipient / check_auditor)`, async () => {
     const w = await loadPqzWallet(bytes);
     assert.ok(isPqzWallet(w) && Object.isFrozen(w));
@@ -518,6 +526,7 @@ for (const set of SETS) {
         filled(32, 6),
         be8(0),
         be8(0),
+        concatBytes(filled(32, 7), be8(9), Uint8Array.of(1)), // the origin (PFS-0003): fromUA, be8(sendCounter), its kind
         Uint8Array.of(2),
       );
     const credit = (code, more = {}) => ({

@@ -21,6 +21,10 @@ import {Catalogue, pqzEnv, pinned, withModules} from "../helpers/Catalogue.sol";
 import {SigCheck} from "../../src/common/SigCheck.sol";
 import {IUARegistry} from "../../src/ua/IUARegistry.sol";
 import {EnvKit} from "../helpers/EnvKit.sol";
+import {PqzNamed} from "./helpers/PqzNamed.sol";
+
+using PqzNamed for NormalPqzToken;
+using PqzNamed for IPqzToken;
 
 /// A verifier that claims any precompile and proof system and says "supported" (review W-B).
 contract FakePqzVerifier {
@@ -394,11 +398,18 @@ contract PqzNormalTest is PqzFixture {
         bytes memory r = _rOf(out, bob);
         assertEq(cpt.transferEntry(ref), bytes.concat(keccak256(r), memo), "hash || memo");
         assertEq(cpt.transferCiphertextHash(ref), keccak256(r));
-        // group 3h (T59, C5): then the tail, ownTag 0 ‖ kv (bob 0, the auditor 0) ‖ u8(2)
+        // group 3h (T59, C5): then the tail, ownTag 0 ‖ kv (bob 0, the auditor 0) ‖ origin (PFS-0003) ‖ u8(2)
         assertEq(
             cpt.pqzEntryBlob(ref),
-            bytes.concat(r, _packed(_cut(out, PqzCt.CT, 128)), bytes32(0), bytes16(0), bytes1(0x02)),
-            "the op blob: R || P(v_f) || ownTag || kv || n"
+            bytes.concat(
+                r,
+                _packed(_cut(out, PqzCt.CT, 128)),
+                bytes32(0),
+                bytes16(0),
+                abi.encodePacked(alice, uint64(0), uint8(1)),
+                bytes1(0x02)
+            ),
+            "the op blob: R || P(v_f) || ownTag || kv || origin || n"
         );
         // disclosure of a COMPACT entry reads R from the blob: no bundle argument
         assertEq(_cut(cpt.disclosureStatement(ref, 0, 5, 1, 0), O_DU, PqzCt.CT), _cut(out, 0, PqzCt.CT), "u || v_t");

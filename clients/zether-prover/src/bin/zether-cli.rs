@@ -4,6 +4,8 @@
 //!   zether-cli pool-vectors <dir> write the pool rows (smartcontracts/vectors/zether-pool/, ZAP-0079)
 //!   zether-cli pool-entries prepare|prove <dir>  the hidden deposit rows' transfers (entries-transfer.json, L2 Task 18)
 //!   zether-cli auditor-pop <path> write smartcontracts/vectors/zether/auditor_pop.json (set-auditor A3)
+//!   zether-cli tax-vectors <dir> [--check]  the taxed payment's rows of smartcontracts/vectors/zether/ (feature test-hooks);
+//!                                 --check writes nothing and fails on a file that is not the generator's
 //!   zether-cli <command>          JSON request on stdin, JSON result on stdout
 //!
 //! Commands: keygen, encrypt, decrypt, proveTransfer, verifyTransfer, proveTransferMulti, verifyTransferMulti,
@@ -97,6 +99,8 @@ fn main() -> ExitCode {
             println!("{path}");
             ExitCode::SUCCESS
         }
+        #[cfg(feature = "test-hooks")]
+        Some("tax-vectors") => tax_vectors(&args[2..]),
         Some(cmd) => {
             let mut input = String::new();
             std::io::stdin().read_to_string(&mut input).expect("stdin");
@@ -116,4 +120,33 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+#[cfg(feature = "test-hooks")]
+fn tax_vectors(args: &[String]) -> ExitCode {
+    let (dir, check) = match args {
+        [d] => (std::path::Path::new(d), false),
+        [d, c] if c == "--check" => (std::path::Path::new(d), true),
+        _ => {
+            eprintln!("usage: zether-cli tax-vectors <dir> [--check]");
+            return ExitCode::FAILURE;
+        }
+    };
+    let mut rc = ExitCode::SUCCESS;
+    for (name, v) in zether_prover::vectors::tax() {
+        let (path, text) = (
+            dir.join(&name),
+            serde_json::to_string_pretty(&v).unwrap() + "\n",
+        );
+        if !check {
+            std::fs::write(&path, text).expect("write vector");
+            println!("{}", path.display());
+        } else if std::fs::read_to_string(&path).is_ok_and(|t| t == text) {
+            println!("ok {name}");
+        } else {
+            eprintln!("STALE {name}: not what the generator writes");
+            rc = ExitCode::FAILURE;
+        }
+    }
+    rc
 }

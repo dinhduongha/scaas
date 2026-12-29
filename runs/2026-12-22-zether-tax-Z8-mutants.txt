@@ -1,0 +1,7 @@
+# Z8 mutants at commit 4fd759112 (name | outcome | test)
+keys-against-the-sender-alone | killed | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped forge test --match-path test/zether/ZetherTaxVerifier.t.sol --match-test test_equalKeys_eachPair
+the-fee-bound-removed | killed | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped forge test --match-path test/zether/ZetherTaxVerifier.t.sol --match-test test_blockWordOutOfRange_refused
+the-floor-shift-not-applied | killed | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped forge test --match-path test/zether/ZetherTaxVerifier.t.sol --match-test test_tax_roundtrip
+E3-on-leg-0-alone | killed | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped forge test --match-path test/zether/ZetherTaxVerifier.t.sol --match-test test_sigmaEquations_eachHasAFixture
+A_aud-unread-without-the-auditor | killed | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped forge test --match-path test/zether/ZetherTaxVerifier.t.sol --match-test test_auditorOffLegFieldsRefused_tax
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded

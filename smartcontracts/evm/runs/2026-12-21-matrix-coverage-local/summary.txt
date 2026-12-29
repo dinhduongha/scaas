@@ -1,0 +1,39 @@
+# matrix-coverage (after public wraps, dev b4a7b17ca): the on-chain run, target local. Contracts UNAUDITED.
+# Each anvil: chain 31337, Amsterdam, 200 M gas, 128 KiB code, the Step 5 deploy by matrix.sh (137 txs). The PQ groups on a
+# local Nethermind PQZ copy (image scaas/nethermind-pqz:2.2.0-pooll2-n2304-kmax4096, engine pqz-core/nethermind/chain/
+# engine-pqz.json, COPY_SUBNET 10.76.23), taken down by the run's trap. Full output in the git-ignored *.log beside this file.
+# Seed: runs/2026-12-21-matrix-coverage-entries/coverage.json (coverage.py gen at b4a7b17ca + this branch's groups.json:
+# 15 groups, 3,276 entries). The note: note-local.txt (coverage.py note --net local over this directory).
+
+step | commit | rc | counts
+gap audit: gen against the 2026-12-09 seed | b4a7b17ca + work tree | - | 16 new entries (createPublicWraps, publicWraps, OpenFactoryLib's, PoseidonBls, publicWrapConfig / publicWrapGas of kinds 3 and 5); contracts in no group: DexPuller, V4PositionReader, V3PositionReader, UniswapExecutor, UAMemberKeysLib, BlsMultiBls12381Verifier, MldsaVerifyOnly44/65/87, PqChatStore (added to groups.json, with needs where no local chain has their dependency)
+run 1: matrix.sh local, every group, one anvil | c0de91557 (before its format pass) | - | aborted: matrix.sh edited while it ran (a shell reads its script as it goes); its directory runs/2026-12-21-matrix-coverage/ is not part of this record
+run 2: matrix.sh local, every group, one anvil + the copy | c0de91557 (before its format pass) | 1 | deploy 137; tokens 536/536 neg 13/13; gov 170/170 neg 27/27; dex 119/119 neg 16/16; liquidity 23/23 neg 6/6; misc 104/104 neg 25/25; zether 211/211 neg 2/2; zetherpool 169/169 neg 67/67; pq 288/288 neg 11/11; pqoff 276/276 neg 19/19 (with 1b verifier-pq-sign); pqzpool 600/600 calls 557/557 neg 361/361; pqzpublicwraps 123/123; verifiers calls 83/83 neg 90/90; mldsaalt 40/40 neg 5/5; rescue 25/25 neg 6/6. RED: publicwraps and pqchat did not compile (script bugs: IWrappedToken.DecimalsUnreadable / IZetherToken.UnderlyingConfidential; a second _store in PqChat.s.sol); pqzkeys oom-killed at 3G (capped), so pqzwallet, views, wraplimits did not run
+fix: the two script compile errors | c0de91557 (before its format pass) | 0 | forge build of PublicWraps.s.sol and PqChat.s.sol: successful
+run 3: MATRIX_GROUPS=publicwraps, own anvil | c0de91557 (before its format pass) | 0 | txs 23/23, negatives 5/5
+run 4: MATRIX_GROUPS=pqchat, own anvil | c0de91557 (before its format pass) | 0 | txs 47/47, negatives 11/11 (PqChatStore storeMessage twice, the views, PqChatShape)
+run 5: CAPPED_MEM=4G MATRIX_GROUPS="pqzkeys pqzwallet" (after the 3G kill) | c0de91557 (before its format pass) | 1 | oom-killed at 4G in forge script PqzKeysPublic (the release build of src + PqzKeys.s.sol); a separate forge build -j 1 of the same at 4G: killed after "Compiling 190 files". pqzkeys and pqzwallet NOT RUN (needs more than 4G; owner's call)
+rows added after run 2 | c0de91557 (before its format pass) | - | misc: setPaymentKemKey + setPaymentRequest (secp256k1 UA), registerBlsMulti (groups.json blsMulti n2t2, explicit 9 M limit: the verifier's POP_GAS 6.7 M), updateMsig of the msig; gov: mtxCancelNonceFor on t0r, TargetHasNoCode
+run 6: MATRIX_GROUPS="gov misc views wraplimits", one anvil | c0de91557 (before its format pass) | 1 | gov 171/171 neg 28/28; misc 106/107 (registerBlsMulti status 0 at forge's 3.69 M limit: below the verifier's POP_GAS) then forge stopped; views calls 3024/5783 (it reads only books with code on this anvil); wraplimits 168/168 neg 63/63
+run 7: MATRIX_GROUPS=misc, own anvil (the limit named) | c0de91557 (before its format pass) | 0 | txs 108/108, negatives 29/29
+coverage.py note --net local over this directory | c0de91557 (before its format pass) | - | 224 state-changing entries without a reason (below)
+
+## without a reason: 224
+# 216 are rows of pqzkeys (NOT RUN, memory): the PQZ kinds' public layer (NormalPqzToken 31, WrappedPqzToken 50,
+# NormalPqzRegulatedToken 48, WrappedPqzRegulatedToken 72), mtxLiquidityPull on kinds 1, 2, 3, 8, 9, 10, 11, setWrapLimits /
+# setWrapMember on kinds 3, 9, 11, GovernanceRouter mtxSetAuditorUA, UARegistry storePqzScopedPop (pqzkeys' mldsa-on rows,
+# README-mldsa-on.md). They need pqzkeys run at
+# more than 4G; no reason is recorded for them in notrun.json (a reason names what stops the call, never "not run").
+# 8 have no row in any group:
+tokens | WrappedZetherToken | setAuditorKey(bytes,uint32,bytes,bytes32) | the AUDITOR token of zethermore is kind 2 only
+tokens | WrappedZetherRegulatedToken | setAuditorKey(bytes,uint32,bytes,bytes32) | the regulated twin, kind 10 only
+pqchat | PqChat | addPath, addPathKeys, addPathList, commit, treeLeave, treeRemove | the tree mode (TreeKEM): the forge model (test/pqchat/PqChatTreeModel.sol) has no script port
+
+## the views group
+# Groups ran on separate anvils after run 2, so views (run 6) reads the deploy's book and gov's, misc's on that anvil only:
+# 3024 of 5783 view calls answered; run 2's views did not run (oom). The views reached per contract: table-local.txt.
+
+## superseded
+# The complete run (every group, pqzkeys at 5G, the rows above added, views over every book): ../2026-12-21-matrix-coverage-full/
+# (summary.txt there; 0 state-changing entries without a reason).
+# This run's coverage.json and records stay out of git: <scratchpad>/matrix-coverage-records-20261222/2026-12-21-matrix-coverage-local/.

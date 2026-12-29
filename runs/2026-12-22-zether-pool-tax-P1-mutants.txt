@@ -1,0 +1,7 @@
+# P1 mutants at commit 389427771 (name | outcome | test)
+L5-over-leg-0-alone | killed | cargo test --locked --release --features test-hooks --test tax_link -- tax_link_sum_binding
+L4-removed | killed | cargo test --locked --release --features test-hooks --test tax_link -- tax_link_each_equation
+one-gamma-for-every-leg | killed | cargo test --locked --release --features test-hooks --test tax_link -- tax_link_draws_recorded
+the-recipient-comparison-removed | killed | cargo test --locked --release --features test-hooks --test tax_link -- tax_recipient_key_each_leg
+equal-keys-between-neighbours-only | killed | cargo test --locked --release --features test-hooks --test tax_link -- tax_equal_keys_each_pair
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded

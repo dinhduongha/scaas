@@ -1,0 +1,13 @@
+# 3 mutants at commit f287db164 (name | outcome | test)
+no-eip2537-check | killed | python3 -I script/test_fork_live_gate.py names_each_check_alone
+no-eip8037-check | killed | python3 -I script/test_fork_live_gate.py names_each_check_alone
+failed-call-passes | killed | python3 -I script/test_fork_live_gate.py failover_never_next
+lower-bound-200 | killed | python3 -I script/test_fork_live_gate.py names_each_check_alone
+upper-bound-removed | killed | python3 -I script/test_fork_live_gate.py slope_not_a_point
+one-point-bound | killed | python3 -I script/test_fork_live_gate.py slope_not_a_point
+verdicts-by-number | killed | python3 -I script/test_fork_live_gate.py agreement_by_verdict
+end-exclusive | killed | python3 -I script/test_fork_live_gate.py window_ends_inclusive
+failover-next-node | killed | python3 -I script/test_fork_live_gate.py failover_never_next
+majority-to-unanimity | killed | python3 -I script/test_fork_live_gate.py agreement_by_verdict
+chain-check-removed | killed | python3 -I script/test_fork_live_gate.py another_chain_refused
+11 mutants, 11 killed, 0 survived (0 killed elsewhere), 0 not loaded

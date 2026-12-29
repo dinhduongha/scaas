@@ -28,6 +28,7 @@ import {
 import {EnvKit} from "../../helpers/EnvKit.sol";
 import {nid} from "../../helpers/Ids.sol";
 import {noVerdict} from "../helpers/PqzVerdicts.sol";
+import {PqzOrigin} from "../helpers/PqzOrigin.sol";
 import {PqzPoolRagequitBase} from "./PqzPoolRagequit.t.sol";
 import {PqzPoolPackedCases} from "./PqzPoolPackedCases.sol";
 
@@ -920,6 +921,10 @@ contract PqzPoolTwoStepTest is PqzPoolTwoStepBase {
         assertEq(_slice(bl, 16 + PqzCt.PKP, PqzCt.VP), x.o.vRecipient, "P(vRecipient) as received");
         assertEq(_slice(bl, 16 + PqzCt.PKP + PqzCt.VP, PqzCt.VP), x.o.vAuditor, "P(vAuditor) as received");
         assertEq(NormalPqzToken(t).pqzPendingCt(bob, 0, i), bytes.concat(x.u, x.vR), "the expansion");
+        address ptr = PqzOrigin.blobAt(IPqzToken(t), bob, 0, i);
+        bytes32 ref = keccak256(abi.encode("SCAAS-PQZ-POOL-ENTRY-V1", b.chainUid, t, b.nullifier));
+        PqzOrigin.word(ptr, t, ref);
+        PqzOrigin.check(ptr, t, b.chainUid, ref, 2, bytes32(b.nullifier.w0), b.nullifier.w1, true);
     }
 
     /// The view repeats no entry check: it answers for a consumed record and for an unknown one (zero `cw`, no recipient),

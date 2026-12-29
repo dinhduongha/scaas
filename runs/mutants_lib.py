@@ -7,10 +7,13 @@ survival recorded `survived (expected)`, and its kill (`killed (expected to surv
 one mutant at a time, runs its test command from the worktree root (through scripts/capped, foreground), restores the files
 byte for byte, and records the outcome in the task's `-mutants.txt` (the whole list's run replaces it, a run of named mutants
 adds its batch below): `killed` (the test failed), `survived` (it passed),
-`not loaded` (the text is missing or the mutant does not compile). Each distinct command runs its baseline once per run, never once per mutant. Inside a capped scope (a session:
+`not loaded` (the text is missing or the mutant does not compile), `not run (...)` (red with no failed test in the output, or
+ended by a signal: no kill, `verdict`). The console and the log name what matters of a run that is no clean kill, a red
+baseline's too, below its verdict (`why`). Each distinct command runs its baseline once per run, never once per mutant. Inside a capped scope (a session:
 pqz-core/nethermind/test-session.sh run, owner 2026-12-16 "D") a selected command naming scripts/capped is refused (rc 2,
-nothing written): the session holds the slot. A run, baseline or mutant, that ran no test
-(scripts/mutant_guard.py `ran_nothing`) refuses the whole run (rc 2, nothing written). A mutant's output with a line starting `[mutants] ABORT` (test-session.sh:
+nothing written): the session holds the slot. A baseline that ran no test (scripts/mutant_guard.py `ran_nothing`) fails the
+rows of its own command, `not run (its baseline ran no test)`, and the others run; a mutant's green run of no test refuses
+the whole run (rc 2, nothing written). A mutant's output with a line starting `[mutants] ABORT` (test-session.sh:
 its session could not be kept clean) stops the run there (rc 2, nothing written, the files restored; review RR1-3). Last line: `N mutants, K killed, S survived, L not loaded`.
 A hung run is `killed (timeout N s)`: each command first runs once unmutated (it must pass), and a mutant's run past 3 x
 that baseline (at least 10 min, or `--timeout N`) has its whole process group killed; it counts as killed. A target file that
@@ -20,10 +23,12 @@ SIGINT / SIGTERM too (scripts/mutant_guard.py, owner 2026-11-24). Full output in
 (.github/workflows/mutants.yml, ARCH-POS-0032): its module-level `TASKS` (name -> mutants, the runner selecting one by an
 environment variable), an aggregate `all` left out when it has others; a runner with no `TASKS` has one task, `one`. The
 runner is imported, not run (its `__main__` block stays out). `--prepare <runner> <task>` runs the runner's module-level
-`PREPARE[task]` (a shell command, from the root) when it has one: the inputs a fresh CI runner lacks (review CX-4). A task in
+`PREPARE[task]` (a shell command, from the root) when it has one: the inputs a fresh CI runner lacks (review CX-4). `--plan <runner> <shards> <tasks> [<name>...]` prints
+the sweep's cells (`plan`). A task in
 the runner's `LOCAL_ONLY` (passed to `main`: its commands need the machine, Docker images or a chain copy) is not run under
 the sweep's MUTANTS_CI=1: `[mutants] <task>: local only: see runs/<record>`, rc 0 (rc 2 when that record is missing)."""
 import importlib.util
+import json
 import os
 import re
 import subprocess
@@ -33,6 +38,76 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import mutant_guard as G  # noqa: E402
+
+
+# a failed test in any runner's output: cargo, forge, unittest, go, dotnet (FAIL, FAILED, a panic), node, dart
+FAILED = re.compile(
+    r"\bFAIL(?:ED|URE)?\b|panicked at|AssertionError|^error: test failed|^not ok |^\s*✖ |: .* \[E\]$|^Failed!|^\s*Failed \S",
+    re.M,
+)
+# ended from outside (the OOM killer, a cancelled job): SIGKILL or SIGTERM, of the command or as cargo and sh report one of
+# its processes. An abort or a segfault is the test's own end.
+KILLED = re.compile(r"\(signal: (?:9|15)\b|^(?:Killed|Terminated)$|line \d+: +\d+ (?:Killed|Terminated)\b", re.M)
+NOT_COMPILED = ("error[E", "could not compile", "Compiler run failed", "SyntaxError")
+
+
+def verdict(p, text, ex):
+    """The outcome of a mutant's run `p` with the output `text`; `ex`: the row's expected text, if any. A kill needs a failed
+    test (or the row's own failure text, of a script that names none): a red run without one proves nothing about the
+    mutant, so it is `not run (...)`, never a kill, and the whole run exits non-zero."""
+    if p.timeout:
+        return G.outcome(p, "killed")
+    if p.returncode == 0:
+        return "survived"
+    if p.returncode in (-9, -15, 137, 143) or KILLED.search(text):
+        return "not run (ended by a signal)"
+    if any(m in text for m in NOT_COMPILED):
+        return "not loaded"
+    want = ex[0] if ex else ""
+    if not FAILED.search(text) and not (want and want in text):
+        return "not run (no failed test)"
+    return "killed" if want in text else "killed elsewhere"
+
+
+# in the lines of `why`: a failed test's name alone (cargo), the lines a message starts at, a compile error (rustc, solc, python)
+NAME = re.compile(r"^test .* FAILED$")
+MESSAGE = re.compile(FAILED.pattern.replace("^error: test failed|", ""))
+COMPILE = re.compile(r"^\s*error(?:\[E\d+\])?: (?!could not compile|test failed|aborting)|^Error \(\d+\)|SyntaxError")
+ANSI = re.compile(r"\x1b\[[0-9;]*m")
+PROGRESS = re.compile(r"^\s*(?:Compiling|Checking|Finished|Running|Fresh|Download(?:ed|ing)|Blocking) |^\[capped\]")
+
+
+def clean(outcome):
+    """a row whose outcome needs no reading: a kill (by its deadline too), a control that survived"""
+    return outcome in ("killed", "survived (expected)") or outcome.startswith("killed (timeout")
+
+
+def why(p, ex=()):
+    """What a run that is no clean kill printed that matters, for the lines below its verdict (CI's log shows no more):
+    the row's expected text, then the failed tests' names (10) and their messages, or the first compile errors; the last
+    lines of stdout and stderr where the output has neither. Read from the whole output, at most 40 lines of 200
+    characters, each behind `    | ` (no line of a test's is a runner's own or a workflow command)."""
+    out, err = (
+        [y for y in ANSI.sub("", x or "").splitlines() if y.strip() and not PROGRESS.search(y)] for x in (p.stdout, p.stderr)
+    )
+    lines = out + err
+    got = [f"expected: {ex[0]!r}"] if ex and ex[0] else []
+    if p.returncode != 0:
+        if any(m in x for x in lines for m in NOT_COMPILED):
+            names, start, more = [], COMPILE, 12
+        else:
+            names, start, more = [x for x in lines if NAME.search(x)], MESSAGE, 8
+        got += names[:10] + ([f"... and {len(names) - 10} more failed tests"] if len(names) > 10 else [])
+        found, end = [], 0
+        for i, x in enumerate(lines):
+            if start.search(x) and not NAME.search(x):
+                end = i + more
+            if i < end and not NAME.search(x):
+                found.append(x)
+        got += found
+        if names or found:
+            return "".join(f"    | {x[:200]}\n" for x in got[:40])
+    return "".join(f"    | {x[:200]}\n" for x in got + out[-12:] + err[-12:])
 
 
 def check(mutants):
@@ -62,7 +137,7 @@ def run(task, mutants, only=None, prefix="2026-11-21-avax-dot-arweave"):
     sha = subprocess.run(
         ["git", "rev-parse", "--short=9", "HEAD"], cwd=ROOT, capture_output=True, text=True
     ).stdout.strip()
-    rows, counts = [], {"killed": 0, "survived": 0, "killed elsewhere": 0, "not loaded": 0}
+    rows, counts = [], {"killed": 0, "survived": 0, "killed elsewhere": 0, "not loaded": 0, "not run": 0}
     controls = {"survived (expected)": 0, "killed (expected to survive)": 0, "broken": 0}
     with log.open("w") as lg:
         lg.write(f"# {task} mutants at commit {sha}\n")
@@ -76,22 +151,23 @@ def run(task, mutants, only=None, prefix="2026-11-21-avax-dot-arweave"):
                 f"\n## baseline\n$ {cmd}\nrc={p.returncode} in {p.seconds:.0f} s\n{(p.stdout + p.stderr)[-6000:]}\n"
             )
             if p.returncode != 0:
-                print(f"[mutants] {task}: FAIL baseline red (rc={p.returncode}), nothing written: {cmd}")
+                print(f"[mutants] {task}: FAIL baseline red (rc={p.returncode}), nothing written: {cmd}\n{why(p)}", end="")
                 return 2
             if G.ran_nothing(p.stdout + p.stderr):
-                print(f"[mutants] {task}: FAIL baseline ran no test, nothing written: {cmd}")
-                return 2
+                print(f"[mutants] {task}: FAIL baseline ran no test, its rows are not run: {cmd}", flush=True)
+                base[cmd] = None
+                continue
             base[cmd] = p.seconds
         for k, (name, edits, cmd, *ex) in enumerate(mutants, 1):
             if only and name not in only:
                 continue
             files = {ROOT / f: (ROOT / f).read_bytes() for f, _, _ in edits}
-            outcome = None
+            outcome, detail = G.NO_BASE if base[cmd] is None else None, ""
             try:
-                for f, old, new in edits:
+                for f, old, new in edits if outcome is None else ():
                     text = (ROOT / f).read_text()
-                    if text.count(old) != 1:
-                        outcome = "not loaded"
+                    if (n := text.count(old)) != 1:
+                        outcome, detail = "not loaded", f"    | {f}: the text occurs {n} times\n"
                         break
                     (ROOT / f).write_text(text.replace(old, new, 1))
                 if outcome is None:
@@ -107,16 +183,7 @@ def run(task, mutants, only=None, prefix="2026-11-21-avax-dot-arweave"):
                     if not p.timeout and p.returncode == 0 and G.ran_nothing(text):
                         print(f"[mutants] {task}: FAIL {name}: its run ran no test, nothing written: {cmd}")
                         return 2
-                    if p.timeout:
-                        outcome = G.outcome(p, "killed")
-                    elif p.returncode == 0:
-                        outcome = "survived"
-                    elif any(m in text for m in ("error[E", "could not compile", "Compiler run failed", "SyntaxError")):
-                        outcome = "not loaded"
-                    elif ex and ex[0] not in text:
-                        outcome = "killed elsewhere"
-                    else:
-                        outcome = "killed"
+                    outcome, detail = verdict(p, text, ex), why(p, ex)
             finally:
                 G.restore(files)
             if ex[1:2] == ["survives"]:  # a control, not scored
@@ -131,16 +198,20 @@ def run(task, mutants, only=None, prefix="2026-11-21-avax-dot-arweave"):
             else:
                 counts[G.counted(outcome)] += 1
             rows.append(f"{name} | {outcome} | {cmd.split('&&')[-1].strip()}")
-            print(f"[mutants] {task} {name}: {outcome}", flush=True)
+            said = f"[mutants] {task} {name}: {outcome}\n" + ("" if clean(outcome) else detail)
+            lg.write(said)
+            print(said, end="", flush=True)
     total = sum(counts.values())
     summary = (f"{total} mutants, {counts['killed']} killed, {counts['survived'] + counts['killed elsewhere']} survived"
                f" ({counts['killed elsewhere']} killed elsewhere), {counts['not loaded']} not loaded")
+    if counts["not run"]:
+        summary += f", {counts['not run']} not run"
     if any(controls.values()):
         summary += f"; {controls['survived (expected)']} control survived as expected"
         if controls["killed (expected to survive)"]:
             summary += f", {controls['killed (expected to survive)']} killed (expected to survive)"
         if controls["broken"]:
-            summary += f", {controls['broken']} not run as a control (not loaded or killed elsewhere)"
+            summary += f", {controls['broken']} not run as a control (not loaded, not run or killed elsewhere)"
     batch = f"# {task} mutants at commit {sha} (name | outcome | test)\n" + "\n".join(rows) + f"\n{summary}\n"
     # a run of named mutants adds its batch; the whole list's run replaces the record (zether-pool L3 re-review FR1-6)
     out.write_text((out.read_text() if only and out.exists() else "") + batch)
@@ -197,21 +268,9 @@ def is_control(m):
     return m[4:5] == ("survives",)
 
 
-def _outcome(p, text, ex):
-    if p.timeout:
-        return G.outcome(p, "killed")
-    if p.returncode == 0:
-        return "survived"
-    if any(m in text for m in ("error[E", "could not compile", "Compiler run failed", "SyntaxError")):
-        return "not loaded"
-    if ex and ex[0] not in text:
-        return "killed elsewhere"
-    return "killed"
-
-
 def run_lanes(task, mutants, only, prefix, lanes, jobs):
     """`run`'s contract (the same rows in list order, the same summary and return codes) with `jobs` workers, one lane
-    each (`Lanes`). The baseline runs once per distinct command per lane; a red or empty baseline, or a mutant run that
+    each (`Lanes`). The baseline runs once per distinct command per lane; a red baseline, or a mutant run that
     ran no test, stops every worker and writes nothing (rc 2). On a signal the main thread kills the running groups;
     each worker restores its lane's files in its `finally`."""
     import queue
@@ -278,13 +337,14 @@ def run_lanes(task, mutants, only, prefix, lanes, jobs):
             note(f"\n## baseline (lane {w})\n$ {cmd}\nrc={p.returncode} in {p.seconds:.0f} s\n{text[-6000:]}\n")
             if stop.is_set():
                 return
-            if p.returncode != 0 or G.ran_nothing(text):
-                fatal.append(
-                    f"baseline {f'red (rc={p.returncode})' if p.returncode else 'ran no test'} in lane {w}: {cmd}"
-                )
+            if p.returncode != 0:
+                note(said := why(p))
+                fatal.append(f"baseline red (rc={p.returncode}) in lane {w}: {cmd}\n{said}")
                 stop.set()
                 return
-            base[cmd] = p.seconds
+            if none := G.ran_nothing(text):
+                print(f"[mutants] {task}: FAIL baseline ran no test, its rows are not run: {cmd}", flush=True)
+            base[cmd] = None if none else p.seconds
         while not stop.is_set():
             try:
                 k, (name, edits, cmd, *ex) = todo.get_nowait()
@@ -296,12 +356,12 @@ def run_lanes(task, mutants, only, prefix, lanes, jobs):
                     fatal.append(f"lane mutants-{w}: {f} differs from the work tree")
                     stop.set()
                     return
-            outcome = None
+            outcome, detail = G.NO_BASE if base[cmd] is None else None, ""
             try:
-                for f, old, new in edits:
+                for f, old, new in edits if outcome is None else ():
                     text = (lane / f).read_text()
-                    if text.count(old) != 1:
-                        outcome = "not loaded"
+                    if (n := text.count(old)) != 1:
+                        outcome, detail = "not loaded", f"    | {f}: the text occurs {n} times\n"
                         break
                     (lane / f).write_text(text.replace(old, new, 1))
                 if outcome is None:
@@ -319,12 +379,14 @@ def run_lanes(task, mutants, only, prefix, lanes, jobs):
                         fatal.append(f"{name}: its run ran no test: {cmd}")
                         stop.set()
                         return
-                    outcome = _outcome(p, text, ex)
+                    outcome, detail = verdict(p, text, ex), why(p, ex)
             finally:
                 G.restore(files)
             with lock:
                 results[k] = (name, outcome, cmd)
-            print(f"[mutants] {task} {name}: {outcome}", flush=True)
+            said = f"[mutants] {task} {name}: {outcome}\n" + ("" if clean(outcome) else detail)
+            note(said)
+            print(said, end="", flush=True)
 
     # Each worker sets its own event on exit. The main thread never joins a worker: on Python 3.12 a signal that interrupts
     # Thread.join (or is_alive) marks a running thread stopped (bpo-45274's handler), and the interpreter would then exit
@@ -354,9 +416,10 @@ def run_lanes(task, mutants, only, prefix, lanes, jobs):
     with log.open("w") as lg:
         lg.write(f"# {task} mutants at commit {sha}, {jobs} lane(s)\n" + "".join(logs))
     if fatal:
-        print(f"[mutants] {task}: FAIL {fatal[0]}, nothing written")
+        first, _, said = fatal[0].partition("\n")
+        print(f"[mutants] {task}: FAIL {first}, nothing written\n{said}", end="")
         return 2
-    counts = {"killed": 0, "survived": 0, "killed elsewhere": 0, "not loaded": 0}
+    counts = {"killed": 0, "survived": 0, "killed elsewhere": 0, "not loaded": 0, "not run": 0}
     rows = []
     for k, _ in sel:
         name, outcome, cmd = results[k]
@@ -367,6 +430,8 @@ def run_lanes(task, mutants, only, prefix, lanes, jobs):
         f"{total} mutants, {counts['killed']} killed, {counts['survived'] + counts['killed elsewhere']} survived"
         f" ({counts['killed elsewhere']} killed elsewhere), {counts['not loaded']} not loaded"
     )
+    if counts["not run"]:
+        summary += f", {counts['not run']} not run"
     batch = f"# {task} mutants at commit {sha} (name | outcome | test)\n" + "\n".join(rows) + f"\n{summary}\n"
     out.write_text((out.read_text() if only and out.exists() else "") + batch)  # as `run`: a named run adds its batch
     print(summary)
@@ -375,7 +440,11 @@ def run_lanes(task, mutants, only, prefix, lanes, jobs):
 
 
 def main(task, mutants, prefix="2026-11-21-avax-dot-arweave", lanes=None, local_only=()):
+    G.takes(("check", "run"), [m[0] for m in mutants])
     mode = sys.argv[1] if len(sys.argv) > 1 else "check"
+    if blank := [m[0] for m in mutants if m[3:4] == ("",) and not is_control(m)]:  # any failure at all would hold it
+        print(f"[mutants] {task}: FAIL an empty expected text, nothing written: {' '.join(blank)}")
+        sys.exit(2)
     if mode == "run" and task in local_only and os.environ.get("MUTANTS_CI") == "1":
         # ARCH-POS-0032: a task whose commands need the machine (Docker images, a chain copy) runs there; CI's sweep names
         # its committed record instead, and refuses a task that has none
@@ -416,6 +485,44 @@ def tasks_of(runner):
     return [n for n in names if n != "all"] or names
 
 
+def shards(mutants, n):
+    """The names of `mutants` in at most `n` parts, none empty, every name in exactly one. The rows of one command stay
+    together (a part runs the baseline of its own commands alone); the largest group first, into the lightest part, a
+    baseline weighing as one mutant. The same list and `n` give the same parts."""
+    groups = {}
+    for m in mutants:
+        groups.setdefault(m[2], []).append(m[0])
+    parts = [[] for _ in range(min(n, len(groups)))]
+    weight = [0] * len(parts)
+    for g in sorted(groups.values(), key=len, reverse=True):
+        k = weight.index(min(weight))
+        parts[k] += g
+        weight[k] += len(g) + 1
+    names = [x for p in parts for x in p]
+    if len(set(names)) != len(names) or sorted(names) != sorted(m[0] for m in mutants):
+        raise SystemExit("[mutants] shards: a name twice in the list: the parts would not be the list")
+    return parts
+
+
+def plan(runner, tasks, n, names):
+    """The sweep's cells, one JSON line: `[{task, shard, names}]`, `names` null for a whole task as one cell (the runner's own
+    whole-list run). `names` cuts one task to some of its rows."""
+    lists = getattr(_load(runner), "TASKS", None) or {}
+    cells = []
+    for t in tasks:
+        ms = lists.get(t)
+        if ms is None or (n == 1 and not names):
+            if ms is None and (n > 1 or names):
+                raise SystemExit(f"[mutants] {t}: the runner has no TASKS: no shards, no names")
+            cells.append({"task": t, "shard": 1, "names": None})
+            continue
+        if missing := sorted(set(names) - {m[0] for m in ms}):
+            raise SystemExit(f"[mutants] {t}: not in the task's list: {' '.join(missing)}")
+        parts = shards([m for m in ms if not names or m[0] in names], n)
+        cells += [{"task": t, "shard": i, "names": p} for i, p in enumerate(parts, 1)]
+    return cells
+
+
 def prepare(runner, task):
     """review CX-4: the runner's PREPARE[task] (a shell command or None), run from the root before a CI shard's run"""
     cmd = (getattr(_load(runner), "PREPARE", None) or {}).get(task)
@@ -426,11 +533,27 @@ def prepare(runner, task):
     return subprocess.run(cmd, shell=True, executable="/bin/bash").returncode
 
 
-if __name__ == "__main__":
-    if len(sys.argv) not in (3, 4) or sys.argv[1] not in ("--list-tasks", "--prepare") or (sys.argv[1] == "--prepare") != (len(sys.argv) == 4):
-        sys.exit("usage: python3 -I runs/mutants_lib.py --list-tasks <runner> | --prepare <runner> <task>")
-    runner = Path(sys.argv[2]).resolve()
+def cli(argv):
+    usage = (
+        "usage: python3 -I runs/mutants_lib.py --list-tasks <runner> | --prepare <runner> <task> | "
+        "--plan <runner> <shards> <task>[,<task>...] [<name>...]"
+    )
+    mode, n = (argv or [""])[0], len(argv)
+    if not (mode == "--list-tasks" and n == 2 or mode == "--prepare" and n == 3 or mode == "--plan" and n >= 4):
+        raise SystemExit(usage)
+    runner = Path(argv[1]).resolve()
     os.chdir(runner.parents[1])  # a runner reads its targets by paths from its root
-    if sys.argv[1] == "--prepare":
-        sys.exit(prepare(runner, sys.argv[3]))
+    if mode == "--prepare":
+        return prepare(runner, argv[2])
+    if mode == "--plan":
+        tasks, names = argv[3].split(","), argv[4:]
+        if not argv[2].isdigit() or int(argv[2]) < 1 or (names and len(tasks) != 1):
+            raise SystemExit(usage + "; shards >= 1; names cut one task")
+        print(json.dumps(plan(runner, tasks, int(argv[2]), names)))
+        return 0
     print("\n".join(tasks_of(runner)))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(cli(sys.argv[1:]))

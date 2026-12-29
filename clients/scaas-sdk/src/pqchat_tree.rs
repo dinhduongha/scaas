@@ -1470,7 +1470,8 @@ impl PqCommitShape {
 }
 
 /// ARCH-POS-0033 (owner 2026-11-30): at 512 leaves an ML-DSA-87 author's commit carries at most 16 Adds (the worst Adds commit
-/// at 20 changes is 17.03 M regular, over 2^24; the contract keeps 20).
+/// at 20 changes was 17.03 M regular, over 2^24, and is 16.55 M since CTR-UA-0079's key check, over the cap less the margin; the
+/// contract keeps 20).
 pub const MLDSA87_ADDS_512: u64 = 16;
 
 /// The most Adds one commit of `s` may carry whatever the gas: the session's changes per commit (`scaas-ua`'s
@@ -2299,9 +2300,9 @@ mod tests {
             .unwrap()
             .regular,
             // the path-less delta P4's rows (gas/pqchat-tree.json regenerated: the record's two fields): 16,310,179 ->
-            // 16,314,102; gas-8037 T4 (the rows on the paged list): 16,314,102 -> 16,316,364, under the margined cap
-            // 16,357,786
-            16_316_364
+            // 16,314,102; gas-8037 T4 (the rows on the paged list): 16,314,102 -> 16,316,364; the KEM key check of
+            // CTR-UA-0079 at 18,984 less an Add: 16,316,364 -> 16,012,572, under the margined cap 16,357,786
+            16_012_572
         );
         let sixteen = PqCommitShape {
             adds: 16,
@@ -2335,10 +2336,19 @@ mod tests {
             "{e:?}"
         );
         // at 60 M the bound commit plans with ML-DSA-65, in C37's order, the held ciphertext last and alone; with ML-DSA-87 its
-        // record alone is over 2^24 by the rows (20 Adds on 511 targets measured at 16.58 M with the verify, 32 admins and
-        // 4,124 B of info adding 0.34 M), refused by name
-        let e = plan_commit(&g, L60, "mldsa87", &bounds()).unwrap_err();
-        assert!(e.what == "commit" && e.regular > 1 << 24, "{e:?}");
+        // record (20 Adds on 511 targets, 32 admins, 4,124 B of info) is 16,553,892 by the rows since the KEM key check of
+        // CTR-UA-0079: under 2^24, over the cap less the margin, which refuses it by name (`split_adds` sends 16 + 4)
+        let p = plan_commit(&g, L60, "mldsa87", &bounds()).unwrap();
+        assert_eq!(
+            (p.txs[0].entry, p.txs[0].gas.regular),
+            ("commit", 16_553_892)
+        );
+        let m = margined(L60);
+        let e = plan_commit(&g, m, "mldsa87", &bounds()).unwrap_err();
+        assert!(
+            e.what == "commit" && e.regular > m.tx_regular.unwrap(),
+            "{e:?}"
+        );
         let p = plan_commit(&g, L60, "mldsa65", &bounds()).unwrap();
         let names: Vec<&str> = p.txs.iter().map(|t| t.entry).collect();
         // ARCH-POS-0033: the 511 targets' list in four pages

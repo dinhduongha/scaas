@@ -166,6 +166,9 @@ pub struct NamespaceCfg {
     pub allow_call: bool,
     #[serde(default = "default_max_live_jobs")]
     pub max_live_jobs: u32,
+    /// Proof work on the namespace's unsigned pool jobs, a minute (NODE-JOB-0030).
+    #[serde(default = "default_pool_work_per_minute")]
+    pub pool_work_per_minute: u32,
 }
 
 /// `[mesh]`: P1 chỉ đọc danh sách bootstrap; các tham số bus (bind, cert…) đến cùng S5.
@@ -404,6 +407,9 @@ pub struct ChainCfg {
     pub gossip: bool,
     #[serde(default = "default_exclusive_ms")]
     pub exclusive_ms: u64,
+    /// How far ahead a pool job's deadline may lie (NODE-JOB-0030).
+    #[serde(default = "default_pool_max_valid_for_secs")]
+    pub pool_max_valid_for_secs: u32,
     /// The top-level `[pqz_verifier]`, set by [`Config::load`] (never read from a `[[chains]]` table).
     #[serde(skip)]
     pub pqz_verifier: PqzVerifierCfg,
@@ -549,6 +555,7 @@ impl Default for ChainCfg {
             profile: private(),
             gossip: false,
             exclusive_ms: default_exclusive_ms(),
+            pool_max_valid_for_secs: default_pool_max_valid_for_secs(),
             pqz_verifier: PqzVerifierCfg::default(),
             rpc_timeout_ms: default_rpc_timeout_ms(),
             rpc_simulate_timeout_ms: default_rpc_simulate_timeout_ms(),
@@ -645,6 +652,12 @@ fn default_max_established() -> u32 {
 }
 fn default_exclusive_ms() -> u64 {
     7000
+}
+fn default_pool_max_valid_for_secs() -> u32 {
+    2_592_000
+}
+fn default_pool_work_per_minute() -> u32 {
+    6
 }
 fn private() -> String {
     "private".into()
@@ -1114,6 +1127,7 @@ impl Config {
                 state: "active".into(),
                 allow_call: n.allow_call,
                 max_live_jobs: n.max_live_jobs.into(),
+                pool_work_per_minute: n.pool_work_per_minute.into(),
                 chains,
             });
         }
@@ -1237,8 +1251,13 @@ pub struct Rate {
 impl Rate {
     /// `floor(amount × units / per) >= quote`, exact (`amount × units >= quote × per` in 256 bits).
     pub fn covers(&self, amount: u128, quote: u128) -> bool {
-        use alloy::primitives::U256;
-        U256::from(amount) * U256::from(self.units) >= U256::from(quote) * U256::from(self.per)
+        self.covers_u256(alloy::primitives::U256::from(amount), quote)
+    }
+
+    /// [`Rate::covers`] of a 256-bit amount, never cut to 128 bits (the products in 512).
+    pub fn covers_u256(&self, amount: alloy::primitives::U256, quote: u128) -> bool {
+        use alloy::primitives::U512;
+        U512::from(amount) * U512::from(self.units) >= U512::from(quote) * U512::from(self.per)
     }
 }
 
@@ -1261,6 +1280,9 @@ pub struct FeeRule {
     pub min_amount: u128,
     /// `amount`: the fixed fee of a call, a minimum like `min_amount` (PLANNED).
     pub amount: Option<u128>,
+    /// `hidden_fee_ua` (EVM and Hedera, PTX-0040, ZPX-0015): the operator's UA a taxed payment's hidden fee and a header's
+    /// `txFee` are counted for; unset: neither is counted.
+    pub hidden_fee_ua: Option<alloy::primitives::B256>,
 }
 
 impl FeeRule {
@@ -1272,6 +1294,7 @@ impl FeeRule {
         rate: None,
         min_amount: 0,
         amount: None,
+        hidden_fee_ua: None,
     };
 
     /// A charging rule with conversion at `units` per base unit.
@@ -1416,10 +1439,10 @@ fn fee_rule_of(t: &toml::Table, base: &FeeRule, at: &str, functions_ok: bool) ->
     for k in t.keys() {
         if !matches!(
             k.as_str(),
-            "enabled" | "charge" | "convert" | "rate" | "min_amount" | "amount"
+            "enabled" | "charge" | "convert" | "rate" | "min_amount" | "amount" | "hidden_fee_ua"
         ) && !(functions_ok && k == "functions")
         {
-            bail!("RELAY_FEE_CONFIG: {at}.{k} is not a fee setting (enabled, charge, convert, rate, min_amount, amount{})",
+            bail!("RELAY_FEE_CONFIG: {at}.{k} is not a fee setting (enabled, charge, convert, rate, min_amount, amount, hidden_fee_ua{})",
                 if functions_ok { ", functions" } else { "" });
         }
     }
@@ -1451,6 +1474,17 @@ fn fee_rule_of(t: &toml::Table, base: &FeeRule, at: &str, functions_ok: bool) ->
         rate,
         min_amount: amount("min_amount")?.unwrap_or(base.min_amount),
         amount: amount("amount")?.or(base.amount),
+        hidden_fee_ua: match t.get("hidden_fee_ua") {
+            None => base.hidden_fee_ua,
+            Some(v) => Some(
+                v.as_str()
+                    .and_then(|s| crate::metatx::b32(s).ok())
+                    .filter(|u| !u.is_zero())
+                    .with_context(|| {
+                        format!("RELAY_FEE_CONFIG: {at}.hidden_fee_ua must be the operator's UA, 0x and 64 hex digits, not zero, not {v}")
+                    })?,
+            ),
+        },
     };
     if r.convert && r.rate.is_none() {
         bail!("RELAY_FEE_NO_RATE: {at} has convert = true without a rate");
@@ -1508,14 +1542,14 @@ impl ChainCfg {
             if OLD_RELAY_FEE_KEYS.contains(&k.as_str()) {
                 bail!("RELAY_FEE_OLD_KEY: params.relay_fee.{k} is the shape before NODE-JOB-37 (owner 2026-12-04); give each \
                     fee token its own table in the fee file (fee_file in node.toml, see node.fee.example.toml): \
-                    [\"<chain key>\".relay_fee.\"<token>\"] = {{ enabled, charge, convert, rate, min_amount, amount, \
+                    [\"<chain key>\".relay_fee.\"<token>\"] = {{ enabled, charge, convert, rate, min_amount, amount, hidden_fee_ua, \
                     functions }}; only the conversion (rate, convert = true) is enforced today, min_amount and amount are \
                     PLANNED");
             }
             // T17 fix 1: a misspelt key (`min_ammount`) is an error, never ignored
             let (Some(table), true) = (v.as_table(), k == "default" || canon.is_some()) else {
                 bail!("RELAY_FEE_CONFIG: params.relay_fee.{k} is not a key of the {} family ({named_list}) nor a token's \
-                    table (\"<token>\" or default = {{ enabled, charge, convert, rate, min_amount, amount, functions }}, \
+                    table (\"<token>\" or default = {{ enabled, charge, convert, rate, min_amount, amount, hidden_fee_ua, functions }}, \
                     in the fee file)", self.family);
             };
             if let Some(other) = canon.and_then(|c| seen.insert(c, k.clone())) {
@@ -1541,6 +1575,11 @@ impl ChainCfg {
                 }
             }
             for r in std::iter::once(&rule).chain(functions.values()) {
+                if r.hidden_fee_ua.is_some() && !matches!(self.family.as_str(), "evm" | "hedera") {
+                    bail!(
+                        "RELAY_FEE_CONFIG: {at}: hidden_fee_ua is for the evm and hedera families"
+                    );
+                }
                 if r.convert && !CONVERT_FAMILIES.contains(&self.family.as_str()) {
                     bail!("RELAY_FEE_CONVERT_UNSUPPORTED: {at}: the {} lane computes no gas quote; set convert = false",
                         self.family);
@@ -1726,6 +1765,7 @@ impl ChainCfg {
             dex: self.dex.map(|a| format!("{a:#x}")),
             gossip: self.gossip,
             exclusive_ms: self.exclusive_ms as i64,
+            pool_max_valid_for_secs: self.pool_max_valid_for_secs.into(),
         }
     }
 
@@ -2000,7 +2040,7 @@ finality = { mode = "depth", depth = 1, quorum = 1 }
     #[test]
     fn chain_pair_and_private_genesis_at_start() {
         const AVAX: &str = "0x31ced5b9beb7f8782b014660da0cb18cc409f121f408186886e1ca3e8eeca96b";
-        const SCAAS: &str = "0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2";
+        const SCAAS: &str = "0xa9962a6f3fa82855de575ef258272b5265b709d3c104100b930623a15986d87d";
         let w = |g: &str, id: u64| {
             format!(
                 "{:#x}",
@@ -2046,6 +2086,27 @@ finality = { mode = "depth", depth = 1, quorum = 1 }
         assert!(e.contains(CHAIN_UID_RAW), "{e}");
     }
 
+    /// KP-11 (spec 2026-12-21-pq-kind-path, plan Task 9): over a fixture table (never the committed one) whose
+    /// `ethereum-hoodi` row declares `pqPaths`, the start check's rows equal the committed table's and the start check
+    /// passes; the node reads no field of it.
+    #[test]
+    fn table_with_pq_paths_reads_as_committed() {
+        let at = "\"key\": \"ethereum-hoodi\",";
+        assert_eq!(CHAIN_UIDS.matches(at).count(), 1);
+        let pq = r#""pqPaths": {"mldsa44": {"path": "cache"}, "mldsa65": {"path": "precompile", "address": "0x0000000000000000000000000000000000000b0b", "source": "the chain's precompile spec"}, "mldsa87": {"path": "cache"}, "fndsa512": {"path": "solidity"}, "fndsa1024": {"path": "solidity"}},"#;
+        let fixture = CHAIN_UIDS.replacen(at, &format!("{at} {pq}"), 1);
+        assert_eq!(
+            genesis_rows(&fixture).unwrap(),
+            genesis_rows(CHAIN_UIDS).unwrap()
+        );
+        assert_eq!(
+            private_rows(&fixture).unwrap(),
+            private_rows(CHAIN_UIDS).unwrap()
+        );
+        let c: Config = toml::from_str(OK).unwrap();
+        check_chain_pairs(&c.chains, &fixture).unwrap();
+    }
+
     /// Review P2-4: the word as resolved at lane start: a second chain key on a word another resolved is refused, the same key
     /// again is not (every lane of a chain resolves it), the private chain's genesis under another chain id is refused, under
     /// its own accepted.
@@ -2059,7 +2120,7 @@ finality = { mode = "depth", depth = 1, quorum = 1 }
             .to_string();
         assert!(e.contains(CHAIN_PAIR_TAKEN), "{e}");
         check_resolved_pair("hedera:4242", 4242, B256::repeat_byte(0xa8)).unwrap(); // twin: another word
-        let scaas: B256 = "0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2"
+        let scaas: B256 = "0xa9962a6f3fa82855de575ef258272b5265b709d3c104100b930623a15986d87d"
             .parse()
             .unwrap();
         let w = |id: u64| B256::from(scaas_ua::chain_uid(&scaas.0, id));
@@ -2279,6 +2340,63 @@ finality = { mode = "depth", depth = 1, quorum = 1 }
         }
     }
 
+    /// PTX-0040, ZPX-0015: `hidden_fee_ua` in a token's table, `default` or a function's entry; an entry without it takes its
+    /// token's; any other shape, 32 zero bytes, and another family are `RELAY_FEE_CONFIG` at load.
+    #[test]
+    fn tax_hidden_fee_ua_config() {
+        let (a, b) = ("5f".repeat(32), "60".repeat(32));
+        // the taxed entries of both families, from the balance and from the pool
+        let taxed = || {
+            crate::typed::rows()
+                .iter()
+                .filter(|r| r.entry.ends_with("PayWithTax") && r.name != "UAPayWithTax")
+        };
+        assert_eq!(taxed().count(), 4);
+        let inherits = crate::typed::testkit::row_of("UAPqzTransferSingle", "pqz").signature();
+        for (t, own) in [FEE_TOKEN, "default"]
+            .iter()
+            .flat_map(|t| taxed().map(move |r| (*t, r.signature())))
+        {
+            let p = fee_chain(
+                "evm",
+                &format!(
+                    "[relay_fee.\"{t}\"]\nhidden_fee_ua = \"0x{a}\"\n\
+                     [relay_fee.\"{t}\".functions.\"{own}\"]\nhidden_fee_ua = \"0x{b}\"\n\
+                     [relay_fee.\"{t}\".functions.\"{inherits}\"]\nmin_amount = 1"
+                ),
+            )
+            .unwrap();
+            let f = p.tokens.get(t).or(p.default.as_ref()).unwrap();
+            let ua = |s: &str| Some(s.parse::<alloy::primitives::B256>().unwrap());
+            assert_eq!(f.rule.hidden_fee_ua, ua(&a), "{t}");
+            assert_eq!(f.functions[&own].hidden_fee_ua, ua(&b), "{t}: overridden");
+            assert_eq!(
+                f.functions[&inherits].hidden_fee_ua,
+                ua(&a),
+                "{t}: inherited"
+            );
+        }
+        assert_eq!(FeeRule::NONE.hidden_fee_ua, None);
+        for bad in [
+            format!("\"0x{}\"", &a[1..]),
+            format!("\"{a}\""),
+            format!("\"0x{}\"", "00".repeat(32)),
+            format!("\"0x{a}00\""),
+            "7".into(),
+        ] {
+            let t = format!("\"{FEE_TOKEN}\" = {{ hidden_fee_ua = {bad} }}");
+            let e = format!("{:#}", fee_chain("evm", &t).unwrap_err());
+            assert!(
+                e.starts_with("RELAY_FEE_CONFIG") && e.contains("hidden_fee_ua"),
+                "{bad}: {e}"
+            );
+        }
+        let t = format!("default = {{ hidden_fee_ua = \"0x{a}\" }}");
+        assert!(fee_chain("evm", &t).is_ok() && fee_chain("hedera", &t).is_ok());
+        let e = format!("{:#}", fee_chain("ton", &t).unwrap_err());
+        assert!(e.starts_with("RELAY_FEE_CONFIG"), "{e}");
+    }
+
     /// NODE-JOB-0037: a token table, its fields, the built-in values of unset fields, and each refusal by name.
     #[test]
     fn relay_fee_token_tables_parse_or_refuse() {
@@ -2298,7 +2416,8 @@ finality = { mode = "depth", depth = 1, quorum = 1 }
                     per: 1000
                 }),
                 min_amount: 1000,
-                amount: Some(7)
+                amount: Some(7),
+                hidden_fee_ua: None,
             }
         );
         let empty = fee_chain("evm", &format!("\"{FEE_TOKEN}\" = {{}}")).unwrap();
@@ -2913,6 +3032,7 @@ finality = { mode = "depth", depth = 1, quorum = 1 }
             ),
             ("private", false, 7000)
         );
+        assert_eq!(c.chains[0].pool_max_valid_for_secs, 2_592_000);
     }
 
     #[test]

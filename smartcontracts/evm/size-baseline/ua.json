@@ -7,10 +7,10 @@
     "UARegistryPayLib": "library",
     "UARegistryRegLib": "library"
   },
-  "UAMemberKeysLib": 3239,
-  "UARegistry": 34386,
-  "UARegistryAuxLib": 35303,
+  "UAMemberKeysLib": 3216,
+  "UARegistry": 34745,
+  "UARegistryAuxLib": 35654,
   "UARegistryCoreLib": 23887,
-  "UARegistryPayLib": 17773,
-  "UARegistryRegLib": 34517
+  "UARegistryPayLib": 18743,
+  "UARegistryRegLib": 34956
 }

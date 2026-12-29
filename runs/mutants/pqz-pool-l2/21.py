@@ -75,7 +75,8 @@ MUTANTS = [
         "view-delivery-count-absent",
         (
             FACE,
-            "    function poolDeliveryCount() external view returns (uint64 _p0) {\n        _forwardView(_MO);\n    }\n\n",
+            "    function poolDeliveryCount() external view returns (uint64 _p0) {\n        _forwardView(_MO);\n"
+            '        assembly ("memory-safe") { revert(0, 0) }\n    }\n\n',
             "",
         ),
         "test_view_poolDeliveryCount",

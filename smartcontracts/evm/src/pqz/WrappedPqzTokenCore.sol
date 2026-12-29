@@ -72,10 +72,6 @@ abstract contract WrappedPqzTokenCore is WrappedTokenCore, PqzLayer, PqzPoolLaye
         return GovernanceBits.WRAPPED_ROLES | GovernanceBits.PQZ_KIND_BITS | GovernanceBits.AUDITOR_BITS;
     }
 
-    function _contractOnlyBits() internal pure virtual override(MetaTokenBase, WrappedTokenCore) returns (uint256) {
-        return GovernanceBits.WRAPPED_CONTRACT_ONLY;
-    }
-
     /// @dev `WrappedToken`'s scalars (bit 27, group 3l R27), restated for the second base.
     function _scalarBits() internal pure virtual override(MetaTokenBase, WrappedTokenCore) returns (uint256) {
         return WrappedTokenCore._scalarBits();
@@ -85,9 +81,7 @@ abstract contract WrappedPqzTokenCore is WrappedTokenCore, PqzLayer, PqzPoolLaye
     function _init(IFactoryToken.TokenConfig memory) internal override(MetaTokenBase, WrappedTokenCore) {}
 
     function _initRaw(bytes calldata initArgs) internal virtual override {
-        PqzWrappedLib.init(
-            initArgs, _registry(), _pqzVerifier(), FACTORY, kind(), _validBits(), _roleBits(), _contractOnlyBits()
-        );
+        PqzWrappedLib.init(initArgs, _registry(), _pqzVerifier(), FACTORY, kind(), _validBits(), _roleBits());
     }
 
     // ------------------------------------------------------------------ wrap-shield / unshield-unwrap (CTR-PQZ-0022)
@@ -102,7 +96,7 @@ abstract contract WrappedPqzTokenCore is WrappedTokenCore, PqzLayer, PqzPoolLaye
             WrappedLib.wrap(WrappedLib.indexOf(underlying), amountIn, m, msg.value, totalSupply(), toUA);
         uint256 scale = PqzCore.$().shieldScale;
         if (minted % scale != 0) revert IPqzToken.AmountNotScaled(minted, scale);
-        PqzStateLib.shield(toUA, minted / scale, m, _registry());
+        PqzStateLib.shield(toUA, minted / scale, MetaTxLib.pad(m), _registry());
         _poolMove(bytes32(0), MetaTxLib.pad(MetaTxLib.SHIELD_POOL), minted);
     }
 
@@ -155,23 +149,10 @@ abstract contract WrappedPqzTokenCore is WrappedTokenCore, PqzLayer, PqzPoolLaye
         IUARegistry.UASig calldata auth,
         IPqzToken.PqzSignedVerdict calldata pqzVerdict
     ) internal returns (bytes memory) {
-        (bytes memory words, bytes memory data) = _unwrapCall(b, x, proof, pqzAuth, accHint, pqzVerdict);
+        bytes memory words = _libAnswer(address(PqzViewLib), PqzViewLib.unwrapWords.selector); // what the struct hashes (TS-D17)
+        bytes memory data =
+            abi.encodeCall(IPqzWrappedToken.mtxUnshieldUnwrap, (b, x, proof, pqzAuth, accHint, pqzVerdict));
         return _namedCallUA(UA_UNSHIELD_UNWRAP_TYPEHASH, e, words, data, auth);
-    }
-
-    /// @dev The words the struct hashes (TS-D17) and the op's call.
-    function _unwrapCall(
-        IPqzToken.PqzBurnArgs calldata b,
-        IConfidentialWrappedToken.Unwrap calldata x,
-        bytes calldata proof,
-        IUARegistry.UASig calldata pqzAuth,
-        bytes calldata accHint,
-        IPqzToken.PqzSignedVerdict calldata pqzVerdict
-    ) private pure returns (bytes memory, bytes memory) {
-        return (
-            abi.encode(PqzViewLib.hashBurn(b), PqzViewLib.hashUnwrap(x), keccak256(proof), keccak256(accHint)),
-            abi.encodeCall(IPqzWrappedToken.mtxUnshieldUnwrap, (b, x, proof, pqzAuth, accHint, pqzVerdict))
-        );
     }
 
     /// @notice The `envelopeBinding` word of a direct `mtxUnshieldUnwrap` (P6g plan D12).
@@ -248,7 +229,7 @@ abstract contract WrappedPqzTokenCore is WrappedTokenCore, PqzLayer, PqzPoolLaye
         return PqzLayer._uaEnvelopeBinding(m);
     }
 
-    function _isPqzOp(bytes4 sel) internal pure override returns (bool) {
+    function _isPqzOp(bytes4 sel) internal pure virtual override returns (bool) {
         return PqzLayer._isPqzOp(sel) || sel == IConfidentialWrappedToken.mtxWrapShield.selector
             || sel == IPqzWrappedToken.mtxUnshieldUnwrap.selector;
     }

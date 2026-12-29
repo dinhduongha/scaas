@@ -14,20 +14,21 @@
 //! attestation. Under `LINEAGE` a deposit for another owner returns its outgoing entry, sealed on its own and named by
 //! its label and built leaf. UNAUDITED.
 use super::custody::{
-    custody_check, word_of, CustodyAsked, CustodyAttestation, CustodyMember, CustodyVerdict,
-    DEPOSIT_FIELDS,
+    custody_check, deposit_typed, word_of, CustodyAsked, CustodyAttestation, CustodyMember,
+    CustodyVerdict,
 };
 use super::delivery::{deposit_passed, Delivery, Note};
 use super::kept::{Pocket, POOL_MARK_OUTGOING, POOL_POSITION_UNKNOWN};
 use super::{Word, ZetherPoolSpend};
+use crate::facade::zether::ZetherKey;
 use crate::facade::zether_pool::typed::{self, PayeeTerms, PoolDomain};
 use crate::facade::zether_pool::wire::PaymentRequest;
-use crate::ua_portable::{Inner, MemberSig, MsigAt, UASig};
+use crate::ua_portable::{Inner, MsigAt};
 use crate::wallet::eip712::{to_hex, TypedData};
-use crate::wallet::entries::check_named;
+use crate::wallet::sign::PoolFamily;
 use crate::wallet::signer::SigRole;
 use crate::wallet::uasig::{msig_slot_sig_pool, native_id, ua_sig_pool, Slot};
-use crate::wallet::{Error, KeyRef, Result, SignRequest, Signer};
+use crate::wallet::{DepositSignature, Error, KeyRef, Result, SignRequest, Signer};
 use crate::Domain;
 use rand_core::{OsRng, RngCore};
 use serde_json::{json, Value};
@@ -37,8 +38,9 @@ use zether_prover::pool::{label, DepositSource};
 pub(super) const MSIG: u16 = 0x0120;
 pub(super) const BLS_MULTI: u16 = 0x0121;
 
-/// What the signer was shown (ZAP-0075), as named fields; each is compared with what the call builds or checks.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// What the signer was shown (ZAP-0075), as named fields; each is compared with what the call builds or checks. `Debug`
+/// prints the name alone (a hidden deposit's amount).
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct DepositShown {
     /// The denomination of a public deposit.
     pub amount: u64,
@@ -54,10 +56,20 @@ pub struct DepositShown {
     pub attesting: Option<Word>,
 }
 
+/// Prints its name alone: a log line that holds a wallet's answer must not tell an amount it holds (row 16's class).
+impl core::fmt::Debug for DepositShown {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("DepositShown").finish_non_exhaustive()
+    }
+}
+
 /// Who signs a public deposit or a ragequit (ZAP-0074's rows).
 pub enum DepositSigner<'a> {
     /// A UA key of the depositor itself.
     Ua(&'a dyn Signer),
+    /// The Zether key of the depositor, the recorded one of a hidden deposit's label: a ragequit only (a public deposit is
+    /// a SIGNING kind's, ZAP-0017).
+    Zether(&'a ZetherKey),
     /// A native id (an EVM key) by `UAAuth` under `registry`, whose chain word must be the pool's.
     Native {
         key: &'a dyn Signer,
@@ -81,14 +93,6 @@ pub enum DepositSigner<'a> {
     },
 }
 
-/// A deposit's signature: a single key's `UASig`, a group participant's partial, an `msig` slot's `MemberSig`.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum DepositSignature {
-    Ua(UASig),
-    Partial(Vec<u8>),
-    Member(MemberSig),
-}
-
 /// A public deposit's build fields (the entry's own; `chainUid` is the domain's).
 #[derive(Clone, Copy)]
 pub struct PublicDepositArgs<'a> {
@@ -106,16 +110,18 @@ pub struct PublicDepositArgs<'a> {
 }
 
 /// Under `LINEAGE`, the opening of a deposit for another owner, sealed on its own, named by its label and built leaf.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct OutgoingEntry {
     pub label: Word,
     pub leaf: Word,
     pub entry: String,
 }
 
+name_alone!(OutgoingEntry);
+
 /// What [`ZetherPoolSpend::deposit_public`] gives: the signed struct, the entry's named fields, the public outputs, the
 /// signature (none when built for an `msig`'s attestation first) and the outgoing entry.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct PublicDeposit {
     /// The `ZetherPoolDepositPublic` signed; its message holds the signed fields (`chainUid`, `deliveryHash`).
     pub typed: TypedData,
@@ -126,6 +132,8 @@ pub struct PublicDeposit {
     pub signature: Option<DepositSignature>,
     pub outgoing: Option<OutgoingEntry>,
 }
+
+name_alone!(PublicDeposit);
 
 /// The build's draws: `ρ`'s salt, the encapsulation's `m` and `e`, the outgoing entry's IV.
 pub(super) struct Draws {
@@ -222,10 +230,18 @@ pub(super) fn registry_of(registry: &Domain, chain_uid: &Word) -> Result<()> {
 /// The signature of `digest` by `by`, its terms checked before.
 pub(super) fn sign(by: &DepositSigner<'_>, digest: &Word) -> Result<DepositSignature> {
     Ok(match by {
-        DepositSigner::Ua(key) => DepositSignature::Ua(ua_sig_pool(*key, None, digest)?),
-        DepositSigner::Native { key, registry } => {
-            DepositSignature::Ua(ua_sig_pool(*key, Some(*registry), digest)?)
+        DepositSigner::Ua(key) => {
+            DepositSignature::Ua(ua_sig_pool(PoolFamily::Zether, *key, None, digest)?)
         }
+        DepositSigner::Zether(key) => {
+            DepositSignature::Ua(super::hidden::sign_zether(key, digest, &mut OsRng)?)
+        }
+        DepositSigner::Native { key, registry } => DepositSignature::Ua(ua_sig_pool(
+            PoolFamily::Zether,
+            *key,
+            Some(*registry),
+            digest,
+        )?),
         DepositSigner::Group { key, key_data } => {
             let message = crate::ua_message(BLS_MULTI, &crate::purpose_tag("zether-pool")?, digest)
                 .map_err(|_| Error::Argument)?;
@@ -243,7 +259,13 @@ pub(super) fn sign(by: &DepositSigner<'_>, digest: &Word) -> Result<DepositSigna
             registry,
             ..
         } => DepositSignature::Member(msig_slot_sig_pool(
-            first, current, inner, digest, *registry, slot,
+            PoolFamily::Zether,
+            first,
+            current,
+            inner,
+            digest,
+            *registry,
+            slot,
         )?),
     })
 }
@@ -298,8 +320,13 @@ impl ZetherPoolSpend {
                 }
                 registry_of(registry, &self.chain_uid)?;
             }
-            Some(DepositSigner::Group { key_data, .. }) => group_shown(shown, key_data, &self.ua)?,
-            Some(DepositSigner::Msig { .. }) => return Err(Error::Argument),
+            Some(DepositSigner::Group { key, key_data }) => {
+                self.same_wallet(*key)?;
+                group_shown(shown, key_data, &self.ua)?
+            }
+            Some(DepositSigner::Msig { .. } | DepositSigner::Zether(_)) => {
+                return Err(Error::Argument)
+            }
         }
         if let Some(req) = args.payee {
             self.paid_by(req)?;
@@ -406,27 +433,15 @@ pub fn cosign_deposit_public(
     shown: &DepositShown,
     by: &DepositSigner<'_>,
 ) -> Result<DepositSignature> {
-    check_named(DEPOSIT_FIELDS, deposit)?;
+    let digest = deposit_typed(domain, deposit)?.digest()?;
     let get = |k: &str| deposit.get(k).ok_or(Error::Argument);
     let depositor = word_of("bytes32", get("depositor")?)?;
-    let chain_uid = word_of("bytes32", get("chainUid")?)?;
+    let chain_uid = domain.chain_uid;
     let denomination = u64::from_be_bytes(
         word_of("uint64", get("denomination")?)?[24..]
             .try_into()
             .map_err(|_| Error::Argument)?,
     );
-    if chain_uid != domain.chain_uid {
-        return Err(Error::Argument);
-    }
-    let td = crate::wallet::scaas_typed_data(
-        "ZetherPoolDepositPublic",
-        Some("SCaaS ZetherToken"),
-        &domain.contract,
-        domain.chain_id,
-        &domain.chain_uid,
-        deposit,
-    )?;
-    let digest = td.digest()?;
     amount_shown(shown, denomination, 0, false)?;
     match by {
         DepositSigner::Group { key_data, .. } => group_shown(shown, key_data, &depositor)?,
@@ -445,7 +460,8 @@ pub fn cosign_deposit_public(
                 registry_of(r, &chain_uid)?;
             }
             let asked = CustodyAsked::Deposit {
-                digest,
+                domain,
+                deposit,
                 payee: shown.payee.as_ref(),
             };
             let CustodyVerdict::Verified { member } =
@@ -457,7 +473,9 @@ pub fn cosign_deposit_public(
                 return Err(Error::Argument);
             }
         }
-        DepositSigner::Ua(_) | DepositSigner::Native { .. } => return Err(Error::Argument),
+        DepositSigner::Ua(_) | DepositSigner::Zether(_) | DepositSigner::Native { .. } => {
+            return Err(Error::Argument)
+        }
     }
     sign(by, &digest)
 }

@@ -86,6 +86,10 @@ M = [
         "            By::Msig { key_data: h(m.get(\"keyData\")?)?, inner, current, slots }")], py("WalletSign.test_sign_json_msig_rows_through_uasig")),
 ]
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../scripts"))
+import mutant_guard  # noqa: E402
+
+mutant_guard.takes(("check",), span=len(M))
 if sys.argv[1:] == ["check"]:
     for name, reps, _ in M:
         for f, a, _ in reps:

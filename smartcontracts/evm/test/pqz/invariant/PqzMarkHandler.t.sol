@@ -11,6 +11,10 @@ import {IUARegistry} from "../../../src/ua/IUARegistry.sol";
 import {UARegistry} from "../../../src/ua/UARegistry.sol";
 import {UAKinds} from "../../../src/ua/UAKinds.sol";
 import {MessageHashUtils} from "@openzeppelin/contracts/utils/cryptography/MessageHashUtils.sol";
+import {PqzNamed} from "../helpers/PqzNamed.sol";
+
+using PqzNamed for NormalPqzToken;
+using PqzNamed for IPqzToken;
 
 /// Three-key spec §14 items 5, 20 (K3-0008, CTR-PQZ-0041): the handler of the skip-mark invariants on an `offchain-shared` token with
 /// the sealed opening. One holder (`holder`) receives op 1 credits only (no TRIVIAL entry: every pending entry is a credit that
@@ -61,12 +65,12 @@ contract PqzMarkHandler is PqzOffchainBase {
         ++nonce;
         uint256 i = t.pqzAccount(holder, 0).pendingCount;
         bytes memory st;
-        try t.transferSingleStatement(a, 0) returns (bytes memory x) { // the view refuses too
+        try t.transferSingleStatement(a, PqzNamed.aud(address(t), a), 0, 0, 0) returns (bytes memory x) { // the view refuses too
             st = x;
         } catch {
             return;
         }
-        try t.mtxConfidentialTransferSingle(a, VPROOF, _pqAuth(), "", _sv(t, st)) {
+        try t.mtxConfidentialTransferSingle(a, PqzNamed.aud(address(t), a), 0, 0, VPROOF, _pqAuth(), "", _sv(t, st)) {
             if (t.pqzAccount(holder, 0).pendingCount != i + 1) ++bad;
             slot0[i] = t.pqzPending(holder, 0, uint64(i)) & ~uint256(PqzCore.SKIP);
             ct0[i] = t.pqzPendingCt(holder, 0, uint64(i));

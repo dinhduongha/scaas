@@ -50,6 +50,7 @@ M = [
     ("epochSig answers a session id", [(P, "        _kept();\n        Epoch storage ep = _known(epochId);\n        if (ep.sessionId == epochId) revert PqChatUnknown(epochId);", "        _kept();\n        Epoch storage ep = _known(epochId);")]),
 ]
 
+guard.takes(("check",), span=len(M))
 if sys.argv[1:] == ["check"]:
     for name, reps in M:
         for f, a, _ in reps:

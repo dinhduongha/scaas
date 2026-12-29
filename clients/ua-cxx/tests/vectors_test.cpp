@@ -371,8 +371,9 @@ static void kem_record() {
     auto kem = [](size_t n, uint8_t scheme = 1) {
         Bytes k(n);
         k[0] = scheme;
+        k[n - 1] = 9;
         return k;
-    }; // scheme byte, zeros
+    }; // scheme byte, zeros, 9
     // CTR-UA-0032 (T66a): a PQ-eligible msig holds a PQZ key but no KEM key; the same record under a single PQ kind builds
     Bytes mq = bytes(byName(p["registrations"], "name", "msig-pq/n2048-kmax1024")["ua"]);
     CHECK(code_of([&] { kemRecordMessage(0x0120, mq, 1, kem(kKemPkLength)); }) == "UAKemHolder", "msig KEM record");
@@ -390,8 +391,24 @@ static void kem_record() {
         CHECK(code_of([&] { kemRecordDigest(u, 1, kem(kKemPkLength, scheme)); }) == "UAKemScheme",
               "scheme not enabled");
     CHECK(hx(kemRecordDigest(u, UINT64_MAX, kem(kKemPkLength))) ==
-              "0xa0063a84b56d80c83688d8caf5aeb4be8fb4556928e8bc649686449573938f07",
+              "0xa17c0532a09c93de7c5e12d26f41156791c52c21a0a791ed8a36634f03930123",
           "max version"); // pins the 8-byte version word
+}
+
+// CTR-UA-0079: every `admission` row of pqchat/tree.json through the record digest
+static void kem_admission() {
+    const json a = load("../pqchat/tree.json")["admission"];
+    CHECK(a["accepted"].size() >= 7 && a["refused"].size() >= 17, "admission rows");
+    const Bytes u(32, 1);
+    for (const json &r : a["accepted"])
+        CHECK(kemRecordDigest(u, 1, bytes(r["kemPk"])).size() == 32, r["name"].get<std::string>());
+    for (const json &r : a["refused"]) {
+        const std::string e = r["error"];
+        CHECK(code_of([&] { kemRecordDigest(u, 1, bytes(r["kemPk"])); }) == (e == "wrong scheme byte" ? "UAKemScheme"
+                                                                             : e == "wrong length"    ? "UAKemKeyLength"
+                                                                                                      : "UAKemCheck"),
+              r["name"].get<std::string>());
+    }
 }
 
 static void pqz_key_record() {
@@ -1049,7 +1066,7 @@ static void set_key_args() {
         CHECK(code_of([&] { setPqzKeyArgs(bad.first); }) == bad.second, bad.first);
 }
 
-// governance T14: governanceBit against governance_bits.json on disk, every row; past bit 32 UAArgument (3h T61: bit 24 PQZ_PROOF; group 3l: bits 25-27)
+// governance T14: governanceBit against governance_bits.json on disk, every row; past bit 34 UAArgument (3h T61: bit 24 PQZ_PROOF; group 3l: bits 25-27)
 static void governance_bits_rows() {
     std::ifstream f(std::string(SCAAS_UA_VECTORS_DIR) + "/../governance/governance_bits.json");
     if (!f) {
@@ -1058,11 +1075,11 @@ static void governance_bits_rows() {
     }
     json v = json::parse(f);
     CHECK(
-        v["bits"].size() == 33,
-        "rows 0-32"); // round 3s: bit 28 KYC; CTR-DEX-0032: bit 29 CLOSED_MARKETS; round 3zb + 3zc: bits 30 BURNER, 31 SUPPLY_CAP_ADJUSTABLE; CTR-GOV-0031: bit 32 AUDITOR
+        v["bits"].size() == 35,
+        "rows 0-34"); // CTR-GOV-0035, -0036: bits 33, 34; round 3s: bit 28 KYC; CTR-DEX-0032: bit 29 CLOSED_MARKETS; round 3zb + 3zc: bits 30 BURNER, 31 SUPPLY_CAP_ADJUSTABLE; CTR-GOV-0031: bit 32 AUDITOR
     for (auto &r : v["bits"])
         CHECK(json::parse(governanceBit(r["bit"].get<uint8_t>())) == r, std::to_string(r["bit"].get<int>()));
-    for (int bit : {33, 127, 128, 255})
+    for (int bit : {35, 127, 128, 255})
         CHECK(code_of([&] { governanceBit(uint8_t(bit)); }) == "UAArgument", std::to_string(bit));
 }
 
@@ -1146,6 +1163,42 @@ static void pay_rows() {
     }
 }
 
+// PWR-0015 (public wraps plan A5): two rows of smartcontracts/vectors/factory/public_wraps.json, the calldata, answer and
+// returned columns, and the refusals.
+static void public_wraps() {
+    std::ifstream f(std::string(SCAAS_UA_VECTORS_DIR) + "/../factory/public_wraps.json");
+    CHECK(bool(f), "public_wraps.json");
+    json v = json::parse(f);
+    Bytes fac = bytes(v["factory"]);
+    for (int i : {2, 9}) {
+        auto &r = v["rows"][i];
+        CHECK(hx(publicWrapAddress(fac, bytes(r["underlying"]), r["wrap_kind"].get<uint8_t>(),
+                                   r["d"].get<uint8_t>())) == hx(bytes(r["address"])),
+              r.dump());
+    }
+    for (int i : {0, 1}) {
+        auto &c = v["calls"][i];
+        CHECK(hx(createPublicWrapsCalldata(bytes(c["underlying"]), c["wrap_kind"].get<uint8_t>())) == c["calldata"],
+              c.dump());
+    }
+    auto &a = v["answer"];
+    auto &rt = v["returned"];
+    Bytes ab = bytes(a["bytes"]), rb = bytes(rt["bytes"]);
+    PublicWraps w = decodePublicWraps(ab);
+    auto pl = [&](const json &o, const char *n) { return hx(bytes(o["places"][n])); };
+    CHECK(hx(w.zether.d0) == pl(a, "zether_d0") && hx(w.zether.d2) == pl(a, "zether_d2") &&
+              hx(w.zether.d6) == pl(a, "zether_d6") && hx(w.pqz.d0) == pl(a, "pqz_d0") &&
+              hx(w.pqz.d2) == pl(a, "pqz_d2") && hx(w.pqz.d6) == pl(a, "pqz_d6"),
+          "answer");
+    PublicWrapPlaces p = decodeCreatedPublicWraps(rb);
+    CHECK(hx(p.d0) == pl(rt, "d0") && hx(p.d2) == pl(rt, "d2") && hx(p.d6) == pl(rt, "d6"), "returned");
+    Bytes u = bytes(v["rows"][0]["underlying"]);
+    CHECK(code_of([&] { publicWrapAddress(fac, u, 0, 1); }) == "UAArgument", "d = 1");
+    CHECK(code_of([&] { publicWrapAddress(fac, u, 2, 0); }) == "UAArgument", "wrap_kind 2");
+    CHECK(code_of([&] { decodePublicWraps(rb); }) == "UAArgument", "the six-word decoder given 96 bytes");
+    CHECK(code_of([&] { decodeCreatedPublicWraps(ab); }) == "UAArgument", "the three-word decoder given 192 bytes");
+}
+
 int main(int argc, char **argv) {
     std::map<std::string, void (*)()> tests{{"table_groups_purposes_constants", table_groups_purposes_constants},
                                             {"valid_rows", valid_rows},
@@ -1155,6 +1208,7 @@ int main(int argc, char **argv) {
                                             {"structures", structures},
                                             {"portable", portable},
                                             {"kem_record", kem_record},
+                                            {"kem_admission", kem_admission},
                                             {"pqz_key_record", pqz_key_record},
                                             {"membership_rows", membership_rows},
                                             {"msig_update_rows", msig_update_rows},
@@ -1168,7 +1222,8 @@ int main(int argc, char **argv) {
                                             {"member_sig_hashes", member_sig_hashes},
                                             {"governance_bits_rows", governance_bits_rows},
                                             {"id_display_rows", id_display_rows},
-                                            {"bls_multi", bls_multi}};
+                                            {"bls_multi", bls_multi},
+                                            {"public_wraps", public_wraps}};
     if (argc != 2 || !tests.count(argv[1])) {
         std::fprintf(stderr, "usage: vectors_test <name>\n");
         return 2;

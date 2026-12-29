@@ -220,12 +220,16 @@ mod tests {
             max_valid_secs: None,
             verifiers: vec![],
             verifier_policy: Policy::Failover,
+            #[cfg(feature = "pqz")]
+            pqz_signers: vec![],
             dexes: vec![],
             wrappers: vec![],
             family_params: None,
             l1_fee: None,
             disabled_kinds: vec![],
             pinned_reads: true,
+            #[cfg(feature = "zether-anon")]
+            zether_pool: None,
         }
     }
 

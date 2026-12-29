@@ -1,0 +1,126 @@
+# pqz-core full gate on CI, all four sets: PASS (2026-12-29), n2048-kmax1024 at its second run
+# workflow pqz-gate.yml (ARCH-POS-0026)
+# run 1: https://github.com/dinhduongha/scaas/actions/runs/52391155615, dispatched by hand on dev at 1eaac9233: three sets PASS;
+#   n2048-kmax1024 FAIL in step `vectors`, 2 of its 11 parts: the vector files' check and the KAT script's check refused two files of
+#   the verifier service (verify_request.json, verdict_wire.json) that neither list of other writers named. No proof, statement
+#   or vector value was wrong.
+# run 2: https://github.com/dinhduongha/scaas/actions/runs/52424566615, n2048-kmax1024 alone at 9eccb36f6 (PR #223: the two files
+#   named in both lists): PASS. That commit is the only change of pqz-core between the runs.
+# Two parts per set (a, b), one runner each. A post-check; nothing waits on it. Per-step logs are in the runs' artifacts.
+
+### set n2048-kmax1024: PASS
+
+tree n2048-kmax1024-f6caaa051c31c7b2, commit 9eccb36f, 2 part(s)
+
+step | commit | rc | time | parts
+--- | --- | --- | --- | ---
+kat | 9eccb36f | 0 | 0h0m15s | -
+tbox | 9eccb36f | 0 | 0h1m46s | -
+sv | 9eccb36f | 0 | 0h6m5s | -
+ct | 9eccb36f | 0 | 0h36m44s | -
+cth | 9eccb36f | 0 | 0h7m50s | 2 ok
+ub | 9eccb36f | 0 | 0h0m51s | -
+diff | 9eccb36f | 0 | 1h33m17s | 3 ok
+fnv | 9eccb36f | 0 | 0h10m28s | 3 ok
+vectors | 9eccb36f | 0 | 0h21m25s | 11 ok
+ffi | 9eccb36f | 0 | 0h22m55s | 5 ok
+ct-pool | 9eccb36f | 0 | 0h0m30s | -
+rust | 9eccb36f | 0 | 0h40m29s | 26 ok
+cargo | 9eccb36f | 0 | 0h5m17s | 3 ok
+xcheck | 9eccb36f | 0 | 0h1m12s | 2 ok
+fuzz | 9eccb36f | 0 | 0h45m1s | 16 ok
+fndsa-multi | 9eccb36f | 0 | 0h17m38s | 5 ok
+
+### set n2304-kmax4096: PASS
+
+tree n2304-kmax4096-eb2771fedbad64ee, commit 1eaac923, 2 part(s)
+
+step | commit | rc | time | parts
+--- | --- | --- | --- | ---
+kat | 1eaac923 | 0 | 0h0m20s | -
+tbox | 1eaac923 | 0 | 0h2m22s | -
+sv | 1eaac923 | 0 | 0h8m13s | -
+ct | 1eaac923 | 0 | 0h53m40s | -
+cth | 1eaac923 | 0 | 0h12m53s | 2 ok
+ub | 1eaac923 | 0 | 0h1m6s | -
+diff | 1eaac923 | 0 | 2h2m19s | 3 ok
+fnv | 1eaac923 | 0 | 0h13m50s | 3 ok
+vectors | 1eaac923 | 0 | 0h34m37s | 11 ok
+ffi | 1eaac923 | 0 | 0h30m19s | 5 ok
+ct-pool | 1eaac923 | 0 | 0h0m30s | -
+rust | 1eaac923 | 0 | 0h56m48s | 26 ok
+cargo | 1eaac923 | 0 | 0h8m58s | 3 ok
+xcheck | 1eaac923 | 0 | 0h0m16s | 1 ok
+fuzz | 1eaac923 | 0 | 0h55m12s | 16 ok
+fndsa-multi | 1eaac923 | 0 | 0h18m24s | 5 ok
+
+### set n2560-kmax16384: PASS
+
+tree n2560-kmax16384-eb2771fedbad64ee, commit 1eaac923, 2 part(s)
+
+step | commit | rc | time | parts
+--- | --- | --- | --- | ---
+kat | 1eaac923 | 0 | 0h0m12s | -
+tbox | 1eaac923 | 0 | 0h1m31s | -
+sv | 1eaac923 | 0 | 0h6m54s | -
+ct | 1eaac923 | 0 | 0h35m6s | -
+cth | 1eaac923 | 0 | 0h6m47s | 2 ok
+ub | 1eaac923 | 0 | 0h0m43s | -
+diff | 1eaac923 | 0 | 1h52m39s | 3 ok
+fnv | 1eaac923 | 0 | 0h12m5s | 3 ok
+vectors | 1eaac923 | 0 | 0h25m5s | 11 ok
+ffi | 1eaac923 | 0 | 0h21m3s | 5 ok
+ct-pool | 1eaac923 | 0 | 0h0m24s | -
+rust | 1eaac923 | 0 | 0h44m7s | 26 ok
+cargo | 1eaac923 | 0 | 0h5m27s | 3 ok
+xcheck | 1eaac923 | 0 | 0h0m11s | 1 ok
+fuzz | 1eaac923 | 0 | 0h44m1s | 16 ok
+fndsa-multi | 1eaac923 | 0 | 0h15m16s | 5 ok
+
+### set n2816-kmax65536: PASS
+
+tree n2816-kmax65536-eb2771fedbad64ee, commit 1eaac923, 2 part(s)
+
+step | commit | rc | time | parts
+--- | --- | --- | --- | ---
+kat | 1eaac923 | 0 | 0h0m18s | -
+tbox | 1eaac923 | 0 | 0h2m28s | -
+sv | 1eaac923 | 0 | 0h12m42s | -
+ct | 1eaac923 | 0 | 1h13m33s | -
+cth | 1eaac923 | - | skipped (set n2816-kmax65536 has no PQZH (set.json pqzh)) | -
+ub | 1eaac923 | 0 | 0h1m1s | -
+diff | 1eaac923 | 0 | 3h16m26s | 3 ok
+fnv | 1eaac923 | 0 | 0h31m40s | 4 ok
+vectors | 1eaac923 | 0 | 0h39m17s | 8 ok
+ffi | 1eaac923 | 0 | 0h20m13s | 5 ok
+ct-pool | 1eaac923 | 0 | 0h0m20s | -
+rust | 1eaac923 | 0 | 1h14m43s | 26 ok
+cargo | 1eaac923 | 0 | 0h0m3s | 1 ok
+xcheck | 1eaac923 | - | skipped (set n2816-kmax65536 has no PQZH (set.json pqzh)) | -
+fuzz | 1eaac923 | 0 | 0h28m59s | 16 ok
+fndsa-multi | 1eaac923 | 0 | 0h19m0s | 5 ok
+
+# run 1's failed set, for the record
+
+### set n2048-kmax1024: FAIL
+
+tree n2048-kmax1024-eb2771fedbad64ee, commit 1eaac923, 2 part(s)
+
+step | commit | rc | time | parts
+--- | --- | --- | --- | ---
+kat | 1eaac923 | 0 | 0h0m15s | -
+tbox | 1eaac923 | 0 | 0h1m46s | -
+sv | 1eaac923 | 0 | 0h6m2s | -
+ct | 1eaac923 | 0 | 0h36m40s | -
+cth | 1eaac923 | 0 | 0h7m50s | 2 ok
+ub | 1eaac923 | 0 | 0h0m48s | -
+diff | 1eaac923 | 0 | 1h30m31s | 3 ok
+fnv | 1eaac923 | 0 | 0h12m27s | 3 ok
+vectors | 1eaac923 | 1 | 0h30m58s | 9 ok, 2 failed
+ffi | 1eaac923 | 0 | 0h27m27s | 5 ok
+ct-pool | 1eaac923 | 0 | 0h0m35s | -
+rust | 1eaac923 | 0 | 0h48m37s | 26 ok
+cargo | 1eaac923 | 0 | 0h6m36s | 3 ok
+xcheck | 1eaac923 | 0 | 0h1m28s | 2 ok
+fuzz | 1eaac923 | 0 | 0h56m10s | 16 ok
+fndsa-multi | 1eaac923 | 0 | 0h22m4s | 5 ok

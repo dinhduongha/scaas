@@ -61,6 +61,8 @@ fn chain_profile() -> ChainProfile {
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
+        #[cfg(feature = "pqz")]
+        pqz_signers: vec![],
         gas_opt_in: vec![],
         dexes: vec![],
         wrappers: vec![],
@@ -71,6 +73,8 @@ fn chain_profile() -> ChainProfile {
         }],
         l1_fee: None,
         pinned_reads: true,
+        #[cfg(feature = "zether-anon")]
+        zether_pool: None,
         disabled_kinds: vec![],
         family_params: None,
     }
@@ -596,26 +600,49 @@ fn hexs(b: &[u8]) -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
 }
 
+/// The app cores and the Matrix SDK's crates (by the start of a name) that the text of a `Cargo.lock` names.
+fn app_cores_named(lock: &str) -> Vec<&str> {
+    lock.lines()
+        .filter_map(|l| l.strip_prefix("name = \""))
+        .map(|l| l.trim_end_matches('"'))
+        .filter(|n| APP_CORES.iter().any(|bad| n.starts_with(bad)))
+        .collect()
+}
+
+const APP_CORES: &[&str] = &[
+    "pqchat-core",
+    "pqvault-core",
+    "matrix-sdk",
+    "app-core-rust",
+    "app-matrix",
+];
+
 /// Spec §12.1: the SDK depends on no app core and on no Matrix SDK (its lock file names none; the control: it names scaas-ua).
+/// With both anonymity pools built in (Zether: ZAP-0096; PQZ: PQP-0138): the lock holds every feature's crates, the pools' too.
 #[test]
 fn no_app_core_below_the_sdk() {
     let lock =
         std::fs::read_to_string(format!("{}/Cargo.lock", env!("CARGO_MANIFEST_DIR"))).unwrap();
-    let names: Vec<&str> = lock
-        .lines()
-        .filter_map(|l| l.strip_prefix("name = \""))
-        .map(|l| l.trim_end_matches('"'))
-        .collect();
-    assert!(names.contains(&"scaas-ua"));
-    for bad in [
+    for c in ["scaas-ua", "zether-pool", "pqz-ffi"] {
+        assert!(lock.contains(&format!("name = \"{c}\"\n")), "{c}");
+    }
+    assert_eq!(app_cores_named(&lock), Vec::<&str>::new());
+    // a positive control per name: the lock with one such package added. The names again, not `APP_CORES`: one dropped there is
+    // not seen here
+    let mut unseen = Vec::new();
+    for f in [
         "pqchat-core",
         "pqvault-core",
         "matrix-sdk",
         "app-core-rust",
         "app-matrix",
     ] {
-        assert!(!names.iter().any(|n| n.starts_with(bad)), "{bad}");
+        let added = format!("{lock}\n[[package]]\nname = \"{f}\"\nversion = \"0.1.0\"\n");
+        if app_cores_named(&added) != [f] {
+            unseen.push(f);
+        }
     }
+    assert!(unseen.is_empty(), "not seen: {unseen:?}");
 }
 
 // --- part 4b on the fake chain (tests/common/fake_chain.rs): the KEM wrap to a UA, record verification, the factory-class
@@ -1381,6 +1408,7 @@ async fn prepare_app_call_builds_named_calldata() {
 #[tokio::test(flavor = "multi_thread")]
 async fn quote_app_call_reads_the_gas_rows_before_the_signature() {
     let base = |entry: &str, gas: u64| scaas_sdk::GasBase {
+        variant: None,
         per_item_also: None,
         entry: entry.into(),
         kind: "app_7".into(),
@@ -1394,6 +1422,7 @@ async fn quote_app_call_reads_the_gas_rows_before_the_signature() {
         regular: None,
     };
     let tx = scaas_sdk::GasBase {
+        variant: None,
         entry: "transaction".into(),
         kind: "evm".into(),
         per_byte: Some(scaas_sdk::GasPerByte {
@@ -1530,6 +1559,7 @@ async fn quote_app_call_reads_the_gas_rows_before_the_signature() {
 #[tokio::test(flavor = "multi_thread")]
 async fn prepare_app_call_takes_the_rows_regular_bound() {
     let base = |entry: &str, gas: u64, regular: Option<u64>| scaas_sdk::GasBase {
+        variant: None,
         per_item_also: None,
         entry: entry.into(),
         kind: "app_7".into(),
@@ -1543,6 +1573,7 @@ async fn prepare_app_call_takes_the_rows_regular_bound() {
         regular,
     };
     let tx = scaas_sdk::GasBase {
+        variant: None,
         entry: "transaction".into(),
         kind: "evm".into(),
         per_byte: Some(scaas_sdk::GasPerByte {
@@ -1617,10 +1648,8 @@ async fn prepare_app_call_takes_the_rows_regular_bound() {
     let calldata: u64 = 4 + 32 * 8;
     let fixed = 21_000 + calldata * 64;
     // the rows' figure and regular bound: base (or its regular) + verify (with its signature bytes) + the transaction row
-    let fig = |b: u64| {
-        let g = b + 300_000 + 1000 * 64 + fixed;
-        g + g / 2
-    };
+    let whole = |b: u64| b + 300_000 + 1000 * 64 + fixed;
+    let fig = |b: u64| whole(b) + whole(b) / 2;
     chain.lock().unwrap().gas = 20_000_000;
     let q = prep("putNote").await.unwrap().quote.quote;
     assert_eq!(
@@ -1629,7 +1658,7 @@ async fn prepare_app_call_takes_the_rows_regular_bound() {
     );
     assert_eq!(
         q.regular_gas,
-        fig(100_000) + 20_000_000 - fig(9_000_000),
+        whole(100_000) + 20_000_000 - whole(9_000_000),
         "the rows' regular bound plus the estimate's excess (B-1)"
     );
     assert_eq!(
@@ -1638,7 +1667,7 @@ async fn prepare_app_call_takes_the_rows_regular_bound() {
     );
     assert!(q.regular_gas < 1 << 24 && q.gas_limit > 1 << 24);
     // an excess that takes the regular bound over the cap is refused (B-1)
-    chain.lock().unwrap().gas = fig(9_000_000) + (1 << 24);
+    chain.lock().unwrap().gas = whole(9_000_000) + (1 << 24);
     assert_eq!(code(prep("putNote").await), "GasAboveTxCap");
     chain.lock().unwrap().gas = 1_000_000;
     let q = prep("putNote").await.unwrap().quote.quote;
@@ -1647,7 +1676,7 @@ async fn prepare_app_call_takes_the_rows_regular_bound() {
         fig(9_000_000),
         "the rows' figure, above the estimate"
     );
-    assert_eq!(q.regular_gas, fig(100_000), "the rows' regular bound");
+    assert_eq!(q.regular_gas, whole(100_000), "the rows' regular bound");
     // the twin without the entry's row: the estimate whole, above the cap
     chain.lock().unwrap().gas = 20_000_000;
     assert_eq!(code(prep("putOther").await), "GasAboveTxCap");
@@ -1722,6 +1751,7 @@ async fn prepare_app_call_takes_the_rows_regular_bound() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_count_above_the_measured_range_is_refused_on_a_capped_chain() {
     let row = scaas_sdk::GasBase {
+        variant: None,
         entry: "putList".into(),
         kind: "app_7".into(),
         fresh: false,
@@ -1740,6 +1770,7 @@ async fn a_count_above_the_measured_range_is_refused_on_a_capped_chain() {
         regular: Some(160_000),
     };
     let tx = scaas_sdk::GasBase {
+        variant: None,
         entry: "transaction".into(),
         kind: "evm".into(),
         per_byte: Some(scaas_sdk::GasPerByte {
@@ -1840,6 +1871,7 @@ async fn a_count_above_the_measured_range_is_refused_on_a_capped_chain() {
 #[tokio::test(flavor = "multi_thread")]
 async fn app_rows_follow_the_class_the_counts_and_the_verify_path() {
     let base = |entry: &str, gas: u64| scaas_sdk::GasBase {
+        variant: None,
         entry: entry.into(),
         kind: "app_7".into(),
         fresh: false,
@@ -1853,6 +1885,7 @@ async fn app_rows_follow_the_class_the_counts_and_the_verify_path() {
         regular: None,
     };
     let tx = scaas_sdk::GasBase {
+        variant: None,
         entry: "transaction".into(),
         kind: "evm".into(),
         per_byte: Some(scaas_sdk::GasPerByte {
@@ -1862,6 +1895,7 @@ async fn app_rows_follow_the_class_the_counts_and_the_verify_path() {
         ..base("transaction", 21_000)
     };
     let list = scaas_sdk::GasBase {
+        variant: None,
         per_item: Some(scaas_sdk::GasPerItem {
             item: "members".into(),
             gas: 1_000,

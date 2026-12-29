@@ -13,6 +13,8 @@ pub(crate) mod native;
 pub(crate) mod native_evm;
 #[cfg(feature = "evm")]
 pub(crate) mod ops;
+#[cfg(feature = "evm")]
+pub(crate) mod public_wraps;
 #[cfg(feature = "raw-native")]
 mod raw;
 #[cfg(feature = "evm")]
@@ -32,6 +34,11 @@ pub use native::{NativeAddress, NativeKeyRef};
 pub use native_evm::{NativeQuote, NativeSend};
 #[cfg(feature = "evm")]
 pub use ops::*;
+#[cfg(feature = "evm")]
+pub use public_wraps::{
+    CreatePublicWraps, NotNow, NotPossible, PublicWrapFacts, PublicWrapPlaces, PublicWrapResult,
+    PublicWrapWarning, PublicWraps, PublicWrapsCreated, WrapKind,
+};
 #[cfg(feature = "raw-native")]
 pub use raw::{AllowRawNative, NativeSignRequest};
 #[cfg(feature = "evm")]

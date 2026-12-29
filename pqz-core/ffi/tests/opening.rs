@@ -6,8 +6,9 @@
 //! with the resampling sampler, so no seed expands over the bound), `u_f == u` (a SHAKE256 collision), the counting
 //! key handle (no function here takes the PQZ secret `s`: the check's inputs are public bytes and the opening KEM seed).
 use pqz_ffi::opening::{
-    self, check_auditor, check_recipient, coins, enc_split, leg_seed, open_kem_pk, open_kem_seed,
-    seal, taken, AuditorOutcome as Ao, Credit, Party, Role, SealError, Sealer, OPENING, SEALER_CAP,
+    self, check_auditor, check_auditor_sink, check_recipient, coins, enc_split, leg_seed,
+    open_kem_pk, open_kem_seed, seal, taken, AuditorOutcome as Ao, Credit, Party, Role, SealError,
+    Sealer, OPENING, SEALER_CAP,
 };
 use pqz_ffi::pqzl::{self, PK_BYTES};
 use pqz_ffi::stmt::{DELTA, Q};
@@ -84,6 +85,7 @@ impl Fx {
         let seed_a = open_kem_seed(&[0x43; 64], &AUD, &CHAIN, None, 0);
         let d: [u8; 16] = core::array::from_fn(|i| (i as u8 * 7 + 3) % 16);
         let s = enc_split(pk_f, d_f, &TO, &pk_t, d, aud.then_some(&*pk_a), seed_enc)
+            .expect("no fault")
             .expect("enc_split");
         let mut f = Fx {
             kem_t: kem_t.clone(),
@@ -612,8 +614,12 @@ fn split_seeds() {
     assert_ne!(s0, leg_seed(&[10; 32], &TO, &pk_t));
     assert_ne!(s0, leg_seed(&[9; 32], &[0x12; 32], &pk_t));
     assert_ne!(s0, leg_seed(&[9; 32], &TO, &pk_a));
-    let a = enc_split(&pk_f, [1; 16], &TO, &pk_t, [2; 16], Some(&pk_a), &[9; 32]).unwrap();
-    let b = enc_split(&pk_f, [1; 16], &TO, &pk_t, [2; 16], Some(&pk_a), &[10; 32]).unwrap();
+    let a = enc_split(&pk_f, [1; 16], &TO, &pk_t, [2; 16], Some(&pk_a), &[9; 32])
+        .unwrap()
+        .unwrap();
+    let b = enc_split(&pk_f, [1; 16], &TO, &pk_t, [2; 16], Some(&pk_a), &[10; 32])
+        .unwrap()
+        .unwrap();
     assert_eq!(a.seed_leg, s0);
     assert_ne!(a.own.u, a.leg.u);
     assert!(a.own.u != b.own.u && a.leg.u != b.leg.u);
@@ -626,9 +632,21 @@ fn split_seeds() {
         a.leg.vs,
         pqzl::enc(&[&*pk_t, &*pk_a], &[[2; 16]; 2], &s0).unwrap().vs
     );
-    assert!(enc_split(&pk_f, [1; 16], &TO, &pk_f, [2; 16], None, &[9; 32]).is_none());
-    assert!(enc_split(&pk_f, [1; 16], &TO, &pk_t, [2; 16], Some(&pk_t), &[9; 32]).is_none());
-    assert!(enc_split(&pk_f, [1; 16], &TO, &pk_t, [2; 16], Some(&pk_f), &[9; 32]).is_none());
+    assert!(
+        enc_split(&pk_f, [1; 16], &TO, &pk_f, [2; 16], None, &[9; 32])
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        enc_split(&pk_f, [1; 16], &TO, &pk_t, [2; 16], Some(&pk_t), &[9; 32])
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        enc_split(&pk_f, [1; 16], &TO, &pk_t, [2; 16], Some(&pk_f), &[9; 32])
+            .unwrap()
+            .is_none()
+    );
 }
 
 /// K3-0006b and §14 items 7, 14: openKemSeed rows pairwise distinct over class, chain, token and version; mnemonic only
@@ -660,6 +678,100 @@ fn open_kem_seeds_and_restore() {
     assert_eq!(check_recipient(&k1, &g.credit()), Ok(Some(g.d)));
     assert_eq!(check_recipient(&k1, &f.credit()), Ok(None));
     assert_eq!(check_recipient(&f.seed_t, &g.credit()), Ok(None));
+}
+
+/// MOK-0002 (spec 2026-12-23-pqz-msig-opening-keys): a held key's opening KEM seeds are opening.json's `heldKemSeeds`, at
+/// every set's file: both labels, two chains, two tokens, versions 0 and 1, pairwise distinct and distinct from the
+/// single-key derivation of the same inputs.
+#[test]
+fn held_kem_seed_rows() {
+    use pqz_ffi::opening::held_kem_seed;
+    let dir = env!("CARGO_MANIFEST_DIR");
+    let mut seen = std::collections::HashSet::new();
+    for set in [
+        "",
+        "n2304-kmax4096/",
+        "n2560-kmax16384/",
+        "n2816-kmax65536/",
+    ] {
+        let f = std::fs::read_to_string(format!(
+            "{dir}/../../smartcontracts/vectors/pqz/{set}opening.json"
+        ))
+        .unwrap();
+        let hex = |b: &[u8]| b.iter().map(|x| format!("{x:02x}")).collect::<String>();
+        let mut n = 0;
+        for chain in [[0xC1u8; 32], [0xC2; 32]] {
+            for token in [None, Some([0x70u8; 20]), Some([0x71; 20])] {
+                for v in [0u64, 1] {
+                    let s = held_kem_seed(&[0x5D; 32], &[0x6A; 32], &chain, token.as_ref(), v);
+                    assert!(f.contains(&hex(&s)), "{set}: {chain:x?} {token:?} {v}");
+                    let single = open_kem_seed(&[0x5D; 64], &[0x6A; 32], &chain, token.as_ref(), v);
+                    assert_ne!(s, single, "the single-key label");
+                    seen.insert(s);
+                    n += 1;
+                }
+            }
+        }
+        assert_eq!(n, 12);
+    }
+    assert_eq!(seen.len(), 12, "pairwise distinct");
+}
+
+/// MOK-0002: each held label is used by one derivation, and nowhere else in the crate's sources.
+#[test]
+fn held_labels_used_once() {
+    let src = concat!(env!("CARGO_MANIFEST_DIR"), "/src");
+    let mut all = String::new();
+    for e in std::fs::read_dir(src)
+        .unwrap()
+        .chain(std::fs::read_dir(format!("{src}/bin")).unwrap())
+    {
+        let p = e.unwrap().path();
+        if p.extension().is_some_and(|x| x == "rs") {
+            all += &std::fs::read_to_string(p).unwrap();
+        }
+    }
+    for label in [
+        "scaas.kem.pqz-opening-held.1",
+        "scaas.kem.pqz-opening-held-token.1",
+    ] {
+        let quoted = format!("b\"{label}\"");
+        assert_eq!(all.matches(&quoted).count(), 1, "{label}");
+    }
+}
+
+/// The auditor's read of a pool sink credit (pqz-pool L3, P-6): a recipient slot of zero bytes, read from `O_a` alone;
+/// each refusal one change of the credit that reads.
+#[test]
+fn auditor_reads_a_sink_credit() {
+    let mut f = Fx::new(true);
+    f.o_t = vec![0; OPENING];
+    let read = |f: &Fx| check_auditor_sink(&f.seed_a, &f.credit());
+    assert_eq!(read(&f), Ok(Some(f.d)), "a sink credit");
+    // the recipient's slot holds bytes: no sink credit
+    let mut g = f.clone();
+    g.o_t[OPENING - 1] = 1;
+    assert_eq!(read(&g), Ok(None), "a non-zero slot");
+    let mut g = f.clone();
+    g.o_t.pop();
+    assert_eq!(read(&g), Ok(None), "a slot one byte short");
+    // v_a of another amount (one more Delta in a digit below 15), O_a resealed over it: v_t and v_a disagree
+    let i = f.d.iter().position(|&x| x < 15).expect("a digit below 15");
+    let mut g = f.clone();
+    set_be8(&mut g.v_a, i, (be8(&f.v_a, i) + DELTA as u64) % Q);
+    g.reseal();
+    g.o_t = vec![0; OPENING];
+    assert_eq!(read(&g), Ok(None), "another d_a");
+    // another reader's KEM seed, no auditor
+    assert_eq!(
+        check_auditor_sink(&f.seed_t, &f.credit()),
+        Ok(None),
+        "the recipient's seed"
+    );
+    let mut g = f.clone();
+    g.aud = false;
+    assert_eq!(read(&g), Ok(None), "no auditor");
+    // a fault: tests/fault.rs (a process of its own)
 }
 
 /// Coins: one-way in seed_leg, distinct per role and key.

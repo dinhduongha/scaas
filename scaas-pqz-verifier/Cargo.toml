@@ -12,7 +12,7 @@ description = "The reference PQZ verifier (off-chain): verifies public PQZ proof
 # `pqz_ffi::precompile` is byte for byte the precompile's verdict; pqz-offchain adds the split id of opening tokens (K3-0004) over
 # the same verifiers (`offchain`).
 [dependencies]
-alloy = { version = "~2.6", default-features = false, features = [
+alloy = { version = "~2.8", default-features = false, features = [
   "std",
   "provider-http",
   "rpc-types",
@@ -45,8 +45,14 @@ axum = "0.8"
 # lock; this crate links them resolved under its own Cargo.lock, which is exempt from the pinned Aerie lock until the
 # binary's own hash is pinned (owner ruling 9, ARCH-POS-0030 Change 2026-12-17; D5, PLANNED)
 pqz-ffi = { path = "../pqz-core/ffi", default-features = false, features = ["pqzl-rust", "fndsa-multi"] }
-# the network crate (CLI-RPC-0012): the endpoint list and the bounded transport; per-index providers (node-internal, F10)
-scaas-rpc = { path = "../clients/scaas-rpc", default-features = false, features = ["evm", "node-internal"] }
+# the network crate (CLI-RPC-0012): the endpoint list and the bounded transport; per-index providers (node-internal, F10); the
+# verifier exchange's encodings and store interface (node-client: `verify`, VS-0036) with its directory adapter (verify-dir)
+scaas-rpc = { path = "../clients/scaas-rpc", default-features = false, features = [
+  "evm",
+  "node-internal",
+  "node-client",
+  "verify-dir",
+] }
 pqz-offchain = { path = "../pqz-core/ffi/offchain", default-features = false }
 # the post-quantum verdict key (VS-0014, verifier-pq-sign Task 1): ua-rs signs it (its per-key ML-DSA signer, no signing
 # code here); `wallet` for the signer and the BIP-39 derivation, `mlock` for its arena, never `vectors`. `wallet` brings
@@ -55,6 +61,8 @@ pqz-offchain = { path = "../pqz-core/ffi/offchain", default-features = false }
 scaas-ua = { path = "../clients/ua-rs", default-features = false, features = ["wallet", "mlock"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# the record store (VS-0011, VS-0023): SQLite only, the bundled library, as scaas-node pins it; no migrations, no macros
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite-bundled"] }
 tokio = { version = "1", features = ["full"] }
 toml = "1.2.3"
 tracing = "0.1"
@@ -72,7 +80,7 @@ set-n2816-kmax65536 = ["pqz-ffi/set-n2816-kmax65536"]
 [dev-dependencies]
 # the alloy signer as the reference the verdict key is checked against (tests/verdict_key.rs) and the anvil tests' wallets;
 # the binary signs with VerdictKey only
-alloy = { version = "~2.6", default-features = false, features = ["signer-local"] }
+alloy = { version = "~2.8", default-features = false, features = ["signer-local"] }
 # tests/keystore.rs: a deterministic rng for eth-keystore's writer (its rand_core generation). Held at 0.6 (0.10.1 out):
 # eth-keystore 0.5.0, its newest, takes rand ^0.8 / rand_core 0.6; ends with an eth-keystore release on rand_core >= 0.9;
 # review by 2027-02-28

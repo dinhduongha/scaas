@@ -525,6 +525,14 @@ int pqz_shim_autostable(const uint8_t seed[32], uint32_t dom, int64_t bnd, unsig
 #include "pqz_dr_params.h"
 #include "pqz_ds_params.h"
 #include "pqz_reg_params.h"
+#include "pqz_tax000_params.h"
+#include "pqz_tax001_params.h"
+#include "pqz_tax010_params.h"
+#include "pqz_tax011_params.h"
+#include "pqz_tax100_params.h"
+#include "pqz_tax101_params.h"
+#include "pqz_tax110_params.h"
+#include "pqz_tax111_params.h"
 #include "pqz_tx0_params.h"
 #include "pqz_txm20_params.h"
 #include "pqz_txm2_params.h"
@@ -591,10 +599,11 @@ static void params_abdlop(uint64_t **o, abdlop_params_srcptr a) {
 }
 
 static const lnp_tbox_params_struct *const P[] = {
-    pqz_reg,   pqz_tx,     pqz_tx0,  pqz_burn, pqz_ds,    pqz_dr,    pqz_txs,
-    pqz_txs0,  pqz_txm2,   pqz_txm4, pqz_txm8, pqz_txm20, pqz_txm40, pqz_txm80,
+    pqz_reg,    pqz_tx,     pqz_tx0,    pqz_burn,   pqz_ds,     pqz_dr,     pqz_txs,    pqz_txs0,
+    pqz_tax000, pqz_tax001, pqz_tax010, pqz_tax011, pqz_tax100, pqz_tax101, pqz_tax110, pqz_tax111,
+    pqz_txm2,   pqz_txm4,   pqz_txm8,   pqz_txm20,  pqz_txm40,  pqz_txm80,
 #ifdef PQZ_TXM_OVERSIZE
-    pqz_txm16, pqz_txm160,
+    pqz_txm16,  pqz_txm160,
 #endif
 };
 #define NP (sizeof P / sizeof P[0])

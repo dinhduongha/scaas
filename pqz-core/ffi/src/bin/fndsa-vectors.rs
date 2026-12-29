@@ -7,11 +7,15 @@
 //! - `wire` (`input` = raw `pk ‖ sig ‖ msg`): the NIST round-3 KAT rows of `ua/pq_external.json` (`kat`), the empty and a
 //!   4 KiB message (`empty-msg`, `long-msg`), the raw framing (`frame-*`: `L = 0`, `L = PK + SIG − 1`, one byte off at
 //!   each split), the negatives one change from a positive (`pk-header-*`, `sig-header-*`, `pk-coeff-q` = `h_i + q`,
+//!   `pk-coeff-q-exact` = a 0 coefficient written as q, from its own key's `m32q-valid`,
 //!   `minus-zero`, `unused-bit`, `padding`, `salt`, `msg`), the decoder bounds and the norm bound end to end on synthetic
 //!   keys (`dec-2047` accepted, `dec-2048` and `dec-minus-zero` refused at the decoder, `norm-eq` at `⌊β²⌋` accepted,
-//!   `norm-over` at `⌊β²⌋ + 1` refused; `norm` = the computed `‖s1‖² + ‖s2‖²`, for the two decoder refusals as if the
-//!   decoder took the encoding), and the timed rows (`timed-valid`, `timed-late` = a well-encoded signature over another
-//!   message; `"timed":true`, `msgLen`, `words` = `⌈msgLen / 32⌉`, `draws` = hash-to-point's 16-bit draws).
+//!   `norm-over` at `⌊β²⌋ + 1` refused, `norm-wrap-i32` at 2^31 and `norm-wrap-u32` at 2^32 + `⌊β²⌋` refused (a norm
+//!   kept in 32 bits reads them within the bound); `norm` = the computed `‖s1‖² + ‖s2‖²`, for the two decoder refusals
+//!   as if the decoder took the encoding), and the timed rows (`timed-valid`, `timed-late` = a well-encoded signature over another
+//!   message; `"timed":true`, `msgLen`, `words` = `⌈msgLen / 32⌉`, `draws` = hash-to-point's 16-bit draws), and the
+//!   32-byte twins of the one-change classes the KAT rows hold at 33 bytes (`<kind>-m32-*`, one change from
+//!   `<kind>-m32-valid`; spec 2026-12-21-pq-kind-path KP-22, read by `ua/gen_pq_edge.mjs`).
 //! - `ua` (`keyData`, `msg` = the 32-byte `ua_msg`, `sig`, and `input` in the wire form): ua-rs's Falcon signatures of
 //!   `ua/rs_signatures.json` `rows`; per kind the first is the probe positive (`"probe":"positive"`) and its twin
 //!   (`"probe":"twin"`: the `ua_msg`'s last byte flipped).
@@ -593,6 +597,25 @@ fn kind_rows(rows: &mut Rows, k: Kind, ext: &str, rs: &str) -> Result<(), String
         &format!(",\"norm\":{norm}"),
         &f,
     )?;
+    // spec 2026-12-21-pq-kind-path KP-22 (review V-5): the norm kept in 32 bits, which the reference code saturates
+    // against: `norm-wrap-i32` at 2^31 (a signed 32-bit accumulator reads it negative, so within the bound; an unsigned
+    // one reads 2^31), `norm-wrap-u32` at 2^32 + ⌊β²⌋ (an unsigned 32-bit accumulator reads ⌊β²⌋, a signed one too); both
+    // refused by a sound verifier, on synthetic keys (a real key's s2 = 0 reaches the second for fndsa1024 only)
+    for (c, target) in [
+        ("norm-wrap-i32", 1u64 << 31),
+        ("norm-wrap-u32", (1u64 << 32) + k.bound),
+    ] {
+        let (f, norm) = synthetic(k, c, &s1_of(n, target - 1), &constant(n, 1));
+        assert_eq!(norm, target);
+        rows.wire(
+            k,
+            &format!("{name}-{c}"),
+            c,
+            0,
+            &format!(",\"norm\":{norm}"),
+            &f,
+        )?;
+    }
     // the timed rows: valid and late refusals at each length, on the generated key
     for (class, late) in [("timed-valid", false), ("timed-late", true)] {
         for len in TIMED {
@@ -620,6 +643,88 @@ fn kind_rows(rows: &mut Rows, k: Kind, ext: &str, rs: &str) -> Result<(), String
             )?;
         }
     }
+    // spec 2026-12-21-pq-kind-path KP-22: the one-change classes above that the KAT rows hold at a 33-byte message, again
+    // at a 32-byte message (`<kind>-m32-<class>`, the edge rows' Falcon base), each one change from `<kind>-m32-valid`:
+    // the generated key's signature of a fixed 32-byte message, the first sampler label whose s2 holds a zero
+    // coefficient and leaves unused bits in its last byte
+    let m32 = expand(&format!("{name} m32 msg"), 32);
+    let (f32, cs, end) = (0..64)
+        .map(|i| {
+            let f = frame(
+                &gpk,
+                &sign(k, &gsk, &m32, &format!("{name} m32 sig {i}")),
+                &m32,
+            );
+            let (cs, end) = comp_walk(&f[pkl + 41..pkl + sigl], n);
+            (f, cs, end)
+        })
+        .find(|(_, cs, end)| end % 8 != 0 && cs.iter().any(|&(_, m, _)| m == 0))
+        .ok_or("no 32-byte signature with a zero coefficient and unused bits")?;
+    rows.wire(k, &format!("{name}-m32-valid"), "m32-valid", 1, "", &f32)?;
+    let mut one32 = |c: &str, b: Vec<u8>| rows.wire(k, &format!("{name}-m32-{c}"), c, 0, "", &b);
+    let at = |i: usize, v: u8| {
+        let mut b = f32.clone();
+        b[i] = v;
+        b
+    };
+    one32("pk-header-other", at(0, other))?;
+    one32("pk-header-high", at(0, 0x10 | k.logn as u8))?;
+    one32("sig-header-other", at(pkl, 0x30 + other))?;
+    one32("sig-header-unpadded", at(pkl, 0x20 + k.logn as u8))?;
+    one32("padding", at(pkl + sigl - 1, 0x01))?;
+    one32("salt", at(pkl + 1, f32[pkl + 1] ^ 0x01))?;
+    one32("msg", at(pkl + sigl, f32[pkl + sigl] ^ 0x01))?;
+    let i = (0..n)
+        .find(|&i| coeff(&f32, i) < 16384 - Q)
+        .ok_or("no h_i < 2^14 − q")?;
+    let (p, v) = (8 + 14 * i, coeff(&f32, i) + Q);
+    let mut b = f32.clone();
+    let w = u32::from_be_bytes([0, b[p / 8], b[p / 8 + 1], b[p / 8 + 2]]);
+    let sh = 24 - 14 - p % 8;
+    let w = (w & !(0x3fff << sh)) | (v << sh);
+    b[p / 8..p / 8 + 3].copy_from_slice(&w.to_be_bytes()[1..]);
+    one32("pk-coeff-q", b)?;
+    let z = cs.iter().find(|&&(_, m, _)| m == 0).unwrap().2;
+    one32(
+        "minus-zero",
+        at(pkl + 41 + z / 8, f32[pkl + 41 + z / 8] | (0x80 >> (z % 8))),
+    )?;
+    one32(
+        "unused-bit",
+        at(
+            pkl + 41 + end / 8,
+            f32[pkl + 41 + end / 8] | (0x80 >> (end % 8)),
+        ),
+    )?;
+    // review F-2 (codex): a coefficient of h at exactly q (h_i = 0 written as q), with its valid twin: the first key of the
+    // label `<kind> q-key <i>` whose h holds a 0, its signature of the same 32-byte message (`m32q-valid`), then that
+    // coefficient set to q (`pk-coeff-q-exact`); a decoder that refuses only above q accepts it
+    let (qpk, qsk, qi) = (0..512)
+        .find_map(|i| {
+            let (pk, sk) = keypair(k, &format!("{name} q-key {i}"));
+            let pkx = [&pk[..], &[0u8; 2][..]].concat(); // coeff reads 3 bytes: the last coefficient's run past pk
+            (0..n).find(|&j| coeff(&pkx, j) == 0).map(|j| (pk, sk, j))
+        })
+        .ok_or("no key with h_i = 0 within 512 labels")?;
+    let fq = frame(
+        &qpk,
+        &sign(k, &qsk, &m32, &format!("{name} m32q sig")),
+        &m32,
+    );
+    rows.wire(k, &format!("{name}-m32q-valid"), "m32q-valid", 1, "", &fq)?;
+    let (p, mut b) = (8 + 14 * qi, fq.clone());
+    let w = u32::from_be_bytes([0, b[p / 8], b[p / 8 + 1], b[p / 8 + 2]]);
+    let sh = 24 - 14 - p % 8;
+    let w = (w & !(0x3fff << sh)) | (Q << sh);
+    b[p / 8..p / 8 + 3].copy_from_slice(&w.to_be_bytes()[1..]);
+    rows.wire(
+        k,
+        &format!("{name}-m32-pk-coeff-q-exact"),
+        "pk-coeff-q-exact",
+        0,
+        "",
+        &b,
+    )?;
     // the ua rows: ua-rs's signatures; the first is the probe positive, then its twin
     let uas = ua_rows(rs, k)?;
     for (i, (purpose, key, m, s)) in uas.iter().enumerate() {

@@ -8,7 +8,6 @@ import {IFactoryToken} from "./IFactoryToken.sol";
 import {ChainEnvCode} from "./ChainEnvCode.sol";
 import {Create3} from "./Create3.sol";
 import {ISCaaSDex} from "../dex/ISCaaSDex.sol";
-import {IGovernance} from "../governance/IGovernance.sol";
 import {SigCheck} from "../common/SigCheck.sol";
 import {RescueLib} from "../governance/RescueLib.sol";
 import {UAAdmin} from "../governance/UAAdmin.sol";
@@ -35,32 +34,20 @@ import {IUARegistry} from "../ua/IUARegistry.sol";
 ///         class (all, by creator), written in the creating call, read by paged views; no owner information (round 3r
 ///         R1, CTR-GOV-0023): the factory reads no admin of anything it creates.
 contract OpenFactory is IOpenFactory, UAAdmin {
-    /// @dev `Created` without `addr` (the key), two slots: creator, class ‖ kind ‖ version ‖ block ‖ time.
-    struct Rec {
-        bytes32 creatorId;
-        uint16 contractClass;
-        uint16 kind;
-        uint64 version;
-        uint64 createdBlock;
-        uint64 createdAt;
-    }
-
     uint16 public constant CLASS_TOKEN = 1;
     uint16 public constant CLASS_DEX = 2;
     uint256 public constant MAX_PAGE = 100;
-    uint256 internal constant MAX_LEGS = 8;
     uint8 public constant DEX_DOMAIN = type(uint8).max;
     /// @dev The longest notice period (review 5g-Z2 P2-4): near `2^64` every `deployTokenImplementation` would overflow
     ///      `usableFrom` and brick the catalogue.
     uint64 public constant MAX_NOTICE_PERIOD = 30 days;
+    /// @dev PWR-0017: a newer release makes public wraps `min(noticePeriod, PUBLIC_NOTICE)` after its publication, the
+    ///      kind's first release at once (`_checkPublicNotice`). No getter: the spec adds no view.
+    uint64 private constant PUBLIC_NOTICE = 7 days;
     /// @dev The approval key's tag per deploy domain (spec §5.6 table).
     bytes32 private constant _TAG_TOKEN = keccak256("scaas.factory.release.token");
     bytes32 private constant _TAG_DEX = keccak256("scaas.factory.release.dex");
     bytes32 private constant _TAG_CLASS = keccak256("scaas.factory.release.class");
-    /// @dev EIP-165's stipend for one `supportsInterface` probe, and the floor's margin above `30,000 × 64 / 63` for the
-    ///      work between the floor check and the `STATICCALL` (SigCheck's rule, CTR-DEX-0008).
-    uint256 private constant _PROBE_GAS = 30_000;
-    uint256 private constant _PROBE_GAS_MARGIN = 5_000;
     /// @dev The most `libs` an env takes (spec §5.4, the node's decode bound; the largest env at T15, kind 13's, has 17).
     uint256 internal constant MAX_LIBS = 32;
     /// @dev The selectors the directory's checks read (raw: no other contract's source in this one's, spec §13.2).
@@ -70,6 +57,8 @@ contract OpenFactory is IOpenFactory, UAAdmin {
     bytes4 private constant _ROUTER = bytes4(keccak256("ROUTER()"));
     bytes4 private constant _GOV_ROUTER = bytes4(keccak256("govRouter()"));
     bytes4 private constant _IMPLEMENTATION = bytes4(keccak256("IMPLEMENTATION()"));
+    /// @dev The stipend of the reserve read (PWR-0005 step 2), with `OpenFactoryLib._supports`' floor rule.
+    uint256 private constant _PROBE_GAS = 30_000;
 
     /// @dev Keyed by domain: a `TokenKind`, `DEX_DOMAIN`, or a generic `class << 16 | kind` (T70; `>= 3 << 16`, so never
     ///      a token kind or the DEX). A `uint32` key hashes as the `uint8` one did: the slots did not move.
@@ -82,12 +71,10 @@ contract OpenFactory is IOpenFactory, UAAdmin {
     uint64 private _latestDex;
     /// @dev Bit `kind` set = creation enabled; the plain kinds start on.
     uint256 private _enabled = 3;
-    /// @dev Slot 8, where the record's predecessor `_info` was (the Zether state vectors read it).
-    mapping(address => Rec) private _rec; // contractClass 0 = not made here
-    mapping(bytes32 => mapping(address => address[])) private _wrappers;
-    mapping(address => address[]) private _byUnderlying;
-    mapping(uint16 => address[]) private _all;
-    mapping(bytes32 => mapping(uint16 => address[])) private _byCreator;
+    /// @dev The index (CTR-TOK-0027): its five maps as one struct at their former position (PWR-0018 (a)), so each keeps its
+    ///      slot: `_rec` at slot 8, where the record's predecessor `_info` was (the Zether state vectors read it), then
+    ///      `_wrappers`, `_byUnderlying`, `_all`, `_byCreator` at 9-12. `OpenFactoryLib` writes it through this pointer.
+    OpenFactoryLib.Index private _ix;
     /// @notice This chain's values, written once by `configureChain` (chain-neutral spec §3.1); 0 until then. After the
     ///         maps, so the record stays at slot 8.
     bytes32 public chainUid;
@@ -105,8 +92,11 @@ contract OpenFactory is IOpenFactory, UAAdmin {
     address public complianceRegistry;
     address public smartKeyAccountFactory;
     address public zetherStatements;
-    /// @dev The release approvals (spec §5.6), last of the sequential state.
+    /// @dev The release approvals (spec §5.6).
     mapping(bytes32 => Approval) private _approvals;
+    /// @dev PWR-0017: each kind's first release ever deployed here, written once by `deployTokenImplementation` (when the
+    ///      kind has no release yet) and never again; appended last of the sequential state (test/v2/layout/OpenFactory.json).
+    mapping(TokenKind => uint64) private _firstVersion;
     /// @dev EIP-1153: the creator of the generic creation in progress (`creating()`).
     bytes32 private constant _CREATING = 0xfb6648c4edba346670e48ab59d9f85fccdaa57cff45f53cfe24389cb1a67d992; // keccak256("scaas.factory.creating")
 
@@ -496,9 +486,9 @@ contract OpenFactory is IOpenFactory, UAAdmin {
         (implementation, r) = _deploy(
             uint8(kind), envVersion, keccak256(abi.encode(kind, version)), initcode, abi.encode(address(this), implArgs)
         );
-        _checkImplementation(kind, implementation, _chainEnv(uint8(kind), envVersion));
-        _checkModules(implementation, uint8(kind), envVersion);
+        _checkToken(kind, implementation, envVersion);
         _releases[kind][version] = r;
+        if (_latest[kind] == 0) _firstVersion[kind] = version;
         if (version > _latest[kind]) _latest[kind] = version;
         emit ImplementationDeployed(
             kind,
@@ -560,7 +550,8 @@ contract OpenFactory is IOpenFactory, UAAdmin {
         if (impl == address(0)) revert VersionUnknown(kind, version);
         if (r.deprecated) revert VersionDeprecated(kind, version);
         if (block.timestamp < r.usableFrom) revert VersionNotYetUsable(kind, version, r.usableFrom);
-        return _create(kind, version, impl, r.envVersion, initArgs, salt);
+        if (!tokenKindEnabled(kind)) revert KindDisabled(kind);
+        return _create(kind, version, impl, r.envVersion, initArgs, salt, _creatorId());
     }
 
     /// @notice The clone carries the kind's latest published env (the admin's values for this chain).
@@ -572,9 +563,129 @@ contract OpenFactory is IOpenFactory, UAAdmin {
         if (uint8(kind) >= uint8(TokenKind.NORMAL_ZETHER)) revert UnregisteredConfidentialKind(kind);
         uint16 v = _latestEnv[uint8(kind)];
         if (v == 0) revert EnvUnknown(uint8(kind), 0);
-        _checkImplementation(kind, implementation, _chainEnv(uint8(kind), v));
-        _checkModules(implementation, uint8(kind), v);
-        return _create(kind, 0, implementation, v, initArgs, salt);
+        _checkToken(kind, implementation, v);
+        if (!tokenKindEnabled(kind)) revert KindDisabled(kind);
+        return _create(kind, 0, implementation, v, initArgs, salt, _creatorId());
+    }
+
+    // ------------------------------------------------------------------ public wraps (CTR-TOK-0032, PWR-0003 … PWR-0007)
+
+    /// @notice PWR-0005, in order, for d = 0, 2, 6: (1) the record at PWR-0004's address is the answer; at the first
+    ///         place without one, once: (2) the kind's latest release (`VersionUnknown(kind, 0)` with none) and its reserve,
+    ///         `publicWrapGas()` by staticcall with a 30,000 stipend made only with the whole stipend present
+    ///         (`ProbeGasLow`), one word else `PublicWrapUnsupported`; then per place: (3) `gasleft() < reserve` stops the
+    ///         call (`PublicWrapGasLow` if nothing was created yet), a later record still answered; (4) the release's
+    ///         `publicWrapConfig(underlying, d)` by staticcall: one ABI `bytes` (empty: no wrap of this d), a revert with
+    ///         data bubbled, anything else `PublicWrapConfigFailed`; at the first non-empty config, once: (5) deprecated,
+    ///         the public notice (PWR-0017), the kind switch; (6) `_create` under the public creator id. A call that
+    ///         creates nothing reverts (`PublicWrapsComplete` after the loop). Not payable; reads nothing of `initArgs`.
+    function createPublicWraps(address underlying, PublicWrapKind kind)
+        external
+        configured
+        returns (address[3] memory wraps)
+    {
+        TokenKind tk = kind == PublicWrapKind.ZETHER ? TokenKind.WRAPPED_ZETHER : TokenKind.WRAPPED_PQZ;
+        uint64 version;
+        uint256 reserve;
+        bool created;
+        bool stopped;
+        for (uint256 i; i < 3; ++i) {
+            uint8 d = uint8(i * (i + 1)); // 0, 2, 6
+            bytes32 salt = keccak256(abi.encode(underlying, d));
+            address a = _publicAt(tk, salt);
+            if (_ix._rec[a].contractClass == CLASS_TOKEN) {
+                wraps[i] = a;
+                continue;
+            }
+            if (stopped) continue; // stopped for gas: later records only
+            if (version == 0) (version, reserve) = _publicReserve(tk);
+            if (gasleft() < reserve) {
+                if (!created) revert PublicWrapGasLow(reserve);
+                stopped = true;
+                continue;
+            }
+            a = _publicCreate(tk, version, underlying, d, salt, !created);
+            if (a != address(0)) (wraps[i], created) = (a, true);
+        }
+        if (!created) revert PublicWrapsComplete();
+    }
+
+    /// @dev PWR-0005 steps 4-6 for one place: the config (empty: no wrap, 0 returned); at the call's first creation
+    ///      (`first`) the release's state once (step 5: deprecated, the public notice, the kind switch); the creation.
+    function _publicCreate(TokenKind tk, uint64 version, address underlying, uint8 d, bytes32 salt, bool first)
+        private
+        returns (address)
+    {
+        Release storage r = _releases[tk][version];
+        bytes memory initArgs = _publicConfig(tk, version, r.implementation, underlying, d);
+        if (initArgs.length == 0) return address(0);
+        if (first) {
+            if (r.deprecated) revert VersionDeprecated(tk, version);
+            _checkPublicNotice(tk, version);
+            if (!tokenKindEnabled(tk)) revert KindDisabled(tk);
+        }
+        return _create(tk, version, r.implementation, r.envVersion, initArgs, salt, _publicCreator());
+    }
+
+    /// @notice PWR-0007: index `i` is kind 3 for `i < 3`, else 5, `d` = 0, 2, 6 by `i mod 3`; the address of PWR-0004 if
+    ///         the factory's record there is a token, else 0. Six storage reads, no external call.
+    function publicWraps(address underlying) external view returns (address[6] memory wraps) {
+        for (uint256 i; i < 6; ++i) {
+            uint256 j = i % 3;
+            address a = _publicAt(
+                i < 3 ? TokenKind.WRAPPED_ZETHER : TokenKind.WRAPPED_PQZ,
+                keccak256(abi.encode(underlying, uint8(j * (j + 1))))
+            );
+            if (_ix._rec[a].contractClass == CLASS_TOKEN) wraps[i] = a;
+        }
+    }
+
+    /// @dev PWR-0004: the public creator id, the factory's own address as a native id. No entry but `createPublicWraps`
+    ///      creates under it: `_creatorId()` answers the caller or the router's authenticated subject, never this.
+    function _publicCreator() private view returns (bytes32) {
+        return bytes32(uint256(uint160(address(this))));
+    }
+
+    function _publicAt(TokenKind tk, bytes32 salt) private view returns (address) {
+        return Create3.addressOf(address(this), _s(_publicCreator(), CLASS_TOKEN, uint16(tk), salt));
+    }
+
+    /// @dev PWR-0005 step 2: the kind's latest release and its `PUBLIC_WRAP_GAS` (PWR-0013), read only with the gas for the
+    ///      whole stipend, so the answer is the release's and never the sender's gas (`_supports`' rule).
+    function _publicReserve(TokenKind tk) private view returns (uint64 version, uint256 reserve) {
+        version = _latest[tk];
+        if (version == 0) revert VersionUnknown(tk, 0);
+        // review Codex A-1: the cold read of the implementation and its account's cold access come before the floor
+        address impl = _releases[tk][version].implementation;
+        if (impl.code.length == 0) revert PublicWrapUnsupported(tk, version);
+        uint256 left = gasleft();
+        if (left < _PROBE_GAS * 64 / 63 + 5_000) revert ProbeGasLow(left);
+        (bool ok, bytes memory ret) = impl.staticcall{gas: _PROBE_GAS}(abi.encodeWithSignature("publicWrapGas()"));
+        if (!ok || ret.length != 32) revert PublicWrapUnsupported(tk, version);
+        reserve = abi.decode(ret, (uint256));
+    }
+
+    /// @dev PWR-0005 step 4: one ABI `bytes` (the first word 32, `returndatasize = 64 + ⌈len / 32⌉ · 32`), a revert with
+    ///      data bubbled, anything else `PublicWrapConfigFailed`.
+    function _publicConfig(TokenKind tk, uint64 version, address impl, address underlying, uint8 d)
+        private
+        view
+        returns (bytes memory)
+    {
+        (bool ok, bytes memory ret) =
+            impl.staticcall(abi.encodeWithSignature("publicWrapConfig(address,uint8)", underlying, d));
+        if (!ok && ret.length != 0) {
+            assembly ("memory-safe") {
+                revert(add(ret, 32), mload(ret))
+            }
+        }
+        if (ok && ret.length >= 64) {
+            (uint256 offset, uint256 len) = abi.decode(ret, (uint256, uint256));
+            if (offset == 32 && len <= ret.length && ret.length == 64 + (len + 31) / 32 * 32) {
+                return abi.decode(ret, (bytes));
+            }
+        }
+        revert PublicWrapConfigFailed(tk, version, d);
     }
 
     /// @notice Where `creatorId`'s creation of `(contractClass, kind)` with `salt` is, on every chain (CREATE3): neither
@@ -590,45 +701,45 @@ contract OpenFactory is IOpenFactory, UAAdmin {
     // ------------------------------------------------------------------ provenance
 
     function isToken(address token) external view returns (bool) {
-        return _rec[token].contractClass == CLASS_TOKEN;
+        return _ix._rec[token].contractClass == CLASS_TOKEN;
     }
 
     function isRegisteredToken(address token) external view returns (bool) {
-        Rec storage r = _rec[token];
+        OpenFactoryLib.Rec storage r = _ix._rec[token];
         return r.contractClass == CLASS_TOKEN && r.version != 0;
     }
 
     /// @notice A token's creator as an address: its native `creatorId`; 0 for a derived one (`infoOf`) or a non-token.
     function creatorOf(address token) external view returns (address) {
-        Rec storage r = _rec[token];
+        OpenFactoryLib.Rec storage r = _ix._rec[token];
         bytes32 c = r.creatorId;
         return r.contractClass == CLASS_TOKEN && uint256(c) >> 160 == 0 ? address(uint160(uint256(c))) : address(0);
     }
 
     function versionOf(address token) external view returns (TokenKind kind, uint64 version) {
-        Rec storage r = _rec[token];
+        OpenFactoryLib.Rec storage r = _ix._rec[token];
         if (r.contractClass == CLASS_TOKEN) return (TokenKind(r.kind), r.version);
     }
 
     function getWrapper(bytes32 creatorId, address underlying) external view returns (address) {
-        address[] storage w = _wrappers[creatorId][underlying];
+        address[] storage w = _ix._wrappers[creatorId][underlying];
         return w.length == 0 ? address(0) : w[0];
     }
 
     function getWrapperCount(bytes32 creatorId, address underlying) external view returns (uint256) {
-        return _wrappers[creatorId][underlying].length;
+        return _ix._wrappers[creatorId][underlying].length;
     }
 
     function getWrapperAt(bytes32 creatorId, address underlying, uint256 index) external view returns (address) {
-        return _wrappers[creatorId][underlying][index];
+        return _ix._wrappers[creatorId][underlying][index];
     }
 
     function deployCountFor(address underlying) external view returns (uint256) {
-        return _byUnderlying[underlying].length;
+        return _ix._byUnderlying[underlying].length;
     }
 
     function deployedFor(address underlying, uint256 index) external view returns (address) {
-        return _byUnderlying[underlying][index];
+        return _ix._byUnderlying[underlying][index];
     }
 
     // ------------------------------------------------------------------ DEX (CTR-DEX-0024)
@@ -648,11 +759,7 @@ contract OpenFactory is IOpenFactory, UAAdmin {
         (implementation, r) = _deploy(
             DEX_DOMAIN, envVersion, keccak256(abi.encode("dex", version)), initcode, abi.encode(address(this), implArgs)
         );
-        if (!SigCheck.isContract(implementation)) revert ImplementationNotAContract(implementation);
-        (bool ok, uint256 got) = _word(implementation, bytes4(keccak256("factory()")));
-        if (!ok || got != uint256(uint160(address(this)))) revert ImplementationFactoryMismatch(implementation);
-        _validateEnv(implementation, _chainEnv(DEX_DOMAIN, envVersion));
-        _checkModules(implementation, DEX_DOMAIN, envVersion);
+        OpenFactoryLib.checkDex(implementation, _envs[DEX_DOMAIN][envVersion], chainUid, govRouter);
         _dexReleases[version] = r;
         if (version > _latestDex) _latestDex = version;
         emit DexImplementationDeployed(
@@ -697,19 +804,23 @@ contract OpenFactory is IOpenFactory, UAAdmin {
         if (r.deprecated) revert DexVersionDeprecated(version);
         if (block.timestamp < r.usableFrom) revert DexVersionNotYetUsable(version, r.usableFrom);
         bytes32 creatorId = _creatorId();
-        dex = _instance(creatorId, CLASS_DEX, 0, salt, impl, _chainEnv(DEX_DOMAIN, r.envVersion));
-        _index(dex, creatorId, CLASS_DEX, 0, version); // G-1: indexed before its code runs
+        // the clone and its record, before its code runs (G-1): `OpenFactoryLib` (PWR-0018 (a))
+        dex = OpenFactoryLib.instance(
+            _ix,
+            _envs[DEX_DOMAIN][r.envVersion],
+            OpenFactoryLib.Spec(creatorId, CLASS_DEX, 0, version, salt, impl, chainUid, govRouter)
+        );
         ISCaaSDex(dex).initialize(creatorId, version, initArgs);
         _requireChainUid(dex, chainUid);
         emit DexCreated(dex, creatorId, version, impl);
     }
 
     function isDex(address dex) external view returns (bool) {
-        return _rec[dex].contractClass == CLASS_DEX;
+        return _ix._rec[dex].contractClass == CLASS_DEX;
     }
 
     function dexVersionOf(address dex) external view returns (uint64) {
-        Rec storage r = _rec[dex];
+        OpenFactoryLib.Rec storage r = _ix._rec[dex];
         return r.contractClass == CLASS_DEX ? r.version : 0;
     }
 
@@ -760,8 +871,8 @@ contract OpenFactory is IOpenFactory, UAAdmin {
     }
 
     /// @dev The generic release `id`: `CREATE2` of `initcode ‖ abi.encode(id, factory, implArgs)` under the salt
-    ///      `keccak256(abi.encode("release", id))`, then its checks (`_checkRelease`) and its body modules
-    ///      (`_checkModules`, CTR-TOK-0030: every class's release, owner 2026-11-10).
+    ///      `keccak256(abi.encode("release", id))`, then its checks and its body modules (`OpenFactoryLib.checkRelease`;
+    ///      CTR-TOK-0030: every class's release, owner 2026-11-10).
     function _newRelease(
         uint32 d,
         ReleaseId calldata id,
@@ -774,9 +885,7 @@ contract OpenFactory is IOpenFactory, UAAdmin {
             bytes memory args = abi.encode(id, address(this), implArgs);
             (, r) = _deploy(d, envVersion, keccak256(abi.encode("release", id)), initcode, args);
         }
-        IFactoryToken.ChainEnv memory e = _chainEnv(d, envVersion);
-        _checkRelease(id, r.implementation, interfaceId, e);
-        _checkModules(r.implementation, d, envVersion);
+        OpenFactoryLib.checkRelease(id, r.implementation, interfaceId, _envs[d][envVersion], chainUid, govRouter);
     }
 
     /// @dev A checked generic release into the catalogue: its row, the latest version, the class and kind lists.
@@ -857,10 +966,14 @@ contract OpenFactory is IOpenFactory, UAAdmin {
         configured
         returns (address instance)
     {
-        (address impl, IFactoryToken.ChainEnv memory e) = _usableRelease(id, initCall);
+        (address impl, IFactoryToken.Env storage e) = _usableRelease(id, initCall);
         bytes32 creatorId = _creatorId();
-        instance = _instance(creatorId, id.contractClass, id.kind, salt, impl, e);
-        _index(instance, creatorId, id.contractClass, id.kind, id.version); // G-1: indexed before its code runs
+        // the clone and its record, before its code runs (G-1): `OpenFactoryLib` (PWR-0018 (a))
+        instance = OpenFactoryLib.instance(
+            _ix,
+            e,
+            OpenFactoryLib.Spec(creatorId, id.contractClass, id.kind, id.version, salt, impl, chainUid, govRouter)
+        );
         _initInstance(instance, creatorId, initCall);
         _recordInstance(instance, creatorId, id, impl);
     }
@@ -870,7 +983,7 @@ contract OpenFactory is IOpenFactory, UAAdmin {
     function _usableRelease(ReleaseId calldata id, bytes calldata initCall)
         private
         view
-        returns (address impl, IFactoryToken.ChainEnv memory e)
+        returns (address impl, IFactoryToken.Env storage e)
     {
         uint32 d = _domain(id.contractClass, id.kind);
         ClassRelease storage r = _classReleases[d][id.version];
@@ -884,7 +997,7 @@ contract OpenFactory is IOpenFactory, UAAdmin {
         bytes4 sel = r.initSelector;
         bytes4 got = initCall.length < 4 ? bytes4(0) : bytes4(initCall[:4]);
         if (got != sel || initCall.length < 4) revert InitSelectorMismatch(sel, got);
-        e = _chainEnv(d, r.envVersion);
+        e = _envs[d][r.envVersion];
     }
 
     /// @dev Step 4: `initCall` to the fresh clone, value 0, with `creating()` the creator for its duration (EIP-1153; the
@@ -935,7 +1048,7 @@ contract OpenFactory is IOpenFactory, UAAdmin {
         view
         returns (Created[] memory, uint256)
     {
-        return _page(_all[_known(contractClass)], from, n);
+        return _page(_ix._all[_known(contractClass)], from, n);
     }
 
     function contractsOfCreator(bytes32 creatorId, uint16 contractClass, uint256 from, uint256 n)
@@ -943,7 +1056,7 @@ contract OpenFactory is IOpenFactory, UAAdmin {
         view
         returns (Created[] memory, uint256)
     {
-        return _page(_byCreator[creatorId][_known(contractClass)], from, n);
+        return _page(_ix._byCreator[creatorId][_known(contractClass)], from, n);
     }
 
     // ------------------------------------------------------------------ internal
@@ -984,13 +1097,6 @@ contract OpenFactory is IOpenFactory, UAAdmin {
         if (envVersion > _latestEnv[domain]) _latestEnv[domain] = envVersion;
     }
 
-    /// @dev The instance env of `domain`'s env `v`: this factory's `chainUid` and router, the admin's values.
-    function _chainEnv(uint32 domain, uint16 v) private view returns (IFactoryToken.ChainEnv memory c) {
-        IFactoryToken.Env storage e = _envs[domain][v];
-        return
-            IFactoryToken.ChainEnv(chainUid, e.registry, govRouter, e.smartKeyAccountImpl, e.hedera, e.deps, e.params);
-    }
-
     /// @dev The domain's env `v` (named by the deploy's caller, bound by its approval): every linked library's code hash, then `CREATE2` of
     ///      `initcode ‖ args` (chain-neutral: no env in it); a constructor's revert is bubbled, an empty failure is
     ///      `DeployFailed`.
@@ -1019,53 +1125,22 @@ contract OpenFactory is IOpenFactory, UAAdmin {
         r = Release(at, v, _envHash[domain][v], uint64(block.timestamp) + noticePeriod, false);
     }
 
-    /// @dev Code, `kind()`, `factory()`, each read by staticcall (a missing or short answer refused), then
-    ///      `validateEnv(env)`.
-    function _checkImplementation(TokenKind kind, address implementation, IFactoryToken.ChainEnv memory env)
-        private
-        view
-    {
-        if (!SigCheck.isContract(implementation)) revert ImplementationNotAContract(implementation);
-        (bool ok, uint256 got) = _word(implementation, IFactoryToken.kind.selector);
-        if (!ok) got = type(uint256).max;
-        if (got != uint256(kind)) revert VersionKindMismatch(kind, got);
-        (ok, got) = _word(implementation, bytes4(keccak256("factory()")));
-        if (!ok || got != uint256(uint160(address(this)))) revert ImplementationFactoryMismatch(implementation);
-        _validateEnv(implementation, env);
-    }
-
-    /// @dev T66b §4.5, CTR-TOK-0030: every body module the release names in `modules()` is one of env `v`'s `libs`, whose
-    ///      code hashes `_deploy` checked; an answer that is not one ABI-encoded `address[]` is `ModulesUnreadable`. Every
-    ///      release of every class answers (an empty list allowed), read once here: its answer is fixed by its code.
-    function _checkModules(address implementation, uint32 domain, uint16 v) private view {
-        (bool ok, bytes memory ret) = implementation.staticcall(abi.encodeWithSignature("modules()"));
-        if (!ok || ret.length < 64 || ret.length % 32 != 0) revert ModulesUnreadable(implementation);
-        (uint256 offset, uint256 n) = abi.decode(ret, (uint256, uint256));
-        if (offset != 32 || n != (ret.length - 64) / 32) revert ModulesUnreadable(implementation);
-        address[] memory ms = abi.decode(ret, (address[]));
-        address[] storage libs = _envs[domain][v].libs;
-        for (uint256 i; i < ms.length; ++i) {
-            uint256 j;
-            while (j < libs.length && libs[j] != ms[i]) ++j;
-            if (j == libs.length) revert ModuleNotPinned(ms[i]);
-        }
-    }
-
-    /// @dev The release's own checks of the env (`validateEnv`, by staticcall): its revert bubbled, an empty one
-    ///      `EnvRefused`.
-    function _validateEnv(address implementation, IFactoryToken.ChainEnv memory env) private view {
-        (bool ok, bytes memory ret) = implementation.staticcall(abi.encodeCall(IFactoryToken.validateEnv, (env)));
-        if (ok) return;
-        if (ret.length == 0) revert EnvRefused(implementation);
-        assembly ("memory-safe") {
-            revert(add(ret, 32), mload(ret))
-        }
-    }
-
     /// @dev `target.chainUid()` is `expected` (`ChainUidMismatch`, `got` 0 when it does not answer one word).
     function _requireChainUid(address target, bytes32 expected) private view {
         (bool ok, uint256 got) = _word(target, bytes4(keccak256("chainUid()")));
         if (!ok || bytes32(got) != expected) revert ChainUidMismatch(expected, ok ? bytes32(got) : bytes32(0));
+    }
+
+    /// @dev PWR-0017, the public notice of `createPublicWraps` (its only caller; `createToken` keeps `usableFrom`): the
+    ///      kind's first release at once, a newer one at `min(usableFrom, publication + PUBLIC_NOTICE)`, the publication
+    ///      being `usableFrom - noticePeriod` (the deploy's block time: `noticePeriod` is written once, by `configureChain`).
+    ///      `version` is the kind's latest, known to exist.
+    function _checkPublicNotice(TokenKind kind, uint64 version) internal view {
+        if (version == _firstVersion[kind]) return;
+        uint64 usableFrom = _releases[kind][version].usableFrom;
+        uint64 publicFrom = usableFrom - noticePeriod + PUBLIC_NOTICE;
+        if (usableFrom < publicFrom) publicFrom = usableFrom;
+        if (block.timestamp < publicFrom) revert VersionNotYetUsable(kind, version, publicFrom);
     }
 
     /// @dev The creator's UA id (S3): the direct caller, `pad(msg.sender)`; from the chain's router (its one-time
@@ -1083,36 +1158,8 @@ contract OpenFactory is IOpenFactory, UAAdmin {
         return keccak256(abi.encode(creatorId, contractClass, kind, salt));
     }
 
-    /// @dev The CREATE3 instance of `(creatorId, contractClass, kind, salt)`: a clone of `impl` with `env` appended.
-    ///      Salt used (`SaltAlreadyUsed`): the proxy exists, the address has a record or code. `InstanceNotCreated`: the
-    ///      proxy's `CREATE` failed (it answers success there, Fable P2-5).
-    function _instance(
-        bytes32 creatorId,
-        uint16 contractClass,
-        uint16 kind,
-        bytes32 salt,
-        address impl,
-        IFactoryToken.ChainEnv memory env
-    ) private returns (address c) {
-        bytes32 s = _s(creatorId, contractClass, kind, salt);
-        address proxy = Create3.proxyOf(address(this), s);
-        address predicted = Create3.instanceOf(proxy);
-        if (proxy.code.length != 0 || _rec[predicted].contractClass != 0 || predicted.code.length != 0) {
-            revert SaltAlreadyUsed(predicted);
-        }
-        c = Create3.deploy(s, ChainEnvCode.initCode(impl, ChainEnvCode.encode(env)));
-        if (c == address(0)) revert InstanceNotCreated();
-    }
-
-    /// @dev The record of a creation and the two pushes.
-    function _index(address c, bytes32 creatorId, uint16 contractClass, uint16 kind, uint64 version) private {
-        _rec[c] = Rec(creatorId, contractClass, kind, version, uint64(block.number), uint64(block.timestamp));
-        _all[contractClass].push(c);
-        _byCreator[creatorId][contractClass].push(c);
-    }
-
     function _created(address c) private view returns (Created memory x) {
-        Rec storage r = _rec[c];
+        OpenFactoryLib.Rec storage r = _ix._rec[c];
         if (r.contractClass == 0) return x;
         return Created(c, r.creatorId, r.contractClass, r.kind, r.version, r.createdBlock, r.createdAt);
     }
@@ -1137,42 +1184,12 @@ contract OpenFactory is IOpenFactory, UAAdmin {
         return uint32(contractClass) << 16 | kind;
     }
 
-    /// @dev A generic release's checks (index spec §8.2; chain-neutral: no `chain_uid` on a release): code;
-    ///      `factoryInfo()` 192 B naming this factory, its own id, initialized; ERC-165 for `0x01ffc9a7` and
-    ///      `interfaceId`, not `0xffffffff`; `validateEnv`.
-    function _checkRelease(ReleaseId calldata id, address impl, bytes4 interfaceId, IFactoryToken.ChainEnv memory env)
-        private
-        view
-    {
-        if (!SigCheck.isContract(impl)) revert ImplementationNotAContract(impl);
-        (bool ok, FactoryInfo memory fi) = _factoryInfo(impl);
-        if (
-            !ok || fi.factory != address(this) || fi.contractClass != id.contractClass || fi.kind != id.kind
-                || fi.version != id.version || !fi.initialized
-        ) revert ReleaseInfoMismatch(impl);
-        if (!_supports(impl, 0x01ffc9a7)) revert InterfaceNotSupported(impl, 0x01ffc9a7);
-        if (!_supports(impl, interfaceId)) revert InterfaceNotSupported(impl, interfaceId);
-        if (_supports(impl, 0xffffffff)) revert InterfaceNotSupported(impl, 0xffffffff);
-        _validateEnv(impl, env);
-    }
-
     /// @dev `factoryInfo()` by staticcall: exactly six words, else `ok` false.
     function _factoryInfo(address target) private view returns (bool ok, FactoryInfo memory fi) {
         bytes memory ret;
         (ok, ret) = target.staticcall(abi.encodeWithSelector(bytes4(keccak256("factoryInfo()"))));
         ok = ok && ret.length == 192;
         if (ok) fi = abi.decode(ret, (FactoryInfo));
-    }
-
-    /// @dev ERC-165 by staticcall (30,000 gas, EIP-165): one word, true. Only with the gas for the whole stipend
-    ///      (`ProbeGasLow` otherwise: spec §5.6 item 3, Fable re-check N3), so a failed probe is the release's answer, never
-    ///      the sender's gas.
-    function _supports(address target, bytes4 interfaceId) private view returns (bool) {
-        uint256 left = gasleft();
-        if (left < _PROBE_GAS * 64 / 63 + _PROBE_GAS_MARGIN) revert ProbeGasLow(left);
-        (bool ok, bytes memory ret) =
-            target.staticcall{gas: _PROBE_GAS}(abi.encodeWithSelector(0x01ffc9a7, interfaceId));
-        return ok && ret.length == 32 && abi.decode(ret, (uint256)) == 1;
     }
 
     function _page(address[] storage l, uint256 from, uint256 n)
@@ -1203,32 +1220,29 @@ contract OpenFactory is IOpenFactory, UAAdmin {
         if (ok) w = abi.decode(ret, (uint256));
     }
 
-    /// @dev The generic gate (the kind enabled), the CREATE3 clone with its env, its record (before any of its code runs:
-    ///      CTR-GOV-0033 G-1, so `registryFor` is fixed for the whole transaction), `initialize` with the creator's
-    ///      `initArgs`, the `chainUid()` post-check (an unregistered implementation's code is unvetted: what it reports as
-    ///      its domain salt must be this factory's), then the leg index and the event from the
-    ///      token's own views (no `admin()` read: 3r R1).
+    /// @dev A token release or an unregistered implementation on env `v` of `kind` (`OpenFactoryLib.checkToken`, PWR-0018 (b)):
+    ///      code, `kind()`, `factory()`, `validateEnv`, then its body modules (CTR-TOK-0030).
+    function _checkToken(TokenKind kind, address implementation, uint16 v) private view {
+        OpenFactoryLib.checkToken(kind, implementation, _envs[uint8(kind)][v], chainUid, govRouter);
+    }
+
+    /// @dev A token creation, after the caller's release checks and kind switch: `OpenFactoryLib.createToken` (PWR-0018 (a))
+    ///      makes the CREATE3 clone with its env, its record (before any of its code runs: CTR-GOV-0033 G-1), `initialize`
+    ///      with `initArgs`, the `chainUid()` post-check, the leg index and `TokenCreated`, from this factory's address.
     function _create(
         TokenKind kind,
         uint64 version,
         address impl,
         uint16 envVersion,
-        bytes calldata initArgs,
-        bytes32 salt
-    ) private returns (address token) {
-        if (!tokenKindEnabled(kind)) revert KindDisabled(kind);
-        bytes32 creatorId = _creatorId();
-        token = _instance(creatorId, CLASS_TOKEN, uint16(kind), salt, impl, _chainEnv(uint8(kind), envVersion));
-        _index(token, creatorId, CLASS_TOKEN, uint16(kind), version); // G-1: indexed before its code runs
-        IFactoryToken(token).initialize(creatorId, version, initArgs);
-        _requireChainUid(token, chainUid);
-        IGovernance t = IGovernance(token);
-        address[] memory us = IFactoryToken(token).underlyings();
-        if (us.length > MAX_LEGS) revert UnderlyingCountInvalid(us.length);
-        for (uint256 i; i < us.length; ++i) {
-            _wrappers[creatorId][us[i]].push(token);
-            _byUnderlying[us[i]].push(token);
-        }
-        emit TokenCreated(token, creatorId, kind, version, impl, t.features(), t.lockedFeatures(), us);
+        bytes memory initArgs,
+        bytes32 salt,
+        bytes32 creatorId
+    ) private returns (address) {
+        return OpenFactoryLib.createToken(
+            _ix,
+            _envs[uint8(kind)][envVersion],
+            OpenFactoryLib.Spec(creatorId, CLASS_TOKEN, uint16(kind), version, salt, impl, chainUid, govRouter),
+            initArgs
+        );
     }
 }

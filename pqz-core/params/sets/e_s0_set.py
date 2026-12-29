@@ -86,12 +86,14 @@ def rel(spec):
     assert int(re.search(r"s1: m1 = (\d+)", h)[1]) == m1
     # lambda: the last field of the relation's lnp_quad_eval_params_t (the cores read it there)
     lam = int(re.search(r"lnp_quad_eval_params_t pqz_%s_quad_eval = \{\{[^}]*, (\d+)\}\};" % name, h)[1])
-    return name, m1, alpha, nbin, st3, om, eta, ke, lam
+    # the dimension the JL projection and its lemma see: s1 with the Z norm slacks (lnp_tbox_params_t nex, as ks_check.py)
+    nex = int(re.search(r"lnp_tbox_params_t pqz_%s = \{\{ \w+, \w+, \d+, \w+, \d+, \d+, (\d+)," % name, h)[1])
+    return name, m1, alpha, nbin, st3, om, eta, ke, lam, nex
 
 
 RELS = [rel(p) for p in sorted(glob.glob(os.path.join(SD, "*_params.sage")))]
-if len(RELS) != 16:  # reg, tx, tx0, txs, txs0 (K3-0004), burn, ds, dr, the R_TXM shapes
-    print(f"the set has {len(RELS)} relation specs, not 16: MISS")
+if len(RELS) != 24:  # reg, tx, tx0, txs, txs0 (K3-0004), burn, ds, dr, the R_TXM shapes, the eight forms of R_TX_TAX
+    print(f"the set has {len(RELS)} relation specs, not 24: MISS")
     ok = False
 
 hr(f"0. Set {SET}: n = {k * d}, K_MAX = {K_MAX:,}, q = {q} (pqz_set.h; pq-zero-knowledge.md §4.3)")
@@ -155,21 +157,27 @@ for om, eta in sorted({(r[5], r[6]) for r in RELS}):
 
 hr("4. Exactness of the norm proofs per relation (no wrap-around mod q)")
 print(
-    f"{'rel':7s} {'m1':>4s} {'alpha':>8s} {'nbin':>4s} {'s3 e_s0':>10s} {'stdev3':>10s} {'log2 b_':>7s} "
+    f"{'rel':7s} {'m1':>4s} {'nex':>4s} {'alpha':>8s} {'nbin':>4s} {'s3 e_s0':>10s} {'stdev3':>10s} {'log2 b_':>7s} "
     f"{'l2: b^2+be^2':>12s} {'JL: 41 N b':>11s}  (log2; q = 2^{lg(q):.2f})"
 )
-for name, m1, alpha, nbin, st3, om, eta, ke, lam in RELS:
+for name, m1, alpha, nbin, st3, om, eta, ke, lam, nex in RELS:
     s3 = max(GAMMA * sqrt(337) * alpha, st3)
     b = 2 * sqrt(2 * 256) * s3 / sqrt(30)
-    l2, jl = b**2 + BETA_E**2, 41 * m1 * d * b
+    l2, jl = b**2 + BETA_E**2, 41 * nex * d * b
     good = l2 < q and jl < q
     ok &= good
     print(
-        f"{name:7s} {m1:4d} {alpha:8.1f} {nbin:4d} {GAMMA * sqrt(337) * alpha:10.4g} {st3:10.4g} {lg(b):7.2f} "
+        f"{name:7s} {m1:4d} {nex:4d} {alpha:8.1f} {nbin:4d} {GAMMA * sqrt(337) * alpha:10.4g} {st3:10.4g} {lg(b):7.2f} "
         f"{lg(l2):12.2f} {lg(jl):11.2f}  {'OK' if good else 'MISS'}"
     )
 check(f"binary rows: largest reconstructed integer 2^{ET_BITS} (e_T + E) < q", 2**ET_BITS < q)
 check(f"row 7 terms |M_i + c_(i-1) - d'_i - d_i - 16 c_i| < 2^{M_BITS + 1} < q", 2 ** (M_BITS + 1) < q)
+# R_TX_TAX (spec 2026-12-22-pqz-taxed-payment 7.4), over the proven ranges
+tax7 = 2**M_BITS + 2**C_BITS + 5 * 15 + 16 * 2**C_BITS
+check(f"R_TX_TAX row 7 with three legs: 2^{M_BITS} + 2^{C_BITS} + 5 * 15 + 16 * 2^{C_BITS} = {tax7} < q", tax7 < q)
+taxl = 3 * 15 * 10**6 + 30 + 2**21 + 2**25
+check(f"R_TX_TAX rows L, U, F: 3 * 15 * 10^6 + 30 + 2^21 + 2^25 = {taxl} < q", taxl < q)
+check("R_TX_TAX row M: at most 62 < q", 62 < q)
 check(f"R_DR: e' + E in {ET_BITS} bits, Delta d + e' < q", DELTA * 15 + 2**ET_BITS < q)
 
 hr("5. Per-round Fiat-Shamir soundness (LNP22 rounds, each on its own) and the headers' knowledge error")
@@ -193,7 +201,7 @@ rounds = [
 for name, bits, note in rounds:
     print(f"{name:72s} {bits:8.2f} bits {'OK' if bits >= 128 else 'MISS'}  {note}")
     ok &= bits >= 128
-for name, m1, alpha, nbin, st3, om, eta, ke, lam in RELS:
+for name, m1, alpha, nbin, st3, om, eta, ke, lam, nex in RELS:
     r4 = chal[om, eta] - 1
     good = r4 >= 128 and ke <= -127
     ok &= good

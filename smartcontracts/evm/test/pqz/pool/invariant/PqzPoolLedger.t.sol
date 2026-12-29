@@ -78,6 +78,7 @@ contract PqzPoolLedgerTest is PqzPoolAssocBase {
         PqzPoolDigest nf;
         uint64 link; // owed at the link (0: none or paid)
         bool stepB; // step B owed
+        uint64 feeB; // its public fee
     }
 
     /// a hidden payout's credit: its receiver's pending slot and the record it came from
@@ -91,6 +92,7 @@ contract PqzPoolLedgerTest is PqzPoolAssocBase {
     address[2] internal toks; // 0: kind 4 plain, 1: kind 13 linked CHAIN_DERIVED
     bool internal fault;
     uint256 internal seq;
+    uint64 internal feeB = FEEB; // the next step A's public fee of step B
     Note[] internal notes;
     Pend[] internal pends;
     Wait[] internal waits;
@@ -113,7 +115,7 @@ contract PqzPoolLedgerTest is PqzPoolAssocBase {
     uint256[2] internal pub0; // the payees' public units at the start
     uint256[9][2] internal hits; // public, step 1, step 2, withdraw, step A, link, step B, ragequit, exclusion
 
-    function setUp() public override {
+    function setUp() public virtual override {
         super.setUp();
         fault = keccak256(bytes(vm.envOr("FAULT", string("")))) == keccak256("fee");
         (vFee, vFeeMax) = (VFEE, 9);
@@ -154,6 +156,7 @@ contract PqzPoolLedgerTest is PqzPoolAssocBase {
         c.legs = new IFactoryToken.Leg[](1);
         c.legs[0] = IFactoryToken.Leg(address(usd), 1, 1);
         c.conf.maxShielded = MAX_SHIELDED;
+        _wrap13(c);
         IFactoryToken.PqzPoolConfig memory p;
         (p.mode, p.hashMatrix, p.ragequitMode, p.associationMode, p.auditorLink, p.maxFee) =
         (1, 0, 1, CHAIN, true, MAX_FEE);
@@ -169,6 +172,9 @@ contract PqzPoolLedgerTest is PqzPoolAssocBase {
         usd.approve(t, type(uint256).max);
         WrappedPqzToken(payable(t)).mtxWrapShield(address(usd), FUND * SCALE, alice); // the accounts' units, as kind 4's
     }
+
+    /// More settings of the kind 13 token (`PqzPoolTaxInvariantsTest`'s).
+    function _wrap13(IFactoryToken.TokenConfig memory c) internal virtual {}
 
     // ------------------------------------------------------------------ the entries (each one external call: a refusal changes nothing)
 
@@ -203,7 +209,7 @@ contract PqzPoolLedgerTest is PqzPoolAssocBase {
         (a.chainUid, a.token, a.root) = (EnvKit.codeUidOf(t), t, _root(t));
         (a.nullifier, a.changeLeaf, a.salt) = (_c(s), _c(s + 1), bytes16(uint128(s)));
         (a.recipient, a.cw, a.wMemo) = (bob, _c(s + 2), bytes8(uint64(W)));
-        (a.fee, a.feeRecipient, a.feeB, a.validUntilBlock) = (FEEW, _feeTo(), FEEB, uint64(_vub()));
+        (a.fee, a.feeRecipient, a.feeB, a.validUntilBlock) = (FEEW, _feeTo(), feeB, uint64(_vub()));
         if (i == 1) (a.aspRoot, a.linkCommit, a.feeL) = (_assocRoot(t), _c(s + 5), FEEL);
         IPqzPool(t).mtxPoolWithdrawStepA(a, P, _poolVerdict(t, IPqzPool(t).poolStepAStatement(a), P));
     }
@@ -221,7 +227,8 @@ contract PqzPoolLedgerTest is PqzPoolAssocBase {
         address t = toks[i];
         PqzPoolWithdrawStepB memory b;
         (b.chainUid, b.token, b.nullifier) = (EnvKit.codeUidOf(t), t, nf);
-        (b.feeRecipient, b.validUntilBlock) = (_feeTo(), uint64(_vub()));
+        (b.feeRecipient, b.validUntilBlock) =
+        (IPqzPool(t).poolStepA(nf).feeB == 0 ? bytes32(0) : _feeTo(), uint64(_vub()));
         PqzPoolOutput memory o = _outR(s, i == 1).o;
         IPqzPool(t).mtxPoolWithdrawStepB(b, o, P, _poolVerdict(t, IPqzPool(t).poolStepBStatement(b, o), P));
     }
@@ -303,7 +310,7 @@ contract PqzPoolLedgerTest is PqzPoolAssocBase {
             _spendNote(k, out);
             if (i == 1) {
                 waitL[i] += out;
-                waits.push(Wait(i, _c(s), out, false));
+                waits.push(Wait(i, _c(s), out, false, 0));
             } else {
                 paidPub[i] += out;
             }
@@ -319,14 +326,14 @@ contract PqzPoolLedgerTest is PqzPoolAssocBase {
         uint256 s = _next();
         try this.doStepA(i, s) {
             uint64 fees = FEEW + (i == 1 ? FEEL : 0);
-            _spendNote(k, W + FEEB + fees);
-            waitB[i] += W + FEEB;
+            _spendNote(k, W + feeB + fees);
+            waitB[i] += W + feeB;
             if (i == 1) {
                 waitL[i] += fees;
-                waits.push(Wait(i, _c(s), fees, true));
+                waits.push(Wait(i, _c(s), fees, true, feeB));
             } else {
                 paidPub[i] += fees;
-                waits.push(Wait(i, _c(s), 0, true));
+                waits.push(Wait(i, _c(s), 0, true, feeB));
             }
             ++hits[i][4];
             _fault(i, FEEW);
@@ -353,15 +360,21 @@ contract PqzPoolLedgerTest is PqzPoolAssocBase {
         Wait storage x = waits[k];
         uint8 i = x.tok;
         try this.doStepB(i, x.nf, _next()) {
-            waitB[i] -= W + FEEB;
-            paidPub[i] += FEEB;
-            paidHid[i] += W;
-            acc[i] += int256(uint256(W));
-            x.stepB = false;
+            _paidB(x);
             _expectCredit(i, bob, x.nf);
             ++hits[i][6];
-            _fault(i, FEEB);
         } catch {}
+    }
+
+    /// Step B of `x` landed in either form: its value in the accounts, its public fee paid.
+    function _paidB(Wait storage x) internal {
+        uint8 i = x.tok;
+        waitB[i] -= W + x.feeB;
+        paidPub[i] += x.feeB;
+        paidHid[i] += W;
+        acc[i] += int256(uint256(W));
+        x.stepB = false;
+        _fault(i, x.feeB);
     }
 
     function handleRagequit(uint256 seed) external {
@@ -530,7 +543,7 @@ contract PqzPoolLedgerTest is PqzPoolAssocBase {
         }
     }
 
-    function _all() internal view {
+    function _all() internal view virtual {
         invariant_payoutCredits();
         invariant_shieldPoolBalance();
         invariant_ledgerPartition();

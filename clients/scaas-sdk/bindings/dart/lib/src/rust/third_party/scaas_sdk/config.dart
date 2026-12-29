@@ -13,7 +13,7 @@ import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'config.freezed.dart';
 
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `RuntimeChoice`, `SdkConfig`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
 
 /// A chain as the app's release pins it (spec §4).
 class ChainProfile {
@@ -95,6 +95,14 @@ class ChainProfile {
   /// `PinnedReadsUntrusted`; plain reads work. EVM chain profiles only (`Argument` at `Sdk::open` on another family)
   final bool pinnedReads;
 
+  /// the Zether pool's release row; `None`: no pool proof is made on this chain (feature `zether-anon`)
+  final ZetherPoolRelease? zetherPool;
+
+  /// where the signers of the chain's PQZ verifiers take authenticated requests (PQP-0097; feature `pqz`), release data as
+  /// `verifiers`, which stays the list asked without one. One entry a signer; a signer not here has no path and is not asked.
+  /// `Argument` at `Sdk::open`: a UA out of its form or named twice; `EndpointScheme`: an endpoint not HTTPS, loopback excepted
+  final List<PqzSignerConfig> pqzSigners;
+
   const ChainProfile({
     required this.key,
     required this.family,
@@ -120,6 +128,8 @@ class ChainProfile {
     this.l1Fee,
     required this.disabledKinds,
     required this.pinnedReads,
+    this.zetherPool,
+    required this.pqzSigners,
   });
 
   @override
@@ -147,7 +157,9 @@ class ChainProfile {
       familyParams.hashCode ^
       l1Fee.hashCode ^
       disabledKinds.hashCode ^
-      pinnedReads.hashCode;
+      pinnedReads.hashCode ^
+      zetherPool.hashCode ^
+      pqzSigners.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -177,7 +189,9 @@ class ChainProfile {
           familyParams == other.familyParams &&
           l1Fee == other.l1Fee &&
           disabledKinds == other.disabledKinds &&
-          pinnedReads == other.pinnedReads;
+          pinnedReads == other.pinnedReads &&
+          zetherPool == other.zetherPool &&
+          pqzSigners == other.pqzSigners;
 }
 
 /// One endpoint of a chain profile's RPC or gateway list (CLI-RPC-0002): `{url, class, label, auth}`; `auth` belongs to this endpoint
@@ -312,6 +326,10 @@ sealed class Finality with _$Finality {
 class GasBase {
   final String entry;
   final String kind;
+
+  /// a pool entry's variant (PQP-0118, ZAP-0078: "The row's key"): the values of the entry's measured columns, in the table's
+  /// order; `None`: an entry without one
+  final String? variant;
   final bool fresh;
   final BigInt gas;
 
@@ -343,6 +361,7 @@ class GasBase {
   const GasBase({
     required this.entry,
     required this.kind,
+    this.variant,
     required this.fresh,
     required this.gas,
     this.perByte,
@@ -358,6 +377,7 @@ class GasBase {
   int get hashCode =>
       entry.hashCode ^
       kind.hashCode ^
+      variant.hashCode ^
       fresh.hashCode ^
       gas.hashCode ^
       perByte.hashCode ^
@@ -375,6 +395,7 @@ class GasBase {
           runtimeType == other.runtimeType &&
           entry == other.entry &&
           kind == other.kind &&
+          variant == other.variant &&
           fresh == other.fresh &&
           gas == other.gas &&
           perByte == other.perByte &&
@@ -531,7 +552,8 @@ class GasTable {
   });
 
   /// Parses and checks a gas table file: at most 1 MiB and 1,024 rows (base and verify together); the format and version
-  /// 2; `name`, `entry` and `kind` 1–64 characters of `[A-Za-z0-9_:.-]`; `signer` a `u16`; each `gas` a multiple of 1,000
+  /// 2; `name`, `entry`, `kind` and a base row's optional `variant` (ZAP-0078: a part of its key) 1–64 characters of
+  /// `[A-Za-z0-9_:.-]`; `signer` a `u16`; each `gas` a multiple of 1,000
   /// with `measured <= gas < measured + 1000` (owner 2026-11-19: rounded up to the next 1,000), a base row's positive (a
   /// verify row's may be 0: the reference signer's own row); `source` present; a base row's optional `per_byte` names an
   /// input of [`GasPerByte`] with a `gas` of 1–1,000 and its `source`; a base row's optional `save`, `fee_extra` and
@@ -668,6 +690,14 @@ class Limits {
   /// spends nothing natively (`FeeAboveCap`: fail closed). EVM's self-relay keeps `max_cost`
   final List<NativeCap> maxNativeCost;
 
+  /// the set of `validUntilBlock` offsets of a pool withdraw, in blocks from the current one (ZAP-0052; owner 2026-12-24): a
+  /// withdraw names one of them, never a block of its own. `ZetherPoolRelease::valid_blocks` of a chain profile overrides the set
+  final Uint64List poolValidBlocks;
+
+  /// how long past the chain head's time a PQZ verdict must still be valid to be attached or sent, in seconds (OPL-0003;
+  /// owner 2026-12-09, default 180): the block that includes the transaction is later than the head
+  final BigInt verdictMarginSecs;
+
   const Limits({
     required this.maxFeePerGas,
     this.maxGas,
@@ -680,6 +710,8 @@ class Limits {
     required this.eventQueue,
     required this.stateRetentionSecs,
     required this.maxNativeCost,
+    required this.poolValidBlocks,
+    required this.verdictMarginSecs,
   });
 
   static Future<Limits> default_() =>
@@ -697,7 +729,9 @@ class Limits {
       maxValidSecs.hashCode ^
       eventQueue.hashCode ^
       stateRetentionSecs.hashCode ^
-      maxNativeCost.hashCode;
+      maxNativeCost.hashCode ^
+      poolValidBlocks.hashCode ^
+      verdictMarginSecs.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -714,7 +748,9 @@ class Limits {
           maxValidSecs == other.maxValidSecs &&
           eventQueue == other.eventQueue &&
           stateRetentionSecs == other.stateRetentionSecs &&
-          maxNativeCost == other.maxNativeCost;
+          maxNativeCost == other.maxNativeCost &&
+          poolValidBlocks == other.poolValidBlocks &&
+          verdictMarginSecs == other.verdictMarginSecs;
 }
 
 /// A DEX of the chain profile (NET-ALL-0024): its address, its liquidity mark (a module of group 11 among its `modules()`,
@@ -810,4 +846,81 @@ class PositionReader {
           runtimeType == other.runtimeType &&
           manager == other.manager &&
           reader == other.reader;
+}
+
+/// One signer of a PQZ verifier, the verifier itself or a member of its `msig`, and the caps its operator tells (VS-0004, VS-0005).
+class PqzSignerConfig {
+  /// `0x` + 64 hex
+  final String ua;
+
+  /// asked in order with failover; none: the signer has no path
+  final List<EndpointConfig> endpoints;
+
+  /// the longest signature it takes, in bytes; `None`: 7,856, the least any signer sets
+  final int? sigMax;
+
+  /// the longest a request of it lives, in seconds; `None`: 600
+  final BigInt? requestMaxSecs;
+
+  /// the longest a verdict of it is valid, in seconds; `None`: 300
+  final BigInt? validMaxSecs;
+
+  const PqzSignerConfig({
+    required this.ua,
+    required this.endpoints,
+    this.sigMax,
+    this.requestMaxSecs,
+    this.validMaxSecs,
+  });
+
+  @override
+  int get hashCode =>
+      ua.hashCode ^
+      endpoints.hashCode ^
+      sigMax.hashCode ^
+      requestMaxSecs.hashCode ^
+      validMaxSecs.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzSignerConfig &&
+          runtimeType == other.runtimeType &&
+          ua == other.ua &&
+          endpoints == other.endpoints &&
+          sigMax == other.sigMax &&
+          requestMaxSecs == other.requestMaxSecs &&
+          validMaxSecs == other.validMaxSecs;
+}
+
+/// The release data of the Zether pool's proofs (ZAP-0078's Change of 2026-12-09 (b)).
+class ZetherPoolRelease {
+  /// where the release's transcript file is, each URL the whole file's own: the first that serves it with the hash below
+  final List<EndpointConfig> transcript;
+
+  /// `POOL_TRANSCRIPT_SHA256`, `0x` + 64 hex
+  final String transcriptSha256;
+
+  /// the set of `validUntilBlock` offsets of a withdraw on this chain, in blocks (ZAP-0052); `None`:
+  /// `Limits::pool_valid_blocks`
+  final Uint64List? validBlocks;
+
+  const ZetherPoolRelease({
+    required this.transcript,
+    required this.transcriptSha256,
+    this.validBlocks,
+  });
+
+  @override
+  int get hashCode =>
+      transcript.hashCode ^ transcriptSha256.hashCode ^ validBlocks.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ZetherPoolRelease &&
+          runtimeType == other.runtimeType &&
+          transcript == other.transcript &&
+          transcriptSha256 == other.transcriptSha256 &&
+          validBlocks == other.validBlocks;
 }

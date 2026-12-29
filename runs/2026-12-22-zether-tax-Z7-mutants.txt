@@ -1,0 +1,4 @@
+# Z7 mutants at commit 4fd759112 (name | outcome | test)
+the-two-blobs-end-to-end | killed | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped forge test --match-path test/zether/ZetherTaxIpa.t.sol --match-test test_tax_generators_slot_order
+the-width-from-the-proof-length | killed | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped forge test --match-path test/zether/ZetherTaxIpa.t.sol --match-test test_proof128_alone
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded

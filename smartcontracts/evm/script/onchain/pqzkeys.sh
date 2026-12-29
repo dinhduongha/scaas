@@ -12,7 +12,7 @@
 set -eu
 # --slow (one transaction per receipt) on a local chain only; a remote target sends each forge run at once (owner 2026-11-15:
 # a run is one unit, the groups stay sequential)
-SLOW=--slow
+SLOW="--slow --start-fresh" # a local chain is new each run: an unfinished record of a former one never blocks it
 [ "${ONCHAIN_REMOTE:-0}" != 1 ] || SLOW=
 . script/onchain/fee.sh
 : "${NET:?}" "${RPC:?}" "${ONCHAIN_K1:?}"
@@ -23,6 +23,8 @@ CHAIN=$(cast chain-id --rpc-url "$RPC")
 B=broadcast/$SCR.s.sol/$CHAIN
 R=$OUTD/records-$NET-$GN.jsonl
 SENDER=$(cast wallet address --private-key "$ONCHAIN_K1")
+# KP-23 (spec 2026-12-21-pq-kind-path): the live fork gate before the first transaction, the probe built into its out
+python3 -I script/fork_live_gate.py "$RPC" --from "$SENDER" --out out/onchain-pqzkeys || exit 1
 L=$OUTD/$GN-$NET.log
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT INT TERM
@@ -92,13 +94,22 @@ for p in $PH; do
         break
     fi
     runs="$runs $B/$bf-latest.json"
-    python3 -I script/onchain/coverage.py neg "$NET" $GN "$RPC" >"$T/neg.txt" 2>&1 || rc=1
+    [ ! -f "deployments/onchain-$NET-$GN.json" ] || cp "deployments/onchain-$NET-$GN.json" "$T/book-$p.json"
+    : >"$T/neg.txt" # pqzwallet's scripts list no negative
+    [ $GN = pqzwallet ] || python3 -I script/onchain/coverage.py neg "$NET" $GN "$RPC" >"$T/neg.txt" 2>&1 || rc=1
     cat "$T/neg.txt" >>"$L"
     grep '^BAD' "$T/neg.txt" | sed "s/^/[$NET\/$GN] FAIL /" || true
     echo "[$NET/$GN] $p ok ($(($(date +%s) - t0))s), $(grep '^negatives' "$T/neg.txt" | tail -1)"
     [ ! -f "$R" ] || mv "$R" "$T/neg-$p.jsonl"
 done
 [ -n "$runs" ] || exit 1
+# each phase's script writes the group's book anew (OnchainBase._writeBook): every phase's book merged, so the contracts of
+# an earlier phase (public's tokens) keep their labels in the records
+python3 -I -c 'import json, sys
+b = {}
+for f in sys.argv[2:]:
+    b.update(json.load(open(f)))
+json.dump(b, open(sys.argv[1], "w"), indent=2)' "deployments/onchain-$NET-$GN.json" "$T"/book-*.json
 python3 -I script/onchain/coverage.py forge "$NET" "deployments/onchain-$NET-$GN.json" $runs >>"$L" 2>&1
 for f in "$T"/neg-*.jsonl; do [ ! -f "$f" ] || cat "$f" >>"$R"; done
 # the frames by debug_traceTransaction: local only by default, as run.sh (a remote node keeps its Debug namespace closed;

@@ -83,7 +83,7 @@ GROUPS = {
             "cx B-7: the test config keeps the default set's label",
             [
                 (
-                    "scaas-pqz-verifier/tests/service.rs",
+                    "scaas-pqz-verifier/tests/common/world.rs",
                     'LazyLock::new(|| CONFIG_AT.replace("n2304-kmax4096", stmt::SET));',
                     "LazyLock::new(|| CONFIG_AT.to_string());",
                 )
@@ -365,7 +365,7 @@ def merge(group):
 if __name__ == "__main__":
     mode = sys.argv[1] if len(sys.argv) > 1 else "check"
     every = [m for g in GROUPS.values() for m in g]
-    if mode == "check":
+    if mode == "check" and not sys.argv[2:]:
         bad = mutants_lib.check(every)
         print("\n".join(bad) or f"{len(every)} mutants load")
         sys.exit(1 if bad else 0)

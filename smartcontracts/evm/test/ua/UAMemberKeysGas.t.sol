@@ -18,7 +18,7 @@ import {MemberKeysBase, MemberKeysHarness} from "./UAMemberKeysBase.sol";
 /// - One use, the list's part: the copy of the keys for the full bitmap at N = 512 and N = 1,024, above the memory expansion of
 ///   the input (expanded first, reported beside it), and the read of the pages.
 /// - The walk a member: deepest less local, cold (one member) and with the line's addresses warm (the second member).
-/// - Opt-in (`MEMBER_KEYS_FIT=1`): per layout and depth the largest call whose regular gas fits 2^24 and the largest whose regular
+/// - Opt-in (`MEMBER_KEYS_FIT=1`; CI: contract-evm-pins): per layout and depth the largest call whose regular gas fits 2^24 and the largest whose regular
 ///   plus state gas fits 12 M (an example block limit, not a rule).
 /// UNAUDITED.
 contract UAMemberKeysGasTest is MemberKeysBase {
@@ -194,49 +194,51 @@ contract UAMemberKeysGasTest is MemberKeysBase {
     }
 
     // Pinned regular gas, layout order of `_layouts` (Foundry 1.9.0, Amsterdam, isolate), local then the deepest line.
+    // CTR-UA-0078 (four more selectors on the registry's face move its dispatch): local -22 or +23 a row, the walk a member cold
+    // 142,370 -> 141,402, warm 95,166 -> 94,220.
     function _pinsLocal() internal pure returns (uint256[18] memory) {
         return [
-            uint256(73_782),
-            694_229,
-            765_154,
-            661_579,
-            694_229,
-            765_154,
-            837_035,
-            907_536,
-            977_821,
-            1_048_334,
-            1_118_751,
-            1_189_024,
-            57_790,
-            618_873,
-            627_279,
-            678_776,
-            829_789,
-            648_774
+            uint256(73_760),
+            694_207,
+            765_132,
+            661_557,
+            694_207,
+            765_132,
+            837_013,
+            907_514,
+            977_799,
+            1_048_312,
+            1_118_729,
+            1_189_002,
+            57_768,
+            618_896,
+            627_302,
+            678_799,
+            829_812,
+            648_797
         ];
     }
 
     function _pinsDeep() internal pure returns (uint256[18] memory) {
         return [
-            uint256(216_152),
-            12_930_831,
-            13_002_243,
-            12_898_181,
-            12_930_831,
-            13_002_243,
-            13_074_124,
-            13_144_625,
-            13_214_910,
-            13_285_423,
-            13_355_840,
-            13_426_113,
-            57_790,
-            761_250,
-            960_007,
-            1_011_551,
-            1_638_810,
-            886_342
+            uint256(215_162),
+            12_809_699,
+            12_881_111,
+            12_777_049,
+            12_809_699,
+            12_881_111,
+            12_952_992,
+            13_023_493,
+            13_093_778,
+            13_164_291,
+            13_234_708,
+            13_304_981,
+            57_768,
+            760_305,
+            957_170,
+            1_008_714,
+            1_631_243,
+            884_451
         ];
     }
 
@@ -276,8 +278,8 @@ contract UAMemberKeysGasTest is MemberKeysBase {
         uint256 cold = g[1][0] - g[0][0];
         uint256 warm = (g[1][1] - g[1][0]) - (g[0][1] - g[0][0]);
         console2.log("the walk a member, generation 16 to 1: cold, warm", cold, warm);
-        assertEq(cold, 142_370, "pinned: the walk, cold");
-        assertEq(warm, 95_166, "pinned: the walk, the line warm");
+        assertEq(cold, 141_402, "pinned: the walk, cold");
+        assertEq(warm, 94_220, "pinned: the walk, the line warm");
     }
 
     /// One use, the list's part: the copy of the keys at N = 512 and N = 1,024 (the full bitmap), the input's memory expanded

@@ -26,6 +26,24 @@ library UACall {
         k.x25519 = x;
     }
 
+    /// The key of any 1,601 B pattern, admitted by the public key check (CTR-UA-0079): every coefficient of `ek[0:1536]`
+    /// below 2,048, `pk_X` in [2, 2^254). In place.
+    function admitted(bytes memory pk) internal pure returns (bytes memory) {
+        for (uint256 i = 1; i < 1537; i += 3) {
+            pk[i + 1] &= 0xf7;
+            pk[i + 2] &= 0x7f;
+        }
+        pk[0] = 0x01;
+        pk[1569] |= 0x02;
+        pk[1600] &= 0x3f;
+        return pk;
+    }
+
+    /// `admitted` of the key `1 ‖ ek ‖ x25519`.
+    function admitted(bytes memory ek, bytes32 x25519) internal pure returns (IUARegistry.KemKey memory) {
+        return kem(admitted(abi.encodePacked(uint8(1), ek, x25519)));
+    }
+
     /// `scheme ‖ mlkemEk ‖ x25519`, "" for the empty key.
     function kemPk(IUARegistry.KemKey memory k) internal pure returns (bytes memory) {
         if (k.scheme == 0 && k.mlkemEk.length == 0 && k.x25519 == 0) return "";

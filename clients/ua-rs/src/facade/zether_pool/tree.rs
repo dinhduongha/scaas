@@ -6,6 +6,7 @@
 //! followed through runs by its [`PathFollow`]. An exclusion's `ref` is no output of a tree call: it is the issuer's own
 //! case reference, an input of the exclusion's builder. UNAUDITED.
 use crate::wallet::{Error, Result};
+use zether_pool::poseidon::tag;
 use zether_pool::tree::words::{self, Refused, Run};
 
 /// A 32-byte big-endian field word.
@@ -36,24 +37,30 @@ impl TreeState {
     }
 }
 
-/// A path being followed: the leaf's index and its siblings found so far, from the leaf up (`None`: not yet found).
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// A path being followed: the leaf's index, its node once a run read it (the leaf word, or the association leaf) and its
+/// siblings found so far, from the leaf up (`None`: not yet found).
+#[derive(Clone, PartialEq, Eq)]
 pub struct PathFollow {
     pub index: u32,
+    pub leaf: Option<Word>,
     pub siblings: [Option<Word>; DEPTH],
 }
+
+name_alone!(PathFollow);
 
 impl PathFollow {
     /// A path not followed yet.
     pub fn new(index: u32) -> PathFollow {
         PathFollow {
             index,
+            leaf: None,
             siblings: [None; DEPTH],
         }
     }
 }
 
-/// A run's result: the state for the next run, the root over every leaf so far, and the followed path.
+/// A run's result: the state for the next run, the root over every leaf so far, and the followed path, which folds to
+/// that root (a carried leaf or sibling does not enter the root, so the run checks it: `Argument`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TreeRun {
     pub state: TreeState,
@@ -90,11 +97,13 @@ pub struct AspEntry {
 }
 
 /// A label's place in an ASP list's tree.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct AspPath {
     pub position: u32,
     pub siblings: [Word; DEPTH],
 }
+
+name_alone!(AspPath);
 
 fn refused(_: Refused) -> Error {
     Error::Argument
@@ -103,26 +112,31 @@ fn refused(_: Refused) -> Error {
 fn start(from: &TreeState, follow: Option<&PathFollow>) -> Result<Run> {
     let mut run = Run::resume(from.next, &from.frontier).map_err(refused)?;
     if let Some(f) = follow {
-        run.follow(f.index, &f.siblings).map_err(refused)?;
+        run.follow(f.index, f.leaf.as_ref(), &f.siblings)
+            .map_err(refused)?;
     }
     Ok(run)
 }
 
-fn finish(run: Run) -> TreeRun {
+fn finish(run: Run) -> Result<TreeRun> {
+    run.path().map_err(refused)?;
     let (next, frontier) = run.state();
-    TreeRun {
+    Ok(TreeRun {
         state: TreeState { next, frontier },
         root: run.root(),
-        follow: run
-            .followed()
-            .map(|(index, siblings)| PathFollow { index, siblings }),
-    }
+        follow: run.followed().map(|(index, leaf, siblings)| PathFollow {
+            index,
+            leaf,
+            siblings,
+        }),
+    })
 }
 
 /// The note tree (ZAP-0007) over a run of `poolLeaves` pages appended to `from`: each page a run of 32-byte words,
 /// at most [`PAGE_MAX`] of them, at most [`RUN_MAX_PAGES`] pages; with `follow`, that leaf's path. `Argument`: a page
 /// whose length is not a whole number of words or is past its bound, a run past its bound (both before any word is
-/// read), a word `>= r`, a leaf past `2^32 − 1`, a path whose siblings behind the run were not given.
+/// read), a word `>= r`, a leaf past `2^32 − 1`, a path whose leaf or siblings behind the run were not given or do not
+/// fold to the run's root.
 pub fn note_tree(
     from: &TreeState,
     pages: &[&[u8]],
@@ -139,7 +153,7 @@ pub fn note_tree(
     for w in pages.iter().flat_map(|p| p.as_chunks::<32>().0) {
         run.push(w).map_err(refused)?;
     }
-    Ok(finish(run))
+    finish(run)
 }
 
 /// The association tree (ZAP-0012, `CHAIN_DERIVED`) over a run of `poolDeposits` pages appended to `from`:
@@ -157,7 +171,7 @@ pub fn association_tree(
     for d in pages.iter().flat_map(|p| p.iter()) {
         run.push_label(&d.label, d.excluded).map_err(refused)?;
     }
-    Ok(finish(run))
+    finish(run)
 }
 
 /// An ASP list's root (ZAP-0026), and with `label` that label's position and 32 siblings in it (`None` when the list
@@ -180,6 +194,15 @@ pub fn asp_tree(list: &[AspEntry], label: Option<&Word>) -> Result<(Word, Option
 /// `Argument` for a word `>= r`.
 pub fn association_leaf(label: &Word) -> Result<Word> {
     words::association_leaf(label).map_err(refused)
+}
+
+/// The leaf of the note worth `v` under `label` whose right pair is `right`, `hash2(LEAF, hash2(PAIR, v, label), right)`
+/// (ZAP-0012, ZAP-0033): public words alone. `Argument` for a word `>= r`.
+pub fn note_leaf(label: &Word, v: u64, right: &Word) -> Result<Word> {
+    let mut value = [0u8; 32];
+    value[24..].copy_from_slice(&v.to_be_bytes());
+    let left = words::hash2_word(tag::PAIR, &value, label).map_err(refused)?;
+    words::hash2_word(tag::LEAF, &left, right).map_err(refused)
 }
 
 /// The root a path folds to: `leaf` at `index` under its 32 siblings from the leaf up. `Argument` for a word `>= r`.

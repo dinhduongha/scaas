@@ -58,14 +58,15 @@ TASKS["12"] = [
         "published_record_from_another_seed_refused",
     ),
     (
+        # re-anchored after B6: its own-seed check sits between the shown terms and the signature
         "pubreq-kemhash-any-value-signed",
-        [(_I, _KEMHASH + _SHOWN + "        signed(key, r)\n", _SHOWN + "        signed(key, r)\n")],
+        [(_I, _KEMHASH + _SHOWN + "        // the address against", _SHOWN + "        // the address against")],
         _T12,
         "published_record_kem_pk_hash_word",
     ),
     (
         "pubreq-cosigner-kemhash-unchecked",
-        [(_I, _KEMHASH + _SHOWN + "        self.sign_member(", _SHOWN + "        self.sign_member(")],
+        [(_I, "*registered == [0; 32] || (r.kem_pk_hash != [0; 32] && r.kem_pk_hash != *registered)", "*registered == [0; 32]")],
         _T12,
         "cosigner_kem_pk_hash_word",
     ),

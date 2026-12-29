@@ -224,7 +224,7 @@ fn shared_length_pairs_both_positive() {
 /// constraints (triples and linear rows), from the circuits at this set, and it equals the plan's list; every stored proof's keccak256 is its row's
 #[test]
 fn proof_rows_follow_selection() {
-    use pqz_stmt::pool::{stmt_len, OP_TAGS};
+    use pqz_stmt::pool::{stmt_len, variants};
     use pqzh_ligero::pool::{rel, PoolMatrix};
     let p = pqzh_ligero::Params::proven();
     let rows = stmt_rows();
@@ -236,6 +236,8 @@ fn proof_rows_follow_selection() {
         (11, "NOTE-OUT A0C0L0U1"),
         (12, "RAGEQUIT-HID A0C0L0U1"),
         (14, "LINK A0C0L0U0"),
+        // the fee leg's own group (a second `u`): the largest of op 17 at every pool set
+        (17, "NOTE-OUT-TAX-FEE2 A0C0L0U1"),
     ];
     for (m, mname) in [(PoolMatrix::Mds, "mds"), (PoolMatrix::P2, "p2")] {
         for (op, want) in plan {
@@ -243,9 +245,7 @@ fn proof_rows_follow_selection() {
                 let b = rel::build(&rel::zero_stmt(n, f, m), None, p.ell).unwrap();
                 (stmt_len(n, f), b.m(), b.triples.len() + b.lin.len())
             };
-            let (n, f) = OP_TAGS
-                .iter()
-                .copied()
+            let (n, f) = variants()
                 .filter(|(n, _)| usize::from(n.op()) == op)
                 .max_by_key(|&(n, f)| cost(n, f))
                 .unwrap();
@@ -402,8 +402,20 @@ fn cheats_refused() {
     }
     // 67 -> 69: L0 review group 13; 69 -> 73: L0+L1 review Fable C-1's digit-16 tests (ops 10, 11, 12 HID, 14)
     assert_eq!(tests.len(), 73, "the cheat tests");
-    // 71 -> 73: cheat_change_limb, cheat_w_limb; 73 -> 75: the op-11 U1 rows; 75 -> 79: Fable C-1's four rows
-    assert_eq!(rows.len(), 79);
+    // op 17's rows are cases of pool_tax.rs's tests by name (`<test>/<shape> <case>`), after the others
+    let src = include_str!("../../pqzh/ligero/tests/pool_tax.rs");
+    let tax: Vec<&&str> = names
+        .iter()
+        .filter(|n| n.starts_with("pool_tax::"))
+        .collect();
+    assert_eq!(tax.len(), 22);
+    for n in tax {
+        let t = n["pool_tax::".len()..].split('/').next().unwrap();
+        assert!(src.contains(&format!("\nfn {t}() {{")), "{n}: no such test");
+    }
+    // 71 -> 73: cheat_change_limb, cheat_w_limb; 73 -> 75: the op-11 U1 rows; 75 -> 79: Fable C-1's four rows;
+    // 79 -> 101: op 17's
+    assert_eq!(rows.len(), 101);
     let only: Vec<&str> = rows
         .iter()
         .filter(|r| r.contains("\"refusalOnly\":true"))
@@ -425,7 +437,7 @@ fn cheats_refused() {
         );
     }
     assert!(
-        s.contains("\"counts\": {\"rows\":79,\"killing\":78,\"refusalOnly\":1}"),
+        s.contains("\"counts\": {\"rows\":101,\"killing\":100,\"refusalOnly\":1}"),
         "the counts line"
     );
 }
@@ -446,7 +458,11 @@ fn negatives_refused() {
     // Codex E-15; PQP-0052): the token word's leading bytes, a ragequit's idx, a coefficient, a salt word
     let want: usize = positives
         .iter()
-        .map(|p| 16 + decoder_rules(num(p, "op") as u8, &unhex(field(p, "stmt"))).len())
+        .map(|p| {
+            let op = num(p, "op") as u8;
+            let bound = if op == 17 { TAX_BOUND.len() } else { 0 };
+            16 + bound + decoder_rules(op, &unhex(field(p, "stmt"))).len()
+        })
         .sum();
     assert_eq!(rows.len(), want, "the mutations per positive");
     for p in &positives {
@@ -457,6 +473,12 @@ fn negatives_refused() {
             field(p, "flags"),
             field(p, "matrix")
         );
+        for name in TAX_BOUND.iter().filter(|_| op == 17) {
+            let name = format!("{tag}: {name}");
+            let r = rows.iter().find(|r| field(r, "name") == name);
+            let r = r.unwrap_or_else(|| panic!("no row {name:?}"));
+            assert_eq!(field(r, "reason"), "verify", "{name}");
+        }
         for (name, why) in decoder_rules(op, &st) {
             let r = rows
                 .iter()
@@ -469,7 +491,11 @@ fn negatives_refused() {
                 Some(why),
                 "{tag}: {name}"
             );
-            assert_eq!(field(r, "reason"), format!("{why:?}"), "{tag}: {name}");
+            assert_eq!(
+                field(r, "reason"),
+                format!("{why:?}").replace('"', ""),
+                "{tag}: {name}"
+            );
         }
     }
     let mut checked = std::collections::BTreeSet::new();
@@ -531,8 +557,40 @@ fn decoder_rules(op: u8, st: &[u8]) -> Vec<(&'static str, pqz_stmt::Reject)> {
     if names.contains(&"salt") {
         v.push(("the salt's first word = q", Reject::NonCanonical));
     }
+    if let Some((fee, _)) = n.tax_form() {
+        v.push(("the untaxed pool id", Reject::Id));
+        for (what, w) in [
+            ("taxRateLo = 1,000,001", "taxRateLo"),
+            ("taxRateHi = 1,000,001", "taxRateHi"),
+            ("feeRateLo = 1,000,001", "feeRateLo"),
+            ("taxFloor = 2^64", "taxFloor"),
+            ("taxCap = 2^64", "taxCap"),
+            ("minAmt = 2^64", "minAmt"),
+            ("feeFloor = 2^64", "feeFloor"),
+        ] {
+            v.push((what, Reject::TaxWord(w)));
+        }
+        // a fee word left without its payee is met before the tag's leg is compared
+        v.push(if fee {
+            let why = Reject::MustBeZero("feeRateLo");
+            ("no fee payee with a fee leg", why)
+        } else {
+            let why = Reject::TaxWord("feePayee");
+            ("a fee payee without a fee leg", why)
+        });
+    }
     v
 }
+
+/// op 17's rows that decode and fail the proof: one bit of a bound word of the block
+const TAX_BOUND: [&str; 6] = [
+    "taxFloor + 1",
+    "minAmt + 1",
+    "another payee",
+    "another tax account",
+    "another payId",
+    "another envHash",
+];
 
 /// a pretty-printed pqz vector row's `"stmt": "<hex>"` (no `0x`), the row `"form": "<form>"`
 fn pqz_stmt_of(txt: &str, form: &str) -> Vec<u8> {

@@ -48,7 +48,7 @@ contract TopBandApp is GovernanceBase {
 
     constructor(address owner_) GovernanceBaseCore(address(0)) {
         GovernanceLib.Roles memory none;
-        GovernanceLib.init(BITS, 0, nid(owner_), 0, address(0), none, BITS, BITS, 0, address(0));
+        GovernanceLib.init(BITS, 0, nid(owner_), 0, address(0), none, BITS, BITS);
     }
 
     function _guardIn() internal pure override returns (bool) {
@@ -73,8 +73,9 @@ contract TopBandApp is GovernanceBase {
         return BITS;
     }
 
-    function _contractOnlyBits() internal pure override returns (uint256) {
-        return 0;
+    /// The delay of a lower of the role-holder level: an application with no notice period has its own `grantDelay`.
+    function _levelDelay() internal view override returns (uint64) {
+        return GovernanceLib.$().grantDelay;
     }
 
     function _scalarBits() internal pure override returns (uint256) {

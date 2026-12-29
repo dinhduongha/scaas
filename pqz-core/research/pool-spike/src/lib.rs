@@ -44,6 +44,8 @@ pub mod params;
 pub mod rel;
 pub mod run;
 pub mod sis;
+#[cfg(feature = "tax")]
+pub mod tax;
 
 const _: () = assert!(
     params::Q == pqzh_ligero::fq::Q,

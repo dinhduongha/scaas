@@ -16,6 +16,10 @@ import {NormalPqzToken} from "../../src/pqz/NormalPqzToken.sol";
 import {OpenFactory} from "../../src/factory/OpenFactory.sol";
 import {Catalogue, pqzEnv} from "../helpers/Catalogue.sol";
 import {EnvKit} from "../helpers/EnvKit.sol";
+import {PqzNamed} from "./helpers/PqzNamed.sol";
+
+using PqzNamed for NormalPqzToken;
+using PqzNamed for IPqzToken;
 
 /// Op 7, the multi-recipient transfer (CTR-PQZ-0025 / -0026; P6g op 7): `mtxConfidentialTransfer*` with `M` legs (decoys included),
 /// the statement against pq-zero-knowledge.md §8.1 op 7, the effects per leg, the bundle (for `M = 1` the single

@@ -5,7 +5,8 @@ pragma solidity ^0.8.24;
 ///        of the anonymity contract spec §4 in one struct so its layout is pinned once (`test/v2/layout/namespaces.json`,
 ///        key `zetherPool`). Nothing of it is a UA record. UNAUDITED.
 library ZetherPoolStore {
-    /// ZAP-0010: a deposit's record, three slots: `depositor`, `ref`, then `leafIndex ‖ depositIndex ‖ source ‖ excluded`.
+    /// ZAP-0010: a deposit's record, four slots: `depositor`, `ref`, then `leafIndex ‖ depositIndex ‖ source ‖ excluded ‖
+    /// sendCounter`, then `excludeRef`.
     struct Deposit {
         bytes32 depositor;
         bytes32 ref; // a hidden deposit's `entryRef`; a public one's `denomination (u64) ‖ salt (bytes16)`
@@ -13,6 +14,8 @@ library ZetherPoolStore {
         uint32 depositIndex; // the label's position in `depositLabels` (ZAP-0012)
         uint8 source; // 1 hidden, 2 public
         bool excluded;
+        uint64 sendCounter; // a hidden deposit's signed `t.sendCounter` (its label's and `entryRef`'s); 0 on a public one
+        bytes32 excludeRef; // the exclusion's reference (PFS-0023)
     }
 
     /// ZAP-0011: a delivery record, its data by SSTORE2 at `pointer`.
@@ -33,6 +36,28 @@ library ZetherPoolStore {
         address pointer;
         uint32 keyEpoch;
         bytes record;
+    }
+
+    /// ZPX-0012: a taxed withdraw's credit record, 640 B per leg by SSTORE2 on every token. An entry of its own: the reader of
+    /// `poolCredits` would take leg 0 for the one credit of a hidden withdraw.
+    struct TaxCredit {
+        address pointer;
+        uint32 keyEpoch;
+    }
+
+    /// ZPX-0012: a taxed withdraw's tax record; `flags` are `ZetherTaxLib.FLAG_*`, the envelopes by SSTORE2 at `envelopes`.
+    struct TaxRecord {
+        uint8 taxClass;
+        uint8 flags;
+        address envelopes;
+        uint16 termsVersion; // PFS-0011, with the two below
+        uint16 minAmtVersion;
+        uint16 feeFloorsVersion;
+        bytes32 payee;
+        bytes32 taxAccount;
+        bytes32 feePayee;
+        bytes32 payId;
+        bytes24 splitMemo;
     }
 
     struct Layout {
@@ -58,7 +83,7 @@ library ZetherPoolStore {
         bytes32[30] roots;
         mapping(uint256 => bytes32) leaves;
         // ZAP-0008
-        mapping(bytes32 => uint256) nullifiers; // kind (8) ‖ changeIndex (32) ‖ w (64) ‖ fee (64), from the low byte
+        mapping(bytes32 => uint256) nullifiers; // kind (8) ‖ changeIndex (32) ‖ w (64) ‖ fee (64) ‖ a ragequit's depositIndex (32), from the low byte
         mapping(bytes32 => bytes32) withdrawMemos;
         mapping(uint256 => bytes32) spends;
         // ZAP-0010, ZAP-0012, ZAP-0018
@@ -79,6 +104,9 @@ library ZetherPoolStore {
         // ZAP-0013
         mapping(bytes32 => AuditorLink) auditorLinks;
         mapping(bytes32 => Credit) poolCredits;
+        // ZPX-0012, kinds 10 and 11
+        mapping(bytes32 => TaxCredit) poolTaxCredits;
+        mapping(bytes32 => TaxRecord) poolTaxRecords;
     }
 
     // keccak256(abi.encode(uint256(keccak256("scaas.zether.pool")) - 1)) & ~bytes32(uint256(0xff))

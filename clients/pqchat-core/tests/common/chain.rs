@@ -28,6 +28,15 @@ use std::sync::Arc;
 use std::time::Duration;
 use zeroize::Zeroizing;
 
+#[allow(dead_code)]
+/// `req` reviewed, then signed (ZAP-0077).
+async fn reviewed_and_signed(
+    acc: &scaas_sdk::account::Account,
+    req: scaas_sdk::account::Register,
+) -> Result<Vec<std::sync::Arc<scaas_sdk::account::RegistryWrite>>, scaas_sdk::SdkError> {
+    acc.prepare_register(acc.review_register(req).await?).await
+}
+
 pub const REPO: &str = "bench hurt jump file august wise shallow faculty impulse spring exact slush thunder author capable act festival slice deposit sauce coconut afford frown better";
 pub const PASS: &str = "river-otter-7 ünï";
 /// anvil's first key (a public test key): the deployer
@@ -86,13 +95,21 @@ const GENESIS: &str = "1767225600";
 
 /// An anvil answering as chain 31337 (`flags` added), once up, on the port it binds itself (`--port 0`, read from its
 /// `Listening on` line): a port picked free here and released before anvil binds it can go to a parallel test's anvil.
+/// The hardfork: [`hardfork`]; then the live fork gate ([`fork_gate`]), before any broadcast.
 async fn start(flags: &[&str]) -> (Anvil, String) {
+    start_on(&hardfork(), flags)
+        .await
+        .unwrap_or_else(|e| panic!("{e}"))
+}
+
+/// As [`start`] at `fork`: a gate's refusal is Err(its line and the deploy key's nonce), the anvil stopped.
+pub async fn start_on(fork: &str, flags: &[&str]) -> Result<(Anvil, String), String> {
     use std::io::BufRead;
     let mut args = vec![
         "--chain-id",
         "31337",
         "--hardfork",
-        "amsterdam",
+        fork,
         "--gas-limit",
         "200000000",
         "--code-size-limit",
@@ -133,11 +150,59 @@ async fn start(flags: &[&str]) -> (Anvil, String) {
         if id.is_ok_and(|o| {
             o.status.success() && String::from_utf8_lossy(&o.stdout).trim() == "31337"
         }) {
-            return (a, rpc);
+            fork_gate(&rpc)?;
+            return Ok((a, rpc));
         }
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
     panic!("anvil on {rpc} never answered");
+}
+
+/// The anvil's hardfork: `SCAAS_TEST_HARDFORK` (test code only, so the refusal case can run), else amsterdam.
+pub fn hardfork() -> String {
+    std::env::var("SCAAS_TEST_HARDFORK").unwrap_or_else(|_| "amsterdam".into())
+}
+
+/// The live fork gate (spec 2026-12-21-pq-kind-path KP-23, plan Task 6) on `rpc`, after its anvil is up and before the
+/// harness's first broadcast: `smartcontracts/evm/script/fork_live_gate.py` from the deploy key's address, `--out out`
+/// (the probe built into the out directory the harness's `forge script` uses; the anvil's chain id and block 0 hash read
+/// from it). Ok(the pass line), or Err(the refusal line and the deploy key's nonce on that anvil). One gate at a time in
+/// a test binary (the probe's build writes one out directory).
+pub fn fork_gate(rpc: &str) -> Result<String, String> {
+    static GATE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _one = GATE.lock().unwrap_or_else(|e| e.into_inner());
+    let o = Command::new("python3")
+        .current_dir(sc())
+        .args([
+            "-I",
+            "script/fork_live_gate.py",
+            rpc,
+            "--from",
+            DEPLOYER_ADDRESS,
+            "--out",
+            "out",
+        ])
+        .output()
+        .map_err(|e| format!("[fork-gate] FAIL python3: {e}"))?;
+    let text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&o.stdout),
+        String::from_utf8_lossy(&o.stderr)
+    );
+    let line = text
+        .lines()
+        .find(|l| l.contains("[fork-gate]"))
+        .unwrap_or(text.trim())
+        .to_string();
+    if o.status.success() {
+        return Ok(line);
+    }
+    let nonce = Command::new("cast")
+        .args(["nonce", "--rpc-url", rpc, DEPLOYER_ADDRESS])
+        .output()
+        .map(|n| String::from_utf8_lossy(&n.stdout).trim().to_string())
+        .unwrap_or_else(|e| format!("unread ({e})"));
+    Err(format!("{line}; the deploy key's nonce: {nonce}"))
 }
 
 /// The contracts' own deploy with `DEPLOY_PQCHAT`: the book (`deployments/<name>.json`, removed after reading).
@@ -798,21 +863,28 @@ pub async fn register_kind(sdk: &Arc<Sdk>, seed: &str, account: u32, kem: bool, 
         index: 0,
     };
     let acc = sdk.account();
-    let writes = acc
-        .prepare_register(Register {
+    let writes = reviewed_and_signed(
+        &acc,
+        Register {
             key: key.clone(),
             chain: CHAIN.into(),
             attrs: RegisterAttrs {
                 pqz_key: false,
                 kem,
+                payment_kem: scaas_sdk::account::PaymentKemAttrs::NONE,
             },
             payer: payer_of(seed),
-        })
-        .await
-        .unwrap();
+        },
+    )
+    .await
+    .unwrap();
     let ua = writes[0].ua();
     for w in writes {
-        let q = acc.quote_registry_write(w.clone()).await.unwrap();
+        let q = acc
+            .quote_registry_write(w.clone())
+            .await
+            .unwrap()
+            .expect("not stored yet");
         let op = acc.submit_registry_write(w.clone(), q).await.unwrap();
         let s = follow(sdk, op).await;
         assert!(matches!(s, OpState::Landed { .. }), "{}: {s:?}", w.entry());

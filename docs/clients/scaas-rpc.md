@@ -97,6 +97,14 @@ transaction status, whether an operation was consumed, the lane's nonce or seque
 the first endpoint only and never fail over; what fails over is the building of a transaction (simulations and views), under the
 rules above.
 
+**A scan's key reads** (BUILT, 2026-12-24, UNAUDITED: `EvmPool::batch_at`, `Source::From`; tests
+`a_refused_batch_is_halved_and_asked_of_the_same_node`, `nodes_of_other_batch_sizes_agree_on_the_words`,
+`a_failover_read_goes_round_from_the_named_start`; [PKR-0002](../superpowers/specs/2026-12-23-pqz-pool-key-refresh.md#PKR-0002), PKR-0005). A call may have no `to` (the
+stateless batch call of that spec's §4). A batch answered by an error of the call or by an answer of another length is
+halved and asked again of the same node, which is no failover. After a read that left a part missing, or that stopped by
+PKR-0006, the next read starts at a node not yet asked in PKR-0005's round and goes on in cyclic order to the nodes
+before its start.
+
 **The sticky read** (owner 2026-11-23, decisions CLI-SDK-0033 (160); BUILT:
 `EvmPool::read_sticky`, test `a_sticky_read_stays_on_one_endpoint_and_retries_a_moved_head` in `tests/evm_chain_profiles.rs`,
 UNAUDITED). On a pool built `with_pinned_reads(false)` (the chain profile's `"pinnedReads": false`: Moonbeam, Moonbase) a logical read
@@ -120,7 +128,16 @@ endpoints are no longer waited for. (6) Otherwise one more round runs at the nex
 then `EndpointNoMajority`. A failing endpoint counts against the majority. Each request has its timeout and the whole read one
 deadline. A read stands while at most ⌈n/2⌉ − 1 endpoints fail or lie: `n = 2` detects one liar (on content, and on the block's age
 through `max_lag`) and tolerates no failure,
-tolerance of one needs `n ≥ 3`, an even `n` adds nothing over `n − 1`. Simulations and gas estimates stay failover; under this policy
+tolerance of one needs `n ≥ 3`, an even `n` adds nothing over `n − 1`. **A caller may name the agreeing group it
+wants** (controller 2026-12-23; BUILT, UNAUDITED: `Source::These`, test `a_named_group_alone_decides`; for a read that
+continues an earlier agreed one,
+[ZAP-0056](../superpowers/specs/2026-11-30-zether-anonymity-sdk.md#ZAP-0056)). The group is an eligible subset of
+⌊n/2⌋ + 1 of the endpoints the earlier read agreed on, fixed for the later reads. Naming it changes only which
+agreeing group may decide the read: the whole procedure (1) to (6) stays, the header recheck of every member of
+the group in (5) and the second round at the next lower number in (6) included, both rounds asking for the same
+group, the threshold the list's; the read is `EndpointNoMajority` only after that procedure has failed. When the
+group fails, the next eligible subset of that earlier agreement is tried, in the list's order, before any other
+majority, so that the choice always moves on. Simulations and gas estimates stay failover; under this policy
 a new transaction's nonce is the agreed committed nonce at `b` plus the caller's own count, and fee data is the (⌊n/2⌋ + 1)-th highest
 of the endpoints' values. Under `failover` the caller caps fee and gas from its own configuration, never from the answering
 endpoint; in the node every family has its caps (Soroban `max_resource_fee_per_job`, Solana `max_cu` and
@@ -134,6 +151,20 @@ named form, `EvmPool::read_at_block_agreed_named` (`agree_named`), counts the li
 (`AgreementNeedsThree` before any request), `need` = ⌊m/2⌋ + 1 of the m named, discovered and default endpoints never asked, one
 block and one hash per group as above (the TreeKEM T4-T9 review's D-4; BUILT, UNAUDITED:
 `the_named_agreement_counts_named_endpoints_only`).
+Change (2026-12-07, controller ruling on the Codex review of the public-wraps spec, row X-12; owner: no; status:
+SPECIFIED): **a call whose answer decides a client's choice of confidentiality mode is an agreed read under the
+majority option**, not a simulation in the sense above: the `eth_call` of `createPublicWraps` by which the SDK picks
+its default wrap kind ([PWR-0015](../superpowers/specs/2026-12-04-public-wraps.md#PWR-0015)) runs at the agreed block,
+as the same request to every endpoint, with one explicit gas limit (2^24, or the chain's `tx_gas_cap` or block gas limit where lower; never a lane's cap, a balance or a caller's choice) and one fixed sender, a constant of the SDK (the zero address), never the user's account: without a gas field each endpoint would run it at its own call cap, and honest endpoints would
+differ. The value compared under (4) is "success, or the revert's data", nothing else of the answer. A transport
+failure or `EndpointNoMajority` is returned with no choice made.
+Ordinary simulations before a send, and gas estimates, stay failover, and a read tied to a simulation as one logical
+read (that spec's second `publicWraps` read) follows the simulation's endpoint.
+
+**The agreeing groups of a scan's key reads** (BUILT, 2026-12-24, UNAUDITED: `Pool::next_source`, test
+`a_round_asks_every_source_once_in_one_order`; [PKR-0005](../superpowers/specs/2026-12-23-pqz-pool-key-refresh.md#PKR-0005)): named from the eligible list, every set
+of the agreement's size that the policy lets decide the read ([CLI-RPC-0006](#CLI-RPC-0006)), in one fixed order, taken
+in cyclic order among those the round has not asked, one without the endpoint that did not answer first.
 
 <a id="CLI-RPC-0006"></a>**CLI-RPC-0006** — **A read that feeds a decryption never rests on a discovered endpoint alone** (ARCH-POS-0015,
 ARCH-POS-0013, as stated; BUILT, plan T3: `discovered_is_skipped_under_failover`, `only_discovered_is_no_trusted_endpoint`,
@@ -276,6 +307,28 @@ and the caller retries; this is liveness only, never a wrong acceptance (verific
 VS-0014). A possible later fix: return the agreeing group, median first, for the caller to verify in turn (a new
 `VerifierClient` surface, not built).
 
+**The lean routes and the stores** (`verify::VerifyClient`, `verify::VerifyStore`; **BUILT** on branch `pqz-pool-l4-build`,
+UNAUDITED, `tests/pqz_verify.rs` over the `lean` rows of `smartcontracts/vectors/pqz/verdict_wire.json`; the service's side is
+BUILT, UNAUDITED, [VS-0020](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0020)). A request's bytes go to the endpoint the
+caller names, JSON or ABI as given; a result is read within 64 KiB (1 KiB of framing in an answer or a row), its JSON nesting at
+most 6 on the raw bytes, every container counted and the outermost object among them
+([VS-0036](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0036)), and only then parsed; a refusal keeps its status and code, whatever the status, for the caller's rule. An
+endpoint that is not HTTPS is `EndpointScheme`, a loopback one excepted; no redirect is followed. A store is an adapter of one
+trait, none named here: its collection reply is cut element by element, a row over its bound ends the reading, a disclosure's
+request is never put on one ([VS-0036](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0036)).
+
+**A signer's side of a store** (`verify::Mailbox`; **BUILT** on branch `verifier-lean`, UNAUDITED, `tests/verify_store.rs`).
+`Mailbox` is `VerifyStore` and the five calls a signer needs beside it: list the request rows of a verifier, read one, delete one,
+put a result row, delete one. `verify::listed` and `verify::request_row` read a listing and a row within their bounds, whatever the
+store sends: an element of a listing is at most 160 B, a reply at most `list_max` elements and 1 KiB, a row whose bytes are not its
+id's is `AnswerMalformed`. A credential belongs to a handle: a delete or a result row on a handle without it is `NoCredential`;
+listing, reading and putting a request take none. A row past its `expiresAt`, or a request row further ahead than the store's
+window, is `RowExpiry`. Where several result rows stand under one key, the reply is a JSON array of all of them, whatever their
+encoding (`verify::element`): a JSON row as it was put, an ABI row a JSON string of `0x` and its bytes in lowercase hex, read to
+133,124 B; `verify::results` passes over any other string. Two adapters stand in `verify_store`: `Memory`, one process's own rows, for tests, with or without
+credentials; `Dir` (feature `verify-dir`, not on wasm32), rows as files in a directory that processes of one machine share, which
+has no credentials but the directory's permissions and deletes what has expired. A later adapter passes the same suite.
+
 ## 8. Errors
 
 Named, stable codes; the names shared with the app's endpoint lists are the same names.
@@ -294,6 +347,8 @@ Named, stable codes; the names shared with the app's endpoint lists are the same
 | `NodeRefused` | a scaas-node's error contract: `code`, `detail`, `revert_data` |
 | `NodeApiVersion` | a node's `api` this client does not speak |
 | `BodyTooLarge` | a request above the route's body cap, refused before sending |
+| `RowExpiry` | a store's row past its `expiresAt`, or a request row further ahead than the store's window ([VS-0036](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0036)) |
+| `NoCredential` | a delete, or a result row, on a store's handle without the credential it takes (VS-0036) |
 | `Argument` | a malformed input or configuration (a duplicate endpoint, `strict_majority` with one endpoint or without a pinned `chain_uid`, a list-wide credential, a blob transaction in network form, an operation that is not a JSON object) |
 
 `BroadcastRejected` is the code of a send's `Rejected` outcome ([CLI-RPC-0008](#CLI-RPC-0008)), not an error. The failure of one

@@ -1,5 +1,6 @@
 {
   "_forms": {
+    "FaceLedgerLib": "library",
     "NormalToken": "release",
     "NormalTokenA": "module",
     "WrappedLib": "library",
@@ -7,10 +8,11 @@
     "WrappedTokenP": "module",
     "WrappedTokenW": "module"
   },
-  "NormalToken": 14100,
-  "NormalTokenA": 26073,
-  "WrappedLib": 30676,
-  "WrappedToken": 19963,
-  "WrappedTokenP": 24859,
-  "WrappedTokenW": 27683
+  "FaceLedgerLib": 4824,
+  "NormalToken": 13483,
+  "NormalTokenA": 25083,
+  "WrappedLib": 30607,
+  "WrappedToken": 19099,
+  "WrappedTokenP": 24889,
+  "WrappedTokenW": 27701
 }

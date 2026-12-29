@@ -186,6 +186,34 @@
           "gas": 8030000,
           "legs": 8,
           "auditorOn": 1
+        },
+        {
+          "op": 16,
+          "id": "0xc8056f776726c0b18adc209e5e0e00b2ed050ce7a87d735134ba0569fff34882",
+          "stmtLen": 93696,
+          "gas": 6681000,
+          "provisional": "provisional: op 7's PQZL rows of the same auditor flag, rank 0 by statement length, x 1.3"
+        },
+        {
+          "op": 16,
+          "id": "0xc8056f776726c0b18adc209e5e0e00b2ed050ce7a87d735134ba0569fff34882",
+          "stmtLen": 112384,
+          "gas": 6126000,
+          "provisional": "provisional: op 7's PQZL rows of the same auditor flag, rank 0 by statement length, x 1.3"
+        },
+        {
+          "op": 16,
+          "id": "0xc8056f776726c0b18adc209e5e0e00b2ed050ce7a87d735134ba0569fff34882",
+          "stmtLen": 130688,
+          "gas": 6468000,
+          "provisional": "provisional: op 7's PQZL rows of the same auditor flag, rank 1 by statement length, x 1.3"
+        },
+        {
+          "op": 16,
+          "id": "0xc8056f776726c0b18adc209e5e0e00b2ed050ce7a87d735134ba0569fff34882",
+          "stmtLen": 149504,
+          "gas": 6270000,
+          "provisional": "provisional: op 7's PQZL rows of the same auditor flag, rank 1 by statement length, x 1.3"
         }
       ],
       "selftestGas": 3337000,

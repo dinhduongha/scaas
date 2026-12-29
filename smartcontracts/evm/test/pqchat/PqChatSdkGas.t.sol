@@ -19,15 +19,14 @@ import {sgPinKey} from "../gas/SdkGasOps.sol";
 /// - `createSession` (flat, `groupMode` 0) counted by `members` and, apart, by the `wraps` it carries (wave-2 review B-2: a
 ///   split creation sends fewer wraps than members; each wrap one ML-KEM-1024 ciphertext, the largest): the members' points
 ///   `app_3_createSession_n<N>_used_flat` (with `_regular`, `_state`) at the counts `_counts()` with one wrap (a session has two
-///   UAs at least; each count's new members indexed for the first time), the wraps' points `app_3_createSession_also<W>_used_flat`
+///   UAs at least), the wraps' points `app_3_createSession_also<W>_used_flat`
 ///   at 64 members and the same counts of wraps (one at least); each line's worst neighbouring slope,
 ///   `app_3_createSession_per_item_flat` (a member) and `app_3_createSession_per_also_flat` (a wrap), the intercept
 ///   `app_3_createSession_used_flat` (the line `b + members x slope + wraps x slope'` at or above every point of both lines) and
 ///   its excess at 64 members and 64 wraps `app_3_createSession_overshoot_flat`; seven points of the diagonal too,
-///   `app_3_createSession_m<M>w<W>_used_flat` at (2, 2), (8, 8), (16, 16), (24, 24), (32, 32), (48, 48) and (64, 64), each
-///   from the state before any creation (no member indexed: the dearest case), in the intercept's fit (review R2-B-5: a
-///   wrap beside few members costs more than the wraps' line at 64 members said; re-review R3-B-2 / R3-X-4: the fresh
-///   diagonal is steeper than the two lines from 32 on, so its points up to (64, 64) are in the fit);
+///   `app_3_createSession_m<M>w<W>_used_flat` at (2, 2), (8, 8), (16, 16), (24, 24), (32, 32), (48, 48) and (64, 64), in the
+///   intercept's fit (reviews R2-B-5, R3-B-2, R3-X-4). Every point of the three lines is measured from the state before any
+///   creation: no member indexed, the dearest case (an indexed member's 65 B of state are 99,450 gas less);
 /// - `storeMessage` at a 64-B envelope `app_storeMessage_used_pqchat` (with `_regular`, `_state`) and its whole-gas slope a
 ///   byte up to 5,100 B (an ML-DSA-65 envelope of a 1,024-B bucket, spec §11; that point `app_storeMessage_size5100_pqchat`)
 ///   `app_storeMessage_per_byte_pqchat`.
@@ -87,8 +86,8 @@ contract PqChatSdkGasTest is PqChatBase {
         for (uint8 i = 6; ids.length < n[6]; ++i) {
             _member(i);
         }
-        // reviews R2-B-5, R3-B-2: seven points of the diagonal, (2, 2) to (64, 64), each from this state (no member indexed
-        // yet: the dearest case) and put back after it
+        // every point from this state (no member indexed yet: the dearest case) and put back after it; first seven of the
+        // diagonal, (2, 2) to (64, 64) (reviews R2-B-5, R3-B-2)
         uint256 fresh = vm.snapshotState();
         uint256[7] memory inner = [uint256(2), 8, 16, 24, 32, 48, 64];
         uint256[7] memory gi;
@@ -107,11 +106,13 @@ contract PqChatSdkGasTest is PqChatBase {
             gm[k] = _createMeasured(
                 string.concat("app_3_createSession_n", vm.toString(n[k]), "_used_flat"), n[k], 1, uint64(k + 1)
             );
+            vm.revertToState(fresh);
         }
         for (uint256 k; k < 7; ++k) {
             gw[k] = _createMeasured(
                 string.concat("app_3_createSession_also", vm.toString(ws[k]), "_used_flat"), 64, ws[k], uint64(k + 8)
             );
+            vm.revertToState(fresh);
         }
         uint256 sm = _slope(n, gm);
         uint256 sw = _slope(ws, gw);

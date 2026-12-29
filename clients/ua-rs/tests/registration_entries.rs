@@ -280,6 +280,13 @@ fn sign_refuses_altered_fields() {
         Some(Error::Argument),
         "another key data"
     );
+    // B-04: one family twice, which the registry refuses whole (`PaymentKemFamily`)
+    let twice = [f.payment_kems[0].clone(), f.payment_kems[0].clone()];
+    assert_eq!(
+        k.registration_sign(&f, &twice, &terms(&twice)).err(),
+        Some(Error::Argument),
+        "one family twice"
+    );
     assert_eq!(signs(), n0, "nothing signed");
     assert!(
         k.registration_sign(&f, &f.payment_kems, &terms(&f.payment_kems))

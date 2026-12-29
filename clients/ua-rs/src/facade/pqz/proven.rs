@@ -132,7 +132,106 @@ fn record_auditor(f: &Fields<'_>) -> Result<Option<Word>> {
         .transpose()
 }
 
-/// A NONE debit's call fields (§4.14.4 step 4: op 1, op 7).
+/// The token's part of a NONE debit's fee word (PFS-0016): none on `PRECOMPILE`; on `OFFCHAIN` the verifier's fees to try, in this
+/// order (the rows of the token's state, 0 where no row precedes), and the statement hash of the call's verdict, which decides.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum CallFee {
+    Precompile,
+    Offchain {
+        verifier_fees: Vec<u64>,
+        statement_hash: Word,
+    },
+}
+
+/// The most fees of a call: a version is 16 bits (PFS-0015), and 0 before the first.
+const VERIFIER_FEES_MAX: usize = 1 << 16;
+
+impl CallFee {
+    /// `verificationMode`, and on `OFFCHAIN` `verifierFees` and `statementHash`; on `PRECOMPILE` neither is taken.
+    fn of(c: &Fields<'_>) -> Result<Self> {
+        let named = [c.has("verifierFees"), c.has("statementHash")];
+        match (c.get("verificationMode")?.as_str(), named) {
+            (Some("PRECOMPILE"), [false, false]) => Ok(CallFee::Precompile),
+            (Some("OFFCHAIN"), [true, true]) => {
+                let fees = c.list("verifierFees")?;
+                if fees.is_empty() || fees.len() > VERIFIER_FEES_MAX {
+                    return Err(Error::Argument);
+                }
+                Ok(CallFee::Offchain {
+                    verifier_fees: fees
+                        .iter()
+                        .map(|f| f.as_u64().ok_or(Error::Argument))
+                        .collect::<Result<_>>()?,
+                    statement_hash: c.word("statementHash")?,
+                })
+            }
+            _ => Err(Error::Argument),
+        }
+    }
+    /// The verifications the statement may have been built under, in the order given.
+    fn each(&self) -> Vec<Verification> {
+        match self {
+            CallFee::Precompile => vec![Verification::Precompile],
+            CallFee::Offchain { verifier_fees, .. } => verifier_fees
+                .iter()
+                .map(|f| Verification::Offchain { verifier_fee: *f })
+                .collect(),
+        }
+    }
+}
+
+/// PFS-0016: the header words a try sets, `(fee, envelopeBinding)`, and the hash that decides between them.
+struct Tries {
+    words: Vec<(Word, Word)>,
+    hash: Word,
+}
+
+impl Tries {
+    /// `None` on `PRECOMPILE`: its one header is the statement's, and nothing is tried.
+    fn of(
+        verifier: &CallFee,
+        words: impl Fn(Verification) -> Result<(Word, Word)>,
+    ) -> Result<Option<Tries>> {
+        let CallFee::Offchain { statement_hash, .. } = verifier else {
+            return Ok(None);
+        };
+        Ok(Some(Tries {
+            words: verifier
+                .each()
+                .into_iter()
+                .map(words)
+                .collect::<Result<_>>()?,
+            hash: *statement_hash,
+        }))
+    }
+    /// `stmt` with the words of the first try whose statement hashes to the verdict's: one hash a try, no verification; none
+    /// matching is `PqzFeeUnmatched`.
+    fn decide(&self, stmt: &mut [u8]) -> Result<()> {
+        for (fee, env) in &self.words {
+            for (i, w) in [(H_FEE, fee), (H_ENVELOPE, env)] {
+                stmt.get_mut(32 * i..32 * i + 32)
+                    .ok_or(Error::Argument)?
+                    .copy_from_slice(w);
+            }
+            if crate::keccak256(stmt) == self.hash {
+                return Ok(());
+            }
+        }
+        Err(Error::PqzFeeUnmatched)
+    }
+}
+
+/// `fee ‖ verifierFee`'s sum, a debit's fee word (`PqzCore._common`).
+fn fee_word(fee: u64, v: Verification) -> Result<u64> {
+    match v {
+        Verification::Precompile => Ok(fee),
+        Verification::Offchain { verifier_fee } => {
+            fee.checked_add(verifier_fee).ok_or(Error::Argument)
+        }
+    }
+}
+
+/// A NONE debit's call fields (§4.14.4 step 4: op 1, op 7); `fee` without the verifier's part.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Call {
     beneficiary_ua: Word,
@@ -141,7 +240,20 @@ pub(super) struct Call {
     mode: Mode,
     sealed_memo: Option<Vec<u8>>,
     binding: Word,
-    verification: Verification,
+    verifier: CallFee,
+}
+
+impl Call {
+    /// The words `(fee, envelopeBinding)` of the header under `v`.
+    fn words(&self, v: Verification) -> Result<(Word, Word)> {
+        Ok((
+            u64_word(fee_word(self.fee, v)?),
+            bind_mode(&self.binding, self.mode, v),
+        ))
+    }
+    fn tries(&self) -> Result<Option<Tries>> {
+        Tries::of(&self.verifier, |v| self.words(v))
+    }
 }
 
 /// The handle's one session (§4.14.2): what `PqzCore` keeps while it sums.
@@ -427,9 +539,9 @@ pub(super) fn credits(f: &Fields<'_>) -> Result<(Codes, Vec<Credit>)> {
     Ok((blobs, credits))
 }
 
-/// A NONE transfer's call fields: `beneficiaryUA?`, `fee`, `validUntilBlock`, `mode`, `sealedMemo` (on `HASH` only), `binding`,
-/// and the token's verification (T21 L83): `verificationMode` `PRECOMPILE` or `OFFCHAIN`, never a default (a missing or other
-/// value is `Argument`), and `verifierFee` the fee in force in the fee word (0 on `PRECOMPILE`, else `Argument`).
+/// A NONE transfer's call fields: `beneficiaryUA?`, `fee` (without the verifier's part), `validUntilBlock`, `mode`, `sealedMemo`
+/// (on `HASH` only), `binding`, and the token's verification (T21 L83): `verificationMode` `PRECOMPILE` or `OFFCHAIN`, never a
+/// default (a missing or other value is `Argument`), with [`CallFee::of`]'s fields on `OFFCHAIN` alone.
 fn call(v: &Value) -> Result<Call> {
     let c = Fields::new(
         v.as_object().ok_or(Error::Argument)?,
@@ -441,18 +553,14 @@ fn call(v: &Value) -> Result<Call> {
             "sealedMemo",
             "binding",
             "verificationMode",
-            "verifierFee",
+            "verifierFees",
+            "statementHash",
         ],
     )?;
     let mode = c.mode()?;
     if c.has("sealedMemo") != (mode == Mode::Hash) {
         return Err(Error::Argument);
     }
-    let verification = match (c.get("verificationMode")?.as_str(), c.u64("verifierFee")?) {
-        (Some("PRECOMPILE"), 0) => Verification::Precompile,
-        (Some("OFFCHAIN"), verifier_fee) => Verification::Offchain { verifier_fee },
-        _ => return Err(Error::Argument),
-    };
     Ok(Call {
         beneficiary_ua: c.opt_word("beneficiaryUA")?,
         fee: c.u64("fee")?,
@@ -463,7 +571,7 @@ fn call(v: &Value) -> Result<Call> {
             .then(|| c.bytes("sealedMemo"))
             .transpose()?,
         binding: c.word("binding")?,
-        verification,
+        verifier: CallFee::of(&c)?,
     })
 }
 
@@ -476,12 +584,16 @@ struct Leg {
     v_off: usize,
 }
 
-/// Step 1 of §4.14.4: the tail, the one shape, the leg to `(ua, v)` (op 1 `toUA` and `kv[0]`; op 7 the one `j` with `UA_j == ua`
+/// Step 1 of §4.14.4: the tail, the origin `of` (the payment whose record and proof are read with it), the one shape, the leg to `(ua, v)` (op 1 `toUA` and `kv[0]`; op 7 the one `j` with `UA_j == ua`
 /// and `kv[j] == v`) and the pairing `(u_{g(j)}, v_j)` the relation defines, derived from `j`; the slot's offsets must be those.
-fn leg(d: &[u8], multi: bool, ua: &Word, v: u64, slot: &Slot) -> Result<Leg> {
+fn leg(d: &[u8], c: &Credit, ua: &Word, v: u64, slot: &Slot) -> Result<Leg> {
     let (t, e) = shape(d)?;
     let (m, aud) = (e.m, e.aud);
-    if !multi && m != 1 {
+    let of = Origin::Balance {
+        from_ua: c.from_ua,
+        send_counter: c.k,
+    };
+    if t.origin != Some(of) || !c.multi && m != 1 {
         return Err(Error::Argument);
     }
     let mut js = (0..m).filter(|j| e.owner(*j).is_ok_and(|w| w == *ua) && t.kv.get(*j) == Some(&v));
@@ -520,6 +632,7 @@ fn shape(d: &[u8]) -> Result<(Tail, Entry)> {
             aud,
             entry_ref: [0; 32],
             kv_a,
+            epoch: None,
         },
     ))
 }
@@ -613,7 +726,9 @@ impl PqzKey {
     }
 
     /// `provenAdd`: each credit checked on its own (keyless), `{accepted, refused}`; a refused one leaves the session as it was
-    /// (owner ruling 2026-11-09, no-oracle spec §7 item 11).
+    /// (owner ruling 2026-11-09, no-oracle spec §7 item 11). A check that did not run is not a refusal: `InternalFault` for the
+    /// whole call, the session as it was (controller 2026-12-23). `feeUnmatched`, only where there are any: the refused credits
+    /// whose verdict's statement hash fits none of the verifier's fees given (PFS-0016; public words, no key).
     pub(super) fn proven_add(
         &self,
         sid: &[u8; 16],
@@ -624,9 +739,18 @@ impl PqzKey {
         let s = g.as_mut().filter(|s| s.id == *sid).ok_or(Error::Argument)?;
         // every verdict first: a call that is `Argument` as a whole leaves the session as it was
         let mut blobs = Blobs(codes.iter().map(|(a, d)| (*a, d.clone(), false)).collect());
+        let mut unmatched = Vec::new();
         let verdicts = credits
             .iter()
-            .map(|c| self.check_credit(&s.open, &s.accepted, c, &mut blobs))
+            .map(
+                |c| match self.check_credit(&s.open, &s.accepted, c, &mut blobs) {
+                    Err(Error::PqzFeeUnmatched) => {
+                        unmatched.push(c.index);
+                        Ok(None)
+                    }
+                    r => r,
+                },
+            )
             .collect::<Result<Vec<_>>>()?;
         let (mut accepted, mut refused) = (Vec::new(), Vec::new());
         for (c, v) in credits.iter().zip(verdicts) {
@@ -643,7 +767,11 @@ impl PqzKey {
                 _ => refused.push(c.index),
             }
         }
-        Ok(json!({"accepted": accepted, "refused": refused}))
+        let mut out = json!({"accepted": accepted, "refused": refused});
+        if let (false, Some(o)) = (unmatched.is_empty(), out.as_object_mut()) {
+            o.insert("feeUnmatched".into(), json!(unmatched));
+        }
+        Ok(out)
     }
 
     /// `provenCancel`: the session dropped.
@@ -666,7 +794,7 @@ impl PqzKey {
         }
         let t: Vec<u8> = s.sum.iter().flat_map(|x| x.to_be_bytes()).collect();
         let t: &[u8; CT_BYTES] = t.as_slice().try_into().map_err(|_| Error::Argument)?;
-        let value = self.with_sk(|_, sk| value(pqzl::dec(&sk.0.s, t)))?;
+        let value = self.with_sk(|_, sk| value(pqzl::try_dec_win(&sk.0.s, t, 0)))?;
         let parts: Vec<Value> = s
             .parts
             .iter()
@@ -680,7 +808,7 @@ impl PqzKey {
     }
 
     /// One credit (§4.14.3, §4.14.4): `Some((u ‖ v, kind))` when it passes, `None` refused (the session unchanged); `Argument` for
-    /// the whole call when a credit that needs its P lacks the fields of one.
+    /// the whole call when a credit that needs its P lacks the fields of one, `InternalFault` when its check did not run.
     fn check_credit(
         &self,
         o: &Open,
@@ -701,12 +829,10 @@ impl PqzKey {
         // a migration credit (3g KV-11): the holder's own UA from a version below the handle's, re-encrypted from that seed
         if c.from_ua == o.ua && rec.key_version < o.v && !c.multi {
             let _lease = self.secret.lease(); // the old seed's copy, through the re-encryption (T21 L82)
-            match self.old_seed(o, &rec, c, blobs) {
+            match self.old_seed(o, &rec, c, blobs)? {
                 Some(seed) => {
-                    return Ok(self
-                        .reencrypted(o, c, slot, &seed, blobs)
-                        .ok()
-                        .map(|ct| (ct, Kind::Migration)))
+                    return verdict(self.reencrypted(o, c, slot, &seed, blobs))
+                        .map(|r| r.map(|ct| (ct, Kind::Migration)))
                 }
                 None => {
                     return by_proof(&self.pk, o, &rec, c, slot, blobs)
@@ -718,14 +844,15 @@ impl PqzKey {
     }
 
     /// The seed of the debited version `rec.keyVersion` from the handle's own store: a derived handle's `(account, index, v_old)`,
-    /// an installed one's by the old key's hash (its record in `keyRecords`); `None` when the store holds none.
+    /// an installed one's by the old key's hash (its record in `keyRecords`); `None` when the store holds none, `InternalFault` when
+    /// deriving it did not run.
     fn old_seed(
         &self,
         o: &Open,
         rec: &Record,
         c: &Credit,
         blobs: &mut Blobs,
-    ) -> Option<Zeroizing<Vec<u8>>> {
+    ) -> Result<Option<Zeroizing<Vec<u8>>>> {
         let h = if self.account != u32::MAX {
             let (account, index, v) = (self.account, self.index, rec.key_version);
             self.secret.derive(KeyId::Pqz(account, index, v), |seed| {
@@ -735,17 +862,23 @@ impl PqzKey {
                 Ok((seed32, pk))
             })
         } else {
-            let (_, _, w) = c
-                .key_records
-                .as_ref()?
-                .iter()
-                .find(|(u, x, _)| *u == o.ua && *x == rec.key_version)?;
-            let pk = registered_key(w, blobs, o.offchain).ok()?;
-            let kh = crate::key_hash_of(crate::PQZ_SCHEME, &pk).ok()??;
+            let of = |(u, x, _): &&(Word, u64, Word)| *u == o.ua && *x == rec.key_version;
+            let Some((_, _, w)) = c.key_records.iter().flatten().find(of) else {
+                return Ok(None);
+            };
+            let Ok(pk) = registered_key(w, blobs, o.offchain) else {
+                return Ok(None);
+            };
+            let Ok(Some(kh)) = crate::key_hash_of(crate::PQZ_SCHEME, &pk) else {
+                return Ok(None);
+            };
             self.secret
                 .derive(KeyId::PqzHeld(kh), |_| Err(Error::Argument))
         };
-        h.ok()?.0.with(|s| Zeroizing::new(s.to_vec())).ok()
+        let Some(h) = verdict(h)? else {
+            return Ok(None);
+        };
+        verdict(h.0.with(|s| Zeroizing::new(s.to_vec())))
     }
 
     /// A migration credit by re-encryption: CTR-PQZ-0019's `seed_enc` of the debit `(ua, k)` from `seed32` of the debited version,
@@ -759,13 +892,20 @@ impl PqzKey {
         blobs: &mut Blobs,
     ) -> Result<Vec<u8>> {
         let d = blobs.data(&slot.ptr)?.to_vec();
-        let l = leg(&d, false, &o.ua, o.v, slot)?;
+        let l = leg(&d, c, &o.ua, o.v, slot)?;
         let ct = load(&d, l.u_off, l.v_off)?;
         let salt: [u8; 16] = d
             .get(..16)
             .and_then(|s| s.try_into().ok())
             .ok_or(Error::Argument)?;
-        let seed = Zeroizing::new(seed_enc(seed32, &o.chain_uid, &o.token, &o.ua, c.k, &salt)?);
+        let seed = Zeroizing::new(seed_enc(
+            seed32,
+            &o.chain_uid,
+            &o.token,
+            &o.ua,
+            &u64_word(c.k),
+            &salt,
+        )?);
         let mut words = [[0u8; 32]; DISC_WORDS];
         *words.get_mut(1).ok_or(Error::Argument)? = o.id;
         let (enc, i) = self.sender_enc(&seed, &self.pk, l.e.aud, None, &words, [0; 16])?;
@@ -781,7 +921,7 @@ impl PqzKey {
 
 /// A credit by its sender's P (§4.14.4 steps 1–6), `holder` the key at the holder's leg (the handle's `pk`, or a quorum member's
 /// record of the quorum's): `Some(u_{g(j)} ‖ v_j)` when `pqz_ffi::precompile` accepts the rebuilt statement, `None` when a check
-/// fails; `Argument` when the credit lacks P's fields.
+/// fails; `Argument` when the credit lacks P's fields, `InternalFault` when the check did not run.
 fn by_proof(
     holder: &[u8],
     o: &Open,
@@ -797,7 +937,18 @@ fn by_proof(
     if c.header.is_none() && c.call.is_none() {
         return Err(Error::Argument);
     }
-    Ok(verified(holder, o, rec, c, slot, window, keys, proof, blobs).ok())
+    verdict(verified(
+        holder, o, rec, c, slot, window, keys, proof, blobs,
+    ))
+}
+
+/// A check's outcome: `None`, whatever refused the credit; a fault of this process is no outcome and goes to the caller, and so
+/// does `PqzFeeUnmatched`, which `provenAdd` and `checkProven` say by name (PFS-0016).
+fn verdict<T>(r: Result<T>) -> Result<Option<T>> {
+    match r {
+        Err(e @ (Error::InternalFault | Error::PqzFeeUnmatched)) => Err(e),
+        r => Ok(r.ok()),
+    }
 }
 
 /// The key of `(ua, v)` from a credit's `keyRecords` (its code in the request's blobs).
@@ -832,7 +983,7 @@ fn verified(
         return Err(Error::Argument);
     }
     let d = blobs.data(&slot.ptr)?.to_vec();
-    let l = leg(&d, c.multi, &o.ua, o.v, slot)?;
+    let l = leg(&d, c, &o.ua, o.v, slot)?;
     let ct = load(&d, l.u_off, l.v_off)?;
     if !coeffs_ok(&ct) {
         return Err(Error::Argument);
@@ -869,9 +1020,12 @@ fn verified(
         None
     };
     // step 4: the header, the event's (LOG) or built from the call (NONE)
-    let hd = match (&c.header, &c.call) {
-        (Some(h), _) => *h,
-        (None, Some(call)) => transfer_header(o, rec, &c.from_ua, c.k, c.multi, call, &l.t, &l.e)?,
+    let (hd, tries) = match (&c.header, &c.call) {
+        (Some(h), _) => (*h, None),
+        (None, Some(call)) => (
+            transfer_header(o, rec, &c.from_ua, c.k, c.multi, call, &l.t, &l.e)?,
+            call.tries()?,
+        ),
         _ => return Err(Error::Argument),
     };
     // steps 5 and 6
@@ -890,12 +1044,14 @@ fn verified(
         &l.t,
         &l.e,
         proof,
+        tries.as_ref(),
     )?;
     Ok(ct)
 }
 
 /// A transfer debit's statement (op 1 / op 7, §4.14.4 steps 4–6) from its header `hd`, keys, `T_k` and op blob `d`, verified: the
-/// words the facade knows must be the header's, the keys pairwise distinct (`KeyReused`), `pqz_ffi::precompile` must accept it.
+/// words the facade knows must be the header's, the keys pairwise distinct (`KeyReused`), `pqz_ffi::precompile` must accept it;
+/// `tries` (PFS-0016) sets the fee words by the verdict's hash first, so one full verification runs whatever their number.
 #[allow(clippy::too_many_arguments)]
 fn transfer_proven(
     o: &Open,
@@ -912,6 +1068,7 @@ fn transfer_proven(
     tl: &Tail,
     e: &Entry,
     proof: &[u8],
+    tries: Option<&Tries>,
 ) -> Result<()> {
     let (m, aud, r) = (e.m, e.aud, &e.r);
     distinct(
@@ -929,7 +1086,7 @@ fn transfer_proven(
     };
     known(o, &hd, &op_tag, from, k, rec)?;
     let v_f = part(d, tl.r_len, VP)?;
-    let stmt = if multi {
+    let mut stmt = if multi {
         let us = (0..e.g)
             .map(|g| part(r, 16 + PKP * g, PKP))
             .collect::<Result<Vec<_>>>()?
@@ -987,6 +1144,9 @@ fn transfer_proven(
         .encode()
     }
     .map_err(|_| Error::Argument)?;
+    if let Some(t) = tries {
+        t.decide(&mut stmt)?;
+    }
     verify_p(
         if multi {
             pqz_ffi::stmt::OP_TRANSFER_MULTI
@@ -1027,14 +1187,25 @@ fn known(
     Ok(())
 }
 
-/// `pqz_ffi::precompile` (the chain's own function, panics caught) over `op ‖ statement ‖ proof` answers `…01`.
-fn verify_p(op: u8, stmt: &[u8], proof: &[u8]) -> Result<()> {
+/// `pqz_ffi::precompile` (the chain's own function, panics caught) over `op ‖ statement ‖ proof` answers `…01`;
+/// `InternalFault` when it gives no verdict.
+pub(super) fn verify_p(op: u8, stmt: &[u8], proof: &[u8]) -> Result<()> {
     #[cfg(feature = "vectors")]
     VERIFIES.with(|n| n.set(n.get() + 1));
-    if pqz_ffi::precompile(&pqz_ffi::stmt::input(op, stmt, proof)) != Ok(pqz_ffi::VALID) {
+    match pqz_ffi::precompile(&pqz_ffi::stmt::input(op, stmt, proof)) {
+        Ok(pqz_ffi::VALID) => Ok(()),
+        Err(pqz_ffi::Error::NodeFault) => Err(Error::InternalFault),
+        _ => Err(Error::Argument),
+    }
+}
+
+/// The first verification a call's header is built under. The call names the token's `pqzVerifyMode`: on a `PRECOMPILE` token
+/// no fee is tried, on an `OFFCHAIN` one the verdict's hash decides.
+fn call_verification(o: &Open, f: &CallFee) -> Result<Verification> {
+    if o.offchain != matches!(f, CallFee::Offchain { .. }) {
         return Err(Error::Argument);
     }
-    Ok(())
+    f.each().first().copied().ok_or(Error::Argument)
 }
 
 /// A NONE transfer's header (§4.14.4 step 4, op 1 and op 7): the call's words, the record's `p` and `shieldIn`, the debit's
@@ -1058,17 +1229,17 @@ fn transfer_header(
         (None, Mode::Bundle) => Vec::new(),
         _ => return Err(Error::Argument),
     };
-    // the token's verification as the call names it (T21 L77, L83)
-    let env = bind_mode(&call.binding, call.mode, call.verification);
+    let v = call_verification(o, &call.verifier)?;
     let mut hd = header_of(
         o,
         rec,
         from,
         k,
         call.beneficiary_ua,
-        call.fee,
+        fee_word(call.fee, v)?,
         call.valid_until_block,
-        env,
+        // the token's verification as the call names it (T21 L77, L83)
+        bind_mode(&call.binding, call.mode, v),
     )
     .fill(if multi {
         Multi::header(&o.id, m, aud)
@@ -1125,8 +1296,10 @@ fn header_of(
     }
 }
 
+name_alone!(DebitForm);
+
 /// A proof-path debit's form fields (§4.14.2: those of `proveTransfer`, `proveTransferMulti`, `proveBurn`, `proveRefresh`).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub(super) enum DebitForm {
     Transfer {
         to_ua: Word,
@@ -1354,8 +1527,8 @@ pub(super) enum OwnForm {
     Unwrap,
 }
 
-/// A NONE burn, refresh or unwrap call (§4.14.4 step 4): `binding` 0 direct, else the relayed envelope's; an unwrap's
-/// `underlying` and `minOut`.
+/// A NONE burn, refresh or unwrap call (§4.14.4 step 4): `fee` without the verifier's part, `binding` 0 direct, else the relayed
+/// envelope's; an unwrap's `underlying` and `minOut`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct BurnCall {
     beneficiary_ua: Word,
@@ -1365,6 +1538,7 @@ pub(super) struct BurnCall {
     valid_until_block: u64,
     binding: Word,
     unwrap: Option<([u8; 20], u64)>,
+    verifier: CallFee,
 }
 
 /// The quorum's own last debit (`own`): `(fromUA, k)` is `(ua, lastDebit − 1)` and its record `lastRecord`.
@@ -1469,8 +1643,8 @@ fn own_debit(v: &Value) -> Result<OwnDebit> {
     })
 }
 
-/// A burn, refresh or unwrap call: `{beneficiaryUA?, fee, amount, recipient, validUntilBlock, binding}`, an unwrap's
-/// `underlying` and `minOut` too.
+/// A burn, refresh or unwrap call: `{beneficiaryUA?, fee, amount, recipient, validUntilBlock, binding, verificationMode}`, on
+/// `OFFCHAIN` `verifierFees` and `statementHash`, an unwrap's `underlying` and `minOut` too.
 fn burn_call(v: &Value, unwrap: bool) -> Result<BurnCall> {
     let mut list = vec![
         "beneficiaryUA",
@@ -1479,6 +1653,9 @@ fn burn_call(v: &Value, unwrap: bool) -> Result<BurnCall> {
         "recipient",
         "validUntilBlock",
         "binding",
+        "verificationMode",
+        "verifierFees",
+        "statementHash",
     ];
     if unwrap {
         list.extend(["underlying", "minOut"]);
@@ -1496,6 +1673,7 @@ fn burn_call(v: &Value, unwrap: bool) -> Result<BurnCall> {
         } else {
             None
         },
+        verifier: CallFee::of(&c)?,
     })
 }
 
@@ -1614,9 +1792,12 @@ fn own_proven(
             } else {
                 None
             };
-            let hd = match (&w.header, &w.call) {
-                (Some(h), _) => *h,
-                (None, Some(call)) => transfer_header(o, rec, &o.ua, k, multi, call, &tl, &e)?,
+            let (hd, tries) = match (&w.header, &w.call) {
+                (Some(h), _) => (*h, None),
+                (None, Some(call)) => (
+                    transfer_header(o, rec, &o.ua, k, multi, call, &tl, &e)?,
+                    call.tries()?,
+                ),
                 _ => return Err(Error::Argument),
             };
             transfer_proven(
@@ -1634,6 +1815,7 @@ fn own_proven(
                 &tl,
                 &e,
                 &w.proof,
+                tries.as_ref(),
             )
         }
         OwnForm::Burn | OwnForm::Refresh | OwnForm::Unwrap => {
@@ -1646,14 +1828,21 @@ fn own_proven(
             } else {
                 Form::Burn
             };
-            let hd = match (&w.header, &w.burn_call) {
-                (Some(h), _) => *h,
-                (None, Some(bc)) => burn_header(o, rec, k, w.form, bc, &tl)?,
+            let (hd, tries) = match (&w.header, &w.burn_call) {
+                (Some(h), _) => (*h, None),
+                (None, Some(bc)) => {
+                    let hd = burn_header(o, rec, k, w.form, bc, &tl)?;
+                    // the binding word of an op 2 names no fee: a try sets the fee word alone
+                    let env = *hd.get(H_ENVELOPE).ok_or(Error::Argument)?;
+                    let tries =
+                        Tries::of(&bc.verifier, |v| Ok((u64_word(fee_word(bc.fee, v)?), env)))?;
+                    (hd, tries)
+                }
                 _ => return Err(Error::Argument),
             };
             known(o, &hd, &form.op_tag(), &o.ua, k, rec)?;
             let (u, v_f) = (part(&d, 0, PKP)?, part(&d, PKP, VP)?);
-            let stmt = Stmt::Debit(Debit {
+            let mut stmt = Stmt::Debit(Debit {
                 form,
                 header: hd,
                 pk_f: pk,
@@ -1668,6 +1857,9 @@ fn own_proven(
             })
             .encode()
             .map_err(|_| Error::Argument)?;
+            if let Some(t) = &tries {
+                t.decide(&mut stmt)?;
+            }
             verify_p(form.op(), &stmt, &w.proof)
         }
     }
@@ -1706,7 +1898,7 @@ fn burn_header(
         &o.ua,
         k,
         bc.beneficiary_ua,
-        bc.fee,
+        fee_word(bc.fee, call_verification(o, &bc.verifier)?)?,
         bc.valid_until_block,
         env,
     )
@@ -1800,6 +1992,7 @@ mod tests {
                 r_len: 0,
                 own_tag: w(&r["ownTag"]),
                 kv: vec![],
+                origin: None,
             };
             let k = n(&r["sendCounter"]);
             let fee = |m: u64| {
@@ -1823,6 +2016,7 @@ mod tests {
                         m,
                         aud,
                         entry_ref: [0; 32],
+                        epoch: None,
                         kv_a: None,
                     };
                     e.r[..16].copy_from_slice(&h(&r["salt"]));
@@ -1842,7 +2036,7 @@ mod tests {
                         mode,
                         sealed_memo: (mode == Mode::Hash).then(|| h(&r["sealedMemo"])),
                         binding: w(&r["envelopeBinding"]),
-                        verification: Verification::Precompile,
+                        verifier: CallFee::Precompile,
                     };
                     assert_eq!(
                         bind_mode(&call.binding, mode, Verification::Precompile),
@@ -1858,14 +2052,19 @@ mod tests {
                     }) {
                         let fee_vf = n(&b["verifierFee"]);
                         let off = Call {
-                            fee: call.fee + fee_vf,
-                            verification: Verification::Offchain {
-                                verifier_fee: fee_vf,
+                            verifier: CallFee::Offchain {
+                                verifier_fees: vec![fee_vf],
+                                statement_hash: [0; 32],
                             },
                             ..call.clone()
                         };
+                        let o = Open {
+                            offchain: true,
+                            ..o.clone()
+                        };
                         let mut want = h(&r["header"]);
-                        want[32 * H_FEE..32 * H_FEE + 32].copy_from_slice(&u64_word(off.fee));
+                        want[32 * H_FEE..32 * H_FEE + 32]
+                            .copy_from_slice(&u64_word(call.fee + fee_vf));
                         want[32 * H_ENVELOPE..32 * H_ENVELOPE + 32].copy_from_slice(&w(&b[if form
                             == "op7"
                         {
@@ -1906,6 +2105,7 @@ mod tests {
                         binding: w(&r["envelopeBinding"]),
                         unwrap: (f == OwnForm::Unwrap)
                             .then(|| (h(&r["underlying"]).try_into().unwrap(), n(&r["minOut"]))),
+                        verifier: CallFee::Precompile,
                     };
                     // one change from the row: a refresh moves no amount, a burn or an unwrap one
                     let wrong = BurnCall {
@@ -1946,52 +2146,62 @@ mod tests {
     }
 
     /// T21 L83: the call names the token's verification, never a default: `verificationMode` missing or of another spelling,
-    /// `verifierFee` missing, or a fee on `PRECOMPILE`: `Argument`. Controls: both modes parse.
+    /// `verifierFees` or `statementHash` missing, or either on `PRECOMPILE`: `Argument`. Controls: both modes parse.
     #[test]
     fn call_names_its_verification() {
         let base = json!({"fee": 7, "validUntilBlock": 9, "mode": "BUNDLE", "binding": format!("0x{}", "00".repeat(32))});
-        let with = |m: Value, f: Value| {
+        let hash = json!(format!("0x{}", "11".repeat(32)));
+        let with = |m: Value, f: Value, h: &Value| {
             let mut c = base.clone();
-            if !m.is_null() {
-                c["verificationMode"] = m;
+            for (k, v) in [
+                ("verificationMode", m),
+                ("verifierFees", f),
+                ("statementHash", h.clone()),
+            ] {
+                if !v.is_null() {
+                    c[k] = v;
+                }
             }
-            if !f.is_null() {
-                c["verifierFee"] = f;
-            }
-            call(&c).map(|c| c.verification)
+            call(&c).map(|c| c.verifier)
         };
+        let (no, off) = (Value::Null, json!("OFFCHAIN"));
         assert_eq!(
-            with(json!("PRECOMPILE"), json!(0)),
-            Ok(Verification::Precompile)
+            with(json!("PRECOMPILE"), no.clone(), &no),
+            Ok(CallFee::Precompile)
         );
         assert_eq!(
-            with(json!("OFFCHAIN"), json!(7)),
-            Ok(Verification::Offchain { verifier_fee: 7 })
+            with(off.clone(), json!([7, 0]), &hash),
+            Ok(CallFee::Offchain {
+                verifier_fees: vec![7, 0],
+                statement_hash: [0x11; 32]
+            })
         );
-        assert_eq!(
-            with(json!("OFFCHAIN"), json!(0)),
-            Ok(Verification::Offchain { verifier_fee: 0 })
-        );
-        assert_eq!(
-            with(Value::Null, json!(0)),
-            Err(Error::Argument),
-            "verificationMode missing"
-        );
-        assert_eq!(
-            with(json!("OFFCHAIN"), Value::Null),
-            Err(Error::Argument),
-            "verifierFee missing"
-        );
-        assert_eq!(
-            with(json!("offchain"), json!(7)),
-            Err(Error::Argument),
-            "another spelling"
-        );
-        assert_eq!(with(json!(1), json!(7)), Err(Error::Argument), "a number");
-        assert_eq!(
-            with(json!("PRECOMPILE"), json!(1)),
-            Err(Error::Argument),
-            "a fee on PRECOMPILE"
-        );
+        for (what, r) in [
+            ("no mode", with(no.clone(), json!([0]), &hash)),
+            ("no fees", with(off.clone(), no.clone(), &hash)),
+            ("an empty list", with(off.clone(), json!([]), &hash)),
+            ("one fee, not a list", with(off.clone(), json!(7), &hash)),
+            ("no statement hash", with(off.clone(), json!([7]), &no)),
+            ("neither on OFFCHAIN", with(off, no.clone(), &no)),
+            (
+                "another spelling",
+                with(json!("offchain"), json!([7]), &hash),
+            ),
+            ("a number", with(json!(1), json!([7]), &hash)),
+            (
+                "a fee on PRECOMPILE",
+                with(json!("PRECOMPILE"), json!([1]), &no),
+            ),
+            (
+                "a hash on PRECOMPILE",
+                with(json!("PRECOMPILE"), no.clone(), &hash),
+            ),
+            (
+                "both on PRECOMPILE",
+                with(json!("PRECOMPILE"), json!([7, 0]), &hash),
+            ),
+        ] {
+            assert_eq!(r, Err(Error::Argument), "{what}");
+        }
     }
 }

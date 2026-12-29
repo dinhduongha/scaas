@@ -23,7 +23,7 @@ contract WrapRemainderTest is V2Fixture {
     }
 
     function _reserve() internal view returns (uint256 r) {
-        (,, r,,) = w.legOf(address(dai));
+        (,, r,,,) = w.legOf(address(dai));
     }
 
     /// Red before the rule: 1.5 tokens pulled, 1 minted, 0.5 locked in the reserve.

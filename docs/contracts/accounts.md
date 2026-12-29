@@ -460,7 +460,8 @@ transactions do; scope every family, owner 2026-10-29; details are controller ca
   X25519, after FIPS 207) is reserved and refused today, like any other id (`UAKemScheme(scheme)`), so a later scheme needs no new
   registry generation. The call takes the key as explicit fields, `KemKey {uint8 scheme; bytes mlkemEk; bytes32 x25519}`, and the registry
   assembles `kemPk = scheme ‖ mlkemEk ‖ x25519` for storage and for the hash ([CTR-UA-0036](#CTR-UA-0036)). The registry checks the scheme id and that
-  scheme's exact length (empty or wrong length: `UAKemKeyLength`); the cryptography is UA-7's. `kemPkHash` is over the whole `kemPk`, so the
+  scheme's exact length (empty or wrong length: `UAKemKeyLength`), and the key itself by the public key check
+  (`UAKemCheck`, [CTR-UA-0079](#CTR-UA-0079)); the cryptography is UA-7's. `kemPkHash` is over the whole `kemPk`, so the
   scheme byte is signed. The vector keys are real keys from fixed seeds.
 - **Record.** `(ua, version, kemPk)`; the UA signs the chain-independent typed record `kemRecordDigest = typed(UAKemRecord{ua, version, scheme,
   keccak256(kemPk)})` ([CTR-UA-0007](#CTR-UA-0007)) as `uaMessage(kind, PURPOSE_KEM, kemRecordDigest)` with `PURPOSE_KEM =
@@ -509,7 +510,8 @@ transactions do; scope every family, owner 2026-10-29; details are controller ca
 - **State and events.** The registry stores `kemPk ‖ sig` per version (SSTORE2 chunks); `setKemKey` emits `UAKemKeySet(ua, version, keyHash,
   kem, sig)` with the call's key and the stored signature bytes (`keyHash = keccak256(kemPk)`), checked on chain. Check order of `setKemKey`: an id this
   registry does not hold (`UAUnauthorized`; on gen 2 a gen-1 record goes to gen 1) → holder (`UAKemHolder`) → a stored version, or version 0
-  not committed (`UAKemVersion`) → the key: scheme (`UAKemScheme`), length (`UAKemKeyLength`) → signature (`UAUnauthorized`; version 0: a non-empty
+  not committed (`UAKemVersion`) → the key: scheme (`UAKemScheme`), length (`UAKemKeyLength`), the public key check
+  (`UAKemCheck`, [CTR-UA-0079](#CTR-UA-0079)) → signature (`UAUnauthorized`; version 0: a non-empty
   `sig`) / version 0 the committed hash (`UAKemKeyHash`). `setKemKey` decodes the whole registration blob (the key data and `pop` of a single
   PQ key), a few per cent of its gas ([§1.15](#gas)).
 
@@ -520,7 +522,7 @@ taking family 2; [decisions.md](../decisions.md)). Status: **BUILT on EVM** (pla
 25a-25c, `UARegistryPayLib`, `UAPayKem`, `UARegistryRegLib._entries`; `test/ua/{PaymentKem,PaymentRequest,PaymentKemRegister}.t.sol`),
 **UNAUDITED**; the seed path, the payer by UA, the wallet's default and the registration auto-split are the wallet's (ZAP-0054,
 L3 and L4), not this rule: the seed path, the registration entries and the payer's checks are BUILT in `ua-rs` (zether-pool
-L3 Tasks 9 and 11, [ua-libraries](../clients/ua-libraries.md#CLI-UAL-0014)), the wallet's default and the auto-split are L4's.
+L3 Tasks 9 and 11; family 2: pqz-pool L3 Tasks 4, 6 and 7; [ua-libraries](../clients/ua-libraries.md#CLI-UAL-0014)), the wallet's default and the auto-split are L4's.
 
 - **Families:** `paymentKemFamilies()`, a bit mask, bit 1 `zether-pool`, bit 2 `pqz-pool`; family 0 and any unlisted value
   revert `PaymentKemFamily(f)`. The chat KEM key ([CTR-UA-0032](#CTR-UA-0032)) is never a payment key: the payment record
@@ -535,7 +537,8 @@ L3 Tasks 9 and 11, [ua-libraries](../clients/ua-libraries.md#CLI-UAL-0014)), the
   ([`acceptMembership`](#CTR-UA-0037)) it publishes by `setPaymentKemKey`, as every group does at first receive.
 - **The record:** `setPaymentKemKey(ua, family, version, kem, sig)` (`0x3cbc8a46`), anyone, no fee: checks in order the
   holder (`UAUnauthorized`), the family, the version unused for `(ua, family)` (`UAKemVersion`), scheme 1 (`UAKemScheme`),
-  1,601 B (`UAKemKeyLength`), the signature over `uaMessage(kind, PURPOSE_PAYMENT_KEM, digest)` of
+  1,601 B (`UAKemKeyLength`), the public key check (`UAKemCheck`, [CTR-UA-0079](#CTR-UA-0079)), the signature over
+  `uaMessage(kind, PURPOSE_PAYMENT_KEM, digest)` of
   `UAPaymentKemRecord{ua, family, version, scheme, kemPkHash}` under the portable domain (`UAUnauthorized`); stores
   `kemPk ‖ sig` by `SSTORE2.writeChunks`, the hash and the version in publication order; `UAPaymentKemSet`. Views
   `paymentKemAt`, `paymentKemCount`, `paymentKemVersions` (`n ≤ 100`), `paymentKemLatest` (the last published).
@@ -563,7 +566,8 @@ L3 Tasks 9 and 11, [ua-libraries](../clients/ua-libraries.md#CLI-UAL-0014)), the
   of an earlier release is no target (as the stated limit of the registration entries below).
 - **At registration:** `UAAttrs.paymentKems` (`UAPaymentKemAttr{family, version, kem, sig}[]`): after the record is
   stored (step 8 of [the register steps](#registry); an `msig`'s `pop` slots accepted first, [CTR-UA-0037](#CTR-UA-0037)) and
-  `UARegistered` emitted, each entry in array order runs `setPaymentKemKey`'s checks and effects, one internal path; a
+  `UARegistered` emitted, each entry in array order runs `setPaymentKemKey`'s checks and effects, one internal path
+  (`UAKemCheck` among them, so after the registration's PoP: [CTR-UA-0079](#CTR-UA-0079)); a
   second entry for a family is `PaymentKemFamily`; any refusal reverts the registration. Outside the PoP: no typehash of
   [CTR-UA-0007](#CTR-UA-0007) moves, a copy may carry the entries or drop them, and a registration landed without them is
   completed by `setPaymentKemKey` with the entry's own signature. `registrationOf` ([CTR-UA-0031](#CTR-UA-0031)) and
@@ -576,6 +580,96 @@ L3 Tasks 9 and 11, [ua-libraries](../clients/ua-libraries.md#CLI-UAL-0014)), the
   members, which this release's readers decode wrongly (a revert in most cases, so the key writes that read a UA that
   generation holds fail closed; nothing is forged). Moot while every chain is reset to this release (ZAP-0054: a
   registry of an earlier release is no target of this one); to be settled before SCaaS mainnet.
+
+<a id="CTR-UA-0079"></a>**CTR-UA-0079** — **The registry admits a KEM key by the public key check: FIPS 203 §7.2 on the
+ML-KEM part, the canonical and small-order rule on the X25519 part** (owner 2026-12-25: the EVM registry checks a KEM key
+by FIPS 203 §7.2 where a KEM key is registered; the X25519 part, the writes covered beyond `register` and `setKemKey`,
+the refusal's name and the Soroban scope are controller calls, owner: no, the owner may override;
+[decision](../decisions/CTR-UA-0079.md)). Status: **BUILT, UNAUDITED** on the EVM registry (`UAKinds.kemAdmissible`,
+which was `PqGroupTree._admissible`; `test/ua/UAKemCheck.t.sol`; mutants `runs/2026-12-25-contract-last-KEM-mutants.txt`),
+on Soroban's `ua-registry` (`kem_admissible`, refusal `KemCheck`; `test_ua_portable.rs`; mutants
+`runs/2026-12-26-soroban-kem-mutants.txt`) and in the clients (below). The TreeKEM path holds the same rule, BUILT,
+UNAUDITED: `PqGroupTree` and `PqChatTree` call `UAKinds.kemAdmissible`, clientkeys' `admitKemKey` is its `kemAdmission`,
+the node's `tree_set::admissible` is `ua-rs`'s `kem_admission`
+([CTR-CHAT-0027](pqchat.md#CTR-CHAT-0027); [spec](../superpowers/specs/2026-11-23-pqchat-treekem.md) §8, C19, C32).
+
+- **The check.** A scheme-1 `kemPk` (1,601 B) is admitted when every 12-bit coefficient of the first 1,536 B of `ek` is
+  below 3,329 (FIPS 203 §7.2: its type check is the length, its modulus check is this one; the last 32 B of `ek` are any
+  bytes) and `pk_X`, little-endian, has bit 255 clear, is below `p = 2^255 − 19` and is none of the five small-order
+  values (0, 1, the two of order 8, `p − 1`). It is the trees' rule, unchanged, and one definition: the registry's
+  libraries and the trees compile the same function, `UAKinds.kemAdmissible`.
+- **The X25519 part belongs to it** (controller call). With the ML-KEM part alone the registry would store keys that no
+  client encapsulates to (a small-order `pk_X` gives the all-zero shared secret) and that a tree refuses (`T_KEM_KEY`,
+  `PqChatKemKey`): a registered key that is dead, and two rules for one object.
+- **Writes covered: every write that stores a `KemKey`.**
+
+  | Write | Key | Checked by |
+  |---|---|---|
+  | the six registration entries, `attrs.kem` in full | chat key, version 0 | `UARegistryRegLib._checkKemPk` |
+  | `setKemKey`: a version ≥ 1, and the version-0 fill of a hash commit | chat key | the same, from `UARegistryAuxLib` |
+  | `setPaymentKemKey`, and each `attrs.paymentKems` entry at registration ([CTR-UA-0075](#CTR-UA-0075)) | payment key of a family | `UAPayKem.check`, after scheme and length lines of its own |
+  | `setPqzScopedKey` with an `openKem` ([CTR-UA-0043](#CTR-UA-0043)) | opening key of a scoped PQZ record | `_checkKemPk`, from `UARegistryAuxLib` |
+
+  Nothing else stores one. A hash commit at registration gives the registry a hash only: the bytes are checked at the
+  fill, so a commit to a key that fails is never filled (version 0 stays empty, `checkedOf`'s `kem` stays `NONE`, the UA
+  publishes a version ≥ 1). `setPaymentRequest` names a stored version, and the views that hash a given key store nothing.
+  The node relays these writes as `call` jobs to the same entries ([CTR-UA-0036](#CTR-UA-0036)); a portable copy
+  ([CTR-UA-0031](#CTR-UA-0031)) is the same call on another registry and is checked there. No path copies a key between
+  generations ([CTR-UA-0070](#CTR-UA-0070)): a write runs the code of the generation it lands in, and a forwarded read
+  answers what the holding generation stored.
+- **Refusal.** `UAKemCheck()`, one name for both parts, no argument. Fail closed: a revert, nothing stored, no event; at
+  registration the whole registration reverts. Its place is directly after the scheme (`UAKemScheme`) and the length
+  (`UAKemKeyLength`), which keep their names, and before the signature that names the key:
+  - `attrs.kem` in full at registration: in step 5 of [the register steps](#registry), with the other attributes,
+    before the PoP;
+  - `setKemKey`: after the holder and version checks, before the signature and, at a version-0 fill, before the
+    committed-hash comparison (`UAKemKeyHash`);
+  - `setPaymentKemKey`: after the holder, family and version checks, before the signature;
+  - `setPqzScopedKey`: after `UAPqzOpenKem`, before the signature;
+  - an `attrs.paymentKems` entry at registration: the same place among `setPaymentKemKey`'s checks, before the entry's
+    own signature. Those checks run after the record is stored ([CTR-UA-0075](#CTR-UA-0075): the entries are outside
+    the PoP), so after the registration's attributes, PoP and consent: a registration with a bad PoP and a payment
+    key that fails answers `UAPoP`. Nothing stays either way.
+- **Unchanged.** A registration without a KEM key (`kem` all zero, `kemPkHash` 0) and a scoped record without an opening
+  key run no key check; whether the opening key must be there stays `UAPqzOpenKem`'s; an empty key at `setKemKey` stays
+  `UAKemKeyLength(0)`. No record is unset or replaced ([CTR-UA-0032](#CTR-UA-0032)).
+- **What it does not claim.** It is a rule on public bytes. It does not show that anyone holds the secret key, or that
+  the key was ever generated (a KEM record carries no proof of possession, [CTR-UA-0032](#CTR-UA-0032)). It does not make
+  a key the only one its secret opens: a `pk_X` moved by a torsion point is admitted, has another hash, and opens with the
+  same secret (the tree spec's §8).
+- **Clients.** A client runs the check before it signs a record that names a key (a registration with a full or a
+  committed key, a `setKemKey` record, a payment KEM record, a scoped record's opening key) and before it encapsulates
+  to a key, whatever registry, generation or chain answered it. The refusal has the registry's name, `UAKemCheck`,
+  from a record builder or a record verifier, and is `KemCheck` from an encapsulation and on the tree paths (`ua-rs`;
+  clientkeys `kem.js` and `recordKey`); clientkeys' `checkKemPk` answers the failed part by its text, the vector
+  row's `error`. A tree path that authenticates a key by its registry record answers `KemCheck` for an authentic
+  record whose key fails, not `TreeKemRecord`, which stays the name of a record that does not authenticate
+  ([CLI-PQC-0017](../decisions/CLI-PQC-0017.md)). BUILT, UNAUDITED: the record builders (clientkeys `ua.js` and
+  `payment-request.js`; `ua-rs` `ua_portable.rs`, and through it `ua-c`, `ua-cxx`, `ua-qt`, `ua-dart-frb`; the own
+  code of `ua-py`, `ua-go`, `ua-cs`, `ua-dart`) and encapsulation (clientkeys `checkKemPk`, `ua-rs` `encaps`,
+  `zether-prover`'s `encapsulate` of a taxed payment's envelope) run the whole rule. One encapsulator does not:
+  `encaps` of `pqz-core/ffi/src/opening.rs` checks the scheme, the length and the modulus and refuses an all-zero
+  X25519 output, but takes a `pk_X` that is not canonical. It relies on its caller: whoever calls the ffi's seals runs
+  the check first, as `ua-rs` does (`kem_pk_check`); the core is not edited for it.
+- **Vectors.** The rule's rows are the `admission` rows of `smartcontracts/vectors/pqchat/tree.json` (7 accepted, 17
+  refused, each refused key with one fault and its accepted twin), from their generator; the registry's tests and every
+  library read them, with no second set. Among them: the high coefficient of a pair at 3,329 with its twin at 3,328,
+  the last pair at 3,329, and an accepted key whose last 32 B of `ek` are all `0xff`. A row maps to `UAKemScheme` (wrong
+  scheme byte), `UAKemKeyLength` (wrong length) or `UAKemCheck` (every other).
+- **Other families.** One rule on every chain, and byte arithmetic that a contract runs itself, never a relayer's part
+  ([CTR-UA-0034](#CTR-UA-0034)). Soroban's `ua-registry` (BUILT, UNAUDITED) runs it in `check_kem_pk`, refusal `KemCheck`,
+  after the scheme and the length, at `register` with the whole key and at `set_kem_key` (a version ≥ 1, and the version-0
+  fill), a relayer-checked record's write among them; it has no payment KEM record and no scoped record. The node's
+  off-chain check of a relayer-checked record ([NET-SOR-0027](../networks/soroban.md#NET-SOR-0027)) refuses the same key
+  earlier: a relayer's extra refusal, never the rule's guard. No other
+  family's contracts in the tree store a KEM record; a family takes the rule with its first one.
+- **Gas and size.** Measured: about 85,994 regular gas a checked key and no state gas (at `n2304-kmax4096`; 105,132
+  before the check's tighter form, which `UARegistryAuxLib` needed to stay under its line). The loop over `ek` has no
+  early exit. The build measures both: the gas of each covered write, where the check runs once per key, and the
+  bytes of each library that compiles it (`UARegistryRegLib`, `UARegistryAuxLib`, `UARegistryPayLib`), with every pin
+  that moves old → new in the commit. A library that would pass its line gives functions to another linked library
+  ([CTR-UA-0078](#CTR-UA-0078)). On Soroban a checked key costs 118,308 instructions and the Wasm grows by 636 B
+  ([NET-SOR-0024](../networks/soroban.md#NET-SOR-0024)).
 
 <a id="CTR-UA-0034"></a>**CTR-UA-0034** — **Relayer-checked mode: where a chain cannot verify a part, a listed relayer checks it off chain, the record says so, and nothing it marks ever authorises** (owner rulings P10 and P11 of 2026-10-29, UA-8 spec P11 rules 1 to 6; the Soroban form is controller calls, owner may override; [decisions.md](../decisions.md)). Soroban is the first family to run it ([NET-SOR-0027](../networks/soroban.md#NET-SOR-0027)); **EVM does not**, every part it stores is verified on chain, so `checked` there is derived ([CTR-UA-0031](#CTR-UA-0031)). Status: **BUILT** on Soroban (ua-portable-soroban B4, B6, B7b), not yet on a network (B10); every other family: SPECIFIED, in its own UA round.
 
@@ -1184,6 +1278,81 @@ both kinds ([ARCH-POS-0018](../decisions/ARCH-POS-0018.md)). The deploy of the f
   margin policy of the ML-DSA caps; a lowered cap is another wrapper, and a registry deployed before it keeps its cap.
   **SPECIFIED, not published:** the per-chain gas rows of the precompile path
   ([evm.md](../networks/evm.md#registry-line-deploy)).
+- <a id="pq-kind-path"></a>**Change (owner 2026-12-21, [ARCH-POS-0044](../decisions/ARCH-POS-0044.md)'s Change of that
+  day; BUILT on branch `pq-kind-path`: the profile check `f91727968` (`test_deploybook.py`), the edge rows `b2a1e0b78`
+  (`pq_precompile_edge.json`, `test/ua/PqPrecompileEdge.t.sol`), the chain step `81975228d` and `899527fce`
+  (`test_pq_verifiers.py`), `DeployBase` `c0d2877e8` (`test/ua/UADeploy.t.sol`'s `test_kp*`), the other readers
+  `87ad291f4` and `0249df34d` (`test_pq_paths_readers.py`, `script/onchain/test_mldsa_on.py`); a real positive on a Nethermind copy,
+  `smartcontracts/evm/runs/2026-12-22-pq-kind-path-copy.txt`; UNAUDITED;
+  [spec](../superpowers/specs/2026-12-21-pq-kind-path.md)): a chain profile may declare each kind's path, and a
+  declared path is the kind's path.** The declaration is the profile's `pqPaths`
+  ([evm.md](../networks/evm.md#pq-paths)): for all five kinds, `precompile` with the address that chain serves the
+  kind at, or the kind's software path, `cache` for an ML-DSA kind and `solidity` for a Falcon kind.
+  - **On a profile that declares `pqPaths`** this replaces "The rule per kind" and "The two flags" above. A kind
+    declared on its software path gets the Solidity verifier as built (ML-DSA on the expanded-key cache at the cached
+    caps), and no precompile address is called for it. A kind declared `precompile` gets the wrapper at the CREATE2
+    address computed from `DEPLOY_SALT`, the kind, the declared address, the kind's probe rows and `PqUA.probeGas` of
+    the precompile cap; no code there refuses `PQ_WRAPPER_MISSING <kind>`. No activation is read: a chain whose
+    precompile is not active yet declares the software path until it is. Neither flag is read, and a deploy whose
+    environment sets `MLDSA_PRECOMPILE` or `FNDSA_PRECOMPILE` on such a profile is refused by name,
+    `PQ_FLAG_WITH_PATHS`, before anything is sent, so a deploy-set label is refused there too.
+  - **The address is the declared one.** Nothing derives it from an EIP or from the `0x…5caa` range
+    ([CTR-UA-0069](#CTR-UA-0069)'s Change of the same day). A declared address may equal a Draft EIP's number
+    (owner 2026-12-21): it is taken as declared and checked like any other below; no address is probed because an
+    EIP names it. The precompile must have the verifier's interface: it
+    answers `pk ‖ sig ‖ message` with one 32-byte word, 1 or 0, within the probe gas. One with another interface
+    fails the probe, and so does one priced above `PqUA.probeGas` of the kind's precompile cap; the profile then
+    declares the software path for that kind. `pqPaths` carries no cap of its own.
+  - **A declared address is a precompile, and is checked to be one.** Before any send, for each kind declared
+    `precompile`, at one pinned block, in this order (review D-6): the code read, then the probe (the wrapper's
+    creation simulated, or its two probe rows called, below), then, once that passed, the edge rows. The account at
+    the declared address holds no code, else `PQ_PRECOMPILE_HAS_CODE <kind>` (a deployed contract could answer the
+    probe and accept more, or change later); and the address gives the expected reading for every row of the kind in
+    `smartcontracts/vectors/ua/pq_precompile_edge.json`, else `PQ_EDGE_FAILED <kind>` naming the row. The rows are
+    `pk ‖ sig ‖ 32-byte message` at the kind's lengths, as the wrapper sends them, one group per class in which a lax
+    verifier forges or locks out. A row expected valid needs the 32-byte word 1; a row expected invalid needs any
+    answer the wrapper reads as false (the word 0, a revert, another length). The chain step reads each row as the
+    wrapper calls it: a `STATICCALL` of the declared address under the probe gas, made by an init code that
+    `eth_call` runs with no `to` (a top-level call with the row as its input is refused by a node that applies
+    EIP-7623's floor to `eth_call`, as Nethermind does; found on the copy, `899527fce`). The expected readings are those of
+    `MlDsa.sol` and `FnDsa.sol`, which a forge test runs over the same file; how each class's row is built is the
+    [spec](../superpowers/specs/2026-12-21-pq-kind-path.md)'s KP-22. `DeployBase` requires no code at the address
+    too, before any registry transaction. The edge rows are the chain step's alone: `DeployBase` accepts a declared
+    kind on the wrapper's code and no code at the declared address, and the wrapper's presence proves its two probe
+    rows only, so a bare `forge script script/Deploy.s.sol --broadcast` outside the chain step's entries installs the
+    kind with no edge row run (review E-3). A precompile whose account carries code cannot be declared (PLANNED, no round named; no listed chain
+    has one). The rows cannot prove two acceptance sets equal: the cost named in
+    [ARCH-POS-0044](../decisions/ARCH-POS-0044.md) stands.
+  - **Fail closed per kind.** The chain step simulates the creation of each declared wrapper that is still missing,
+    and calls the two probe rows at the declared address for a wrapper that is already there, read as the wrapper's
+    constructor reads them (`PqUA.probe`: exactly the 32-byte word 1 on the valid row, then exactly the word 0 on the
+    invalid one); a revert or a wrong answer refuses the run, `PQ_PROBE_FAILED <kind>`, with nothing sent. After a failed check the deploy never moves
+    that kind to its software path, never tries another address and never installs a registry that lacks the kind
+    for that reason ([ARCH-POS-0018](../decisions/ARCH-POS-0018.md)). The remedy is a change of the profile, a
+    reviewed commit. Kinds are independent: a profile with `mldsa65` on `precompile` and `mldsa44` and `mldsa87` on
+    `cache` deploys one wrapper and two cached verifiers.
+  - **The declaration is the path, not the fit.** Whether a kind is installed stays the built rule (`_pqKindFits`,
+    `_cacheFits`), the same with and without `pqPaths`: a declared kind that does not fit the chain's budget is not
+    installed (owner 2026-12-21), and the deploy JSON says so, `<kind>_path` `not installed` with the cap and the budget.
+    The chain step reads no cap: it still simulates and sends such a kind's wrapper, and a failing probe there refuses
+    the run, `PQ_PROBE_FAILED`, though `DeployBase` would leave the kind out. Fail closed; the cost is that gas and that
+    refusal (review A-8). A profile
+    declares all five kinds also where the chain's `disabledKinds` holds some of them.
+  - **Every reader of the rule follows the declaration:** `DeployBase`, the chain step and the standalone PQZ e2e's
+    `ml_path` give the same path and the same wrapper address for each kind. The `mldsaalt` group of the on-chain
+    run, which deploys the opposite flag value, is refused on such a profile like any deploy that sets a flag.
+  - **On a profile without `pqPaths`** everything above this Change holds unchanged: the listing, the activation, the
+    two flags and the deploy sets.
+  - **What does not change.** The verifiers, `PqUA.probe`, the probe rows and the caps; the fit rule; no fallback at
+    call time; the refusal of Draft probing. No file under `src/` is
+    edited. The software paths are `cache` and `solidity` only: the ML-DSA verify on the uncached FIPS 204 key
+    (measured 11.4 M for `mldsa44` and 18.9 M for `mldsa65`, the second above 2^24) is not a path a profile can
+    declare, and a chain where a kind's cache does not fit goes to the owner with numbers
+    ([ARCH-POS-0018](../decisions/ARCH-POS-0018.md)).
+  - **The deploy JSON** also records which rule decided, `pq_path_source` (`profile` or `flags`); on `profile` each
+    installed kind's `<kind>_path` equals the declaration, and `mldsa_precompile` and `fndsa_precompile` hold
+    `profile`. A reader of those two fields takes `on` or `off` only and refuses another value or a missing field by
+    name, `PQ_FLAG_FIELD`.
 - **The standalone PQZ e2e** (`script/pqz/e2e.py`, FP-13) builds its own generation-1 registry outside `DeployBase`: it
   calls the same sender, then applies the rule above through the sender's address function (`ml_path`): a candidate
   listed and active with the flag `on` gives the computed wrapper, code required there (`PQ_WRAPPER_MISSING <kind>`
@@ -1251,10 +1420,10 @@ state, relayed 13.9 M regular + 21.2 M state; both fit 2^24 regular gas, and the
 under the copy's 200 M block gas limit: a chain includes them only with a block gas limit above the sum (EIP-8037). Three `mldsa65` signers (a relayed debit whose envelope signer is `mldsa65` too)
 check 3 × 5,950,000 = 17,850,000 at the caps, above 2^24: a third known limit of the same kind as (2) above.
 
-**No live chain runs the Falcon precompile path.** The SCaaS testnet's row in `chain-uids.json` lists the three ML-DSA
-addresses and no Falcon address (its chain spec carries no Falcon key, `test_profile_matches_testnet_chainspec`), so a
-deploy there installs both Falcon kinds on the Solidity verifier until a schedule of that chain carries the Falcon keys
-and the row lists them.
+**No live chain runs the Falcon precompile path yet.** The SCaaS testnet's row in `chain-uids.json` lists the three ML-DSA
+and the two Falcon addresses, as the chain spec of its next reset carries their keys
+(`test_profile_matches_testnet_chainspec`): a deploy on that chain, once reset, installs both Falcon kinds on the
+precompile path under `FNDSA_PRECOMPILE=on`. No other row lists a Falcon address.
 
 <a id="CTR-UA-0039"></a>**CTR-UA-0039** — **`mldsa87` (0x0134), ML-DSA-87 (FIPS 204, NIST level V): a precompile where one verifies it, else the
 registry's three-part expanded-key cache** (owner 2026-11-04; Change 2026-11-15 below; [decisions.md](../decisions.md)). BUILT on the EVM (branch `mldsa87`) and on
@@ -1300,8 +1469,9 @@ Solidity verifier described above; over a candidate whose probe passed it calls 
 flag `FNDSA_PRECOMPILE`. The cap is 5,250,000 on both paths (the probe overhead is 88,000, so the wrapper probes under
 5,162,000); a lower cap on the precompile path waits for its measurement. The formats, the verify rule and "no NTT-key
 cache" do not change. Tests: `test/ua/FnDsaVectors.t.sol` (the `fndsa1024` rows on both paths, `test_cap_property`),
-`test/ua/UADeploy.t.sol`. No chain's profile lists a Falcon address today, so `0x0135` is on the Solidity verifier on
-every listed chain; its precompile path has run on a local copy only (`runs/2026-12-05-pqz-pool-l2-U5-copy.txt`).
+`test/ua/UADeploy.t.sol`. The SCaaS testnet's row alone lists a Falcon address, for its next reset; on every other listed
+chain `0x0135` is on the Solidity verifier. The precompile path has run on a local copy only
+(`runs/2026-12-05-pqz-pool-l2-U5-copy.txt`).
 
 Multi-transaction verification with stored partial state and chunked verify are rejected (resumable state is a new replay/griefing surface and a second
 audit target for no gain while the estimates fit). The ML-DSA expanded-key cache (P6c) is neither: each part is derived
@@ -1470,7 +1640,8 @@ the UA ledger ([CTR-UA-0028](#CTR-UA-0028)). Rules for every UA form:
   contract account (below), and any UA signs a typed `ua<Op>` (a native address `mtx<Op>`) on the chain's
   `GovernanceRouter`, which verifies through `requireAuthorized` (`PURPOSE_METATX`, an `msig` up to its accepted
   threshold) and names the subject to the target for that one call. A contract-only bit (`RATE_ADJUSTABLE`) is held only
-  by a native id with code.
+  by a native id with code (built). SPECIFIED, [CTR-GOV-0038](../decisions/CTR-GOV-0038.md): no bit is contract-only; any role takes an EOA, a
+  single-key UA, an `msig` or a contract, and the contract's holder level narrows that.
 - **Unchanged, no UA counterpart:** the factory creator and `initialHolder`,
   `SmartKeyAccount` keys and guardian, `addReserve`, and a one-call `mtxWrapShield` from a UA source (a UA source
   wrap-shields in two signed steps: `uaWrap`, then `uaExecute(mtxShield)`). Their holders **still act gaslessly**
@@ -1620,6 +1791,9 @@ KV-1 … KV-5, KV-14). Status: **BUILT on EVM** (`UARegistry` gen 1 and gen 2, p
 class ([CTR-PQZ-0037](pq-zero-knowledge.md#CTR-PQZ-0037)); the per-UA marker `pqzKeyUsed` and `keyOwner` now span the scoped
 records of [CTR-UA-0043](#CTR-UA-0043) too, so key bytes stored in one class are refused in every other (`UAKeyInUse`).
 
+**Change (owner 2026-12-23; BUILT in the contract, UNAUDITED): the rotation lists.** Each version-0 store and each write of
+`current`, of this rule and of [CTR-UA-0043](#CTR-UA-0043), appends the UA to its list ([CTR-UA-0078](#CTR-UA-0078)).
+
 <a id="CTR-UA-0043"></a>**CTR-UA-0043** — **Scoped PQZ key records: a record space per `(ua, scope, version)` for the
 `offchain-shared` (scope `address(0)`) and `offchain-token` (scope the token) key classes, each with its own `R_REG` proof and,
 on an opening scope, its own opening KEM key** (owner 2026-11-13; spec
@@ -1644,7 +1818,8 @@ registry generation; nothing deployed is upgraded), UNAUDITED; other families ta
   is stored unproven even where the verifier is enabled (`CHECKED_NONE`, owner 2026-11-15, Codex U4h-1,
   [CTR-PQZ-0030](pq-zero-knowledge.md#CTR-PQZ-0030)'s Change).
 - **Opening KEM key.** A scoped record may carry `KemKey openKem {uint8 scheme; bytes mlkemEk; bytes32 x25519}`
-  ([CTR-UA-0032](#CTR-UA-0032)'s scheme 1 and length checks, 1,601 B stored), signed as `openKemHash`. It is present **if and only if
+  ([CTR-UA-0032](#CTR-UA-0032)'s scheme 1 and length checks, then the public key check of
+  [CTR-UA-0079](#CTR-UA-0079), `UAKemCheck`; 1,601 B stored), signed as `openKemHash`. It is present **if and only if
   the scope's tokens have the opening on**: always on an `offchain-shared` record (absent: refused); on an `offchain-token` record
   the registry reads the token's `pqzOpening` (`pqzVerifyConfig()`, one static call to `scope`; a scope that does not answer is
   refused) and refuses a record that has the key for an opening-off token or lacks it for an opening-on token
@@ -2120,6 +2295,7 @@ interface IUARegistry is IERC5267 {
     error UAKemKeyHash(bytes32 ua);               // setKemKey version 0: the key does not hash to the committed kemPkHash
     error UAKemKeyLength(uint256 length);         // empty, or ≠ 1,601 for scheme 1
     error UAKemScheme(uint8 scheme);              // first byte of kemPk: not an enabled scheme (1 only; 2 reserved)
+    error UAKemCheck();                           // the key fails the public key check (CTR-UA-0079): after the two above, before any signature
     error UAPqzPopHash(bytes32 ua);               // a PQZ key without its proof hash or a hash without a key, the hash of "" (an empty proof is no proof), or proof bytes that do not hash to the stored pqzPopHash
     error UAPqzKeySet(bytes32 ua);                // setPqzKey of version 0 on a record that has a version 0 (whatever its set)
     error UAPqzKeyVersion(bytes32 ua, uint64 version);   // group 3g: v ≥ 1 without version 0, or v ≠ latest + 1
@@ -2287,7 +2463,7 @@ it. The v3 token's own native path keeps its `UAMetaTransaction` typed data.
    registry's `txGasCap`; the worst case is the consumer path's fallback worst, [CTR-UA-0059](#CTR-UA-0059)) — `UAPqzHolder`. KEM key (only if `attrs.kem` or `attrs.kemPkHash` is set): a holder of the same set
    (without the debit bound) — `UAKemHolder`. A PQZ key comes with `attrs.pqzPopHash` and only with it, the hash is not
    `keccak256("")`, and given proof bytes hash to it — `UAPqzPopHash`; the key has the length of one of the four parameter
-   sets — `UAKeyData(0x0142)`; the KEM key is version 0 ([CTR-UA-0032](#CTR-UA-0032)): in full, scheme 1 — `UAKemScheme` — and 1,601 B assembled — `UAKemKeyLength`; hash-committed (`kemPkHash` ≠ 0), the scheme alone, other key bytes — `UAKemKeyLength`, scheme 1 — `UAKemScheme`. `h = keyHashOf(0x0142,
+   sets — `UAKeyData(0x0142)`; the KEM key is version 0 ([CTR-UA-0032](#CTR-UA-0032)): in full, scheme 1 — `UAKemScheme` —, 1,601 B assembled — `UAKemKeyLength` — and the public key check ([CTR-UA-0079](#CTR-UA-0079)) — `UAKemCheck`; hash-committed (`kemPkHash` ≠ 0), the scheme alone, other key bytes — `UAKemKeyLength`, scheme 1 — `UAKemScheme`. `h = keyHashOf(0x0142,
    pqzKey)` (0 without a key). The key's owner (`UAKeyInUse`) is checked at step 7, only for a proven key.
 6. PoP: verify `pop` over `uaMessage(kind, PURPOSE_POP_V2, registrationDigest(ua, kind, h, kemRecordHash, pqzPopHash))` with the
    kind's verifier (ML-DSA: on the cached expanded key when every part is stored; MuSig2: the KeyAgg
@@ -2553,7 +2729,7 @@ where the kind is verify-only here, else the holder directly; an `msig` fits `ve
   of 64, and `UA_CONSUMER_RESERVE_GAS` (350,000; measured 310,144 for an `mldsa65` UA's `mtxExecuteTransfer` with a fee beyond
   its `requireAuthorized`); the **write mode**, each derived member at its holder's path, the calldata, and the dearest write that
   fixes or uses the structure: `MSIG_REGISTER_GAS` (350,000; a 16-slot `registerMsig` measured 317,415 regular), `updateMsig`'s
-  constants ([CTR-UA-0044](#CTR-UA-0044)), `PQZ_KEY_WRITE_GAS` (2,600,000; `setPqzKey` of a 22,528 B key, regular gas only: EIP-8037
+  constants ([CTR-UA-0044](#CTR-UA-0044)), `PQZ_KEY_WRITE_GAS` (2,600,000 → 2,620,000: 2,591,640 an upper bound (1,510,296 measured at the calldata floor, and the key's bytes counted again), 22,439 for [CTR-UA-0078](#CTR-UA-0078)'s append and 2,048 for a version tag; `setPqzKey` of a 22,528 B key, regular gas only: EIP-8037
   leaves the state gas to the block) for a PQ-eligible structure. Over it: registration `UAKeyData(0x0120)`, `updateMsig`
   `UAMsigSlots(n)`, never at the write. A structure bound, not a disabled kind under ARCH-POS-0018. At 2^24: the treasury
   `{mldsa65 ×3} t=2` registers (consumer ≈ 12.6 M + the reserve, write ≈ 12.3 M + constants [estimates]); `{mldsa87 ×2} t=2`
@@ -2684,6 +2860,15 @@ commits to keep its own precompile.
 whatever answers there, and a book's `probe_draft_precompiles_owner` is no longer read. The owner-confirmed flag and the
 fuller probe of the text above left the build; their code is kept in `smartcontracts/evm/legacy/fndsa-precompile/`
 (backup; not built, not tested). No chain sets the flag.
+**Change (owner 2026-12-21, [ARCH-POS-0044](../decisions/ARCH-POS-0044.md)'s Change of that day; BUILT on branch
+`pq-kind-path`, `81975228d` and `c0d2877e8`, `test_pq_verifiers.py` and `UADeploy.t.sol`'s
+`test_kp_declared_one_wrapper`; UNAUDITED).** The candidate rule below is the rule of a profile without `pqPaths`. A profile that declares `pqPaths` names
+each kind's path itself, and a kind declared `precompile` takes the declared address: the profile states where that
+chain serves the function. An address is still never probed because an EIP names it, and `probe_draft_precompiles` is
+still refused. A declared address may equal a Draft EIP's number (owner 2026-12-21): it is taken as declared, and the
+deploy's checks of a declared address (no code there, every edge row of the kind) hold for it as for any other.
+"Never a candidate" above holds for a profile without `pqPaths` only. The rule is
+[the deploy rule's Change](#pq-kind-path).
 **The candidates of the five PQ verify kinds come from the chain profile alone** (FP-9; `DeployBase._pqCandidate`). A
 kind's candidate is its listing under `ownPrecompiles.<kind>` (`address`, `activation`) in a profile with
 `keepsOwnPrecompiles: true`, at the kind's own address ([NET-EVM-0015](../networks/evm.md#NET-EVM-0015): `0x…5caa0012` /
@@ -2794,12 +2979,15 @@ generations; BUILT on EVM, `a40d8acc0`).
 - **Controller call (owner auto-run 2026-11-19).** `UARegistryAuxLib` had 24 B left: the scoped readers and `pqzPopOf` /
   `pqzKeySigOf` moved to `UARegistryCoreLib`; `registrationOf` stays in `UARegistryAuxLib`.
 
+**Change (owner 2026-12-23; BUILT in the contract, UNAUDITED): the rotation lists.** A list lives in the generation that holds
+the word and is read in every generation of a line ([CTR-UA-0078](#CTR-UA-0078)).
+
 <a id="CTR-UA-0072"></a>**CTR-UA-0072** — **Every generation carries the walked views, the walked interface is frozen, and a
 generation trusts its predecessors fully** (owner rulings W3, W4, W5, P13; M8; BUILT on EVM, `2bbe3380d`, `773ae4988`).
 Generation 1 carries `holderOf`, `kindHome`, `verifierOf`, `verifyOnly`, `pqzHomeOf`, `txGasCap` and a forwarding `expandedKeyOf`;
 each generation's constructor probes every predecessor for them and for `checkedOf`, `memberSigHashOf`, `msigStateOf`, `msigAt` (`try` …
 `catch` ⇒ `UAConfig(0)`), so a read of a predecessor fails only by gas. What a successor, the node and the SDK call on a
-predecessor is frozen and pinned by `RegistryWalkInterfaceIsPinned` (55 entries, `lineReaches` among them since the round's review, owner 2026-11-20: approved; `msigAt` since [CTR-UA-0074](#CTR-UA-0074), owner 2026-11-25; their full signatures with return types and
+predecessor is frozen and pinned by `RegistryWalkInterfaceIsPinned` (55 → 59 entries with the four list views of [CTR-UA-0078](#CTR-UA-0078), whose two lengths the constructor's probe asks too, owner 2026-12-23; `lineReaches` among them since the round's review, owner 2026-11-20: approved; `msigAt` since [CTR-UA-0074](#CTR-UA-0074), owner 2026-11-25; their full signatures with return types and
 selectors and the list's hash; the error selectors `UAVerifyGas`, `UAKeyNotCached`, `UAKeyCache`, `UAKeyData`, `UAPoP`,
 `UAUnauthorized`, `UAVerifyOnly`; the `UASig` / `MemberSig` encodings; the verifier getters `PRECOMPILE()`, `KEY_FORM()`,
 `verifyCached`; the hold's `GAS_MARGIN` 5,000; `expandedKeyOf`'s pointer form): a change moves the pin old → new and needs the
@@ -2807,6 +2995,28 @@ owner. Trust: a middle generation answers before those below it, so wrong code t
 checks "same code"; the guards are the deploy's walk check against the book ([CTR-UA-0064](#CTR-UA-0064)) and the
 governance-published env ([CTR-UA-0067](#CTR-UA-0067)); the only recovery from a faulty generation is a sibling line from the one below
 it, losing the records of the faulty generation and every later one.
+
+<a id="CTR-UA-0078"></a>**CTR-UA-0078** — **The PQZ rotation lists: a generation appends a UA wherever it writes a field
+that UA's current PQZ word reads** (owner 2026-12-23: a registry change is normal while nothing is deployed, and the
+registry carries the lists; spec [PKR-0007](../superpowers/specs/2026-12-23-pqz-pool-key-refresh.md#PKR-0007), which
+holds the tests and mutants; BUILT: `UARegistryRegLib.sol`, `UARegistryAuxLib.sol`, the views in `UARegistryPayLib.sol`,
+`test/ua/PqzRotationLists.t.sol`; UNAUDITED). Each generation keeps an append-only
+`bytes32[]` of UAs for its registry key (layout slot 31) and one for each scope, scope 0 and each token (slot 32), in
+the shape of `payKemList` (29). The UA is appended once where `register`, `setPqzKey` or `setPqzScopedKey` stores a key
+at version 0, never at the home's copy of one (`_pqzRecord`), and once in `_pqzCurrent` and `_scopedCurrent` after the
+`version < current` return, on equality too and whatever `listed` says. Nothing else appends; nothing is removed or
+reordered. **The property:** on a line of generations, a UA whose word through a token's registry (`pqzKeyOf`,
+`pqzScopedKeyOf`) differs between two blocks is in the tail of one of the line's lists between them. **Views:** for each
+of the two lists its length and a range from a start, at most 1,024 words whatever is asked, in the shape of `uaCount`
+and `uaPage`; they answer this generation's list alone and join the walked interface ([CTR-UA-0072](#CTR-UA-0072)). No
+event: `UAPqzKeyCurrent`, `UAPqzScopedKeyCurrent` and the key stores' events mark every append. **Gas of an append**
+[measured, `test_gas_append`]: 22,439 regular and one new word, 97,920 state gas; a list's first append also creates
+its length word (195,840 state gas, the same regular); a first key appends twice, at its store and at its proof. **Size** (owner
+2026-12-23): a library that would pass its line gives functions to another linked external library, never a `fallback()`
+route ([ARCH-POS-0029](../decisions/ARCH-POS-0029.md)), with the sizes before and after in the commit; the same for
+`UARegistry`'s own functions (controller call 2026-12-23, the owner may override). None passed: `UARegistryAuxLib`
+35,303 → 35,327 B and `UARegistryRegLib` 34,517 → 34,591 B (line 35,694), `UARegistry` 34,386 → 34,745 B (line 35,286). The pins that move with the build are
+that spec's §8.
 
 <a id="CTR-UA-0073"></a>**CTR-UA-0073** — **A contract serves the UAs of its env's registry generation and the generations before it,
 never later ones** (owner 2026-11-24; BUILT: the code already behaves so; UNAUDITED).

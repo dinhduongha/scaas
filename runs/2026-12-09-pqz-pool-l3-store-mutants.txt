@@ -1,0 +1,15 @@
+# store mutants at commit b58cd8d67 (name | outcome | test)
+store-check-accepts-any | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact public_deposit_of_two_wallets_refused
+public-deposit-store-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact public_deposit_of_two_wallets_refused
+public-deposit-store-checked-late | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact public_deposit_of_two_wallets_refused
+step1-signer-store-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact hidden_deposit_of_two_wallets_refused
+step1-pqz-key-store-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact hidden_deposit_of_two_wallets_refused
+step2-pqz-key-store-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact hidden_deposit_of_two_wallets_refused
+request-store-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_request -- --exact published_request_of_two_wallets_refused
+zether-request-store-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_issue -- --exact published_request_of_two_wallets_refused
+msig-slot-store-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact v::msig_slot_of_two_wallets_refused
+nested-slot-first-key-only | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact v::msig_slot_of_two_wallets_refused
+store-guard-new-call | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact every_call_of_a_handle_and_a_key_checks_the_store
+zether-group-store-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_deposit -- --exact group_participant_of_another_wallet_refused
+store-guard-any-signer | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact every_call_of_a_handle_and_a_key_checks_the_store
+13 mutants, 13 killed, 0 survived (0 killed elsewhere), 0 not loaded

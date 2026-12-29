@@ -1,6 +1,9 @@
 # PQZ anonymity: the signer layer (`ua-rs`)
 
-**Status:** SPECIFIED; nothing built; **UNAUDITED**. One layer of the PQZ anonymity design, split by layer (owner
+**Status:** BUILT on branch `pqz-pool-l3-build` (plan [2026-12-09-pqz-anonymity-l3](../plans/2026-12-09-pqz-anonymity-l3.md)
+Tasks 1-25, 2026-12-24; Tasks 0-13 merged by PR #152; the component doc, with what is not built:
+[ua-libraries](../../clients/ua-libraries.md), "The PQZ pool's signer layer"); PQP-0126's core side (every build computes all six)
+BUILT in `pqz-core` (L2 Task 4b); the CI matrix and the review of Tasks 14-26 pending; **UNAUDITED**. One layer of the PQZ anonymity design, split by layer (owner
 2026-12-01); the overview, [2026-11-30-pqz-anonymity.md](2026-11-30-pqz-anonymity.md), holds the rulings, security,
 privacy (§13), the vectors (§15) and the controller calls. Rule ids and section numbers are the design's, unchanged.
 PQZ ≠ Zether.
@@ -42,6 +45,21 @@ between step A and step B (a new `seed_out`, a new guard entry, another `(r, e1,
 `openingAuditor` from that seed (CTR-PQZ-0040's coins and AEAD), bound by `openingsHash` in `ctx`; the recipient's holder
 check (CLI-SGN-0051) applies to it as to any credit. The sink reads nothing, so step 1 carries no `openingTo` (C6).
 
+**Change (2026-12-23, the key-refresh spec, [PKR-0004](2026-12-23-pqz-pool-key-refresh.md#PKR-0004); BUILT (`ua-rs`, key-refresh
+Task 2), UNAUDITED; step B's caller is Task 14): a step B's seed also names the auditor and the opening keys.** A step B's `seed_out` takes, after `be64(kv_a)`,
+the epoch auditor's UA (zero without the auditor copy) and the `keccak256` of each opening KEM key it seals to, the
+recipient's then the auditor's (of the empty string without one), so a rebuild to another opening key, or to another
+auditor with equal keys, is not `SeedReused`. A merged withdraw's seed stays as it is, and PQP-0091's read of `w` from a
+payout's blob by that seed is the merged form's (a step B's `w` comes from `wMemo`). The pins above and the shared
+vector rows move with the build.
+
+**Change (controller 2026-12-22; owner: no, the owner may override): the record's value is checked before a seed is
+used.** In step B and in the link, the value the record fixes is checked against the record's commitment (`cw` of
+the step-A record, `linkCommit` of the link record, PQP-0036) before the parent seed `seed_out` or the link group's
+seed is used for any encryption, sealing or proof. On a mismatch the command returns a named refusal and nothing
+else: no ciphertext, no opening and no proof. This holds on every token form, and after a restart of the wallet
+too, when the value comes from the kept record and not from the build that made the commitment.
+
 ## 14. Seed derivations (part of §14; SPECIFIED)
 
 <a id="PQP-0090"></a>**PQP-0090 — Seed derivations** (`ua-rs`, the one signer; `clientkeys` for the vectors; bytes in the
@@ -79,7 +97,7 @@ needs; `ivkSeed`, below it, holds the addresses alone; so a view key cannot prov
 | an own change's `ρ′` | `fvkSeed` | `"SCAAS-PQZ-POOL-CHANGE-V1" ‖ chainUid ‖ token ‖ nf ‖ salt` | `W` |
 | a withdraw's `ρ_w` | `poolSeed` | `"SCAAS-PQZ-POOL-RHOW-V1" ‖ chainUid ‖ token ‖ nf ‖ salt` | `W` |
 | the link's `ρ_l` (PQP-0036) | `poolSeed` | `"SCAAS-PQZ-POOL-LINK-V1" ‖ chainUid ‖ token ‖ nf ‖ salt` | `W` |
-| the payout parent seed `seed_out` (PQP-0064; the leg seed derived from it) | `fvkSeed` | `label ‖ chainUid ‖ token ‖ nf ‖ salt ‖ recipient ‖ keccak256(pk_R) ‖ u64be(kv_R) ‖ keccak256(pk_a) ‖ u64be(kv_a)` | 32 B |
+| the payout parent seed `seed_out` (PQP-0064; the leg seed derived from it) | `fvkSeed` | `label ‖ chainUid ‖ token ‖ nf ‖ salt ‖ recipient ‖ keccak256(pk_R) ‖ u64be(kv_R) ‖ keccak256(pk_a) ‖ u64be(kv_a)`; a step B's also the auditor's UA and both opening KEM keys' hashes (PQP-0064's Change of 2026-12-23) | 32 B |
 | the link group's seed (PQP-0036) | `poolSeed` | `"SCAAS-PQZ-POOL-LINK-ENC-V1" ‖ chainUid ‖ token ‖ nf ‖ salt ‖ keccak256(pk_a)` | 32 B |
 | `wMemo`'s pad (PQP-0028) | `fvkSeed` | `"SCAAS-PQZ-POOL-WMEMO-V1" ‖ chainUid ‖ token ‖ nf ‖ salt` | 8 B |
 | the kept-entries box key (PQP-0112's Change of 2026-12-09) | the handle's own branch: `poolSeed`, `fvkSeed`, `ivkSeed` or `ivkSeed_v` | `"SCAAS-PQZ-POOL-BOX-V1" ‖ ua` | 32 B |
@@ -139,7 +157,11 @@ published request (role 3) they also refuse an attestation whose member is not t
 version: the member named by the role-2 attestation the cosigner kept in its sealed store when it approved that
 version (PQP-0117), never one handed with the request, since any member can sign a role-2 attestation naming itself for
 any registered version; a cosigner that kept none for that version (one that joined later, or a restored device)
-shows "the version's member is not verified" and approves nothing by default (controller call 83, review R4-X-2). A
+shows "the version's member is not verified" and approves nothing by default (controller call 83, review R4-X-2).
+**A stated limit: the building member attests as itself, with one key** (ZAP-0053's, one rule for both pools). A
+member that cannot sign the custody record alone (a nested `msig`, a group-key member, a native member of a kind
+other than `evm-eoa`) cannot be the builder of a deposit, a payment KEM record or a published request; such a group
+builds through another member. A
 group-key UA (MuSig2, FROST, `bls12381-multi`) has no registered member slot, so no `PqzPoolCustody` exists for it: its
 participants are shown PQP-0114's custody terms before any of them signs, and that display is its custody confirmation.
 Another member's `a_k` under that version yields notes nobody opens and rebuilds, funds lost, not stolen (review
@@ -156,6 +178,22 @@ attestation for that version, the cosigner holding A's (review R4-X-2); a cosign
 the version shows its member as not verified; a
 two-member `msig` with two seeds, member A's family-2 KEM version published: member B's request for it refused, A's
 accepted and its note recovered by A after a restore from A's mnemonic and the `msig`'s `ua`.
+
+**Change (controller call 2026-12-27; owner: no, the owner may override; Codex catch-up row S2-01; BUILT
+`ce93dc85a`, UNAUDITED): an `msig`'s signer holds the custody check itself.** One rule with
+[ZAP-0053](2026-11-30-zether-anonymity-ua-rs.md#ZAP-0053)'s Change of the same day, on this design's record
+(`PqzPoolCustody`). For an `msig`, `sign_group_kem_record`, `sign_group_request` and `cosign_payment_request` sign
+only once `custody_check` has verified, in the signer, the building member's attestation for the record they are asked
+to sign: of this `msig`, of role 2 for a KEM record and role 3 for a published request, with the digest the call
+rebuilds; role 3 keeps the role-2 check above (none kept: not verified, nothing signed). No attestation, one that does
+not verify, or one of another role, `msig` or record: `Argument`, nothing signed. For a request the signer also asks
+the caller's statement that its reads agreed (`readsAgreed`), as this family's `custody_check` already does; the Zether
+family does not ask it: each family's record calls ask what its own `custody_check` asks. The handle's own
+`sign_payment_request`, as an `msig` member, takes no attestation: it holds the seed the attestation speaks for and
+signs on its seed check; the rule covers the three calls of a signer that does not hold it. Before it the three took no
+attestation and the check was their caller's; a deposit's cosign held it in the signer already (PQP-0112). A group-key
+UA (MuSig2, FROST, `bls12381-multi`) stays as above: no `PqzPoolCustody` exists for it, and the shown custody terms
+are its confirmation. Tests and mutants: ZAP-0053's list, on this design's records.
 
 <a id="PQP-0126"></a>**PQP-0126 — View keys: tiers, export, import, custody, restore** (owner 2026-12-02, the overview's
 ruling 17, option O4 of [2026-12-02-pool-watch-only.md](../../research/2026-12-02-pool-watch-only.md)). One UA's pool
@@ -179,7 +217,9 @@ no pool). **Every build computes all six** (owner 2026-12-13, question Q1 of the
 byte-identical; its prover and verifier stay the one set it links. The change is the PQZ L2 plan's Task 4b, a core
 change that plan carries (owner 2026-12-14; was: the first task of the L3 round), in the core's pool hash, on a path
 the build without Ligero compiles too, and does not touch the verify path of the Nethermind plugin; a test shows the active set's
-constants byte-identical to the one-set build's. **Two incoming keys** (owner 2026-12-02, the overview's ruling 17; review Z-1): `d_k` (`k ≥ 1`) derives from
+constants byte-identical to the one-set build's. **BUILT** (the core side, L2 Task 4b): `pqz_ffi::pool::hash` in
+`pqz-core/ffi/src/pool_hash.rs`, tests `pqz-core/ffi/tests/pool_hash.rs`; **UNAUDITED**; the export through `ua-rs`
+is L3's (its Task 1). **Two incoming keys** (owner 2026-12-02, the overview's ruling 17; review Z-1): `d_k` (`k ≥ 1`) derives from
 `ivkSeed_v`, the incoming branch of the payment KEM version `v` the address is issued under, and the payment KEM keys
 from one root per UA (ZAP-0054's path), so the **shared** incoming key (scope 0: `ivkSeed` and the KEM root) covers every
 version made from the exporting seed, so every pool on every chain, later versions included (Q3), and a **per-version** incoming key (scope 1:
@@ -251,7 +291,8 @@ per-version key: its version; the shared or full key: every version the registry
 `kemPkHash` the carried root rebuilds, at least one, the others shown as outside the key; controller call 70; so a full
 key of a UA for which the exporting seed made no family-2 version (a UA that only deposits to itself, an `msig` member
 whose seed published none) imports on no chain: the export's confirmation (PQP-0114) says so and names
-`pqz_anon_publish_kem` as the step that makes it importable (a stated limit; call 70 kept)), a read
+`pqz_anon_publish_kem` as the step that makes it importable (a stated limit; call 70 kept; the shared incoming and
+the per-version key the same, the Change of 2026-12-22 below)), a read
 keyed by the watched UA (the key's `ua`, on a third party's device not the reader's own, so the nodes read learn that
 this device watches that UA, which the import shows before it reads) under ARCH-POS-0015's decryption-read rule, as
 PQP-0090's issuance check. A shared or full handle reads the watched UA's `paymentKemVersions` again at each scan, so
@@ -357,6 +398,31 @@ it beside the entries, and the SDK refuses. The cap, 2,048, is twice the entries
 version of its own, and as many shared ones fit beside them); the registry itself bounds no count (its view pages by
 100). Tests: the SDK's (PQP-0118); the rows of `viewkeys.json`.
 
+**Change (spec fix 2026-12-22; owner: no, the owner may override): the export's row names the publish step, for
+every tier and scope** (reported by the L3 build; verified first, ARCH-POS-0037). The import's KEM check above binds
+every export, not the full key alone: the shared incoming and the full key need at least one listed version of
+`(ua, 2)` that the carried root rebuilds, a per-version key its own version, each in the registry of the chain the
+import names. This rule named the publish step for the full key only, and PQP-0114's export row showed none. The
+row now shows, for every export: that condition; the step that meets it, `pqz_anon_publish_kem` on the spend handle
+of the exporting seed (a view handle publishes nothing, `AnonTierRefused`, PQP-0116), which sends the registry's
+`setPaymentKemKey` with that version's `UAPaymentKemRecord` (ZAP-0054; version 1 by the first-receive row, a
+dedicated version by the payment KEM row; on an `msig` or a group-key UA only by the group's explicit choice,
+PQP-0090's custody terms shown first, controller call 87), a public and permanent registry write, as that step's
+own row shows; that bytes exported before the step landed do not know its version, so the order is publish, then
+export: a shared or a full handle made from earlier bytes watches and issues no request on that version's chains
+until a new export made after the step is imported (the second Change of 2026-12-14), and a per-version one issues
+only by the entries its bytes carry (the first); and, when the exporting handle's sealed store knows no registered
+version of the export's scope, that this wallet knows none and that, if none is registered, the bytes import on no
+chain until the step has landed (the notice reads the store, never the chain, so it states what the store knows:
+a version another device published, or one registered before a restore from the seed, is outside it). Display
+text only: the export is not refused for it (call 70's stated limit stands), no read, call, refusal or byte is
+added, and `ua-rs` decides nothing new. **The notice, not a refusal** (owner 2026-12-22; owner: yes): this
+design deliberately differs from the Zether design, which refuses such an export (`KemKeyNotOwn`, ZAP-0087's "An
+export needs a registered version of its seed", Codex L3L4 D-6): the Zether export names one chain and token, so one
+registry decides it, while this export's bytes bind no chain (the key covers every chain; the one read a shared or a full
+export makes is of one registry among them), so no one registry decides it: it is made and its row shows the notice.
+Tests: the SDK's (PQP-0118; L4 Task 16), the row's lines drawn (PQP-0114; L3 Task 20).
+
 ## 26. Signing, display and the signer's surface (SPECIFIED)
 
 <a id="PQP-0112"></a>**PQP-0112 — What `ua-rs` signs for the design, and who may sign.** `ua-rs` is the one signer
@@ -378,6 +444,12 @@ struct that binds `proofHash` only after the proof exists.
 | custody attestation of a group deposit or KEM version | `PqzPoolCustody(bytes32 msig,bytes32 member,uint8 role,bytes32 recordDigest)` in the registry's portable domain, `role` 1 the deposit with its payee (`recordDigest` the hash of `PqzPoolCustodyDeposit`, "Role 1 binds the payee" below, over its signed digest: the `PqzAuth` or `PqzPoolPublicDeposit` digest), 2 the family-2 KEM record, 3 a published family-2 request (`recordDigest` its `UAPaymentRequestRecord` digest, ZAP-0054) | `PURPOSE_PQZ_POOL` (a native member: the typed digest) | the building member, as itself (a native member the typed digest, a UA member `uaMessage(kind, PURPOSE_PQZ_POOL, digest)`; review U-12) | PQP-0090 (controller call 53) |
 | a verifier request (`OFFCHAIN`) | `PqzVerifyRequest` | `PURPOSE_PQZ_VERIFY_REQUEST` | by class, PQP-0113 | VS-0002, VS-0003, PQP-0104 |
 | step 2, the withdraws, step A, step B, the link | none: their authority is the proof (ruling 4, PQP-0021; the withdraws and step A the proof of the spend secret) | — | — | — |
+
+**Change (controller call 2026-12-27; owner: no, the owner may override; Codex catch-up row S2-03; BUILT `ce93dc85a`,
+UNAUDITED): an `msig` that holds `FREEZE` signs an exclusion slot by slot.** One rule with
+[ZAP-0074](2026-11-30-zether-anonymity-ua-rs.md#ZAP-0074)'s Change of the same day, on this design's struct
+(`UAPqzPoolExclude`): `poolSignExclude` takes the same optional `by`, answers one slot's member signature, and refuses
+the same cases with no key asked. Tests: ZAP-0074's list, through this family's door.
 
 **The custody attestation takes the record, never a digest** (Codex D-2, E-1). A signature over a bare
 `recordDigest` would attest custody of a record the signing handle neither built nor can show. The signing call takes
@@ -406,6 +478,15 @@ hidden deposit (`PqzAuth`) and for a public one: a cosigner handed A's deposit b
 and, in the proposal, payee Y's valid request, then "self": each refused, nothing approved; with X's request approved
 and X shown (the control); a self-deposit's attestation approved as self and refused beside any request; each of the
 five terms changed alone refused; a mutant that rebuilds the record from the deposit digest alone killed by the swap.
+
+**Change (controller 2026-12-23; owner: no, the owner may override): the amount of a group's hidden deposit.** No
+signed word of a hidden deposit holds its amount, and role 1 above binds the deposit's digest and the payee's terms, with no separate amount:
+what a cosigner is shown
+of the amount, checked from the sender's seed or flagged as the building member's word, is
+[CLI-SGN-0089](../../clients/signers-clientkeys.md#CLI-SGN-0089)'s rule, the one place of it, for step 1's credit to
+the sink as for the group's op 1 and op 7 transfers. A group's hidden withdraw raises no such question: a note of a
+group UA is held and recovered by the one member's wallet whose seed built it (PQP-0090), and the pool's spends are
+approved, not signed (PQP-0114), so no cosigner signs one.
 
 **Inside the key worker** (no export but PQP-0126's): `poolSeed` and every derivation of PQP-0090 (the spend secret `ask`, both view branches, `nk`, `d_k`), the imported view handles (PQP-0126), the payout's `seed_out` and leg seed
 (PQP-0064, sealed through the guarded `seal_leg`), the link's `ρ_l` and group seed (PQP-0036), `wMemo`'s pad (PQP-0028), the
@@ -493,6 +574,18 @@ call without the words: nothing accepted, nothing kept; with another deposit's c
 line accepted on the deposit record alone; a record whose leaf does not rebuild: no number returned (a mutant
 that returns the number before the leaf check is killed by it).
 
+**Change (owner 2026-12-24): the sink check runs again at every proving call.** On a token with openings a received
+note is the source of a spend (a withdraw, step A, a ragequit, a cooperative exit's included) only after its line's
+step-1 credit passes the payee's sink check again, over the words of that call's read, whether its opening comes from
+a kept entry or from its delivery record: the recheck of the reads, with the note's `seedLeg` re-encrypted and compared
+with the stored ciphertext, the auditor's copy and opening among it. Nothing is decrypted
+([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md)). The caller hands the line's deposit record, the deposit count and,
+of a hidden deposit, the step-1 credit with the auditor's keys, as it hands them to the reads and from the same pages.
+Without them the call is refused by a name of its own, `PqzSinkCreditNeeded`; a check that fails is `Argument`; no
+proof in either case. A public deposit's record (`source = 2`) settles the line alone, and no seed goes on from it. A
+note of the UA's own line has no payee to check for and needs no words. Tests: `received_note_proved_only_with_its_credit`,
+`delivered_note_of_a_public_line_passed_without_a_seed`, `line_handed_through_the_door`. BUILT.
+
 **Change (owner 2026-12-09): where a kept `ρ`, `seedLeg` and a replacement opening rest.** `ua-rs` stays I/O-free
 ([CLI-UAL-0027](../../clients/ua-libraries.md#CLI-UAL-0027)) and has no store that outlives the process. The facade
 seals the kept entries of one pool, keyed by the delivery's identity (above), into a box and returns the box; the caller (the SDK, PQP-0117) stores it and passes it back as a named input
@@ -534,6 +627,32 @@ words of each call that uses it. Such a line is barred from proving: no proving 
 mechanism whose review does not converge is removed (owner 2026-12-01).
 Tests: the L3 plan's (its controller call 11).
 
+**Change (spec fix 2026-12-22; owner: no): how a line crosses two `poolRecover` calls.** The gap
+[ZAP-0074](2026-11-30-zether-anonymity-ua-rs.md#ZAP-0074)'s Change of this day closes is in this text too: nothing
+said what a call returns for a line with no spend, or how the caller knows which line a new spend record belongs
+to. `poolRecover` is not built for this pool, so the Change corrects the text and the L3 plan only. The L3 plan's
+"how a line crosses two calls" stands (a head entry of one fixed length, the canonical words named by index,
+unmatched, waiting) and gains, one rule for both pools: (1) every line a call follows that ends live or waiting
+returns the sealed entry of its live opening, whether or not the line has a spend (an opened delivery's entry, a
+head at the root of an own deposit, a change's head, a head of unknown value), named by public fields, and the
+nullifier of its live note, of `poolScan`'s class: kept by the caller to match the spend pages locally, never sent
+in a read; (2) a call handed such an entry continues the line from it alone: it takes the leaf count, the records
+handed and the words at the entry's position and at each handed spend's change position, named by index, and no
+input of the line's root; its result names the line by the handed entry's position and by the public field of
+the line the entry holds, and returns no root position the entry does not hold, never the entry's own position in
+its place (ZAP-0074 (2), review P2-2); (3) an entry is sealed under the box key and associated data above and is never returned
+in clear; it holds the line's live secret (a kept line's `v` and `ρ′`, a passed line's `ρ_i`) with its position,
+and a head of unknown value holds no value; an entry of another UA, pool or handle tier, or changed in one byte, is
+`Argument` with nothing read; one whose position holds other words, or lies at or above the leaf count, is
+unmatched: nothing is derived from it and its line starts again at its root (`ua-rs` deletes nothing; what the
+caller deletes on this result is PQP-0117's "not yet visible is not unmatched", fix of 2026-12-22, re-review S2:
+the caller hands no entry at or above the leaf count of its read, and restarts no single line: a discarded
+checkpoint rereads from position 0, owner 2026-12-22; no behaviour or byte of `ua-rs` moves); (4) the words named by index are at
+most one per entry and one per record handed, counted before any is read, and a word that is not canonical (a
+coefficient `≥ q`), an index named twice, an index the page given also covers and an index at or above the leaf
+count are each `Argument` before any key is used (the four refusals of ZAP-0074 (4)); (5) a recovery in any partition into calls equals one whole
+call's over the same read. Tests: ZAP-0074's, in this pool's terms. SPECIFIED.
+
 **The SDK's own records** (Codex re-read of 2026-12-14, A-4; the overview's controller call 294). PQP-0117's kept
 records that are no opening (a deposit's public data, the issued requests, the dedication entries, a pending
 `setPaymentRequest`, an approved role-2 attestation, a `check` confirmation, a verifier request) are read back by
@@ -549,6 +668,22 @@ cosigner's approved role-2 attestation sealed before any token is chosen, the pr
 `SecureStore`, opened and used for the role-3 check; that record opened under another UA, as another type and
 under a pool's scope, each refused; a kept entry given to the record call and a record given to a proving call,
 each refused; a mutant that leaves the type out of the associated data killed by the type case.
+
+**Change (controller call 2026-12-26; owner: no, the owner may override; SPECIFIED): the index of the caller's
+store.** The caller's index (which stored item holds which name, and the checkpoints;
+[PQP-0117](2026-11-30-pqz-anonymity-sdk.md#PQP-0117)'s Change of this day) is sealed by `ua-rs` too, on the spend
+handle, in the form of [ZAP-0074](2026-11-30-zether-anonymity-ua-rs.md#ZAP-0074)'s Change of 2026-12-25 (the Zether
+pool's rule, BUILT): one type for every piece of the index (its own record, its head, each range of names), two calls of
+its own that return and take the plaintext, a length bound of each sealed piece and never of the count of names, and two
+item names found without an index. What differs here, and nothing else: (i) the seal is this pool's record form above:
+the spend handle's box key and the associated data `"pqz-pool-record"` with an **index type** and the scope (a pool's or
+the UA's). No record call seals or opens that type, the index calls open no record, and its value is the plan's, with
+the other types'. (ii) A refusal is this form's, `Argument`, where ZAP-0074 has `Aead`. (iii) The two names are
+`HKDF-SHA256(ikm = poolSeed, salt = ∅, info = "SCAAS-PQZ-POOL-STORE-NAME-V1" ‖ chainUid ‖ token ‖ of, L = 16)`,
+`poolSeed` PQP-0090's and `of` as there. **The labels** (checked 2026-12-26 against every label of the specs and the
+code): none equals `"SCAAS-PQZ-POOL-STORE-NAME-V1"`, none is a prefix of it and it is a prefix of none; under the box
+key the associated data begins `"pqz-pool-box"` or `"pqz-pool-record"`, neither a prefix of the other, and the type is
+the one byte after the label. Tests: ZAP-0074's `store_index_is_its_own_form`, in this pool's terms.
 
 <a id="PQP-0113"></a>**PQP-0113 — The verifier request on an `OFFCHAIN` token.** The request is the verifier service's
 (plain fields, `requestId` the content hash, VS-0002); `ua-rs` signs its `PqzVerifyRequest` under
@@ -577,7 +712,7 @@ rules:
 | step 1 (`PqzAuth`) | that it is a hidden deposit into the pool of that token and chain; the amount and every fee; the payee (the payment request's recipient UA, its KEM version, `kemPkHash`, `k` and `a_k`, or "self"); under `LINEAGE` a deposit for another owner has no ragequit by the depositor alone (only the cooperative exit with the payee's proof, PQP-0030); under `NAMED_ASP` with `LINEAGE`, for another owner, PQP-0030's lock warning (Fable F10-8); under `CREATOR` that the payee's note stays revocable by the depositor; that step 2 follows unsigned; on a group UA the attesting member from its verified attestation and who can spend, recover and ragequit (PQP-0090), and on an `msig` that a pending hidden deposit is recovered from the mnemonic and the vault or backup entry `(ua, keyVersion, pqzKeyHash)` of the key version it uses, not from the mnemonic alone (PQP-0091's stated limit, CLI-SGN-0049; round-2 review P-2) |
 | step 1's relayed envelope (`UAPqzPoolDepositHidden`, review U-12) | the relayer, the outer fee and its recipient, `validUntil`, `mode`; signed only when its fields rebuild the step-1 `PqzAuth` digest shown above, on a group UA the `depositDigest` of the record the verified custody attestation binds (role 1's `PqzPoolCustodyDeposit`, PQP-0112), never the attestation's `recordDigest`, which since controller call 298 is that record's hash (fix re-read of 2026-12-14, P-R1; tests: an honest group deposit's envelope signed; an envelope whose fields rebuild another `PqzAuth` refused, nothing signed; a mutant that compares with `recordDigest` killed by the honest case) |
 | public deposit | the denomination, `passed`, the payee or "self", the same mode lines as step 1; on an `msig`, for this row and step 1's, a cosigner's payee is the one the verified attestation binds, shown as that member's statement (PQP-0112, controller call 298) |
-| ragequit | the deposit number, the note's value, the payout (public, or a credit at `keyVersion`) to the depositor's own account, that it publishes the deposit and the note, can link the withdraw that created its change (public data), and that earlier hops may be inferable (§13) |
+| ragequit | the deposit number, the note's value, the payout (public, or a credit at `keyVersion`) to the depositor's own account, that it publishes the deposit and the note, can link the withdraw that created its change (public data), and that earlier hops may be inferable (§13). **The value of a credit** (controller call 2026-12-27, the owner may override; Codex catch-up row S2-04; BUILT `6b3138608`, UNAUDITED): with a credit the struct carries `amount` 0, so no signature holds the value shown; the proving call takes the value the person confirmed as a named field of `to.credit`, as the cooperative exit and the Zether door have it, and refuses another than the opened note's before the proof (`Argument`). Before it the call compared the note's value with itself. Test: a credit ragequit with another value, `Argument` and no proof; with the note's, proved, the control; a mutant that takes the value from the note killed |
 | ASP root | the root, the token, `batch` and `nonce`, and the sequence it takes if it lands next (`aspSeq` is assigned at landing and not signed) |
 | exclusion | the deposit number, `ref`, the chain word, that it voids every association proof in flight when the deposit's leaf is in the tree, and only bars the deposit's later insertion when it is still pending where `poolAssocStep() = 2` (PQP-0037) |
 | payment KEM version | family 2, the version and `kemPkHash` |
@@ -585,7 +720,7 @@ rules:
 | payment KEM version of a group UA (an `msig`, `0x0110`–`0x0113`, `0x0121`; controller call 87, review R5-X-3) | before any participant signs the `UAPaymentKemRecord`: PQP-0090's custody terms, that the version is derived from the seed of the participant whose wallet builds it, who alone opens and spends what is paid to it, and who can spend, recover and ragequit; that the group registers it by its explicit choice, never by default |
 | published payment request (owner 2026-12-02) | the chain, the token, the version and `k`; `kemPkHash` (ZAP-0054, owner 2026-12-13): non-zero, that it names the key of that version the request was issued for; zero on a group UA (an `msig`, `0x0110`–`0x0113`, `0x0121`), that the request names no key, so a node can serve it beside another holder's genuine record of that version and a payment made on it can be undeliverable (stuck, not stolen: ZAP-0054's stated limit); that the request is public, serves every payer and payment, has no amount and no expiry, and cannot be withdrawn (write-once); that it shows everyone that this UA receives this token through the pool (review R3-X-4); that payers using it pay one address (ZAP-0052's payer-linking); under a dedicated version, the dedication it falls under (PQP-0126) |
 | custody attestation | the `msig`, the member, the role and the record it attests, its named fields decoded from the record the call was given (PQP-0112: the call takes the record, never a digest); for role 1, the payee it binds, the five terms or "self" (controller call 298); for role 3, that everything paid to the published address is spent by that member alone (ruling 4's spend secret; review R3-X-2) |
-| view key export (PQP-0126; confirmed, not signed) | the tier and the UA; the `check` of the bytes (all 32 bytes, 64 hex digits), and that the importing device shows the same value and must be told they are equal before it issues a request (PQP-0126, verdict P-1); in general terms, drawn from the overview's known disclosures (§12's list; owner 2026-12-02, option a: honest and general, no enumeration beyond it): an incoming key, every note delivered to or opened for the UA's addresses of its scope and, under `CREATOR`, those notes' spends and the amounts and changes of those spends and of the other steps of their lines, the line's deposit amount included (`seedLeg`, PQP-0081); a full key, all an incoming key may and the spends, changes and hidden amounts of every note this seed built or received and of their lines (on a group UA, this member's or participant's seed; Codex T-2, U-5) in every pool on every chain, past and future, and that a guessed amount of an own hidden deposit can be confirmed from it; that a public ragequit can link earlier steps of its line (controller call 141); for both, that more may be inferred from the key with public chain data; that an incoming key issues requests in the UA's name, so its holder can direct payments made on its requests away from the UA (a payer cannot check a request's address; review F-4); a per-version incoming key: its payment KEM version, the pools the wallet dedicated it to (else every pool that uses it), that its holder's device issues requests only for the pools the bytes dedicate to it and, with no such entry, watches and issues none (PQP-0126's Change of 2026-12-14), for each, from the sealed store, the dedication point (the block at which the version's `setPaymentKemKey` landed) and the earlier versions that still cover the pool's history (late dedication, PQP-0126; display data, not in the bytes, controller call 75), and that nothing delivered under another version reaches it; the shared incoming and the full key: every version of this seed, later ones included (on an `msig` UA not a version another member's seed made, controller call 70); the dedication entries the bytes carry (controller call 71); that two devices issuing requests for one UA do not see each other's `k`, so one of them issues or two payers can be handed one address (PQP-0126); all: that it cannot be revoked, that no withdraw is proved from it (no `ask`), and that the wallet's refusals on a view handle bind this API, not the exported bytes |
+| view key export (PQP-0126; confirmed, not signed) | the tier and the UA; the `check` of the bytes (all 32 bytes, 64 hex digits), and that the importing device shows the same value and must be told they are equal before it issues a request (PQP-0126, verdict P-1); in general terms, drawn from the overview's known disclosures (§12's list; owner 2026-12-02, option a: honest and general, no enumeration beyond it): an incoming key, every note delivered to or opened for the UA's addresses of its scope and, under `CREATOR`, those notes' spends and the amounts and changes of those spends and of the other steps of their lines, the line's deposit amount included (`seedLeg`, PQP-0081); a full key, all an incoming key may and the spends, changes and hidden amounts of every note this seed built or received and of their lines (on a group UA, this member's or participant's seed; Codex T-2, U-5) in every pool on every chain, past and future, and that a guessed amount of an own hidden deposit can be confirmed from it; that a public ragequit can link earlier steps of its line (controller call 141); for both, that more may be inferred from the key with public chain data; that an incoming key issues requests in the UA's name, so its holder can direct payments made on its requests away from the UA (a payer cannot check a request's address; review F-4); a per-version incoming key: its payment KEM version, the pools the wallet dedicated it to (else every pool that uses it), that its holder's device issues requests only for the pools the bytes dedicate to it and, with no such entry, watches and issues none (PQP-0126's Change of 2026-12-14), for each, from the sealed store, the dedication point (the block at which the version's `setPaymentKemKey` landed) and the earlier versions that still cover the pool's history (late dedication, PQP-0126; display data, not in the bytes, controller call 75), and that nothing delivered under another version reaches it; the shared incoming and the full key: every version of this seed, later ones included (on an `msig` UA not a version another member's seed made, controller call 70); the dedication entries the bytes carry (controller call 71); that two devices issuing requests for one UA do not see each other's `k`, so one of them issues or two payers can be handed one address (PQP-0126); the publish step, for every tier and scope (PQP-0126's Change of 2026-12-22): that the bytes import on a chain only when that chain's registry lists a family-2 payment KEM version their KEM material rebuilds (the shared incoming and the full key: at least one version this seed made; a per-version key: its own version), that the step which makes them importable there is `pqz_anon_publish_kem` on the spend handle of that seed (PQP-0116: version 1 by its first-receive row, a dedicated version by its own row; on a group UA only by the group's explicit choice, controller call 87; a public, permanent registry write, as its own row shows), that bytes exported before that step landed do not know its version, so a shared or a full handle made from them issues no request on that version's chains until a new export made after it is imported, and a per-version one issues only by the entries its bytes carry (watching goes on; PQP-0126's Changes of 2026-12-14), and, when the exporting handle's sealed store knows no registered version of the export's scope, that this wallet knows none and that, if none is registered, the bytes import on no chain until that step has landed (a notice, never a refusal of the export: PQP-0126's Change of 2026-12-22); all: that it cannot be revoked, that no withdraw is proved from it (no `ask`), and that the wallet's refusals on a view handle bind this API, not the exported bytes |
 | verifier request | the class, the entry, the token, the verifier and epoch, `expiresAt` and `verdictValidUntil`, the statement and proof hashes; for `poolNoteIn` the deposit and its leaf; signed by a recipient, that it links the recipient to the withdraw before it lands (§13); for `disclose`, that the request carries the amount in clear to the verifier asked, its RPC nodes and a TLS terminator, and goes on no store (VS-0062; round-2 review P-14) |
 
 The unsigned spends (withdraws, step A, step B, the link) are approved, not signed: the SDK's confirmation

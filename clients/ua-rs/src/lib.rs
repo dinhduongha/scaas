@@ -13,6 +13,18 @@ use sha3::{Digest, Keccak256};
 #[cfg(all(feature = "test-hooks", not(debug_assertions)))]
 compile_error!("scaas-ua's feature `test-hooks` is test-only: never in a release build");
 
+/// `Debug` of the name alone: for a type that holds hidden amounts, a reference or its salt, or tells which records are the wallet's.
+#[allow(unused_macros)]
+macro_rules! name_alone {
+    ($($t:ident $(<$l:lifetime>)?),*) => {$(
+        impl$(<$l>)? core::fmt::Debug for $t$(<$l>)? {
+            fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+                f.debug_struct(stringify!($t)).finish_non_exhaustive()
+            }
+        }
+    )*};
+}
+
 #[cfg(feature = "fam-algorand")]
 pub mod algorand;
 #[cfg(feature = "fam-arweave")]
@@ -95,6 +107,8 @@ pub enum UAError {
     KemKeyLength,
     /// First byte of a `kemPk` is not an enabled KEM scheme id (CTR-UA-0032).
     KemScheme,
+    /// A `kemPk` that fails the public admission check (`ua_portable::kem_admission`, CTR-UA-0079).
+    KemCheck,
     PqzPopHash,
     /// `setPqzKey` on a registration that already has a PQZ key (write-once).
     PqzKeySet,
@@ -133,6 +147,7 @@ impl UAError {
             UAError::KemVersion => "UAKemVersion",
             UAError::KemKeyLength => "UAKemKeyLength",
             UAError::KemScheme => "UAKemScheme",
+            UAError::KemCheck => "UAKemCheck",
             UAError::PqzPopHash => "UAPqzPopHash",
             UAError::PqzKeySet => "UAPqzKeySet",
             UAError::PqzKeyVersion => "UAPqzKeyVersion",
@@ -300,6 +315,34 @@ pub fn seal_purpose_tag() -> [u8; 32] {
     keccak256(b"scaas.ua.purpose.seal.v1")
 }
 
+/// The two purposes only the PQZ pool's checked calls sign under (pqz-pool L3 controller call 12): the pool's own structs and
+/// `PqzPoolCustody` (`PqzPoolTyped.PURPOSE_PQZ_POOL`, PQP-0112), and `PqzVerifyRequest` (VS-0003). Never in [`PURPOSES`], so every
+/// route told a purpose refuses both (`UAPurposeUnknown`), and the app routes refuse both as SCaaS purposes.
+pub fn pqz_pool_purpose_tag() -> [u8; 32] {
+    keccak256(b"scaas.ua.purpose.pqz-pool.v1")
+}
+/// [`pqz_pool_purpose_tag`]'s other tag.
+pub fn pqz_verify_request_purpose_tag() -> [u8; 32] {
+    keccak256(b"scaas.ua.purpose.pqz-verify-request.v1")
+}
+/// The buyer's purpose of a taxed confidential payment's `PqzTaxAuth` (PTX-0032, `PqzTaxLib.PURPOSE_PQZ_TAX_AUTH`): as the pool's
+/// two, in no list, so a route told a purpose refuses it (PTX-0042).
+pub fn pqz_tax_auth_purpose_tag() -> [u8; 32] {
+    keccak256(b"scaas.ua.purpose.pqz-tax-auth.v1")
+}
+
+/// The off-chain purpose a payee signs its payment request under (CLI-QR-0002, the QR spec's §3.2): in no list, as
+/// [`seal_purpose_tag`], so every route told a purpose refuses it; only the checked calls of `facade::pay_request` sign under it.
+pub fn pay_request_purpose_tag() -> [u8; 32] {
+    keccak256(b"scaas.ua.purpose.pay-request.v1")
+}
+
+/// `POOL_SINK` (PQP-0005): the reserved id a PQZ hidden deposit's step 1 pays, which no UA equals. Only that deposit's own
+/// checked call signs a struct that names it; the token refuses it everywhere else (`PoolSinkReserved`).
+pub fn pqz_pool_sink() -> [u8; 32] {
+    keccak256(b"scaas.pqz.pool.sink.v1")
+}
+
 pub const DOMAIN_TYPE: &str =
     "EIP712Domain(string name,string version,uint256 chainId,address verifyingContract,bytes32 salt)";
 pub const UAAUTH_TYPE: &str = "UAAuth(bytes32 ua,bytes32 purpose,bytes32 digest)";
@@ -398,7 +441,7 @@ pub(crate) fn keccak(parts: &[&[u8]]) -> [u8; 32] {
 pub const GOVERNANCE_BITS_JSON: &str =
     include_str!("../../../smartcontracts/vectors/governance/governance_bits.json");
 
-/// Governance bit `bit`'s row as the file's JSON object, `{bit, name, type, sentences}` (bit 32's also `sentencesWhen`): rows 0-32; `None` past them (bits 33-127
+/// Governance bit `bit`'s row as the file's JSON object, `{bit, name, type, sentences}` (bit 32's also `sentencesWhen`): rows 0-34; `None` past them (bits 35-127
 /// are free, bits 128-255 the application contract's own, labelled by its `bitLabel(bit)`).
 pub fn governance_bit(bit: u8) -> Option<&'static str> {
     let head = format!("{{\"bit\": {bit}, ");
@@ -855,4 +898,5 @@ pub mod pqz3k;
 pub mod pqzfee;
 /// ua-mtx-merge T34: the regulated kinds' router ops, `recordId`, the relaxation `commit`, `R` (regulated-kinds spec §3, §5).
 pub mod regulated;
+pub mod tax;
 pub mod wraplimit;

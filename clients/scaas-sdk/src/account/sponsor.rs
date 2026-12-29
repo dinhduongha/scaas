@@ -163,7 +163,9 @@ fn attrs_of(a: &AttrsArgs) -> Result<UAAttrs, SdkError> {
 
 impl Account {
     /// The receiver's blob (spec §7.1): the registration of `key` (a seed's UA key) as `prepare_register` builds it, named,
-    /// with no secret. `WalletLocked`; `Argument` and `FeatureMissing` as `prepare_register`.
+    /// with no secret. `WalletLocked`; `Argument` and `FeatureMissing` as `prepare_register`. Made offline: nothing is read, so with a
+    /// PQZ key its proof is made here before anyone knows whether another UA holds the key; `prepare_submit_registration`, which
+    /// reads the registry, refuses such a blob before its first write (`RegistrationPqzKeyInUse`).
     pub async fn registration_blob(
         &self,
         key: KeyRef,
@@ -250,7 +252,7 @@ impl Account {
                 let tx = TransactionRequest::default()
                     .with_to(registry)
                     .with_input(Bytes::from(d));
-                let out = pool.call_tx(tx).await.map_err(sim)?;
+                let out = pool.call_tx(tx, alloy::eips::BlockNumberOrTag::Pending).await.map_err(sim)?;
                 if out.len() != 32 || U256::from_be_slice(&out) != U256::from(1) {
                     return Err(SdkError::RegistrationKindDisabled);
                 }

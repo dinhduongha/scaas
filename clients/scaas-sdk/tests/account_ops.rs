@@ -13,7 +13,9 @@
 mod fake_chain;
 
 use fake_chain::{fake, keccak_hex, serve, Fake, CHAIN_ID};
-use scaas_sdk::account::{Register, RegisterAttrs, RegistrationBlob, BLOB_MAX};
+use scaas_sdk::account::{
+    PaymentKemAttrs, Register, RegisterAttrs, RegistrationBlob, RegistryWrite, BLOB_MAX,
+};
 use scaas_sdk::op::{KeyRef, OpState};
 use scaas_sdk::vault::{ImportWords, MemoryStore};
 use scaas_sdk::{
@@ -63,7 +65,20 @@ async fn setup() -> T {
 }
 
 async fn setup_with(registry: Option<&str>) -> T {
+    // the block a PQ registration fits (the reference gas table's figures; the caps' own tests are `register_tests`')
+    setup_on(registry, &["reference"], Some(200_000_000)).await
+}
+
+/// A sponsor's payer on a chain with no gas table and the fake's own block: each write by the node's estimate alone.
+async fn setup_by_estimate() -> T {
+    setup_on(Some(REGISTRY), &[], None).await
+}
+
+async fn setup_on(registry: Option<&str>, opt_in: &[&str], block: Option<u64>) -> T {
     let chain = fake();
+    if let Some(b) = block {
+        chain.lock().unwrap().block_gas_limit = b;
+    }
     let url = serve(chain.clone()).await;
     let chain_profile = ChainProfile {
         key: "local".into(),
@@ -88,11 +103,15 @@ async fn setup_with(registry: Option<&str>) -> T {
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
-        gas_opt_in: vec![],
+        #[cfg(feature = "pqz")]
+        pqz_signers: vec![],
+        gas_opt_in: opt_in.iter().map(|s| s.to_string()).collect(),
         dexes: vec![],
         wrappers: vec![],
         l1_fee: None,
         pinned_reads: true,
+        #[cfg(feature = "zether-anon")]
+        zether_pool: None,
         disabled_kinds: vec![],
         family_params: None,
     };
@@ -165,7 +184,8 @@ fn registry(t: &T, ua: &str, registered: bool, kem_pk_hash: &str, kem_stored: bo
         format!(
             "0x{:0>64}{}{}",
             if registered { &REGISTRY[2..] } else { "" },
-            w(0),
+            // an ed25519 UA
+            w(if registered { 0x0102 } else { 0 }),
             w(0)
         ),
     ));
@@ -220,11 +240,12 @@ fn registry(t: &T, ua: &str, registered: bool, kem_pk_hash: &str, kem_stored: bo
         REGISTRY.into(),
         format!("{}{ua}", sel("kemKeyAt(bytes32,uint64)")),
         format!(
-            "0x{}{}{}{}{}{}",
+            "0x{}{}{}{}{}{}{}",
             w(0x40),
-            w(0xe0),
+            w(0xc0),
             w(u64::from(kem_stored)),
             w(0x60),
+            w(0),
             w(0),
             w(0)
         ),
@@ -262,6 +283,12 @@ fn independent_register(kind: u16) -> (String, Vec<u8>, Value) {
     (hx(&ua), registry_call("register", &args).unwrap(), args)
 }
 
+/// The registration reviewed, then signed.
+async fn registered(t: &T, r: Register) -> Result<Vec<Arc<RegistryWrite>>, SdkError> {
+    let acc = t.sdk.account();
+    acc.prepare_register(acc.review_register(r).await?).await
+}
+
 fn req(t: &T, kind: u16, kem: bool) -> Register {
     Register {
         key: ua_key(t, kind),
@@ -269,6 +296,7 @@ fn req(t: &T, kind: u16, kem: bool) -> Register {
         attrs: RegisterAttrs {
             pqz_key: false,
             kem,
+            payment_kem: PaymentKemAttrs::NONE,
         },
         payer: t.payer.clone(),
     }
@@ -281,12 +309,7 @@ async fn registration_args_equal_portable_json() {
     let t = setup().await;
     let (ua, calldata, args) = independent_register(ED25519);
     registry(&t, &ua, false, &hx(&[0; 32]), false);
-    let ws = t
-        .sdk
-        .account()
-        .prepare_register(req(&t, ED25519, false))
-        .await
-        .unwrap();
+    let ws = registered(&t, req(&t, ED25519, false)).await.unwrap();
     assert_eq!(ws.len(), 1);
     assert_eq!(ws[0].entry(), "register");
     assert_eq!(ws[0].ua(), ua);
@@ -322,12 +345,7 @@ async fn registration_args_equal_portable_json() {
         .ua()
         .unwrap());
     registry(&t, &mldsa, false, &hx(&[0; 32]), false);
-    let ws = t
-        .sdk
-        .account()
-        .prepare_register(req(&t, MLDSA44, true))
-        .await
-        .unwrap();
+    let ws = registered(&t, req(&t, MLDSA44, true)).await.unwrap();
     assert_eq!(ws.len(), 1, "no fill: the full key fits");
     let kem = ws[0]
         .review()
@@ -337,24 +355,16 @@ async fn registration_args_equal_portable_json() {
     assert_eq!(kem.value, "1");
     // refusals beside the control: a KEM key on a kind that holds none; a native key; the PQZ key's proof is not built
     assert_eq!(
-        code(
-            t.sdk
-                .account()
-                .prepare_register(req(&t, ED25519, true))
-                .await
-        ),
+        code(registered(&t, req(&t, ED25519, true)).await),
         "KemHolder"
     );
     let mut native = req(&t, ED25519, false);
     native.key = t.payer.clone();
-    assert_eq!(
-        code(t.sdk.account().prepare_register(native).await),
-        "Argument"
-    );
+    assert_eq!(code(registered(&t, native).await), "Argument");
     let mut pqz = req(&t, ED25519, false);
     pqz.attrs.pqz_key = true;
     assert_eq!(
-        code(t.sdk.account().prepare_register(pqz).await),
+        code(registered(&t, pqz).await),
         "Argument",
         "ed25519 holds no PQZ key"
     );
@@ -374,7 +384,7 @@ async fn registration_with_pqz_key() {
     for kem in [false, true] {
         let mut r = req(&t, MLDSA44, kem);
         r.attrs.pqz_key = true;
-        let ws = t.sdk.account().prepare_register(r).await.unwrap();
+        let ws = registered(&t, r).await.unwrap();
         assert_eq!(ws.len(), 1, "it fits the fake chain's cap: no split");
         let f = |n: &str| {
             ws[0]
@@ -428,18 +438,14 @@ async fn registry_write_landed_by_record() {
     let t = setup().await;
     let (ua, _, _) = independent_register(ED25519);
     registry(&t, &ua, false, &hx(&[0; 32]), false);
-    let ws = t
-        .sdk
-        .account()
-        .prepare_register(req(&t, ED25519, false))
-        .await
-        .unwrap();
+    let ws = registered(&t, req(&t, ED25519, false)).await.unwrap();
     let q = t
         .sdk
         .account()
         .quote_registry_write(ws[0].clone())
         .await
-        .unwrap();
+        .unwrap()
+        .expect("not stored yet");
     let op = t
         .sdk
         .account()
@@ -480,9 +486,7 @@ async fn registry_write_landed_by_record() {
         "the record lands it"
     );
     assert!(
-        t.sdk
-            .account()
-            .prepare_register(req(&t, ED25519, false))
+        registered(&t, req(&t, ED25519, false))
             .await
             .unwrap()
             .is_empty(),
@@ -676,7 +680,8 @@ async fn sponsored_registration_checks() {
     let ws = submit(&c, &cua).await.unwrap();
     assert_eq!(
         ws.iter().map(|w| w.entry()).collect::<Vec<_>>(),
-        ["setKemKey"]
+        ["setKemKey"],
+        "a registered UA is skipped"
     );
     registry(&t, &cua, true, &hash, true);
     assert!(submit(&c, &cua).await.unwrap().is_empty());
@@ -728,7 +733,7 @@ async fn registration_blob_size_cap() {
 /// registration with its PQZ key's proof goes as `register` without `pqzPop`, then `storePqzPop`, then the KEM fill.
 #[tokio::test(flavor = "multi_thread")]
 async fn sponsored_pq_blob_split() {
-    let t = setup().await;
+    let t = setup_by_estimate().await;
     let b = blob("mldsa65/n2816-kmax65536/kem-commit");
     let ua = b["ua"].as_str().unwrap().to_string();
     registry(&t, &ua, false, &hx(&[0; 32]), false);
@@ -813,7 +818,7 @@ async fn split_second_part_prepared_again_after_the_first_landed() {
 /// verifier `pqzKeyAt(…).proven` stays false; nothing stored, the write stays in flight.
 #[tokio::test(flavor = "multi_thread")]
 async fn store_pqz_pop_landed_when_stored() {
-    let t = setup().await;
+    let t = setup_by_estimate().await;
     let b = blob("mldsa65/n2816-kmax65536/kem-commit");
     let ua = b["ua"].as_str().unwrap().to_string();
     registry(&t, &ua, false, &hx(&[0; 32]), false);
@@ -827,7 +832,11 @@ async fn store_pqz_pop_landed_when_stored() {
         .unwrap();
     assert_eq!(ws[1].entry(), "storePqzPop");
     t.chain.lock().unwrap().gas_of = Some(|_| 1_000_000);
-    let q = acc.quote_registry_write(ws[1].clone()).await.unwrap();
+    let q = acc
+        .quote_registry_write(ws[1].clone())
+        .await
+        .unwrap()
+        .expect("not stored yet");
     let op = acc.submit_registry_write(ws[1].clone(), q).await.unwrap();
     for _ in 0..50 {
         if !t.chain.lock().unwrap().sent.is_empty() {
@@ -879,8 +888,12 @@ async fn registry_write_kept_on_signing_failure() {
     let (ua, _, _) = independent_register(ED25519);
     registry(&t, &ua, false, &hx(&[0; 32]), false);
     let acc = t.sdk.account();
-    let ws = acc.prepare_register(req(&t, ED25519, false)).await.unwrap();
-    let q = acc.quote_registry_write(ws[0].clone()).await.unwrap();
+    let ws = registered(&t, req(&t, ED25519, false)).await.unwrap();
+    let q = acc
+        .quote_registry_write(ws[0].clone())
+        .await
+        .unwrap()
+        .expect("not stored yet");
     t.sdk.vault().lock(t.seed.clone()).await;
     assert_eq!(
         code(acc.submit_registry_write(ws[0].clone(), q.clone()).await),
@@ -897,12 +910,30 @@ async fn registry_write_kept_on_signing_failure() {
     );
 }
 
+/// Ten minutes from this machine's clock.
+fn soon() -> u64 {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+    now.unwrap().as_secs() + 600
+}
+
+/// The token `0x7a…` of the payments below, and a mandate wallet at `0x7b…`, by their domains.
+fn a_token(t: &T) {
+    let mut c = t.chain.lock().unwrap();
+    c.timestamp = soon() - 600;
+    let salt = fake_chain::uid_of(&c.genesis);
+    for (at, name) in [("7a", "SCaaS MetaToken"), ("7b", "SCaaS MandateWallet")] {
+        let at = format!("0x{}", at.repeat(20));
+        c.domains.insert(at, (name.into(), salt.clone()));
+    }
+}
+
 /// A pay to an unregistered derived UA is `ReceiverUnregistered` before anything is prepared; a registered one, or a native
 /// id, passes that check.
 #[tokio::test(flavor = "multi_thread")]
 async fn pay_to_unregistered_derived_ua() {
     use scaas_sdk::wallet::{Envelope, Pay, PayBody, PayMeta};
     let t = setup().await;
+    a_token(&t);
     let ua = blob("ed25519")["ua"].as_str().unwrap().to_string();
     let pay = |to: &str| Pay {
         signer: t.payer.clone(),
@@ -917,7 +948,7 @@ async fn pay_to_unregistered_derived_ua() {
             body: PayBody::Note { note: "x".into() },
         },
         envelope: Envelope {
-            valid_until: 1_800_000_600,
+            valid_until: soon(),
             mode: 0,
             relayer: None,
             fee: "0".into(),
@@ -930,15 +961,9 @@ async fn pay_to_unregistered_derived_ua() {
         "ReceiverUnregistered"
     );
     registry(&t, &ua, true, &hx(&[0; 32]), false);
-    assert_ne!(
-        code(t.sdk.wallet().prepare_pay(pay(&ua)).await),
-        "ReceiverUnregistered"
-    );
+    assert_eq!(code(t.sdk.wallet().prepare_pay(pay(&ua)).await), "Ok");
     let native = format!("0x{}{}", "00".repeat(12), "ca".repeat(20));
-    assert_ne!(
-        code(t.sdk.wallet().prepare_pay(pay(&native)).await),
-        "ReceiverUnregistered"
-    );
+    assert_eq!(code(t.sdk.wallet().prepare_pay(pay(&native)).await), "Ok");
     // T26 B2-9: every payment prepare checks the receiver, a transfer as a pay (its control: registered, below)
     let transfer = |to: &str| scaas_sdk::wallet::Transfer {
         signer: t.payer.clone(),
@@ -955,12 +980,13 @@ async fn pay_to_unregistered_derived_ua() {
         "ReceiverUnregistered"
     );
     registry(&t, &ua, true, &hx(&[0; 32]), false);
-    assert_ne!(
+    assert_eq!(
         code(t.sdk.wallet().prepare_transfer(transfer(&ua)).await),
-        "ReceiverUnregistered"
+        "Ok"
     );
     // a chain profile naming no registry: fail closed for a derived UA (owner 2026-11-19, R3); a native id still passes
     let n = setup_with(None).await;
+    a_token(&n);
     let pay = |to: &str| Pay {
         signer: n.payer.clone(),
         ..pay(to)
@@ -969,10 +995,98 @@ async fn pay_to_unregistered_derived_ua() {
         code(n.sdk.wallet().prepare_pay(pay(&ua)).await),
         "ReceiverUnregistered"
     );
-    assert_ne!(
-        code(n.sdk.wallet().prepare_pay(pay(&native)).await),
-        "ReceiverUnregistered"
-    );
+    assert_eq!(code(n.sdk.wallet().prepare_pay(pay(&native)).await), "Ok");
+}
+
+/// Spec §7.1 "A receiver whose kind the entry does not accept", over every payment prepare in public units: a record of a kind that
+/// does not sign is refused by its own name, no record by the other, a signing kind passes, a Zether UA among them; nothing is signed
+/// or sent. (No registry of today registers a `pqz-mlwe` UA: the fixture's answer names it.)
+#[tokio::test(flavor = "multi_thread")]
+async fn payment_to_a_kind_that_does_not_sign() {
+    use scaas_sdk::wallet::{
+        Envelope, Pay, PayBody, PayMeta, PayUnderMandate, PayWithTax, Transfer,
+    };
+    let t = setup().await;
+    a_token(&t);
+    let ua = blob("ed25519")["ua"].as_str().unwrap().to_string();
+    let token = format!("0x{}", "7a".repeat(20));
+    let envelope = Envelope {
+        valid_until: soon(),
+        mode: 0,
+        relayer: None,
+        fee: "0".into(),
+        fee_recipient: None,
+    };
+    let meta = PayMeta {
+        salt: None,
+        pay_no: None,
+        save: false,
+        body: PayBody::Note { note: "x".into() },
+    };
+    let codes = || async {
+        let w = t.sdk.wallet();
+        let (signer, chain) = (t.payer.clone(), "local".to_string());
+        let transfer = Transfer {
+            signer: signer.clone(),
+            chain: chain.clone(),
+            token: token.clone(),
+            to: ua.clone(),
+            value: "1".into(),
+            batch: "0".into(),
+            envelope: envelope.clone(),
+        };
+        let pay = Pay {
+            signer: signer.clone(),
+            chain: chain.clone(),
+            token: token.clone(),
+            to: ua.clone(),
+            value: "1".into(),
+            meta: meta.clone(),
+            envelope: envelope.clone(),
+        };
+        let taxed = PayWithTax {
+            signer: signer.clone(),
+            chain: chain.clone(),
+            token: token.clone(),
+            to: ua.clone(),
+            value: "1".into(),
+            meta: meta.clone(),
+            tax_mode: 0,
+            tax: "0".into(),
+            envelope: envelope.clone(),
+        };
+        let mandate = PayUnderMandate {
+            signer,
+            chain,
+            wallet: format!("0x{}", "7b".repeat(20)),
+            token: token.clone(),
+            payee: ua.clone(),
+            amount: "1".into(),
+            epoch: "0".into(),
+            batch: "0".into(),
+            meta: meta.clone(),
+            envelope: envelope.clone(),
+        };
+        [
+            code(w.prepare_transfer(transfer).await),
+            code(w.prepare_pay(pay).await),
+            code(w.prepare_pay_with_tax(taxed).await),
+            code(w.prepare_pay_under_mandate(mandate).await),
+        ]
+    };
+    for (kind, want) in [
+        (None, "ReceiverUnregistered"),
+        (Some(0x0142), "ReceiverKindNotAccepted"),
+        (Some(0x0140), "ReceiverKindNotAccepted"),
+    ] {
+        fake_chain::holds(&t.chain, REGISTRY, &ua, kind);
+        assert_eq!(codes().await, [want; 4], "{kind:?}");
+    }
+    for kind in [0x0102, 0x0120, 0x0131, 0x0141] {
+        fake_chain::holds(&t.chain, REGISTRY, &ua, Some(kind));
+        assert_eq!(codes().await, ["Ok"; 4], "{kind:#06x}");
+    }
+    assert!(t.chain.lock().unwrap().sent.is_empty(), "nothing sent");
 }
 
 /// Owner 2026-11-19, T1 (CTR-UA-0023 MD-3, MD-4): an ML-DSA key on a registry that caches expanded keys (`cacheExpandedKey` of
@@ -1000,12 +1114,7 @@ async fn mldsa_cache_then_register() {
     let entries = |ws: &[Arc<scaas_sdk::account::RegistryWrite>]| {
         ws.iter().map(|w| w.entry()).collect::<Vec<_>>()
     };
-    let ws = t
-        .sdk
-        .account()
-        .prepare_register(req(&t, MLDSA65, false))
-        .await
-        .unwrap();
+    let ws = registered(&t, req(&t, MLDSA65, false)).await.unwrap();
     assert_eq!(entries(&ws), ["cacheExpandedKey", "register"]);
     let part1 = scaas_ua::mldsa_cache::part_call(MLDSA65, &k.key_data(), 1).unwrap();
     assert_eq!(ws[0].calldata(), hx(&part1));
@@ -1014,7 +1123,8 @@ async fn mldsa_cache_then_register() {
         .account()
         .quote_registry_write(ws[0].clone())
         .await
-        .unwrap();
+        .unwrap()
+        .expect("not stored yet");
     let op = t
         .sdk
         .account()
@@ -1044,21 +1154,11 @@ async fn mldsa_cache_then_register() {
         "part 1 stored lands it"
     );
     // every part stored: the registration alone
-    let ws = t
-        .sdk
-        .account()
-        .prepare_register(req(&t, MLDSA65, false))
-        .await
-        .unwrap();
+    let ws = registered(&t, req(&t, MLDSA65, false)).await.unwrap();
     assert_eq!(entries(&ws), ["register"]);
     // a verifier with the precompile: `cacheExpandedKey` refused, the registration alone
     cached(0, 0);
     t.chain.lock().unwrap().estimate_reverts = Some(|input| input.starts_with("0x8b738873"));
-    let ws = t
-        .sdk
-        .account()
-        .prepare_register(req(&t, MLDSA65, false))
-        .await
-        .unwrap();
+    let ws = registered(&t, req(&t, MLDSA65, false)).await.unwrap();
     assert_eq!(entries(&ws), ["register"]);
 }

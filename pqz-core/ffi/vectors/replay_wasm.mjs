@@ -37,6 +37,11 @@ if (!Array.isArray(NEG) || NEG.length === 0) {
   console.error(`${dir}: no split_rows in negative.json (cx A-7: the off-chain split negatives must run)`);
   process.exit(1);
 }
+const TNEG = J("negative.json").tax_rows; // op 16: required the same way
+if (!Array.isArray(TNEG) || TNEG.length === 0) {
+  console.error(`${dir}: no tax_rows in negative.json`);
+  process.exit(1);
+}
 const IDS = ["pqzl", "pqzh"].filter((id) => existsSync(`${dir}/proof_${id}.json`));
 const ID = Object.fromEntries(IDS.map((id) => [id, J(`proof_${id}.json`).proof_system_id]));
 const withId = (s, id) => hex(s.slice(0, 64) + ID[id] + s.slice(128));
@@ -85,6 +90,19 @@ for (const r of SPLIT)
     rnd: hex(r.rnd32),
     proof: r.proof,
     split: true,
+  });
+// the taxed payment (op 16, spec 2026-12-22-pqz-taxed-payment): the eight forms; the split id's are never the precompile's
+const TAX = J("proof_pqzl_tax.json").rows;
+for (const r of TAX)
+  cases.push({
+    id: r.id,
+    form: `TRANSFER-TAX ${r.case}`,
+    op: r.op,
+    stmt: hex(r.stmt),
+    wit: hex(r.wit),
+    rnd: hex(r.rnd32),
+    proof: r.proof,
+    split: r.split === 1,
   });
 const w = J("worstcase_noise.json");
 // the register statement: opTag || id || message || pk; pk comes from the receiver's R_REG witness only in C, so take
@@ -163,8 +181,12 @@ for (const c of cases) {
     ms: Math.round(performance.now() - t),
   });
 }
-// negative.json split_rows through the off-chain entry (PQP-0003): each row's input from its edits, as pqz_kat.py builds it
+// negative.json split_rows and tax_rows through the off-chain entry (PQP-0003): each row's input from its edits, as pqz_kat.py builds it
 const base = (r) => {
+  if (r.form === "TRANSFER-TAX") {
+    const s = TAX.find((x) => x.case === r.case);
+    return [s.op, hex(s.stmt), hex(s.proof)];
+  }
   if (r.id === "pqzl_split") {
     const s = SPLIT.find((x) => x.form === r.form);
     return [s.op, hex(s.stmt), hex(s.proof)];
@@ -173,13 +195,14 @@ const base = (r) => {
   return [pr.op, withId(stmts[r.form], "pqzl"), hex(pr.proof)];
 };
 let negFails = 0;
-for (const r of NEG) {
+for (const r of [...NEG, ...TNEG]) {
   let [op, s, p] = base(r);
   s = Array.from(s);
   p = Array.from(p);
   for (const e of r.edits) {
     const [[k, v]] = Object.entries(e);
     if (k === "op") op = v;
+    else if (k === "tax_proof_from") p = Array.from(hex(TAX.find((x) => x.case === v).proof));
     else if (k === "stmt_set") s.splice(v[0], v[1].length / 2, ...hex(v[1]));
     else if (k === "stmt_resize" || k === "proof_resize") {
       const a = k === "stmt_resize" ? s : p;
@@ -368,6 +391,7 @@ out({
   cases: cases.length,
   split: SPLIT.length,
   split_rows: NEG.length,
+  tax_rows: TNEG.length,
   split_row_fails: negFails,
   verify_only: verifyOnly,
   pqzl_max_legs: maxLegs,

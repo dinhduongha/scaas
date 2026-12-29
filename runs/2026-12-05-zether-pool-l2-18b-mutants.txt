@@ -1,0 +1,15 @@
+# 18b mutants at commit f45e8b7d5 (name | outcome | test)
+dc-counter-incremented | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolDepositHidden.t.sol' --match-test 'test_acceptedDeposit'
+dc-public-nonce-as-counter | not loaded | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolDepositPublic.t.sol' --match-test 'test_acceptedDeposit'
+dc-view-without-counter | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolDepositHidden.t.sol' --match-test 'test_counterFarFromTheDeposits'
+dc-page-without-counter | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolDepositHidden.t.sol' --match-test 'test_counterFarFromTheDeposits'
+dc-counter-cut-to-8-bits | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolDepositHidden.t.sol' --match-test 'test_counterFarFromTheDeposits'
+dc-counter-cut-to-32-bits | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolDepositHidden.t.sol' --match-test 'test_counterFarFromTheDeposits'
+dc-ordinal-as-counter | killed elsewhere | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolDepositHidden.t.sol' --match-test 'test_counterFarFromTheDeposits'
+dc-exclusion-clears-counter | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolDepositHidden.t.sol' --match-test 'test_exclusionKeepsTheCounter'
+dc-counter-not-stored | killed | ZETHER_POOL_HISTORY=$PWD/../../clients/ua-rs/target/release/examples/zether_pool_history ../../scripts/capped forge test --ffi --match-path test/zether/pool/PoolStateVectors.t.sol
+9 mutants, 7 killed, 1 survived (1 killed elsewhere), 1 not loaded
+# 18b mutants at commit f45e8b7d5 (name | outcome | test)
+dc-public-counter-set | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolDepositPublic.t.sol' --match-test 'test_acceptedDeposit'
+dc-deposit-count-as-counter | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolDepositHidden.t.sol' --match-test 'test_counterFarFromTheDeposits'
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded

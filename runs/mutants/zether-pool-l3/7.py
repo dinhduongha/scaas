@@ -8,8 +8,8 @@ TASKS["7"] = [
         [
             (
                 f"{UA}/src/facade/zether_pool/typed.rs",
-                "    let td = pool_custody(msig, member, 1, &record)?;",
-                "    let td = pool_custody(msig, member, 1, &deposit.digest()?)?;",
+                "    let td = pool_custody(PoolFamily::Zether, msig, member, 1, &record)?;",
+                "    let td = pool_custody(PoolFamily::Zether, msig, member, 1, &deposit.digest()?)?;",
             )
         ],
         ua_test("--no-default-features --features wallet,zether,mlock --test zether_pool_typed"),

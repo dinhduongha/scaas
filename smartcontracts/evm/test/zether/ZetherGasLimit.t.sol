@@ -32,17 +32,18 @@ import {T_G1, T_LEG, T_MULTI, typedDigest, multiJson, hexJson} from "./ZetherTyp
 ///           regular gas (`lastCallGas`) is within `CAP - MARGIN`. Forge does not enforce the regular cap on a transaction above
 ///           it, so the bound is asserted from the reported gas, not from an out-of-gas.
 ///         - `test_measure_*`: regular and state gas per `M`, the prover's table (zether.rs `gas_limits` = the regular
-///           column). Opt-in, past forge's 2^30 test gas:
+///           column). Opt-in, past forge's 2^30 test gas (CI: contract-evm-pins):
 ///           `ZETHER_GAS_PROBE=1 forge test --gas-limit 9000000000000000000 --match-test test_measure -vv`.
 abstract contract ZetherGasLimitSuite is ZetherFixture {
     uint256 internal constant CAP = 1 << 24;
     uint256 internal constant MARGIN = CAP / 100;
     /// @dev The limit above the regular cap that pays EIP-8037 state gas (every recipient's first credit, the SSTORE2 record):
-    ///      40 M covers the dearest cell (commit-reveal, M = 8: 18.5 M, measured). The regular gas stays within `CAP`.
-    uint256 internal constant STATE_RESERVOIR = 40_000_000;
+    ///      60 M covers the dearest cell measured (a relayed bundle to 15: 48.1 M). The regular gas stays within `CAP`.
+    uint256 internal constant STATE_RESERVOIR = 60_000_000;
     uint256 internal constant EDGE_LIMIT = CAP + STATE_RESERVOIR;
     uint256 internal constant PAYER_PK = 0x9A7E5;
-    User[12] internal rs;
+    /// @dev As many as the contract takes (`ZetherLib.MAX_RECIPIENTS`).
+    User[16] internal rs;
 
     function setUp() public {
         _deploy(true);
@@ -71,7 +72,9 @@ abstract contract ZetherGasLimitSuite is ZetherFixture {
         vs[m / 2] = 1000;
         if (!relayed) {
             Tx memory t = _proveMulti(tok, alice, to, vs, 1_000_000, carol.ua, mode);
-            return abi.encodeWithSelector(_sel(mode), _zMulti(t.payload, carol.ua), t.proof);
+            return abi.encodeWithSelector(
+                _sel(mode), _zMulti(t.payload, carol.ua), _namedAud(_zMulti(t.payload, carol.ua)), 0, t.proof
+            );
         }
         MetaTxLib.MetaTransaction memory mt = MetaTxLib.MetaTransaction({
             from: vm.addr(PAYER_PK),
@@ -85,7 +88,9 @@ abstract contract ZetherGasLimitSuite is ZetherFixture {
             feeRecipient: address(0)
         });
         Tx memory u = _proveMulti(tok, alice, to, vs, 1_000_000, carol.ua, mode, _addrBinding(tok, mt));
-        mt.data = abi.encodeWithSelector(_sel(mode), _zMulti(u.payload, carol.ua), u.proof);
+        mt.data = abi.encodeWithSelector(
+            _sel(mode), _zMulti(u.payload, carol.ua), _namedAud(_zMulti(u.payload, carol.ua)), 0, u.proof
+        );
         (uint8 v, bytes32 r, bytes32 s) = vm.sign(PAYER_PK, MtxDigest.metaTx(address(tok), mt));
         return abi.encodeCall(IMetaTx.executeMetaTransaction, (mt, abi.encodePacked(r, s, v)));
     }
@@ -122,18 +127,21 @@ abstract contract ZetherGasLimitSuite is ZetherFixture {
         bytes32 d = typedDigest(
             address(tok),
             primary,
-            '{"name":"from","type":"bytes32"},{"name":"args","type":"ZetherMulti"},{"name":"proof","type":"bytes"}',
+            '{"name":"from","type":"bytes32"},{"name":"args","type":"ZetherMulti"},{"name":"auditorUA","type":"bytes32"},{"name":"auditorCheck","type":"uint8"},{"name":"proof","type":"bytes"}',
             string.concat(",", T_G1, ",", T_LEG, ",", T_MULTI),
             string.concat(
-                '"from":', h(e.from), ',"args":', multiJson(t), ',"proof":', hexJson(u.proof), _envelopeJson(e)
+                string.concat('"from":', h(e.from), ',"args":', multiJson(t), ',"auditorUA":', h(_namedAud(t))),
+                ',"auditorCheck":0,"proof":',
+                hexJson(u.proof),
+                _envelopeJson(e)
             )
         );
         (uint8 v, bytes32 r, bytes32 s) = vm.sign(PAYER_PK, d);
         IUARegistry.UASig memory auth;
         auth.signature = abi.encodePacked(r, s, v);
         return compact
-            ? abi.encodeCall(IZetherMergedT4.mtxConfidentialTransferCompact, (e, t, u.proof, auth))
-            : abi.encodeCall(IZetherMergedT4.mtxConfidentialTransfer, (e, t, u.proof, auth));
+            ? abi.encodeCall(IZetherMergedT4.mtxConfidentialTransferCompact, (e, t, _namedAud(t), 0, u.proof, auth))
+            : abi.encodeCall(IZetherMergedT4.mtxConfidentialTransfer, (e, t, _namedAud(t), 0, u.proof, auth));
     }
 
     function _envelopeJson(MetaTxLib.UAEnvelope memory e) internal pure returns (string memory) {
@@ -230,7 +238,7 @@ abstract contract ZetherGasLimitSuite is ZetherFixture {
     }
 
     /// @dev Set-auditor A2 (spec §7, CTR-ZTH-0095): a token with bit 32 whose auditor was replaced once (epoch 1, delay 0), so each
-    ///      audited transfer also writes its `entryAuditorEpoch` row; alice funded on it as in `setUp`.
+    ///      audited transfer also writes its `entryAuditorMeta` word; alice funded on it as in `setUp`.
     function _epoch1() internal {
         IFactoryToken.TokenConfig memory c = _cfg(true, uint256(1) << 40);
         c.features |= uint256(1) << GovernanceBits.AUDITOR;
@@ -239,6 +247,7 @@ abstract contract ZetherGasLimitSuite is ZetherFixture {
         bytes32 uid = EnvKit.codeUidOf(address(tok));
         IGovernance(address(tok)).grantRole(GovernanceBits.AUDITOR, nid(address(this)), uid);
         tok.setAuditorKey(ZetherKeys.pub(0xB0D1E5, bls), 1, _auditorPop(tok, 0xB0D1E5, 1), uid);
+        audUA = _uaOfKey(0xB0D1E5);
         _public(tok, vm.addr(PAYER_PK), 1000);
         _fund(tok, alice, 1_000_000);
         tok.mtxRollOver(ZetherTypes.UA.unwrap(alice.ua), 1);
@@ -256,7 +265,7 @@ abstract contract ZetherGasLimitSuite is ZetherFixture {
     }
 
     /// @dev Regular and state gas per `M` (one isolated transaction each, limit `CAP + STATE_RESERVOIR`); stops at the first
-    ///      `M` whose REGULAR gas passes `CAP - MARGIN` (state gas is not under the cap).
+    ///      `M` whose REGULAR gas passes `CAP - MARGIN` (state gas is not under the cap), or at the contract's largest `M`.
     function _measure(ZetherTypes.TransferMode mode) internal {
         vm.skip(!vm.envOr("ZETHER_GAS_PROBE", false));
         for (uint256 k; k < 4; ++k) {
@@ -283,9 +292,9 @@ abstract contract ZetherGasLimitSuite is ZetherFixture {
                         ok ? " ok" : " FAIL"
                     )
                 );
-                if (reg + MARGIN > CAP) break;
+                if (reg + MARGIN > CAP && m > 1) break;
+                require(reg + MARGIN <= CAP, "one recipient fits the cap");
                 require(ok, "settles under the cap");
-                require(m < rs.length, "more recipients needed");
             }
         }
     }
@@ -317,7 +326,8 @@ abstract contract ZetherGasLimitSuite is ZetherFixture {
             if (!relayed) {
                 Tx memory t = _proveTransfer(tok, alice, rs[0], 1000, 1_000_000, carol.ua, 0);
                 cd = abi.encodeCall(
-                    IZetherToken.mtxConfidentialTransferSingle, (_zSingle(t.payload, carol.ua), t.proof)
+                    IZetherToken.mtxConfidentialTransferSingle,
+                    (_zSingle(t.payload, carol.ua), _namedAud(_zSingle(t.payload, carol.ua)), 0, t.proof)
                 );
             } else {
                 MetaTxLib.MetaTransaction memory mt = MetaTxLib.MetaTransaction({
@@ -333,7 +343,8 @@ abstract contract ZetherGasLimitSuite is ZetherFixture {
                 });
                 Tx memory u = _proveTransfer(tok, alice, rs[0], 1000, 1_000_000, carol.ua, _addrBinding(tok, mt));
                 mt.data = abi.encodeCall(
-                    IZetherToken.mtxConfidentialTransferSingle, (_zSingle(u.payload, carol.ua), u.proof)
+                    IZetherToken.mtxConfidentialTransferSingle,
+                    (_zSingle(u.payload, carol.ua), _namedAud(_zSingle(u.payload, carol.ua)), 0, u.proof)
                 );
                 (uint8 v, bytes32 r, bytes32 s) = vm.sign(PAYER_PK, MtxDigest.metaTx(address(tok), mt));
                 cd = abi.encodeCall(IMetaTx.executeMetaTransaction, (mt, abi.encodePacked(r, s, v)));
@@ -368,6 +379,6 @@ abstract contract ZetherGasLimitSuite is ZetherFixture {
 /// forge-config: default.isolate = true
 contract ZetherGasLimitBls12381Test is ZetherGasLimitSuite {
     function _edges() internal pure override returns (uint8[8] memory) {
-        return [8, 8, 8, 8, 7, 7, 8, 8];
+        return [16, 16, 16, 16, 14, 14, 16, 16];
     }
 }

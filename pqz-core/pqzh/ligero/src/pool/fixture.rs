@@ -17,18 +17,21 @@ pub mod hidden;
 pub mod note_in;
 #[cfg(feature = "test-hooks")]
 pub mod ragequit_link;
+pub mod tax;
 #[cfg(feature = "test-hooks")]
 pub mod withdraw;
 
 use pqz_stmt::pool::{
     op_tag, Amount, Body, Flags, Header, Link, NoteIn, NoteOut, Payout, PoolName, PoolStmt,
-    Ragequit, Withdraw, WithdrawHidden, PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2,
+    Ragequit, Withdraw, WithdrawHidden,
 };
 
 use super::hash::{self as h, PoolMatrix, D8, DEPTH};
 use super::rel::{
-    ChangeWit, Keys, LinkWit, NoteInWit, NoteOutWit, OutWit, Owner, RagequitWit, Wit, WithdrawWit,
+    pool_id, ChangeWit, Keys, LinkWit, NoteInWit, NoteOutWit, OutWit, Owner, RagequitWit, Wit,
+    WithdrawWit,
 };
+pub use super::sink::{sink_key, sink_seed};
 use crate::fq::{Fq, Q};
 use crate::ring::{digits, encrypt, keypair, polys, Poly, N};
 
@@ -91,6 +94,9 @@ pub struct At {
     /// the hidden payout's recipient key and the auditor's (op 10, 11, 12's hidden payout; op 14's `pk_a`)
     pub pk_r: Vec<Poly>,
     pub pk_a: Vec<Poly>,
+    /// op 17's tax account's key and its fee payee's (the payee's is `pk_r`)
+    pub pk_tax: Vec<Poly>,
+    pub pk_fee: Vec<Poly>,
     /// the spent note: its leaf index, its 32 siblings, the deposit number of its label (and of the link)
     pub idx: u32,
     pub path: [D8; DEPTH],
@@ -134,6 +140,8 @@ impl At {
             pk_pool: sink_key(&chain_uid),
             pk_r: keypair(&polys(&small(N, 5, 1)), &polys(&small(N, 7, 1))),
             pk_a: keypair(&polys(&small(N, 6, 1)), &polys(&small(N, 9, 1))),
+            pk_tax: keypair(&polys(&small(N, 8, 1)), &polys(&small(N, 11, 1))),
+            pk_fee: keypair(&polys(&small(N, 10, 1)), &polys(&small(N, 13, 1))),
             idx: IDX,
             path: std::array::from_fn(|i| w8(&format!("path{i}"))),
             n_dep: N_DEP,
@@ -167,6 +175,9 @@ pub fn honest_at(n: PoolName, f: Flags, m: PoolMatrix, at: &At) -> Fixture {
         PoolName::NoteOut => note_out(f, m, at),
         PoolName::RagequitPub | PoolName::RagequitHid => ragequit(n, f, m, at),
         PoolName::Link => link(m, at),
+        PoolName::NoteOutTax | PoolName::NoteOutTaxFee | PoolName::NoteOutTaxFee2 => {
+            tax::Tax::new(n, f.u, m).build(at, tax::Lie::None)
+        }
     }
 }
 
@@ -234,10 +245,7 @@ pub fn keys() -> Keys {
 fn header(n: PoolName, f: Flags, m: PoolMatrix, at: &At) -> Header {
     Header {
         op_tag: op_tag(n, f),
-        psid: match m {
-            PoolMatrix::Mds => PQZH_POOL_ID_MDS,
-            PoolMatrix::P2 => PQZH_POOL_ID_P2,
-        },
+        psid: pool_id(n, m),
         chain_id: at.chain_id,
         token: at.token,
         chain_uid: at.chain_uid,
@@ -435,28 +443,6 @@ fn spend(n: PoolName, f: Flags, m: PoolMatrix, at: &At) -> Fixture {
         },
         wit: Wit::Withdraw(wit),
     }
-}
-
-/// the sink key's public seed (PQP-0005): keccak256(abi.encode("SCAAS-PQZ-POOL-SINK-V1", chainUid, keccak256(set name)))
-pub fn sink_seed(chain_uid: &[u8; 32]) -> [u8; 32] {
-    let s = b"SCAAS-PQZ-POOL-SINK-V1";
-    let mut head = [0u8; 32];
-    head[31] = 0x60;
-    let mut len = [0u8; 32];
-    len[24..].copy_from_slice(&(s.len() as u64).to_be_bytes());
-    let mut data = [0u8; 32];
-    data[..s.len()].copy_from_slice(s);
-    let set = crate::merkle::keccak(&[crate::set::NAME.as_bytes()]);
-    crate::merkle::keccak(&[&head, chain_uid, &set, &len, &data])
-}
-
-/// `pk_pool` of `chain_uid` (PQP-0005): `expand(sink_seed, N)`, the coefficients centred
-pub fn sink_key(chain_uid: &[u8; 32]) -> Vec<Poly> {
-    let c: Vec<i64> = h::expand(&sink_seed(chain_uid), N)
-        .iter()
-        .map(|f| crate::ring::centre(f.0))
-        .collect();
-    polys(&c)
 }
 
 /// op 8: a `β = 0` deposit of `at.note_in.value` (L0: `VALUE`), its digits encrypted to `at`'s `pk_pool` (PQP-0005's

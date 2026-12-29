@@ -14,6 +14,10 @@
     clippy::panic
 )]
 
+#[allow(clippy::duplicate_mod)]
+#[path = "fake_verifier.rs"]
+pub mod fake_verifier;
+
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -21,10 +25,10 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 pub const CHAIN_ID: u64 = 31337;
 
-/// How the gateway answers `POST /v1/op`.
 /// A verifier's answer `(status, body)` from its request.
 pub type VerdictFn = fn(&Value) -> (u16, Value);
 
+/// How the gateway answers `POST /v1/op`.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Gw {
     Queue,
@@ -57,6 +61,8 @@ pub struct Chain {
     pub receipts: HashMap<String, bool>,
     pub sent: Vec<String>,
     pub gw: Gw,
+    /// what [`Gw::Refuse`] answers `/v1/op` with
+    pub gw_refusal: (u16, Value),
     pub bodies: Vec<String>,
     /// called with each gateway body before the answer (a test's chain logic)
     pub on_body: Option<fn(&mut Chain, &Value)>,
@@ -98,6 +104,8 @@ pub struct Chain {
     pub answers: Vec<(String, String, String)>,
     /// `eth_call` answers above the finalized block only, read before `answers` (T26 A-10: a read at the head, not the final block)
     pub head_answers: Vec<(String, String, String)>,
+    /// `eth_call` answers at `pending` alone, read before the others: what a transaction not mined yet would change
+    pub pending_answers: Vec<(String, String, String)>,
     /// `linea_estimateGas`'s answer (T26 B2-1); `None`: the chain's own `gas`, base fee and priority fee
     pub linea: Option<Value>,
     /// `eth_getLogs` answers every log, whatever the filter and the range asked (T26 B2-4)
@@ -129,7 +137,17 @@ pub struct Chain {
     pub gateway_gets: usize,
     /// what `eth_getTransactionCount` answers for every account (0 by default)
     pub tx_count: u64,
+    /// a test's own answer to a JSON-RPC request, asked first: `Some` answers it (`{"result": …}` or `{"error": …}`), `None`
+    /// leaves it to the fake (public wraps plan A8: answers that depend on a call's gas, sender and block)
+    pub on_rpc: Option<RpcHook>,
+    /// `GET /v1/intents/{id}`'s answer (status, body) (zether-pool L4 T18); `None`: 404
+    pub intent: Option<(u16, Value)>,
+    /// every path of `GET /v1/intents/{id}`, as received
+    pub intent_gets: Vec<String>,
 }
+
+/// [`Chain::on_rpc`]: the chain and the whole request.
+pub type RpcHook = Arc<dyn Fn(&mut Chain, &Value) -> Option<Value> + Send + Sync>;
 
 impl Default for Chain {
     fn default() -> Self {
@@ -150,6 +168,7 @@ impl Default for Chain {
             receipts: HashMap::new(),
             sent: vec![],
             gw: Gw::Queue,
+            gw_refusal: (409, json!({"code": "NONCE_USED", "detail": "dead"})),
             bodies: vec![],
             on_body: None,
             gw_info: json!({"api": 1, "chains": [{"chain": CHAIN_ID, "chain_key": "evm:31337", "chain_uid": uid(),
@@ -171,6 +190,7 @@ impl Default for Chain {
             storage: HashMap::new(),
             answers: vec![],
             head_answers: vec![],
+            pending_answers: vec![],
             linea: None,
             logs_unfiltered: false,
             logs_unranged: false,
@@ -186,11 +206,52 @@ impl Default for Chain {
             storage_reads: HashMap::new(),
             gateway_gets: 0,
             tx_count: 0,
+            on_rpc: None,
+            intent: None,
+            intent_gets: vec![],
         }
     }
 }
 
 pub type Fake = Arc<Mutex<Chain>>;
+
+/// The stored `row` of an operation that may land holds what the gateway got in `body`: the job, and each of its proofs,
+/// ciphertexts and envelopes in the calldata, those of the message too where it has any. A later copy of the row proves nothing
+/// until this held: an earlier one from the store may be stripped already.
+pub fn holds_what_was_sent(row: &Value, body: &str) {
+    fn long<'a>(at: String, v: &'a Value, out: &mut Vec<(String, &'a str)>) {
+        match v {
+            // bytes: a number is decimal digits, up to 78 of them
+            Value::String(s) if s.len() > 66 && s.starts_with("0x") => out.push((at, s)),
+            Value::Array(a) => {
+                let all = a.iter().enumerate();
+                all.for_each(|(i, v)| long(format!("{at}.{i}"), v, out));
+            }
+            Value::Object(o) => o
+                .iter()
+                .for_each(|(k, v)| long(format!("{at}.{k}"), v, out)),
+            _ => {}
+        }
+    }
+    let sent: Value = serde_json::from_str(body).unwrap();
+    assert!(sent["op"].is_object(), "a job");
+    assert!(row["op_json"] == sent["op"], "it may land: the job is kept");
+    let calldata = row["calldata"].as_str().unwrap();
+    for (what, v) in [("job", &sent["op"]), ("message", &row["message"])] {
+        let mut all = vec![];
+        long(what.into(), v, &mut all);
+        assert!(
+            what == "message" || all.iter().any(|(_, s)| s.len() > 1_000),
+            "it may land: the job has its proof"
+        );
+        for (at, s) in all {
+            assert!(
+                calldata.contains(s.trim_start_matches("0x")),
+                "it may land: the calldata has {at}"
+            );
+        }
+    }
+}
 
 /// The word block 0 hash `genesis` derives on chain [`CHAIN_ID`] (NET-ALL-0022): a free-word fixture's `chain_uid`.
 pub fn uid_of(genesis: &str) -> String {
@@ -240,7 +301,7 @@ fn genesis_or(c: &Chain, h: &str) -> Option<u64> {
     }
 }
 
-fn number_of_hash(h: &str) -> Option<u64> {
+pub fn number_of_hash(h: &str) -> Option<u64> {
     if h == hash_of(0) {
         return Some(0);
     }
@@ -249,7 +310,7 @@ fn number_of_hash(h: &str) -> Option<u64> {
         .and_then(|v| v.checked_sub(0x7000))
 }
 
-fn block(c: &Chain, n: u64) -> Value {
+pub fn block(c: &Chain, n: u64) -> Value {
     let z = format!("0x{}", "00".repeat(32));
     let mut b = json!({"timestamp": format!("{:#x}", c.timestamp), "difficulty": "0x0", "extraData": "0x",
         "gasLimit": format!("{:#x}", c.block_gas_limit), "baseFeePerGas": format!("{:#x}", c.base_fee),
@@ -366,6 +427,13 @@ pub fn eip712_domain(name: &str, contract: &str, salt: &str) -> String {
 }
 
 fn rpc(c: &mut Chain, r: &Value) -> Value {
+    if let Some(h) = c.on_rpc.clone() {
+        if let Some(mut v) = h(c, r) {
+            v["jsonrpc"] = json!("2.0");
+            v["id"] = r["id"].clone();
+            return v;
+        }
+    }
     let p = &r["params"];
     let ok = |v: Value| json!({"jsonrpc": "2.0", "id": r["id"], "result": v});
     let err =
@@ -425,8 +493,9 @@ fn rpc(c: &mut Chain, r: &Value) -> Value {
             } else {
                 &[]
             };
-            if let Some((_, _, out)) = head
-                .iter()
+            let pending = c.pending_answers.iter().filter(|_| p[1] == "pending");
+            if let Some((_, _, out)) = pending
+                .chain(head)
                 .chain(&c.answers)
                 .find(|(t, d, _)| *t == to && data.starts_with(d.as_str()))
             {
@@ -455,14 +524,24 @@ fn rpc(c: &mut Chain, r: &Value) -> Value {
                 ok(json!(format!("0x{:064x}", 1)))
             } else if !c.call_revert && data == sel("predecessor()") {
                 ok(json!(format!("0x{:064x}", 0)))
+            } else if !c.call_revert && data == sel("registry()") {
+                // a contract not answered otherwise serves the registry the test names a UA's holder on, the chain's one
+                let of = sel("holderOf(bytes32)");
+                let named = c.answers.iter().find(|a| a.1.starts_with(&of));
+                let r = named.map_or(REGISTRY, |a| a.0.as_str());
+                ok(json!(format!("0x{:0>64}", &r[2..])))
             } else if !c.call_revert && data.starts_with(&sel("holderOf(bytes32)")) {
-                // a generation 1 holds what it is asked about (kind 0 and no PQZ home: read as its own records say)
+                // a generation 1 holds what it is asked about, a p256 UA (a kind that signs) with no PQZ home: read as its own records
+                // say
                 ok(json!(format!(
                     "0x{:0>64}{:064x}{:064x}",
                     to.trim_start_matches("0x"),
-                    0,
+                    0x0101,
                     0
                 )))
+            } else if !c.call_revert && data.starts_with(&sel("keyOwner(bytes32)")) {
+                // no key of the line proven yet
+                ok(json!(format!("0x{:064x}", 0)))
             } else if data.starts_with(&sel("kindHome(uint16)")) {
                 let home = c.kind_home.get(&to).unwrap_or(&to);
                 ok(json!(format!("0x{:0>64}", home.trim_start_matches("0x"))))
@@ -656,12 +735,34 @@ pub fn executed_log(contract: &str, digest: &str, n: u64, account: bool) -> Valu
         "transactionHash": format!("0x{}", "ab".repeat(32)), "transactionIndex": "0x0", "logIndex": "0x0", "removed": false})
 }
 
+/// The entries both confidential families name (docs/node/ops.md "shared pool entries", and the taxed payment).
+const SHARED: [&str; 7] = [
+    "mtxConfidentialPayWithTax",
+    "mtxPoolDepositHidden",
+    "mtxPoolDepositPublic",
+    "mtxPoolPayWithTax",
+    "mtxPoolRagequit",
+    "mtxPoolWithdraw",
+    "mtxPoolWithdrawHidden",
+];
+
+/// Whether the node refuses the job `ENTRY_AMBIGUOUS` (docs/node/job-api.md): a shared entry without `contract`.
+fn ambiguous(body: &str) -> bool {
+    let v: Value = serde_json::from_str(body).unwrap_or_default();
+    v["op"]["contract"].is_null()
+        && v["op"]["entry"]
+            .as_str()
+            .is_some_and(|e| SHARED.contains(&e))
+}
+
 /// Serves `c` on 127.0.0.1:0: JSON-RPC on `/`, the gateway on `/v1/op`. Returns the base URL.
 pub async fn serve(c: Fake) -> String {
     let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}", l.local_addr().unwrap());
     tokio::spawn(async move {
         while let Ok((mut s, _)) = l.accept().await {
+            // an answer goes out in two writes: held back, each request would wait for the client's delayed ACK (40 ms)
+            s.set_nodelay(true).unwrap();
             let c = c.clone();
             tokio::spawn(async move {
                 let mut buf = Vec::new();
@@ -693,6 +794,10 @@ pub async fn serve(c: Fake) -> String {
                     }
                     let body = buf[end + 4..end + 4 + len].to_vec();
                     buf.drain(..end + 4 + len);
+                    // no caller of a node: a program of the machine that looks at every port that opens (an editor does)
+                    if body.is_empty() && !path.contains("/v1/") {
+                        return;
+                    }
                     if !path.contains("/v1/") && c.lock().unwrap().stall {
                         c.lock()
                             .unwrap()
@@ -705,12 +810,26 @@ pub async fn serve(c: Fake) -> String {
                         if path.ends_with("/v1/gateway") {
                             c.gateway_gets += 1;
                             (200, c.gw_info.clone())
+                        } else if path.contains("/v1/intents/") {
+                            c.intent_gets.push(path.clone());
+                            c.intent
+                                .clone()
+                                .unwrap_or((404, json!({"code": "NOT_FOUND"})))
                         } else if path.ends_with("/v1/pqz-verdict") {
                             c.verdict_bodies
                                 .push(String::from_utf8_lossy(&body).to_string());
-                            match (c.verdict_fn, serde_json::from_slice::<Value>(&body)) {
-                                (Some(f), Ok(v)) => f(&v),
-                                _ => c.verdict.clone().unwrap_or((503, json!({"error": "BUSY"}))),
+                            let v: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
+                            // VWF-0008: only a request row's form is answered
+                            match (
+                                fake_verifier::refusal(fake_verifier::VERDICT, &v),
+                                c.verdict_fn,
+                            ) {
+                                (Some(no), _) => no,
+                                (None, Some(f)) => f(&v),
+                                (None, None) => c
+                                    .verdict
+                                    .clone()
+                                    .unwrap_or_else(|| fake_verifier::error("BUSY")),
                             }
                         } else if path.contains("/v1/dex/") {
                             // the DEX venue's routes (plan T17): every body and path recorded; a place answers its state, a
@@ -735,11 +854,13 @@ pub async fn serve(c: Fake) -> String {
                                 f(&mut c, &v);
                             }
                             match c.gw {
+                                _ if ambiguous(&text) => (
+                                    422,
+                                    json!({"code": "ENTRY_AMBIGUOUS", "detail": "op.contract"}),
+                                ),
                                 Gw::Queue => (202, json!({"status": "queued", "intent_id": "i1"})),
                                 Gw::Down => (503, json!({"error": "BUSY"})),
-                                Gw::Refuse => {
-                                    (409, json!({"code": "NONCE_USED", "detail": "dead"}))
-                                }
+                                Gw::Refuse => c.gw_refusal.clone(),
                             }
                         } else {
                             c.requests.push(String::from_utf8_lossy(&body).to_string());
@@ -767,6 +888,123 @@ pub async fn serve(c: Fake) -> String {
         }
     });
     url
+}
+
+/// The verifiers of the P-256 kinds that `registry` names, both on the precompile or both on Solidity.
+#[allow(dead_code)] // the quotes' suites only
+pub fn p256_by_precompile(c: &Fake, registry: &str, on: bool) {
+    let sel = |s: &str| keccak_hex(s.as_bytes())[..10].to_string();
+    let mut c = c.lock().unwrap();
+    for kind in [0x0100u16, 0x0101] {
+        let v = format!("0x{:040x}", 0xe000 + u32::from(kind));
+        let of = format!("{}{kind:064x}", sel("verifierOf(uint16)"));
+        let to = format!("0x{:0>64}", &v[2..]);
+        c.answers.push((registry.into(), of, to));
+        let on = format!("0x{:064x}", u8::from(on));
+        c.answers.push((v, sel("PRECOMPILE()"), on));
+    }
+}
+
+/// The registry a contract's env names where no test names one.
+const REGISTRY: &str = "0x5ca00000000000000000000000000000000000f1";
+
+/// `contract`'s env names the generation `serves` of `line` (oldest first), and the generation `held` holds `ua` (1 the first), a UA of `kind`:
+/// each registry answers for its own generation and the ones before it.
+#[allow(dead_code)] // the receiver checks' suites only
+pub fn serves(
+    c: &Fake,
+    line: &[&str],
+    (contract, serves): (&str, usize),
+    (ua, held, kind): (&str, usize, u16),
+) {
+    let sel = |s: &str| keccak_hex(s.as_bytes())[..10].to_owned();
+    let word = |a: &str| format!("0x{:0>64}", a.trim_start_matches("0x").to_ascii_lowercase());
+    let asked = format!("{}{}", sel("holderOf(bytes32)"), &ua[2..]);
+    let mut rows = vec![(contract, sel("registry()"), word(line[serves - 1]))];
+    for (i, r) in line.iter().enumerate() {
+        let before = i.checked_sub(1).map_or("0x0", |b| line[b]);
+        rows.push((r, sel("generation()"), format!("0x{:064x}", i + 1)));
+        rows.push((r, sel("predecessor()"), word(before)));
+        let (holder, kind) = match i + 1 >= held {
+            true => (line[held - 1], kind),
+            false => ("0x0", 0),
+        };
+        rows.push((
+            r,
+            asked.clone(),
+            format!("{}{kind:064x}{:064x}", word(holder), 0),
+        ));
+    }
+    let mut c = c.lock().unwrap();
+    for (at, data, row) in rows {
+        let at = at.to_ascii_lowercase();
+        c.answers.retain(|(a, d, _)| (a, d) != (&at, &data));
+        c.answers.insert(0, (at, data, row));
+    }
+}
+
+/// `registry`'s line holds `ua` (`0x` hex) as a UA of `kind`, or holds no such UA.
+pub fn holds(c: &Fake, registry: &str, ua: &str, kind: Option<u16>) {
+    let registry = registry.to_ascii_lowercase();
+    let data = format!("{}{}", &keccak_hex(b"holderOf(bytes32)")[..10], &ua[2..]);
+    let holder = kind.map_or("", |_| &registry[2..]);
+    let row = format!("0x{holder:0>64}{:064x}{:064x}", kind.unwrap_or(0), 0);
+    let mut c = c.lock().unwrap();
+    c.answers.retain(|(_, d, _)| *d != data);
+    c.answers.insert(0, (registry, data, row));
+}
+
+/// How often `ua`'s holder was asked for.
+pub fn holder_reads(c: &Fake, ua: &str) -> usize {
+    let data = format!("{}{}", &keccak_hex(b"holderOf(bytes32)")[..10], &ua[2..]);
+    let c = c.lock().unwrap();
+    c.requests.iter().map(|r| r.matches(&data).count()).sum()
+}
+
+/// `to` answers as `from` does now: its words, views, code, nonce and domain, and each word of `slots` (one of `from`'s, one of
+/// `to`'s) at that contract: a second token.
+#[allow(dead_code)] // the taxed payments' suites only
+pub fn twin(c: &Fake, from: &str, to: &str, (at, slots): (&str, [String; 2])) {
+    let mut c = c.lock().unwrap();
+    let words: Vec<_> = c.storage.iter().filter(|(k, _)| k.0 == from).collect();
+    let words = words
+        .into_iter()
+        .map(|(k, v)| ((to.into(), k.1.clone()), v.clone()));
+    let words: Vec<_> = words.collect();
+    c.storage.extend(words);
+    let [one, two] = slots;
+    if let Some(v) = c.storage.get(&(at.into(), one)).cloned() {
+        c.storage.insert((at.into(), two), v);
+    }
+    let views: Vec<_> = c.answers.iter().filter(|a| a.0 == from).cloned().collect();
+    c.answers
+        .extend(views.into_iter().map(|(_, d, r)| (to.into(), d, r)));
+    if let Some(v) = c.code.get(from).cloned() {
+        c.code.insert(to.into(), v);
+    }
+    if let Some(v) = c.nonces.get(from).copied() {
+        c.nonces.insert(to.into(), v);
+    }
+    if let Some(v) = c.domains.get(from).cloned() {
+        c.domains.insert(to.into(), v);
+    }
+}
+
+/// Makes `c` another chain, its contracts, domains and gateway that one's: its `chain_uid`.
+#[allow(dead_code)] // the taxed payments' suites only
+pub fn elsewhere(c: &Fake) -> String {
+    let mut c = c.lock().unwrap();
+    c.genesis = format!("0x{}", "77".repeat(32));
+    let (was, now) = (uid(), uid_of(&c.genesis));
+    for code in c.code.values_mut() {
+        *code = code.replace(&was[2..], &now[2..]);
+    }
+    for d in c.domains.values_mut() {
+        d.1 = now.clone();
+    }
+    let gw = c.gw_info.to_string().replace(&was, &now);
+    c.gw_info = serde_json::from_str(&gw).unwrap();
+    now
 }
 
 pub fn fake() -> Fake {

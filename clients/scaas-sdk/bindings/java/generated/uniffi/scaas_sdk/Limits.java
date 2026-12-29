@@ -49,6 +49,16 @@ public class Limits {
      * spends nothing natively (`FeeAboveCap`: fail closed). EVM's self-relay keeps `max_cost`
      */
     private java.util.List<NativeCap> maxNativeCost;
+    /**
+     * the set of `validUntilBlock` offsets of a pool withdraw, in blocks from the current one (ZAP-0052; owner 2026-12-24): a
+     * withdraw names one of them, never a block of its own. `ZetherPoolRelease::valid_blocks` of a chain profile overrides the set
+     */
+    private long[] poolValidBlocks;
+    /**
+     * how long past the chain head's time a PQZ verdict must still be valid to be attached or sent, in seconds (OPL-0003;
+     * owner 2026-12-09, default 180): the block that includes the transaction is later than the head
+     */
+    private long verdictMarginSecs;
 
     public Limits(
         java.lang.String maxFeePerGas, 
@@ -61,7 +71,9 @@ public class Limits {
         long maxValidSecs, 
         int eventQueue, 
         long stateRetentionSecs, 
-        java.util.List<NativeCap> maxNativeCost
+        java.util.List<NativeCap> maxNativeCost, 
+        long[] poolValidBlocks, 
+        long verdictMarginSecs
     ) {
         
         this.maxFeePerGas = maxFeePerGas;
@@ -85,6 +97,10 @@ public class Limits {
         this.stateRetentionSecs = stateRetentionSecs;
         
         this.maxNativeCost = maxNativeCost;
+        
+        this.poolValidBlocks = poolValidBlocks;
+        
+        this.verdictMarginSecs = verdictMarginSecs;
     }
     
     public java.lang.String maxFeePerGas() {
@@ -130,6 +146,14 @@ public class Limits {
     public java.util.List<NativeCap> maxNativeCost() {
         return this.maxNativeCost;
     }
+    
+    public long[] poolValidBlocks() {
+        return this.poolValidBlocks;
+    }
+    
+    public long verdictMarginSecs() {
+        return this.verdictMarginSecs;
+    }
     public void setMaxFeePerGas(java.lang.String maxFeePerGas) {
         this.maxFeePerGas = maxFeePerGas;
     }
@@ -163,6 +187,12 @@ public class Limits {
     public void setMaxNativeCost(java.util.List<NativeCap> maxNativeCost) {
         this.maxNativeCost = maxNativeCost;
     }
+    public void setPoolValidBlocks(long[] poolValidBlocks) {
+        this.poolValidBlocks = poolValidBlocks;
+    }
+    public void setVerdictMarginSecs(long verdictMarginSecs) {
+        this.verdictMarginSecs = verdictMarginSecs;
+    }
 
     
 
@@ -192,7 +222,11 @@ public class Limits {
               
               stateRetentionSecs == t.stateRetentionSecs && 
               
-              java.util.Objects.equals(maxNativeCost, t.maxNativeCost)
+              java.util.Objects.equals(maxNativeCost, t.maxNativeCost) && 
+              
+              java.util.Objects.equals(poolValidBlocks, t.poolValidBlocks) && 
+              
+              verdictMarginSecs == t.verdictMarginSecs
               
             );
         };
@@ -212,6 +246,8 @@ public class Limits {
         result = 31 * result + java.lang.Integer.hashCode(eventQueue);
         result = 31 * result + java.lang.Long.hashCode(stateRetentionSecs);
         result = 31 * result + java.util.Objects.hashCode(maxNativeCost);
+        result = 31 * result + java.util.Objects.hashCode(poolValidBlocks);
+        result = 31 * result + java.lang.Long.hashCode(verdictMarginSecs);
         return result;
     }
 

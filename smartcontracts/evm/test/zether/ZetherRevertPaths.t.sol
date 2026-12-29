@@ -170,7 +170,7 @@ contract ZetherRevertPathsTest is ZetherFixture {
 
     function _call(bytes memory payload, bytes memory proof, ZetherTypes.UA ben, bytes memory err) internal {
         vm.expectRevert(err);
-        tok.mtxConfidentialTransferSingle(_zSingle(payload, ben), proof);
+        tok.mtxConfidentialTransferSingle(_zSingle(payload, ben), _namedAud(_zSingle(payload, ben)), 0, proof);
     }
 
     function test_transferToSelfRejected() public {
@@ -228,9 +228,13 @@ contract ZetherRevertPathsTest is ZetherFixture {
         ZetherTypes.UA n = _none();
         bytes[9] memory calls = [
             abi.encodeCall(IConfidentialToken.mtxShield, (ZetherTypes.UA.unwrap(alice.ua), 1)),
-            abi.encodeCall(IZetherToken.mtxConfidentialTransfer, (_zMulti("", n), "")),
-            abi.encodeCall(IZetherToken.mtxConfidentialTransferCompact, (_zMulti("", n), "")),
-            abi.encodeCall(IZetherToken.mtxConfidentialTransferSingle, (_zSingle("", n), "")),
+            abi.encodeCall(IZetherToken.mtxConfidentialTransfer, (_zMulti("", n), _namedAud(_zMulti("", n)), 0, "")),
+            abi.encodeCall(
+                IZetherToken.mtxConfidentialTransferCompact, (_zMulti("", n), _namedAud(_zMulti("", n)), 0, "")
+            ),
+            abi.encodeCall(
+                IZetherToken.mtxConfidentialTransferSingle, (_zSingle("", n), _namedAud(_zSingle("", n)), 0, "")
+            ),
             abi.encodeCall(IZetherToken.mtxUnshield, (_zBurn("", n), 1, bytes32(uint256(uint160(address(0xD)))), "")),
             abi.encodeCall(IZetherToken.mtxRollOver, (ZetherTypes.UA.unwrap(alice.ua), 1)),
             abi.encodeCall(IZetherToken.mtxRollOverBatch, (new ZetherTypes.UA[](0))),

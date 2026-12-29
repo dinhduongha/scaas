@@ -16,11 +16,13 @@
 //!   the length slot of `entries[entryRef]` then its data slots; `entryPtr` the word of `entryPtrs[entryRef]`; when that is
 //!   non-zero (commit-reveal), `blob` `{address, code}` (`eth_getCode` of the pointer: `0x00 ‖ R`) and `memoWords` (the
 //!   length slot of `memos[entryRef]`, then its data slots);
-//! - the token: `psid` (slot 6), `modes` (slot 0: `verifier(160) ‖ disclosureMode(8) ‖ auditorMode(8) ‖ auditorEpoch(32)`),
-//!   and for an entry's auditor (CTR-ZTH-0095, set-auditor spec §9) `entryAuditorEpoch` (the word of
-//!   `entryAuditorEpoch[entryRef]`, slot 17; 0 when absent) and `auditorKeyWords`: the words of the key of the entry's epoch,
-//!   the length slot 5 (the current key, an entry of the current epoch) or of `auditorKeys[epoch]` (slot 16, an earlier
-//!   epoch), then its data slots.
+//! - the token: `psid` (slot 6), `modes` (slot 0: `verifier(160) ‖ disclosureMode(8) ‖ auditorMode(8) ‖ auditorEpoch(32) ‖
+//!   auditorList(8)`, the last one the token's creation with bit 32), and for an entry's auditor (CTR-ZTH-0095, ABS-0008) the
+//!   entry's two words, `entryAuditorMeta` (`entryAuditorMeta[entryRef]`, slot 17: `epoch(32) ‖ auditorCheck(8) ‖ shared(8)`)
+//!   and `entryAuditorUA` (`entryAuditorUA[entryRef]`, slot 24), each required, zero when absent on chain; and
+//!   `auditorKeyWords`, the words of that auditor's key: a listed auditor's `listedAuditors[UA].key` (slot 20), else the
+//!   shared one's at the length slot 5 (the current key, an entry of the current epoch) or of `auditorKeys[epoch]`
+//!   (slot 16, an earlier epoch); the length slot, then its data slots.
 //!
 //! - a hidden withdraw's credit (zether-pool, `scaas.zether.pool`, ZAP-0013 / ZAP-0065; [`POOL_LAYOUT`]): `nf`, and
 //!   `creditWords` `[{slot, word}]`: the word of `poolCredits[nf]` (`pointer ‖ keyEpoch`), then the `record` `bytes` at the
@@ -35,14 +37,42 @@
 //!   is read first (an all-zero link; a credit whose copy is `(O, O)`); every present one's `keyEpoch` must name this
 //!   reader's key, before any key use.
 //!
+//! - an auditor's read of a hidden deposit (zether-pool `zetherPoolDepositRead`, ZAP-0074; ZAP-0010, ZAP-0015, ZAP-0024):
+//!   `index` its position in `poolDeposits`, `labelWords` the one word of `depositLabels[index]`, `depositWords` the three
+//!   words of `deposits[label]` in slot order, then the entry `R` at the record's reference with its auditor words as
+//!   above. The label and the reference are recomputed from the record's `depositor` and `sendCounter`, and `R` pays
+//!   exactly one leg to the pool's sink key; the copy is that leg's.
+//!
+//! - a transfer's record (PFS-0002, ZTX-0023; [`TAX_LAYOUT`]): `taxWords` the three words of `entryRecords[entryRef]` in slot
+//!   order: the sender and its counter for every transfer that credits an account, the class, the flags, the envelopes' pointer
+//!   and `payId` for a taxed payment alone (`envelopeBlob` `{address, code}` when it has an envelope), beside the entry `R`.
+//!   The sender's taxed payment (`taxedSent`, read by [`taxed_sent`]) is named by its `sendCounter`, as `recoverTransfer`.
+//! - a receiver's credit (`receivedCredit`, PFS-0001, PFS-0007, PFS-0008; [`Prepared::credited`], [`credit_amount`],
+//!   [`taxed_credit`]), named by its own `pendingSeq`: `indexWords` is the one word of `creditRefs[ua][pendingSeq]`.
+//!   0: a shield, and `shieldWords` the two words of `shieldRecords[ua][pendingSeq]`, public. Else `taxWords` and
+//!   `nullifierWords`, the records the token (`entryRecords`) and the pool (`nullifiers`, one word) hold under that word, are both
+//!   given, zero where there is none: the one that exists says what the word is, and both or neither is reported and never
+//!   guessed. A transfer has its entry's words as above; a spend has `spend`, the words its kind leads to: none for a public
+//!   amount, a ragequit's `labelWords` and `depositWords` at its recorded deposit index, a hidden amount's as `poolCredit`, a
+//!   taxed payment's as `poolTaxed`.
+//! - an auditor's read of an entry (`auditorRead`; ABS-0016, ZTX-0032), ordinary or taxed: the entry with its two auditor words
+//!   and the key they name as above, and `taxWords` as above: three zeros for a hidden pool deposit alone, whose one leg pays
+//!   the pool's sink. The record is held to the entry (its reference, `fromUA`, `sendCounter`, its form), and the key
+//!   the entry records to this reader's, before any key use. The answer is every leg's amount or that it is above the
+//!   caller's bound, the recorded auditor and the tax record's public parts; no opening and no proof is made.
+//! - a taxed payment from the pool (ZPX-0012; [`POOL_TAX_LAYOUT`]), named by its `nf`: `creditWords` the word of
+//!   `poolTaxCredits[nf]`, `blob` its code (one `R_w` per leg), `taxWords` the six words of `poolTaxRecords[nf]`, `envelopeBlob`
+//!   when it has an envelope. `poolTaxed`: the reader's own leg, or none ([`Prepared::pool_taxed`] holds the public record alone);
+//!   `poolTaxedCopies`: the auditor's copy of every leg, `modes` and `auditorKeyWords` as above.
+//!
 //! UNAUDITED.
 
 use rand_core::{CryptoRng, RngCore};
 use serde_json::{json, Map, Value};
 
 use crate::api::{
-    bsgs_params, ct_json, hx, open_memo_with, prove_burn_with, prove_transfer_multi_with,
-    prove_transfer_with, recover_transfer_with,
+    bsgs_bits, bsgs_params, ct_json, hx, open_memo_with, opt_fixed, prove_burn_with,
+    prove_transfer_multi_with, prove_transfer_with, recover_transfer_with,
 };
 use crate::bulletproofs::Gens;
 use crate::curve::{
@@ -52,6 +82,9 @@ use crate::curve::{
 use crate::elgamal::{cached_table, check_balance, BsgsParams, BsgsTable, Ciphertext};
 use crate::keys::ZetherKey;
 use crate::schnorr::{self, OpeningKind};
+use crate::tax::MAX_TAX_CLASS;
+use crate::tax_build::{PayRef, Role, ENVELOPE_LEN};
+use crate::tax_state::{self, TaxedCredit, TaxedEntry, TokenAt};
 
 type R<T> = Result<T, String>;
 type B = Bls12381;
@@ -71,6 +104,8 @@ pub const LAYOUT: &[(&str, u64, u64, usize, usize)] = &[
     ("disclosureMode", 0, 0, 20, 1),
     ("auditorMode", 0, 0, 21, 1),
     ("auditorEpoch", 0, 0, 22, 4),
+    ("auditorList", 0, 0, 26, 1),
+    ("confidentialFee", 3, 0, 0, 32),
     ("auditorKey", 5, 0, 0, 32),
     ("psid", 6, 0, 0, 32),
     ("acct[U].accC", 8, 0, 0, 32),
@@ -86,6 +121,36 @@ pub const LAYOUT: &[(&str, u64, u64, usize, usize)] = &[
     ("memos[V]", 11, 0, 0, 32),
     ("auditorKeys[E]", 16, 0, 0, 32),
     ("entryAuditorEpoch[V]", 17, 0, 0, 4),
+    ("entryAuditorMeta[V].auditorCheck", 17, 0, 4, 1),
+    ("entryAuditorMeta[V].shared", 17, 0, 5, 1),
+    ("listedAuditors[V].enabled", 20, 0, 0, 1),
+    ("listedAuditors[V].eta", 20, 0, 1, 8),
+    ("listedAuditors[V].key", 20, 1, 0, 32),
+    ("uaAuditors[U]", 21, 0, 0, 32),
+    ("uaGroups[U]", 22, 0, 0, 4),
+    ("groupAuditors[G]", 23, 0, 0, 32),
+    ("entryAuditorUA[V]", 24, 0, 0, 32),
+];
+
+/// The record of a transfer (`ZetherLib.EntryRecord`), the credit index and a shield's record, as [`LAYOUT`]'s rows;
+/// `tests/state_tax.rs` compares them with the pin of `test/v2/layout/namespaces.json`. `flags`: 1 the fee leg, 2 the auditor's
+/// copies, 4 and 8 the payee's and the tax account's envelope, 16 a public fee. `entryPtrs`' versions are a taxed payment's
+/// (PFS-0011).
+pub const TAX_LAYOUT: &[(&str, u64, u64, usize, usize)] = &[
+    ("entryPtrs[V].termsVersion", 10, 0, 20, 2),
+    ("entryPtrs[V].minAmtVersion", 10, 0, 22, 2),
+    ("entryPtrs[V].feeFloorsVersion", 10, 0, 24, 2),
+    ("entryRecords[V].envelopes", 18, 0, 0, 20),
+    ("entryRecords[V].taxClass", 18, 0, 20, 1),
+    ("entryRecords[V].flags", 18, 0, 21, 1),
+    ("entryRecords[V].sendCounter", 18, 0, 22, 8),
+    ("entryRecords[V].fromUA", 18, 1, 0, 32),
+    ("entryRecords[V].payId", 18, 2, 0, 32),
+    ("creditRefs[U][3]", 19, 0, 0, 32),
+    ("shieldRecords[U][5].payer", 25, 0, 0, 20),
+    ("shieldRecords[U][5].amount", 25, 0, 20, 7),
+    ("shieldRecords[U][5].blockNumber", 25, 0, 27, 5),
+    ("shieldRecords[U][5].payerUA", 25, 1, 0, 32),
 ];
 
 /// The namespace root of `scaas.zether.pool` (`keccak256(abi.encode(uint256(keccak256("scaas.zether.pool")) - 1)) & ~0xff`).
@@ -95,14 +160,65 @@ pub const POOL_ROOT: W = [
 ];
 
 /// The pool fields the words parse (`ZetherPoolStore.Layout.poolCredits`, pinned in `test/v2/layout/namespaces.json`
-/// `zetherPool`; `tests/state_pool.rs` compares them), as [`LAYOUT`]'s rows.
+/// `zetherPool`; `tests/state_pool.rs` compares them), as [`LAYOUT`]'s rows; and the fields the SDK's pool reading layer
+/// reads its whole pages and root rings at (zether-pool L4 Task 4, its controller call 3: the SDK writes no slot of its
+/// own beside this table).
 pub const POOL_LAYOUT: &[(&str, u64, u64, usize, usize)] = &[
+    ("ragequitMode", 0, 0, 1, 1),
+    ("auditorLink", 0, 0, 2, 1),
+    ("associationMode", 0, 0, 3, 1),
+    ("depositProofSystem", 0, 0, 4, 1),
+    ("nextIndex", 5, 0, 0, 8),
+    ("rootCount", 5, 0, 8, 8),
+    ("deliveryCount", 5, 0, 24, 8),
+    ("roots[0]", 38, 0, 0, 32),
+    ("roots[29]", 67, 0, 0, 32),
+    ("leaves[U]", 68, 0, 0, 32),
+    ("deposits[V].excluded", 72, 2, 9, 1),
+    ("depositLabels.length", 73, 0, 0, 32),
+    ("deliveries[U].leafIndex", 75, 0, 0, 4),
+    ("deliveries[U].pointer", 75, 0, 4, 20),
+    ("assocRoots[0]", 108, 0, 0, 32),
+    ("assocRoots[29]", 137, 0, 0, 32),
+    ("assocEpoch", 138, 0, 0, 4),
+    ("assocWindow", 138, 0, 4, 4),
+    ("aspSeq", 138, 0, 8, 8),
+    ("aspRoots[0]", 139, 0, 0, 32),
+    ("aspRoots[29]", 168, 0, 0, 32),
     ("poolCredits[V].pointer", 170, 0, 0, 20),
     ("poolCredits[V].keyEpoch", 170, 0, 20, 4),
     ("poolCredits[V].record", 170, 1, 0, 32),
     ("spends[U]", 71, 0, 0, 32),
+    ("spendCount", 5, 0, 16, 8),
+    ("nullifiers[V]", 69, 0, 0, 32),
+    ("withdrawMemos[V]", 70, 0, 0, 32),
+    ("deposits[V].depositor", 72, 0, 0, 32),
+    ("deposits[V].ref", 72, 1, 0, 32),
+    ("deposits[V].leafIndex", 72, 2, 0, 4),
+    ("deposits[V].source", 72, 2, 8, 1),
+    ("deposits[V].sendCounter", 72, 2, 10, 8),
+    ("deposits[V].excludeRef", 72, 3, 0, 32),
+    ("poolNonce[U]", 74, 0, 0, 8),
     ("auditorLinks[V].pointer", 169, 0, 0, 20),
     ("auditorLinks[V].keyEpoch", 169, 0, 20, 4),
+];
+
+/// The fields of a taxed payment from the pool (`ZetherPoolStore.TaxCredit`, `TaxRecord`), as [`LAYOUT`]'s rows, pinned as
+/// [`TAX_LAYOUT`]. `flags` are the balance payment's but for its public fee.
+pub const POOL_TAX_LAYOUT: &[(&str, u64, u64, usize, usize)] = &[
+    ("poolTaxCredits[V].pointer", 171, 0, 0, 20),
+    ("poolTaxCredits[V].keyEpoch", 171, 0, 20, 4),
+    ("poolTaxRecords[V].taxClass", 172, 0, 0, 1),
+    ("poolTaxRecords[V].flags", 172, 0, 1, 1),
+    ("poolTaxRecords[V].envelopes", 172, 0, 2, 20),
+    ("poolTaxRecords[V].termsVersion", 172, 0, 22, 2),
+    ("poolTaxRecords[V].minAmtVersion", 172, 0, 24, 2),
+    ("poolTaxRecords[V].feeFloorsVersion", 172, 0, 26, 2),
+    ("poolTaxRecords[V].payee", 172, 1, 0, 32),
+    ("poolTaxRecords[V].taxAccount", 172, 2, 0, 32),
+    ("poolTaxRecords[V].feePayee", 172, 3, 0, 32),
+    ("poolTaxRecords[V].payId", 172, 4, 0, 32),
+    ("poolTaxRecords[V].splitMemo", 172, 5, 0, 24),
 ];
 
 /// The families whose layout parser exists (EVM first; another family's words are refused until its parser exists).
@@ -121,6 +237,12 @@ pub const COMMANDS: &[&str] = &[
     "openDisclosure",
     "poolCredit",
     "poolLink",
+    "poolDeposit",
+    "receivedCredit",
+    "taxedSent",
+    "poolTaxed",
+    "poolTaxedCopies",
+    "auditorRead",
 ];
 
 const LOC: &[&str] = &[
@@ -164,7 +286,8 @@ const WORDS: &[&str] = &[
     "blob",
     "memoWords",
     "modes",
-    "entryAuditorEpoch",
+    "entryAuditorMeta",
+    "entryAuditorUA",
     "auditorKeyWords",
     "nf",
     "creditWords",
@@ -172,9 +295,28 @@ const WORDS: &[&str] = &[
     "linkWords",
     "linkBlob",
     "labels",
+    "labelWords",
+    "depositWords",
+    "pendingSeq",
+    "indexWords",
+    "shieldWords",
+    "nullifierWords",
+    "spend",
+    "taxWords",
+    "envelopeBlob",
+    "kemPkPayee",
+    "kemPkTax",
 ];
-/// The words of an entry's auditor key (CTR-ZTH-0095): the token's epoch, the entry's, the key of that epoch.
-const AUDITOR: &[&str] = &["modes", "entryAuditorEpoch", "auditorKeyWords"];
+/// The words of an entry's auditor key (CTR-ZTH-0095, ABS-0008): the token's epoch and list bit, the entry's two words, the
+/// key they name.
+const AUDITOR: &[&str] = &[
+    "modes",
+    "entryAuditorMeta",
+    "entryAuditorUA",
+    "auditorKeyWords",
+];
+/// A payment's auditor (ABS-0001): its key, its UA and the check flag.
+const NAMED: &[&str] = &["yAud", "auditorUA", "auditorCheck"];
 
 /// The allow-list of `cmd`'s fields: never `key`, a ciphertext (`acc`, `ct`, `pending`), an entry, a memo, a payload or a
 /// state field the words give (`accSeq`, a leg's points).
@@ -183,24 +325,64 @@ pub fn allowed(cmd: &str, field: &str) -> bool {
     let debit = |l: &[&str]| has(LOC) || has(ACCT) || has(DEBIT) || has(BSGS) || has(l);
     match cmd {
         "balance" | "pendingBalance" => has(LOC) || has(ACCT) || has(BSGS),
-        "checkBalance" => has(LOC) || has(ACCT) || field == "cacheBox",
-        "proveTransfer" => debit(&["yTo", "yAud", "amount"]),
-        "proveTransferMulti" => debit(&[
-            "yAud",
-            "mode",
-            "recipients",
-            "decoyFee",
-            "minDecoyFee",
-            "uaSigner",
-            "uaSignerGas",
-        ]),
+        // the bounds are a debit's ([`debit`]): the box alone answers the command itself
+        "checkBalance" => has(LOC) || has(ACCT) || has(BSGS) || field == "cacheBox",
+        "proveTransfer" => debit(&["yTo", "amount"]) || has(NAMED),
+        "proveTransferMulti" => {
+            debit(&[
+                "mode",
+                "recipients",
+                "decoyFee",
+                "minDecoyFee",
+                "uaSigner",
+                "uaSignerGas",
+            ]) || has(NAMED)
+        }
         "proveBurn" => debit(&["amount", "recipient", "unwrapBinding"]),
         "openMemo" => has(LOC) || has(ENTRY),
         "recoverTransfer" => has(LOC) || has(ENTRY) || has(BSGS) || has(AUDITOR),
+        "taxedSent" => {
+            allowed("recoverTransfer", field)
+                || has(&["taxWords", "envelopeBlob", "kemPkPayee", "kemPkTax"])
+        }
+        "receivedCredit" => {
+            has(LOC)
+                || has(BSGS)
+                || has(&["pendingSeq", "indexWords", "shieldWords"])
+                || has(&["taxWords", "nullifierWords", "envelopeBlob", "spend"])
+                || has(&["entryWords", "entryPtr", "blob", "memoWords"])
+        }
+        "poolTaxed" => {
+            has(LOC)
+                || has(BSGS)
+                || has(&["nf", "creditWords", "blob", "taxWords", "envelopeBlob"])
+                || has(&["kemPkPayee", "kemPkTax"])
+        }
+        "poolTaxedCopies" => {
+            has(LOC)
+                || has(BSGS)
+                || has(&["nf", "creditWords", "blob", "taxWords", "envelopeBlob"])
+                || has(&["modes", "auditorKeyWords"])
+        }
+        "auditorRead" => has(LOC) || has(ENTRY) || has(BSGS) || has(AUDITOR) || field == "taxWords",
         "openDisclosure" => {
             has(LOC) || has(ENTRY) || has(BSGS) || has(AUDITOR) || has(&["kind", "index"])
         }
         "poolCredit" => has(LOC) || has(BSGS) || has(&["nf", "creditWords", "blob"]),
+        "poolDeposit" => {
+            has(LOC)
+                || has(BSGS)
+                || has(AUDITOR)
+                || has(&[
+                    "index",
+                    "labelWords",
+                    "depositWords",
+                    "entryWords",
+                    "entryPtr",
+                    "blob",
+                    "memoWords",
+                ])
+        }
         "poolLink" => {
             has(LOC)
                 || has(BSGS)
@@ -279,6 +461,7 @@ fn add(a: &W, i: u64) -> W {
 fn lay(label: &str) -> R<(u64, u64, usize, usize)> {
     LAYOUT
         .iter()
+        .chain(TAX_LAYOUT)
         .find(|r| r.0 == label)
         .map(|r| (r.1, r.2, r.3, r.4))
         .ok_or_else(|| format!("no layout row {label}"))
@@ -444,6 +627,9 @@ pub struct Entry {
     pub memo: Option<Vec<u8>>,
     pub single: bool,
     pub m: usize,
+    /// `termsVersion`, `minAmtVersion`, `feeFloorsVersion` of the words a taxed payment was proven against (PFS-0011), beside
+    /// the record's pointer; zeros for any other entry.
+    pub versions: [u16; 3],
 }
 
 impl Entry {
@@ -483,6 +669,7 @@ fn entry(v: &Value, chain_id: u64, chain_uid: &W, token: &[u8; 20]) -> R<Entry> 
     )?;
     let ptr_word = wordf(v, "entryPtr")?;
     let has = |k: &str| v.get(k).is_some_and(|x| !x.is_null());
+    let mut versions = [0; 3];
     let (record, memo) = if ptr_word == [0; 32] {
         if inline.is_empty() || has("blob") || has("memoWords") {
             return Err("an inline entry has its record and no blob or memo".into());
@@ -491,9 +678,10 @@ fn entry(v: &Value, chain_id: u64, chain_uid: &W, token: &[u8; 20]) -> R<Entry> 
     } else {
         let (_, _, byte, width) = lay("entryPtrs[V]")?;
         let at = 32 - byte - width;
-        if !inline.is_empty() || ptr_word[..at].iter().any(|b| *b != 0) {
+        if !inline.is_empty() || ptr_word[..6] != [0; 6] || ptr_word[at..] == [0; 20] {
             return Err("a commit-reveal entry has a pointer and no inline record".into());
         }
+        versions = versions_at(&ptr_word, at);
         let b = get(v, "blob")?;
         if b.as_object().is_none_or(|o| o.len() != 2) || hexb(get(b, "address")?)? != ptr_word[at..]
         {
@@ -537,22 +725,62 @@ fn entry(v: &Value, chain_id: u64, chain_uid: &W, token: &[u8; 20]) -> R<Entry> 
         memo,
         single,
         m,
+        versions,
     })
 }
 
-/// The auditor key of the entry's epoch (CTR-ZTH-0095, set-auditor spec §9): `entryAuditorEpoch` (the word of
-/// `entryAuditorEpoch[entryRef]`, 0 when absent; which word it is, is the reading layer's duty, R1-R7) against the
-/// token's `auditorEpoch` (`modes`): the current key (slot 5) for an entry of the current epoch, else `auditorKeys[epoch]`
-/// (slot 16); `auditorKeyWords` the words of that `bytes`, `O` when empty (a token without an auditor). An entry epoch past
-/// the token's, or a word with bytes outside its field, is refused. Public data: no key is used.
-fn entry_auditor_key(v: &Value) -> R<G<B>> {
-    let current = field_u64(&wordf(v, "modes")?, "auditorEpoch")?;
-    let w = wordf(v, "entryAuditorEpoch")?;
-    let (_, _, byte, width) = lay("entryAuditorEpoch[V]")?;
-    if w[..32 - byte - width].iter().any(|b| *b != 0) {
-        return Err("not an entryAuditorEpoch word".into());
+/// The three versions of PFS-0011, two bytes each, that end before byte `end` of `w`, the terms' the last.
+fn versions_at(w: &W, end: usize) -> [u16; 3] {
+    [1, 2, 3].map(|i| u16::from_be_bytes([w[end - 2 * i], w[end - 2 * i + 1]]))
+}
+
+/// The key of the entry's recorded auditor (ABS-0008, CTR-ZTH-0095), from the record and never the current state; `O` for an
+/// entry without the copy, which records nothing. Both words are required inputs (which words they are, is the reading layer's
+/// duty, R1-R7). On a token created with bit 32 the entry's auditor is either listed (its UA word) or, by the written bit
+/// `shared`, the shared one of the recorded epoch; both absent, or both present, is refused, so a node that answers zero never
+/// makes an entry the shared auditor's. On any other token the shared one is the only auditor: a UA word or the bit is refused.
+/// A listed auditor's key is `listedAuditors[UA].key`, and its UA is that word. Public data: no key is used.
+fn entry_auditor_key(v: &Value, e: &Entry) -> R<G<B>> {
+    let modes = wordf(v, "modes")?;
+    let (meta, ua) = (wordf(v, "entryAuditorMeta")?, wordf(v, "entryAuditorUA")?);
+    let mut audited = false;
+    for j in 0..e.m {
+        audited |= e.leg(j)?[3] != G::<B>::default();
     }
-    auditor_key_at(v, field_u64(&w, "entryAuditorEpoch[V]")?, current)
+    if !audited {
+        return if meta == [0; 32] && ua == [0; 32] {
+            Ok(G::<B>::default())
+        } else {
+            Err("an entry without the copy records no auditor".into())
+        };
+    }
+    let (_, _, byte, width) = lay("entryAuditorMeta[V].shared")?;
+    if meta[..32 - byte - width].iter().any(|b| *b != 0) {
+        return Err("not an entryAuditorMeta word".into());
+    }
+    let epoch = field_u64(&meta, "entryAuditorEpoch[V]")?;
+    let shared = field_u64(&meta, "entryAuditorMeta[V].shared")? != 0;
+    let listed = ua != [0; 32];
+    if field_u64(&modes, "auditorList")? == 0 {
+        if shared || listed {
+            return Err("a token without an auditor list records the shared auditor alone".into());
+        }
+    } else if shared == listed {
+        return Err("the entry names no auditor, or two".into());
+    }
+    if !listed {
+        return auditor_key_at(v, epoch, field_u64(&modes, "auditorEpoch")?);
+    }
+    if epoch != 0 {
+        return Err("a listed auditor's entry has no epoch".into());
+    }
+    let label = "listedAuditors[V].key";
+    let slot = add(&map_slot(&ua, &ns(label)?), lay(label)?.1);
+    let y = point(&bytes_list(&slot, &slot_words(v, "auditorKeyWords")?)?)?;
+    if ua_of::<B>(&y) != ua {
+        return Err("the key is not the recorded auditor's".into());
+    }
+    Ok(y)
 }
 
 /// The token's auditor key of epoch `at` from `auditorKeyWords`: the current key (slot 5) at the token's epoch
@@ -581,13 +809,14 @@ pub struct Credit {
 fn pool_lay(label: &str) -> R<(u64, u64)> {
     POOL_LAYOUT
         .iter()
+        .chain(POOL_TAX_LAYOUT)
         .find(|r| r.0 == label)
         .map(|r| (r.1, r.2))
         .ok_or_else(|| format!("no pool layout row {label}"))
 }
 
 /// The value slot of the pool mapping `label` at `key`.
-fn pool_map(key: &W, label: &str) -> R<W> {
+pub fn pool_map(key: &W, label: &str) -> R<W> {
     Ok(map_slot(key, &add(&POOL_ROOT, pool_lay(label)?.0)))
 }
 
@@ -753,6 +982,569 @@ fn pool_link(v: &Value, y: &G<B>) -> R<PoolLink> {
     })
 }
 
+/// A hidden deposit's nested transfer as its auditor reads it: `copy` `None` for an `OPTIONAL` token's omission.
+#[derive(Clone)]
+pub struct PoolDeposit {
+    pub label: W,
+    pub copy: Option<Ciphertext<B>>,
+}
+
+/// `auditorMode` (CTR-ZTH-0009): an auditor's copy is never made; may be left out.
+const MODE_NONE: u64 = 0;
+const MODE_OPTIONAL: u64 = 2;
+
+/// A hidden deposit's record: its label, its depositor, the depositor's counter and the transfer's reference.
+struct HiddenDeposit {
+    label: W,
+    from: W,
+    counter: u64,
+    reference: W,
+}
+
+/// The hidden deposit at `index` of the pool's list, from `labelWords` and `depositWords`.
+fn hidden_deposit(v: &Value, index: u64, uid: &W, token: &[u8; 20]) -> R<HiddenDeposit> {
+    let list = keccak256(&add(&POOL_ROOT, pool_lay("depositLabels.length")?.0));
+    let label = one_word(v, "labelWords", &add(&list, index))?;
+    if label == [0; 32] {
+        return Err("no deposit at this position".into());
+    }
+    let base = pool_map(&label, "deposits[V].depositor")?;
+    let words = slot_words(v, "depositWords")?;
+    let [(s0, from), (s1, reference), (s2, w2)] = words.as_slice() else {
+        return Err("`depositWords` are the three words of a deposit record".into());
+    };
+    if [*s0, *s1, *s2] != [base, add(&base, 1), add(&base, 2)] {
+        return Err("`depositWords` start at deposits[label]".into());
+    }
+    let of = |label: &str| -> R<u64> {
+        let r = POOL_LAYOUT.iter().find(|r| r.0 == label);
+        let (_, _, _, byte, width) = *r.ok_or("no pool layout row")?;
+        Ok(w2[32 - byte - width..32 - byte]
+            .iter()
+            .fold(0, |a, x| (a << 8) | u64::from(*x)))
+    };
+    let hidden = crate::pool::DepositSource::Hidden;
+    let counter = of("deposits[V].sendCounter")?;
+    if of("deposits[V].source")? != hidden as u64
+        || crate::pool::label(uid, token, from, hidden, counter) != label
+    {
+        return Err("not this depositor's hidden deposit".into());
+    }
+    Ok(HiddenDeposit {
+        label,
+        from: *from,
+        counter,
+        reference: *reference,
+    })
+}
+
+/// The hidden deposit at `index` (module doc), its copy bound to the reader's key `y` of the entry's epoch. A copy left out
+/// under `FULL`, half a copy and any read under `NONE` are refused. Public data: no key is used.
+fn pool_deposit(v: &Value, chain_id: u64, uid: &W, token: &[u8; 20], y: &G<B>) -> R<PoolDeposit> {
+    let HiddenDeposit {
+        label,
+        from,
+        counter,
+        reference,
+    } = hidden_deposit(v, u64f(v, "index")?, uid, token)?;
+    let mut at = v.clone();
+    at["fromUA"] = json!(hx(&from));
+    at["sendCounter"] = json!(counter);
+    let e = entry(&at, chain_id, uid, token)?;
+    if e.entry_ref != reference || e.single {
+        return Err("not the deposit's transfer".into());
+    }
+    let sink = crate::pool::h_pool(uid, token);
+    let legs = (0..e.m).map(|j| e.leg(j)).collect::<R<Vec<_>>>()?;
+    let mut to_sink = legs.iter().filter(|l| l[0] == sink);
+    let (Some([_, _, _, c, d]), None) = (to_sink.next(), to_sink.next()) else {
+        return Err("not one leg to the pool's sink".into());
+    };
+    let mode = field_u64(&wordf(v, "modes")?, "auditorMode")?;
+    let o = G::<B>::default();
+    let copy = match (*c == o, *d == o) {
+        _ if mode == MODE_NONE => return Err("a token without an auditor".into()),
+        (true, true) if mode == MODE_OPTIONAL => None,
+        (false, false) if entry_auditor_key(v, &e)? == *y => Some(Ciphertext { c: *c, d: *d }),
+        _ => return Err("no copy for this auditor".into()),
+    };
+    Ok(PoolDeposit { label, copy })
+}
+
+/// `env_0 ‖ be8(kemVersion_0)` and the same of role 1, those of `parts`, from `envelopeBlob` at the record's pointer `ptr`: the
+/// pointer and the blob exactly with an envelope.
+fn envelopes_of(v: &Value, ptr: &[u8], parts: [bool; 2]) -> R<[Option<(u64, Vec<u8>)>; 2]> {
+    let one = ENVELOPE_LEN + 8;
+    let n = parts.iter().filter(|p| **p).count();
+    let has_blob = v.get("envelopeBlob").is_some_and(|x| !x.is_null());
+    if (n == 0) != (ptr == [0; 20]) || (n == 0 && has_blob) {
+        return Err("an envelope pointer exactly with an envelope".into());
+    }
+    let data = if n == 0 {
+        Vec::new()
+    } else {
+        sstore2(get(v, "envelopeBlob")?, ptr)?
+    };
+    if data.len() != n * one {
+        return Err("the envelopes' length".into());
+    }
+    let mut left = data.chunks_exact(one);
+    Ok(parts.map(|p| {
+        let (bytes, version) = p.then(|| left.next())??.split_at(ENVELOPE_LEN);
+        Some((u64::from_be_bytes(version.try_into().ok()?), bytes.to_vec()))
+    }))
+}
+
+/// A taxed payment from the pool, rebuilt from its words, public data only.
+#[derive(Clone)]
+pub struct PoolTaxed {
+    pub nf: W,
+    pub key_epoch: u32,
+    /// The credit record's bytes: `Y ‖ c ‖ dW ‖ cA ‖ dA` per leg.
+    pub record: Vec<u8>,
+    pub tax_class: u8,
+    /// The payee, the tax account and, with a fee leg, its payee: each leg's `Y` is the key its UA is the hash of.
+    pub parties: Vec<W>,
+    pub auditor_on: bool,
+    pub pay_id: W,
+    pub split_memo: [u8; 24],
+    /// By role, as [`Taxed::envelopes`].
+    pub envelopes: [Option<(u64, Vec<u8>)>; 2],
+    /// `kemPkPayee`, `kemPkTax`, as [`Prepared`]'s.
+    pub kem_pks: [Option<Vec<u8>>; 2],
+    /// As [`Entry::versions`].
+    pub versions: [u16; 3],
+    /// The leg whose key is the reader's.
+    pub leg: Option<usize>,
+    /// Per leg `[c, dW, cA, dA]`.
+    legs: Vec<[G<B>; 4]>,
+}
+
+/// `poolTaxCredits[nf]` and `poolTaxRecords[nf]`, each held to the other.
+fn pool_taxed(v: &Value, y: &G<B>) -> R<PoolTaxed> {
+    let nf = wordf(v, "nf")?;
+    let w = one_word(
+        v,
+        "creditWords",
+        &pool_map(&nf, "poolTaxCredits[V].pointer")?,
+    )?;
+    if w[..8] != [0; 8] || w[12..] == [0; 20] {
+        return Err("no taxed payment at nf".into());
+    }
+    let record = sstore2(get(v, "blob")?, &w[12..])?;
+    let base = pool_map(&nf, "poolTaxRecords[V].taxClass")?;
+    let words = slot_words(v, "taxWords")?;
+    let at = |i: u64| if i == 0 { base } else { add(&base, i) };
+    let [(_, t), (_, payee), (_, tax_account), (_, fee_payee), (_, pay_id), (_, memo)] =
+        words.as_slice()
+    else {
+        return Err("`taxWords` are the six words of a tax record".into());
+    };
+    if (0..).zip(&words).any(|(i, (slot, _))| *slot != at(i)) {
+        return Err("`taxWords` start at poolTaxRecords[nf]".into());
+    }
+    let (tax_class, flags) = (t[31], t[30]);
+    if !(1..=MAX_TAX_CLASS).contains(&tax_class)
+        || flags > 15
+        || t[..4] != [0; 4]
+        || memo[..8] != [0; 8]
+    {
+        return Err("not a taxed payment's record".into());
+    }
+    let on = |f: u8| flags & f != 0;
+    let mut parties = vec![*payee, *tax_account];
+    if on(1) {
+        parties.push(*fee_payee);
+    } else if *fee_payee != [0; 32] {
+        return Err("a fee payee without its leg".into());
+    }
+    let versions = versions_at(t, 10);
+    if !on(1) && versions[2] != 0 {
+        return Err("a version of the fee floors without a fee leg".into());
+    }
+    let p = point_len::<B>();
+    if record.len() != 5 * p * parties.len() {
+        return Err("the credit record is not one R_w per leg".into());
+    }
+    let (o, mut legs, mut leg) = (G::<B>::default(), Vec::new(), None);
+    for (j, (b, ua)) in record.chunks_exact(5 * p).zip(&parties).enumerate() {
+        let at = |i: usize| point(&b[p * i..p * (i + 1)]);
+        let (key, l) = (at(0)?, [at(1)?, at(2)?, at(3)?, at(4)?]);
+        if ua_of::<B>(&key) != *ua || (l[3] != o) != on(2) {
+            return Err("the credit record is not the tax record's".into());
+        }
+        if key == *y {
+            leg = Some(j);
+        }
+        legs.push(l);
+    }
+    let pk = |k: &str| v.get(k).filter(|x| !x.is_null()).map(hexb).transpose();
+    Ok(PoolTaxed {
+        nf,
+        key_epoch: u32::from_be_bytes(w[8..12].try_into().map_err(|_| "keyEpoch")?),
+        record,
+        tax_class,
+        parties,
+        auditor_on: on(2),
+        pay_id: *pay_id,
+        split_memo: memo[8..].try_into().map_err(|_| "splitMemo")?,
+        envelopes: envelopes_of(v, &t[10..30], [on(4), on(8)])?,
+        kem_pks: [pk("kemPkPayee")?, pk("kemPkTax")?],
+        versions,
+        leg,
+        legs,
+    })
+}
+
+/// A taxed payment's record rebuilt from its words, public data only.
+#[derive(Clone)]
+pub struct Taxed {
+    pub entry: TaxedEntry,
+    /// By role, the payee's and the tax account's: the KEM version and the envelope.
+    pub envelopes: [Option<(u64, Vec<u8>)>; 2],
+}
+
+/// The three words of `entryRecords[entry_ref]`, each at its slot.
+fn record_words(v: &Value, entry_ref: &W) -> R<[W; 3]> {
+    let base = map_slot(entry_ref, &ns("entryRecords[V].envelopes")?);
+    let words = slot_words(v, "taxWords")?;
+    let [(s0, w), (s1, from), (s2, pay_id)] = words.as_slice() else {
+        return Err("`taxWords` are the three words of an entry's record".into());
+    };
+    if [*s0, *s1, *s2] != [base, add(&base, 1), add(&base, 2)] {
+        return Err("`taxWords` start at entryRecords[entryRef]".into());
+    }
+    Ok([*w, *from, *pay_id])
+}
+
+/// The record of [`record_words`]: an ordinary transfer's has class 0 and nothing but its sender and counter.
+fn entry_record([w, from, pay_id]: &[W; 3]) -> R<TaxedEntry> {
+    let tax_class = field_u64(w, "entryRecords[V].taxClass")? as u8;
+    let flags = field_u64(w, "entryRecords[V].flags")?;
+    let bare = flags == 0 && w[12..] == [0; 20] && *pay_id == [0; 32];
+    if tax_class > MAX_TAX_CLASS
+        || flags > 31
+        || w[..2] != [0; 2]
+        || *from == [0; 32]
+        || (tax_class == 0 && !bare)
+    {
+        return Err("not an entry's record".into());
+    }
+    let on = |f: u64| flags & f != 0;
+    Ok(TaxedEntry {
+        from_ua: *from,
+        send_counter: field_u64(w, "entryRecords[V].sendCounter")?,
+        tax_class,
+        fee_leg: on(1),
+        auditor_on: on(2),
+        envelope_payee: on(4),
+        envelope_tax: on(8),
+        pay_id: *pay_id,
+    })
+}
+
+/// The record `t` at `entry_ref` is the entry `e`'s: its sender and counter, and a taxed one's form and auditor's flag.
+fn record_of(t: &TaxedEntry, entry_ref: &W, e: &Entry) -> R<()> {
+    if e.entry_ref != *entry_ref || (t.from_ua, t.send_counter) != (e.from, e.send_counter) {
+        return Err("the record is another entry's".into());
+    }
+    if t.tax_class == 0 {
+        return if e.versions == [0; 3] {
+            Ok(())
+        } else {
+            Err("an ordinary transfer records no versions".into())
+        };
+    }
+    if e.single || e.m != 2 + usize::from(t.fee_leg) || (!t.fee_leg && e.versions[2] != 0) {
+        return Err("the record is not this taxed payment's".into());
+    }
+    for j in 0..e.m {
+        if (e.leg(j)?[3] != G::<B>::default()) != t.auditor_on {
+            return Err("the record's copies are not its flag's".into());
+        }
+    }
+    Ok(())
+}
+
+/// The taxed payment `entry_ref` from `taxWords` and `envelopeBlob`, held to its entry `e`.
+fn taxed(v: &Value, entry_ref: &W, e: &Entry) -> R<Taxed> {
+    let words = record_words(v, entry_ref)?;
+    let entry = entry_record(&words)?;
+    if entry.tax_class == 0 {
+        return Err("not a taxed payment's record".into());
+    }
+    record_of(&entry, entry_ref, e)?;
+    let envelopes = envelopes_of(
+        v,
+        &words[0][12..],
+        [entry.envelope_payee, entry.envelope_tax],
+    )?;
+    Ok(Taxed { entry, envelopes })
+}
+
+/// Who an entry's record names, once it is the reader (`auditorRead`).
+#[derive(Clone)]
+struct ReadBy {
+    /// The shared auditor's epoch; none of a listed auditor.
+    epoch: Option<u64>,
+    /// The tax record, none of an ordinary transfer.
+    tax: Option<TaxedEntry>,
+}
+
+/// `auditorRead`'s checks of `e` for the reader `y`: the entry records this key, every leg has its copy, and the record is this
+/// entry's, absent for a deposit to the pool's `sink` alone. Public data only.
+fn read_by(v: &Value, e: &Entry, y: &G<B>, sink: &G<B>) -> R<ReadBy> {
+    let auditor = entry_auditor_key(v, e)?;
+    if field_u64(&wordf(v, "modes")?, "auditorMode")? == 0 || auditor != *y {
+        return Err("not the auditor of this entry".into());
+    }
+    for j in 0..e.m {
+        if e.leg(j)?[3] == G::<B>::default() {
+            return Err("a leg without the auditor's copy".into());
+        }
+    }
+    let words = record_words(v, &e.entry_ref)?;
+    // PFS-0002: every transfer has its record but the one into the pool, whose deposit record names its sender
+    let mut to_pool = false;
+    for j in 0..e.m {
+        to_pool |= e.leg(j)?[0] == *sink;
+    }
+    let tax = if to_pool {
+        if words != [[0; 32]; 3] || e.versions != [0; 3] {
+            return Err("a deposit into the pool has no record".into());
+        }
+        None
+    } else {
+        let t = entry_record(&words)?;
+        record_of(&t, &e.entry_ref, e)?;
+        (t.tax_class != 0).then_some(t)
+    };
+    let epoch = if wordf(v, "entryAuditorUA")? == [0; 32] {
+        let meta = wordf(v, "entryAuditorMeta")?;
+        Some(field_u64(&meta, "entryAuditorEpoch[V]")?)
+    } else {
+        None
+    };
+    Ok(ReadBy { epoch, tax })
+}
+
+/// What a receiver's credit is, from public words alone (PFS-0001, PFS-0007, PFS-0008).
+#[derive(Clone, PartialEq, Eq)]
+pub enum Credited {
+    /// A shield or wrap-shield: the id whose public balance or underlying paid it, in shielded units; `block` 0: not kept.
+    Shield { payer: W, amount: u64, block: u64 },
+    /// A transfer that is no taxed payment; the entry is [`Prepared::entry`]'s.
+    Transfer { leg: usize },
+    /// A taxed payment ([`Prepared::taxed`]).
+    Taxed,
+    /// A spend's payout of a public amount.
+    PoolPublic { nullifier: W, amount: u64 },
+    /// The payout of the reader's own hidden deposit back to it.
+    PoolRagequit {
+        nullifier: W,
+        amount: u64,
+        deposit_index: u32,
+        label: W,
+    },
+    /// A spend's payout of a hidden amount ([`Prepared::credit`]).
+    PoolHidden,
+    /// A taxed payment from the pool ([`Prepared::pool_taxed`]), a leg of it the reader's.
+    PoolTaxed,
+    /// The token has a transfer and the pool a spend under the index's word (`both`), or neither has.
+    Unresolved { word: W, both: bool },
+}
+
+/// The variant alone: a nullifier or a label says which record of the pool is the reader's (CLI-SDK-0002).
+impl core::fmt::Debug for Credited {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str(match self {
+            Credited::Shield { .. } => "Shield",
+            Credited::Transfer { .. } => "Transfer",
+            Credited::Taxed => "Taxed",
+            Credited::PoolPublic { .. } => "PoolPublic",
+            Credited::PoolRagequit { .. } => "PoolRagequit",
+            Credited::PoolHidden => "PoolHidden",
+            Credited::PoolTaxed => "PoolTaxed",
+            Credited::Unresolved { .. } => "Unresolved",
+        })
+    }
+}
+
+/// The words a credit's request may hold beside its location and its index, by what the credit is.
+const CREDIT_WORDS: &[&str] = &[
+    "shieldWords",
+    "taxWords",
+    "nullifierWords",
+    "envelopeBlob",
+    "spend",
+    "entryWords",
+    "entryPtr",
+    "blob",
+    "memoWords",
+];
+
+fn only(v: &Value, of: &[&str], fields: &[&str]) -> R<()> {
+    let more = |k: &&&str| !fields.contains(k) && v.get(**k).is_some_and(|x| !x.is_null());
+    match of.iter().find(more) {
+        Some(k) => Err(format!("`{k}` is no word of this credit")),
+        None => Ok(()),
+    }
+}
+
+/// A shield's record at `base` from `shieldWords`.
+fn shield(v: &Value, base: &W) -> R<Credited> {
+    let words = slot_words(v, "shieldWords")?;
+    let [(s0, w), (s1, payer_ua)] = words.as_slice() else {
+        return Err("`shieldWords` are the two words of a shield's record".into());
+    };
+    if [*s0, *s1] != [*base, add(base, 1)] {
+        return Err("`shieldWords` start at shieldRecords[ua][pendingSeq]".into());
+    }
+    let mut payer = [0; 32];
+    payer[12..].copy_from_slice(&w[12..]);
+    if payer == [0; 32] {
+        return Err("no shield and no transfer at this credit".into());
+    }
+    // a derived UA's payer is the ledger's one address, with the UA in the second word
+    let ledger = keccak256(b"scaas.ua.pool.v1");
+    let derived = payer[12..] == ledger[12..];
+    let known = if derived {
+        payer_ua[..12] != [0; 12]
+    } else {
+        *payer_ua == [0; 32]
+    };
+    if !known {
+        return Err("not a shield's payer".into());
+    }
+    Ok(Credited::Shield {
+        payer: if derived { *payer_ua } else { payer },
+        amount: field_u64(w, "shieldRecords[U][5].amount")?,
+        block: field_u64(w, "shieldRecords[U][5].blockNumber")?,
+    })
+}
+
+/// The spend `nf` whose record is the word `n` (ZAP-0008, PFS-0007): `kind(8) ‖ changeIndex(32) ‖ w(64) ‖ fee(64) ‖
+/// depositIndex(32)` from the low end, the rest of its words in `spend`.
+fn spend(v: &Value, n: &W, nf: &W, p: &mut Prepared, y: &G<B>) -> R<Credited> {
+    let be = |b: &[u8]| b.iter().fold(0u64, |a, x| (a << 8) | u64::from(*x));
+    let (kind, change, w, fee, index) = (
+        n[31],
+        be(&n[27..31]),
+        be(&n[19..27]),
+        be(&n[11..19]),
+        be(&n[7..11]),
+    );
+    if n[..7] != [0; 7] || (kind != 2 && index != 0) || (kind == 2 && (change, fee) != (0, 0)) {
+        return Err("not a spend's record".into());
+    }
+    const SPEND: &[&str] = &[
+        "creditWords",
+        "blob",
+        "taxWords",
+        "envelopeBlob",
+        "labelWords",
+        "depositWords",
+    ];
+    let mut s = v.get("spend").cloned().unwrap_or(Value::Null);
+    let of = |s: &Value, fields: &[&str]| -> R<()> {
+        let o = s.as_object().ok_or("`spend` is the words of the spend")?;
+        match o.keys().find(|k| !SPEND.contains(&k.as_str())) {
+            Some(k) => Err(format!("`{k}` is no word of a spend")),
+            None => only(s, SPEND, fields),
+        }
+    };
+    match (kind, w) {
+        (1, _) if s.is_null() => Ok(Credited::PoolPublic {
+            nullifier: *nf,
+            amount: w,
+        }),
+        (2, _) => {
+            of(&s, &["labelWords", "depositWords"])?;
+            let d = hidden_deposit(&s, index, &p.chain_uid, &p.token)?;
+            if d.from != ua_of::<B>(y) {
+                return Err("not the depositor of this ragequit".into());
+            }
+            Ok(Credited::PoolRagequit {
+                nullifier: *nf,
+                amount: w,
+                deposit_index: index as u32,
+                label: d.label,
+            })
+        }
+        (3, 0) => {
+            of(&s, &["creditWords", "blob"])?;
+            s["nf"] = json!(hx(nf));
+            p.credit = Some(credit(&s, y)?);
+            Ok(Credited::PoolHidden)
+        }
+        (4, 0) => {
+            of(&s, &["creditWords", "blob", "taxWords", "envelopeBlob"])?;
+            s["nf"] = json!(hx(nf));
+            let t = pool_taxed(&s, y)?;
+            if t.leg.is_none() {
+                return Err("no leg of this key".into());
+            }
+            p.pool_taxed = Some(t);
+            Ok(Credited::PoolTaxed)
+        }
+        _ => Err("not a spend that credits an account".into()),
+    }
+}
+
+/// A receiver's credit by its `pendingSeq` (module doc).
+fn credited(v: &Value, p: &mut Prepared, y: &G<B>) -> R<Credited> {
+    let (ua, seq) = (ua_of::<B>(y), abi_u64(u64f(v, "pendingSeq")?));
+    let at = |label: &str| Ok::<_, String>(map_slot(&seq, &map_slot(&ua, &ns(label)?)));
+    let reference = one_word(v, "indexWords", &at("creditRefs[U][3]")?)?;
+    if reference == [0; 32] {
+        only(v, CREDIT_WORDS, &["shieldWords"])?;
+        return shield(v, &at("shieldRecords[U][5].payer")?);
+    }
+    let record = record_words(v, &reference)?;
+    let n = one_word(v, "nullifierWords", &pool_map(&reference, "nullifiers[V]")?)?;
+    // the record that exists, never the word's look; `kind` and `fromUA` are what the token's views tell it from
+    match (record[1] != [0; 32], n[31] != 0) {
+        (true, false) => {
+            let taxes = ["taxWords", "nullifierWords", "envelopeBlob"];
+            let entry_words = ["entryWords", "entryPtr", "blob", "memoWords"];
+            only(v, CREDIT_WORDS, &[&taxes[..], &entry_words].concat())?;
+            let t = entry_record(&record)?;
+            let mut at = v.clone();
+            at["fromUA"] = json!(hx(&t.from_ua));
+            at["sendCounter"] = json!(t.send_counter);
+            let e = entry(&at, p.chain_id, &p.chain_uid, &p.token)?;
+            record_of(&t, &reference, &e)?;
+            let mut legs = 0..e.m;
+            let leg = loop {
+                let j = legs.next().ok_or("no leg of this key")?;
+                if e.leg(j)?[0] == *y {
+                    break j;
+                }
+            };
+            let of = if t.tax_class == 0 {
+                only(v, &["envelopeBlob"], &[])?;
+                Credited::Transfer { leg }
+            } else {
+                p.taxed = Some(taxed(v, &reference, &e)?);
+                Credited::Taxed
+            };
+            p.entry = Some(e);
+            Ok(of)
+        }
+        (false, true) => {
+            if record != [[0; 32]; 3] {
+                return Err("not an entry's record".into());
+            }
+            only(v, CREDIT_WORDS, &["taxWords", "nullifierWords", "spend"])?;
+            spend(v, &n, &reference, p, y)
+        }
+        (both, _) => Ok(Credited::Unresolved {
+            word: reference,
+            both,
+        }),
+    }
+}
+
 /// `abi.encode(uint256(n))`: a mapping key of a value type.
 fn abi_u64(n: u64) -> W {
     let mut w = [0u8; 32];
@@ -774,6 +1566,13 @@ pub struct Prepared {
     entry: Option<Entry>,
     credit: Option<Credit>,
     link: Option<PoolLink>,
+    deposit: Option<PoolDeposit>,
+    taxed: Option<Taxed>,
+    pool_taxed: Option<PoolTaxed>,
+    read_by: Option<ReadBy>,
+    credited: Option<Credited>,
+    /// `kemPkPayee`, `kemPkTax`: the recipients' KEM keys at the recorded versions, as `paymentKemAt` gives them.
+    kem_pks: [Option<Vec<u8>>; 2],
     y_aud: G<B>,
 }
 
@@ -792,6 +1591,30 @@ impl Prepared {
     }
     pub fn pool_link(&self) -> Option<&PoolLink> {
         self.link.as_ref()
+    }
+    pub fn pool_deposit(&self) -> Option<&PoolDeposit> {
+        self.deposit.as_ref()
+    }
+    /// Where the words are of.
+    pub fn chain_id(&self) -> u64 {
+        self.chain_id
+    }
+    pub fn chain_uid(&self) -> W {
+        self.chain_uid
+    }
+    pub fn token(&self) -> [u8; 20] {
+        self.token
+    }
+    pub fn taxed(&self) -> Option<&Taxed> {
+        self.taxed.as_ref()
+    }
+    /// What the credit of a `receivedCredit` prepared is.
+    pub fn credited(&self) -> Option<&Credited> {
+        self.credited.as_ref()
+    }
+    /// The payment a `poolTaxed` or `poolTaxedCopies` prepared names.
+    pub fn pool_taxed(&self) -> Option<&PoolTaxed> {
+        self.pool_taxed.as_ref()
     }
 }
 
@@ -846,10 +1669,16 @@ pub fn prepare(cmd: &str, v: &Value, y: &G<B>) -> R<Prepared> {
         entry: None,
         credit: None,
         link: None,
+        deposit: None,
+        taxed: None,
+        pool_taxed: None,
+        read_by: None,
+        credited: None,
+        kem_pks: [None, None],
         y_aud: G::<B>::default(),
     };
     match cmd {
-        "openMemo" | "recoverTransfer" | "openDisclosure" => {
+        "openMemo" | "recoverTransfer" | "openDisclosure" | "taxedSent" => {
             let e = entry(v, chain_id, &chain_uid, &token)?;
             if cmd != "openDisclosure" && e.from != ua {
                 return Err("a sender's command reads the reader's own entries".into());
@@ -857,8 +1686,14 @@ pub fn prepare(cmd: &str, v: &Value, y: &G<B>) -> R<Prepared> {
             if cmd == "openMemo" && e.memo.is_none() {
                 return Err("no memo: not a commit-reveal entry".into());
             }
-            if cmd == "recoverTransfer" {
-                p.y_aud = entry_auditor_key(v)?;
+            if cmd == "recoverTransfer" || cmd == "taxedSent" {
+                p.y_aud = entry_auditor_key(v, &e)?;
+            }
+            if cmd == "taxedSent" {
+                let t = taxed(v, &e.entry_ref, &e)?;
+                let pk = |k: &str| v.get(k).filter(|x| !x.is_null()).map(hexb).transpose();
+                p.kem_pks = [pk("kemPkPayee")?, pk("kemPkTax")?];
+                p.taxed = Some(t);
             }
             if cmd == "openDisclosure" {
                 let j = usize::try_from(u64f(v, "index")?).map_err(|_| "`index`")?;
@@ -866,10 +1701,10 @@ pub fn prepare(cmd: &str, v: &Value, y: &G<B>) -> R<Prepared> {
                 match get(v, "kind")?.as_str() {
                     Some("receiver") if leg[0] == *y => {}
                     Some("auditor") => {
-                        // the entry's own auditor (its epoch's key), checked against this reader's key before any key use:
-                        // an auditor of another epoch is refused here (set-auditor spec §9, T11)
+                        // the entry's own auditor (its record's key), checked against this reader's key before any key
+                        // use: another auditor, and one of another epoch, is refused here (ABS-0008; set-auditor spec §9)
                         let modes = wordf(v, "modes")?;
-                        p.y_aud = entry_auditor_key(v)?;
+                        p.y_aud = entry_auditor_key(v, &e)?;
                         if field_u64(&modes, "auditorMode")? == 0
                             || p.y_aud != *y
                             || leg[3] == G::<B>::default()
@@ -882,9 +1717,37 @@ pub fn prepare(cmd: &str, v: &Value, y: &G<B>) -> R<Prepared> {
             }
             p.entry = Some(e);
         }
+        "auditorRead" => {
+            let e = entry(v, chain_id, &chain_uid, &token)?;
+            p.read_by = Some(read_by(v, &e, y, &crate::pool::h_pool(&chain_uid, &token))?);
+            p.entry = Some(e);
+        }
+        "receivedCredit" => p.credited = Some(credited(v, &mut p, y)?),
+        "poolTaxed" => p.pool_taxed = Some(pool_taxed(v, y)?),
+        "poolTaxedCopies" => {
+            let t = pool_taxed(v, y)?;
+            if t.auditor_on {
+                let current = field_u64(&wordf(v, "modes")?, "auditorEpoch")?;
+                if auditor_key_at(v, t.key_epoch.into(), current)? != *y {
+                    return Err("not this auditor's epoch".into());
+                }
+            }
+            p.pool_taxed = Some(t);
+        }
         "poolCredit" => p.credit = Some(credit(v, y)?),
         "poolLink" => p.link = Some(pool_link(v, y)?),
-        _ => p.account = Some(account(v, &ua)?),
+        "poolDeposit" => p.deposit = Some(pool_deposit(v, chain_id, &chain_uid, &token, y)?),
+        _ => {
+            // ABS-0001: a payment with the copy names its auditor (the prover checks the two fields against the key)
+            if v.get("yAud").is_some_and(|x| !x.is_null())
+                && opt_fixed::<32>(v, "auditorUA")? == [0; 32]
+            {
+                return Err(
+                    "`auditorUA` must name the auditor of `yAud` (AuditorNotListed)".into(),
+                );
+            }
+            p.account = Some(account(v, &ua)?);
+        }
     }
     Ok(p)
 }
@@ -897,8 +1760,45 @@ fn amount_of(ct: &Ciphertext<B>, k: &ZetherKey<B>, v: &Value, d: BsgsParams) -> 
         .map_err(|e| e.to_string())
 }
 
+/// An auditor copy's `{amount}`, or `{aboveBound}` when the device's search ends without one (the record is kept).
+fn bounded(ct: &Ciphertext<B>, k: &ZetherKey<B>, f: &Value) -> R<Value> {
+    match amount_of(ct, k, f, BsgsParams::for_target()) {
+        Ok(w) => Ok(json!({"amount": w.to_string()})),
+        Err(e) if e == crate::ZError::DecryptBound.to_string() => Ok(json!({"aboveBound": true})),
+        Err(e) => Err(e),
+    }
+}
+
+/// `auditorRead`'s answer: every leg's amount from its auditor copy, or that it is above the bound; a leg is never filled from
+/// another or from the tax rule. A leg's `toUA` is its stored key's; null for the leg of a hidden deposit into the pool.
+fn auditor_read(p: &Prepared, by: &ReadBy, k: &ZetherKey<B>, f: &Value) -> R<Value> {
+    let e = p.entry.as_ref().ok_or("no words")?;
+    let sink = crate::pool::h_pool(&p.chain_uid, &p.token);
+    let (mut uas, mut legs) = (Vec::new(), Vec::new());
+    for j in 0..e.m {
+        let [y_t, _, _, c, d] = e.leg(j)?;
+        // a hidden deposit's one leg pays the token's pool, which is no account
+        let ua = (y_t != sink).then(|| hx(&ua_of::<B>(&y_t)));
+        let mut leg = bounded(&Ciphertext { c, d }, k, f)?;
+        leg["toUA"] = json!(ua);
+        uas.push(ua);
+        legs.push(leg);
+    }
+    let tax = by.tax.as_ref().map(|t| {
+        json!({"taxClass": t.tax_class, "payer": hx(&t.from_ua), "payee": uas.first(), "taxAccount": uas.get(1),
+            "feePayee": uas.get(2), "payId": hx(&t.pay_id)})
+    });
+    Ok(
+        json!({"entryRef": hx(&e.entry_ref), "fromUA": hx(&e.from), "sendCounter": e.send_counter, "single": e.single,
+        "auditor": {"ua": hx(&k.ua()), "epoch": by.epoch}, "legs": legs, "tax": tax}),
+    )
+}
+
 /// [`prepare`]'s command with the key `k` (the holder's or the auditor's): its JSON answer.
 pub fn run<Rn: RngCore + CryptoRng>(p: &Prepared, k: &ZetherKey<B>, rng: &mut Rn) -> R<Value> {
+    if p.cmd == "receivedCredit" {
+        return Err("a received credit is read by `credit_amount` and `taxed_credit`".into());
+    }
     let f = Value::Object(p.fields.clone());
     let chain = |m: &mut Map<String, Value>| {
         m.insert("curve".into(), json!("bls12381"));
@@ -960,17 +1860,37 @@ pub fn run<Rn: RngCore + CryptoRng>(p: &Prepared, k: &ZetherKey<B>, rng: &mut Rn
             out["link"] = json!({"keyEpoch": r.key_epoch, "label": label});
         }
         if let Some(r) = &l.copy {
-            out["credit"] = match amount_of(&r.ct, k, &f, BsgsParams::for_target()) {
-                Ok(w) => json!({"keyEpoch": r.key_epoch, "amount": w.to_string()}),
-                Err(e) if e == crate::ZError::DecryptBound.to_string() => {
-                    json!({"keyEpoch": r.key_epoch, "aboveBound": true})
-                }
-                Err(e) => return Err(e),
-            };
+            out["credit"] = bounded(&r.ct, k, &f)?;
+            out["credit"]["keyEpoch"] = json!(r.key_epoch);
+        }
+        return Ok(out);
+    }
+    if let Some(d) = &p.deposit {
+        let copy = d.copy.as_ref().map(|ct| bounded(ct, k, &f)).transpose()?;
+        return Ok(json!({"label": hx(&d.label), "copy": copy}));
+    }
+    if let Some(t) = &p.pool_taxed {
+        // the reader's own leg, or every leg's copy: never a sum of them
+        let mut out = json!({"nf": hx(&t.nf), "keyEpoch": t.key_epoch});
+        if p.cmd == "poolTaxed" {
+            let [c, d, ..] = t.leg.and_then(|j| t.legs.get(j)).ok_or("no leg")?;
+            let w = amount_of(
+                &Ciphertext { c: *c, d: *d },
+                k,
+                &f,
+                BsgsParams::for_target(),
+            )?;
+            out["amount"] = json!(w.to_string());
+        } else if t.auditor_on {
+            let copy = |l: &[G<B>; 4]| bounded(&Ciphertext { c: l[2], d: l[3] }, k, &f);
+            out["copies"] = t.legs.iter().map(copy).collect::<R<Vec<_>>>()?.into();
         }
         return Ok(out);
     }
     let e = p.entry.as_ref().ok_or("no words")?;
+    if let Some(by) = &p.read_by {
+        return auditor_read(p, by, k, &f);
+    }
     let mut m = Map::new();
     chain(&mut m);
     m.insert("entry".into(), json!(hx(&e.record)));
@@ -980,7 +1900,7 @@ pub fn run<Rn: RngCore + CryptoRng>(p: &Prepared, k: &ZetherKey<B>, rng: &mut Rn
     }
     match p.cmd {
         "openMemo" => open_memo_with::<B>(Some(k), &Value::Object(m)),
-        "recoverTransfer" => {
+        "recoverTransfer" | "taxedSent" => {
             for x in BSGS {
                 if let Some(b) = p.fields.get(*x) {
                     m.insert((*x).into(), b.clone());
@@ -1025,6 +1945,133 @@ pub fn run<Rn: RngCore + CryptoRng>(p: &Prepared, k: &ZetherKey<B>, rng: &mut Rn
     }
 }
 
+fn token_at(p: &Prepared) -> TokenAt {
+    TokenAt {
+        chain_id: p.chain_id,
+        chain_uid: p.chain_uid,
+        token: p.token,
+    }
+}
+
+/// Whether the `tableBits` / `boundBits` of `v` are ones a table is made for: the caller's own setting, no word of the chain, so
+/// that a reader of many records refuses the call by it and no record.
+pub fn device_bits(v: &Value) -> R<()> {
+    bsgs_bits(v, BsgsParams::MOBILE).map(drop)
+}
+
+/// The amount of the credit a `receivedCredit` prepared names: a public one as its record has it, the reader's own leg or credit
+/// decrypted, never another. `None`: an unresolved word.
+pub fn credit_amount(p: &Prepared, k: &ZetherKey<B>) -> R<Option<u64>> {
+    let of = p.credited().ok_or("not a received credit")?;
+    let leg = |[_, c, d, ..]: [G<B>; 5]| Ciphertext { c, d };
+    let ct = match of {
+        Credited::Shield { amount, .. }
+        | Credited::PoolPublic { amount, .. }
+        | Credited::PoolRagequit { amount, .. } => return Ok(Some(*amount)),
+        Credited::Unresolved { .. } => return Ok(None),
+        Credited::Taxed => return taxed_credit(p, k).map(|c| Some(c.amount)),
+        Credited::Transfer { leg: j } => leg(p.entry().ok_or("no words")?.leg(*j)?),
+        Credited::PoolHidden => p.credit().ok_or("no words")?.ct,
+        Credited::PoolTaxed => {
+            let t = p.pool_taxed().ok_or("no words")?;
+            let [c, d, ..] = *t.leg.and_then(|j| t.legs.get(j)).ok_or("no leg")?;
+            Ciphertext { c, d }
+        }
+    };
+    let f = Value::Object(p.fields.clone());
+    amount_of(&ct, k, &f, BsgsParams::for_target()).map(Some)
+}
+
+/// The taxed payment a `receivedCredit` prepared names, its own leg decrypted and nothing else ([`TaxedCredit`]).
+pub fn taxed_credit(p: &Prepared, k: &ZetherKey<B>) -> R<TaxedCredit> {
+    let (Some(Credited::Taxed), Some(t), Some(e)) = (&p.credited, &p.taxed, &p.entry) else {
+        return Err("not a taxed payment's credit".into());
+    };
+    let bp = bsgs_params::<B>(&Value::Object(p.fields.clone()), BsgsParams::for_target())?;
+    tax_state::read_taxed_credit(k, &token_at(p), &e.entry_ref, &t.entry, &e.record, bp)
+        .map_err(|e| e.to_string())
+}
+
+/// The sender's own reference in an envelope of its payment.
+#[derive(Clone, PartialEq, Eq)]
+pub enum SentReference {
+    /// The payment has no envelope for this role.
+    NoEnvelope,
+    /// The envelope does not open with the recipient's key at the recorded version (ZTX-0005: replaced by a reorganisation, or not
+    /// read): nothing is known of its `payNo`.
+    Unavailable,
+    Opened(PayRef),
+}
+
+/// The sender's own taxed payment, from its words and its key.
+#[derive(Clone, PartialEq, Eq)]
+pub struct TaxedSent {
+    pub entry_ref: W,
+    pub entry: TaxedEntry,
+    /// As [`Entry::versions`].
+    pub versions: [u16; 3],
+    pub payee: W,
+    pub tax_account: W,
+    pub fee_payee: Option<W>,
+    pub net: u64,
+    pub tax: u64,
+    /// 0 without a fee leg.
+    pub hidden_fee: u64,
+    /// By role.
+    pub references: [SentReference; 2],
+}
+
+/// The payment a `taxedSent` prepared names: every amount and party as [`run`]'s `recoverTransfer` rebuilds the record from the
+/// sender's key, and each envelope re-opened under its `seedPay`.
+pub fn taxed_sent<Rn: RngCore + CryptoRng>(
+    p: &Prepared,
+    k: &ZetherKey<B>,
+    rng: &mut Rn,
+) -> R<TaxedSent> {
+    let (Some(t), Some(e), "taxedSent") = (&p.taxed, &p.entry, p.cmd) else {
+        return Err("a sent payment reads the words of `taxedSent`".into());
+    };
+    let out = run(p, k, rng)?;
+    let legs = get(&out, "legs")?.as_array().ok_or("legs")?;
+    let leg = |j: usize| -> R<(W, u64)> {
+        let l = legs.get(j).ok_or("legs")?;
+        let amount = get(l, "amount")?.as_str().and_then(|a| a.parse().ok());
+        Ok((wordf(l, "toUA")?, amount.ok_or("amount")?))
+    };
+    let ((payee, net), (tax_account, tax)) = (leg(0)?, leg(1)?);
+    let fee = t.entry.fee_leg.then(|| leg(2)).transpose()?;
+    let reference = |role: Role| {
+        let i = role as usize;
+        let Some((version, bytes)) = &t.envelopes[i] else {
+            return SentReference::NoEnvelope;
+        };
+        let kem_pk = p.kem_pks[i].as_deref().unwrap_or_default();
+        tax_state::reopen(
+            k,
+            &token_at(p),
+            &t.entry,
+            &e.record,
+            role,
+            *version,
+            kem_pk,
+            bytes,
+        )
+        .map_or(SentReference::Unavailable, SentReference::Opened)
+    };
+    Ok(TaxedSent {
+        entry_ref: e.entry_ref,
+        entry: t.entry.clone(),
+        versions: e.versions,
+        payee,
+        tax_account,
+        fee_payee: fee.map(|f| f.0),
+        net,
+        tax,
+        hidden_fee: fee.map_or(0, |f| f.1),
+        references: [reference(Role::Payee), reference(Role::TaxAccount)],
+    })
+}
+
 /// A debit's balance: the holder's cache box entry at the words' `accSeq`, else BSGS of the rebuilt `acc`.
 fn balance_of(p: &Prepared, a: &Account, k: &ZetherKey<B>) -> R<u64> {
     let f = Value::Object(p.fields.clone());
@@ -1039,7 +2086,7 @@ fn balance_of(p: &Prepared, a: &Account, k: &ZetherKey<B>) -> R<u64> {
 
 /// zether-pool L3 Task 16: the debited account and its balance for a builder outside this module (the pool deposit's
 /// transfer, whose two steps `ua-rs`'s facade runs around the statement digest): `p` prepared as `checkBalance` (the
-/// location, the account words, the cache box), the balance as a debit's ([`run`]'s). Never returned to a caller of a
+/// location, the account words, the cache box, the BSGS bounds), the balance as a debit's ([`run`]'s). Never returned to a caller of a
 /// command.
 pub fn debit(p: &Prepared, k: &ZetherKey<B>) -> R<(Account, u64)> {
     let a = match (&p.account, p.cmd) {
@@ -1150,6 +2197,38 @@ pub fn call_with_key<Rn: RngCore + CryptoRng>(
 
 #[cfg(test)]
 mod tests {
+    /// CLI-SDK-0002: a credit prints its kind, never the nullifier, label or word that says which record is the reader's.
+    #[test]
+    fn a_credit_prints_its_kind_alone() {
+        use super::Credited;
+        let (w, amount) = ([0xe7; 32], 7);
+        let of = [
+            Credited::Shield {
+                payer: w,
+                amount,
+                block: 7,
+            },
+            Credited::PoolPublic {
+                nullifier: w,
+                amount,
+            },
+            Credited::PoolRagequit {
+                nullifier: w,
+                amount,
+                deposit_index: 7,
+                label: w,
+            },
+            Credited::Unresolved {
+                word: w,
+                both: true,
+            },
+        ];
+        assert_eq!(
+            format!("{of:?}"),
+            "[Shield, PoolPublic, PoolRagequit, Unresolved]"
+        );
+    }
+
     #[test]
     fn b64url_decodes() {
         assert_eq!(super::b64url("AQIDBA").unwrap(), [1, 2, 3, 4]);

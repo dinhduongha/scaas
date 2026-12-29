@@ -6,6 +6,7 @@
 //! once (spec §12).
 use crate::{Fail, Globals};
 use scaas_rpc::{Class, Policy};
+use scaas_sdk::config::PqzSignerConfig;
 use scaas_sdk::user_profile::{ProfilesConfig, UserProfiles};
 use scaas_sdk::{
     ChainProfile, EndpointConfig, Family, FamilyParams, Finality, ListedDex, ListedToken,
@@ -20,16 +21,88 @@ const FILE_MAX: u64 = 64 * 1024;
 
 /// A file of at most [`FILE_MAX`] bytes, as text.
 pub fn read_bounded(path: &str) -> Result<String, Fail> {
-    use std::io::Read;
     let f = std::fs::File::open(path).map_err(|_| Fail::cli("FileUnreadable", path))?;
+    bounded(f, FILE_MAX, path)
+}
+
+/// The bytes of the file `path`, at most `max`.
+pub fn read_bytes(path: &str, max: u64) -> Result<Vec<u8>, Fail> {
+    use std::io::Read;
+    let unreadable = |_| Fail::cli("FileUnreadable", path);
+    let f = std::fs::File::open(path).map_err(unreadable)?;
+    let mut b = vec![];
+    f.take(max + 1).read_to_end(&mut b).map_err(unreadable)?;
+    match b.len() as u64 > max {
+        true => Err(Fail::cli("FileTooLarge", path)),
+        false => Ok(b),
+    }
+}
+
+/// What `r` still holds, at most `max` bytes, as text; `name` for its refusals.
+pub fn bounded(r: impl std::io::Read, max: u64, name: &str) -> Result<String, Fail> {
+    use std::io::Read;
     let mut s = String::new();
-    f.take(FILE_MAX + 1)
+    r.take(max + 1)
         .read_to_string(&mut s)
-        .map_err(|_| Fail::cli("FileUnreadable", path))?;
-    if s.len() as u64 > FILE_MAX {
-        return Err(Fail::cli("FileTooLarge", path));
+        .map_err(|_| Fail::cli("FileUnreadable", name))?;
+    if s.len() as u64 > max {
+        return Err(Fail::cli("FileTooLarge", name));
     }
     Ok(s)
+}
+
+/// The largest record given as a file or on stdin: what a command prints at most, a proof in hex among it.
+pub const RECORD_MAX: u64 = crate::OUTPUT_MAX as u64;
+
+/// A record's file, of at most [`RECORD_MAX`] bytes, held to the owner as [`private`] says: it may hold a `salt`.
+pub fn read_private(path: &str) -> Result<String, Fail> {
+    bounded(private(path)?, RECORD_MAX, path)
+}
+
+/// The file `path` opened: one that group or others can open is refused before a byte is read, on the opened file.
+pub fn private(path: &str) -> Result<std::fs::File, Fail> {
+    let f = std::fs::File::open(path).map_err(|_| Fail::cli("FileUnreadable", path))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let m = f
+            .metadata()
+            .map_err(|_| Fail::cli("FileUnreadable", path))?;
+        if m.permissions().mode() & 0o077 != 0 {
+            return Err(Fail::cli(
+                "FileUnreadable",
+                format!("open to group or others (chmod 600): {path}"),
+            ));
+        }
+    }
+    Ok(f)
+}
+
+/// Whether something is at `path`, a symlink to nothing included: [`write_new`] would refuse it.
+pub fn taken(path: &str) -> bool {
+    std::fs::symlink_metadata(path).is_ok()
+}
+
+/// `bytes` to a new file `path`, created in one step (`O_CREAT | O_EXCL`, mode `0600`): an existing file or a symlink there is
+/// `Argument`, left as it is; the file removed on a failure.
+pub fn write_new(path: &str, bytes: &[u8]) -> Result<(), Fail> {
+    use std::io::Write;
+    let mut o = std::fs::OpenOptions::new();
+    o.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut o, 0o600);
+    let mut f = o.open(path).map_err(|e| match e.kind() {
+        std::io::ErrorKind::AlreadyExists => {
+            Fail::cli("Argument", format!("a new file is asked for: {path}"))
+        }
+        _ => Fail::cli("FileUnwritable", path),
+    })?;
+    if f.write_all(bytes).and_then(|()| f.sync_all()).is_err() {
+        drop(f);
+        let _ = std::fs::remove_file(path);
+        return Err(Fail::cli("FileUnwritable", path));
+    }
+    Ok(())
 }
 
 #[derive(Deserialize)]
@@ -92,6 +165,9 @@ struct ChainProfileRow {
     verifiers: Vec<Ep>,
     #[serde(default)]
     verifier_policy: Pol,
+    /// where the signers of the chain's PQZ verifiers take authenticated requests (PQP-0097)
+    #[serde(default)]
+    pqz_signers: Vec<PqzSigner>,
     #[serde(default)]
     dexes: Vec<ListedDex>,
     #[serde(default)]
@@ -108,6 +184,28 @@ struct ChainProfileRow {
     /// whether a read pinned by block hash is trusted (decisions ARCH-POS-0020 (2)): false on Moonbeam and Moonbase; absent: true
     #[serde(default = "yes")]
     pinned_reads: bool,
+    /// the Zether pool's release data (ZAP-0078); absent: no pool proof is made on this chain
+    zether_pool: Option<PoolRow>,
+}
+
+/// [`scaas_sdk::config::ZetherPoolRelease`].
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PoolRow {
+    transcript: Vec<Ep>,
+    transcript_sha256: String,
+    valid_blocks: Option<Vec<u64>>,
+}
+
+/// [`scaas_sdk::PqzSignerConfig`]: a cap left out is the SDK's.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PqzSigner {
+    ua: String,
+    endpoints: Vec<Ep>,
+    sig_max: Option<u32>,
+    request_max_secs: Option<u64>,
+    valid_max_secs: Option<u64>,
 }
 
 fn yes() -> bool {
@@ -269,11 +367,25 @@ pub fn parse_chain_profiles(text: &str) -> Result<Vec<ChainProfile>, Fail> {
             max_valid_secs: p.max_valid_secs,
             verifiers: eps(p.verifiers),
             verifier_policy: pol(p.verifier_policy),
+            pqz_signers: (p.pqz_signers.into_iter())
+                .map(|s| PqzSignerConfig {
+                    ua: s.ua,
+                    endpoints: eps(s.endpoints),
+                    sig_max: s.sig_max,
+                    request_max_secs: s.request_max_secs,
+                    valid_max_secs: s.valid_max_secs,
+                })
+                .collect(),
             dexes: p.dexes,
             wrappers: p.wrappers,
             l1_fee: p.l1_fee,
             disabled_kinds: p.disabled_kinds,
             pinned_reads: p.pinned_reads,
+            zether_pool: p.zether_pool.map(|z| scaas_sdk::config::ZetherPoolRelease {
+                transcript: eps(z.transcript),
+                transcript_sha256: z.transcript_sha256,
+                valid_blocks: z.valid_blocks,
+            }),
             family_params: p.family_params.map(fam),
         })
         .collect())
@@ -419,6 +531,49 @@ mod tests {
                 "{bad}"
             );
         }
+    }
+
+    /// The pool's release row by its named fields; absent: none; an unknown field, or a row without its hash, is refused.
+    #[test]
+    fn the_pools_release_row_is_read_by_name() {
+        let with =
+            |row: &str| P.replacen("{\"key\"", &format!("{{\"zether_pool\":{row},\"key\""), 1);
+        let row = r#"{"transcript":[{"url":"http://127.0.0.1:1"}],"transcript_sha256":"0xab","valid_blocks":[64,128]}"#;
+        let p = parse_chain_profiles(&with(row)).unwrap();
+        let z = p[0].zether_pool.as_ref().unwrap();
+        assert_eq!(z.transcript[0].url, "http://127.0.0.1:1");
+        assert_eq!(z.transcript_sha256, "0xab");
+        assert_eq!(z.valid_blocks, Some(vec![64, 128]));
+        assert!(parse_chain_profiles(P).unwrap()[0].zether_pool.is_none());
+        for bad in [
+            row.replace("valid_blocks", "blocks"),
+            row.replace(r#","transcript_sha256":"0xab""#, ""),
+        ] {
+            let r = parse_chain_profiles(&with(&bad));
+            assert_eq!(code(r), "ChainProfilesRefused", "{bad}");
+        }
+    }
+
+    /// PQP-0097: `pqz_signers` is read by name, a cap left out is the SDK's, an unknown key is refused; a chain profile without it opens.
+    #[test]
+    fn profile_without_signers_opens() {
+        assert!(parse_chain_profiles(P).unwrap()[0].pqz_signers.is_empty());
+        let with = |caps: &str| {
+            let ua = "ab".repeat(32);
+            let s = format!(
+                r#""pqz_signers":[{{"ua":"0x{ua}","endpoints":[{{"url":"https://v.example","label":"v"}}]{caps}}}],"finality":"Finalized""#
+            );
+            P.replace(r#""finality":"Finalized""#, &s)
+        };
+        let p = parse_chain_profiles(&with(r#","valid_max_secs":240"#)).unwrap();
+        let s = &p[0].pqz_signers[0];
+        assert_eq!(s.endpoints[0].url, "https://v.example");
+        assert_eq!(
+            (s.sig_max, s.request_max_secs, s.valid_max_secs),
+            (None, None, Some(240))
+        );
+        let bad = with(r#","valid_max":240"#);
+        assert_eq!(code(parse_chain_profiles(&bad)), "ChainProfilesRefused");
     }
 
     #[test]

@@ -1,0 +1,12 @@
+# pq-kind-path re-review R1-1: deploy.sh evm on a local anvil through the chain step (2026-12-22, commit ee40c2a7d)
+# anvil 1.9.0 --hardfork amsterdam --chain-id 31337 --gas-limit 200000000 --code-size-limit 131072, a free port of its own,
+# stopped after each run. Env as CI's contract-evm-release step (anvil's public dev key 0, DEPLOY_NAME=local-31337-testnet,
+# TX_GAS_CAP=16777216, RELEASE_GAS_GATE=public, CHAIN_CODE_LIMIT=131072, DEPLOY_SALT a test value). The real forge for every
+# build; a stand-in `forge` first on PATH stops `forge script` (the simulation), so the run ends right after the chain step.
+# The chain step ran as deploy.sh runs it: pq_verifiers.deploy_sh with --chain "$C" --block0 "$G0" (review V-1, R1-A-9).
+run | nodes | gate pass lines | chain step | end | sender nonce
+failover | 1 (NET) | 1 ([fork-gate] ok EIP-2537 and EIP-8037 at block 0, E2 - E1 4,590,865) | ran on the gated pair: skip PqzKeyVerifier (no PQZ precompile), no kind listed, 0 sends | forge script stopped (rc 97), rc 1 | 0
+--rpc-agree | 3 (TX_CAP_NODES, RPC_AGREE=1) | 1 (3 node(s), E2 - E1 [4,590,865 x 3]) | ran on the gated pair, as above, 0 sends | forge script stopped (rc 97), rc 1 | 0
+# One gate per deploy: deploy.sh's own; the chain step gated no second time (one pass line in stdout and the deploy log).
+# A plain anvil has no PQ or PQZ precompile, so the chain step has nothing to send; its sends are covered offline
+# (test_pq_verifiers.py). UNAUDITED.

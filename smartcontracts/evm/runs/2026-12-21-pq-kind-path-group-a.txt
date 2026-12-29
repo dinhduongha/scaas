@@ -1,0 +1,18 @@
+# pq-kind-path Group A's end (plan Task 7): Tasks 2 to 6, last commit b93320506. Default set, local. UNAUDITED.
+# The checks ran on a work tree holding Group B's work in progress (Tasks 8 to 13, uncommitted then): a superset of
+# Group A's tree. forge's test/ua build was taken before any .sol of Group B changed; the node e2e built DeployBase
+# with Group B's changes (Task 15 runs it again on Group B's final tree).
+step | commit | rc | counts
+script tests (smartcontracts/evm/script/test_*.py, onchain/test_mldsa_on.py, pqz/test_set_ctx.py, pqz/test_rest_release.py) | b93320506 | 1 | 12 ok; test_publishers.py FAIL OFF_THE_LIST script/pqz/public_wraps_e2e.py: the same at the round's base b97339a91 (neither file changed since), not Group A's
+forge test --ffi, test/ua (FOUNDRY_TEST=test/ua) | b93320506 | 0 | 85 suites, 1169 passed, 0 failed, 2 skipped
+scaas-node cargo test --no-fail-fast | b93320506 | 0 | 990 passed, 0 failed (a first run: 26 adapters::algorand tests failed reading smartcontracts/algorand/out, not built in this work tree; built with smartcontracts/scripts/build.sh algorand, then 41/41)
+scaas-node cargo test --test e2e -- --ignored --test-threads 1 | b93320506 | 0 | 31 passed (30 in the run; relayed_zether_proof_under_the_ua_tag needed zether-cli built --features hazmat as CI builds it, then 1/1)
+clients/pqchat-core cargo test | b93320506 | 0 | 182 passed, 0 failed
+clients/pqvault-core cargo test | b93320506 | 0 | 41 passed, 0 failed
+clippy -D warnings --all-targets (scaas-node, pqchat-core, pqvault-core) | b93320506 | 0 | clean
+G-src: git diff b97339a91 b93320506 -- smartcontracts/evm/src | b93320506 | 0 | empty: no bytecode, size or pin can move
+G-size | b93320506 | - | not run: no .sol changed in Group A
+G-fmt: scripts/format.sh --check py, sh, rust, sol | b93320506 | 0 | ok
+mutants (runs/2026-12-21-pq-kind-path-<n>-mutants.txt) | b93320506 | 0 | Tasks 2 to 6, every mutant killed
+deploy.sh evm on an anvil at amsterdam | - | - | not run here: Task 15 runs it on Group B's final tree (with and without a declaring profile); CI's contract-evm-release runs it
+Not here (the brief: Group C, branch pq-kind-path-c): the SDK's and the verifier service's suites and their gate tests

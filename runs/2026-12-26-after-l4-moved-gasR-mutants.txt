@@ -1,0 +1,3 @@
+# gasR mutants at commit db5e34481 (name | outcome | test)
+F2-the-row-s-lane-state-misread | killed | ../../scripts/capped cargo test --locked --offline -j2 --lib --features pqz,pqz-set-n2304-kmax4096 resend_as_self_relay_takes_the_rows_own_figure
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

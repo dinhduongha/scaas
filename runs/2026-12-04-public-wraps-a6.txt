@@ -1,0 +1,21 @@
+# public wraps Task A6 (plan 2026-12-04-public-wraps; PWR-0004, PWR-0015, PWR-0016): clientkeys. Gates per ARCH-POS-0043.
+# UNAUDITED.
+
+## the change
+- clients/clientkeys/src/factory.js: `publicWrapSalt`, `publicWrapAddress`, `createPublicWrapsCalldata`,
+  `decodePublicWraps` (exactly 192 B), `decodeCreatedPublicWraps` (exactly 96 B); `wrapKind` "zether" / "pqz" (the ABI's
+  0 / 1, the token kind 3 / 5 only inside the address formula); refusals PublicWrapD, PublicWrapKind, PublicWrapLength,
+  PublicWrapNotAnAddress, as ua-rs's (A5).
+- clients/clientkeys/test/public-wraps.test.js (new): public_wraps.json's 12 rows (salt, address, both kind numbers;
+  d 1 / 3 / 7 refused beside the d = 6 control; a token-kind number as wrapKind refused), the 4 calls byte for byte, the
+  `answer` / `returned` columns into named places, each decoder refusing the other's length and a high byte.
+
+## red
+node --test test/public-wraps.test.js before the code:
+SyntaxError: The requested module '../src/factory.js' does not provide an export named 'createPublicWrapsCalldata'
+
+## gates (work tree)
+node --test test/public-wraps.test.js | 0 | 3 pass
+G-ck: npm test | 0 | 734 tests, 729 pass, 0 fail
+format: scripts/format.sh js ok
+pins: none moved.

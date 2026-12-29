@@ -75,6 +75,10 @@ import {
     WrappedPqzTokenO
 } from "../../src/pqz/WrappedPqzTokenModules.sol";
 import {probeArgs, probeRelease} from "../helpers/ProbeModules.sol";
+import {PqzNamed} from "../pqz/helpers/PqzNamed.sol";
+
+using PqzNamed for NormalPqzToken;
+using PqzNamed for IPqzToken;
 
 /// @notice "+0" (CTR-GOV-0011, spec §10.2, B-33): on every kind, `transfer`, `mtxTransfer`, `transferToUA`
 ///         (native → UA) and `mtxExecuteTransfer` (UA → UA, the `_uaMove` branch that skips `ERC20._update`) read and
@@ -2044,17 +2048,17 @@ contract HookSeatsZetherTest is ZetherFixture, SeatExpect {
         IZetherToken.ZetherSingle memory u;
         (u.yFrom, u.beneficiaryUA) = (_y(21), ben);
         _expect(address(nz), H_ZSENDER, bytes32(uint256(11)), bytes32(uint256(12)), 0);
-        nz.mtxConfidentialTransfer(t, "");
+        nz.mtxConfidentialTransfer(t, _namedAud(t), 0, "");
         _expect(address(nz), H_NAME, ben, 0, 0);
-        nz.mtxConfidentialTransfer(t, "");
+        nz.mtxConfidentialTransfer(t, _namedAud(t), 0, "");
         _expect(address(nz), H_ZSENDER, bytes32(uint256(11)), bytes32(uint256(12)), 0);
-        nz.mtxConfidentialTransferCompact(t, "");
+        nz.mtxConfidentialTransferCompact(t, _namedAud(t), 0, "");
         _expect(address(nz), H_NAME, ben, 0, 0);
-        nz.mtxConfidentialTransferCompact(t, "");
+        nz.mtxConfidentialTransferCompact(t, _namedAud(t), 0, "");
         _expect(address(nz), H_ZSENDER, bytes32(uint256(21)), bytes32(uint256(22)), 0);
-        nz.mtxConfidentialTransferSingle(u, "");
+        nz.mtxConfidentialTransferSingle(u, _namedAud(u), 0, "");
         _expect(address(nz), H_NAME, ben, 0, 0);
-        nz.mtxConfidentialTransferSingle(u, "");
+        nz.mtxConfidentialTransferSingle(u, _namedAud(u), 0, "");
         // unshield: sender, beneficiary, the recipient when the amount is not 0
         IZetherToken.ZetherBurn memory b;
         (b.yFrom, b.beneficiaryUA) = (_y(31), ben);
@@ -2140,24 +2144,24 @@ contract HookSeatsPqzTest is PqzFixture, SeatExpect {
         IPqzToken.PqzTransferArgs memory u;
         (u.fromUA, u.beneficiaryUA) = (alice, ben);
         _expect(address(np), H_SENDER, alice, 0, 0);
-        np.mtxConfidentialTransfer(t, "", none, "", noVerdict());
+        np.mtxConfidentialTransfer(t, 0, 0, 0, "", none, "", noVerdict());
         _expect(address(np), H_NAME, ben, 0, 0);
-        np.mtxConfidentialTransferCompact(t, "", none, "", noVerdict());
+        np.mtxConfidentialTransferCompact(t, 0, 0, 0, "", none, "", noVerdict());
         _expect(address(np), H_SENDER, alice, 0, 0);
-        np.mtxConfidentialTransferSingle(u, "", none, "", noVerdict());
+        np.mtxConfidentialTransferSingle(u, 0, 0, 0, "", none, "", noVerdict());
         _expect(address(np), H_NAME, ben, 0, 0);
-        np.mtxConfidentialTransferSingleCompact(u, "", none, "", noVerdict());
+        np.mtxConfidentialTransferSingleCompact(u, 0, 0, 0, "", none, "", noVerdict());
         _notSeat(
             address(np),
             H_PAYER,
             address(this),
-            abi.encodeCall(IPqzToken.mtxConfidentialTransferSingle, (u, "", none, "", noVerdict()))
+            abi.encodeCall(IPqzToken.mtxConfidentialTransferSingle, (u, bytes32(0), 0, 0, "", none, "", noVerdict()))
         );
         (t.shieldIn, u.shieldIn) = (1, 1);
         _expect(address(np), H_PAYER, me, 0, 0);
-        np.mtxConfidentialTransfer(t, "", none, "", noVerdict());
+        np.mtxConfidentialTransfer(t, 0, 0, 0, "", none, "", noVerdict());
         _expect(address(np), H_PAYER, me, 0, 0);
-        np.mtxConfidentialTransferSingleCompact(u, "", none, "", noVerdict());
+        np.mtxConfidentialTransferSingleCompact(u, 0, 0, 0, "", none, "", noVerdict());
         // unshield: the recipient in the entry, sender, payer, beneficiary in `_burn`; a refresh names no sender
         IPqzToken.PqzBurnArgs memory b;
         (b.fromUA, b.beneficiaryUA, b.shieldIn) = (alice, ben, 1);

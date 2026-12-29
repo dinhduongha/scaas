@@ -2,6 +2,8 @@
 pragma solidity ^0.8.24;
 
 import {Test} from "forge-std/Test.sol";
+import {MetaTxLib} from "../../../src/common/MetaTxLib.sol";
+import {IUARegistry} from "../../../src/ua/IUARegistry.sol";
 import {IZetherToken} from "../../../src/zether/IZetherToken.sol";
 import {ZetherLib} from "../../../src/zether/ZetherLib.sol";
 import {ZetherPoolLib} from "../../../src/zether/pool/ZetherPoolLib.sol";
@@ -473,18 +475,20 @@ contract PoolTypedTest is Test {
                 )
             );
         }
-        // the UAZetherTransfer typehash ends with the same `G1`, `ZetherLeg`, `ZetherMulti` strings
+        // the contract's own UAZetherTransfer typehash ends with the same `G1`, `ZetherLeg`, `ZetherMulti` strings
+        MetaTxLib.UAEnvelope memory e;
+        IZetherToken.ZetherMulti memory none;
+        IUARegistry.UASig memory auth;
+        (bytes32 th,,) = ZetherLib.uaMultiCall(e, none, 0, 0, "", auth);
         assertEq(
+            th,
             keccak256(
                 abi.encodePacked(
-                    "UAZetherTransfer(bytes32 from,ZetherMulti args,bytes proof,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)",
+                    "UAZetherTransfer(bytes32 from,ZetherMulti args,bytes32 auditorUA,uint8 auditorCheck,bytes proof,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)",
                     G1S,
                     LEGS,
                     MULTIS
                 )
-            ),
-            keccak256(
-                "UAZetherTransfer(bytes32 from,ZetherMulti args,bytes proof,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)G1(bytes32 x0,bytes32 x1,bytes32 y0,bytes32 y1)ZetherLeg(G1 yTo,G1 cOut,G1 cAud,G1 dAud)ZetherMulti(uint64 accSeq,uint64 sendCounter,uint256 validUntilBlock,bytes16 salt,bytes32 beneficiaryUA,uint256 decoyFee,G1 yFrom,G1 dOut,G1 cDeb,ZetherLeg[] legs,bytes sealedMemo)"
             )
         );
     }

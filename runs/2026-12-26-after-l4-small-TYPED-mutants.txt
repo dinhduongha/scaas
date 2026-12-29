@@ -1,0 +1,7 @@
+# TYPED mutants at commit a4dc1cae9 (name | outcome | test)
+typed-data-of-64-KiB-at-most | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test wallet_typed -- --exact typed_data_takes_a_pqzh_proof
+typed-data-one-past-the-cap | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test wallet_typed -- --exact typed_data_of_small_members_at_the_cap
+a-type-text-looked-up-for-every-value | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --lib -- --exact wallet::eip712::tests::a_type_is_looked_up_once_per_pass
+a-type-hashed-for-every-text | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --lib -- --exact wallet::eip712::tests::a_type_is_looked_up_once_per_pass
+a-chat-record-as-long-as-any-typed-data | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vault,account,wallet,zether,zether-anon,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton,vectors --test pqchat_keys -- --exact message_envelope_payload_and_content_rows
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded

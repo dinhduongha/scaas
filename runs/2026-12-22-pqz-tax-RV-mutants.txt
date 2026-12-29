@@ -1,0 +1,7 @@
+# RV mutants at commit 32c1c8eed (name | outcome | test)
+auditors-version-not-compared | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test tax_build tax_credit_not_checked_is_no_skip
+groups-credit-on-any-read | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test tax_build tax_credit_not_checked_is_no_skip
+a-container-never-kept-taken-for-a-share | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k reseal_refuses_unauthenticated_rebuilder
+a-migrations-remainder-left-behind | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k migration_is_flagged_to_its_cosigners
+other-amounts-than-the-invoices | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test tax_build a_payment_is_refused_before_the_key
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded

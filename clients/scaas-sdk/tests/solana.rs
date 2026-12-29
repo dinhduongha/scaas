@@ -13,8 +13,11 @@
 
 #[path = "common/fake_http.rs"]
 mod fake_http;
+#[path = "common/in_time.rs"]
+mod in_time;
 
 use fake_http::{serve, DOWN};
+use in_time::in_time;
 use scaas_sdk::vault::MemoryStore;
 use scaas_sdk::wallet::Balances;
 use scaas_sdk::{
@@ -227,12 +230,16 @@ fn chain_profile(rpc: &[&str], policy: scaas_rpc::Policy) -> ChainProfile {
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
+        #[cfg(feature = "pqz")]
+        pqz_signers: vec![],
         gas_opt_in: vec![],
         dexes: vec![],
         wrappers: vec![],
         tokens: vec![token(&usdc(), "USDC", 6), token(&vnd(), "VND", 0)],
         l1_fee: None,
         pinned_reads: true,
+        #[cfg(feature = "zether-anon")]
+        zether_pool: None,
         disabled_kinds: vec![],
         family_params: Some(FamilyParams::Solana {
             program: b58(program()),
@@ -542,9 +549,13 @@ async fn solana_strict_majority_agrees_on_the_set() {
 }
 
 /// A token address or an id far longer than a key is refused before it is decoded (base58 costs the square of its
-/// input; 4 MiB of it is far past any test deadline when decoded): `Argument`, the same answer as a short wrong one.
-#[tokio::test(flavor = "multi_thread")]
-async fn solana_an_oversized_address_is_refused_before_it_is_decoded() {
+/// input; 4 MiB of it is hours when decoded): `Argument`, the same answer as a short wrong one.
+#[test]
+fn solana_an_oversized_address_is_refused_before_it_is_decoded() {
+    in_time("an address decoded before its length", oversized);
+}
+
+async fn oversized() {
     let f = node();
     let u = up(&f).await;
     let huge = "2".repeat(1 << 22);

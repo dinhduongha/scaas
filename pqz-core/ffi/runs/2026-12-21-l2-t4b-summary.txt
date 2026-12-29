@@ -1,0 +1,68 @@
+# PQZ L2 Task 4b (the pool hash of all three sets in every build, PQP-0126): the task's runs, at commit dbd354ef2
+# (branch pqz-l2-4b, from dev 6eb993b14). Full output in git-ignored local logs. UNAUDITED.
+step | commit | rc | counts
+red: cargo test --test pool_hash (before src/pool_hash.rs) | 6eb993b14 + the test | 101 | error[E0432]: unresolved import `pqz_ffi::pool::hash`
+pool_hash at n2304-kmax4096 (default build) | dbd354ef2 | 0 | 6 passed, 0 failed
+pool_hash at n2560-kmax16384 | dbd354ef2 | 0 | 6 passed, 0 failed
+pool_hash at n2048-kmax1024 | dbd354ef2 | 0 | 6 passed, 0 failed
+pool_hash at n2816-kmax65536 (no pqzh, no pqzh-ligero in its tree) | dbd354ef2 | 0 | 6 passed, 0 failed
+six instances' fingerprint, every build | dbd354ef2 | - | 9ce63db02e1fd5f5bb479976a3c82acb06ee1a1ee3764f666385a900fa1d24b2 at all four
+mutants (runs/2026-12-21-l2-t4b-mutants.py) | dbd354ef2 | 0 | 4 killed of 4: hash-one-set-only, hash-behind-pqzh (at n2816-kmax65536), export-ignores-set, export-as-c-symbol
+ffi/run.sh ffi/test --lib, --doc (default set) | dbd354ef2 | 0 | 1 + 2 passed
+cargo test --features prove,test-hooks,fndsa-multi (default set) | dbd354ef2 | 0 | 32 test binaries, 172 passed, 0 failed
+ffi/run.sh ffi/native (verify-only cdylib, fndsa-multi) | dbd354ef2 | 0 | C ABI exports unchanged (7, pqz_ffi.h's); test hooks 0; gmp/mpfr/hexl 0; libm 0; C smoke ok; clippy float_arithmetic ok
+verify-only cdylib against the base build (dev 6eb993b14, same path) | dbd354ef2 | - | .text, .rodata, .data, .data.rel.ro byte-identical; sha256 moves (dc657314... -> ead4a468...) by debug info and build-id only
+ffi/run.sh ffi/wasm | dbd354ef2 | 0 | native = wasm32: 30 lines equal
+ffi/run.sh ffi/bench | dbd354ef2 | 0 | bench rc=0
+wallet-wasm/run.sh n2304-kmax4096 | dbd354ef2 | 0 | 13 passed (103 cases wasm = native)
+pqz-vectors --check (default set) | dbd354ef2 | 0 | 18 files byte-identical
+pqz_kat.py --check (default set) | dbd354ef2 | 0 | pqz_kat: ok
+pqz-pool-vectors --check n2304-kmax4096 | dbd354ef2 | 0 | every file byte-identical, inputs current
+pqz_kat.py --check --pool n2304-kmax4096 | dbd354ef2 | 0 | pqz_kat: ok
+# Notes: the ffi job's full test build was killed by the 3 GB memcg cap once and reran with CAPPED_MEM=4G
+# CARGO_BUILD_JOBS=4. The Nethermind plugin compiles no changed file; its library's loaded sections are byte-identical,
+# so its KATs are unchanged; its ExpectedLibrarySha256 pins (docker builds) move with the bytes at the round's pin step.
+# The full pqz gate (pqz-gate.yml) was not run: it runs once on the final core tree.
+# Review fixes (review of c2a677911: Fable A, E, F, Codex F+E; one fresh agent verified, then fixed, ARCH-POS-0037)
+step | commit | rc | counts
+E-1 release asm before (cargo rustc --release --lib --crate-type rlib --emit asm, default build) | c2a677911 | 0 | compress: raw l, r stored at 208..352(%rsp), never cleared; 16x `cmpq q, slot; jae` after permute (tcompress 22x); `wipe(&mut l)` zeroed a new slot 384..447(%rsp), l's spills 328..360(%rsp) stayed
+ct-pool-hash red (runs/ct-pool-hash.sh, old API) | c2a677911 + harness | 1 | secret-dependent reports=39 (pool_hash.rs `done`: compress 16, tcompress 22, sponge 1); 252 calls, 0 verdicts wrong
+ct-pool-hash after the fix (six instances, canonical and refused, sponge 1..=19) | 47fa9202f | 0 | secret-dependent reports=0; 252 calls, 0 verdicts wrong, checksum 006e5d5593974797 (unchanged)
+E-1 release asm after (same command) | 47fa9202f | 0 | no raw operand word on the stack: each word read into a register, masked (black_box slot 0(%rsp): the mask, then overwritten), stored into the state 16..143(%rsp), cleared after permute (8x movaps %xmm0); l lives in the caller's out; result branch-free (negq; sbbl; orb $2); ext keeps no copy of the state (black_box per row; before: 15 words at -8..-120(%rsp)); permute's frame holds pointers and counters only
+E-1 what remains (best effort, header) | 47fa9202f | - | the caller-saved registers at return hold the output words (the caller's out); the mask slot may hold the last word's canonical bit (the public refusal bit); copies the compiler may make in another build (fat LTO into a caller, wasm32) are not read here: the ct check is x86-64 and this crate's own codegen
+A-2 red: mutant hash-behind-pqzh at the blocking job's default-set pool_hash run | b96967ef4 | 0 | 6 passed (survives); the new ci.yml line at n2816-kmax65536: killed (M2)
+E-4 red: unprefixed C export against the old export_adds_no_c_symbol | 86ac02b7a | 0 | 1 passed (survives)
+F-3 red: n2560_mds #[path] at n2048-kmax1024's file, before the assertions | 86ac02b7a | 0 | cargo test --no-run compiles
+F-1 red: add-edge against the earlier tests | 35bca7a95 | 0 | 8 passed (survives)
+mutants (runs/2026-12-21-l2-t4b-mutants.py, 15) | 35bca7a95 / 7ed6586a5 | 0 | 15 killed of 15 (M1-M4 the writer's, M5 refuse-by-branch by the ct check, 16 reports; M6-M15 by their tests, M9 by the F-3 compile assertion); mask-not-opaque equivalent at this codegen (0 reports), not listed
+release asm at the final tree (35bca7a95's pool_hash.rs) against 47fa9202f's | 7ed6586a5 | 0 | ext, sponge, compress, tcompress identical; permute identical but one panic-location label
+ct-pool-hash at the final tree | 7ed6586a5 | 0 | secret-dependent reports=0; 252 calls, 0 verdicts wrong
+pool_hash at n2304-kmax4096 (ffi/run.sh, prove,test-hooks,fndsa-multi) | 7ed6586a5 | 0 | 9 passed
+pool_hash at n2560-kmax16384 / n2048-kmax1024 | 7ed6586a5 | 0 | 9 passed / 9 passed
+pool_hash at n2816-kmax65536 (the new ci.yml line's build; no pqzh: 8 tests) | 7ed6586a5 | 0 | 8 passed
+six instances' fingerprint, every build | 7ed6586a5 | - | 9ce63db02e1fd5f5bb479976a3c82acb06ee1a1ee3764f666385a900fa1d24b2 at all four (unchanged)
+ffi/run.sh ffi/test --lib, --doc; cargo test --features prove,test-hooks,fndsa-multi (CAPPED_MEM=4G, the writer's) | 7ed6586a5 | 0 | 1 + 2 passed; 32 test binaries, 175 passed, 0 failed (172 + the three new tests)
+ffi/run.sh ffi/native (verify-only cdylib, fndsa-multi) | 7ed6586a5 | 0 | C ABI exports unchanged (7, pqz_ffi.h's); test hooks 0; gmp/mpfr/hexl 0; libm 0; c_abi ok (0 failures)
+ffi/run.sh CABI line, every exported T symbol (review E-4), on the same library | this commit | 0 | the same 7 names
+ffi/run.sh ffi/wasm, ffi/wallet, ffi/bench | 7ed6586a5 | 0 | native = wasm32: 30 lines equal; wallet-wasm 13 passed (103 cases wasm = native); bench rc=0
+pqz-vectors --check (default set) | 7ed6586a5 | 0 | 18 files, 25988440 B: ok
+pqz_kat.py --check at n2048-kmax1024 / n2304-kmax4096 / n2560-kmax16384 / n2816-kmax65536 (review A-1) | 6bc2f3679 | 0 | pqz_kat: ok at all four
+pqz-pool-vectors --check at n2304-kmax4096 / n2048-kmax1024 / n2560-kmax16384 (review A-1) | 7ed6586a5 | 0 | every file byte-identical, inputs current, at all three
+pqz_kat.py --check --pool at n2048-kmax1024 / n2304-kmax4096 / n2560-kmax16384 (review A-1) | 6bc2f3679 | 0 | pqz_kat: ok at all three
+# Not run here (heavy; review A-1): the other affected gate steps (ffi, rust, fuzz, pqz-vectors --check) at the three
+# sets other than the default. The full pqz gate on CI (pqz-gate.yml, the four sets) covers them, once, on the final
+# core tree (L2 plan Execution notes). The export on wasm32 and at the ua-rs level: L3 Task 1 / Task 24 (review A-7).
+# Re-review R1 fixes (Fable R1 approve, Codex R1 approve with fixes; no P0-P2; six P3 rows)
+step | commit | rc | counts
+ct-pool-hash, three passes (canonical; l[5] = q and the last word of every sponge prefix 1..=19 at q + 1; r[2] = q and dom[1] = q), every call of a refused pass must refuse (R1-codex-E-5, R1-3) | b8ddd0307 | 0 | secret-dependent reports=0; 378 calls, 0 verdicts wrong, checksum 00584e8ad84e2aa8 (the canonical pass only: the refused passes leave 0)
+ct-pool-hash as gate.sh's step ct-pool at n2816-kmax65536 (the script with the gate's set argument; R1-1) | b8ddd0307 | 0 | secret-dependent reports=0; 378 calls, 0 verdicts wrong
+M5 refuse-by-branch against the reworked harness | b8ddd0307 | 1 | killed: secret-dependent reports=16
+M16 capacity-dom-unchecked (dom never refused before R1-3: the old harness had no bad dom) | b8ddd0307 | 1 | killed: verdicts wrong (0 reports)
+M17 selection-reads-uplift (R1-codex-E-2) | b8ddd0307 | 101 | killed by the stale-copy control: two candidates of this build's crate id
+pool_hash at n2304-kmax4096 (default features) | b8ddd0307 | 0 | 9 passed (export_equals_plain_reference: every permute row, 16 words, six instances; export_adds_no_c_symbol: the unit's cdylib, stale-copy control)
+pool_hash at n2816-kmax65536 (ci.yml's line) | b8ddd0307 | 0 | 8 passed
+clippy -D warnings, --features ctgrind --bin ct-pool-hash --test pool_hash | b8ddd0307 | 0 | clean but for clippy::unusual_byte_groupings at tests/pool_hash.rs:363, older than this round (CI's clippy is --lib)
+sh -n gate.sh resume.sh ct-pool-hash.sh; format.sh --check rust sh py | b8ddd0307 | 0 | ok
+# gate.sh step ct-pool: after ffi, at every set (skipped only at a core_only set), in pqz-gate.yml's part b; resume.sh's
+# gate_tree reads ffi/runs/ct-pool-hash.sh (under runs/). The workflow's apt step already installs valgrind. R1-2: L3
+# plan Task 1, the listing read of the export as ua-rs compiles it (native, wasm32).

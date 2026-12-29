@@ -122,6 +122,24 @@ $C/probe.sh $E && python3 -I $C/e2e.py e2e --engine $E --key <throwaway key>
 
 Results: `../runs/*-copy-*.txt`, `../runs/*-rehearsal.txt`.
 
+## The two long-lived local chains (`local-chain.sh`; written 2026-12-27, no container started yet)
+
+| Chain | Id | Node | For |
+|---|---|---|---|
+| `scaas-testnet-pre` | 22780 | the PQZ plugin's image (op 16), the reset genesis with `engine.Pqz` | the dry run before a reset of the SCaaS testnet, the `PRECOMPILE` runs |
+| `scaas-testnet-noprecompile` | 22781 | the stock Nethermind the plugin's image is built on, the same genesis without `engine.Pqz` | the software path (ARCH-POS-0018), `OFFCHAIN` tokens, the service bundle |
+
+`copy-genesis.py --chain <name>` makes each genesis from `scaas-testnet/genesis.json`: only the name, the chain ids, the
+signer, the `extraData` nonce and, on 22781, `engine.Pqz` differ. Each chain is a row of `smartcontracts/evm/chain-uids.json`,
+so its genesis is the same on every machine; `--check` compares it with the row. The signer is the public test key
+whose number is the chain id: never expose these chains. A new genesis is a new chain (NET-ALL-0025): a new nonce and row.
+
+The data is under `$HOME/scaas-chains/<name>` (`SCAAS_CHAINS_DIR`), never in a work tree. `local-chain.sh <name>` takes `init`,
+`up`, `stop`, `status`, `backup <label>`, `restore <label>`. It has no command that wipes a chain. It refuses, by name and before any
+change, a container, network, port or data directory that is not the chain's own (`test_local_chain.py`), and any change
+while a run or another command holds the chain (`CHAIN_BUSY`). A `restore` needs room for the data twice. A run ends with
+`stop`. Memory: 3.5 GB a chain (its containers' limits), so one at a time beside builds.
+
 ## Live roll-out on the SCaaS testnet (Task 10, executed 2026-10-16)
 
 *Live only.* **Executed on 2026-10-16** with image `pqz1`; log `../runs/2026-10-16-live.txt`. It ran `pqz2` from
@@ -872,15 +890,18 @@ re-created from the same genesis file would repeat its hash). The alloc (test ke
 of `smartcontracts/vectors/governance/rescue_vault_testnet_alloc.json`, now `chainId` 22779) and every other header field
 are reset 4's, but for one account: on 2026-11-29 (owner) the RescueVault of reset 4 (`0xd33d1799…B465`) was replaced by
 the vault rebuilt with OpenZeppelin 5.7.0 (`0xf687dc5A…0e73`, the alloc vector's account until 2026-12-03), the only vault in the alloc.
-On 2026-12-03 (owner) the vault was rebuilt with a new first admin (`0xEA6267e8…D099`, the alloc vector's account now); this
-genesis keeps `0xf687dc5A…0e73` until the next reset, the owner's call.
+On 2026-12-03 (owner) the vault was rebuilt with a new first admin (`0xEA6267e8…D099`, the alloc vector's account now); it is
+this genesis's only vault since 2026-12-26, when `engine.Pqz` became `engine-pqz.json`'s three schedules too
+(`patch-chainspec.py … 0 <out> --testnet-reset --rescue-vault-alloc <vector>` on the file with the old vault's account
+taken out; the prices move no hash).
 Genesis hash: **`0x9ae9048b…5b13` → `0x9693692c…5be86` (2026-11-26) →
-`0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2`** (2026-11-29), computed by `python3 -I
+`0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2` (2026-11-29) →
+`0xa9962a6f3fa82855de575ef258272b5265b709d3c104100b930623a15986d87d`** (2026-12-26), computed by `python3 -I
 genesis-hash.py scaas-testnet/genesis.json`; `genesis-hash.py --check` reproduces reset 4's `0x9ae9048b…5b13` (the hash
 the RPC reported) from the same file with the nonce zeroed and reset 4's vault account
 (`scaas-testnet/reset4-rescue-vault.json`) put back. The chain id is no header field, so
 the nonce alone moved the hash on 2026-11-26. `smartcontracts/evm/chain-uids.json` carries the new hash as `genesisHash` and
-its derived word (`0xe3faa0cd…2e19` at chain id 22779, NET-ALL-0022) as `chainUid`; `scaas-node/node.example.toml` the
+its derived word (`0x3bd22be9…b7f5` at chain id 22779, NET-ALL-0022) as `chainUid`; `scaas-node/node.example.toml` the
 derived word.
 
 **At the reset** (the reset-5 procedure, with these differences):
@@ -888,13 +909,13 @@ derived word.
 ```sh
 cp scaas-testnet/genesis.json <stack>/genesis.json                      # the new chainspec (chain id 22779, new nonce)
 python3 -I patch-chainspec.py <stack>/genesis.json <engine-pqz.json> 0 <out> --testnet-reset   # TESTNET = 22779
-python3 -I genesis-hash.py <out>                                         # must print genesisHash 0x4fae5254…1ab2 (header unchanged), chainUid 0xe3faa0cd…2e19
+python3 -I genesis-hash.py <out>                                         # must print genesisHash 0xa9962a6f…d87d (header unchanged), chainUid 0x3bd22be9…b7f5
 # compose: CHAIN_ID / NEXT_PUBLIC_NETWORK_ID "22779" (scaas-testnet/docker-compose.yml); Blockscout DB reset (new chain)
 # scripts: RPC_SCAAS_TESTNET=<rpc> (replaces RPC_7622); forge broadcasts land under broadcast/*/22779/
 ```
 
-After it: `eth_chainId` = `0x58fb`, block 0's hash = `0x4fae5254…1ab2` on every configured RPC (stop if not), then the
-deploy sets (`CHAIN_UID=0xe3faa0cd…2e19`, the derived word), `chain-uids.json`'s `sources` from the RPC and the node's
+After it: `eth_chainId` = `0x58fb`, block 0's hash = `0xa9962a6f…d87d` on every configured RPC (stop if not), then the
+deploy sets (`CHAIN_UID=0x3bd22be9…b7f5`, the derived word), `chain-uids.json`'s `sources` from the RPC and the node's
 `chain_uid` (the derived word). A genesis whose hash differs (the RescueVault code or an alloc changed before the reset) is
 recomputed with `genesis-hash.py`, which prints both values, and the pins move with it.
 
@@ -927,14 +948,14 @@ result written back (indent 2). Task 17's seven rows
 (`runs/2026-12-15-calib-fndsa-multi-17-max-of-passes-1-3-engine-pqz.json`) are the record of its run and install
 nothing.
 
-**The live testnet keeps its image.** Its chainspec ([`scaas-testnet/genesis.json`](scaas-testnet/genesis.json), reset 5's
-schedules) raises `mldsa44Gas` 49,000 → 59,000 and `mldsa65Gas` 68,000 → 100,000 at schedule 1 (`0x6afa7f2a`): this plugin
+**The live testnet keeps its image.** Its chainspec (reset 5's schedules; the committed
+[`scaas-testnet/genesis.json`](scaas-testnet/genesis.json) holds the next reset's since 2026-12-26) raises `mldsa44Gas` 49,000 → 59,000 and `mldsa65Gas` 68,000 → 100,000 at schedule 1 (`0x6afa7f2a`): this plugin
 refuses it (`PQ_PRICE_RAISED mldsa44Gas 0x6afa7f2a 49000 59000`). Its image is deployed only with a testnet reset the owner
 approves, whose genesis schedule carries the calibrated ML-DSA prices from the start.
 
 **At that reset** (the reset-5 procedure and the chain-id differences above, with these): the genesis schedule is
 `chain/engine-pqz.json`, whose `0x0` schedule (and each `engine-pqz-provisional-<set>.json`'s) carries `mldsa44Gas`
-59,000, `mldsa65Gas` 100,000 and `mldsa87Gas` 135,000 (the calibrated figures of 2026-11-15); reset 5's second line,
+111,712, `mldsa65Gas` 151,712 and `mldsa87Gas` 203,712 (the calibrated figures of 2026-12-13); reset 5's second line,
 `add-schedule.py … --mldsa`, is gone (it would raise nothing now, and a schedule that raises a price is refused).
 
 ```sh
@@ -943,9 +964,11 @@ python3 -I chain/patch-chainspec.py <genesis> chain/engine-pqz.json 0 <out> --te
 #    a throwaway node (the image, <out>, mining off, no ports): PQZ-START with fndsa_kat=<FnDsaKat.ExpectedHash>, then remove it
 ```
 
-The Falcon keys enter only after the owner's calibration (FP-10), as a first activation after genesis (the Merkle plan's
-Task 13): `add-schedule.py <chainspec> <calib-engine-pqz.json> <T> <out> --fndsa512 <prices.json> --fndsa1024 <prices.json>`,
-the figures from the price table (`fndsa512`, `fndsa1024`: one positive integer each), never a literal.
+**No `add-schedule.py` step for Falcon.** `chain/engine-pqz.json` already carries `fndsa512Gas` and `fndsa1024Gas` from
+its schedule 1 (`0x6b1e8d70`) on and `fndsaMulti` from schedule 2 (`0x6b2221d8`), so the command above installs them;
+running `add-schedule.py … --fndsa512 … --fndsa1024 …` on its result would append a schedule nobody wants. (That command
+is how the two keys entered the file after the owner's calibration, FP-10, as a first activation after genesis: the
+Merkle plan's Task 13, the figures from the price table, never a literal.)
 
 ## SCaaS testnet node layout and access (owner 2026-10-31)
 

@@ -10,15 +10,23 @@ import "../../src/confidential/IConfidentialToken.sol";
 import "../../src/factory/IFactoryToken.sol";
 import "../../src/governance/IGovernance.sol";
 import "../../src/metatx/MetaTokenBase.sol";
+import "../../src/pqz/IPqzTaxedPayment.sol";
 import "../../src/pqz/IPqzToken.sol";
+import "../../src/pqz/PqzAuditorLib.sol";
+import "../../src/pqz/PqzWrappedLib.sol";
+import "../../src/pqz/pool/IPqzPoolTax.sol";
 import "../../src/pqz/pool/PqzPoolTypes.sol";
 import "../../src/regulated/IRegulatedToken.sol";
 import "../../src/trade/ITradeToken.sol";
 import "../../src/ua/IUARegistry.sol";
 import "../../src/zether/ITransferDisclosure.sol";
+import "../../src/zether/IZetherTaxToken.sol";
 import "../../src/zether/IZetherToken.sol";
 import "../../src/zether/IZetherVerifier.sol";
+import "../../src/zether/ZetherAuditorLib.sol";
 import "../../src/zether/ZetherTypes.sol";
+import "../../src/zether/ZetherWrappedLib.sol";
+import "../../src/zether/pool/IZetherPoolTax.sol";
 import "../../src/zether/pool/ZetherPoolTypes.sol";
 
 /// @notice Tests only: `MetaTokenBase` with its chain's entries in one contract (no modules), for a fixture.
@@ -93,6 +101,10 @@ abstract contract MetaTokenBaseWhole is MetaTokenBase {
 
     function grantDelay() external view returns (uint64 _p0) {
         return _grantDelayBody();
+    }
+
+    function roleHolderLevel() external view returns (uint8 level, uint8 pendingLevel, uint64 eta) {
+        return _roleHolderLevelBody();
     }
 
     function grantOf(uint8 bit, bytes32 holder) external view returns (IGovernance.Grant memory _p0) {
@@ -377,6 +389,10 @@ abstract contract MetaTokenBaseWhole is MetaTokenBase {
         governed
     {
         _setGrantBody(bit, holder, terms, chainUid_);
+    }
+
+    function setRoleHolderLevel(uint8 level, bytes32 chainUid_) external governed {
+        _setRoleHolderLevelBody(level, chainUid_);
     }
 
     function supportedModes() external pure returns (uint32 _p0) {

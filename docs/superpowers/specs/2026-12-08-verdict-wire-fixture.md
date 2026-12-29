@@ -1,6 +1,11 @@
 # Spec: one fixture for the verdict exchange (the verifier service, the SDK, the node)
 
-2026-12-08. Status of every rule: **SPECIFIED**; nothing of it is built. Everything cryptographic is **UNAUDITED**
+2026-12-08. Status: VWF-0001 to VWF-0008 are **BUILT** for today's two routes (PQZ pool L4 Task 1: the generator and its
+check `scaas-pqz-verifier/src/wire.rs`, the SDK's and `scaas-rpc`'s readers, the SDK's verifier double); VWF-0009, VWF-0010
+(the node) are **SPECIFIED**; of VWF-0012 the file holds the lean routes' rows of the entries a `requestSig` authenticates (its `lean` section, written by
+`scaas-pqz-verifier/src/lean.rs` over clientkeys' and forge's known answers) and `scaas-rpc` reads them, the routes themselves
+not built: the round that builds them answers these rows. A `503` error body is read by `scaas-rpc` as an endpoint that did
+not answer, its status kept, and not as `NodeRefused` (VWF-0007; the client's failover rule). Everything cryptographic is **UNAUDITED**
 ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). Proposal S5 of the
 [specs README](README.md#specs-still-to-write-l1-to-l4); reviewed twice by Fable (2026-12-08); revision 3 is not
 reviewed again. PQZ only: Zether has no verifier service. The exchange is EVM-shaped today (`token` a 20-byte
@@ -11,14 +16,15 @@ address, `chainId`, `uint256` quantities); the other chain families are PLANNED.
 
 **What this spec is, and is not.** The wire format of the exchange is defined by the verifier-service spec and by the
 service's code, and only there ([ARCH-POS-0035](../../decisions/ARCH-POS-0035.md): "That API is the shared wire
-protocol; the node calls it as a client, as the SDK and relayers do"). **This spec defines no field, no type, no
-code and no status of the exchange.** It defines one file that pins what the service reads and writes, who writes
-that file, and what each of the two clients must prove against it. Each party's rule binds that party only (§4, §5,
-§6); none states what another party does. The spec and the code already differ in one status: `UNKNOWN_ENTRY` is
-`400` in code (`scaas-pqz-verifier/src/http.rs`), while
-[VS-0020](2026-11-30-pqz-verifier-service.md#VS-0020) lists only `JSON_TOO_DEEP` and `BAD_REQUEST` as 400 and "every
-other 422". The file records what the code answers; such a difference is a finding against one of the two and is
-corrected in the verifier-service spec or the service in the build round, never in the file.
+protocol; the node calls it as a client, as the SDK and relayers do"). **This spec defines no field, no type, no code
+and no status of the exchange.** It defines one file that pins what the service reads and writes, who writes that
+file, and what each of the two clients must prove against it. Each party's rule binds that party only (§4, §5, §6);
+none states what another party does. The spec and the code differed in one status until 2026-12-27: `UNKNOWN_ENTRY` is
+`400` in code (`scaas-pqz-verifier/src/http.rs`), and [VS-0020](2026-11-30-pqz-verifier-service.md#VS-0020) had it
+under "every other 422"; VS-0020 names it 400 since. The file's header `statusDifference` still records the old
+difference and is dropped when the file is next generated (the service's plan, Task 1). The file records what the code
+answers; such a difference is a finding against one of the two and is corrected in the verifier-service spec or the
+service in the build round, never in the file.
 
 **Depends on.**
 
@@ -219,7 +225,8 @@ and its result ([VS-0001](2026-11-30-pqz-verifier-service.md#VS-0001),
 VWF-0002 to VWF-0005 and read under VWF-0006 to VWF-0010, in both encodings
 ([VS-0007](2026-11-30-pqz-verifier-service.md#VS-0007)). The semantic vectors that
 [VS-0080](2026-11-30-pqz-verifier-service.md#VS-0080) plans (`requestId`, digests, authentication) stay that rule's;
-this spec adds no second file for them and does not restate them. SPECIFIED.
+this spec adds no second file for them and does not restate them. SPECIFIED. The file holds op 17's
+request row, `payWithTax/relayer` ([PPX-0063](2026-12-22-pqz-pool-taxed-payment.md#PPX-0063); 2026-12-26, BUILT).
 
 ## 8. Tests that can fail
 

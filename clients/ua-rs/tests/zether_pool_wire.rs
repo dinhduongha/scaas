@@ -118,6 +118,11 @@ fn request_fields_exact() {
     let mut less = r["fields"].clone();
     less.as_object_mut().unwrap().remove("k");
     assert_eq!(request_check(&less, &c, &t).unwrap_err().code(), "Argument");
+    // Codex P3-10: hex digits only, as every reader (`u8::from_str_radix` took "+1" as 1)
+    let mut signed = r["fields"].clone();
+    signed["family"] = "0x+1".into();
+    let e = request_check(&signed, &c, &t).err().map(|e| e.code());
+    assert_eq!(e, Some("Argument"), "a sign");
 }
 
 /// Task 6's control: the request issued from `derivations.json`'s seed (family 1, version 1, `k` = 1) passes the

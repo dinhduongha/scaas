@@ -39,6 +39,10 @@ pub struct NodeFault;
 /// Test hook (feature `test-hooks`, never in a production build): a worker that refuses every job.
 #[cfg(feature = "test-hooks")]
 pub static TEST_FAIL_WORKER: AtomicBool = AtomicBool::new(false);
+/// Test hook: the n-th core call from now finds no worker, once (0: off), so that a fault can follow calls that ran.
+#[cfg(feature = "test-hooks")]
+pub static TEST_FAIL_WORKER_AT: std::sync::atomic::AtomicUsize =
+    std::sync::atomic::AtomicUsize::new(0);
 
 /// The largest PQZL op 7 M that `crate::prove` proves on wasm32; verify has no such limit. C backend: per set
 /// (set.toml [pqzl_c] wasm_max_legs, pqz-stmt `C_WASM_MAX_LEGS`; review R4-C1: 4 for every set before, while the C
@@ -77,7 +81,9 @@ fn on_worker<R: Send>(w: &mut Option<Worker>, f: impl FnOnce() -> R + Send) -> O
     use std::panic::{catch_unwind, AssertUnwindSafe};
     use std::sync::mpsc::channel;
     #[cfg(feature = "test-hooks")]
-    if TEST_FAIL_WORKER.load(Relaxed) {
+    if TEST_FAIL_WORKER.load(Relaxed)
+        || TEST_FAIL_WORKER_AT.try_update(Relaxed, Relaxed, |n| n.checked_sub(1)) == Ok(1)
+    {
         return None;
     }
     if w.is_none() {
@@ -157,6 +163,9 @@ pub struct EncMulti {
     pub e2_a: Vec<[i16; 16]>,
 }
 
+/// A window's decryption: the digits' coefficients and the noise
+pub type Decrypted = ([i64; 16], [i64; 16]);
+
 /// Clears a secret buffer (review 3w u3-3, as the cores' `Wiped`): plain stores plus `black_box`, best effort; copies
 /// the compiler or the allocator made (moves, spills, a reallocated buffer) are not reached.
 pub(crate) fn clear<T: Default + Copy>(x: &mut [T]) {
@@ -172,26 +181,33 @@ impl Drop for Key {
     }
 }
 
-/// The encryption randomness and noise are cleared on drop (review 3w u3-3); `u`, `vs` are the ciphertext.
+/// The encryption randomness and noise are cleared on drop (review 3w u3-3), and `vs` too: at zero digits, or beside another
+/// ciphertext of the same randomness, they are masks that give the digits, whatever exit drops them (Codex X1-2, X2-2).
 impl Drop for Enc {
     fn drop(&mut self) {
         clear(&mut self.r[..]);
         clear(&mut self.e1[..]);
         clear(&mut self.e2[..]);
+        clear(self.vs.as_flattened_mut());
     }
 }
 
-/// The leg, balance and auditor-copy noise are cleared on drop (review 3w u3-3); each group's `Enc` clears itself.
+/// The leg, balance and auditor-copy noise are cleared on drop (review 3w u3-3), and the ciphertexts as in [`Enc`]; each group's
+/// `Enc` clears itself.
 impl Drop for EncMulti {
     fn drop(&mut self) {
         clear(&mut self.e2[..]);
         clear(&mut self.e2_f[..]);
         clear(&mut self.e2_a[..]);
+        clear(self.v.as_flattened_mut());
+        clear(self.v_a.as_flattened_mut());
+        clear(&mut self.v_f[..]);
     }
 }
 
-/// `legs` = `(pk_j, digits of a_j)` in leg order, `d_f` = the new balance's digits. `None` when two of the keys
-/// (`pk_f`, every leg's, `pk_a`) are equal: the contract refuses that statement (KV-9 `_distinct`, `KeyReused`), and
+/// `legs` = `(pk_j, digits of a_j)` in leg order, `d_f` = the new balance's digits. `Ok(None)`, the verdict on the inputs: no
+/// leg, `Enc`'s own refusal, or two equal keys. `Err(NodeFault)`: a fault of this process, no verdict. Two of the keys
+/// (`pk_f`, every leg's, `pk_a`) equal: the contract refuses that statement (KV-9 `_distinct`, `KeyReused`), and
 /// equal keys under one randomness publish digit differences (review 3w u3-4); the cores refuse an equal key at an
 /// equal window within one encryption too.
 pub fn enc_multi(
@@ -200,28 +216,27 @@ pub fn enc_multi(
     legs: &[(&[u8; PK_BYTES], [u8; 16])],
     pk_a: Option<&[u8; PK_BYTES]>,
     seed_enc: &[u8; 32],
-) -> Option<EncMulti> {
+) -> Result<Option<EncMulti>, NodeFault> {
     let m = legs.len();
     let keys: Vec<&[u8; PK_BYTES]> = std::iter::once(pk_f)
         .chain(legs.iter().map(|l| l.0))
         .chain(pk_a)
         .collect();
     if (1..keys.len()).any(|k| keys[..k].contains(&keys[k])) {
-        return None;
+        return Ok(None);
     }
+    let per = pqz_stmt::legs_per_group(pk_a.is_some());
     let mut out = EncMulti {
-        groups: Vec::new(),
+        // room for all of it: a list that grew would leave its old copy uncleared
+        groups: Vec::with_capacity(m.div_ceil(per)),
         v: Vec::with_capacity(m),
         e2: Vec::with_capacity(m),
         v_f: [0; 128],
         e2_f: [0; 16],
-        v_a: Vec::new(),
-        e2_a: Vec::new(),
+        v_a: Vec::with_capacity(m),
+        e2_a: Vec::with_capacity(m),
     };
-    for (g, grp) in legs
-        .chunks(pqz_stmt::legs_per_group(pk_a.is_some()))
-        .enumerate()
-    {
+    for (g, grp) in legs.chunks(per).enumerate() {
         let n = grp.len();
         // the digits (secret), at their final capacity and cleared before the drop (early audit 2026-12-02, PQH-3)
         let cap = n + (g == 0) as usize + pk_a.map_or(0, |_| n);
@@ -240,10 +255,12 @@ pub fn enc_multi(
             msgs.extend(grp.iter().map(|l| l.1));
             win.extend((0..n).map(|i| i as u8)); // the copy of the group's i-th leg at window i (R0-1)
         }
-        let c = enc_win(&pks, Some(&win), &msgs, &enc_group_seed(seed_enc, g));
+        let c = try_enc_win(&pks, Some(&win), &msgs, &enc_group_seed(seed_enc, g));
         debug_assert_eq!(msgs.capacity(), cap);
         clear(&mut msgs);
-        let c = c?;
+        let Some(c) = c? else {
+            return Ok(None);
+        };
         out.v.extend_from_slice(&c.vs[..n]);
         out.e2.extend_from_slice(&c.e2[..n]);
         let a0 = n + (g == 0) as usize;
@@ -254,5 +271,5 @@ pub fn enc_multi(
         out.e2_a.extend_from_slice(&c.e2[a0..]);
         out.groups.push(c);
     }
-    (m > 0).then_some(out)
+    Ok((m > 0).then_some(out))
 }

@@ -41,18 +41,30 @@ fn code<T>(r: Result<T, SdkError>) -> &'static str {
     r.map_or_else(|e| e.code(), |_| "Ok")
 }
 
-/// A store whose `sdk.state` writes fail on demand: all of them, or those that mark a row `sent`.
+/// A store whose `sdk.state` writes fail on demand: all of them, or those that mark a row `sent`; and one that another process writes
+/// just after its next read, `late` its bytes.
 #[derive(Default)]
 struct Flaky {
     inner: MemoryStore,
     fail_state: AtomicBool,
     fail_sent: AtomicBool,
+    late: std::sync::Mutex<Option<Vec<u8>>>,
 }
 
 #[async_trait::async_trait]
 impl SecureStore for Flaky {
     async fn get(&self, n: String, r: String) -> Result<Option<StoredItem>, StoreError> {
-        self.inner.get(n, r).await
+        let read = self.inner.get(n.clone(), r).await?;
+        let late = match n == "sdk.state" {
+            true => self.late.lock().unwrap().take(),
+            false => None,
+        };
+        if let Some(b) = late {
+            let rev = read.as_ref().map(|i| i.rev);
+            let put = self.inner.put_if(n, rev, b, StorePolicy::default());
+            put.await?;
+        }
+        Ok(read)
     }
     async fn put_if(
         &self,
@@ -164,11 +176,15 @@ async fn setup_with(
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
+        #[cfg(feature = "pqz")]
+        pqz_signers: vec![],
         gas_opt_in: vec![],
         dexes: vec![],
         wrappers: vec![],
         l1_fee: None,
         pinned_reads: true,
+        #[cfg(feature = "zether-anon")]
+        zether_pool: None,
         disabled_kinds: vec![],
         family_params: None,
     };
@@ -214,6 +230,7 @@ fn gas_rows(g: u64) -> crate::GasRows {
         for k in r.kinds {
             for fresh in [true, false] {
                 base.push(crate::GasBase {
+                    variant: None,
                     per_item_also: None,
                     entry: r.entry.into(),
                     kind: (*k).into(),
@@ -359,7 +376,7 @@ async fn review_lists_every_named_field_with_its_source() {
         name: "UAMetaTransfer",
         kind: "token",
         contract: addr20(TOKEN).unwrap(),
-        message: json!({"from": ua(), "to": format!("0x{}", "0b".repeat(32)), "value": "250", "entryRef": entry_ref,
+        message: json!({"from": ua(), "to": format!("0x{}{}", "00".repeat(12), "0b".repeat(20)), "value": "250", "entryRef": entry_ref,
             "batch": "9", "nonce": "0", "validUntil": until.to_string(), "mode": 1, "relayer": "0x00000000000000000000000000000000000000ee",
             "fee": "0", "feeRecipient": ZERO}),
         extra: json!({}),
@@ -631,13 +648,30 @@ async fn no_transaction_row_no_figure() {
     let plain = &gas::OpGas::PLAIN;
     let none = crate::GasRows::default();
     assert_eq!(
-        gas::quoted(&none, &[], &[], Some(9), key, 10, plain).unwrap(),
+        gas::quoted(
+            &none,
+            &[],
+            &[],
+            Some(9),
+            key,
+            gas::Calldata::Unsigned(10),
+            plain
+        )
+        .unwrap(),
         None
     );
     let with = gas::with_tx(crate::GasRows::default());
-    assert!(gas::quoted(&with, &[], &[], Some(9), key, 10, plain)
-        .unwrap()
-        .is_some());
+    assert!(gas::quoted(
+        &with,
+        &[],
+        &[],
+        Some(9),
+        key,
+        gas::Calldata::Unsigned(10),
+        plain
+    )
+    .unwrap()
+    .is_some());
     // a gateway quote too: the operation's row alone gives no figure (`gas: None`), never one on a made-up transaction cost
     let t = setup(1, |pr, _| pr.gas.base.retain(|b| b.entry != gas::TX_ENTRY)).await;
     let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
@@ -699,37 +733,37 @@ async fn gas_above_tx_cap() {
     let t = setup(0, |_, _| {}).await;
     let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
     let len = submit::unsigned(&p).unwrap().calldata.len() as u64;
-    // the figure (row + intrinsic + calldata) plus half: 11_184_812 → 16_777_218, above 2^24; 11_184_811 → 2^24
+    // the figure (row + intrinsic + calldata) at the cap and one above it, the limit above it in both
     let row = |total: u64| gas_rows(total - 21_000 - 64 * len);
     // (each SDK kept alive: a dropped wallet revokes the handles of the same seed's wallet)
-    let t1 = setup(0, |p, _| p.gas = row(11_184_812)).await;
+    let t1 = setup(0, |p, _| p.gas = row((1 << 24) + 1)).await;
     let p = prepare(&t1, cancel(&t1, "token", TOKEN, "5", "0")).await;
     let path = SubmitPath::SelfRelay { payer: payer(&t1) };
     assert_eq!(
         code(t1.sdk.op().quote(p.clone(), path.clone()).await),
         "GasAboveTxCap"
     );
-    let t = setup(0, |p, _| p.gas = row(11_184_811)).await;
+    let t = setup(0, |p, _| p.gas = row(1 << 24)).await;
     let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
     let path = SubmitPath::SelfRelay { payer: payer(&t) };
     let q = t.sdk.op().quote(p.clone(), path).await.unwrap(); // control: at the cap
-    assert_eq!(q.gas_limit, 1 << 24);
+    assert_eq!((q.regular_gas, q.gas_limit), (1 << 24, 3 << 23));
     assert!(t.chain.lock().unwrap().sent.is_empty());
 }
 
 /// EIP-8037 (controller call, owner auto-run 2026-11-19): the per-transaction cap (EIP-7825) holds a quote's regular bound, not
-/// its gas limit. Rows of 15,000,000 gas, `regular` set: the regular bound at the cap quotes a gas limit above 2^24 (regular +
-/// state, within the block limit); one more regular gas is `GasAboveTxCap`; the block gas limit still holds the whole limit.
+/// its gas limit. Rows of 17,000,000 gas, `regular` set: the regular bound at the cap quotes a gas limit above 2^24 (regular +
+/// state, within the block limit); one more regular gas is `GasAboveTxCap`; the block gas limit still holds the whole figure.
 #[tokio::test(flavor = "multi_thread")]
 async fn tx_cap_holds_the_regular_part() {
     let t = setup(0, |_, _| {}).await;
     let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
     let len = submit::unsigned(&p).unwrap().calldata.len() as u64;
-    // with the intrinsic cost, the calldata and the margin: 11_184_811 → 2^24
-    let at = 11_184_811 - 21_000 - 64 * len;
+    // with the intrinsic cost and the calldata: 2^24
+    let at = (1 << 24) - 21_000 - 64 * len;
     let split = |regular: u64| {
         move |p: &mut ChainProfile, l: &mut Limits| {
-            p.gas = gas_rows(15_000_000);
+            p.gas = gas_rows(17_000_000);
             for b in &mut p.gas.base {
                 b.regular = Some(regular);
             }
@@ -743,11 +777,11 @@ async fn tx_cap_holds_the_regular_part() {
     assert_eq!(q.regular_gas, 1 << 24, "the regular bound at the cap");
     assert_eq!(
         q.gas_limit,
-        gas::with_margin(15_000_000 + 21_000 + 64 * len)
+        gas::with_margin(17_000_000 + 21_000 + 64 * len)
     );
     assert!(q.gas_limit > 1 << 24, "a gas limit above the cap");
-    // the block gas limit holds the whole gas limit
-    t.chain.lock().unwrap().block_gas_limit = q.gas_limit - 1;
+    // the block gas limit holds the whole figure
+    t.chain.lock().unwrap().block_gas_limit = 17_000_000 + 21_000 + 64 * len - 1;
     assert_eq!(
         code(t.sdk.op().quote(p, path).await),
         "GasAboveTxCap",
@@ -763,9 +797,9 @@ async fn tx_cap_holds_the_regular_part() {
     );
 }
 
-/// ARCH-POS-0033: the default `Limits` hold the regular bound to the chain's per-transaction cap and the whole gas limit
-/// (regular + state) to the block gas limit, never the whole to 2^24; the maximum cost counts the whole. A row of 15 M with
-/// 1 M regular quotes (its gas limit above 2^24); the block gas limit one below the gas limit is `GasAboveTxCap`.
+/// ARCH-POS-0033: the default `Limits` hold the regular bound to the chain's per-transaction cap and the whole figure
+/// (regular + state) to the block gas limit, never the whole to 2^24; the maximum cost counts the gas limit. A row of 15 M with
+/// 1 M regular quotes (its gas limit above 2^24); the block gas limit one below the whole figure is `GasAboveTxCap`.
 #[tokio::test(flavor = "multi_thread")]
 async fn default_limits_hold_the_whole_to_the_block_only() {
     let split = |p: &mut ChainProfile, _: &mut Limits| {
@@ -781,7 +815,8 @@ async fn default_limits_hold_the_whole_to_the_block_only() {
     assert!(q.gas_limit > 1 << 24 && q.regular_gas < 1 << 24, "{q:?}");
     let fee: u128 = q.max_fee_per_gas.parse().unwrap();
     assert_eq!(q.max_cost, (u128::from(q.gas_limit) * fee).to_string());
-    t.chain.lock().unwrap().block_gas_limit = q.gas_limit - 1;
+    let whole = gas::without_margin(q.gas.unwrap());
+    t.chain.lock().unwrap().block_gas_limit = whole - 1;
     assert_eq!(code(t.sdk.op().quote(p, path).await), "GasAboveTxCap");
 }
 
@@ -800,7 +835,7 @@ async fn limits_lower_the_regular_and_the_total_cap() {
     let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
     let path = SubmitPath::SelfRelay { payer: payer(&t) };
     let q = t.sdk.op().quote(p, path).await.unwrap();
-    let (regular, whole) = (q.regular_gas, q.gas_limit);
+    let (regular, whole) = (q.regular_gas, gas::without_margin(q.gas.unwrap()));
     for tx_cap in [Some(1u64 << 24), None] {
         for (d, want) in [(1, "GasAboveTxCap"), (0, "Ok")] {
             for total in [false, true] {
@@ -842,19 +877,15 @@ async fn limits_lower_the_regular_and_the_total_cap() {
 #[tokio::test(flavor = "multi_thread")]
 async fn signed_gas_regular_is_held_to_the_cap() {
     // the tests' UA (0x0101) signs 128 bytes beyond the empty `UASig`, the rows count none
-    let more = gas::with_margin(64 * 128);
+    let more = 64 * 128;
     let t = setup(0, |_, _| {}).await;
     let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
     let len = submit::unsigned(&p).unwrap().calldata.len() as u64;
     for over in [true, false] {
-        // a regular row whose quote is 2^24 - more (+ 1 when over): with_margin(x) = x + x / 2, x = 2·y / 3 at an even y
-        let target = (1u64 << 24) - more + u64::from(over);
-        let x = (0..3)
-            .map(|d| target * 2 / 3 - 1 + d)
-            .find(|x| gas::with_margin(*x) >= target)
-            .unwrap();
+        // a regular row whose quote is 2^24 - more (+ 1 when over)
+        let x = (1u64 << 24) - more + u64::from(over);
         let t = setup(0, |p, l| {
-            p.gas = gas_rows(15_000_000);
+            p.gas = gas_rows(17_000_000);
             for b in &mut p.gas.base {
                 b.regular = Some(x - 21_000 - 64 * len);
             }
@@ -926,10 +957,11 @@ async fn signed_quote_never_lowers_the_regular_bound() {
         .quote(p.clone(), SubmitPath::SelfRelay { payer: payer(&t) })
         .await
         .unwrap();
-    (q.gas_limit, q.regular_gas, q.gas) = (20_000_000, 1_000_000, Some(20_000_000));
+    (q.gas_limit, q.regular_gas, q.gas) = (27_000_000, 1_000_000, Some(27_000_000));
     let own = |regular: u64| {
         Some(gas::Figure {
-            gas: 18_000_000,
+            gas: 27_000_000,
+            whole: 18_000_000,
             regular,
             from: gas::GasSources::both(gas::GasFrom::App),
         })
@@ -941,7 +973,8 @@ async fn signed_quote_never_lowers_the_regular_bound() {
                 super::quote::signed_quote(
                     &t.sdk,
                     "local",
-                    gas::NATIVE_EVM,
+                    (gas::NATIVE_EVM, None),
+                    &[],
                     100,
                     &q,
                     alloy::primitives::Address::ZERO,
@@ -957,7 +990,7 @@ async fn signed_quote_never_lowers_the_regular_bound() {
     assert_eq!(at(q.clone(), None).await, "Ok");
     // the row's own regular bound above the cap, the caller's quote below it: refused
     assert_eq!(at(q.clone(), own(17_000_000)).await, "GasAboveTxCap");
-    // a quote naming no regular part is whole (20 M above the cap): refused, though nothing grew
+    // a quote naming no regular part is whole (18 M above the cap): refused, though nothing grew
     let mut zero = q.clone();
     zero.regular_gas = 0;
     assert_eq!(at(zero, None).await, "GasAboveTxCap");
@@ -1406,6 +1439,44 @@ async fn quote_makes_no_signature() {
     );
 }
 
+/// A self-relay's L1 cost is asked again at the submit, before the row is written: over as many bytes as the signed calldata has,
+/// and never over the signature.
+#[tokio::test(flavor = "multi_thread")]
+async fn no_signature_leaves_for_the_l1_fee() {
+    let call = "0x00000000000000000000000000000000000000c8";
+    let oracle = "0x420000000000000000000000000000000000000f";
+    let words = format!("0x{:064x}{:064x}{:064x}", 7_000, 1, 1);
+    for (model, to, selector, answer) in [
+        (crate::L1Fee::InEstimate, call, "0x77d488a2", &words[..]),
+        (crate::L1Fee::OpStack, oracle, "0x49948e0e", &words[..66]),
+    ] {
+        let what = format!("{model:?}");
+        let t = setup(0, |pr, _| pr.l1_fee = Some(model)).await;
+        let answer = (to.into(), selector.into(), answer.into());
+        t.chain.lock().unwrap().answers.push(answer);
+        let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
+        let sig = signature_of(&p);
+        let path = SubmitPath::SelfRelay { payer: payer(&t) };
+        let q = t.sdk.op().quote(p.clone(), path).await.unwrap();
+        t.chain.lock().unwrap().requests.clear();
+        let op = t.sdk.op().submit(p, q).await.unwrap();
+        sent_txs(&t, 1).await;
+        let wire = t.chain.lock().unwrap().requests.clone();
+        let asked: Vec<_> = wire.iter().filter(|b| b.contains(selector)).collect();
+        assert!(!asked.is_empty(), "{what}: asked at the submit");
+        assert!(!asked.iter().any(|b| b.contains(&sig)), "{what}: unsigned");
+        let row = state::row(&t.sdk, &op).await.unwrap();
+        let size = format!("{:064x}", unhex(&row.calldata).unwrap().len());
+        if what == "InEstimate" {
+            assert!(asked.iter().all(|b| b.contains(&size)), "of its length");
+        }
+        // control: the simulation after the write carries it
+        assert!(wire
+            .iter()
+            .any(|b| b.contains("eth_estimateGas") && b.contains(&sig)));
+    }
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn submit_signs_once_on_each_path() {
     let t = setup(1, |_, _| {}).await;
@@ -1536,10 +1607,10 @@ async fn an_operation_without_a_gas_row_is_gas_unquoted() {
             .unwrap()
             .sig_bytes;
         assert_eq!(sig, 96);
-        assert_eq!(
-            q.gas_limit,
-            gas::with_margin(row.gas + 21_000 + 64 * (len + sig))
-        );
+        let execution = row.regular.unwrap_or(row.gas);
+        let regular = (64 * (len + sig)).max(16 * (len + sig) + execution) + 21_000;
+        assert_eq!(q.regular_gas, regular);
+        assert_eq!(q.gas_limit, gas::with_margin(regular + row.gas - execution));
         assert_eq!(
             (q.gas, q.gas_from),
             (
@@ -1588,10 +1659,10 @@ async fn a_newly_measured_entry_quotes_from_the_reference_table() {
             .find(|v| v.signer == 0)
             .unwrap()
             .sig_bytes;
-        assert_eq!(
-            q.gas_limit,
-            gas::with_margin(row.gas + 21_000 + 64 * (len + sig))
-        );
+        let execution = row.regular.unwrap_or(row.gas);
+        let regular = (64 * (len + sig)).max(16 * (len + sig) + execution) + 21_000;
+        assert_eq!(q.regular_gas, regular);
+        assert_eq!(q.gas_limit, gas::with_margin(regular + row.gas - execution));
         assert_eq!(q.gas_from, Some(GasSources::both(GasFrom::Reference)));
     }
 }
@@ -1677,6 +1748,7 @@ async fn a_counted_row_quotes_its_count_or_refuses() {
 /// refused. No signature at quote time.
 #[tokio::test(flavor = "multi_thread")]
 async fn quote_names_its_gas_source_in_order() {
+    const REG: &str = "0x00000000000000000000000000000000000000ab";
     let src = |opt: &'static [&'static str], chain: bool| {
         move |p: &mut ChainProfile, l: &mut Limits| {
             // an app's total cap below the block gas limit (ARCH-POS-0033: the default is the block's)
@@ -1686,6 +1758,7 @@ async fn quote_names_its_gas_source_in_order() {
                 p.gas = gas::with_tx(Default::default());
             }
             p.gas_opt_in = opt.iter().map(|s| s.to_string()).collect();
+            p.registry = Some(REG.into());
         }
     };
     let len = |p: &Arc<Prepared>| submit::unsigned(p).unwrap().calldata.len() as u64;
@@ -1710,6 +1783,8 @@ async fn quote_names_its_gas_source_in_order() {
     );
     // the module table the chain profile opts in to
     let t = setup(0, src(&["vault"], false)).await;
+    // a table's row of no path is the precompile's
+    fake_chain::p256_by_precompile(&t.chain, REG, true);
     let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
     let q = quote(&t, p.clone(), Some(500_000)).await.unwrap();
     assert_eq!(
@@ -1724,8 +1799,10 @@ async fn quote_names_its_gas_source_in_order() {
     let t = setup(0, |p, _| {
         p.gas.verify.clear();
         p.gas_opt_in = vec!["vault".into()];
+        p.registry = Some(REG.into());
     })
     .await;
+    fake_chain::p256_by_precompile(&t.chain, REG, true);
     let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
     let q = quote(&t, p.clone(), None).await.unwrap();
     assert_eq!(
@@ -1918,6 +1995,166 @@ async fn sim_refused_is_written_and_followed() {
     sent_txs(&t, 1).await;
 }
 
+/// The answer of an endpoint that knows `row`'s own transaction, not mined.
+fn known_tx(row: &state::Row) -> Value {
+    json!({"result": {"hash": row.tx_id, "type": "0x2", "chainId": "0x7a69", "nonce": "0x0",
+        "gas": "0x5208", "maxFeePerGas": "0x8", "maxPriorityFeePerGas": "0x1", "gasPrice": "0x8", "to": TOKEN,
+        "value": "0x0", "accessList": [], "input": row.calldata, "r": "0x1", "s": "0x1", "yParity": "0x0", "v": "0x0",
+        "from": row.payer, "blockHash": null, "blockNumber": null, "transactionIndex": null}})
+}
+
+/// A resend looks for its own transaction first: known to an endpoint, it is not simulated over a state that holds it, and the
+/// same bytes go out again. Control: unknown, the simulation refuses it and nothing goes out.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_known_transaction_is_not_simulated_again() {
+    let t = setup(0, |_, _| {}).await;
+    let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
+    let path = SubmitPath::SelfRelay { payer: payer(&t) };
+    let q = t.sdk.op().quote(p.clone(), path).await.unwrap();
+    let op = t.sdk.op().submit(p, q.clone()).await.unwrap();
+    sent_txs(&t, 1).await;
+    let row = state::when(&t.sdk, &op, |r| r.state == "sent").await;
+    t.chain.lock().unwrap().call_revert = true;
+    for (known, detail) in [(false, "SimRefused"), (true, "Sent")] {
+        let tx = known_tx(&row);
+        t.chain.lock().unwrap().on_rpc = Some(Arc::new(move |_, r| {
+            (known && r["method"] == "eth_getTransactionByHash").then(|| tx.clone())
+        }));
+        t.sdk.op().resend(op.clone(), q.clone()).await.unwrap();
+        let row = state::row(&t.sdk, &op).await.unwrap();
+        assert_eq!(row.detail, detail, "{known}");
+    }
+    let sent = sent_txs(&t, 2).await;
+    assert_eq!(sent.len(), 2, "the known one alone goes out again");
+    assert_eq!(sent[0], sent[1], "the same bytes");
+}
+
+/// ARCH-POS-0015: a transaction one endpoint knows still goes to every endpoint, one that dropped it included; and whatever they
+/// answer (mined already, so its nonce is too low), the row is `sent` and holds no refusal.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_known_transaction_still_goes_to_every_endpoint() {
+    let other = fake();
+    let url = serve(other.clone()).await;
+    let t = setup(0, |p, _| p.rpc.push(endpoint(&url))).await;
+    let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
+    let path = SubmitPath::SelfRelay { payer: payer(&t) };
+    let q = t.sdk.op().quote(p.clone(), path).await.unwrap();
+    let op = t.sdk.op().submit(p, q.clone()).await.unwrap();
+    let row = state::when(&t.sdk, &op, |r| r.state == "sent").await;
+    let raw = std::mem::take(&mut other.lock().unwrap().sent);
+    assert_eq!(raw.len(), 1, "the first send reached both");
+    let tx = known_tx(&row);
+    t.chain.lock().unwrap().on_rpc = Some(Arc::new(move |_, r| {
+        (r["method"] == "eth_getTransactionByHash").then(|| tx.clone())
+    }));
+    t.sdk.op().resend(op.clone(), q.clone()).await.unwrap();
+    assert_eq!(other.lock().unwrap().sent, raw, "the one that dropped it");
+    let tx = known_tx(&row);
+    for c in [&t.chain, &other] {
+        let tx = tx.clone();
+        c.lock().unwrap().on_rpc = Some(Arc::new(move |_, r| match r["method"].as_str() {
+            Some("eth_getTransactionByHash") => Some(tx.clone()),
+            Some("eth_sendRawTransaction") => {
+                Some(json!({"error": {"code": -32000, "message": "nonce too low"}}))
+            }
+            _ => None,
+        }));
+    }
+    t.sdk.op().resend(op.clone(), q).await.unwrap();
+    let row = state::row(&t.sdk, &op).await.unwrap();
+    let got = (row.state.as_str(), row.detail.as_str(), &row.refusal);
+    assert_eq!(got, ("sent", "Sent", &None));
+}
+
+/// OPL-0005: an operation in flight without a lane, whatever its entry, holds a debit of its account until its last block has
+/// passed or its own transaction is final, and never makes the debit an error. None of these is prepared by the SDK today, so
+/// each row is made by hand. The word at Zether's counters is moved: read for a PQZ row, it would end it.
+#[cfg(all(feature = "pqz", feature = "zether"))]
+#[tokio::test(flavor = "multi_thread")]
+async fn a_row_without_a_lane_holds_until_its_last_block() {
+    use super::row::{Ends, PoolRow};
+    use crate::confidential::{hold, words};
+    // an entry without a lane that the SDK comes to prepare needs a counter of its own in `hold::counter` first, from PQZ's layout,
+    // and a test that a landed one stops holding
+    let planned = crate::surface::PLANNED.contains(&("PqzRollOver", "pqz"));
+    assert!(planned, "it is prepared now: give it its counter");
+    let t = setup(0, |_, _| {}).await;
+    let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
+    let path = SubmitPath::SelfRelay { payer: payer(&t) };
+    let q = t.sdk.op().quote(p.clone(), path).await.unwrap();
+    let op = t.sdk.op().submit(p, q).await.unwrap();
+    sent_txs(&t, 1).await;
+    let sent = state::when(&t.sdk, &op, |r| r.state == "sent").await;
+    let ua = [0x2a; 32];
+    let account = words::map_slot(&ua, &words::add(&zether_prover::state::ROOT, 8));
+    let counters = (TOKEN.to_lowercase(), hex(&words::add(&account, 4)));
+    t.chain
+        .lock()
+        .unwrap()
+        .storage
+        .insert(counters, hex(&[0xff; 32]));
+    let last = t.chain.lock().unwrap().finalized + 5;
+    let deposit = PoolRow {
+        paid: None,
+        ends: Ends::Deposit {
+            ua: hex(&ua),
+            label: hex(&[1; 32]),
+            leaf: hex(&[2; 32]),
+            hidden: true,
+            counter: 0,
+        },
+        from: (0, 0),
+        until: last,
+        attempt: None,
+        signer: None,
+        variants: vec![],
+    };
+    let (one, until) = (hex(&ua), last.to_string());
+    let roll = serde_json::json!({"ua": one, "keyVersion": "1", "n": "3"});
+    let signed = serde_json::json!({"ua": one, "keyVersion": "1", "n": "3", "skip": [], "validUntilBlock": until});
+    let batch = serde_json::json!({"uas": [one]});
+    for (kind, entry, message, pool, ends) in [
+        ("pqz", "mtxRollOver", &roll, None, false),
+        ("pqz", "mtxRollOverSigned", &signed, None, true),
+        // made by hand: the PQZ pool's own deposit has its UA's lane (tests/confidential_pqz_pool.rs)
+        ("pqz", "mtxPoolDepositHidden", &batch, Some(deposit), true),
+        ("zether", "mtxRollOver", &roll, None, false),
+        ("zether", "mtxRollOverBatch", &batch, None, false),
+    ] {
+        let mut row = sent.clone();
+        (row.kind, row.entry, row.message) = (kind.into(), entry.into(), message.clone());
+        (row.from, row.pool, row.state) = (String::new(), pool, "imported".into());
+        (row.tx_id, row.payer, row.tx_nonce) = (None, None, None);
+        let held = |r: state::Row, at: u64| {
+            let (sdk, chain, ua) = (t.sdk.clone(), t.chain.clone(), ua);
+            async move {
+                {
+                    let mut c = chain.lock().unwrap();
+                    (c.finalized, c.head) = (at, at.max(c.head));
+                }
+                state::put(&sdk, &r).await.unwrap();
+                let token: [u8; 20] = unhex(TOKEN).unwrap().try_into().unwrap();
+                let lane = Some(alloy::primitives::U256::ZERO);
+                let held = hold::debit(&sdk, &r.chain, (&token, &r.kind), &ua, lane).await;
+                held.unwrap().live().0.len() == 1
+            }
+        };
+        assert!(held(row.clone(), last).await, "{kind} {entry}: in flight");
+        let after = held(row.clone(), last + 1).await;
+        assert_eq!(after, !ends, "{kind} {entry}: after its last block");
+        if row.pool.is_none() {
+            (row.tx_id, row.payer) = (sent.tx_id.clone(), sent.payer.clone());
+            row.tx_nonce = sent.tx_nonce;
+            assert!(held(row.clone(), last).await, "{kind} {entry}: sent");
+            let id = sent.tx_id.clone().unwrap();
+            t.chain.lock().unwrap().receipts.insert(id.clone(), true);
+            let after = held(row, last).await;
+            assert!(!after, "{kind} {entry}: its transaction is final");
+            t.chain.lock().unwrap().receipts.remove(&id);
+        }
+    }
+}
+
 /// Reviews R2-B-1, R2-X-1 (EXTRA (l)'s give-back): a refused self-relay's `resend` that is broadcast holds its nonce again;
 /// a broadcast row whose `resend` is refused at its simulation keeps it (it may be in a mempool); a refused row whose nonce
 /// another write took since is not broadcast again (`PreparedStale`). The fake endpoint's pending nonce is always 0, so the
@@ -2039,6 +2276,30 @@ async fn a_refused_nonce_never_given_back_is_resent() {
     sent_txs(&t, 2).await;
 }
 
+/// Review B-3 (2026-12-26): a payer nonce signed for a send whose row was not written goes back: the payer's next quote takes it
+/// again. One whose row is written stays taken.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_nonce_no_row_names_goes_back() {
+    let t = setup(0, |_, _| {}).await;
+    let send = |lane: &'static str| {
+        let t = &t;
+        async move {
+            let p = prepare(t, cancel(t, "token", TOKEN, lane, "0")).await;
+            let path = SubmitPath::SelfRelay { payer: payer(t) };
+            let q = t.sdk.op().quote(p.clone(), path).await.unwrap();
+            let n = q.tx_nonce;
+            (n, code(t.sdk.op().submit(p, q).await))
+        }
+    };
+    t.store.fail_state.store(true, SeqCst);
+    let (n, r) = send("5").await;
+    assert_ne!(r, "Ok");
+    t.store.fail_state.store(false, SeqCst);
+    assert!(state::rows(&t.sdk).await.unwrap().is_empty());
+    assert_eq!(send("6").await, (n, "Ok"), "given back");
+    assert_eq!(send("7").await, (n + 1, "Ok"), "taken");
+}
+
 /// Reviews R2-E-1, R2-F-1: `Op::refusal` answers at most [`state::REFUSAL_MAX`] characters and no control character, whatever
 /// the row holds (a row of a crafted import, a store written by another build); the control, an endpoint's plain words as kept.
 #[tokio::test(flavor = "multi_thread")]
@@ -2091,14 +2352,21 @@ async fn a_refusal_is_cut_and_cleaned_on_read() {
     );
 }
 
-/// Reviews R2-B-2, R2-X-3, R2-B-3: the chain's ML-DSA verify path (X-1) read per kind, each at its own verifier, cached when
-/// any one is; without a registry to read, cached (the safe side); a `verifierOf` or `PRECOMPILE()` read that does not decode,
-/// cached. The controls: every kind on its precompile, and no ML-DSA kind (never cached, nothing read).
+/// Reviews R2-B-2, R2-X-3, R2-B-3 and spec 2026-12-21-pq-kind-path KP-13: each PQ verify kind's path read at its own
+/// verifier, the answer per kind (never one for the operation), the Falcon kinds read as the ML-DSA ones; without a
+/// registry to read, no kind on a precompile (the safe side); a `verifierOf` or `PRECOMPILE()` read that does not decode, that
+/// kind's software path only. The controls: every kind on its precompile, and another kind (nothing read). A P-256 kind's verifier
+/// answers a `bool`: the word 1 alone is its precompile, and the chain's 0x100 is never asked, a verifier's path being its own.
 #[tokio::test(flavor = "multi_thread")]
-async fn mldsa_verify_path_is_read_per_kind() {
+async fn pq_verify_path_is_read_per_kind() {
     const REG: &str = "0x00000000000000000000000000000000000000ab";
+    const V44: &str = "0x00000000000000000000000000000000000000c0";
     const V65: &str = "0x00000000000000000000000000000000000000c1";
     const V87: &str = "0x00000000000000000000000000000000000000c2";
+    const F512: &str = "0x00000000000000000000000000000000000000d1";
+    const F1024: &str = "0x00000000000000000000000000000000000000d2";
+    const WEB: &str = "0x00000000000000000000000000000000000000e1";
+    const P: &str = "0x00000000000000000000000000000000000000e2";
     let t = setup(0, |p, _| p.registry = Some(REG.into())).await;
     let (_, _, pool) = evm(&t.sdk, "local").unwrap();
     let set = |to: &str, prefix: String, out: String| {
@@ -2115,42 +2383,178 @@ async fn mldsa_verify_path_is_read_per_kind() {
         )
     };
     let precompile = |v: &str, p: u64| set(v, sel("PRECOMPILE()"), format!("0x{p:064x}"));
-    verifier(0x0131, format!("0x{:0>64}", &V65[2..]));
-    verifier(0x0134, format!("0x{:0>64}", &V87[2..]));
-    precompile(V65, 0x13);
-    precompile(V87, 0x14);
-    let cached = |reg: Option<&'static str>, kinds: &'static [u16]| {
+    for (k, v, p) in [
+        (0x0130, V44, 0x12),
+        (0x0131, V65, 0x13),
+        (0x0134, V87, 0x14),
+        (0x0132, F512, 0x15),
+        (0x0135, F1024, 0x16),
+        (0x0100, WEB, 1),
+        (0x0101, P, 1),
+    ] {
+        verifier(k, format!("0x{:0>64}", &v[2..]));
+        precompile(v, p);
+    }
+    let on = |reg: Option<&'static str>, kinds: &'static [u16]| {
         let pool = pool.clone();
-        async move { crate::line::mldsa_cached(&pool, reg, kinds).await }
+        async move { crate::line::precompiled(&pool, reg, kinds).await }
     };
-    assert!(
-        !cached(Some(REG), &[0x0131, 0x0134]).await,
-        "control: both kinds on their precompiles"
+    let all = [0x0130, 0x0131, 0x0132, 0x0134, 0x0135];
+    assert_eq!(
+        on(Some(REG), &[0x0135, 0x0131, 0x0134, 0x0132, 0x0130, 0x0131]).await,
+        all,
+        "control: every kind on its precompile"
     );
-    assert!(!cached(None, &[0x0001]).await, "control: no ML-DSA kind");
     assert!(
-        cached(None, &[0x0131]).await,
+        on(Some(REG), &[0x0001, 0x0102]).await.is_empty(),
+        "control: a kind of one path"
+    );
+    assert!(
+        on(None, &[0x0131, 0x0132]).await.is_empty(),
         "R2-B-2 (a): no registry read"
     );
-    precompile(V87, 0);
-    assert!(
-        cached(Some(REG), &[0x0131, 0x0134]).await,
-        "R2-B-2 (b): the second kind on the cached path"
+    // KP-13: mldsa65 on its precompile, mldsa44 on the cache: each its own answer, also asked together
+    precompile(V44, 0);
+    assert_eq!(on(Some(REG), &[0x0131, 0x0130]).await, [0x0131], "per kind");
+    assert_eq!(on(Some(REG), &[0x0130]).await, [0u16; 0], "mldsa44 alone");
+    assert_eq!(on(Some(REG), &[0x0131]).await, [0x0131], "mldsa65 alone");
+    precompile(V44, 0x12);
+    // KP-13: fndsa512 on a precompile, fndsa1024 on Solidity
+    precompile(F1024, 0);
+    assert_eq!(
+        on(Some(REG), &[0x0132, 0x0135]).await,
+        [0x0132],
+        "Falcon per kind"
     );
-    assert!(
-        !cached(Some(REG), &[0x0131]).await,
-        "control: the first kind alone"
-    );
-    precompile(V87, 0x14);
-    // R2-B-3: a read that does not decode is the cached path
+    precompile(F1024, 0x16);
+    // R2-B-3: a read that does not decode is that kind's software path only
     set(V65, sel("PRECOMPILE()"), "0x".into());
-    assert!(
-        cached(Some(REG), &[0x0131]).await,
+    assert_eq!(
+        on(Some(REG), &[0x0131, 0x0130]).await,
+        [0x0130],
         "PRECOMPILE() unreadable"
     );
     precompile(V65, 0x13);
     verifier(0x0131, "0x".into());
-    assert!(cached(Some(REG), &[0x0131]).await, "verifierOf unreadable");
+    assert_eq!(
+        on(Some(REG), &[0x0131, 0x0130]).await,
+        [0x0130],
+        "verifierOf unreadable"
+    );
+    verifier(0x0132, "0x".into());
+    assert_eq!(
+        on(Some(REG), &[0x0132, 0x0135]).await,
+        [0x0135],
+        "a Falcon read failed: Solidity"
+    );
+    // the P-256 kinds, each by its own verifier: false, or a word that is no `bool`, is Solidity
+    let p256 = crate::line::P256;
+    assert_eq!(on(Some(REG), &[0x0101, 0x0100]).await, p256, "both");
+    for no in [0, 2, 0x12] {
+        precompile(P, no);
+        assert_eq!(on(Some(REG), &[0x0100, 0x0101]).await, [0x0100], "{no}");
+    }
+    precompile(P, 1);
+    set(WEB, sel("PRECOMPILE()"), "0x".into());
+    assert_eq!(on(Some(REG), &[0x0100, 0x0101]).await, [0x0101], "unread");
+    assert!(on(None, &[0x0100, 0x0101]).await.is_empty(), "no registry");
+    let c = t.chain.lock().unwrap();
+    let asked = |r: &String| r.contains("0x0000000000000000000000000000000000000100");
+    assert!(!c.requests.iter().any(asked), "the chain's 0x100");
+}
+
+/// The same operation of a P-256 key on two registries whose verifiers differ in `PRECOMPILE()` alone: the quotes differ by the reference
+/// table's two rows of the check, in both figures; a chain profile without a registry is quoted as Solidity.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_p256_quote_reads_the_verifiers_own_path() {
+    let quoted = async |has: Option<bool>| {
+        let t = setup(0, |p, _| {
+            p.gas = gas::with_tx(Default::default());
+            p.gas_opt_in = vec![gas::REFERENCE.into()];
+            p.registry = has.map(|_| REGISTRY.into());
+        })
+        .await;
+        if let Some(on) = has {
+            fake_chain::p256_by_precompile(&t.chain, REGISTRY, on);
+        }
+        let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
+        let path = SubmitPath::SelfRelay { payer: payer(&t) };
+        let q = t.sdk.op().quote(p, path).await.unwrap();
+        (q.regular_gas, gas::without_margin(q.gas.unwrap()))
+    };
+    let (has, none) = (quoted(Some(true)).await, quoted(Some(false)).await);
+    assert_eq!(quoted(None).await, none, "no registry");
+    let rows = crate::GasTable::parse(gas::reference_file()).unwrap().rows;
+    let of = |pre| {
+        gas::verify_row(&rows, 0x0101, None, pre, false)
+            .unwrap()
+            .gas
+    };
+    let more = of(false) - of(true);
+    assert_eq!((none.0 - has.0, none.1 - has.1), (more, more));
+}
+
+/// Review S-4 (KP-13): `precompiled_for` reads the chain for the signer's kind and the attached signature's: a signer
+/// kind on its precompile is named, the same kind off it is not (the chain read, never every kind assumed); a non-PQ
+/// signer with nothing attached reads nothing; an attached signature of unknown kind reads every kind of two paths.
+#[tokio::test(flavor = "multi_thread")]
+async fn precompiled_for_reads_the_signer_and_the_attached_kind() {
+    const REG: &str = "0x00000000000000000000000000000000000000ab";
+    let t = setup(0, |p, _| p.registry = Some(REG.into())).await;
+    let (chain_profile, _, _) = evm(&t.sdk, "local").unwrap();
+    let set = |to: &str, prefix: String, out: String| {
+        let mut c = t.chain.lock().unwrap();
+        c.answers.retain(|(a, p, _)| !(a == to && *p == prefix));
+        c.answers.push((to.into(), prefix, out));
+    };
+    let sel = |s: &str| fake_chain::keccak_hex(s.as_bytes())[..10].to_string();
+    let all = [0x0130u16, 0x0131, 0x0132, 0x0134, 0x0135];
+    for (i, k) in all.iter().enumerate() {
+        let v = format!("0x{:040x}", 0xc0 + i);
+        set(
+            REG,
+            format!("{}{k:064x}", sel("verifierOf(uint16)")),
+            format!("0x{:0>64}", &v[2..]),
+        );
+        set(&v, sel("PRECOMPILE()"), format!("0x{:064x}", 0x12 + i));
+    }
+    fake_chain::p256_by_precompile(&t.chain, REG, true);
+    let null = Value::Null;
+    let of = |signer: u16, extra: Value| {
+        let (sdk, chain_profile) = (t.sdk.clone(), chain_profile.clone());
+        async move {
+            super::gas::precompiled_for(&sdk, &chain_profile, signer, &[], &extra, &Value::Null)
+                .await
+                .unwrap()
+        }
+    };
+    assert_eq!(
+        of(0x0131, null.clone()).await,
+        [0x0131],
+        "the signer on its precompile"
+    );
+    // mldsa65's verifier names no precompile: its software path, read from the chain
+    set(
+        "0x00000000000000000000000000000000000000c1",
+        sel("PRECOMPILE()"),
+        format!("0x{:064x}", 0),
+    );
+    assert_eq!(
+        of(0x0131, null.clone()).await,
+        [0u16; 0],
+        "the signer off its precompile"
+    );
+    assert!(
+        of(0x0001, null.clone()).await.is_empty(),
+        "no PQ kind: nothing read"
+    );
+    // an attached signature whose kind is unknown (no owner to derive it from): every PQ verify kind read
+    let unknown = json!({"payerSig": {"keyData": "0x01", "signature": "0x", "members": []}});
+    assert_eq!(
+        of(0x0001, unknown).await,
+        [0x0100, 0x0101, 0x0130, 0x0132, 0x0134, 0x0135],
+        "an attached signature of unknown kind: all seven read (mldsa65 off)"
+    );
 }
 
 /// P2-5: the scan starts at the final block when the operation was signed, never the head: an operation landing between
@@ -2506,6 +2910,11 @@ async fn terminal_rows_pruned_after_retention() {
         state::row(&t.sdk, &ended).await.unwrap().ended_at,
         Some(1_800_000_000)
     );
+    // a decided row keeps no bytes to send, one that may land does
+    for (op, empty) in [(&ended, true), (&open_op, false)] {
+        let r = state::row(&t.sdk, op).await.unwrap();
+        assert_eq!((r.calldata.is_empty(), r.op_json.is_null()), (empty, empty));
+    }
     // 90 days less a second later: kept; 90 days later: pruned at the next write; the open row stays
     let day = 86_400;
     let soon = open_at(
@@ -2849,7 +3258,11 @@ async fn key_rows_register() {
     for se in [false, true] {
         let dev = Arc::new(Device::default());
         let auth: Arc<dyn crate::platform::Authenticator> = dev.clone();
-        let t = setup_with(0, |p, _| p.registry = Some(REGISTRY.into()), Some(auth)).await;
+        let set = |p: &mut ChainProfile, _: &mut _| {
+            p.registry = Some(REGISTRY.into());
+            p.gas_opt_in = vec![gas::REFERENCE.into()];
+        };
+        let t = setup_with(0, set, Some(auth)).await;
         let acc = t.sdk.account();
         let key = if se {
             let policy = crate::platform::KeyPolicy {
@@ -2899,10 +3312,18 @@ async fn key_rows_register() {
             attrs,
             payer,
         };
-        let ws = acc
-            .prepare_register(req(Default::default(), payer.clone()))
-            .await
-            .unwrap();
+        use crate::account::{PaymentKemAttrs, RegisterAttrs};
+        let bare = RegisterAttrs {
+            payment_kem: PaymentKemAttrs::NONE,
+            ..Default::default()
+        };
+        let prepared = |r| {
+            let acc = &acc;
+            async move { acc.prepare_register(acc.review_register(r).await?).await }
+        };
+        let v = acc.review_register(req(bare, payer.clone())).await.unwrap();
+        assert_eq!(dev.asked.load(SeqCst), 0, "asked at the review");
+        let ws = acc.prepare_register(v).await.unwrap();
         assert_eq!(dev.asked.load(SeqCst), 1, "one answer for the PoP");
         assert_eq!(ws.len(), 1);
         assert_eq!(
@@ -2934,27 +3355,47 @@ async fn key_rows_register() {
             &|_| None,
         );
         assert_eq!(ok, Ok(()), "the PoP verifies (se: {se})");
-        let kem = crate::account::RegisterAttrs {
-            pqz_key: false,
-            kem: true,
+        // its payment KEM entries, one more answer each
+        let families = PaymentKemAttrs {
+            zether_pool: cfg!(feature = "zether-anon"),
+            pqz_pool: cfg!(feature = "pqz"),
         };
+        let n = u32::from(families.zether_pool) + u32::from(families.pqz_pool);
+        t.chain.lock().unwrap().answers.push((
+            REGISTRY.into(),
+            fake_chain::keccak_hex(b"paymentKemFamilies()")[..10].to_string(),
+            format!("0x{:064x}", 0b110),
+        ));
+        let with = RegisterAttrs {
+            payment_kem: families,
+            ..Default::default()
+        };
+        prepared(req(with, payer.clone())).await.unwrap();
+        assert_eq!(dev.asked.load(SeqCst), 2 + n, "the PoP, one per entry");
+        // registered since without its entries: the ones signed and kept, no PoP and no further answer
+        let answers = |sig: &str, out: String| {
+            let sel = fake_chain::keccak_hex(sig.as_bytes())[..10].to_string();
+            let mut c = t.chain.lock().unwrap();
+            c.answers.retain(|(_, d, _)| !d.starts_with(&sel));
+            c.answers.push((REGISTRY.into(), sel, out));
+        };
+        answers("isRegistered(bytes32)", format!("0x{:064x}", 1));
+        let none = [96u64, 0, 224, 0, 96, 0, 0, 0].map(|n| format!("{n:064x}"));
+        let none = format!("0x{}", none.concat());
+        answers("paymentKemAt(bytes32,uint8,uint64)", none);
+        let left = prepared(req(with, payer.clone())).await.unwrap();
+        assert_eq!(left.len(), n as usize);
+        assert_eq!(dev.asked.load(SeqCst), 2 + n, "nothing left to sign");
+        answers("isRegistered(bytes32)", format!("0x{:064x}", 0));
+        let kem = RegisterAttrs { kem: true, ..bare };
+        assert_eq!(code(prepared(req(kem, payer.clone())).await), "Argument");
         assert_eq!(
-            code(acc.prepare_register(req(kem, payer.clone())).await),
-            "Argument"
-        );
-        assert_eq!(
-            code(
-                acc.prepare_register(req(Default::default(), key.clone()))
-                    .await
-            ),
+            code(prepared(req(bare, key.clone())).await),
             "Argument",
             "a key row pays nothing"
         );
         dev.wrong_key.store(true, SeqCst);
-        let refused = code(
-            acc.prepare_register(req(Default::default(), payer.clone()))
-                .await,
-        );
+        let refused = code(prepared(req(bare, payer.clone())).await);
         assert_eq!(
             refused,
             if se {
@@ -3146,7 +3587,8 @@ async fn signed_gas_is_recomputed_from_the_signature() {
     }
     assert_eq!(sent_with, [12_288, 2_688, 0, 0]);
     // above the cap: refused by name, nothing written or sent, the operation put back; control: at the cap it is sent
-    for (over, max) in [(true, quoted[0] + 12_288 - 1), (false, quoted[0] + 12_288)] {
+    let whole = gas::without_margin(quoted[0]) + 64 * 128;
+    for (over, max) in [(true, whole - 1), (false, whole)] {
         let t = setup(0, |_, l| l.max_gas = Some(max)).await;
         let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
         let q = t
@@ -3155,7 +3597,11 @@ async fn signed_gas_is_recomputed_from_the_signature() {
             .quote(p.clone(), SubmitPath::SelfRelay { payer: payer(&t) })
             .await
             .unwrap();
-        assert_eq!(q.gas_limit, quoted[0], "the same quote");
+        assert_eq!(
+            (q.gas, q.gas_limit),
+            (Some(quoted[0]), max),
+            "the same figure, its limit cut to the cap"
+        );
         let got = t.sdk.op().submit(p.clone(), q.clone()).await;
         if over {
             assert_eq!(code(got), "SignedGasAboveCap");
@@ -3172,13 +3618,14 @@ async fn signed_gas_is_recomputed_from_the_signature() {
     }
 }
 
-/// PR A review, finding 3: `submit`'s re-quote after signing (G3) holds the raised gas to the chain's block gas limit, as the
-/// quote does: one gas above it `GasAboveTxCap`, nothing written or sent, the operation put back; at it, sent.
+/// PR A review, finding 3: `submit`'s re-quote after signing (G3) holds the raised figure to the chain's block gas limit, as the
+/// quote does: one gas above it `GasAboveTxCap`, nothing written or sent, the operation put back; at it, sent, its limit the
+/// block's (CLI-SDK-0009).
 #[tokio::test(flavor = "multi_thread")]
 async fn signed_gas_is_held_to_the_block_limit() {
     // the tests' UA (0x0101) signs 128 bytes beyond the empty `UASig`, the rows count none: the signed gas is the quote's
-    // plus `with_margin(64 × 128)`
-    let more = gas::with_margin(64 * 128);
+    // plus 64 × 128
+    let more = 64 * 128;
     for over in [true, false] {
         let t = setup(0, |_, _| {}).await;
         let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
@@ -3188,7 +3635,8 @@ async fn signed_gas_is_held_to_the_block_limit() {
             .quote(p.clone(), SubmitPath::SelfRelay { payer: payer(&t) })
             .await
             .unwrap();
-        t.chain.lock().unwrap().block_gas_limit = q.gas_limit + more - u64::from(over);
+        let whole = gas::without_margin(q.gas.unwrap()) + more;
+        t.chain.lock().unwrap().block_gas_limit = whole - u64::from(over);
         let got = t.sdk.op().submit(p.clone(), q.clone()).await;
         if over {
             assert_eq!(code(got), "GasAboveTxCap");
@@ -3201,11 +3649,7 @@ async fn signed_gas_is_held_to_the_block_limit() {
         } else {
             let op = got.unwrap();
             let row = state::row(&t.sdk, &op).await.unwrap();
-            assert_eq!(
-                row.gas_limit,
-                Some(q.gas_limit + more),
-                "control: at the limit"
-            );
+            assert_eq!(row.gas_limit, Some(whole), "control: at the limit");
             sent_txs(&t, 1).await;
         }
     }
@@ -3271,7 +3715,7 @@ async fn resend_as_self_relay_takes_the_rows_own_figure() {
             .unwrap();
         assert!(q.gas_limit < own.gas_limit / 10);
         if higher {
-            q.gas_limit = own.gas_limit + 1_000;
+            q.gas_limit = own.gas_limit + 1_500; // a figure 1,000 above
             q.gas = Some(q.gas_limit);
         }
         t.sdk.op().resend(op.clone(), q.clone()).await.unwrap();
@@ -3300,13 +3744,13 @@ async fn resend_as_self_relay_recomputes_the_signed_gas() {
         (Some(-1), "SignedGasAboveCap"),
         (Some(0), "Ok"),
     ] {
-        let more = gas::with_margin(64 * 28);
+        let (more, grown) = (gas::with_margin(64 * 28), 64 * 28);
         let t = setup(1, |p, l| {
             for v in p.gas.verify.iter_mut().filter(|v| v.signer == 0x0101) {
                 v.sig_bytes = 100;
             }
             if let Some(d) = max {
-                l.max_gas = Some((quoted + more as i64 + d) as u64);
+                l.max_gas = Some((quoted + grown + d) as u64);
             }
         })
         .await;
@@ -3327,15 +3771,15 @@ async fn resend_as_self_relay_recomputes_the_signed_gas() {
             submit::unsigned(&p).unwrap().calldata.len(),
             submit::unsigned(&p2).unwrap().calldata.len()
         );
-        quoted = q2.gas_limit as i64;
+        quoted = gas::without_margin(q2.gas.unwrap()) as i64;
         assert_eq!(code(t.sdk.op().resend(op.clone(), q2.clone()).await), want);
         let row = state::row(&t.sdk, &op).await.unwrap();
         if want == "Ok" {
             assert_eq!(row.path, "self");
             assert_eq!(
                 row.gas_limit,
-                Some(q2.gas_limit + more),
-                "raised, never below the quote"
+                Some((q2.gas.unwrap() + more).min(t.sdk.limits.max_gas.unwrap_or(u64::MAX))),
+                "raised, never below the quote, cut to the cap"
             );
             sent_txs(&t, 1).await;
         } else {
@@ -3944,16 +4388,9 @@ fn closed_url() -> String {
     format!("http://127.0.0.1:{port}")
 }
 
-/// Waits (≤ 5 s) until row `op` has the state `want`.
+/// Waits until row `op` has the state `want`.
 async fn row_state(sdk: &Arc<Sdk>, op: &str, want: &str) -> state::Row {
-    for _ in 0..100 {
-        let r = state::row(sdk, op).await.unwrap();
-        if r.state == want && !r.detail.is_empty() {
-            return r;
-        }
-        tokio::time::sleep(Duration::from_millis(50)).await;
-    }
-    state::row(sdk, op).await.unwrap()
+    state::when(sdk, op, |r| r.state == want && !r.detail.is_empty()).await
 }
 
 /// Review T26 B-5 (spec §13.3): `resend` of a self-relayed operation on the gateway path posts its operation to the gateways;
@@ -3978,6 +4415,77 @@ async fn resend_of_a_self_relay_to_the_gateways_posts_to_them() {
     tokio::time::sleep(Duration::from_millis(200)).await;
     assert_eq!(t.chain.lock().unwrap().sent.len(), 1, "no second broadcast");
     assert_eq!(state::row(&t.sdk, &op).await.unwrap().path, "gateway");
+}
+
+/// A second transaction of an own account is not the one that was sent. At another nonce it is new: refused, its nonce goes back
+/// (EXTRA (l)), where the payer's next write would wait behind a gap no one fills; not out yet, `resume` sends it. At the nonce of
+/// the one that was sent nothing goes back: that one may be in a mempool. A new one is not taken for the one whose nonce a later
+/// write took (review R2-B-1). The fake endpoint's pending nonce is always 0.
+#[tokio::test(flavor = "multi_thread")]
+async fn another_own_transaction_is_not_the_sent_one() {
+    let t = setup(1, |_, _| {}).await;
+    let own = async |lane: &str| {
+        let p = prepare(&t, cancel(&t, "token", TOKEN, lane, "0")).await;
+        let path = SubmitPath::SelfRelay { payer: payer(&t) };
+        (p.clone(), t.sdk.op().quote(p, path).await.unwrap())
+    };
+    let refuses = |on| t.chain.lock().unwrap().call_revert = on;
+    let (p, q) = own("5").await;
+    let n = q.tx_nonce;
+    let g = gateway_quote(&t, &p).await;
+    let op = t.sdk.op().submit(p, q.clone()).await.unwrap();
+    row_state(&t.sdk, &op, "sent").await;
+    // by the gateway, then by the payer again
+    let again = async |q: &SubmitQuote| {
+        t.sdk.op().resend(op.clone(), g.clone()).await.unwrap();
+        code(t.sdk.op().resend(op.clone(), q.clone()).await)
+    };
+    let at = async || {
+        let r = state::row(&t.sdk, &op).await.unwrap();
+        (r.state, r.detail, r.tx_nonce.unwrap())
+    };
+    let is = |state: &str, detail: &str, n| (state.to_owned(), detail.to_owned(), n);
+    let next = async || own("6").await.1.tx_nonce;
+
+    refuses(true);
+    assert_eq!(again(&q).await, "Ok");
+    assert_eq!(
+        at().await,
+        is("sent", "SimRefused", n),
+        "the sent one's nonce"
+    );
+    assert_eq!(next().await, n + 1, "the sent one holds it");
+    assert_eq!(again(&own("6").await.1).await, "Ok");
+    assert_eq!(at().await, is("signed", "SimRefused", n + 1), "a new one");
+    assert_eq!(next().await, n + 1, "a new one's goes back");
+
+    // a later write takes it, and one more is signed before the next one's refusal: that one's stays its own
+    refuses(false);
+    let (p, q) = own("7").await;
+    t.sdk.op().submit(p, q).await.unwrap();
+    sent_txs(&t, 2).await;
+    let (_, q) = own("6").await;
+    assert_eq!(q.tx_nonce, n + 2);
+    for f in t.sdk.sent_nonces.lock().unwrap().values_mut() {
+        *f = n + 4;
+    }
+    refuses(true);
+    assert_eq!(again(&q).await, "Ok");
+    assert_eq!(at().await, is("signed", "SimRefused", n + 2));
+    refuses(false);
+    let r = t.sdk.op().resend(op.clone(), q).await;
+    assert_eq!(code(r), "Ok", "nothing took its nonce");
+    let sent = sent_txs(&t, 3).await;
+
+    // its simulation has no answer: it is not out, and `resume` sends it
+    let (_, q) = own("6").await;
+    t.chain.lock().unwrap().sim_down = true;
+    assert_eq!(again(&q).await, "Ok");
+    assert_eq!(at().await, is("signed", "Signed", n + 4), "not sent yet");
+    t.chain.lock().unwrap().sim_down = false;
+    assert_eq!(t.sdk.op().resume().await.unwrap(), 1);
+    assert_eq!(at().await, is("sent", "Sent", n + 4));
+    assert_eq!(sent_txs(&t, 4).await.len(), sent.len() + 1);
 }
 
 /// Review T26 B-6 (CLI-RPC-0009, spec §13.4): a send nothing accepted is not `sent`. Every gateway unreachable keeps the row
@@ -4251,7 +4759,7 @@ fn reads(t: &T) -> usize {
 async fn mark(t: &T, op: &str, s: &str) {
     let mut r = state::row(&t.sdk, op).await.unwrap();
     r.state = s.into();
-    state::put(&t.sdk, &r).await.unwrap();
+    state::force(&t.sdk, &r).await.unwrap();
 }
 
 /// A gateway operation submitted and `sent`, with its quote.
@@ -4452,4 +4960,849 @@ async fn w4_resend_after_follow() {
     t.sdk.op().resend(op, q).await.unwrap();
     let b = bodies(&t, 2).await;
     assert_eq!(b[1], b[0], "the same bytes");
+}
+
+/// The rows of a pool entry's variants (Zether anonymity L4 Task 17), `(variant, gas, regular)`, on an operation this file can
+/// prepare: the lookup is by the prepared entry and what [`prepared::Typed::gas_variants`] carries.
+#[cfg(feature = "zether-anon")]
+fn variant_rows(of: &[(&str, u64, u64)]) -> crate::GasRows {
+    let mut g = gas_rows(100_000);
+    let base = g
+        .base
+        .iter()
+        .find(|b| b.key() == ("mtxCancelNonce", "token", true) && b.entry != gas::TX_ENTRY);
+    let base = base.unwrap().clone();
+    g.base.retain(|b| b.entry == gas::TX_ENTRY);
+    for (v, gas, regular) in of {
+        g.base.push(crate::GasBase {
+            variant: Some((*v).into()),
+            gas: *gas,
+            regular: Some(*regular),
+            ..base.clone()
+        });
+    }
+    g
+}
+
+#[cfg(feature = "zether-anon")]
+async fn prepare_variant(
+    t: &T,
+    e: crate::confidential::pool_gas::PoolEntry,
+    f: &crate::confidential::pool_gas::PoolFacts,
+) -> Arc<Prepared> {
+    // a used lane: a pool entry's rows are a fresh one's whatever it says
+    t.chain.lock().unwrap().nonces.insert(TOKEN.into(), 1);
+    let p = prepare(t, cancel(t, "token", TOKEN, "5", "0")).await;
+    p.t.gas_variants.set(e.variants(f).unwrap()).unwrap();
+    p
+}
+
+/// The requests of a quote, each by its method, and that none asks for an estimate.
+#[cfg(feature = "zether-anon")]
+fn quote_trace(t: &T) -> Vec<String> {
+    let mut c = t.chain.lock().unwrap();
+    let r: Vec<String> = std::mem::take(&mut c.requests);
+    assert!(!r.iter().any(|b| b.contains("eth_estimateGas")), "{r:?}");
+    let method = |b: &String| {
+        b.split("\"method\":\"")
+            .nth(1)
+            .map(|m| m.split('"').next().unwrap().to_string())
+    };
+    r.iter().filter_map(method).collect()
+}
+
+/// ZAP-0078 (round-2 review Z-9): a first `CHAIN_DERIVED` public deposit is quoted at its first insert's row, the next one at
+/// the steady row, both parts; each held to both caps, at them quoted, one above either refused, nothing signed.
+#[cfg(feature = "zether-anon")]
+#[tokio::test(flavor = "multi_thread")]
+async fn a_pool_entry_is_quoted_at_the_row_of_its_variant() {
+    use crate::confidential::pool_gas::{PoolEntry, PoolFacts};
+    let e = PoolEntry::DepositPublic { delivery: false };
+    let steady = PoolFacts {
+        association: 1,
+        creator: false,
+        proof_system: 0,
+        compact: false,
+        next_index: 1,
+        deposit_count: 1,
+    };
+    let first = PoolFacts {
+        next_index: 0,
+        deposit_count: 0,
+        ..steady
+    };
+    let rows = |p: &mut ChainProfile| {
+        p.gas = variant_rows(&[
+            (
+                "derived.no-delivery.note-first.label-first",
+                9_000_000,
+                2_000_000,
+            ),
+            (
+                "derived.no-delivery.note-next.label-next",
+                5_000_000,
+                1_500_000,
+            ),
+        ]);
+    };
+    for (f, g, r) in [
+        (first, 9_000_000, 2_000_000),
+        (steady, 5_000_000, 1_500_000),
+    ] {
+        let t = setup(0, |p, _| rows(p)).await;
+        let p = prepare_variant(&t, e, &f).await;
+        let path = SubmitPath::SelfRelay { payer: payer(&t) };
+        let own = 21_000 + 64 * submit::unsigned(&p).unwrap().calldata.len() as u64;
+        t.chain.lock().unwrap().requests.clear();
+        let q = t.sdk.op().quote(p.clone(), path.clone()).await.unwrap();
+        quote_trace(&t);
+        let want = (gas::with_margin(g + own), r + own);
+        assert_eq!((q.gas_limit, q.regular_gas), want, "{f:?}");
+        assert_eq!(q.gas_from, Some(GasSources::both(GasFrom::Chain)));
+        // the block holds regular and state together
+        for (below, wants) in [(0, "Ok"), (1, "GasAboveTxCap")] {
+            t.chain.lock().unwrap().block_gas_limit = g + own - below;
+            let got = code(t.sdk.op().quote(p.clone(), path.clone()).await);
+            assert_eq!(got, wants, "the block {below} below");
+        }
+        // the per-transaction cap the regular part alone
+        for (below, wants) in [(0, "Ok"), (1, "GasAboveTxCap")] {
+            let t = setup(0, |p, _| {
+                rows(p);
+                p.tx_gas_cap = Some(q.regular_gas - below);
+            })
+            .await;
+            let p = prepare_variant(&t, e, &f).await;
+            let path = SubmitPath::SelfRelay { payer: payer(&t) };
+            let got = code(t.sdk.op().quote(p, path).await);
+            assert_eq!(got, wants, "the regular cap {below} below");
+            assert_eq!(signs(&t), 0);
+        }
+        assert_eq!(signs(&t), 0);
+    }
+}
+
+/// ZAP-0078 "Quotes": the recipient's account is a state the quote does not read: a hidden withdraw makes the requests of an
+/// entry with one variant, and takes the dearest row.
+#[cfg(feature = "zether-anon")]
+#[tokio::test(flavor = "multi_thread")]
+async fn a_pool_quote_reads_no_recipient() {
+    use crate::confidential::pool_gas::{PoolEntry, PoolFacts};
+    let f = PoolFacts {
+        association: 0,
+        creator: false,
+        proof_system: 0,
+        compact: false,
+        next_index: 1,
+        deposit_count: 1,
+    };
+    let t = setup(0, |p, _| {
+        p.gas = variant_rows(&[
+            ("public.all.no-delivery.no-link", 4_000_000, 3_000_000),
+            (
+                "all.lineage.no-link.no-delivery.bundle.first",
+                6_800_000,
+                3_900_000,
+            ),
+            (
+                "all.lineage.no-link.no-delivery.bundle.pendc",
+                6_200_000,
+                3_950_000,
+            ),
+            (
+                "all.lineage.no-link.no-delivery.bundle.full",
+                5_600_000,
+                3_800_000,
+            ),
+        ]);
+    })
+    .await;
+    let path = SubmitPath::SelfRelay { payer: payer(&t) };
+    let mut traces = vec![];
+    for (e, g, r) in [
+        (
+            PoolEntry::Withdraw {
+                zether: false,
+                delivery: false,
+                link: false,
+            },
+            4_000_000,
+            3_000_000,
+        ),
+        (
+            PoolEntry::WithdrawHidden {
+                delivery: false,
+                link: false,
+            },
+            6_800_000,
+            3_950_000,
+        ),
+    ] {
+        let p = prepare_variant(&t, e, &f).await;
+        let own = 21_000 + 64 * submit::unsigned(&p).unwrap().calldata.len() as u64;
+        t.chain.lock().unwrap().requests.clear();
+        let q = t.sdk.op().quote(p, path.clone()).await.unwrap();
+        let want = (gas::with_margin(g + own), r + own);
+        assert_eq!((q.gas_limit, q.regular_gas), want, "{e:?}");
+        let mut m = quote_trace(&t);
+        m.sort();
+        traces.push(m);
+    }
+    assert!(
+        !traces[0].is_empty(),
+        "the control: a quote reads the chain"
+    );
+    assert_eq!(traces[0], traces[1]);
+}
+
+/// A variant with no row and no figure of the app's: the self-relay is refused with nothing estimated, signed or sent; the
+/// app's figure is taken and named (the control).
+#[cfg(feature = "zether-anon")]
+#[tokio::test(flavor = "multi_thread")]
+async fn no_row_no_figure_self_relay_is_gas_unquoted() {
+    use crate::confidential::pool_gas::{PoolEntry, PoolFacts};
+    let (t, p) = unmeasured_variant(0, PoolEntry::DepositPublic { delivery: false }).await;
+    let path = SubmitPath::SelfRelay { payer: payer(&t) };
+    let op = t.sdk.op();
+    assert_eq!(code(op.quote(p.clone(), path.clone()).await), "GasUnquoted");
+    quote_trace(&t);
+    let q = op.quote_with_gas(p, path.clone(), 4_000_000).await.unwrap();
+    assert_eq!(q.gas_from, Some(GasSources::both(GasFrom::App)));
+    // the measured variant's
+    let measured = PoolFacts {
+        association: 0,
+        creator: false,
+        proof_system: 0,
+        compact: false,
+        next_index: 1,
+        deposit_count: 1,
+    };
+    let p = prepare_variant(&t, PoolEntry::DepositPublic { delivery: false }, &measured).await;
+    let q = t.sdk.op().quote(p, path).await.unwrap();
+    assert_eq!(q.gas_from, Some(GasSources::both(GasFrom::Chain)));
+    quote_trace(&t);
+    assert_eq!(signs(&t), 0);
+}
+
+/// The same at a gateway: quoted, its gas marked unquoted, nothing estimated; with the app's figure the gas is shown.
+#[cfg(feature = "zether-anon")]
+#[tokio::test(flavor = "multi_thread")]
+async fn no_row_no_figure_gateway_quote_is_unquoted() {
+    use crate::confidential::pool_gas::PoolEntry;
+    let (t, p) = unmeasured_variant(1, PoolEntry::DepositPublic { delivery: false }).await;
+    let q = gateway_quote(&t, &p).await;
+    assert_eq!((q.gas, q.gas_from), (None, None));
+    let q = t
+        .sdk
+        .op()
+        .quote_with_gas(p, SubmitPath::Gateway, 4_000_000)
+        .await
+        .unwrap();
+    assert!(q.gas.is_some_and(|g| g > 4_000_000));
+    quote_trace(&t);
+    assert_eq!(signs(&t), 0);
+}
+
+/// An operation under an ASP on a chain whose table measured `ALL` alone.
+#[cfg(feature = "zether-anon")]
+async fn unmeasured_variant(
+    gateways: usize,
+    e: crate::confidential::pool_gas::PoolEntry,
+) -> (T, Arc<Prepared>) {
+    let t = setup(gateways, |p, _| {
+        p.gas = variant_rows(&[("all.no-delivery.note-next.no-label", 3_000_000, 2_900_000)]);
+    })
+    .await;
+    let asp = crate::confidential::pool_gas::PoolFacts {
+        association: 2,
+        creator: false,
+        proof_system: 0,
+        compact: false,
+        next_index: 1,
+        deposit_count: 1,
+    };
+    let p = prepare_variant(&t, e, &asp).await;
+    t.chain.lock().unwrap().requests.clear();
+    (t, p)
+}
+
+// --- S3 OPL-0002, OPL-0005 (a) (PQZ pool L4 Tasks 2, 4) ---
+
+/// `r` as a Pending row under the id `op`: an `OFFCHAIN` debit written ahead, no verdict attached, of another message.
+fn pending(r: &state::Row, op: &str) -> state::Row {
+    let mut p = r.clone();
+    p.op = op.into();
+    p.state = "signed".into();
+    p.detail = "VerdictPending".into();
+    p.message["lane"] = json!("99");
+    p.verdict = Some(json!({"request": {}, "sig": {}, "extra": {}, "quote": {}}));
+    p
+}
+
+/// The write of a new row, by `submit` and by `hand_off`, removes the Pending rows of its lane and nonce, and a call that held
+/// one in memory writes nothing after it. The control: a Pending row that differs in the chain, the contract, `from`, `batch` or
+/// the nonce alone is kept, and so is a row of the lane whose verdict is attached.
+#[tokio::test(flavor = "multi_thread")]
+async fn pending_row_of_another_chain_or_contract_is_kept() {
+    for hand_off in [false, true] {
+        let t = setup(1, |_, _| {}).await;
+        let (done, _) = sent_op(&t).await;
+        mark(&t, &done, "expired").await;
+        let base = state::row(&t.sdk, &done).await.unwrap();
+        let mut same = pending(&base, "same");
+        same.contract = same.contract.to_uppercase().replace("0X", "0x");
+        type Edit = fn(&mut state::Row);
+        let edits: [(&str, Edit); 6] = [
+            ("chain", |r| r.chain = "other".into()),
+            ("contract", |r| r.contract = OTHER.into()),
+            ("from", |r| r.from = format!("0x{}", "77".repeat(32))),
+            ("batch", |r| r.batch = "123".into()),
+            ("nonce", |r| r.nonce = "1".into()),
+            ("ready", |r| r.verdict = Some(json!({"attached": {}}))),
+        ];
+        state::put(&t.sdk, &same).await.unwrap();
+        for (op, edit) in edits {
+            let mut r = pending(&base, op);
+            edit(&mut r);
+            state::put(&t.sdk, &r).await.unwrap();
+        }
+        let p = prepare(&t, cancel(&t, "token", TOKEN, "6", "0")).await;
+        let new = p.id();
+        if hand_off {
+            t.sdk.op().hand_off(p).await.unwrap();
+        } else {
+            let q = gateway_quote(&t, &p).await;
+            t.sdk.op().submit(p, q).await.unwrap();
+        }
+        let held = state::put_held(&t.sdk, &same, &same).await.unwrap();
+        assert_eq!(held, state::Held::Gone);
+        let rows = state::rows(&t.sdk).await.unwrap();
+        let left: Vec<&str> = rows
+            .iter()
+            .map(|r| r.op.as_str())
+            .filter(|op| *op != done && rows.iter().any(|r| r.op == *op && r.digest != new))
+            .collect();
+        assert_eq!(
+            left,
+            ["chain", "contract", "from", "batch", "nonce", "ready"],
+            "hand_off {hand_off}"
+        );
+    }
+}
+
+/// OPL-0010: of two debits of one taxed payment that wait for a verdict on two lanes the later is the payment: the write of its row
+/// removes the other, as one on its own nonce. Another payment's stays.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_one_pending_row() {
+    let t = setup(1, |_, _| {}).await;
+    let (done, _) = sent_op(&t).await;
+    let base = state::row(&t.sdk, &done).await.unwrap();
+    for (op, name) in [("own", "zether:1"), ("other", "zether:2")] {
+        let mut p = pending(&base, op);
+        (p.batch, p.payment) = ("88".into(), Some(name.into()));
+        state::put(&t.sdk, &p).await.unwrap();
+    }
+    let mut new = base;
+    (new.op, new.batch, new.payment) = ("new".into(), "77".into(), Some("zether:1".into()));
+    let paying = state::Paying {
+        read_at: None,
+        name: "zether:1".into(),
+        seen: state::Past::default(),
+        told: state::Told::default(),
+        record: None,
+    };
+    let put = state::put_new(&t.sdk, &new, None, Some(&paying));
+    put.await.unwrap();
+    assert!(state::row(&t.sdk, "own").await.is_err());
+    assert!(state::row(&t.sdk, "other").await.is_ok());
+}
+
+/// OPL-0010, 8: a taxed payment's row is written only if every other payment of its reference was there at its prepare, by name and in
+/// whatever state since; one that spent nothing counts for nothing, nor does one of another reference, token or chain. The compare is
+/// on the state the write is made on: another process that writes such a payment after the first read is seen.
+#[cfg(any(feature = "pqz", feature = "zether"))]
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_reference_compared_in_the_write() {
+    const STALE: &str = "PreparedStale";
+    let t = setup(1, |_, _| {}).await;
+    let (done, _) = sent_op(&t).await;
+    let base = state::row(&t.sdk, &done).await.unwrap();
+    let of = |op: String, name: String, batch: usize, id: usize| {
+        let mut r = base.clone();
+        (r.op, r.payment, r.batch) = (op, Some(name), batch.to_string());
+        (r.state, r.message["args"]) = ("signed".into(), json!({"payId": format!("0x{id:064x}")}));
+        r
+    };
+    // each case has a reference and two payments of its own
+    let pair = |i: usize, id: usize| {
+        (
+            of(format!("new{i}"), format!("zether:new{i}"), 2 * i, id),
+            of(
+                format!("other{i}"),
+                format!("zether:other{i}"),
+                2 * i + 1,
+                id,
+            ),
+        )
+    };
+    let put = async |new: &state::Row, told: &str| {
+        let name = new.payment.clone().unwrap();
+        let paying = state::Paying {
+            read_at: None,
+            seen: state::rows_and_past(&t.sdk, &name, None).await.unwrap().1,
+            name,
+            told: state::Told {
+                reference: Some("this reference".into()),
+                others: [(told.to_owned(), "of the review".to_owned())].into(),
+            },
+            record: None,
+        };
+        let done = code(state::put_new(&t.sdk, new, None, Some(&paying)).await);
+        let held = state::row(&t.sdk, &new.op).await.is_ok();
+        assert_eq!(held, done == "Ok", "{}: written", new.op);
+        done
+    };
+    type Edit = fn(&mut state::Row);
+    let cases: [(&str, Edit, bool, &str); 16] = [
+        ("signed", |_| {}, false, STALE),
+        ("sent", |r| r.state = "sent".into(), false, STALE),
+        ("landed", |r| r.state = "landed".into(), false, STALE),
+        ("spent", |r| r.state = "consumed".into(), false, STALE),
+        ("reverted", |r| r.state = "reverted".into(), false, STALE),
+        ("waits", |r| *r = pending(r, &r.op), false, STALE),
+        (
+            "of another account",
+            |r| r.from = OTHER.into(),
+            false,
+            STALE,
+        ),
+        ("of no payment", |r| r.payment = None, false, STALE),
+        ("told", |r| r.state = "sent".into(), true, "Ok"),
+        ("told, landed", |r| r.state = "landed".into(), true, "Ok"),
+        ("told, expired", |r| r.state = "expired".into(), true, "Ok"),
+        ("expired", |r| r.state = "expired".into(), false, "Ok"),
+        ("another token", |r| r.contract = OTHER.into(), false, "Ok"),
+        ("another chain", |r| r.chain = "far".into(), false, "Ok"),
+        (
+            "another reference",
+            |r| r.message["args"]["payId"] = json!(format!("0x{:064x}", 99)),
+            false,
+            "Ok",
+        ),
+        (
+            "of the same payment",
+            |r| r.payment = r.payment.take().map(|n| n.replace("other", "new")),
+            false,
+            "Ok",
+        ),
+    ];
+    for (i, (what, edit, told, want)) in cases.into_iter().enumerate() {
+        let (new, mut other) = pair(i, i + 1);
+        edit(&mut other);
+        state::force(&t.sdk, &other).await.unwrap();
+        let told = if told {
+            format!("zether:other{i}")
+        } else {
+            String::new()
+        };
+        assert_eq!(put(&new, &told).await, want, "{what}");
+    }
+    // no reference is no two payments' own
+    let (new, other) = pair(20, 0);
+    state::force(&t.sdk, &other).await.unwrap();
+    assert_eq!(put(&new, "").await, "Ok");
+    // one whose row the pruning took since: its stub has the reference's name, and none where it spent nothing
+    for (i, (end, told, want)) in [
+        ("landed", false, STALE),
+        ("consumed", false, STALE),
+        ("landed", true, "Ok"),
+        ("expired", false, "Ok"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let (new, mut other) = pair(30 + i, 30 + i);
+        (other.state, other.ended_at) = (end.into(), Some(1));
+        other.reference = Some("this reference".into());
+        state::force(&t.sdk, &other).await.unwrap();
+        assert!(
+            state::row(&t.sdk, &other.op).await.is_err(),
+            "{end}: pruned"
+        );
+        let earlier = format!("zether:other{}", 30 + i);
+        let named = if told { earlier.as_str() } else { "" };
+        assert_eq!(put(&new, named).await, want, "{end}, told {told}");
+        // the next case has a store without this stub
+        let get = t.store.inner.get("sdk.state".into(), String::new());
+        let i = get.await.unwrap().unwrap();
+        let mut v: Value = serde_json::from_slice(&i.bytes).unwrap();
+        (v["references"], v["rev"]) = (json!({}), json!(i.rev + 1));
+        let b = serde_json::to_vec(&v).unwrap();
+        let policy = crate::vault::StorePolicy::default();
+        let done = t
+            .store
+            .inner
+            .put_if("sdk.state".into(), Some(i.rev), b, policy);
+        done.await.unwrap();
+    }
+    // the write's own read is the one that looks
+    let (new, other) = pair(21, 21);
+    let name = new.payment.clone().unwrap();
+    let get = t.store.inner.get("sdk.state".into(), String::new());
+    let i = get.await.unwrap().unwrap();
+    let mut v: Value = serde_json::from_slice(&i.bytes).unwrap();
+    let ops = v["ops"].as_array_mut().unwrap();
+    ops.push(serde_json::to_value(&other).unwrap());
+    v["rev"] = json!(i.rev + 1);
+    let paying = state::Paying {
+        read_at: None,
+        name,
+        seen: state::Past::default(),
+        told: state::Told::default(),
+        record: None,
+    };
+    *t.store.late.lock().unwrap() = Some(serde_json::to_vec(&v).unwrap());
+    let done = state::put_new(&t.sdk, &new, None, Some(&paying)).await;
+    assert_eq!(code(done), STALE);
+    assert!(state::row(&t.sdk, &other.op).await.is_ok());
+    assert!(state::row(&t.sdk, &new.op).await.is_err());
+}
+
+/// A `target` is of the lane where the nonce view takes one alone, a router's operation of a derived id (CTR-GOV-0033): another
+/// `target` is another nonce there. A token's `UARelayFee` names the call it pays for by that field, on its payer's ordinary lane.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_target_is_of_the_lane_on_a_router_alone() {
+    let t = setup(1, |_, _| {}).await;
+    let (done, _) = sent_op(&t).await;
+    let base = state::row(&t.sdk, &done).await.unwrap();
+    let native = format!("0x{}{}", "00".repeat(12), "a1".repeat(20));
+    for (kind, from, kept) in [
+        ("gov_router", ua(), true),
+        ("gov_router", native, false),
+        ("pqz", ua(), false),
+        ("token", ua(), false),
+    ] {
+        let mut new = base.clone();
+        (new.op, new.batch) = ("new".into(), "77".into());
+        (new.kind, new.from) = (kind.into(), from);
+        new.message["target"] = json!(TOKEN);
+        let mut p = pending(&new, "held");
+        p.message["target"] = json!(OTHER);
+        state::put(&t.sdk, &p).await.unwrap();
+        state::put_new(&t.sdk, &new, None, None).await.unwrap();
+        let held = state::row(&t.sdk, "held").await.is_ok();
+        assert_eq!(held, kept, "{kind} {}", new.from);
+    }
+}
+
+/// OPL-0002, OPL-0005: a confidential operation past its commitment holds its nonce against every other, one without a proof (`mtxPay`)
+/// and a relay fee paid on its lane included; its own retry and a cancel of the nonce are built.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_held_nonce_takes_its_retry_and_a_cancel_alone() {
+    let t = setup(1, |_, _| {}).await;
+    let until = t.chain.lock().unwrap().timestamp + 3_000;
+    let draft = |name: &'static str, fields: serde_json::Value, until: u64| {
+        let mut d = cancel(&t, "token", TOKEN, "5", "0");
+        d.name = name;
+        let m = d.message.as_object_mut().unwrap();
+        m.remove("lane");
+        if name == "UARelayFee" {
+            for k in ["mode", "fee", "feeRecipient"] {
+                m.remove(k);
+            }
+        }
+        m.insert("validUntil".into(), json!(until.to_string()));
+        m.extend(fields.as_object().unwrap().clone());
+        (d.kind, d.signer) = ("token", ua_key(&t));
+        d
+    };
+    let pay = |value: &str| {
+        let f = json!({"to": format!("0x{}{}", "00".repeat(12), "77".repeat(20)), "value": value, "entryRef": format!("0x{}", "00".repeat(32))});
+        draft("UAMetaTransfer", f, until)
+    };
+    let fee = json!({"target": OTHER, "callDataHash": format!("0x{}", "11".repeat(32)),
+        "payee": format!("0x{}{}", "00".repeat(12), "77".repeat(20)), "value": "1"});
+    // the held row: a shield's, whose retry is the same message under a later `validUntil`
+    let p = prepare(&t, pay("4")).await;
+    let (done, _) = sent_op(&t).await;
+    mark(&t, &done, "expired").await;
+    let mut held = state::row(&t.sdk, &done).await.unwrap();
+    (held.op, held.entry) = ("held".into(), "mtxShield".into());
+    (held.name, held.message) = (p.t.name.into(), p.t.message.clone());
+    (held.state, held.detail) = ("sent".into(), "Queued".into());
+    held.basis = None;
+    held.ended_at = None;
+    state::put(&t.sdk, &held).await.unwrap();
+    let mut retry = pay("4");
+    retry.message["validUntil"] = json!((until + 60).to_string());
+    for (what, d, want) in [
+        ("its retry", retry, "Ok"),
+        ("a cancel", cancel(&t, "token", TOKEN, "5", "0"), "Ok"),
+        ("another pay", pay("5"), "LaneCommitted"),
+        (
+            "a relay fee",
+            draft("UARelayFee", fee, until),
+            "LaneCommitted",
+        ),
+    ] {
+        assert_eq!(code(Op::prepare(&t.sdk, d).await), want, "{what}");
+    }
+}
+
+/// A write over a row read earlier is made where the row still stands as it was read: its state, its attached verdict and its payer
+/// transaction; a reason written meanwhile moves nothing.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_held_copy_is_written_over_an_unmoved_row_alone() {
+    let t = setup(1, |_, _| {}).await;
+    let (done, _) = sent_op(&t).await;
+    let base = state::row(&t.sdk, &done).await.unwrap();
+    type Edit = fn(&mut state::Row);
+    let edits: [(&str, Edit, state::Held); 4] = [
+        (
+            "reason",
+            |r| r.refusal = Some("PreparedStale".into()),
+            state::Held::Written,
+        ),
+        (
+            "attached",
+            |r| r.verdict = Some(json!({"attached": {}})),
+            state::Held::Moved,
+        ),
+        ("sent", |r| r.state = "sent".into(), state::Held::Moved),
+        (
+            "signed again",
+            |r| r.raw = Some("0x01".into()),
+            state::Held::Moved,
+        ),
+    ];
+    for (what, edit, want) in edits {
+        // one row each: a state never goes back
+        let read = pending(&base, what);
+        let mut mine = read.clone();
+        mine.refusal = Some("VerdictRefused".into());
+        let mut now = read.clone();
+        edit(&mut now);
+        state::put(&t.sdk, &now).await.unwrap();
+        let got = state::put_held(&t.sdk, &mine, &read).await.unwrap();
+        assert_eq!(got, want, "{what}");
+        let stored = state::row(&t.sdk, what).await.unwrap();
+        let kept = if want == state::Held::Written {
+            &mine
+        } else {
+            &now
+        };
+        assert_eq!(&stored, kept, "{what}");
+    }
+    // ZPX §6.1: a gateway that got the job meanwhile stays named
+    let read = pending(&base, "posted");
+    let mut now = read.clone();
+    now.posted = vec!["one".into()];
+    state::put(&t.sdk, &now).await.unwrap();
+    state::put_held(&t.sdk, &read, &read).await.unwrap();
+    let kept = state::row(&t.sdk, "posted").await.unwrap();
+    assert_eq!(kept.posted, ["one"], "a stale held copy");
+}
+
+/// Review E-10: a copy of a row read before a request was made never takes a later state back, whoever writes it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_stale_copy_never_takes_a_state_back() {
+    let t = setup(1, |_, _| {}).await;
+    let (op, _) = sent_op(&t).await;
+    let base = state::row(&t.sdk, &op).await.unwrap();
+    for (now, late, stays) in [
+        ("landed", "sent", true),
+        ("landed", "expired", true),
+        ("consumed", "sent", true),
+        ("reverted", "signed", true),
+        ("sent", "signed", true),
+        ("reverted", "landed", false),
+        ("sent", "landed", false),
+    ] {
+        let mut r = base.clone();
+        (r.op, r.state) = (format!("{now} {late}"), now.into());
+        state::put(&t.sdk, &r).await.unwrap();
+        r.state = late.into();
+        state::put(&t.sdk, &r).await.unwrap();
+        let kept = state::row(&t.sdk, &r.op).await.unwrap().state;
+        assert_eq!(kept, if stays { now } else { late }, "{}", r.op);
+    }
+}
+
+/// PTX-0015's own record of what is paid: past the most kept build reads, one that no kept row was built from gives way, never the
+/// first by name.
+#[cfg(feature = "pqz")]
+#[tokio::test(flavor = "multi_thread")]
+async fn a_paid_payments_salts_outlive_the_unused_reads() {
+    let t = setup(1, |_, _| {}).await;
+    let (op, _) = sent_op(&t).await;
+    let mut r = state::row(&t.sdk, &op).await.unwrap();
+    r.payment = Some("a".into());
+    state::put(&t.sdk, &r).await.unwrap();
+    let names = (0..70).map(|i| format!("b{i:02}"));
+    for name in ["a".to_owned()].into_iter().chain(names) {
+        let v = json!({"salts": [&name]});
+        state::keep_tax(&t.sdk, &name, None, &v).await.unwrap();
+    }
+    assert!(state::kept_tax(&t.sdk, "a").await.unwrap().is_some());
+    assert!(state::kept_tax(&t.sdk, "b00").await.unwrap().is_none());
+    assert!(state::kept_tax(&t.sdk, "b69").await.unwrap().is_some());
+}
+
+/// OPL-0010, 4: kept records are bounded by their bytes too: those of no row give way, never one of an operation that may land, and one
+/// written over is counted once.
+#[cfg(feature = "pqz")]
+#[tokio::test(flavor = "multi_thread")]
+async fn kept_records_are_bounded_by_their_bytes() {
+    let t = setup(1, |_, _| {}).await;
+    let (op, _) = sent_op(&t).await;
+    let mut r = state::row(&t.sdk, &op).await.unwrap();
+    r.payment = Some("a".into());
+    state::put(&t.sdk, &r).await.unwrap();
+    let big = json!("x".repeat(500_000));
+    let put = async |name: &str, was: Option<&str>| {
+        state::keep_tax(&t.sdk, name, was, &big).await.unwrap();
+    };
+    let kept = async || {
+        let mut held = vec![];
+        for name in ["a", "b", "c", "d", "e", "f"] {
+            if state::kept_tax(&t.sdk, name).await.unwrap().is_some() {
+                held.push(name);
+            }
+        }
+        held
+    };
+    for name in ["a", "b", "c", "d"] {
+        put(name, None).await;
+    }
+    assert_eq!(kept().await, ["a", "b", "c", "d"], "2,000,000 bytes fit");
+    put("d", Some(&big.to_string())).await;
+    assert_eq!(kept().await, ["a", "b", "c", "d"], "written over");
+    put("e", None).await;
+    assert_eq!(kept().await, ["a", "c", "d", "e"]);
+    put("f", None).await;
+    assert_eq!(kept().await, ["a", "d", "e", "f"]);
+}
+
+/// OPL-0010, 4: where every kept record has a row, one whose operations are decided gives way, and none of an operation that may still
+/// land ever does: then the item holds more than its number.
+#[cfg(feature = "pqz")]
+#[tokio::test(flavor = "multi_thread")]
+async fn a_live_payments_record_never_gives_way() {
+    let t = setup(1, |_, _| {}).await;
+    let (op, _) = sent_op(&t).await;
+    let base = state::row(&t.sdk, &op).await.unwrap();
+    let names: Vec<String> = (0..64).map(|i| format!("b{i:02}")).collect();
+    let put = async |name: &str| {
+        let v = json!({"salts": [name]});
+        state::keep_tax(&t.sdk, name, None, &v).await.unwrap();
+    };
+    for name in &names {
+        let mut r = base.clone();
+        (r.op, r.payment) = (name.clone(), Some(name.clone()));
+        if name == "b40" {
+            r.state = "landed".into();
+        }
+        state::put(&t.sdk, &r).await.unwrap();
+        put(name).await;
+    }
+    put("c0").await;
+    let kept = async |name: &str| state::kept_tax(&t.sdk, name).await;
+    assert!(kept("b40").await.unwrap().is_none(), "decided");
+    put("c1").await;
+    assert!(kept("c0").await.unwrap().is_none(), "of no row");
+    let mut r = base.clone();
+    (r.op, r.payment) = ("c1".into(), Some("c1".into()));
+    state::put(&t.sdk, &r).await.unwrap();
+    put("c2").await;
+    for name in names.iter().map(String::as_str).chain(["c1", "c2"]) {
+        let want = name != "b40";
+        assert_eq!(kept(name).await.unwrap().is_some(), want, "{name}");
+    }
+}
+
+/// S3 §5's refused cells: `drop_unsent` of any row but a Pending one, `resend` of an ended or an imported one: `Argument`, the
+/// row unchanged, no request. The control: the Pending row is dropped.
+#[tokio::test(flavor = "multi_thread")]
+async fn refused_cells_write_and_request_nothing() {
+    let t = setup(1, |_, _| {}).await;
+    let (op, q) = sent_op(&t).await;
+    let base = state::row(&t.sdk, &op).await.unwrap();
+    let before = reads(&t);
+    let cells = [
+        ("signed", "Signed", true),
+        ("signed", "SimRefused", true),
+        ("sent", "Queued", true),
+        ("imported", "Signed", false),
+        ("imported", "VerdictPending", false),
+        ("landed", "Signed", true),
+        ("reverted", "Signed", true),
+        ("consumed", "Signed", true),
+        ("expired", "Signed", true),
+    ];
+    for (state, detail, attached) in cells {
+        let mut r = pending(&base, "row");
+        (r.state, r.detail) = (state.into(), detail.into());
+        if attached {
+            r.verdict = Some(json!({"request": {}, "attached": {}}));
+        }
+        state::force(&t.sdk, &r).await.unwrap();
+        // a decided one is stored without its proof and calldata
+        let stored = state::row(&t.sdk, "row").await.unwrap();
+        assert_eq!((&stored.state, &stored.detail), (&r.state, &r.detail));
+        let drop = t.sdk.op().drop_unsent("row".into()).await;
+        assert_eq!(code(drop), "Argument", "drop_unsent {state}/{detail}");
+        if !matches!(state, "signed" | "sent") {
+            let again = t.sdk.op().resend("row".into(), q.clone()).await;
+            assert_eq!(code(again), "Argument", "resend {state}");
+        }
+        assert_eq!(state::row(&t.sdk, "row").await.unwrap(), stored, "{state}");
+    }
+    assert_eq!(reads(&t), before, "no request");
+    let p = pending(&base, "waits");
+    state::put(&t.sdk, &p).await.unwrap();
+    t.sdk.op().drop_unsent("waits".into()).await.unwrap();
+    assert_eq!(code(state::row(&t.sdk, "waits").await), "Argument");
+}
+
+#[cfg(feature = "pqz")]
+#[path = "committed_tests.rs"]
+mod committed;
+
+/// Zether anonymity L4 Task 18: the wallet's door, with this file's fixtures.
+#[cfg(all(feature = "zether-anon", feature = "account"))]
+#[path = "pool_door_tests.rs"]
+mod pool_door_tests;
+
+#[path = "figure_tests.rs"]
+mod figure;
+
+#[path = "receiver_tests.rs"]
+mod receiver;
+
+/// The fake node itself: a request without a body, as an editor sends to every port that opens, is closed, leaves the node alive and
+/// is in no trace. The control: a body that does not parse is a client's fault and still brings the node down.
+#[tokio::test]
+async fn fake_node_drops_a_request_without_a_body_alone() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let node = fake();
+    let url = serve(node.clone()).await;
+    let at = url.trim_start_matches("http://").to_owned();
+    let ask = async |request: String| {
+        let mut s = tokio::net::TcpStream::connect(&at).await.unwrap();
+        s.write_all(request.as_bytes()).await.unwrap();
+        let mut got = [0u8; 12];
+        let n = s.read(&mut got).await.unwrap_or(0);
+        String::from_utf8_lossy(&got[..n]).to_string()
+    };
+    let post = |body: &str| {
+        let n = body.len();
+        format!("POST / HTTP/1.1\r\ncontent-length: {n}\r\n\r\n{body}")
+    };
+    assert_eq!(ask("GET / HTTP/1.1\r\nhost: x\r\n\r\n".into()).await, "");
+    assert!(node.lock().unwrap().requests.is_empty());
+    let id = post(r#"{"jsonrpc":"2.0","id":1,"method":"eth_chainId","params":[]}"#);
+    assert_eq!(ask(id).await, "HTTP/1.1 200");
+    assert_eq!(node.lock().unwrap().requests.len(), 1);
+    assert_eq!(ask(post("{")).await, "");
+    assert!(node.is_poisoned());
 }

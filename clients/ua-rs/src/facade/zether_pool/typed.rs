@@ -10,9 +10,10 @@ use super::tree::Word;
 use crate::wallet::entries::{abi_encode, check_named};
 use crate::wallet::{
     pool_custody, pool_custody_deposit, pool_statement_typed_data, pool_type_string, scaas_purpose,
-    scaas_typed_data, to_hex, Error, Result, TypedData,
+    scaas_typed_data, to_hex, Error, PoolFamily, Result, TypedData,
 };
 use serde_json::{Map, Value};
+use zether_prover::tax_build::{env_hash, Envelope, Role, ENVELOPE_LEN};
 
 const Z: &str = "SCaaS ZetherToken";
 const ROUTER: &str = "SCaaS GovernanceRouter";
@@ -32,13 +33,15 @@ pub struct PoolDomain {
 
 /// What a builder gives: the statement struct and its `ctx` (a statement struct only), the signed struct and the purpose
 /// it is signed under (a signed struct only).
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct PoolTyped {
     pub statement: Option<TypedData>,
     pub ctx: Option<Word>,
     pub signed: Option<TypedData>,
     pub purpose: Option<[u8; 32]>,
 }
+
+name_alone!(PoolTyped);
 
 /// `digest mod r`, big-endian (the proofs' `ctx`, ZAP-0085): `r > 2^254`, so at most three subtractions.
 pub fn ctx_of(digest: &[u8; 32]) -> Word {
@@ -58,12 +61,21 @@ pub fn ctx_of(digest: &[u8; 32]) -> Word {
 /// `ZetherPoolCustodyDeposit`'s.
 pub fn type_string(name: &str) -> Result<String> {
     if name == "ZetherPoolCustody" {
-        return Ok(pool_custody(&[0; 32], &[0; 32], 1, &[0; 32])?.encode_type());
+        return Ok(
+            pool_custody(PoolFamily::Zether, &[0; 32], &[0; 32], 1, &[0; 32])?.encode_type(),
+        );
     }
     if name == "ZetherPoolCustodyDeposit" {
-        return Ok(
-            pool_custody_deposit(&[0; 32], &[0; 32], 0, &[0; 32], 0, &[0; 32])?.encode_type(),
-        );
+        return Ok(pool_custody_deposit(
+            PoolFamily::Zether,
+            &[0; 32],
+            &[0; 32],
+            0,
+            &[0; 32],
+            0,
+            &[0; 32],
+        )?
+        .encode_type());
     }
     pool_type_string(name)
 }
@@ -86,6 +98,19 @@ fn bytes_hash(v: &Value) -> Result<Value> {
     Ok(keccak_hex(
         &crate::wallet::from_hex(h).ok_or(Error::Argument)?,
     ))
+}
+
+/// A `bytes` field of one of the lengths `n`, its text measured before it is decoded.
+fn sized(v: &Value, n: &[usize]) -> Result<Vec<u8>> {
+    let h = v.as_str().ok_or(Error::Argument)?;
+    let digits = h
+        .strip_prefix("0x")
+        .or_else(|| h.strip_prefix("0X"))
+        .map_or(h.len(), str::len);
+    if !n.iter().any(|n| digits == 2 * n) {
+        return Err(Error::Argument);
+    }
+    crate::wallet::from_hex(h).ok_or(Error::Argument)
 }
 
 /// ZAP-0055: `bytes32(0)` for the one empty form, else `keccak256(abi.encode(delivery))`.
@@ -218,6 +243,31 @@ const WH: [&str; 9] = [
     "validUntilBlock",
 ];
 
+const PT: [&str; 22] = [
+    "root",
+    "aspRoot",
+    "nullifier",
+    "changeLeaf",
+    "wMemo",
+    "relayer",
+    "fee",
+    "validUntilBlock",
+    "payee",
+    "taxAccount",
+    "feePayee",
+    "taxRateLo",
+    "taxFloor",
+    "taxRateHi",
+    "taxCap",
+    "minAmt",
+    "feeRateLo",
+    "feeFloor",
+    "payId",
+    "kemVersionPayee",
+    "kemVersionTax",
+    "taxClass",
+];
+
 /// The withdraw's own fields, `chainUid` from the domain.
 fn w_of(d: &PoolDomain, w: &Value, names: &[&str], ty: &str) -> Result<Value> {
     if obj(w)?.len() != names.len() {
@@ -265,6 +315,50 @@ pub fn withdraw_hidden(d: &PoolDomain, f: &Value) -> Result<PoolTyped> {
         "auditorLinkHash": link_hash(get(f, "link")?, on)?,
     });
     let (std, ctx) = statement("ZetherPoolWithdrawHiddenCtx", d, &m)?;
+    Ok(PoolTyped {
+        statement: Some(std),
+        ctx: Some(ctx),
+        signed: None,
+        purpose: None,
+    })
+}
+
+/// ZPX-0003: the taxed payment's statement `ZetherPoolPayWithTaxCtx` and its `ctx`, `{p, credit, envelopePayee, envelopeTax,
+/// splitMemo, delivery, link, linkOn}`, `p` the `ZetherPoolPayWithTax` fields but `chainUid`; an envelope is there where its
+/// bytes are, at any published version, 0 too; `kemVersion…` is 0 where it is not.
+pub fn pay_with_tax(d: &PoolDomain, f: &Value) -> Result<PoolTyped> {
+    if obj(f)?.len() != 8 {
+        return Err(Error::Argument);
+    }
+    let p = w_of(d, get(f, "p")?, &PT, "ZetherPoolPayWithTax")?;
+    let on = get(f, "linkOn")?.as_bool().ok_or(Error::Argument)?;
+    let mut envelopes = vec![];
+    for (role, name, version) in [
+        (Role::Payee, "envelopePayee", "kemVersionPayee"),
+        (Role::TaxAccount, "envelopeTax", "kemVersionTax"),
+    ] {
+        let bytes = sized(get(f, name)?, &[0, ENVELOPE_LEN])?;
+        let v = get(&p, version)?.as_str().and_then(|v| v.parse().ok());
+        let kem_version: u64 = v.ok_or(Error::Argument)?;
+        match (bytes.is_empty(), kem_version) {
+            (true, 0) => {}
+            (false, _) => envelopes.push(Envelope {
+                role,
+                kem_version,
+                bytes,
+            }),
+            _ => return Err(Error::Argument),
+        }
+    }
+    let m = serde_json::json!({
+        "p": p,
+        "envHash": to_hex(&env_hash(&envelopes)),
+        "creditHash": keccak_hex(&abi_encode(&["ZetherPoolTaxCredit"], &[get(f, "credit")?])?),
+        "memoHash": keccak_hex(&sized(get(f, "splitMemo")?, &[24])?),
+        "deliveryHash": delivery_hash(get(f, "delivery")?)?,
+        "auditorLinkHash": link_hash(get(f, "link")?, on)?,
+    });
+    let (std, ctx) = statement("ZetherPoolPayWithTaxCtx", d, &m)?;
     Ok(PoolTyped {
         statement: Some(std),
         ctx: Some(ctx),
@@ -377,6 +471,7 @@ pub fn custody_deposit(
         a_k: [0; 32],
     });
     let record = pool_custody_deposit(
+        PoolFamily::Zether,
         &deposit.digest()?,
         &p.recipient,
         p.kem_version,
@@ -385,7 +480,7 @@ pub fn custody_deposit(
         &p.a_k,
     )?
     .struct_hash()?;
-    let td = pool_custody(msig, member, 1, &record)?;
+    let td = pool_custody(PoolFamily::Zether, msig, member, 1, &record)?;
     Ok(PoolTyped {
         statement: None,
         ctx: None,

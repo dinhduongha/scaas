@@ -989,6 +989,16 @@ static void zether_words() {
     CHECK(code_of([&] { bob.call("balance", words("alice")); }) == "UAArgument", "another holder's words");
     for (auto &c : raw)
         CHECK(code_of([&] { alice.call(c, "{}"); }) == "UAArgument", c);
+    // ABS-0016: the auditor's read of an entry, its known answers and its refusals
+    ZetherKey aud = w.zetherKey(60, 0, 8), dave = w.zetherKey(60, 1, 8);
+    CHECK(!st["auditorRead"].empty() && !st["auditorReadRefused"].empty(), "the auditorRead rows");
+    for (auto &r : st["auditorRead"])
+        CHECK(json::parse((r["key"] == "dave" ? dave : aud).call("auditorRead", r["request"].dump())) == r["answer"],
+              r["name"].get<std::string>());
+    for (auto &r : st["auditorReadRefused"])
+        CHECK(code_of([&] { (r["key"] == "dave" ? dave : aud).call("auditorRead", r["request"].dump()); }) ==
+                  r["error"].get<std::string>(),
+              r["name"].get<std::string>());
 }
 
 // T15g (ARCH-POS-0013): `balance` on a forge row (smartcontracts/vectors/pqz/n2304-kmax4096/state.json): in COMMANDS; the forge

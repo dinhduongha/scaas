@@ -1,0 +1,23 @@
+# A8 mutants at commit 0e9777689 (name | outcome | test)
+PW-A8-1-address-check-dropped | killed | "$CAPPED" cargo test --locked --manifest-path clients/scaas-sdk/Cargo.toml --test public_wraps
+PW-A8-2-places-permuted | killed | "$CAPPED" cargo test --locked --manifest-path clients/scaas-sdk/Cargo.toml --test public_wraps
+PW-A8-3-send-on-complete | killed | "$CAPPED" cargo test --locked --manifest-path clients/scaas-sdk/Cargo.toml --test public_wraps
+PW-A8-4-first-read-places-returned | killed | "$CAPPED" cargo test --locked --manifest-path clients/scaas-sdk/Cargo.toml --test public_wraps
+PW-A8-5-second-read-at-the-final-block | killed | "$CAPPED" cargo test --locked --manifest-path clients/scaas-sdk/Cargo.toml --test public_wraps
+PW-A8-6-step-down-dropped | killed | "$CAPPED" cargo test --locked --manifest-path clients/scaas-sdk/Cargo.toml --test public_wraps
+PW-A8-7-step-down-unbounded | killed | "$CAPPED" cargo test --locked --manifest-path clients/scaas-sdk/Cargo.toml --test public_wraps
+PW-A8-8-step-down-on-a-named-revert | killed | "$CAPPED" cargo test --locked --manifest-path clients/scaas-sdk/Cargo.toml --test public_wraps
+PW-A8-9-empty-revert-not-out-of-gas | killed | "$CAPPED" cargo test --locked --manifest-path clients/scaas-sdk/Cargo.toml --test public_wraps
+PW-A8-10-label-not-from-the-creator | killed | "$CAPPED" cargo test --locked --manifest-path clients/scaas-sdk/Cargo.toml --test public_wraps
+PW-A8-11-release-deprecated-never | killed | "$CAPPED" cargo test --locked --manifest-path clients/scaas-sdk/Cargo.toml --test public_wraps
+PW-A8-12-rate-mismatch-never | killed | "$CAPPED" cargo test --locked --manifest-path clients/scaas-sdk/Cargo.toml --test public_wraps
+PW-A8-13-no-precompile-unconfirmed | killed | "$CAPPED" cargo test --locked --manifest-path clients/scaas-sdk/Cargo.toml --test public_wraps
+PW-A8-14-fee-on-top-a-warning | killed | "$CAPPED" cargo test --locked --manifest-path clients/scaas-sdk/Cargo.toml --test public_wraps
+PW-A8-15-limit-from-estimate | killed | "$CAPPED" cargo test --locked --manifest-path clients/scaas-sdk/Cargo.toml --test public_wraps
+PW-A8-16-no-key-kind-unconfirmed | killed | "$CAPPED" cargo test --locked --manifest-path clients/scaas-sdk/Cargo.toml --test public_wraps
+PW-A8-17-default-by-one-node | killed | "$CAPPED" cargo test --locked --manifest-path clients/scaas-sdk/Cargo.toml --test public_wraps
+PW-A8-18-transport-failure-read-as-zether | killed | "$CAPPED" cargo test --locked --manifest-path clients/scaas-sdk/Cargo.toml --test public_wraps
+PW-A8-19-default-by-another-d | killed | "$CAPPED" cargo test --locked --manifest-path clients/scaas-sdk/Cargo.toml --test public_wraps
+PW-A8-20-pqz-on-kind-disabled | killed | "$CAPPED" cargo test --locked --manifest-path clients/scaas-sdk/Cargo.toml --test public_wraps
+PW-A8-21-deciding-call-without-gas | killed | "$CAPPED" cargo test --locked --manifest-path clients/scaas-sdk/Cargo.toml --test public_wraps
+21 mutants, 21 killed, 0 survived (0 killed elsewhere), 0 not loaded

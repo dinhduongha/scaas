@@ -331,7 +331,7 @@ TestCase {
         }
         compare(pp.kemRecords.length, 12)
         const ua = "0x" + "01".repeat(32)
-        const kem = (n, scheme = "01") => "0x" + scheme + "00".repeat(n - 1) // scheme byte, zeros, n bytes in all
+        const kem = (n, scheme = "01") => "0x" + scheme + "00".repeat(n - 2) + "09" // scheme byte, zeros, 9: n bytes in all
         // CTR-UA-0032 (T66a): a PQ-eligible msig holds a PQZ key but no KEM key; the same record under a single PQ kind builds
         const mq = pp.registrations.find(r => r.name === "msig-pq/n2048-kmax1024").ua
         compare(UaKinds.kemRecordMessage(0x0120, mq, 1, kem(1601)), "")
@@ -355,8 +355,20 @@ TestCase {
             UaKinds.kemRecordDigest(ua, 1, kem(1601, scheme))
             compare(UaKinds.lastError, "UAKemScheme", scheme)
         }
+        // CTR-UA-0079: every admission row of pqchat/tree.json through the record digest
+        const adm = vectors.load("../pqchat/tree.json").admission
+        compare([adm.accepted.length, adm.refused.length], [7, 17])
+        for (const r of adm.accepted) {
+            verify(UaKinds.kemRecordDigest(ua, 1, r.kemPk) !== "", r.name)
+            compare(UaKinds.lastError, "", r.name)
+        }
+        const named = {"wrong scheme byte": "UAKemScheme", "wrong length": "UAKemKeyLength"}
+        for (const r of adm.refused) {
+            compare(UaKinds.kemRecordDigest(ua, 1, r.kemPk), "", r.name)
+            compare(UaKinds.lastError, named[r.error] ?? "UAKemCheck", r.name)
+        }
         // known answer at 2^53, the largest version a QML number carries exactly (ua-rs / ua-py pin 2^64 - 1)
-        compare(UaKinds.kemRecordDigest(ua, 9007199254740992, kem(1601)), "0x04a0150e24a83fa4dbc9f760b7f649f939bcb62cb4ddd3a9f56f7d2e3d990482")
+        compare(UaKinds.kemRecordDigest(ua, 9007199254740992, kem(1601)), "0xf4451fd19b4d524353326d7325bf62d95e2818e922ecb3d8d5044cff6014ae4f")
         UaKinds.kemRecordDigest(ua, 9007199254740994, kem(1601))
         compare(UaKinds.lastError, "UAArgument")
     }
@@ -474,6 +486,30 @@ TestCase {
         compare(UaKinds.relayRef(22779, "0x" + "11".repeat(32), "0x"), "")
         compare(UaKinds.lastError, "UAArgument")
         compare(UaKinds.relayRef(-1, rr[0].target, "0x"), "")
+        compare(UaKinds.lastError, "UAArgument")
+    }
+
+    // PWR-0015 (public wraps plan A5): two rows of the factory's public_wraps.json, the calldata, answer and returned columns
+    property var pw: vectors.load("../factory/public_wraps.json")
+
+    function test_public_wraps_vectors() {
+        for (const r of [pw.rows[2], pw.rows[9]]) {
+            compare(UaKinds.publicWrapAddress(pw.factory, r.underlying, r.wrap_kind, r.d), r.address.toLowerCase(), r.address)
+            compare(UaKinds.lastError, "")
+        }
+        for (const c of [pw.calls[0], pw.calls[1]])
+            compare(UaKinds.createPublicWrapsCalldata(c.underlying, c.wrap_kind), c.calldata)
+        const lower = o => { const r = {}; for (const k in o) r[k] = o[k].toLowerCase(); return r }
+        compare(JSON.parse(UaKinds.decodePublicWraps(pw.answer.bytes)), lower(pw.answer.places))
+        compare(JSON.parse(UaKinds.decodeCreatedPublicWraps(pw.returned.bytes)), lower(pw.returned.places))
+        // refusals: d = 1, wrap_kind 2, each decoder given the other's bytes
+        compare(UaKinds.publicWrapAddress(pw.factory, pw.rows[0].underlying, 0, 1), "")
+        compare(UaKinds.lastError, "UAArgument")
+        compare(UaKinds.publicWrapAddress(pw.factory, pw.rows[0].underlying, 2, 0), "")
+        compare(UaKinds.lastError, "UAArgument")
+        compare(UaKinds.decodePublicWraps(pw.returned.bytes), "")
+        compare(UaKinds.lastError, "UAArgument")
+        compare(UaKinds.decodeCreatedPublicWraps(pw.answer.bytes), "")
         compare(UaKinds.lastError, "UAArgument")
     }
 
@@ -836,15 +872,15 @@ TestCase {
         compare(UaKinds.lastError, "UAArgument")
     }
 
-    // governance T14: governanceBit against governance_bits.json on disk, every row; past bit 32 "" and UAArgument (3h T61: bit 24 PQZ_PROOF; group 3l: bits 25-27)
+    // governance T14: governanceBit against governance_bits.json on disk, every row; past bit 34 "" and UAArgument (3h T61: bit 24 PQZ_PROOF; group 3l: bits 25-27)
     function test_governance_bits_rows() {
         const v = vectors.load("../governance/governance_bits.json")
-        compare(v.bits.length, 33) // round 3s: bit 28 KYC; CTR-DEX-0032: bit 29 CLOSED_MARKETS; round 3zb + 3zc: bits 30 BURNER, 31 SUPPLY_CAP_ADJUSTABLE; CTR-GOV-0031: bit 32 AUDITOR
+        compare(v.bits.length, 35) // CTR-GOV-0035, -0036: bits 33, 34; round 3s: bit 28 KYC; CTR-DEX-0032: bit 29 CLOSED_MARKETS; round 3zb + 3zc: bits 30 BURNER, 31 SUPPLY_CAP_ADJUSTABLE; CTR-GOV-0031: bit 32 AUDITOR
         for (const r of v.bits) {
             compare(JSON.parse(UaKinds.governanceBit(r.bit)), r, "bit " + r.bit)
             compare(UaKinds.lastError, "")
         }
-        for (const bit of [33, 127, 128, 255, 256, -1]) {
+        for (const bit of [35, 127, 128, 255, 256, -1]) {
             compare(UaKinds.governanceBit(bit), "", bit)
             compare(UaKinds.lastError, "UAArgument", bit)
         }

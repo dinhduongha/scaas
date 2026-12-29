@@ -1049,50 +1049,32 @@ fn entry_and_role_negatives_refused_before_the_key() {
     let mut wd = World::new();
     wd.c.shield(&A, 1000);
     let e1 = wd.pay(&A, &BOB, 300, true);
-    // an unaudited op 1 entry, structurally valid (zero ciphertexts; nothing here decrypts it)
-    let mut blob = vec![0x5a; 16];
-    blob.extend(vec![0u8; PKP + VP]);
-    blob.extend(Z);
-    blob.extend(vec![0u8; VP]);
-    let ptr = wd.c.put(blob);
-    let e0 = entry_ref(&Z, 77);
-    wd.c.entries.insert(
-        e0,
-        Ent {
+    // entries of `Z` whose ciphertexts are zero (they open to 0), small UA words, every field canonical and a true tail with its
+    // origin: op 1's one leg and op 7's two, each without and with the auditor's copies, which are the only difference
+    let ua1 = st::u64_word(1);
+    let mut bare = |ctr: u64, legs: usize, aud: bool| {
+        let leg = [vec![0u8; VP * (1 + usize::from(aud))], ua1.to_vec()].concat();
+        let kv = vec![0; legs + usize::from(aud)];
+        let blob = [
+            vec![0x5a; 16],
+            vec![0u8; PKP],
+            leg.repeat(legs),
+            vec![0u8; VP],
+            wd.c.tail(&kv, &of_balance(&Z, ctr)),
+        ];
+        let ptr = wd.c.put(blob.concat());
+        let er = entry_ref(&Z, ctr);
+        let e = Ent {
             ptr,
             from: Z,
-            ctr: 77,
+            ctr,
             memo: vec![],
-        },
-    );
-    // the same on an unaudited op 7 entry of two legs, where `v_j`'s auditor offset still lies inside `R` (zero ciphertexts,
-    // small UA words: every field canonical)
-    let ua1 = {
-        let mut u = [0u8; 32];
-        u[31] = 1;
-        u
+        };
+        wd.c.entries.insert(er, e);
+        er
     };
-    let blob7 = [
-        vec![0x5a; 16],
-        vec![0u8; PKP],
-        vec![0u8; VP],
-        ua1.to_vec(),
-        vec![0u8; VP],
-        ua1.to_vec(),
-        vec![0u8; VP],
-    ]
-    .concat();
-    let ptr7 = wd.c.put(blob7);
-    let e7 = entry_ref(&Z, 78);
-    wd.c.entries.insert(
-        e7,
-        Ent {
-            ptr: ptr7,
-            from: Z,
-            ctr: 78,
-            memo: vec![],
-        },
-    );
+    let (e0, e0a) = (bare(77, 1, false), bare(79, 1, true));
+    let (e7, e7a) = (bare(78, 2, false), bare(80, 2, true));
     let rx = merge(
         wd.c.entry(&e1, &BOB),
         json!({"ua": hx(&BOB), "leg": 0, "kind": "RECEIVER_X", "registry": hx(&REG)}),
@@ -1210,28 +1192,24 @@ fn entry_and_role_negatives_refused_before_the_key() {
         &merge(au.clone(), wd.c.auditor_words(3)),
         Error::Argument,
     );
-    let au0 = merge(
-        merge(wd.c.entry(&e0, &AUD), wd.c.auditor_words(2)),
-        json!({"ua": hx(&AUD), "leg": 0}),
-    );
-    refused(
-        "an auditor read of an entry without auditor copies",
-        ka,
-        "auditRead",
-        &au0,
-        Error::Argument,
-    );
-    let au7 = merge(
-        merge(wd.c.entry(&e7, &AUD), wd.c.auditor_words(2)),
-        json!({"ua": hx(&AUD), "leg": 0}),
-    );
-    refused(
-        "an auditor read of an op 7 entry without auditor copies",
-        ka,
-        "auditRead",
-        &au7,
-        Error::Argument,
-    );
+    for (what, without, with) in [("an entry", e0, e0a), ("an op 7 entry", e7, e7a)] {
+        let read = |er: &Word| {
+            let v = merge(wd.c.entry(er, &AUD), wd.c.auditor_words(2));
+            merge(v, json!({"ua": hx(&AUD), "leg": 0}))
+        };
+        assert_eq!(
+            call(ka, "auditRead", &read(&with)).unwrap()["amount"],
+            0,
+            "positive control: {what} with auditor copies"
+        );
+        refused(
+            &format!("an auditor read of {what} without auditor copies"),
+            ka,
+            "auditRead",
+            &read(&without),
+            Error::Argument,
+        );
+    }
     refused(
         "the auditor words on a receiver read",
         kb,
@@ -1265,6 +1243,27 @@ fn entry_and_role_negatives_refused_before_the_key() {
             x
         },
         Error::Argument,
+    );
+    // PFS-0011, PFS-0015: the four numbers of a landing and its public fee's flag stand above the address; the flag is 0 or 1
+    refused(
+        "a public fee flag of 2",
+        kb,
+        "proveDisclose",
+        &{
+            let mut x = rx.clone();
+            set_word(&mut x, &["entryPtr"], |w| w[3] = 2);
+            x
+        },
+        Error::Argument,
+    );
+    let mut numbered = rx.clone();
+    set_word(&mut numbered, &["entryPtr"], |w| {
+        w[3..12].copy_from_slice(&[1, 0xff, 1, 0, 2, 0, 3, 0, 4])
+    });
+    assert!(
+        kb.call("proveDisclose", numbered.to_string().as_bytes())
+            .is_ok(),
+        "the numbers of a landing"
     );
     refused(
         "the entry blob missing",
@@ -1774,7 +1773,7 @@ fn own_tag_of_every_debit() {
     // the settled blobs carry the facade's tag (`World::pay` feeds it to the model)
     let e = wd.pay(&A, &BOB, 300, true);
     let blob = &wd.c.blobs[&wd.c.entries[&e].ptr];
-    let at = blob.len() - 1 - 8 * *blob.last().unwrap() as usize;
+    let at = blob.len() - 1 - 41 - 8 * *blob.last().unwrap() as usize;
     assert_eq!(
         &blob[at - 32..at],
         &wd.c.own_tag[..],
@@ -2254,7 +2253,8 @@ fn sender_at(c: &Chain, er: &Word, av: u64, bv: &[u64]) -> Value {
 /// `AUD`'s handle reads the epoch-0 entry and refuses the epoch-1 one, `X`'s the reverse, each refusal before the key is used,
 /// on `auditRead` and `proveDisclose AUDITOR`; the current auditor's slot named for an epoch-0 entry, an entry epoch past the
 /// token's and a `keyVersion` other than the tail's are refused. First (review I1): at epoch 0 an auditor read of a token whose
-/// slot 0 also carries `pqzVerifyMode` `OFFCHAIN` (byte 22) and `proofStore` `LOG` (byte 23).
+/// slot 0 also carries `pqzVerifyMode` `OFFCHAIN` (byte 22) and `proofStore` `LOG` (byte 23). ABS-0008: on a token with
+/// `auditorList` (byte 30) the entry's word carries `shared` (byte 5), without it never; the check flag (byte 4) is at most 2.
 #[test]
 fn auditor_reads_by_the_entry_epoch() {
     let mut wd = World::new();
@@ -2273,6 +2273,32 @@ fn auditor_reads_by_the_entry_epoch() {
         json!({"amount": 300}),
         "I1: OFFCHAIN and LOG in slot 0, epoch 0"
     );
+    for (list, shared, check, ok) in [
+        (0, 0, 2, true),
+        (1, 1, 0, true),
+        (1, 1, 1, true),
+        (1, 0, 0, false),
+        (0, 1, 0, false),
+        (1, 2, 0, false),
+        (0, 0, 3, false),
+    ] {
+        let mut v = i1.clone();
+        set_word(&mut v, &["auditorMode"], |w| w[1] = list);
+        set_word(&mut v, &["entryAuditorEpoch"], |w| {
+            w[26] = shared;
+            w[27] = check;
+        });
+        let name = format!("list {list}, shared {shared}, check {check}");
+        if ok {
+            assert_eq!(
+                call(wd.key(&AUD), "auditRead", &v).unwrap(),
+                json!({"amount": 300}),
+                "{name}"
+            );
+        } else {
+            refused(&name, wd.key(&AUD), "auditRead", &v, Error::Argument);
+        }
+    }
     wd.c.replace_auditor(X);
     let e1 = wd.pay(&A, &BOB, 120, true);
     let read = |er: &Word, ua: &Word| {
@@ -2305,6 +2331,20 @@ fn auditor_reads_by_the_entry_epoch() {
         &read(&e0, &X),
         Error::Argument,
     );
+    let leg = |k: &PqzKey, v: &Value| k.audit_leg(v.to_string().as_bytes());
+    assert_eq!(leg(wd.key(&AUD), &read(&e0, &AUD)), Ok(Some(300)));
+    // ABS-0017: the registry's key reads no word of a token with a key of its own or with the opening
+    for (own_key, opening) in [(1, 0), (0, 1), (1, 1)] {
+        let mut v = read(&e0, &AUD);
+        set_word(&mut v, &["auditorMode"], |w| {
+            (w[9], w[7], w[6]) = (1, own_key, opening);
+        });
+        let name = format!("own key {own_key}, opening {opening}");
+        refused(&name, wd.key(&AUD), "auditRead", &v, Error::Argument);
+        let before = key_uses();
+        assert_eq!(leg(wd.key(&AUD), &v), Err(Error::Argument), "{name}");
+        assert_eq!(key_uses(), before, "{name}: the key unused");
+    }
     let disc = |er: &Word, ua: &Word| {
         merge(
             read(er, ua),
@@ -2365,5 +2405,110 @@ fn auditor_reads_by_the_entry_epoch() {
         "auditRead",
         &no_slot,
         Error::Argument,
+    );
+}
+
+/// pqz-pool L3 Task 19 (PQP-0112, PQP-0009): the hidden payout of `entries.json`'s `RAGEQUIT-HID` row, its op blob laid out as the
+/// contract writes it, rebuilt from the pool location alone (the spend's nullifier key and record word): the recipient's and the
+/// auditor's ciphertexts are the landed statement's byte for byte.
+#[cfg(all(feature = "vectors", not(feature = "pqz-set-n2816-kmax65536")))]
+#[test]
+fn pool_payout_state_row() {
+    use pqz_ffi::stmt::pool::{decode_pool, Body, Payout};
+    let read = |f: &str| -> Value {
+        let p = format!(
+            "{}/../../smartcontracts/vectors/pqz-pool/{}/{f}",
+            env!("CARGO_MANIFEST_DIR"),
+            st::SET
+        );
+        serde_json::from_str(&std::fs::read_to_string(&p).unwrap_or_else(|_| panic!("{p}")))
+            .unwrap()
+    };
+    const VARIANT: &str = "k4-precompile-mds-all-A0C0L0U1";
+    let doc = read("entries.json");
+    let token = doc["tokens"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["variant"] == VARIANT)
+        .unwrap();
+    let row = token["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["relation"] == "RAGEQUIT-HID")
+        .unwrap();
+    let stmt = h(&read(&format!("entries/{VARIANT}-{}.json", row["k"]))["stmt"]);
+    let s = decode_pool(12, &stmt).unwrap();
+    let Body::Ragequit(r) = s.body else {
+        panic!("a ragequit")
+    };
+    let Payout::Hidden {
+        pk_d: pk_r,
+        pk_a: Some(pk_a),
+        u,
+        v_d: v_r,
+        v_a: Some(v_a),
+    } = r.payout
+    else {
+        panic!("a hidden payout with the auditor's copy")
+    };
+    let be = |x: &[u64]| x.iter().flat_map(|c| c.to_be_bytes()).collect::<Vec<u8>>();
+    let a = &row["args"];
+    let mut c = Chain::new();
+    c.register(r.depositor, &be(&pk_r));
+    c.register(AUD, &be(&pk_a));
+    c.auditor = Some(AUD);
+    let (u, v_r, v_a) = (be(&u), be(&v_r), be(&v_a));
+    let ptr = c.put_payout(
+        &r.nf,
+        &r.depositor,
+        &h(&a["salt"]),
+        &u,
+        &[&v_r, &v_a],
+        &[0, 0],
+    );
+    let key = scaas_ua::keccak256(&be(&r.nf));
+    assert_eq!(
+        be(&r.nf),
+        [h(&a["nullifier"]["w0"]), h(&a["nullifier"]["w1"])].concat()
+    );
+    let ct = |cmd: &str, v: &Value| {
+        let x = PqzCmd::from_json(cmd, v.to_string().as_bytes())
+            .unwrap()
+            .vectors_rebuilt();
+        (h(&x["ct"]), h(&x["key"]))
+    };
+    let au = merge(
+        merge(c.payout_entry(ptr, &key, 0, &AUD), c.payout_auditor(0, 0)),
+        json!({"ua": hx(&AUD), "leg": 0}),
+    );
+    assert_eq!(
+        ct("auditRead", &au),
+        ([&u[..], &v_a].concat(), be(&pk_a)),
+        "the auditor's copy"
+    );
+    let rx = merge(
+        c.payout_entry(ptr, &key, 0, &r.depositor),
+        json!({"ua": hx(&r.depositor), "leg": 0, "kind": "RECEIVER_X", "registry": hx(&REG),
+            "entryRef": hx(&scaas_ua::facade::pqz_path::pool_entry_ref(&UID, &TOKEN, &r.nf))}),
+    );
+    assert_eq!(
+        ct("proveDisclose", &rx),
+        ([&u[..], &v_r].concat(), be(&pk_r)),
+        "the recipient's"
+    );
+}
+
+/// PQP-0027's `entryRef` of a pool payout: the known answer of `cast abi-encode` with `(string, bytes32, address, (bytes32, bytes32))`
+/// over the tag, the chain, the token and `nf` = the lanes 1 to 8.
+#[test]
+fn pool_entry_ref_row() {
+    let nf = [1, 2, 3, 4, 5, 6, 7, 8];
+    assert_eq!(
+        hx(&scaas_ua::facade::pqz_path::pool_entry_ref(
+            &UID, &TOKEN, &nf
+        )),
+        "0x38bca631a2c22c60c0ba0c6b3f9e4dabe8096e4a5f118c0c165ec6701a040263"
     );
 }

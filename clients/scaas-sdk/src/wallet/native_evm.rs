@@ -81,6 +81,7 @@ pub(crate) async fn native_quote(
             }
             None => None,
         };
+        let whole = pinned.as_ref().map(|f| f.whole);
         let mut quote = self_relay(
             &sdk,
             &req.chain,
@@ -102,7 +103,9 @@ pub(crate) async fn native_quote(
         };
         // plan T38: the L1 data fee is of the envelope sent, so of the type asked
         if quote.tx_type != quoted {
-            crate::op::quote::with_l1(&sdk, &req.chain, &mut quote, to.into(), value, &data)
+            let whole = whole.unwrap_or(quote.gas_limit);
+            let to = to.into();
+            crate::op::quote::with_l1(&sdk, &req.chain, &mut quote, to, value, &data, whole)
                 .await?;
         }
         let delegated = delegated(&pool.code(from).await.map_err(sim)?);
@@ -154,13 +157,15 @@ impl Wallet {
                     &chain_profile,
                     q.quote.regular_gas,
                     q.quote.gas_limit,
+                    q.quote.gas_limit,
                     block.limit,
                 )?;
                 let value = U256::from_str_radix(&q.value, 10).map_err(|_| SdkError::Argument)?;
                 // the caller's record is checked as `prepare` checks the request (T26 B-16)
                 let data = unhex(&q.data)?;
                 native_args(chain_id, &data)?;
-                let (raw, id) = sign_tx(&sdk, chain_id, &q.quote, addr20(&q.to)?, value, data)?;
+                let (raw, id, taken) =
+                    sign_tx(&sdk, chain_id, &q.quote, addr20(&q.to)?, value, data)?;
                 let row = Row {
                     refusal: None,
                     op: crate::vault::uuid4()?,
@@ -186,19 +191,33 @@ impl Wallet {
                     detail: "Signed".into(),
                     landed: None,
                     imported: false,
+                    attempt: None,
+                    payment: None,
+                    reference: None,
+                    read_at: None,
+                    tried: None,
+                    hidden: None,
                     relayer_bound: false,
                     extra: serde_json::Value::Null,
                     gas_limit: Some(q.quote.gas_limit),
                     signer_kind: None,
                     unsigned_len: None,
                     members: None,
+                    slots: vec![],
+                    sum: None,
+                    variants: vec![],
                     ended_at: None,
                     fact: None,
                     verdict: None,
+                    door: None,
+                    posted: vec![],
+                    pool: None,
+                    pqz_pool: None,
                     basis: None,
                     message: serde_json::Value::Null,
                 };
                 state::put(&sdk, &row).await?;
+                taken.keep();
                 let (s2, op) = (sdk.clone(), row.op.clone());
                 detach(&sdk, async move { send(&s2, row).await });
                 Ok(op)

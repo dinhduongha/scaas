@@ -64,6 +64,10 @@ pub enum Cheat {
     /// step A: an overdraw carried by `w`, its low limb the field element `w` (`q - X`), its high limb 0, the carry 0
     /// (read by mutant `rv13-drop-w-range`'s free limbs)
     WLimb,
+    /// op 17: digit 16 of a floor row's amount 1 (read by mutant `bound-high-digit`'s free wire)
+    TaxHighDigit,
+    /// op 17: a bound row's last carry -1 (read by mutant `bound-end-carry`'s free wire)
+    TaxEndCarry,
 }
 
 thread_local! {

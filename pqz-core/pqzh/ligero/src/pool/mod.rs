@@ -64,6 +64,8 @@ pub mod hash;
 #[cfg(feature = "test-hooks")]
 pub mod hooks;
 pub mod rel;
+pub mod sink;
+pub mod tax;
 
 pub use hash::*;
 

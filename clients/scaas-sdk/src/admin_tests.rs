@@ -14,6 +14,7 @@
 mod fake_chain;
 
 use super::*;
+use crate::op::unhex;
 use crate::vault::{ImportKey, ImportWords, MemoryStore};
 use crate::{ChainProfile, EndpointConfig, Family, Finality, Limits, RuntimeChoice, SdkConfig};
 use fake_chain::{fake, serve, CHAIN_ID};
@@ -47,9 +48,11 @@ fn endpoint(url: &str) -> EndpointConfig {
 const REGISTRY: &str = "0x5ca0000000000000000000000000000000000001";
 
 async fn setup() -> (Arc<Sdk>, KeyRef, Value) {
-    // a `vectors` build (feature `vectors` turns on `scaas-ua/vectors`) makes no key handle before the test marker is taken
-    #[cfg(feature = "vectors")]
-    scaas_ua::facade::vectors_unlock(scaas_ua::facade::TestOnly);
+    let (sdk, signer, v, _) = setup_on().await;
+    (sdk, signer, v)
+}
+
+async fn setup_on() -> (Arc<Sdk>, KeyRef, Value, fake_chain::Fake) {
     let v = load("smartcontracts/vectors/typed/typed_ops.json");
     let d = &v["ops"]["UAGrantRole"]["domains"]["gov_router"]["domain"];
     let (router, salt) = (text(&d["verifyingContract"]), text(&d["salt"]));
@@ -81,7 +84,14 @@ async fn setup() -> (Arc<Sdk>, KeyRef, Value) {
             format!("0x{:064x}", 0),
         ));
     }
-    let url = serve(chain).await;
+    // the target of the `minAmt` row: no class, a ceiling far above it
+    tax_terms(
+        &chain,
+        &text(&v["ops"]["UASetConfMinAmt"]["message"]["target"]),
+        &[],
+        u64::MAX,
+    );
+    let url = serve(chain.clone()).await;
     let chain_profile = ChainProfile {
         key: "local".into(),
         family: Family::Evm,
@@ -100,11 +110,15 @@ async fn setup() -> (Arc<Sdk>, KeyRef, Value) {
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
-        gas_opt_in: vec![],
+        #[cfg(feature = "pqz")]
+        pqz_signers: vec![],
+        gas_opt_in: vec![crate::op::gas::REFERENCE.into()],
         dexes: vec![],
         wrappers: vec![],
         l1_fee: None,
         pinned_reads: true,
+        #[cfg(feature = "zether-anon")]
+        zether_pool: None,
         disabled_kinds: vec![],
         family_params: None,
     };
@@ -150,7 +164,7 @@ async fn setup() -> (Arc<Sdk>, KeyRef, Value) {
         network: "evm".into(),
         index: k.index,
     };
-    (sdk, signer, v)
+    (sdk, signer, v, chain)
 }
 
 fn envelope(m: &Value) -> Envelope {
@@ -160,6 +174,186 @@ fn envelope(m: &Value) -> Envelope {
         relayer: Some(text(&m["relayer"])),
         fee: text(&m["fee"]),
         fee_recipient: Some(text(&m["feeRecipient"])),
+    }
+}
+
+/// `target`'s views: its classes as `(id, rate in ppm, retiresAt)`, each of an exact rate, and its ceiling.
+fn tax_terms(c: &fake_chain::Fake, target: &str, classes: &[(u8, u32, u64)], max: u64) {
+    let w = |x: u64| format!("{x:064x}");
+    let mut list = w(32) + &w(classes.len() as u64);
+    for (id, rate, retires) in classes {
+        let rate = u64::from(*rate);
+        for x in [
+            u64::from(*id),
+            1,
+            rate,
+            0,
+            rate,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            *retires,
+            1,
+        ] {
+            list += &w(x);
+        }
+    }
+    let sel = |s: &str| fake_chain::keccak_hex(s.as_bytes())[..10].to_string();
+    let mut c = c.lock().unwrap();
+    let target = target.to_ascii_lowercase();
+    c.answers.retain(|a| a.0 != target);
+    for (s, x) in [("confTaxClasses()", list), ("maxShielded()", w(max))] {
+        c.answers.push((target.clone(), sel(s), format!("0x{x}")));
+    }
+}
+
+/// PTX-0005: a `minAmt` that leaves one possible price is said so in the review, which exists before anything is signed.
+#[tokio::test(flavor = "multi_thread")]
+async fn tax_min_amt_collapse_warns() {
+    let (sdk, signer, v, chain) = setup_on().await;
+    let m = &v["ops"]["UASetConfMinAmt"]["message"];
+    let target = text(&m["target"]);
+    let warned = |min: &str| {
+        let req = UaSetConfMinAmt {
+            signer: signer.clone(),
+            chain: "local".into(),
+            batch: text(&m["batch"]),
+            target: target.clone(),
+            min_amt: min.into(),
+            chain_uid: None,
+            envelope: envelope(m),
+        };
+        let admin = sdk.admin();
+        async move {
+            let p = admin.admin_ua_set_conf_min_amt(req).await?;
+            let r = p.review();
+            Ok::<_, SdkError>(r.iter().any(|f| f.value == MIN_AMT_LEAVES_ONE_AMOUNT))
+        }
+    };
+    // 1,000 and its tax of 100 are the ceiling: no other price; 999 leaves two
+    tax_terms(&chain, &target, &[(1, 100_000, 0)], 1_100);
+    assert!(warned("1000").await.unwrap());
+    assert!(!warned("999").await.unwrap());
+    assert!(!warned("100").await.unwrap());
+    // a retired class counts for nothing; one live class that collapses is enough
+    tax_terms(&chain, &target, &[(1, 100_000, 1), (2, 0, 0)], 1_100);
+    assert!(!warned("1000").await.unwrap());
+    tax_terms(&chain, &target, &[(1, 100_000, 0), (2, 0, 0)], 1_100);
+    assert!(warned("1000").await.unwrap());
+    // terms that cannot be read: refused, never a silent "no warning"
+    chain.lock().unwrap().answers.retain(|a| a.0 != target);
+    assert!(warned("1000").await.is_err());
+}
+
+/// PFS-0021: an order recorded without a document hash signs 0, and the review says "none given", never a zero hash; a hash given
+/// is signed and shown as it is.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_left_out_document_hash_is_signed_as_zero() {
+    let (sdk, signer, v, _) = setup_on().await;
+    let m = &v["ops"]["UARecordOrder"]["message"];
+    let prepared = |hash: Option<String>| {
+        let req = UaRecordOrder {
+            signer: signer.clone(),
+            chain: "local".into(),
+            batch: text(&m["batch"]),
+            target: text(&m["target"]),
+            order_id: text(&m["orderId"]),
+            document_hash: hash,
+            subject: text(&m["subject"]),
+            beneficiary: text(&m["beneficiary"]),
+            max_amount: text(&m["maxAmount"]),
+            freeze_until: text(&m["freezeUntil"]),
+            chain_uid: m.get("chainUid").map(text),
+            envelope: envelope(m),
+        };
+        let admin = sdk.admin();
+        async move {
+            let p = admin.admin_ua_record_order(req).await.unwrap();
+            let f = p.review().into_iter().find(|f| f.name == "documentHash");
+            let f = f.unwrap();
+            (p.id(), f.value, f.display)
+        }
+    };
+    let zero = hex(&[0; 32]);
+    let given = text(&m["documentHash"]);
+    assert_ne!(given, zero);
+    let none = prepared(None).await;
+    assert_eq!(
+        (none.1.as_str(), none.2.as_str()),
+        (zero.as_str(), "none given")
+    );
+    assert_eq!(prepared(Some(zero)).await, none);
+    let with = prepared(Some(given.clone())).await;
+    assert_eq!((with.1, with.2), (given.clone(), given));
+    assert_ne!(with.0, none.0);
+}
+
+/// The sentences of the two bits of a taxed payment's fee floors and per-seller tax accounts are the table's.
+#[tokio::test(flavor = "multi_thread")]
+async fn tax_bits_have_their_sentences() {
+    let (sdk, _, _) = setup().await;
+    let table = load("smartcontracts/vectors/governance/governance_bits.json");
+    for bit in [23u16, 33, 34] {
+        let row = &table["bits"][usize::from(bit)];
+        assert_eq!(row["bit"], bit);
+        let got = sdk.admin().power_sentences(bit).await.unwrap();
+        assert_eq!(got[0], text(&row["sentences"]["all"]));
+        assert_eq!(got.len(), row["sentences"].as_object().unwrap().len());
+    }
+    assert!(sdk.admin().power_sentences(300).await.unwrap().is_empty());
+}
+
+/// The six calls that set a token's tax: the signer is shown every field it signs, by name and value, and each has its gas row,
+/// on a fresh lane and on a used one.
+#[tokio::test(flavor = "multi_thread")]
+async fn tax_setters_are_shown_and_quoted() {
+    use crate::op::SubmitPath;
+    let (sdk, signer, v, chain) = setup_on().await;
+    let router = &v["ops"]["UAGrantRole"]["domains"]["gov_router"]["domain"];
+    let router = text(&router["verifyingContract"]);
+    for name in [
+        "UASetTaxRate",
+        "UASetTaxRecipient",
+        "UASetConfTaxClass",
+        "UARetireConfTaxClass",
+        "UASetConfTaxAccount",
+        "UASetTaxAccountOf",
+    ] {
+        let mut m = v["ops"][name]["message"].clone();
+        // the signer's own transaction: bound to no relayer
+        (m["mode"], m["relayer"]) = (json!(0), json!(format!("0x{}", "00".repeat(20))));
+        for used in [0, 1] {
+            chain.lock().unwrap().nonces.insert(router.clone(), used);
+            let (row, x) = (text(&m["batch"]), json!({}));
+            let env = envelope(&m);
+            let p = sdk.admin();
+            let p = p.prepare_row(name, signer.clone(), "local".into(), row, &m, &x, env);
+            let p = p.await.unwrap_or_else(|e| panic!("{name}, {used}: {e:?}"));
+            let shown = p.review();
+            for (k, v) in m.as_object().unwrap() {
+                let v = match k.as_str() {
+                    "nonce" => used.to_string(),
+                    _ => text(v),
+                };
+                let f = shown.iter().find(|f| f.name == *k && f.value == v);
+                let f = f.unwrap_or_else(|| panic!("{name}: {k} is not shown: {shown:?}"));
+                assert_eq!(f.source, Source::Signed, "{name}: {k}");
+            }
+            let KeyRef::Imported { seed, .. } = &signer else {
+                panic!("the vectors' key")
+            };
+            let payer = KeyRef::Native {
+                seed: seed.clone(),
+                network: "evm".into(),
+                index: 0,
+            };
+            let q = sdk.op().quote(p, SubmitPath::SelfRelay { payer }).await;
+            assert!(q.unwrap().gas.is_some(), "{name}: no gas row");
+        }
     }
 }
 
@@ -174,8 +368,13 @@ async fn every_router_row_is_its_digest() {
         let Some(r) = row["domains"].get("gov_router") else {
             continue;
         };
-        // CTR-GOV-0034: the two pool exclusions have no SDK entry point yet (`surface::PLANNED`, layer L4)
-        if crate::surface::PLANNED.contains(&(name.as_str(), "gov_router")) {
+        // no SDK entry point yet (`surface::PLANNED`: the role-holder level, a PQZ token's `UAEnrolAuditorUA`; the auditor list's
+        // other six have one, their command and binding rows planned); and CTR-GOV-0034: a pool's exclusion takes the SDK's own
+        // path, never a request's (`admin::zether_anon`, `admin::pqz_anon`)
+        if (crate::surface::PLANNED.contains(&(name.as_str(), "gov_router"))
+            && (!name.contains("Auditor") || name == "UAEnrolAuditorUA"))
+            || ["UAZetherPoolExclude", "UAPqzPoolExclude"].contains(&name.as_str())
+        {
             continue;
         }
         let m = &row["message"];
@@ -215,9 +414,10 @@ async fn every_router_row_is_its_digest() {
         }
         n += 1;
     }
-    // CTR-GOV-0033 Change: 62 -> 63, `UACancelNonceFor`
+    // CTR-GOV-0033 Change: 62 -> 63, `UACancelNonceFor`; ABS-0003 to ABS-0005: 63 -> 69, six of the auditor list's; the six setters
+    // of a taxed confidential payment: 69 -> 75
     assert_eq!(
-        n, 63,
+        n, 75,
         "every router pair, UACancelNonce and UACancelNonceFor among them"
     );
 }
@@ -523,4 +723,140 @@ async fn zether_auditor_consent_against_the_rows() {
         verify_auditor_pop::<Bls12381>(&y, &digest(&key.ua, 2), &pop).is_err(),
         "another epoch"
     );
+}
+
+/// ABS-0006: the list consent (`AuditorListConsent`) signs the vector row's struct for the key's own UA, and neither consent
+/// verifies as the other; another domain kind is refused.
+#[cfg(feature = "zether")]
+#[tokio::test(flavor = "multi_thread")]
+async fn zether_auditor_list_consent_against_the_rows() {
+    use zether_prover::curve::{decode_point, Bls12381};
+    use zether_prover::schnorr::verify_auditor_pop;
+    let (sdk, signer, v) = setup().await;
+    let KeyRef::Imported { seed, .. } = signer else {
+        panic!()
+    };
+    let d = &v["ops"]["AuditorListConsent"]["domains"]["zether"];
+    let token =
+        text(&v["ops"]["AuditorConsent"]["domains"]["zether"]["domain"]["verifyingContract"]);
+    let contract = addr20(&token.to_ascii_lowercase()).unwrap();
+    let (chain_id, uid) = ids(&sdk, "local").unwrap();
+    let key = sdk
+        .confidential()
+        .zether_key(seed.clone(), 0)
+        .await
+        .unwrap();
+    let digest = |name: &str, epoch: Option<u32>| {
+        let mut m = serde_json::json!({"token": token, "auditor": key.ua, "chainUid": hex(&uid)});
+        match epoch {
+            Some(e) => m["epoch"] = e.into(),
+            None => m["keyVersion"] = 0.into(),
+        }
+        scaas_ua::wallet::scaas_typed_data(
+            name,
+            Some("SCaaS ZetherToken"),
+            &contract,
+            chain_id,
+            &uid,
+            &m,
+        )
+        .unwrap()
+        .digest()
+        .unwrap()
+    };
+    let signer = KeyRef::Ua {
+        seed,
+        kind: 0x0141,
+        account: 0,
+        index: 0,
+    };
+    let req = |token: &str| AuditorListConsent {
+        signer: signer.clone(),
+        chain: "local".into(),
+        token: token.into(),
+    };
+    let a = sdk.admin();
+    let list = unhex(
+        &a.sign_zether_auditor_list_consent(req(&token))
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    let shared = a
+        .sign_zether_auditor_consent(AuditorConsent {
+            signer: signer.clone(),
+            chain: "local".into(),
+            token: token.clone(),
+            epoch: 0,
+        })
+        .await
+        .unwrap();
+    let shared = unhex(&shared).unwrap();
+    let y = decode_point::<Bls12381>(&unhex(&key.y).unwrap()).unwrap();
+    let ok =
+        |digest: [u8; 32], pop: &[u8]| verify_auditor_pop::<Bls12381>(&y, &digest, pop).is_ok();
+    let (l, s) = (
+        digest("AuditorListConsent", None),
+        digest("AuditorConsent", Some(0)),
+    );
+    assert!(ok(l, &list) && ok(s, &shared), "controls");
+    assert!(!ok(l, &shared) && !ok(s, &list), "neither is the other");
+    assert!(d.is_object(), "the row is in the vectors");
+    let other = text(&v["ops"]["UACancelNonce"]["domains"]["token"]["domain"]["verifyingContract"]);
+    let r = a.sign_zether_auditor_list_consent(req(&other)).await;
+    assert_eq!(r.unwrap_err().code(), "Argument", "a plain token");
+}
+
+/// Public-wraps spec §3: the create-token request's `pool` writes the own field's `mode` (an omitted pool builds `mode = 0`)
+/// and the prepared operation the wallet reviews carries `AUDITOR_BLIND_TO_POOL` for an auditor with the default pool on
+/// kinds 2–5, and not with `off`; the request's pool is never a signed field of its own.
+#[tokio::test(flavor = "multi_thread")]
+async fn create_token_pool_and_auditor_warning() {
+    let (sdk, signer, v) = setup().await;
+    let admin = sdk.admin();
+    let mut m = v["ops"]["UACreateToken"]["message"].clone();
+    m["kind"] = json!(3);
+    let mut config =
+        load("smartcontracts/vectors/factory/create_config.json")["token"]["config"].clone();
+    let conf = config["conf"].as_object_mut().unwrap();
+    conf.remove("pqzPool");
+    conf.remove("zetherPool");
+    conf.insert("auditorMode".into(), json!(2));
+    let warned = |p: &Prepared| {
+        p.review()
+            .iter()
+            .any(|f| f.name == "warning" && f.value == pool::AUDITOR_BLIND_TO_POOL)
+    };
+    let prepare = |x: Value| {
+        let (admin, signer, m) = (admin.clone(), signer.clone(), m.clone());
+        async move {
+            admin
+                .prepare_row(
+                    "UACreateToken",
+                    signer,
+                    "local".into(),
+                    text(&m["batch"]),
+                    &m,
+                    &x,
+                    envelope(&m),
+                )
+                .await
+        }
+    };
+    let omitted = prepare(json!({"config": config})).await.unwrap();
+    assert!(warned(&omitted), "omitted pool with an auditor on kind 3");
+    let default = prepare(json!({"config": config, "pool": "default"}))
+        .await
+        .unwrap();
+    assert!(warned(&default));
+    assert_eq!(omitted.id(), default.id(), "omitted is mode 0, as default");
+    let off = prepare(json!({"config": config, "pool": "off"}))
+        .await
+        .unwrap();
+    assert!(!warned(&off), "off");
+    assert_ne!(off.id(), default.id(), "the mode is in the signed initHash");
+    assert!(matches!(
+        prepare(json!({"config": config, "pool": "on"})).await,
+        Err(SdkError::Argument)
+    ));
 }

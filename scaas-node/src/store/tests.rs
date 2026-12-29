@@ -24,6 +24,12 @@ impl Drop for Tmp {
     }
 }
 
+pub(crate) async fn scratch() -> (impl Drop, SqliteStore) {
+    let t = tmp();
+    let s = SqliteStore::create(&t.url, "test").await.unwrap();
+    (t, s)
+}
+
 fn tmp() -> Tmp {
     let dir = std::env::temp_dir().join(format!(
         "scaas-store-{}-{:016x}",
@@ -54,6 +60,7 @@ fn chain(key: &str) -> ChainRow {
         dex: None,
         gossip: false,
         exclusive_ms: 7000,
+        pool_max_valid_for_secs: 2_592_000,
     }
 }
 
@@ -85,6 +92,7 @@ fn base_set() -> ConfigSet {
             state: "active".into(),
             allow_call: true,
             max_live_jobs: 10_000,
+            pool_work_per_minute: 6,
             chains: vec![CHAIN.into()],
         }],
         peers: vec![],
@@ -114,6 +122,7 @@ fn new_job(key: &str, digest: u8) -> NewJob {
         payload: br#"{"token":"0x"}"#.to_vec(),
         payload_hash: [digest; 32],
         valid_until: 4_000_000_000,
+        valid_until_block: None,
         lane_hint: None,
         bus_scope: "restricted".into(),
         private_window_secs: 120,
@@ -174,7 +183,7 @@ async fn migrations_create_identity_and_counters() {
         .fetch_one(&s.pool)
         .await
         .unwrap();
-    assert_eq!(v, "3");
+    assert_eq!(v, "5");
     // reserved namespaces exist (R90; `~node`, T21 L63b)
     let n: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM namespace WHERE name IN ('~gateway', '~mesh', '~dex', '~node')",
@@ -183,6 +192,350 @@ async fn migrations_create_identity_and_counters() {
     .await
     .unwrap();
     assert_eq!(n, 4);
+}
+
+/// The migrations of schema version 4, as a node before this one has them.
+fn version_4() -> sqlx::migrate::Migrator {
+    let mut old = sqlx::migrate!("migrations/sqlite");
+    let first = |m: &&sqlx::migrate::Migration| m.version < 4;
+    old.migrations = old.migrations.iter().filter(first).cloned().collect();
+    old
+}
+
+async fn raw(db: &std::path::Path) -> sqlx::SqlitePool {
+    let opts = sqlx::sqlite::SqliteConnectOptions::new()
+        .filename(db)
+        .create_if_missing(true)
+        .journal_mode(sqlx::sqlite::SqliteJournalMode::Wal);
+    sqlx::sqlite::SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect_with(opts)
+        .await
+        .unwrap()
+}
+
+/// Every column of every row of `job` that version 4 has.
+async fn version_4_rows(pool: &sqlx::SqlitePool) -> Vec<String> {
+    let cols: Vec<String> = sqlx::query_scalar(
+        "SELECT 'quote(' || name || ')' FROM pragma_table_info('job') WHERE name <> 'valid_until_block' ORDER BY name",
+    )
+    .fetch_all(pool)
+    .await
+    .unwrap();
+    let all = format!("SELECT {} FROM job ORDER BY uid", cols.join(" || '|' || "));
+    sqlx::query_scalar(sqlx::AssertSqlSafe(all))
+        .fetch_all(pool)
+        .await
+        .unwrap()
+}
+
+/// A store of version 4 with a job in every state (uid 1 `queued` and on), each column filled, and a tombstone; its rows.
+async fn filled_version_4(db: &std::path::Path) -> Vec<String> {
+    let pool = raw(db).await;
+    version_4().run(&pool).await.unwrap();
+    sqlx::raw_sql(
+        "INSERT INTO namespace (name, state, created_at, updated_at) VALUES ('external-pull', 'active', 1, 1);
+         UPDATE seq_counter SET value = 99 WHERE name = 'job';
+         INSERT INTO chain (chain_key, family, state, finality_mode, finality_depth, finality_quorum, poll_ms,
+           stuck_after_secs, max_gas_per_tx, max_fee_cap_gwei, max_index_lag, breaker, updated_at)
+           VALUES ('evm:22779', 'evm', 'active', 'depth', 1, 1, 1, 1, 1, 1, 1, '{}', 1);
+         INSERT INTO lane (chain_key, label, account_index) VALUES ('evm:22779', 'h0', 0);
+         INSERT INTO job (uid, namespace, origin_scope, origin_producer, origin_key, chain_key, kind, valid_until, state,
+           created_at, updated_at) VALUES (99, 'external-pull', 's', 'p', 'gone', '', 'tombstone', 5, 'cancelled', 6, 7)",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    for (i, state) in State::ALL.iter().enumerate() {
+        let kind = ["metatx", "call", "signed_op"][i % 3];
+        sqlx::query(
+            "INSERT INTO job (uid, namespace, origin_scope, origin_producer, origin_key, generation, client_ref, chain_key, kind, \
+               digest, payload, payload_hash, valid_until, lane_hint, bus_scope, private_window_secs, published_at, hold, state, \
+               lane_label, outer_nonce, tx_hash, claim_block, attempt_count, last_error, last_seq, created_at, updated_at) \
+             VALUES (?1 + 1, 'external-pull', 's', 'p', 'k' || ?1, ?1, 'r' || ?1, 'evm:22779', ?2, ?3, x'7b7d', ?4, 40 + ?1, \
+               'h' || ?1, 'open', 60 + ?1, 70 + ?1, ?1 % 2, ?5, 'l' || ?1, 80 + ?1, 't' || ?1, 90 + ?1, ?1, 'e' || ?1, \
+               100 + ?1, 110 + ?1, 120 + ?1)",
+        )
+        .bind(i as i64)
+        .bind(kind)
+        .bind((kind != "call").then(|| vec![i as u8; 32]))
+        .bind(vec![0xee_u8; 32])
+        .bind(state.as_str())
+        .execute(&pool)
+        .await
+        .unwrap();
+    }
+    let rows = version_4_rows(&pool).await;
+    assert_eq!(rows.len(), State::ALL.len() + 1);
+    pool.close().await;
+    rows
+}
+
+/// NODE-STO-0011: schema version 5 on a store of version 4 that holds jobs in every state: each row reads back unchanged, without a
+/// block bound, the settings at their defaults, `job`'s indexes there again and the queue order's beside them; a second start
+/// changes nothing, the open jobs go on from their state, and a node of version 4 refuses the store.
+#[tokio::test]
+async fn migration_on_a_populated_store_keeps_rows() {
+    let t = tmp();
+    let before = filled_version_4(&t.db()).await;
+    for start in 1..=2 {
+        let s = SqliteStore::open(&t.url, "test").await.unwrap();
+        assert_eq!(version_4_rows(&s.pool).await, before, "start {start}");
+        let bounds: i64 =
+            sqlx::query_scalar("SELECT count(*) FROM job WHERE valid_until_block IS NOT NULL")
+                .fetch_one(&s.pool)
+                .await
+                .unwrap();
+        assert_eq!((bounds, s.identity().epoch), (0, start));
+        let indexes: Vec<String> = sqlx::query_scalar(
+            "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'job' AND sql IS NOT NULL ORDER BY name",
+        )
+        .fetch_all(&s.pool)
+        .await
+        .unwrap();
+        let want = ["job_journal", "job_live_digest", "job_queue", "job_sched"];
+        assert_eq!(indexes, want);
+        let c = s.load_config().await.unwrap();
+        assert_eq!(c.chains[0].pool_max_valid_for_secs, 2_592_000);
+        assert!(c.namespaces.iter().all(|n| n.pool_work_per_minute == 6));
+    }
+    let s = SqliteStore::open(&t.url, "test").await.unwrap();
+    // a live digest is still taken once, and a new job goes on from the counter
+    let again = s.accept(&new_job("again", 0), 10).await.unwrap();
+    assert!(matches!(again, Accept::DuplicateDigest));
+    assert_eq!(created(&s, &new_job("new", 77)).await.uid, 100);
+    for (uid, from, to, f) in [
+        (1, Queued, Leased, lease("h0")),
+        (2, Leased, Queued, Fields::default()),
+        (3, Signed, Broadcast, Fields::default()),
+        (4, Broadcast, Mined, Fields::default()),
+    ] {
+        let r = s.transition(uid, from, to, &f, 200).await.unwrap();
+        assert!(matches!(r, Transition::Ok { .. }), "{uid}: {r:?}");
+    }
+    assert!(version_4().run(&s.pool).await.is_err(), "an older node");
+}
+
+/// The migration is one transaction: cut off after any of its statements (the files as they lie on the disk then), or failed at one,
+/// the store is still version 4 with every row, and the next start migrates it.
+#[tokio::test]
+async fn a_migration_cut_off_at_any_statement_is_made_whole_by_the_next_start() {
+    let t = tmp();
+    let before = filled_version_4(&t.db()).await;
+    let sql = include_str!("../../migrations/sqlite/0004_pool.sql");
+    let steps: Vec<&str> = sql.split_inclusive(";\n").collect();
+    assert!(steps.len() > 10, "{}", steps.len());
+    let copy = |from: &std::path::Path, to: &std::path::Path| {
+        for end in ["", "-wal"] {
+            let of = |p: &std::path::Path| format!("{}{end}", p.display());
+            if std::path::Path::new(&of(from)).exists() {
+                std::fs::copy(of(from), of(to)).unwrap();
+            }
+        }
+    };
+    for n in 1..=steps.len() {
+        let (live, cut) = (tmp(), tmp());
+        copy(&t.db(), &live.db());
+        let pool = raw(&live.db()).await;
+        // pages of the open transaction go to the disk at once
+        sqlx::raw_sql("PRAGMA cache_size = 1")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let mut tx = pool.begin().await.unwrap();
+        let some = steps[..n].concat();
+        sqlx::raw_sql(sqlx::AssertSqlSafe(some))
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+        copy(&live.db(), &cut.db());
+        drop(tx);
+        let s = SqliteStore::open(&cut.url, "test").await.unwrap();
+        assert_eq!(version_4_rows(&s.pool).await, before, "cut after {n}");
+        s.job(1).await.unwrap().unwrap();
+    }
+    // failed at a late statement, by the node's own start: a table of that name is there already
+    let pool = raw(&t.db()).await;
+    sqlx::raw_sql("CREATE TABLE pool_nonce_tx (x)")
+        .execute(&pool)
+        .await
+        .unwrap();
+    pool.close().await;
+    assert!(SqliteStore::open(&t.url, "test").await.is_err());
+    let pool = raw(&t.db()).await;
+    let v: String = sqlx::query_scalar("SELECT value FROM meta WHERE name = 'schema_version'")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        (v.as_str(), version_4_rows(&pool).await),
+        ("4", before.clone())
+    );
+    sqlx::raw_sql("DROP TABLE pool_nonce_tx")
+        .execute(&pool)
+        .await
+        .unwrap();
+    pool.close().await;
+    let s = SqliteStore::open(&t.url, "test").await.unwrap();
+    assert_eq!(version_4_rows(&s.pool).await, before);
+}
+
+/// NODE-STO-0011: a block bound is a `uint256`: one at 2^63 and one above 2^64 are stored, read back and compared as numbers.
+#[tokio::test]
+async fn block_bound_2_pow_63_and_above_2_pow_64_stored_and_compared() {
+    let (_t, s) = scratch().await;
+    bootstrap(&s, &base_set(), 1).await.unwrap();
+    let be = |n: u128| {
+        let mut b = [0u8; 32];
+        b[16..].copy_from_slice(&n.to_be_bytes());
+        b
+    };
+    let bounds = [255, 256, (1 << 63) - 1, 1 << 63, (1 << 64) + 1].map(be);
+    for (i, b) in bounds.iter().enumerate() {
+        let j = NewJob {
+            valid_until_block: Some(*b),
+            ..new_job(&format!("b{i}"), i as u8 + 1)
+        };
+        let uid = created(&s, &j).await.uid;
+        let row = s.job(uid).await.unwrap().unwrap();
+        assert_eq!(row.valid_until_block.as_deref(), Some(&b[..]));
+    }
+    created(&s, &new_job("none", 9)).await;
+    for (head, open) in [
+        (0, 5),
+        (255, 4),
+        ((1 << 63) - 1, 2),
+        (1 << 63, 1),
+        (1 << 64, 1),
+    ] {
+        let n: i64 = sqlx::query_scalar("SELECT count(*) FROM job WHERE valid_until_block > ?")
+            .bind(be(head).to_vec())
+            .fetch_one(&s.pool)
+            .await
+            .unwrap();
+        assert_eq!(n, open, "head {head}");
+    }
+}
+
+/// NODE-STO-0011: one live claim per chain, token, class and key, by the table's own key.
+#[tokio::test]
+async fn claim_second_insert_refused_by_constraint() {
+    let (_t, s) = scratch().await;
+    let claim = |chain: &'static str, token: &'static str, class: &'static str, key: u8| {
+        sqlx::query("INSERT INTO pool_spend_claim (chain_key, token, class, claim_key, job_uid) VALUES (?, ?, ?, ?, 1)")
+            .bind(chain)
+            .bind(token)
+            .bind(class)
+            .bind(vec![key; 32])
+            .execute(&s.pool)
+    };
+    claim(CHAIN, "0xa", "first_spend", 1).await.unwrap();
+    let again = claim(CHAIN, "0xa", "first_spend", 1).await.unwrap_err();
+    let again = again.as_database_error().unwrap();
+    assert!(again.is_unique_violation(), "{again}");
+    // controls: another class, key, token or chain is another claim; a class of no operation is refused
+    claim(CHAIN, "0xa", "link", 1).await.unwrap();
+    claim(CHAIN, "0xa", "first_spend", 2).await.unwrap();
+    claim(CHAIN, "0xb", "first_spend", 1).await.unwrap();
+    claim("evm:1", "0xa", "first_spend", 1).await.unwrap();
+    assert!(claim(CHAIN, "0xa", "other", 1).await.is_err());
+}
+
+/// NODE-STO-0011: a nonce keeps every hash it can settle by, with its kind and the store's restore epoch; one kept again is the same
+/// row.
+#[tokio::test]
+async fn nonce_tx_rows_keep_every_hash_and_kind() {
+    let t = tmp();
+    let s = SqliteStore::create(&t.url, "test").await.unwrap();
+    for (hash, kind) in [
+        ("0x01", "operation"),
+        ("0x02", "operation"),
+        ("0x01", "gap_filler"),
+    ] {
+        s.keep_nonce_tx(CHAIN, LANE, 7, hash, kind, 3, None)
+            .await
+            .unwrap();
+    }
+    s.keep_nonce_tx(CHAIN, LANE, 8, "0x01", "operation", 4, None)
+        .await
+        .unwrap();
+    s.mark_restored(&audit("restore"), 5).await.unwrap();
+    // the restore ends this owner; the node opens the store again
+    drop(s);
+    let s = SqliteStore::open(&t.url, "test").await.unwrap();
+    s.keep_nonce_tx(CHAIN, LANE, 7, "0x03", "gap_filler", 3, None)
+        .await
+        .unwrap();
+    let row = |h: &str, kind: &str, restore_epoch| NonceTx {
+        tx_hash: h.into(),
+        kind: kind.into(),
+        job_uid: 3,
+        restore_epoch,
+    };
+    assert_eq!(
+        s.nonce_txs(CHAIN, LANE, 7).await.unwrap(),
+        [
+            row("0x01", "operation", 0),
+            row("0x02", "operation", 0),
+            row("0x03", "gap_filler", 1)
+        ]
+    );
+    assert!(s
+        .keep_nonce_tx(CHAIN, LANE, 7, "0x04", "other", 3, None)
+        .await
+        .is_err());
+    // the feeds' retention takes none of them
+    s.purge(i64::MAX / 2, 0, 0).await.unwrap();
+    assert_eq!(s.nonce_txs(CHAIN, LANE, 7).await.unwrap().len(), 3);
+}
+
+/// store.md, the doors' rows: `ua_metatx` carries its digest, `pqz_call` has none; the table refuses either the other way.
+#[tokio::test]
+async fn ua_metatx_row_inserted_with_its_digest_refused_without() {
+    let (_t, s) = scratch().await;
+    bootstrap(&s, &base_set(), 1).await.unwrap();
+    for (n, (kind, digest, ok)) in [
+        ("ua_metatx", true, true),
+        ("ua_metatx", false, false),
+        ("pqz_call", false, true),
+        ("pqz_call", true, false),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let j = NewJob {
+            kind: kind.into(),
+            digest: digest.then_some([n as u8 + 1; 32]),
+            ..new_job(&format!("k{n}"), n as u8 + 1)
+        };
+        let got = s.accept(&j, 10).await;
+        assert_eq!(
+            matches!(got, Ok(Accept::Created(_))),
+            ok,
+            "{kind} {digest}: {got:?}"
+        );
+    }
+}
+
+/// NODE-STO-0003, the pool's settings: the defaults, `~gateway`'s row too, and the configured values imported.
+#[tokio::test]
+async fn pool_settings_default_and_imported() {
+    let (_t, s) = scratch().await;
+    let mut set = base_set();
+    set.chains[0].pool_max_valid_for_secs = 86_400;
+    set.namespaces[0].pool_work_per_minute = 60;
+    bootstrap(&s, &set, 1).await.unwrap();
+    let c = s.load_config().await.unwrap();
+    let of = |k: &str| c.chains.iter().find(|c| c.chain_key == k).unwrap();
+    assert_eq!(of(CHAIN).pool_max_valid_for_secs, 86_400);
+    assert_eq!(of("evm:100").pool_max_valid_for_secs, 2_592_000);
+    let of = |k: &str| c.namespaces.iter().find(|n| n.name == k).unwrap();
+    assert_eq!(of("external-pull").pool_work_per_minute, 60);
+    assert_eq!(of("~gateway").pool_work_per_minute, 6);
+    // a value changed in the file later is drift, not an import
+    set.namespaces[0].pool_work_per_minute = 61;
+    let r = bootstrap(&s, &set, 2).await.unwrap();
+    assert_eq!(r.drift, ["namespace:external-pull"]);
 }
 
 #[tokio::test]
@@ -523,6 +876,134 @@ async fn only_cancel_reaches_cancelled() {
         allowed(Queued, Cancelled) && allowed(Leased, Cancelled),
         "the pairs stay in the table (transitions.json)"
     );
+}
+
+/// A send row of the lane (PWR-0014 step 4) for store job `parent`: namespace `~node`, tied by [`sends_ref`].
+fn send_row(parent: i64, nonce: i64) -> NewJob {
+    NewJob {
+        namespace: crate::submit::OWN_NAMESPACE.into(),
+        origin: Origin {
+            scope: "node".into(),
+            producer: LANE.into(),
+            key: format!("{nonce}:0x{nonce:064x}"),
+            generation: 0,
+        },
+        client_ref: Some(sends_ref(parent)),
+        chain_key: CHAIN.into(),
+        kind: "call".into(),
+        digest: None,
+        payload: b"{}".to_vec(),
+        payload_hash: [9; 32],
+        valid_until: 4_000_000_000,
+        valid_until_block: None,
+        lane_hint: Some(LANE.into()),
+        bus_scope: "restricted".into(),
+        private_window_secs: 0,
+    }
+}
+
+/// PWR-0014 step 4 (public wraps plan A7): a send row is journaled `queued -> leased -> signed` in one transaction only while
+/// its job is `leased` in it, so a cancel racing a send's journal ends either `cancelled` with zero sends or the row journaled
+/// and the cancel `TooLate` (the job unchanged); once every send row is settled the same cancel is accepted. A put-back marked
+/// only `leased -> queued` takes the mark. The send count is the rows of the tie, read from the store.
+#[tokio::test]
+async fn public_wraps_sends_hold_a_cancel_and_put_backs_count_no_attempt() {
+    let t = tmp();
+    let s = open_seeded(&t.url).await;
+    // the cancel first: cancelled, then no row is journaled
+    let first = leased_job(&s, "pw-a", 0x31).await;
+    assert!(matches!(
+        s.cancel(first.uid, 12).await.unwrap(),
+        Cancel::Cancelled(_)
+    ));
+    assert_eq!(
+        s.journal_send(
+            &send_row(first.uid, 0),
+            Some(first.uid),
+            LANE,
+            0,
+            "0xa0",
+            13
+        )
+        .await
+        .unwrap(),
+        None,
+        "a cancelled job journals no send"
+    );
+    assert!(s
+        .sends(CHAIN, &sends_ref(first.uid))
+        .await
+        .unwrap()
+        .is_empty());
+    // the journal first: the cancel is TOO_LATE, the job unchanged
+    let j = leased_job(&s, "pw-b", 0x32).await;
+    let row = s
+        .journal_send(&send_row(j.uid, 1), Some(j.uid), LANE, 1, "0xa1", 13)
+        .await
+        .unwrap()
+        .expect("journaled while leased");
+    let sent = s.job(row).await.unwrap().unwrap();
+    assert_eq!(
+        (sent.state, sent.outer_nonce, sent.tx_hash.as_deref()),
+        (Signed, Some(1), Some("0xa1"))
+    );
+    assert_eq!(s.journal_max(CHAIN, LANE).await.unwrap(), Some(1));
+    let states: Vec<String> = s
+        .job_events(0, 1000)
+        .await
+        .unwrap()
+        .into_iter()
+        .filter(|e| e.job_uid == row)
+        .map(|e| e.state)
+        .collect();
+    assert_eq!(
+        states,
+        ["queued", "leased", "signed"],
+        "each an edge of the table"
+    );
+    assert!(matches!(
+        s.cancel(j.uid, 14).await.unwrap(),
+        Cancel::TooLate {
+            state: Leased,
+            published: false
+        }
+    ));
+    assert_eq!(
+        s.job(j.uid).await.unwrap().unwrap().state,
+        Leased,
+        "unchanged"
+    );
+    assert_eq!(s.sends(CHAIN, &sends_ref(j.uid)).await.unwrap().len(), 1);
+    // put back between sends, the send still broadcast: still TOO_LATE from `queued`
+    let back = Fields::default();
+    s.transition(row, Signed, Broadcast, &Fields::default(), 15)
+        .await
+        .unwrap();
+    assert!(matches!(
+        s.transition(j.uid, Leased, Queued, &back, 15)
+            .await
+            .unwrap(),
+        Transition::Ok { .. }
+    ));
+    assert!(matches!(
+        s.cancel(j.uid, 16).await.unwrap(),
+        Cancel::TooLate { state: Queued, .. }
+    ));
+    // settled: the cancel is accepted
+    s.transition(row, Broadcast, Mined, &Fields::default(), 17)
+        .await
+        .unwrap();
+    assert!(matches!(
+        s.cancel(j.uid, 18).await.unwrap(),
+        Cancel::Cancelled(_)
+    ));
+    let k = leased_job(&s, "pw-c", 0x33).await;
+    // a lane the store does not know: nothing journaled
+    assert!(s
+        .journal_send(&send_row(k.uid, 2), Some(k.uid), "0xee", 2, "0xa2", 34)
+        .await
+        .is_err());
+    assert_eq!(s.sends(CHAIN, &sends_ref(k.uid)).await.unwrap().len(), 0);
 }
 
 #[tokio::test]
@@ -1173,6 +1654,7 @@ async fn quota_counts_live_jobs_of_the_namespace() {
         state: "active".into(),
         allow_call: false,
         max_live_jobs: 1,
+        pool_work_per_minute: 6,
         chains: vec![CHAIN.into()],
     }];
     bootstrap(&s, &set, 2).await.unwrap();
@@ -1488,6 +1970,7 @@ async fn bootstrap_imports_absent_entries_and_reports_drift() {
             state: "active".into(),
             allow_call: false,
             max_live_jobs: 10_000,
+            pool_work_per_minute: 6,
             chains: vec![],
         }),
     );
@@ -1612,4 +2095,199 @@ async fn bootstrap_imports_mesh_peers_and_policy() {
     .execute(&s.pool)
     .await
     .is_err());
+}
+
+// ------------------------------------------------------------------ the auditor index (ABS-0012)
+
+/// ABS-0012: the three questions, "the listed auditors", "members of a group", "entries of an auditor", over an add, a disable, an
+/// enable again, a regrouping and a reorganisation (a range read again takes its blocks' rows back); each answer paged and
+/// bounded, by chain, contract and nothing else; the line of blocks read, restarted by a gap; a store that lost its lock writes
+/// nothing.
+#[tokio::test]
+async fn auditor_index_answers_after_changes_and_a_reorg() {
+    use AuditorChange::*;
+    let (_t, s) = scratch().await;
+    let (c, other) = (vec![0x70; 20], vec![0x71; 20]);
+    let [a, b, x, y] = [[0xa1; 32], [0xb2; 32], [0x11; 32], [0x12; 32]];
+    let entry = |auditor: [u8; 32], block: i64, log_index: i64| AuditorEntry {
+        auditor: auditor.into(),
+        block,
+        log_index,
+        entry_ref: vec![(block * 10 + log_index) as u8; 32],
+        shared: false,
+        auditor_check: 1,
+        epoch: 0,
+        recorded: true,
+    };
+    let put = |from: i64, to: i64, changes: Vec<(i64, i64, AuditorChange)>, entries| {
+        let rows = vec![(c.clone(), AuditorRows { changes, entries })];
+        let s = &s;
+        async move { s.index_auditors(CHAIN, from, to, &rows).await.unwrap() }
+    };
+    let listed = |after: Vec<u8>, limit: i64| {
+        let (s, c) = (&s, c.clone());
+        async move {
+            s.auditor_subjects(CHAIN, &c, None, &after, limit)
+                .await
+                .unwrap()
+        }
+    };
+    let group = |g: u32| {
+        let (s, c) = (&s, c.clone());
+        async move {
+            let r = s
+                .auditor_subjects(CHAIN, &c, Some(g), &[], 9)
+                .await
+                .unwrap();
+            r.into_iter().map(|x| x.0).collect::<Vec<_>>()
+        }
+    };
+    let entries = |of: [u8; 32], after: (i64, i64), limit: i64| {
+        let (s, c) = (&s, c.clone());
+        async move {
+            let r = s
+                .auditor_entries(CHAIN, &c, &of, after, limit)
+                .await
+                .unwrap();
+            r.iter().map(|e| (e.block, e.log_index)).collect::<Vec<_>>()
+        }
+    };
+    assert_eq!(s.auditor_line(CHAIN, &c).await.unwrap(), None);
+    // the add: two auditors, two UAs in group 7, entries of both auditors
+    put(
+        10,
+        19,
+        vec![
+            (11, 0, Listed(b, Some(50))),
+            (11, 1, Listed(a, Some(40))),
+            (12, 0, UaGroup(x, 7)),
+            (12, 1, UaGroup(y, 7)),
+            (12, 2, GroupAuditor(7, a)),
+            (12, 3, UaAuditor(x, b)),
+        ],
+        vec![
+            entry(a, 13, 0),
+            entry(a, 13, 2),
+            entry(b, 13, 1),
+            entry(a, 14, 0),
+        ],
+    )
+    .await;
+    assert_eq!(
+        listed(vec![], 9).await,
+        [(a.to_vec(), 40), (b.to_vec(), 50)]
+    );
+    assert_eq!(listed(vec![], 1).await, [(a.to_vec(), 40)], "a page");
+    assert_eq!(listed(vec![], 0).await.len(), 1, "the limit is clamped");
+    assert_eq!(
+        listed(a.to_vec(), 9).await,
+        [(b.to_vec(), 50)],
+        "the next page"
+    );
+    assert_eq!(group(7).await, [x, y]);
+    assert_eq!(entries(a, (-1, -1), 2).await, [(13, 0), (13, 2)]);
+    assert_eq!(entries(a, (13, 2), 2).await, [(14, 0)], "the next page");
+    assert_eq!(entries(b, (-1, -1), 9).await, [(13, 1)]);
+    // the disable and the regrouping
+    put(
+        20,
+        29,
+        vec![
+            (21, 0, Listed(a, None)),
+            (22, 0, UaGroup(x, 8)),
+            (23, 0, UaGroup(y, 0)),
+        ],
+        vec![entry(b, 25, 0)],
+    )
+    .await;
+    assert_eq!(listed(vec![], 9).await, [(b.to_vec(), 50)]);
+    assert_eq!(
+        (group(7).await.len(), group(8).await),
+        (0, vec![x.to_vec()])
+    );
+    assert_eq!(
+        entries(a, (-1, -1), 9).await.len(),
+        3,
+        "an entry keeps its auditor"
+    );
+    // enabled again
+    put(30, 39, vec![(31, 0, Listed(a, Some(60)))], vec![]).await;
+    assert_eq!(
+        listed(vec![], 9).await,
+        [(a.to_vec(), 60), (b.to_vec(), 50)]
+    );
+    assert_eq!(s.auditor_line(CHAIN, &c).await.unwrap(), Some((10, 39)));
+    // blocks 22 and above reorganised: `x` stays in group 7, `y` too, `a` is disabled at 21, the entry at 25 is gone
+    put(22, 29, vec![], vec![]).await;
+    assert_eq!(listed(vec![], 9).await, [(b.to_vec(), 50)]);
+    assert_eq!(
+        (group(7).await, group(8).await.len()),
+        (vec![x.to_vec(), y.to_vec()], 0)
+    );
+    assert_eq!(entries(b, (-1, -1), 9).await, [(13, 1)]);
+    assert_eq!(s.auditor_line(CHAIN, &c).await.unwrap(), Some((10, 29)));
+    // another contract, another chain, group 0
+    assert!(s
+        .auditor_subjects(CHAIN, &other, None, &[], 9)
+        .await
+        .unwrap()
+        .is_empty());
+    assert!(s
+        .auditor_subjects("evm:7", &c, None, &[], 9)
+        .await
+        .unwrap()
+        .is_empty());
+    assert!(matches!(
+        s.auditor_subjects(CHAIN, &c, Some(0), &[], 9).await,
+        Err(StoreError::Invalid(_))
+    ));
+    // a gap starts the line again, and nothing read before it is answered: a disable, a regrouping or a reorganisation inside it
+    // was not seen; the control is the read before it
+    assert_eq!(
+        (listed(vec![], 9).await.len(), group(7).await.len()),
+        (1, 2)
+    );
+    put(40, 49, vec![], vec![entry(a, 41, 0)]).await;
+    assert_eq!(s.auditor_line(CHAIN, &c).await.unwrap(), Some((40, 49)));
+    assert!(listed(vec![], 9).await.is_empty());
+    assert!(group(7).await.is_empty());
+    assert_eq!(entries(a, (-1, -1), 9).await, [(41, 0)]);
+    assert!(entries(b, (-1, -1), 9).await.is_empty());
+    // the next range goes on from there
+    put(50, 59, vec![(50, 0, Listed(b, Some(70)))], vec![]).await;
+    assert_eq!(s.auditor_line(CHAIN, &c).await.unwrap(), Some((40, 59)));
+    assert_eq!(entries(a, (-1, -1), 9).await, [(41, 0)]);
+}
+
+#[tokio::test]
+async fn auditor_index_page_is_bounded_and_fenced() {
+    let t = tmp();
+    let s = SqliteStore::create(&t.url, "test").await.unwrap();
+    let c = vec![0x70; 20];
+    let many: Vec<(i64, i64, AuditorChange)> = (0..AUDITOR_PAGE + 1)
+        .map(|i| {
+            let mut a = [0u8; 32];
+            a[24..].copy_from_slice(&i.to_be_bytes());
+            (1, i, AuditorChange::Listed(a, Some(0)))
+        })
+        .collect();
+    let rows = vec![(
+        c.clone(),
+        AuditorRows {
+            changes: many,
+            ..Default::default()
+        },
+    )];
+    s.index_auditors(CHAIN, 1, 1, &rows).await.unwrap();
+    let page = s
+        .auditor_subjects(CHAIN, &c, None, &[], i64::MAX)
+        .await
+        .unwrap();
+    assert_eq!(page.len() as i64, AUDITOR_PAGE);
+    s.drop_lock_for_test();
+    let _b = SqliteStore::open(&t.url, "b").await.unwrap();
+    assert!(matches!(
+        s.index_auditors(CHAIN, 2, 2, &rows).await,
+        Err(StoreError::NotOwner)
+    ));
 }

@@ -1,0 +1,9 @@
+# PA1 mutants at commit 90f6e1949 (name | outcome | test)
+p2-label-for-the-mds-id | killed | python3 -I pqz-core/params/sets/test_gen_set.py 'pool tax: the ids'
+no-hint-budget | killed | python3 -I pqz-core/params/sets/test_gen_set.py 'pool_tax_hint_budget'
+the-copies-carry-no-hints | killed | python3 -I pqz-core/params/sets/test_gen_set.py 'pool_tax_hint_budget'
+a-tax-tag-in-the-pool-row | killed | python3 -I pqz-core/params/sets/test_gen_set.py 'pool tax: a layout edited'
+U-left-out-of-a-preimage | killed | python3 -I pqz-core/params/sets/test_gen_set.py 'pool tax: the six tags'
+the-fee-group-without-its-u | killed | python3 -I pqz-core/params/sets/test_gen_set.py 'pool tax: the six tags'
+the-tax-row-without-its-layouts | killed | python3 -I pqz-core/params/sets/test_gen_set.py 'pool tax: a layout edited'
+7 mutants, 7 killed, 0 survived (0 killed elsewhere), 0 not loaded

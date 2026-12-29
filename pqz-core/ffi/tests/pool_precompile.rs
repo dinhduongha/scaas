@@ -6,10 +6,14 @@
 //! positive control first. Mutants `POOL_TASK=22`. UNAUDITED.
 
 mod pool_common;
+#[cfg(feature = "pqzh")]
+mod pool_op17;
 
 use pool_common::*;
 use pqz_ffi::{decode, precompile, INVALID, VALID};
-use pqz_stmt::pool::{HAS_POOL, PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2};
+use pqz_stmt::pool::{
+    HAS_POOL, PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2, PQZH_POOL_TAX_ID_MDS, PQZH_POOL_TAX_ID_P2,
+};
 use pqz_stmt::{Reject, MAX_PROOF_PQZH, SET};
 
 /// a positive row: `(relation flags matrix, op, stmt, proof)`
@@ -52,8 +56,8 @@ fn refused(ok: &[u8], inp: &[u8]) -> Option<Reject> {
     decode(inp).err()
 }
 
-/// the common row of the negative tests: stored at every pool set (review cx L-2 = E-6: the design set's 38 proofs are
-/// not the other sets' 14), a field word at bytes 192..200 (`word_not_below_q`)
+/// the common row of the negative tests: stored at every pool set (review cx L-2 = E-6: the design set's 45 proofs are
+/// not the other sets' 16), a field word at bytes 192..200 (`word_not_below_q`)
 const W: &str = "WITHDRAW-COMMIT A1C1L1U0 mds";
 
 #[test]
@@ -62,13 +66,13 @@ fn pool_valid_rows() {
         return;
     }
     let ps = positives();
-    assert!(ps.len() >= 14, "the stored positives: {}", ps.len());
+    assert!(ps.len() >= 16, "the stored positives: {}", ps.len());
     for (name, op, st, pf) in &ps {
         assert_eq!(answer(&input(*op, st, pf)), VALID, "{name}");
     }
 }
 
-/// another op byte (1-15) over a positive: `…00`, refused by the decoder before any verify
+/// another op byte (1-17) over a positive: `…00`, refused by the decoder before any verify
 #[test]
 fn op_byte_changed() {
     if !HAS_POOL {
@@ -77,7 +81,7 @@ fn op_byte_changed() {
     for (name, op, st, pf) in positives() {
         let ok = input(op, &st, &pf);
         assert_eq!(answer(&ok), VALID, "{name}: the positive control");
-        for o in (1..=15u8).filter(|&o| o != op) {
+        for o in (1..=17u8).filter(|&o| o != op) {
             let inp = input(o, &st, &pf);
             assert_eq!(answer(&inp), INVALID, "{name} as op {o}");
             assert!(decode(&inp).is_err(), "{name} as op {o} decodes");
@@ -93,14 +97,39 @@ fn other_matrix_pool_id() {
     }
     for (name, op, mut st, pf) in positives() {
         let ok = input(op, &st, &pf);
-        let other = if st[32..64] == PQZH_POOL_ID_MDS {
-            PQZH_POOL_ID_P2
+        let ids = if op == 17 {
+            [PQZH_POOL_TAX_ID_MDS, PQZH_POOL_TAX_ID_P2]
         } else {
-            PQZH_POOL_ID_MDS
+            [PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2]
         };
+        let other = ids[usize::from(st[32..64] == ids[0])];
         st[32..64].copy_from_slice(&other);
         let inp = input(op, &st, &pf);
         assert_eq!(refused(&ok, &inp), None, "{name}: decodes");
+    }
+}
+
+/// Op 17 (PPX-0011, PPX-0014): every variant of the set under its tax pool id, each decoder negative by its name, each foreign
+/// id, and what only the verify refuses
+#[cfg(feature = "pqzh")]
+#[test]
+fn pool_tax_rows() {
+    for (name, op, st, pf) in pool_op17::positives() {
+        let ok = input(*op, st, pf);
+        assert_eq!(answer(&ok), VALID, "{name}");
+        for o in (1..=16u8).chain([18]) {
+            let inp = input(o, st, pf);
+            assert_eq!(answer(&inp), INVALID, "{name} as op {o}");
+            assert!(decode(&inp).is_err(), "{name} as op {o} decodes");
+        }
+    }
+    for (name, inp, by) in pool_op17::negatives() {
+        let got = match decode(&inp) {
+            Err(e) => pool_op17::By::Decode(e),
+            Ok(_) => pool_op17::By::Verify,
+        };
+        assert_eq!(got, by, "{name}");
+        assert_eq!(answer(&inp), INVALID, "{name}");
     }
 }
 
@@ -187,7 +216,7 @@ fn forced_circuit_refused() {
 }
 
 /// PQP-0053: the variants that share `(op, stmtLen)` each answer `…01` with their own proof. Where the set stores no
-/// such pair (n2048-kmax1024, n2560-kmax16384 store 14 proofs, review cx L-2 = E-6), the test proves
+/// such pair (n2048-kmax1024, n2560-kmax16384 store 16 proofs, review cx L-2 = E-6), the test proves
 /// `RAGEQUIT-PUB A0C1L0U0 mds` (honest fixture), the length of the stored `RAGEQUIT-PUB A0C0L0U0 mds`.
 #[test]
 fn shared_length_pairs_positive() {
@@ -348,7 +377,7 @@ fn selftest_moved_to_op15() {
     }
 }
 
-/// a set without a pool (`n2816-kmax65536`): ops 8-12 and 14 answer `…00`, op 15 the zero word too; the inputs are
+/// a set without a pool (`n2816-kmax65536`): ops 8-12, 14 and 17 answer `…00`, op 15 the zero word too; the inputs are
 /// n2304-kmax4096's positives (this set has no pool vectors). At a pool set the test has nothing to check.
 #[test]
 fn n2816_pool_ops_zero() {
@@ -365,7 +394,10 @@ fn n2816_pool_ops_zero() {
         ops.insert(op);
         assert_eq!(answer(&input(op, &unhex(field(&r, "stmt")), &pf)), INVALID);
     }
-    assert_eq!(ops.into_iter().collect::<Vec<_>>(), [8, 9, 10, 11, 12, 14]);
+    assert_eq!(
+        ops.into_iter().collect::<Vec<_>>(),
+        [8, 9, 10, 11, 12, 14, 17]
+    );
     assert_eq!(answer(&[15, 0, 0, 0, 0]), INVALID);
     assert_eq!(answer(&[13, 0, 0, 0, 0]), INVALID);
 }

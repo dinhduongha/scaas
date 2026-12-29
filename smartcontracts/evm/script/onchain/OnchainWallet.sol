@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.24;
 
-/// @notice An ERC-1271 holder for the on-chain run (zether-pool L2 Task 36): a regulated bit's limited holder has code
-///         (`RoleNotContract`), and a relayed entry signed for it checks the signature here: valid when its deployer's
+/// @notice An ERC-1271 holder for the on-chain run (zether-pool L2 Task 36): a regulated bit's limited holder that is
+///         a contract, and a relayed entry signed for it checks the signature here: valid when its deployer's
 ///         key signed the hash (65 bytes `r ‖ s ‖ v`, low `s`). A file of its own, no imports (as `OnchainForwarder`: its
 ///         standard JSON on the explorer is this file alone). Test chains only.
 contract OnchainWallet {

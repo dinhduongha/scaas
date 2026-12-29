@@ -753,7 +753,7 @@ fn multi_decoy_fee_bls12_381() {
         prove(header(300), u64::MAX / 2, &rs).is_err(),
         "txFee + M · d >= 2^64"
     );
-    // the decoy payout's gas: bls12-381 BUNDLE without the auditor, direct, fits M = 8 without a decoy fee (16.2 M regular), 7 with one;
+    // the decoy payout's gas: bls12-381 BUNDLE without the auditor, direct, fits M = 15 without a decoy fee (15.2 M regular), at most 14 with one;
     // a leg costs 116,698 under Amsterdam (F185 ZetherDecoyFee.test_gas_decoyFeePerLeg; 28,663 on Osaka)
     const {
         assert!(
@@ -762,10 +762,10 @@ fn multi_decoy_fee_bls12_381() {
         )
     };
     assert_eq!(
-        build_gas::<C>(TransferMode::Bundle, false, false, 8, true, 0).unwrap(),
-        transfer_gas::<C>(TransferMode::Bundle, false, false, 8) + 8 * DECOY_LEG_GAS
+        build_gas::<C>(TransferMode::Bundle, false, false, 15, true, 0).unwrap(),
+        transfer_gas::<C>(TransferMode::Bundle, false, false, 15) + 15 * DECOY_LEG_GAS
     );
-    let rs8: Vec<(G<C>, u64)> = (0..8).map(|i| (key::<C>(10 + i).y, 1)).collect();
+    let rs15: Vec<(G<C>, u64)> = (0..15).map(|i| (key::<C>(10 + i).y, 1)).collect();
     let none = |d| {
         prove_transfer_multi(
             &f.gens,
@@ -773,7 +773,7 @@ fn multi_decoy_fee_bls12_381() {
             header(0),
             d,
             TransferMode::Bundle,
-            &rs8,
+            &rs15,
             G::<C>::zero(),
             f.acc,
             BAL,
@@ -783,8 +783,10 @@ fn multi_decoy_fee_bls12_381() {
     };
     assert!(none(0).is_ok());
     match none(1) {
-        Err(ZError::GasCap { m: 8, max_m: 7, .. }) => {}
-        other => panic!("M = 8 with a decoy fee not refused: {other:?}"),
+        Err(ZError::GasCap {
+            m: 15, max_m: 14, ..
+        }) => {}
+        other => panic!("M = 15 with a decoy fee not refused: {other:?}"),
     }
 }
 
@@ -815,7 +817,7 @@ fn multi_negatives<C: ZCurve>() {
     bad(pm(&[(y(10), 1), (y(10), 2)], header(0), &mut r)); // duplicate
     bad(pm(&[(y(10), 1), (f.from.y, 2)], header(0), &mut r)); // self
     bad(pm(&[(y(10), BAL), (y(11), 1)], header(0), &mut r)); // Σv > balance
-                                                             // 16 = MAX_RECIPIENTS is the statement's bound (no form builds 16 under the gas cap: `gas_table_edges`): a 16-leg
+                                                             // 16 = MAX_RECIPIENTS is the statement's bound (which forms build 16 under the gas cap: `gas_table_edges`): a 16-leg
                                                              // statement validates and round-trips, a 17-leg one does not
     let (st, _, _) = multi(&f, header(0), TransferMode::Hash, true, &[0, 500, 0]);
     let mut s16 = st.clone();
@@ -921,8 +923,8 @@ fn single_has_no_memo_hash() {
 
 /// Review T1 I1, final review I1: the most recipients per (stored form, auditor in / out) under the EIP-7825 cap less
 /// the 1 % margin, from the measured transaction gas limits (zether.md §19), direct and relayed (a build with an
-/// envelope binding takes the relayed column): the edge builds, one more is refused with the estimate. Columns:
-/// compact, bundle; each (auditor in, out).
+/// envelope binding takes the relayed column): the edge builds, one more is refused with the estimate, or by the statement
+/// where the edge is [`MAX_RECIPIENTS`]. Columns: compact, bundle; each (auditor in, out).
 fn gas_table_edges<C: ZCurve>(relayed: bool, want: [[usize; 2]; 2]) {
     let f = fx::<C>();
     let ya = f.aud.y;
@@ -938,7 +940,6 @@ fn gas_table_edges<C: ZCurve>(relayed: bool, want: [[usize; 2]; 2]) {
             let what = format!("{} {mode:?} auditor {aud} relayed {relayed}", C::NAME);
             assert_eq!(max_recipients::<C>(mode, aud, relayed), max, "{what}");
             assert!(transfer_gas::<C>(mode, aud, relayed, max) <= TX_GAS_CAP - GAS_MARGIN);
-            assert!(transfer_gas::<C>(mode, aud, relayed, max + 1) > TX_GAS_CAP - GAS_MARGIN);
             let rs = |n: usize| {
                 (0..n as u32)
                     .map(|i| (key::<C>(10 + i).y, 1))
@@ -961,9 +962,11 @@ fn gas_table_edges<C: ZCurve>(relayed: bool, want: [[usize; 2]; 2]) {
             };
             assert!(build(max).is_ok(), "{what}: M = {max} builds");
             match build(max + 1).map(|_| ()) {
+                Err(ZError::BadStatement(_)) if max == MAX_RECIPIENTS => {}
                 Err(ZError::GasCap {
                     m, gas, cap, max_m, ..
                 }) => {
+                    assert!(gas > TX_GAS_CAP - GAS_MARGIN, "{what}");
                     let want = (
                         max + 1,
                         transfer_gas::<C>(mode, aud, relayed, max + 1),
@@ -987,8 +990,8 @@ fn gas_table_edges_bn254() {
 
 #[test]
 fn gas_table_edges_bls12_381() {
-    gas_table_edges::<Bls12381>(false, [[8, 8], [7, 8]]);
-    gas_table_edges::<Bls12381>(true, [[8, 8], [7, 8]]);
+    gas_table_edges::<Bls12381>(false, [[16, 16], [14, 16]]);
+    gas_table_edges::<Bls12381>(true, [[16, 16], [14, 16]]);
 }
 
 /// The relayed column is the dearer one: at `M` = 9 a bn254 compact transfer without the auditor fits direct, not
@@ -1133,7 +1136,7 @@ fn memo_roundtrip() {
         open_memo::<Bls12381>(&x, &header(0), &ua, &memo[..memo.len() - 1]).is_err(),
         "length"
     );
-    // review T1 m4: the longest memo (M = MAX_RECIPIENTS, 657 B), which no build reaches under the gas cap
+    // review T1 m4: the longest memo (M = MAX_RECIPIENTS, 657 B)
     let legs16: Vec<_> = (1..=16u64)
         .map(|i| (generator::<Bls12381>() * Fr::<Bls12381>::from(i), i))
         .collect();
@@ -1454,8 +1457,8 @@ fn v2_vectors_refused() {
     );
 }
 
-/// C3-2: a `uaExecute` relay adds `_uaAuthorize` (the signer kind's verify cap) to the `mtxExecute` figures. BLS
-/// compact with the auditor at M = 7 is 15.63 M relayed and builds; under an `fndsa512` UA it is 18.1 M and is refused.
+/// C3-2: a `uaExecute` relay adds `_uaAuthorize` (the signer kind's verify cap) to the `mtxExecute` figures. A BLS
+/// bundle with the auditor at M = 14 is 15.6 M relayed and builds; under an `fndsa512` UA it is 18.1 M and is refused.
 #[test]
 fn ua_execute_adds_the_signer_kinds_verify_cap() {
     assert_eq!(
@@ -1479,7 +1482,7 @@ fn ua_execute_adds_the_signer_kinds_verify_cap() {
     );
     type C = Bls12381;
     let f = fx::<C>();
-    let rs = (0..7).map(|i| (key::<C>(10 + i).y, 1)).collect::<Vec<_>>();
+    let rs = (0..14).map(|i| (key::<C>(10 + i).y, 1)).collect::<Vec<_>>();
     let h = Header {
         binding: Binding::Relayed([0x33; 32]),
         ..header(0)
@@ -1490,7 +1493,7 @@ fn ua_execute_adds_the_signer_kinds_verify_cap() {
             &f.from,
             h.clone(),
             0,
-            TransferMode::Hash,
+            TransferMode::Bundle,
             &rs,
             f.aud.y,
             f.acc,
@@ -1511,8 +1514,8 @@ fn ua_execute_adds_the_signer_kinds_verify_cap() {
         Err(ZError::GasCap { m, gas, .. }) => assert_eq!(
             (m, gas),
             (
-                7,
-                build_gas::<C>(TransferMode::Hash, true, true, 7, false, 2_500_000).unwrap()
+                14,
+                build_gas::<C>(TransferMode::Bundle, true, true, 14, false, 2_500_000).unwrap()
             )
         ),
         other => panic!("not refused: {other:?}"),
@@ -1527,7 +1530,7 @@ fn ua_execute_adds_the_signer_kinds_verify_cap() {
         &f.from,
         d,
         0,
-        TransferMode::Hash,
+        TransferMode::Bundle,
         &rs,
         f.aud.y,
         f.acc,

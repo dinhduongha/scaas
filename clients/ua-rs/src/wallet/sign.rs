@@ -161,13 +161,71 @@ fn request(kind: u16, ua_msg: [u8; 32], role: SigRole) -> SignRequest {
     }
 }
 
-/// The request of a key of `kind` over `uaMessage(kind, PURPOSE_ZETHER_POOL, digest)`, role `Authorization`: the pool's
-/// checked calls only (zether-pool L3 Task 16; custody, the deposits), never a caller's digest.
-#[cfg(feature = "zether")]
-pub(crate) fn pool_request(kind: u16, digest: &[u8; 32]) -> Result<SignRequest> {
+/// The two pool designs, each with the one purpose its checked calls sign under (pqz-pool L3 controller call 6).
+#[cfg(any(feature = "zether", feature = "pqz"))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum PoolFamily {
+    #[cfg(feature = "zether")]
+    Zether,
+    #[cfg(feature = "pqz")]
+    Pqz,
+}
+
+#[cfg(any(feature = "zether", feature = "pqz"))]
+impl PoolFamily {
+    /// The pool of the payment KEM family `family` (1, 2); `Argument` for another number or one this build has not.
+    pub(crate) fn of(family: u8) -> Result<Self> {
+        match family {
+            #[cfg(feature = "zether")]
+            1 => Ok(PoolFamily::Zether),
+            #[cfg(feature = "pqz")]
+            2 => Ok(PoolFamily::Pqz),
+            _ => Err(Error::Argument),
+        }
+    }
+
+    pub(crate) fn purpose(self) -> Result<[u8; 32]> {
+        match self {
+            #[cfg(feature = "zether")]
+            PoolFamily::Zether => Ok(purpose_tag("zether-pool")?),
+            #[cfg(feature = "pqz")]
+            PoolFamily::Pqz => Ok(crate::pqz_pool_purpose_tag()),
+        }
+    }
+
+    /// The names of the custody attestation's struct and of role 1's record, and the type of that record's `aK`.
+    pub(crate) fn custody_types(self) -> (&'static str, &'static str, &'static str) {
+        match self {
+            #[cfg(feature = "zether")]
+            PoolFamily::Zether => ("ZetherPoolCustody", "ZetherPoolCustodyDeposit", "bytes32"),
+            #[cfg(feature = "pqz")]
+            PoolFamily::Pqz => ("PqzPoolCustody", "PqzPoolCustodyDeposit", "bytes"),
+        }
+    }
+}
+
+/// The request of a key of `kind` over `uaMessage(kind, purpose, digest)` under `family`'s pool purpose, role
+/// `Authorization`: the pool's checked calls only (zether-pool L3 Task 16, pqz-pool L3 Task 11; custody, the deposits),
+/// never a caller's digest.
+#[cfg(any(feature = "zether", feature = "pqz"))]
+pub(crate) fn pool_request(
+    family: PoolFamily,
+    kind: u16,
+    digest: &[u8; 32],
+) -> Result<SignRequest> {
+    checked_request(&family.purpose()?, kind, digest)
+}
+
+/// [`pool_request`] under the purpose tag named: a checked call's own (the pool's, the verifier request's).
+#[cfg(any(feature = "zether", feature = "pqz"))]
+pub(super) fn checked_request(
+    purpose: &[u8; 32],
+    kind: u16,
+    digest: &[u8; 32],
+) -> Result<SignRequest> {
     Ok(request(
         kind,
-        ua_message(kind, &purpose_tag("zether-pool")?, digest)?,
+        ua_message(kind, purpose, digest)?,
         SigRole::Authorization,
     ))
 }
@@ -315,7 +373,9 @@ impl UaKey {
         Ok(part.to_vec())
     }
 
-    /// As an `msig` member: the signature of `uaMessage(kind, member, memberDigest(structure_ua, structure_ua_msg))`.
+    /// As an `msig` member: the signature of `uaMessage(kind, member, memberDigest(structure_ua, structure_ua_msg))`. The opaque
+    /// member call (CLI-SGN-0088): it signs without showing the content, whatever struct and purpose `structure_ua_msg` hides, and
+    /// the caller is responsible for it. A wallet that shows what it signs calls [`super::sign_scaas_member`].
     pub fn sign_member(
         &self,
         structure_ua: &[u8; 32],

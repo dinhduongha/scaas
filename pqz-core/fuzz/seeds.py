@@ -17,7 +17,7 @@ seeds/codec/: one empty edit script per honest input and mode / codec and select
 
 The pool (pqz-pool L1 Task 25; smartcontracts/vectors/pqz-pool/<set>/, absent at a set without a pool):
 <out>/pool_honest.bin, every stored positive of stmts.json (op, stmt, its proof file's proof) as be32(len) || input
-records (empty without a pool); <out>/seeds/pool_op<op>/ for op 8..12, 14 and 15, without the op byte (the target adds
+records (empty without a pool); <out>/seeds/pool_op<op>/ for op 8..12, 14, 15 and 17, without the op byte (the target adds
 it): the op's positives, its forced.json rows and every negatives.json row whose input (rebuilt from its edits, its
 inputBytes and inputSha3 checked) has that op byte; pool_op15 (the pool self-test, op 13 until the owner's numbering of
 2026-12-08): the exact input `00000000` and two neighbours, at every set; seeds/offchain/pool-*: every one of those
@@ -100,6 +100,22 @@ sp = {
     for r in k.load(V, "proof_pqzl_split.json")["rows"]
 }
 split = [k.precompile_input(*x) for x in sp.values()]
+# op 16, the taxed payment (proof_pqzl_tax.json): the forms of PQZL_TAX_ID, valid on the precompile, to tax_honest.bin; those of
+# PQZL_TAX_SPLIT_ID, off-chain only, beside the split transfer
+taxed = {r["case"]: r for r in k.load(V, k.TAX_FILE)["rows"]}
+tp = {c: bytes.fromhex(r["proof"]) for c, r in taxed.items()}
+tb = {c: (r["op"], bytes.fromhex(r["stmt"]), tp[c]) for c, r in taxed.items()}
+tax0 = [k.precompile_input(*tb[c]) for c, r in taxed.items() if not r["split"]]
+split += [k.precompile_input(*tb[c]) for c, r in taxed.items() if r["split"]]
+tneg = [k.apply_edits(r, {}, tp, tb[r["case"]]) for r in k.load(V, "negative.json").get("tax_rows", [])]
+with open(os.path.join(out, "tax_honest.bin"), "wb") as f:
+    for b in tax0:
+        f.write(len(b).to_bytes(4, "big") + b)
+d = os.path.join(out, "seeds", "tax_op16")  # without the op byte: the target adds it
+os.makedirs(d, exist_ok=True)
+for i, b in enumerate(b for b in tax0 + split + tneg if b[0] == k.OP_TAX):
+    with open(os.path.join(d, f"vec-{i:03}"), "wb") as f:
+        f.write(b[1:])
 with open(os.path.join(out, "honest_split.bin"), "wb") as f:
     for b in split:
         f.write(len(b).to_bytes(4, "big") + b)
@@ -114,9 +130,23 @@ for i, b in enumerate(honest + [bytes([6, 0, 0, 0, 0]), bytes([15, 0, 0, 0, 0])]
         f.write(b)
 d = os.path.join(out, "seeds", "offchain")
 os.makedirs(d, exist_ok=True)
-for i, b in enumerate(honest + split + sneg):
+for i, b in enumerate(honest + split + sneg + tax0 + tneg):
     with open(os.path.join(d, f"vec-{i:03}"), "wb") as f:
         f.write(b)
+# tax_op16, without the op byte: one decodable statement of each form of R_TX_TAX (the set's own lengths, every other word and
+# coefficient 0) behind a one-byte proof, so that the campaign starts past the length check; with the op byte, the same eight
+# for `offchain`, the only target whose entry serves the split id's four
+d = os.path.join(out, "seeds", "tax_op16")
+os.makedirs(d, exist_ok=True)
+for f, n in k._S["lengths"]["tax"].items():
+    s = bytearray(n)
+    s[:32] = bytes.fromhex(k._S["tax_op"][1])
+    s[32:64] = bytes.fromhex(k._S["pqzl_tax_split_id" if f[1] == "1" else "pqzl_tax_id"])
+    s[32 * 14 + 31] = int(f[5])  # auditorOn
+    s[32 * 22 + 31] = int(f[3])  # feePayee
+    for t, op in (("tax_op16", b""), ("offchain", b"\x10")):
+        with open(os.path.join(out, "seeds", t, f"form-{f}"), "wb") as o:
+            o.write(op + n.to_bytes(4, "big") + s + b"\1")
 # codec: byte 0 = codec + 5 x (honest index >> 4), byte 1 bits 0..3 = honest index & 15 (src/lib.rs pqz_fuzz_codec)
 for t, seeds in (
     ("mutate", [bytes([c, m]) for c in range(len(honest)) for m in range(4)]),
@@ -131,7 +161,8 @@ PD = os.path.join(HERE, "../../smartcontracts/vectors/pqz-pool", k.SET)
 # whether the set has a pool is its generated metadata's word, never a vector file's absence: a file missing at a pool set
 # stops here (final L0 + L1 review B-4)
 with open(os.path.join(HERE, "../params/sets", k.SET, "rust/set.rs"), encoding="utf-8") as f:
-    HAS_POOL = re.search(r"const HAS_POOL: bool = (true|false);", f.read())[1] == "true"
+    SET_RS = f.read()
+HAS_POOL = re.search(r"const HAS_POOL: bool = (true|false);", SET_RS)[1] == "true"
 
 
 def pool_json(n):
@@ -147,7 +178,7 @@ def pin(op, s, p):
     return bytes([op]) + len(s).to_bytes(4, "big") + s + p
 
 
-ppos, pall, pseeds = [], [], {op: [] for op in (8, 9, 10, 11, 12, 14, 15)}
+ppos, pall, pseeds = [], [], {op: [] for op in (8, 9, 10, 11, 12, 14, 15, 17)}
 if HAS_POOL:
     pos = {}
     for r in pool_json("stmts.json")["rows"]:
@@ -187,6 +218,19 @@ if HAS_POOL:
             pseeds[b[0]].append(b[1:])
 # op 15's exact input and two neighbours at every set: without a pool op 15 is a miss (L0+L1 review cx L-11)
 pseeds[15] += [bytes(4), bytes(5), bytes(3) + b"\x01"]
+# op 17, as tax_op16's: one decodable statement per form of the generated table POOL_TAX and matrix, every word 0 but the tag,
+# the id and a fee payee where the form has its leg, behind a one-byte proof
+POOL_TAX = re.search(r"const POOL_TAX: .*? = &\[\n(.*?)^\];", SET_RS, re.S | re.M)[1]
+for tag, fee, fields in re.findall(r'"SCAAS[^"]*", \[([^]]*)\], \((true|false),.*?&\[(.*?)\]', POOL_TAX, re.S):
+    for m in ("MDS", "P2"):
+        pid = re.search(rf"PQZH_POOL_TAX_ID_{m}: \[u8; 32\] = \[([^]]*)\]", SET_RS)[1]
+        s = b""
+        for name, n in re.findall(r'"(\w+)", (\d+)', fields):
+            b = {"opTag": tag, "proofSystemId": pid, "feePayee": ", ".join(["0"] * 31 + [str(int(fee == "true"))])}.get(
+                name
+            )
+            s += bytes(int(x, 0) for x in b.split(", ")) if b else bytes(int(n))
+        pseeds[17].append(len(s).to_bytes(4, "big") + s + b"\1")
 # every pool input to the off-chain entry, and a row whose op edit leaves the dedicated keys to the precompile target
 # (cx L-11)
 for t, seeds in (("offchain", pall), ("precompile", [b for b in pall if b[0] not in pseeds])):
@@ -213,8 +257,8 @@ print(
     f"{sum(r['form'] == 'TRANSFER-MULTI' for r in k.load(V, 'negative.json')['rows'])} of them op 7)"
 )
 print(
-    f"seeds.py: {len(split)} honest split inputs -> honest_split.bin; {len(honest) + len(split) + len(sneg)} offchain seeds "
-    f"({len(sneg)} negative.json split_rows)"
+    f"seeds.py: {len(split)} honest split inputs -> honest_split.bin; {len(honest) + len(split) + len(sneg) + len(tax0) + len(tneg)} "
+    f"offchain seeds ({len(sneg)} negative.json split_rows, {len(tneg)} tax_rows); {len(tax0)} taxed inputs -> tax_honest.bin"
 )
 
 

@@ -3,7 +3,9 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** PLAN, not started (2026-12-09). The spec is SPECIFIED; nothing here is built.
+**Status:** partly BUILT on branch `zether-pool-l4-build` (2026-12-24): Tasks 1 to 34 but for what waits.
+Waiting: Task 34's run (its two cases compile, not run yet) on a machine with no other heavy work; Task 35 for CI and the
+owner.
 Reviewed: the Codex rounds of 2026-12-12 to 2026-12-16 with their re-reviews ended with no P0–P2; the fixes
 reached `dev` in PR #108. Every call, read, record
 and check this plan builds is **UNAUDITED** until an AI audit round covers it at its commit
@@ -101,7 +103,7 @@ the entry check.
 | Output | L2 task | State | Read here by |
 |---|---|---|---|
 | the layout pin of `scaas.zether.pool` (`test/v2/layout/namespaces.json`) | 4 | done | 4 |
-| ZAP-0010's counter in the pinned layout and the deposit records | 18 follow-up | SPECIFIED | 4, 27 |
+| ZAP-0010's counter in the pinned layout and the deposit records | 18 follow-up | done (UNAUDITED); its auditor's reader is L3 Task 23's | 4, 27 |
 | the delivery record's form; the typed structs and their pins | 15, 16 | done | through L3 |
 | the entries `mtxPoolDepositPublic`, `mtxPoolDepositHidden`, `mtxPoolWithdraw`, `mtxPoolRagequit`, the auditor link, `mtxPoolWithdrawHidden`, `mtxPoolSetAspRoot`, `poolExclude`, each with its errors by name | 17–24 | 17 done, the rest pending | 20–26 |
 | the ordered pages (`poolLeaves`, `poolDeliveries`, `poolDeposits`, `poolSpends`, the root rings), `poolConfig()`, the relay table and the ABI | 26 | pending | 4, 6, 7, 17, 25 |
@@ -536,20 +538,24 @@ dedication list under its pool's scope; test `imported_view_handle_dedication_li
 **Waits for:** Tasks 4, 5.
 
 **Required properties:** a wallet checkpoint (the last position per list) is bound to the final block it was read at
-(number and hash) and to `assocEpoch`; every incremental read runs at one final block; when `assocEpoch` moved the
+(number and hash) and to `assocEpoch`; every incremental read runs at one final block, a long one in runs of one fixed size and, when the node no
+longer serves that block, on under a newer pin with the whole checked at the last one (ZAP-0056's Change of
+2026-12-23: no history is refused for its length); when `assocEpoch` moved the
 `poolDeposits` pages are reread from position 0 at one block and accepted only when the association tree they give
 (the facade's tree call) equals that block's association root; a checkpoint whose block is no longer canonical is
-discarded along with later notes, lines and spend states. Resume from the last canonical checkpoint. Before
+discarded with the notes, lines and spend states read under it, and every list is reread from position 0 (owner
+2026-12-22; no earlier checkpoint is resumed from). Before
 display, counting or use, give `ua-rs` the canonical leaf words and count for kept entries, including replacement
-openings. Drop entries the facade marks stale (ZAP-0074). Seal ZAP-0056's delivery coverage and its
+openings. Treat an entry the facade marks stale as ZAP-0078's "not yet visible is not stale" says (Task 7's
+addition of 2026-12-22): a reopenable entry deleted, an imported or outgoing one kept and marked unused. Seal ZAP-0056's delivery coverage and its
 content evidence with the checkpoint and restore them with the matching local state. Apply the
 [replay read policy](../../decisions/ARCH-POS-0031.md#delivery-replay-policy) before reusing any cached input.
 
 - [ ] **Step 1: tests** (ZAP-0056's checkpoint vectors): an exclusion behind the cursor with no deposit after it,
   the note shown excluded on the next scan; a checkpoint on a block reorganised away discarded; a rereading whose
   pages do not give the block's association root refused. In `replay_rechecks_kept_openings`, reuse a position
-  for another leaf. Assert no stale note, balance or proving input and removal of the stale entry. Replay with
-  the same leaf as the control. Task 9 repeats the test with a replacement opening. Roll back a covered
+  for another leaf. Assert no stale note, balance or proving input and removal of the stale reopenable entry. Replay with
+  the same leaf as the control. Task 9 repeats the test with a replacement opening, which is kept and marked unused, never removed. Roll back a covered
   delivery position, reuse it on the new branch and assert that the replacement is uncovered.
   In `checkpoint_survives_store_failure` reuse Task 5's boundary fixture on a plain store and a profile.
   Fail entry 65,537 and, separately, the checkpoint write just before publication. Reopen on the prior
@@ -602,6 +608,138 @@ pages, their first record's ordinal and the total delivery count from that read 
 preserve the sealed head unchanged. Retry it with the missing evidence from the same read before advancing.
 Never infer own change from a partial page or treat `waiting` as `not followed` or a fault. Replace a
 superseded head only once L3 resolves the change.
+
+**Added (spec fix 2026-12-22; ZAP-0078's and ZAP-0056's Changes of that day).** "The previous run's requested leaf
+words" above reads as the words named by index of ZAP-0074's Change. Required properties: a line is kept as a line
+record (the record form's own kind, not a deposit's) with its live nullifier and its spends' ordinals; a scan from
+a checkpoint matches the kept nullifiers against the new spend records locally and hands `poolRecover` only the
+matched lines' entries, records and named words, again until nothing matches; no root input is handed for a kept
+line; the named words come from whole pages (the final read, or pages kept under a canonical checkpoint); a discarded checkpoint rereads every list from position 0; the scan
+tries every family-1 version of the UA's registry list at the final block, the list's length bounded first (the
+`namespaces.json` rows for `UAStore` are L2's to add; until then the constants are `ua-rs`'s). Tests:
+`scan_follows_lines_across_scans` no longer ignored; a line spent twice between two scans; the reorganised
+checkpoint with a line advanced past it; versions 1 and 2 with a delivery under 2 found; no read keyed by a
+position in the recorded trace of each. Mutants: only the first match followed; the first
+listed version alone tried.
+
+**Added (fix of 2026-12-22 after the review of that Change; ZAP-0078, ZAP-0056).** Required properties: the live
+nullifier rests sealed in the line record and appears in no log, event, trace or request; an incoming handle keeps
+no line record; **the loop ends**: a line is matched again only when the run returned a nullifier other than the
+one handed, a line returned waiting or as it was is handed once more with the named evidence from the same read
+(this bounds "retry it with the missing evidence" above), then committed as waiting with its record's ordinal,
+shown waiting, and matched from that ordinal by the next scan: at most two continuations per spend record of the
+ranges matched; **a record behind its checkpoint**: the checkpoint (Task 6's record) carries ZAP-0078's
+`linesDigest` over the live and waiting line records and their entries, written in their commit and taken again
+before any match, and a difference drops the pool scope's line records, head entries and checkpoint and rereads
+from position 0; the version
+list is read under ARCH-POS-0015's decryption-read rule and a list above the bound refuses the scan. Tests:
+`scan_rereads_when_a_line_record_is_behind_its_checkpoint` (an entry and line record of one spend earlier put back
+under the newer checkpoint, over a plain `SecureStore`: a reread from 0, the note shown spent; the untouched store
+scanning from its checkpoint with no reread, the control; red before the digest: the note shown live);
+`scan_rereads_when_a_line_record_is_missing`; `whole_store_put_back_scans_on_from_its_checkpoint` (the same notes
+as a fresh wallet's, no reread from 0); `scan_ends_on_a_line_returned_waiting` (the delivery evidence under
+`CREATOR` neither kept nor read, an opening imported there whose note was spent below the checkpoint: the
+continuations counted, at most the bound, the note shown waiting, never live; the next reread from position 0
+follows it; the same import under `LINEAGE` followed at once, the control);
+`incoming_handle_keeps_no_line_record`;
+`live_nullifier_in_no_log_or_request` (a byte search of the trace, the events and the logs, a planted value as the
+positive control); `version_list_above_the_bound_refused_before_any_element` (the element reads counted at zero; a
+list at the bound scanned, the control); `version_of_another_seed_skipped` (a group UA: the member's own versions
+tried, the other member's skipped with no fault); `version_list_read_under_the_decryption_read_rule` (one node
+leaving version 2 out: under the majority option the delivery found; that node alone under the default mode, the
+control: not found, no fault shown). Mutants: `scan-skips-the-lines-digest`,
+killed by the first; `scan-rematches-an-unchanged-nullifier`, killed by the waiting test's count;
+`version-list-elements-before-length`, killed by the bound test.
+
+**Added (fix of 2026-12-22 after the re-review, R1–R5; ZAP-0078's "what a match covers", "the spend records below
+the checkpoint" and "a mismatch and a discarded checkpoint delete only what a reread writes again").** Required properties: **a
+note is shown live only after its nullifier was compared with every spend record from its floor to the read's
+spend count**, whichever call gave the line that nullifier (a continuation: one above the record that made the
+change; a root at or above the starting checkpoint's leaf count: that checkpoint's spend count; any other root,
+0), and is shown waiting until then; a waiting line is matched from its kept ordinal, so its record matches again
+with no step of its own; an opening imported outside a scan (Task 9) is committed waiting from ordinal 0; the
+spend records below the checkpoint come from the kept spend pages, never from a read; the line record gains no
+field; **a digest mismatch and a discarded checkpoint delete
+only line records, the checkpoint with its kept pages and head entries**, never an imported, outgoing or reopenable entry nor another
+record of the scope, and the reread is handed the kept root entries; every commit that writes or deletes a line
+record or its entry (Tasks 7, 9, a landed spend) writes `linesDigest` with it; the digest's bytes are
+ZAP-0078's. Tests, each compared with a fresh wallet's scan of the same read, and each with the unspent case as
+its control (the note shown live, so the test can fail both ways):
+`waiting_line_resolved_is_matched_through_the_passed_pages` (the waiting line of the test above, its change spent
+in a page that scan passed: shown spent after the reread from position 0);
+`imported_opening_spent_below_the_checkpoint_never_shown_live` (shown waiting after the
+import, spent after the scan); `later_version_delivery_spent_below_the_checkpoint_shown_spent`;
+`gains_below_the_checkpoint_matched_from_kept_pages` (below); `digest_mismatch_keeps_imported_and_outgoing_entries` (a line rooted at
+an imported opening and, under `LINEAGE`, an outgoing deposit's opening: after the reread the imported note shown
+and spendable, the outgoing opening held, the head entries equal to a fresh wallet's; the same store with no
+mismatch scanning from its checkpoint, the control); `import_between_scans_needs_no_reread` (the second scan reads
+no leaf page below its checkpoint); `lines_digest_known_answer` (two fixed line records and entries; a third
+record changing it). Mutants: `scan-matches-a-gained-nullifier-from-the-checkpoint`, killed by the first three;
+`scan-reads-spends-from-a-kept-ordinal`, killed by the request-sequence test below; `mismatch-drops-every-entry`, killed by the
+digest test; `import-commits-without-the-digest`, killed by the import test's page count.
+
+**Added (fix of 2026-12-22 after re-review 2, S1–S4, and the owner's three rulings of that day; ZAP-0078's "what
+a scan may read", "a read's own pages are whole", "a discarded checkpoint always rereads from position 0" and
+"not yet visible is not stale").** **Removed, here and in the additions above** (owner 2026-12-22; owner: yes: a
+discarded checkpoint always rereads from position 0; an imported or outgoing entry is never deleted): the cut of
+a line to a surviving checkpoint and the restart of a line at its root, with
+`reorganised_line_with_its_root_past_the_checkpoint_dropped_whole`,
+`line_restarted_at_its_root_is_matched_from_zero` and the mutants `scan-keeps-a-line-rooted-past-the-cut` and "a
+stale entry kept"; Task 6's "resume from the last canonical checkpoint" and "drop entries the facade marks stale";
+the read of `poolSpends` from position 0 for a line, with
+`spend_pages_below_the_checkpoint_read_from_zero_or_not_at_all`; the "evidence withheld, then served" setups.
+Required properties: **the requests a scan, an import or a recovery sends, and their order, are a function of
+the call, the checkpoint, the public state the read returns and the UA with its public registry records**, never
+of the store's lines; the leaf pages and the spend pages below the checkpoint are always kept (owner 2026-12-22:
+96 B a spend record, 32 B a leaf, accepted; Task 6's commit writes them with the checkpoint) and used only when
+their counts equal the checkpoint's, a differing count taken as a digest mismatch; every match and every named
+leaf word below the checkpoint comes from them; a read whose pages stop short of its own counts commits nothing,
+whatever the wallet holds; **a discarded checkpoint drops the line records, the head entries, the checkpoint with
+its coverage and the kept pages and rereads every list from position 0**, in both delivery modes, for every
+reader; a head entry returned stale in a scan from a canonical checkpoint is a digest mismatch; no delivery
+record below the checkpoint is read for a line (the `CREATOR` import spent below the checkpoint waits for the
+next reread from 0, a stated limit the owner kept); the change of a landed own spend is waiting until matched
+from one above its record. **A read behind the
+checkpoint** (its final block number below the checkpoint's) changes nothing and discards nothing; **an entry at
+or above the read's leaf count** is handed to no call and neither it nor its line record is deleted, whatever its
+mark, the note shown waiting until a later read passes its position; **only an entry below the leaf count that
+`ua-rs` returns stale is proven stale**: a reopenable entry is then deleted and found again by the scan; **an
+imported or outgoing entry is never deleted**: it keeps its stored bytes and is marked unused (a record of the
+pool scope beside it), its line record dropped, its note not shown, handed to no run; **only a reread from
+position 0 clears the mark**: that reread has the facade recheck every imported and outgoing entry, marked or
+not, against its own pages before any run takes one, and a matched entry loses its mark and is a root of floor
+0; a scan from a checkpoint leaves the mark. Tests, the fake chain
+recording every request: `scan_requests_are_a_function_of_public_inputs` (the stores of ZAP-0078's list, each
+holding lines; the recorded sequence equal, in order, to the one the test computes from the call, the checkpoint,
+the read's counts and the version list with no access to the store; a planted `poolSpends` read from position 0
+for a waiting line failing it, the positive control); `gains_below_the_checkpoint_matched_from_kept_pages` (the
+three gain tests above run with zero `poolSpends` and `poolLeaves` requests below the checkpoint, counted; the same
+cases with the kept pages removed reread from 0, the control that the count can be non-zero);
+`kept_pages_short_of_the_checkpoint_reread_from_zero` (one spend record short; the whole set, the control);
+`short_delivery_pages_commit_nothing_for_every_reader` (`CREATOR`: a wallet with the spent line and one with no
+line, both with the checkpoint unchanged; the complete read followed, the control);
+`discarded_checkpoint_rereads_from_zero_with_or_without_lines` (each delivery mode; the notes equal to a fresh
+wallet's on the canonical branch, the trace holding no read that starts at an earlier checkpoint's position, a
+planted one failing it; a canonical checkpoint scanned from its own position, the control);
+`landed_spend_change_waits_until_matched`;
+`entry_above_a_lagging_reads_leaf_count_is_kept` (Task 9: an opening imported just after its deposit landed, then
+a scan through a node whose final block is older: the entry's stored bytes and the line record unchanged, the
+note waiting, no call handed the entry; a later read past its position shows it live; the same for an outgoing
+deposit's opening under `LINEAGE`; red before this fix: the entry gone and the later read showing nothing);
+`read_behind_the_checkpoint_changes_nothing` (the store's bytes equal before and after, nothing dropped; a final
+block of the checkpoint's number with another hash discarding it, the control);
+`imported_entry_proven_stale_is_kept_and_marked_unused` (the default mode and the majority option alike: the
+stored bytes unchanged, the mark written, the note not shown, nothing proved from it, no run handed it; a
+reopenable entry proven stale by the same read deleted and found again, the control that a deletion can happen);
+`unused_mark_cleared_only_by_a_reread_from_zero` (a later scan from the checkpoint leaves it; a discarded
+checkpoint and a reread whose pages hold the leaf again: the mark gone, the note shown and spendable; a reread
+whose pages still hold another leaf: still marked, the control). Mutants
+(`ZPL4_TASK=6`, `7`, `9`): `scan-keeps-no-spend-pages` and `scan-rereads-spends-for-a-waiting-line`, killed by the
+request-sequence test; `scan-uses-kept-pages-past-a-differing-count`; `short-read-commits-a-waiting-line`;
+`scan-drops-an-entry-above-the-leaf-count`, killed by the lagging-read test;
+`behind-read-discards-the-checkpoint`; `discarded-checkpoint-resumes-from-an-earlier-one`, killed by the trace of
+the discarded-checkpoint test; `stale-deletes-an-imported-entry`; `marked-entry-handed-to-a-run`;
+`unused-mark-never-cleared`, killed by the reread case.
 
 **Added (L3 plan review U-10, 2026-12-14; ZAP-0053's recovery on `dev`):** `poolRecover` (L3 Task 22) also returns a deposit as `unattributed`, as `own or outgoing, undetermined`, and a line's successor as `not followed`; the scan keeps each as returned, shows an `unattributed` deposit as such and outside the history and the balance, and turns it into an outgoing or an own one only from a record of the sealed store (Task 5), never by inference.
 
@@ -800,7 +938,12 @@ its test and its mutant are not built. (5) **The expected revert is pinned on th
 reverts with the error the SDK expects for that kind (the same arguments with the PoP register, the control), and
 `setPaymentKemKey` with such a placeholder as `sig` reverts `UAUnauthorized(ua)` (signed: stored, the control). A kind
 whose verifier reverts with its own error has that error pinned as its expected one. `registerMsig` is not a write
-of this value and not in this test (a classical-dominant `msig` registers with no signature). (6) **The callers that
+of this value, but the ruling covers the `msig` writes (ZAP-0077's Change of 2026-12-23): the PoP slots of a
+PQ-eligible `msig` are signed, so `registerMsig`, `acceptMembership` and `updateMsig` get the unsigned form with a
+placeholder per signed slot, and their placeholder reverts are pinned in this test, each beside its signed
+control (`UAUnauthorized(ua)` for a failed membership or update signature, the membership case on an unaccepted
+slot; an accepted slot's return without a change pinned apart). Only a classical-dominant `registerMsig` carries
+no signature and is quoted from its real call. (6) **The callers that
 break (round-6 reread Z6-7):** `clients/pqvault-core/tests/e2e.rs` and `clients/pqchat-core/tests/common/chain.rs`
 call `prepare_register(Register { .. })`; this task's commit, part of its one exception, moves both to
 `review_register` then `prepare_register`, with `cargo test --no-run` of both crates under `scripts/capped` in this
@@ -925,6 +1068,26 @@ waits for the preceding record to be final. Prepare and sign it then as its own 
 (ruling 6). Until then show it pending, with no later signature or row held. A locked key waits for unlock.
 Task 13 adds issuance, Task 14 adds publication and republication, and Task 16 exercises view handles.
 
+**Added (2026-12-22; ZAP-0078's Change of that day).** What is owed is kept as the owed-step record (spec fix): no
+signature, no built transaction, written with the first step's row, a step leaving it with its own row, deleted
+when a waited step ended with its record absent. **After a restart the owed step is confirmed again before it is
+signed** (owner 2026-12-22; owner: yes). So "one new row after unlock" below holds for an unlock within the
+session; after a restart the step is shown pending, prepared and quoted, and signed only on a new confirmation.
+Tests: `owed_step_not_signed_after_restart_without_confirmation` (restart with the waited record final: no
+signature produced, zero sends, the step pending; then the confirmation: one new row);
+`owed_step_record_holds_no_signature`; the waited record landed by another device; the first step expired with no
+record: the record deleted, nothing signed. Mutant: the owed step signed at restart, killed by the first.
+**What a restart is** (spec fix 2026-12-22; owner: no): a new process; the first confirmation is held in the
+memory of the process that took it and never written. **An unlock within the session** signing with no new
+confirmation, as said above, is the writer's reading, not the owner's ruling (owner: no, the owner may override).
+Tests added: `owed_step_signed_after_unlock_in_session` (the key locked and unlocked in one process, the waited
+record final: one new row with no new confirmation; the control of the restart test);
+`owed_step_record_holds_no_signature_and_no_confirmation` (the stored bytes after the review's confirmation);
+`owed_step_record_changed_in_one_byte_refused` (nothing signed, zero sends; the unchanged record proceeding, the
+control); `owed_step_failing_a_check_at_prepare_refused_and_deleted` (a ZAP-0077 check made to fail after the
+record was written: refused by name, zero sends, the record gone; the passing step, the control). Mutants:
+`owed-step-confirmation-persisted`, killed by the restart test; `owed-step-record-kept-after-a-failed-check`.
+
 - [ ] **Step 1: tests:** publish and land a version. Exercise the KEM writes on empty, version-1-only
   and version-7-only registries. With 7 dedicated and no published or pending request, only version 1 is
   sent and no request is made. In `first_receive_holds_nothing_signed` inspect both stores between the
@@ -1004,6 +1167,11 @@ version's deliveries), `shared_and_full_handles_issue_for_a_shared_version_token
 `k` = 20 under 7: the default `k` is 21 under 7 and 1 under 1, in both orders of the version list, no read beyond the
 scan's). Mutant: `k-used-counted-for-first-version`, killed by the reversed order.
 
+**Added (coordinator 2026-12-23, from the PQZ L3 round, for both pools).** The terms of a payment request gain one entry:
+the address is not derived from this wallet's own seed. It is shown at issuance and confirmed before the request is given out. Test: a request whose address is another seed's
+(shown, refused without the confirmation) and an own one (no such entry, the control). Mutant: the entry left out of the
+terms shown, killed by it.
+
 - [ ] **Step 1: tests:** refuse another seed's `kemPkHash` and issue for the own one. Test zero,
   highest used +20 and +21, accepting only +20. Reopen with an unpaid issued index and check the next
   default. At the limit refuse the default until a scanned payment moves the bound for that version.
@@ -1050,6 +1218,11 @@ the destination.
 For late dedication of a token with a published or pending request, integrate Task 11's `zether_anon_publish_kem`
 with one user-confirmed republication under the dedicated version. Apply ruling 6 and Task 12's notice
 through finality, refusal or failure. Keep the new publication pending until it lands.
+
+**Added (coordinator 2026-12-23, from the PQZ L3 round, for both pools).** The terms of a payment request gain one entry:
+the address is not derived from this wallet's own seed. It is shown and confirmed before the record is signed. Test: a request whose address is another seed's
+(shown, refused without the confirmation) and an own one (no such entry, the control). Mutant: the entry left out of the
+terms shown, killed by it.
 
 - [ ] **Step 1: tests** (ZAP-0077's `AnonRequestUnverified` vectors, each on the fake chain's lying modes): a
   substituted `aK`; a substituted `kemPk` with its matching hash; a record signed by a key not hashing to the UA; a
@@ -1110,6 +1283,10 @@ with the deposit and the attestation; a request replaced in the proposal alone i
 the payee shown is the attested one. Verify a native member by address and a UA member by registered key
 as in L3 Task 13. Test `role1_check_refuses_a_swapped_request` (another payee's valid request, then self; the builder's
 request approved and its payee shown, the control). Mutant: `cust-role1-payee-unchecked`, killed by it.
+
+**Closed (2026-12-24).** The custody attestation's API changed in the PQZ L3 round, for both pools: the decoded record is
+confirmed before it is signed. This task, built (`d4c453382`) on the attestation before that change, took the new one with
+its tests and mutants (`0ec773231`, list F).
 
 - [ ] **Step 1: tests** (ZAP-0053's vectors through the SDK): an attestation naming another member; one bound to
   another digest; a role-3 attestation by a member other than the version's; one handed with that member's own
@@ -1222,6 +1399,19 @@ With no figure, self-relay returns `GasUnquoted` with zero sends. A gateway quot
 unquoted. Test `no_row_no_figure_self_relay_is_gas_unquoted` and `no_row_no_figure_gateway_quote_is_unquoted`.
 Assert zero estimate requests in each trace. Use a measured row and a named app figure as positive controls.
 The trace must kill `gas-estimate-request-on-missing-row`.
+
+<a id="pool-quote-gateways"></a>**Added (coordinator 2026-12-22, from the review of Task 18, `bda7b0375`; built with the merge of that branch, before
+Task 20).** A pool entry's quote names in `gateways` where the post will go and no other: for a relayer-bound entry the
+one gateway it is built for (`op/pool_door.rs` `Door`), for a fee-0 entry the gateways whose announce lists it in
+`fee0_entries` for the token. A fee-0 entry no gateway lists (a ragequit, a public deposit, an ASP root) is refused
+`SubmitPathNone` at the quote, before the review, and again at `submit`, whose own read decides. The announces
+(`wallet/families/mod.rs` `announces`) are read side by side within one bound: a gateway that does not answer in it is
+passed over and delays no other. Tests: `pool_quote_names_its_gateways` (a bound withdraw with two eligible gateways;
+a ragequit listed by the second alone; an operation outside the pool, its list as before, the control);
+`unlisted_ragequit_refused_at_the_quote` (zero signatures, proofs and posts; listed, the control);
+`hanging_gateway_delays_no_post` (one gateway that never answers beside one that does: the post made within one bound,
+not one a gateway; every gateway silent: refused within it). Mutants: `quote-names-every-gateway`,
+`quote-takes-an-unlisted-entry`, `announces-read-in-turn`, each killed by its test.
 
 - [ ] **Step 1: tests:** each entry quoted with the row of its variant on a fixture table; the dearest-row rule
   with no recipient read in the trace; an unknown key field refused; a depositor kind whose verify is over 2^24 and
@@ -1395,6 +1585,32 @@ relayer-bound (Task 18). A rebuild for another relayer re-signs at the same `sen
 recipient UA, the KEM version and `a_k` (ZAP-0075). Test: `confirmation_shows_the_request_kem_hash_and_k`; `deposit_with_request_replaced_after_confirmation_sends_nothing` (the `kemPk` and `kemPkHash` pair, and `k`;
 L3 Task 16's refusal).
 
+<a id="door-fee-and-relayer"></a>**Added (coordinator 2026-12-22, a security requirement from the review of Task 18, `bda7b0375`; Tasks 21, 22 and
+23).** The fee and the relayer an entry commits to are the ones of the gateway the person confirmed. `admit`
+(`op/pool_door.rs`) compares the relayer alone today, and `Door.fee` is read by nothing after the prepare. Required, for
+a hidden deposit and for either withdraw: (1) **before the proof is built**, at the prepare and at every later build, the
+fee and the relayer handed to `ua-rs` are the confirmed `Door`'s, field by field, else `Argument`, zero proofs; (2)
+**before the post**, at `submit` and at every resend of the row, the fee and the relayer named in the signed message or in
+the proof's public words (a withdraw's `w.fee` and `w.relayer`; a hidden deposit's inner fee and `beneficiaryUA`) equal
+the confirmed `Door`'s, else `Argument`, zero posts, the row unchanged; read from what is posted, never from the
+caller's inputs kept beside it. **The announce is another question** (corrected 2026-12-22): (3) read again before a post, it
+stops the post only when the gateway's relayer is not the committed one or its minimum for the entry is above the committed
+fee; a minimum at or below that fee, lowered or raised, posts the same bytes. A stopped post keeps the row and tells the
+person why; another fee or relayer takes a new confirmation and a new build (ZAP-0059). (4) An operation already posted is
+never ended or freed by a changed announce: its note stays held and its state is read from the chain (ZAP-0091). Tests, each
+for the three entries: `entry_fee_is_the_confirmed_doors` (a build one unit above and one below, at the prepare: zero proofs;
+the message changed after the prepare: zero posts; the equal fee, the control); `entry_relayer_is_the_confirmed_doors`
+(another gateway's relayer, the same two places); `announce_since_the_confirmation` (at a committed fee of 5: the minimum
+lowered to 2, and raised from 2 to 5: the same bytes posted once; raised to 6, then the relayer changed: zero posts, zero
+proofs, the row kept with its reason, and a new confirmation at the new values builds and posts; a hidden deposit's fee is
+the token's `confidentialFee`, so a minimum above it leaves that gateway no path, `SubmitPathNone` without another one);
+`announce_changed_after_the_post_ends_nothing` (each change after a first post: the operation still in flight, its note not
+free for another; landed on the chain, landed here).
+Mutants: `door-fee-uncompared-at-build`, `door-fee-uncompared-at-post`, `door-relayer-uncompared-at-build`,
+`door-relayer-uncompared-at-post`, `door-compared-with-kept-inputs`, `announce-lowered-minimum-stops-the-post`,
+`announce-raised-minimum-posts`, `announce-changed-relayer-posts`, `announce-change-ends-a-posted-row`, each killed by its
+test in each of the three tasks.
+
 - [ ] **Step 1: tests:** land and scan each payee form through `zether_anon_deposit_hidden`. Repeat
   Task 20's refusal cases beside their successful controls. Change the token or `chainUid` separately
   (`AnonRequestForeign`), alter one key byte (`KemHashMismatch`), use a UA with no published request
@@ -1428,16 +1644,15 @@ class.
 
 **Files:** new code under `src/confidential/`, `src/op/prepared.rs`; Test a new `tests/` file
 
-**Waits for:** Tasks 2, 4, 7, 8, 17, 18, 19; L3 Tasks 2, 17, 19; L2 Tasks 19, 21; **the owner's default for the set of
-offsets, before this task is built** (ruling 9; open point 1).
+**Waits for:** Tasks 2, 4, 7, 8, 17, 18, 19; L3 Tasks 2, 17, 19; L2 Tasks 19, 21.
 
 **Required properties:** inputs token, note, leg (`PUBLIC` or `ZETHER`), recipient, amount, relayer and fee
 schedule, under `CREATOR` an in-pool payee's request (checked as a deposit's: `AnonRequestForeign`,
 `KemHashMismatch`) and the optional chosen change `q` (ZAP-0059), kept with the operation. Before proving either withdraw obtain both paths where applicable under Task 4
 and Task 8. Without a head witness show the final scan's note state and make no proof or post.
 `validUntilBlock` comes from a fixed set of offsets from the current block, never a free value. The set is a
-`Limits` value (ruling 9; ZAP-0052's Change of 2026-12-09), its default a placeholder (`<owner's default>`) until
-the owner gives it, and no figure for it is written in this plan or in SDK code before that; the
+`Limits` value (ruling 9; ZAP-0052's Change of 2026-12-24), by default {256, 1024, 4096} blocks (owner 2026-12-24),
+which a chain profile may override; the
 `ctx` binds the relayer and the fee; the review shows the fee in token units (the only guard, ZAP-0077) and warns
 before a full public withdraw of a hidden deposit and on a recipient linked to the depositor (ZAP-0052); the SDK
 only warns and takes the amount the caller gives: it neither rounds nor splits (ruling 10). The class decrypts in
@@ -1452,6 +1667,14 @@ Apply this to Task 23 too. Task 28 covers generic `resend`. A view handle is ref
 **Restated from the spec (2026-12-14; the PQZ re-read's class A-1):** the confirmation's payee, when it comes from a request, shows the request's `kemPkHash` and `k` beside the
 recipient UA, the KEM version and `a_k` (ZAP-0075). Test: `confirmation_shows_the_request_kem_hash_and_k` (a `CREATOR` in-pool transfer). The payee terms and the amount the payee receives are handed to L3's proving call as named
 fields: at the prepare the terms proposed for the review, at a later build the approved five terms kept with the operation and the amount under that build's fee (with a chosen change, `q` on every build), a new fee's amount shown and confirmed as ZAP-0059 states (ZAP-0075; Codex fix re-read of 2026-12-14, Z-1; re-read 3, Z-5; fix re-read 4, Z-13, its test in Task 28; L3 Task 17).
+
+**Added (coordinator 2026-12-22, security).** The fee and the relayer the proof commits to are the confirmed gateway's,
+checked before the proof is built and before every post: [Task 21's requirement](#door-fee-and-relayer), the
+announce read apart from them: its tests and mutants repeated here for this entry.
+**Owed from Task 18 (its review, finding 1):** `withdraw_path_by_its_statement` holds the path rule on both withdraw
+statements alone. This task's first test takes a prepared withdraw through `submit`: posted to the gateway it was built for,
+`Argument` when the statement's `w.relayer` is not that gateway's, `ConfirmationMissing` on a self-relay without the
+confirmation.
 
 - [ ] **Step 1: tests:** a withdraw on each leg landed; the in-pool payee's refusals; a free `validUntilBlock`
   impossible by the call's inputs and an offset outside the configured set refused (a `Limits` set of the test's
@@ -1498,6 +1721,10 @@ Apply Task 22's initial proof and self-relay checks. A mismatched recipient pair
 **Restated from the spec (Codex fix re-read of 2026-12-14, Z-1, Z-4):** the confirmation of a `CREATOR` in-pool transfer shows the payee's five terms here as Task 22's does, and they are
 handed with the payee's amount to L3's proving call as named fields, proposed at the prepare and the approved five terms at a later build with the amount under that build's fee, as Task 22's (ZAP-0075; L3 Task 17; re-read 3, Z-5; fix re-read 4, Z-13). Test:
 `hidden_withdraw_confirmation_shows_the_request_kem_hash_and_k`.
+
+**Added (coordinator 2026-12-22, security).** The fee and the relayer the proof commits to are the confirmed gateway's,
+checked before the proof is built and before every post: [Task 21's requirement](#door-fee-and-relayer), the
+announce read apart from them: its tests and mutants repeated here for this entry.
 
 - [ ] **Step 1: tests:** a hidden-amount withdraw landed and its credit found by the recipient; `auditorCopy` under
   the three modes. Give the prover another UA's `Y_rcpt` and assert the local refusal. With the correct
@@ -1561,7 +1788,12 @@ counters. No read singles out a note. A gateway status never settles a row and n
 - Compare ASP sequences without subtraction. Below `seq` the post is pending regardless of slot contents.
   While `seq ≤ aspSeq < seq + 30`, the slot's matching root means landed and a different one consumed.
   At `aspSeq ≥ seq + 30` show **sequence passed** when state alone cannot identify the post.
-  Where available the `PoolAspRoot` event decides it.
+  Where available the `PoolAspRoot` event decides it. **Its stored value** (ZAP-0077's spec fix of 2026-12-22):
+  the row is Ended and stored `consumed`, shown "sequence passed"; stored `landed` only where a final read holds
+  `PoolAspRoot(root, seq)` with the publication's own root; no other value. Tests:
+  `asp_post_rotated_out_stored_consumed`, `asp_post_rotated_out_with_its_own_root_event_stored_landed`,
+  `asp_post_rotated_out_with_another_roots_event_stored_consumed`; mutant `asp-rotated-out-landed-on-any-event`
+  (`landed` stored on any event at that `seq`), killed by the third.
 - With the record absent and no consumption, expire an attempt only past its `validUntilBlock` at
   finality. For a hidden deposit use the earlier of the entry's and `t.validUntilBlock`. Expire the
   operation only when every attempt has expired.
@@ -2046,6 +2278,30 @@ ZAP-0059's explicit choice for any self-relayed withdraw.
   A filtered, missing or skipped case fails the gate. Take no timings.
 - [ ] **Step 2:** record `step | commit | rc | counts` and gateway type. Commit `zether-pool L4 T34: local e2e`.
 
+### Task 34a: A public destination; the regular figure on the pool's entries (ZAP-0077)
+
+**Waits for** Step 1 of Task 36a of the [PQZ pool's L4 plan](2026-12-09-pqz-anonymity-l4.md), which changes the
+quote's regular figure in `src/op/` for every entry; this task holds the Zether pool's own cases.
+
+**Files:** Modify `clients/scaas-sdk/src/confidential/pool_withdraw.rs` and its tests.
+
+**Required properties** (SPECIFIED, controller calls 2026-12-27):
+- ZAP-0077 "A public destination is checked before the proof": on each leg of `zether_anon_withdraw` a recipient
+  without its registry record is `ReceiverUnregistered`, and one whose record is of a kind the leg does not accept
+  `ReceiverKindNotAccepted` (the SDK spec's §7.1), before any proof and any send; the hidden-amount withdraw makes no
+  such read.
+- The pool's entries hold [CLI-SDK-0009](../../decisions/CLI-SDK-0009.md)'s regular figure: a withdraw, a
+  hidden-amount withdraw and a ragequit quoted on a chain profile that names the cap pass where their
+  `max(floor, standard)` is under it and are `GasAboveTxCap` one gas over; their gas limit is the whole figure plus
+  half of it, cut to the total cap and never below the whole figure; the taxed fits (ZTX-0030, ZPX-0014) decide on
+  the same figures as the quote of the same payment.
+
+- [ ] **Step 1:** the tests of ZAP-0077's paragraph, both names on both legs, and those of the figures, red; implement
+  the check before the proof; green.
+- [ ] **Step 2: Mutants** (`ZPL4_TASK=34a`): the three of ZAP-0077's paragraph; a record of another kind passing on
+  leg `ZETHER`; the taxed fit keeping a figure of its own; a limit cut below the whole figure.
+- [ ] **Step 3:** G-sdk with `zether-anon`, G-fmt, G-docs. **Commit** `zether-pool L4 T34a: a public destination`.
+
 ### Task 35: The round end ([ARCH-POS-0032](../../decisions/ARCH-POS-0032.md))
 
 - [ ] **Step 1:** check the group records and each task's local mutant record. On the owner's word scan the
@@ -2120,8 +2376,8 @@ The open points this plan listed, as ruled; each is applied in the tasks named. 
   note, and the hidden deposit. Applied: Tasks 2, 22, 29 (Tasks 23 and 24 through Task 29's scan and traces).
 - **Ruling 8, registration without the other pool's signer (was open point 9).** Refused `FeatureMissing`; the
   shared row is built once, by whichever L4 round comes first. Applied: Task 10.
-- **Ruling 9, the `validUntilBlock` offsets (was open point 10).** A `Limits` value; the plan keeps a placeholder;
-  the owner gives the default before Task 22 is built. Applied: Task 22; the default is open point 1 below.
+- **Ruling 9, the `validUntilBlock` offsets (was open point 10).** A `Limits` value; its default is {256, 1024, 4096}
+  blocks, and a chain profile may override the set (owner 2026-12-24). Applied: Task 22.
 - **Ruling 10, public amounts (was open point 11).** The SDK warns only; the caller chooses. Applied: Task 22.
 - **Ruling 11, the dummy delivery record (was open point 14).** A named input the caller sets; the SDK writes the
   dummy record. Applied: Tasks 20, 21.
@@ -2134,16 +2390,51 @@ Answered by controller calls (grounded in existing rules; the owner may override
 S3 (was open point 5; controller call 6), the node's door (was 12; call 7), the call names (was 13; call 8), the
 beneficiary's line (was 15; call 9).
 
+## Readings for the round-end review
+
+Two places where the built `poolRecover` (`clients/ua-rs/src/wallet/pool/recover.rs`) reads its rule in its own way.
+Kept by the coordinator until the round-end review rules on each.
+
+1. **A change at or below the spent note's position** ([ZAP-0074](../specs/2026-11-30-zether-anonymity-ua-rs.md#ZAP-0074)'s
+   Change of 2026-12-22 (3)). The rule: `Argument`, "decided before any key is used". Built: `Argument`, but decided in
+   the walk (`walk`), after the nullifier is computed: which note a record spends is known only by its nullifier, which
+   needs the key. The other half, a change at or above the leaf count, needs no note and is decided first (`words_ok`).
+2. **`LineRoot::Continued`** (the same Change, (2) and (3); [ZAP-0053](../specs/2026-11-30-zether-anonymity-ua-rs.md#ZAP-0053)'s
+   outcomes). The rule names no outcome for a line continued from an entry whose owner is none of the seed's addresses in
+   the versions given. Built: a new outcome `Continued` beside the line; the caller keeps the outcome of its own record.
+
+Ruled (controller's call of 2026-12-22; the owner may override): **a checkpoint read under another source or read policy.**
+[ARCH-POS-0031](../../decisions/ARCH-POS-0031.md#delivery-replay-policy) holds. A checkpoint, with the pages kept beside it,
+whose reads the current node list and agreement setting would not take is a discarded checkpoint: a reread from position 0,
+ZAP-0078's cause (d). An agreed read names the nodes that agreed first, not every node that would have: taking one of
+those off the list may force a reread although another honest node stays (the safe direction, accepted). Built with Task 7 (`cached_inputs_held_to_the_read_policy`); ZAP-0078's Change gets the sentence.
+
+## Closed item: the versions a scan tries
+
+Closed: a scan reads the UA's published version list under the decryption-read rule and tries every version whose key the
+handle holds (`version_of_another_seed_skipped`, `version_list_above_the_bound_refused_before_any_element`). The text below
+is the item as it stood.
+
+Task 7 scans payment KEM version 1 alone (`VERSIONS` in `clients/scaas-sdk/src/confidential/pool_notes.rs`), so a delivery
+under a dedicated version is not found. Closing it needs the `UAStore` rows ZAP-0056 names (the version list, each
+`payKemHash`, the registration rows) in `smartcontracts/evm/test/v2/layout/namespaces.json`, written and checked by a forge
+test, and the constants of `ua-rs` checked against them. What waits for it:
+
+- the tests `version_list_above_the_bound_refused_before_any_element`, `version_of_another_seed_skipped`,
+  `version_list_read_under_the_decryption_read_rule`, and Task 7's omitted-version and substituted-record cases, with the
+  part of the majority restart where the nodes disagree on the registry; the mutant `version-list-elements-before-length`;
+- the coverage key's `kemPkHash` (`1:<version>` until then);
+- the UA's public Zether key a full view handle reads its own hidden deposits and credits by (its caller's input until then).
+
 ## Open points for the owner
 
-1. **The default set of `validUntilBlock` offsets** (ZAP-0052's Change of 2026-12-09; ruling 9). The owner gives it
-   before Task 22 is built; until then the plan and the code hold a placeholder and Task 22 does not start.
+None. The default set of `validUntilBlock` offsets was answered on 2026-12-24 (ruling 9).
 
 ## Appendix — rule → task
 
 | Rule | Covered by | Note |
 |---|---|---|
-| ZAP-0052 | 13, 18, 21, 22 | the fresh index, the schedule, the root, expiry, the warnings (the SDK only warns, ruling 10); the dummy record: 20, 21; the offsets' default: open point 1 |
+| ZAP-0052 | 13, 18, 21, 22 | the fresh index, the schedule, the root, expiry, the warnings (the SDK only warns, ruling 10); the dummy record: 20, 21; the offsets' default: ruling 9 |
 | ZAP-0056 integrity, block, privacy | 4, 7, 24, 25 | every later read joins Task 4's trace |
 | ZAP-0056 nothing secret of the destination, paying by UA | 14, 20, 21, 23 | |
 | ZAP-0056 checkpoints, per delivery, before showing, ASP lists | 6, 7, 8 | fetching a list: L5 |
@@ -2169,3 +2460,4 @@ beneficiary's line (was 15; call 9).
 | S4 BCF-0002, -0004, -0007 | — | -0002, -0004 PROPOSED, layers above; -0007 adds nothing |
 | S5 | — | PQZ's; not read |
 | S6 RFP-0004, -0005, -0008 (SDK readers) | 3, 32 | the script: S6's round |
+| ZAP-0077, a public destination; CLI-SDK-0009's Change of 2026-12-27 on the pool's entries | 34a | SPECIFIED; the shared quote code is the PQZ pool's L4 plan's Task 36a |

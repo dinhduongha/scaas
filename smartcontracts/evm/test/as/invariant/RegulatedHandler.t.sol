@@ -6,6 +6,7 @@ import {NormalZetherToken} from "../../../src/zether/NormalZetherToken.sol";
 
 import {NormalPqzToken} from "../../../src/pqz/NormalPqzToken.sol";
 
+import {PqzNamed} from "../../pqz/helpers/PqzNamed.sol";
 import {noVerdict} from "../../pqz/helpers/PqzVerdicts.sol";
 import {PayMetaKit} from "../../helpers/PayMetaKit.sol";
 import {Test} from "forge-std/Test.sol";
@@ -72,7 +73,7 @@ abstract contract RegCore is Test {
     bytes32 internal constant SHP = bytes32(uint256(uint160(MetaTxLib.SHIELD_POOL)));
     // keccak256(abi.encode(uint256(keccak256("scaas.governance")) - 1)) & ~bytes32(uint256(0xff)) (GovernanceLib._STORAGE)
     uint256 internal constant GOV_SLOT = 0x0a3a361961b35589cdb03530b6f9e23a4db6ca9a0dad5ddf5d7761c7fabc8700;
-    uint256 internal constant REG_GAS = 50_000; // RegulatedBase.COMPLIANCE_REGISTRY_GAS
+    uint256 internal constant REG_GAS = 50_000; // RegulatedLib.COMPLIANCE_REGISTRY_GAS
     bytes32 internal constant CREF = bytes32(uint256(0xC0FFEE));
 
     address internal cT;
@@ -214,7 +215,7 @@ abstract contract RegCore is Test {
 
     function _legsHash() internal view returns (bytes32) {
         if (!cWrapped) return 0;
-        (uint96 n, uint96 d, uint256 r,, bool e) = WrappedToken(payable(cT)).legOf(cLeg);
+        (uint96 n, uint96 d, uint256 r,, bool e,) = WrappedToken(payable(cT)).legOf(cLeg);
         return keccak256(abi.encode(n, d, r, e));
     }
 
@@ -1022,6 +1023,9 @@ abstract contract RegPqzHandler is PqzRegFixture, RegCore {
                     ? IPqzToken.mtxConfidentialTransfer.selector
                     : IPqzToken.mtxConfidentialTransferCompact.selector,
                 _multi(form == 1, rec, ben, top, ++seed),
+                PqzNamed.sharedAuditor(address(tok)),
+                uint64(0),
+                uint8(0),
                 PROOF,
                 _pqAuth(),
                 "",
@@ -1033,6 +1037,9 @@ abstract contract RegPqzHandler is PqzRegFixture, RegCore {
                     ? IPqzToken.mtxConfidentialTransferSingle.selector
                     : IPqzToken.mtxConfidentialTransferSingleCompact.selector,
                 _single(form == 3, bob, ben, top, ++seed),
+                PqzNamed.sharedAuditor(address(tok)),
+                uint64(0),
+                uint8(0),
                 PROOF,
                 _pqAuth(),
                 "",
@@ -1250,7 +1257,10 @@ abstract contract RegZetherHandler is ZetherRegFixture, RegCore {
         if (_op(
                 K_MOVE,
                 address(this),
-                abi.encodeCall(IZetherToken.mtxConfidentialTransferSingle, (_zSingle(x.payload, _none()), x.proof))
+                abi.encodeCall(
+                    IZetherToken.mtxConfidentialTransferSingle,
+                    (_zSingle(x.payload, _none()), _namedAud(_zSingle(x.payload, _none())), 0, x.proof)
+                )
             )) {
             zacc[i] -= v;
             zpend[j] += v;
@@ -1287,6 +1297,8 @@ abstract contract RegZetherHandler is ZetherRegFixture, RegCore {
                         ? IZetherToken.mtxConfidentialTransferCompact.selector
                         : IZetherToken.mtxConfidentialTransfer.selector,
                     _zMulti(x.payload, _none()),
+                    _namedAud(_zMulti(x.payload, _none())),
+                    0,
                     x.proof
                 )
             )) {

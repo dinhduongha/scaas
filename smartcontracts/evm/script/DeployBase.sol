@@ -9,10 +9,11 @@ import {Vm, VmSafe} from "forge-std/Vm.sol";
 import {OpenFactory} from "../src/factory/OpenFactory.sol";
 import {OpenFactoryLib} from "../src/factory/OpenFactoryLib.sol";
 import {IOpenFactory} from "../src/factory/IOpenFactory.sol";
-import {IFactoryToken} from "../src/factory/IFactoryToken.sol";
+import {IFactoryToken, ENV_ZETHER_TAX, ENV_ZETHER_POOL_TAX} from "../src/factory/IFactoryToken.sol";
 import {ChainEnvCode} from "../src/factory/ChainEnvCode.sol";
 import {MetaTxLib} from "../src/common/MetaTxLib.sol";
 import {GovernanceLib} from "../src/governance/GovernanceLib.sol";
+import {RoleHolderLevelLib} from "../src/governance/RoleHolderLevelLib.sol";
 import {GovernanceBits} from "../src/governance/GovernanceBits.sol";
 import {GovernanceRouter} from "../src/governance/GovernanceRouter.sol";
 import {TokenStore} from "../src/metatx/TokenStore.sol";
@@ -22,10 +23,18 @@ import {HederaLib} from "../src/hedera/HederaLib.sol";
 import {TradeLib} from "../src/trade/TradeLib.sol";
 import {ZetherLib} from "../src/zether/ZetherLib.sol";
 import {ZetherWrappedLib} from "../src/zether/ZetherWrappedLib.sol";
+import {FaceLedgerLib} from "../src/metatx/FaceLedgerLib.sol";
+import {ZetherAuditorLib} from "../src/zether/ZetherAuditorLib.sol";
+import {ZetherTaxLib} from "../src/zether/ZetherTaxLib.sol";
+import {ConfTaxLib} from "../src/regulated/ConfTaxLib.sol";
+import {ZetherTaxInnerProductVerifierBls12381} from "../src/zether/ZetherTaxInnerProduct.sol";
+import {ZetherTaxVerifierBls12381, IZetherTaxVerifier} from "../src/zether/ZetherTaxVerifier.sol";
 import {ZetherPoolLib} from "../src/zether/pool/ZetherPoolLib.sol";
 import {ZetherPoolSpendLib} from "../src/zether/pool/ZetherPoolSpendLib.sol";
 import {PoseidonBls} from "../src/zether/pool/PoseidonBls.sol";
 import {ZetherPoolVerifier} from "../src/zether/pool/ZetherPoolVerifier.sol";
+import {ZetherPoolTaxLib} from "../src/zether/pool/ZetherPoolTaxLib.sol";
+import {ZetherPoolTaxVerifier} from "../src/zether/pool/ZetherPoolTaxVerifier.sol";
 import {IZetherPoolVerifier} from "../src/zether/pool/IZetherPoolVerifier.sol";
 import {IZetherPool} from "../src/zether/pool/IZetherPool.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
@@ -74,7 +83,7 @@ import {FndsaVerifier} from "../src/ua/FnDsa.sol";
 import {SlhdsaVerifier} from "../src/ua/SlhDsa.sol";
 import {UAPrecompileProbe} from "./UAPrecompileProbe.sol";
 import {kindModuleNames, kindImplArgs} from "./KindModules.sol";
-import {pqzLibs, withRegulatedLib} from "./PqzClosure.sol";
+import {pqzLibs, withRegulatedLib, withConfTaxLib} from "./PqzClosure.sol";
 import {ImplArgs} from "../src/metatx/ITokenModule.sol";
 import {ZetherDisclosure} from "../src/zether/ZetherDisclosure.sol";
 import {ZetherStatements} from "../src/zether/ZetherStatements.sol";
@@ -261,6 +270,12 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
         return ["mldsa44", "mldsa65", "mldsa87", "fndsa512", "fndsa1024"][j];
     }
 
+    /// @notice Kind `j`'s software path as `pqPaths` and the deploy JSON name it (pq-kind-path KP-1): `cache` for ML-DSA (the
+    ///         registry's expanded-key cache), `solidity` for Falcon.
+    function _pqSoftware(uint256 j) internal pure returns (string memory) {
+        return j < 3 ? "cache" : "solidity";
+    }
+
     /// @notice CTR-UA-0069, NET-EVM-0015: the chain's own precompile of kind `j`, `0x…5caa0012` / `…0013` / `…0014` for
     ///         ML-DSA, `0x…5caa0015` / `…0016` for Falcon. A profile's listing of any other address (EIP-8052's, a Draft
     ///         one) is no candidate (FP-9, FP-16).
@@ -331,10 +346,15 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
     ///         <kind>`), never Solidity: the wrapper's constructor reverts on a failed probe, so code there is the chain's
     ///         answer. Whether the kind is installed stays `_pqKindFits` and `_cacheFits` (a cap that does not fit `budget`:
     ///         no verifier, 0). Nothing is handed in.
+    ///         Spec 2026-12-21-pq-kind-path KP-3, KP-6: on a profile that declares `pqPaths` (`_pqPaths`) the declaration
+    ///         alone: a kind declared `precompile` is a candidate at its declared address with no activation, any other
+    ///         takes the software path; neither flag is read (`_pqPathsGate` refused them, KP-7).
     function _pqVerifier(uint256 j, uint64 budget) internal returns (address v, uint64 cap) {
         uint16 kind = _pqKind(j);
-        (address c, uint256 activation, bool listed) =
-            (j < 3 ? mldsaPrecompile : fndsaPrecompile) ? _pqCandidate(j) : (address(0), 0, false);
+        (bool declared, bool[5] memory pre, address[5] memory at) = _pqPaths();
+        (address c, uint256 activation, bool listed) = declared
+            ? (at[j], 0, pre[j])
+            : (j < 3 ? mldsaPrecompile : fndsaPrecompile) ? _pqCandidate(j) : (address(0), 0, false);
         if (listed && block.timestamp >= activation) {
             cap = _pqPrecompileCap(j);
             if (!_pqKindFits(cap, budget)) return (address(0), cap);
@@ -358,6 +378,152 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
         } else {
             v = address(new FndsaVerifier{salt: salt}(kind, address(0), "", "", 0));
         }
+    }
+
+    /// @notice Spec 2026-12-21-pq-kind-path KP-1, KP-2 (docs/networks/evm.md#pq-paths): the chain profile's
+    ///         (`_chainProfile`) `pqPaths`, each PQ verify kind's path: `precompile` with its `address` (20 bytes, non-zero)
+    ///         and `source`, or the kind's software path (`cache` for ML-DSA, `solidity` for Falcon) with no address.
+    ///         `declared` false: no declaration, the flags and the listing decide as before (KP-8). A malformed one is
+    ///         refused `CHAIN_ROW_PQ_PATHS` naming the row and the case, as `script/deploybook.py`'s `pq_paths` does, all its
+    ///         cases but a repeated key (forge's JSON reader keeps the last value and reports none: the Python readers'
+    ///         case, deploy.sh evm runs it on the run-time profile before forge).
+    function _pqPaths() internal view returns (bool declared, bool[5] memory pre, address[5] memory at) {
+        (string memory t, string memory p, bool found) = _chainProfile();
+        string memory q = string.concat(p, ".pqPaths");
+        if (!found || !vm.keyExistsJson(t, q)) return (false, pre, at);
+        string memory row = bytes(p).length == 0 ? "run-time profile" : vm.parseJsonString(t, string.concat(p, ".key"));
+        string[] memory keys;
+        try vm.parseJsonKeys(t, q) returns (string[] memory k) {
+            keys = k;
+        } catch {
+            _pqPathsNo(row, "pqPaths is not an object");
+        }
+        if (
+            vm.keyExistsJson(t, string.concat(p, ".keepsOwnPrecompiles"))
+                || vm.keyExistsJson(t, string.concat(p, ".ownPrecompiles"))
+        ) {
+            _pqPathsNo(row, "pqPaths beside keepsOwnPrecompiles or ownPrecompiles");
+        }
+        for (uint256 i; i < keys.length; ++i) {
+            bool kind;
+            for (uint256 j; j < 5; ++j) {
+                kind = kind || keccak256(bytes(keys[i])) == keccak256(bytes(_pqName(j)));
+            }
+            if (!kind) {
+                _pqPathsNo(row, string.concat(keys[i], " is no kind (mldsa44, mldsa65, mldsa87, fndsa512, fndsa1024)"));
+            }
+        }
+        for (uint256 j; j < 5; ++j) {
+            (pre[j], at[j]) = _pqPathOf(t, string.concat(q, ".", _pqName(j)), row, j);
+            for (uint256 i; i < j; ++i) {
+                if (pre[i] && pre[j] && at[i] == at[j]) {
+                    _pqPathsNo(
+                        row, string.concat(_pqName(i), " and ", _pqName(j), " at one address ", vm.toString(at[j]))
+                    );
+                }
+            }
+        }
+        return (true, pre, at);
+    }
+
+    /// @notice `_pqPaths`' check of kind `j`'s entry at `e` of `t`: whether it is `precompile`, and its address.
+    function _pqPathOf(string memory t, string memory e, string memory row, uint256 j)
+        internal
+        view
+        returns (bool pre, address at)
+    {
+        string memory n = _pqName(j);
+        if (!vm.keyExistsJson(t, e)) _pqPathsNo(row, string.concat(n, " missing (a row declares all five kinds)"));
+        // forge's parseJsonKeys reverts on a string, number, bool, null or array; an empty object goes on to the path check
+        // (deploybook.py refuses it there too)
+        try vm.parseJsonKeys(t, e) returns (string[] memory) {}
+        catch {
+            _pqPathsNo(row, string.concat(n, " is not an object"));
+        }
+        string memory path = _pqJsonString(t, string.concat(e, ".path"));
+        string memory soft = _pqSoftware(j);
+        pre = keccak256(bytes(path)) == keccak256("precompile");
+        if (!pre && keccak256(bytes(path)) != keccak256(bytes(soft))) {
+            _pqPathsNo(row, string.concat(n, ".path ", path, " is not precompile or ", soft));
+        }
+        if (!pre) {
+            if (vm.keyExistsJson(t, string.concat(e, ".address"))) {
+                _pqPathsNo(row, string.concat(n, ": the software path ", soft, " with an address"));
+            }
+            return (false, address(0));
+        }
+        bytes memory a = bytes(_pqJsonString(t, string.concat(e, ".address")));
+        bool hex40 = a.length == 42 && a[0] == "0" && a[1] == "x";
+        for (uint256 i = 2; hex40 && i < 42; ++i) {
+            bytes1 c = a[i];
+            hex40 = (c >= "0" && c <= "9") || (c >= "a" && c <= "f") || (c >= "A" && c <= "F");
+        }
+        if (hex40) at = vm.parseAddress(string(a));
+        if (at == address(0)) {
+            _pqPathsNo(row, string.concat(n, ": precompile without a 20-byte non-zero address"));
+        }
+        if (bytes(_pqJsonString(t, string.concat(e, ".source"))).length == 0) {
+            _pqPathsNo(row, string.concat(n, ": precompile without its source"));
+        }
+    }
+
+    /// @notice The string at `key` of `t`; "" where it is missing or not a string.
+    function _pqJsonString(string memory t, string memory key) internal view returns (string memory) {
+        if (!vm.keyExistsJson(t, key)) return "";
+        try vm.parseJsonString(t, key) returns (string memory s) {
+            return s;
+        } catch {
+            return "";
+        }
+    }
+
+    function _pqPathsNo(string memory row, string memory c) internal pure {
+        revert(string.concat("CHAIN_ROW_PQ_PATHS: ", row, ": ", c, " (spec 2026-12-21-pq-kind-path KP-2)"));
+    }
+
+    /// @notice KP-2, KP-7, KP-21, before any registry transaction (`_deployUARegistry`): the profile's declaration checked
+    ///         (`_pqPaths`); on a declaring profile a set `MLDSA_PRECOMPILE`, `FNDSA_PRECOMPILE` or `DEPLOY_SET`
+    ///         (`_pqPathFlagsSet`) refused `PQ_FLAG_WITH_PATHS`, and each address declared `precompile` holding code
+    ///         (`_pqCodeAt`) refused `PQ_PRECOMPILE_HAS_CODE <kind>`.
+    function _pqPathsGate() internal view {
+        (bool declared, bool[5] memory pre, address[5] memory at) = _pqPaths();
+        if (!declared) return;
+        string memory set = _pqPathFlagsSet();
+        require(
+            bytes(set).length == 0,
+            string.concat(
+                "PQ_FLAG_WITH_PATHS: ",
+                set,
+                " set on a profile that declares pqPaths (spec 2026-12-21-pq-kind-path KP-7)"
+            )
+        );
+        for (uint256 j; j < 5; ++j) {
+            require(
+                !pre[j] || !_pqCodeAt(at[j]),
+                string.concat(
+                    "PQ_PRECOMPILE_HAS_CODE ",
+                    _pqName(j),
+                    ": the declared address ",
+                    vm.toString(at[j]),
+                    " holds code (spec 2026-12-21-pq-kind-path KP-21)"
+                )
+            );
+        }
+    }
+
+    /// @notice KP-7: the names of the variables a declaring profile refuses that this run's environment sets (non-empty),
+    ///         comma-separated; "" for none. A test harness overrides it (the process env is shared by parallel tests).
+    function _pqPathFlagsSet() internal view virtual returns (string memory set) {
+        string[3] memory names = ["MLDSA_PRECOMPILE", "FNDSA_PRECOMPILE", "DEPLOY_SET"];
+        for (uint256 i; i < 3; ++i) {
+            if (bytes(vm.envOr(names[i], string(""))).length == 0) continue;
+            set = bytes(set).length == 0 ? names[i] : string.concat(set, ", ", names[i]);
+        }
+    }
+
+    /// @notice KP-21's code read: whether `a` holds code on the chain. A test harness overrides it for its etched stand-in.
+    function _pqCodeAt(address a) internal view virtual returns (bool) {
+        return a.code.length != 0;
     }
 
     /// @notice FP-16 (owner 2026-12-08, §0 items 6 and 7 (d)): the Draft probe is refused this round. A chain profile
@@ -391,12 +557,31 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
         }
         if (!_isTestChain(block.chainid)) return ("", "", false);
         j = _runtimeProfile();
+        // review D-4, R1-D-11 (KP-2): a supplied profile's genesisHash is required, `0x` and 64 hex digits, else refused by
+        // name as deploy.sh and the chain step refuse it (deploybook.runtime_profile): a missing, short or non-hex one
+        // matched no chain and the profile was dropped silently, the flags deciding
+        if (bytes(j).length != 0) {
+            require(
+                vm.keyExistsJson(j, ".genesisHash") && _isHash(bytes(vm.parseJsonString(j, ".genesisHash"))),
+                "PQ_PROFILE_GENESIS: the run-time profile's genesisHash is not 32 bytes of 0x-hex"
+            );
+        }
         if (
             bytes(j).length == 0 || !vm.keyExistsJson(j, ".chainId") || !vm.keyExistsJson(j, ".genesisHash")
                 || vm.parseJsonUint(j, ".chainId") != block.chainid
                 || ChainUid.derive(vm.parseJsonBytes32(j, ".genesisHash"), block.chainid) != uid
         ) return ("", "", false);
         return (j, "", true);
+    }
+
+    /// @notice `0x` and 64 hex digits (either case), as deploybook.runtime_profile's `0x[0-9a-fA-F]{64}`.
+    function _isHash(bytes memory g) private pure returns (bool) {
+        if (g.length != 66 || g[0] != "0" || g[1] != "x") return false;
+        for (uint256 i = 2; i < 66; ++i) {
+            bytes1 c = g[i];
+            if (!((c >= "0" && c <= "9") || (c >= "a" && c <= "f") || (c >= "A" && c <= "F"))) return false;
+        }
+        return true;
     }
 
     /// @notice The run-time test profile: the content of the file `PQ_TEST_PROFILE` names (a JSON object, one profile row),
@@ -510,6 +695,29 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
         (uint256 regular, uint256 state) = _measuredGas(to, data);
         releaseGas[name] = [regular, state];
         _checkMeasuredGas(name, regular, state, _blockGasLimit());
+    }
+
+    /// @notice Public wraps plan B6 (review E-4, Codex E-7): before a kind 3 / 5 release is sent, the release run once in a
+    ///         snapshot of this simulation (as `_measuredGas`, the broadcast paused, nothing of it sent) and its
+    ///         implementation asked both hooks (`PublishGuard.wrapHooks`): a release without them on a factory with the entry
+    ///         reverts `PUBLISH_WRAP_HOOKLESS` with its remedy, nothing sent. **UNAUDITED.**
+    function _requireWrapHooks(OpenFactory f, IOpenFactory.TokenKind kind, bytes memory code, bytes memory implArgs)
+        internal
+    {
+        if (uint8(kind) != 3 && uint8(kind) != 5) return;
+        (VmSafe.CallerMode mode, address sender,) = vm.readCallers();
+        bool broadcasting = mode == VmSafe.CallerMode.RecurrentBroadcast;
+        if (broadcasting) vm.stopBroadcast();
+        else sender = address(this);
+        // read before the prank: an argument's external call would take the prank, the deploy then the script's
+        bytes32 uid = f.chainUid();
+        uint256 snap = vm.snapshotState();
+        vm.prank(sender);
+        address impl = f.deployTokenImplementation(kind, 1, 1, code, implArgs, uid);
+        string memory refusal = PublishGuard.wrapHooks(address(f), uint8(kind), impl);
+        vm.revertToStateAndDelete(snap);
+        if (broadcasting) vm.startBroadcast(sender);
+        require(bytes(refusal).length == 0, string.concat(refusal, ": ", PublishGuard.remedy(refusal)));
     }
 
     /// @notice The measured figures of each release the public gate passed: `[regular, state]`.
@@ -631,11 +839,16 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
     }
 
     /// @notice The test / dev chains (owner ruling 2026-10-20), a fixed list: local dev (31337, 1337), the node e2e's
-    ///         anvils (31900–31999), 22779, Hedera 296–298 and the public testnets of chain-uids.json (Ethereum Sepolia,
-    ///         Hoodi, Holesky; ETC Mordor; BSC, Gnosis Chiado, Polygon Amoy, Base, Celo Sepolia and Alfajores, OP,
+    ///         anvils (31900–31999), the SCaaS testnet 22779 and the two local chains 22780, 22781 (local-chain.sh),
+    ///         Hedera 296–298 and the public testnets of chain-uids.json (Ethereum Sepolia, Hoodi, Holesky; ETC Mordor; BSC, Gnosis Chiado, Polygon Amoy, Base, Celo Sepolia and Alfajores, OP,
     ///         Arbitrum, Avalanche Fuji, Linea). Every other chain is a mainnet.
     function _isTestChain(uint256 c) internal pure returns (bool) {
-        if (c == 31337 || c == 1337 || (c >= 31900 && c <= 31999) || c == 22779 || (c >= 296 && c <= 298)) return true;
+        if (
+            c == 31337 || c == 1337 || (c >= 31900 && c <= 31999) || (c >= 22779 && c <= 22781)
+                || (c >= 296 && c <= 298)
+        ) {
+            return true;
+        }
         uint32[14] memory t = [
             uint32(11155111),
             560048,
@@ -658,6 +871,15 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
         return false;
     }
 
+    /// @notice PWR-0016's self-check: a fresh factory's `publicWraps` answers six zeros (the native coin's, `address(0)`,
+    ///         as for any underlying); nothing is created.
+    function _publicWrapsNone(OpenFactory f) internal view {
+        address[6] memory w = f.publicWraps(address(0));
+        for (uint256 i; i < 6; ++i) {
+            require(w[i] == address(0), "PWR-0016: a fresh factory's publicWraps answers six zeros");
+        }
+    }
+
     /// @notice The token factory (`noticePeriod`; its library `OpenFactoryLib`, G-3's size split) and the UA registry (`_deployUARegistry`, with its libraries `UARegistryCoreLib`, `UARegistryAuxLib`, `UARegistryRegLib` and `UARegistryPayLib`) by CREATE2; when the deployer
     ///         is the registrar (plan 5g-Z2: only the factory deploys releases), env version 1 of `NORMAL` and of the DEX
     ///         (`_env`: the factory, `chain_uid`, the registry, the `SmartKeyAccount` implementation, Hedera, the linked
@@ -677,7 +899,10 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
         if (deployZether) {
             require(!isHedera, "DEPLOY_ZETHER: not on Hedera (ZetherLayer refuses a Hedera env)");
             (bool bls,) = _precompiles(); // fail before deploying anything (CTR-ZTH-0052: the only chain requirement)
-            require(bls, "DEPLOY_ZETHER: the chain has no EIP-2537 (BLS12-381 precompiles)");
+            require( // pq-kind-path KP-17: by name, before any creation of the run
+                bls,
+                "ZETHER_NO_EIP2537: DEPLOY_ZETHER where the probe does not pass EIP-2537 (BLS12-381 precompiles; CTR-ZTH-0052)"
+            );
         }
         // round 3r (spec §6, §13.10) and G1 (CTR-GOV-0033): the factory first (the registrar's native id is its only constructor
         // argument, its first admin, and its address depends on nothing else), then the relay pair under RELAY_SALT (reused
@@ -694,11 +919,14 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
         if (register && !configureOnly) _writeDirectory(f, reg);
         vm.serializeAddress("deploy", "token_factory", address(f));
         vm.serializeAddress("deploy", "open_factory_lib", address(OpenFactoryLib)); // linked: in the factory's init code
+        // public wraps spec PWR-0016: the self-check of a fresh factory; no script creates a public wrap (the community does)
+        _publicWrapsNone(f);
         if (register && !configureOnly) {
             // the link closure of NormalToken's release (task 6; T66b §4.5: its body modules' link references): MtxPipelineLib,
-            // which links HederaLib, and GovernanceLib (TradeLib's code is compiled into the module T)
-            address[] memory libs = new address[](3);
+            // which links HederaLib, GovernanceLib and RoleHolderLevelLib (TradeLib's code is compiled into the module T)
+            address[] memory libs = new address[](4);
             (libs[0], libs[1], libs[2]) = (address(GovernanceLib), address(HederaLib), address(MtxPipelineLib));
+            libs[3] = address(RoleHolderLevelLib);
             _libRows(libs);
             address none = _kindRelease(
                 f,
@@ -711,8 +939,9 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
             _gateInstance(f, none, f.tokenEnvOf(IOpenFactory.TokenKind.NORMAL, 1)); // one instance's chainUid (§6.2)
             vm.serializeAddress("deploy", "implementation_normal", none);
             // The DEX release (CTR-DEX-0024): clones come from `createDex`; DEX version 1.
-            address[] memory dexLibs = new address[](2);
-            (dexLibs[0], dexLibs[1]) = (address(GovernanceLib), address(TradeLib));
+            address[] memory dexLibs = new address[](3);
+            (dexLibs[0], dexLibs[1], dexLibs[2]) =
+            (address(GovernanceLib), address(TradeLib), address(RoleHolderLevelLib));
             // T66b §4.2, the liquidity spec §9.1: the DEX's governance and liquidity modules first, pinned in the DEX env beside
             // the libraries, named in `implArgs` in that order
             address[] memory dexModules = new address[](2);
@@ -972,9 +1201,15 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
     ///         router), the release, version 1, refused first by `_requireReleaseGas`; the kind is on from the factory's start.
     ///         JSON `implementation_wrapped`. The release is above EIP-170: `CHAIN_CODE_LIMIT` must hold it.
     function _deployWrapped(OpenFactory f, address reg, address smartKeyAccountImpl, bool isHedera) internal {
-        address[] memory libs = new address[](4);
-        (libs[0], libs[1], libs[2], libs[3]) =
-        (address(GovernanceLib), address(HederaLib), address(MtxPipelineLib), address(WrappedLib));
+        address[] memory libs = new address[](5);
+        (libs[0], libs[1], libs[2], libs[3], libs[4]) =
+        (
+            address(GovernanceLib),
+            address(HederaLib),
+            address(MtxPipelineLib),
+            address(RoleHolderLevelLib),
+            address(WrappedLib)
+        );
         address w = _kindRelease(
             f,
             IOpenFactory.TokenKind.WRAPPED,
@@ -995,9 +1230,15 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
     ///         the canonical `ComplianceRegistry` runtime's code hash (spec §5, F-11; plan T29): a token naming a registry of
     ///         other code is refused at init. The registry itself: `_deployComplianceRegistry` (plan T33).
     function _deployRegulated(OpenFactory f, address reg, address smartKeyAccountImpl, bool isHedera) internal {
-        address[] memory libs = new address[](4);
-        (libs[0], libs[1], libs[2], libs[3]) =
-        (address(GovernanceLib), address(HederaLib), address(MtxPipelineLib), address(RegulatedLib));
+        address[] memory libs = new address[](5);
+        (libs[0], libs[1], libs[2], libs[3], libs[4]) =
+        (
+            address(GovernanceLib),
+            address(HederaLib),
+            address(MtxPipelineLib),
+            address(RoleHolderLevelLib),
+            address(RegulatedLib)
+        );
         bytes memory coreArgs = abi.encode(_complianceRegistryCodehash());
         address n = _kindRelease(
             f,
@@ -1008,12 +1249,13 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
             _env(f, reg, smartKeyAccountImpl, isHedera, new address[](0), libs)
         );
         vm.serializeAddress("deploy", "implementation_normal_regulated", n);
-        libs = new address[](5);
-        (libs[0], libs[1], libs[2], libs[3], libs[4]) =
+        libs = new address[](6);
+        (libs[0], libs[1], libs[2], libs[3], libs[4], libs[5]) =
         (
             address(GovernanceLib),
             address(HederaLib),
             address(MtxPipelineLib),
+            address(RoleHolderLevelLib),
             address(WrappedLib),
             address(RegulatedLib)
         );
@@ -1098,7 +1340,9 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
         _requireReleaseGas(
             name, address(f), abi.encodeCall(f.deployTokenImplementation, (kind, 1, 1, code, implArgs, f.chainUid()))
         );
+        _requireWrapHooks(f, kind, code, implArgs);
         address at = f.deployTokenImplementation(kind, 1, 1, code, implArgs, f.chainUid());
+        _taxFields(f, kind, name);
         _releaseRow(
             name,
             1,
@@ -1254,8 +1498,43 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
         }
     }
 
+    /// @notice The catalogue words of a release with the taxed payment (kinds 10 to 13), added to the row `_releaseRow` writes
+    ///         next: `taxedEntry`, `minAmtSetter`, `proofSystemIdTax`, and with the pool `taxedPoolEntry`. The Zether kinds'
+    ///         ids are those of the verifiers the release's env names (positions 5 and 6: `poolProofSystemIdTax`). The PQZ
+    ///         kinds' are the set's (`pqzSet`): `proofSystemIdTaxSplit` a token with sealed openings, the pool's one per hash
+    ///         matrix, `poolProofSystemIdTaxMds` and `poolProofSystemIdTaxP2`. Additive: a row without these fields (an older
+    ///         list) stays valid; those a listed row has are compared (`_taxFieldsMatch`).
+    function _taxFields(OpenFactory f, IOpenFactory.TokenKind kind, string memory name) internal {
+        uint8 n = uint8(kind);
+        if (n < 10 || n > 13) return;
+        string memory k = string.concat("releases.", name);
+        vm.serializeString(k, "taxedEntry", "mtxConfidentialPayWithTax");
+        vm.serializeString(k, "minAmtSetter", "setConfMinAmt");
+        bool pool;
+        if (n < 12) {
+            address[] memory d = f.tokenEnvOf(kind, f.releaseOf(kind, 1).envVersion).deps;
+            vm.serializeBytes32(k, "proofSystemIdTax", IZetherTaxVerifier(d[ENV_ZETHER_TAX]).proofSystemIdTax());
+            pool = d.length > ENV_ZETHER_POOL_TAX;
+            if (pool) {
+                bytes32 id = IZetherTaxVerifier(d[ENV_ZETHER_POOL_TAX]).proofSystemIdTax();
+                vm.serializeBytes32(k, "poolProofSystemIdTax", id);
+            }
+        } else {
+            vm.serializeString(k, "pqzSet", PqzSet.NAME);
+            vm.serializeBytes32(k, "proofSystemIdTax", PqzSet.PQZL_TAX_ID);
+            vm.serializeBytes32(k, "proofSystemIdTaxSplit", PqzSet.PQZL_TAX_SPLIT_ID);
+            pool = PqzSet.HAS_POOL;
+            if (pool) {
+                vm.serializeBytes32(k, "poolProofSystemIdTaxMds", PqzSet.PQZH_POOL_TAX_ID_MDS);
+                vm.serializeBytes32(k, "poolProofSystemIdTaxP2", PqzSet.PQZH_POOL_TAX_ID_P2);
+            }
+        }
+        if (pool) vm.serializeString(k, "taxedPoolEntry", "mtxPoolPayWithTax");
+    }
+
     /// @notice One row of the release list (§6.2): `class`, `kind`, `version`, `address`, `codeHash` (the runtime's),
-    ///         `initcodeHash`, `implArgsHash`; written with `RELEASES_WRITE`, else checked against the file when it exists
+    ///         `initcodeHash`, `implArgsHash`, a taxed release also `_taxFields`; written with `RELEASES_WRITE`, else checked
+    ///         against the file when it exists
     ///         and lists `name` (a later chain may add a release the file does not list yet: it is reported).
     function _releaseRow(
         string memory name,
@@ -1291,6 +1570,31 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
             vm.parseJsonBytes32(file, string.concat(p, ".codeHash")) == at.codehash,
             string.concat("release list: ", name, " with another code hash")
         );
+        _taxFieldsMatch(file, name, row);
+    }
+
+    /// @dev Each `_taxFields` word the listed row of `name` has is the one of this deploy's `row`.
+    function _taxFieldsMatch(string memory file, string memory name, string memory row) internal view {
+        string[9] memory fields = [
+            "taxedEntry",
+            "minAmtSetter",
+            "proofSystemIdTax",
+            "taxedPoolEntry",
+            "poolProofSystemIdTax",
+            "pqzSet",
+            "proofSystemIdTaxSplit",
+            "poolProofSystemIdTaxMds",
+            "poolProofSystemIdTaxP2"
+        ];
+        for (uint256 i; i < fields.length; ++i) {
+            string memory at = string.concat(".", name, ".", fields[i]);
+            if (!vm.keyExistsJson(file, at)) continue;
+            string memory mine = string.concat(".", fields[i]);
+            require(
+                vm.keyExistsJson(row, mine) && keccak256(vm.parseJson(row, mine)) == keccak256(vm.parseJson(file, at)),
+                string.concat("release list: ", name, " with another ", fields[i])
+            );
+        }
     }
 
     /// @notice Writes the release list (`RELEASES_WRITE`), after every row, behind this chain's book header (NET-EVM-0013);
@@ -1397,23 +1701,43 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
                 continue;
             }
             (address v, uint64 cap) = _pqVerifier(j, budget);
-            if (v == address(0)) continue;
+            if (v == address(0)) {
+                // pq-kind-path KP-3 (owner 2026-12-21, the spec's §10 item 2): the fit rule decided; the JSON records it
+                console.log(
+                    string.concat(
+                        "PQ kind ",
+                        _pqName(j),
+                        " not installed: cap ",
+                        vm.toString(cap),
+                        ", budget ",
+                        vm.toString(budget)
+                    )
+                );
+                vm.serializeString("deploy", string.concat(_pqName(j), "_path"), "not installed");
+                vm.serializeUint("deploy", string.concat(_pqName(j), "_cap"), cap);
+                vm.serializeUint("deploy", string.concat(_pqName(j), "_budget"), budget);
+                continue;
+            }
             k[n++] = UARegistry.KindConfig(_pqKind(j), v, cap, false, 0);
             vm.serializeAddress("deploy", string.concat(_pqName(j), "_verifier"), v);
             address pc = MldsaVerifier(v).PRECOMPILE(); // both wrappers carry the getter
             vm.serializeString(
                 "deploy",
                 string.concat(_pqName(j), "_path"),
-                pc != address(0) ? string.concat("precompile ", vm.toString(pc)) : j < 3 ? "cache" : "solidity"
+                pc != address(0) ? string.concat("precompile ", vm.toString(pc)) : _pqSoftware(j)
             );
         }
-        vm.serializeString("deploy", "mldsa_precompile", mldsaPrecompile ? "on" : "off");
-        vm.serializeString("deploy", "fndsa_precompile", fndsaPrecompile ? "on" : "off");
+        // pq-kind-path KP-20: which rule decided; on `profile` the two flag fields hold `profile`, never `on` or `off`
+        (bool declared,,) = _pqPaths();
+        vm.serializeString("deploy", "pq_path_source", declared ? "profile" : "flags");
+        vm.serializeString("deploy", "mldsa_precompile", declared ? "profile" : mldsaPrecompile ? "on" : "off");
+        vm.serializeString("deploy", "fndsa_precompile", declared ? "profile" : fndsaPrecompile ? "on" : "off");
         return n;
     }
 
     function _deployUARegistry(address smartKeyAccountImpl, bool isHedera) internal returns (UARegistry reg) {
         _refuseDraftProbe(); // FP-16: before any registry transaction
+        _pqPathsGate(); // pq-kind-path KP-2, KP-7, KP-21: before any registry transaction
         require(txGasCap != 0, "TX_GAS_CAP: the chain's per-transaction gas cap from the deploy book (owner X1)");
         (bool bls, bool bnG2) = _precompiles();
         bool pqz = _pqPrecompiles();
@@ -1778,20 +2102,34 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
     /// @notice The link closure of a Zether token (task 6): `WrappedLib` and `ZetherWrappedLib` only in `WRAPPED_ZETHER`;
     ///         `ZetherPoolLib`, linked by `ZetherLib` (zether-pool L2 Task 14), and `PoseidonBls`, linked by
     ///         `ZetherPoolLib` (Task 17), and `ZetherPoolSpendLib`, linked by module O (the split by flow, controller call
-    ///         32), in both.
+    ///         32), in both; `FaceLedgerLib` (the face's ledger bodies) and `ZetherAuditorLib` (the auditor list, ABS-0003;
+    ///         the face's), in both.
     function _zetherLibs(bool underlying) internal view returns (address[] memory l) {
-        l = new address[](underlying ? 9 : 7);
-        (l[0], l[1], l[2], l[3], l[4], l[5], l[6]) =
+        l = new address[](underlying ? 12 : 10);
+        (l[0], l[1], l[2], l[3], l[4]) =
         (
             address(GovernanceLib),
             address(HederaLib),
             address(MtxPipelineLib),
-            address(ZetherLib),
-            address(ZetherPoolLib),
-            address(PoseidonBls),
-            address(ZetherPoolSpendLib)
+            address(RoleHolderLevelLib),
+            address(ZetherLib)
         );
-        if (underlying) (l[7], l[8]) = (address(WrappedLib), address(ZetherWrappedLib));
+        (l[5], l[6], l[7]) = (address(ZetherPoolLib), address(PoseidonBls), address(ZetherPoolSpendLib));
+        (l[8], l[9]) = (address(FaceLedgerLib), address(ZetherAuditorLib));
+        if (underlying) (l[10], l[11]) = (address(WrappedLib), address(ZetherWrappedLib));
+    }
+
+    /// @notice The closure of kinds 10 and 11: the base kind's, `RegulatedLib`, `ConfTaxLib`, `ZetherTaxLib` (ZTX-0025; the
+    ///         face's and module Z's link reference; it links `ZetherLib`) and `ZetherPoolTaxLib` last (CTR-ZTH-0094; module
+    ///         O's; it links `ZetherLib`, `ConfTaxLib`, `PoseidonBls`).
+    function _zetherRegulatedLibs(bool underlying) internal view returns (address[] memory l) {
+        address[] memory r = withRegulatedLib(_zetherLibs(underlying));
+        l = new address[](r.length + 3);
+        for (uint256 i; i < r.length; ++i) {
+            l[i] = r[i];
+        }
+        (l[r.length], l[r.length + 1], l[r.length + 2]) =
+        (address(ConfTaxLib), address(ZetherTaxLib), address(ZetherPoolTaxLib));
     }
 
     /// @notice Any chain but Hedera (CTR-ZTH-0052; `_deployTokenFactory` requires the EIP-2537 probe first, and a chain
@@ -1825,11 +2163,26 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
             _zetherReleases(f, reg, smartKeyAccountImpl, deps);
             f.setTokenKindEnabled(IOpenFactory.TokenKind.NORMAL_ZETHER, true, f.chainUid());
             f.setTokenKindEnabled(IOpenFactory.TokenKind.WRAPPED_ZETHER, true, f.chainUid());
-            _deployZetherRegulated(f, reg, smartKeyAccountImpl, deps);
+            _deployZetherRegulated(f, reg, smartKeyAccountImpl, _taxedDeps(deps, ip));
         }
         vm.serializeAddress("deploy", "zether_disclosure", dis);
         vm.serializeAddress("deploy", "zether_registry", reg); // = ua_registry
         vm.serializeAddress("deploy", "zether_statements", zetherStatements);
+    }
+
+    /// @notice ZTX-0025: the seven dependencies of a taxed release of kinds 10 and 11 with the pool, over the base kinds'
+    ///         five: position 5 the balance's taxed verifier, on its own inner-product verifier (which derives and stores 128
+    ///         more generators, one transaction of its own) over the built `ip`, position 6 the pool's taxed verifier on the
+    ///         same one. JSON `zether_tax_{inner_product_,}verifier_bls12381`, `zether_pool_tax_verifier`.
+    function _taxedDeps(address[] memory base, IZetherInnerProductVerifier ip) internal returns (address[] memory d) {
+        ZetherTaxInnerProductVerifierBls12381 taxIp = new ZetherTaxInnerProductVerifierBls12381{salt: salt}(ip);
+        d = new address[](7);
+        (d[0], d[1], d[2], d[3], d[4]) = (base[0], base[1], base[2], base[3], base[4]);
+        d[5] = address(new ZetherTaxVerifierBls12381{salt: salt}(taxIp));
+        vm.serializeAddress("deploy", "zether_tax_inner_product_verifier_bls12381", address(taxIp));
+        d[6] = address(new ZetherPoolTaxVerifier{salt: salt}(taxIp));
+        vm.serializeAddress("deploy", "zether_tax_verifier_bls12381", d[5]);
+        vm.serializeAddress("deploy", "zether_pool_tax_verifier", d[6]);
     }
 
     /// @notice ZAP-0009: the sha256 of the pool release's final transcript (`POOL_TRANSCRIPT_SHA256`, the committed
@@ -1843,8 +2196,8 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
     bytes internal constant POOL_RELEASE_KEY_DIGESTS =
         hex"aea904caca5bc1a5f2084a9e2f5387a205f01d03ca3175ecfabd6214fe827962a39e2de6896e8bac40a3dc5743a7fa9e6bbd8b36a1869117a51c490ce749e330ed31b9f1e19582b3698e588b322cb89de89c1fb00eac06c6f289b50398a054aca795a0f31c9a05046d8cbfc2221a36ffa6a594ef8375a757fef1316b175ba10806bb68c48409ccb53afd76cd85b56d9d9e38e12025136362b297eb98a1ee0ec168e13769532a3b0354df24b4a58beeb59a19a96560db9d6407973ec19a6612809b2303abbb5903efb651aa8ca2cf493bc7d0e2b0705db9067de2e793a31d1b31c2357a499d8a9bc40b99416194b6468bf767ed08a0d8c867f7c43df938411c1f7bb2e92e9412f9fbe0f5fa3b552d45c69a72e1357abd306f7676ad4ee890dfe24c9ba5ec278b3dbe4b9f0c6d1709ab15c2edf4f4c8dc625ade028aa03e340818f3abc3f8691d6938077d47217d39fec78276a6cdbd56a2f04909a2d73daca6c822e9556aa4d8ae9c7d8466b803b77475c90fdd6792646c96f15ef59b1b480dbd34666fed37d317cff2f22db8afff068394cc539e3f901d55bc33289350fac6cdcea9fab13657ad036032636f7924701174286edef0c0fec6583999111d1d2518d3b77c53ade5e2566ffc59c7fa2033ed3522ce7e4a5fef3d476f584d91dddbbcf484677abfca77d2161059d9db76e08d0d646660c9be988ee60c643bf15604551558496143f1c03a94d1d142e13c15aa30c4157458d607dea89556a24c86150c97e5d6ee5fe84155d27c39478dae3270de5e23ab47c575748aad3c975761e6a102e02fd315b05cf8e9840b4e284932e18dabde83048579a55d305aef16f609b8";
 
-    /// @notice The pool verifier set (zether-pool L2 Task 31; ZAP-0009, ZAP-0080), `deps[ENV_ZETHER_POOL]` of kinds 2, 3,
-    ///         10 and 11: `ZetherPoolVerifier` by CREATE2 with `DEPLOY_SALT`, forge linking its key libraries
+    /// @notice The pool verifier set (zether-pool L2 Task 31; ZAP-0009, ZAP-0080), `deps[ENV_ZETHER_POOL]` of the four Zether
+    ///         kinds: `ZetherPoolVerifier` by CREATE2 with `DEPLOY_SALT`, forge linking its key libraries
     ///         (`ZetherPoolKeys`, `ZetherPoolKeysPart0..2`). Tests put a test-key set here.
     function _poolVerifierSet() internal virtual returns (address) {
         return address(new ZetherPoolVerifier{salt: salt}());
@@ -1893,11 +2246,12 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
     }
 
     /// @notice The pool's rows of the fit check (zether-pool L2 Task 32's measured rows): the token's creation with the
-    ///         property and the largest entry measured (the token's first hidden deposit, `CREATOR`, `CHAIN_DERIVED`, a
-    ///         delivery; `ZetherDeploy.t.sol` checks it is the largest pool row of the table).
+    ///         property and the largest entry measured (a taxed payment of kinds 10 and 11 on circuit 15, class T2 with a
+    ///         maximum rate, a hidden fee and both envelopes; `ZetherDeploy.t.sol` checks it is the largest pool row of the
+    ///         table).
     function _poolGasFitRows() internal pure returns (string[] memory r) {
         r = new string[](2);
-        (r[0], r[1]) = ("zether_createToken_fresh_pool", "zether_mtxPoolDepositHidden_fresh_creator_delivery_first");
+        (r[0], r[1]) = ("zether_createToken_fresh_pool", "zether_mtxPoolPayWithTax_fresh_c15_t2_bounds_d_env2");
     }
 
     /// @notice `_checkGasRowsFit` of `_poolGasFitRows` over `test/vectors/sdk_gas/ZetherToken.json`, before anything of the
@@ -1992,7 +2346,7 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
     }
 
     /// @notice Regulated-kinds spec §6.1 (plan T30): with the Zether stack, env version 1 of `NORMAL_ZETHER_REGULATED` (10)
-    ///         and `WRAPPED_ZETHER_REGULATED` (11), each its base kind's `deps` and link closure with `RegulatedLib` added,
+    ///         and `WRAPPED_ZETHER_REGULATED` (11), each `_taxedDeps`' seven `deps` and `_zetherRegulatedLibs`' link closure,
     ///         the releases, version 1, each refused first by `_requireReleaseGas`, `implArgs` the canonical
     ///         `ComplianceRegistry` runtime's code hash (F-11), then both kinds enabled. JSON
     ///         `implementation_{normal,wrapped}_zether_regulated_bls12381`. Never on Hedera (`ZetherLayer`).
@@ -2006,7 +2360,7 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
             "NormalZetherRegulatedToken",
             type(NormalZetherRegulatedToken).creationCode,
             coreArgs,
-            _env(f, reg, smartKeyAccountImpl, false, deps, withRegulatedLib(_zetherLibs(false)))
+            _env(f, reg, smartKeyAccountImpl, false, deps, _zetherRegulatedLibs(false))
         );
         address w = _kindRelease(
             f,
@@ -2014,7 +2368,7 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
             "WrappedZetherRegulatedToken",
             type(WrappedZetherRegulatedToken).creationCode,
             coreArgs,
-            _env(f, reg, smartKeyAccountImpl, false, deps, withRegulatedLib(_zetherLibs(true)))
+            _env(f, reg, smartKeyAccountImpl, false, deps, _zetherRegulatedLibs(true))
         );
         vm.serializeAddress("deploy", "implementation_normal_zether_regulated_bls12381", n);
         vm.serializeAddress("deploy", "implementation_wrapped_zether_regulated_bls12381", w);
@@ -2160,7 +2514,7 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
         vm.serializeAddress("deploy", key, _kindRelease(f, kind, name, code, coreArgs, e));
     }
 
-    /// @notice A PQZ kind's env 1: `deps` (`_deployPqz`'s), its closure (`pqzLibs`; `RegulatedLib` on 12, 13).
+    /// @notice A PQZ kind's env 1: `deps` (`_deployPqz`'s), its closure (`pqzLibs`; `RegulatedLib`, `ConfTaxLib`, `PqzTaxLib`, `PqzPoolTaxLib` on 12, 13).
     function _pqzEnv(
         OpenFactory f,
         address reg,
@@ -2171,7 +2525,7 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
     ) internal view returns (IFactoryToken.Env memory) {
         bool underlying = kind == IOpenFactory.TokenKind.WRAPPED_PQZ
             || kind == IOpenFactory.TokenKind.WRAPPED_PQZ_REGULATED;
-        address[] memory libs = uint8(kind) >= 8 ? withRegulatedLib(pqzLibs(underlying)) : pqzLibs(underlying);
+        address[] memory libs = uint8(kind) >= 8 ? withConfTaxLib(pqzLibs(underlying)) : pqzLibs(underlying);
         return _env(f, reg, ska, isHedera, deps, libs);
     }
 

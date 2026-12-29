@@ -3,7 +3,7 @@
 # UA portable registration local e2e on the pinned Protocol 30 quickstart (round ua-portable-soroban; plan ua8-soroban
 # B7, C15): a UA record copied EVM -> Soroban -> EVM.
 # Build the Wasm and the EVM deploy (capped), start the quickstart and two anvil chains (taken down on every exit), then
-# the node's `e2e_ua_portable_soroban` (capped, one slot, -j2). Refuses to start under 6 GB available (oomd kills the terminal).
+# the node's `e2e_ua_portable_soroban` (capped, in the work tree's slot, -j2). Refuses to start under 6 GB available (oomd kills the terminal).
 # env: STELLAR_URL, STELLAR_PASSPHRASE, STELLAR_FRIENDBOT, STELLAR_BIN (as e2e-local.sh); QS_PORT (quickstart.sh);
 # UA_PORTABLE_ANVIL_PORT (first of two, default 31981; each port is its chain id). usage: e2e-ua-portable-local.sh [cargo test filter]
 set -euo pipefail
@@ -58,7 +58,8 @@ trap 'exit 130' INT TERM
 "$QS" wait
 echo "== anvil $a, $b"
 for p in "$a" "$b"; do
-    anvil --chain-id "$p" --hardfork amsterdam --gas-limit 200000000 --code-size-limit 65536 --port "$p" --silent >/dev/null 2>&1 &
+    # SCAAS_TEST_HARDFORK (test only): another fork, so the harness's refusal by the live fork gate can run (KP-23)
+    anvil --chain-id "$p" --hardfork "${SCAAS_TEST_HARDFORK:-amsterdam}" --gas-limit 200000000 --code-size-limit 65536 --port "$p" --silent >/dev/null 2>&1 &
     pids+=($!)
     up=
     for _ in $(seq 1 50); do
@@ -76,5 +77,5 @@ done
 
 cd "$ROOT/scaas-node"
 echo "== cargo test --test e2e_ua_portable_soroban"
-CAPPED_SLOTS=1 "$ROOT/scripts/capped" cargo test -j2 --test e2e_ua_portable_soroban -- --ignored --test-threads=1 --nocapture "$@"
+"$ROOT/scripts/capped" cargo test -j2 --test e2e_ua_portable_soroban -- --ignored --test-threads=1 --nocapture "$@"
 echo "== e2e-ua-portable-local: PASS"

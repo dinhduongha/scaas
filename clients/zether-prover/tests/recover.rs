@@ -54,7 +54,7 @@ fn multi(curve: &str) -> Value {
     );
     json!({
         "curve": curve, "key": key(0), "chainId": 31337, "chainUid": UID, "token": TOKEN, "sendCounter": 4, "accSeq": 1,
-        "validUntilBlock": 100, "acc": acc, "balance": 5000, "includeWitness": true, "yAud": y(curve, 9), "disclosureMode": "compact",
+        "validUntilBlock": 100, "acc": acc, "balance": 5000, "includeWitness": true, "yAud": y(curve, 9), "auditorUA": ua(curve, 9), "disclosureMode": "compact",
         "recipients": [{"yTo": y(curve, 1), "amount": 1200}, {"yTo": y(curve, 2), "amount": 0},
                        {"yTo": y(curve, 3), "amount": 77}],
     })
@@ -172,7 +172,7 @@ fn recover_commit_reveal_calldata_without_keys() {
 #[test]
 fn recover_an_opt_out() {
     let mut req = multi(BN);
-    req["yAud"] = Value::Null;
+    (req["yAud"], req["auditorUA"]) = (Value::Null, Value::Null);
     let t = ok("proveTransferMulti", &req);
     let mut q = from_storage(BN, &t, UID);
     q["yAud"] = Value::Null;
@@ -249,14 +249,14 @@ fn modes_in_the_request() {
     let t = ok("proveTransferMulti", &req);
     assert_eq!(t["mode"], json!("bundle"));
     let default = hex::encode(zether_prover::envelope::selector(&format!(
-        "mtxConfidentialTransfer({},bytes)",
+        "mtxConfidentialTransfer({},bytes32,uint8,bytes)",
         zether_prover::envelope::multi_type()
     )));
     assert_eq!(sel(&t), default, "mtxConfidentialTransfer, the default");
     let mut h = req.clone();
     h["mode"] = json!("compact");
     let compact = hex::encode(zether_prover::envelope::selector(&format!(
-        "mtxConfidentialTransferCompact({},bytes)",
+        "mtxConfidentialTransferCompact({},bytes32,uint8,bytes)",
         zether_prover::envelope::multi_type()
     )));
     assert_eq!(
@@ -289,7 +289,7 @@ fn modes_in_the_request() {
     let mut a = req.clone();
     a["auditorMode"] = json!("none");
     assert!(err("proveTransferMulti", &a).contains("AuditorForbidden"));
-    a["yAud"] = Value::Null;
+    (a["yAud"], a["auditorUA"]) = (Value::Null, Value::Null);
     a["auditorMode"] = json!("full");
     assert!(err("proveTransferMulti", &a).contains("AuditorRequired"));
     a["auditorMode"] = json!("optional");
@@ -297,22 +297,24 @@ fn modes_in_the_request() {
 }
 
 /// Review T1 I1, final review I1: over the EIP-7825 cap the refusal names the cap, the measured gas limit at this `M`,
-/// the most recipients the form takes and the cheaper forms that fit (here BLS12-381 commit-reveal with the auditor at
-/// M = 9, direct: at most 8; no cheaper form fits at M = 9).
+/// the most recipients the form takes and the cheaper forms that fit (here a BLS12-381 bundle with the auditor at
+/// M = 15, direct in the relayed column its named auditor takes: at most 14; commit-reveal fits at M = 15).
 #[test]
 fn gas_cap_message() {
     let mut req = multi("bls12381");
-    req["recipients"] = json!((1..=9)
+    req["disclosureMode"] = Value::Null;
+    req["recipients"] = json!((1..=15)
         .map(|a| json!({"yTo": y("bls12381", a), "amount": 1}))
         .collect::<Vec<_>>());
     let e = err("proveTransferMulti", &req);
     for part in [
         "EIP-7825",
         "16777216",
-        "M = 9",
-        "17478898",
-        "at most 8 recipients",
-        "bls12381 compact with the auditor, direct",
+        "M = 15",
+        "16812229",
+        "at most 14 recipients",
+        "bls12381 bundle with the auditor, relayed",
+        "compact with the auditor (~13524745)",
     ] {
         assert!(e.contains(part), "{part}: {e}");
     }
@@ -325,7 +327,7 @@ fn gas_cap_message() {
             .collect::<Vec<_>>());
         let e = err("proveTransferMulti", &bn);
         assert!(
-            e.contains("bn254 bundle with the auditor, direct, M = 9") && e.contains("at most 8"),
+            e.contains("bn254 bundle with the auditor, relayed, M = 9") && e.contains("at most 8"),
             "{e}"
         );
         assert!(e.contains("compact without the auditor (~16381440)"), "{e}");
@@ -333,12 +335,13 @@ fn gas_cap_message() {
 }
 
 /// Review2 C3-2: a relayed build names how it is relayed, so the gas check never takes the `mtxExecute` figures for a
-/// `uaExecute` relay. BLS12-381 compact with the auditor at M = 8 is 15.8 M regular gas relayed through `mtxExecute`, 18.3 M through
-/// an `fndsa512` UA.
+/// `uaExecute` relay. A BLS12-381 bundle with the auditor at M = 14 is 15.8 M regular gas relayed through `mtxExecute`, 18.3 M
+/// through an `fndsa512` UA.
 #[test]
 fn a_relayed_build_names_its_signer_kind() {
     let mut req = multi("bls12381");
-    req["recipients"] = json!((1..=8)
+    req["disclosureMode"] = Value::Null;
+    req["recipients"] = json!((10..=23)
         .map(|a| json!({"yTo": y("bls12381", a), "amount": 1}))
         .collect::<Vec<_>>());
     req["envelopeBinding"] = json!(format!("0x{}", "33".repeat(32)));
@@ -352,7 +355,7 @@ fn a_relayed_build_names_its_signer_kind() {
     );
     req["uaSigner"] = json!("ecdsa");
     ok("proveTransferMulti", &req);
-    // the other accounts.md kinds: 15.85 M relayed + the cap builds under 16.78 M for the light kinds (ed25519 0.21 M,
+    // the other accounts.md kinds: 15.78 M relayed + the cap builds under 16.78 M for the light kinds (ed25519 0.21 M,
     // p256 / webauthn-p256 0.4 M), is refused for the heavy ones (slhdsa128s 1.4 M, mldsa44 4.25 M)
     for k in ["ed25519", "p256", "webauthn-p256"] {
         req["uaSigner"] = json!(k);

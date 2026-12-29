@@ -29,7 +29,9 @@ contract PoolRagequitTest is PoolRagequitBase {
     /// Row 0's whole call (`gasTotalUsed`; public source, kind 2, a native depositor's ECDSA signature), measured. §10's
     /// estimate beside it: verify ≈ 0.49 + payout ≈ 0.05 + spend slot ≈ 0.01 M regular + ≈ 0.2 M state, ≈ 0.9 M with a
     /// Schnorr signature (≈ 0.7 M regular with it).
-    uint256 constant GAS_RAGEQUIT = 673_601; // Task 25d: 673,623 -> 673,601 (the registry's dispatch)
+    /// 673,601 -> 673,579 (the registry's dispatch with CTR-UA-0078's views)
+    /// The role-holder level's entries in the token's dispatch (CTR-GOV-0038): 673,579 -> 673,557.
+    uint256 constant GAS_RAGEQUIT = 673_745;
     uint256 constant R = ZetherPoolTypes.R;
     /// `ZetherPoolStore.Layout`'s word of the four counters and the `deposits` mapping
     uint256 constant COUNTERS = 5;
@@ -149,6 +151,7 @@ contract PoolRagequitTest is PoolRagequitBase {
         ZetherPoolTypes.ZetherPoolNullifierRecord memory n = IZetherPool(t).poolNullifier(nf);
         assertEq(n.kind, ZetherPoolTypes.SPEND_RAGEQUIT, "kind 2");
         assertEq(n.changeIndex, 0, "changeIndex 0");
+        assertEq(n.withdrawMemo, 0, "no memo");
         assertEq(n.amount, amount, "amount");
         assertEq(n.fee, 0, "fee 0");
     }
@@ -189,6 +192,7 @@ contract PoolRagequitTest is PoolRagequitBase {
         emit IZetherPool.PoolRagequit(r.label, dep, r.nullifier, V);
         _send(r);
         assertEq(_shielded(r.t), s0 - V, "public: totalShielded down by amount");
+        assertEq(NormalZetherToken(r.t).creditAt(ZetherTypes.UA.wrap(dep), 1), 0, "a payout in public units: no word");
         assertEq(_bal(r.t, MetaTxLib.SHIELD_POOL), p0 - V * SCALE, "SHIELD_POOL");
         assertEq(_bal(r.t, dAddr), d0 + V * SCALE, "the depositor paid");
         _record(r.t, r.nullifier, V);
@@ -209,10 +213,64 @@ contract PoolRagequitTest is PoolRagequitBase {
         _send(h);
         IZetherToken.AccountState memory a1 = NormalZetherToken(h.t).accountState(alice.ua);
         assertEq(a1.pendingSeq, a0.pendingSeq + 1, "pendingSeq + 1");
+        assertEq(NormalZetherToken(h.t).creditAt(alice.ua, a1.pendingSeq), h.nullifier, "the credit's nullifier");
+        _noShield(h.t, alice.ua, a1.pendingSeq);
         assertEq(a1.pendingC, ver.g1MulBase(V), "pending += [amount]G (alice's was empty)");
         assertEq(_shielded(h.t), s0, "hidden: totalShielded unchanged");
         assertEq(_bal(h.t, MetaTxLib.SHIELD_POOL), p0, "no public unit moves");
         _record(h.t, h.nullifier, V);
+    }
+
+    /// PFS-0007: a ragequit's record leads to its deposit: behind a change leaf the deposit's leaf index is one more than its
+    /// place in the list, and the record names the place. The pool's proof is mocked here, since no row has such a deposit.
+    function test_record_namesItsDeposit() public {
+        _withdraw(0);
+        Rq memory r = _row(0);
+        r.label = _deposit(r.t, 0x77);
+        ZetherPoolTypes.ZetherPoolDepositRecord memory d = IZetherPool(r.t).poolDeposit(r.label);
+        assertEq(d.leafIndex, d.depositIndex + 1, "control: they differ");
+        (r.leafIndex, r.nullifier) = (d.leafIndex, bytes32(uint256(0x77)));
+        _signNative(r, DK);
+        vm.mockCall(_set(SET_OK), abi.encodeWithSelector(IZetherPoolVerifier.verify.selector), "");
+        _send(r);
+        ZetherPoolTypes.ZetherPoolNullifierRecord memory n = IZetherPool(r.t).poolNullifier(r.nullifier);
+        assertEq(n.depositIndex, d.depositIndex, "the deposit's place");
+        (bytes32[] memory labels,) = IZetherPool(r.t).poolDeposits(n.depositIndex, 1);
+        assertEq(labels[0], r.label, "its label");
+        _record(r.t, r.nullifier, V);
+        (ZetherPoolTypes.ZetherPoolSpendRecord[] memory s,) = IZetherPool(r.t).poolSpends(1, 1);
+        assertEq(abi.encode(s[0].record), abi.encode(n), "the page's record");
+    }
+
+    /// PFS-0007: a ragequit with the nullifier 0 is refused by name, whatever its proof says.
+    function test_nullifierZero_refused() public {
+        Rq memory r = _row(0);
+        r.nullifier = 0;
+        _signNative(r, DK);
+        vm.mockCall(_set(SET_OK), abi.encodeWithSelector(IZetherPoolVerifier.verify.selector), "");
+        _expect(r, _sel(IZetherPool.NullifierZero.selector));
+        r.nullifier = bytes32(uint256(1));
+        _signNative(r, DK);
+        _send(r); // the control
+    }
+
+    /// ABS-0009: the ragequit of either source reads no word of the list or of an assignment.
+    function test_listAndAssignments_notRead() public {
+        bytes32[] memory uas = new bytes32[](2);
+        (uas[0], uas[1]) = (ZetherTypes.UA.unwrap(alice.ua), MetaTxLib.pad(dAddr));
+        Rq memory r = _row(0);
+        _assignAll(r.t, uas);
+        vm.record();
+        _send(r);
+        _noListRead(r.t, uas);
+        Rq memory h = _row(2);
+        vm.store(h.t, _depositSlot(h.label, 0), uas[0]);
+        bytes32 w2 = vm.load(h.t, _depositSlot(h.label, 2));
+        vm.store(h.t, _depositSlot(h.label, 2), bytes32((uint256(w2) & ~(uint256(0xff) << 64)) | (uint256(1) << 64)));
+        _signAlice(h);
+        vm.record();
+        _send(h);
+        _noListRead(h.t, uas);
     }
 
     /// Row 1: the change note of withdraw row 0, at its spend's `changeIndex` (4), not the record's `leafIndex` (0).

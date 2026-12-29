@@ -24,6 +24,8 @@ Change (owner: yes, 2026-11-28): one exception to the 14-day line: alloy 2.6.1 (
 
 Change (owner: yes, 2026-12-13): a second exception to the 14-day line, for yanked releases: serde, serde_core and serde_derive 1.0.229 and ecdsa 0.16.9 / 0.17.0 are yanked. Every lock moves to serde 1.0.228 (at least 14 days old) except the four whose dependencies require serde ^1.0.229 (scaas-matrix through matrix-sdk 0.20.0, solana through solana-program-runtime 4.3.2, stark-backup and its wasm build), which take serde 1.0.230 now; ecdsa takes 0.17.1, the only unyanked 0.17 release. The exception ends on each release's 14th day: serde 1.0.230 on 2026-12-22, ecdsa 0.17.1 on 2026-12-23.
 
+Change (controller, owner: no, owner may override, 2026-12-22): a third exception to the 14-day line, for a published security advisory: when `cargo deny`'s advisory check fails on a release and the fix is a patch release younger than 14 days, the lock moves to that patch release at once. First use: matrix-sdk, matrix-sdk-base, matrix-sdk-common, matrix-sdk-crypto, matrix-sdk-sqlite, matrix-sdk-indexeddb and matrix-sdk-store-encryption 0.20.0 to 0.20.1 in `clients/scaas-matrix/Cargo.lock` (RUSTSEC-2026-0699 to RUSTSEC-2026-0704: verification and cross-signing, in-room verification invites, unencrypted send in a new encrypted room). Lock only; `Cargo.toml` stays `0.20.0`.
+
 Change (owner: yes, 2026-11-28): major bumps are not deferred: every Rust major behind the line moves before the pre-freeze
 tag, like the minors; only a written exception (a ruling or an upstream constraint) keeps one behind.
 
@@ -303,7 +305,8 @@ in `scaas-matrix`. Neither selects the backend here: 4.1.3 picks AVX-512 at run 
 compiler, and every build is on the stable toolchain of `rust-toolchain.toml`; 5.0.0 needs `--cfg curve25519_dalek_backend` or
 the `avx512ifma` / `avx512vl` target features, which nothing in the repository sets. The id is ignored, with that reason, in
 every `deny.toml` and `.cargo/audit.toml` that runs in CI (scaas-profile gets its first `.cargo/audit.toml`). Review
-2026-12-13: `scaas-matrix` moves to 5.1.0 once 14 days old; the 4.x graphs leave the ignore when the dalek 2 crates
+2026-12-13 (looked at again on 2026-12-27, next 2027-01-15: the Change of that day below): `scaas-matrix` moves to
+5.1.0 once 14 days old; the 4.x graphs leave the ignore when the dalek 2 crates
 move to 5.x.
 
 Change (owner: yes, 2026-12-07; status: BUILT on branch `id-pad4`): **a release that fixes a RustSec advisory is exempt from
@@ -425,3 +428,47 @@ only; every other lock that builds the crate stays under the Change of 2026-12-1
 hash is pinned (D5 of that plan, PLANNED; a TODO.md row), or earlier with the next Aerie pin, which re-decides every
 lock. Not taken: parity in the verifier's lock (eighteen packages lowered, `ua-rs`'s `zeroize` floor lowered, seven
 packages that only feature unification brings listed) and linking the `lib` stage's artefact through the C ABI.
+
+Change (controller's review, owner: no, 2026-12-27; the word on library bumps is the owner's, 2026-12-25; status: a
+review, no code): **RUSTSEC-2026-0620 was looked at again: its reason holds in every lock, next review 2027-01-15.** Of
+the committed locks outside `legacy/`, 35 hold `curve25519-dalek`: each holds 4.1.3, and five hold 5.0.0 beside it
+(`clients/scaas-matrix`, `smartcontracts/solana`, `smartcontracts/soroban` with its `spike` and
+`research/pqz-measure`); none holds 5.1.0. Every build is still on the stable toolchain of `rust-toolchain.toml`
+(1.100.1), so 4.1.3 does not compile its AVX-512 backend; and nothing tracked sets `--cfg curve25519_dalek_backend` or
+the `avx512ifma` / `avx512vl` target features for a Rust build, so 5.0.0 does not select it (the only
+`target-cpu` the tree names is `x86-64-v3`, in research notes and scripts, which has no AVX-512). By a search of the tracked files; nothing was
+built. The move of 5.0.0 to 5.1.0 that the Change of 2026-11-30 set for 2026-12-13 was not made and is not made by
+this review: **no library is bumped without the owner's word** (owner 2026-12-25). The ignores stay, with their
+reasons. Not judged here: the 3.2.0 that the Solana lock also holds, which the Change of 2026-11-30 does not name.
+
+Change (owner: yes, 2026-12-28; status: a rule of work from that day, the check needs no change; the approved moves are
+not made yet): **no dependency moves without the owner's approval, at any level.** A major, a minor, a
+patch, a lock-only move, a toolchain or a tool: each is proposed with its reason and what it moves (suites, vectors, pins,
+bytes), and is made only after the owner approves that move. Nothing in this entry is leave to bump by itself any more,
+and no agent, controller call or scheduled job bumps.
+- **What is proposed.** A major behind the line is proposed as nearly mandatory: it is kept back only where the move is
+  impossible, and then with its blocker written as an exception (the release or event that ends it, a review date). A
+  minor behind is weighed one by one, on what it brings and what it moves. A patch is proposed only for a severe
+  security fault that the code in use can reach; any other patch waits for the next minor or major of that dependency.
+- **The check is unchanged.** `scripts/deps_current.py` and `deps-weekly.yml` keep their exit rules: red on a major or a
+  minor behind without a written exception, a warning on a patch behind. A red run is a report for the owner, the
+  list from which moves are proposed; it is not leave to bump, and it is not closed by a bump nobody approved. An
+  approved hold is an exception row as before.
+- **What this replaces.** (1) The automatic lock move for an advisory: the third exception to the 14-day line
+  (controller, 2026-12-22: "the lock moves to that patch release at once") and the same words of the Change of
+  2026-12-07 ("that release is taken at once, whatever its age"). An advisory is now a report: the move is proposed
+  when the fault is severe and reachable, else the advisory is accepted with its reason and a review date, as that
+  Change already has it for an advisory without a patched release. What stays of both: an approved security patch is
+  not held back by the 14-day line. The moves made under them (`serde_json` 1.0.157, `matrix-sdk` 0.20.1) stand.
+  (2) The Rule's first point and the Change of 2026-11-28 "major bumps are not deferred" as orders that carry
+  themselves out: they stay as the target a proposal is measured against (the newest major and minor at least 14
+  days old, not yanked), and no longer move anything alone. (3) The second exception (2026-12-13, yanked releases)
+  as a standing rule: its two dates have passed, and a move off a yanked release is proposed like any other.
+  Unchanged: the 14-day line as the age a proposed target has, the LTS rule, the pinned Aerie lock, every written
+  exception and its review date.
+- **Approved on 2026-12-28.** (a) One PR, moving together: `slh-dsa` 0.2.0 (the code's move ends the exception of
+  [NET-SOR-0017](NET-SOR-0017.md) and its row in `scripts/deps_exceptions.toml`), the small majors behind the line,
+  and alloy 2.8.0 with the alloy crates of the same release. (b) A round of its own, the next contract-toolchain
+  round, before the freeze: solc 0.9.0 with Foundry 1.10.1; bytecode, gas pins, the size baseline and every KAT
+  made with forge move with it, old → new in its commits, and the `solc` and `foundry` rows of
+  `scripts/deps_exceptions.toml` end with it.

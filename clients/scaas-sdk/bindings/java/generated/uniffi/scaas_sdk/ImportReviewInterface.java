@@ -28,5 +28,9 @@ public interface ImportReviewInterface {
      * Every setting with its item id, the kept ones marked (credential references are never listed).
      */public java.util.List<ReviewItem> settings();
     
+    /**
+     * What the user is told before the import, by code.
+     */public java.util.List<java.lang.String> warnings();
+    
 }
 

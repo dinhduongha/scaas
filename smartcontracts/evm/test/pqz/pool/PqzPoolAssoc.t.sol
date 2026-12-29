@@ -65,7 +65,11 @@ abstract contract PqzPoolAssocBase is PqzPoolRagequitBase, PqzPoolAssocKit {
     }
 
     function _excluded(address t, uint64 n) internal view returns (bool) {
-        return (_depositWord(t, n, 5) >> 112) & 0xff == 1;
+        bool e = (_depositWord(t, n, 5) >> 112) & 0xff == 1;
+        assertEq(
+            IPqzPool(t).poolDeposit(n).excludeRef, e ? REF : bytes32(0), "PFS-0023: the reference stands with the flag"
+        );
+        return e;
     }
 
     /// the stored node at level `h`, index `i` (`assocNodes[h][i]`)

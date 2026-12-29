@@ -100,7 +100,9 @@ pub struct ViewKeyNamed {
 
 /// An export's terms (ZAP-0075's view key row): the tier, scope and version, the UA and the pool, the bytes' `check` (all
 /// 32 bytes shown), and whether the exporting store holds the dedication point and the earlier versions (the spend
-/// handle's) or not (an imported handle's: they are the spend wallet's to show; A-5).
+/// handle's) or not (an imported handle's: they are the spend wallet's to show; A-5); `issues`, whether the importing device
+/// may issue payment requests (a per-version key only when an entry it carries dedicates its token to its version, ZAP-0087's
+/// Change of 2026-12-14) or watches only.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ViewKeyTerms {
     pub tier: u8,
@@ -111,6 +113,7 @@ pub struct ViewKeyTerms {
     pub token: [u8; 20],
     pub check: [u8; 32],
     pub point_and_versions_known: bool,
+    pub issues: bool,
 }
 
 /// An export: its terms, and its bytes once the shown `check` was confirmed (none before).
@@ -236,7 +239,11 @@ fn key_word(secret: &[u8]) -> Result<Word> {
 /// The bytes before `check`.
 fn body(k: &Key, entries: &[Dedication], known: Option<&[u64]>) -> Result<Zeroizing<Vec<u8>>> {
     let n = u16::try_from(entries.len()).map_err(|_| Error::Argument)?;
-    let mut b = Zeroizing::new(Vec::new());
+    // the whole wire form's size with its `check`: a buffer that grew would leave the keys uncleared on the heap
+    let lists = 2 + 60 * entries.len() + known.map_or(0, |kv| 2 + 8 * kv.len());
+    let mut b = Zeroizing::new(Vec::with_capacity(
+        2 + 32 + 32 + 20 + 8 + k.secret.len() + lists + 32,
+    ));
     b.extend_from_slice(&[k.tier, k.scope]);
     b.extend_from_slice(&k.ua);
     b.extend_from_slice(&k.chain_uid);
@@ -291,6 +298,10 @@ fn export(
         token: k.token,
         check,
         point_and_versions_known,
+        issues: k.scope == 0
+            || entries
+                .iter()
+                .any(|e| (e.chain_uid, e.token, e.version) == (k.chain_uid, k.token, k.version)),
     };
     let bytes = match confirmed {
         None => None,
@@ -460,6 +471,10 @@ fn parse(b: &[u8]) -> Result<Parsed> {
 /// the length before any parse, `check`, the bytes' `ua`, `chainUid`, `token`, `tier`, `scope` and `version` equal to
 /// `named`'s, the key word `< r`, and the carried KEM branch rebuilding the registered `kemPkHash` of `kem_records` (at
 /// most 2,048 pairs; a per-version key its version's, a shared or full key at least one, the others returned outside).
+/// **This import does not compare the key's `check` with the exporting device's** (ZAP-0087's rule): the import returns
+/// `check`, and the caller (the SDK, `ViewKeyCheckUnconfirmed`) compares it after the import, before the handle issues a
+/// request or exports. The address fields are tied to nothing here; a published request
+/// signed through the handle states it when its address is not the signing wallet's own (`RequestShown::not_own_seed`).
 pub fn zether_pool_view_import(
     bytes: &[u8],
     named: &ViewKeyNamed,
@@ -757,16 +772,41 @@ impl<T> Issuer for ZetherPoolView<T> {
     fn pool(&self) -> (Word, Word, [u8; 20]) {
         (self.ua, self.chain_uid, self.token)
     }
+    fn family(&self) -> u8 {
+        1
+    }
     fn kem_pk(&self, version: u64) -> Result<Vec<u8>> {
         let _lease = self.secret.lease();
         kem_pk_of(&self.with_secret(|s| self.kem_seed(s, version))?)
     }
-    fn addr(&self, version: u64, k: u32) -> Result<Word> {
-        self.address(version, k)
+    fn addr(&self, version: u64, k: u32) -> Result<Vec<u8>> {
+        Ok(self.address(version, k)?.to_vec())
+    }
+    /// A view handle has a store of its own (`SecretStore::single`), so no key's store equals it and nothing can be compared here.
+    /// Nor did the import: it holds the KEM part alone to the UA's registered hash. The address fields are tied to nothing, so a
+    /// view key with the genuine KEM part and another seed's address fields, or an `msig` version of another member's seed, passes,
+    /// and `key` would then publish an address its own seed cannot spend from. What covers it is ZAP-0087's comparison of
+    /// `check` on the exporting and the importing device, the caller's to have made.
+    fn one_wallet(&self, _: &UaKey) -> Result<()> {
+        Ok(())
+    }
+    /// What the import cannot check (the address fields are tied to nothing), compared where the signature is made: the
+    /// address `key`'s own wallet derives for this UA and pool, the statement due when it is another or there is none
+    /// (owner ruling 2026-12-23).
+    fn own_seed_address(&self, key: &UaKey, version: u64, k: u32) -> Result<Option<Vec<u8>>> {
+        super::own_seed_address(key, (self.ua, self.chain_uid, self.token), version, k)
     }
 }
 
 impl<T> ZetherPoolView<T> {
+    /// `keccak256(kemPk)` of the payment KEM key this handle holds for `version` (a per-version handle: its own, another
+    /// `Argument`): what the registry's `payKemHash` of that version is when the key published is this seed's (ZAP-0053).
+    pub fn kem_pk_hash(&self, version: u64) -> Result<Word> {
+        Ok(crate::keccak256(
+            &Reader::kem_key(self, version)?.0.kem_pk(),
+        ))
+    }
+
     /// [`ZetherPoolSpend::issue_request`] with this handle's KEM key of `version` (the export's) and its `a_k` (a
     /// per-version handle: its own version only, another `Argument`).
     pub fn issue_request(&self, version: u64, k: u32, registered: &Word) -> Result<Value> {
@@ -780,8 +820,9 @@ impl<T> ZetherPoolView<T> {
         r: &PaymentRequestRecord,
         registered: &Word,
         shown: &super::issue::RequestShown,
+        count: u32,
     ) -> Result<Vec<u8>> {
-        self.sign(key, r, registered, shown)
+        self.sign_current(key, r, registered, shown, count)
     }
 }
 

@@ -13,6 +13,10 @@ uint256 constant ENV_ZETHER_BURN = 1;
 uint256 constant ENV_ZETHER_INNER_PRODUCT = 2;
 uint256 constant ENV_ZETHER_DISCLOSURE = 3;
 uint256 constant ENV_ZETHER_POOL = 4;
+// Kinds 10 and 11 with the taxed payment (ZTX-0025): six dependencies (position 4 zero: no pool) or seven; the taxed
+// transfer's verifier and the pool's taxed verifier. Every other Zether release keeps four or five.
+uint256 constant ENV_ZETHER_TAX = 5;
+uint256 constant ENV_ZETHER_POOL_TAX = 6;
 uint256 constant ENV_PQZ_VERIFIER = 0;
 // the PQZ pool's sink key pointer (PQP-0005): an SSTORE2 pointer of `pk_pool`, one per chain and set; absent (one dep) or 0
 // on a release whose tokens get no pool
@@ -31,7 +35,7 @@ interface IFactoryToken {
     ///         the chain values the factory publishes per kind and version (`OpenFactory.publishTokenEnv`), never changed.
     ///         `registry` the UA registry (0 = none; its `chainUid()` must be the factory's); `deps` the kind's dependencies
     ///         by position (`*_ZETHER`: `ENV_ZETHER_*`; `*_PQZ`: `ENV_PQZ_VERIFIER`; plain kinds and the DEX: none; at most
-    ///         5); `params` a generic class's chain values by documented position (at most 2); `libs` the linked
+    ///         7); `params` a generic class's chain values by documented position (at most 2); `libs` the linked
     ///         libraries of the code, each checked against `libCodeHashes` (`extcodehash`) when a release is deployed.
     ///         The factory's own values (`chainUid`, the router, its address) are not in it: it fills them.
     struct Env {
@@ -104,8 +108,8 @@ interface IFactoryToken {
         bytes32 pqzVerifierUA;
         bool pqzVerifierFixed;
         /// `*_PQZ` kinds only (group 3h, pqz-proof-path spec §4.1, PP-4, C8; every other kind requires 0): where each debit's
-        /// proof and its 640-byte header live besides the transaction's calldata: 0 `NONE` (the default, calldata only) or 1
-        /// `LOG` (a `PqzDebitProof` event of the token); any other value `ProofStoreInvalid`. Changed later only through bit
+        /// proof and its 640-byte header live besides the transaction's calldata: 0 `NONE` (the default, calldata only) or
+        /// 1 `LOG` (a `PqzDebitProof` event of the token); any other value `ProofStoreInvalid`. Changed later only through bit
         /// 24 `PQZ_PROOF` (`setProofStore`), effective at the next debit.
         uint8 proofStore;
         /// `*_PQZ` kinds in `OFFCHAIN` mode only (round 3t, CTR-PQZ-0036; every other kind and `PRECOMPILE` require both 0): the

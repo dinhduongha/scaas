@@ -11,18 +11,25 @@ import {IFactoryToken} from "../../src/factory/IFactoryToken.sol";
 import {NormalPqzToken} from "../../src/pqz/NormalPqzToken.sol";
 import {NormalZetherToken} from "../../src/zether/NormalZetherToken.sol";
 import {PqzCore} from "../../src/pqz/PqzCore.sol";
+import {PqzSet} from "../../src/pqz/PqzSet.sol";
+import {ZetherTypes} from "../../src/zether/ZetherTypes.sol";
 import {ZetherKeys} from "../zether/helpers/ZetherKeys.sol";
 import {ZetherFixture, ZUID} from "../zether/helpers/ZetherFixture.sol";
 import {PqzOffchainBase} from "../pqz/helpers/PqzOffchainBase.sol";
 import {PQZ_UID} from "../pqz/helpers/PqzRegistryBase.sol";
-import {Catalogue} from "../helpers/Catalogue.sol";
+import {Catalogue, regArgs} from "../helpers/Catalogue.sol";
+import {IUARegistry} from "../../src/ua/IUARegistry.sol";
 import {UAKinds} from "../../src/ua/UAKinds.sol";
 import {MtxDigest} from "../helpers/MtxDigest.sol";
 import {EnvKit} from "../helpers/EnvKit.sol";
 import {nid} from "../helpers/Ids.sol";
 import {SdkGasOps} from "./SdkGasOps.sol";
 import {SdkGasMetered} from "./SdkGasMeter.sol";
-import {_sgPqzKeep} from "./SdkGasFixtures.sol";
+import {_sgPqzKeep, SdkGasPqzFix} from "./SdkGasFixtures.sol";
+import {IConfidentialTax} from "../../src/regulated/IRegulatedToken.sol";
+import {NormalPqzRegulatedToken} from "../../src/regulated/NormalPqzRegulatedToken.sol";
+import {MetaTxLib} from "../../src/common/MetaTxLib.sol";
+import {MockWallet} from "../ua/UARegistryBase.sol";
 
 /// The router's confidential-token entries signed by the reference signer (a native key), each on a router-configured
 /// factory with a notice period of 0 (a change applies at once): the op's digest `(typehash, from, target, words…, E)` in the
@@ -37,6 +44,15 @@ abstract contract SdkGasRouterConfOps is SdkGasOps {
     /// G2: the target the derived reference signer signs for, where it is another one (its own seats), else 0
     mapping(address => address) internal gcUaTarget;
 
+    /// the signer where it is a contract wallet whose owner is the reference signer (ERC-1271), else 0
+    bytes32 internal gcWallet;
+
+    /// The op's envelope, from `gcWallet` where one signs.
+    function _gcE(uint256 nonce) internal view returns (MetaTxLib.UAEnvelope memory e) {
+        e = _sgE(nonce);
+        if (gcWallet != 0) e.from = gcWallet;
+    }
+
     /// The op's target: `gcT`, or its twin whose seats the derived signer holds (in its run).
     function _gcT() internal view returns (address) {
         address t = gcUaTarget[gcT];
@@ -49,14 +65,16 @@ abstract contract SdkGasRouterConfOps is SdkGasOps {
             c,
             keccak256(
                 bytes.concat(
-                    abi.encode(gcTh, _sgFrom(), _gcT()),
+                    abi.encode(gcTh, _gcE(nonce).from, _gcT()),
                     gcWords,
                     abi.encode(SG_LANE, nonce, block.timestamp + 600, uint32(0), address(0), uint256(0), address(0))
                 )
             )
         );
-        bytes memory head = bytes.concat(abi.encode(_sgE(nonce)), abi.encode(_gcT()), gcWords);
-        bytes memory sig = abi.encode(_sgUaSig(d));
+        bytes memory head = bytes.concat(abi.encode(_gcE(nonce)), abi.encode(_gcT()), gcWords);
+        IUARegistry.UASig memory auth = _sgUaSig(d);
+        if (gcWallet != 0) (auth.keyData, auth.signature) = ("", _sgSign(sgPk, d)); // its owner's key, in every run
+        bytes memory sig = abi.encode(auth);
         // the `UASig` tuple's offset (the head's length plus its own word), then its body (`abi.encode` of a dynamic
         // tuple: its offset word first, dropped)
         bytes memory body = new bytes(sig.length - 32);
@@ -70,7 +88,7 @@ abstract contract SdkGasRouterConfOps is SdkGasOps {
         internal
     {
         (gcTh, gcSel, gcT, gcWords) = (th, sel, t, w);
-        _both("gov_router", entry, variant, address(gcRouter), _sgFrom(), _gc);
+        _both("gov_router", entry, variant, address(gcRouter), gcWallet != 0 ? gcWallet : _sgFrom(), _gc);
     }
 }
 
@@ -183,8 +201,59 @@ contract SdkGasRouterZetherTest is SdkGasRouterConfOps, ZetherFixture {
         return sgSka;
     }
 
+    /// `mtxEnrolAuditorKey(E, target, key, pop, chainUid, auth)`: the struct signs `keccak256(key)`.
+    function _enrolKey(address c, uint256 nonce) internal view returns (bytes memory) {
+        (bytes memory y, bytes32 u) = (ZetherKeys.pub(XB, bls), EnvKit.codeUidOf(address(tok)));
+        bytes32 d = MtxDigest.typed(
+            c,
+            keccak256(
+                bytes.concat(
+                    abi.encode(T.UA_ENROL_AUDITOR_KEY, _sgFrom(), address(tok)),
+                    abi.encode(keccak256(y), u),
+                    abi.encode(SG_LANE, nonce, block.timestamp + 600, uint32(0), address(0), uint256(0), address(0))
+                )
+            )
+        );
+        return abi.encodeCall(
+            GovernanceRouter.mtxEnrolAuditorKey, (_sgE(nonce), address(tok), y, _listPop(tok, XB), u, _sgUaSig(d))
+        );
+    }
+
     function test_sdkGas_routerZether() public {
         _both("gov_router", "mtxSetAuditorKey", "zether", address(gcRouter), _sgFrom(), _auditorKey);
+    }
+
+    /// The six ops of the auditor list (ABS-0003 to ABS-0006) on the same token, every assignment a first write: an enrolment
+    /// with its proof of possession; with that entry enabled, the three assignments and its disabling; then its enabling.
+    function test_sdkGas_routerZetherAuditorList() public {
+        (address t, address s, bytes32 a) = (address(tok), vm.addr(sgPk), _uaOfKey(XB));
+        (bytes32 u, GovernanceRouter r) = (EnvKit.codeUidOf(t), gcRouter);
+        _both("gov_router", "mtxEnrolAuditorKey", "zether", address(r), _sgFrom(), _enrolKey);
+        (bytes memory key, bytes memory pop) = (ZetherKeys.pub(XB, bls), _listPop(tok, XB));
+        vm.prank(s);
+        tok.enrolAuditorKey(key, pop, u);
+        bytes32 ua = ZetherTypes.UA.unwrap(alice.ua);
+        _gcRow("mtxSetUaAuditor", "zether", T.UA_SET_UA_AUDITOR, r.mtxSetUaAuditor.selector, t, abi.encode(ua, a, u));
+        _gcRow(
+            "mtxSetUaAuditorGroup",
+            "zether",
+            T.UA_SET_UA_AUDITOR_GROUP,
+            r.mtxSetUaAuditorGroup.selector,
+            t,
+            abi.encode(ua, uint32(7), u)
+        );
+        _gcRow(
+            "mtxSetGroupAuditor",
+            "zether",
+            T.UA_SET_GROUP_AUDITOR,
+            r.mtxSetGroupAuditor.selector,
+            t,
+            abi.encode(uint32(7), a, u)
+        );
+        _gcRow("mtxDisableAuditor", "zether", T.UA_DISABLE_AUDITOR, r.mtxDisableAuditor.selector, t, abi.encode(a, u));
+        vm.prank(s);
+        tok.disableAuditor(a, u);
+        _gcRow("mtxEnableAuditor", "zether", T.UA_ENABLE_AUDITOR, r.mtxEnableAuditor.selector, t, abi.encode(a, u));
     }
 }
 
@@ -196,6 +265,14 @@ contract SdkGasRouterZetherTest is SdkGasRouterConfOps, ZetherFixture {
 contract SdkGasRouterPqzAuditorTest is SdkGasRouterConfOps, SdkGasMetered, PqzOffchainBase {
     NormalPqzToken internal gcTok;
     bytes32 internal gcAud;
+
+    /// The table is measured at the committed set (`gen_set.py`), as `SdkGasConfPqzTest`'s: the entry hashes the new auditor's
+    /// stored PQZ key, whose length is the set's, so at another set the rows run and nothing is pinned.
+    function _sgPinned() internal view override returns (bool) {
+        string memory f = vm.readFile("src/pqz/PqzSet.sol");
+        string memory committed = vm.split(vm.split(f, "The committed one is ")[1], ";")[0];
+        return keccak256(bytes(PqzSet.NAME)) == keccak256(bytes(committed));
+    }
 
     function setUp() public {
         _sgSkaSetup(PQZ_UID); // G4: the registry, the router and the releases as a deploy configures them
@@ -260,5 +337,101 @@ contract SdkGasRouterPqzAuditorTest is SdkGasRouterConfOps, SdkGasMetered, PqzOf
         _measureMetered(_k("gov_router", k, "ua", "pqz"), r, _auditorUA(r, 0));
         vm.revertToState(s);
         assertEq(gcTok.auditorUA(), before, "each row from the same state");
+    }
+}
+
+/// The six entries of the confidential tax configuration (PTX-0005 to PTX-0008; variant `pqz_reg`) on a kind 12 token with
+/// features 23, 33 and 34, at notice 0. The signer holds bits 23 and 33. `mtxSetTaxAccountOf` (bit 34) is
+/// signed by a wallet of the signer, so its rows carry that ERC-1271 check, the `ua` one the same call. Every write is a first
+/// write (the default account, class 1, `minAmt`, the floors, one seller's entry); the retirement is of class 1.
+contract SdkGasRouterPqzTaxTest is SdkGasRouterConfOps, SdkGasPqzFix {
+    address internal gcTok;
+    bytes32 internal gcWallet34;
+
+    function _isWrapped() internal pure override returns (bool) {
+        return false;
+    }
+
+    function setUp() public override {
+        super.setUp();
+        sgPk = 0xA11CE;
+        gcRouter = new GovernanceRouter(PQZ_UID, address(reg), sgSka, false, EnvKit.nextCreate(2)); // names the factory built next
+        OpenFactory f = new OpenFactory(nid(registrar));
+        EnvKit.configure(f, PQZ_UID, 0, address(gcRouter));
+        IOpenFactory.TokenKind k = _kind();
+        Catalogue.release(f, k, 1, _penv(), type(NormalPqzRegulatedToken).creationCode, regArgs());
+        vm.prank(registrar);
+        f.setTokenKindEnabled(k, true, EnvKit.uidOf(address(f)));
+        IFactoryToken.TokenConfig memory c = _regCfg();
+        c.features = (c.features & ~REG_FEATURES) | (uint256(1) << GovernanceBits.TAX)
+            | (uint256(1) << GovernanceBits.RELAY_FEE_MIN) | (uint256(1) << GovernanceBits.TAX_ACCOUNT);
+        (c.admin, c.grantDelay, c.roles.issuer, c.roles.compliance) = (nid(address(this)), 0, _sgFrom(), 0);
+        c.reg.taxRecipient = nid(address(0x7A0));
+        gcTok = f.createToken(k, 1, abi.encode(c), "sg-router-tax");
+        bytes32 w34 = nid(address(new MockWallet(vm.addr(sgPk), 0, 0, address(reg))));
+        IGovernance(gcTok).grantRole(GovernanceBits.RELAY_FEE_MIN, _sgFrom(), EnvKit.codeUidOf(gcTok));
+        IGovernance(gcTok).grantRole(GovernanceBits.TAX_ACCOUNT, w34, EnvKit.codeUidOf(gcTok));
+        gcWallet34 = w34;
+        _sgUaSignerOn(address(reg)); // the derived reference signer
+    }
+
+    /// The derived signer holds bits 23 and 33 too, in its run only.
+    function _sgUaPrep(address) internal override {
+        (bytes32 ua, bytes32 u) = (UAKinds.uaOf(sgUaKind, sgUaKey), EnvKit.codeUidOf(gcTok));
+        IGovernance(gcTok).grantRole(GovernanceBits.TAX, ua, u);
+        IGovernance(gcTok).grantRole(GovernanceBits.RELAY_FEE_MIN, ua, u);
+    }
+
+    function test_sdkGas_routerPqzTax() public {
+        (address t, address s) = (gcTok, vm.addr(sgPk));
+        (bytes32 u, GovernanceRouter r) = (EnvKit.codeUidOf(t), gcRouter);
+        string memory v = "pqz_reg";
+        _gcRow(
+            "mtxSetConfTaxAccount",
+            v,
+            T.UA_SET_CONF_TAX_ACCOUNT,
+            r.mtxSetConfTaxAccount.selector,
+            t,
+            abi.encode(carol, u)
+        );
+        vm.prank(s);
+        IConfidentialTax(t).setConfTaxAccount(carol, u);
+        // before the class: `minAmt` shares its slot with the used classes, so after one it would be no first write
+        _gcRow("mtxSetConfMinAmt", v, T.UA_SET_CONF_MIN_AMT, r.mtxSetConfMinAmt.selector, t, abi.encode(uint64(10), u));
+        _gcRow(
+            "mtxSetConfTaxClass",
+            v,
+            T.UA_SET_CONF_TAX_CLASS,
+            r.mtxSetConfTaxClass.selector,
+            t,
+            abi.encode(uint8(1), uint8(1), uint32(80_000), uint32(0), false, uint64(0), u)
+        );
+        vm.prank(s);
+        IConfidentialTax(t).setConfTaxClass(1, 1, 80_000, 0, false, 0, u);
+        _gcRow(
+            "mtxRetireConfTaxClass",
+            v,
+            T.UA_RETIRE_CONF_TAX_CLASS,
+            r.mtxRetireConfTaxClass.selector,
+            t,
+            abi.encode(uint8(1), u)
+        );
+        _gcRow(
+            "mtxSetConfFeeFloors",
+            v,
+            T.UA_SET_CONF_FEE_FLOORS,
+            r.mtxSetConfFeeFloors.selector,
+            t,
+            abi.encode(uint32(10_000), uint64(0), u)
+        );
+        gcWallet = gcWallet34;
+        _gcRow(
+            "mtxSetTaxAccountOf",
+            v,
+            T.UA_SET_TAX_ACCOUNT_OF,
+            r.mtxSetTaxAccountOf.selector,
+            t,
+            abi.encode(bob, carol, u)
+        );
     }
 }

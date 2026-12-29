@@ -29,6 +29,7 @@ import {
 } from "../../../src/pqz/pool/PqzPoolTypes.sol";
 import {EnvKit} from "../../helpers/EnvKit.sol";
 import {noVerdict} from "../helpers/PqzVerdicts.sol";
+import {PqzOrigin} from "../helpers/PqzOrigin.sol";
 import {PqzPoolWithdrawBase} from "./PqzPoolWithdraw.t.sol";
 import {PqzPoolPackedCases} from "./PqzPoolPackedCases.sol";
 
@@ -279,24 +280,28 @@ contract PqzPoolRagequitTest is PqzPoolRagequitBase {
         V[] memory vs = _variants();
         uint256 rows;
         for (uint256 k; k < vs.length; ++k) {
-            (bool has, PqzPoolRagequit memory r, bytes memory st, bytes memory proof) = _rowR(_name(vs[k]));
-            if (!has) continue;
-            ++rows;
-            address t = _rowTok(vs[k]);
-            assertEq(r.token, t, "the row's token");
-            Out memory x;
-            if (r.payout == 2) x = _rowOut(st, vs[k].u);
-            bytes memory got = IPqzPool(t).poolRagequitStatement(r, x.o);
-            assertEq(got, st, _name(vs[k]));
-            bytes memory pre = _prefix(t, r, r.depositor, _leaf(t, r.leafIndex));
-            assertEq(_slice(got, 0, pre.length), pre, "the prefix: this test's builder");
-            assertEq(got.length, r.payout == 1 ? 480 : (vs[k].u ? 728 + 24 * PqzSet.N : 600 + 16 * PqzSet.N), "length");
-            pq.accept(_op12(st, proof));
-            _allow(r.depositor, _rqDigest(t, r, keccak256(proof)));
-            IPqzPool(t).mtxPoolRagequit(r, x.o, proof, _pqAuth(), noVerdict());
-            assertEq(_kind(t, r.nullifier), 2, "the row lands");
+            if (this.statementRow(vs[k])) ++rows; // a frame per token: its copies of `entries.json` leave the memory
         }
         assertEq(rows, 4, "four ragequit rows");
+    }
+
+    function statementRow(V memory v) external returns (bool) {
+        (bool has, PqzPoolRagequit memory r, bytes memory st, bytes memory proof) = _rowR(_name(v));
+        if (!has) return false;
+        address t = _rowTok(v);
+        assertEq(r.token, t, "the row's token");
+        Out memory x;
+        if (r.payout == 2) x = _rowOut(st, v.u);
+        bytes memory got = IPqzPool(t).poolRagequitStatement(r, x.o);
+        assertEq(got, st, _name(v));
+        bytes memory pre = _prefix(t, r, r.depositor, _leaf(t, r.leafIndex));
+        assertEq(_slice(got, 0, pre.length), pre, "the prefix: this test's builder");
+        assertEq(got.length, r.payout == 1 ? 480 : (v.u ? 728 + 24 * PqzSet.N : 600 + 16 * PqzSet.N), "length");
+        pq.accept(_op12(st, proof));
+        _allow(r.depositor, _rqDigest(t, r, keccak256(proof)));
+        IPqzPool(t).mtxPoolRagequit(r, x.o, proof, _pqAuth(), noVerdict());
+        assertEq(_kind(t, r.nullifier), 2, "the row lands");
+        return true;
     }
 
     /// On `OFFCHAIN` tokens (`C0` and `C1` public, `U0` and `U1` hidden): the public statement is this test's builder's, 480
@@ -744,6 +749,9 @@ contract PqzPoolRagequitTest is PqzPoolRagequitBase {
         assertTrue(blob.length != 0, "the credit's blob");
         assertTrue(address(uint160(_spendWord(t, r.nullifier, 0))) != address(0), "the record's outBlob");
         assertEq(IPqzToken(t).pqzAccount(alice, 0).pendingCount, pend + 1, "a pending credit to the depositor");
+        address ptr = PqzOrigin.blobAt(IPqzToken(t), alice, 0, pend);
+        PqzOrigin.check(ptr, t, r.chainUid, _ref(r), 2, bytes32(r.nullifier.w0), r.nullifier.w1, true);
+        PqzOrigin.word(ptr, t, _ref(r));
         assertEq(NormalPqzToken(t).totalShielded(), total, "totalShielded unchanged");
         assertEq(_bal(t, MetaTxLib.pad(MetaTxLib.SHIELD_POOL)), pool, "SHIELD_POOL unchanged");
     }

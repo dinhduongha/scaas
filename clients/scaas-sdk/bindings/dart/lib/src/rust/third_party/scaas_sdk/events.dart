@@ -4,6 +4,8 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../../frb_generated.dart';
+import 'confidential.dart';
+import 'confidential/pool_notes.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
@@ -11,7 +13,7 @@ import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 import 'wallet.dart';
 part 'events.freezed.dart';
 
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
 // These functions are ignored (category: IgnoreBecauseExplicitAttribute): `next`
 
 /// What a `Consumed` or `Expired` rests on (CLI-RPC-0009, owner 2026-11-17, T13 S7; review T26 B-14): the strict majority's agreed
@@ -52,6 +54,27 @@ sealed class Event with _$Event {
     required String chain,
     required List<HistoryItem> items,
   }) = Event_HistoryAdded;
+
+  /// A scan at a final block found a change of a received note of the pool of `token` (ZAP-0078): `note` by its leaf
+  /// position, which its `Debug` leaves out (CLI-SDK-0002). Ids and public data alone; none for a hidden set, nor for a delivery that is no note of the account. A
+  /// scan that reads the pool again from its first record repeats the events of what it finds.
+  const factory Event.zetherAnonNoteChanged({
+    required String account,
+    required String chain,
+    required String token,
+    required ZetherAnonNoteRef note,
+    required ZetherAnonNoteChange change,
+  }) = Event_ZetherAnonNoteChanged;
+
+  /// A scan at a final block found a change of a received note of the PQZ pool of `token` (PQP-0117): `note` its identity.
+  /// Ids and public data alone; none for a hidden set, nor for a delivery that is no note of the account.
+  const factory Event.pqzAnonNoteChanged({
+    required String account,
+    required String chain,
+    required String token,
+    required PqzAnonNoteId note,
+    required PqzAnonNoteChange change,
+  }) = Event_PqzAnonNoteChanged;
 
   /// Another process changed `sdk.state` (R17): its `rev` now.
   const factory Event.stateChanged({required BigInt rev}) = Event_StateChanged;
@@ -107,6 +130,11 @@ enum InFlight {
   /// transaction refused at the attach: `Op::refusal` names why; core-l0 G-1): nothing has left the SDK; `resume` or
   /// `resend` asks again, `Op::drop_unsent` ends it
   verdictPending,
+
+  /// an `OFFCHAIN` PQZ operation whose verdict request carries its own signature (the review's `commitment` `at-request`), written
+  /// ahead before that request left, no verdict attached yet: a verifier or a reader of a store may land it, so nothing drops it and
+  /// it holds its nonce until a chain fact; `resume` or `resend` asks on
+  verdictCommitted,
 }
 
 @freezed
@@ -134,4 +162,28 @@ sealed class OpState with _$OpState {
 
   Future<bool> isTerminal() =>
       ScaasSdk.instance.api.scaasSdkEventsOpStateIsTerminal(that: this);
+}
+
+/// What happened to a received note of a PQZ pool.
+enum PqzAnonNoteChange {
+  /// a delivery opened to a note of this account
+  received,
+
+  /// its line ended by a ragequit: the depositor's (`CREATOR`), or the cooperative exit
+  revoked,
+
+  /// its label left the association set, or every held list of the window
+  excluded,
+}
+
+/// What happened to a received note of a Zether pool.
+enum ZetherAnonNoteChange {
+  /// a delivery opened to a note of this account
+  received,
+
+  /// its line ended by a ragequit: the depositor's (`CREATOR`), or the cooperative exit
+  revoked,
+
+  /// its label left the association set, or every held list of the window
+  excluded,
 }

@@ -58,7 +58,8 @@ ffi_test() {
     {
         echo "# PQZL backend: ${PQZL:-the default feature} (cargo flags: ${BF:-none})"
         OUT cargo test --release --offline $BF --lib || f=1
-        OUT cargo test --release --offline $BF --doc || f=1 # CLI-UAL-0042: compile_fail without hazmat
+        OUT cargo test --release --offline $BF --doc || f=1                  # CLI-UAL-0042: compile_fail without hazmat
+        OUT cargo test --release --offline $BF --features prove --doc || f=1 # PTX-0022: compile_fail without test-hooks
         PQZ_FFI_DIGESTS=$X/native.jsonl PQZ_FFI_FILL_OUT=$X/fill.txt OUT cargo test --release --offline $BF --features prove,test-hooks,fndsa-multi -- --nocapture --test-threads 4 || f=1
     } >"$L-test.txt" 2>&1
     return $f
@@ -88,7 +89,8 @@ ffi_native() {
         }
         case $F in
             *'pqz-ffi feature "pqzl-c"'*)
-                A=$(ls -t $TD/release/build/pqz-ffi-*/out/libpqz.a | head -1)
+                # both layouts of cargo's build directory: the old pqz-ffi-<hash>/ and 1.100.1's pqz-ffi/<hash>/; the newest
+                A=$(ls -t $TD/release/build/pqz-ffi-*/out/libpqz.a $TD/release/build/pqz-ffi/*/out/libpqz.a 2>/dev/null | head -1)
                 OUT ../pqzl/check_symbols.sh "$A" || f=1
                 ;;
             *'pqz-ffi feature "pqzl-rust"'*)
@@ -111,8 +113,9 @@ ffi_native() {
         nm -D --defined-only "$SO" | grep ' T '
         # the C ABI the library exports: exactly pqz_ffi.h's functions (pqz-pool L1 Task 24 adds pqz_pool_rows; the Merkle
         # hash plan's Task 3 pqz_precompile_bytes; its Task 7b the Falcon export pqz_fndsa_verify; plan
-        # 2026-12-13-fndsa-multi-l01 Task 11 pqz_fndsa_multi and pqz_fndsa_multi_max_input)
-        CABI=$(nm -D --defined-only "$SO" | awk '$2 == "T" && $3 ~ /^pqz_/ {print $3}' | sort | tr '\n' ' ')
+        # 2026-12-13-fndsa-multi-l01 Task 11 pqz_fndsa_multi and pqz_fndsa_multi_max_input); every exported function, any
+        # name, not only pqz_* (PQZ L2 Task 4b review E-4)
+        CABI=$(nm -D --defined-only "$SO" | awk '$2 == "T" {print $3}' | sort | tr '\n' ' ')
         echo "C ABI exports: $CABI"
         [ "$CABI" = "pqz_fndsa_multi pqz_fndsa_multi_max_input pqz_fndsa_verify pqz_max_input pqz_pool_rows pqz_precompile pqz_precompile_bytes " ] || {
             echo "C ABI exports are not pqz_ffi.h's (pqz_fndsa_multi pqz_fndsa_multi_max_input pqz_fndsa_verify pqz_max_input pqz_pool_rows pqz_precompile pqz_precompile_bytes) [rc=1]"

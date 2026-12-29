@@ -18,7 +18,7 @@ a check proves it. A CI check refuses a key in two files, a key outside its unit
 **Status.**
 - BUILT for the SDK gas pins, branch `sdk-gas-split`; UNAUDITED tooling.
   - `script/sdk_gas.py` holds the rule (`check`; `check --seen` over a run with `SDK_GAS_SEEN=true`).
-  - CI's contract-evm job runs it.
+  - CI's contract-evm-pins job runs it.
   - A counted row's line key (`_bothN`, `_twiceN`) pins its own `_regular` / `_state`: each part fitted over the
     points' pinned parts, as the total is. This replaced 46 stale single-point parts that the SDK's regular-gas line
     took as its count-0 point.

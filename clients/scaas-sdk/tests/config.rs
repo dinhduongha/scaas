@@ -52,12 +52,16 @@ fn chain_profile(key: &str) -> ChainProfile {
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
+        #[cfg(feature = "pqz")]
+        pqz_signers: vec![],
         gas_opt_in: vec![],
         dexes: vec![],
         wrappers: vec![],
         tokens: vec![],
         l1_fee: None,
         pinned_reads: true,
+        #[cfg(feature = "zether-anon")]
+        zether_pool: None,
         disabled_kinds: vec![],
         family_params: (!evm).then(|| scaas_sdk::FamilyParams::Near {
             genesis: bs58::encode(id).into_string(),
@@ -152,6 +156,12 @@ fn error_codes_are_names() {
         SdkError::from(scaas_ua::wallet::Error::VaultOpen).code(),
         "VaultOpen"
     );
+    // one variant for a binding, whichever layer refused
+    use scaas_ua::wallet::Error as Ua;
+    assert!(matches!(
+        (Ua::ProofNotValid.into(), Ua::HandoffMismatch.into()),
+        (SdkError::ProofNotValid, SdkError::HandoffMismatch)
+    ));
     assert_eq!(
         SdkError::from(scaas_rpc::RpcError::EndpointListEmpty).code(),
         "EndpointListEmpty"
@@ -191,9 +201,72 @@ fn profile_codes_appended() {
         // review B-3 (plan W7): a credential reference the settings name that cannot be read
         "CredentialMissing",
         "CredentialFileReadable",
+        // public wraps plan A8 (PWR-0015, PWR-0005)
+        "UnderlyingFeeOnTop",
+        "PublicWrapsUnfinished",
+        // OPL-0005 (PQZ pool L4 Task 4)
+        "LaneCommitted",
+        // the taxed payment (pqz-tax E1 to E7, PE1 to PE3)
+        "QrMalformed",
+        "QrSignatureInvalid",
+        "QrExpired",
+        "QrPayerMismatch",
+        "QrTokenNotAllowed",
+        "QrFieldUnknown",
+        "QrAmountNotAllowed",
+        "QrAmountNotScaled",
+        "InvoiceUnsigned",
+        "TaxReadUnconfirmed",
+        "PoolSpendEventUnknown",
+        // PQP-0116, PQP-0097, PQP-0098, PQP-0104 (PQZ pool L4 Tasks 19 to 24)
+        "AnonDepositUnavailable",
+        "AnonPayeeDepositUnfit",
+        "AnonBlockTooSmall",
+        "AnonContinuationUnfit",
+        "AnonExitUnfit",
+        "NoFittingPath",
+        "RecipientUnverified",
+        "ProofNotValid",
+        "HandoffMismatch",
+        // ABS-0004, ABS-0007: the auditor's rules and a payment built again
+        "AuditorNotListed",
+        "AuditorNotAssigned",
+        "PaymentLanded",
+        // ZAP-0077 and PQP-0116: the names both pools share
+        "KemKeyNotOwn",
+        "KemVersionDedicated",
+        "KemDedicationsUnconfirmed",
+        "AnonRequestForeign",
+        "AnonRequestNone",
+        "AnonRequestUnverified",
+        "KemHashMismatch",
+        "AspListRefused",
+        "OpeningRefused",
+        "CustodyAttestationRefused",
+        "AnonTierRefused",
+        "RegistryReleaseUnsupported",
+        "ViewKeyCheckUnconfirmed",
+        "AnonRecipientKeyMismatch",
+        "NoFreeRelayer",
+        "TaxRefusalStands",
+        "RollOverNeeded",
+        "PoolReleaseUnsupported",
+        "PoolIndexRefused",
+        "PaymentNonceSpent",
+        "StateFull",
+        // PQP-0116 (PQZ pool L4 Tasks 13, 30), PQP-0097
+        "PayoutBundleNotCurrent",
+        "PayoutBundleRequired",
+        "PayoutBundleMismatch",
+        "SignerPathUnconfigured",
+        // PFS-0030
+        "AuditExportVersion",
+        // CLI-SDK-0041, spec §7.1
+        "MsigDexFormRefused",
+        "ReceiverKindNotAccepted",
     ];
     let at = OWN_CODES.iter().position(|c| *c == "Cancelled").unwrap();
-    assert_eq!(&OWN_CODES[at + 1..], &new[..]);
+    assert_eq!(&OWN_CODES[at + 1..at + 1 + new.len()], &new[..]);
     for (e, name) in [
         (
             scaas_sdk::Event::ProfileIndexMismatch,
@@ -366,6 +439,81 @@ async fn open_refuses_a_gateway_list_that_is_not_http() {
     assert_eq!(code(open(vec![p]).await), "EndpointScheme");
 }
 
+#[cfg(feature = "pqz")]
+fn signer(ua: &str, endpoints: Vec<EndpointConfig>) -> scaas_sdk::config::PqzSignerConfig {
+    scaas_sdk::config::PqzSignerConfig {
+        ua: ua.into(),
+        endpoints,
+        sig_max: None,
+        request_max_secs: None,
+        valid_max_secs: None,
+    }
+}
+
+/// PQP-0097: a signer named twice, whatever the case of its digits, one of another form, or an endpoint in clear off this machine is
+/// refused; loopback, two signers and one without an endpoint open.
+#[cfg(feature = "pqz")]
+#[tokio::test]
+async fn pqz_signers_refused_at_open() {
+    let (a, b) = (
+        format!("0x{}", "ab".repeat(32)),
+        "0x".to_owned() + &"cd".repeat(32),
+    );
+    let of = |l: Vec<scaas_sdk::config::PqzSignerConfig>| async move {
+        let mut p = chain_profile("a");
+        p.pqz_signers = l;
+        code(open(vec![p]).await)
+    };
+    let at = |u: &str| vec![endpoint(u)];
+    let local = "http://127.0.0.1:3/";
+    assert_eq!(
+        of(vec![signer(&a, at(local)), signer(&b, vec![])]).await,
+        "Ok"
+    );
+    assert_eq!(of(vec![signer(&a, at("https://v.example/"))]).await, "Ok");
+    for (what, l, e) in [
+        ("no 0x", vec![signer(&a[2..], at(local))], "Argument"),
+        ("short", vec![signer(&a[..64], at(local))], "Argument"),
+        ("an address", vec![signer(&a[..42], vec![])], "Argument"),
+        (
+            "twice",
+            vec![
+                signer(&a, at(local)),
+                signer(&a.to_ascii_uppercase().replace("0X", "0x"), vec![]),
+            ],
+            "Argument",
+        ),
+        (
+            "in clear",
+            vec![signer(&a, at("http://v.example/"))],
+            "EndpointScheme",
+        ),
+    ] {
+        assert_eq!(of(l).await, e, "{what}");
+    }
+}
+
+/// PQP-0097: the file form of a chain profile. A build that knows `pqz_signers` reads one without it as the empty list.
+#[cfg(all(feature = "wasm", feature = "pqz"))]
+#[test]
+fn profile_without_signers_opens() {
+    let mut v = serde_json::to_value(chain_profile("a")).unwrap();
+    assert!(v.as_object_mut().unwrap().remove("pqz_signers").is_some());
+    let p: ChainProfile = serde_json::from_value(v).unwrap();
+    assert!(p.pqz_signers.is_empty());
+}
+
+/// And one that does not refuses the whole chain profile that carries it, an empty list too: never dropped.
+#[cfg(all(feature = "wasm", not(feature = "pqz")))]
+#[test]
+fn profile_with_signers_refused_without_the_feature() {
+    let mut v = serde_json::to_value(chain_profile("a")).unwrap();
+    assert!(serde_json::from_value::<ChainProfile>(v.clone()).is_ok());
+    v["pqz_signers"] = serde_json::json!([]);
+    let e = serde_json::from_value::<ChainProfile>(v).unwrap_err();
+    assert!(e.to_string().contains("pqz_signers"), "{e}");
+}
+
 #[tokio::test]
 async fn own_runtime_opens_and_drops_inside_async() {
     let mut c = config(vec![chain_profile("a")]);
@@ -526,4 +674,63 @@ async fn limits_are_digits_only() {
     }
     let r = Sdk::open(with("1000", &"9".repeat(78))).await.map(|_| ());
     assert_eq!(code(r), "Ok", "the control");
+}
+
+/// Zether anonymity L4 Task 1 (ZAP-0077's last column, round 2's two additions): each refusal the SDK owns answers from the
+/// one code table, once, spelled as the spec spells it; the three `scaas-ua` also raises (`AnonRequestForeign`,
+/// `AnonRequestUnverified`, `KemHashMismatch`) are shared codes, and `scaas-ua`'s error maps to the SDK's variant, never a
+/// second form `Ua(..)`; the reused codes stay.
+#[test]
+fn every_pool_refusal_has_one_code() {
+    const POOL: [&str; 17] = [
+        "KemKeyNotOwn",
+        "KemVersionDedicated",
+        "KemDedicationsUnconfirmed",
+        "AnonRequestForeign",
+        "AnonRequestNone",
+        "AnonRequestUnverified",
+        "KemHashMismatch",
+        "HandoffMismatch",
+        "AspListRefused",
+        "OpeningRefused",
+        "CustodyAttestationRefused",
+        "AnonTierRefused",
+        "RegistryReleaseUnsupported",
+        "ViewKeyCheckUnconfirmed",
+        "AnonRecipientKeyMismatch",
+        "NoFreeRelayer",
+        "PoolIndexRefused",
+    ];
+    for name in POOL.iter().chain(&[
+        "GasAboveTxCap",
+        "GasAboveBlockShare",
+        "GasFieldUnknown",
+        "Argument",
+    ]) {
+        assert_eq!(
+            OWN_CODES.iter().filter(|c| *c == name).count(),
+            1,
+            "{name} in the code table once"
+        );
+        let v = SdkError::own_variants()
+            .into_iter()
+            .find(|v| v.code() == *name)
+            .unwrap();
+        assert_eq!(v.to_string(), *name);
+    }
+    use scaas_ua::wallet::Error;
+    for (e, name) in [
+        (Error::AnonRequestForeign, "AnonRequestForeign"),
+        (Error::AnonRequestUnverified, "AnonRequestUnverified"),
+        (Error::KemHashMismatch, "KemHashMismatch"),
+    ] {
+        assert!(SHARED_CODES.contains(&name), "{name} shared");
+        let got = SdkError::from(e);
+        assert!(!matches!(got, SdkError::Ua(_)), "{name} answered as Ua(..)");
+        assert_eq!(got.code(), name);
+    }
+    assert!(
+        matches!(SdkError::from(Error::VaultOpen), SdkError::Ua(_)),
+        "control: an unshared code passes through"
+    );
 }

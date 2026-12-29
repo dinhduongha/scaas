@@ -282,20 +282,38 @@ fn cross_id_transcript_binding() {
     eprintln!("cross_id_transcript_binding ({}): {n} forms both ways{}, 4 op 1 forms re-labelled (decoder Length)", st::SET, if pqzh { " + PQZH" } else { "" });
 }
 
-/// core-l0 F-PQP-4: negative.json's split_rows through `verify_offchain`: each row's input rebuilt from its base (the
-/// split form of proof_pqzl_split.json, or TRANSFER / TRANSFER0 under PQZL_ID) and its edits as pqz_kat.py's
+/// core-l0 F-PQP-4: negative.json's split_rows and tax_rows (op 16) through `verify_offchain`: each row's input rebuilt from its
+/// base (the split form of proof_pqzl_split.json, TRANSFER / TRANSFER0 under PQZL_ID, or a case of proof_pqzl_tax.json, which
+/// the off-chain entry accepts) and its edits as pqz_kat.py's
 /// apply_edits, the row's input_bytes and input_sha3 checked, then `Ok(false)` (the row's offchain "0"), never a fault,
 /// and the precompile's `…00` (the row's expect "0").
 #[test]
-fn split_rows_refused_offchain() {
+fn negative_rows_reject() {
     use sha3::{Digest, Sha3_256};
     let t = std::fs::read_to_string(format!("{}negative.json", dir())).unwrap();
     let j: serde_json::Value = serde_json::from_str(&t).unwrap();
-    let rows = j["split_rows"].as_array().expect("split_rows");
-    assert!(!rows.is_empty());
-    for r in rows {
+    let of = |k: &str| j[k].as_array().filter(|r| !r.is_empty()).expect("rows");
+    let t = std::fs::read_to_string(format!("{}proof_pqzl_tax.json", dir())).unwrap();
+    let tax: serde_json::Value = serde_json::from_str(&t).unwrap();
+    let taxed = |case: &str| {
+        let r = tax["rows"].as_array().unwrap().iter();
+        let r = r.clone().find(|r| r["case"] == case).expect("a case");
+        (
+            r["op"].as_u64().unwrap() as u8,
+            hx(&r["stmt"]),
+            hx(&r["proof"]),
+        )
+    };
+    for r in tax["rows"].as_array().unwrap() {
+        let (op, s, p) = taxed(r["case"].as_str().unwrap());
+        let x = st::input(op, &s, &p);
+        assert_eq!(verify_offchain(&x), Ok(true), "control: {}", r["case"]);
+    }
+    for r in of("split_rows").iter().chain(of("tax_rows")) {
         let (name, form) = (r["name"].as_str().unwrap(), r["form"].as_str().unwrap());
-        let (mut op, mut s, mut p) = if r["id"] == "pqzl_split" {
+        let (mut op, mut s, mut p) = if form == "TRANSFER-TAX" {
+            taxed(r["case"].as_str().unwrap())
+        } else if r["id"] == "pqzl_split" {
             let b = row("proof_pqzl_split.json", form);
             (
                 b["op"].as_u64().unwrap() as u8,
@@ -317,6 +335,7 @@ fn split_rows_refused_offchain() {
             let at = |i: usize| v[i].as_u64().unwrap() as usize;
             match k.as_str() {
                 "op" => op = v.as_u64().unwrap() as u8,
+                "tax_proof_from" => p = taxed(v.as_str().unwrap()).2,
                 "stmt_set" => {
                     let b = hx(&v[1]);
                     let o = at(0);
@@ -347,5 +366,62 @@ fn split_rows_refused_offchain() {
         );
         assert_eq!(verify_offchain(&inp), Ok(false), "{name}");
         assert_eq!(precompile(&inp), Ok(INVALID), "{name}");
+    }
+}
+
+/// Op 16, the taxed payment (PTX-0021): `verify_offchain` serves both tax ids, `verify_input` and the precompile
+/// `PQZL_TAX_ID` alone. Then every cross of an id and a form: a taxed statement under each of the other ids, and op 1's
+/// under the tax ids, is refused by the decoder; the transcript binds the form, so no form's proof passes on another's
+/// statement.
+#[test]
+fn taxed_payment_both_ids() {
+    use st::tax::{OP_TRANSFER_TAX as OP, PQZL_TAX_ID, PQZL_TAX_SPLIT_ID};
+    let mut all = Vec::new();
+    for split in [false, true] {
+        for c in pqz_ffi::fixture::tax_cases(split).expect("the taxed cases") {
+            let p = pqz_ffi::prove(OP, &c.stmt, &c.wit, &[0x33; 32]).expect("prove op 16");
+            let x = st::input(OP, &c.stmt, &p);
+            assert_eq!(verify_offchain(&x), Ok(true), "{:?}: honest", c.form);
+            assert_eq!(verify_input(&x), Ok(!split), "{:?}", c.form);
+            let want = if split { INVALID } else { VALID };
+            assert_eq!(precompile(&x), Ok(want), "{:?}", c.form);
+            let other = if split {
+                PQZL_TAX_ID
+            } else {
+                PQZL_TAX_SPLIT_ID
+            };
+            for id in [other, PQZL_ID, PQZL_SPLIT_ID, PQZH_ID, [0; 32]] {
+                let y = st::input(OP, &with_id(&c.stmt, &id), &p);
+                assert!(pqz_ffi::decode(&y).is_err(), "{:?}: {:02x}", c.form, id[0]);
+                assert_eq!(verify_offchain(&y), Ok(false));
+            }
+            let mut q = p.clone();
+            q[p.len() / 2] ^= 8;
+            let y = st::input(OP, &c.stmt, &q);
+            assert_eq!(verify_offchain(&y), Ok(false), "{:?}: a proof bit", c.form);
+            all.push((c, p));
+        }
+    }
+    assert_eq!(all.len(), 8);
+    for (i, (c, _)) in all.iter().enumerate() {
+        for (j, (d, p)) in all.iter().enumerate().filter(|(j, _)| *j != i) {
+            let y = st::input(OP, &c.stmt, p);
+            assert!(pqz_ffi::decode(&y).is_ok(), "{i} {j}: decodes");
+            assert_eq!(
+                verify_offchain(&y),
+                Ok(false),
+                "{:?} on {:?}",
+                d.form,
+                c.form
+            );
+        }
+    }
+    let s = &values("statement_transfer.json", "stmt")[0];
+    let p = &values("proof_pqzl.json", "proof")[0];
+    let x = st::input(1, &with_id(s, &PQZL_ID), p);
+    assert_eq!(verify_offchain(&x), Ok(true), "op 1's control");
+    for id in [PQZL_TAX_ID, PQZL_TAX_SPLIT_ID] {
+        let y = st::input(1, &with_id(s, &id), p);
+        assert_eq!(verify_offchain(&y), Ok(false), "op 1 under a tax id");
     }
 }

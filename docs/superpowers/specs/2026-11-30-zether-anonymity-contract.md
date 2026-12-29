@@ -1,6 +1,6 @@
 # Zether anonymity: L2, the contract layer
 
-**Status:** SPECIFIED; ZAP-0010's sender counter is not built. EVM built on branch `zether-pool-l2` (its L2 plan, Tasks 1–27 and 35; the release deploy, the gas rows
+**Status:** SPECIFIED; ZAP-0010's sender counter is BUILT in the EVM (L2 plan, the follow-up to Task 18; UNAUDITED), its auditor's reader is not. EVM built on branch `zether-pool-l2` (its L2 plan, Tasks 1–27 and 35; the release deploy, the gas rows
 and the on-chain group are that plan's Tasks 31, 32 and 36, not built; [zether.md §23](../../contracts/zether.md#23-anonymity-pool-zetherpool)); the BLS12-381 verifiers, the CP construction and the Σ links are new code,
 **UNAUDITED**. Layer L2 of the Zether anonymity design (owner 2026-12-01: one file per layer); the overview,
 [2026-11-30-zether-anonymity.md](2026-11-30-zether-anonymity.md), holds the rulings (§1), the scope and the shared Zether
@@ -245,7 +245,7 @@ sendCounter (u64)`,
 three slots. `ref` is the `entryRef` of a hidden deposit (its salt is `t.salt`, kept in its record `R`) and `denomination (u64) ‖ salt (bytes16)`
 of a public one. A label already present reverts `LabelTaken`.
 
-**Sender counter (SPECIFIED).** On a hidden deposit ZAP-0016 stores the checked `t.sendCounter` used for the
+**Sender counter (BUILT, UNAUDITED; the auditor's reader of it, ZAP-0074, is SPECIFIED).** On a hidden deposit ZAP-0016 stores the checked `t.sendCounter` used for the
 label and `entryRef`, before the sender's increment. On a public deposit the field is zero. Only `source`
 distinguishes the two, since a hidden deposit can use counter zero. The field fits after `excluded` in slot
 three (byte offset 10). Both `poolDeposit` and the ordered `poolDeposits` page return it as a named field.
@@ -527,6 +527,13 @@ account); public → `totalShielded -= amount`, then `amount·shieldScale` `SHIE
 spends, and, for a change note, may link its immediate predecessor: its `leafIndex` equals that withdraw's public
 `changeIndex`; earlier hops may be inferable from other evidence (Codex T-8).
 
+**Changed (owner 2026-12-27; SPECIFIED, nothing built), for ZAP-0021, ZAP-0023 and ZAP-0063:** a payout that credits a
+Zether account writes that account's credit index at the credit, its word the nullifier; a ragequit's nullifier record
+names the index of its deposit in free bits of its word (ZAP-0008's word uses 168 of 256), a field of its own in the
+view, `changeIndex` reading 0; a spend whose nullifier is 0 is refused
+([PFS-0007](2026-12-27-payment-from-state.md#PFS-0007), [ARCH-POS-0049](../../decisions/ARCH-POS-0049.md)). Until that
+is built these rules describe the contract.
+
 ### 5.5 Labels
 
 <a id="ZAP-0024"></a>**ZAP-0024 — The label is the contract's.** `label = uint256(keccak256(abi.encode(keccak256("SCAAS-ZETHER-POOL-LABEL-V1"),
@@ -684,6 +691,20 @@ the credit's Σ (ZAP-0065; `BadCreditSigma`); the opening PoKs of `cCpW` and, wh
 changeIndex)`. The recipient opens the credit as any incoming transfer (its `pending` and `R_w` from state); the auditor
 reads `w` from `cWa − x_a·dWa`, a proven ciphertext in state (ZAP-0050), whenever the copy is present: always under
 `FULL`, and under `OPTIONAL` when the withdraw carries it (Codex S-10).
+
+**Change (owner 2026-12-22; SPECIFIED, nothing built): the taxed hidden withdraw is a second entry beside this
+one.** `mtxPoolPayWithTax` ([ZPX-0010](2026-12-22-zether-pool-taxed-payment.md#ZPX-0010)) spends a note through
+the same circuit, keys and public inputs, with `w` the sum of two or three credits (to the seller, the tax account
+and optionally a relayer), its own context type and its own Σ link. For this spec it adds: spend kind 4 in ZAP-0008's
+record (everything else of ZAP-0063's note side unchanged); a credit record of one `R_w` per leg in a store entry
+of its own (`poolTaxCredits[nf]`, never under `poolCredits`, whose reader decodes one `R_w`) and a tax record, both
+returned by a new ordered page view `poolTaxedSpends` beside `poolSpends`; `poolSpends`, `poolCredit` and their
+types are unchanged, a kind 4 position answering with an all-zero credit (ZAP-0066;
+[ZPX-0012](2026-12-22-zether-pool-taxed-payment.md#ZPX-0012)); the keyed
+`poolTaxed(nf)` under ZAP-0066's rule for keyed views (a job's public checks, never a wallet's recovery); one row in
+ZAP-0084's table (anyone sends it; not on the allow-lists; `PERMISSIONLESS`; the relayer's pay is `fee`, and a
+hidden credit where the payment carries one). `mtxPoolWithdrawHidden`, its statement, vectors and gas rows do not
+move.
 
 ### 5.8 Relay paths and type strings
 
@@ -846,8 +867,8 @@ deposit. **Every verdict is provisional** until the build measures the integrate
 | Ragequit (`circuitId` 16 or 17, 1,984 B, no column) | verify ≈ 0.49 + payout ≈ 0.05 + spend slot ≈ 0.01 + the depositor kind's signature (Schnorr: ≈ **0.7 M**) | ≈ 0.2 M (nullifier, spend log; a hidden source + up to ≈ 0.59 M for a first credit) | ≈ 0.9 M with a Schnorr | fits with a signature that fits (above) |
 | Exclusion | ≈ 4.7 M (64 permutations: the old root checked and the new one computed, 2 × 2,213,903, + siblings, frontier rewrites; spec review A-12); relayed by `mtxZetherPoolExclude` + the router's pipeline ≈ 0.1 M, the siblings' calldata (1,024 B) and the holder kind's signature (a Zether Schnorr ≈ 0.15 M; an `mldsa65` holder ≈ 0.24 M on the precompile, ≈ 5.81 M cached) [estimate] | ≈ 0 (rewrites); ≈ 0.1 M for the router's nonce slot on first use | ≈ 4.7 M direct; ≈ 5.0 M relayed by a Zether UA, ≈ 10.6 M by a cached `mldsa65` | fits |
 | ASP root | ≈ 0.05 M + the ASP UA kind's signature | ≈ 0.1 M first ring slots | ≈ 0.15 M + signature | fits with a signature that fits |
-| Payment KEM record (`setPaymentKemKey`, ZAP-0054) | ≈ 0.1 M + ≈ 1.6 KB of calldata and the signature's (64 gas a byte) + the UA kind's verify (`mldsa65` ≈ 0.24 M on the precompile, ≈ 5.8 M cached) | ≈ 2.5 M (the key by SSTORE2, a few slots) + ≈ 1,530 a signature byte (the signature stored with the key by `writeChunks`: 64 B ≈ + 0.1 M, `mldsa65` ≈ + 5.1 M; controller calls 92, 97, reviews R5-P-1, R6-C-1) | ≈ 2.7 M with a 64 B signature; an `mldsa65` UA, cached, ≈ 6.2 M regular and ≈ 13.8 M in all [estimate from measured] | fits with a signature that fits |
-| Payment KEM entry at registration (`register`'s `attrs.paymentKems`, per family; ZAP-0054, owner 2026-12-02) | ≈ 0.1 M + ≈ 1.8 KB of calldata and the signature's (64 gas a byte) + the UA kind's verify (`mldsa65` ≈ 0.24 M on the precompile, ≈ 5.8 M cached) | ≈ 2.5 M + the signature by SSTORE2 (≈ 1,530 a byte: 64 B ≈ + 0.1 M, `mldsa65` ≈ + 5.1 M) | added to the registration's: an `mldsa65` UA, cached, ≈ 6.2 M regular and ≈ 13.8 M in all per family | ZAP-0054's auto-split, by the regular cap and ARCH-POS-0033's block share [estimate from measured, `clients/scaas-sdk/gas/reference/` rows `ua-0x0131`, `pqz-pop`, `kem`; review R5-P-1]: an `mldsa65` PQ registration with its proof and both entries is, on the precompile (the SCaaS testnet), ≈ 4.9 M regular and ≈ 105–108 M in all, one transaction or two to three by the block share; on the cached path ≈ 21.6 M regular, above 2^24, so the entries always leave by the regular cap, whatever the block (`register` with its proof ≈ 9.1 M regular, each `setPaymentKemKey` ≈ 6.2 M regular and ≈ 13.8 M in all, each fitting) |
+| Payment KEM record (`setPaymentKemKey`, ZAP-0054) | ≈ 0.2 M (the KEM key's check of CTR-UA-0079 in it: + 85,617, row `payment-kem-0x0101_setPaymentKemKey_fresh_family1_regular` 128,702 → 214,319 at `b23ce536f`) + ≈ 1.6 KB of calldata and the signature's (64 gas a byte) + the UA kind's verify (`mldsa65` ≈ 0.24 M on the precompile, ≈ 5.8 M cached) | ≈ 3.1 M (the key by SSTORE2, a few slots) + ≈ 1,530 a signature byte (the signature stored with the key by `writeChunks`: 64 B ≈ + 0.1 M, `mldsa65` ≈ + 5.1 M; controller calls 92, 97, reviews R5-P-1, R6-C-1) | ≈ 3.4 to 3.6 M with a 64 B signature, by the kind's verify; an `mldsa65` UA, cached, 6.04 M regular and 14.23 M in all [measured, `smartcontracts/evm/test/vectors/sdk_gas/UARegistry.json` rows `payment-kem-<kind>`] | fits with a signature that fits |
+| Payment KEM entry at registration (`register`'s `attrs.paymentKems`, per family; ZAP-0054, owner 2026-12-02) | ≈ 0.2 M (the KEM key's check of CTR-UA-0079 in it, + 85,617 by the same row) + ≈ 1.8 KB of calldata and the signature's (64 gas a byte) + the UA kind's verify (`mldsa65` ≈ 0.24 M on the precompile, ≈ 5.8 M cached) | ≈ 3.1 M + the signature by SSTORE2 (≈ 1,530 a byte: 64 B ≈ + 0.1 M, `mldsa65` ≈ + 5.1 M) | added to the registration's: an `mldsa65` UA, cached, 6.01 M regular and 14.20 M in all for one family, 12.02 M and 28.40 M for two [measured, rows `payment-kem-one-0x0131`, `payment-kem-two-0x0131`] | ZAP-0054's auto-split, by the regular cap and ARCH-POS-0033's block share [estimate from measured, `clients/scaas-sdk/gas/reference/` rows `ua-0x0131`, `pqz-pop`, `kem`; review R5-P-1]: an `mldsa65` PQ registration with its proof and both entries is, on the precompile (the SCaaS testnet), ≈ 4.6 M regular and ≈ 106–109 M in all, one transaction or two to three by the block share; on the cached path ≈ 21.3 M regular, above 2^24, so the entries always leave by the regular cap, whatever the block (`register` with its proof ≈ 9.3 M regular, each `setPaymentKemKey` 6.04 M regular and 14.23 M in all, each fitting) |
 | Published payment request (`setPaymentRequest`, ZAP-0054) | ≈ 0.05 M + the UA kind's signature | ≈ 0.2–0.4 M (two to four new slots; review R3-C-1) + the signature by SSTORE2, ≈ 1,530 per byte and its code account (its pointer packed, no new slot; a 64 B signature ≈ + 0.1 M, an `mldsa65` one ≈ + 5.1 M; controller call 79) [estimate] | ≈ 0.35–0.55 M + signature (64 B); ≈ 5.4 M + verify (`mldsa65`) | fits with a signature that fits |
 | Token creation with the property | `H_pool`'s hash to curve, the token's four key digests recomputed (ZAP-0009, a few thousand each), the first ring slots [estimate, measured in the build] | the empty roots and the configuration slots | measured in the build (ZAP-0080's deploy check) | — |
 
@@ -1014,7 +1035,7 @@ struct UAPaymentKemRecord { bytes32 ua; uint8 family; uint64 version; uint8 sche
   the signature by SSTORE2 at ≈ 1,530 per byte and its code account's creation (controller call 79: its pointer packed,
   so no new slot; a 64 B signature ≈ + 0.1 M, an `mldsa65` one, 3,309 B, ≈ + 5.1 M), plus ≈ 0.05 M regular and the UA
   kind's signature verify; the list's slots and the payment KEM record's pointer list (`setPaymentKemKey`'s store; controller call 106, review R7-C-1) sit at a pinned layout (a `test/v2/layout/` row and `ua-rs`'s layout
-  constants when built), since the payer reads them as storage words; the entry adds
+  constants when built) (spec fix 2026-12-22; owner: no: `test/ua/UAStoreLayout.t.sol` alone pins them today, and the `namespaces.json` rows are those [ZAP-0056](2026-11-30-zether-anonymity-sdk.md#ZAP-0056)'s Change of that day names, PLANNED), since the payer reads them as storage words; the entry adds
   ≈ 1–2 KB to the registry's runtime (the SSTORE2 write is `setPaymentKemKey`'s, so keeping the signature adds
   little), held to the size gate when built (a split is the owner's). Its row is in §10.
   **The payer by UA** (ZAP-0056, PQP-0092; controller call 79, review R4-X-1): a payment by UA alone is built only from
@@ -1144,15 +1165,17 @@ struct UAPaymentKemRecord { bytes32 ua; uint8 family; uint64 version; uint8 sche
   answers `paymentKemFamilies()`, a `uint256` bit mask (bit `f` set when the release lists family `f`); the wallet
   and the node read it before building or checking entries. **Size and gas** [estimate from measured,
   `clients/scaas-sdk/gas/reference/` rows `ua-0x0131`, `pqz-pop` and `kem`; controller call 92, review R5-P-1]:
-  per entry ≈ 1.8 KB of calldata plus the signature (64 gas a byte, EIP-7976), `setPaymentKemKey`'s state (≈ 2.5 M,
+  per entry ≈ 1.8 KB of calldata plus the signature (64 gas a byte, EIP-7976), `setPaymentKemKey`'s state (≈ 3.1 M,
   plus the signature by SSTORE2 at ≈ 1,530 a byte: a 64 B one ≈ + 0.1 M, an `mldsa65` one ≈ + 5.1 M) and the kind's
   verify (an `mldsa65` UA ≈ 0.24 M on the precompile, ≈ 5.8 M cached); its row is in §10. An `mldsa65` registration
-  with its PQZ key's proof and both entries: on the precompile (the SCaaS testnet) ≈ 4.9 M regular and ≈ 105–108 M
+  with its PQZ key's proof and both entries: on the precompile (the SCaaS testnet) ≈ 4.6 M regular and ≈ 106–109 M
   in all, one transaction or two to three by ARCH-POS-0033's block share; **without the precompile** (the cached path:
-  the `ua-0x0131` row's 6.0 M regular and 15.2 M in all, the `pqz-pop` row's addition of 3.1 M and 79.0 M, the
-  entries' 12.5 M and 27.7 M) ≈ 21.6 M regular, above 2^24, and ≈ 122 M in all (≈ 125 M with a chat KEM key), so it
+  the `ua-0x0131` row's 6.0 M regular and 15.2 M in all, the `pqz-pop` row's addition of 3.3 M and 79.5 M, the
+  `payment-kem-two-0x0131` row's 12.0 M and 28.4 M for the entries, the KEM key's check of CTR-UA-0079 in them;
+  `smartcontracts/evm/test/vectors/sdk_gas/UARegistry.json`) ≈ 21.3 M regular, above 2^24, and ≈ 123 M in all
+  (≈ 126 M with a chat KEM key), so it
   never fits one transaction: the entries leave by the regular cap (2^24) rule, whatever the block, and each step
-  fits (`register` with its proof ≈ 9.1 M regular, each `setPaymentKemKey` ≈ 6.2 M regular and ≈ 13.8 M in all).
+  fits (`register` with its proof ≈ 9.3 M regular, each `setPaymentKemKey` 6.04 M regular and 14.23 M in all).
   The registry's runtime grows by ≈ 0.5–1 KB (the loop over `setPaymentKemKey`'s path and the family view), held to
   the size gate when built. **The auto-split** (the SDK's registration split of
   [CLI-SDK-0009](../../clients/scaas-sdk.md#CLI-SDK-0009), extended; its threshold is
@@ -1211,6 +1234,19 @@ struct UAPaymentKemRecord { bytes32 ua; uint8 family; uint64 version; uint8 sche
   the vault already hold, before any balance is shown. Failures stay local: dropped, no read keyed by the note, nothing
   sent back. Tests: a valid resend accepted once; a wrong opening (amount or position) refused; a resend of a spent note
   not shown as a balance; the same opening sent twice, and one the scan already found, merged to one note.
+
+**Change (owner 2026-12-22; SPECIFIED, nothing built): the payment envelope is a second use of this record.** A taxed
+confidential payment may carry its payment metadata sealed to the payee's record of the token's pool family
+(`pqz-pool` on a PQZ token, `zether-pool` on a Zether token), and optionally to the tax account's: no new family,
+record type or registration. The envelope's key is derived from the scheme's shared secret under its own label,
+`scaas/pay-envelope/v1`, with the family and the role in the `info` and the chain, token, recipient, key version and
+`payId` in the associated data; that label is used by no delivery or note of either pool, so one KEM key never yields
+one derived key for two purposes. The envelope names the version it was sealed to; the token checks only that the
+registry holds it. Accepted: whoever holds the record's secret, the holder of an exported view key of a tier that
+carries it included, reads the pool deliveries and the envelopes. The one definition both designs use:
+[PTX-0011](2026-12-22-pqz-taxed-payment.md#PTX-0011). The payer of an envelope authenticates the record as this
+rule's payer does, an `msig` recipient's under the agreement of at least three nodes
+([PTX-0043](2026-12-22-pqz-taxed-payment.md#PTX-0043)).
 
 <a id="ZAP-0055"></a>**ZAP-0055 — Delivery records.** An [off-chain request](2026-11-28-qr-payloads.md#payment-requests)
 or one reconstructed from the registry (ZAP-0054) supplies the pool fields `(chainUid, token,

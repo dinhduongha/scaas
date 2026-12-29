@@ -60,6 +60,8 @@ contract UAStoreProbe {
         (q.aK[0], q.aK[1]) = (bytes32(uint256(0x93)), bytes32(uint256(0x94)));
         q.kemPkHash = bytes32(uint256(0x95)); // Task 25d: word 3 of the element (stride 3 -> 4)
         s.payReq[u][2][address(0x70cE)].push().kemVersion = 0x96; // element 1 at word 4
+        s.pqzRotations.push(bytes32(uint256(0x97))); // 31 (CTR-UA-0078)
+        s.scopedRotations[sc].push(bytes32(uint256(0x98))); // 32
     }
 }
 
@@ -70,7 +72,8 @@ contract UAStoreProbe {
 /// the three-key model's scoped PQZ key records 20–26 (spec 2026-11-13-pqz-three-keys K3-0003: slots 0–19 unmoved, 20–26 appended);
 /// the payment KEM record 27–29 (ZAP-0054 / PQP-0080, plan 2026-12-05-pqz-anonymity-l2 Task 25a: slots 0–26 unmoved, 27–29 appended);
 /// the published payment requests 30 (Task 25b: slots 0–29 unmoved, 30 appended; Task 25d: the element's `kemPkHash` appended
-/// as its word 3, stride 3 → 4, words 0–2 unmoved).
+/// as its word 3, stride 3 → 4, words 0–2 unmoved);
+/// the PQZ rotation lists 31 and 32 (CTR-UA-0078: slots 0–30 unmoved, 31–32 appended).
 /// Moves only old → new in a commit.
 contract UAStoreLayoutTest is Test {
     using stdJson for string;
@@ -155,6 +158,10 @@ contract UAStoreLayoutTest is Test {
         assertEq(_at(a, bytes32(uint256(e) + 2)), 0x94, "30 aK[1]");
         assertEq(_at(a, bytes32(uint256(e) + 3)), 0x95, "30 kemPkHash (Task 25d)");
         assertEq(_at(a, bytes32(uint256(e) + 4)), 0x96, "30 element 1: stride 4 (Task 25d)");
+        assertEq(_at(a, bytes32(uint256(31))), 1, "31 pqzRotations (length)");
+        assertEq(_at(a, keccak256(abi.encode(uint256(31)))), 0x97, "31 pqzRotations[0]");
+        assertEq(_at(a, _m(sc, 32)), 1, "32 scopedRotations[scope] (length)");
+        assertEq(_at(a, keccak256(abi.encode(_m(sc, 32)))), 0x98, "32 scopedRotations[scope][0]");
     }
 
     /// The registry keeps `UAStore.Layout` at slot 0 (its only state variable): the probe's slots are the registry's.

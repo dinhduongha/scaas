@@ -112,18 +112,23 @@ later; each is locked or disableable. Bit 21 `MODERATE` joins this disclosure an
 Otherwise holders would have to read code to learn a token can be seized.
 
 <a id="roles"></a>
-<a id="CTR-AS-0003"></a>**CTR-AS-0003** — **Holders per bit** (owner; [CTR-GOV-0001](../decisions/CTR-GOV-0001.md)). `issuer` names the holders of bits 5–7, `compliance` the holders of bit 10 `RECORD`, each **a contract** (a multisig with an external seat is recommended, default 3-of-5, which the contract cannot prove), granted at creation and later by the token's owner under `grantDelay`. `issuer` executes (freeze, unfreeze, forced transfer, pause, unpause); `compliance` records and revokes orders; one holder is refused both `FORCE` and `RECORD`. Neither is transferable; a holder may `renounceRole` and the owner may revoke it, and losing a role **relaxes**: when no live root of a bit is left, that bit stops being active, whatever dead leaves stay listed and an expired root counting until it is revoked: `FREEZE` and `PAUSE` end at once, `FORCE` stops, and `FORCE` stops too when no live root of `RECORD` is left. [CTR-GOV-0009](../decisions/CTR-GOV-0009.md) replaces "at once" with `grantDelay` when `_delayedRelaxBits()` is built, on every path that relaxes. Bits 5–7, 10 and 21 are contract-only: a holder is a native id whose address has code (an EIP-7702 designator is an EOA, not code: `SigCheck.isContract`, else `RoleNotContract`) or a threshold (`msig`) UA, on every family (owner 2026-11-05, [decisions](../decisions/CTR-AS-0003.md)). Bit 22 `OPERATOR_TRANSFER` is not contract-only ([CTR-AS-0020](#CTR-AS-0020)). BUILT (T24 `295e073b`: the holders and the
+<a id="CTR-AS-0003"></a>**CTR-AS-0003** — **Holders per bit** (owner; [CTR-GOV-0001](../decisions/CTR-GOV-0001.md)). `issuer` names the holders of bits 5–7, `compliance` the holders of bit 10 `RECORD`, each **any holder** (SPECIFIED, owner 2026-12-24, [CTR-GOV-0038](../decisions/CTR-GOV-0038.md): an EOA or a single-key UA too; a multisig with an external seat is recommended, default 3-of-5, which the contract cannot prove; the admin's holder level, 0 by default, narrows that: 1 an `msig` or a contract, 2 a contract only), granted at creation and later by the token's owner under `grantDelay`. `issuer` executes (freeze, unfreeze, forced transfer, pause, unpause); `compliance` records and revokes orders; one holder is refused both `FORCE` and `RECORD`. Neither is transferable; a holder may `renounceRole` and the owner may revoke it, and losing a role **relaxes**: when no live root of a bit is left, that bit stops being active, whatever dead leaves stay listed and an expired root counting until it is revoked: `FREEZE` and `PAUSE` end at once, `FORCE` stops, and `FORCE` stops too when no live root of `RECORD` is left. [CTR-GOV-0009](../decisions/CTR-GOV-0009.md) replaces "at once" with `grantDelay` when `_delayedRelaxBits()` is built, on every path that relaxes. Built today, until [CTR-GOV-0038](../decisions/CTR-GOV-0038.md) is built: bits 6, 7, 10 and 21 are contract-only (bit 5 takes any holder), a holder is a native id whose address has code (an EIP-7702 designator is an EOA, not code: `SigCheck.isContract`, else `RoleNotContract`) or a threshold (`msig`) UA, on every family (owner 2026-11-05, [decisions](../decisions/CTR-AS-0003.md)). Bit 22 `OPERATOR_TRANSFER` is not contract-only ([CTR-AS-0020](#CTR-AS-0020)). BUILT (T24 `295e073b`: the holders and the
 relaxation of [CTR-AS-0021](#CTR-AS-0021); `test/governance/GovRelax.t.sol`). Wallets compare the holders (`hasRole`, a role may have several, [CTR-TOK-0022](token-wrappers.md#CTR-TOK-0022)) to show whether the roles are separated. Without the relaxation a renounced or dead issuer would leave
 frozen balances frozen forever.
 
 <a id="forced-transfer"></a>
 <a id="CTR-AS-0004"></a>**CTR-AS-0004** — **Forced transfer only against a recorded order** (owner). `compliance` records
-an **order record** `{subject, beneficiary, maxAmount, freezeUntil}` under `recordId = keccak256(abi.encode(orderId,
+an **order record** `{subject, beneficiary, maxAmount, freezeUntil, orderId, documentHash}` under `recordId = keccak256(abi.encode(orderId,
 subject, beneficiary))` (`orderId` = keccak256 of the authority's canonical order identifier; `documentHash` = hash of
-the order document, kept off chain; both only in the event). `issuer` may force-transfer only (a) against a live
+the order document, kept off chain, 0 when none was given; `orderId` is required). `issuer` may force-transfer only (a) against a live
 record, (b) **from the recorded subject while it is frozen**, (c) **to the recorded beneficiary**, (d) cumulatively ≤
 `maxAmount`. There is **no court-ordered burn** (no `courtOrderBurn`): a burn is a forced transfer to a beneficiary
 that burns (tier 1) or unwraps (wrapper tiers) itself — one power fewer, one audit path fewer, no capability lost.
+**Changed (owner 2026-12-27; BUILT, UNAUDITED):** both words are in the record, no longer in the event alone, and a
+revocation stores its `reasonRef` there; `order(recordId)` returns all three, and a `documentHash` of 0 is not refused
+([PFS-0020](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0020),
+[PFS-0021](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0021),
+[ARCH-POS-0049](../decisions/ARCH-POS-0049.md)).
 
 <a id="freeze"></a>
 <a id="CTR-AS-0005"></a>**CTR-AS-0005** — **Freeze semantics.** A frozen account cannot send (transfer, `transferFrom`,
@@ -184,7 +189,7 @@ for their controller. Otherwise one attestation would be a master key across eve
 
 | | Controlled-token rules in short |
 |---|---|
-| 1 | Holders per bit, each a **contract** or an `msig` UA (multisig, default 3-of-5 with an external seat recommended): `issuer` holds bits 5–7 and executes (freeze, unfreeze, forced transfer, pause), `compliance` holds bit 10 `RECORD` and records and revokes orders; one holder is refused both `FORCE` and `RECORD`. The token's owner grants and revokes them, a holder may `renounceRole`, the owner may `disableFeature` unless the flag is locked ([CTR-TOK-0022](token-wrappers.md#CTR-TOK-0022)); losing a role **relaxes** powers |
+| 1 | Holders per bit, each a **contract** or an `msig` UA (multisig, default 3-of-5 with an external seat recommended; bit 5 takes any holder): `issuer` holds bits 5–7 and executes (freeze, unfreeze, forced transfer, pause), `compliance` holds bit 10 `RECORD` and records and revokes orders; one holder is refused both `FORCE` and `RECORD`. The token's owner grants and revokes them, a holder may `renounceRole`, the owner may `disableFeature` unless the flag is locked ([CTR-TOK-0022](token-wrappers.md#CTR-TOK-0022)); losing a role **relaxes** powers |
 | 2 | A forced transfer needs a live compliance **order record** `{subject, beneficiary, maxAmount, freezeUntil}` (`orderId` = keccak256 of the authority's canonical order identifier, the document off chain), moves only from the frozen subject to the recorded beneficiary, cumulatively ≤ `maxAmount`. There is **no court-ordered burn** |
 | 3 | A frozen account cannot send, be a meta-tx `from` or receive a relayer fee; it can still receive. Issuer-only freezes last ≤ 30 days (≤ 60 days per episode); longer ones need a compliance record |
 | 4 | `pause(ref, until)`: `until ≤ now + 7 days`, no extension, 7-day cooldown; a fee-less unwrap, holder burn and forced transfer are never paused |
@@ -241,7 +246,7 @@ struct RegulatedParams {
 | `FORCE ⇒ FREEZE ∧ RECORD`; `RECORD ⇒ FREEZE` | `RegulatedConfigInvalid()` |
 | `ALLOWLIST ⇔ requiredFlags ≠ 0`; `DENYLIST ⇔ deniedFlags ≠ 0`; `complianceRegistry ≠ 0 ⇔` either; `termsHash ≠ 0` iff any of 5–10, 21 | `RegulatedConfigInvalid()` |
 | `complianceRegistry`'s `extcodehash` is the release's `REGISTRY_CODEHASH` ([CTR-AS-0028](#CTR-AS-0028)) | `RegistryCodeMismatch(registry, codehash)` |
-| `roles.issuer` (bits 5–7) and `roles.compliance` (bit 10) are native ids with code or `msig` UAs ([CTR-AS-0020](#CTR-AS-0020)) | `RoleNotContract(bit, account)` |
+| `roles.issuer` (bits 6 and 7; bit 5 takes any holder) and `roles.compliance` (bit 10) are native ids with code or `msig` UAs ([CTR-AS-0020](#CTR-AS-0020)). SPECIFIED ([CTR-GOV-0038](../decisions/CTR-GOV-0038.md)): not checked at `init`, where the holder level is 0 and any holder is accepted; the admin raises the level after creation | `RoleNotContract(bit, account)` |
 | one id holding `FORCE` and `RECORD` | `RoleConflict(bit, account)` |
 | the initial-supply recipient passes `R` | `NotEligible(account, reason)` |
 
@@ -252,12 +257,20 @@ Storage (namespace `scaas.regulated`, ERC-7201, pinned in `test/v2/layout/namesp
 
 | Slot | Content |
 |---|---|
-| +0, hot | `complianceRegistry (20) ‖ controls u8 (bits 5–10 of features, shifted) ‖ pausedUntil u64` |
+| +0, hot | `complianceRegistry (20) ‖ controls u8 (bits 5–10 of features, shifted) ‖ pausedUntil u64 ‖ pauseAct u8` (1 the latest act was a pause, 2 an unpause) |
 | +1 | `requiredFlags u64 ‖ deniedFlags u64 ‖ pauseCooldownUntil u64` |
 | +2 | `termsHash` |
-| +3 | `mapping(bytes32 account ⇒ FreezeState)`: slot a `until u64 ‖ episodeStart u64 ‖ issuerCooldownUntil u64 ‖ recordBacked bool`, slot b `recordId` (the hot path reads slot a only) |
-| +4 | `mapping(bytes32 recordId ⇒ OrderRecord)` |
-| +5, +6 | `taxRecipient`; `TaxRate {ratePpm, pendingPpm, eta}` ([CTR-AS-0019](#CTR-AS-0019)) |
+| +3 | `mapping(bytes32 account ⇒ FreezeState)`: slot a `until u64 ‖ episodeStart u64 ‖ issuerCooldownUntil u64 ‖ recordBacked bool ‖ refAct u8`, slot b `recordId`, slot c `ref`, the latest act's (the hot path reads slot a only) |
+| +4 | `mapping(bytes32 recordId ⇒ OrderRecord)`: `subject`, `beneficiary`, `freezeUntil u64 ‖ revoked`, `maxAmount`, `executed`, `orderId`, `documentHash` (written only when one was given), `reasonRef` (written by the revocation) |
+| +5, +6 | `taxRecipient`; `TaxRate {ratePpm, pendingPpm, eta, version}` ([CTR-AS-0019](#CTR-AS-0019)) |
+| +7 | `mapping(bytes32 account ⇒ listFlags u8)` |
+| +8 | `mapping(uint8 taxClass ⇒ class)`: the terms in force, the pending ones, `eta u64 ‖ retiresAt u64 ‖ version u16` |
+| +9 | `usedTaxClasses u32 ‖ minAmt u64 ‖ pendingMinAmt u64 ‖ minAmtEta u64 ‖ feeRateLo u32` |
+| +10 | `feeFloor u64 ‖ pendingFeeRateLo u32 ‖ pendingFeeFloor u64 ‖ feeFloorsEta u64 ‖ minAmtVersion u16 ‖ feeFloorsVersion u16` |
+| +11, +12 | `defaultTaxAccount`; `mapping(bytes32 seller ⇒ bytes32 taxAccount)` |
+| +13 to +16 | a row per version: a tax class's words, `minAmt`, the fee floors, the public rate, each with the time from which it is in force ([PFS-0010](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0010)) |
+| +17 | `pauseRef`, the `ref` of the latest pause or unpause ([PFS-0023](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0023)) |
+| +18 | `mapping(bytes32 account ⇒ bytes32 operatorRef)`, the `ref` of the latest `operatorTransfer` out of it (PFS-0023) |
 
 ### 2.3 Interface
 
@@ -282,9 +295,11 @@ with another word gets `ChainUidMismatch` before any write and before a `LIMITED
 | Operator transfer | `operatorTransfer(bytes32 from, bytes32 to, uint256 amount, bytes32 ref, bytes32 chainUid_)`, public balances only | 22, any holder, scalar ([CTR-GOV-0020](../decisions/CTR-GOV-0020.md)) | `mtxOperatorTransfer` (the moved account named `account`) | `OperatorTransfer(bytes32 indexed from, bytes32 indexed to, uint256 amount, bytes32 indexed ref)` |
 
 `recordId = keccak256(abi.encode(orderId, subject, beneficiary))`. Views: `regulatedConfig()` (one struct: `complianceRegistry`,
-`controls`, `requiredFlags`, `deniedFlags`, `termsHash`, `pausedUntil`, `pauseCooldownUntil`), `freezeOf(bytes32)`,
+`controls`, `requiredFlags`, `deniedFlags`, `termsHash`, `pausedUntil`, `pauseCooldownUntil`, `pauseRef`, `pauseAct`), `freezeOf(bytes32)` (with `ref` and
+`refAct`), `operatorRefOf(bytes32)`: the latest reference of each act ([PFS-0023](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0023)),
 `isFrozen(bytes32)` (`F`), `canReceive(bytes32) returns (bool ok, uint8 reason)` (1 not attested or flags missing, 2 expired,
-3 KYC provider disabled, 4 denied), `order(bytes32)`; `registry()` stays the UA registry. Errors: `Frozen`, `TokenPaused`,
+3 KYC provider disabled, 4 denied), `order(bytes32)` (the whole record, with `orderId`, `documentHash`, 0 when none was given, and
+the `reasonRef` of its revocation; BUILT, UNAUDITED); `registry()` stays the UA registry. Errors: `Frozen`, `TokenPaused`,
 `NotEligible(bytes32 account, uint8 reason)` (0 refused by `hasFlags` on the hot path), `FeeRecipientFrozen`, `RefRequired`,
 `RegulatedConfigInvalid`, `RegistryCodeMismatch`, `RegistryUnavailable`, `RegistryGasStarved`, `OrderExists`, `OrderUnknown`,
 `OrderInactive`, `SubjectNotFrozen`, `OrderExceeded`, `FreezeTooLong(maxUntil)`, `FreezeCooldown`, `NotFrozen`, `AlreadyRecordFrozen`,
@@ -329,7 +344,7 @@ issuer:     freeze(account, ref, 0)            issuer-only episode: ref ≠ 0; n
                                                (FreezeCooldown), episodeStart = now; until = min(now + 30 d,
                                                episodeStart + 60 d) (FreezeTooLong when no extension is left)
 compliance: recordOrder(orderId, docHash, subject, beneficiary, maxAmount, freezeUntil)
-                                               orderId, docHash ≠ 0; subject ≠ beneficiary, both ≠ 0; maxAmount > 0
+                                               orderId ≠ 0; docHash 0 = none given; subject ≠ beneficiary, both ≠ 0; maxAmount > 0
                                                (0 allowed only with freezeUntil > now: a freeze-only order);
                                                recordId unused (OrderExists)
 issuer:     freeze(subject, ref, recordId)     record live and names `subject`: until = record.freezeUntil
@@ -520,15 +535,17 @@ Built (T24–T36; each suite at its build commit's gate, UNAUDITED):
 The regulated-kinds spec's rules RK-1…RK-11 (`superpowers/specs/2026-11-05-regulated-kinds.md` §13, owner 2026-11-05), each
 **BUILT** on EVM (branch `ua-mtx-merge`, T24–T36, UNAUDITED) and held here.
 
-<a id="CTR-AS-0020"></a>**CTR-AS-0020** — **A threshold (`msig`) UA counts as a contract for the contract-only bits 5–7, 10 and 21,
-on every family; bit 22 `OPERATOR_TRANSFER` takes any holder** (RK-1; [CTR-AS-0003](#CTR-AS-0003),
+<a id="CTR-AS-0020"></a>**CTR-AS-0020** — **A threshold (`msig`) UA counts as a contract for the contract-only bits 6, 7, 10 and
+21, on every family; bits 5 `FREEZE` and 22 `OPERATOR_TRANSFER` take any holder** (RK-1; [CTR-AS-0003](#CTR-AS-0003),
 [CTR-GOV-0020](../decisions/CTR-GOV-0020.md)). `GovernanceLib._check`
 accepts on a bit of `GovernanceBits.REGULATED_ROLES` a derived id iff the token's UA registry answers `kindOf(account) ==
 MSIG`, read at grant and init only (an `msig` record never changes kind, [CTR-UA-0015](accounts.md#CTR-UA-0015)); a single-key
-derived UA is refused; `RATE_ADJUSTABLE` keeps "a native id with code". One id holding `FORCE` and `RECORD` is
+derived UA is refused; `RATE_ADJUSTABLE` keeps "a native id with code". Bit 5 `FREEZE` takes any holder, an EOA or a
+single-key UA included (Change, owner 2026-12-24: any role takes any holder; built for this bit alone, so that a native holder's
+`poolExclude` lands: `test/zether/pool/PoolExclude.t.sol`, UNAUDITED). One id holding `FORCE` and `RECORD` is
 `RoleConflict(bit, account)` at init, `grantRole`, `setGrant` and a leaf. Tests: `test/governance/GovRelax.t.sol`
 (`test_msigIssuerGranted`, `test_singleKeyDerivedIssuerRefused`, `test_msigRefusedForRateAdmin`, `test_roleConflictForceRecord_*`,
-`test_operatorTransfer*`), `test/as/RegulatedInit.t.sol` `test_holderRules`.
+`test_operatorTransfer*`), `test/as/RegulatedInit.t.sol` `test_holderRules`. **SPECIFIED, replaces this holder rule** (owner 2026-12-24, [CTR-GOV-0038](../decisions/CTR-GOV-0038.md)): no bit is contract-only; any role takes any holder, an EOA or a single-key UA included, and one admin-set holder level per contract applies on every role bit when a role is granted, never at a use (a holder granted earlier keeps its role). The text above is what is built until then.
 
 <a id="CTR-AS-0021"></a>**CTR-AS-0021** — **A relaxation of a delay-masked bit is a pending keyed `(bit, account)`** (RK-2;
 [CTR-GOV-0009](../decisions/CTR-GOV-0009.md)). `_delayedRelaxBits()` is 5,
@@ -624,17 +641,29 @@ ERPs use AMOUNT (C7). Reconciliation of a taxed row: `net = value − tax`; a re
 expected_tax` and `Σ tax == expected_tax` ([integration.md](../integration.md#payment-references)). Tests: `test/as/Tax.t.sol`,
 `confidential/TaxConfidential.t.sol`, `invariant/PayTaxInvariants.t.sol` (J1–J5).
 
+**Change (owner 2026-12-22; the token's entry BUILT on the kinds 12 and 13, `test/as/confidential/PqzTax.t.sol`, UNAUDITED; the layers above it SPECIFIED).** "No confidential site has a tax leg (O8)" is replaced: a
+confidential payment carries tax only as a tax ciphertext proven in its own relation, to the tax account the token gives
+for the payee; no confidential site has a public tax leg, and `mtxPayWithTax` stays on public balances
+([decisions](../decisions/CTR-AS-0018.md), [CTR-AS-0032](../decisions/CTR-AS-0032.md),
+[CTR-PQZ-0056](../decisions/CTR-PQZ-0056.md)).
+
 <a id="CTR-AS-0019"></a>**CTR-AS-0019** — **One token-wide PERCENT rate: an increase after the factory's notice period, a decrease at
 once; floor rounding** (owner O10, Q3, Q9, pay-meta-tax PT-5). `setTaxRate(uint32 ratePpm, bytes32 chainUid_)` (bit 23; the chain word: [§2.3](#23-interface); `≤ 10^6`, else
 `TaxRateInvalid`): a matured pending folds in first; a value at or below the effective rate applies at once and clears the
 pending; a higher one waits `eta = now + noticePeriod` (the factory's `noticePeriod()`, 0 possible on a test chain; shown, never
 promised) and a later decrease cancels it. `setTaxRecipient(bytes32 taxRecipient, bytes32 chainUid_)` (bit 23, immediate, Q4): not 0, a pool or the token
-(`TaxRecipientInvalid`), a derived id registered SIGNING, not frozen and passing `R` at set time. `taxConfig()` is the one view.
-Storage `scaas.regulated` +5 `taxRecipient`, +6 `TaxRate {ratePpm, pendingPpm, eta}`; `RegulatedParams.taxRecipient ≠ 0` iff
+(`TaxRecipientInvalid`), a derived id registered SIGNING, not frozen and passing `R` at set time. `taxConfig()` is the view of now;
+`taxRateAt(uint16 version)` gives the rate of an earlier version and the time from which it was in force
+([PFS-0014](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0014); BUILT, UNAUDITED), and `taxConfig().rateVersion` the
+version in force. Storage `scaas.regulated` +5 `taxRecipient`, +6 `TaxRate {ratePpm, pendingPpm, eta, version}`; `RegulatedParams.taxRecipient ≠ 0` iff
 bit 23 at creation. Router ops `mtxSetTaxRate`, `mtxSetTaxRecipient` (fee 0). **Accepted limitation (O14):** the router's
 open-mode relay fee stays on kinds 8–13; a frozen relayer can still collect a fee the router forwards, because the fee-leg check
 reads the signed payee (the router). Tests: `test/as/Tax.t.sol` (`test_setTaxRate_*`, `test_setTaxRecipient_*`),
 `FeeLegs.t.sol`.
+
+**Change (owner 2026-12-22; the token's entry BUILT on the kinds 12 and 13, `test/as/confidential/PqzTax.t.sol`, UNAUDITED; the layers above it SPECIFIED).** "No tax classes, one rate" stays for the public tax; the
+confidential tax of a regulated confidential token holds a set of tax classes under bit 23, the class of a payment named by
+its buyer in its signed words, from the seller's off-chain invoice ([decisions](../decisions/CTR-AS-0019.md), [CTR-AS-0032](../decisions/CTR-AS-0032.md)).
 
 ## 3. Vesting and streaming
 

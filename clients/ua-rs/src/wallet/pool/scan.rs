@@ -54,7 +54,7 @@ pub struct PoolPages<'a> {
 }
 
 /// An accepted note's public outputs (ZAP-0074; never `ρ` or an owner).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct ScanNote {
     pub position: u64,
     pub v: u64,
@@ -67,8 +67,18 @@ pub struct ScanNote {
     pub nullifier: Option<Word>,
 }
 
+// The positions and labels of a stale entry are this wallet's, as a note's are.
+name_alone!(ScanOut, ImportOut, Resent);
+
+/// Prints its name alone: a log line that holds a wallet's answer must not tell what it was paid (Codex P3-6, P5-2).
+impl core::fmt::Debug for ScanNote {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("ScanNote").finish_non_exhaustive()
+    }
+}
+
 /// What a scan returns: its notes, the box returned and the positions of the entries found stale.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Default, PartialEq, Eq)]
 pub struct ScanOut {
     pub notes: Vec<ScanNote>,
     pub kept: Vec<String>,
@@ -76,7 +86,7 @@ pub struct ScanOut {
 }
 
 /// What an import returns: the note (its position the resend's), the box returned, the stale positions.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct ImportOut {
     pub note: ScanNote,
     pub kept: Vec<String>,
@@ -394,6 +404,14 @@ impl Reader for ZetherPoolSpend {
 }
 
 impl ZetherPoolSpend {
+    /// `keccak256(kemPk)` of this seed's payment KEM key of `version`, kept nowhere (review A-6: a listed version may be another
+    /// seed's of a group UA): what the registry's `payKemHash` of that version is when the key published is this seed's.
+    pub fn kem_pk_hash(&self, version: u64) -> Result<Word> {
+        Ok(crate::keccak256(
+            &Reader::kem_key(self, version)?.0.kem_pk(),
+        ))
+    }
+
     /// `poolScan` on the spend handle ([`Reader::scan`]); `creator`: the token's ragequit mode is `CREATOR`.
     pub fn pool_scan(
         &self,
@@ -418,7 +436,7 @@ impl ZetherPoolSpend {
 }
 
 /// Where the payer's resend takes the opening from (ZAP-0054; ZAP-0076 "What the payer resends"; fix rounds 3-5).
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy)]
 pub enum ResendFrom<'a> {
     /// Under `LINEAGE`, this handle's outgoing entries of the label (Task 16): the one whose leaf the pages hold at the
     /// label's index resends; each other is reported stale by its own name (fix round 5, R5-1).
@@ -436,8 +454,19 @@ pub enum ResendFrom<'a> {
     Change { v: u64, label: Word, nf: Word },
 }
 
+/// Prints the variant alone: a log line must not tell a value it holds (row 16's class).
+impl core::fmt::Debug for ResendFrom<'_> {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str(match self {
+            ResendFrom::Entries(_) => "Entries(..)",
+            ResendFrom::Deposit { .. } => "Deposit { .. }",
+            ResendFrom::Change { .. } => "Change { .. }",
+        })
+    }
+}
+
 /// The payer's resend: ZAP-0076's form, and the names `(label, leaf)` of the entries found stale.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Resent {
     pub resend: Value,
     pub stale: Vec<(Word, Word)>,

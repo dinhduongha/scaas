@@ -76,8 +76,11 @@ public class PqzChainSpecEngineParameters : IChainSpecEngineParameters
     /// (review X-16); at a set without a pool, a schedule that mentions the pool (any pool row, <c>poolSelftestGas</c> or
     /// one of op 13's four prices); a schedule that mentions the pool without the complete set (every library row,
     /// <c>poolSelftestGas</c> and the four prices); a schedule later than one holding the complete set that does not hold
-    /// it too (R2-X-1). Sets <see cref="PqzSchedule.PoolComplete"/> on every schedule (the gating of ops 13 and 15).</summary>
-    public void CheckPool(ulong head, IReadOnlyCollection<PoolRow> library, string[] poolIds)
+    /// it too (R2-X-1). Sets <see cref="PqzSchedule.PoolComplete"/> on every schedule (the gating of ops 13 and 15).
+    /// The taxed payout's op 17 (spec 2026-12-22-pqz-pool-taxed-payment PPX-0011) is a pool op whose rows take exactly
+    /// <paramref name="taxPoolIds"/>, the set's two tax pool ids; its rows belong to the one complete row set, so a
+    /// schedule without them is incomplete.</summary>
+    public void CheckPool(ulong head, IReadOnlyCollection<PoolRow> library, string[] poolIds, string[] taxPoolIds)
     {
         Validate();
         HashSet<(int, string, int)> lib = library.Select(r => (r.Op, Convert.ToHexStringLower(r.Id), r.StmtLen)).ToHashSet();
@@ -95,8 +98,13 @@ public class PqzChainSpecEngineParameters : IChainSpecEngineParameters
             {
                 string at = $"engine.Pqz schedule {s.Timestamp}";
                 foreach (PqzRow r in s.Pqz)
-                    if (PqzSchedule.IsPoolOp(r.Op) != (Array.IndexOf(poolIds, Convert.ToHexStringLower(r.Id)) >= 0))
-                        throw new ArgumentException($"{at}: row op {r.Op} id {Convert.ToHexStringLower(r.Id)}: a pool op (8 .. 12, 14) takes exactly the pool ids ({string.Join(", ", poolIds)})");
+                {
+                    string id = Convert.ToHexStringLower(r.Id);
+                    bool pool = Array.IndexOf(poolIds, id) >= 0, tax = Array.IndexOf(taxPoolIds, id) >= 0;
+                    bool ok = r.Op == PqzSchedule.OpPoolNoteOutTax ? tax : PqzSchedule.IsPoolOp(r.Op) ? pool : !pool && !tax;
+                    if (!ok)
+                        throw new ArgumentException($"{at}: row op {r.Op} id {id}: a pool op (8 .. 12, 14) takes exactly the pool ids ({string.Join(", ", poolIds)}), op 17 exactly the tax pool ids ({string.Join(", ", taxPoolIds)})");
+                }
                 // PQP-0051 with PQP-0054: the schedule mentions the pool
                 bool holds = rows.Count > 0 || s.PoolSelftestGas is not null || s.MerklePrices.Any(p => p is not null);
                 if (poolIds.Length == 0 && holds)
@@ -252,10 +260,13 @@ public class PqzSchedule
         PoolComplete && input.Length >= 3 && input[0] == OpPoolMerkleHash && input[1] <= 1 && input[2] <= 1
             ? MerklePrices[2 * input[2] + input[1]] : null;
 
-    /// <summary>The pool proof ops with rows: exactly 8 .. 12 and 14, as <c>stmt</c>'s <c>is_pool_op</c> (PQP-0051: op 15,
-    /// the pool self-test, has none, it is priced by <see cref="PoolSelftestGas"/>; op 13 is the Merkle hash, owner
-    /// 2026-12-08).</summary>
-    public static bool IsPoolOp(int op) => op is 8 or 9 or 10 or 11 or 12 or 14;
+    /// <summary>The pool proof ops with rows: exactly 8 .. 12, 14 and 17, as <c>stmt</c>'s <c>is_pool_op</c> (PQP-0051: op
+    /// 15, the pool self-test, has none, it is priced by <see cref="PoolSelftestGas"/>; op 13 is the Merkle hash, owner
+    /// 2026-12-08; op 17 the taxed payout, PPX-0011).</summary>
+    public static bool IsPoolOp(int op) => op is 8 or 9 or 10 or 11 or 12 or 14 or OpPoolNoteOutTax;
+
+    /// <summary>The taxed payout's op (spec 2026-12-22-pqz-pool-taxed-payment PPX-0011), under the tax pool ids only.</summary>
+    public const int OpPoolNoteOutTax = 17;
 
     /// <summary>PQP-0051's pool self-test op (op 13 until the owner's numbering of 2026-12-08).</summary>
     public const int OpPoolSelftest = 15;
@@ -379,4 +390,8 @@ public class PqzRow
     /// <summary>op 7 only (required there, absent otherwise): M and auditorOn of the shape (plan D19)</summary>
     public int? Legs { get; init; }
     public int? AuditorOn { get; init; }
+    /// <summary>Optional, read by no price: a provisional row's rule (plan 2026-12-22-pqz-taxed-payment B1, controller call
+    /// 2026-12-24: ops 16 and 17 priced from their nearest built op, no timing run), carried so the word stays with the
+    /// figure in every file that holds it.</summary>
+    public string? Provisional { get; init; }
 }

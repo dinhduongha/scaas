@@ -177,6 +177,8 @@ async fn setup_with(gateways: usize, dead: usize, edit: impl FnOnce(&mut ChainPr
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
+        #[cfg(feature = "pqz")]
+        pqz_signers: vec![],
         gas_opt_in: vec![],
         dexes: vec![
             ListedDex {
@@ -196,6 +198,8 @@ async fn setup_with(gateways: usize, dead: usize, edit: impl FnOnce(&mut ChainPr
         wrappers: vec![WRAPPER.into()],
         l1_fee: None,
         pinned_reads: true,
+        #[cfg(feature = "zether-anon")]
+        zether_pool: None,
         disabled_kinds: vec![],
         family_params: None,
     };
@@ -542,6 +546,7 @@ async fn wrap_order_amount_rounded_down_to_used() {
         batch: s(&m["batch"]),
         nonce: Some(s(&m["nonce"])),
         valid_until: s(&m["validUntil"]).parse().unwrap(),
+        underlying_fee_on_top: false,
     };
     let p = t.sdk.dex().prepare_wrap_order(req("1500")).await.unwrap();
     assert_eq!(
@@ -640,7 +645,24 @@ async fn cancel_and_wrap_rows_equal_the_vectors() {
             batch: s(&m["batch"]),
             nonce: Some(s(&m["nonce"])),
             valid_until: s(&m["validUntil"]).parse().unwrap(),
+            underlying_fee_on_top: false,
         };
+        // PWR-0015: the client's fee-on-top record refuses the deposit with no request made; the control below prepares
+        let before = t.chain.lock().unwrap().requests.len();
+        let fee = WrapOrder {
+            underlying_fee_on_top: true,
+            ..req.clone()
+        };
+        assert_eq!(
+            code(dex.prepare_wrap_order(fee).await),
+            "UnderlyingFeeOnTop",
+            "{k}"
+        );
+        assert_eq!(
+            t.chain.lock().unwrap().requests.len(),
+            before,
+            "{k}: no request made"
+        );
         let p = dex.prepare_wrap_order(req.clone()).await.unwrap();
         assert_eq!(
             (p.id(), p.entry()),
@@ -726,8 +748,9 @@ fn liquidity(t: &T, dex: &str) -> LiquidityOrder {
     }
 }
 
-/// M16 (review 2026-11-20): a `bls12381-multi` group signs by its members' aggregate only: as an order's or a lane's signer
-/// it is refused at prepare (`Argument`), before any read; the same requests by the EVM key are the controls.
+/// M16 (review 2026-11-20): a `bls12381-multi` group signs by its members' aggregate only: as an order's or a lane's signer it is
+/// refused (`Argument`) before any read; the same requests by the EVM key are the controls. (An `msig`: CLI-SDK-0041,
+/// `src/account/msig_dex_tests.rs`.)
 #[tokio::test(flavor = "multi_thread")]
 async fn a_group_is_no_order_signer() {
     let t = setup(1, 0).await;
@@ -741,14 +764,23 @@ async fn a_group_is_no_order_signer() {
         key_data: "0x00".into(),
     };
     let dex = t.sdk.dex();
-    let n = t.chain.lock().unwrap().requests.len();
-    let mut o = order(&t, TOKEN, DEX);
-    o.signer = group.clone();
-    assert_eq!(code(dex.prepare_trade_order(o).await), "Argument");
+    let n = requests(&t);
     let mut l = liquidity(&t, DEX);
     l.signer = group.clone();
     assert_eq!(code(dex.prepare_liquidity_order(l).await), "Argument");
-    assert_eq!(t.chain.lock().unwrap().requests.len(), n, "nothing read");
+    let mut o = order(&t, TOKEN, DEX);
+    o.signer = group.clone();
+    assert_eq!(code(dex.prepare_trade_order(o).await), "Argument");
+    let c = CancelAll {
+        signer: group,
+        chain: "local".into(),
+        sell_token: TOKEN.into(),
+        dex: DEX.into(),
+        batch: "7".into(),
+        min_nonce: None,
+    };
+    assert_eq!(code(dex.cancel_all(c).await), "Argument");
+    assert_eq!(requests(&t), n, "nothing read");
     assert_eq!(
         code(dex.prepare_trade_order(order(&t, TOKEN, DEX)).await),
         "Ok"
@@ -856,4 +888,67 @@ async fn liquidity_order_signs_under_its_check() {
     );
     // not placed by the venue route: its job is the planner's
     assert_eq!(code(dex.place(p).await), "Argument");
+}
+
+/// Spec §7.1: what a signed order credits is asked of its registry before the order is signed, as every credit in public units is: an order
+/// to a UA that no generation holds, or of a kind that does not sign, would fill never. The signer's own (0), a native id and a UA that
+/// signs pass.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_orders_receiver_is_checked_before_it_is_signed() {
+    const REG: &str = "0x5ca00000000000000000000000000000000000d4";
+    let t = setup_with(1, 0, |p| p.registry = Some(REG.into())).await;
+    let ua = format!("0x{}", "c7".repeat(32));
+    let native = format!("0x{}", word(RELAYER));
+    for (to, kind, want) in [
+        (Some(&ua), None, "ReceiverUnregistered"),
+        (Some(&ua), Some(0x0140), "ReceiverKindNotAccepted"),
+        (Some(&ua), Some(0x0141), "Ok"),
+        (Some(&ua), Some(0x0101), "Ok"),
+        (Some(&native), None, "Ok"),
+        (None, None, "Ok"),
+    ] {
+        fake_chain::holds(&t.chain, REG, &ua, kind);
+        let trade = TradeOrder {
+            destination: to.cloned(),
+            ..order(&t, TOKEN, DEX)
+        };
+        let got = code(t.sdk.dex().prepare_trade_order(trade).await);
+        assert_eq!(got, want, "a trade to {to:?} of {kind:?}");
+        let pool = LiquidityOrder {
+            recipient: to.cloned(),
+            ..liquidity(&t, DEX)
+        };
+        let got = code(t.sdk.dex().prepare_liquidity_order(pool).await);
+        assert_eq!(got, want, "a position to {to:?} of {kind:?}");
+    }
+    // the token that pays an order out credits the receiver, on its own registry's line (CTR-UA-0073): neither the sold one nor the DEX
+    let line = ["0x5ca00000000000000000000000000000000000d3", REG];
+    let trade = || TradeOrder {
+        destination: Some(ua.clone()),
+        ..order(&t, TOKEN, DEX)
+    };
+    let pool = || LiquidityOrder {
+        recipient: Some(ua.clone()),
+        ..liquidity(&t, DEX)
+    };
+    let d = t.sdk.dex();
+    for (sold, paid, want) in [(2, 1, "ReceiverUnregistered"), (1, 2, "Ok")] {
+        for (token, serves) in [(TOKEN, sold), (DEX, sold), (RECEIVE, paid)] {
+            fake_chain::serves(&t.chain, &line, (token, serves), (&ua, 2, 0x0101));
+        }
+        assert_eq!(code(d.prepare_trade_order(trade()).await), want, "a trade");
+        assert_eq!(
+            code(d.prepare_liquidity_order(pool()).await),
+            want,
+            "a pool"
+        );
+    }
+    // an order whose whole output is a position credits no UA
+    let position = LiquidityOrder {
+        outputs: vec![],
+        position_pool: Some(format!("0x{}", "01".repeat(32))),
+        ..pool()
+    };
+    let got = code(d.prepare_liquidity_order(position).await);
+    assert_eq!(got, "ReceiverUnregistered", "a position");
 }

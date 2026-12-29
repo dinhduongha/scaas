@@ -7,7 +7,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, mkdtempSync, mkdirSync, copyFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, dirname } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { keccak_256 } from "@noble/hashes/sha3.js";
@@ -35,9 +35,22 @@ function specTable() {
   return out;
 }
 
+/// PPX-0041's table of `PqzPoolPayWithTax`, read from the spec: its fields in the rows' order, then the digest's type
+function payWithTaxType() {
+  const s = readFileSync(`${ROOT}docs/superpowers/specs/2026-12-22-pqz-pool-taxed-payment.md`, "utf8");
+  const sec = s.slice(s.indexOf('<a id="PPX-0041">'));
+  const table = sec.slice(
+    sec.indexOf("| Group | Fields, in this order |"),
+    sec.indexOf("`PqzPoolTaxOutput`, in no typehash"),
+  );
+  const type = /`((?:bytes32|bytes16|address|uint\d+|PqzPoolDigest) \w+)`/g;
+  return `PqzPoolPayWithTax(${[...table.matchAll(type)].map((m) => m[1]).join(",")})PqzPoolDigest(uint256 w0,uint256 w1)`;
+}
+
 test("typehashes pinned", () => {
   const want = specTable();
   assert.equal(Object.keys(want).length, 11);
+  want.PqzPoolPayWithTax = payWithTaxType();
   // ARCH-POS-0031 (2026-12-06): the delivery's third member is `sealedNote` (`sealed` is a reserved word of Solidity)
   assert.equal(
     P.typeString("PqzPoolDelivery"),
@@ -126,28 +139,75 @@ test("typed rows reproduce and refuse stale notes", () => {
   const t = mkdtempSync(join(tmpdir(), "pqz-pool-typed-"));
   try {
     const set = "n2304-kmax4096";
-    mkdirSync(join(t, set));
-    mkdirSync(join(t, set, "proofs"));
+    // the repository's layout under the scratch root: seeds.json's inputs outside its set (pqz-pool L3 Task 1, P-24)
+    const d = join(t, "pqz-pool");
     for (const f of [
-      "hash-mds.json",
-      "hash-p2.json",
-      "derive.json",
-      "notes.json",
-      "typed.json",
-      "stmts.json",
-      "auth.json",
-      "proofs/RAGEQUIT-PUB-A0C0L0U0-mds.bin.json",
-    ])
-      copyFileSync(join(DIR, set, f), join(t, set, f));
-    const ctl = run("--check", "--set", set, "--dir", t);
+      ...[
+        "hash-mds.json",
+        "hash-p2.json",
+        "derive.json",
+        "notes.json",
+        "typed.json",
+        "stmts.json",
+        "auth.json",
+        "step1.json",
+        "seeds.json",
+        "requests.json",
+        "delivery.json",
+        "trees.json",
+        "typed-signer.json",
+        "proofs/RAGEQUIT-PUB-A0C0L0U0-mds.bin.json",
+      ].map((x) => `pqz-pool/${set}/${x}`),
+      `pqz/${set}/statement_transfer.json`,
+      `pqz/${set}/proof_pqzl_split.json`,
+      "ua/keys.json",
+      // the stage forms' one file and its inputs: every pool set's hash rows (pqz-pool L3 Task 3, P-24)
+      "pqz-pool/viewkeys.json",
+      ...["n2048-kmax1024", "n2560-kmax16384"].flatMap((s) => ["mds", "p2"].map((m) => `pqz-pool/${s}/hash-${m}.json`)),
+    ]) {
+      mkdirSync(dirname(join(t, f)), { recursive: true });
+      copyFileSync(join(DIR, "..", f), join(t, f));
+    }
+    const ctl = run("--check", "--set", set, "--dir", d);
     assert.equal(ctl.status, 0, "the positive control: an unchanged copy passes " + ctl.stdout);
-    const n = readFileSync(join(t, set, "notes.json"), "utf8");
-    writeFileSync(join(t, set, "notes.json"), n.replace('"q": "', '"q": "1'));
-    const bad = run("--check", "--set", set, "--dir", t);
+    const n = readFileSync(join(d, set, "notes.json"), "utf8");
+    writeFileSync(join(d, set, "notes.json"), n.replace('"q": "', '"q": "1'));
+    const bad = run("--check", "--set", set, "--dir", d);
     assert.equal(bad.status, 1);
     assert.match(bad.stdout, /STALE_INPUT notes\.json/);
   } finally {
     rmSync(t, { recursive: true, force: true });
+  }
+});
+
+// spec 2026-12-22-pqz-pool-taxed-payment PPX-0030, PPX-0041: the taxed step B's rows of every pool set
+test("a taxed payout's ctx is the bare hashStruct, a rate is a uint32", () => {
+  const name = "PqzPoolPayWithTax";
+  for (const [set, tags] of [
+    ["n2048-kmax1024", 5],
+    ["n2304-kmax4096", 6],
+    ["n2560-kmax16384", 6],
+  ]) {
+    const j = JSON.parse(readFileSync(join(DIR, set, "typed.json"), "utf8"));
+    const rows = j.ctx.filter((r) => r.struct === name);
+    assert.equal(rows.length, 2 * tags, set);
+    assert.equal(j.refused.length, 2 * rows.length, set);
+    const fee = { "NOTE-OUT-TAX": 0, "NOTE-OUT-TAX-FEE": 1, "NOTE-OUT-TAX-FEE2": 1 };
+    rows.forEach((r, i) => {
+      assert.equal(P.ctxOf(name, r.value), r.ctx, `${set} ${r.relation}`);
+      assert.equal(BigInt(r.value.feePayee) !== 0n, fee[r.relation] === 1);
+      const [wrapped, wide] = j.refused.slice(2 * i, 2 * i + 2);
+      assert.equal(P.poolTypedDigest(name, wrapped.domain, r.value).digest, wrapped.refused);
+      assert.equal(wide.typehash, hex(keccak_256(utf8ToBytes(wide.typeString))));
+      assert.equal(wide.typeString.replace("uint256 taxRateLo", "uint32 taxRateLo"), P.typeString(name));
+      for (const x of [wrapped, wide]) assert.notEqual(x.refused, r.ctx, `${set} ${r.relation}: ${x.what}`);
+      // every field is bound, the relayer's too
+      for (const k of Object.keys(r.value)) {
+        const v = r.value[k];
+        const other = k === "nullifier" ? { ...v, w1: v.w0 } : /^0x/.test(v) ? v.slice(0, -1) + "5" : Number(v) + 1;
+        assert.notEqual(P.ctxOf(name, { ...r.value, [k]: other }), r.ctx, `${set} ${r.relation}: ${k}`);
+      }
+    });
   }
 });
 
@@ -189,4 +249,38 @@ test("ragequit authorization signs the stored proof in the statement's domain", 
     assert.deepEqual(r.value.op, rd("typed.json").ctx.find(key).value, `${set}: the pre-proof op`);
     assert.equal(P.poolTypedDigest(r.struct, r.domain, r.value).digest, r.digest, set);
   }
+});
+
+test("a digest lane at or above the set's q is refused before a pool struct is hashed (Codex P2-4)", () => {
+  const q = BigInt(JSON.parse(readFileSync(`${DIR}/n2304-kmax4096/requests.json`, "utf8")).q);
+  const domain = { contract: "0x" + "11".repeat(20), chainId: 1n, chainUid: "0x" + "07".repeat(32), q };
+  const root = (lane) => ({ w0: lane, w1: 0n });
+  const asp = (lane) => ({
+    chainUid: domain.chainUid,
+    token: domain.contract,
+    root: root(lane),
+    batch: 1n,
+    nonce: 1n,
+    validUntilBlock: 9n,
+  });
+  assert.ok(P.poolTypedDigest("PqzPoolAspRoot", domain, asp(q - 1n)).digest, "q - 1 taken");
+  assert.throws(() => P.poolTypedDigest("PqzPoolAspRoot", domain, asp(q)), { code: "Argument" }, "q refused");
+  // a lane of the high word, nested in the ragequit's `op`
+  const op = {
+    chainUid: domain.chainUid,
+    token: domain.contract,
+    depositor: "0x" + "00".repeat(32),
+    depositNo: 1n,
+    leafIndex: 0,
+    nullifier: { w0: 0n, w1: q << 192n },
+    payout: 1,
+    amount: 1n,
+    keyVersion: 0n,
+    salt: "0x" + "00".repeat(16),
+    openingsHash: "0x" + "00".repeat(32),
+    validUntilBlock: 9n,
+  };
+  assert.throws(() => P.poolTypedDigest("PqzPoolRagequitAuth", domain, { op, proofHash: "0x" + "00".repeat(32) }), {
+    code: "Argument",
+  });
 });

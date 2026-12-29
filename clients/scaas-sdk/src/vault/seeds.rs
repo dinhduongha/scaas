@@ -468,7 +468,8 @@ impl Vault {
     }
 
     /// Imports 12 to 24 English words (spec §6.4): checksum checked (`MnemonicInvalid`), 12 to 21 words with `short_seed`,
-    /// `backup: verified`; `SeedExists` when its fingerprint is held, `LabelTaken`, `VaultPassphraseWeak`.
+    /// `backup: verified`; its answer alone carries [`crate::OTHER_STORE`] too; `SeedExists` when its fingerprint is held,
+    /// `LabelTaken`, `VaultPassphraseWeak`.
     pub async fn import_words(&self, req: ImportWords) -> Result<SeedInfo, SdkError> {
         self.sdk.secrets_allowed()?;
         let sdk = self.sdk.clone();
@@ -500,7 +501,9 @@ impl Vault {
                     &sdk, wallet, req.label, "imported", "full", warnings, "verified", pass,
                 )
                 .await?;
-                store_new(&sdk, entry).await
+                let mut info = store_new(&sdk, entry).await?;
+                info.warnings.push(crate::OTHER_STORE.into());
+                Ok(info)
             })
             .await
     }

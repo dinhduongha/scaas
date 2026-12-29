@@ -85,6 +85,12 @@ fn member(
     Ok((k, i as u8))
 }
 
+/// The member key `r` is open and its group lists it (`Argument`).
+#[cfg(feature = "zether-anon")]
+pub(crate) fn listed(sdk: &crate::Sdk, r: &KeyRef) -> Result<(), SdkError> {
+    member(sdk, r, &key_data(r)?).map(drop)
+}
+
 fn part_bytes(p: &BlsMultiPart) -> Result<(u8, [u8; 128]), SdkError> {
     Ok((
         p.index,
@@ -225,6 +231,23 @@ impl Op {
                 super::submit::fresh(&sdk, &prepared).await?;
                 let d = key_data(&prepared.signer())?;
                 let (k, index) = self::member(&sdk, &member, &d)?;
+                // a pool's structs are signed by `ua-rs`'s checked calls alone
+                #[cfg(feature = "zether-anon")]
+                if prepared.t.name == crate::confidential::pool_deposit::PUBLIC {
+                    let s = crate::confidential::pool_deposit::partial(&sdk, &prepared, &k, &d)?;
+                    return Ok(BlsMultiPart {
+                        index,
+                        signature: hex(&s),
+                    });
+                }
+                #[cfg(feature = "zether-anon")]
+                if prepared.t.name == crate::confidential::pool_ragequit::STRUCT {
+                    let c = crate::confidential::pool_ragequit::Cosign::of(&sdk, &prepared)?;
+                    return Ok(BlsMultiPart {
+                        index,
+                        signature: hex(&c.partial(&k, &d)?),
+                    });
+                }
                 let s = scaas_ua::wallet::sign_scaas_bls_multi(
                     &k,
                     &d,
@@ -265,8 +288,28 @@ impl Op {
             prepared,
             quote,
             super::submit::Signing::BlsMulti(parts, surplus),
+            None,
         )
         .await
+    }
+
+    /// [`Op::submit_bls_multi`] of a Zether pool entry sent by the user's own account (ZAP-0059): `link` as [`Op::submit_linked`]'s.
+    /// `Argument` for any other operation.
+    #[cfg(feature = "zether-anon")]
+    pub async fn submit_bls_multi_linked(
+        &self,
+        prepared: Arc<Prepared>,
+        quote: SubmitQuote,
+        parts: Vec<BlsMultiPart>,
+        surplus: bool,
+        link: super::ConfirmPayerLink,
+    ) -> Result<String, SdkError> {
+        let e = super::pool_door::pool_entry(prepared.t.kind, &prepared.entry());
+        if prepared.t.kind != "zether" || e.is_none() {
+            return Err(SdkError::Argument);
+        }
+        let how = super::submit::Signing::BlsMulti(parts, surplus);
+        self.submit_with(prepared, quote, how, Some(link)).await
     }
 
     /// Member `member`'s PoP part for its group's registration (spec §4: over `popMsg` derived from the key data, N5).
@@ -321,7 +364,7 @@ impl Op {
                     &[("registerBlsMulti".into(), "account".into())],
                     n as u64,
                     &[],
-                    false,
+                    &[],
                     cd.len(),
                 )?
                 .ok_or(SdkError::GasUnquoted)?;
@@ -397,7 +440,14 @@ impl Op {
                 let regular = quote.regular_gas.saturating_add(gas - quote.gas_limit);
                 let (chain_profile, _, _) = evm(&sdk, &chain)?;
                 let block = pool.block_gas().await.map_err(sim)?;
-                super::quote::above_caps(&sdk.limits, &chain_profile, regular, gas, block.limit)?;
+                super::quote::above_caps(
+                    &sdk.limits,
+                    &chain_profile,
+                    regular,
+                    gas,
+                    gas,
+                    block.limit,
+                )?;
                 held_to_block_share(&chain_profile, gas, block.limit)?;
                 let cost = super::quote::check_caps(&sdk, gas, fee)?;
                 let mut quote = SubmitQuote {
@@ -408,9 +458,11 @@ impl Op {
                     ..quote.clone()
                 };
                 // plan T38: the chain's L1 data fee of the registration's transaction (none without the chain profile's field)
-                super::quote::with_l1(&sdk, &chain, &mut quote, to, U256::ZERO, &cd).await?;
-                let (raw, id) =
+                super::quote::with_l1(&sdk, &chain, &mut quote, to, U256::ZERO, &cd, gas).await?;
+                let (raw, id, taken) =
                     super::submit::sign_tx(&sdk, chain_id, &quote, to.into(), U256::ZERO, cd)?;
+                // it goes to the endpoints now, which may keep it whatever they answer
+                taken.keep();
                 match pool.broadcast(&raw, Fanout::All).await? {
                     BroadcastOutcome::Sent { .. } => Ok(id),
                     BroadcastOutcome::Rejected { .. } => {

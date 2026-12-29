@@ -39,6 +39,9 @@ import {Catalogue, plainEnv, pinned, withModules, closureLibs, regArgs} from "..
 import {ComplianceRegistry} from "../../src/regulated/ComplianceRegistry.sol";
 import {IComplianceRegistry} from "../../src/regulated/IComplianceRegistry.sol";
 import {IRegulatedToken} from "../../src/regulated/IRegulatedToken.sol";
+import {ZetherTaxLib} from "../../src/zether/ZetherTaxLib.sol";
+import {IZetherPoolTaxVerifier} from "../../src/zether/pool/ZetherPoolTaxVerifier.sol";
+import {IZetherTaxVerifier} from "../../src/zether/ZetherTaxVerifier.sol";
 import {RegulatedLib} from "../../src/regulated/RegulatedLib.sol";
 import {ISCaaSDex} from "../../src/dex/ISCaaSDex.sol";
 import {GovernanceBits} from "../../src/governance/GovernanceBits.sol";
@@ -266,7 +269,8 @@ contract GovDeployTest is Test {
     }
 
     /// Plan T30 (regulated-kinds spec §6.1): `DEPLOY_ZETHER` also deploys the regulated Zether releases 10 and 11 (version 1,
-    /// env 1: the base kind's deps, its closure and `RegulatedLib` pinned, the UA registry and the router; `implArgs` the
+    /// env 1: the base kind's deps with the taxed verifier for the pool's, its closure, `RegulatedLib` and `ZetherTaxLib`
+    /// pinned, the UA registry and the router; `implArgs` the
     /// registry code pin), gated by `chainUid()`, both kinds enabled; JSON `implementation_{normal,wrapped}_zether_regulated_bls12381`.
     function test_deployZetherRegulatedPath() public {
         DeployHarness h = new DeployHarness();
@@ -292,13 +296,14 @@ contract GovDeployTest is Test {
             IFactoryToken.Env memory b = envClosure(
                 f.tokenEnvOf(IOpenFactory.TokenKind(2 + i), 1), f.implementationOf(IOpenFactory.TokenKind(2 + i), 1)
             );
-            // the base kind's env libraries (DeployBase's order) and `RegulatedLib`: the closure as a set
-            assertEq(e.libs.length, b.libs.length + 1, "link closure");
+            // the base kind's env libraries (DeployBase's order), `RegulatedLib`, `ConfTaxLib` and `ZetherTaxLib`: the closure as a set
+            address[] memory want = closureLibs(k);
+            assertEq(e.libs.length, want.length, "link closure");
             for (uint256 j; j < b.libs.length; ++j) {
                 assertEq(e.libs[j], b.libs[j], "the base kind's closure");
             }
             assertEq(e.libs[b.libs.length], address(RegulatedLib), "RegulatedLib");
-            address[] memory want = closureLibs(k);
+            assertEq(e.libs[b.libs.length + 2], address(ZetherTaxLib), "ZetherTaxLib");
             for (uint256 j; j < want.length; ++j) {
                 bool found;
                 for (uint256 m; m < e.libs.length; ++m) {
@@ -309,16 +314,70 @@ contract GovDeployTest is Test {
             for (uint256 j; j < e.libs.length; ++j) {
                 assertEq(e.libCodeHashes[j], e.libs[j].codehash, "pinned");
             }
-            assertEq(
-                keccak256(abi.encode(e.deps)), keccak256(abi.encode(b.deps)), "the base kind's verifiers and disclosure"
-            );
+            assertEq(e.deps.length, 7, "a taxed release with the pool");
+            for (uint256 j; j < 5; ++j) {
+                assertEq(e.deps[j], b.deps[j], "the base kind's verifiers, disclosure and pool verifier set");
+            }
+            assertTrue(IZetherTaxVerifier(e.deps[5]).taxRoleBalance(), "the balance's taxed verifier");
+            assertTrue(IZetherPoolTaxVerifier(e.deps[6]).taxRolePool(), "the pool's taxed verifier");
             assertEq(e.registry, vm.parseJsonAddress(json, ".ua_registry"));
             assertEq(f.govRouter(), vm.parseJsonAddress(json, ".governance_router"));
+            _taxedRow(h.releases(), i == 0 ? ".NormalZetherRegulatedToken" : ".WrappedZetherRegulatedToken", w, e);
         }
+        assertFalse(vm.keyExistsJson(h.releases(), ".NormalZetherToken.taxedEntry"), "kind 2 has no taxed entry");
         DeployHarness plain = new DeployHarness();
         (OpenFactory g,) = plain.deploy(ZUID, false, ska);
         assertEq(g.implementationOf(ks[0], 1), address(0), "no Zether stack, no regulated Zether release");
         assertFalse(g.tokenKindEnabled(ks[1]));
+    }
+
+    /// The catalogue words of a taxed release (`DeployBase._taxFields`) in its row `p` of the list `r`, against the release
+    /// `w` itself: each name written is an entry of its ABI (`script/modules/entries.json`) whose selectors `w` dispatches,
+    /// and the balance's id is what an instance of it under `e`, the release's env, answers. The Zether pool's id is its
+    /// verifier's in `e` (no token view has it). The PQZ split and pool ids are the set's: a token answers them only
+    /// configured so (`PqzTax*.t.sol`, `PoolTax*.t.sol`).
+    function _taxedRow(string memory r, string memory p, address w, IFactoryToken.Env memory e) internal {
+        assertEq(vm.parseJsonAddress(r, string.concat(p, ".address")), w, "the row");
+        this.entryOf(r, p, ".taxedEntry", "mtxConfidentialPayWithTax", w);
+        this.entryOf(r, p, ".minAmtSetter", "setConfMinAmt", w);
+        bytes32 id = vm.parseJsonBytes32(r, string.concat(p, ".proofSystemIdTax"));
+        IFactoryToken.ChainEnv memory c;
+        (c.chainUid, c.registry, c.deps, c.params) = (ZUID, e.registry, e.deps, e.params);
+        assertEq(IZetherTaxVerifier(EnvKit.clone(w, c)).proofSystemIdTax(), id, "an instance's proofSystemIdTax()");
+        if (NormalZetherRegulatedToken(w).kind() < 12) {
+            assertEq(id, keccak256("scaas/zether/sigma-bullets/bls12-381/n64-n64/v3/tax"), "ZTX-0010");
+            this.entryOf(r, p, ".taxedPoolEntry", "mtxPoolPayWithTax", w);
+            bytes32 pool = IZetherTaxVerifier(e.deps[6]).proofSystemIdTax();
+            assertEq(vm.parseJsonBytes32(r, string.concat(p, ".poolProofSystemIdTax")), pool, "the pool's tax id");
+            return;
+        }
+        assertEq(vm.parseJsonString(r, string.concat(p, ".pqzSet")), PqzSet.NAME);
+        assertEq(vm.parseJsonBytes32(r, string.concat(p, ".proofSystemIdTaxSplit")), PqzSet.PQZL_TAX_SPLIT_ID);
+        assertEq(vm.keyExistsJson(r, string.concat(p, ".taxedPoolEntry")), PqzSet.HAS_POOL, "the pool's entry");
+        if (!PqzSet.HAS_POOL) return;
+        this.entryOf(r, p, ".taxedPoolEntry", "mtxPoolPayWithTax", w);
+        assertEq(vm.parseJsonBytes32(r, string.concat(p, ".poolProofSystemIdTaxMds")), PqzSet.PQZH_POOL_TAX_ID_MDS);
+        assertEq(vm.parseJsonBytes32(r, string.concat(p, ".poolProofSystemIdTaxP2")), PqzSet.PQZH_POOL_TAX_ID_P2);
+    }
+
+    /// Word `f` of row `p` is `name`, and `name` is an entry of the release `w`: in its ABI, every selector of it in the
+    /// dispatcher of `w` (a `PUSH4`). External: its memory (the whole list) is its own frame's.
+    function entryOf(string calldata r, string calldata p, string calldata f, string calldata name, address w)
+        external
+        view
+    {
+        assertEq(vm.parseJsonString(r, string.concat(p, f)), name);
+        string memory kinds = vm.readFile("./script/modules/entries.json"); // {"kinds": {<release>: [{sel, sig, …}]}}
+        string memory mark = string.concat('\n  "', vm.split(p, ".")[1], '": [\n');
+        string memory rows = vm.split(vm.split(kinds, mark)[1], "\n  ]")[0];
+        // each part but the last ends with the selector of an entry `name(…)`
+        string[] memory parts = vm.split(rows, string.concat('",\n    "sig": "', name, "("));
+        assertGt(parts.length, 1, string.concat(name, " is no entry of the release's ABI"));
+        string memory code = vm.toString(w.code);
+        for (uint256 i; i + 1 < parts.length; ++i) {
+            string[] memory q = vm.split(parts[i], '"');
+            assertTrue(vm.contains(code, string.concat("63", q[q.length - 1])), string.concat(name, ": not dispatched"));
+        }
     }
 
     /// Plan T33 (regulated-kinds spec §6.1): each regulated release published as its stack deploys it: 8, 9 by
@@ -422,6 +481,7 @@ contract GovDeployTest is Test {
                     vm.parseJsonAddress(json, ".compliance_registry").codehash,
                     "the registry pin"
                 );
+                _taxedRow(h.releases(), k == 12 ? ".NormalPqzRegulatedToken" : ".WrappedPqzRegulatedToken", w, env);
             }
         }
     }
@@ -635,7 +695,7 @@ contract GovDeployTest is Test {
         DeployHarness h = new DeployHarness();
         h.setWrapped(true);
         uint256 need = h.gasNeed("WrappedToken");
-        // T66b: the release (17,808 B) now needs less than the UA registry before it, so a deploy at `need - 1` stops at the
+        // T66b: the release needs less than the UA registry before it, so a deploy at `need - 1` stops at the
         // registry's gate first; the WRAPPED release's own gate is checked by name
         vm.expectRevert(
             bytes(
@@ -654,23 +714,22 @@ contract GovDeployTest is Test {
         vm.expectRevert(); // nothing of the release is sent: the deploy refuses before it
         h.deploy(ZUID, false, ska);
         h.limitBlockGas(0);
-        // ua-mtx-merge T1: `size-baseline/`'s WrappedToken row 52,297 -> 51,436 B, so the control moves with it;
-        // T2: 51,436 -> 46,804 B; T3: 46,804 -> 45,140 B; T6: 45,140 -> 42,669 B; T24: 42,669 -> 42,985 B;
-        // T25: 42,985 -> 43,333 B; T26: 43,333 -> 43,552 B; pay-meta-tax T37: 43,552 -> 43,667 B; T38: 43,667 -> 43,714 B;
-        // T39: 43,714 -> 43,711 B; T40: 43,711 -> 43,503 B (lever 5: `_payMeta` in `MtxPipelineLib`); chain-neutral T72:
-        // 43,503 -> 44,456 B (the env read from the clone's code, `chainEnv`, `validateEnv`); 3f T44: 44,456 -> 44,610 B (the
-        // three PQZ verifier fields refused by `_requireUnused`); 3h T60: 44,610 -> 44,635 B (`proofStore` refused there too);
-        // T83: 44,635 -> 45,522 B (the pay records' views and `_payRecord`, the v3 `PayMeta` tuple); T66b (the body
-        // modules): 45,522 -> 17,808 B, under the registry's 28,165, so the code limit is checked on the release by name;
-        // group 3l: 17,808 -> 19,366 B (the five wrap-limit stubs); merge3k (+ ua-mtx-liquidity's `mtxLiquidityPull` stub):
-        // 19,366 -> 19,532 B; Fable review fixes 2026-11-11 (B P3-1, B P2-1 in the ERC-20 core): 19,532 -> 19,626 B;
-        // fix2 CTR-GOV-0027's Change (`transferAdmin(bytes32,bytes32)`'s stub in the dispatcher): 19,626 -> 19,652 B; fix3
-        // CTR-GOV-0028 (the five admin stubs take `chainUid_`): 19,652 -> 19,743 B; round 3zb + 3zc (the six supply-cap stubs,
-        // the holder entries' chain word, CTR-GOV-0028 Change / -30): 19,743 -> 19,988 B; code-format F2 (`bytecode_hash =
-        // "none"`, the metadata hash leaves the code): 19,988 -> 19,947 B; bls-multi Task 5 (kind 0x0121 joins SIGNING and
-        // MEMBER, +16 B on every token: the inlined kind-set test): 19,947 -> 19,963 B
-        h.limitCode(19_962);
-        vm.expectRevert(bytes("WrappedToken runtime 19963 B > chain code limit 19962 B (CHAIN_CODE_LIMIT, CTR-GOV-19)"));
+        // the code limit, checked on the release by name: `size-baseline/`'s row passes, one byte under it is refused
+        uint256 rt = sizeBaseline("WrappedToken");
+        h.limitCode(rt);
+        h.requireGas("WrappedToken");
+        h.limitCode(rt - 1);
+        vm.expectRevert(
+            bytes(
+                string.concat(
+                    "WrappedToken runtime ",
+                    vm.toString(rt),
+                    " B > chain code limit ",
+                    vm.toString(rt - 1),
+                    " B (CHAIN_CODE_LIMIT, CTR-GOV-19)"
+                )
+            )
+        );
         h.requireGas("WrappedToken");
     }
 
@@ -1096,8 +1155,13 @@ contract GovDeployTest is Test {
         // contract toolchain round 2026-11-29 (solc 0.8.38, OpenZeppelin 5.7.0, the rebuilt `RescueVault`'s
         // `SCAAS_DEV_RESCUE`): 0x4a95459be8D974daFf7D3694cE9152043F5C1fb1; the vault rebuilt with a new first admin (owner
         // 2026-12-03, `SCAAS_DEV_RESCUE`): 0x51CfB85F8BA8Cb7e4775C44EFdfDCA7133765d07; CTR-GOV-0034 (the two pool exclusions
-        // `mtxPqzPoolExclude`, `mtxZetherPoolExclude`): -> this
-        assertEq(router, 0xAe27Ac2b3777553D0deA20e45817553b0319b2ec, "GovernanceRouter");
+        // `mtxPqzPoolExclude`, `mtxZetherPoolExclude`): 0xAe27Ac2b3777553D0deA20e45817553b0319b2ec; pqz-tax C7 (PTX-0005 to
+        // PTX-0008: the six ops of the confidential tax configuration): 0x40e38DB0f5dE4132EB37c6088000c486954D82b4; CTR-GOV-0038
+        // (`mtxSetRoleHolderLevel`, `_preAt` in the linked `GovernanceRouterLib`): 0x4ebEBf4D677898Eb8C076403f16F8a8015659044;
+        // CTR-GOV-0037 (the auditor list: `mtxEnrolAuditorUA`, `mtxEnrolAuditorKey` and the five shared ops; the leg hash in the linked
+        // `WrapLimitsHashLib`): 0x44Acd56A695d71C80AFF8F7Da071EfD677E2CFe4; CTR-MTX-0023 (`MtxPipelineLib`: the token itself is no
+        // fee recipient at a fee of 0 either): -> this
+        assertEq(router, 0xBAb97613060e1A4478eeaFbb935Ed9eb55dF866a, "GovernanceRouter");
     }
 
     /// A kind's init code with the factory's append: chain-neutral releases (plan T72), `abi.encode(factory, implArgs)`;

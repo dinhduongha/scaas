@@ -294,6 +294,38 @@ export const MSIG_UPDATE_TAG = purposeTag("msig-update");
 export const KEM_SCHEME = Object.freeze({ mlkem1024X25519: 1, mlkem1024HqcX25519: 2 });
 /** The length of a scheme-1 `kemPk`, its scheme byte included: the only KEM key the registry stores today (UA-8 P7). */
 export const KEM_PK_LENGTH = 1601;
+/** `p = 2^255 − 19`. */
+export const P25519 = 2n ** 255n - 19n;
+/** The canonical X25519 values of small order (0, 1, the two of order 8, p − 1): an all-zero output in kem.rs. */
+export const SMALL_ORDER_X25519 = Object.freeze([
+  0n,
+  1n,
+  325606250916557431795983626356110631294008115727848805560023387167927233504n,
+  39382357235489614581723060781553021112529911719440698176882885853963445705823n,
+  P25519 - 1n,
+]);
+/** FIPS 203 §7.2 modulus check: `ByteEncode12(ByteDecode12(ek[0:1536])) == ek[0:1536]`, i.e. every coefficient < q. */
+export function ekModulusOk(ek) {
+  if (!(ek instanceof Uint8Array) || ek.length !== 1568) return false;
+  for (let i = 0; i < 1536; i += 3) {
+    if ((ek[i] | ((ek[i + 1] & 15) << 8)) >= 3329 || ((ek[i + 1] >> 4) | (ek[i + 2] << 4)) >= 3329) return false;
+  }
+  return true;
+}
+/** The public admission check of a scheme-1 `kemPk` (CTR-UA-0079), the same in the contracts, `ua-rs` and here: scheme byte 1,
+ *  1,601 B, every 12-bit coefficient of `ek` below 3,329 (FIPS 203 §7.2); `pk_X` canonical (bit 255 clear, below p) and of none
+ *  of the five small orders. `null` when admitted, else the reason. A rule on bytes: it does not make an admitted key the only
+ *  one its secret opens (R15). */
+export function kemAdmission(kemPk) {
+  const pk = bytes(kemPk);
+  if (pk[0] !== 1) return "wrong scheme byte";
+  if (pk.length !== KEM_PK_LENGTH) return "wrong length";
+  if (!ekModulusOk(pk.subarray(1, 1569))) return "modulus check";
+  const u = pk.subarray(1569).reduceRight((a, b) => (a << 8n) | BigInt(b), 0n);
+  if (u >> 255n) return "pkX bit 255";
+  if (u >= P25519) return "pkX not below p";
+  return SMALL_ORDER_X25519.includes(u) ? "pkX small order" : null;
+}
 /** The `kemPk` length of an enabled scheme, 0 = unknown or reserved. */
 export const kemPkLength = (scheme) => (scheme === KEM_SCHEME.mlkem1024X25519 ? KEM_PK_LENGTH : 0);
 /** Who checked a part of a record (UA-8 P11.3); `relayer` comes with the relayer id. */
@@ -446,8 +478,8 @@ const num = (v) => (v <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(v) : v.toStrin
 
 /** The KEM record's struct (`UAKemRecord` message): `{ ua, version, scheme: kemPk[0], kemPkHash: keccak256(kemPk) }` over
  *  the whole scheme-1 key (UA-8 P7, CTR-UA-0032: version 0 … 2^64 − 1, version 0 = the key given at `register`, owner
- *  2026-10-31; empty `UAKemKeyLength`, a scheme not enabled (0 included) `UAKemScheme`, another length `UAKemKeyLength`).
- *  No key (version 0, absent key) is the zero record `{ ua, 0, 0, 0 }` (TS-D2): a present record has `scheme ≠ 0`. */
+ *  2026-10-31; empty `UAKemKeyLength`, a scheme not enabled (0 included) `UAKemScheme`, another length `UAKemKeyLength`, a key that fails
+ *  `kemAdmission` `UAKemCheck`). No key (version 0, absent key) is the zero record `{ ua, 0, 0, 0 }` (TS-D2): a present record has `scheme ≠ 0`. */
 export function kemRecordStruct({ ua, version = 0, kemPk }) {
   const u = h32(ua, "ua");
   if (!present(kemPk) && Number(version ?? 0) === 0) return { ua: u, version: 0, scheme: 0, kemPkHash: hex(Z32) };
@@ -463,6 +495,8 @@ export function kemRecordStruct({ ua, version = 0, kemPk }) {
   const n = kemPkLength(pk[0]);
   if (n === 0) fail("UAKemScheme", String(pk[0]));
   if (pk.length !== n) fail("UAKemKeyLength", String(pk.length));
+  const why = kemAdmission(pk);
+  if (why) fail("UAKemCheck", why);
   return { ua: u, version: num(v), scheme: pk[0], kemPkHash: hex(keccak_256(pk)) };
 }
 const kemHash = (k) =>
@@ -928,7 +962,7 @@ export function encodeMsig(threshold, members) {
 
 const ZW = hex(Z32);
 /** `KemKey{scheme, mlkemEk, x25519}` (TS-D11) of an assembled `kemPk = scheme ‖ ek ‖ x25519`; absent = the empty key; a
- *  malformed key is refused as the registry does (`kemRecordStruct`: `UAKemScheme`, `UAKemKeyLength`). */
+ *  malformed key is refused as the registry does (`kemRecordStruct`: `UAKemScheme`, `UAKemKeyLength`, `UAKemCheck`). */
 export function kemKeyOf(kemPk) {
   const pk = orEmpty(kemPk);
   if (pk.length === 0) return { scheme: 0, mlkemEk: "0x", x25519: ZW };

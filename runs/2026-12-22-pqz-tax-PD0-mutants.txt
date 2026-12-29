@@ -1,0 +1,4 @@
+# PD0 mutants at commit 09bbcf6c6 (name | outcome | test)
+offsets-not-checked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k pool_tax_unknown_blob_never_skips
+length-not-compared | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k pool_tax_unknown_blob_never_skips
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded

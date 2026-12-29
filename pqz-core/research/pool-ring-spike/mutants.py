@@ -62,6 +62,7 @@ ENV = {"CARGO_INCREMENTAL": "0"}
 
 
 def main():
+    g.takes()
     import os
 
     env = {**os.environ, **ENV}

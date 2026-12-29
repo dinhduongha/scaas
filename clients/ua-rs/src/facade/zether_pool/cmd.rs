@@ -23,23 +23,29 @@ use super::tree::{
 };
 use super::typed::{self, PayeeTerms, PoolDomain, PoolTyped};
 use super::wire::{self, PaymentRequest};
+use crate::facade::pool_door::{
+    arrv, at_of, attestation, attestation_json, custody_member, deposit_sig_json, hexv, hx,
+    kem_record, kem_shown, listv, msig, of, registry_domain, request_record, request_shown,
+    sign_exclusion, signer, structures, u64v, with_record_signer, with_request_custody, F,
+    KEM_CUSTODY, MEMBERS_MAX,
+};
+use crate::facade::tax_read::{KemCache, TaxPayment};
 use crate::facade::zether::{ZetherKey, CMD_DEPTH, CMD_MAX};
-use crate::json::{members_json, sig_json};
+use crate::facade::zether_tax::{SentReference, ZetherBuildRead, ZetherTaxError};
+use crate::json::sig_json;
 use crate::ua_portable::{Inner, MsigAt, PaymentRequestRecord};
 use crate::wallet::{
-    bounded, custody_check, from_hex, pool_custody, sign_asp_root, sign_exclude,
-    sign_group_kem_record, sign_group_request, sign_ragequit, to_hex, zether_pool_view_import,
-    AspRootShown, CustodyAsked, CustodyAttestation, CustodyMember, CustodyRecord, CustodyShown,
-    CustodyVerdict, Dedication, DeliveryRecord, DepositShown, DepositSignature, DepositSigner,
-    Error, ExcludeShown, KemRecordPair, KemVersionShown, KeptRead, LabelRecord, LineEnd, LineRoot,
-    NoteOpening, PaymentKemKey, PaymentKemRecord, PoolAmount, PoolDepositRecord, PoolPages,
-    PoolSpendRecord, PublicDepositArgs, RagequitArgs, RagequitShown, RecordSigner, RecoverInput,
-    RecoverOut, RequestShown, ResendFrom, Result, ScanNote, Signer, Slot, TransferShown, UaKey,
-    ViewFull, ViewIncoming, ViewKeyExport, ViewKeyImported, ViewKeyNamed, WithdrawArgs,
+    bounded, check_exclude, custody_check, pool_custody, sign_asp_root, sign_group_kem_record,
+    sign_group_request, sign_ragequit, zether_pool_view_import, AspRootShown, CustodyAsked,
+    CustodyAttestation, CustodyRecord, CustodyShown, CustodyVerdict, Dedication, DeliveryRecord,
+    DepositShown, DepositSigner, Error, ExcludeShown, KemRecordPair, KeptRead, LabelRecord,
+    LineEnd, LineRoot, NoteOpening, PaymentKemKey, PoolAmount, PoolDepositRecord, PoolPages,
+    PoolSpendRecord, PoolTaxArgs, PoolTaxPayment, PublicDepositArgs, RagequitArgs, RagequitShown,
+    RecoverInput, RecoverOut, RequestShown, ResendFrom, Result, ScanNote, Signer, TransferShown,
+    UaKey, ViewFull, ViewIncoming, ViewKeyExport, ViewKeyImported, ViewKeyNamed, WithdrawArgs,
     WithdrawAuditor, WithdrawPayout, ZetherPoolSpend, ZetherPoolView, ZetherPoolViewHandle,
     POOL_KEPT_MAX, POOL_KNOWN_VERSIONS_MAX,
 };
-use crate::Domain;
 use serde_json::{json, Map, Value};
 use std::sync::OnceLock;
 use zeroize::Zeroizing;
@@ -61,8 +67,6 @@ pub const POOL_RUN_PAGES: usize = 1;
 pub const POOL_RUN_RECORDS: usize = POOL_RUN_PAGES * PAGE_MAX;
 /// A recovery's own transfers and credits, each a words request (zether-prover `state`).
 pub const POOL_RUN_WORDS: usize = 16;
-/// The members of an `msig` a custody command names, and the structures and inner members a slot names.
-const MEMBERS_MAX: usize = 256;
 
 /// One command: its name, its doors and its top-level allow-list.
 #[derive(Clone, Copy, Debug)]
@@ -116,6 +120,12 @@ pub const POOL_COMMANDS: &[PoolCommand] = &[
     c("poolAspTree", FREE, &["list", "label"]),
     c("poolAssociationLeaf", FREE, &["label"]),
     c("poolPathRoot", FREE, &["leaf", "index", "siblings"]),
+    // a public deposit's label and leaf, for a cosigner that did not build it
+    c(
+        "poolDepositLeaf",
+        FREE,
+        &["domain", "depositor", "denomination", "rightPair", "nonce"],
+    ),
     // the payer's checks and the published-request check
     c("poolRequestCheck", FREE, &["request", "chainUid", "token"]),
     c("poolResendCheck", FREE, &["resend"]),
@@ -164,21 +174,22 @@ pub const POOL_COMMANDS: &[PoolCommand] = &[
     c(
         "poolSignExclude",
         FREE,
-        &["router", "chainId", "chainUid", "message", "shown"],
+        &["router", "chainId", "chainUid", "message", "shown", "by"],
     ),
     c("poolSignGroupKemRecord", FREE, &["record", "shown", "by"]),
     c(
         "poolSignGroupRequest",
         FREE,
-        &["record", "registered", "shown", "by"],
+        &["record", "registered", "shown", "count", "by"],
     ),
     c(
         "poolCosignPaymentRequest",
         FREE,
-        &["record", "registered", "shown"],
+        &["record", "registered", "shown", "msig", "count"],
     ),
     c("poolSignPaymentKemRecord", FREE, &["shown"]),
     c("zetherPoolLinkRead", FREE, &["words", "labels"]),
+    c("zetherPoolDepositRead", FREE, &["words"]),
     c("poolViewKeyImport", FREE, &["named", "kemRecords"]),
     // the handles' calls
     c("poolAddress", HANDLE, &["version", "k"]),
@@ -186,7 +197,7 @@ pub const POOL_COMMANDS: &[PoolCommand] = &[
     c(
         "poolSignPaymentRequest",
         HANDLE,
-        &["record", "registered", "shown"],
+        &["record", "registered", "shown", "count"],
     ),
     c(
         "poolSealDelivery",
@@ -246,6 +257,7 @@ pub const POOL_COMMANDS: &[PoolCommand] = &[
             "creator",
             "group",
             "run",
+            "words",
             "deliveryFirst",
             "deliveryCount",
             "deposits",
@@ -341,7 +353,6 @@ fn keys() -> Result<&'static PoolKeys> {
 
 thread_local! {
     static DISPATCHED: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
-    static COUNT_REFUSED: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
 }
 
 /// Test-only (feature `vectors`): how many commands on this thread passed the reader and their allow-list (an unknown
@@ -355,7 +366,7 @@ pub fn vectors_pool_dispatched() -> usize {
 /// entry list, any bounded list), before any element was read; the wallet's own bounds behind it are not counted.
 #[cfg(feature = "vectors")]
 pub fn vectors_pool_count_refusals() -> usize {
-    COUNT_REFUSED.with(|n| n.get())
+    crate::facade::pool_door::count_refusals()
 }
 
 /// The bounded read and the command's allow-list, on `door`.
@@ -376,101 +387,6 @@ fn read(cmd: &str, json: &[u8], door: u8) -> Result<(&'static str, Map<String, V
 
 // --- the field reader: named fields, `0x` hex, counts before elements ---
 
-struct F<'a>(&'a Map<String, Value>);
-
-fn of<'a>(v: &'a Value, list: &[&str]) -> Result<F<'a>> {
-    let o = v.as_object().ok_or(Error::Argument)?;
-    if !o.keys().all(|k| list.contains(&k.as_str())) {
-        return Err(Error::Argument);
-    }
-    Ok(F(o))
-}
-
-fn hexv(v: &Value) -> Result<Vec<u8>> {
-    from_hex(v.as_str().ok_or(Error::Argument)?).ok_or(Error::Argument)
-}
-fn arrv<const N: usize>(v: &Value) -> Result<[u8; N]> {
-    hexv(v)?.try_into().map_err(|_| Error::Argument)
-}
-/// A `u64`: a JSON number, or its decimal digits as a string (the rows' form, exact past 2^53).
-fn u64v(v: &Value) -> Result<u64> {
-    match v {
-        Value::String(s) if !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()) => {
-            s.parse().map_err(|_| Error::Argument)
-        }
-        _ => v.as_u64().ok_or(Error::Argument),
-    }
-}
-fn listv(v: &Value, max: usize) -> Result<&Vec<Value>> {
-    let a = v.as_array().ok_or(Error::Argument)?;
-    if a.len() > max {
-        COUNT_REFUSED.with(|n| n.set(n.get() + 1));
-        return Err(Error::Argument);
-    }
-    Ok(a)
-}
-
-impl<'a> F<'a> {
-    fn v(&self, k: &str) -> Result<&'a Value> {
-        self.0.get(k).ok_or(Error::Argument)
-    }
-    /// `None` for an absent field or `null`.
-    fn opt(&self, k: &str) -> Option<&'a Value> {
-        self.0.get(k).filter(|v| !v.is_null())
-    }
-    fn hex(&self, k: &str) -> Result<Vec<u8>> {
-        hexv(self.v(k)?)
-    }
-    fn arr<const N: usize>(&self, k: &str) -> Result<[u8; N]> {
-        arrv(self.v(k)?)
-    }
-    fn word(&self, k: &str) -> Result<Word> {
-        self.arr::<32>(k)
-    }
-    fn u64(&self, k: &str) -> Result<u64> {
-        u64v(self.v(k)?)
-    }
-    fn u32(&self, k: &str) -> Result<u32> {
-        u32::try_from(self.u64(k)?).map_err(|_| Error::Argument)
-    }
-    fn u16(&self, k: &str) -> Result<u16> {
-        u16::try_from(self.u64(k)?).map_err(|_| Error::Argument)
-    }
-    fn u8(&self, k: &str) -> Result<u8> {
-        u8::try_from(self.u64(k)?).map_err(|_| Error::Argument)
-    }
-    fn bool(&self, k: &str) -> Result<bool> {
-        self.v(k)?.as_bool().ok_or(Error::Argument)
-    }
-    /// `false` for an absent field or `null`.
-    fn opt_bool(&self, k: &str) -> Result<bool> {
-        self.opt(k)
-            .map_or(Ok(false), |v| v.as_bool().ok_or(Error::Argument))
-    }
-    fn list(&self, k: &str, max: usize) -> Result<&'a Vec<Value>> {
-        listv(self.v(k)?, max)
-    }
-    fn obj(&self, k: &str, list: &[&str]) -> Result<F<'a>> {
-        of(self.v(k)?, list)
-    }
-    fn words(&self, k: &str, max: usize) -> Result<Vec<Word>> {
-        self.list(k, max)?.iter().map(arrv::<32>).collect()
-    }
-    fn u64s(&self, k: &str, max: usize) -> Result<Vec<u64>> {
-        self.list(k, max)?.iter().map(u64v).collect()
-    }
-    fn strings(&self, k: &str, max: usize) -> Result<Vec<String>> {
-        self.list(k, max)?
-            .iter()
-            .map(|v| v.as_str().map(str::to_string).ok_or(Error::Argument))
-            .collect()
-    }
-}
-
-fn hx(b: &[u8]) -> Value {
-    to_hex(b).into()
-}
-
 // --- the named inputs ---
 
 fn pool_domain(v: &Value) -> Result<PoolDomain> {
@@ -478,16 +394,6 @@ fn pool_domain(v: &Value) -> Result<PoolDomain> {
     Ok(PoolDomain {
         contract: f.arr("contract")?,
         chain_id: f.u64("chainId")?,
-        chain_uid: f.word("chainUid")?,
-    })
-}
-
-fn registry_domain(v: &Value) -> Result<Domain> {
-    let f = of(v, &["generation", "chainId", "registry", "chainUid"])?;
-    Ok(Domain {
-        generation: f.u32("generation")?,
-        chain_id: f.u64("chainId")?,
-        registry: f.arr("registry")?,
         chain_uid: f.word("chainUid")?,
     })
 }
@@ -671,6 +577,15 @@ fn note_opening<'a>(v: &'a Value, b: &'a (Vec<u8>, Vec<u8>)) -> Result<NoteOpeni
     })
 }
 
+/// An auditor copy as the commands name it.
+fn copy_json(c: super::link::LinkCredit) -> Value {
+    match c {
+        super::link::LinkCredit::Absent => json!("absent"),
+        super::link::LinkCredit::Value(w) => json!({"value": w}),
+        super::link::LinkCredit::AboveBound => json!("aboveBound"),
+    }
+}
+
 fn label_record(v: &Value) -> Result<LabelRecord> {
     let f = of(v, &["depositor", "source", "nonce"])?;
     Ok(LabelRecord {
@@ -688,205 +603,6 @@ fn ragequit_shown(v: &Value) -> Result<RagequitShown> {
     })
 }
 
-fn kem_record(v: &Value) -> Result<PaymentKemRecord> {
-    let f = of(v, &["ua", "family", "version", "kemPk", "kemPkHash"])?;
-    Ok(PaymentKemRecord {
-        ua: f.word("ua")?,
-        family: f.u8("family")?,
-        version: f.u64("version")?,
-        kem_pk: f.hex("kemPk")?,
-        kem_pk_hash: f.word("kemPkHash")?,
-    })
-}
-
-fn request_record(v: &Value) -> Result<PaymentRequestRecord> {
-    let f = of(
-        v,
-        &[
-            "ua",
-            "family",
-            "chainUid",
-            "token",
-            "seq",
-            "kemVersion",
-            "kemPkHash",
-            "k",
-            "aK",
-        ],
-    )?;
-    Ok(PaymentRequestRecord {
-        ua: f.word("ua")?,
-        family: f.u8("family")?,
-        chain_uid: f.word("chainUid")?,
-        token: f.arr("token")?,
-        seq: f.u32("seq")?,
-        kem_version: f.u64("kemVersion")?,
-        kem_pk_hash: f.word("kemPkHash")?,
-        k: f.u32("k")?,
-        a_k: f.hex("aK")?,
-    })
-}
-
-fn request_shown(v: &Value) -> Result<RequestShown> {
-    let f = of(
-        v,
-        &[
-            "chainUid",
-            "token",
-            "version",
-            "k",
-            "kemPkHash",
-            "zeroLimit",
-        ],
-    )?;
-    Ok(RequestShown {
-        chain_uid: f.word("chainUid")?,
-        token: f.arr("token")?,
-        version: f.u64("version")?,
-        k: f.u32("k")?,
-        kem_pk_hash: f.word("kemPkHash")?,
-        zero_limit: f.bool("zeroLimit")?,
-    })
-}
-
-fn kem_shown(v: &Value) -> Result<KemVersionShown> {
-    let f = of(v, &["family", "version", "kemPkHash", "custodyTerms"])?;
-    Ok(KemVersionShown {
-        family: f.u8("family")?,
-        version: f.u64("version")?,
-        kem_pk_hash: f.word("kemPkHash")?,
-        custody_terms: f.bool("custodyTerms")?,
-    })
-}
-
-fn custody_member(v: &Value) -> Result<CustodyMember> {
-    let f = of(v, &["kind", "id", "keyData"])?;
-    Ok(CustodyMember {
-        kind: f.u16("kind")?,
-        id: f.word("id")?,
-        key_data: f.hex("keyData")?,
-    })
-}
-
-fn attestation(v: &Value) -> Result<CustodyAttestation> {
-    let f = of(v, &["msig", "member", "role", "recordDigest", "signature"])?;
-    Ok(CustodyAttestation {
-        msig: f.word("msig")?,
-        member: f.word("member")?,
-        role: f.u8("role")?,
-        record_digest: f.word("recordDigest")?,
-        signature: f.hex("signature")?,
-    })
-}
-
-fn attestation_json(a: &CustodyAttestation) -> Value {
-    json!({"msig": hx(&a.msig), "member": hx(&a.member), "role": a.role,
-        "recordDigest": hx(&a.record_digest), "signature": hx(&a.signature)})
-}
-
-fn signer<'a>(h: &PoolHandles<'a>, v: &Value) -> Result<&'a dyn Signer> {
-    let i = usize::try_from(u64v(v)?).map_err(|_| Error::Argument)?;
-    h.signers.get(i).copied().ok_or(Error::Argument)
-}
-
-/// An `msig`'s public structures as `msig_slot_sig_current` reads them: `structures` ([`structures`]), `inner` `[{id, keyData}]`, the slot `{index, signer}` or `{index, members: [{index,
-/// signer}]}` (the signers by position in [`PoolHandles::signers`]).
-/// One structure: the id, its version (`None`: the current one), key data, `enabled` word, version tag.
-type Structure = (Word, Option<u64>, Vec<u8>, Word, u64);
-
-struct Msig<'a> {
-    first: Vec<u8>,
-    structures: Vec<Structure>,
-    inner: Vec<(Word, Vec<u8>)>,
-    slot: Slot<'a>,
-}
-
-/// `structures` `[{id, version, keyData, enabled, tag}]`, [`MsigAt`]'s answers (CTR-UA-0074): `version` null is the
-/// `msig`'s current structure, `tag` its version (0 or none listed: never updated, the first with every slot); a number
-/// is that version's. Re-review RR1-4: an `msig` with a numbered structure and no current one, or two structures of one
-/// `(id, version)`, is `Argument` (never read as "not updated").
-fn structures(f: &F<'_>) -> Result<Vec<Structure>> {
-    let ss: Vec<Structure> = f
-        .list("structures", MEMBERS_MAX)?
-        .iter()
-        .map(|s| {
-            let s = of(s, &["id", "version", "keyData", "enabled", "tag"])?;
-            Ok((
-                s.word("id")?,
-                s.opt("version").map(u64v).transpose()?,
-                s.hex("keyData")?,
-                s.word("enabled")?,
-                s.u64("tag")?,
-            ))
-        })
-        .collect::<Result<_>>()?;
-    // ponytail: O(n²) over at most MEMBERS_MAX entries
-    for (i, s) in ss.iter().enumerate() {
-        if ss.iter().take(i).any(|t| (t.0, t.1) == (s.0, s.1))
-            || (s.1.is_some() && !ss.iter().any(|t| t.0 == s.0 && t.1.is_none()))
-        {
-            return Err(Error::Argument);
-        }
-    }
-    Ok(ss)
-}
-
-/// The [`MsigAt`] read of `structures`: the structure of `(id, version)`, its `enabled` word and version tag.
-fn at_of(
-    structures: &[Structure],
-) -> impl Fn(Word, Option<u64>) -> Option<(Vec<u8>, Word, u64)> + '_ {
-    |id, v| {
-        structures
-            .iter()
-            .find(|s| s.0 == id && s.1 == v)
-            .map(|s| (s.2.clone(), s.3, s.4))
-    }
-}
-
-fn msig<'a>(h: &PoolHandles<'a>, f: &F<'_>) -> Result<Msig<'a>> {
-    let structures = structures(f)?;
-    let inner = f
-        .list("inner", MEMBERS_MAX)?
-        .iter()
-        .map(|s| {
-            let s = of(s, &["id", "keyData"])?;
-            Ok((s.word("id")?, s.hex("keyData")?))
-        })
-        .collect::<Result<_>>()?;
-    let s = f.obj("slot", &["index", "signer", "members"])?;
-    let slot = match s.opt("members") {
-        None => Slot::Member {
-            index: s.u16("index")?,
-            key: signer(h, s.v("signer")?)?,
-        },
-        Some(m) => Slot::Msig {
-            index: s.u16("index")?,
-            members: listv(m, MEMBERS_MAX)?
-                .iter()
-                .map(|x| {
-                    let x = of(x, &["index", "signer"])?;
-                    Ok((x.u16("index")?, signer(h, x.v("signer")?)?))
-                })
-                .collect::<Result<_>>()?,
-        },
-    };
-    Ok(Msig {
-        first: f.hex("first")?,
-        structures,
-        inner,
-        slot,
-    })
-}
-
-impl Msig<'_> {
-    fn at(&self) -> impl Fn(Word, Option<u64>) -> Option<(Vec<u8>, Word, u64)> + '_ {
-        at_of(&self.structures)
-    }
-    fn inner(&self) -> impl Fn(Word) -> Option<Vec<u8>> + '_ {
-        |id| self.inner.iter().find(|s| s.0 == id).map(|s| s.1.clone())
-    }
-}
-
 const MSIG_BY: &[&str] = &[
     "first",
     "structures",
@@ -897,7 +613,8 @@ const MSIG_BY: &[&str] = &[
     "members",
 ];
 
-/// `by` of a deposit, a ragequit or an ASP root: exactly one of `{ua: signer}`, `{native: {signer, registry}}`,
+/// `by` of a deposit, a ragequit or an ASP root: exactly one of `{ua: signer}`, `{zether: {}}` (a ragequit's, by the door's
+/// own Zether key), `{native: {signer, registry}}`,
 /// `{group: {signer, keyData}}`, `{msig: {first, structures, inner, slot, registry, attestation, members}}` (`attestation`
 /// and `members` read by a cosigned deposit only, optional elsewhere); then `f` with the signer.
 fn with_deposit_signer<T>(
@@ -905,18 +622,22 @@ fn with_deposit_signer<T>(
     v: &Value,
     f: impl FnOnce(&DepositSigner<'_>) -> Result<T>,
 ) -> Result<T> {
-    let b = of(v, &["ua", "native", "group", "msig"])?;
+    let b = of(v, &["ua", "zether", "native", "group", "msig"])?;
     if b.0.len() != 1 {
         return Err(Error::Argument);
     }
+    if let Some(z) = b.opt("zether") {
+        of(z, &[])?;
+        return f(&DepositSigner::Zether(h.zether.ok_or(Error::Argument)?));
+    }
     if let Some(s) = b.opt("ua") {
-        return f(&DepositSigner::Ua(signer(h, s)?));
+        return f(&DepositSigner::Ua(signer(h.signers, s)?));
     }
     if let Some(n) = b.opt("native") {
         let n = of(n, &["signer", "registry"])?;
         let registry = registry_domain(n.v("registry")?)?;
         return f(&DepositSigner::Native {
-            key: signer(h, n.v("signer")?)?,
+            key: signer(h.signers, n.v("signer")?)?,
             registry: &registry,
         });
     }
@@ -924,12 +645,12 @@ fn with_deposit_signer<T>(
         let g = of(g, &["signer", "keyData"])?;
         let key_data = g.hex("keyData")?;
         return f(&DepositSigner::Group {
-            key: signer(h, g.v("signer")?)?,
+            key: signer(h.signers, g.v("signer")?)?,
             key_data: &key_data,
         });
     }
     let m = b.obj("msig", MSIG_BY)?;
-    let ms = msig(h, &m)?;
+    let ms = msig(h.signers, &m)?;
     let registry = m.opt("registry").map(registry_domain).transpose()?;
     // re-review FR1-3: a ragequit or an ASP root has no custody record, so `attestation` and `members` may be absent;
     // absent, a cosigned deposit's custody check refuses (no attestation of the msig verifies)
@@ -963,35 +684,6 @@ fn with_deposit_signer<T>(
     })
 }
 
-/// `by` of a payment record: `{group: {signer, keyData}}` or `{msig: {first, structures, inner, slot}}`.
-fn with_record_signer<T>(
-    h: &PoolHandles<'_>,
-    v: &Value,
-    f: impl FnOnce(&RecordSigner<'_>) -> Result<T>,
-) -> Result<T> {
-    let b = of(v, &["group", "msig"])?;
-    if b.0.len() != 1 {
-        return Err(Error::Argument);
-    }
-    if let Some(g) = b.opt("group") {
-        let g = of(g, &["signer", "keyData"])?;
-        let key_data = g.hex("keyData")?;
-        return f(&RecordSigner::Group {
-            key: signer(h, g.v("signer")?)?,
-            key_data: &key_data,
-        });
-    }
-    let m = b.obj("msig", &["first", "structures", "inner", "slot"])?;
-    let ms = msig(h, &m)?;
-    let (at, inner) = (ms.at(), ms.inner());
-    f(&RecordSigner::Msig {
-        first: &ms.first,
-        current: &at as &MsigAt,
-        inner: &inner as &Inner,
-        slot: &ms.slot,
-    })
-}
-
 // --- the named outputs ---
 
 fn typed_json(t: &PoolTyped) -> Result<Value> {
@@ -1009,16 +701,6 @@ fn typed_json(t: &PoolTyped) -> Result<Value> {
         "signedDigest": digest(&t.signed)?,
         "purpose": t.purpose.map(|p| hx(&p)),
     }))
-}
-
-fn deposit_sig_json(s: &DepositSignature) -> Value {
-    match s {
-        DepositSignature::Ua(u) => json!({"ua": sig_json(u)}),
-        DepositSignature::Partial(p) => json!({"partial": hx(p)}),
-        DepositSignature::Member(m) => {
-            json!({"member": members_json(core::slice::from_ref(m)).get(0).cloned()})
-        }
-    }
 }
 
 fn state_json(s: &TreeState) -> Value {
@@ -1066,7 +748,8 @@ fn amount_json(a: &PoolAmount) -> Value {
     }
 }
 
-fn recover_json(o: &RecoverOut) -> Value {
+/// `kem`: the UA's payment KEM key that opens the envelopes of its version among the taxed payments that pay it.
+fn recover_json(o: &RecoverOut, kem: Option<&PaymentKemKey>) -> Result<Value> {
     let lines: Vec<Value> = o
         .lines
         .iter()
@@ -1077,6 +760,7 @@ fn recover_json(o: &RecoverOut) -> Value {
                 LineRoot::Outgoing => json!("outgoing"),
                 LineRoot::Unattributed => json!("unattributed"),
                 LineRoot::Undetermined => json!("undetermined"),
+                LineRoot::Continued => json!("continued"),
             };
             let end = match l.end {
                 LineEnd::Live(p) => json!({"live": p}),
@@ -1093,28 +777,60 @@ fn recover_json(o: &RecoverOut) -> Value {
                         "fee": s.fee})
                 })
                 .collect();
-            json!({"root": l.root, "label": hx(&l.label), "v": amount_json(&l.v), "passed": l.passed, "k": l.k,
-                "outcome": outcome, "spends": spends, "end": end, "liveV": amount_json(&l.live_v)})
+            json!({"root": l.root, "from": l.from, "label": l.label.map(|w| hx(&w)), "v": amount_json(&l.v),
+                "passed": l.passed, "k": l.k, "outcome": outcome, "spends": spends, "end": end,
+                "liveV": amount_json(&l.live_v), "nullifier": l.nullifier.map(|w| hx(&w))})
         })
         .collect();
     let kept: Vec<Value> = o
         .kept
         .iter()
-        .map(|k| json!({"root": k.root, "position": k.position, "mark": k.mark, "entry": k.entry}))
+        .map(|k| json!({"root": k.root, "from": k.from, "position": k.position, "mark": k.mark, "entry": k.entry}))
         .collect();
     let credits: Vec<Value> = o
         .credits
         .iter()
         .map(|c| json!({"nf": hx(&c.nf), "w": amount_json(&c.w)}))
         .collect();
-    json!({"lines": lines, "kept": kept, "stale": o.stale, "credits": credits})
+    let taxed: Vec<Value> = o
+        .taxed
+        .iter()
+        .map(|c| {
+            let version = c.envelope.as_ref().map(|(v, _)| *v);
+            let opened = match kem.filter(|k| Some(k.version()) == version) {
+                Some(k) => k.open_pool_envelope(c)?,
+                None => None,
+            };
+            Ok(json!({"nf": hx(&c.nf), "leg": c.receiver as u8, "amount": amount_json(&c.amount), "payee": hx(&c.payee),
+                "taxAccount": hx(&c.tax_account), "feePayee": c.fee_payee.map(|w| hx(&w)), "taxClass": c.tax_class,
+                "payId": hx(&c.pay_id), "envelope": c.envelope.as_ref().map(|(v, e)| json!({"kemVersion": v, "bytes": hx(e)})),
+                "reference": opened.map(|r| json!({"salt": hx(&r.salt), "payNo": hx(&r.pay_no)}))}))
+        })
+        .collect::<Result<_>>()?;
+    let reference = |r: &SentReference| match r {
+        SentReference::NoEnvelope => json!("none"),
+        SentReference::Unavailable => json!("unavailable"),
+        SentReference::Opened(r) => json!({"salt": hx(&r.salt), "payNo": hx(&r.pay_no)}),
+    };
+    let paid: Vec<Value> = o
+        .paid
+        .iter()
+        .map(|p| {
+            json!({"nf": hx(&p.nf), "payee": hx(&p.payee), "taxAccount": hx(&p.tax_account),
+                "feePayee": p.fee_payee.map(|w| hx(&w)), "taxClass": p.tax_class, "payId": hx(&p.pay_id),
+                "split": p.split.each_ref().map(amount_json), "references": p.references.each_ref().map(reference)})
+        })
+        .collect();
+    Ok(
+        json!({"lines": lines, "kept": kept, "stale": o.stale, "credits": credits, "taxed": taxed, "paid": paid}),
+    )
 }
 
 fn export_json(e: &ViewKeyExport) -> Value {
     let t = &e.terms;
     json!({"terms": {"tier": t.tier, "scope": t.scope, "version": t.version, "ua": hx(&t.ua),
         "chainUid": hx(&t.chain_uid), "token": hx(&t.token), "check": hx(&t.check),
-        "pointAndVersionsKnown": t.point_and_versions_known}})
+        "pointAndVersionsKnown": t.point_and_versions_known, "issues": t.issues}})
 }
 
 // --- the free door ---
@@ -1147,6 +863,9 @@ fn dedications(f: &F<'_>) -> Result<Vec<Dedication>> {
         .collect()
 }
 
+/// `custody` of a published request, as this pool's `custody_check` asks it.
+const REQUEST_CUSTODY: &[&str] = &["attestation", "members", "member", "kept"];
+
 /// A command of the free door (no pool handle): the builders, the tree calls, the checks, the verifier, the signing
 /// calls on the key handles `h` names. `poolViewKeyImport` returns its handle beside the JSON: use
 /// [`pool_view_import`].
@@ -1171,6 +890,7 @@ pub fn pool_call(cmd: &str, json: &[u8], h: &PoolHandles<'_>) -> Result<String> 
         )?)?,
         "poolTypedCustody" => {
             let td = pool_custody(
+                crate::wallet::PoolFamily::Zether,
                 &f.word("msig")?,
                 &f.word("member")?,
                 f.u8("role")?,
@@ -1270,6 +990,14 @@ pub fn pool_call(cmd: &str, json: &[u8], h: &PoolHandles<'_>) -> Result<String> 
             json!({"root": hx(&tree::path_root(&f.word("leaf")?, f.u32("index")?,
                 &s.try_into().map_err(|_| Error::Argument)?)?)})
         }
+        "poolDepositLeaf" => {
+            let d = pool_domain(f.v("domain")?)?;
+            let (ua, nonce) = (f.word("depositor")?, f.u64("nonce")?);
+            let source = zether_prover::pool::DepositSource::Public;
+            let label = zether_prover::pool::label(&d.chain_uid, &d.contract, &ua, source, nonce);
+            let leaf = tree::note_leaf(&label, f.u64("denomination")?, &f.word("rightPair")?)?;
+            json!({"label": hx(&label), "leaf": hx(&leaf)})
+        }
         "poolRequestCheck" => request_json(&wire::request_check(
             f.v("request")?,
             &f.word("chainUid")?,
@@ -1339,17 +1067,15 @@ pub fn pool_call(cmd: &str, json: &[u8], h: &PoolHandles<'_>) -> Result<String> 
                 return Err(Error::Argument);
             }
             let verdict = if let Some(d) = asked.opt("deposit") {
-                let d = of(d, &["digest", "payee"])?;
+                let d = of(d, &["domain", "deposit", "payee"])?;
                 let payee = opt_payee(d.opt("payee"))?;
                 check(&CustodyAsked::Deposit {
-                    digest: d.word("digest")?,
+                    domain: &pool_domain(d.v("domain")?)?,
+                    deposit: d.v("deposit")?,
                     payee: payee.as_ref(),
                 })?
             } else if let Some(k) = asked.opt("kemRecord") {
-                let k = of(k, &["digest"])?;
-                check(&CustodyAsked::KemRecord {
-                    digest: k.word("digest")?,
-                })?
+                check(&CustodyAsked::KemRecord(&kem_record(k)?))?
             } else {
                 let r = asked.obj("request", &["record", "kept", "registered"])?;
                 let record = request_record(r.v("record")?)?;
@@ -1402,45 +1128,52 @@ pub fn pool_call(cmd: &str, json: &[u8], h: &PoolHandles<'_>) -> Result<String> 
                 reference: s.word("reference")?,
                 chain_uid: s.word("chainUid")?,
             };
-            let key = *h.signers.first().ok_or(Error::Argument)?;
-            sig_json(&sign_exclude(
-                key,
-                &f.arr("router")?,
-                f.u64("chainId")?,
-                &f.word("chainUid")?,
-                f.v("message")?,
-                &shown,
-            )?)
+            let uid = f.word("chainUid")?;
+            let (router, chain) = (f.arr("router")?, f.u64("chainId")?);
+            let x = check_exclude(&router, chain, &uid, f.v("message")?, &shown)?;
+            sign_exclusion(h.signers, f.opt("by"), &x, &uid)?
         }
         "poolSignGroupKemRecord" => {
             let record = kem_record(f.v("record")?)?;
             let shown = kem_shown(f.v("shown")?)?;
-            deposit_sig_json(&with_record_signer(h, f.v("by")?, |by| {
-                sign_group_kem_record(&record, &shown, by)
-            })?)
+            deposit_sig_json(&with_record_signer(
+                h.signers,
+                f.v("by")?,
+                KEM_CUSTODY,
+                |by| sign_group_kem_record(&record, &shown, by),
+            )?)
         }
         "poolSignGroupRequest" => {
             let record = request_record(f.v("record")?)?;
             let shown = request_shown(f.v("shown")?)?;
-            let registered = f.word("registered")?;
-            deposit_sig_json(&with_record_signer(h, f.v("by")?, |by| {
-                sign_group_request(&record, &registered, &shown, by)
-            })?)
+            let (registered, count) = (f.word("registered")?, f.u32("count")?);
+            deposit_sig_json(&with_record_signer(
+                h.signers,
+                f.v("by")?,
+                REQUEST_CUSTODY,
+                |by| sign_group_request(&record, &registered, &shown, count, by),
+            )?)
         }
-        "poolCosignPaymentRequest" => {
+        "poolCosignPaymentRequest" => with_request_custody(f.v("msig")?, REQUEST_CUSTODY, |c| {
             let key = h.ua.ok_or(Error::Argument)?;
-            json!({"signature": hx(&key.cosign_payment_request(
+            Ok(json!({"signature": hx(&key.cosign_payment_request(
                 &request_record(f.v("record")?)?,
                 &f.word("registered")?,
                 &request_shown(f.v("shown")?)?,
-            )?)})
-        }
+                c,
+                f.u32("count")?,
+            )?)}))
+        })?,
         "poolSignPaymentKemRecord" => {
-            let (key, kem) = (
-                h.ua.ok_or(Error::Argument)?,
-                h.payment_kem.ok_or(Error::Argument)?,
-            );
-            json!({"signature": hx(&key.sign_payment_kem_record(kem, &kem_shown(f.v("shown")?)?)?)})
+            let kem = h.payment_kem.ok_or(Error::Argument)?;
+            let shown = kem_shown(f.v("shown")?)?;
+            // the UA's own key: a UA key, or the Zether key of a Zether UA; one of them
+            let sig = match (h.ua, h.zether) {
+                (Some(k), None) => k.sign_payment_kem_record(kem, &shown)?,
+                (None, Some(k)) => k.sign_payment_kem_record(kem, &shown)?,
+                _ => return Err(Error::Argument),
+            };
+            json!({"signature": hx(&sig)})
         }
         "zetherPoolLinkRead" => {
             let key = h.zether.ok_or(Error::Argument)?;
@@ -1450,12 +1183,12 @@ pub fn pool_call(cmd: &str, json: &[u8], h: &PoolHandles<'_>) -> Result<String> 
                 super::link::LinkLabel::Absent => json!("absent"),
                 super::link::LinkLabel::Present(l) => json!({"present": l.map(|w| hx(&w))}),
             };
-            let credit = match r.credit {
-                super::link::LinkCredit::Absent => json!("absent"),
-                super::link::LinkCredit::Value(w) => json!({"value": w}),
-                super::link::LinkCredit::AboveBound => json!("aboveBound"),
-            };
-            json!({"nf": hx(&r.nf), "link": link, "credit": credit})
+            json!({"nf": hx(&r.nf), "link": link, "credit": copy_json(r.credit)})
+        }
+        "zetherPoolDepositRead" => {
+            let key = h.zether.ok_or(Error::Argument)?;
+            let (label, copy) = key.pool_deposit_read(f.v("words")?)?;
+            json!({"label": hx(&label), "amount": copy_json(copy)})
         }
         // a handle, not JSON: `pool_view_import`
         _ => return Err(Error::Argument),
@@ -1522,6 +1255,7 @@ trait Reads {
         r: &PaymentRequestRecord,
         registered: &Word,
         shown: &RequestShown,
+        count: u32,
     ) -> Result<Vec<u8>>;
     fn open(
         &self,
@@ -1572,8 +1306,9 @@ macro_rules! reads {
                 r: &PaymentRequestRecord,
                 registered: &Word,
                 shown: &RequestShown,
+                count: u32,
             ) -> Result<Vec<u8>> {
-                self.sign_payment_request(key, r, registered, shown)
+                self.sign_payment_request(key, r, registered, shown, count)
             }
             fn open(
                 &self,
@@ -1649,6 +1384,7 @@ fn shared(x: &dyn Reads, name: &str, f: &F<'_>, h: &PoolHandles<'_>) -> Result<O
             &request_record(f.v("record")?)?,
             &f.word("registered")?,
             &request_shown(f.v("shown")?)?,
+            f.u32("count")?,
         )?)}),
         "poolOpenDelivery" => {
             let o = x.open(
@@ -1675,7 +1411,7 @@ fn shared(x: &dyn Reads, name: &str, f: &F<'_>, h: &PoolHandles<'_>) -> Result<O
         "poolSealRecord" => json!({"record": x.seal_rec(
             f.u8("recordType")?,
             f.bool("uaScope")?,
-            &f.hex("plaintext")?,
+            &Zeroizing::new(f.hex("plaintext")?),
         )?}),
         "poolOpenRecord" => {
             let p = x.open_rec(
@@ -1725,6 +1461,7 @@ fn shared(x: &dyn Reads, name: &str, f: &F<'_>, h: &PoolHandles<'_>) -> Result<O
 
 fn recover_with(
     f: &F<'_>,
+    kem: Option<&PaymentKemKey>,
     run: impl FnOnce(&RecoverInput<'_>) -> Result<RecoverOut>,
 ) -> Result<String> {
     let e = entries(f)?;
@@ -1759,6 +1496,18 @@ fn recover_with(
             })
         })
         .collect::<Result<Vec<_>>>()?;
+    // at most one word per entry and one per spend record, counted before any is read (ZAP-0074's Change of 2026-12-22)
+    let words = match f.opt("words") {
+        None => Vec::new(),
+        Some(_) => f
+            .list("words", e.len() + spends.len())?
+            .iter()
+            .map(|x| {
+                let x = of(x, &["index", "word"])?;
+                Ok((x.u64("index")?, x.word("word")?))
+            })
+            .collect::<Result<Vec<_>>>()?,
+    };
     let transfers = f.list("transfers", POOL_RUN_WORDS)?.clone();
     let credits = f.list("credits", POOL_RUN_WORDS)?.clone();
     let zether_y = f.opt("zetherY").map(hexv).transpose()?;
@@ -1772,6 +1521,7 @@ fn recover_with(
             next_index,
             deliveries: &d,
         },
+        words: &words,
         delivery_first: f.opt("deliveryFirst").map(u64v).transpose()?,
         delivery_count: f.opt("deliveryCount").map(u64v).transpose()?,
         deposits: &deposits,
@@ -1788,8 +1538,25 @@ fn recover_with(
         versions: &versions,
         entries: &e,
     })?;
-    Ok(recover_json(&o).to_string())
+    Ok(recover_json(&o, kem)?.to_string())
 }
+
+/// The fields of a payout's note side ([`ZetherPoolSpend::with_note`]).
+const NOTE: &[&str] = &[
+    "domain",
+    "creator",
+    "auditorLink",
+    "index",
+    "from",
+    "pages",
+    "path",
+    "opening",
+    "association",
+    "relayer",
+    "fee",
+    "validUntilBlock",
+    "payee",
+];
 
 fn withdraw_auditor(v: Option<&Value>) -> Result<Option<([u8; 128], u64, bool)>> {
     v.map(|a| {
@@ -1877,7 +1644,9 @@ impl ZetherPoolSpend {
                     .collect();
                 json!({"resend": r.resend, "stale": stale})
             }
-            "poolRecover" => return recover_with(&f, |i| self.pool_recover(i, h.zether)),
+            "poolRecover" => {
+                return recover_with(&f, h.payment_kem, |i| self.pool_recover(i, h.zether))
+            }
             "poolViewKeyExport" => export_json(&self.export_of(&f)?),
             "poolDepositPublic" => {
                 let a = f.obj(
@@ -2010,46 +1779,47 @@ impl ZetherPoolSpend {
                 json!({"circuitId": r.circuit_id, "fields": r.fields, "public": hx(&r.public)})
             }
             "poolCustodyAttest" => {
+                let r = f.obj("record", &["deposit", "kemRecord", "request"])?;
+                if r.0.len() != 1 {
+                    return Err(Error::Argument);
+                }
+                let (domain, payee, kem, req, registered);
+                let record = if let Some(d) = r.opt("deposit") {
+                    let d = of(d, &["domain", "deposit", "payee", "delivery", "creator"])?;
+                    domain = pool_domain(d.v("domain")?)?;
+                    payee = opt_payee(d.opt("payee"))?;
+                    CustodyRecord::Deposit {
+                        domain: &domain,
+                        deposit: d.v("deposit")?,
+                        payee: payee.as_ref(),
+                        delivery: d.v("delivery")?,
+                        // absent: `LINEAGE` (a `CREATOR` deposit for another owner then does not rebuild: refused)
+                        creator: d.opt_bool("creator")?,
+                    }
+                } else if let Some(k) = r.opt("kemRecord") {
+                    kem = kem_record(k)?;
+                    CustodyRecord::KemRecord(&kem)
+                } else {
+                    let q = r.obj("request", &["record", "registered"])?;
+                    (req, registered) = (request_record(q.v("record")?)?, q.word("registered")?);
+                    CustodyRecord::Request {
+                        record: &req,
+                        registered: &registered,
+                    }
+                };
+                // the decoded fields the member is shown first (Codex P4-3): `shown` without its `record` is that call,
+                // which signs nothing; the attestation takes them back as `shown.record`
+                let s = f.obj("shown", &["msig", "member", "role", "record"])?;
+                let Some(confirmed) = s.opt("record") else {
+                    return Ok(json!({"record": self.custody_decode(record)?}).to_string());
+                };
                 let key = *h.signers.first().ok_or(Error::Argument)?;
-                let s = f.obj("shown", &["msig", "member", "role"])?;
                 let shown = CustodyShown {
                     msig: s.word("msig")?,
                     member: s.word("member")?,
                     role: s.u8("role")?,
                 };
-                let r = f.obj("record", &["deposit", "kemRecord", "request"])?;
-                if r.0.len() != 1 {
-                    return Err(Error::Argument);
-                }
-                let a = if let Some(d) = r.opt("deposit") {
-                    let d = of(d, &["domain", "deposit", "payee", "delivery", "creator"])?;
-                    let domain = pool_domain(d.v("domain")?)?;
-                    let payee = opt_payee(d.opt("payee"))?;
-                    self.custody_attest(
-                        key,
-                        CustodyRecord::Deposit {
-                            domain: &domain,
-                            deposit: d.v("deposit")?,
-                            payee: payee.as_ref(),
-                            delivery: d.v("delivery")?,
-                            // absent: `LINEAGE` (a `CREATOR` deposit for another owner then does not rebuild: refused)
-                            creator: d.opt_bool("creator")?,
-                        },
-                        &shown,
-                    )?
-                } else if let Some(k) = r.opt("kemRecord") {
-                    self.custody_attest(key, CustodyRecord::KemRecord(&kem_record(k)?), &shown)?
-                } else {
-                    let q = r.obj("request", &["record", "registered"])?;
-                    self.custody_attest(
-                        key,
-                        CustodyRecord::Request {
-                            record: &request_record(q.v("record")?)?,
-                            registered: &q.word("registered")?,
-                        },
-                        &shown,
-                    )?
-                };
+                let a = self.custody_attest(key, record, &shown, confirmed)?;
                 json!({"attestation": attestation_json(&a.attestation), "record": a.record})
             }
             _ => return Err(Error::Argument),
@@ -2057,34 +1827,27 @@ impl ZetherPoolSpend {
         Ok(out.to_string())
     }
 
-    fn withdraw_cmd(&self, f: &F<'_>) -> Result<Value> {
-        let a = f.obj(
-            "args",
-            &[
-                "domain",
-                "creator",
-                "auditorLink",
-                "auditor",
-                "index",
-                "from",
-                "pages",
-                "opening",
-                "association",
-                "payout",
-                "recipient",
-                "amount",
-                "relayer",
-                "fee",
-                "validUntilBlock",
-                "payee",
-            ],
-        )?;
+    /// `run` over the note's side of a payout from the pool: the domain, the note, its place, its change and the relayer, as
+    /// `{args, shown}` names them; what is paid is the caller's (`payout`, `recipient`, `amount`, `auditor`: none here).
+    fn with_note<R>(
+        &self,
+        a: &F<'_>,
+        shown: Option<&Value>,
+        run: impl FnOnce(&WithdrawArgs<'_>, Option<&TransferShown>) -> R,
+    ) -> Result<R> {
         let domain = pool_domain(a.v("domain")?)?;
         let from = tree_state(a.opt("from"))?;
         let pages = leaf_pages(a.v("pages")?, RUN_MAX_PAGES)?;
         let refs = page_refs(&pages);
+        let path = a
+            .opt("path")
+            .map(|_| {
+                a.words("path", DEPTH)?
+                    .try_into()
+                    .map_err(|_| Error::Argument)
+            })
+            .transpose()?;
         let ob = delivery_bytes(a.v("opening")?)?;
-        let aud = withdraw_auditor(a.opt("auditor"))?;
         let association = a
             .opt("association")
             .map(|v| {
@@ -2098,6 +1861,90 @@ impl ZetherPoolSpend {
                 })
             })
             .transpose()?;
+        let payee = a
+            .opt("payee")
+            .map(|p| wire::request_check(p, &self.chain_uid(), &self.token()))
+            .transpose()?;
+        let shown = shown
+            .map(|s| {
+                let s = of(s, &["payee", "amount"])?;
+                Ok::<_, Error>(TransferShown {
+                    payee: payee_terms(s.v("payee")?)?,
+                    amount: s.u64("amount")?,
+                })
+            })
+            .transpose()?;
+        let args = WithdrawArgs {
+            domain: &domain,
+            creator: a.bool("creator")?,
+            auditor_link: a.bool("auditorLink")?,
+            auditor: None,
+            index: a.u32("index")?,
+            from: &from,
+            pages: &refs,
+            path: path.as_ref(),
+            opening: note_opening(a.v("opening")?, &ob)?,
+            association: association.as_ref(),
+            payout: WithdrawPayout::Public { leg: 0 },
+            recipient: [0; 32],
+            amount: 0,
+            relayer: a.word("relayer")?,
+            fee: a.u64("fee")?,
+            valid_until_block: a.u64("validUntilBlock")?,
+            payee: payee.as_ref(),
+        };
+        Ok(run(&args, shown.as_ref()))
+    }
+
+    /// The proven `mtxPoolPayWithTax` of the note `json` names: `{args, shown}` as `poolWithdraw`'s, without its payout and with
+    /// the auditor key's `auditorEpoch` (0: none). `r` is the build read, which carries the keys as handed values and so is no
+    /// field of a command; `pay` what is paid. The proof is checked here by the verifier's own rule before it is handed out.
+    /// UNAUDITED.
+    pub fn pool_pay_with_tax(
+        &self,
+        json: &[u8],
+        r: &ZetherBuildRead<'_>,
+        pay: &TaxPayment,
+        cache: &mut KemCache,
+    ) -> core::result::Result<PoolTaxPayment, ZetherTaxError> {
+        let v = bounded::json(json, CMD_MAX, CMD_DEPTH)?;
+        let f = of(&v, &["args", "shown"])?;
+        let a = f.obj("args", &[NOTE, &["auditorEpoch"]].concat())?;
+        let epoch = a.u64("auditorEpoch")?;
+        let keys = keys()?;
+        let p = self.with_note(&a, f.opt("shown"), |n, shown| {
+            if (n.domain.contract, n.domain.chain_id, n.domain.chain_uid)
+                != (r.token, r.chain_id, r.chain_uid)
+            {
+                return Err(ZetherTaxError::Wallet(Error::Argument));
+            }
+            let args = PoolTaxArgs {
+                creator: n.creator,
+                auditor_link: n.auditor_link,
+                auditor_epoch: epoch,
+                index: n.index,
+                from: n.from,
+                pages: n.pages,
+                path: n.path,
+                opening: n.opening,
+                association: n.association,
+                relayer: n.relayer,
+                fee: n.fee,
+                valid_until_block: n.valid_until_block,
+                payee: n.payee,
+            };
+            self.pay_with_tax(keys, &args, r, pay, cache, shown)
+        })??;
+        let vk = keys.key(p.circuit_id)?.vk();
+        zether_pool::tax_bytes::verify_tax_withdraw_bytes(vk, p.circuit_id, &p.statement, &p.out)
+            .map_err(|_| Error::InternalFault)?;
+        Ok(p)
+    }
+
+    fn withdraw_cmd(&self, f: &F<'_>) -> Result<Value> {
+        let own: &[&str] = &["auditor", "payout", "recipient", "amount"];
+        let a = f.obj("args", &[NOTE, own].concat())?;
+        let aud = withdraw_auditor(a.opt("auditor"))?;
         let p = a.obj("payout", &["public", "hidden"])?;
         if p.0.len() != 1 {
             return Err(Error::Argument);
@@ -2115,46 +1962,23 @@ impl ZetherPoolSpend {
                 auditor_copy: x.bool("auditorCopy")?,
             }
         };
-        let payee = a
-            .opt("payee")
-            .map(|p| wire::request_check(p, &self.chain_uid(), &self.token()))
-            .transpose()?;
-        let shown = f
-            .opt("shown")
-            .map(|s| {
-                let s = of(s, &["payee", "amount"])?;
-                Ok::<_, Error>(TransferShown {
-                    payee: payee_terms(s.v("payee")?)?,
-                    amount: s.u64("amount")?,
-                })
-            })
-            .transpose()?;
-        let w = self.withdraw(
-            keys()?,
-            &WithdrawArgs {
-                domain: &domain,
-                creator: a.bool("creator")?,
-                auditor_link: a.bool("auditorLink")?,
-                auditor: aud.as_ref().map(|(key, epoch, full)| WithdrawAuditor {
-                    key,
-                    epoch: *epoch,
-                    full: *full,
-                }),
-                index: a.u32("index")?,
-                from: &from,
-                pages: &refs,
-                opening: note_opening(a.v("opening")?, &ob)?,
-                association: association.as_ref(),
+        let (recipient, amount) = (a.word("recipient")?, a.u64("amount")?);
+        let auditor = aud.as_ref().map(|(key, epoch, full)| WithdrawAuditor {
+            key,
+            epoch: *epoch,
+            full: *full,
+        });
+        let keys = keys()?;
+        let w = self.with_note(&a, f.opt("shown"), |n, shown| {
+            let args = WithdrawArgs {
+                auditor,
                 payout,
-                recipient: a.word("recipient")?,
-                amount: a.u64("amount")?,
-                relayer: a.word("relayer")?,
-                fee: a.u64("fee")?,
-                valid_until_block: a.u64("validUntilBlock")?,
-                payee: payee.as_ref(),
-            },
-            shown.as_ref(),
-        )?;
+                recipient,
+                amount,
+                ..*n
+            };
+            self.withdraw(keys, &args, shown)
+        })??;
         let o = &w.out;
         let credit = o.credit.as_ref().map(|c| {
             json!({"cW": hx(&c.c_w), "dW": hx(&c.d_w), "cWa": hx(&c.c_wa), "dWa": hx(&c.d_wa),
@@ -2173,7 +1997,7 @@ impl ZetherPoolSpend {
             "out": {"root": hx(&o.root), "nf": hx(&o.nf), "changeLeaf": hx(&o.change_leaf), "w": hx(&o.w),
                 "wMemo": hx(&o.wmemo), "ctx": hx(&o.ctx), "aspRoot": hx(&o.asp_root), "digest": hx(&o.digest),
                 "proof": hx(&o.proof), "credit": credit, "link": link},
-            "delivery": w.delivery.as_ref().map(delivery_json)}))
+            "delivery": w.delivery.as_ref().map(delivery_json), "entry": w.entry_args()}))
     }
 }
 
@@ -2190,7 +2014,7 @@ impl ZetherPoolView<ViewFull> {
             return Ok(v.to_string());
         }
         let out = match name {
-            "poolRecover" => return recover_with(&f, |i| self.pool_recover(i)),
+            "poolRecover" => return recover_with(&f, None, |i| self.pool_recover(i)),
             "poolViewKeyExport" => export_json(&self.export_of(&f)?),
             _ => return Err(Error::Argument),
         };

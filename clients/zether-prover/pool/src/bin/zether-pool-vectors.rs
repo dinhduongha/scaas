@@ -26,11 +26,17 @@ use zether_pool::plonk::{
 use zether_pool::poseidon::{self, hash2, perm, tag};
 use zether_pool::setup::{self, Powers};
 use zether_pool::sigma::{
-    self, DepositProof, DepositStmt, Domain, Forge, Link, Record, SigmaError, WithdrawProof,
-    WithdrawStmt,
+    self, DepositProof, DepositStmt, Domain, Forge, Link, SigmaError, WithdrawProof, WithdrawStmt,
 };
 use zether_pool::strict::{self, Check};
+use zether_pool::tax_ctx::{
+    prove_tax_withdraw_traced, verify_tax_withdraw, Payment, TaxWithdrawProof, TaxWithdrawStmt,
+};
+use zether_pool::tax_kat::{self, record_json};
+use zether_pool::tax_sigma::{SigmaLeg, TaxForge};
 use zether_pool::tree::{zeros, Tree, DEPTH};
+use zether_prover::tax::Block;
+use zether_prover::tax_build::{kem_public_key, EnvelopeTo, Role};
 
 use zether_pool::kat::{
     domain, dstmt, ragequit_case, var, withdraw_wit, wstmt, D, SRS_SEED, V, W, X_S,
@@ -458,13 +464,6 @@ fn withdraw_json(id: u8, st: &WithdrawStmt, o: &WithdrawProof, seed: u8) -> Valu
             "zR1": fr(&l.z_r1), "pok": pok_json(&l.pok)});
     }
     v
-}
-
-fn record_json(r: &Record) -> Value {
-    json!({"init": r.init, "absorbs": r.absorbs.iter().zip(&r.states).map(|((l, d), s)| {
-        json!({"label": l, "data": hx(d), "st": hx(s)})
-    }).collect::<Vec<_>>(), "stAfterChallenge": hx(r.states.last().unwrap()),
-        "e": fr(&r.e.expect("a challenge"))})
 }
 
 // ---- generation ----
@@ -1115,18 +1114,24 @@ fn release(check: bool, transcript: &Path, dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// The release string, refused by name before any proof (`release` and every `release <entry>`, one code path; the
-/// Zether pool L2 plan's Task 31 Step 0): the transcript's sha256 is `POOL_TRANSCRIPT_SHA256` (`NOT_RELEASE`), the 19
-/// keys made from it equal `dir`'s `keys-release.json` (`MISMATCH keys-release.json`) and `keys::POOL_KEY_DIGESTS`.
-/// Returns the string, the transcript's sha256 and the key file's text.
-fn release_string(transcript: &Path, dir: &Path) -> Result<(Powers, [u8; 32], String), String> {
+/// The release string's powers and the transcript's sha256, refused by name (`NOT_RELEASE`) unless that is
+/// `POOL_TRANSCRIPT_SHA256`: `release` and every `release <entry>`, one code path.
+fn release_powers(transcript: &Path) -> Result<(Powers, [u8; 32]), String> {
     let b = read_file(transcript, &transcript.display().to_string())?;
     let digest: [u8; 32] = Sha256::digest(&b).into();
     if digest != setup::POOL_TRANSCRIPT_SHA256 {
         return Err(format!("NOT_RELEASE sha256 {}", hex::encode(digest)));
     }
     let (powers, _) = setup::powers_from_json(&b, "release").map_err(|e| format!("{e:?}"))?;
-    drop(b);
+    Ok((powers, digest))
+}
+
+/// The release string of the plain `release`, refused by name before any proof: [`release_powers`], and the 19 keys made
+/// from it equal `dir`'s `keys-release.json` (`MISMATCH keys-release.json`) and `keys::POOL_KEY_DIGESTS`. A
+/// `release <entry>` makes and compares only the keys it proves under ([`Keys::checked`]).
+/// Returns the string, the transcript's sha256 and the key file's text.
+fn release_string(transcript: &Path, dir: &Path) -> Result<(Powers, [u8; 32], String), String> {
+    let (powers, digest) = release_powers(transcript)?;
     eprintln!("[vectors] release: transcript ok, making the 19 keys");
     let rows = keys::keys(&powers).map_err(|e| format!("{e:?}"))?;
     let keys_file = keys::rows_json(&rows, &powers) + "\n";
@@ -1150,6 +1155,8 @@ struct Keys {
     srs: plonk::Srs,
     label: &'static str,
     verify: Option<plonk::Srs>,
+    /// `release <entry>`: the powers and the rows of `keys-release.json` each key is compared with ([`Keys::checked`]).
+    rows: Option<(Powers, Value)>,
 }
 
 impl Keys {
@@ -1161,24 +1168,60 @@ impl Keys {
             srs,
             label: SRS,
             verify: None,
+            rows: None,
         })
     }
 
-    /// The release string, only from [`release_string`]'s checked powers.
-    fn release(powers: &Powers) -> Result<Keys, String> {
+    /// The release string, only from [`release_powers`]'s checked powers, and `dir`'s `keys-release.json`.
+    fn release(powers: Powers, dir: &Path) -> Result<Keys, String> {
+        let rows = serde_json::from_slice(&read_in(dir, "keys-release.json")?)
+            .map_err(|_| "MISMATCH keys-release.json")?;
         Ok(Keys {
             srs: powers.srs().map_err(|e| format!("{e:?}"))?,
             label: "release",
             verify: None,
+            rows: Some((powers, rows)),
         })
+    }
+
+    /// `release <entry>`: circuit `id`'s key made from the release string equals its row of `keys-release.json`, every
+    /// field, and `POOL_KEY_DIGESTS[id]`; refused by name before anything is proved under it.
+    fn checked(&self, id: u8) -> Result<(), String> {
+        let Some((powers, rows)) = &self.rows else {
+            return Ok(());
+        };
+        let bad = || format!("MISMATCH keys-release.json: circuit {id}");
+        let r = &rows[id as usize];
+        if r["circuitId"] != id || r["srs"] != "release" {
+            return Err(bad());
+        }
+        let field = |k: &str| {
+            r[k].as_str()
+                .and_then(|h| hex::decode(h.strip_prefix("0x")?).ok())
+                .ok_or_else(bad)
+        };
+        let row = keys::KeyRow {
+            circuit_id: id,
+            vk_bytes: field("vk")?,
+            bases: field("bases")?,
+            preimage: field("preimage")?,
+            digest: field("digest")?.try_into().map_err(|_| bad())?,
+        };
+        keys::check_row(powers, &row).map_err(|_| bad())?;
+        if row.digest != keys::POOL_KEY_DIGESTS[id as usize] {
+            return Err(format!("MISMATCH POOL_KEY_DIGESTS[{id}]"));
+        }
+        eprintln!("[vectors] release: key {id} equals keys-release.json and POOL_KEY_DIGESTS");
+        Ok(())
     }
 
     fn is_release(&self) -> bool {
         self.label == "release"
     }
 
-    /// Circuit `id`'s proving key and the verifying key its rows are checked under.
+    /// Circuit `id`'s proving key and the verifying key its rows are checked under, after [`Keys::checked`].
     fn pair(&self, id: u8) -> Result<(ProvingKey, VerifyingKey), String> {
+        self.checked(id)?;
         let (pk, vk, _) = keys::preprocess_id(&self.srs, id).map_err(|e| format!("{e:?}"))?;
         let vk = match &self.verify {
             Some(v) => keys::preprocess_id(v, id).map_err(|e| format!("{e:?}"))?.1,
@@ -1409,6 +1452,15 @@ const HIDDENS: WithdrawFile = WithdrawFile {
     cmd: "hiddens",
     ids: &[8, 9],
     comment: "Generated by zether-pool-vectors hiddens, do not edit. zether-pool L2 Task 22: the hidden-amount withdraw rows bound to the entry (the L2 plan's controller call 25): each row's proof under key 8 (LINEAGE, ALL) or 9 (with the auditor link) of the test string (srs test-insecure) over the statement digest of the fixture's withdraw, its credit under the fixture's recipient key, the auditor copy and the link under the token's auditor key and epoch; a row with \"forge\" is made with that forgery and carries the reference verifier's refusal. Test keys only. UNAUDITED.",
+};
+
+/// The plain hidden withdraws of the notes the taxed rows spend (plan 2026-12-22-zether-taxed-payment, Task P6), key 8.
+const TAX_PLAINS: WithdrawFile = WithdrawFile {
+    fixture: "tax-plain-fixture.json",
+    out: "tax-plain-entries.json",
+    cmd: "tax-plains",
+    ids: &[8],
+    comment: "Generated by zether-pool-vectors tax-plains, do not edit. The plain hidden-amount withdraws of the notes that rows of tax-entries.json spend, with the same w, fee and change: each row's proof under key 8 (LINEAGE, ALL) of the test string (srs test-insecure) over the statement digest of the fixture's withdraw. Test keys only. UNAUDITED.",
 };
 
 /// zether-pool L2 Task 32 (ZAP-0048): the integrated maximum, key 15 (`CREATOR`, association, the auditor link, hidden),
@@ -1800,8 +1852,392 @@ fn ragequits(check: bool, dir: &Path, file: &RagequitFile, k: &Keys) -> Result<(
     Ok(())
 }
 
-/// The entry generators by subcommand, each run over the string `k` (`entries`, the five withdraw tables, the two
-/// ragequit tables); `None` for another word.
+/// A file of taxed rows bound to the entry: the forge fixture it reads, the file it writes, the subcommand, its comment.
+struct TaxFile {
+    fixture: &'static str,
+    out: &'static str,
+    cmd: &'static str,
+    comment: &'static str,
+}
+
+/// The taxed payments the entry's tests land and refuse (plan 2026-12-22-zether-taxed-payment, Tasks P6 to P8).
+const TAXES: TaxFile = TaxFile {
+    fixture: "tax-fixture.json",
+    out: "tax-entries.json",
+    cmd: "taxes",
+    comment: "Generated by zether-pool-vectors taxes, do not edit. Taxed payments from the pool bound to the entry: each row's proof under key 8 (LINEAGE, ALL) or 15 (CREATOR, association, the auditor link) of the test string (srs test-insecure) over the statement digest of the fixture's payment. args is abi.encode(ZetherPoolPayWithTax, ZetherPoolTaxCredit, ZetherPoolTaxSigma, ZetherPoolAuditorLink); a row with \"forge\" is made with that forgery and carries the reference verifier's refusal. Test keys only. UNAUDITED.",
+};
+
+/// The rows of the gas pins (Task P9): the twelve forms on the cheapest and the dearest hidden circuit.
+const TAX_GAS: TaxFile = TaxFile {
+    fixture: "tax-gas-fixture.json",
+    out: "tax-gas-entries.json",
+    cmd: "taxes-gas",
+    comment: "Generated by zether-pool-vectors taxes-gas, do not edit. The rows of PoolWithdrawTaxGas.t.sol, in the form of tax-entries.json: the twelve forms (tax mode by fee mode) under keys 8 and 15 of the test string (srs test-insecure), forms with envelopes, and the SDK's rows (every pair of legs and bounds with a reference and 0, 1 or 2 envelopes). Test keys only. UNAUDITED.",
+};
+
+/// `abi.encode(ZetherPoolPayWithTax, ZetherPoolTaxCredit, ZetherPoolTaxSigma, ZetherPoolAuditorLink)`, every member static.
+fn tax_args(st: &TaxWithdrawStmt, o: &TaxWithdrawProof) -> Vec<u8> {
+    let n = |x: u128| {
+        let mut w = [0u8; 32];
+        w[16..].copy_from_slice(&x.to_be_bytes());
+        w
+    };
+    let version = |i: u8| {
+        let e = o.envelopes.iter().find(|e| e.role as u8 == i);
+        n(e.map_or(0, |e| e.kem_version) as u128)
+    };
+    let (p, b) = (&o.public, &st.block);
+    let mut a = [
+        st.domain.chain_uid,
+        fr_bytes(&p.root),
+        fr_bytes(&p.asp_root),
+        fr_bytes(&p.nf),
+        fr_bytes(&p.change_leaf),
+        fr_bytes(&p.wmemo),
+        st.relayer,
+        n(st.fee as u128),
+        n(st.valid_until as u128),
+        b.payee,
+        b.tax_account,
+        b.fee_payee,
+        n(b.tax_rate_lo),
+        n(b.tax_floor),
+        n(b.tax_rate_hi),
+        n(b.tax_cap),
+        n(b.min_amt),
+        n(b.fee_rate_lo),
+        n(b.fee_floor),
+        b.pay_id,
+        version(0),
+        version(1),
+        n(st.tax_class as u128),
+    ]
+    .concat();
+    a.extend(o.credit.abi());
+    let points = |a: &mut Vec<u8>, p: &[G1Affine]| a.extend(p.iter().flat_map(g1_bytes));
+    let words = |a: &mut Vec<u8>, x: &[Fr]| a.extend(x.iter().flat_map(fr_bytes));
+    let pok = |a: &mut Vec<u8>, k: &sigma::OpeningPok| {
+        points(a, &[k.a]);
+        words(a, &[k.z_v, k.z_r0, k.z_r1]);
+    };
+    points(&mut a, &[o.sigma.a1, o.sigma.a5]);
+    let leg = |a: &mut Vec<u8>, l: &SigmaLeg| {
+        points(a, &[l.a2, l.a3, l.a4, l.a6]);
+        words(a, &[l.z_v, l.z_t, l.z_g]);
+    };
+    for i in 0..3 {
+        match o.sigma.legs.get(i) {
+            Some(l) => leg(&mut a, l),
+            None => a.resize(a.len() + 4 * 128 + 3 * 32, 0),
+        }
+    }
+    words(&mut a, &[o.sigma.z_s, o.sigma.z_r0, o.sigma.z_r1]);
+    pok(&mut a, &o.pok);
+    match &o.link {
+        Some(l) => {
+            points(&mut a, &[l.c_a, l.d_a, l.ccp, l.a1, l.a2, l.a3]);
+            words(&mut a, &[l.z_l, l.z_t, l.z_r0, l.z_r1]);
+            pok(&mut a, &l.pok);
+        }
+        None => a.resize(a.len() + 35 * 32, 0),
+    }
+    a
+}
+
+/// The taxed rows bound to the entry. Reads the forge fixture (each row's chain words, pool constant, tree leaves and note as
+/// `withdraws`; the parties with their registered keys, the auditor's key and epoch, the class and the words in force, the
+/// split, the envelopes' versions; optionally `after`, the row whose change it spends, and `forge`: `plainLinkDigest`, the auditor
+/// link made for the digest of a plain hidden withdraw of the same note, or `sameCopy`, one auditor copy on two legs) and proves
+/// each for `kat::withdraw_wit`'s owner. Every row is judged by the reference verifier. Writes or checks the file's rows.
+fn taxes(check: bool, dir: &Path, file: &TaxFile, k: &Keys) -> Result<(), String> {
+    let fix_b = read_in(dir, file.fixture)?;
+    let fix: Value =
+        serde_json::from_slice(&fix_b).map_err(|_| format!("MISMATCH {}", file.fixture))?;
+    let hex_of = |v: &Value, at: &str| -> Result<Vec<u8>, String> {
+        let h = v.as_str().ok_or(format!("{at}: missing"))?;
+        hex::decode(h.trim_start_matches("0x")).map_err(|_| format!("{at}: not hex"))
+    };
+    let b32 = |v: &Value, at: &str| -> Result<[u8; 32], String> {
+        hex_of(v, at)?
+            .try_into()
+            .map_err(|_| format!("{at}: not 32 bytes"))
+    };
+    let word = |v: &Value, at: &str| -> Result<Fr, String> {
+        poseidon::fr_from_be32(&b32(v, at)?).ok_or(format!("{at}: not below r"))
+    };
+    let point = |v: &Value, at: &str| -> Result<G1Affine, String> {
+        let b: [u8; 128] = hex_of(v, at)?
+            .try_into()
+            .map_err(|_| format!("{at}: not 128 bytes"))?;
+        plonk::g1_from_bytes(&b).map_err(|e| format!("{at}: {e:?}"))
+    };
+    // a decimal string: a word in force can be 2^64 - 1
+    let num = |v: &Value, at: &str| -> Result<u64, String> {
+        v[at]
+            .as_str()
+            .and_then(|s| s.parse().ok())
+            .ok_or(format!("{at}: no number"))
+    };
+    let list = |v: &Value, at: &str| -> Result<Vec<Value>, String> {
+        v[at].as_array().cloned().ok_or(format!("{at}: no list"))
+    };
+    let mut keyset = BTreeMap::new();
+    let (ask, nk, d) = (f(0xa5c), f(0x5eed), f(0xd1));
+    let a = note::owner(note::ivk(note::ak(ask), nk), d);
+    let m = tax_kat::reference();
+    let mut changes: BTreeMap<String, (u64, Fr, Fr)> = BTreeMap::new();
+    let mut rows = vec![];
+    let fixed = list(&fix, "rows")?;
+    for r in &fixed {
+        let name = r["name"].as_str().ok_or("name")?.to_string();
+        let id = num(r, "circuitId")? as u8;
+        if let std::collections::btree_map::Entry::Vacant(e) = keyset.entry(id) {
+            e.insert(k.pair(id)?);
+        }
+        let (pk, vk) = &keyset[&id];
+        let mut tree = Tree::new();
+        for l in list(r, "leaves")? {
+            tree.insert(word(&l, "leaf")?).map_err(|_| "tree full")?;
+        }
+        let label = word(&r["label"], "label")?;
+        // the note of the fixture, or the change of an earlier row at the next position
+        let (index, v, rho) = match r["after"].as_str() {
+            None => (num(r, "index")? as u32, num(r, "v")?, f(num(r, "rho")?)),
+            Some(n) => {
+                let (v, rho, leaf) = *changes.get(n).ok_or(format!("{name}: no row {n}"))?;
+                let at = list(r, "leaves")?.len() as u32;
+                tree.insert(leaf).map_err(|_| "tree full")?;
+                (at, v, rho)
+            }
+        };
+        let note_leaf = note::leaf(v, label, note::pair_right(false, a, rho));
+        let path = tree.path(index).ok_or("path")?;
+        if r["after"].is_null() && word(&list(r, "leaves")?[index as usize], "leaf")? != note_leaf {
+            return Err(format!("{name}: the row's leaf is not the owner's note"));
+        }
+        let (mut asp_path, mut asp_index) = ([Fr::zero(); DEPTH], 0u32);
+        if let Some(labels) = r["aspLabels"].as_array() {
+            let mut asp = Tree::new();
+            for l in labels {
+                asp.insert(note::assoc_leaf(word(l, "aspLabels")?))
+                    .map_err(|_| "tree full")?;
+            }
+            asp_index = num(r, "aspIndex")? as u32;
+            asp_path = asp.path(asp_index).ok_or("aspIndex")?.0;
+        }
+        let parties = list(r, "parties")?;
+        let ua = |i: usize| parties.get(i).map_or(Ok([0; 32]), |p| b32(p, "parties"));
+        let with = [num(r, "kemVersionPayee")?, num(r, "kemVersionTax")?];
+        let envelopes: Vec<EnvelopeTo> = [Role::Payee, Role::TaxAccount]
+            .into_iter()
+            .zip(with)
+            .filter(|(_, v)| *v != 0)
+            .map(|(role, kem_version)| EnvelopeTo {
+                role,
+                kem_version,
+                kem_pk: kem_public_key(&tax_kat::kem_seed(role as u8)),
+            })
+            .collect();
+        // a reference with no envelope: the buyer hands it over
+        let named = !envelopes.is_empty() || r["handedOver"] == json!(true);
+        let token: [u8; 20] = hex_of(&r["token"], "token")?
+            .try_into()
+            .map_err(|_| "token")?;
+        let w = |at: &str| num(r, at).map(u128::from);
+        let st = TaxWithdrawStmt {
+            domain: Domain {
+                chain_uid: b32(&r["chainUid"], "chainUid")?,
+                chain_id: num(r, "chainId")?,
+                token,
+            },
+            pool_id: word(&r["poolId"], "poolId")?,
+            relayer: b32(&r["relayer"], "relayer")?,
+            fee: num(r, "fee")?,
+            valid_until: num(r, "validUntilBlock")?,
+            delivery_hash: b32(&r["deliveryHash"], "deliveryHash")?,
+            block: Block {
+                payee: ua(0)?,
+                tax_account: ua(1)?,
+                fee_payee: ua(2)?,
+                tax_rate_lo: w("taxRateLo")?,
+                tax_floor: w("taxFloor")?,
+                tax_rate_hi: w("taxRateHi")?,
+                tax_cap: w("taxCap")?,
+                min_amt: w("minAmt")?,
+                fee_rate_lo: w("feeRateLo")?,
+                fee_floor: w("feeFloor")?,
+                pay_id: if named { m.pay_id() } else { [0; 32] },
+                ..Block::default()
+            },
+            tax_class: num(r, "taxClass")? as u8,
+            keys: list(r, "keys")?
+                .iter()
+                .map(|p| point(p, "keys"))
+                .collect::<Result<_, _>>()?,
+            y_a: match &r["yA"] {
+                Value::Null => None,
+                y => Some(point(y, "yA")?),
+            },
+            key_epoch: num(r, "keyEpoch")?,
+            credit_copies: r["copies"].as_bool().ok_or("copies")?,
+        };
+        let split = [num(r, "net")?, num(r, "tax")?, num(r, "relayFee")?];
+        let wit = WithdrawWit {
+            v,
+            w: split.iter().sum(),
+            label,
+            ask,
+            d,
+            nk,
+            rho,
+            rho2: rho + f(0x100),
+            path: path.0,
+            index,
+            rho2_free: rho + f(0x200),
+            a2: f(0xa2),
+            asp_path,
+            asp_index,
+            ..WithdrawWit::default()
+        };
+        let seed = num(r, "seed")? as u8;
+        let plain = r["forge"] == json!("plainLinkDigest");
+        let forge = TaxForge {
+            link_digest: if plain {
+                let of = WithdrawStmt {
+                    domain: st.domain,
+                    pool_id: st.pool_id,
+                    leg: 0,
+                    recipient: st.block.payee,
+                    relayer: st.relayer,
+                    fee: st.fee,
+                    valid_until: st.valid_until,
+                    delivery_hash: st.delivery_hash,
+                    y_rcpt: st.keys[0],
+                    y_a: st.y_a,
+                    key_epoch: st.key_epoch,
+                    credit_copy: st.credit_copies,
+                };
+                let s = Some([seed; 32]);
+                let (o, _) = sigma::prove_withdraw_traced(
+                    pk,
+                    var(id),
+                    &of,
+                    wit.clone(),
+                    s,
+                    Forge::default(),
+                )
+                .map_err(|e| format!("{name}: {e:?}"))?;
+                Some(o.digest)
+            } else {
+                None
+            },
+            t: (r["forge"] == json!("sameCopy")).then(|| vec![f(5), f(6), f(5)]),
+            ..TaxForge::default()
+        };
+        let pay = Payment {
+            split,
+            reference: named.then_some(&m),
+            envelopes: &envelopes,
+        };
+        let s = Some([seed; 32]);
+        let (o, _) = prove_tax_withdraw_traced(pk, var(id), &st, wit.clone(), &pay, s, &forge)
+            .map_err(|e| format!("{name}: {e:?}"))?;
+        let verdict = verify_tax_withdraw(vk, var(id), &st, &o);
+        match (&verdict, r["forge"].is_null()) {
+            (Ok(()), false) => return Err(format!("{name}: the forged row verifies")),
+            (Err(e), true) => return Err(format!("{name}: {e:?}")),
+            _ => {}
+        }
+        if o.public.root != tree.root() {
+            return Err(format!("{name}: the proof's root is not the tree's"));
+        }
+        let change = (v - wit.w - st.fee, wit.rho2, o.public.change_leaf);
+        changes.insert(name.clone(), change);
+        let envelope = |i: u8| {
+            let e = o.envelopes.iter().find(|e| e.role as u8 == i);
+            hx(e.map_or(&[], |e| &e.bytes[..]))
+        };
+        let mut row = json!({
+            "name": name, "circuitId": id, "seed": seed, "srs": SRS, "ctxSource": "call", "token": r["token"].clone(),
+            "split": split.map(|x| x.to_string()), "args": hx(&tax_args(&st, &o)), "rangeProofs": hx(&o.range_proofs),
+            "envelopePayee": envelope(0), "envelopeTax": envelope(1), "splitMemo": hx(&o.split_memo),
+            "proof": hx(&o.proof.to_bytes()), "digest": hx(&o.digest), "ctx": fr(&o.public.ctx),
+        });
+        if let Err(e) = verdict {
+            row["forge"] = r["forge"].clone();
+            row["refusedBy"] = json!(format!("{e:?}"));
+        }
+        mark(&mut row, k, vk);
+        rows.push(row);
+        eprintln!("[vectors] {}: {name}", file.cmd);
+    }
+    let mut o = json!({
+        "comment": k.comment(file.cmd, file.comment),
+        "inputs": {file.fixture: sha(&fix_b)},
+        "rows": rows,
+    });
+    if k.is_release() {
+        o["srs"] = json!(k.label);
+    }
+    let text = serde_json::to_string_pretty(&o).unwrap() + "\n";
+    let state = if check {
+        if read_in(dir, file.out)? != text.as_bytes() {
+            return Err(format!("MISMATCH {}", file.out));
+        }
+        "current"
+    } else {
+        write_in(dir, file.out, text.as_bytes())?;
+        "written"
+    };
+    println!("zether-pool {}: {} rows {state}", file.cmd, fixed.len());
+    Ok(())
+}
+
+/// The taxed withdraw's files (the plan 2026-12-22-zether-taxed-payment, Task P4), each made by `tax_kat` over the test string,
+/// every row judged by the reference verifier. They read no file of the directory.
+fn tax(check: bool, dir: &Path, k: &Keys) -> Result<(), String> {
+    let bases = k.pair(8)?.1.cp_bases()[0];
+    for (name, comment, body) in [
+        (
+            "tax_pool_transcript.json",
+            "ZPX-4, ZPX-5: the taxed credit's transcript, the state after each absorb, e and the fold weight.",
+            tax_kat::transcripts()?,
+        ),
+        (
+            "tax_negative.json",
+            "ZPX-4 to ZPX-7: the taxed credit's link and range proofs over a fixed digest; a row with refused is one change of the row it names in of.",
+            tax_kat::negatives(bases)?,
+        ),
+        (
+            "tax_proofs.json",
+            "ZPX-2 to ZPX-12: taxed withdraws over the INSECURE test string, circuits 9 and 12, and what each stores. Test secrets only.",
+            tax_kat::proofs(&|id| k.pair(id))?,
+        ),
+    ] {
+        let mut o = json!({
+            "comment": format!("Generated by zether-pool-vectors tax, do not edit. {comment} UNAUDITED."),
+        });
+        if let Value::Object(m) = body {
+            o.as_object_mut().unwrap().extend(m);
+        }
+        let text = serde_json::to_string_pretty(&o).unwrap() + "\n";
+        if !check {
+            write_in(dir, name, text.as_bytes())?;
+        } else if read_in(dir, name)? != text.as_bytes() {
+            return Err(format!("MISMATCH {name}"));
+        }
+        eprintln!("[vectors] {name}: {}", if check { "current" } else { "written" });
+    }
+    println!(
+        "zether-pool taxed vectors: 3 files {}",
+        if check { "current" } else { "written" }
+    );
+    Ok(())
+}
+
+/// The entry generators by subcommand, each run over the string `k` (`entries`, the withdraw tables, the two ragequit
+/// tables, the two taxed tables); `None` for another word.
 fn entry_cmd(cmd: &str, check: bool, dir: &Path, k: &Keys) -> Option<Result<(), String>> {
     if cmd == "entries" {
         return Some(entries(check, dir, k));
@@ -1812,14 +2248,25 @@ fn entry_cmd(cmd: &str, check: bool, dir: &Path, k: &Keys) -> Option<Result<(), 
     {
         return Some(ragequits(check, dir, file, k));
     }
-    [&WITHDRAWS, &LINKS, &HIDDENS, &ASPS, &EXCLUDES, &INTEGRATED]
-        .into_iter()
-        .find(|w| w.cmd == cmd)
-        .map(|file| withdraws(check, dir, file, k))
+    if let Some(file) = [&TAXES, &TAX_GAS].into_iter().find(|t| t.cmd == cmd) {
+        return Some(taxes(check, dir, file, k));
+    }
+    [
+        &WITHDRAWS,
+        &LINKS,
+        &HIDDENS,
+        &ASPS,
+        &EXCLUDES,
+        &INTEGRATED,
+        &TAX_PLAINS,
+    ]
+    .into_iter()
+    .find(|w| w.cmd == cmd)
+    .map(|file| withdraws(check, dir, file, k))
 }
 
 /// The entry subcommands, in `entry_cmd`'s order.
-const ENTRY_CMDS: [&str; 9] = [
+const ENTRY_CMDS: [&str; 12] = [
     "entries",
     "ragequits",
     "exclude-ragequits",
@@ -1829,6 +2276,9 @@ const ENTRY_CMDS: [&str; 9] = [
     "asps",
     "excludes",
     "integrated",
+    "tax-plains",
+    "taxes",
+    "taxes-gas",
 ];
 
 fn usage(u: &str) -> ! {
@@ -1855,7 +2305,7 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.first().map(String::as_str) == Some("release") {
         // Task 31 Step 0: `release <entry> write|--check <transcript.json> <dir>`, an entry generator over the release
-        // string, after `release_string`'s checks; the fixture is read from and the rows written into `dir`
+        // string, after `release_powers`' check, each key after `Keys::checked`; the fixture is read from and the rows written into `dir`
         if let Some(cmd) = args.get(1).filter(|c| ENTRY_CMDS.contains(&c.as_str())) {
             let u = format!("release {cmd} write|--check <transcript.json> <dir>");
             let check = mode(args.get(2), &u);
@@ -1863,8 +2313,8 @@ fn main() {
                 usage(&u)
             };
             let dir = PathBuf::from(dir);
-            let r = release_string(Path::new(t), &dir).and_then(|(powers, _, _)| {
-                let k = Keys::release(&powers)?;
+            let r = release_powers(Path::new(t)).and_then(|(powers, _)| {
+                let k = Keys::release(powers, &dir)?;
                 entry_cmd(cmd, check, &dir, &k).expect("an entry subcommand")
             });
             return done(r);
@@ -1874,6 +2324,11 @@ fn main() {
         let Some(t) = args.get(2) else { usage(u) };
         let dir = args.get(3).map(PathBuf::from).unwrap_or_else(default_dir);
         return done(release(check, Path::new(t), &dir));
+    }
+    if args.first().map(String::as_str) == Some("tax") {
+        let check = mode(args.get(1), "tax write|--check [dir]");
+        let dir = args.get(2).map(PathBuf::from).unwrap_or_else(default_dir);
+        return done(Keys::test().and_then(|k| tax(check, &dir, &k)));
     }
     if let Some(cmd) = args.first().filter(|c| ENTRY_CMDS.contains(&c.as_str())) {
         let check = mode(args.get(1), &format!("{cmd} write|--check [dir]"));
@@ -1985,7 +2440,7 @@ mod release_entry_test {
             let (powers, _, _) = release_string(&t, &default_dir()).expect("the release string");
             (
                 Keys::test().unwrap().srs,
-                Keys::release(&powers).unwrap().srs,
+                Keys::release(powers, &default_dir()).unwrap().srs,
             )
         })
     }
@@ -1995,6 +2450,7 @@ mod release_entry_test {
             srs: prove.clone(),
             label,
             verify: verify.cloned(),
+            rows: None, // both strings go through here; the binary's tests/release.rs covers the comparison
         }
     }
 
@@ -2025,11 +2481,28 @@ mod release_entry_test {
         {
             return (vec![r.fixture], r.out);
         }
-        let w = [&WITHDRAWS, &LINKS, &HIDDENS, &ASPS, &EXCLUDES, &INTEGRATED]
-            .into_iter()
-            .find(|w| w.cmd == cmd)
-            .unwrap();
+        if let Some(t) = [&TAXES, &TAX_GAS].into_iter().find(|t| t.cmd == cmd) {
+            return (vec![t.fixture], t.out);
+        }
+        let w = [
+            &WITHDRAWS,
+            &LINKS,
+            &HIDDENS,
+            &ASPS,
+            &EXCLUDES,
+            &INTEGRATED,
+            &TAX_PLAINS,
+        ]
+        .into_iter()
+        .find(|w| w.cmd == cmd)
+        .unwrap();
         (vec![w.fixture], w.out)
+    }
+
+    /// A row's key: a number, or the decimal string of a taxed fixture.
+    fn id_of(r: &Value) -> Option<u64> {
+        let v = &r["circuitId"];
+        v.as_u64().or_else(|| v.as_str()?.parse().ok())
     }
 
     fn forged(r: &Value) -> bool {
@@ -2066,11 +2539,11 @@ mod release_entry_test {
     }
 
     /// Each of the eleven keys an entry of the L2 plan proves under (18, 0, 4, 1, 8, 9, 2, 6, 16, 17, 15), through each
-    /// of the nine tables.
+    /// of the twelve tables.
     #[test]
     fn release_rows_per_key() {
         let (test, rel) = strings();
-        let cases: [(&str, u8); 12] = [
+        let cases: [(&str, u8); 17] = [
             ("entries", 18),
             ("withdraws", 0),
             ("withdraws", 4),
@@ -2083,11 +2556,15 @@ mod release_entry_test {
             ("ragequits", 17),
             ("exclude-ragequits", 17),
             ("integrated", 15),
+            ("tax-plains", 8),
+            ("taxes", 8),
+            ("taxes", 15),
+            ("taxes-gas", 8),
+            ("taxes-gas", 15),
         ];
         for (cmd, id) in cases {
-            let of_key = |r: &Value| {
-                !forged(r) && (cmd == "entries" || r["circuitId"].as_u64() == Some(id as u64))
-            };
+            let of_key =
+                |r: &Value| !forged(r) && (cmd == "entries" || id_of(r) == Some(id as u64));
             // the positive control: proved and verified under the release key, marked with its digest
             let d = one_row(cmd, of_key);
             entry_cmd(cmd, false, &d, &keys(rel, None, "release"))
@@ -2117,7 +2594,7 @@ mod release_entry_test {
     #[test]
     fn release_forged_rows_refused() {
         let (_, rel) = strings();
-        for cmd in ["entries", "links", "hiddens"] {
+        for cmd in ["entries", "links", "hiddens", "taxes"] {
             let d = one_row(cmd, forged);
             entry_cmd(cmd, false, &d, &keys(rel, None, "release"))
                 .unwrap()

@@ -1,0 +1,3 @@
+# f1 mutants at the commit that adds this file (name | outcome | test)
+received-note-proved-without-its-credit | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_opening -- --exact received_note_proved_only_with_its_credit
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

@@ -1,0 +1,11 @@
+# ua-msig-orders mutants at commit 7118d77ca (name | outcome | test)
+# CI run 51991385697 (mutants.yml, task ua-msig-orders; its summary job is red: a run of one cell does not find the result).
+# Baseline: 5 passed. Each mutant: test_tradeOrder_mtxTrade, test_liquidityOrder_mtxLiquidityPull, test_cancelUAOrder and
+# test_invalidateNonces fail with "next call did not revert as expected", each at its own refusal: the four are tried in this
+# order and a test's gas at the failure rises from mutant to mutant. purpose: the fifth test fails too, NothingSettled(), since
+# the mutated registry refuses the right purpose. UNAUDITED.
+short | killed | ../../scripts/capped forge test --match-path test/ua/UAMsigOrders.t.sol
+twice | killed | ../../scripts/capped forge test --match-path test/ua/UAMsigOrders.t.sol
+unaccepted | killed | ../../scripts/capped forge test --match-path test/ua/UAMsigOrders.t.sol
+purpose | killed | ../../scripts/capped forge test --match-path test/ua/UAMsigOrders.t.sol
+4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded

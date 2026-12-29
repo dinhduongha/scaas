@@ -22,7 +22,22 @@ import 'third_party/scaas_sdk/account/msig.dart';
 import 'third_party/scaas_sdk/account/smart.dart';
 import 'third_party/scaas_sdk/admin.dart';
 import 'third_party/scaas_sdk/admin/delay.dart';
+import 'third_party/scaas_sdk/admin/exclusion.dart';
+import 'third_party/scaas_sdk/admin/pqz_anon.dart';
+import 'third_party/scaas_sdk/admin/records.dart';
+import 'third_party/scaas_sdk/admin/zether_anon.dart';
 import 'third_party/scaas_sdk/confidential.dart';
+import 'third_party/scaas_sdk/confidential/pool_audit.dart';
+import 'third_party/scaas_sdk/confidential/pool_custody.dart';
+import 'third_party/scaas_sdk/confidential/pool_dedications.dart';
+import 'third_party/scaas_sdk/confidential/pool_deposit.dart';
+import 'third_party/scaas_sdk/confidential/pool_notes.dart';
+import 'third_party/scaas_sdk/confidential/pool_ragequit.dart';
+import 'third_party/scaas_sdk/confidential/pool_receive.dart';
+import 'third_party/scaas_sdk/confidential/pool_tax.dart';
+import 'third_party/scaas_sdk/confidential/pool_view.dart';
+import 'third_party/scaas_sdk/confidential/pool_withdraw.dart';
+import 'third_party/scaas_sdk/confidential/receive.dart';
 import 'third_party/scaas_sdk/config.dart';
 import 'third_party/scaas_sdk/dex.dart';
 import 'third_party/scaas_sdk/error.dart';
@@ -30,6 +45,10 @@ import 'third_party/scaas_sdk/events.dart';
 import 'third_party/scaas_sdk/line.dart';
 import 'third_party/scaas_sdk/op.dart';
 import 'third_party/scaas_sdk/platform.dart';
+import 'third_party/scaas_sdk/tax.dart';
+import 'third_party/scaas_sdk/tax/fit.dart';
+import 'third_party/scaas_sdk/tax/invoice.dart';
+import 'third_party/scaas_sdk/tax/seller.dart';
 import 'third_party/scaas_sdk/user_profile.dart';
 import 'third_party/scaas_sdk/vault.dart';
 import 'third_party/scaas_sdk/vault/keystore.dart';
@@ -57,8 +76,24 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
       .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAllowOpaqueCall;
 
   CrossPlatformFinalizerArg
+  get rust_arc_decrement_strong_count_ArcAnonReceivePtr => wire
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcAnonReceive;
+
+  CrossPlatformFinalizerArg
   get rust_arc_decrement_strong_count_ArcImportReviewPtr => wire
       .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcImportReview;
+
+  CrossPlatformFinalizerArg
+  get rust_arc_decrement_strong_count_ArcPqzAnonLinkReviewPtr => wire
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonLinkReview;
+
+  CrossPlatformFinalizerArg
+  get rust_arc_decrement_strong_count_ArcPqzAnonTaxReviewPtr => wire
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonTaxReview;
+
+  CrossPlatformFinalizerArg
+  get rust_arc_decrement_strong_count_ArcPqzAnonViewKeyPtr => wire
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey;
 
   CrossPlatformFinalizerArg
   get rust_arc_decrement_strong_count_ArcPreparedPtr => wire
@@ -83,6 +118,14 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   CrossPlatformFinalizerArg
   get rust_arc_decrement_strong_count_ArcSubscriptionPtr => wire
       .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSubscription;
+
+  CrossPlatformFinalizerArg
+  get rust_arc_decrement_strong_count_ArcUnsignedRegistrationPtr => wire
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcUnsignedRegistration;
+
+  CrossPlatformFinalizerArg
+  get rust_arc_decrement_strong_count_ArcZetherAnonViewKeyPtr => wire
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcZetherAnonViewKey;
 
   CrossPlatformFinalizerArg
   get rust_arc_decrement_strong_count_ConfidentialPtr => wire
@@ -167,8 +210,32 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  ArcAnonReceive
+  dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcAnonReceive(
+    dynamic raw,
+  );
+
+  @protected
   ArcImportReview
   dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcImportReview(
+    dynamic raw,
+  );
+
+  @protected
+  ArcPqzAnonLinkReview
+  dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonLinkReview(
+    dynamic raw,
+  );
+
+  @protected
+  ArcPqzAnonTaxReview
+  dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonTaxReview(
+    dynamic raw,
+  );
+
+  @protected
+  ArcPqzAnonViewKey
+  dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
     dynamic raw,
   );
 
@@ -205,6 +272,18 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   ArcSubscription
   dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSubscription(
+    dynamic raw,
+  );
+
+  @protected
+  ArcUnsignedRegistration
+  dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcUnsignedRegistration(
+    dynamic raw,
+  );
+
+  @protected
+  ArcZetherAnonViewKey
+  dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcZetherAnonViewKey(
     dynamic raw,
   );
 
@@ -335,8 +414,32 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  ArcAnonReceive
+  dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcAnonReceive(
+    dynamic raw,
+  );
+
+  @protected
   ArcImportReview
   dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcImportReview(
+    dynamic raw,
+  );
+
+  @protected
+  ArcPqzAnonLinkReview
+  dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonLinkReview(
+    dynamic raw,
+  );
+
+  @protected
+  ArcPqzAnonTaxReview
+  dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonTaxReview(
+    dynamic raw,
+  );
+
+  @protected
+  ArcPqzAnonViewKey
+  dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
     dynamic raw,
   );
 
@@ -373,6 +476,18 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   ArcSubscription
   dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSubscription(
+    dynamic raw,
+  );
+
+  @protected
+  ArcUnsignedRegistration
+  dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcUnsignedRegistration(
+    dynamic raw,
+  );
+
+  @protected
+  ArcZetherAnonViewKey
+  dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcZetherAnonViewKey(
     dynamic raw,
   );
 
@@ -556,8 +671,32 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  ArcAnonReceive
+  dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcAnonReceive(
+    dynamic raw,
+  );
+
+  @protected
   ArcImportReview
   dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcImportReview(
+    dynamic raw,
+  );
+
+  @protected
+  ArcPqzAnonLinkReview
+  dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonLinkReview(
+    dynamic raw,
+  );
+
+  @protected
+  ArcPqzAnonTaxReview
+  dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonTaxReview(
+    dynamic raw,
+  );
+
+  @protected
+  ArcPqzAnonViewKey
+  dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
     dynamic raw,
   );
 
@@ -594,6 +733,18 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   ArcSubscription
   dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSubscription(
+    dynamic raw,
+  );
+
+  @protected
+  ArcUnsignedRegistration
+  dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcUnsignedRegistration(
+    dynamic raw,
+  );
+
+  @protected
+  ArcZetherAnonViewKey
+  dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcZetherAnonViewKey(
     dynamic raw,
   );
 
@@ -721,6 +872,45 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   AddWatch dco_decode_add_watch(dynamic raw);
 
   @protected
+  AdminAct dco_decode_admin_act(dynamic raw);
+
+  @protected
+  AnonDedication dco_decode_anon_dedication(dynamic raw);
+
+  @protected
+  AnonExclusion dco_decode_anon_exclusion(dynamic raw);
+
+  @protected
+  AnonOwed dco_decode_anon_owed(dynamic raw);
+
+  @protected
+  AnonPayee dco_decode_anon_payee(dynamic raw);
+
+  @protected
+  AnonPayeeTerms dco_decode_anon_payee_terms(dynamic raw);
+
+  @protected
+  AnonPaymentNotice dco_decode_anon_payment_notice(dynamic raw);
+
+  @protected
+  AnonReceiveCall dco_decode_anon_receive_call(dynamic raw);
+
+  @protected
+  AnonReceiveRequest dco_decode_anon_receive_request(dynamic raw);
+
+  @protected
+  AnonReceiveStep dco_decode_anon_receive_step(dynamic raw);
+
+  @protected
+  AnonReceiveTerm dco_decode_anon_receive_term(dynamic raw);
+
+  @protected
+  AnonReceiveView dco_decode_anon_receive_view(dynamic raw);
+
+  @protected
+  AnonReceived dco_decode_anon_received(dynamic raw);
+
+  @protected
   Assertion dco_decode_assertion(dynamic raw);
 
   @protected
@@ -734,6 +924,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   AuditorConsent dco_decode_auditor_consent(dynamic raw);
+
+  @protected
+  AuditorListConsent dco_decode_auditor_list_consent(dynamic raw);
 
   @protected
   AuthError dco_decode_auth_error(dynamic raw);
@@ -757,6 +950,18 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  ArcAnonReceive
+  dco_decode_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcAnonReceive(
+    dynamic raw,
+  );
+
+  @protected
+  ArcPqzAnonViewKey
+  dco_decode_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+    dynamic raw,
+  );
+
+  @protected
   ArcRegistryWrite
   dco_decode_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcRegistryWrite(
     dynamic raw,
@@ -765,6 +970,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   ArcSecretBytes
   dco_decode_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSecretBytes(
+    dynamic raw,
+  );
+
+  @protected
+  ArcZetherAnonViewKey
+  dco_decode_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcZetherAnonViewKey(
     dynamic raw,
   );
 
@@ -790,16 +1001,40 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   AddWatch dco_decode_box_autoadd_add_watch(dynamic raw);
 
   @protected
+  AdminAct dco_decode_box_autoadd_admin_act(dynamic raw);
+
+  @protected
+  AnonPayee dco_decode_box_autoadd_anon_payee(dynamic raw);
+
+  @protected
+  AnonPayeeTerms dco_decode_box_autoadd_anon_payee_terms(dynamic raw);
+
+  @protected
+  AnonPaymentNotice dco_decode_box_autoadd_anon_payment_notice(dynamic raw);
+
+  @protected
+  AnonReceiveRequest dco_decode_box_autoadd_anon_receive_request(dynamic raw);
+
+  @protected
+  AnonReceived dco_decode_box_autoadd_anon_received(dynamic raw);
+
+  @protected
   Assertion dco_decode_box_autoadd_assertion(dynamic raw);
 
   @protected
   AuditorConsent dco_decode_box_autoadd_auditor_consent(dynamic raw);
 
   @protected
+  AuditorListConsent dco_decode_box_autoadd_auditor_list_consent(dynamic raw);
+
+  @protected
   AuthError dco_decode_box_autoadd_auth_error(dynamic raw);
 
   @protected
   BlsMultiPart dco_decode_box_autoadd_bls_multi_part(dynamic raw);
+
+  @protected
+  bool dco_decode_box_autoadd_bool(dynamic raw);
 
   @protected
   Burn dco_decode_box_autoadd_burn(dynamic raw);
@@ -818,6 +1053,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   Caps dco_decode_box_autoadd_caps(dynamic raw);
+
+  @protected
+  CheckedInvoice dco_decode_box_autoadd_checked_invoice(dynamic raw);
 
   @protected
   ConfirmDeleteProfile dco_decode_box_autoadd_confirm_delete_profile(
@@ -850,6 +1088,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  ConfirmPayerLink dco_decode_box_autoadd_confirm_payer_link(dynamic raw);
+
+  @protected
   ConfirmPurgeTombstones dco_decode_box_autoadd_confirm_purge_tombstones(
     dynamic raw,
   );
@@ -864,6 +1105,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   CreatePasskeyKey dco_decode_box_autoadd_create_passkey_key(dynamic raw);
+
+  @protected
+  CreatePublicWraps dco_decode_box_autoadd_create_public_wraps(dynamic raw);
 
   @protected
   CreateSeKey dco_decode_box_autoadd_create_se_key(dynamic raw);
@@ -923,6 +1167,21 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   ImportedKey dco_decode_box_autoadd_imported_key(dynamic raw);
 
   @protected
+  InvoiceChoice dco_decode_box_autoadd_invoice_choice(dynamic raw);
+
+  @protected
+  InvoiceReference dco_decode_box_autoadd_invoice_reference(dynamic raw);
+
+  @protected
+  InvoiceSigned dco_decode_box_autoadd_invoice_signed(dynamic raw);
+
+  @protected
+  InvoiceToken dco_decode_box_autoadd_invoice_token(dynamic raw);
+
+  @protected
+  IssuedInvoice dco_decode_box_autoadd_issued_invoice(dynamic raw);
+
+  @protected
   KdfParams dco_decode_box_autoadd_kdf_params(dynamic raw);
 
   @protected
@@ -962,7 +1221,16 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   NativeSend dco_decode_box_autoadd_native_send(dynamic raw);
 
   @protected
+  NotNow dco_decode_box_autoadd_not_now(dynamic raw);
+
+  @protected
+  NotPossible dco_decode_box_autoadd_not_possible(dynamic raw);
+
+  @protected
   OpState dco_decode_box_autoadd_op_state(dynamic raw);
+
+  @protected
+  OrderRecord dco_decode_box_autoadd_order_record(dynamic raw);
 
   @protected
   OwnerRelay dco_decode_box_autoadd_owner_relay(dynamic raw);
@@ -986,16 +1254,156 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   PqzAccountOp dco_decode_box_autoadd_pqz_account_op(dynamic raw);
 
   @protected
+  PqzAnonApart dco_decode_box_autoadd_pqz_anon_apart(dynamic raw);
+
+  @protected
+  PqzAnonAspLists dco_decode_box_autoadd_pqz_anon_asp_lists(dynamic raw);
+
+  @protected
+  PqzAnonAuditRequest dco_decode_box_autoadd_pqz_anon_audit_request(
+    dynamic raw,
+  );
+
+  @protected
+  PqzAnonCarrier dco_decode_box_autoadd_pqz_anon_carrier(dynamic raw);
+
+  @protected
+  PqzAnonCustodyAttest dco_decode_box_autoadd_pqz_anon_custody_attest(
+    dynamic raw,
+  );
+
+  @protected
+  PqzAnonCustodyAttestation dco_decode_box_autoadd_pqz_anon_custody_attestation(
+    dynamic raw,
+  );
+
+  @protected
+  PqzAnonCustodyCheck dco_decode_box_autoadd_pqz_anon_custody_check(
+    dynamic raw,
+  );
+
+  @protected
+  PqzAnonDepositHidden dco_decode_box_autoadd_pqz_anon_deposit_hidden(
+    dynamic raw,
+  );
+
+  @protected
+  PqzAnonDepositPublic dco_decode_box_autoadd_pqz_anon_deposit_public(
+    dynamic raw,
+  );
+
+  @protected
+  PqzAnonExclude dco_decode_box_autoadd_pqz_anon_exclude(dynamic raw);
+
+  @protected
+  PqzAnonExit dco_decode_box_autoadd_pqz_anon_exit(dynamic raw);
+
+  @protected
+  PqzAnonGroupDepositHidden
+  dco_decode_box_autoadd_pqz_anon_group_deposit_hidden(dynamic raw);
+
+  @protected
+  PqzAnonGroupDepositPublic
+  dco_decode_box_autoadd_pqz_anon_group_deposit_public(dynamic raw);
+
+  @protected
+  PqzAnonHandoff dco_decode_box_autoadd_pqz_anon_handoff(dynamic raw);
+
+  @protected
+  PqzAnonNoteId dco_decode_box_autoadd_pqz_anon_note_id(dynamic raw);
+
+  @protected
+  PqzAnonOwed dco_decode_box_autoadd_pqz_anon_owed(dynamic raw);
+
+  @protected
+  PqzAnonOwedBy dco_decode_box_autoadd_pqz_anon_owed_by(dynamic raw);
+
+  @protected
+  PqzAnonOwes dco_decode_box_autoadd_pqz_anon_owes(dynamic raw);
+
+  @protected
+  PqzAnonOwnSteps dco_decode_box_autoadd_pqz_anon_own_steps(dynamic raw);
+
+  @protected
+  PqzAnonPostAspRoot dco_decode_box_autoadd_pqz_anon_post_asp_root(dynamic raw);
+
+  @protected
+  PqzAnonRagequit dco_decode_box_autoadd_pqz_anon_ragequit(dynamic raw);
+
+  @protected
+  PqzAnonRagequitProve dco_decode_box_autoadd_pqz_anon_ragequit_prove(
+    dynamic raw,
+  );
+
+  @protected
+  PqzAnonRagequitSign dco_decode_box_autoadd_pqz_anon_ragequit_sign(
+    dynamic raw,
+  );
+
+  @protected
+  PqzAnonRelayer dco_decode_box_autoadd_pqz_anon_relayer(dynamic raw);
+
+  @protected
+  PqzAnonScanRequest dco_decode_box_autoadd_pqz_anon_scan_request(dynamic raw);
+
+  @protected
+  PqzAnonTaxContinue dco_decode_box_autoadd_pqz_anon_tax_continue(dynamic raw);
+
+  @protected
+  PqzAnonTaxPaid dco_decode_box_autoadd_pqz_anon_tax_paid(dynamic raw);
+
+  @protected
+  PqzAnonTaxPay dco_decode_box_autoadd_pqz_anon_tax_pay(dynamic raw);
+
+  @protected
+  PqzAnonTaxTerms dco_decode_box_autoadd_pqz_anon_tax_terms(dynamic raw);
+
+  @protected
+  PqzAnonViewScope dco_decode_box_autoadd_pqz_anon_view_scope(dynamic raw);
+
+  @protected
+  PqzAnonWithdraw dco_decode_box_autoadd_pqz_anon_withdraw(dynamic raw);
+
+  @protected
+  PqzAuditReadRequest dco_decode_box_autoadd_pqz_audit_read_request(
+    dynamic raw,
+  );
+
+  @protected
+  PqzAuditTax dco_decode_box_autoadd_pqz_audit_tax(dynamic raw);
+
+  @protected
   PqzBalanceRequest dco_decode_box_autoadd_pqz_balance_request(dynamic raw);
 
   @protected
+  PqzHiddenFee dco_decode_box_autoadd_pqz_hidden_fee(dynamic raw);
+
+  @protected
+  PqzReceivedRequest dco_decode_box_autoadd_pqz_received_request(dynamic raw);
+
+  @protected
+  PqzReceivedTax dco_decode_box_autoadd_pqz_received_tax(dynamic raw);
+
+  @protected
   PqzShield dco_decode_box_autoadd_pqz_shield(dynamic raw);
+
+  @protected
+  PqzTaxPayment dco_decode_box_autoadd_pqz_tax_payment(dynamic raw);
+
+  @protected
+  PqzTaxSentAmounts dco_decode_box_autoadd_pqz_tax_sent_amounts(dynamic raw);
+
+  @protected
+  PqzTaxSentRequest dco_decode_box_autoadd_pqz_tax_sent_request(dynamic raw);
 
   @protected
   PqzTransfer dco_decode_box_autoadd_pqz_transfer(dynamic raw);
 
   @protected
   PqzTransferMulti dco_decode_box_autoadd_pqz_transfer_multi(dynamic raw);
+
+  @protected
+  PqzUnread dco_decode_box_autoadd_pqz_unread(dynamic raw);
 
   @protected
   PqzUnshield dco_decode_box_autoadd_pqz_unshield(dynamic raw);
@@ -1064,6 +1472,21 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   SubmitQuote dco_decode_box_autoadd_submit_quote(dynamic raw);
 
   @protected
+  TaxChoice dco_decode_box_autoadd_tax_choice(dynamic raw);
+
+  @protected
+  TaxFit dco_decode_box_autoadd_tax_fit(dynamic raw);
+
+  @protected
+  TaxInvoice dco_decode_box_autoadd_tax_invoice(dynamic raw);
+
+  @protected
+  TaxOpened dco_decode_box_autoadd_tax_opened(dynamic raw);
+
+  @protected
+  TaxReceived dco_decode_box_autoadd_tax_received(dynamic raw);
+
+  @protected
   TradeOrder dco_decode_box_autoadd_trade_order(dynamic raw);
 
   @protected
@@ -1128,13 +1551,22 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   UaDeprecateToken dco_decode_box_autoadd_ua_deprecate_token(dynamic raw);
 
   @protected
+  UaDisableAuditor dco_decode_box_autoadd_ua_disable_auditor(dynamic raw);
+
+  @protected
   UaDisableFeature dco_decode_box_autoadd_ua_disable_feature(dynamic raw);
 
   @protected
   UaDisableWrap dco_decode_box_autoadd_ua_disable_wrap(dynamic raw);
 
   @protected
+  UaEnableAuditor dco_decode_box_autoadd_ua_enable_auditor(dynamic raw);
+
+  @protected
   UaEnableFeature dco_decode_box_autoadd_ua_enable_feature(dynamic raw);
+
+  @protected
+  UaEnrolAuditorKey dco_decode_box_autoadd_ua_enrol_auditor_key(dynamic raw);
 
   @protected
   UaExecuteRate dco_decode_box_autoadd_ua_execute_rate(dynamic raw);
@@ -1198,6 +1630,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   UaRenounceRole dco_decode_box_autoadd_ua_renounce_role(dynamic raw);
 
   @protected
+  UaRetireConfTaxClass dco_decode_box_autoadd_ua_retire_conf_tax_class(
+    dynamic raw,
+  );
+
+  @protected
   UaRevokeApproval dco_decode_box_autoadd_ua_revoke_approval(dynamic raw);
 
   @protected
@@ -1227,6 +1664,20 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   UaSetCompliance dco_decode_box_autoadd_ua_set_compliance(dynamic raw);
 
   @protected
+  UaSetConfFeeFloors dco_decode_box_autoadd_ua_set_conf_fee_floors(dynamic raw);
+
+  @protected
+  UaSetConfMinAmt dco_decode_box_autoadd_ua_set_conf_min_amt(dynamic raw);
+
+  @protected
+  UaSetConfTaxAccount dco_decode_box_autoadd_ua_set_conf_tax_account(
+    dynamic raw,
+  );
+
+  @protected
+  UaSetConfTaxClass dco_decode_box_autoadd_ua_set_conf_tax_class(dynamic raw);
+
+  @protected
   UaSetDenied dco_decode_box_autoadd_ua_set_denied(dynamic raw);
 
   @protected
@@ -1239,6 +1690,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   UaSetGrant dco_decode_box_autoadd_ua_set_grant(dynamic raw);
+
+  @protected
+  UaSetGroupAuditor dco_decode_box_autoadd_ua_set_group_auditor(dynamic raw);
 
   @protected
   UaSetKycProvider dco_decode_box_autoadd_ua_set_kyc_provider(dynamic raw);
@@ -1259,6 +1713,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   UaSetProofStore dco_decode_box_autoadd_ua_set_proof_store(dynamic raw);
 
   @protected
+  UaSetTaxAccountOf dco_decode_box_autoadd_ua_set_tax_account_of(dynamic raw);
+
+  @protected
   UaSetTaxRate dco_decode_box_autoadd_ua_set_tax_rate(dynamic raw);
 
   @protected
@@ -1266,6 +1723,14 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   UaSetTokenKindEnabled dco_decode_box_autoadd_ua_set_token_kind_enabled(
+    dynamic raw,
+  );
+
+  @protected
+  UaSetUaAuditor dco_decode_box_autoadd_ua_set_ua_auditor(dynamic raw);
+
+  @protected
+  UaSetUaAuditorGroup dco_decode_box_autoadd_ua_set_ua_auditor_group(
     dynamic raw,
   );
 
@@ -1318,12 +1783,124 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   WrapToUa dco_decode_box_autoadd_wrap_to_ua(dynamic raw);
 
   @protected
+  ZetherAnonAspLists dco_decode_box_autoadd_zether_anon_asp_lists(dynamic raw);
+
+  @protected
+  ZetherAnonAuditRequest dco_decode_box_autoadd_zether_anon_audit_request(
+    dynamic raw,
+  );
+
+  @protected
+  ZetherAnonCustodyAttest dco_decode_box_autoadd_zether_anon_custody_attest(
+    dynamic raw,
+  );
+
+  @protected
+  ZetherAnonCustodyAttestation
+  dco_decode_box_autoadd_zether_anon_custody_attestation(dynamic raw);
+
+  @protected
+  ZetherAnonCustodyCheck dco_decode_box_autoadd_zether_anon_custody_check(
+    dynamic raw,
+  );
+
+  @protected
+  ZetherAnonCustodyDeposit dco_decode_box_autoadd_zether_anon_custody_deposit(
+    dynamic raw,
+  );
+
+  @protected
+  ZetherAnonDepositHidden dco_decode_box_autoadd_zether_anon_deposit_hidden(
+    dynamic raw,
+  );
+
+  @protected
+  ZetherAnonDepositPublic dco_decode_box_autoadd_zether_anon_deposit_public(
+    dynamic raw,
+  );
+
+  @protected
+  ZetherAnonExclude dco_decode_box_autoadd_zether_anon_exclude(dynamic raw);
+
+  @protected
+  ZetherAnonExit dco_decode_box_autoadd_zether_anon_exit(dynamic raw);
+
+  @protected
+  ZetherAnonGroupDeposit dco_decode_box_autoadd_zether_anon_group_deposit(
+    dynamic raw,
+  );
+
+  @protected
+  ZetherAnonNoteRef dco_decode_box_autoadd_zether_anon_note_ref(dynamic raw);
+
+  @protected
+  ZetherAnonRagequit dco_decode_box_autoadd_zether_anon_ragequit(dynamic raw);
+
+  @protected
+  ZetherAnonRagequitProve dco_decode_box_autoadd_zether_anon_ragequit_prove(
+    dynamic raw,
+  );
+
+  @protected
+  ZetherAnonRagequitSign dco_decode_box_autoadd_zether_anon_ragequit_sign(
+    dynamic raw,
+  );
+
+  @protected
+  ZetherAnonRelayer dco_decode_box_autoadd_zether_anon_relayer(dynamic raw);
+
+  @protected
+  ZetherAnonScanRequest dco_decode_box_autoadd_zether_anon_scan_request(
+    dynamic raw,
+  );
+
+  @protected
+  ZetherAnonSetAspRoot dco_decode_box_autoadd_zether_anon_set_asp_root(
+    dynamic raw,
+  );
+
+  @protected
+  ZetherAnonTaxDetail dco_decode_box_autoadd_zether_anon_tax_detail(
+    dynamic raw,
+  );
+
+  @protected
+  ZetherAnonTaxPay dco_decode_box_autoadd_zether_anon_tax_pay(dynamic raw);
+
+  @protected
+  ZetherAnonViewScope dco_decode_box_autoadd_zether_anon_view_scope(
+    dynamic raw,
+  );
+
+  @protected
+  ZetherAnonWithdraw dco_decode_box_autoadd_zether_anon_withdraw(dynamic raw);
+
+  @protected
+  ZetherAnonWithdrawHidden dco_decode_box_autoadd_zether_anon_withdraw_hidden(
+    dynamic raw,
+  );
+
+  @protected
+  ZetherAuditReadRequest dco_decode_box_autoadd_zether_audit_read_request(
+    dynamic raw,
+  );
+
+  @protected
+  ZetherAuditTax dco_decode_box_autoadd_zether_audit_tax(dynamic raw);
+
+  @protected
   ZetherAuditorChoice dco_decode_box_autoadd_zether_auditor_choice(dynamic raw);
+
+  @protected
+  ZetherAuditorOf dco_decode_box_autoadd_zether_auditor_of(dynamic raw);
 
   @protected
   ZetherBalanceRequest dco_decode_box_autoadd_zether_balance_request(
     dynamic raw,
   );
+
+  @protected
+  ZetherHiddenFee dco_decode_box_autoadd_zether_hidden_fee(dynamic raw);
 
   @protected
   ZetherOwnerRollOver dco_decode_box_autoadd_zether_owner_roll_over(
@@ -1332,6 +1909,14 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   ZetherOwnerSetMode dco_decode_box_autoadd_zether_owner_set_mode(dynamic raw);
+
+  @protected
+  ZetherPaymentAuditors dco_decode_box_autoadd_zether_payment_auditors(
+    dynamic raw,
+  );
+
+  @protected
+  ZetherPoolRelease dco_decode_box_autoadd_zether_pool_release(dynamic raw);
 
   @protected
   ZetherRollOver dco_decode_box_autoadd_zether_roll_over(dynamic raw);
@@ -1343,6 +1928,30 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   ZetherShield dco_decode_box_autoadd_zether_shield(dynamic raw);
+
+  @protected
+  ZetherTaxCreditsRequest dco_decode_box_autoadd_zether_tax_credits_request(
+    dynamic raw,
+  );
+
+  @protected
+  ZetherTaxInvoiceRequest dco_decode_box_autoadd_zether_tax_invoice_request(
+    dynamic raw,
+  );
+
+  @protected
+  ZetherTaxMeant dco_decode_box_autoadd_zether_tax_meant(dynamic raw);
+
+  @protected
+  ZetherTaxPayment dco_decode_box_autoadd_zether_tax_payment(dynamic raw);
+
+  @protected
+  ZetherTaxReceived dco_decode_box_autoadd_zether_tax_received(dynamic raw);
+
+  @protected
+  ZetherTaxSentRequest dco_decode_box_autoadd_zether_tax_sent_request(
+    dynamic raw,
+  );
 
   @protected
   ZetherTransfer dco_decode_box_autoadd_zether_transfer(dynamic raw);
@@ -1360,6 +1969,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   ZetherWrapShield dco_decode_box_autoadd_zether_wrap_shield(dynamic raw);
+
+  @protected
+  NativeQuote dco_decode_box_native_quote(dynamic raw);
 
   @protected
   Burn dco_decode_burn(dynamic raw);
@@ -1383,6 +1995,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   ChainProfile dco_decode_chain_profile(dynamic raw);
 
   @protected
+  CheckedInvoice dco_decode_checked_invoice(dynamic raw);
+
+  @protected
   Class dco_decode_class(dynamic raw);
 
   @protected
@@ -1404,6 +2019,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   ConfirmMigratedSeeds dco_decode_confirm_migrated_seeds(dynamic raw);
 
   @protected
+  ConfirmPayerLink dco_decode_confirm_payer_link(dynamic raw);
+
+  @protected
   ConfirmPurgeTombstones dco_decode_confirm_purge_tombstones(dynamic raw);
 
   @protected
@@ -1420,6 +2038,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   CreatePasskeyKey dco_decode_create_passkey_key(dynamic raw);
+
+  @protected
+  CreatePublicWraps dco_decode_create_public_wraps(dynamic raw);
 
   @protected
   CreateSeKey dco_decode_create_se_key(dynamic raw);
@@ -1465,6 +2086,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   Finality dco_decode_finality(dynamic raw);
+
+  @protected
+  FreezeRecord dco_decode_freeze_record(dynamic raw);
 
   @protected
   GasBase dco_decode_gas_base(dynamic raw);
@@ -1536,7 +2160,28 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   InFlight dco_decode_in_flight(dynamic raw);
 
   @protected
+  InvoiceChoice dco_decode_invoice_choice(dynamic raw);
+
+  @protected
+  InvoiceOffer dco_decode_invoice_offer(dynamic raw);
+
+  @protected
+  InvoicePayment dco_decode_invoice_payment(dynamic raw);
+
+  @protected
+  InvoiceReference dco_decode_invoice_reference(dynamic raw);
+
+  @protected
+  InvoiceSigned dco_decode_invoice_signed(dynamic raw);
+
+  @protected
+  InvoiceToken dco_decode_invoice_token(dynamic raw);
+
+  @protected
   PlatformInt64 dco_decode_isize(dynamic raw);
+
+  @protected
+  IssuedInvoice dco_decode_issued_invoice(dynamic raw);
 
   @protected
   KdfParams dco_decode_kdf_params(dynamic raw);
@@ -1558,6 +2203,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   L1Fee dco_decode_l_1_fee(dynamic raw);
+
+  @protected
+  LegRecord dco_decode_leg_record(dynamic raw);
 
   @protected
   Limits dco_decode_limits(dynamic raw);
@@ -1582,6 +2230,18 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   List<AccountRow> dco_decode_list_account_row(dynamic raw);
+
+  @protected
+  List<AnonDedication> dco_decode_list_anon_dedication(dynamic raw);
+
+  @protected
+  List<AnonOwed> dco_decode_list_anon_owed(dynamic raw);
+
+  @protected
+  List<AnonReceiveStep> dco_decode_list_anon_receive_step(dynamic raw);
+
+  @protected
+  List<AnonReceiveTerm> dco_decode_list_anon_receive_term(dynamic raw);
 
   @protected
   List<BlsMultiPart> dco_decode_list_bls_multi_part(dynamic raw);
@@ -1647,10 +2307,55 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   List<PositionReader> dco_decode_list_position_reader(dynamic raw);
 
   @protected
+  List<PqzAnonAskedSigner> dco_decode_list_pqz_anon_asked_signer(dynamic raw);
+
+  @protected
+  List<PqzAnonAttempt> dco_decode_list_pqz_anon_attempt(dynamic raw);
+
+  @protected
+  List<PqzAnonAuditDeposit> dco_decode_list_pqz_anon_audit_deposit(dynamic raw);
+
+  @protected
+  List<PqzAnonAuditSpend> dco_decode_list_pqz_anon_audit_spend(dynamic raw);
+
+  @protected
+  List<PqzAnonNote> dco_decode_list_pqz_anon_note(dynamic raw);
+
+  @protected
+  List<PqzAnonOwedExit> dco_decode_list_pqz_anon_owed_exit(dynamic raw);
+
+  @protected
+  List<PqzAnonRelayer> dco_decode_list_pqz_anon_relayer(dynamic raw);
+
+  @protected
+  List<PqzAnonSpend> dco_decode_list_pqz_anon_spend(dynamic raw);
+
+  @protected
+  List<PqzAnonVersion> dco_decode_list_pqz_anon_version(dynamic raw);
+
+  @protected
+  List<PqzAuditLeg> dco_decode_list_pqz_audit_leg(dynamic raw);
+
+  @protected
   List<PqzBalance> dco_decode_list_pqz_balance(dynamic raw);
 
   @protected
   List<PqzLeg> dco_decode_list_pqz_leg(dynamic raw);
+
+  @protected
+  List<PqzReceived> dco_decode_list_pqz_received(dynamic raw);
+
+  @protected
+  List<PqzShieldPayer> dco_decode_list_pqz_shield_payer(dynamic raw);
+
+  @protected
+  List<PqzSignerConfig> dco_decode_list_pqz_signer_config(dynamic raw);
+
+  @protected
+  List<PqzTaxChange> dco_decode_list_pqz_tax_change(dynamic raw);
+
+  @protected
+  List<PqzTaxSentPayment> dco_decode_list_pqz_tax_sent_payment(dynamic raw);
 
   @protected
   Uint16List dco_decode_list_prim_u_16_strict(dynamic raw);
@@ -1659,10 +2364,19 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   Uint32List dco_decode_list_prim_u_32_strict(dynamic raw);
 
   @protected
+  Uint64List dco_decode_list_prim_u_64_strict(dynamic raw);
+
+  @protected
   List<int> dco_decode_list_prim_u_8_loose(dynamic raw);
 
   @protected
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
+
+  @protected
+  List<PublicWrapFacts> dco_decode_list_public_wrap_facts(dynamic raw);
+
+  @protected
+  List<PublicWrapWarning> dco_decode_list_public_wrap_warning(dynamic raw);
 
   @protected
   List<ReviewField> dco_decode_list_review_field(dynamic raw);
@@ -1677,16 +2391,89 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   List<StepGas> dco_decode_list_step_gas(dynamic raw);
 
   @protected
+  List<TaxClassView> dco_decode_list_tax_class_view(dynamic raw);
+
+  @protected
+  List<TaxDifference> dco_decode_list_tax_difference(dynamic raw);
+
+  @protected
+  List<TaxFitOffer> dco_decode_list_tax_fit_offer(dynamic raw);
+
+  @protected
+  List<TaxReceived> dco_decode_list_tax_received(dynamic raw);
+
+  @protected
   List<TokenBalance> dco_decode_list_token_balance(dynamic raw);
 
   @protected
   List<TokenInfo> dco_decode_list_token_info(dynamic raw);
 
   @protected
+  List<UnsignedWrite> dco_decode_list_unsigned_write(dynamic raw);
+
+  @protected
   List<UserProfileInfo> dco_decode_list_user_profile_info(dynamic raw);
 
   @protected
+  List<ZetherAnonAttempt> dco_decode_list_zether_anon_attempt(dynamic raw);
+
+  @protected
+  List<ZetherAnonAuditDeposit> dco_decode_list_zether_anon_audit_deposit(
+    dynamic raw,
+  );
+
+  @protected
+  List<ZetherAnonAuditLeg> dco_decode_list_zether_anon_audit_leg(dynamic raw);
+
+  @protected
+  List<ZetherAnonAuditSpend> dco_decode_list_zether_anon_audit_spend(
+    dynamic raw,
+  );
+
+  @protected
+  List<ZetherAnonCredit> dco_decode_list_zether_anon_credit(dynamic raw);
+
+  @protected
+  List<ZetherAnonNote> dco_decode_list_zether_anon_note(dynamic raw);
+
+  @protected
+  List<ZetherAnonRelayer> dco_decode_list_zether_anon_relayer(dynamic raw);
+
+  @protected
+  List<ZetherAnonTaxCredit> dco_decode_list_zether_anon_tax_credit(dynamic raw);
+
+  @protected
+  List<ZetherAnonTaxPayment> dco_decode_list_zether_anon_tax_payment(
+    dynamic raw,
+  );
+
+  @protected
+  List<ZetherAnonVersion> dco_decode_list_zether_anon_version(dynamic raw);
+
+  @protected
+  List<ZetherAuditLeg> dco_decode_list_zether_audit_leg(dynamic raw);
+
+  @protected
   List<ZetherLeg> dco_decode_list_zether_leg(dynamic raw);
+
+  @protected
+  List<ZetherPaymentAuditor> dco_decode_list_zether_payment_auditor(
+    dynamic raw,
+  );
+
+  @protected
+  List<ZetherReceived> dco_decode_list_zether_received(dynamic raw);
+
+  @protected
+  List<ZetherTaxChange> dco_decode_list_zether_tax_change(dynamic raw);
+
+  @protected
+  List<ZetherTaxReceived> dco_decode_list_zether_tax_received(dynamic raw);
+
+  @protected
+  List<ZetherTaxSentPayment> dco_decode_list_zether_tax_sent_payment(
+    dynamic raw,
+  );
 
   @protected
   ListedDex dco_decode_listed_dex(dynamic raw);
@@ -1743,6 +2530,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   NewSeed dco_decode_new_seed(dynamic raw);
 
   @protected
+  NotNow dco_decode_not_now(dynamic raw);
+
+  @protected
+  NotPossible dco_decode_not_possible(dynamic raw);
+
+  @protected
   OpItem dco_decode_op_item(dynamic raw);
 
   @protected
@@ -1754,6 +2547,18 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   AllowOpaqueCall?
   dco_decode_opt_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAllowOpaqueCall(
+    dynamic raw,
+  );
+
+  @protected
+  ArcAnonReceive?
+  dco_decode_opt_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcAnonReceive(
+    dynamic raw,
+  );
+
+  @protected
+  ArcPqzAnonViewKey?
+  dco_decode_opt_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
     dynamic raw,
   );
 
@@ -1770,10 +2575,28 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  ArcZetherAnonViewKey?
+  dco_decode_opt_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcZetherAnonViewKey(
+    dynamic raw,
+  );
+
+  @protected
   EndpointAuth?
   dco_decode_opt_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEndpointAuth(
     dynamic raw,
   );
+
+  @protected
+  AdminAct? dco_decode_opt_box_autoadd_admin_act(dynamic raw);
+
+  @protected
+  AnonPayee? dco_decode_opt_box_autoadd_anon_payee(dynamic raw);
+
+  @protected
+  AnonPayeeTerms? dco_decode_opt_box_autoadd_anon_payee_terms(dynamic raw);
+
+  @protected
+  AnonReceived? dco_decode_opt_box_autoadd_anon_received(dynamic raw);
 
   @protected
   Assertion? dco_decode_opt_box_autoadd_assertion(dynamic raw);
@@ -1782,7 +2605,15 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   AuthError? dco_decode_opt_box_autoadd_auth_error(dynamic raw);
 
   @protected
+  bool? dco_decode_opt_box_autoadd_bool(dynamic raw);
+
+  @protected
   ConfirmDeleteUnbacked? dco_decode_opt_box_autoadd_confirm_delete_unbacked(
+    dynamic raw,
+  );
+
+  @protected
+  ConfirmImportedResign? dco_decode_opt_box_autoadd_confirm_imported_resign(
     dynamic raw,
   );
 
@@ -1790,6 +2621,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   ConfirmMigratedSeeds? dco_decode_opt_box_autoadd_confirm_migrated_seeds(
     dynamic raw,
   );
+
+  @protected
+  ConfirmPayerLink? dco_decode_opt_box_autoadd_confirm_payer_link(dynamic raw);
 
   @protected
   ConfirmRemoveUnbacked? dco_decode_opt_box_autoadd_confirm_remove_unbacked(
@@ -1818,6 +2652,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   HolderKind? dco_decode_opt_box_autoadd_holder_kind(dynamic raw);
 
   @protected
+  InvoiceReference? dco_decode_opt_box_autoadd_invoice_reference(dynamic raw);
+
+  @protected
+  InvoiceSigned? dco_decode_opt_box_autoadd_invoice_signed(dynamic raw);
+
+  @protected
   KdfParams? dco_decode_opt_box_autoadd_kdf_params(dynamic raw);
 
   @protected
@@ -1839,7 +2679,66 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   MigratedSeeds? dco_decode_opt_box_autoadd_migrated_seeds(dynamic raw);
 
   @protected
+  OrderRecord? dco_decode_opt_box_autoadd_order_record(dynamic raw);
+
+  @protected
   PasskeyCreated? dco_decode_opt_box_autoadd_passkey_created(dynamic raw);
+
+  @protected
+  PqzAnonApart? dco_decode_opt_box_autoadd_pqz_anon_apart(dynamic raw);
+
+  @protected
+  PqzAnonAspLists? dco_decode_opt_box_autoadd_pqz_anon_asp_lists(dynamic raw);
+
+  @protected
+  PqzAnonCarrier? dco_decode_opt_box_autoadd_pqz_anon_carrier(dynamic raw);
+
+  @protected
+  PqzAnonCustodyAttestation?
+  dco_decode_opt_box_autoadd_pqz_anon_custody_attestation(dynamic raw);
+
+  @protected
+  PqzAnonExit? dco_decode_opt_box_autoadd_pqz_anon_exit(dynamic raw);
+
+  @protected
+  PqzAnonGroupDepositHidden?
+  dco_decode_opt_box_autoadd_pqz_anon_group_deposit_hidden(dynamic raw);
+
+  @protected
+  PqzAnonGroupDepositPublic?
+  dco_decode_opt_box_autoadd_pqz_anon_group_deposit_public(dynamic raw);
+
+  @protected
+  PqzAnonOwedBy? dco_decode_opt_box_autoadd_pqz_anon_owed_by(dynamic raw);
+
+  @protected
+  PqzAnonOwes? dco_decode_opt_box_autoadd_pqz_anon_owes(dynamic raw);
+
+  @protected
+  PqzAnonOwnSteps? dco_decode_opt_box_autoadd_pqz_anon_own_steps(dynamic raw);
+
+  @protected
+  PqzAnonTaxPaid? dco_decode_opt_box_autoadd_pqz_anon_tax_paid(dynamic raw);
+
+  @protected
+  PqzAnonTaxTerms? dco_decode_opt_box_autoadd_pqz_anon_tax_terms(dynamic raw);
+
+  @protected
+  PqzAuditTax? dco_decode_opt_box_autoadd_pqz_audit_tax(dynamic raw);
+
+  @protected
+  PqzHiddenFee? dco_decode_opt_box_autoadd_pqz_hidden_fee(dynamic raw);
+
+  @protected
+  PqzReceivedTax? dco_decode_opt_box_autoadd_pqz_received_tax(dynamic raw);
+
+  @protected
+  PqzTaxSentAmounts? dco_decode_opt_box_autoadd_pqz_tax_sent_amounts(
+    dynamic raw,
+  );
+
+  @protected
+  PqzUnread? dco_decode_opt_box_autoadd_pqz_unread(dynamic raw);
 
   @protected
   ProfileUnlock? dco_decode_opt_box_autoadd_profile_unlock(dynamic raw);
@@ -1852,6 +2751,18 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   StoreError? dco_decode_opt_box_autoadd_store_error(dynamic raw);
+
+  @protected
+  SubmitQuote? dco_decode_opt_box_autoadd_submit_quote(dynamic raw);
+
+  @protected
+  TaxChoice? dco_decode_opt_box_autoadd_tax_choice(dynamic raw);
+
+  @protected
+  TaxFit? dco_decode_opt_box_autoadd_tax_fit(dynamic raw);
+
+  @protected
+  TaxOpened? dco_decode_opt_box_autoadd_tax_opened(dynamic raw);
 
   @protected
   int? dco_decode_opt_box_autoadd_u_16(dynamic raw);
@@ -1869,12 +2780,62 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   WebAuthnArgs? dco_decode_opt_box_autoadd_web_authn_args(dynamic raw);
 
   @protected
+  ZetherAnonAspLists? dco_decode_opt_box_autoadd_zether_anon_asp_lists(
+    dynamic raw,
+  );
+
+  @protected
+  ZetherAnonCustodyAttestation?
+  dco_decode_opt_box_autoadd_zether_anon_custody_attestation(dynamic raw);
+
+  @protected
+  ZetherAnonExit? dco_decode_opt_box_autoadd_zether_anon_exit(dynamic raw);
+
+  @protected
+  ZetherAnonGroupDeposit? dco_decode_opt_box_autoadd_zether_anon_group_deposit(
+    dynamic raw,
+  );
+
+  @protected
+  ZetherAnonRelayer? dco_decode_opt_box_autoadd_zether_anon_relayer(
+    dynamic raw,
+  );
+
+  @protected
+  ZetherAnonTaxDetail? dco_decode_opt_box_autoadd_zether_anon_tax_detail(
+    dynamic raw,
+  );
+
+  @protected
+  ZetherAuditTax? dco_decode_opt_box_autoadd_zether_audit_tax(dynamic raw);
+
+  @protected
   ZetherAuditorChoice? dco_decode_opt_box_autoadd_zether_auditor_choice(
     dynamic raw,
   );
 
   @protected
+  ZetherAuditorOf? dco_decode_opt_box_autoadd_zether_auditor_of(dynamic raw);
+
+  @protected
+  ZetherHiddenFee? dco_decode_opt_box_autoadd_zether_hidden_fee(dynamic raw);
+
+  @protected
+  ZetherPoolRelease? dco_decode_opt_box_autoadd_zether_pool_release(
+    dynamic raw,
+  );
+
+  @protected
+  List<AnonDedication>? dco_decode_opt_list_anon_dedication(dynamic raw);
+
+  @protected
+  Uint64List? dco_decode_opt_list_prim_u_64_strict(dynamic raw);
+
+  @protected
   Uint8List? dco_decode_opt_list_prim_u_8_strict(dynamic raw);
+
+  @protected
+  OrderRecord dco_decode_order_record(dynamic raw);
 
   @protected
   OrderTerms dco_decode_order_terms(dynamic raw);
@@ -1887,6 +2848,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   PasskeyCreated dco_decode_passkey_created(dynamic raw);
+
+  @protected
+  PauseRecord dco_decode_pause_record(dynamic raw);
 
   @protected
   Pay dco_decode_pay(dynamic raw);
@@ -1913,6 +2877,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   Payment dco_decode_payment(dynamic raw);
 
   @protected
+  PaymentKemAttrs dco_decode_payment_kem_attrs(dynamic raw);
+
+  @protected
   Policy dco_decode_policy(dynamic raw);
 
   @protected
@@ -1920,6 +2887,231 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   PqzAccountOp dco_decode_pqz_account_op(dynamic raw);
+
+  @protected
+  PqzAnonAmount dco_decode_pqz_anon_amount(dynamic raw);
+
+  @protected
+  PqzAnonApart dco_decode_pqz_anon_apart(dynamic raw);
+
+  @protected
+  PqzAnonAskedSigner dco_decode_pqz_anon_asked_signer(dynamic raw);
+
+  @protected
+  PqzAnonAspLists dco_decode_pqz_anon_asp_lists(dynamic raw);
+
+  @protected
+  PqzAnonAttempt dco_decode_pqz_anon_attempt(dynamic raw);
+
+  @protected
+  PqzAnonAudit dco_decode_pqz_anon_audit(dynamic raw);
+
+  @protected
+  PqzAnonAuditAmount dco_decode_pqz_anon_audit_amount(dynamic raw);
+
+  @protected
+  PqzAnonAuditDeposit dco_decode_pqz_anon_audit_deposit(dynamic raw);
+
+  @protected
+  PqzAnonAuditLink dco_decode_pqz_anon_audit_link(dynamic raw);
+
+  @protected
+  PqzAnonAuditRequest dco_decode_pqz_anon_audit_request(dynamic raw);
+
+  @protected
+  PqzAnonAuditSpend dco_decode_pqz_anon_audit_spend(dynamic raw);
+
+  @protected
+  PqzAnonAvailability dco_decode_pqz_anon_availability(dynamic raw);
+
+  @protected
+  PqzAnonCarrier dco_decode_pqz_anon_carrier(dynamic raw);
+
+  @protected
+  PqzAnonCustodian dco_decode_pqz_anon_custodian(dynamic raw);
+
+  @protected
+  PqzAnonCustody dco_decode_pqz_anon_custody(dynamic raw);
+
+  @protected
+  PqzAnonCustodyAttest dco_decode_pqz_anon_custody_attest(dynamic raw);
+
+  @protected
+  PqzAnonCustodyAttestation dco_decode_pqz_anon_custody_attestation(
+    dynamic raw,
+  );
+
+  @protected
+  PqzAnonCustodyAttested dco_decode_pqz_anon_custody_attested(dynamic raw);
+
+  @protected
+  PqzAnonCustodyCheck dco_decode_pqz_anon_custody_check(dynamic raw);
+
+  @protected
+  PqzAnonCustodyRecord dco_decode_pqz_anon_custody_record(dynamic raw);
+
+  @protected
+  PqzAnonDelivery dco_decode_pqz_anon_delivery(dynamic raw);
+
+  @protected
+  PqzAnonDepositHidden dco_decode_pqz_anon_deposit_hidden(dynamic raw);
+
+  @protected
+  PqzAnonDepositPublic dco_decode_pqz_anon_deposit_public(dynamic raw);
+
+  @protected
+  PqzAnonExclude dco_decode_pqz_anon_exclude(dynamic raw);
+
+  @protected
+  PqzAnonExit dco_decode_pqz_anon_exit(dynamic raw);
+
+  @protected
+  PqzAnonGroupDepositHidden dco_decode_pqz_anon_group_deposit_hidden(
+    dynamic raw,
+  );
+
+  @protected
+  PqzAnonGroupDepositPublic dco_decode_pqz_anon_group_deposit_public(
+    dynamic raw,
+  );
+
+  @protected
+  PqzAnonHandoff dco_decode_pqz_anon_handoff(dynamic raw);
+
+  @protected
+  PqzAnonLinkAgain dco_decode_pqz_anon_link_again(dynamic raw);
+
+  @protected
+  PqzAnonNote dco_decode_pqz_anon_note(dynamic raw);
+
+  @protected
+  PqzAnonNoteChange dco_decode_pqz_anon_note_change(dynamic raw);
+
+  @protected
+  PqzAnonNoteId dco_decode_pqz_anon_note_id(dynamic raw);
+
+  @protected
+  PqzAnonNoteState dco_decode_pqz_anon_note_state(dynamic raw);
+
+  @protected
+  PqzAnonNotes dco_decode_pqz_anon_notes(dynamic raw);
+
+  @protected
+  PqzAnonOwed dco_decode_pqz_anon_owed(dynamic raw);
+
+  @protected
+  PqzAnonOwedBy dco_decode_pqz_anon_owed_by(dynamic raw);
+
+  @protected
+  PqzAnonOwedExit dco_decode_pqz_anon_owed_exit(dynamic raw);
+
+  @protected
+  PqzAnonOwes dco_decode_pqz_anon_owes(dynamic raw);
+
+  @protected
+  PqzAnonOwnSteps dco_decode_pqz_anon_own_steps(dynamic raw);
+
+  @protected
+  PqzAnonPayout dco_decode_pqz_anon_payout(dynamic raw);
+
+  @protected
+  PqzAnonPostAspRoot dco_decode_pqz_anon_post_asp_root(dynamic raw);
+
+  @protected
+  PqzAnonRagequit dco_decode_pqz_anon_ragequit(dynamic raw);
+
+  @protected
+  PqzAnonRagequitHandoff dco_decode_pqz_anon_ragequit_handoff(dynamic raw);
+
+  @protected
+  PqzAnonRagequitProve dco_decode_pqz_anon_ragequit_prove(dynamic raw);
+
+  @protected
+  PqzAnonRagequitSign dco_decode_pqz_anon_ragequit_sign(dynamic raw);
+
+  @protected
+  PqzAnonRagequitTerms dco_decode_pqz_anon_ragequit_terms(dynamic raw);
+
+  @protected
+  PqzAnonRelayer dco_decode_pqz_anon_relayer(dynamic raw);
+
+  @protected
+  PqzAnonRequestAuth dco_decode_pqz_anon_request_auth(dynamic raw);
+
+  @protected
+  PqzAnonScanRequest dco_decode_pqz_anon_scan_request(dynamic raw);
+
+  @protected
+  PqzAnonSpend dco_decode_pqz_anon_spend(dynamic raw);
+
+  @protected
+  PqzAnonStepTwo dco_decode_pqz_anon_step_two(dynamic raw);
+
+  @protected
+  PqzAnonTaxContinue dco_decode_pqz_anon_tax_continue(dynamic raw);
+
+  @protected
+  PqzAnonTaxNext dco_decode_pqz_anon_tax_next(dynamic raw);
+
+  @protected
+  PqzAnonTaxPaid dco_decode_pqz_anon_tax_paid(dynamic raw);
+
+  @protected
+  PqzAnonTaxPay dco_decode_pqz_anon_tax_pay(dynamic raw);
+
+  @protected
+  PqzAnonTaxReviewView dco_decode_pqz_anon_tax_review_view(dynamic raw);
+
+  @protected
+  PqzAnonTaxTerms dco_decode_pqz_anon_tax_terms(dynamic raw);
+
+  @protected
+  PqzAnonTier dco_decode_pqz_anon_tier(dynamic raw);
+
+  @protected
+  PqzAnonVersion dco_decode_pqz_anon_version(dynamic raw);
+
+  @protected
+  PqzAnonVersionUse dco_decode_pqz_anon_version_use(dynamic raw);
+
+  @protected
+  PqzAnonVersions dco_decode_pqz_anon_versions(dynamic raw);
+
+  @protected
+  PqzAnonViewExport dco_decode_pqz_anon_view_export(dynamic raw);
+
+  @protected
+  PqzAnonViewImport dco_decode_pqz_anon_view_import(dynamic raw);
+
+  @protected
+  PqzAnonViewKeyView dco_decode_pqz_anon_view_key_view(dynamic raw);
+
+  @protected
+  PqzAnonViewScope dco_decode_pqz_anon_view_scope(dynamic raw);
+
+  @protected
+  PqzAnonWithdraw dco_decode_pqz_anon_withdraw(dynamic raw);
+
+  @protected
+  PqzAnonWithdrawState dco_decode_pqz_anon_withdraw_state(dynamic raw);
+
+  @protected
+  PqzAuditEntry dco_decode_pqz_audit_entry(dynamic raw);
+
+  @protected
+  PqzAuditLeg dco_decode_pqz_audit_leg(dynamic raw);
+
+  @protected
+  PqzAuditPaid dco_decode_pqz_audit_paid(dynamic raw);
+
+  @protected
+  PqzAuditRead dco_decode_pqz_audit_read(dynamic raw);
+
+  @protected
+  PqzAuditReadRequest dco_decode_pqz_audit_read_request(dynamic raw);
+
+  @protected
+  PqzAuditTax dco_decode_pqz_audit_tax(dynamic raw);
 
   @protected
   PqzBalance dco_decode_pqz_balance(dynamic raw);
@@ -1931,16 +3123,82 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   PqzBalanceRequest dco_decode_pqz_balance_request(dynamic raw);
 
   @protected
+  PqzHiddenFee dco_decode_pqz_hidden_fee(dynamic raw);
+
+  @protected
   PqzLeg dco_decode_pqz_leg(dynamic raw);
 
   @protected
+  PqzReceived dco_decode_pqz_received(dynamic raw);
+
+  @protected
+  PqzReceivedFrom dco_decode_pqz_received_from(dynamic raw);
+
+  @protected
+  PqzReceivedPage dco_decode_pqz_received_page(dynamic raw);
+
+  @protected
+  PqzReceivedRequest dco_decode_pqz_received_request(dynamic raw);
+
+  @protected
+  PqzReceivedTax dco_decode_pqz_received_tax(dynamic raw);
+
+  @protected
   PqzShield dco_decode_pqz_shield(dynamic raw);
+
+  @protected
+  PqzShieldPayer dco_decode_pqz_shield_payer(dynamic raw);
+
+  @protected
+  PqzSignerConfig dco_decode_pqz_signer_config(dynamic raw);
+
+  @protected
+  PqzTaxChange dco_decode_pqz_tax_change(dynamic raw);
+
+  @protected
+  PqzTaxPay dco_decode_pqz_tax_pay(dynamic raw);
+
+  @protected
+  PqzTaxPayment dco_decode_pqz_tax_payment(dynamic raw);
+
+  @protected
+  PqzTaxReceivedPage dco_decode_pqz_tax_received_page(dynamic raw);
+
+  @protected
+  PqzTaxReference dco_decode_pqz_tax_reference(dynamic raw);
+
+  @protected
+  PqzTaxReread dco_decode_pqz_tax_reread(dynamic raw);
+
+  @protected
+  PqzTaxReview dco_decode_pqz_tax_review(dynamic raw);
+
+  @protected
+  PqzTaxRole dco_decode_pqz_tax_role(dynamic raw);
+
+  @protected
+  PqzTaxSeal dco_decode_pqz_tax_seal(dynamic raw);
+
+  @protected
+  PqzTaxSent dco_decode_pqz_tax_sent(dynamic raw);
+
+  @protected
+  PqzTaxSentAmounts dco_decode_pqz_tax_sent_amounts(dynamic raw);
+
+  @protected
+  PqzTaxSentPayment dco_decode_pqz_tax_sent_payment(dynamic raw);
+
+  @protected
+  PqzTaxSentRequest dco_decode_pqz_tax_sent_request(dynamic raw);
 
   @protected
   PqzTransfer dco_decode_pqz_transfer(dynamic raw);
 
   @protected
   PqzTransferMulti dco_decode_pqz_transfer_multi(dynamic raw);
+
+  @protected
+  PqzUnread dco_decode_pqz_unread(dynamic raw);
 
   @protected
   PqzUnshield dco_decode_pqz_unshield(dynamic raw);
@@ -1965,6 +3223,24 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   ProfileUnlock dco_decode_profile_unlock(dynamic raw);
+
+  @protected
+  PublicWrapFacts dco_decode_public_wrap_facts(dynamic raw);
+
+  @protected
+  PublicWrapPlaces dco_decode_public_wrap_places(dynamic raw);
+
+  @protected
+  PublicWrapResult dco_decode_public_wrap_result(dynamic raw);
+
+  @protected
+  PublicWrapWarning dco_decode_public_wrap_warning(dynamic raw);
+
+  @protected
+  PublicWraps dco_decode_public_wraps(dynamic raw);
+
+  @protected
+  PublicWrapsCreated dco_decode_public_wraps_created(dynamic raw);
 
   @protected
   (int, int) dco_decode_record_u_32_u_32(dynamic raw);
@@ -2078,6 +3354,42 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   SubmitQuote dco_decode_submit_quote(dynamic raw);
 
   @protected
+  TaxChoice dco_decode_tax_choice(dynamic raw);
+
+  @protected
+  TaxClassView dco_decode_tax_class_view(dynamic raw);
+
+  @protected
+  TaxDifference dco_decode_tax_difference(dynamic raw);
+
+  @protected
+  TaxFit dco_decode_tax_fit(dynamic raw);
+
+  @protected
+  TaxFitOffer dco_decode_tax_fit_offer(dynamic raw);
+
+  @protected
+  TaxInvoice dco_decode_tax_invoice(dynamic raw);
+
+  @protected
+  TaxKnown dco_decode_tax_known(dynamic raw);
+
+  @protected
+  TaxLanding dco_decode_tax_landing(dynamic raw);
+
+  @protected
+  TaxOpened dco_decode_tax_opened(dynamic raw);
+
+  @protected
+  TaxReceived dco_decode_tax_received(dynamic raw);
+
+  @protected
+  TaxSellerMatch dco_decode_tax_seller_match(dynamic raw);
+
+  @protected
+  TaxSentReference dco_decode_tax_sent_reference(dynamic raw);
+
+  @protected
   TokenBalance dco_decode_token_balance(dynamic raw);
 
   @protected
@@ -2144,13 +3456,22 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   UaDeprecateToken dco_decode_ua_deprecate_token(dynamic raw);
 
   @protected
+  UaDisableAuditor dco_decode_ua_disable_auditor(dynamic raw);
+
+  @protected
   UaDisableFeature dco_decode_ua_disable_feature(dynamic raw);
 
   @protected
   UaDisableWrap dco_decode_ua_disable_wrap(dynamic raw);
 
   @protected
+  UaEnableAuditor dco_decode_ua_enable_auditor(dynamic raw);
+
+  @protected
   UaEnableFeature dco_decode_ua_enable_feature(dynamic raw);
+
+  @protected
+  UaEnrolAuditorKey dco_decode_ua_enrol_auditor_key(dynamic raw);
 
   @protected
   UaExecuteRate dco_decode_ua_execute_rate(dynamic raw);
@@ -2210,6 +3531,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   UaRenounceRole dco_decode_ua_renounce_role(dynamic raw);
 
   @protected
+  UaRetireConfTaxClass dco_decode_ua_retire_conf_tax_class(dynamic raw);
+
+  @protected
   UaRevokeApproval dco_decode_ua_revoke_approval(dynamic raw);
 
   @protected
@@ -2237,6 +3561,18 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   UaSetCompliance dco_decode_ua_set_compliance(dynamic raw);
 
   @protected
+  UaSetConfFeeFloors dco_decode_ua_set_conf_fee_floors(dynamic raw);
+
+  @protected
+  UaSetConfMinAmt dco_decode_ua_set_conf_min_amt(dynamic raw);
+
+  @protected
+  UaSetConfTaxAccount dco_decode_ua_set_conf_tax_account(dynamic raw);
+
+  @protected
+  UaSetConfTaxClass dco_decode_ua_set_conf_tax_class(dynamic raw);
+
+  @protected
   UaSetDenied dco_decode_ua_set_denied(dynamic raw);
 
   @protected
@@ -2247,6 +3583,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   UaSetGrant dco_decode_ua_set_grant(dynamic raw);
+
+  @protected
+  UaSetGroupAuditor dco_decode_ua_set_group_auditor(dynamic raw);
 
   @protected
   UaSetKycProvider dco_decode_ua_set_kyc_provider(dynamic raw);
@@ -2267,6 +3606,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   UaSetProofStore dco_decode_ua_set_proof_store(dynamic raw);
 
   @protected
+  UaSetTaxAccountOf dco_decode_ua_set_tax_account_of(dynamic raw);
+
+  @protected
   UaSetTaxRate dco_decode_ua_set_tax_rate(dynamic raw);
 
   @protected
@@ -2274,6 +3616,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   UaSetTokenKindEnabled dco_decode_ua_set_token_kind_enabled(dynamic raw);
+
+  @protected
+  UaSetUaAuditor dco_decode_ua_set_ua_auditor(dynamic raw);
+
+  @protected
+  UaSetUaAuditorGroup dco_decode_ua_set_ua_auditor_group(dynamic raw);
 
   @protected
   UaSetVerifierFee dco_decode_ua_set_verifier_fee(dynamic raw);
@@ -2300,6 +3648,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   Unlock dco_decode_unlock(dynamic raw);
 
   @protected
+  UnsignedRegistrationView dco_decode_unsigned_registration_view(dynamic raw);
+
+  @protected
+  UnsignedWrite dco_decode_unsigned_write(dynamic raw);
+
+  @protected
   Unwrap dco_decode_unwrap(dynamic raw);
 
   @protected
@@ -2324,6 +3678,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   Wrap dco_decode_wrap(dynamic raw);
 
   @protected
+  WrapKind dco_decode_wrap_kind(dynamic raw);
+
+  @protected
   WrapLeg dco_decode_wrap_leg(dynamic raw);
 
   @protected
@@ -2336,13 +3693,211 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   WrapToUa dco_decode_wrap_to_ua(dynamic raw);
 
   @protected
+  ZetherAnonAmount dco_decode_zether_anon_amount(dynamic raw);
+
+  @protected
+  ZetherAnonAspLists dco_decode_zether_anon_asp_lists(dynamic raw);
+
+  @protected
+  ZetherAnonAttempt dco_decode_zether_anon_attempt(dynamic raw);
+
+  @protected
+  ZetherAnonAudit dco_decode_zether_anon_audit(dynamic raw);
+
+  @protected
+  ZetherAnonAuditAmount dco_decode_zether_anon_audit_amount(dynamic raw);
+
+  @protected
+  ZetherAnonAuditDeposit dco_decode_zether_anon_audit_deposit(dynamic raw);
+
+  @protected
+  ZetherAnonAuditLeg dco_decode_zether_anon_audit_leg(dynamic raw);
+
+  @protected
+  ZetherAnonAuditLink dco_decode_zether_anon_audit_link(dynamic raw);
+
+  @protected
+  ZetherAnonAuditRequest dco_decode_zether_anon_audit_request(dynamic raw);
+
+  @protected
+  ZetherAnonAuditSpend dco_decode_zether_anon_audit_spend(dynamic raw);
+
+  @protected
+  ZetherAnonCredit dco_decode_zether_anon_credit(dynamic raw);
+
+  @protected
+  ZetherAnonCustodian dco_decode_zether_anon_custodian(dynamic raw);
+
+  @protected
+  ZetherAnonCustody dco_decode_zether_anon_custody(dynamic raw);
+
+  @protected
+  ZetherAnonCustodyAttest dco_decode_zether_anon_custody_attest(dynamic raw);
+
+  @protected
+  ZetherAnonCustodyAttestation dco_decode_zether_anon_custody_attestation(
+    dynamic raw,
+  );
+
+  @protected
+  ZetherAnonCustodyAttested dco_decode_zether_anon_custody_attested(
+    dynamic raw,
+  );
+
+  @protected
+  ZetherAnonCustodyCheck dco_decode_zether_anon_custody_check(dynamic raw);
+
+  @protected
+  ZetherAnonCustodyDeposit dco_decode_zether_anon_custody_deposit(dynamic raw);
+
+  @protected
+  ZetherAnonCustodyRecord dco_decode_zether_anon_custody_record(dynamic raw);
+
+  @protected
+  ZetherAnonDelivery dco_decode_zether_anon_delivery(dynamic raw);
+
+  @protected
+  ZetherAnonDepositHidden dco_decode_zether_anon_deposit_hidden(dynamic raw);
+
+  @protected
+  ZetherAnonDepositPublic dco_decode_zether_anon_deposit_public(dynamic raw);
+
+  @protected
+  ZetherAnonExclude dco_decode_zether_anon_exclude(dynamic raw);
+
+  @protected
+  ZetherAnonExit dco_decode_zether_anon_exit(dynamic raw);
+
+  @protected
+  ZetherAnonGroupDeposit dco_decode_zether_anon_group_deposit(dynamic raw);
+
+  @protected
+  ZetherAnonLeg dco_decode_zether_anon_leg(dynamic raw);
+
+  @protected
+  ZetherAnonNote dco_decode_zether_anon_note(dynamic raw);
+
+  @protected
+  ZetherAnonNoteChange dco_decode_zether_anon_note_change(dynamic raw);
+
+  @protected
+  ZetherAnonNoteRef dco_decode_zether_anon_note_ref(dynamic raw);
+
+  @protected
+  ZetherAnonNoteState dco_decode_zether_anon_note_state(dynamic raw);
+
+  @protected
+  ZetherAnonNotes dco_decode_zether_anon_notes(dynamic raw);
+
+  @protected
+  ZetherAnonRagequit dco_decode_zether_anon_ragequit(dynamic raw);
+
+  @protected
+  ZetherAnonRagequitHandoff dco_decode_zether_anon_ragequit_handoff(
+    dynamic raw,
+  );
+
+  @protected
+  ZetherAnonRagequitProve dco_decode_zether_anon_ragequit_prove(dynamic raw);
+
+  @protected
+  ZetherAnonRagequitSign dco_decode_zether_anon_ragequit_sign(dynamic raw);
+
+  @protected
+  ZetherAnonRagequitTerms dco_decode_zether_anon_ragequit_terms(dynamic raw);
+
+  @protected
+  ZetherAnonRelayer dco_decode_zether_anon_relayer(dynamic raw);
+
+  @protected
+  ZetherAnonScanRequest dco_decode_zether_anon_scan_request(dynamic raw);
+
+  @protected
+  ZetherAnonSetAspRoot dco_decode_zether_anon_set_asp_root(dynamic raw);
+
+  @protected
+  ZetherAnonTaxCredit dco_decode_zether_anon_tax_credit(dynamic raw);
+
+  @protected
+  ZetherAnonTaxDetail dco_decode_zether_anon_tax_detail(dynamic raw);
+
+  @protected
+  ZetherAnonTaxPay dco_decode_zether_anon_tax_pay(dynamic raw);
+
+  @protected
+  ZetherAnonTaxPayment dco_decode_zether_anon_tax_payment(dynamic raw);
+
+  @protected
+  ZetherAnonTaxReference dco_decode_zether_anon_tax_reference(dynamic raw);
+
+  @protected
+  ZetherAnonTier dco_decode_zether_anon_tier(dynamic raw);
+
+  @protected
+  ZetherAnonVersion dco_decode_zether_anon_version(dynamic raw);
+
+  @protected
+  ZetherAnonVersionUse dco_decode_zether_anon_version_use(dynamic raw);
+
+  @protected
+  ZetherAnonVersions dco_decode_zether_anon_versions(dynamic raw);
+
+  @protected
+  ZetherAnonViewExport dco_decode_zether_anon_view_export(dynamic raw);
+
+  @protected
+  ZetherAnonViewImport dco_decode_zether_anon_view_import(dynamic raw);
+
+  @protected
+  ZetherAnonViewKeyView dco_decode_zether_anon_view_key_view(dynamic raw);
+
+  @protected
+  ZetherAnonViewScope dco_decode_zether_anon_view_scope(dynamic raw);
+
+  @protected
+  ZetherAnonWithdraw dco_decode_zether_anon_withdraw(dynamic raw);
+
+  @protected
+  ZetherAnonWithdrawHidden dco_decode_zether_anon_withdraw_hidden(dynamic raw);
+
+  @protected
+  ZetherAnonWithdrawState dco_decode_zether_anon_withdraw_state(dynamic raw);
+
+  @protected
+  ZetherAuditEntry dco_decode_zether_audit_entry(dynamic raw);
+
+  @protected
+  ZetherAuditLeg dco_decode_zether_audit_leg(dynamic raw);
+
+  @protected
+  ZetherAuditLine dco_decode_zether_audit_line(dynamic raw);
+
+  @protected
+  ZetherAuditPaid dco_decode_zether_audit_paid(dynamic raw);
+
+  @protected
+  ZetherAuditRead dco_decode_zether_audit_read(dynamic raw);
+
+  @protected
+  ZetherAuditReadRequest dco_decode_zether_audit_read_request(dynamic raw);
+
+  @protected
+  ZetherAuditTax dco_decode_zether_audit_tax(dynamic raw);
+
+  @protected
   ZetherAuditorChoice dco_decode_zether_auditor_choice(dynamic raw);
+
+  @protected
+  ZetherAuditorOf dco_decode_zether_auditor_of(dynamic raw);
 
   @protected
   ZetherBalance dco_decode_zether_balance(dynamic raw);
 
   @protected
   ZetherBalanceRequest dco_decode_zether_balance_request(dynamic raw);
+
+  @protected
+  ZetherHiddenFee dco_decode_zether_hidden_fee(dynamic raw);
 
   @protected
   ZetherKeyInfo dco_decode_zether_key_info(dynamic raw);
@@ -2357,6 +3912,24 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   ZetherOwnerSetMode dco_decode_zether_owner_set_mode(dynamic raw);
 
   @protected
+  ZetherPaymentAuditor dco_decode_zether_payment_auditor(dynamic raw);
+
+  @protected
+  ZetherPaymentAuditors dco_decode_zether_payment_auditors(dynamic raw);
+
+  @protected
+  ZetherPoolRelease dco_decode_zether_pool_release(dynamic raw);
+
+  @protected
+  ZetherReceived dco_decode_zether_received(dynamic raw);
+
+  @protected
+  ZetherReceivedFrom dco_decode_zether_received_from(dynamic raw);
+
+  @protected
+  ZetherReceivedPage dco_decode_zether_received_page(dynamic raw);
+
+  @protected
   ZetherRollOver dco_decode_zether_roll_over(dynamic raw);
 
   @protected
@@ -2364,6 +3937,54 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   ZetherShield dco_decode_zether_shield(dynamic raw);
+
+  @protected
+  ZetherTaxChange dco_decode_zether_tax_change(dynamic raw);
+
+  @protected
+  ZetherTaxCredits dco_decode_zether_tax_credits(dynamic raw);
+
+  @protected
+  ZetherTaxCreditsRequest dco_decode_zether_tax_credits_request(dynamic raw);
+
+  @protected
+  ZetherTaxInvoiceRequest dco_decode_zether_tax_invoice_request(dynamic raw);
+
+  @protected
+  ZetherTaxMatch dco_decode_zether_tax_match(dynamic raw);
+
+  @protected
+  ZetherTaxMeant dco_decode_zether_tax_meant(dynamic raw);
+
+  @protected
+  ZetherTaxPay dco_decode_zether_tax_pay(dynamic raw);
+
+  @protected
+  ZetherTaxPayment dco_decode_zether_tax_payment(dynamic raw);
+
+  @protected
+  ZetherTaxReceived dco_decode_zether_tax_received(dynamic raw);
+
+  @protected
+  ZetherTaxReceiver dco_decode_zether_tax_receiver(dynamic raw);
+
+  @protected
+  ZetherTaxReference dco_decode_zether_tax_reference(dynamic raw);
+
+  @protected
+  ZetherTaxReview dco_decode_zether_tax_review(dynamic raw);
+
+  @protected
+  ZetherTaxSeal dco_decode_zether_tax_seal(dynamic raw);
+
+  @protected
+  ZetherTaxSent dco_decode_zether_tax_sent(dynamic raw);
+
+  @protected
+  ZetherTaxSentPayment dco_decode_zether_tax_sent_payment(dynamic raw);
+
+  @protected
+  ZetherTaxSentRequest dco_decode_zether_tax_sent_request(dynamic raw);
 
   @protected
   ZetherTransfer dco_decode_zether_transfer(dynamic raw);
@@ -2402,8 +4023,32 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  ArcAnonReceive
+  sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcAnonReceive(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ArcImportReview
   sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcImportReview(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ArcPqzAnonLinkReview
+  sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonLinkReview(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ArcPqzAnonTaxReview
+  sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonTaxReview(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ArcPqzAnonViewKey
+  sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
     SseDeserializer deserializer,
   );
 
@@ -2440,6 +4085,18 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   ArcSubscription
   sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSubscription(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ArcUnsignedRegistration
+  sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcUnsignedRegistration(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ArcZetherAnonViewKey
+  sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcZetherAnonViewKey(
     SseDeserializer deserializer,
   );
 
@@ -2570,8 +4227,32 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  ArcAnonReceive
+  sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcAnonReceive(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ArcImportReview
   sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcImportReview(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ArcPqzAnonLinkReview
+  sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonLinkReview(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ArcPqzAnonTaxReview
+  sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonTaxReview(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ArcPqzAnonViewKey
+  sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
     SseDeserializer deserializer,
   );
 
@@ -2608,6 +4289,18 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   ArcSubscription
   sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSubscription(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ArcUnsignedRegistration
+  sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcUnsignedRegistration(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ArcZetherAnonViewKey
+  sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcZetherAnonViewKey(
     SseDeserializer deserializer,
   );
 
@@ -2723,8 +4416,32 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  ArcAnonReceive
+  sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcAnonReceive(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ArcImportReview
   sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcImportReview(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ArcPqzAnonLinkReview
+  sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonLinkReview(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ArcPqzAnonTaxReview
+  sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonTaxReview(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ArcPqzAnonViewKey
+  sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
     SseDeserializer deserializer,
   );
 
@@ -2761,6 +4478,18 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   ArcSubscription
   sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSubscription(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ArcUnsignedRegistration
+  sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcUnsignedRegistration(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ArcZetherAnonViewKey
+  sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcZetherAnonViewKey(
     SseDeserializer deserializer,
   );
 
@@ -2888,6 +4617,49 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   AddWatch sse_decode_add_watch(SseDeserializer deserializer);
 
   @protected
+  AdminAct sse_decode_admin_act(SseDeserializer deserializer);
+
+  @protected
+  AnonDedication sse_decode_anon_dedication(SseDeserializer deserializer);
+
+  @protected
+  AnonExclusion sse_decode_anon_exclusion(SseDeserializer deserializer);
+
+  @protected
+  AnonOwed sse_decode_anon_owed(SseDeserializer deserializer);
+
+  @protected
+  AnonPayee sse_decode_anon_payee(SseDeserializer deserializer);
+
+  @protected
+  AnonPayeeTerms sse_decode_anon_payee_terms(SseDeserializer deserializer);
+
+  @protected
+  AnonPaymentNotice sse_decode_anon_payment_notice(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  AnonReceiveCall sse_decode_anon_receive_call(SseDeserializer deserializer);
+
+  @protected
+  AnonReceiveRequest sse_decode_anon_receive_request(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  AnonReceiveStep sse_decode_anon_receive_step(SseDeserializer deserializer);
+
+  @protected
+  AnonReceiveTerm sse_decode_anon_receive_term(SseDeserializer deserializer);
+
+  @protected
+  AnonReceiveView sse_decode_anon_receive_view(SseDeserializer deserializer);
+
+  @protected
+  AnonReceived sse_decode_anon_received(SseDeserializer deserializer);
+
+  @protected
   Assertion sse_decode_assertion(SseDeserializer deserializer);
 
   @protected
@@ -2901,6 +4673,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   AuditorConsent sse_decode_auditor_consent(SseDeserializer deserializer);
+
+  @protected
+  AuditorListConsent sse_decode_auditor_list_consent(
+    SseDeserializer deserializer,
+  );
 
   @protected
   AuthError sse_decode_auth_error(SseDeserializer deserializer);
@@ -2924,6 +4701,18 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  ArcAnonReceive
+  sse_decode_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcAnonReceive(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ArcPqzAnonViewKey
+  sse_decode_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ArcRegistryWrite
   sse_decode_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcRegistryWrite(
     SseDeserializer deserializer,
@@ -2932,6 +4721,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   ArcSecretBytes
   sse_decode_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSecretBytes(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ArcZetherAnonViewKey
+  sse_decode_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcZetherAnonViewKey(
     SseDeserializer deserializer,
   );
 
@@ -2959,10 +4754,41 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   AddWatch sse_decode_box_autoadd_add_watch(SseDeserializer deserializer);
 
   @protected
+  AdminAct sse_decode_box_autoadd_admin_act(SseDeserializer deserializer);
+
+  @protected
+  AnonPayee sse_decode_box_autoadd_anon_payee(SseDeserializer deserializer);
+
+  @protected
+  AnonPayeeTerms sse_decode_box_autoadd_anon_payee_terms(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  AnonPaymentNotice sse_decode_box_autoadd_anon_payment_notice(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  AnonReceiveRequest sse_decode_box_autoadd_anon_receive_request(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  AnonReceived sse_decode_box_autoadd_anon_received(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   Assertion sse_decode_box_autoadd_assertion(SseDeserializer deserializer);
 
   @protected
   AuditorConsent sse_decode_box_autoadd_auditor_consent(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  AuditorListConsent sse_decode_box_autoadd_auditor_list_consent(
     SseDeserializer deserializer,
   );
 
@@ -2973,6 +4799,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   BlsMultiPart sse_decode_box_autoadd_bls_multi_part(
     SseDeserializer deserializer,
   );
+
+  @protected
+  bool sse_decode_box_autoadd_bool(SseDeserializer deserializer);
 
   @protected
   Burn sse_decode_box_autoadd_burn(SseDeserializer deserializer);
@@ -2993,6 +4822,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   Caps sse_decode_box_autoadd_caps(SseDeserializer deserializer);
+
+  @protected
+  CheckedInvoice sse_decode_box_autoadd_checked_invoice(
+    SseDeserializer deserializer,
+  );
 
   @protected
   ConfirmDeleteProfile sse_decode_box_autoadd_confirm_delete_profile(
@@ -3025,6 +4859,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  ConfirmPayerLink sse_decode_box_autoadd_confirm_payer_link(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ConfirmPurgeTombstones sse_decode_box_autoadd_confirm_purge_tombstones(
     SseDeserializer deserializer,
   );
@@ -3041,6 +4880,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   CreatePasskeyKey sse_decode_box_autoadd_create_passkey_key(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CreatePublicWraps sse_decode_box_autoadd_create_public_wraps(
     SseDeserializer deserializer,
   );
 
@@ -3114,6 +4958,31 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   ImportedKey sse_decode_box_autoadd_imported_key(SseDeserializer deserializer);
 
   @protected
+  InvoiceChoice sse_decode_box_autoadd_invoice_choice(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  InvoiceReference sse_decode_box_autoadd_invoice_reference(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  InvoiceSigned sse_decode_box_autoadd_invoice_signed(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  InvoiceToken sse_decode_box_autoadd_invoice_token(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  IssuedInvoice sse_decode_box_autoadd_issued_invoice(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   KdfParams sse_decode_box_autoadd_kdf_params(SseDeserializer deserializer);
 
   @protected
@@ -3163,7 +5032,16 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   NativeSend sse_decode_box_autoadd_native_send(SseDeserializer deserializer);
 
   @protected
+  NotNow sse_decode_box_autoadd_not_now(SseDeserializer deserializer);
+
+  @protected
+  NotPossible sse_decode_box_autoadd_not_possible(SseDeserializer deserializer);
+
+  @protected
   OpState sse_decode_box_autoadd_op_state(SseDeserializer deserializer);
+
+  @protected
+  OrderRecord sse_decode_box_autoadd_order_record(SseDeserializer deserializer);
 
   @protected
   OwnerRelay sse_decode_box_autoadd_owner_relay(SseDeserializer deserializer);
@@ -3193,12 +5071,209 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  PqzAnonApart sse_decode_box_autoadd_pqz_anon_apart(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonAspLists sse_decode_box_autoadd_pqz_anon_asp_lists(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonAuditRequest sse_decode_box_autoadd_pqz_anon_audit_request(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonCarrier sse_decode_box_autoadd_pqz_anon_carrier(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonCustodyAttest sse_decode_box_autoadd_pqz_anon_custody_attest(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonCustodyAttestation sse_decode_box_autoadd_pqz_anon_custody_attestation(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonCustodyCheck sse_decode_box_autoadd_pqz_anon_custody_check(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonDepositHidden sse_decode_box_autoadd_pqz_anon_deposit_hidden(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonDepositPublic sse_decode_box_autoadd_pqz_anon_deposit_public(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonExclude sse_decode_box_autoadd_pqz_anon_exclude(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonExit sse_decode_box_autoadd_pqz_anon_exit(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonGroupDepositHidden
+  sse_decode_box_autoadd_pqz_anon_group_deposit_hidden(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonGroupDepositPublic
+  sse_decode_box_autoadd_pqz_anon_group_deposit_public(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonHandoff sse_decode_box_autoadd_pqz_anon_handoff(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonNoteId sse_decode_box_autoadd_pqz_anon_note_id(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonOwed sse_decode_box_autoadd_pqz_anon_owed(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonOwedBy sse_decode_box_autoadd_pqz_anon_owed_by(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonOwes sse_decode_box_autoadd_pqz_anon_owes(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonOwnSteps sse_decode_box_autoadd_pqz_anon_own_steps(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonPostAspRoot sse_decode_box_autoadd_pqz_anon_post_asp_root(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonRagequit sse_decode_box_autoadd_pqz_anon_ragequit(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonRagequitProve sse_decode_box_autoadd_pqz_anon_ragequit_prove(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonRagequitSign sse_decode_box_autoadd_pqz_anon_ragequit_sign(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonRelayer sse_decode_box_autoadd_pqz_anon_relayer(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonScanRequest sse_decode_box_autoadd_pqz_anon_scan_request(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonTaxContinue sse_decode_box_autoadd_pqz_anon_tax_continue(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonTaxPaid sse_decode_box_autoadd_pqz_anon_tax_paid(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonTaxPay sse_decode_box_autoadd_pqz_anon_tax_pay(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonTaxTerms sse_decode_box_autoadd_pqz_anon_tax_terms(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonViewScope sse_decode_box_autoadd_pqz_anon_view_scope(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonWithdraw sse_decode_box_autoadd_pqz_anon_withdraw(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAuditReadRequest sse_decode_box_autoadd_pqz_audit_read_request(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAuditTax sse_decode_box_autoadd_pqz_audit_tax(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   PqzBalanceRequest sse_decode_box_autoadd_pqz_balance_request(
     SseDeserializer deserializer,
   );
 
   @protected
+  PqzHiddenFee sse_decode_box_autoadd_pqz_hidden_fee(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzReceivedRequest sse_decode_box_autoadd_pqz_received_request(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzReceivedTax sse_decode_box_autoadd_pqz_received_tax(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   PqzShield sse_decode_box_autoadd_pqz_shield(SseDeserializer deserializer);
+
+  @protected
+  PqzTaxPayment sse_decode_box_autoadd_pqz_tax_payment(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzTaxSentAmounts sse_decode_box_autoadd_pqz_tax_sent_amounts(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzTaxSentRequest sse_decode_box_autoadd_pqz_tax_sent_request(
+    SseDeserializer deserializer,
+  );
 
   @protected
   PqzTransfer sse_decode_box_autoadd_pqz_transfer(SseDeserializer deserializer);
@@ -3207,6 +5282,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   PqzTransferMulti sse_decode_box_autoadd_pqz_transfer_multi(
     SseDeserializer deserializer,
   );
+
+  @protected
+  PqzUnread sse_decode_box_autoadd_pqz_unread(SseDeserializer deserializer);
 
   @protected
   PqzUnshield sse_decode_box_autoadd_pqz_unshield(SseDeserializer deserializer);
@@ -3289,6 +5367,21 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   SubmitQuote sse_decode_box_autoadd_submit_quote(SseDeserializer deserializer);
+
+  @protected
+  TaxChoice sse_decode_box_autoadd_tax_choice(SseDeserializer deserializer);
+
+  @protected
+  TaxFit sse_decode_box_autoadd_tax_fit(SseDeserializer deserializer);
+
+  @protected
+  TaxInvoice sse_decode_box_autoadd_tax_invoice(SseDeserializer deserializer);
+
+  @protected
+  TaxOpened sse_decode_box_autoadd_tax_opened(SseDeserializer deserializer);
+
+  @protected
+  TaxReceived sse_decode_box_autoadd_tax_received(SseDeserializer deserializer);
 
   @protected
   TradeOrder sse_decode_box_autoadd_trade_order(SseDeserializer deserializer);
@@ -3379,6 +5472,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  UaDisableAuditor sse_decode_box_autoadd_ua_disable_auditor(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   UaDisableFeature sse_decode_box_autoadd_ua_disable_feature(
     SseDeserializer deserializer,
   );
@@ -3389,7 +5487,17 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  UaEnableAuditor sse_decode_box_autoadd_ua_enable_auditor(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   UaEnableFeature sse_decode_box_autoadd_ua_enable_feature(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UaEnrolAuditorKey sse_decode_box_autoadd_ua_enrol_auditor_key(
     SseDeserializer deserializer,
   );
 
@@ -3479,6 +5587,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  UaRetireConfTaxClass sse_decode_box_autoadd_ua_retire_conf_tax_class(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   UaRevokeApproval sse_decode_box_autoadd_ua_revoke_approval(
     SseDeserializer deserializer,
   );
@@ -3524,6 +5637,26 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  UaSetConfFeeFloors sse_decode_box_autoadd_ua_set_conf_fee_floors(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UaSetConfMinAmt sse_decode_box_autoadd_ua_set_conf_min_amt(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UaSetConfTaxAccount sse_decode_box_autoadd_ua_set_conf_tax_account(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UaSetConfTaxClass sse_decode_box_autoadd_ua_set_conf_tax_class(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   UaSetDenied sse_decode_box_autoadd_ua_set_denied(
     SseDeserializer deserializer,
   );
@@ -3540,6 +5673,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   UaSetGrant sse_decode_box_autoadd_ua_set_grant(SseDeserializer deserializer);
+
+  @protected
+  UaSetGroupAuditor sse_decode_box_autoadd_ua_set_group_auditor(
+    SseDeserializer deserializer,
+  );
 
   @protected
   UaSetKycProvider sse_decode_box_autoadd_ua_set_kyc_provider(
@@ -3572,6 +5710,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  UaSetTaxAccountOf sse_decode_box_autoadd_ua_set_tax_account_of(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   UaSetTaxRate sse_decode_box_autoadd_ua_set_tax_rate(
     SseDeserializer deserializer,
   );
@@ -3583,6 +5726,16 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   UaSetTokenKindEnabled sse_decode_box_autoadd_ua_set_token_kind_enabled(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UaSetUaAuditor sse_decode_box_autoadd_ua_set_ua_auditor(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UaSetUaAuditorGroup sse_decode_box_autoadd_ua_set_ua_auditor_group(
     SseDeserializer deserializer,
   );
 
@@ -3645,12 +5798,148 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   WrapToUa sse_decode_box_autoadd_wrap_to_ua(SseDeserializer deserializer);
 
   @protected
+  ZetherAnonAspLists sse_decode_box_autoadd_zether_anon_asp_lists(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonAuditRequest sse_decode_box_autoadd_zether_anon_audit_request(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonCustodyAttest sse_decode_box_autoadd_zether_anon_custody_attest(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonCustodyAttestation
+  sse_decode_box_autoadd_zether_anon_custody_attestation(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonCustodyCheck sse_decode_box_autoadd_zether_anon_custody_check(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonCustodyDeposit sse_decode_box_autoadd_zether_anon_custody_deposit(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonDepositHidden sse_decode_box_autoadd_zether_anon_deposit_hidden(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonDepositPublic sse_decode_box_autoadd_zether_anon_deposit_public(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonExclude sse_decode_box_autoadd_zether_anon_exclude(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonExit sse_decode_box_autoadd_zether_anon_exit(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonGroupDeposit sse_decode_box_autoadd_zether_anon_group_deposit(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonNoteRef sse_decode_box_autoadd_zether_anon_note_ref(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonRagequit sse_decode_box_autoadd_zether_anon_ragequit(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonRagequitProve sse_decode_box_autoadd_zether_anon_ragequit_prove(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonRagequitSign sse_decode_box_autoadd_zether_anon_ragequit_sign(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonRelayer sse_decode_box_autoadd_zether_anon_relayer(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonScanRequest sse_decode_box_autoadd_zether_anon_scan_request(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonSetAspRoot sse_decode_box_autoadd_zether_anon_set_asp_root(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonTaxDetail sse_decode_box_autoadd_zether_anon_tax_detail(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonTaxPay sse_decode_box_autoadd_zether_anon_tax_pay(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonViewScope sse_decode_box_autoadd_zether_anon_view_scope(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonWithdraw sse_decode_box_autoadd_zether_anon_withdraw(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonWithdrawHidden sse_decode_box_autoadd_zether_anon_withdraw_hidden(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAuditReadRequest sse_decode_box_autoadd_zether_audit_read_request(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAuditTax sse_decode_box_autoadd_zether_audit_tax(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ZetherAuditorChoice sse_decode_box_autoadd_zether_auditor_choice(
     SseDeserializer deserializer,
   );
 
   @protected
+  ZetherAuditorOf sse_decode_box_autoadd_zether_auditor_of(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ZetherBalanceRequest sse_decode_box_autoadd_zether_balance_request(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherHiddenFee sse_decode_box_autoadd_zether_hidden_fee(
     SseDeserializer deserializer,
   );
 
@@ -3661,6 +5950,16 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   ZetherOwnerSetMode sse_decode_box_autoadd_zether_owner_set_mode(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherPaymentAuditors sse_decode_box_autoadd_zether_payment_auditors(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherPoolRelease sse_decode_box_autoadd_zether_pool_release(
     SseDeserializer deserializer,
   );
 
@@ -3676,6 +5975,36 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   ZetherShield sse_decode_box_autoadd_zether_shield(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherTaxCreditsRequest sse_decode_box_autoadd_zether_tax_credits_request(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherTaxInvoiceRequest sse_decode_box_autoadd_zether_tax_invoice_request(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherTaxMeant sse_decode_box_autoadd_zether_tax_meant(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherTaxPayment sse_decode_box_autoadd_zether_tax_payment(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherTaxReceived sse_decode_box_autoadd_zether_tax_received(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherTaxSentRequest sse_decode_box_autoadd_zether_tax_sent_request(
     SseDeserializer deserializer,
   );
 
@@ -3705,6 +6034,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  NativeQuote sse_decode_box_native_quote(SseDeserializer deserializer);
+
+  @protected
   Burn sse_decode_burn(SseDeserializer deserializer);
 
   @protected
@@ -3724,6 +6056,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   ChainProfile sse_decode_chain_profile(SseDeserializer deserializer);
+
+  @protected
+  CheckedInvoice sse_decode_checked_invoice(SseDeserializer deserializer);
 
   @protected
   Class sse_decode_class(SseDeserializer deserializer);
@@ -3759,6 +6094,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  ConfirmPayerLink sse_decode_confirm_payer_link(SseDeserializer deserializer);
+
+  @protected
   ConfirmPurgeTombstones sse_decode_confirm_purge_tombstones(
     SseDeserializer deserializer,
   );
@@ -3781,6 +6119,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   CreatePasskeyKey sse_decode_create_passkey_key(SseDeserializer deserializer);
+
+  @protected
+  CreatePublicWraps sse_decode_create_public_wraps(
+    SseDeserializer deserializer,
+  );
 
   @protected
   CreateSeKey sse_decode_create_se_key(SseDeserializer deserializer);
@@ -3826,6 +6169,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   Finality sse_decode_finality(SseDeserializer deserializer);
+
+  @protected
+  FreezeRecord sse_decode_freeze_record(SseDeserializer deserializer);
 
   @protected
   GasBase sse_decode_gas_base(SseDeserializer deserializer);
@@ -3897,7 +6243,28 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   InFlight sse_decode_in_flight(SseDeserializer deserializer);
 
   @protected
+  InvoiceChoice sse_decode_invoice_choice(SseDeserializer deserializer);
+
+  @protected
+  InvoiceOffer sse_decode_invoice_offer(SseDeserializer deserializer);
+
+  @protected
+  InvoicePayment sse_decode_invoice_payment(SseDeserializer deserializer);
+
+  @protected
+  InvoiceReference sse_decode_invoice_reference(SseDeserializer deserializer);
+
+  @protected
+  InvoiceSigned sse_decode_invoice_signed(SseDeserializer deserializer);
+
+  @protected
+  InvoiceToken sse_decode_invoice_token(SseDeserializer deserializer);
+
+  @protected
   PlatformInt64 sse_decode_isize(SseDeserializer deserializer);
+
+  @protected
+  IssuedInvoice sse_decode_issued_invoice(SseDeserializer deserializer);
 
   @protected
   KdfParams sse_decode_kdf_params(SseDeserializer deserializer);
@@ -3919,6 +6286,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   L1Fee sse_decode_l_1_fee(SseDeserializer deserializer);
+
+  @protected
+  LegRecord sse_decode_leg_record(SseDeserializer deserializer);
 
   @protected
   Limits sse_decode_limits(SseDeserializer deserializer);
@@ -3943,6 +6313,24 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   List<AccountRow> sse_decode_list_account_row(SseDeserializer deserializer);
+
+  @protected
+  List<AnonDedication> sse_decode_list_anon_dedication(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<AnonOwed> sse_decode_list_anon_owed(SseDeserializer deserializer);
+
+  @protected
+  List<AnonReceiveStep> sse_decode_list_anon_receive_step(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<AnonReceiveTerm> sse_decode_list_anon_receive_term(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<BlsMultiPart> sse_decode_list_bls_multi_part(
@@ -4026,10 +6414,79 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  List<PqzAnonAskedSigner> sse_decode_list_pqz_anon_asked_signer(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<PqzAnonAttempt> sse_decode_list_pqz_anon_attempt(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<PqzAnonAuditDeposit> sse_decode_list_pqz_anon_audit_deposit(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<PqzAnonAuditSpend> sse_decode_list_pqz_anon_audit_spend(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<PqzAnonNote> sse_decode_list_pqz_anon_note(SseDeserializer deserializer);
+
+  @protected
+  List<PqzAnonOwedExit> sse_decode_list_pqz_anon_owed_exit(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<PqzAnonRelayer> sse_decode_list_pqz_anon_relayer(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<PqzAnonSpend> sse_decode_list_pqz_anon_spend(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<PqzAnonVersion> sse_decode_list_pqz_anon_version(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<PqzAuditLeg> sse_decode_list_pqz_audit_leg(SseDeserializer deserializer);
+
+  @protected
   List<PqzBalance> sse_decode_list_pqz_balance(SseDeserializer deserializer);
 
   @protected
   List<PqzLeg> sse_decode_list_pqz_leg(SseDeserializer deserializer);
+
+  @protected
+  List<PqzReceived> sse_decode_list_pqz_received(SseDeserializer deserializer);
+
+  @protected
+  List<PqzShieldPayer> sse_decode_list_pqz_shield_payer(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<PqzSignerConfig> sse_decode_list_pqz_signer_config(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<PqzTaxChange> sse_decode_list_pqz_tax_change(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<PqzTaxSentPayment> sse_decode_list_pqz_tax_sent_payment(
+    SseDeserializer deserializer,
+  );
 
   @protected
   Uint16List sse_decode_list_prim_u_16_strict(SseDeserializer deserializer);
@@ -4038,10 +6495,23 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   Uint32List sse_decode_list_prim_u_32_strict(SseDeserializer deserializer);
 
   @protected
+  Uint64List sse_decode_list_prim_u_64_strict(SseDeserializer deserializer);
+
+  @protected
   List<int> sse_decode_list_prim_u_8_loose(SseDeserializer deserializer);
 
   @protected
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
+
+  @protected
+  List<PublicWrapFacts> sse_decode_list_public_wrap_facts(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<PublicWrapWarning> sse_decode_list_public_wrap_warning(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<ReviewField> sse_decode_list_review_field(SseDeserializer deserializer);
@@ -4056,6 +6526,22 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   List<StepGas> sse_decode_list_step_gas(SseDeserializer deserializer);
 
   @protected
+  List<TaxClassView> sse_decode_list_tax_class_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<TaxDifference> sse_decode_list_tax_difference(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<TaxFitOffer> sse_decode_list_tax_fit_offer(SseDeserializer deserializer);
+
+  @protected
+  List<TaxReceived> sse_decode_list_tax_received(SseDeserializer deserializer);
+
+  @protected
   List<TokenBalance> sse_decode_list_token_balance(
     SseDeserializer deserializer,
   );
@@ -4064,12 +6550,97 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   List<TokenInfo> sse_decode_list_token_info(SseDeserializer deserializer);
 
   @protected
+  List<UnsignedWrite> sse_decode_list_unsigned_write(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<UserProfileInfo> sse_decode_list_user_profile_info(
     SseDeserializer deserializer,
   );
 
   @protected
+  List<ZetherAnonAttempt> sse_decode_list_zether_anon_attempt(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<ZetherAnonAuditDeposit> sse_decode_list_zether_anon_audit_deposit(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<ZetherAnonAuditLeg> sse_decode_list_zether_anon_audit_leg(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<ZetherAnonAuditSpend> sse_decode_list_zether_anon_audit_spend(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<ZetherAnonCredit> sse_decode_list_zether_anon_credit(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<ZetherAnonNote> sse_decode_list_zether_anon_note(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<ZetherAnonRelayer> sse_decode_list_zether_anon_relayer(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<ZetherAnonTaxCredit> sse_decode_list_zether_anon_tax_credit(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<ZetherAnonTaxPayment> sse_decode_list_zether_anon_tax_payment(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<ZetherAnonVersion> sse_decode_list_zether_anon_version(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<ZetherAuditLeg> sse_decode_list_zether_audit_leg(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<ZetherLeg> sse_decode_list_zether_leg(SseDeserializer deserializer);
+
+  @protected
+  List<ZetherPaymentAuditor> sse_decode_list_zether_payment_auditor(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<ZetherReceived> sse_decode_list_zether_received(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<ZetherTaxChange> sse_decode_list_zether_tax_change(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<ZetherTaxReceived> sse_decode_list_zether_tax_received(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<ZetherTaxSentPayment> sse_decode_list_zether_tax_sent_payment(
+    SseDeserializer deserializer,
+  );
 
   @protected
   ListedDex sse_decode_listed_dex(SseDeserializer deserializer);
@@ -4128,6 +6699,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   NewSeed sse_decode_new_seed(SseDeserializer deserializer);
 
   @protected
+  NotNow sse_decode_not_now(SseDeserializer deserializer);
+
+  @protected
+  NotPossible sse_decode_not_possible(SseDeserializer deserializer);
+
+  @protected
   OpItem sse_decode_op_item(SseDeserializer deserializer);
 
   @protected
@@ -4139,6 +6716,18 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   AllowOpaqueCall?
   sse_decode_opt_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAllowOpaqueCall(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ArcAnonReceive?
+  sse_decode_opt_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcAnonReceive(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ArcPqzAnonViewKey?
+  sse_decode_opt_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
     SseDeserializer deserializer,
   );
 
@@ -4155,8 +6744,32 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  ArcZetherAnonViewKey?
+  sse_decode_opt_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcZetherAnonViewKey(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   EndpointAuth?
   sse_decode_opt_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEndpointAuth(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  AdminAct? sse_decode_opt_box_autoadd_admin_act(SseDeserializer deserializer);
+
+  @protected
+  AnonPayee? sse_decode_opt_box_autoadd_anon_payee(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  AnonPayeeTerms? sse_decode_opt_box_autoadd_anon_payee_terms(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  AnonReceived? sse_decode_opt_box_autoadd_anon_received(
     SseDeserializer deserializer,
   );
 
@@ -4169,12 +6782,25 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  bool? sse_decode_opt_box_autoadd_bool(SseDeserializer deserializer);
+
+  @protected
   ConfirmDeleteUnbacked? sse_decode_opt_box_autoadd_confirm_delete_unbacked(
     SseDeserializer deserializer,
   );
 
   @protected
+  ConfirmImportedResign? sse_decode_opt_box_autoadd_confirm_imported_resign(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ConfirmMigratedSeeds? sse_decode_opt_box_autoadd_confirm_migrated_seeds(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ConfirmPayerLink? sse_decode_opt_box_autoadd_confirm_payer_link(
     SseDeserializer deserializer,
   );
 
@@ -4215,6 +6841,16 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  InvoiceReference? sse_decode_opt_box_autoadd_invoice_reference(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  InvoiceSigned? sse_decode_opt_box_autoadd_invoice_signed(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   KdfParams? sse_decode_opt_box_autoadd_kdf_params(
     SseDeserializer deserializer,
   );
@@ -4244,7 +6880,100 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  OrderRecord? sse_decode_opt_box_autoadd_order_record(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   PasskeyCreated? sse_decode_opt_box_autoadd_passkey_created(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonApart? sse_decode_opt_box_autoadd_pqz_anon_apart(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonAspLists? sse_decode_opt_box_autoadd_pqz_anon_asp_lists(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonCarrier? sse_decode_opt_box_autoadd_pqz_anon_carrier(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonCustodyAttestation?
+  sse_decode_opt_box_autoadd_pqz_anon_custody_attestation(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonExit? sse_decode_opt_box_autoadd_pqz_anon_exit(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonGroupDepositHidden?
+  sse_decode_opt_box_autoadd_pqz_anon_group_deposit_hidden(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonGroupDepositPublic?
+  sse_decode_opt_box_autoadd_pqz_anon_group_deposit_public(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonOwedBy? sse_decode_opt_box_autoadd_pqz_anon_owed_by(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonOwes? sse_decode_opt_box_autoadd_pqz_anon_owes(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonOwnSteps? sse_decode_opt_box_autoadd_pqz_anon_own_steps(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonTaxPaid? sse_decode_opt_box_autoadd_pqz_anon_tax_paid(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonTaxTerms? sse_decode_opt_box_autoadd_pqz_anon_tax_terms(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAuditTax? sse_decode_opt_box_autoadd_pqz_audit_tax(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzHiddenFee? sse_decode_opt_box_autoadd_pqz_hidden_fee(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzReceivedTax? sse_decode_opt_box_autoadd_pqz_received_tax(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzTaxSentAmounts? sse_decode_opt_box_autoadd_pqz_tax_sent_amounts(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzUnread? sse_decode_opt_box_autoadd_pqz_unread(
     SseDeserializer deserializer,
   );
 
@@ -4267,6 +6996,24 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  SubmitQuote? sse_decode_opt_box_autoadd_submit_quote(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  TaxChoice? sse_decode_opt_box_autoadd_tax_choice(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  TaxFit? sse_decode_opt_box_autoadd_tax_fit(SseDeserializer deserializer);
+
+  @protected
+  TaxOpened? sse_decode_opt_box_autoadd_tax_opened(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   int? sse_decode_opt_box_autoadd_u_16(SseDeserializer deserializer);
 
   @protected
@@ -4284,12 +7031,76 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  ZetherAnonAspLists? sse_decode_opt_box_autoadd_zether_anon_asp_lists(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonCustodyAttestation?
+  sse_decode_opt_box_autoadd_zether_anon_custody_attestation(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonExit? sse_decode_opt_box_autoadd_zether_anon_exit(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonGroupDeposit? sse_decode_opt_box_autoadd_zether_anon_group_deposit(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonRelayer? sse_decode_opt_box_autoadd_zether_anon_relayer(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonTaxDetail? sse_decode_opt_box_autoadd_zether_anon_tax_detail(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAuditTax? sse_decode_opt_box_autoadd_zether_audit_tax(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ZetherAuditorChoice? sse_decode_opt_box_autoadd_zether_auditor_choice(
     SseDeserializer deserializer,
   );
 
   @protected
+  ZetherAuditorOf? sse_decode_opt_box_autoadd_zether_auditor_of(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherHiddenFee? sse_decode_opt_box_autoadd_zether_hidden_fee(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherPoolRelease? sse_decode_opt_box_autoadd_zether_pool_release(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<AnonDedication>? sse_decode_opt_list_anon_dedication(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  Uint64List? sse_decode_opt_list_prim_u_64_strict(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   Uint8List? sse_decode_opt_list_prim_u_8_strict(SseDeserializer deserializer);
+
+  @protected
+  OrderRecord sse_decode_order_record(SseDeserializer deserializer);
 
   @protected
   OrderTerms sse_decode_order_terms(SseDeserializer deserializer);
@@ -4302,6 +7113,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   PasskeyCreated sse_decode_passkey_created(SseDeserializer deserializer);
+
+  @protected
+  PauseRecord sse_decode_pause_record(SseDeserializer deserializer);
 
   @protected
   Pay sse_decode_pay(SseDeserializer deserializer);
@@ -4328,6 +7142,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   Payment sse_decode_payment(SseDeserializer deserializer);
 
   @protected
+  PaymentKemAttrs sse_decode_payment_kem_attrs(SseDeserializer deserializer);
+
+  @protected
   Policy sse_decode_policy(SseDeserializer deserializer);
 
   @protected
@@ -4335,6 +7152,287 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   PqzAccountOp sse_decode_pqz_account_op(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonAmount sse_decode_pqz_anon_amount(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonApart sse_decode_pqz_anon_apart(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonAskedSigner sse_decode_pqz_anon_asked_signer(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonAspLists sse_decode_pqz_anon_asp_lists(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonAttempt sse_decode_pqz_anon_attempt(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonAudit sse_decode_pqz_anon_audit(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonAuditAmount sse_decode_pqz_anon_audit_amount(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonAuditDeposit sse_decode_pqz_anon_audit_deposit(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonAuditLink sse_decode_pqz_anon_audit_link(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonAuditRequest sse_decode_pqz_anon_audit_request(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonAuditSpend sse_decode_pqz_anon_audit_spend(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonAvailability sse_decode_pqz_anon_availability(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonCarrier sse_decode_pqz_anon_carrier(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonCustodian sse_decode_pqz_anon_custodian(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonCustody sse_decode_pqz_anon_custody(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonCustodyAttest sse_decode_pqz_anon_custody_attest(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonCustodyAttestation sse_decode_pqz_anon_custody_attestation(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonCustodyAttested sse_decode_pqz_anon_custody_attested(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonCustodyCheck sse_decode_pqz_anon_custody_check(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonCustodyRecord sse_decode_pqz_anon_custody_record(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonDelivery sse_decode_pqz_anon_delivery(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonDepositHidden sse_decode_pqz_anon_deposit_hidden(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonDepositPublic sse_decode_pqz_anon_deposit_public(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonExclude sse_decode_pqz_anon_exclude(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonExit sse_decode_pqz_anon_exit(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonGroupDepositHidden sse_decode_pqz_anon_group_deposit_hidden(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonGroupDepositPublic sse_decode_pqz_anon_group_deposit_public(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonHandoff sse_decode_pqz_anon_handoff(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonLinkAgain sse_decode_pqz_anon_link_again(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonNote sse_decode_pqz_anon_note(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonNoteChange sse_decode_pqz_anon_note_change(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonNoteId sse_decode_pqz_anon_note_id(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonNoteState sse_decode_pqz_anon_note_state(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonNotes sse_decode_pqz_anon_notes(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonOwed sse_decode_pqz_anon_owed(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonOwedBy sse_decode_pqz_anon_owed_by(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonOwedExit sse_decode_pqz_anon_owed_exit(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonOwes sse_decode_pqz_anon_owes(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonOwnSteps sse_decode_pqz_anon_own_steps(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonPayout sse_decode_pqz_anon_payout(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonPostAspRoot sse_decode_pqz_anon_post_asp_root(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonRagequit sse_decode_pqz_anon_ragequit(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonRagequitHandoff sse_decode_pqz_anon_ragequit_handoff(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonRagequitProve sse_decode_pqz_anon_ragequit_prove(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonRagequitSign sse_decode_pqz_anon_ragequit_sign(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonRagequitTerms sse_decode_pqz_anon_ragequit_terms(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonRelayer sse_decode_pqz_anon_relayer(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonRequestAuth sse_decode_pqz_anon_request_auth(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonScanRequest sse_decode_pqz_anon_scan_request(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonSpend sse_decode_pqz_anon_spend(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonStepTwo sse_decode_pqz_anon_step_two(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonTaxContinue sse_decode_pqz_anon_tax_continue(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonTaxNext sse_decode_pqz_anon_tax_next(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonTaxPaid sse_decode_pqz_anon_tax_paid(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonTaxPay sse_decode_pqz_anon_tax_pay(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonTaxReviewView sse_decode_pqz_anon_tax_review_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonTaxTerms sse_decode_pqz_anon_tax_terms(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonTier sse_decode_pqz_anon_tier(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonVersion sse_decode_pqz_anon_version(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonVersionUse sse_decode_pqz_anon_version_use(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonVersions sse_decode_pqz_anon_versions(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonViewExport sse_decode_pqz_anon_view_export(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonViewImport sse_decode_pqz_anon_view_import(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonViewKeyView sse_decode_pqz_anon_view_key_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonViewScope sse_decode_pqz_anon_view_scope(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonWithdraw sse_decode_pqz_anon_withdraw(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonWithdrawState sse_decode_pqz_anon_withdraw_state(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAuditEntry sse_decode_pqz_audit_entry(SseDeserializer deserializer);
+
+  @protected
+  PqzAuditLeg sse_decode_pqz_audit_leg(SseDeserializer deserializer);
+
+  @protected
+  PqzAuditPaid sse_decode_pqz_audit_paid(SseDeserializer deserializer);
+
+  @protected
+  PqzAuditRead sse_decode_pqz_audit_read(SseDeserializer deserializer);
+
+  @protected
+  PqzAuditReadRequest sse_decode_pqz_audit_read_request(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAuditTax sse_decode_pqz_audit_tax(SseDeserializer deserializer);
 
   @protected
   PqzBalance sse_decode_pqz_balance(SseDeserializer deserializer);
@@ -4348,16 +7446,92 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  PqzHiddenFee sse_decode_pqz_hidden_fee(SseDeserializer deserializer);
+
+  @protected
   PqzLeg sse_decode_pqz_leg(SseDeserializer deserializer);
 
   @protected
+  PqzReceived sse_decode_pqz_received(SseDeserializer deserializer);
+
+  @protected
+  PqzReceivedFrom sse_decode_pqz_received_from(SseDeserializer deserializer);
+
+  @protected
+  PqzReceivedPage sse_decode_pqz_received_page(SseDeserializer deserializer);
+
+  @protected
+  PqzReceivedRequest sse_decode_pqz_received_request(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzReceivedTax sse_decode_pqz_received_tax(SseDeserializer deserializer);
+
+  @protected
   PqzShield sse_decode_pqz_shield(SseDeserializer deserializer);
+
+  @protected
+  PqzShieldPayer sse_decode_pqz_shield_payer(SseDeserializer deserializer);
+
+  @protected
+  PqzSignerConfig sse_decode_pqz_signer_config(SseDeserializer deserializer);
+
+  @protected
+  PqzTaxChange sse_decode_pqz_tax_change(SseDeserializer deserializer);
+
+  @protected
+  PqzTaxPay sse_decode_pqz_tax_pay(SseDeserializer deserializer);
+
+  @protected
+  PqzTaxPayment sse_decode_pqz_tax_payment(SseDeserializer deserializer);
+
+  @protected
+  PqzTaxReceivedPage sse_decode_pqz_tax_received_page(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzTaxReference sse_decode_pqz_tax_reference(SseDeserializer deserializer);
+
+  @protected
+  PqzTaxReread sse_decode_pqz_tax_reread(SseDeserializer deserializer);
+
+  @protected
+  PqzTaxReview sse_decode_pqz_tax_review(SseDeserializer deserializer);
+
+  @protected
+  PqzTaxRole sse_decode_pqz_tax_role(SseDeserializer deserializer);
+
+  @protected
+  PqzTaxSeal sse_decode_pqz_tax_seal(SseDeserializer deserializer);
+
+  @protected
+  PqzTaxSent sse_decode_pqz_tax_sent(SseDeserializer deserializer);
+
+  @protected
+  PqzTaxSentAmounts sse_decode_pqz_tax_sent_amounts(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzTaxSentPayment sse_decode_pqz_tax_sent_payment(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzTaxSentRequest sse_decode_pqz_tax_sent_request(
+    SseDeserializer deserializer,
+  );
 
   @protected
   PqzTransfer sse_decode_pqz_transfer(SseDeserializer deserializer);
 
   @protected
   PqzTransferMulti sse_decode_pqz_transfer_multi(SseDeserializer deserializer);
+
+  @protected
+  PqzUnread sse_decode_pqz_unread(SseDeserializer deserializer);
 
   @protected
   PqzUnshield sse_decode_pqz_unshield(SseDeserializer deserializer);
@@ -4386,6 +7560,28 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   ProfileUnlock sse_decode_profile_unlock(SseDeserializer deserializer);
+
+  @protected
+  PublicWrapFacts sse_decode_public_wrap_facts(SseDeserializer deserializer);
+
+  @protected
+  PublicWrapPlaces sse_decode_public_wrap_places(SseDeserializer deserializer);
+
+  @protected
+  PublicWrapResult sse_decode_public_wrap_result(SseDeserializer deserializer);
+
+  @protected
+  PublicWrapWarning sse_decode_public_wrap_warning(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PublicWraps sse_decode_public_wraps(SseDeserializer deserializer);
+
+  @protected
+  PublicWrapsCreated sse_decode_public_wraps_created(
+    SseDeserializer deserializer,
+  );
 
   @protected
   (int, int) sse_decode_record_u_32_u_32(SseDeserializer deserializer);
@@ -4501,6 +7697,42 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   SubmitQuote sse_decode_submit_quote(SseDeserializer deserializer);
 
   @protected
+  TaxChoice sse_decode_tax_choice(SseDeserializer deserializer);
+
+  @protected
+  TaxClassView sse_decode_tax_class_view(SseDeserializer deserializer);
+
+  @protected
+  TaxDifference sse_decode_tax_difference(SseDeserializer deserializer);
+
+  @protected
+  TaxFit sse_decode_tax_fit(SseDeserializer deserializer);
+
+  @protected
+  TaxFitOffer sse_decode_tax_fit_offer(SseDeserializer deserializer);
+
+  @protected
+  TaxInvoice sse_decode_tax_invoice(SseDeserializer deserializer);
+
+  @protected
+  TaxKnown sse_decode_tax_known(SseDeserializer deserializer);
+
+  @protected
+  TaxLanding sse_decode_tax_landing(SseDeserializer deserializer);
+
+  @protected
+  TaxOpened sse_decode_tax_opened(SseDeserializer deserializer);
+
+  @protected
+  TaxReceived sse_decode_tax_received(SseDeserializer deserializer);
+
+  @protected
+  TaxSellerMatch sse_decode_tax_seller_match(SseDeserializer deserializer);
+
+  @protected
+  TaxSentReference sse_decode_tax_sent_reference(SseDeserializer deserializer);
+
+  @protected
   TokenBalance sse_decode_token_balance(SseDeserializer deserializer);
 
   @protected
@@ -4573,13 +7805,24 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   UaDeprecateToken sse_decode_ua_deprecate_token(SseDeserializer deserializer);
 
   @protected
+  UaDisableAuditor sse_decode_ua_disable_auditor(SseDeserializer deserializer);
+
+  @protected
   UaDisableFeature sse_decode_ua_disable_feature(SseDeserializer deserializer);
 
   @protected
   UaDisableWrap sse_decode_ua_disable_wrap(SseDeserializer deserializer);
 
   @protected
+  UaEnableAuditor sse_decode_ua_enable_auditor(SseDeserializer deserializer);
+
+  @protected
   UaEnableFeature sse_decode_ua_enable_feature(SseDeserializer deserializer);
+
+  @protected
+  UaEnrolAuditorKey sse_decode_ua_enrol_auditor_key(
+    SseDeserializer deserializer,
+  );
 
   @protected
   UaExecuteRate sse_decode_ua_execute_rate(SseDeserializer deserializer);
@@ -4649,6 +7892,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   UaRenounceRole sse_decode_ua_renounce_role(SseDeserializer deserializer);
 
   @protected
+  UaRetireConfTaxClass sse_decode_ua_retire_conf_tax_class(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   UaRevokeApproval sse_decode_ua_revoke_approval(SseDeserializer deserializer);
 
   @protected
@@ -4680,6 +7928,24 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   UaSetCompliance sse_decode_ua_set_compliance(SseDeserializer deserializer);
 
   @protected
+  UaSetConfFeeFloors sse_decode_ua_set_conf_fee_floors(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UaSetConfMinAmt sse_decode_ua_set_conf_min_amt(SseDeserializer deserializer);
+
+  @protected
+  UaSetConfTaxAccount sse_decode_ua_set_conf_tax_account(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UaSetConfTaxClass sse_decode_ua_set_conf_tax_class(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   UaSetDenied sse_decode_ua_set_denied(SseDeserializer deserializer);
 
   @protected
@@ -4692,6 +7958,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   UaSetGrant sse_decode_ua_set_grant(SseDeserializer deserializer);
+
+  @protected
+  UaSetGroupAuditor sse_decode_ua_set_group_auditor(
+    SseDeserializer deserializer,
+  );
 
   @protected
   UaSetKycProvider sse_decode_ua_set_kyc_provider(SseDeserializer deserializer);
@@ -4714,6 +7985,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   UaSetProofStore sse_decode_ua_set_proof_store(SseDeserializer deserializer);
 
   @protected
+  UaSetTaxAccountOf sse_decode_ua_set_tax_account_of(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   UaSetTaxRate sse_decode_ua_set_tax_rate(SseDeserializer deserializer);
 
   @protected
@@ -4723,6 +7999,14 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   UaSetTokenKindEnabled sse_decode_ua_set_token_kind_enabled(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UaSetUaAuditor sse_decode_ua_set_ua_auditor(SseDeserializer deserializer);
+
+  @protected
+  UaSetUaAuditorGroup sse_decode_ua_set_ua_auditor_group(
     SseDeserializer deserializer,
   );
 
@@ -4751,6 +8035,14 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   Unlock sse_decode_unlock(SseDeserializer deserializer);
 
   @protected
+  UnsignedRegistrationView sse_decode_unsigned_registration_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UnsignedWrite sse_decode_unsigned_write(SseDeserializer deserializer);
+
+  @protected
   Unwrap sse_decode_unwrap(SseDeserializer deserializer);
 
   @protected
@@ -4775,6 +8067,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   Wrap sse_decode_wrap(SseDeserializer deserializer);
 
   @protected
+  WrapKind sse_decode_wrap_kind(SseDeserializer deserializer);
+
+  @protected
   WrapLeg sse_decode_wrap_leg(SseDeserializer deserializer);
 
   @protected
@@ -4787,9 +8082,292 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   WrapToUa sse_decode_wrap_to_ua(SseDeserializer deserializer);
 
   @protected
+  ZetherAnonAmount sse_decode_zether_anon_amount(SseDeserializer deserializer);
+
+  @protected
+  ZetherAnonAspLists sse_decode_zether_anon_asp_lists(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonAttempt sse_decode_zether_anon_attempt(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonAudit sse_decode_zether_anon_audit(SseDeserializer deserializer);
+
+  @protected
+  ZetherAnonAuditAmount sse_decode_zether_anon_audit_amount(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonAuditDeposit sse_decode_zether_anon_audit_deposit(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonAuditLeg sse_decode_zether_anon_audit_leg(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonAuditLink sse_decode_zether_anon_audit_link(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonAuditRequest sse_decode_zether_anon_audit_request(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonAuditSpend sse_decode_zether_anon_audit_spend(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonCredit sse_decode_zether_anon_credit(SseDeserializer deserializer);
+
+  @protected
+  ZetherAnonCustodian sse_decode_zether_anon_custodian(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonCustody sse_decode_zether_anon_custody(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonCustodyAttest sse_decode_zether_anon_custody_attest(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonCustodyAttestation sse_decode_zether_anon_custody_attestation(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonCustodyAttested sse_decode_zether_anon_custody_attested(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonCustodyCheck sse_decode_zether_anon_custody_check(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonCustodyDeposit sse_decode_zether_anon_custody_deposit(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonCustodyRecord sse_decode_zether_anon_custody_record(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonDelivery sse_decode_zether_anon_delivery(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonDepositHidden sse_decode_zether_anon_deposit_hidden(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonDepositPublic sse_decode_zether_anon_deposit_public(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonExclude sse_decode_zether_anon_exclude(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonExit sse_decode_zether_anon_exit(SseDeserializer deserializer);
+
+  @protected
+  ZetherAnonGroupDeposit sse_decode_zether_anon_group_deposit(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonLeg sse_decode_zether_anon_leg(SseDeserializer deserializer);
+
+  @protected
+  ZetherAnonNote sse_decode_zether_anon_note(SseDeserializer deserializer);
+
+  @protected
+  ZetherAnonNoteChange sse_decode_zether_anon_note_change(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonNoteRef sse_decode_zether_anon_note_ref(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonNoteState sse_decode_zether_anon_note_state(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonNotes sse_decode_zether_anon_notes(SseDeserializer deserializer);
+
+  @protected
+  ZetherAnonRagequit sse_decode_zether_anon_ragequit(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonRagequitHandoff sse_decode_zether_anon_ragequit_handoff(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonRagequitProve sse_decode_zether_anon_ragequit_prove(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonRagequitSign sse_decode_zether_anon_ragequit_sign(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonRagequitTerms sse_decode_zether_anon_ragequit_terms(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonRelayer sse_decode_zether_anon_relayer(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonScanRequest sse_decode_zether_anon_scan_request(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonSetAspRoot sse_decode_zether_anon_set_asp_root(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonTaxCredit sse_decode_zether_anon_tax_credit(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonTaxDetail sse_decode_zether_anon_tax_detail(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonTaxPay sse_decode_zether_anon_tax_pay(SseDeserializer deserializer);
+
+  @protected
+  ZetherAnonTaxPayment sse_decode_zether_anon_tax_payment(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonTaxReference sse_decode_zether_anon_tax_reference(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonTier sse_decode_zether_anon_tier(SseDeserializer deserializer);
+
+  @protected
+  ZetherAnonVersion sse_decode_zether_anon_version(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonVersionUse sse_decode_zether_anon_version_use(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonVersions sse_decode_zether_anon_versions(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonViewExport sse_decode_zether_anon_view_export(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonViewImport sse_decode_zether_anon_view_import(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonViewKeyView sse_decode_zether_anon_view_key_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonViewScope sse_decode_zether_anon_view_scope(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonWithdraw sse_decode_zether_anon_withdraw(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonWithdrawHidden sse_decode_zether_anon_withdraw_hidden(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAnonWithdrawState sse_decode_zether_anon_withdraw_state(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAuditEntry sse_decode_zether_audit_entry(SseDeserializer deserializer);
+
+  @protected
+  ZetherAuditLeg sse_decode_zether_audit_leg(SseDeserializer deserializer);
+
+  @protected
+  ZetherAuditLine sse_decode_zether_audit_line(SseDeserializer deserializer);
+
+  @protected
+  ZetherAuditPaid sse_decode_zether_audit_paid(SseDeserializer deserializer);
+
+  @protected
+  ZetherAuditRead sse_decode_zether_audit_read(SseDeserializer deserializer);
+
+  @protected
+  ZetherAuditReadRequest sse_decode_zether_audit_read_request(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherAuditTax sse_decode_zether_audit_tax(SseDeserializer deserializer);
+
+  @protected
   ZetherAuditorChoice sse_decode_zether_auditor_choice(
     SseDeserializer deserializer,
   );
+
+  @protected
+  ZetherAuditorOf sse_decode_zether_auditor_of(SseDeserializer deserializer);
 
   @protected
   ZetherBalance sse_decode_zether_balance(SseDeserializer deserializer);
@@ -4798,6 +8376,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   ZetherBalanceRequest sse_decode_zether_balance_request(
     SseDeserializer deserializer,
   );
+
+  @protected
+  ZetherHiddenFee sse_decode_zether_hidden_fee(SseDeserializer deserializer);
 
   @protected
   ZetherKeyInfo sse_decode_zether_key_info(SseDeserializer deserializer);
@@ -4816,6 +8397,34 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  ZetherPaymentAuditor sse_decode_zether_payment_auditor(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherPaymentAuditors sse_decode_zether_payment_auditors(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherPoolRelease sse_decode_zether_pool_release(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherReceived sse_decode_zether_received(SseDeserializer deserializer);
+
+  @protected
+  ZetherReceivedFrom sse_decode_zether_received_from(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherReceivedPage sse_decode_zether_received_page(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ZetherRollOver sse_decode_zether_roll_over(SseDeserializer deserializer);
 
   @protected
@@ -4825,6 +8434,68 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   ZetherShield sse_decode_zether_shield(SseDeserializer deserializer);
+
+  @protected
+  ZetherTaxChange sse_decode_zether_tax_change(SseDeserializer deserializer);
+
+  @protected
+  ZetherTaxCredits sse_decode_zether_tax_credits(SseDeserializer deserializer);
+
+  @protected
+  ZetherTaxCreditsRequest sse_decode_zether_tax_credits_request(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherTaxInvoiceRequest sse_decode_zether_tax_invoice_request(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherTaxMatch sse_decode_zether_tax_match(SseDeserializer deserializer);
+
+  @protected
+  ZetherTaxMeant sse_decode_zether_tax_meant(SseDeserializer deserializer);
+
+  @protected
+  ZetherTaxPay sse_decode_zether_tax_pay(SseDeserializer deserializer);
+
+  @protected
+  ZetherTaxPayment sse_decode_zether_tax_payment(SseDeserializer deserializer);
+
+  @protected
+  ZetherTaxReceived sse_decode_zether_tax_received(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherTaxReceiver sse_decode_zether_tax_receiver(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherTaxReference sse_decode_zether_tax_reference(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherTaxReview sse_decode_zether_tax_review(SseDeserializer deserializer);
+
+  @protected
+  ZetherTaxSeal sse_decode_zether_tax_seal(SseDeserializer deserializer);
+
+  @protected
+  ZetherTaxSent sse_decode_zether_tax_sent(SseDeserializer deserializer);
+
+  @protected
+  ZetherTaxSentPayment sse_decode_zether_tax_sent_payment(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherTaxSentRequest sse_decode_zether_tax_sent_request(
+    SseDeserializer deserializer,
+  );
 
   @protected
   ZetherTransfer sse_decode_zether_transfer(SseDeserializer deserializer);
@@ -4874,8 +8545,36 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   void
+  sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcAnonReceive(
+    ArcAnonReceive self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
   sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcImportReview(
     ArcImportReview self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonLinkReview(
+    ArcPqzAnonLinkReview self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonTaxReview(
+    ArcPqzAnonTaxReview self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+    ArcPqzAnonViewKey self,
     SseSerializer serializer,
   );
 
@@ -4918,6 +8617,20 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   void
   sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSubscription(
     ArcSubscription self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcUnsignedRegistration(
+    ArcUnsignedRegistration self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcZetherAnonViewKey(
+    ArcZetherAnonViewKey self,
     SseSerializer serializer,
   );
 
@@ -5070,8 +8783,36 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   void
+  sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcAnonReceive(
+    ArcAnonReceive self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
   sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcImportReview(
     ArcImportReview self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonLinkReview(
+    ArcPqzAnonLinkReview self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonTaxReview(
+    ArcPqzAnonTaxReview self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+    ArcPqzAnonViewKey self,
     SseSerializer serializer,
   );
 
@@ -5114,6 +8855,20 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   void
   sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSubscription(
     ArcSubscription self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcUnsignedRegistration(
+    ArcUnsignedRegistration self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcZetherAnonViewKey(
+    ArcZetherAnonViewKey self,
     SseSerializer serializer,
   );
 
@@ -5329,8 +9084,36 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   void
+  sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcAnonReceive(
+    ArcAnonReceive self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
   sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcImportReview(
     ArcImportReview self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonLinkReview(
+    ArcPqzAnonLinkReview self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonTaxReview(
+    ArcPqzAnonTaxReview self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+    ArcPqzAnonViewKey self,
     SseSerializer serializer,
   );
 
@@ -5373,6 +9156,20 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   void
   sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSubscription(
     ArcSubscription self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcUnsignedRegistration(
+    ArcUnsignedRegistration self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcZetherAnonViewKey(
+    ArcZetherAnonViewKey self,
     SseSerializer serializer,
   );
 
@@ -5519,6 +9316,69 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   void sse_encode_add_watch(AddWatch self, SseSerializer serializer);
 
   @protected
+  void sse_encode_admin_act(AdminAct self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_anon_dedication(
+    AnonDedication self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_anon_exclusion(AnonExclusion self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_anon_owed(AnonOwed self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_anon_payee(AnonPayee self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_anon_payee_terms(
+    AnonPayeeTerms self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_anon_payment_notice(
+    AnonPaymentNotice self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_anon_receive_call(
+    AnonReceiveCall self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_anon_receive_request(
+    AnonReceiveRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_anon_receive_step(
+    AnonReceiveStep self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_anon_receive_term(
+    AnonReceiveTerm self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_anon_receive_view(
+    AnonReceiveView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_anon_received(AnonReceived self, SseSerializer serializer);
+
+  @protected
   void sse_encode_assertion(Assertion self, SseSerializer serializer);
 
   @protected
@@ -5539,6 +9399,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   void sse_encode_auditor_consent(
     AuditorConsent self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_auditor_list_consent(
+    AuditorListConsent self,
     SseSerializer serializer,
   );
 
@@ -5566,6 +9432,20 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   void
+  sse_encode_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcAnonReceive(
+    ArcAnonReceive self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+    ArcPqzAnonViewKey self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
   sse_encode_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcRegistryWrite(
     ArcRegistryWrite self,
     SseSerializer serializer,
@@ -5575,6 +9455,13 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   void
   sse_encode_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSecretBytes(
     ArcSecretBytes self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcZetherAnonViewKey(
+    ArcZetherAnonViewKey self,
     SseSerializer serializer,
   );
 
@@ -5613,6 +9500,42 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_admin_act(
+    AdminAct self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_anon_payee(
+    AnonPayee self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_anon_payee_terms(
+    AnonPayeeTerms self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_anon_payment_notice(
+    AnonPaymentNotice self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_anon_receive_request(
+    AnonReceiveRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_anon_received(
+    AnonReceived self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_assertion(
     Assertion self,
     SseSerializer serializer,
@@ -5621,6 +9544,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   void sse_encode_box_autoadd_auditor_consent(
     AuditorConsent self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_auditor_list_consent(
+    AuditorListConsent self,
     SseSerializer serializer,
   );
 
@@ -5635,6 +9564,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
     BlsMultiPart self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_box_autoadd_bool(bool self, SseSerializer serializer);
 
   @protected
   void sse_encode_box_autoadd_burn(Burn self, SseSerializer serializer);
@@ -5665,6 +9597,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   void sse_encode_box_autoadd_caps(Caps self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_checked_invoice(
+    CheckedInvoice self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_box_autoadd_confirm_delete_profile(
@@ -5703,6 +9641,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_confirm_payer_link(
+    ConfirmPayerLink self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_confirm_purge_tombstones(
     ConfirmPurgeTombstones self,
     SseSerializer serializer,
@@ -5723,6 +9667,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   void sse_encode_box_autoadd_create_passkey_key(
     CreatePasskeyKey self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_create_public_wraps(
+    CreatePublicWraps self,
     SseSerializer serializer,
   );
 
@@ -5829,6 +9779,36 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_invoice_choice(
+    InvoiceChoice self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_invoice_reference(
+    InvoiceReference self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_invoice_signed(
+    InvoiceSigned self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_invoice_token(
+    InvoiceToken self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_issued_invoice(
+    IssuedInvoice self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_kdf_params(
     KdfParams self,
     SseSerializer serializer,
@@ -5898,7 +9878,22 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_not_now(NotNow self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_not_possible(
+    NotPossible self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_op_state(OpState self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_order_record(
+    OrderRecord self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_box_autoadd_owner_relay(
@@ -5940,14 +9935,248 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_pqz_anon_apart(
+    PqzAnonApart self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_asp_lists(
+    PqzAnonAspLists self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_audit_request(
+    PqzAnonAuditRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_carrier(
+    PqzAnonCarrier self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_custody_attest(
+    PqzAnonCustodyAttest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_custody_attestation(
+    PqzAnonCustodyAttestation self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_custody_check(
+    PqzAnonCustodyCheck self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_deposit_hidden(
+    PqzAnonDepositHidden self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_deposit_public(
+    PqzAnonDepositPublic self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_exclude(
+    PqzAnonExclude self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_exit(
+    PqzAnonExit self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_group_deposit_hidden(
+    PqzAnonGroupDepositHidden self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_group_deposit_public(
+    PqzAnonGroupDepositPublic self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_handoff(
+    PqzAnonHandoff self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_note_id(
+    PqzAnonNoteId self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_owed(
+    PqzAnonOwed self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_owed_by(
+    PqzAnonOwedBy self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_owes(
+    PqzAnonOwes self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_own_steps(
+    PqzAnonOwnSteps self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_post_asp_root(
+    PqzAnonPostAspRoot self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_ragequit(
+    PqzAnonRagequit self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_ragequit_prove(
+    PqzAnonRagequitProve self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_ragequit_sign(
+    PqzAnonRagequitSign self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_relayer(
+    PqzAnonRelayer self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_scan_request(
+    PqzAnonScanRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_tax_continue(
+    PqzAnonTaxContinue self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_tax_paid(
+    PqzAnonTaxPaid self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_tax_pay(
+    PqzAnonTaxPay self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_tax_terms(
+    PqzAnonTaxTerms self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_view_scope(
+    PqzAnonViewScope self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_withdraw(
+    PqzAnonWithdraw self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_audit_read_request(
+    PqzAuditReadRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_audit_tax(
+    PqzAuditTax self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_pqz_balance_request(
     PqzBalanceRequest self,
     SseSerializer serializer,
   );
 
   @protected
+  void sse_encode_box_autoadd_pqz_hidden_fee(
+    PqzHiddenFee self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_received_request(
+    PqzReceivedRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_received_tax(
+    PqzReceivedTax self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_pqz_shield(
     PqzShield self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_tax_payment(
+    PqzTaxPayment self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_tax_sent_amounts(
+    PqzTaxSentAmounts self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_tax_sent_request(
+    PqzTaxSentRequest self,
     SseSerializer serializer,
   );
 
@@ -5960,6 +10189,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   void sse_encode_box_autoadd_pqz_transfer_multi(
     PqzTransferMulti self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_unread(
+    PqzUnread self,
     SseSerializer serializer,
   );
 
@@ -6084,6 +10319,33 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_tax_choice(
+    TaxChoice self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_tax_fit(TaxFit self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_tax_invoice(
+    TaxInvoice self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_tax_opened(
+    TaxOpened self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_tax_received(
+    TaxReceived self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_trade_order(
     TradeOrder self,
     SseSerializer serializer,
@@ -6189,6 +10451,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_ua_disable_auditor(
+    UaDisableAuditor self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_ua_disable_feature(
     UaDisableFeature self,
     SseSerializer serializer,
@@ -6201,8 +10469,20 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_ua_enable_auditor(
+    UaEnableAuditor self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_ua_enable_feature(
     UaEnableFeature self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_ua_enrol_auditor_key(
+    UaEnrolAuditorKey self,
     SseSerializer serializer,
   );
 
@@ -6312,6 +10592,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_ua_retire_conf_tax_class(
+    UaRetireConfTaxClass self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_ua_revoke_approval(
     UaRevokeApproval self,
     SseSerializer serializer,
@@ -6366,6 +10652,30 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_ua_set_conf_fee_floors(
+    UaSetConfFeeFloors self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_ua_set_conf_min_amt(
+    UaSetConfMinAmt self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_ua_set_conf_tax_account(
+    UaSetConfTaxAccount self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_ua_set_conf_tax_class(
+    UaSetConfTaxClass self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_ua_set_denied(
     UaSetDenied self,
     SseSerializer serializer,
@@ -6386,6 +10696,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   void sse_encode_box_autoadd_ua_set_grant(
     UaSetGrant self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_ua_set_group_auditor(
+    UaSetGroupAuditor self,
     SseSerializer serializer,
   );
 
@@ -6426,6 +10742,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_ua_set_tax_account_of(
+    UaSetTaxAccountOf self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_ua_set_tax_rate(
     UaSetTaxRate self,
     SseSerializer serializer,
@@ -6440,6 +10762,18 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   void sse_encode_box_autoadd_ua_set_token_kind_enabled(
     UaSetTokenKindEnabled self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_ua_set_ua_auditor(
+    UaSetUaAuditor self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_ua_set_ua_auditor_group(
+    UaSetUaAuditorGroup self,
     SseSerializer serializer,
   );
 
@@ -6528,14 +10862,176 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_zether_anon_asp_lists(
+    ZetherAnonAspLists self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_zether_anon_audit_request(
+    ZetherAnonAuditRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_zether_anon_custody_attest(
+    ZetherAnonCustodyAttest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_zether_anon_custody_attestation(
+    ZetherAnonCustodyAttestation self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_zether_anon_custody_check(
+    ZetherAnonCustodyCheck self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_zether_anon_custody_deposit(
+    ZetherAnonCustodyDeposit self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_zether_anon_deposit_hidden(
+    ZetherAnonDepositHidden self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_zether_anon_deposit_public(
+    ZetherAnonDepositPublic self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_zether_anon_exclude(
+    ZetherAnonExclude self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_zether_anon_exit(
+    ZetherAnonExit self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_zether_anon_group_deposit(
+    ZetherAnonGroupDeposit self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_zether_anon_note_ref(
+    ZetherAnonNoteRef self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_zether_anon_ragequit(
+    ZetherAnonRagequit self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_zether_anon_ragequit_prove(
+    ZetherAnonRagequitProve self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_zether_anon_ragequit_sign(
+    ZetherAnonRagequitSign self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_zether_anon_relayer(
+    ZetherAnonRelayer self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_zether_anon_scan_request(
+    ZetherAnonScanRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_zether_anon_set_asp_root(
+    ZetherAnonSetAspRoot self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_zether_anon_tax_detail(
+    ZetherAnonTaxDetail self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_zether_anon_tax_pay(
+    ZetherAnonTaxPay self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_zether_anon_view_scope(
+    ZetherAnonViewScope self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_zether_anon_withdraw(
+    ZetherAnonWithdraw self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_zether_anon_withdraw_hidden(
+    ZetherAnonWithdrawHidden self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_zether_audit_read_request(
+    ZetherAuditReadRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_zether_audit_tax(
+    ZetherAuditTax self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_zether_auditor_choice(
     ZetherAuditorChoice self,
     SseSerializer serializer,
   );
 
   @protected
+  void sse_encode_box_autoadd_zether_auditor_of(
+    ZetherAuditorOf self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_zether_balance_request(
     ZetherBalanceRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_zether_hidden_fee(
+    ZetherHiddenFee self,
     SseSerializer serializer,
   );
 
@@ -6548,6 +11044,18 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   void sse_encode_box_autoadd_zether_owner_set_mode(
     ZetherOwnerSetMode self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_zether_payment_auditors(
+    ZetherPaymentAuditors self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_zether_pool_release(
+    ZetherPoolRelease self,
     SseSerializer serializer,
   );
 
@@ -6566,6 +11074,42 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   void sse_encode_box_autoadd_zether_shield(
     ZetherShield self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_zether_tax_credits_request(
+    ZetherTaxCreditsRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_zether_tax_invoice_request(
+    ZetherTaxInvoiceRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_zether_tax_meant(
+    ZetherTaxMeant self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_zether_tax_payment(
+    ZetherTaxPayment self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_zether_tax_received(
+    ZetherTaxReceived self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_zether_tax_sent_request(
+    ZetherTaxSentRequest self,
     SseSerializer serializer,
   );
 
@@ -6600,6 +11144,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_box_native_quote(NativeQuote self, SseSerializer serializer);
+
+  @protected
   void sse_encode_burn(Burn self, SseSerializer serializer);
 
   @protected
@@ -6622,6 +11169,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   void sse_encode_chain_profile(ChainProfile self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_checked_invoice(
+    CheckedInvoice self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_class(Class self, SseSerializer serializer);
@@ -6663,6 +11216,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_confirm_payer_link(
+    ConfirmPayerLink self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_confirm_purge_tombstones(
     ConfirmPurgeTombstones self,
     SseSerializer serializer,
@@ -6692,6 +11251,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   void sse_encode_create_passkey_key(
     CreatePasskeyKey self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_create_public_wraps(
+    CreatePublicWraps self,
     SseSerializer serializer,
   );
 
@@ -6745,6 +11310,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   void sse_encode_finality(Finality self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_freeze_record(FreezeRecord self, SseSerializer serializer);
 
   @protected
   void sse_encode_gas_base(GasBase self, SseSerializer serializer);
@@ -6816,7 +11384,34 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   void sse_encode_in_flight(InFlight self, SseSerializer serializer);
 
   @protected
+  void sse_encode_invoice_choice(InvoiceChoice self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_invoice_offer(InvoiceOffer self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_invoice_payment(
+    InvoicePayment self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_invoice_reference(
+    InvoiceReference self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_invoice_signed(InvoiceSigned self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_invoice_token(InvoiceToken self, SseSerializer serializer);
+
+  @protected
   void sse_encode_isize(PlatformInt64 self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_issued_invoice(IssuedInvoice self, SseSerializer serializer);
 
   @protected
   void sse_encode_kdf_params(KdfParams self, SseSerializer serializer);
@@ -6841,6 +11436,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   void sse_encode_l_1_fee(L1Fee self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_leg_record(LegRecord self, SseSerializer serializer);
 
   @protected
   void sse_encode_limits(Limits self, SseSerializer serializer);
@@ -6876,6 +11474,27 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   void sse_encode_list_account_row(
     List<AccountRow> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_anon_dedication(
+    List<AnonDedication> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_anon_owed(List<AnonOwed> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_anon_receive_step(
+    List<AnonReceiveStep> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_anon_receive_term(
+    List<AnonReceiveTerm> self,
     SseSerializer serializer,
   );
 
@@ -6988,6 +11607,66 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_list_pqz_anon_asked_signer(
+    List<PqzAnonAskedSigner> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_pqz_anon_attempt(
+    List<PqzAnonAttempt> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_pqz_anon_audit_deposit(
+    List<PqzAnonAuditDeposit> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_pqz_anon_audit_spend(
+    List<PqzAnonAuditSpend> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_pqz_anon_note(
+    List<PqzAnonNote> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_pqz_anon_owed_exit(
+    List<PqzAnonOwedExit> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_pqz_anon_relayer(
+    List<PqzAnonRelayer> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_pqz_anon_spend(
+    List<PqzAnonSpend> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_pqz_anon_version(
+    List<PqzAnonVersion> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_pqz_audit_leg(
+    List<PqzAuditLeg> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_pqz_balance(
     List<PqzBalance> self,
     SseSerializer serializer,
@@ -6995,6 +11674,36 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   void sse_encode_list_pqz_leg(List<PqzLeg> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_pqz_received(
+    List<PqzReceived> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_pqz_shield_payer(
+    List<PqzShieldPayer> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_pqz_signer_config(
+    List<PqzSignerConfig> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_pqz_tax_change(
+    List<PqzTaxChange> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_pqz_tax_sent_payment(
+    List<PqzTaxSentPayment> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_prim_u_16_strict(
@@ -7009,11 +11718,29 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_list_prim_u_64_strict(
+    Uint64List self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_prim_u_8_loose(List<int> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_prim_u_8_strict(
     Uint8List self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_public_wrap_facts(
+    List<PublicWrapFacts> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_public_wrap_warning(
+    List<PublicWrapWarning> self,
     SseSerializer serializer,
   );
 
@@ -7036,6 +11763,30 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   void sse_encode_list_step_gas(List<StepGas> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_tax_class_view(
+    List<TaxClassView> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_tax_difference(
+    List<TaxDifference> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_tax_fit_offer(
+    List<TaxFitOffer> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_tax_received(
+    List<TaxReceived> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_token_balance(
     List<TokenBalance> self,
     SseSerializer serializer,
@@ -7048,14 +11799,116 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_list_unsigned_write(
+    List<UnsignedWrite> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_user_profile_info(
     List<UserProfileInfo> self,
     SseSerializer serializer,
   );
 
   @protected
+  void sse_encode_list_zether_anon_attempt(
+    List<ZetherAnonAttempt> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_zether_anon_audit_deposit(
+    List<ZetherAnonAuditDeposit> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_zether_anon_audit_leg(
+    List<ZetherAnonAuditLeg> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_zether_anon_audit_spend(
+    List<ZetherAnonAuditSpend> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_zether_anon_credit(
+    List<ZetherAnonCredit> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_zether_anon_note(
+    List<ZetherAnonNote> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_zether_anon_relayer(
+    List<ZetherAnonRelayer> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_zether_anon_tax_credit(
+    List<ZetherAnonTaxCredit> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_zether_anon_tax_payment(
+    List<ZetherAnonTaxPayment> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_zether_anon_version(
+    List<ZetherAnonVersion> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_zether_audit_leg(
+    List<ZetherAuditLeg> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_zether_leg(
     List<ZetherLeg> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_zether_payment_auditor(
+    List<ZetherPaymentAuditor> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_zether_received(
+    List<ZetherReceived> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_zether_tax_change(
+    List<ZetherTaxChange> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_zether_tax_received(
+    List<ZetherTaxReceived> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_zether_tax_sent_payment(
+    List<ZetherTaxSentPayment> self,
     SseSerializer serializer,
   );
 
@@ -7126,6 +11979,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   void sse_encode_new_seed(NewSeed self, SseSerializer serializer);
 
   @protected
+  void sse_encode_not_now(NotNow self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_not_possible(NotPossible self, SseSerializer serializer);
+
+  @protected
   void sse_encode_op_item(OpItem self, SseSerializer serializer);
 
   @protected
@@ -7138,6 +11997,20 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   void
   sse_encode_opt_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAllowOpaqueCall(
     AllowOpaqueCall? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_opt_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcAnonReceive(
+    ArcAnonReceive? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_opt_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+    ArcPqzAnonViewKey? self,
     SseSerializer serializer,
   );
 
@@ -7157,8 +12030,39 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   void
+  sse_encode_opt_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcZetherAnonViewKey(
+    ArcZetherAnonViewKey? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
   sse_encode_opt_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEndpointAuth(
     EndpointAuth? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_admin_act(
+    AdminAct? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_anon_payee(
+    AnonPayee? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_anon_payee_terms(
+    AnonPayeeTerms? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_anon_received(
+    AnonReceived? self,
     SseSerializer serializer,
   );
 
@@ -7175,14 +12079,29 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_bool(bool? self, SseSerializer serializer);
+
+  @protected
   void sse_encode_opt_box_autoadd_confirm_delete_unbacked(
     ConfirmDeleteUnbacked? self,
     SseSerializer serializer,
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_confirm_imported_resign(
+    ConfirmImportedResign? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_confirm_migrated_seeds(
     ConfirmMigratedSeeds? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_confirm_payer_link(
+    ConfirmPayerLink? self,
     SseSerializer serializer,
   );
 
@@ -7232,6 +12151,18 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_invoice_reference(
+    InvoiceReference? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_invoice_signed(
+    InvoiceSigned? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_kdf_params(
     KdfParams? self,
     SseSerializer serializer,
@@ -7274,8 +12205,116 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_order_record(
+    OrderRecord? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_passkey_created(
     PasskeyCreated? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_pqz_anon_apart(
+    PqzAnonApart? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_pqz_anon_asp_lists(
+    PqzAnonAspLists? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_pqz_anon_carrier(
+    PqzAnonCarrier? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_pqz_anon_custody_attestation(
+    PqzAnonCustodyAttestation? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_pqz_anon_exit(
+    PqzAnonExit? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_pqz_anon_group_deposit_hidden(
+    PqzAnonGroupDepositHidden? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_pqz_anon_group_deposit_public(
+    PqzAnonGroupDepositPublic? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_pqz_anon_owed_by(
+    PqzAnonOwedBy? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_pqz_anon_owes(
+    PqzAnonOwes? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_pqz_anon_own_steps(
+    PqzAnonOwnSteps? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_pqz_anon_tax_paid(
+    PqzAnonTaxPaid? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_pqz_anon_tax_terms(
+    PqzAnonTaxTerms? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_pqz_audit_tax(
+    PqzAuditTax? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_pqz_hidden_fee(
+    PqzHiddenFee? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_pqz_received_tax(
+    PqzReceivedTax? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_pqz_tax_sent_amounts(
+    PqzTaxSentAmounts? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_pqz_unread(
+    PqzUnread? self,
     SseSerializer serializer,
   );
 
@@ -7304,6 +12343,30 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_submit_quote(
+    SubmitQuote? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_tax_choice(
+    TaxChoice? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_tax_fit(
+    TaxFit? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_tax_opened(
+    TaxOpened? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_u_16(int? self, SseSerializer serializer);
 
   @protected
@@ -7322,8 +12385,80 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_zether_anon_asp_lists(
+    ZetherAnonAspLists? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_zether_anon_custody_attestation(
+    ZetherAnonCustodyAttestation? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_zether_anon_exit(
+    ZetherAnonExit? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_zether_anon_group_deposit(
+    ZetherAnonGroupDeposit? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_zether_anon_relayer(
+    ZetherAnonRelayer? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_zether_anon_tax_detail(
+    ZetherAnonTaxDetail? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_zether_audit_tax(
+    ZetherAuditTax? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_zether_auditor_choice(
     ZetherAuditorChoice? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_zether_auditor_of(
+    ZetherAuditorOf? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_zether_hidden_fee(
+    ZetherHiddenFee? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_zether_pool_release(
+    ZetherPoolRelease? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_list_anon_dedication(
+    List<AnonDedication>? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_list_prim_u_64_strict(
+    Uint64List? self,
     SseSerializer serializer,
   );
 
@@ -7332,6 +12467,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
     Uint8List? self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_order_record(OrderRecord self, SseSerializer serializer);
 
   @protected
   void sse_encode_order_terms(OrderTerms self, SseSerializer serializer);
@@ -7347,6 +12485,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
     PasskeyCreated self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_pause_record(PauseRecord self, SseSerializer serializer);
 
   @protected
   void sse_encode_pay(Pay self, SseSerializer serializer);
@@ -7376,6 +12517,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   void sse_encode_payment(Payment self, SseSerializer serializer);
 
   @protected
+  void sse_encode_payment_kem_attrs(
+    PaymentKemAttrs self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_policy(Policy self, SseSerializer serializer);
 
   @protected
@@ -7386,6 +12533,396 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   void sse_encode_pqz_account_op(PqzAccountOp self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_pqz_anon_amount(PqzAnonAmount self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_pqz_anon_apart(PqzAnonApart self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_pqz_anon_asked_signer(
+    PqzAnonAskedSigner self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_asp_lists(
+    PqzAnonAspLists self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_attempt(
+    PqzAnonAttempt self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_audit(PqzAnonAudit self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_pqz_anon_audit_amount(
+    PqzAnonAuditAmount self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_audit_deposit(
+    PqzAnonAuditDeposit self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_audit_link(
+    PqzAnonAuditLink self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_audit_request(
+    PqzAnonAuditRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_audit_spend(
+    PqzAnonAuditSpend self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_availability(
+    PqzAnonAvailability self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_carrier(
+    PqzAnonCarrier self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_custodian(
+    PqzAnonCustodian self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_custody(
+    PqzAnonCustody self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_custody_attest(
+    PqzAnonCustodyAttest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_custody_attestation(
+    PqzAnonCustodyAttestation self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_custody_attested(
+    PqzAnonCustodyAttested self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_custody_check(
+    PqzAnonCustodyCheck self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_custody_record(
+    PqzAnonCustodyRecord self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_delivery(
+    PqzAnonDelivery self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_deposit_hidden(
+    PqzAnonDepositHidden self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_deposit_public(
+    PqzAnonDepositPublic self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_exclude(
+    PqzAnonExclude self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_exit(PqzAnonExit self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_pqz_anon_group_deposit_hidden(
+    PqzAnonGroupDepositHidden self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_group_deposit_public(
+    PqzAnonGroupDepositPublic self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_handoff(
+    PqzAnonHandoff self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_link_again(
+    PqzAnonLinkAgain self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_note(PqzAnonNote self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_pqz_anon_note_change(
+    PqzAnonNoteChange self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_note_id(
+    PqzAnonNoteId self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_note_state(
+    PqzAnonNoteState self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_notes(PqzAnonNotes self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_pqz_anon_owed(PqzAnonOwed self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_pqz_anon_owed_by(
+    PqzAnonOwedBy self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_owed_exit(
+    PqzAnonOwedExit self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_owes(PqzAnonOwes self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_pqz_anon_own_steps(
+    PqzAnonOwnSteps self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_payout(PqzAnonPayout self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_pqz_anon_post_asp_root(
+    PqzAnonPostAspRoot self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_ragequit(
+    PqzAnonRagequit self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_ragequit_handoff(
+    PqzAnonRagequitHandoff self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_ragequit_prove(
+    PqzAnonRagequitProve self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_ragequit_sign(
+    PqzAnonRagequitSign self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_ragequit_terms(
+    PqzAnonRagequitTerms self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_relayer(
+    PqzAnonRelayer self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_request_auth(
+    PqzAnonRequestAuth self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_scan_request(
+    PqzAnonScanRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_spend(PqzAnonSpend self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_pqz_anon_step_two(
+    PqzAnonStepTwo self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_tax_continue(
+    PqzAnonTaxContinue self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_tax_next(
+    PqzAnonTaxNext self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_tax_paid(
+    PqzAnonTaxPaid self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_tax_pay(
+    PqzAnonTaxPay self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_tax_review_view(
+    PqzAnonTaxReviewView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_tax_terms(
+    PqzAnonTaxTerms self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_tier(PqzAnonTier self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_pqz_anon_version(
+    PqzAnonVersion self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_version_use(
+    PqzAnonVersionUse self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_versions(
+    PqzAnonVersions self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_view_export(
+    PqzAnonViewExport self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_view_import(
+    PqzAnonViewImport self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_view_key_view(
+    PqzAnonViewKeyView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_view_scope(
+    PqzAnonViewScope self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_withdraw(
+    PqzAnonWithdraw self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_withdraw_state(
+    PqzAnonWithdrawState self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_audit_entry(PqzAuditEntry self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_pqz_audit_leg(PqzAuditLeg self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_pqz_audit_paid(PqzAuditPaid self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_pqz_audit_read(PqzAuditRead self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_pqz_audit_read_request(
+    PqzAuditReadRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_audit_tax(PqzAuditTax self, SseSerializer serializer);
 
   @protected
   void sse_encode_pqz_balance(PqzBalance self, SseSerializer serializer);
@@ -7400,10 +12937,106 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_pqz_hidden_fee(PqzHiddenFee self, SseSerializer serializer);
+
+  @protected
   void sse_encode_pqz_leg(PqzLeg self, SseSerializer serializer);
 
   @protected
+  void sse_encode_pqz_received(PqzReceived self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_pqz_received_from(
+    PqzReceivedFrom self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_received_page(
+    PqzReceivedPage self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_received_request(
+    PqzReceivedRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_received_tax(
+    PqzReceivedTax self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_pqz_shield(PqzShield self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_pqz_shield_payer(
+    PqzShieldPayer self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_signer_config(
+    PqzSignerConfig self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_tax_change(PqzTaxChange self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_pqz_tax_pay(PqzTaxPay self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_pqz_tax_payment(PqzTaxPayment self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_pqz_tax_received_page(
+    PqzTaxReceivedPage self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_tax_reference(
+    PqzTaxReference self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_tax_reread(PqzTaxReread self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_pqz_tax_review(PqzTaxReview self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_pqz_tax_role(PqzTaxRole self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_pqz_tax_seal(PqzTaxSeal self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_pqz_tax_sent(PqzTaxSent self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_pqz_tax_sent_amounts(
+    PqzTaxSentAmounts self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_tax_sent_payment(
+    PqzTaxSentPayment self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_tax_sent_request(
+    PqzTaxSentRequest self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_pqz_transfer(PqzTransfer self, SseSerializer serializer);
@@ -7413,6 +13046,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
     PqzTransferMulti self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_pqz_unread(PqzUnread self, SseSerializer serializer);
 
   @protected
   void sse_encode_pqz_unshield(PqzUnshield self, SseSerializer serializer);
@@ -7443,6 +13079,39 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   void sse_encode_profile_unlock(ProfileUnlock self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_public_wrap_facts(
+    PublicWrapFacts self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_public_wrap_places(
+    PublicWrapPlaces self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_public_wrap_result(
+    PublicWrapResult self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_public_wrap_warning(
+    PublicWrapWarning self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_public_wraps(PublicWraps self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_public_wraps_created(
+    PublicWrapsCreated self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_record_u_32_u_32((int, int) self, SseSerializer serializer);
@@ -7574,6 +13243,48 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   void sse_encode_submit_quote(SubmitQuote self, SseSerializer serializer);
 
   @protected
+  void sse_encode_tax_choice(TaxChoice self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_tax_class_view(TaxClassView self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_tax_difference(TaxDifference self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_tax_fit(TaxFit self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_tax_fit_offer(TaxFitOffer self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_tax_invoice(TaxInvoice self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_tax_known(TaxKnown self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_tax_landing(TaxLanding self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_tax_opened(TaxOpened self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_tax_received(TaxReceived self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_tax_seller_match(
+    TaxSellerMatch self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_tax_sent_reference(
+    TaxSentReference self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_token_balance(TokenBalance self, SseSerializer serializer);
 
   @protected
@@ -7664,6 +13375,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_ua_disable_auditor(
+    UaDisableAuditor self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_ua_disable_feature(
     UaDisableFeature self,
     SseSerializer serializer,
@@ -7673,8 +13390,20 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   void sse_encode_ua_disable_wrap(UaDisableWrap self, SseSerializer serializer);
 
   @protected
+  void sse_encode_ua_enable_auditor(
+    UaEnableAuditor self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_ua_enable_feature(
     UaEnableFeature self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ua_enrol_auditor_key(
+    UaEnrolAuditorKey self,
     SseSerializer serializer,
   );
 
@@ -7766,6 +13495,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_ua_retire_conf_tax_class(
+    UaRetireConfTaxClass self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_ua_revoke_approval(
     UaRevokeApproval self,
     SseSerializer serializer,
@@ -7811,6 +13546,30 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_ua_set_conf_fee_floors(
+    UaSetConfFeeFloors self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ua_set_conf_min_amt(
+    UaSetConfMinAmt self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ua_set_conf_tax_account(
+    UaSetConfTaxAccount self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ua_set_conf_tax_class(
+    UaSetConfTaxClass self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_ua_set_denied(UaSetDenied self, SseSerializer serializer);
 
   @protected
@@ -7827,6 +13586,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   void sse_encode_ua_set_grant(UaSetGrant self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ua_set_group_auditor(
+    UaSetGroupAuditor self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_ua_set_kyc_provider(
@@ -7862,6 +13627,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_ua_set_tax_account_of(
+    UaSetTaxAccountOf self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_ua_set_tax_rate(UaSetTaxRate self, SseSerializer serializer);
 
   @protected
@@ -7873,6 +13644,18 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   void sse_encode_ua_set_token_kind_enabled(
     UaSetTokenKindEnabled self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ua_set_ua_auditor(
+    UaSetUaAuditor self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ua_set_ua_auditor_group(
+    UaSetUaAuditorGroup self,
     SseSerializer serializer,
   );
 
@@ -7913,6 +13696,15 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   void sse_encode_unlock(Unlock self, SseSerializer serializer);
 
   @protected
+  void sse_encode_unsigned_registration_view(
+    UnsignedRegistrationView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_unsigned_write(UnsignedWrite self, SseSerializer serializer);
+
+  @protected
   void sse_encode_unwrap(Unwrap self, SseSerializer serializer);
 
   @protected
@@ -7940,6 +13732,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   void sse_encode_wrap(Wrap self, SseSerializer serializer);
 
   @protected
+  void sse_encode_wrap_kind(WrapKind self, SseSerializer serializer);
+
+  @protected
   void sse_encode_wrap_leg(WrapLeg self, SseSerializer serializer);
 
   @protected
@@ -7955,8 +13750,383 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   void sse_encode_wrap_to_ua(WrapToUa self, SseSerializer serializer);
 
   @protected
+  void sse_encode_zether_anon_amount(
+    ZetherAnonAmount self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_anon_asp_lists(
+    ZetherAnonAspLists self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_anon_attempt(
+    ZetherAnonAttempt self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_anon_audit(
+    ZetherAnonAudit self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_anon_audit_amount(
+    ZetherAnonAuditAmount self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_anon_audit_deposit(
+    ZetherAnonAuditDeposit self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_anon_audit_leg(
+    ZetherAnonAuditLeg self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_anon_audit_link(
+    ZetherAnonAuditLink self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_anon_audit_request(
+    ZetherAnonAuditRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_anon_audit_spend(
+    ZetherAnonAuditSpend self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_anon_credit(
+    ZetherAnonCredit self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_anon_custodian(
+    ZetherAnonCustodian self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_anon_custody(
+    ZetherAnonCustody self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_anon_custody_attest(
+    ZetherAnonCustodyAttest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_anon_custody_attestation(
+    ZetherAnonCustodyAttestation self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_anon_custody_attested(
+    ZetherAnonCustodyAttested self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_anon_custody_check(
+    ZetherAnonCustodyCheck self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_anon_custody_deposit(
+    ZetherAnonCustodyDeposit self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_anon_custody_record(
+    ZetherAnonCustodyRecord self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_anon_delivery(
+    ZetherAnonDelivery self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_anon_deposit_hidden(
+    ZetherAnonDepositHidden self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_anon_deposit_public(
+    ZetherAnonDepositPublic self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_anon_exclude(
+    ZetherAnonExclude self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_anon_exit(
+    ZetherAnonExit self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_anon_group_deposit(
+    ZetherAnonGroupDeposit self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_anon_leg(ZetherAnonLeg self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_zether_anon_note(
+    ZetherAnonNote self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_anon_note_change(
+    ZetherAnonNoteChange self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_anon_note_ref(
+    ZetherAnonNoteRef self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_anon_note_state(
+    ZetherAnonNoteState self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_anon_notes(
+    ZetherAnonNotes self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_anon_ragequit(
+    ZetherAnonRagequit self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_anon_ragequit_handoff(
+    ZetherAnonRagequitHandoff self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_anon_ragequit_prove(
+    ZetherAnonRagequitProve self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_anon_ragequit_sign(
+    ZetherAnonRagequitSign self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_anon_ragequit_terms(
+    ZetherAnonRagequitTerms self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_anon_relayer(
+    ZetherAnonRelayer self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_anon_scan_request(
+    ZetherAnonScanRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_anon_set_asp_root(
+    ZetherAnonSetAspRoot self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_anon_tax_credit(
+    ZetherAnonTaxCredit self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_anon_tax_detail(
+    ZetherAnonTaxDetail self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_anon_tax_pay(
+    ZetherAnonTaxPay self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_anon_tax_payment(
+    ZetherAnonTaxPayment self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_anon_tax_reference(
+    ZetherAnonTaxReference self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_anon_tier(
+    ZetherAnonTier self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_anon_version(
+    ZetherAnonVersion self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_anon_version_use(
+    ZetherAnonVersionUse self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_anon_versions(
+    ZetherAnonVersions self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_anon_view_export(
+    ZetherAnonViewExport self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_anon_view_import(
+    ZetherAnonViewImport self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_anon_view_key_view(
+    ZetherAnonViewKeyView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_anon_view_scope(
+    ZetherAnonViewScope self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_anon_withdraw(
+    ZetherAnonWithdraw self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_anon_withdraw_hidden(
+    ZetherAnonWithdrawHidden self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_anon_withdraw_state(
+    ZetherAnonWithdrawState self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_audit_entry(
+    ZetherAuditEntry self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_audit_leg(
+    ZetherAuditLeg self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_audit_line(
+    ZetherAuditLine self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_audit_paid(
+    ZetherAuditPaid self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_audit_read(
+    ZetherAuditRead self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_audit_read_request(
+    ZetherAuditReadRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_audit_tax(
+    ZetherAuditTax self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_zether_auditor_choice(
     ZetherAuditorChoice self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_auditor_of(
+    ZetherAuditorOf self,
     SseSerializer serializer,
   );
 
@@ -7966,6 +14136,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   void sse_encode_zether_balance_request(
     ZetherBalanceRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_hidden_fee(
+    ZetherHiddenFee self,
     SseSerializer serializer,
   );
 
@@ -7988,6 +14164,42 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_zether_payment_auditor(
+    ZetherPaymentAuditor self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_payment_auditors(
+    ZetherPaymentAuditors self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_pool_release(
+    ZetherPoolRelease self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_received(
+    ZetherReceived self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_received_from(
+    ZetherReceivedFrom self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_received_page(
+    ZetherReceivedPage self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_zether_roll_over(
     ZetherRollOver self,
     SseSerializer serializer,
@@ -8001,6 +14213,93 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   void sse_encode_zether_shield(ZetherShield self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_zether_tax_change(
+    ZetherTaxChange self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_tax_credits(
+    ZetherTaxCredits self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_tax_credits_request(
+    ZetherTaxCreditsRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_tax_invoice_request(
+    ZetherTaxInvoiceRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_tax_match(
+    ZetherTaxMatch self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_tax_meant(
+    ZetherTaxMeant self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_tax_pay(ZetherTaxPay self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_zether_tax_payment(
+    ZetherTaxPayment self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_tax_received(
+    ZetherTaxReceived self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_tax_receiver(
+    ZetherTaxReceiver self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_tax_reference(
+    ZetherTaxReference self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_tax_review(
+    ZetherTaxReview self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_tax_seal(ZetherTaxSeal self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_zether_tax_sent(ZetherTaxSent self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_zether_tax_sent_payment(
+    ZetherTaxSentPayment self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_tax_sent_request(
+    ZetherTaxSentRequest self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_zether_transfer(
@@ -8087,6 +14386,22 @@ class ScaasSdkWire implements BaseWire {
       );
 
   void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcAnonReceive(
+    int ptr,
+  ) => wasmModule
+      .rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcAnonReceive(
+        ptr,
+      );
+
+  void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcAnonReceive(
+    int ptr,
+  ) => wasmModule
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcAnonReceive(
+        ptr,
+      );
+
+  void
   rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcImportReview(
     int ptr,
   ) => wasmModule
@@ -8099,6 +14414,54 @@ class ScaasSdkWire implements BaseWire {
     int ptr,
   ) => wasmModule
       .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcImportReview(
+        ptr,
+      );
+
+  void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonLinkReview(
+    int ptr,
+  ) => wasmModule
+      .rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonLinkReview(
+        ptr,
+      );
+
+  void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonLinkReview(
+    int ptr,
+  ) => wasmModule
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonLinkReview(
+        ptr,
+      );
+
+  void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonTaxReview(
+    int ptr,
+  ) => wasmModule
+      .rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonTaxReview(
+        ptr,
+      );
+
+  void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonTaxReview(
+    int ptr,
+  ) => wasmModule
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonTaxReview(
+        ptr,
+      );
+
+  void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+    int ptr,
+  ) => wasmModule
+      .rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+        ptr,
+      );
+
+  void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+    int ptr,
+  ) => wasmModule
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
         ptr,
       );
 
@@ -8195,6 +14558,38 @@ class ScaasSdkWire implements BaseWire {
     int ptr,
   ) => wasmModule
       .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSubscription(
+        ptr,
+      );
+
+  void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcUnsignedRegistration(
+    int ptr,
+  ) => wasmModule
+      .rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcUnsignedRegistration(
+        ptr,
+      );
+
+  void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcUnsignedRegistration(
+    int ptr,
+  ) => wasmModule
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcUnsignedRegistration(
+        ptr,
+      );
+
+  void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcZetherAnonViewKey(
+    int ptr,
+  ) => wasmModule
+      .rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcZetherAnonViewKey(
+        ptr,
+      );
+
+  void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcZetherAnonViewKey(
+    int ptr,
+  ) => wasmModule
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcZetherAnonViewKey(
         ptr,
       );
 
@@ -8492,12 +14887,52 @@ extension type ScaasSdkWasmModule._(JSObject _) implements JSObject {
   );
 
   external void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcAnonReceive(
+    int ptr,
+  );
+
+  external void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcAnonReceive(
+    int ptr,
+  );
+
+  external void
   rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcImportReview(
     int ptr,
   );
 
   external void
   rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcImportReview(
+    int ptr,
+  );
+
+  external void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonLinkReview(
+    int ptr,
+  );
+
+  external void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonLinkReview(
+    int ptr,
+  );
+
+  external void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonTaxReview(
+    int ptr,
+  );
+
+  external void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonTaxReview(
+    int ptr,
+  );
+
+  external void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+    int ptr,
+  );
+
+  external void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
     int ptr,
   );
 
@@ -8558,6 +14993,26 @@ extension type ScaasSdkWasmModule._(JSObject _) implements JSObject {
 
   external void
   rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSubscription(
+    int ptr,
+  );
+
+  external void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcUnsignedRegistration(
+    int ptr,
+  );
+
+  external void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcUnsignedRegistration(
+    int ptr,
+  );
+
+  external void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcZetherAnonViewKey(
+    int ptr,
+  );
+
+  external void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcZetherAnonViewKey(
     int ptr,
   );
 

@@ -27,6 +27,7 @@ import {GovernanceRouterTypes as T} from "../../src/governance/GovernanceRouterB
 import {IRegulatedToken} from "../../src/regulated/IRegulatedToken.sol";
 import {MessageHashUtils} from "@openzeppelin/contracts/utils/cryptography/MessageHashUtils.sol";
 import {OnchainForwarder} from "./OnchainForwarder.sol";
+import {OnchainReads} from "./OnchainReads.sol";
 import {OnchainWallet} from "./OnchainWallet.sol";
 
 /// @notice zether-pool L2 Task 36, the on-chain run's group `zetherpool` (not `pool`: Zether ≠ PQZ), first slice: the pool
@@ -66,7 +67,7 @@ contract ZetherPoolGroup is ZetherE2E {
     string internal bookJson;
     string internal netName;
 
-    function _negFile() internal view returns (string memory) {
+    function _negFile() internal view virtual returns (string memory) {
         return string.concat("deployments/onchain-", netName, "-zetherpool-neg.txt");
     }
 
@@ -78,6 +79,11 @@ contract ZetherPoolGroup is ZetherE2E {
                 vm.toString(me), " ", vm.toString(to), " ", vm.toString(data), " ", vm.toString(expected), " ", what
             )
         );
+    }
+
+    /// A view the script changes no more, asked again on the chain after the broadcast (OnchainReads).
+    function _onChain(address to, bytes memory data, string memory what) internal {
+        OnchainReads.list(_negFile(), to, data, 0, what);
     }
 
     function _book(address a, string memory label) internal {
@@ -538,7 +544,7 @@ contract ZetherPoolGroup is ZetherE2E {
 
     // ------------------------------------------------------------------ token D: CHAIN_DERIVED, the exclusions (Task 36)
 
-    OnchainForwarder internal fw; // every token D's issuer (bits 5-7 take a contract or an msig UA: `RoleNotContract`)
+    OnchainForwarder internal fw; // every token D's issuer (any holder at role-holder level 0, CTR-GOV-0038)
     OnchainWallet internal wallet; // each token D's limited bit-5 holder (ERC-1271 under the sender's key), via the router
     mapping(uint8 => address) internal pOf; // token P of each kind
     uint256 internal constant RHO_D = 0x800; // token D's notes 0..3: RHO_D + i

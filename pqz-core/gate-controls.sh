@@ -82,10 +82,10 @@ B=build/fuzz-ctl
 mkdir -p $B
 # the same stub under every target name that run.sh takes (pqz-pool L1 Task 25: one per pool op, 8 ... 12 and 14, and
 # the pool self-test's pool_op15, op 13 until the owner's numbering of 2026-12-08; the Merkle hash plan's Task 8: op 13's
-# pool_merkle and the Falcon export's fndsa, Tasks 7 and 7c). With PQZ_FUZZ_OBSERVE (run.sh's
+# pool_merkle and the Falcon export's fndsa, Tasks 7 and 7c; the taxed payment's pool_op17 and tax_op16). With PQZ_FUZZ_OBSERVE (run.sh's
 # pool_op15_seed_digest replay) the stub reports what the real callback would: the input 0f00000000, two PQZ_FFI_OK
 # statuses and two copies of the design set's digest (CTL_NO_OBS=1: it exits 0 and reports nothing)
-TARGETS="pool_op8 pool_op9 pool_op10 pool_op11 pool_op12 pool_op14 pool_op15 pool_merkle fndsa"
+TARGETS="pool_op8 pool_op9 pool_op10 pool_op11 pool_op12 pool_op14 pool_op15 pool_op17 tax_op16 pool_merkle fndsa"
 D=$(python3 -I -c "import json, sys; print(json.load(open(sys.argv[1]))['digest'][2:])" ../smartcontracts/vectors/pqz-pool/n2304-kmax4096/selftest.json)
 for t in precompile $TARGETS; do
     cat >$B/$t <<EOF

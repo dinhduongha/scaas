@@ -1,0 +1,7 @@
+# mutants mutants at commit 32f6a7666 (name | outcome | test)
+request-binding-dropped | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_verify_request own_signature_requests_have_an_id_and_an_abi_form
+abi-any-authentication-field | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_verify_request own_signature_requests_have_an_id_and_an_abi_form
+abi-signature-in-the-first-field | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_verify_request own_signature_requests_have_an_id_and_an_abi_form
+own-signature-entry-given-a-class | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_verify_request own_signature_requests_name_their_own_fields_and_are_never_signed
+proof-refusal-named-as-the-statement | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_verify_request handed_proof_with_one_change_and_recomputed_hash_not_signed
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded

@@ -2,7 +2,7 @@
 //! Plan T3: failover (CLI-RPC-0004), agreement (CLI-RPC-0005) and the decryption rule (CLI-RPC-0006) over fake endpoints given by
 //! index: no network. Time is real and short (a pool deadline is `web-time`'s clock, which a paused tokio clock does not move).
 //! Each refusal has its positive control beside it.
-use scaas_rpc::pool::{Agreed, BlockChoice, Pool, Probe, ReadAt, ReadError};
+use scaas_rpc::pool::{Agreed, BlockChoice, Pool, Probe, ReadAt, ReadError, Source};
 use scaas_rpc::{
     Class, Endpoint, EndpointFailure, FailureKind, NodeList, Policy, Purpose, RpcError,
 };
@@ -1324,6 +1324,7 @@ impl Probe for Chain3 {
             BlockChoice::Latest => h,
             BlockChoice::Depth(k) => h.saturating_sub(k),
             BlockChoice::Finalized => (*self.finalized.lock().unwrap()).min(h),
+            BlockChoice::Number(n) => n,
         })
     }
     async fn header(&self, _: usize, n: u64, _: Option<Instant>) -> Result<u64, EndpointFailure> {
@@ -1387,6 +1388,27 @@ async fn a_finalized_read_never_goes_below_the_last_agreed_finalized_block() {
     );
     assert_eq!(p.agreed_floor(BlockChoice::Finalized), 60);
     assert_eq!(p.agreed_floor(BlockChoice::Latest), 100);
+}
+
+/// A read at a named block (a further run of a read longer than one) stands there, far below the head and below what a head or
+/// `Finalized` read agreed since, and leaves no floor: a later one may name a lower block still.
+#[tokio::test]
+async fn a_read_at_a_named_block_stands_there_and_leaves_no_floor() {
+    let c = Chain3 {
+        latest: vec![Some(1_000); 3],
+        finalized: std::sync::Mutex::new(900),
+    };
+    let p = named(3, Policy::StrictMajority);
+    assert_eq!(
+        number_at(&p, &c, BlockChoice::Finalized).await.unwrap(),
+        900
+    );
+    assert_eq!(number_at(&p, &c, BlockChoice::Latest).await.unwrap(), 1_000);
+    for n in [700, 400] {
+        assert_eq!(number_at(&p, &c, BlockChoice::Number(n)).await.unwrap(), n);
+        assert_eq!(p.agreed_floor(BlockChoice::Number(n)), 0);
+    }
+    assert_eq!(p.agreed_floor(BlockChoice::Finalized), 900);
 }
 
 /// T13 S17: a revert without data compares by its reason too: two node-side errors without data are no agreed revert. Control:
@@ -1539,4 +1561,270 @@ async fn the_named_agreement_counts_named_endpoints_only() {
         )
         .await;
     assert!(matches!(r, Err(RpcError::AgreementNeedsThree)), "{r:?}");
+}
+
+// ---------------------------------------------------------------- a read that goes on from an earlier one (ZAP-0056)
+
+async fn agree_from(
+    p: &Pool,
+    f: &Arc<Fake>,
+    source: Source<'_>,
+    answers: Vec<A>,
+) -> Result<Agreed<u64, (u8, u64)>, RpcError> {
+    p.agree_from(
+        &**f,
+        BlockChoice::Depth(1),
+        Purpose::Plain,
+        source,
+        at(f, answers, false),
+    )
+    .await
+}
+
+/// CLI-RPC-0005 "A caller may name the agreeing group": the named group decides, whoever else agrees and answers first; one
+/// of it down and the read is `EndpointNoMajority` though a majority of the list agrees (the control, any group).
+#[tokio::test]
+async fn a_named_group_alone_decides() {
+    let mut eps = vec![ep(100); 5];
+    for e in &mut eps[2..] {
+        e.delay_ms = 20;
+    }
+    let f = Fake::new(eps);
+    let p = named(5, Policy::StrictMajority);
+    let these = Source::These(&[2, 3, 4]);
+    let a = agree_from(&p, &f, these, vec![A::V(5); 5]).await.unwrap();
+    assert_eq!((a.value, a.members), (5, vec![2, 3, 4]));
+    let down = vec![A::V(5), A::V(5), A::V(5), A::V(5), A::Down];
+    let e = agree_from(&p, &f, these, down.clone()).await.unwrap_err();
+    let RpcError::EndpointNoMajority {
+        n, need, largest, ..
+    } = e
+    else {
+        panic!("{e:?}")
+    };
+    assert_eq!((n, need, largest), (5, 3, 2), "the list's threshold");
+    let a = agree_from(&p, &f, Source::Any, down).await.unwrap();
+    assert_eq!(a.members.len(), 3);
+}
+
+/// The whole procedure stays for a named group: the second round at the next lower number, and the header read again by every
+/// member (a member whose block moves under the read is out of it, with no other to take its place).
+#[tokio::test]
+async fn a_named_group_keeps_both_rounds_and_the_recheck() {
+    let p = named(3, Policy::StrictMajority);
+    let these = Source::These(&[1, 2]);
+    let f = Fake::new(vec![ep(100), ep(100), ep(98)]);
+    let a = agree_from(&p, &f, these, vec![A::V(5); 3]).await.unwrap();
+    assert_eq!((a.number, a.members), (98, vec![1, 2]));
+    let mut moves = ep(100);
+    moves.reorg_after = Some(1);
+    let f = Fake::new(vec![ep(100), ep(100), moves]);
+    let p = named(3, Policy::StrictMajority);
+    let e = agree_from(&p, &f, these, vec![A::V(5); 3])
+        .await
+        .unwrap_err();
+    let RpcError::EndpointNoMajority { failures, .. } = &e else {
+        panic!("{e:?}")
+    };
+    assert!(failures
+        .iter()
+        .any(|x| x.endpoint == 2 && x.kind == FailureKind::BlockChanged));
+}
+
+/// Any group but the ones that failed: another one of the same endpoints is taken, and with each of them failed no majority
+/// is left.
+#[tokio::test]
+async fn a_failed_group_never_decides_again() {
+    let p = named(3, Policy::StrictMajority);
+    let f = Fake::new(vec![ep(100); 3]);
+    let mut failed: Vec<Vec<usize>> = vec![];
+    for _ in 0..3 {
+        let a = agree_from(&p, &f, Source::Not(&failed), vec![A::V(5); 3])
+            .await
+            .unwrap();
+        assert_eq!(a.members.len(), 2);
+        assert!(!failed.contains(&a.members), "{:?}", a.members);
+        failed.push(a.members);
+    }
+    let e = agree_from(&p, &f, Source::Not(&failed), vec![A::V(5); 3]).await;
+    assert!(
+        matches!(e, Err(RpcError::EndpointNoMajority { .. })),
+        "{e:?}"
+    );
+}
+
+/// The groups of one answer in the list's order, each a strict majority of the list with a trusted endpoint in it for a read
+/// that feeds a decryption; one endpoint under failover.
+#[test]
+fn the_groups_of_an_answer_come_in_the_lists_order() {
+    use Class::{Discovered, Named};
+    let classes = [Discovered, Discovered, Discovered, Named, Named];
+    let p = Pool::new(&list_of(&classes, Policy::StrictMajority, 5_000), true);
+    let mut failed = vec![];
+    while let Some(g) = p.group_of(&[3, 1, 0, 2], &failed, Purpose::FeedsDecryption) {
+        failed.push(g);
+    }
+    assert_eq!(failed, [[0, 1, 3], [0, 2, 3], [1, 2, 3]]);
+    assert_eq!(
+        p.group_of(&[3, 1, 0, 2], &[], Purpose::Plain),
+        Some(vec![0, 1, 2])
+    );
+    assert_eq!(p.group_of(&[3, 4], &[], Purpose::Plain), None);
+    let p = Pool::new(&list_of(&classes, Policy::Failover, 5_000), true);
+    assert_eq!(p.group_of(&[3], &[], Purpose::Plain), Some(vec![3]));
+    assert_eq!(p.group_of(&[3], &[vec![3]], Purpose::Plain), None);
+}
+
+/// Failover from an endpoint: it alone is asked, or every one but those that failed; none left is `EndpointAllFailed`, and a
+/// later endpoint stays a later one (its revert no verdict, its head held to the highest seen).
+#[tokio::test]
+async fn failover_goes_on_from_one_endpoint_or_without_the_failed_ones() {
+    let p = named(3, Policy::Failover);
+    let f = Fake::new(vec![ep(100), ep(100), ep(90)]);
+    let ask = |source: Vec<Vec<usize>>, these: bool, answers: Vec<A>| {
+        let (p, f) = (&p, &f);
+        async move {
+            let s = match these {
+                true => Source::These(&source[0]),
+                false => Source::Not(&source),
+            };
+            p.failover_from(&**f, Purpose::Plain, s, read(f, answers))
+                .await
+        }
+    };
+    let all = || vec![A::V(1), A::V(2), A::V(3)];
+    let a = ask(vec![vec![1]], true, all()).await.unwrap();
+    assert_eq!((a.value, a.endpoint), (2, 1));
+    assert_eq!(f.reqs[0].load(SeqCst), 0);
+    let a = ask(vec![vec![0]], false, all()).await.unwrap();
+    assert_eq!((a.value, a.endpoint), (2, 1));
+    assert_eq!(f.reqs[0].load(SeqCst), 0);
+    let e = ask(vec![vec![0], vec![1], vec![2]], false, all()).await;
+    assert!(
+        matches!(e, Err(RpcError::EndpointAllFailed { last: None, .. })),
+        "{e:?}"
+    );
+    let e = ask(vec![vec![1]], true, vec![A::V(1), A::Rev, A::V(3)]).await;
+    assert!(
+        matches!(&e, Err(RpcError::EndpointAllFailed { last: Some(l), .. }) if l.kind == FailureKind::FailoverRevert),
+        "{e:?}"
+    );
+    p.saw_block(100);
+    let e = ask(vec![vec![2]], true, all()).await;
+    assert!(
+        matches!(&e, Err(RpcError::EndpointAllFailed { last: Some(l), .. }) if l.kind == FailureKind::BehindHead),
+        "{e:?}"
+    );
+}
+
+// ---------------------------------------------------------------- PQZ pool L4 Task 7, key-refresh Task 3: who is asked
+
+/// PKR-0005: a failover read starts at the endpoint the caller names and goes on in cyclic order, the ones before the start
+/// included; a revert of the start is final, a later one's moves on; a discovered endpoint is not asked for a decryption.
+#[tokio::test]
+async fn a_failover_read_goes_round_from_the_named_start() {
+    use Purpose::Plain;
+    let p = named(3, Policy::Failover);
+    let run = |fake: Arc<Fake>, start: usize, a: Vec<A>| {
+        let p = &p;
+        async move {
+            p.failover_from(&*fake, Plain, Source::From(start), read(&fake, a))
+                .await
+        }
+    };
+    let f = Fake::new(vec![ep(9); 3]);
+    let r = run(f.clone(), 1, vec![A::V(0), A::V(1), A::V(2)]).await;
+    assert_eq!(r.unwrap().endpoint, 1, "the start answers");
+    assert_eq!(f.reqs[0].load(SeqCst), 0, "the list's first is not asked");
+    let r = run(f.clone(), 1, vec![A::V(0), A::Down, A::Down]).await;
+    assert_eq!(r.unwrap().endpoint, 0, "the ones before the start");
+    // the start times out, the second reverts, the third answers
+    let r = run(f.clone(), 1, vec![A::V(0), A::Down, A::Rev]).await;
+    assert_eq!(r.unwrap().endpoint, 0, "a later revert is no verdict");
+    let r = run(f.clone(), 1, vec![A::V(0), A::Rev, A::V(2)]).await;
+    assert_eq!(r.unwrap_err().code(), "Revert", "the start's revert is");
+
+    let l = list_of(
+        &[Class::Discovered, Class::Named, Class::Named],
+        Policy::Failover,
+        5_000,
+    );
+    let p = Pool::new(&l, true);
+    let f = Fake::new(vec![ep(9); 3]);
+    let r = p
+        .failover_from(
+            &*f,
+            Purpose::FeedsDecryption,
+            Source::From(2),
+            read(&f, vec![A::V(0), A::Down, A::Down]),
+        )
+        .await;
+    assert!(
+        r.is_err() && f.reqs[0].load(SeqCst) == 0,
+        "no discovered one"
+    );
+}
+
+/// The round's sources from nothing asked, `silent` the endpoint that did not answer each time.
+fn round(
+    p: &Pool,
+    purpose: Purpose,
+    silent: impl Fn(&[usize]) -> Option<usize>,
+) -> Vec<Vec<usize>> {
+    let mut asked: Vec<Vec<usize>> = vec![];
+    while let Some(g) = p
+        .next_source(&asked, asked.last().and_then(|g| silent(g)), purpose)
+        .unwrap()
+    {
+        assert!(!asked.contains(&g), "{g:?} asked twice in {asked:?}");
+        asked.push(g);
+    }
+    asked
+}
+
+#[test]
+fn a_round_asks_every_source_once_in_one_order() {
+    use Purpose::{FeedsDecryption, Plain};
+    let none = |_: &[usize]| None;
+    let f = named(3, Policy::Failover);
+    assert_eq!(round(&f, Plain, none), [[0], [1], [2]]);
+    // a read that went on from the second to the third asked both: the first is left
+    assert_eq!(
+        f.next_source(&[vec![1], vec![2]], None, Plain).unwrap(),
+        Some(vec![0])
+    );
+    let m = named(3, Policy::StrictMajority);
+    assert_eq!(round(&m, Plain, none), [[0, 1], [1, 2], [0, 2]]);
+    // A did not answer: BC, whatever was asked last
+    assert_eq!(
+        m.next_source(&[vec![0, 2]], Some(0), Plain).unwrap(),
+        Some(vec![1, 2])
+    );
+    // no source without it is left: one with it
+    assert_eq!(
+        m.next_source(&[vec![0, 1], vec![1, 2]], Some(2), Plain)
+            .unwrap(),
+        Some(vec![0, 2])
+    );
+    assert_eq!(
+        round(&named(2, Policy::StrictMajority), Plain, none),
+        [[0, 1]]
+    );
+    // all ten of five, not the five rotations alone, and A, B, D among them while C and E never answer
+    let five = named(5, Policy::StrictMajority);
+    assert_eq!(round(&five, Plain, none).len(), 10);
+    let bad = |g: &[usize]| g.iter().copied().find(|i| [2, 4].contains(i));
+    let r = round(&five, Plain, bad);
+    let abd = r.iter().position(|g| *g == [0, 1, 3]);
+    assert!(r.len() == 10 && abd.is_some(), "{r:?}");
+    // A named, B and C discovered: never BC for a read that feeds a decryption
+    let d = [Class::Named, Class::Discovered, Class::Discovered];
+    let mixed = |policy| Pool::new(&list_of(&d, policy, 5_000), true);
+    let sm = mixed(Policy::StrictMajority);
+    assert_eq!(round(&sm, FeedsDecryption, none), [[0, 1], [0, 2]]);
+    assert_eq!(round(&sm, Plain, none).len(), 3, "the control");
+    assert_eq!(
+        round(&mixed(Policy::Failover), FeedsDecryption, none),
+        [[0]]
+    );
 }

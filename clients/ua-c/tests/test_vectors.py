@@ -10,6 +10,7 @@ import ctypes as C
 import json
 import os
 import pathlib
+import sys
 import threading
 import types
 import unittest
@@ -30,7 +31,7 @@ KEM_PK = 1601  # scheme byte + key
 
 
 def kem(n, scheme=1):
-    return bytes([scheme]) + bytes(n - 1)
+    return bytes([scheme]) + bytes(n - 2) + b"\x09"
 
 
 class Kind(C.Structure):
@@ -324,7 +325,7 @@ def record_sig(r):
 
 class Vectors(unittest.TestCase):
     def test_table_groups_purposes_constants(self):
-        self.assertEqual(L.abi_version(), 8)  # T12: 5 -> 6; T26 A2-1: 6 -> 7; ICP T1: 7 -> 8
+        self.assertEqual(L.abi_version(), 9)  # T12: 5 -> 6; T26 A2-1: 6 -> 7; ICP T1: 7 -> 8; MOK-0014: 8 -> 9
         self.assertEqual(L.kind_count(), len(K["kinds"]))
         for i, r in enumerate(K["kinds"]):
             with self.subTest(r["name"]):
@@ -610,8 +611,20 @@ class Vectors(unittest.TestCase):
         # (0, no key) = the zero record UAKemRecord{ua, 0, 0, 0} (TS-D2): checked on every registration row without a KEM key
         self.assertEqual(
             hx(out32(L.kem_record_digest, u, 2**64 - 1, kem(KEM_PK), KEM_PK)),
-            "0xa0063a84b56d80c83688d8caf5aeb4be8fb4556928e8bc649686449573938f07",
+            "0xa17c0532a09c93de7c5e12d26f41156791c52c21a0a791ed8a36634f03930123",
         )  # pins the 8-byte version word
+
+    def test_kem_admission(self):
+        """CTR-UA-0079: every ``admission`` row of pqchat/tree.json through the record digest."""
+        a = json.loads((VEC.parent / "pqchat" / "tree.json").read_text())["admission"]
+        self.assertGreaterEqual((len(a["accepted"]), len(a["refused"])), (7, 17))
+        u = bytes([1]) * 32
+        for r in a["accepted"]:
+            out32(L.kem_record_digest, u, 1, b(r["kemPk"]), len(b(r["kemPk"])))
+        for r in a["refused"]:
+            pk = b(r["kemPk"])
+            want = {"wrong scheme byte": "UAKemScheme", "wrong length": "UAKemKeyLength"}.get(r["error"], "UAKemCheck")
+            self.assertEqual(code_of(lambda: out32(L.kem_record_digest, u, 1, pk, len(pk))), want, r["name"])
 
     def test_pqz_key_record(self):
         regs = PV["registrations"]
@@ -1266,17 +1279,79 @@ class Abi(unittest.TestCase):
         self.assertEqual(L.last_error().decode(), "")
 
 
+class Places(C.Structure):  # ScaasUaPublicWrapPlaces
+    _fields_ = [(n, C.c_uint8 * 20) for n in ("d0", "d2", "d6")]
+
+
+class PublicWrapsOut(C.Structure):  # ScaasUaPublicWraps
+    _fields_ = [("zether", Places), ("pqz", Places)]
+
+
+class PublicWraps(unittest.TestCase):
+    """PWR-0015 (public wraps plan A5): the factory helpers against smartcontracts/vectors/factory/public_wraps.json."""
+
+    PW = json.loads((VEC.parent / "factory" / "public_wraps.json").read_text())
+
+    def setUp(self):
+        for name, args in [
+            ("public_wrap_address", [u8, u8, C.c_uint8, C.c_uint8, P]),
+            ("create_public_wraps_calldata", [u8, C.c_uint8, P]),
+            ("decode_public_wraps", [u8, sz, P]),
+            ("decode_created_public_wraps", [u8, sz, P]),
+        ]:
+            f = getattr(LIB, "scaas_ua_" + name)
+            f.restype, f.argtypes = st, args
+            setattr(L, name, f)
+
+    def test_rows(self):
+        """Two rows of each kind's address (one per underlying), the calldata column, the answer and returned columns."""
+        fac = b(self.PW["factory"])
+        rows = self.PW["rows"]
+        for r in (rows[2], rows[9]):
+            out = C.create_string_buffer(20)
+            ok(L.public_wrap_address(fac, b(r["underlying"]), r["wrap_kind"], r["d"], out))
+            self.assertEqual(hx(out.raw).lower(), r["address"].lower(), r)
+        for c in self.PW["calls"][:2]:
+            out = C.create_string_buffer(68)
+            ok(L.create_public_wraps_calldata(b(c["underlying"]), c["wrap_kind"], out))
+            self.assertEqual(hx(out.raw), c["calldata"])
+        a, rt = self.PW["answer"], self.PW["returned"]
+        ab, rb = b(a["bytes"]), b(rt["bytes"])
+        w = PublicWrapsOut()
+        ok(L.decode_public_wraps(ab, len(ab), C.byref(w)))
+        got = {f"{k}_{d}": hx(bytes(getattr(getattr(w, k), d))) for k in ("zether", "pqz") for d in ("d0", "d2", "d6")}
+        self.assertEqual(got, {k: v.lower() for k, v in a["places"].items()})
+        p = Places()
+        ok(L.decode_created_public_wraps(rb, len(rb), C.byref(p)))
+        self.assertEqual(
+            {d: hx(bytes(getattr(p, d))) for d in ("d0", "d2", "d6")}, {k: v.lower() for k, v in rt["places"].items()}
+        )
+
+    def test_refusals(self):
+        """d = 1, wrap_kind 2, each decoder given the other's bytes: UAArgument with the refusal's name."""
+        fac, r = b(self.PW["factory"]), self.PW["rows"][0]
+        out = C.create_string_buffer(20)
+        self.assertEqual(L.public_wrap_address(fac, b(r["underlying"]), 0, 1, out), ERR_ARGUMENT)
+        self.assertIn("PublicWrapD", L.last_error().decode())
+        self.assertEqual(L.public_wrap_address(fac, b(r["underlying"]), 2, 0, out), ERR_ARGUMENT)
+        ab, rb = b(self.PW["answer"]["bytes"]), b(self.PW["returned"]["bytes"])
+        self.assertEqual(L.decode_public_wraps(rb, len(rb), C.byref(PublicWrapsOut())), ERR_ARGUMENT)
+        self.assertIn("PublicWrapLength", L.last_error().decode())
+        self.assertEqual(L.decode_created_public_wraps(ab, len(ab), C.byref(Places())), ERR_ARGUMENT)
+        ok(L.decode_created_public_wraps(rb, len(rb), C.byref(Places())))  # the control
+
+
 class GovernanceBits(unittest.TestCase):
     def test_governance_bits_rows(self):
-        """governance T14: scaas_ua_governance_bit against governance_bits.json on disk, every row; past bit 32 UAArgument (round 3s; CTR-DEX-0032; round 3zb + 3zc)
+        """governance T14: scaas_ua_governance_bit against governance_bits.json on disk, every row; past bit 34 UAArgument (round 3s; CTR-DEX-0032; round 3zb + 3zc)
         (3h T61: bit 24 PQZ_PROOF; group 3l: bits 25-27, WRAP_LIMIT, WRAP_LIST, REDEEMER)."""
         v = json.loads((VEC.parent / "governance" / "governance_bits.json").read_text())
         self.assertEqual(
-            len(v["bits"]), 33
-        )  # round 3s: bit 28 KYC; CTR-DEX-0032: bit 29 CLOSED_MARKETS; round 3zb + 3zc: bits 30 BURNER, 31 SUPPLY_CAP_ADJUSTABLE; CTR-GOV-0031: bit 32 AUDITOR
+            len(v["bits"]), 35
+        )  # CTR-GOV-0035, -0036: bits 33, 34; round 3s: bit 28 KYC; CTR-DEX-0032: bit 29 CLOSED_MARKETS; round 3zb + 3zc: bits 30 BURNER, 31 SUPPLY_CAP_ADJUSTABLE; CTR-GOV-0031: bit 32 AUDITOR
         for row in v["bits"]:
             self.assertEqual(json.loads(text(L.governance_bit, row["bit"])), row, row["bit"])
-        for bit in (33, 127, 128, 255):
+        for bit in (35, 127, 128, 255):
             self.assertEqual(code_of(lambda: text(L.governance_bit, bit)), "UAArgument", bit)
 
     def test_pay_digest_and_meta_pay_id(self):
@@ -1437,6 +1512,17 @@ STATUS = {
             "AnonRequestForeign",
             "LeafMismatch",
             "AnonRequestUnverified",
+            "PqzSeedReused",
+            "PqzSealerUnusable",
+            "PqzOpeningUnsupported",
+            "PqzScopedKeyUnsupported",
+            "PqzSinkCreditNeeded",
+            "HandoffMismatch",
+            "ProofNotValid",
+            "PaymentKemFamily",
+            "PaymentRequestToken",
+            "PaymentRequestLength",
+            "PqzFeeUnmatched",
         ],
         21,
     )
@@ -1564,6 +1650,19 @@ for name, res, args in [
     ("pool_view_call", st, [P, u8, u8, P, P, P]),
     ("pool_view_free", None, [P]),
     ("payment_kem_pk", st, [P, P, P]),
+    ("pqz_pool_commands", st, [P, P]),
+    ("wallet_pqz_pool_spend", st, [P, u8, P]),
+    ("pqz_pool_spend_free", None, [P]),
+    ("wallet_pqz_scoped_key", st, [P, u32, u32, u8, u16, u8, u8, u64, P]),
+    ("pqz_scoped_key_public", st, [P, P, P]),
+    ("pqz_scoped_key_free", None, [P]),
+    ("pqz_pool_call", st, [u8, u8, P, P, P]),
+    ("pqz_pool_spend_call", st, [P, u8, u8, P, P, P]),
+    ("pqz_pool_view_call", st, [P, u8, u8, P, P, P]),
+    ("pqz_pool_view_import", st, [P, u8, sz, u8, P, P, P]),
+    ("pqz_pool_spend_view_key_export", st, [P, u8, P, P]),
+    ("pqz_pool_view_view_key_export", st, [P, u8, P, P]),
+    ("pqz_pool_view_free", None, [P]),
     ("registry_calldata", st, [u8, P, P]),
 ]:
     f = getattr(LIB, "scaas_ua_" + name)
@@ -1684,8 +1783,8 @@ class WalletCase(unittest.TestCase):
 
 
 class WalletAbi(WalletCase):
-    def test_abi_version_is_8(self):
-        self.assertEqual(L.abi_version(), 8)
+    def test_abi_version_is_9(self):
+        self.assertEqual(L.abi_version(), 9)
 
     def test_features_bits(self):
         f = L.features()
@@ -1700,9 +1799,13 @@ class WalletAbi(WalletCase):
             self.assertEqual(L.status_name(v).decode(), "UA" + n)
         self.assertEqual(L.status_name(12).decode(), "UAKemHolder")
         self.assertEqual(
-            L.status_name(52).decode(), "UAStatusUnknown"
+            L.status_name(63).decode(), "UAStatusUnknown"
         )  # T15: 40 -> 41 (UAPqzSetMismatch appended); T15o: 41 -> 43; G3: 43 -> 44 (UAWebAuthnTooLong appended); zether-pool
-        # L3 T25: 44 -> 52 (the pool's and the payment request's eight appended)
+        # L3 T25: 44 -> 52 (the pool's and the payment request's eight appended); pqz-pool L3 T12: 52 -> 54 (UAPqzSeedReused,
+        # UAPqzSealerUnusable appended); T22: 54 -> 56 (UAPqzOpeningUnsupported, UAPqzScopedKeyUnsupported appended);
+        # 56 -> 57 (UAPqzSinkCreditNeeded appended, owner 2026-12-24); 57 -> 59 (UAHandoffMismatch, UAProofNotValid appended, PQP-0104);
+        # 59 -> 62 (UAPaymentKemFamily, UAPaymentRequestToken, UAPaymentRequestLength appended, ZAP-0054)
+        # 62 -> 63 (UAPqzFeeUnmatched appended, PFS-0016)
         self.assertNotEqual(STATUS["KindUnavailable"], 3)
 
     def test_free_null_is_a_noop(self):
@@ -2829,6 +2932,13 @@ class WalletZether(WalletCase):
         self.assertEqual(self.call(bob, "balance", words("alice")), ("UAArgument", None), "another holder's words")
         for c in raw:
             self.assertEqual(self.call(alice, c, {}), ("UAArgument", None), c)
+        # ABS-0016: the auditor's read of an entry, its known answers and its refusals
+        auds = {"auditor": self.zk(w, 60, 0, 8), "dave": self.zk(w, 60, 1, 8)}
+        self.assertTrue(rows["auditorRead"] and rows["auditorReadRefused"])
+        for r in rows["auditorRead"]:
+            self.assertEqual(self.call(auds[r["key"]], "auditorRead", r["request"]), ("", r["answer"]), r["name"])
+        for r in rows["auditorReadRefused"]:
+            self.assertEqual(self.call(auds[r["key"]], "auditorRead", r["request"]), (r["error"], None), r["name"])
 
     def test_a_key_field_in_command_json_is_refused(self):
         k = self.zk(self.zw())
@@ -3201,58 +3311,31 @@ class WalletPqzBackup(WalletCase):
             once(L.pqz_seed_backup, self.pqz, self.op_key, self.msig_kd, len(self.msig_kd), 0, threshold, recs, 3)
         )
 
-    def rebuild(self, cs, ua=None, kh=None):
-        out = P()
-        status = L.wallet_pqz_reconstruct(
-            self.w(self.mids[0]),
-            self.kks[0],
-            jb(cs),
-            jb(self.expect(0)),
-            None,
-            None,
-            None,
-            ua or self.msig_ua,
-            0,
-            kh or self.kh,
-            C.byref(out),
-        )
-        if status == OK:
-            self.addCleanup(L.pqz_key_free, out)
-        return name_of(status), out
-
     def warn(self, backups, version=0):
         m = bl()
         ok(L.pqz_seed_backup_warning(0x0120, self.msig_ua, version, self.pk, len(self.pk), jb(backups), C.byref(m)))
         return m.value
 
-    def test_two_of_three_rebuild_through_the_abi(self):
+    def test_backup_deals_and_takes_no_share_without_reads(self):
+        """MOK-0005: the two calls that take no read of the registry refuse by name, with nothing sealed or installed."""
         self.pk = var(L.pqz_public, self.pqz)
         b = self.deal()
-        self.kh = bytes.fromhex(b["pqzKeyHash"][2:])
         self.assertEqual((b["k"], b["n"], b["version"], b["msigUa"]), (2, 3, 0, hx(self.msig_ua)))
         self.assertEqual(len(b["shares"]), 3)
-        # member 1 seals its share on to member 0, who rebuilds from its own and that one
-        r0 = self.rec(0)
-        fwd = json.loads(
-            once(
-                L.pqz_share_reseal,
-                self.kks[1],
-                jb(b["shares"][1]),
-                jb(self.expect(1)),
-                None,
-                None,
-                None,
-                C.byref(r0),
-                self.mkeys[1],
-            )
+        r0, buf, n = self.rec(0), C.create_string_buffer(1 << 16), sz(1 << 16)
+        share, no = jb(b["shares"][1]), [None] * 3
+        status = L.pqz_share_reseal(
+            self.kks[1], share, jb(self.expect(1)), *no, C.byref(r0), self.mkeys[1], buf, C.byref(n)
         )
-        st_, k = self.rebuild([b["shares"][0], fwd])
-        self.assertEqual(st_, "")
-        self.assertEqual(var(L.pqz_public, k), self.pk, "the rebuilt key is the operator's")
-        self.assertEqual(self.rebuild([b["shares"][0]])[0], "UAArgument", "k - 1 shares")
-        other = bytes([self.msig_ua[0] ^ 1]) + self.msig_ua[1:]
-        self.assertEqual(self.rebuild([b["shares"][0], fwd], ua=other)[0], "UAArgument", "another msig")
-        self.assertEqual(self.rebuild([b["shares"][0], fwd], kh=bytes(32))[0], "UAArgument", "another key hash")
+        self.assertEqual((name_of(status), buf.raw), ("UAKindUnavailable", bytes(1 << 16)))
+        w, kh, out = self.w(self.mids[0]), bytes.fromhex(b["pqzKeyHash"][2:]), P()
+        all_of = jb(b["shares"][:1])
+        status = L.wallet_pqz_reconstruct(
+            w, self.kks[0], all_of, jb(self.expect(0)), *no, self.msig_ua, 0, kh, C.byref(out)
+        )
+        self.assertEqual((name_of(status), out.value), ("UAKindUnavailable", None))
+        self.assertIn(b"PQZ_BACKUP_NEEDS_READS", L.last_error())
+        self.assertEqual(name_of(L.wallet_pqz_held_key(w, kh, C.byref(P()))), "UAArgument", "none held")
         # the warning: missing without a backup, cleared by this one; never a refusal (a status OK either way)
         self.assertTrue(self.warn(None))
         self.assertTrue(self.warn([]))
@@ -3261,69 +3344,6 @@ class WalletPqzBackup(WalletCase):
         m = bl()
         ok(L.pqz_seed_backup_warning(0x0130, self.mua[0], 0, self.pk, len(self.pk), None, C.byref(m)))
         self.assertFalse(m.value, "a single key needs no backup")
-
-    def test_rebuilt_key_after_lock_and_unlock(self):
-        """T16b (owner 2026-11-06): the rebuilt key persists in the rebuilder's pqz-held vault; after unlock it is held again
-        once that vault opens, checked against its pqzKeyHash."""
-        self.pk = var(L.pqz_public, self.pqz)
-        b = self.deal()
-        self.kh = bytes.fromhex(b["pqzKeyHash"][2:])
-        w = mnemonic_wallet(self.mids[0])  # a wallet of its own: it is locked below
-        self.addCleanup(L.wallet_free, w)
-        out = P()
-        ok(
-            L.wallet_pqz_reconstruct(
-                w,
-                self.kks[0],
-                jb(
-                    b["shares"][:1]
-                    + [
-                        json.loads(
-                            once(
-                                L.pqz_share_reseal,
-                                self.kks[1],
-                                jb(b["shares"][1]),
-                                jb(self.expect(1)),
-                                None,
-                                None,
-                                None,
-                                C.byref(self.rec(0)),
-                                self.mkeys[1],
-                            )
-                        )
-                    ]
-                ),
-                jb(self.expect(0)),
-                None,
-                None,
-                None,
-                self.msig_ua,
-                0,
-                self.kh,
-                C.byref(out),
-            )
-        )
-        self.addCleanup(L.pqz_key_free, out)
-        self.assertEqual(
-            json.loads(text(L.wallet_manifest_json, w))["pqzHeld"],
-            [{"ua": hx(self.msig_ua), "version": 0, "pqzKeyHash": hx(self.kh)}],
-        )
-        label = f"pqz-held:{hx(self.msig_ua)}:0:{hx(self.kh)}".encode()
-        seed_v = text(L.wallet_seal_vault, w, b"correct horse 9").encode()
-        held_v = text(L.wallet_seal_label_vault, w, label, b"correct horse 9").encode()
-        ok(L.wallet_lock(w))
-        self.assertEqual(name_of(L.wallet_pqz_held_key(w, self.kh, C.byref(P()))), "UAWalletLocked")
-        ok(L.wallet_unlock(w, seed_v, b"correct horse 9", None, b""))
-        self.assertEqual(
-            name_of(L.wallet_pqz_held_key(w, self.kh, C.byref(P()))),
-            "UAArgument",
-            "listed, not held before its vault opens",
-        )
-        ok(L.wallet_open_label_vault(w, held_v, b"correct horse 9", None))
-        k = handle(L.wallet_pqz_held_key, w, self.kh)
-        self.addCleanup(L.pqz_key_free, k)
-        self.assertEqual(var(L.pqz_public, k), self.pk, "the operator's key again")
-        self.assertEqual(name_of(L.wallet_pqz_held_key(w, bytes(32), C.byref(P()))), "UAArgument", "another key hash")
 
     def test_k_and_recipients_checked(self):
         self.assertEqual(self.deal(3)["k"], 3)
@@ -3567,7 +3587,7 @@ class WalletPool(WalletCase):
         st_, lst = pool_json(L.pool_commands)
         self.assertEqual(st_, "")
         self.assertEqual([c["name"] for c in lst], names)
-        self.assertEqual(len(names), 53)
+        self.assertEqual(len(names), 55)
         self.assertEqual(len(set(names)), len(names))
         for c in lst:
             self.assertTrue(c["doors"] and c["doors"] & ~15 == 0, c)
@@ -4359,9 +4379,9 @@ class PoolTyped(PoolRows):
         a = r["attestation"]
         att = {**a["message"], "signature": a["signature"]}
         if r["role"] == 1:
-            asked = {"deposit": {"digest": r["asked"], "payee": r.get("payee")}}
+            asked = {"deposit": {**r["record"], "payee": r.get("payee")}}
         elif r["role"] == 2:
-            asked = {"kemRecord": {"digest": r["asked"]}}
+            asked = {"kemRecord": r["record"]}
         else:
             req = next(
                 q
@@ -4472,6 +4492,14 @@ class PoolPayment(PoolRows):
             rec = {**r["record"], "kemPkHash": hx(kk(b(r["record"]["kemPk"])))}
             st_, o = self.free_call("poolPaymentKemRecord", {"record": rec})
             self.assertEqual((st_, o["digest"]), ("", r["digest"]))
+        # each refusal of a record keeps its name through the door, never UAInternal
+        good = p["rows"][0]["record"]
+        for edit, name in (
+            ({"family": 3}, "UAPaymentKemFamily"),
+            ({"token": hx(bytes(20))}, "UAPaymentRequestToken"),
+            ({"aK": hx(bytes(31))}, "UAPaymentRequestLength"),
+        ):
+            self.assertEqual(self.free_call("poolPaymentRequestRecord", {"record": {**good, **edit}})[0], name)
 
     def test_published_request_rows(self):
         s = json.loads((VEC.parent / "ua" / "payment_request_state.json").read_text())
@@ -4479,7 +4507,7 @@ class PoolPayment(PoolRows):
         a_k = d["seeds"][0]["versions"][0]["addresses"][0]["a"]
         hashes = [hx(kk(b(v["kemPk"]))) for v in d["paymentKem"][0]["versions"][:2]]
         rows = s["rows"]
-        self.assertEqual(len(rows), 19)
+        self.assertEqual(len(rows), 23)
         for r in rows:
             body = {
                 "words": r["words"],
@@ -4543,6 +4571,9 @@ class PoolCustodyAttest(PoolRows):
             shown = {"msig": sc["msig"], "member": twin["attestation"]["message"]["member"], "role": role}
             body = json.dumps({"record": rec, "shown": shown}).encode()
             st_, o = pool_json(L.pool_spend_call, s, b"poolCustodyAttest", body, C.byref(h))
+            if st_ == "":  # the decoded record first, then the attestation over it (Codex P4-3)
+                body = json.dumps({"record": rec, "shown": {**shown, "record": o["record"]}}).encode()
+                st_, o = pool_json(L.pool_spend_call, s, b"poolCustodyAttest", body, C.byref(h))
             if r["outcome"] == "Argument":
                 self.assertEqual((st_, o), ("UAArgument", None), r["name"])
                 continue
@@ -4746,7 +4777,169 @@ class PoolStateRead(PoolRows):
                     self.assertEqual(len(kept), len(got_notes), f)
                     handles, notes = handles + 1, notes + len(e["notes"])
                 sets += 1
-        self.assertEqual((len(self.S["histories"]), sets, handles, notes), (17, 28, 118, 1061))
+        self.assertEqual((len(self.S["histories"]), sets, handles, notes), (19, 30, 126, 1061))
+
+
+# pqz-pool L3 Task 22 (PQP-0115): the PQZ pool's rows through the C ABI, the reader shared with ua-py (pqz_pool_rows.py).
+sys.path.insert(0, str(HERE))
+import pqz_pool_rows as PR  # noqa: E402
+
+PQZ_OUT_MAX = 1_052_672  # SCAAS_UA_PQZ_OUT_MAX
+
+
+def pqz_pool(fn, *args):
+    """`(outcome, answer or None)` of a pool door call, in one call with the bound's buffer (a size query would run twice)."""
+    out, n = C.create_string_buffer(PQZ_OUT_MAX), sz(PQZ_OUT_MAX)
+    e = fn(*args, out, C.byref(n))
+    return ("accept", json.loads(out.value.decode())) if e == OK else (name_of(e)[2:], None)
+
+
+class PqzPoolHandlesC(C.Structure):
+    _fields_ = [("signers", C.POINTER(P)), ("n_signers", sz)]
+    _fields_ += [(k, P) for k in ("ua_key", "pqz_key", "auditor_key", "payment_kem_key")]
+
+
+class PqzPoolDoor:
+    """`X` of the shared reader: the C ABI's calls themselves."""
+
+    def __init__(self, case):
+        self.case, self.wallet = case, case.w("pq_kat")
+        self.views = {}
+
+    def commands(self):
+        return pqz_pool(L.pqz_pool_commands)[1]
+
+    def free(self, cmd, body):
+        return pqz_pool(L.pqz_pool_call, cmd.encode(), json.dumps(body).encode(), None)
+
+    def spend(self, ua):
+        s = handle(L.wallet_pqz_pool_spend, self.wallet, b(ua))
+        self.case.addCleanup(L.pqz_pool_spend_free, s)
+        return s
+
+    def on(self, h, cmd, body):
+        fn = L.pqz_pool_view_call if h.value in self.views else L.pqz_pool_spend_call
+        return pqz_pool(fn, h, cmd.encode(), json.dumps(body).encode(), None)
+
+    def view_import(self, key, body):
+        # the bytes cross in the caller's memory, never in the JSON
+        v = P()
+        e, o = pqz_pool(L.pqz_pool_view_import, self.wallet, key, len(key), json.dumps(body).encode(), C.byref(v))
+        if e != "accept":
+            assert v.value is None
+            return e, None, None
+        self.views[v.value] = v
+        self.case.addCleanup(L.pqz_pool_view_free, v)
+        return e, v, o
+
+    def export(self, h, body):
+        fn = L.pqz_pool_view_view_key_export if h.value in self.views else L.pqz_pool_spend_view_key_export
+        e, k = sig_of(fn, h, json.dumps(body).encode())
+        return e[2:] or "accept", k
+
+    def sign_ua(self, purpose, digest):
+        out, n = C.create_string_buffer(4096), sz(4096)
+        return name_of(L.sign_ua(self.case.key("pq_kat", 0x0108), purpose, digest, out, C.byref(n)))[2:] or "accept"
+
+    def keys(self, ua, chain, token, version):
+        k = {
+            "signers": self.case.key("pq_kat", 0x0131),
+            "pqz_key": handle(L.wallet_pqz_key, self.wallet, 0, 0),
+            "auditor_key": handle(L.wallet_pqz_scoped_key, self.wallet, 0, 0, ua, 0x0130, chain, token, version),
+        }
+        self.case.addCleanup(L.pqz_key_free, k["pqz_key"])
+        self.case.addCleanup(L.pqz_scoped_key_free, k["auditor_key"])
+        return k
+
+    def public(self, key):
+        out, n = C.create_string_buffer(32 << 10), sz(32 << 10)
+        ok(L.pqz_scoped_key_public(key, out, C.byref(n)))
+        return out.raw[: n.value]
+
+    def with_key(self, slot, key, cmd, body):
+        h = PqzPoolHandlesC()
+        if slot == "signers":
+            h.signers, h.n_signers = (P * 1)(key), 1
+        else:
+            setattr(h, slot, key)
+        return pqz_pool(L.pqz_pool_call, cmd.encode(), json.dumps(body).encode(), C.byref(h))
+
+
+class PqzPool(PR.PqzPoolRows, WalletCase):
+    MNEMONIC = tuple(MN["pq_kat"][k].encode() for k in ("words", "passphrase"))
+
+    def setUp(self):
+        self.X = PqzPoolDoor(self)
+
+    def test_view_import_in_a_process_that_holds_no_pool_handle(self):
+        # R3-6: the constructor needs the wallet and the bytes alone; the handle it gives answers a call of its tier
+        import subprocess
+
+        code = (
+            "import sys, unittest; sys.path.insert(0, sys.argv[1]); import test_vectors as T; T.WalletCase.setUpClass()\n"
+            "t = T.PqzPool('helper'); t.setUp(); v = t.view('shared/default', T.PR.CHAIN)\n"
+            "print(t.X.on(v, 'poolAddress', {'token': t.token(), 'version': 1, 'k': 1})[0]); t.doCleanups()"
+        )
+        got = subprocess.run([sys.executable, "-c", code, str(HERE)], capture_output=True, text=True)
+        self.assertEqual((got.stdout.strip(), got.stderr), ("accept", ""))
+
+    def helper(self):
+        pass
+
+    def test_bounds_through_the_abi(self):
+        # controller call 11: 4 MiB is read, one byte more refused; an answer past the buffer is the size, never cut short
+        body = json.dumps({"token": self.token(), "depositNo": 7}).encode()
+        for n, want in ((4 << 20, "accept"), ((4 << 20) + 1, "Argument")):
+            self.assertEqual(pqz_pool(L.pqz_pool_call, b"poolLabel", body + b" " * (n - len(body)), None)[0], want)
+        out, n = C.create_string_buffer(8), sz(8)
+        self.assertEqual(L.pqz_pool_call(b"poolLabel", body, None, out, C.byref(n)), ERR_BUFFER)
+        self.assertGreater(n.value, 128)
+        # a view key's export: below the bound nothing is exported
+        v = json.loads((VEC.parent / "pqz-pool" / "viewkeys.json").read_text())
+        s = self.X.spend(v["ua"])
+        n = sz(1)
+        self.assertEqual(L.pqz_pool_spend_view_key_export(s, b"{}", out, C.byref(n)), ERR_BUFFER)
+        self.assertEqual(n.value, 78_342)
+
+    def test_view_import_without_room_keeps_nothing(self):
+        # CLI-UAL-0005: the room is checked before the secret goes into the wallet's arena, which keeps it until lock()
+        w, _ = self.vhandles()
+        lib = PR._V[0]
+        v = json.loads((VEC.parent / "pqz-pool" / "viewkeys.json").read_text())
+        key = b(next(r for r in v["viewKeys"] if r["name"] == "shared/default")["bytes"])
+        body = {"ua": v["ua"], "chainUid": PR.CHAIN, "records": v["kemRecords"], "readsAgreed": True}
+        body = json.dumps(body).encode()
+
+        def used():
+            return self.ok(PR.door("counters", {}, w))["arenaUsed"]
+
+        def run(out, cap):
+            h, n = P(), sz(cap)
+            e = lib.pqz_pool_view_import(w, key, len(key), body, C.byref(h), out, C.byref(n))
+            return lib.status_name(e).decode(), h, n.value
+
+        big = C.create_string_buffer(PQZ_OUT_MAX)
+        before = used()
+        e, h, need = run(None, 0)
+        self.assertEqual((e, h.value), ("UABuffer", None))
+        self.assertGreater(need, 128)
+        self.assertEqual(used(), before, "a size query keeps no slot")
+        for out, cap, want in ((big, need - 1, "UABuffer"), (None, PQZ_OUT_MAX, "UAArgument")):
+            e, h, n = run(out, cap)
+            self.assertEqual((e, h.value, n), (want, None, need))
+            self.assertEqual(used(), before, f"{want}: no slot kept")
+        e, h, n = run(big, need)
+        self.assertEqual((e, n, len(big.value) + 1), ("UAOk", need, need))
+        self.assertIsNotNone(h.value)
+        lib.pqz_pool_view_free(h)
+        self.assertGreater(used(), before, "control: the slot of an import that fits")
+        self.assertEqual(lib.wallet_lock(w), OK)
+        e, h, _ = run(None, 0)
+        self.assertEqual((e, h.value), ("UAWalletLocked", None))
+
+    def test_free_null_is_a_noop_for_the_pool(self):
+        for f in (L.pqz_pool_spend_free, L.pqz_pool_view_free, L.pqz_scoped_key_free):
+            f(None)
 
 
 if __name__ == "__main__":

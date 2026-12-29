@@ -1,0 +1,7 @@
+# p3 mutants at commit b76b27037 (name | outcome | test)
+pass-hides-that-the-payee-learns-the-deposit | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_opening -- --exact change_of_a_hidden_line_keeps_its_seed
+pass-hands-no-seed-on | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_opening -- --exact change_of_a_hidden_line_keeps_its_seed
+followed-change-loses-its-seed | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_opening -- --exact change_of_a_hidden_line_keeps_its_seed
+own-request-shown-as-another-owners | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_recover -- --exact lines::pass_to_ones_own_request_is_no_other_owners
+any-owner-taken-for-this-handle | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_recover -- --exact lines::pass_to_ones_own_request_is_no_other_owners
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded

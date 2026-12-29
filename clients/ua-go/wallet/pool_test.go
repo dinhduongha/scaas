@@ -223,13 +223,16 @@ func merge(a obj, b obj) obj {
 
 // --- the surface and the door ---
 
-func TestPoolStatusCodes44To51(t *testing.T) {
+func TestPoolStatusCodes44To62(t *testing.T) {
 	names := []string{"UAPoolTranscript", "UAPoolCircuit", "UAPoolKeyMismatch", "UAPoolProof", "UAKemHashMismatch",
-		"UAAnonRequestForeign", "UALeafMismatch", "UAAnonRequestUnverified"}
+		"UAAnonRequestForeign", "UALeafMismatch", "UAAnonRequestUnverified",
+		"UAPqzSeedReused", "UAPqzSealerUnusable", "UAPqzOpeningUnsupported", "UAPqzScopedKeyUnsupported", "UAPqzSinkCreditNeeded",
+		"UAHandoffMismatch", "UAProofNotValid", "UAPaymentKemFamily", "UAPaymentRequestToken", "UAPaymentRequestLength",
+		"UAPqzFeeUnmatched"}
 	for i, n := range names {
 		eq(t, 44+i, StatusName(int32(44+i)), n)
 	}
-	eq(t, 52, StatusName(52), "UAStatusUnknown")
+	eq(t, 63, StatusName(63), "UAStatusUnknown")
 }
 
 func TestPoolBindingRefusesTheTestOnlyLibrary(t *testing.T) {
@@ -261,7 +264,7 @@ func TestPoolCommandsAreTheFacadeList(t *testing.T) {
 		}
 	}
 	eq(t, "the list", got, names)
-	eq(t, "count", len(names), 53)
+	eq(t, "count", len(names), 55)
 }
 
 func TestPoolRefusalsAtTheDoor(t *testing.T) {
@@ -890,9 +893,9 @@ func TestPoolCustodyRows(t *testing.T) {
 		var asked obj
 		switch n32(r["role"]) {
 		case 1:
-			asked = obj{"deposit": obj{"digest": r["asked"], "payee": r["payee"]}}
+			asked = obj{"deposit": merge(o(r["record"]), obj{"payee": r["payee"]})}
 		case 2:
-			asked = obj{"kemRecord": obj{"digest": r["asked"]}}
+			asked = obj{"kemRecord": r["record"]}
 		default:
 			var req any
 			for _, q := range o(sc["requests"]) {
@@ -952,7 +955,12 @@ func TestPoolCustodyAttestRows(t *testing.T) {
 		}
 		ta := o(twin["attestation"])
 		shown := obj{"msig": sc["msig"], "member": o(ta["message"])["member"], "role": role}
+		// the decoded record first (shown without its record signs nothing), then the attestation over it (Codex P4-3)
 		st, got := spendCmd(s, "poolCustodyAttest", obj{"record": rec, "shown": shown}, h)
+		if st == "" {
+			shown["record"] = o(got)["record"]
+			st, got = spendCmd(s, "poolCustodyAttest", obj{"record": rec, "shown": shown}, h)
+		}
 		if r["outcome"] == "Argument" {
 			eq(t, r["name"], []any{st, got}, []any{"UAArgument", nil})
 			continue
@@ -1060,7 +1068,7 @@ func TestPoolPaymentRows(t *testing.T) {
 	pk := rows(rows(f.d["paymentKem"])[0]["versions"])
 	hashes := []string{hx(kk(b(pk[0]["kemPk"]))), hx(kk(b(pk[1]["kemPk"])))}
 	sr := rows(s["rows"])
-	eq(t, "published rows", len(sr), 19)
+	eq(t, "published rows", len(sr), 23)
 	for _, r := range sr {
 		body := merge(pick(r, "words", "code", "payee", "seq", "agreed"), obj{"chainUid": s["chainUid"], "token": s["token"]})
 		st, got := freeCall("poolPublishedRequestCheck", body)
@@ -1204,7 +1212,7 @@ func TestPoolStateRead(t *testing.T) {
 			sets++
 		}
 	}
-	eq(t, "counts", []any{len(rows(st["histories"])), sets, handles, notes}, []any{17, 28, 118, 1061})
+	eq(t, "counts", []any{len(rows(st["histories"])), sets, handles, notes}, []any{19, 30, 126, 1061})
 }
 
 // --- the proving keys (loaded once a process: after TestPoolKeysThroughTheABI) ---

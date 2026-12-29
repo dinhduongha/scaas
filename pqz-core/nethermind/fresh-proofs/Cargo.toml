@@ -6,9 +6,11 @@ publish = false
 
 # P6f Task 6 (D7): N fresh honest proofs per form and id (pqz-ffi's prove feature and fixtures), as precompile inputs
 # for the calibration. Built into the image's calib target only, never the node image.
-# The parameter set: set-<set> (default the default set), as pqz-ffi's.
+# The parameter set: set-<set> (default the default set), as pqz-ffi's. `test-hooks`: the pool's statement and witness
+# fixtures (op 17's proofs) exist only with it; only this binary's output, checked again by the image's own library
+# (Calibrate --dry), enters the calib image.
 [dependencies]
-pqz-ffi = { path = "../../ffi", default-features = false, features = ["prove", "pqzl-rust"] }
+pqz-ffi = { path = "../../ffi", default-features = false, features = ["prove", "pqzl-rust", "test-hooks"] }
 
 [features]
 default = ["set-n2304-kmax4096"]

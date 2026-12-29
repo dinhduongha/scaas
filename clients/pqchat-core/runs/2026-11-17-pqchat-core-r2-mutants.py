@@ -15,7 +15,7 @@ TUA = "cd clients/ua-rs && ../../scripts/capped cargo test --locked --offline -j
 TPQ = "cd clients/pqchat-core && ../../scripts/capped cargo test --locked --offline -j2 --test matrix_fake "
 MUTANTS = [
     ("clientkeys: card signature not checked",
-     [(CK, "  return verifyUA(name, bytes(publicKey), PURPOSE_PQCHAT, typed(\"PqChatCard\", card), bytes(sig.signature));",
+     [(CK, "  return verifyUA(name, bytes(publicKey), PURPOSE_PQCHAT, typed(\"PqChatCard\", card), bytes(signature));",
        "  return true;")],
      TCK, "contact cards"),
     ("clientkeys: card UA not compared",

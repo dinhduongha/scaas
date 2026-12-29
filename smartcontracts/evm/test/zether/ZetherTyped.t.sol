@@ -63,6 +63,10 @@ string constant T_BURN = '"ZetherBurn":[{"name":"accSeq","type":"uint64"},{"name
 string constant T_UNWRAP =
     '"Unwrap":[{"name":"underlying","type":"address"},{"name":"recipient","type":"bytes32"},{"name":"amount","type":"uint256"},{"name":"minOut","type":"uint256"}]';
 
+// ABS-0001: the fields of a signed payment after `args`.
+string constant F_PAY =
+    '{"name":"auditorUA","type":"bytes32"},{"name":"auditorCheck","type":"uint8"},{"name":"proof","type":"bytes"}';
+
 /// The digest a wallet computes for the JSON it is handed (`eth_signTypedData_v4`), nothing from the contract's hash.
 function typedDigest(
     address c,
@@ -205,7 +209,7 @@ contract StatementHarness {
         view
         returns (bytes memory)
     {
-        return ZetherLib.prepareSingle(c, a, t).statement;
+        return ZetherLib.prepareSingle(c, a, t, _named(c, t.cAud), 0).statement;
     }
 
     function multi(
@@ -214,7 +218,13 @@ contract StatementHarness {
         IZetherToken.ZetherMulti calldata t,
         ZetherTypes.TransferMode m
     ) external view returns (bytes memory) {
-        return ZetherLib.prepareMulti(c, a, t, m).statement;
+        return ZetherLib.prepareMulti(c, a, t, m, _named(c, t.legs[0].cAud), 0).statement;
+    }
+
+    /// The context's own auditor when the payment has its copy, else 0.
+    function _named(ZetherLib.Ctx calldata c, IZetherToken.G1 calldata g) private pure returns (bytes32) {
+        if (g.x0 | g.x1 | g.y0 | g.y1 == 0) return 0;
+        return ZetherTypes.UA.unwrap(ZetherTypes.toUA(c.auditorKey));
     }
 
     function burn(
@@ -301,8 +311,22 @@ abstract contract ZetherNamedBase is ZetherFixture {
         return string.concat('"from":', h(from), ",", op, ",", eJson(u.batch, u.nonce, u.validUntil, u.mode, u.fee));
     }
 
-    function _argsMsg(string memory args, bytes memory proof) internal pure returns (string memory) {
-        return string.concat('"args":', args, ',"proof":', hexJson(proof));
+    /// ABS-0001: a payment's message, the auditor and the check between `args` and `proof`.
+    function _payMsg(string memory args, bytes32 auditorUA, uint8 auditorCheck, bytes memory proof)
+        internal
+        pure
+        returns (string memory)
+    {
+        return string.concat(
+            '"args":',
+            args,
+            ',"auditorUA":',
+            h(auditorUA),
+            ',"auditorCheck":',
+            n(auditorCheck),
+            ',"proof":',
+            hexJson(proof)
+        );
     }
 
     string internal constant F_FROM = '{"name":"from","type":"address"}';
@@ -383,9 +407,9 @@ contract ZetherTypedTest is ZetherNamedBase {
             typedDigest(
                 address(tok),
                 "UAZetherTransferSingle",
-                _fields(true, "ZetherSingle", '{"name":"proof","type":"bytes"}'),
+                _fields(true, "ZetherSingle", F_PAY),
                 string.concat(",", T_G1, ",", T_SINGLE),
-                _msg(e.from, _argsMsg(singleJson(t), proof), e)
+                _msg(e.from, _payMsg(singleJson(t), _namedAud(t), 0, proof), e)
             )
         );
     }
@@ -396,14 +420,14 @@ contract ZetherTypedTest is ZetherNamedBase {
         IZetherToken.ZetherSingle memory t = _zSingle(x.payload, carol.ua);
         IUARegistry.UASig memory sig = _singleSig(e, t, x.proof);
         vm.prank(relayer);
-        bytes32 ref = tok.mtxConfidentialTransferSingle(e, t, x.proof, sig);
+        bytes32 ref = tok.mtxConfidentialTransferSingle(e, t, _namedAud(t), 0, x.proof, sig);
         assertEq(ref, _ref(tok, alice, 0));
         assertTrue(_holds(tok, bob, 100, false));
         assertTrue(_holds(tok, alice, 500 - 100 - FEE, true));
         assertEq(tok.balanceOf(relayer), 3, "the outer fee from the signer");
         assertEq(tok.balanceOfUA(ZetherTypes.UA.unwrap(carol.ua)), FEE * SCALE, "the inner fee to the beneficiary");
         vm.expectRevert(abi.encodeWithSelector(IMetaTx.MetaTxBadNonce.selector, 1, 0));
-        tok.mtxConfidentialTransferSingle(e, t, x.proof, sig);
+        tok.mtxConfidentialTransferSingle(e, t, _namedAud(t), 0, x.proof, sig);
     }
 
     function test_zetherTransferTyped_singleUA() public {
@@ -413,12 +437,14 @@ contract ZetherTypedTest is ZetherNamedBase {
         bytes32 d = typedDigest(
             address(tok),
             "UAZetherTransferSingle",
-            _fields(true, "ZetherSingle", '{"name":"proof","type":"bytes"}'),
+            _fields(true, "ZetherSingle", F_PAY),
             string.concat(",", T_G1, ",", T_SINGLE),
-            _msg(aId, _argsMsg(singleJson(t), x.proof), u)
+            _msg(aId, _payMsg(singleJson(t), _namedAud(t), 0, x.proof), u)
         );
         vm.prank(relayer);
-        assertEq(tok.mtxConfidentialTransferSingle(u, t, x.proof, _uaAuth(alice, d)), _ref(tok, alice, 0));
+        assertEq(
+            tok.mtxConfidentialTransferSingle(u, t, _namedAud(t), 0, x.proof, _uaAuth(alice, d)), _ref(tok, alice, 0)
+        );
         assertTrue(_holds(tok, bob, 100, false));
         assertEq(tok.mtxNonce(aId, LANE), 1);
     }
@@ -440,7 +466,7 @@ contract ZetherTypedTest is ZetherNamedBase {
         return typedDigest(
             address(tok),
             primary,
-            _fields(ua, "ZetherMulti", '{"name":"proof","type":"bytes"}'),
+            _fields(ua, "ZetherMulti", F_PAY),
             string.concat(",", T_G1, ",", T_LEG, ",", T_MULTI),
             message
         );
@@ -450,10 +476,11 @@ contract ZetherTypedTest is ZetherNamedBase {
         MetaTxLib.UAEnvelope memory e = _nEnv(0, 3);
         (IZetherToken.ZetherMulti memory t, Tx memory x) =
             _multiArgs(ZetherTypes.TransferMode.BUNDLE, carol.ua, _uaBindingOf(tok, e));
-        IUARegistry.UASig memory sig =
-            _eoa(_multiDigest("UAZetherTransfer", true, _msg(e.from, _argsMsg(multiJson(t), x.proof), e)));
+        IUARegistry.UASig memory sig = _eoa(
+            _multiDigest("UAZetherTransfer", true, _msg(e.from, _payMsg(multiJson(t), _namedAud(t), 0, x.proof), e))
+        );
         vm.prank(relayer);
-        bytes32 ref = tok.mtxConfidentialTransfer(e, t, x.proof, sig);
+        bytes32 ref = tok.mtxConfidentialTransfer(e, t, _namedAud(t), 0, x.proof, sig);
         assertEq(ref, _ref(tok, alice, 0));
         assertTrue(_holds(tok, bob, 40, false));
         assertEq(tok.transferMemo(ref).length, 0);
@@ -464,10 +491,13 @@ contract ZetherTypedTest is ZetherNamedBase {
         (IZetherToken.ZetherMulti memory t, Tx memory x) =
             _multiArgs(ZetherTypes.TransferMode.HASH, carol.ua, _uaBindingOf(tok, e));
         assertEq(t.sealedMemo.length, 1 + 40 * 2);
-        IUARegistry.UASig memory sig =
-            _eoa(_multiDigest("UAZetherTransferCompact", true, _msg(e.from, _argsMsg(multiJson(t), x.proof), e)));
+        IUARegistry.UASig memory sig = _eoa(
+            _multiDigest(
+                "UAZetherTransferCompact", true, _msg(e.from, _payMsg(multiJson(t), _namedAud(t), 0, x.proof), e)
+            )
+        );
         vm.prank(relayer);
-        bytes32 ref = tok.mtxConfidentialTransferCompact(e, t, x.proof, sig);
+        bytes32 ref = tok.mtxConfidentialTransferCompact(e, t, _namedAud(t), 0, x.proof, sig);
         assertEq(tok.transferMemo(ref), _memo(2));
     }
 
@@ -475,9 +505,10 @@ contract ZetherTypedTest is ZetherNamedBase {
         MetaTxLib.UAEnvelope memory u = _uaEnv(aId, 0, 3);
         (IZetherToken.ZetherMulti memory t, Tx memory x) =
             _multiArgs(ZetherTypes.TransferMode.BUNDLE, _none(), _uaBindingOf(tok, u));
-        bytes32 d = _multiDigest("UAZetherTransfer", true, _msg(aId, _argsMsg(multiJson(t), x.proof), u));
+        bytes32 d =
+            _multiDigest("UAZetherTransfer", true, _msg(aId, _payMsg(multiJson(t), _namedAud(t), 0, x.proof), u));
         vm.prank(relayer);
-        assertEq(tok.mtxConfidentialTransfer(u, t, x.proof, _uaAuth(alice, d)), _ref(tok, alice, 0));
+        assertEq(tok.mtxConfidentialTransfer(u, t, _namedAud(t), 0, x.proof, _uaAuth(alice, d)), _ref(tok, alice, 0));
         assertTrue(_holds(tok, bob, 40, false));
     }
 
@@ -485,9 +516,11 @@ contract ZetherTypedTest is ZetherNamedBase {
         MetaTxLib.UAEnvelope memory u = _uaEnv(aId, 0, 3);
         (IZetherToken.ZetherMulti memory t, Tx memory x) =
             _multiArgs(ZetherTypes.TransferMode.HASH, _none(), _uaBindingOf(tok, u));
-        bytes32 d = _multiDigest("UAZetherTransferCompact", true, _msg(aId, _argsMsg(multiJson(t), x.proof), u));
+        bytes32 d = _multiDigest(
+            "UAZetherTransferCompact", true, _msg(aId, _payMsg(multiJson(t), _namedAud(t), 0, x.proof), u)
+        );
         vm.prank(relayer);
-        bytes32 ref = tok.mtxConfidentialTransferCompact(u, t, x.proof, _uaAuth(alice, d));
+        bytes32 ref = tok.mtxConfidentialTransferCompact(u, t, _namedAud(t), 0, x.proof, _uaAuth(alice, d));
         assertEq(tok.transferMemo(ref), _memo(2));
     }
 
@@ -496,18 +529,19 @@ contract ZetherTypedTest is ZetherNamedBase {
         MetaTxLib.UAEnvelope memory e = _nEnv(0, 3);
         (IZetherToken.ZetherMulti memory t, Tx memory x) =
             _multiArgs(ZetherTypes.TransferMode.BUNDLE, carol.ua, _uaBindingOf(tok, e));
-        IUARegistry.UASig memory sig =
-            _eoa(_multiDigest("UAZetherTransfer", true, _msg(e.from, _argsMsg(multiJson(t), x.proof), e)));
+        IUARegistry.UASig memory sig = _eoa(
+            _multiDigest("UAZetherTransfer", true, _msg(e.from, _payMsg(multiJson(t), _namedAud(t), 0, x.proof), e))
+        );
         vm.expectRevert(IMetaTx.MetaTxBadSignature.selector);
-        tok.mtxConfidentialTransferCompact(e, t, x.proof, sig);
+        tok.mtxConfidentialTransferCompact(e, t, _namedAud(t), 0, x.proof, sig);
         t.legs[1].cAud.x0 = bytes32(uint256(t.legs[1].cAud.x0) ^ 1);
         vm.expectRevert(IMetaTx.MetaTxBadSignature.selector);
-        tok.mtxConfidentialTransfer(e, t, x.proof, sig);
+        tok.mtxConfidentialTransfer(e, t, _namedAud(t), 0, x.proof, sig);
         t.legs[1].cAud.x0 = bytes32(uint256(t.legs[1].cAud.x0) ^ 1);
         bytes memory other = bytes.concat(x.proof);
         other[0] ^= 0x01;
         vm.expectRevert(IMetaTx.MetaTxBadSignature.selector);
-        tok.mtxConfidentialTransfer(e, t, other, sig);
+        tok.mtxConfidentialTransfer(e, t, _namedAud(t), 0, other, sig);
     }
 
     /// TS-D14: a confidential op is `ABSOLUTE` on the named entry as on the generic path.
@@ -522,7 +556,7 @@ contract ZetherTypedTest is ZetherNamedBase {
                 IMetaTx.MtxFeeClass.selector, IZetherToken.mtxConfidentialTransferSingle.selector, e.mode
             )
         );
-        tok.mtxConfidentialTransferSingle(e, t, x.proof, sig);
+        tok.mtxConfidentialTransferSingle(e, t, _namedAud(t), 0, x.proof, sig);
     }
 
     /// TAG_RELAYED with the named entry's envelope: the statement names it, a proof lifted out fails, the same envelope
@@ -532,7 +566,7 @@ contract ZetherTypedTest is ZetherNamedBase {
         bytes32 b = _uaBindingOf(tok, e);
         Tx memory x = _proveTransfer(tok, alice, bob, 100, 500, _none(), b);
         IZetherToken.ZetherSingle memory t = _zSingle(x.payload, _none());
-        bytes memory st = stm.transferStatementSingle(address(tok), t, b);
+        bytes memory st = stm.transferStatementSingle(address(tok), t, _namedAud(t), 0, b);
         bytes32 tag;
         bytes32 word;
         assembly ("memory-safe") {
@@ -545,21 +579,21 @@ contract ZetherTypedTest is ZetherNamedBase {
 
         // lifted out of the envelope, the proof is not a direct one
         vm.expectRevert(IZetherToken.ProofRejected.selector);
-        tok.mtxConfidentialTransferSingle(t, x.proof);
+        tok.mtxConfidentialTransferSingle(t, _namedAud(t), 0, x.proof);
 
         // nor one of another envelope: a fee changed by the relayer is another signature and another binding
         MetaTxLib.UAEnvelope memory e2 = _nEnv(0, 4);
         IUARegistry.UASig memory sig2 = _singleSig(e2, t, x.proof);
         vm.expectRevert(IZetherToken.ProofRejected.selector);
-        tok.mtxConfidentialTransferSingle(e2, t, x.proof, sig2);
+        tok.mtxConfidentialTransferSingle(e2, t, _namedAud(t), 0, x.proof, sig2);
 
         vm.prank(relayer);
-        tok.mtxConfidentialTransferSingle(e, t, x.proof, sig);
+        tok.mtxConfidentialTransferSingle(e, t, _namedAud(t), 0, x.proof, sig);
 
         // the same lane as `mtxExecute`: nonce 0 is gone for the generic form of the same envelope
         MetaTxLib.MetaTransaction memory m = MetaTxLib.MetaTransaction(
             payer,
-            abi.encodeCall(IZetherToken.mtxConfidentialTransferSingle, (t, x.proof)),
+            abi.encodeCall(IZetherToken.mtxConfidentialTransferSingle, (t, _namedAud(t), 0, x.proof)),
             e.batch,
             e.nonce,
             e.validUntil,
@@ -866,7 +900,9 @@ contract ZetherTypedTest is ZetherNamedBase {
     function test_zetherTransferStoredBytesUnchanged() public {
         // single (`salt ‖ Y_t ‖ C_out ‖ D_out ‖ C_aud`)
         Tx memory x = _proveTransfer(tok, alice, bob, 100, 500, _none(), 0);
-        bytes32 ref = tok.mtxConfidentialTransferSingle(_zSingle(x.payload, _none()), x.proof);
+        bytes32 ref = tok.mtxConfidentialTransferSingle(
+            _zSingle(x.payload, _none()), _namedAud(_zSingle(x.payload, _none())), 0, x.proof
+        );
         bytes memory p = x.payload;
         assertEq(
             tok.transferEntry(ref),
@@ -884,13 +920,13 @@ contract ZetherTypedTest is ZetherNamedBase {
         tok.mtxRollOver(bId, 1);
         uint256 bal = 500 - 100;
         (IZetherToken.ZetherMulti memory t, Tx memory y) = _multiFrom(bal, ZetherTypes.TransferMode.BUNDLE);
-        ref = tok.mtxConfidentialTransfer(t, y.proof);
+        ref = tok.mtxConfidentialTransfer(t, _namedAud(t), 0, y.proof);
         assertEq(tok.transferEntry(ref), _recordOf(y.payload, 2), "the bundle record");
         assertEq(tok.transferMemo(ref).length, 0);
 
         // commit-reveal: the record by SSTORE2, the memo as given, `salt ‖ sealed`
         (t, y) = _multiFrom(bal - 40, ZetherTypes.TransferMode.HASH);
-        ref = tok.mtxConfidentialTransferCompact(t, y.proof);
+        ref = tok.mtxConfidentialTransferCompact(t, _namedAud(t), 0, y.proof);
         assertEq(tok.transferEntry(ref), _recordOf(y.payload, 2), "the commit-reveal record");
         assertEq(tok.transferMemo(ref), _memo(2));
         assertEq(
@@ -1164,7 +1200,8 @@ contract ZetherExplicitStatementTest is ZetherFixture {
         string memory j = vm.readFile(string.concat(DIR, file));
         vm.chainId(j.readUint(".request.chainId"));
         (ZetherLib.Ctx memory c, ZetherLib.Acct memory a_) = _ctxOf(j, false);
-        assertEq(hs.single(c, a_, _zSingle(j.readBytes(".payload"), _ben(j))), j.readBytes(".statement"), file);
+        IZetherToken.ZetherSingle memory t = _zSingle(j.readBytes(".payload"), _ben(j));
+        assertEq(hs.single(c, a_, t), j.readBytes(".statement"), file);
     }
 
     function _multi(string memory file) internal {
@@ -1175,7 +1212,8 @@ contract ZetherExplicitStatementTest is ZetherFixture {
         ZetherTypes.TransferMode m = keccak256(bytes(j.readString(".mode"))) == keccak256("compact")
             ? ZetherTypes.TransferMode.HASH
             : ZetherTypes.TransferMode.BUNDLE;
-        assertEq(hs.multi(c, a_, _zMulti(j.readBytes(".payload"), _ben(j)), m), j.readBytes(".statement"), file);
+        IZetherToken.ZetherMulti memory t = _zMulti(j.readBytes(".payload"), _ben(j));
+        assertEq(hs.multi(c, a_, t, m), j.readBytes(".statement"), file);
     }
 
     function test_zetherTransferExplicitStatementBytes() public {
@@ -1397,6 +1435,8 @@ contract ZetherTypedRowsTest is ZetherNamedBase {
                 j.readString(domainField(op, "zether", "abi")),
                 _uaE(op),
                 _single(op),
+                j.readBytes32(_p(op, "auditorUA")),
+                uint8(j.readUint(_p(op, "auditorCheck"))),
                 j.readBytes(_p(op, "proof")),
                 _uaSigOf(op)
             ),
@@ -1433,6 +1473,8 @@ contract ZetherTypedRowsTest is ZetherNamedBase {
                     j.readString(domainField(op, "zether", "abi")),
                     _uaE(op),
                     _multi(op),
+                    j.readBytes32(_p(op, "auditorUA")),
+                    uint8(j.readUint(_p(op, "auditorCheck"))),
                     j.readBytes(_p(op, "proof")),
                     _uaSigOf(op)
                 ),
@@ -1676,10 +1718,11 @@ contract ZetherTypedRowsTest is ZetherNamedBase {
     }
 
     /// The other half of `entry_point_selectors_match_the_spec` (zether-prover): the head of each builder's calldata is this ABI's.
+    /// ABS-0001, old -> new: 0x923dc4c9, 0x42459440, 0x3624c406 took no auditor.
     function test_zetherEntrySelectorPins() public pure {
-        assertEq(IZetherToken.mtxConfidentialTransferSingle.selector, bytes4(0x923dc4c9));
-        assertEq(IZetherToken.mtxConfidentialTransfer.selector, bytes4(0x42459440));
-        assertEq(IZetherToken.mtxConfidentialTransferCompact.selector, bytes4(0x3624c406));
+        assertEq(IZetherToken.mtxConfidentialTransferSingle.selector, bytes4(0x34ad43e9));
+        assertEq(IZetherToken.mtxConfidentialTransfer.selector, bytes4(0x1a5670a0));
+        assertEq(IZetherToken.mtxConfidentialTransferCompact.selector, bytes4(0xd7701f04));
         assertEq(IZetherToken.mtxUnshield.selector, bytes4(0x52da3629));
         assertEq(IConfidentialToken.mtxShield.selector, bytes4(0xe9385800));
     }

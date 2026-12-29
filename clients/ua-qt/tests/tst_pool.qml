@@ -64,7 +64,7 @@ TestCase {
         const [st, list] = pj(UaWallet.poolCommands())
         eq(st, "", "commands")
         eq(list.map(c => c.name), names, "the list")
-        eq(names.length, 53, "count")
+        eq(names.length, 55, "count")
         for (const c of list)
             if (c.doors === 0 || (c.doors & ~15) !== 0)
                 errs.push("doors " + canon(c))
@@ -312,9 +312,9 @@ TestCase {
             const att = merge(r.attestation.message, {signature: r.attestation.signature})
             let asked
             if (r.role === 1) {
-                asked = {deposit: {digest: r.asked, payee: r.payee}}
+                asked = {deposit: merge(r.record, {payee: r.payee})}
             } else if (r.role === 2) {
-                asked = {kemRecord: {digest: r.asked}}
+                asked = {kemRecord: r.record}
             } else {
                 let req = null
                 for (const k in sc.requests)
@@ -395,7 +395,7 @@ TestCase {
         const aK = d.seeds[0].versions[0].addresses[0].a
         const pk = d.paymentKem[0].versions
         const hashes = [fixture.keccakHex(pk[0].kemPk), fixture.keccakHex(pk[1].kemPk)]
-        eq(s.rows.length, 19, "published rows")
+        eq(s.rows.length, 23, "published rows")
         for (const r of s.rows) {
             const body = merge(pick(r, ["words", "code", "payee", "seq", "agreed"]), {chainUid: s.chainUid, token: s.token})
             const [st, got] = call("poolPublishedRequestCheck", body)

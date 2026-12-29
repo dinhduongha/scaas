@@ -21,7 +21,7 @@ valid input's p99 (controller call 4), expect the zero word; selftest = op 15's 
 PQZ_SET: the set (default n2304-kmax4096, pqz-ffi's default build, the library the node loads; plan 5h Task 8d), its
 vectors smartcontracts/vectors/pqz/<set>/ (n2048-kmax1024: smartcontracts/vectors/pqz/).
 
-One JSON object per line: kind (honest | flip | negative | fee0 | selftest), name, id (pqzl | pqzh | -), form, op,
+One JSON object per line: kind (honest | flip | negative | fee0 | split | selftest), name, id (pqzl | pqzh | -), form, op,
 stmt_len, input (hex), expect ("1", "0", "revert", or the 32-byte self-test hash in hex). The honest inputs are the
 proof_<id>.json rows (op 7 rows keyed by their case, form TRANSFER-MULTI); flip = the honest input with negative.json's "proof middle byte bit 3 flipped" edit (decodes,
 fails in the verifier); negative = every negative.json row through pqz_kat.apply_edits; fee0 = fee0.json's statements
@@ -223,6 +223,26 @@ def main(out):
                 K.precompile_input(op, K.with_id(s, K.IDS[idn]), p),
                 "1",
             )
+    # op 16, the taxed payment (plan 2026-12-22-pqz-taxed-payment B1): proof_pqzl_tax.json's forms of PQZL_TAX_ID are
+    # honest (expect "1"); those of PQZL_TAX_SPLIT_ID, never the precompile's, "split" (expect "0", and no schedule row);
+    # negative.json's tax_rows through their edits
+    taxed = {r["case"]: r for r in K.load(VEC, K.TAX_FILE)["rows"]}
+    tb = {c: (r["op"], bytes.fromhex(r["stmt"]), bytes.fromhex(r["proof"])) for c, r in taxed.items()}
+    tp = {c: b[2] for c, b in tb.items()}
+    for c, r in taxed.items():
+        kind, e = ("split", "0") if r["split"] else ("honest", "1")
+        add(kind, f"{c} {r['id']}", r["id"], "TRANSFER-TAX", K.precompile_input(*tb[c]), e)
+    for r in K.load(VEC, "negative.json").get("tax_rows", []):
+        # a flip is of an honest input with a schedule row: not under the split id, which has none
+        flip = r["name"].endswith("proof middle byte bit 3 flipped") and not taxed[r["case"]]["split"]
+        add(
+            "flip" if flip else "negative",
+            r["name"],
+            r["id"],
+            r["form"],
+            K.apply_edits(r, {}, tp, tb[r["case"]]),
+            r["expect"],
+        )
     st = K.load(VEC, "selftest.json")
     add("selftest", "OP_SELFTEST", "-", "SELFTEST", bytes.fromhex(st["input"]), st["hash"])
     with open(out, "w") as f:

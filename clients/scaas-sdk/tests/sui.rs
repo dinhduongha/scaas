@@ -203,12 +203,16 @@ fn chain_profile(graphql: &[&str], policy: scaas_rpc::Policy) -> ChainProfile {
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
+        #[cfg(feature = "pqz")]
+        pqz_signers: vec![],
         gas_opt_in: vec![],
         dexes: vec![],
         wrappers: vec![],
         tokens: vec![token(&reg(0), "USDC", 6), token(&reg(1), "VND", 0)],
         l1_fee: None,
         pinned_reads: true,
+        #[cfg(feature = "zether-anon")]
+        zether_pool: None,
         disabled_kinds: vec![],
         family_params: Some(FamilyParams::Sui {
             graphql: graphql.iter().map(|u| endpoint(u)).collect(),

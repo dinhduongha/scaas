@@ -188,6 +188,11 @@ preimage  = 73636161732e636861696e2d7569642e7631
 chain_uid = 0xe3faa0cd65abc095cd5b5908719593572b79c73ecfaf616b244157287a0d2e19
 ```
 
+(2026-12-26: that genesis took the RescueVault of 2026-12-03, so the vector file's row and the generator's literal are now
+`genesisHash` `0xa9962a6f3fa82855de575ef258272b5265b709d3c104100b930623a15986d87d` and `chain_uid`
+`0x3bd22be9dbf3e28db2172bd3c14ead8428c066d503820c9c9f956cc2578cb7f5`, computed the same three ways; the values above and below stay as
+the arithmetic of their day.)
+
 Computed three ways with the same result: `cast keccak 0x7363…58fb` (Foundry 1.9.0), pycryptodome 3.19.1
 `Crypto.Hash.keccak` (256), and `eth_hash`; the review recomputed it a fourth way with `eth.py`'s stdlib Keccak. A second pair
 shows the case the ruling closes: Ethereum's genesis `0xd4e56740f876aef8c010b86a40d5f56745a118d0906a34e69aec8c0db1cb8fa3` gives

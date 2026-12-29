@@ -1,0 +1,44 @@
+pq-kind-path spec review, round 2, finding R1-2: does eth_estimateGas of a plain creation hold the EIP-8037 code
+deposit as state gas on anvil? Measured 2026-12-21 at 4fa40b72a (docs-only branch; nothing of the tree is built or
+deployed by the probe). Harness: runs/2026-12-21-eip8037-estimate-probe.sh, from smartcontracts/evm under
+scripts/capped; one anvil per regime on localhost, stopped by its PID. No Nethermind copy was started: that
+confirmation is a task of the plan.
+
+Client: anvil Version: 1.9.0 (commit 6056c5845d34205a83cf7108042adb137325c9df).
+Creation: the 5-byte init code PUSH2 R, PUSH0, RETURN (0x61 RRRR 5f f3), which returns R zero bytes of runtime. The
+init code has the same length and the same count of non-zero bytes for every R below, so the calldata cost is one
+constant. The receipt column is the same creation sent with the estimate as its gas limit; every one landed with R
+bytes of code.
+
+regime | R | eth_estimateGas | receipt gasUsed | runtime bytes on chain
+amsterdam | 1000 | 1737977 | 1737977 | 1000
+amsterdam | 4000 | 6328842 | 6328842 | 4000
+amsterdam | 16000 | 24692675 | 24692675 | 16000
+amsterdam --enable-tx-gas-limit | 1000 | 1737977 | 1737977 | 1000
+amsterdam --enable-tx-gas-limit | 4000 | 6328842 | 6328842 | 4000
+amsterdam --enable-tx-gas-limit | 16000 | 24692675 | 24692675 | 16000
+amsterdam --gas-limit 200000000 | 1000 | 1737977 | 1737977 | 1000
+amsterdam --gas-limit 200000000 | 4000 | 6328842 | 6328842 | 4000
+amsterdam --gas-limit 200000000 | 16000 | 24692675 | 24692675 | 16000
+osaka | 1000 | 253185 | 253185 | 1000
+osaka | 4000 | 853492 | 853492 | 4000
+osaka | 16000 | 3255075 | 3255075 | 16000
+osaka --enable-tx-gas-limit | 1000 | 253185 | 253185 | 1000
+osaka --enable-tx-gas-limit | 4000 | 853492 | 853492 | 4000
+osaka --enable-tx-gas-limit | 16000 | 3255075 | 3255075 | 16000
+
+Slope, gas per runtime byte, (E(R2) - E(R1)) / (R2 - R1):
+  amsterdam, the three regimes alike   1,000 -> 4,000: 4,590,865 / 3,000 = 1,530.29    4,000 -> 16,000: 1,530.32
+  osaka, both regimes alike            1,000 -> 4,000:   600,307 / 3,000 =   200.10    4,000 -> 16,000:   200.13
+Constant part, E(1000) - 1000 x slope: amsterdam 207,689; osaka 53,083.
+
+Read:
+- anvil 1.9.0 at amsterdam holds the code deposit in the estimate and in the receipt at 1,530 per byte (EIP-8037's
+  state gas; the 0.29 above it is the regular part: the code hash and the memory); at osaka the deposit is 200 per byte.
+  The two slopes are 7.6 times apart.
+- --enable-tx-gas-limit changes no figure, and neither does the block gas limit (30 M default, 200 M).
+- At amsterdam the estimate of R = 16,000 is 24,692,675, above 2^24 = 16,777,216, and is served and mined with and
+  without --enable-tx-gas-limit (the cap is on regular gas). R = 1,000 and R = 4,000 total 1.74 M and 6.33 M, far
+  below 2^24, so EIP-7825 plays no part at those sizes on any client.
+- Older statements that anvil does not price EIP-8037 were measured on anvil 1.8.5 (253,190 for a 1,000-byte
+  creation, 200 per byte) and do not hold for 1.9.0.

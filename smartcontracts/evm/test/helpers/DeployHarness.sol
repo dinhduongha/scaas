@@ -4,6 +4,7 @@ pragma solidity ^0.8.24;
 import {DeployBase} from "../../script/DeployBase.sol";
 import {UAPrecompileProbe} from "../../script/UAPrecompileProbe.sol";
 import {OpenFactory} from "../../src/factory/OpenFactory.sol";
+import {IOpenFactory} from "../../src/factory/IOpenFactory.sol";
 import {ChainUid} from "../../src/common/ChainUid.sol";
 import {IUARegistry} from "../../src/ua/IUARegistry.sol";
 
@@ -68,6 +69,42 @@ contract DeployHarness is DeployBase {
 
     function _runtimeProfile() internal view override returns (string memory) {
         return runtimeProfile;
+    }
+
+    mapping(address => bool) internal noCode;
+    string internal pathFlags;
+
+    /// pq-kind-path KP-21: `DeployBase._pqCodeAt` answers "no code" at `a` (a stand-in etched there, as a precompile has
+    /// none); every other address through the production read.
+    function setNoCode(address a) external {
+        noCode[a] = true;
+    }
+
+    function _pqCodeAt(address a) internal view override returns (bool) {
+        return !noCode[a] && super._pqCodeAt(a);
+    }
+
+    /// KP-7: the flag variables this run sets (`DeployBase._pqPathFlagsSet`; the process env is shared by parallel tests).
+    function setPathFlags(string calldata set) external {
+        pathFlags = set;
+    }
+
+    function _pqPathFlagsSet() internal view override returns (string memory) {
+        return pathFlags;
+    }
+
+    /// `DeployBase._pqPaths` over this harness's profile on the chain of `uid_`, and the kind names it reads.
+    function pqPaths(bytes32 uid_) external returns (bool declared, bool[5] memory pre, address[5] memory at) {
+        uid = uid_;
+        return _pqPaths();
+    }
+
+    function pqKindNames(uint256 j) external pure returns (string memory name, string memory software) {
+        return (_pqName(j), _pqSoftware(j));
+    }
+
+    function pqCodeAt(address a) external view returns (bool) {
+        return super._pqCodeAt(a);
     }
 
     function isTestChain(uint256 c) external pure returns (bool) {
@@ -232,6 +269,11 @@ contract DeployHarness is DeployBase {
         return _deployOn(ChainUid.derive(genesis_, block.chainid), genesis_, zether, ska, false);
     }
 
+    /// `deployOnGenesis` on a Hedera chain (its 10.5 M verify budget).
+    function deployOnGenesisHedera(bytes32 genesis_, address ska) external returns (OpenFactory f, string memory json) {
+        return _deployOn(ChainUid.derive(genesis_, block.chainid), genesis_, false, ska, true);
+    }
+
     function _deployOn(bytes32 uid_, bytes32 genesis_, bool zether, address ska, bool hedera)
         internal
         returns (OpenFactory f, string memory json)
@@ -244,6 +286,40 @@ contract DeployHarness is DeployBase {
         deployZether = zether;
         f = _deployTokenFactory(address(this), true, ska, hedera);
         json = vm.serializeBytes32("deploy", "chain_uid", uid);
+    }
+
+    /// `_publicWrapsNone`, the deploy's self-check of PWR-0016, on any factory address.
+    function publicWrapsNone(OpenFactory f) external view {
+        _publicWrapsNone(f);
+    }
+
+    /// `_requireWrapHooks` as a `forge script` runs it: inside a broadcast of `sender` (public wraps B7: the
+    /// snapshot's deploy must come from `sender`, not from this contract).
+    function requireWrapHooksAs(
+        address sender,
+        OpenFactory f,
+        IOpenFactory.TokenKind kind,
+        bytes calldata code,
+        bytes calldata implArgs
+    ) external {
+        vm.startBroadcast(sender);
+        _requireWrapHooks(f, kind, code, implArgs);
+        vm.stopBroadcast();
+    }
+
+    /// `_release` as a `forge script` runs it, inside a broadcast of `sender` (review D-2 / Codex G-7: the hook check is
+    /// reached through the release itself, not called alone).
+    function releaseAs(
+        address sender,
+        OpenFactory f,
+        IOpenFactory.TokenKind kind,
+        string calldata name,
+        bytes calldata code,
+        bytes calldata implArgs
+    ) external returns (address at) {
+        vm.startBroadcast(sender);
+        at = _release(f, kind, name, code, implArgs);
+        vm.stopBroadcast();
     }
 
     /// `_deployPqChat` alone on the chain of `uid_` (no factory: the gate runs before any call to it).
@@ -283,6 +359,11 @@ contract DeployHarness is DeployBase {
     /// `run()` ends.
     function setReleases(string calldata path, bool write) external {
         (releasesPath, releasesWrite) = (path, write);
+    }
+
+    /// The release list's rows of the last `deploy` (`DeployBase.releasesJson`).
+    function releases() external view returns (string memory) {
+        return releasesJson;
     }
 
     function writeReleases() external {

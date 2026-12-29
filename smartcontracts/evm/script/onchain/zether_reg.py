@@ -42,6 +42,7 @@ MORE_SUBS = [
     ('import {ZetherE2E} from "../ZetherE2E.s.sol";', 'import {ZetherRegE2E} from "./ZetherRegE2E.s.sol";', 1),
     ("contract ZetherMore is ZetherE2E", "contract ZetherRegMore is ZetherRegE2E", 1),
     ('"../../src/', '"../../../src/', None),
+    ('"./OnchainReads.sol"', '"../OnchainReads.sol"', 1),
     ("IZetherStatementsUnwrap", "IZetherRegStatementsUnwrap", None),
     ('"-zether-more.json"', '"-zether-reg-more.json"', 1),
     # round 3zb: the BURNER token is kind 10 in the twin, with the e2e's KYC config; its negatives in its own file
@@ -71,6 +72,20 @@ MORE_SUBS = [
         '        c.reg.complianceRegistry = dep.readAddress(".compliance_registry"); // kind 10, KYC\n'
         "        (c.features, c.reg.deniedFlags) = (c.features | 1 << GovernanceBits.KYC, 1); // no account is denied\n"
         '        c.reg.termsHash = keccak256("scaas.onchain.terms");',
+        1,
+    ),
+    # the wrapped AUDITOR token (setAuditorKey on the wrapped kind): kind 11 in the twin, with the e2e's KYC config
+    (
+        'IOpenFactory.TokenKind.WRAPPED_ZETHER, 1, abi.encode(w), keccak256(abi.encode(salt, "auditor-wrapped"))',
+        'IOpenFactory.TokenKind.WRAPPED_ZETHER_REGULATED, 1, abi.encode(w), keccak256(abi.encode(salt, "auditor-wrapped"))',
+        1,
+    ),
+    (
+        "w.conf = _conf(); // the wrapped auditor token's conf",
+        "w.conf = _conf(); // the wrapped auditor token's conf\n"
+        '        w.reg.complianceRegistry = dep.readAddress(".compliance_registry"); // kind 11, KYC\n'
+        "        (w.features, w.reg.deniedFlags) = (w.features | 1 << GovernanceBits.KYC, 1); // no account is denied\n"
+        '        w.reg.termsHash = keccak256("scaas.onchain.terms");',
         1,
     ),
 ]

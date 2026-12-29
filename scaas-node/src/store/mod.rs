@@ -12,7 +12,7 @@ use sha2::{Digest, Sha256};
 #[cfg(feature = "store-sqlite")]
 pub mod sqlite;
 #[cfg(all(test, feature = "store-sqlite"))]
-mod tests;
+pub(crate) mod tests;
 
 pub type Store = Arc<dyn Backend>;
 
@@ -207,7 +207,16 @@ pub fn check_transition(from: State, to: State, f: &Fields) -> Result<()> {
     if !matches!(to, Signed | Broadcast) && f.tx_hash.is_some() {
         return refuse("tx_hash is journaled only on signed or broadcast");
     }
+    if f.nonce_tx && to != Signed {
+        return refuse("a nonce's first hash is kept only on signed");
+    }
     Ok(())
+}
+
+/// PWR-0014 step 4: the `client_ref` of the send rows (namespace `~node`) the lane journals for store job `uid`, the tie a
+/// cancel of `uid` reads ([`Backend::cancel`]: `TooLate` while one of them is live).
+pub fn sends_ref(uid: i64) -> String {
+    format!("sends-of:{uid}")
 }
 
 // ------------------------------------------------------------------ jobs
@@ -227,13 +236,15 @@ pub struct NewJob {
     pub origin: Origin,
     pub client_ref: Option<String>,
     pub chain_key: String,
-    /// `metatx` | `call` | `signed_op` (CHECK trong DDL).
+    /// `metatx` | `ua_metatx` | `call` | `pqz_call` | `signed_op` (a CHECK of the table).
     pub kind: String,
     pub digest: Option<[u8; 32]>,
     pub payload: Vec<u8>,
     pub payload_hash: [u8; 32],
     /// unix s.
     pub valid_until: i64,
+    /// A pool job's block bound (NODE-JOB-0030), a `uint256` big-endian; bytewise order is the number's.
+    pub valid_until_block: Option<[u8; 32]>,
     pub lane_hint: Option<String>,
     /// `restricted` | `open` | `public`.
     pub bus_scope: String,
@@ -256,6 +267,8 @@ pub struct JobRow {
     pub payload: Option<Vec<u8>>,
     pub payload_hash: Option<Vec<u8>>,
     pub valid_until: i64,
+    /// 32 bytes big-endian (`NewJob::valid_until_block`).
+    pub valid_until_block: Option<Vec<u8>>,
     pub lane_hint: Option<String>,
     pub bus_scope: String,
     pub private_window_secs: i64,
@@ -307,6 +320,8 @@ pub struct Fields {
     pub outer_nonce: Option<i64>,
     pub tx_hash: Option<String>,
     pub error: Option<String>,
+    /// NODE-STO-0011: `signed` also keeps `tx_hash` as the first hash its nonce can settle by (an EVM door row).
+    pub nonce_tx: bool,
 }
 
 /// Ba trạng thái của `transition` (§9.1, review H3).
@@ -347,6 +362,17 @@ pub struct JobEvent {
     pub signer: Option<String>,
     pub error: Option<String>,
     pub at: i64,
+}
+
+/// A hash the outer nonce of a journaled row can settle by (NODE-STO-0011 `pool_nonce_tx`).
+#[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
+pub struct NonceTx {
+    pub tx_hash: String,
+    /// `operation` | `gap_filler`.
+    pub kind: String,
+    pub job_uid: i64,
+    /// `meta`'s restore epoch when the row was written.
+    pub restore_epoch: i64,
 }
 
 /// Danh tính store trên mỗi trang feed (R93) và ở `/v1/info`.
@@ -482,6 +508,8 @@ pub struct ChainRow {
     pub dex: Option<String>,
     pub gossip: bool,
     pub exclusive_ms: i64,
+    /// How far ahead a pool job's deadline may lie (NODE-JOB-0030).
+    pub pool_max_valid_for_secs: i64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, sqlx::FromRow)]
@@ -501,6 +529,58 @@ pub struct AuditorHold {
     pub proposer: Vec<u8>,
 }
 
+/// ABS-0012, the auditor index (store.md §4): what an `auditor_event` row changes (`kind`, by number), its subject and value.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AuditorChange {
+    /// An entry of the list: enabled from `eta`, or `None` disabled.
+    Listed([u8; 32], Option<u64>),
+    /// A UA's group (0 none), a UA's own auditor (0 none), a group's auditor (0 none).
+    UaGroup([u8; 32], u32),
+    UaAuditor([u8; 32], [u8; 32]),
+    GroupAuditor(u32, [u8; 32]),
+}
+
+impl AuditorChange {
+    /// `(kind, subject, value, eta)` as stored.
+    pub fn row(&self) -> (i64, Vec<u8>, Vec<u8>, i64) {
+        match *self {
+            Self::Listed(a, eta) => (
+                0,
+                a.into(),
+                vec![eta.is_some().into()],
+                eta.map_or(0, |x| i64::try_from(x).unwrap_or(i64::MAX)),
+            ),
+            Self::UaGroup(ua, g) => (1, ua.into(), g.to_be_bytes().into(), 0),
+            Self::UaAuditor(ua, a) => (2, ua.into(), a.into(), 0),
+            Self::GroupAuditor(g, a) => (3, g.to_be_bytes().into(), a.into(), 0),
+        }
+    }
+}
+
+/// An entry's auditor as the token recorded it, at its event's position. `recorded` false: both record words are 0 (a token without the
+/// list): `auditor` is the shared one of epoch 0 and the entry may carry no auditor copy.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, sqlx::FromRow)]
+pub struct AuditorEntry {
+    pub auditor: Vec<u8>,
+    pub block: i64,
+    pub log_index: i64,
+    pub entry_ref: Vec<u8>,
+    pub shared: bool,
+    pub auditor_check: i64,
+    pub epoch: i64,
+    pub recorded: bool,
+}
+
+/// One contract's rows of a range: each change at `(block, log_index)`, and the entries.
+#[derive(Debug, Clone, Default)]
+pub struct AuditorRows {
+    pub changes: Vec<(i64, i64, AuditorChange)>,
+    pub entries: Vec<AuditorEntry>,
+}
+
+/// A page of the auditor index holds at most this many rows.
+pub const AUDITOR_PAGE: i64 = 500;
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, sqlx::FromRow)]
 pub struct LaneRow {
     pub chain_key: String,
@@ -516,6 +596,8 @@ pub struct NamespaceRow {
     pub state: String,
     pub allow_call: bool,
     pub max_live_jobs: i64,
+    /// The namespace's budget of proof work on unsigned pool jobs (NODE-JOB-0030).
+    pub pool_work_per_minute: i64,
     /// Chain được cấp, sắp xếp.
     pub chains: Vec<String>,
 }
@@ -724,7 +806,8 @@ pub trait Backend: Send + Sync {
         now_ms: i64,
     ) -> Result<Transition>;
 
-    /// R98: `queued`/`leased` chưa publish ⇒ `cancelled`; `queued` đã publish ⇒ `hold = 1` + `TooLate`.
+    /// R98: `queued`/`leased` chưa publish ⇒ `cancelled`; `queued` đã publish ⇒ `hold = 1` + `TooLate`. PWR-0014 step 4: a job
+    /// with a send row ([`sends_ref`]) still `queued`, `leased`, `signed` or `broadcast` is `TooLate`, unchanged.
     async fn cancel(&self, uid: i64, now_ms: i64) -> Result<Cancel>;
 
     /// Huỷ theo origin; không có job ⇒ ghi tombstone `cancelled` hết hạn ở `valid_until` (unix s).
@@ -751,12 +834,24 @@ pub trait Backend: Send + Sync {
     /// path's journal (T21 L63b, owner O8 2026-11-16: the node's own jobs, namespace `~node`).
     async fn lane_journal(&self, chain_key: &str, lane: &str) -> Result<Vec<JobRow>>;
 
-    /// Plan T28 (the node's own queue for `/v1/ops`): the `queued` rows of `namespace` on `chain_key` with `hold = 0`, oldest
-    /// first, at most `limit`.
+    /// The lease of NODE-GW-0011: the `queued` rows of `namespace` on `chain_key` that `lane` may send at second `now`, by their
+    /// last entry into `queued` (`updated_at` of such a row), then `uid`, at most `limit`.
     async fn queued_jobs(
         &self,
         namespace: &str,
         chain_key: &str,
+        lane: &str,
+        now: i64,
+        limit: i64,
+    ) -> Result<Vec<JobRow>>;
+    /// Those of them whose `valid_until` passed before `now`, by `uid` after `after`, at most `limit`: the expiry step's.
+    async fn expired_jobs(
+        &self,
+        namespace: &str,
+        chain_key: &str,
+        lane: &str,
+        now: i64,
+        after: i64,
         limit: i64,
     ) -> Result<Vec<JobRow>>;
 
@@ -766,6 +861,41 @@ pub trait Backend: Send + Sync {
 
     /// Plan T28 (`GET /v1/intents/{id}`): the newest row of an origin, if any.
     async fn job_by_origin(&self, namespace: &str, origin: &Origin) -> Result<Option<JobRow>>;
+    /// PWR-0014 step 4: the lane's send row `job` (namespace `~node`, `client_ref` its job's tie) created and moved `queued ->
+    /// leased -> signed` at `nonce` / `hash` on `lane` (`lane.journal_max` bumped) in one transaction, only while store job
+    /// `parent` is `leased` in that transaction (`None`: a pull-path job, whose state this store does not hold). `Ok(None)`:
+    /// the parent is not `leased`; nothing written.
+    async fn journal_send(
+        &self,
+        job: &NewJob,
+        parent: Option<i64>,
+        lane: &str,
+        nonce: i64,
+        hash: &str,
+        now_ms: i64,
+    ) -> Result<Option<i64>>;
+    /// NODE-STO-0011: keep `hash` as one the lane's `nonce` can settle by, committed before it is sent, `kind` `operation` or
+    /// `gap_filler`, with the store's restore epoch and fencing; a hash kept already stays as it was. `why`: the reason a
+    /// gap-filler takes the nonce, written to the job row with it.
+    #[allow(clippy::too_many_arguments)]
+    async fn keep_nonce_tx(
+        &self,
+        chain_key: &str,
+        lane: &str,
+        nonce: i64,
+        hash: &str,
+        kind: &str,
+        job_uid: i64,
+        why: Option<&str>,
+    ) -> Result<()>;
+    /// Drop the hashes of the lane's nonces below `below`, each settled, but for one a job is still in flight at. A row that leaves
+    /// its nonce drops them in its own transition; this is for a job that ended `consumed` before the nonce had a receipt.
+    async fn drop_nonce_txs(&self, chain_key: &str, lane: &str, below: i64) -> Result<()>;
+    /// The hashes kept at the lane's `nonce`, in the order they were written.
+    async fn nonce_txs(&self, chain_key: &str, lane: &str, nonce: i64) -> Result<Vec<NonceTx>>;
+    /// PWR-0014 step 4: the send rows (namespace `~node`) of `client_ref` on `chain_key`, oldest first: the send count is their
+    /// number, read here and never held in memory.
+    async fn sends(&self, chain_key: &str, client_ref: &str) -> Result<Vec<JobRow>>;
 
     /// `max(journal_max, n)` có fencing — cho báo cáo `signed` của đường legacy (R104).
     async fn bump_journal_max(&self, chain_key: &str, lane: &str, nonce: i64) -> Result<()>;
@@ -785,6 +915,42 @@ pub trait Backend: Send + Sync {
 
     /// Drop the hold at the job's final verdict (`dead`, `consumed`, `mined`, `reverted`), with fencing; none is no error.
     async fn release_auditor(&self, chain_key: &str, job_id: i64) -> Result<()>;
+
+    /// ABS-0012: the auditor rows of blocks `from..=to` of each contract, in one transaction with fencing. Every row a contract
+    /// has at `from` or above is taken back first, so a range read again (a reorganisation, a cursor set back) replaces it;
+    /// a range past the line's end (a gap) also takes out every row before it.
+    async fn index_auditors(
+        &self,
+        chain_key: &str,
+        from: i64,
+        to: i64,
+        rows: &[(Vec<u8>, AuditorRows)],
+    ) -> Result<()>;
+
+    /// The blocks `(from, to)` the index has read of `contract` without a gap; `None`: none. An answer below covers these alone.
+    async fn auditor_line(&self, chain_key: &str, contract: &[u8]) -> Result<Option<(i64, i64)>>;
+
+    /// "The listed auditors" (`group` `None`: the enabled entries with their `eta`; the shared auditor is the token's own view) or
+    /// "members of a group" (the UAs, `eta` 0): `(subject, eta)` in the subject's order, after `after` (empty: from the
+    /// first), at most `limit` (clamped to 1..=[`AUDITOR_PAGE`]).
+    async fn auditor_subjects(
+        &self,
+        chain_key: &str,
+        contract: &[u8],
+        group: Option<u32>,
+        after: &[u8],
+        limit: i64,
+    ) -> Result<Vec<(Vec<u8>, i64)>>;
+
+    /// "Entries of an auditor", oldest first, after the position `after` (`(-1, -1)`: from the first), `limit` as above.
+    async fn auditor_entries(
+        &self,
+        chain_key: &str,
+        contract: &[u8],
+        auditor: &[u8],
+        after: (i64, i64),
+        limit: i64,
+    ) -> Result<Vec<AuditorEntry>>;
 
     /// Janitor: job kết thúc với `updated_at < now − job_retention` VÀ `valid_until < now − 86 400`;
     /// `job_event`/`feed_item` cũ hơn `feed_retention`. Trả số dòng job đã xoá.
@@ -815,10 +981,7 @@ pub trait Backend: Send + Sync {
 }
 
 pub fn now_ms() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_millis() as i64)
-        .unwrap_or(0)
+    crate::submit::since_epoch().as_millis() as i64
 }
 
 /// Janitor: `check_owner` mỗi `check_every` (A1.1, 2 s ở `main.rs`), purge mỗi `purge_every` (60 s). Mất quyền

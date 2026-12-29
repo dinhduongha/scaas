@@ -51,6 +51,7 @@ dependencies = [
  "ctr",
  "ctutils",
  "polyval",
+ "zeroize",
 ]
 
 [[package]]
@@ -1721,6 +1722,48 @@ dependencies = [
 ]
 
 [[package]]
+name = "pqz-ffi"
+version = "0.1.0"
+dependencies = [
+ "aes",
+ "aes-gcm",
+ "curve25519-dalek",
+ "falcon-rs 0.4.0",
+ "getrandom",
+ "ghash",
+ "hkdf",
+ "ml-kem",
+ "polyval",
+ "pqz-stmt",
+ "pqzh-ligero",
+ "pqzl",
+ "sha2 0.11.1",
+ "sha3 0.12.0",
+ "shake",
+]
+
+[[package]]
+name = "pqz-stmt"
+version = "0.1.0"
+
+[[package]]
+name = "pqzh-ligero"
+version = "0.1.0"
+dependencies = [
+ "pqz-stmt",
+ "sha3 0.12.0",
+ "shake",
+]
+
+[[package]]
+name = "pqzl"
+version = "0.1.0"
+dependencies = [
+ "aes",
+ "shake",
+]
+
+[[package]]
 name = "primefield"
 version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1903,6 +1946,8 @@ dependencies = [
  "ml-dsa",
  "ml-kem",
  "p256",
+ "pqz-ffi",
+ "pqzh-ligero",
  "rand_chacha",
  "rand_core 0.6.4",
  "ripemd",
@@ -1914,6 +1959,7 @@ dependencies = [
  "sha3 0.12.0",
  "shake",
  "slh-dsa",
+ "subtle",
  "unicode-normalization",
  "zeroize",
  "zether-pool",
@@ -1926,6 +1972,7 @@ version = "0.0.0"
 dependencies = [
  "falcon-rs 0.4.0",
  "hex",
+ "pqz-ffi",
  "scaas-ua",
  "serde_json",
  "sha3 0.12.0",
@@ -2074,16 +2121,6 @@ dependencies = [
 
 [[package]]
 name = "sha3"
-version = "0.11.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "be176f1a57ce4e3d31c1a166222d9768de5954f811601fb7ca06fc8203905ce1"
-dependencies = [
- "digest 0.11.3",
- "keccak 0.2.2",
-]
-
-[[package]]
-name = "sha3"
 version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "bc9bad02c26382724b2d2692c6f179285e4b54eeecd7968f52a50059c3c11759"
@@ -2134,9 +2171,9 @@ checksum = "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5"
 
 [[package]]
 name = "slh-dsa"
-version = "0.2.0-rc.5"
+version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "371c02fe34044d8866ddf7cb0e8204a87ef31a39f0408bed41c4253ea9dd61ed"
+checksum = "0dd7976c8380341ee0de5d3f492465e8dd7d4f8a8d77819676346de9143313a8"
 dependencies = [
  "const-oid 0.10.2",
  "digest 0.11.3",
@@ -2145,7 +2182,7 @@ dependencies = [
  "pkcs8",
  "rand_core 0.10.1",
  "sha2 0.11.1",
- "sha3 0.11.0",
+ "shake",
  "signature 3.0.0",
  "typenum",
  "zerocopy",
@@ -2500,6 +2537,7 @@ dependencies = [
  "ark-std 0.5.0",
  "getrandom",
  "hex",
+ "hkdf",
  "jf-pcs",
  "jf-plonk",
  "jf-relation",
@@ -2510,6 +2548,7 @@ dependencies = [
  "sha3 0.12.0",
  "wasm-bindgen",
  "zeroize",
+ "zether-prover",
 ]
 
 [[package]]
@@ -2523,10 +2562,12 @@ dependencies = [
  "ark-serialize 0.6.0",
  "ark-std 0.6.0",
  "bip39",
+ "curve25519-dalek",
  "getrandom",
  "hex",
  "hkdf",
  "hmac",
+ "ml-kem",
  "rand_chacha",
  "rand_core 0.6.4",
  "scaas-ct",
@@ -2535,6 +2576,7 @@ dependencies = [
  "sha2 0.10.9",
  "sha2 0.11.1",
  "sha3 0.12.0",
+ "shake",
  "thiserror",
  "wasm-bindgen",
  "zeroize",

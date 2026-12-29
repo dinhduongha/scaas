@@ -352,10 +352,18 @@ mutant sweep run on CI at Task 38.
 13. **The registration carries both KEM families by default** (PQP-0115's "both by default"), the row built once
     (controller call 2) (2026-12-09).
 14. **The group id's name** (OPL-0001's Change of 2026-12-09) is this plan's, a public field of the row.
+15. **A relayer-bound row is never resent elsewhere** (2026-12-25; S3's revision 9, §9 point P, answers 5 and 6).
+    A `resend` of a row whose entry names `relayer ≠ 0` to another gateway or to another path, and a `resend` that
+    asks any pool row for a path its class does not have, answer `Argument` with zero sends. A self-relay of such
+    an operation is a build of its own, made by the next attempt's call, `Op::revise`, with the user's own address
+    as `relayer` and fee 0, after PQP-0093's display; it keeps the gates of a job read `dead` and of a landed
+    attempt, and is not refused `NoFreeRelayer`: the user's own address is no relayer of the list.
 
 ## Part A — entry
 
 ### Task 0: The entry gate
+
+Changed by Task 8 of [2026-12-23-pqz-pool-key-refresh.md](2026-12-23-pqz-pool-key-refresh.md), which wins where they differ.
 
 **Files:** Create `runs/2026-12-09-pqz-pool-l4-entry.txt`.
 
@@ -554,6 +562,8 @@ with default features and once each with `test-hooks`.
 
 ### Task 6: The records (PQP-0117 "Kept")
 
+Changed by Task 4 of [2026-12-23-pqz-pool-key-refresh.md](2026-12-23-pqz-pool-key-refresh.md), which wins where they differ.
+
 **Files:** Create `P/mod.rs`, `P/records.rs`, `T/pqz_pool_records.rs`; Modify `src/confidential/mod.rs`.
 
 **Interfaces:**
@@ -607,6 +617,8 @@ with default features and once each with `test-hooks`.
 
 ### Task 7: The page reads: order, block, bounds (PQP-0092 "Reads", "Which block", "Bounds", "Privacy")
 
+Changed by Task 3 of [2026-12-23-pqz-pool-key-refresh.md](2026-12-23-pqz-pool-key-refresh.md), which wins where they differ.
+
 **Files:** Create `P/pages.rs`, `T/pqz_pool_pages.rs`; Modify `R/evm.rs`, `R/pool.rs`.
 
 **Interfaces:**
@@ -638,23 +650,28 @@ with default features and once each with `test-hooks`.
 
 ### Task 8: Checkpoints, the completion log, the cache (PQP-0092 "Checkpoints", "The cache")
 
+Changed by Task 4 of [2026-12-23-pqz-pool-key-refresh.md](2026-12-23-pqz-pool-key-refresh.md), which wins where they differ.
+
 **Files:** Create `P/checkpoint.rs`, `T/pqz_pool_checkpoint.rs`.
 
 **Interfaces:**
 - Produces: a checkpoint bound to its block (number and hash), `assocEpoch` and, under `NAMED_ASP`, `aspSeq`;
-  every incremental read at one block; on a new `assocEpoch` the `poolDeposits` pages reread from 0 at one block
+  every incremental read at one block, a long one in runs of one fixed size and, when the node no longer serves
+  that block, on under a newer pin with the whole checked at the last one (PQP-0117's Change of 2026-12-23: no
+  history is refused for its length); on a new `assocEpoch` the `poolDeposits` pages reread from 0 at one block
   and accepted only when the association tree they give equals that block's root, every held note reclassified;
   where `poolAssocStep() = 2` the completion log followed from the last position, each entry's association leaf
   inserted unless the record is `excluded`; at every incremental read the held association tree compared with that
   block's root, a difference discarding the read and failing over, one full reread from 0 as the last resort; a
-  checkpoint no longer canonical discarded and the reader resumed from its last canonical one; every cache entry
+  checkpoint no longer canonical discarded and every list reread from position 0 (owner 2026-12-22; no earlier
+  checkpoint is resumed from); every cache entry
   keyed by chain and, for a key, by `(registry, scope, ua, version)`, carrying the checkpoint it was learned
-  under, dropped when learned after the checkpoint resumed from, kept when at or below a canonical one.
+  under, dropped when that checkpoint is discarded, kept while it is canonical.
 - Store PQP-0092's delivery coverage and its content evidence in the sealed checkpoint. Apply the
   [replay read policy](../../decisions/ARCH-POS-0031.md#delivery-replay-policy) before reusing any cached input.
   Test rollback with a delivery position reused
   on the new branch. The replacement must be uncovered.
-- Withhold openings past the resumed checkpoint from display, balances and use until `ua-rs` rechecks them
+- After a discarded checkpoint withhold every opening from display, balances and use until `ua-rs` rechecks them
   against the replayed pages (PQP-0092, L3 Tasks 16, 18). Supply the canonical counts, deposit record, leaf
   once present and any required sink credit. Keep unmatched entries apart, including those past the new end.
   Missing words below the counts leave an entry unchecked and unusable. Apply this to scanned and imported
@@ -664,7 +681,9 @@ with default features and once each with `test-hooks`.
 
 - [ ] **Step 1: Write the failing tests:** `incremental_read_at_one_block`, `new_assoc_epoch_rereads_deposits_from_zero`,
   `completion_log_inserts_at_the_old_deposit_no`, `excluded_record_not_inserted`,
-  `inconsistent_pages_discarded_and_failed_over`, `reorg_resumes_from_the_last_canonical_checkpoint`,
+  `inconsistent_pages_discarded_and_failed_over`, `reorg_rereads_from_position_zero` (it replaces
+  `reorg_resumes_from_the_last_canonical_checkpoint`; the trace holds no read that starts at an earlier
+  checkpoint's position),
   `reorged_pointer_bytes_fetched_again` beside `canonical_entries_not_fetched_again` under an unchanged policy
   with the same sources covering the complete read,
   `key_cache_keyed_by_registry_and_scope`, `replay_withholds_openings_until_rechecked` (a changed leaf and
@@ -694,6 +713,8 @@ with default features and once each with `test-hooks`.
 
 ### Task 9: The key reads are a function of the pages (PQP-0092 "Which keys")
 
+Changed by Task 5 of [2026-12-23-pqz-pool-key-refresh.md](2026-12-23-pqz-pool-key-refresh.md), which wins where they differ.
+
 **Files:** Create `P/keys.rs`, `T/pqz_pool_keys.rs`.
 
 **Interfaces:**
@@ -713,6 +734,8 @@ with default features and once each with `test-hooks`.
 - [ ] **Step 6: Commit** `pqz-pool L4 T9: key reads by the pages (PQP-0092)`.
 
 ### Task 10: The scan, the label checks, `NAMED_ASP` lists, the note states (`pqz_anon_scan`, `pqz_anon_notes`)
+
+Changed by Task 6 of [2026-12-23-pqz-pool-key-refresh.md](2026-12-23-pqz-pool-key-refresh.md), which wins where they differ.
 
 **Files:** Create `P/scan.rs`, `T/pqz_pool_scan.rs`; Modify `P/mod.rs`, `src/error.rs` (`AspListRefused`).
 
@@ -1108,6 +1131,54 @@ the review), `register-reproves-at-sign` (the proof made again in `prepare_regis
 (the payloads built again from a chain read), `review-register-unquoted` (a write's quote left out),
 `review-register-omits-cache`, `review-register-omits-kem-fill`, `register-signs-twice`, each killed by its test.
 
+**Added (2026-12-22; PQP-0117's Changes of that day).** What is owed is kept as the owed-step record (spec fix): no
+signature, no built transaction. **After a restart the owed step is confirmed again before it is signed** (owner
+2026-12-22; owner: yes): "pending until the next unlock" above holds for an unlock within the session; after a
+restart the step is prepared, quoted and signed only on a new confirmation. A restart is a new process; the first
+confirmation is held in memory only and never written (spec fix; owner: no). That an unlock within the session
+signs with no new confirmation is the writer's reading (owner: no, the owner may override), not the ruling. Tests,
+the Zether L4 plan's Task 11 ones of this day in this pool's terms, each by its name there:
+`owed_step_not_signed_after_restart_without_confirmation` (no signature produced and zero sends until the
+confirmation, then one new row), `owed_step_signed_after_unlock_in_session` (its control),
+`owed_step_record_holds_no_signature_and_no_confirmation`, `owed_step_record_changed_in_one_byte_refused`,
+`owed_step_failing_a_check_at_prepare_refused_and_deleted`; mutants: the owed step signed at restart; the
+confirmation written to the record. Tasks 10 and 11 take PQP-0117's
+"following a line across scans" (the line record with its live nullifier kept sealed, the local match, the named
+words, no root input for a kept line, the loop's bound, the checkpoint's `linesDigest`, what a match covers and
+its floor, a mismatch and a discarded checkpoint deleting
+only line records, the checkpoint with its kept pages and head entries, a discarded checkpoint always rereading
+from position 0 (owner 2026-12-22; the cut and the restart of a line at its root are removed, with
+`line_restarted_at_its_root_is_matched_from_zero`), and, by the fix after re-review 2, what a scan may read: the
+requests a function of public inputs, the leaf and spend pages below the checkpoint kept by rule, no read made
+for a line, a short read committing nothing; and "not yet visible is not unmatched": a read behind the
+checkpoint changing nothing, an entry at or above the read's leaf count neither handed nor deleted, an imported
+or outgoing entry never deleted: proven unmatched it is kept and marked unused, and only a reread from position
+0 clears the mark) and PQP-0092's "the
+versions a scan tries", with the Zether L4 plan's Task 7 tests of this day in this pool's terms, each by its name
+there: `scan_rereads_when_a_line_record_is_behind_its_checkpoint` with its control,
+`scan_ends_on_a_line_returned_waiting`, `version_list_above_the_bound_refused_before_any_element` (2,048 scanned,
+2,049 refused), `version_of_another_seed_skipped`, and (re-review R1 to R5), each with the control named there,
+`waiting_line_resolved_is_matched_through_the_passed_pages`,
+`imported_opening_spent_below_the_checkpoint_never_shown_live`,
+`later_version_delivery_spent_below_the_checkpoint_shown_spent`,
+`gains_below_the_checkpoint_matched_from_kept_pages` (it replaces
+`spend_pages_below_the_checkpoint_read_from_zero_or_not_at_all`), `scan_requests_are_a_function_of_public_inputs`
+with its planted read, `kept_pages_short_of_the_checkpoint_reread_from_zero`,
+`short_delivery_pages_commit_nothing_for_every_reader`, `landed_spend_change_waits_until_matched`,
+`entry_above_a_lagging_reads_leaf_count_is_kept`, `read_behind_the_checkpoint_changes_nothing`,
+`discarded_checkpoint_rereads_from_zero_with_or_without_lines`,
+`imported_entry_proven_stale_is_kept_and_marked_unused` with its control (this pool's opened delivery's entry
+deleted and found again), `unused_mark_cleared_only_by_a_reread_from_zero`,
+`digest_mismatch_keeps_imported_and_outgoing_entries`, `import_between_scans_needs_no_reread`,
+`lines_digest_known_answer`, `version_list_read_under_the_decryption_read_rule` with its default-mode control;
+mutants: the digest not compared; a line matched again on an unchanged nullifier; the list's elements read before
+its length; a gained nullifier matched from the checkpoint only; a spend page read from a kept ordinal; every
+entry dropped at a mismatch; the import's commit without the digest; no spend pages kept; a reread made for a
+waiting line; an entry at or above the leaf count dropped; a read behind the checkpoint taken as a discarded
+one; a discarded checkpoint resumed from an earlier one; an imported entry deleted when proven unmatched; a
+marked entry handed to a call; the mark never cleared. The byte size of a kept spend log position
+and of a kept leaf is pinned by a test of this task from PQP-0009's sizes.
+
 **Restated from the spec (Codex re-read of 2026-12-14):** PQP-0116's first-receive row (B-5, C-3; ZAP-0077's row): version 1 first, then, for a call that names or publishes a dedicated version, that version once version 1 has landed, then only the request the call names. Tests: `first_request_under_a_dedicated_version_registers_version_1_first`, the same for `pqz_anon_publish_request`, `publish_kem_of_a_dedicated_version_registers_version_1_first` (a later version-1 request then issued with no registration; red under the count trigger), `no_second_version_1_send`. A dedicated version already registered is not sent again (fix re-read P-2): `sparse_registry_with_version_7_alone_sends_version_1_only`, one case per call, the fixture holding no published or pending request (re-read 3, P-8): `pqz_anon_request` and `pqz_anon_publish_request`: version 1 the only `setPaymentKemKey`, the request then issued under the held record; `pqz_anon_publish_kem` of the same dedication: version 1 the only write, no request and no republication, then a request under 7 issued as the control (red on a second write of 7, `UAKemVersion`); mutant `first-receive-resends-a-registered-version`.
 
 - [ ] **Step 1: Write the failing tests:** the registration items of PQP-0118's Tests, one each
@@ -1166,6 +1237,32 @@ under 2 and U under 1 issued on B), `version_published_after_the_import_refuses_
 (out of order, a duplicate, 2,049; `Argument`, nothing kept; 2,048 accepted). Mutants:
 `view-handle-issues-past-an-unknown-version`, killed by the second; `export-drops-the-known-versions`, killed by the first; `view-handle-confirm-keeps-entries`, killed by `dedications_confirm_on_a_view_handle_keeps_nothing`; `view-handle-exports-past-an-unknown-version`, killed by `stale_full_handle_export_refused_before_and_after_the_confirm`.
 
+**Restated from the spec (spec fix 2026-12-22; owner 2026-12-22 for the notice):** PQP-0126's Change of 2026-12-22,
+PQP-0114's view key export row. Required properties: the row `pqz_anon_view_key_export` shows before its
+confirmation carries, for each of the three forms (the full key, the shared incoming key, a per-version incoming
+key), the publish-step lines: the condition under which the bytes import on a chain, the step that meets it
+(`pqz_anon_publish_kem` on the spend handle of the exporting seed, a public and permanent registry write), and that
+bytes exported before the step landed give a handle that watches and issues no request until a new export (a shared
+or a full handle on that version's chains; a per-version one issues only by its carried entries); when the exporting
+handle's sealed store knows no registered version of the export's scope (any version for a shared or a full export,
+its own version for a per-version one) the row also shows the notice, worded as what this wallet knows ("if none is
+registered, the bytes import on no chain until the step has landed"), and with such a version known it shows none;
+the notice is decided from the store alone, with no read, send or refusal added (a per-version export still makes
+no version read); the export is never refused for it (owner 2026-12-22: unlike the Zether design's `KemKeyNotOwn`,
+ZAP-0087): once confirmed it returns its bytes, which import on no chain until the step has landed and import after
+it. Tests: `export_row_names_the_publish_step_for_every_form` (the three forms);
+`export_notice_shown_when_the_store_knows_no_registered_version` (each form; the same wallet after its
+`pqz_anon_publish_kem` landed shows no notice: the control; a per-version export of version 2 beside a registered
+version 1 shows it, the scope's own version deciding); `export_with_no_registered_version_is_made_not_refused` (each
+form: the bytes returned, their import refused on the chain, and imported after the step landed there);
+`export_before_the_publish_step_watches_and_issues_nothing` (a shared and a full export made before version 1 was
+published, imported after: version 1 shown unconfirmed, a delivery under it found, a request refused
+`KemDedicationsUnconfirmed`; a new export made after the step, imported and its `check` confirmed, issues: the
+control); `export_notice_makes_no_read` (the recorded reads of each form's export equal those of the same export with
+a version known). Mutants: `export-notice-for-the-full-key-only`, killed by the shared and per-version cases of the
+second; `export-notice-always-shown`, killed by its control; `export-refused-without-a-registered-version`, killed
+by the third. This replaces Step 1's line on the full key alone.
+
 - [ ] **Step 1: Write the failing tests:** start the tier table with the calls built through Task 15.
   For each restricted call test `view_handle_<call>_refused_zero_sends` on incoming and full handles with
   the same call on a spend handle as the positive control. Reset counters after setup. On `AnonTierRefused`
@@ -1177,7 +1274,8 @@ under 2 and U under 1 issued on B), `version_published_after_the_import_refuses_
   `per_version_export_from_shared_allowed`, `request_issued_on_each_view_handle` (the controls PQP-0118 names; the per-version handle's request is for a pool its bytes dedicate to it, owner 2026-12-14, Task 13);
   `import_naming_another_ua_refused` (every recorded read keyed by the named UA, the bytes' own UA
   named as control). Assert PQP-0126's notice precedes any read and covers later shared and full scans.
-  For a full key without a matching version check PQP-0114's export warning and failed import.
+  For every form without a registered version of its scope check PQP-0114's export notice and the failed import
+  (the tests of the restatement of 2026-12-22 above).
 - [ ] **Steps 2–4:** red; implement; G-sdk.
 - [ ] **Step 5: Mutants** (`POOL_TASK=16`): `gate-after-the-first-read` (KEM publication) killed by
   the zero-reads assertion even when the refusal and send counts are unchanged;
@@ -1394,6 +1492,8 @@ Also L3 Task 21 and L2 Task 24. Every test's verifier is Task 1's fake, answerin
 
 ### Task 23: The action per answer; a request's lifetime (PQP-0100, PQP-0105)
 
+Changed by Task 7 of [2026-12-23-pqz-pool-key-refresh.md](2026-12-23-pqz-pool-key-refresh.md), which wins where they differ.
+
 **Files:** Modify `P/verifier.rs`, `P/records.rs`; Create `T/pqz_pool_request_life.rs`.
 
 **Interfaces:**
@@ -1534,13 +1634,16 @@ Step 1 runs in Part A. Implement the reviewed rows here before Task 14.
 
 ### Task 27: The hidden deposit as one operation (PQP-0091; §10's Q7 rule; `pqz_anon_deposit_hidden`)
 
+Changed by Task 7 of [2026-12-23-pqz-pool-key-refresh.md](2026-12-23-pqz-pool-key-refresh.md), which wins where they differ.
+
 **Files:** Create `P/deposit.rs`, `T/pqz_pool_deposit.rs`.
 
 **Interfaces:**
 - Price step 2 first (Tasks 19, 20) and show availability before funding. Require a step-2 path before step 1.
   A gateway qualifies only if `GET /v1/gateway` lists step 2 for this token. A job-API submitter qualifies.
-  A native payer qualifies only if its CLI-SDK-0009 quote for the budgeted step 2 including the margin passes
-  both caps. With no path, refuse `SubmitPathNone` with zero sends. Check the payee's request
+  A native payer qualifies only if its CLI-SDK-0009 quote for the budgeted step 2 passes
+  both caps, the regular figure without a margin (PQP-0091 as changed; Task 36a).
+  With no path, refuse `SubmitPathNone` with zero sends. Check the payee's request
   (`AnonRequestForeign`, `KemHashMismatch`) or read it by UA (Task 14). Send step 1 and await its receipt. Take `depositNo`
   from the `poolDepositAt(ua, i)` whose record's commitment and salt equal the ones built. Prove step 2, record
   its `proofHash` with the statement and send it on the chosen path. Every admitted deposit for another owner
@@ -1642,6 +1745,8 @@ Step 1 runs in Part A. Implement the reviewed rows here before Task 14.
 
 ### Task 30: The withdraw: forms, change, bundles, obligations (`pqz_anon_withdraw`; PQP-0092 "A destination", "A stale bundle")
 
+Changed by Task 7 of [2026-12-23-pqz-pool-key-refresh.md](2026-12-23-pqz-pool-key-refresh.md), which wins where they differ.
+
 **Files:** Create `P/withdraw.rs`, `T/pqz_pool_withdraw.rs`.
 
 **Interfaces:**
@@ -1695,6 +1800,8 @@ showing both outputs and every fee, proves with the confirmed `q`; declining sen
 - [ ] **Step 6: Commit** `pqz-pool L4 T30: withdraw forms and obligations (PQP-0116, PQP-0092)`.
 
 ### Task 31: Relayers (PQP-0093: the default, a self-relay, another relayer, a committed fee below every quote)
+
+Changed by Task 7 of [2026-12-23-pqz-pool-key-refresh.md](2026-12-23-pqz-pool-key-refresh.md), which wins where they differ.
 
 **Files:** Create `P/relay.rs`, `T/pqz_pool_relay.rs`; Modify `R/node.rs`.
 
@@ -1910,6 +2017,8 @@ Mutant: `standalone-write-posted-to-ua-register`, killed by it.
 
 ### Task 32: The ragequit and the cooperative exit (`pqz_anon_ragequit`, `…_prove`, `…_sign`)
 
+Changed by Task 7 of [2026-12-23-pqz-pool-key-refresh.md](2026-12-23-pqz-pool-key-refresh.md), which wins where they differ.
+
 **Files:** Create `P/ragequit.rs`, `T/pqz_pool_ragequit.rs`. In the `PRECOMPILE` phase append
 `HandoffMismatch` to `src/error.rs` or reuse the existing code if Zether L4 Task 1 already added it.
 
@@ -1963,19 +2072,31 @@ lists every unfit (kind, shape). Required of this task:
 - Produces: amounts, endpoints and links read; the three unread cases of PQP-0036 shown as such; the verified
   link evidence kept in the sealed store; an export and its import. The auditor's calls take the auditor's own
   key, never a pool handle.
+- Refuses and leaves unread, by name (added 2026-12-26, controller calls; PQP-0116 "The auditor's scan"): an
+  own-key `OFFCHAIN` token without the opening is `PqzOpeningUnsupported`, decided from the token's creation
+  words before any key is derived, since the SDK never makes the acceptance of that key's exposure
+  (CTR-PQZ-0037); an `msig` auditor of a scoped token is `Argument`; in both the scan returns no row. The
+  amount of a taxed spend (event 6) is `NoRead`, decided from the event before any key is used.
 
 - [ ] **Step 1: Write the failing tests:** `auditor_reads_a_linked_withdraw`, `each_unread_case_shown_as_unread`
-  (three), `export_import_round_trip`, `auditor_reads_equal_a_wallets_page_reads`, `pool_handle_refused_for_an_audit_call`.
+  (three), `export_import_round_trip`, `auditor_reads_equal_a_wallets_page_reads`,
+  `pool_handle_refused_for_an_audit_call`,
+  `audit_scan_own_key_token_refused` (no row, the key's derivation counter at 0; the control scans an opening
+  token), `audit_scan_taxed_spend_is_no_read` (the key's use counter unchanged by that spend).
 - [ ] **Steps 2–4:** red; implement; G-sdk.
-- [ ] **Step 5: Mutants** (`POOL_TASK=33`): `unread-case-shown-as-zero`, `audit-reads-keyed-by-link` each killed
-  by its test.
+- [ ] **Step 5: Mutants** (`POOL_TASK=33`): `unread-case-shown-as-zero`, `audit-reads-keyed-by-link`,
+  `audit-scan-own-key-derived` (the key of an own-key token without the opening derived for the scan),
+  `audit-scan-taxed-blob-to-the-untaxed-reader`, each killed by its test.
 - [ ] **Step 6: Commit** `pqz-pool L4 T33: auditor calls (PQP-0116, PQP-0036)`.
 
 ### Task 34: Events; the request trace of the pool's operations (PQP-0117 "Events"; CLI-SDK-0010; OPL-0007)
 
+Changed by Task 6 of [2026-12-23-pqz-pool-key-refresh.md](2026-12-23-pqz-pool-key-refresh.md), which wins where they differ.
+
 **The classes compared** are ruling 7's (OPL-0007's Change of 2026-12-09): every pool `prepare` that proves over a
 note the wallet received (a withdraw of each form, `Op::revise` on each (Task 31; re-review 8, Opus P4-34), step A,
-step B, the link, a ragequit, the cooperative exit's proof) and the hidden deposit's step 1. **The outcomes compared** are what binds today (ruling 13): a covered and
+step B, the link, a ragequit, the cooperative exit's proof) and the hidden deposit's step 1; also its step 2 and
+the build of a next attempt (S3's revision 9, §9 point P, answers 1 and 5; review F6). **The outcomes compared** are what binds today (ruling 13): a covered and
 an uncovered debit for step 1, a note that proves and one the facade refuses for the others; BCF-0005's SDK test
 is built as a test of today's behaviour; BCF-0003's wider outcome set waits for CLI-SDK-0038.
 
@@ -2038,6 +2159,8 @@ for the current phase exist.
 
 ### Task 36: The landing tests (§10's pins on a local chain)
 
+Changed by Task 8 of [2026-12-23-pqz-pool-key-refresh.md](2026-12-23-pqz-pool-key-refresh.md), which wins where they differ.
+
 **Waits for** L1's precompile on a local Nethermind copy and L2's deploy scripts. Forge and anvil skip EIP-7825's
 2^24 cap by default. Use a node enforcing it for the capped cases and a separate fitting local profile for
 the positive self-relays.
@@ -2058,12 +2181,11 @@ Run only the landing cases for the phase that just closed. At round end run both
 - [ ] **Step 3: The software profile:** that verifier refused at registration (47,963,500 against 12,000,000);
   the registrable verifier of seven EOAs and one cached `mldsa65`, all required, landing the same signing list.
 - [ ] **Step 4:** on the capped profile at `n2304-kmax4096`, with the native payer as the sole step-2 path,
-  pin PQP-0091's `NOTE-IN` case (matrix `mds`) where the continuation fits but the payer's quote fails.
-  The maximum proof alone costs `206,248 × 64 × 1.5 = 19,799,808` gas with the margin, above 16,777,216.
-  Assert `GasAboveTxCap` on the quote,
-  `SubmitPathNone` before funding and zero step-1 sends. **(door)** Keep the capped landing through a local
+  PQP-0091's `NOTE-IN` case (matrix `mds`): at 2^24 step 2 lands, self-relayed (the maximum proof alone costs
+  `206,248 × 64 = 13,199,872` gas); with the cap one gas under step 2's regular figure, `SubmitPathNone` before
+  funding and zero step-1 sends (Task 36a Step 3). **(door)** Keep the capped landing through a local
   gateway listing step 2. For self-relay use a local profile without a transaction cap and with block and SDK
-  limits that take the full quotes including margins. Land a hidden deposit with its step 2, a public withdraw,
+  limits that take the whole figures. Land a hidden deposit with its step 2, a public withdraw,
   a two-step withdraw with its link and a ragequit on `PRECOMPILE` and `OFFCHAIN` tokens. **(door)** Run the
   same operations through the gateway on a fitting profile.
 - [ ] **Step 4b: The unfit exits** (owner 2026-12-13). Add `unfit_exit_refused_before_any_send_then_public_lands`
@@ -2076,7 +2198,125 @@ Run only the landing cases for the phase that just closed. At round end run both
   A figure that differs: stop and report.
 - [ ] **Step 6: Commit** `pqz-pool L4 T36: landing tests on a local chain`.
 
+### Task 36a: What the landing found: the regular figure, each signature's check, a public destination, one PQZ key
+
+**Waits for** Task 36's record (`runs/2026-12-09-pqz-pool-l4-landing.txt`). It edits `src/op/`, which both pools and
+every debit outside the pool quote through: no other edit of `src/op/{gas,quote,submit}.rs` beside it, and G-op at
+its end.
+
+**The rules** (all SPECIFIED, controller calls 2026-12-27): the two Changes of that date in
+[CLI-SDK-0009](../../decisions/CLI-SDK-0009.md)'s entry, with their tests and mutants; PQP-0116 "A public destination
+is checked before the proof"; the SDK spec's §7 "One PQZ key, one UA"; PQP-0091's step-2 path as changed.
+
+**Files:** Modify `src/op/{gas,quote}.rs`, `P/{hidden,withdraw}.rs`, `src/account/register.rs`, `src/error.rs`,
+`gas/generate.py`, `gas/test_generate.py`, `gas/reference/`, the forge gas suite that measures the entries of Step 2
+with its generated pins, `T/pqz_pool_landing.rs`, the runner of Task 36 and its record.
+
+**Required properties:**
+- One figure is held to the regular cap wherever the SDK holds one: for one transaction the operation's quote, its
+  signed re-quote, a `resend`, the fit decision before a proof (PTX-0041) and the continuation's fit (PQP-0098) give
+  the same `max(floor, standard)`, with no half margin; the whole figure, that plus the state gas, is held to the
+  total cap the same way. The gas limit is the whole figure plus half of it, cut to the total cap where it is over
+  and never below the whole figure: every gas limit an existing test pins moves, old → new in the commit.
+- Every signature an entry has checked is a verify part by the kind of its key on the chain's verify path; the base
+  rows of the second Change's entries that have a row are the pinned measurement less the pinned verify delta of the
+  kind they were measured with (a PQZ holder is a derived UA: no native reference signs its statement), each row old →
+  new in the commit. The three entries without a row are Task 36b's.
+- A public destination without a record, a receiver whose kind the entry does not accept (every payment prepare and
+  the pool's public payout; the SDK spec's §7.1) and a PQZ key held by another UA are refused by their names before
+  any proof and any send.
+
+- [ ] **Step 1: The two figures and the limit.** Write tests (1) and (3) to (8) of the first Change, red; implement; the
+  agreement of the sites as one test over a pool withdraw, a taxed payment and a hidden deposit's step 2.
+- [ ] **Step 2: Each signature's check.** Measure the eight base rows again and regenerate (G-gas); tests (1) and
+  (3) of the second Change, red, then green.
+- [ ] **Step 3: The pins that move.** `capped_step_two_has_no_path` pinned the built figure: on the SCaaS testnet's
+  profile the native payer is now a path. It becomes two cases: a cap one gas under step 2's regular figure refuses
+  `SubmitPathNone` before step 1 with nothing sent and the payer's nonce unchanged; at 2^24 the hidden deposit runs
+  and its step 2 lands, self-relayed. Task 36 Step 4's `19,799,808` and Task 27's "including the margin" describe
+  the built figure and go with it.
+- [ ] **Step 4: A public destination; the receiver's kind.** PQP-0116's test and §7.1's
+  (`ReceiverKindNotAccepted`, over every payment prepare and the pool's public payout), red; the check in each
+  `prepare`, in the withdraw's before the proof; the new name in the error list and the refusal tables (G-bind);
+  green.
+- [ ] **Step 5: One PQZ key, one UA.** §7's test, red; the read before the proof and the first write; the new name
+  in the error list and in the refusal tables the readers check (CLI-SDK-0013; G-bind); green.
+- [ ] **Step 6: The landing again,** both configurations, on the profile that names the cap: test (2) of both
+  Changes over every landed transaction (the figure at or above the receipt's `max(floor, standard)`, the gas used
+  within the gas limit); the `mldsa65` holder's hidden deposit in the software configuration, refused on the capped
+  profile and landed on the one without a cap, its figures replacing the estimate; one debit outside the pool with
+  `pqzAuth` in the software configuration, which nothing has measured. The two negatives of Steps 4 and 5 stand beside
+  the record's workarounds (a native recipient, two accounts), which stay as positives. The record states each
+  asserted figure beside the old one; a figure under the chain's count: stop and report, no margin added.
+- [ ] **Step 7: Mutants** (`POOL_TASK=36a`, through `scripts/mutant_guard.py`): the lists of the two Changes, of
+  PQP-0116's paragraph, of §7.1's bullet and of §7's; no survivor.
+- [ ] **Step 8:** G-sdk, G-op, G-gas, G-bind, G-fmt, G-docs. The spec's "as built" sentences on the old figure and
+  the status of the five texts move with the code (Task 37). **Commit** `pqz-pool L4 T36a: the landing's findings`.
+
+### Task 36b: The three PQZ entries without a row (CLI-SDK-0009's second Change, "Rows")
+
+**Waits for** the payment-from-state round in `dev`: it moves the PQZ op blob, and these figures with it. A row
+measured before it would be pinned twice.
+
+**The entries:** `mtxConfidentialTransfer`, `mtxConfidentialTransferCompact`, `mtxConfidentialPayWithTax` on a PQZ
+token. Until this task a self-relay of each is `GasUnquoted`; nothing else of them is missing.
+
+**Files:** Modify `smartcontracts/evm/test/gas/SdkGasConfPqz.t.sol` and its generated pins, `gas/inputs.json`,
+`gas/generate.py`, `gas/test_generate.py`, `gas/reference/`, `src/op/prepared.rs` (the coverage lists), the SDK's
+quote tests.
+
+**Required properties:**
+- Each entry has a forge fixture with an `mldsa65` holder, the kind the built rows were measured with, at every
+  variant the SDK quotes: the multi transfers as a counted row over their legs, at or above every measured point; the
+  taxed payment one row a form.
+- Each row is the pinned measurement less the pinned verify delta (`verify_0x0131_delta`), both named in its
+  source, the figure and the delta rounded up apart: the row with a kind's verify row added back is never under the
+  measurement.
+- A self-relay of each entry is quoted: both checks of the holder's key priced on the chain's path, the statement's
+  bytes counted, the figures held to the two caps as every quote. The coverage test's list of unmeasured entries
+  loses the three, and no entry is in both lists.
+
+- [ ] **Step 0: The source note of a row that keeps its check** (CLI-SDK-0009's second Change, "A base row whose
+  measured check has no pinned delta keeps its figure"). The generator writes into such a row's source that its
+  figure holds a check the quote counts again. Test: a row measured with a check whose kind has no pinned delta
+  keeps its figure and carries the note; a row of the holder-check list never carries it. Mutants: the note left
+  out; the delta of another kind taken off.
+- [ ] **Step 1: The fixtures and the pins.** The three fixtures, isolated, at the repository's gas limit; each pin
+  new in the commit, none of a built row moving.
+- [ ] **Step 2: The rows.** The three entries join the generator's holder-check list; G-gas. Test: the generator
+  refuses a listed entry with no row, and a measurement that holds no check of the delta's size.
+- [ ] **Step 3: The quote.** Tests, red first: a self-relay of each entry is quoted and is no longer `GasUnquoted`;
+  on two chain profiles that differ only in the kind's verify path the two figures differ by twice the two verify
+  rows' difference; a holder kind with no verify row on the chain's path stays `GasUnquoted`. Mutants: one check
+  counted; the statement's bytes left out; the entry left on the unmeasured list.
+- [ ] **Step 4:** G-sdk, G-op, G-gas, G-fmt, G-docs. CLI-SDK-0009's "Rows" and the SDK spec's §13.3 lose their
+  sentence on the three entries. **Commit** `pqz-pool L4 T36b: rows of the three PQZ entries`.
+
+### Task 36c: The receiver check asks the target's registry (CLI-SDK-0034, CTR-UA-0073)
+
+**The gap.** The built receiver check asks the chain profile's bound registry over its whole line. A contract
+serves its env's registry generation and the ones before it, never a later one: a UA held only in a later
+generation passes the SDK and is refused by the contract. No value is at risk; the signature and the gas are.
+
+**Files:** Modify `src/line.rs`, the callers of the receiver check, `src/op/receiver_tests.rs`.
+
+**Required properties:**
+- The check asks the registry the target contract's env names: that generation and those before it. Every caller
+  of the built check does so, the proof-carrying ones before the proof.
+- What is asked of a receiver, entry by entry, does not change.
+
+- [ ] **Step 1:** Tests, red first: a UA held only in a generation later than the target's is refused before the
+  signature, with nothing proved, signed or sent; the same UA held in the target's generation, and in an earlier
+  one, passes; a target on the newest generation answers as today. Mutants: the bound registry asked; the walk
+  taken forward.
+- [ ] **Step 2:** Implement; G-sdk, G-op, G-fmt, G-docs. CLI-SDK-0034's status loses "the registry asked". The
+  refusal's naming of the UA, the generation and the way out, and the check of the signer and the role holders, stay
+  that rule's open part. **Commit** `pqz-pool L4 T36c: the receiver check on the target's registry`.
+
 ### Task 37: Docs
+
+
+Changed by Task 8 of [2026-12-23-pqz-pool-key-refresh.md](2026-12-23-pqz-pool-key-refresh.md), which wins where they differ.
 
 **Files:** Modify `docs/clients/scaas-sdk.md`, `docs/clients/scaas-rpc.md`, the status lines of the L4 spec and of
 S3, S4, S5; Create the `docs/decisions/<ID>.md` entries; Modify `scripts/vector_refusals.py` or the round's record
@@ -2196,6 +2436,10 @@ registration), 14 (the group id's name).
 None is left from this plan's list. A task that finds a spec rule it cannot follow as stated adds it here and
 stops.
 
+- **The keys of the pending obligations, at each incremental read** (controller 2026-12-23): **closed** by the
+  [key-refresh note](../specs/2026-12-23-pqz-pool-key-refresh.md), PKR-0001 to PKR-0007, built by the tasks its
+  [plan](2026-12-23-pqz-pool-key-refresh.md) changes here.
+
 ## Appendix: every rule of the L4 spec, and its task
 
 | Rule | Subject | Task |
@@ -2241,3 +2485,10 @@ stops.
 | BCF-0006 (S4 §9) | the wasm32 pause | 5 |
 | VWF-0006 … VWF-0008, VWF-0012 | the fixture's SDK readers | 1, 21 |
 | RFP-0004, RFP-0005 | the reader's side | 1, 35 |
+| CLI-SDK-0009, Changes of 2026-12-27 | the regular figure; each signature at its own check | 36a |
+| PQP-0091 | the step-2 path at the regular figure | 36a |
+| PQP-0116 | a public destination checked before the proof | 36a |
+| SDK spec §7.1 | a receiver whose kind the entry does not accept: `ReceiverKindNotAccepted` | 36a; the Zether pool's legs: the Zether L4 plan's 34a |
+| SDK spec §7 | one PQZ key, one UA: `RegistrationPqzKeyInUse` | 36a |
+| CLI-SDK-0009, second Change, "Rows" | rows of the three PQZ entries without one; the source note of a row that keeps its check | 36b |
+| CLI-SDK-0034 | the receiver check on the registry of the target's env | 36c |

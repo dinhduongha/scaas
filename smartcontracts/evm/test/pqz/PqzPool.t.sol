@@ -27,6 +27,10 @@ import {MockERC20} from "../helpers/Mocks.sol";
 import {Catalogue, pqzEnv} from "../helpers/Catalogue.sol";
 import {IPqzWrappedToken} from "../../src/pqz/IPqzToken.sol";
 import {IWrappedToken} from "../../src/metatx/IWrappedToken.sol";
+import {PqzNamed} from "./helpers/PqzNamed.sol";
+
+using PqzNamed for NormalPqzToken;
+using PqzNamed for IPqzToken;
 
 /// Plan 5h Task 3 (D10–D13, D15, D19; owner fee ruling 2026-10-20): `SHIELD_POOL` on the PQZ kinds, txFee to the
 /// beneficiary's public balance, free shields, the events (pointers, D12), the views (D13), the relayed mode binding
@@ -194,11 +198,18 @@ contract PqzPoolTest is PqzFixture {
         assertEq(a.sendCounter, 1);
         bytes memory r = _rOf(out, bob);
         bytes memory blob = tok.pqzEntryBlob(ref);
-        // group 3h (T59, C5): then the tail, ownTag 0 (the fixture's) ‖ kv (bob 0, the auditor 0) ‖ u8(2)
+        // group 3h (T59, C5): then the tail, ownTag 0 (the fixture's) ‖ kv (bob 0, the auditor 0) ‖ origin (PFS-0003) ‖ u8(2)
         assertEq(
             blob,
-            bytes.concat(r, _packed(_cut(out, PqzCt.CT, PqzCt.V)), bytes32(0), bytes8(0), bytes8(0), bytes1(0x02)),
-            "R || P(v_f) || ownTag || kv || n"
+            bytes.concat(
+                r,
+                _packed(_cut(out, PqzCt.CT, PqzCt.V)),
+                bytes32(0),
+                bytes16(0),
+                abi.encodePacked(alice, uint64(0), uint8(1)),
+                bytes1(0x02)
+            ),
+            "R || P(v_f) || ownTag || kv || origin || n"
         );
         assertEq(a.accBlob.code, bytes.concat(hex"00", blob), "the acc reference is the op blob");
         assertEq(tok.transferCiphertextHash(ref), keccak256(r), "ciphertextHash: keccak of the packed R");
@@ -229,7 +240,8 @@ contract PqzPoolTest is PqzFixture {
         MetaTxLib.MetaTransaction memory m = _m(
             vm.addr(KEY),
             abi.encodeCall(
-                IPqzToken.mtxConfidentialTransferSingle, (_ts(pl), hex"c0de", _pqAuth(), bytes(""), noVerdict())
+                IPqzToken.mtxConfidentialTransferSingle,
+                (_ts(pl), PqzNamed.aud(address(tok), _ts(pl)), 0, 0, hex"c0de", _pqAuth(), bytes(""), noVerdict())
             ),
             0
         );
@@ -409,7 +421,7 @@ contract PqzPoolHandler is Test, PqzArgs {
             bytes16(uint128(seed)),
             _blob(PqzCore.OUT_OFF)
         );
-        w.mtxConfidentialTransferSingle(_ts(pl), hex"c0de", _pqAuth(), "", noVerdict());
+        IPqzToken(address(w)).mtxConfidentialTransferSingle(_ts(pl), hex"c0de", _pqAuth(), "", noVerdict());
         fees += _fee(ben);
     }
 
@@ -426,7 +438,7 @@ contract PqzPoolHandler is Test, PqzArgs {
             legs,
             _blob(PqzCt.PK + 128 * 5)
         );
-        w.mtxConfidentialTransfer(_ms(pl), hex"c0de", _pqAuth(), "", noVerdict());
+        IPqzToken(address(w)).mtxConfidentialTransfer(_ms(pl), hex"c0de", _pqAuth(), "", noVerdict());
         fees += total;
     }
 

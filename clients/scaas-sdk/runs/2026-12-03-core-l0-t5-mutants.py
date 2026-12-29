@@ -108,7 +108,7 @@ T5A = [
 T5B = [
     (
         "CZT-7 a burn takes the auditor key again",
-        [(Z, '                let y_aud = if p.cmd == "proveBurn" {\n', "                let y_aud = if false {\n")],
+        [(Z, "match !burn && auditor_on(r.auditor_mode", "match auditor_on(r.auditor_mode")],
         TZ + "zether_auditor_choice",
     ),
     (
@@ -128,8 +128,8 @@ T5B = [
         [
             (
                 Z,
-                "                        exclude.push(hex(&scaas_ua::derive_ua(ZETHER_KIND, y, false).map_err(|_| SdkError::Argument)?));\n",
-                "                        let _ = y;\n",
+                "                            exclude.push(hex(&n));\n",
+                "",
             )
         ],
         TZ + "zether_auditor_never_a_decoy",

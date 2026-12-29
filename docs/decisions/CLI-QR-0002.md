@@ -191,3 +191,20 @@ server is never taken. This is the client's choice, not a forced lane. (4) A `bl
 takes its lane as a named input of the prepared request that the coordinator gives every member. (5) "Paid N times" counts every finalized matching settlement, whether or not this device's history holds it;
 `<date>` is the last counted settlement's block time; N = 0 shows no line; an incomplete read shows "paid at least N
 times", and so does every read under `free`, whose counted tokens can miss one (re-review 9, RR9-7).
+
+Change (owner 2026-12-22, owner: yes, status: SPECIFIED, nothing built; the taxed confidential payment's R29 and R30,
+[CTR-AS-0032](CTR-AS-0032.md)). An amount-hidden `pay-request` that states a tax is the seller's
+invoice for a taxed confidential payment; one that states none leaves the choice of a class or of an untaxed payment to
+the payer, whose wallet says so (controller's call, the owner may override). It states the tax as a rate, `tax_rate_ppm` (1,000,000 = 100 %), or as an
+amount, `tax_amount` (the unit and form of `amount`), at most one of them and never a class id, and may carry a
+reference (`meta` with `salt` and `pay_no`, the one reference form; controller's call: no `pay_id`) and
+`valid_until`; `amount` is the price. The payer's wallet maps the rate or the amount to a live class of the token
+and refuses when none matches. The payee's signature stays optional under the same off-chain purpose and covers the
+tax field that is present: when present the payer's wallet verifies it and refuses a wrong one, when absent it
+shows the request as unsigned. No contract sees the request. The payee's digest gains four fields, so
+`pay_request.json` regenerates when built. The rule names no token kind (PQZ kinds 12 and 13, Zether kinds 10 and 11).
+A payee whose UA is a Zether key (`0x0141`) has no checked `pay-request` signing call in `ua-rs` yet: its requests are
+unsigned until the Zether round adds one ([QR §3.2](../superpowers/specs/2026-11-28-qr-payloads.md#taxed-request),
+[PTX-0015](../superpowers/specs/2026-12-22-pqz-taxed-payment.md#PTX-0015)).
+Change (2026-12-22, fifth Codex review of the taxed payment's spec, verified first, ARCH-POS-0037; controller's calls, the owner may override; status: SPECIFIED, nothing built). On a taxed invoice the payee's digest takes `salt` and `payNo` from `meta`, as on the public path, so the signature covers the salt and with it `payId`; a `meta` with a zero salt is `QrMalformed` there, because the digest fills an absent `meta` with zeros. Beside `tax_rate_ppm`, or beside no tax field, `amount` is the suggestion and the payer's confirmed choice is the price; beside `tax_amount` it is required and cannot be edited (`QrAmountNotAllowed`). `pay_request.json` gains a signed row with a non-zero salt and its salt-only negative when built ([QR §3.2](../superpowers/specs/2026-11-28-qr-payloads.md#taxed-request), [PTX-0015](../superpowers/specs/2026-12-22-pqz-taxed-payment.md#PTX-0015)).
+Change (2026-12-22, sixth Codex review of the taxed payment's spec, verified first, ARCH-POS-0037; controller's calls, the owner may override; status: SPECIFIED, nothing built). The fixed amount beside `tax_amount` is the one exception to §3's suggestion rules, stated in §3.2: it is labelled as what the payee requires, cannot be edited, and it and `tax_amount` must be exact multiples of `shieldScale` (`QrAmountNotScaled`); beside a rate or no tax field an unscaled suggestion stays visible, editable and verifiable, and the refusal is on the price chosen. On a taxed invoice `valid_until` is optional; a present zero is `QrMalformed`, because the digest fills an absent one with zero, and the invoice is `QrExpired` once the payer's clock is past the value ([QR §3.2](../superpowers/specs/2026-11-28-qr-payloads.md#taxed-request), [PTX-0015](../superpowers/specs/2026-12-22-pqz-taxed-payment.md#PTX-0015)).

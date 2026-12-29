@@ -165,6 +165,25 @@ class TestDoor {
           int Function(ffi.Pointer<ffi.Uint8>, int, ffi.Pointer<ffi.Uint8>)
         >('scaas_ua_keccak256');
   }
+  // the PQZ pool's twins (test/pqz_pool_test.dart)
+  late final _pqzCall = lib
+      .lookupFunction<
+        ffi.Int32 Function(
+          ffi.Pointer<ffi.Void>,
+          ffi.Pointer<ffi.Void>,
+          ffi.Pointer<ffi.Uint8>,
+          ffi.Pointer<ffi.Uint8>,
+          ffi.Pointer<ffi.Uint8>,
+          ffi.Pointer<ffi.Size>,
+        ),
+        _Call
+      >('scaas_ua_vectors_pqz_pool_call');
+  late final _pqzPoolSpend = lib
+      .lookupFunction<
+        ffi.Int32 Function(ffi.Pointer<ffi.Void>, ffi.Pointer<ffi.Uint8>, ffi.Pointer<ffi.Pointer<ffi.Void>>),
+        int Function(ffi.Pointer<ffi.Void>, ffi.Pointer<ffi.Uint8>, ffi.Pointer<ffi.Pointer<ffi.Void>>)
+      >('scaas_ua_wallet_pqz_pool_spend');
+
   final ffi.DynamicLibrary lib;
   late final int Function() features;
   late final ffi.Pointer<ffi.Void> Function(int) _malloc;
@@ -247,7 +266,21 @@ class TestDoor {
 
   final _owned = <(void Function(ffi.Pointer<ffi.Void>), ffi.Pointer<ffi.Void>)>[];
 
-  Out call(String cmd, Object body, {ffi.Pointer<ffi.Void>? w, ffi.Pointer<ffi.Void>? s}) {
+  /// The PQZ pool's spend handle of [ua] on this library's wallet [w].
+  ffi.Pointer<ffi.Void> pqzSpend(ffi.Pointer<ffi.Void> w, String ua) {
+    final u = _bytes(bytes(ua)), out = _malloc(8).cast<ffi.Pointer<ffi.Void>>();
+    final st = _pqzPoolSpend(w, u, out);
+    final h = out.value;
+    _freeAll([u, out]);
+    if (st != 0) throw StateError('testdoor PQZ spend: ${statusName(st)}');
+    return h;
+  }
+
+  Out call(String cmd, Object body, {ffi.Pointer<ffi.Void>? w, ffi.Pointer<ffi.Void>? s}) =>
+      _run(_call, cmd, body, w, s);
+  Out pqzCall(String cmd, Object body, ffi.Pointer<ffi.Void> w, [ffi.Pointer<ffi.Void>? s]) =>
+      _run(_pqzCall, cmd, body, w, s);
+  Out _run(_Call _call, String cmd, Object body, ffi.Pointer<ffi.Void>? w, ffi.Pointer<ffi.Void>? s) {
     final c = _bytes(utf8.encode(cmd)), q = _bytes(utf8.encode(jsonEncode(body)));
     final n = _malloc(8).cast<ffi.Size>();
     var cap = 1 << 20;
@@ -526,7 +559,7 @@ void main() {
       if (d == 0 || (d & ~15) != 0) fail_('doors ${canon(c)}');
     }
     eq([for (final c in list) c['name']], names, 'the list');
-    eq(names.length, 53, 'count');
+    eq(names.length, 55, 'count');
     done();
   });
 
@@ -1066,12 +1099,10 @@ void main() {
       Map asked;
       if (r['role'] == 1) {
         asked = {
-          'deposit': {'digest': r['asked'], 'payee': r['payee']},
+          'deposit': merge(r['record'], {'payee': r['payee']}),
         };
       } else if (r['role'] == 2) {
-        asked = {
-          'kemRecord': {'digest': r['asked']},
-        };
+        asked = {'kemRecord': r['record']};
       } else {
         Object? req;
         for (final q in (sc['requests'] as Map).values) {
@@ -1140,7 +1171,14 @@ void main() {
       }
       final ta = twin['attestation'];
       final shown = {'msig': sc['msig'], 'member': ta['message']['member'], 'role': role};
-      final (st, got) = await spendCmd(s, 'poolCustodyAttest', {'record': rec, 'shown': shown}, h);
+      // the decoded record first (shown without its record signs nothing), then the attestation over it (Codex P4-3)
+      var (st, got) = await spendCmd(s, 'poolCustodyAttest', {'record': rec, 'shown': shown}, h);
+      if (st == '') {
+        (st, got) = await spendCmd(s, 'poolCustodyAttest', {
+          'record': rec,
+          'shown': {...shown, 'record': got?['record']},
+        }, h);
+      }
       if (r['outcome'] == 'Argument') {
         eq([st, got], ['UAArgument', null], name);
         continue;
@@ -1250,7 +1288,7 @@ void main() {
     final aK = D['seeds'][0]['versions'][0]['addresses'][0]['a'];
     final pk = D['paymentKem'][0]['versions'];
     final hashes = [hx(keccak(bytes(pk[0]['kemPk']))), hx(keccak(bytes(pk[1]['kemPk'])))];
-    count(s['rows'], 19, 'published rows');
+    count(s['rows'], 23, 'published rows');
     for (final r in s['rows'] as List) {
       final name = r['name'] as String;
       final body = merge(pick(r, ['words', 'code', 'payee', 'seq', 'agreed']), {
@@ -1398,7 +1436,7 @@ void main() {
         sets++;
       }
     }
-    eq([(st['histories'] as List).length, sets, handles, notes], [17, 28, 118, 1061], 'counts');
+    eq([(st['histories'] as List).length, sets, handles, notes], [19, 30, 126, 1061], 'counts');
     done();
   });
 
@@ -1608,12 +1646,12 @@ void main() {
         'kemPkHash': hash,
         'zeroLimit': hash == zeros(32),
       };
-      final (st5, q) = await spendCmd(s, 'poolSignPaymentRequest', {
-        'record': r,
-        'registered': hx(pk.kemPkHash()),
-        'shown': shown,
-      }, h);
+      final body = {'record': r, 'registered': hx(pk.kemPkHash()), 'shown': shown, 'count': 1};
+      final (st5, q) = await spendCmd(s, 'poolSignPaymentRequest', body, h);
       eq(st5, '', 'request $hash');
+      // another count than the record's `seq` signs nothing
+      final (st5b, _) = await spendCmd(s, 'poolSignPaymentRequest', merge(body, {'count': 2}), h);
+      eq(st5b, 'UAArgument', 'another count $hash');
       verifies(
         'paymentRequest $hash',
         dart_ua.paymentKemPurpose,

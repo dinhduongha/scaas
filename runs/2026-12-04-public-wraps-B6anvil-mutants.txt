@@ -1,0 +1,3 @@
+# B6anvil mutants at commit 0a59cdb6d (name | outcome | test)
+PW-B6-1-reserve-not-raised-on-wrap | killed | PATH="$HOME/.foundry/bin:$PATH" CAPPED_SLOT=1 "$CAPPED" scripts/e2e-public-wraps.sh
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

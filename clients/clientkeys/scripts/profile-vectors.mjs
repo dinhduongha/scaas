@@ -658,13 +658,137 @@ must(ENV_MIGRATION.includes('"gen":0,"migration":"pending","name":"default"'), "
     must(p.anchorCompare(stored, A) === verdict, c);
     return { case: c, stored, anchor: A, verdict };
   });
+  // CLI-UPR-0019: pool record pages (items of part profile named pool:<tree>:<id>:<rev mod 2>), the records' part labels,
+  // part sdk's manifest with its pool roots, and the pages a reader refuses
+  const page = (c, tree, id, rev, items, tombstones, children) => {
+    const json = p.poolPageJson(tree, id, rev, items, tombstones, children);
+    must(JSON.stringify(p.poolPageParse(json, tree, id, rev)) === json, `${c}: parses back`);
+    const name = p.poolPageName(tree, id, rev);
+    const nonce = rnd(`items/pool/${c}/nonce`, 12);
+    const sealed = p.sealItem(k.item, nonce, "profile", name, rev, utf8ToBytes(json));
+    const file = p.itemJson(rev, sealed);
+    return {
+      case: c,
+      tree,
+      id,
+      rev,
+      items,
+      tombstones,
+      children,
+      json,
+      item: name,
+      nonce: hex(nonce),
+      sealed: hex(sealed),
+      file_json: file,
+      file_name: p.itemFile(k.name, "profile", name),
+      head: { rev, sha256: p.digest16(utf8ToBytes(file)) },
+    };
+  };
+  const leafA = page("zether leaf a", "zether", "a", 2, [[`note/${UA}/1`, 3]], [[`note/${UA}/0`, 2]], []);
+  const leaf0 = page("zether leaf 0", "zether", "0", 1, [["deposit/7", 1]], [], []);
+  const poolPages = [
+    leaf0,
+    leafA,
+    page(
+      "zether root, internal",
+      "zether",
+      "",
+      5,
+      [],
+      [],
+      [
+        ["a", leafA.rev, leafA.head.sha256],
+        ["0", leaf0.rev, leaf0.head.sha256],
+      ],
+    ),
+    page(
+      "pqz root, a leaf with a tombstone",
+      "pqz",
+      "",
+      4,
+      [
+        ["k/1", 1],
+        ["Ａ", 2],
+        ["b", 1],
+      ],
+      [["k/0", 3]],
+      [],
+    ),
+    page("pqz root, empty", "pqz", "", 1, [], [], []),
+    page("zether page at depth 63", "zether", "f".repeat(63), 1, [], [], [["e", 1, leaf0.head.sha256]]),
+  ];
+  must(poolPages[2].json.includes('"children":[["0",1,'), "children sorted by digit");
+  must(poolPages[0].item === "pool:zether:0:1" && poolPages[2].item === "pool:zether::1", "page names");
+  const poolManifests = [
+    ["sdk with both pool roots", { zether: poolPages[2].head, pqz: poolPages[3].head }],
+    ["sdk with the Zether root only", { zether: poolPages[2].head }],
+  ].map(([c, pool]) => ({
+    case: c,
+    part: "sdk",
+    rev: 6,
+    items: manifests[0].items,
+    tombstones: [],
+    pool,
+    json: p.manifestJson("sdk", 6, manifests[0].items, [], [], pool),
+  }));
+  must(poolManifests[0].json.startsWith(manifests[0].json.slice(0, -1).replace('"rev":5', '"rev":6')), "roots last");
+  must(poolManifests[0].json.includes(',"pool":{"pqz":{"rev":4,'), "pqz first");
+  must(
+    refused(() => p.manifestJson("pqvault", 1, [], [], [], { zether: leaf0.head })) === "ProfileFormat",
+    "roots: sdk",
+  );
+  const poolRecords = ["zether", "pqz"].map((tree) => ({
+    tree,
+    part: p.poolLabel(tree),
+    item: "deposit/7",
+    file_name: p.itemFile(k.name, p.poolLabel(tree), "deposit/7"),
+  }));
+  const edit = (r, f) => {
+    const j = JSON.parse(r.json);
+    f(j);
+    return JSON.stringify(j);
+  };
+  const poolPageRefusals = [
+    ["a leaf with a child", poolPages[1], (j) => j.children.push(["1", 1, leaf0.head.sha256])],
+    ["a child not one hex digit", poolPages[2], (j) => (j.children[0][0] = "A")],
+    ["children out of order", poolPages[2], (j) => j.children.reverse()],
+    ["a child twice", poolPages[2], (j) => (j.children[1][0] = "0")],
+    ["a child at rev 0", poolPages[2], (j) => (j.children[0][1] = 0)],
+    ["a child's hash not 16 bytes", poolPages[2], (j) => (j.children[0][2] = "00")],
+    ["a child below the key's last digit", poolPages[5], (j) => (j.id += "f")],
+    ["a name twice", poolPages[3], (j) => j.tombstones.push(["b", 1])],
+    ["another tree", poolPages[3], (j) => (j.tree = "zether")],
+    ["another id", poolPages[1], (j) => (j.id = "b")],
+    ["another rev", poolPages[1], (j) => (j.rev += 2)],
+    ["an unknown field", poolPages[4], (j) => (j.extra = 1)],
+    ["another format", poolPages[4], (j) => (j.format = p.MANIFEST_FORMAT)],
+  ].map(([c, r, f]) => {
+    const json = edit(r, f);
+    // a page read at the id its parent names: "another id" keeps the row's, the depth case its new one
+    const id = c === "a child below the key's last digit" ? JSON.parse(json).id : r.id;
+    return {
+      case: c,
+      tree: r.tree,
+      id,
+      rev: r.rev,
+      json,
+      error: refused(() => p.poolPageParse(json, r.tree, id, r.rev)),
+    };
+  });
+  must(
+    poolPageRefusals.every((r) => r.error === "VaultFormat"),
+    "pool page refusals",
+  );
   write(
     "items.json",
     "items.json: keys (K_item, K_name of the test-set ASCII profile's DEK_p); items (AD lp(scaas.profile.item) ‖ be16(1) ‖ " +
       "lp(part) ‖ lp(item) ‖ be64(rev), sealed = nonce ‖ AES-256-GCM-SIV(K_item), file_json, file_name = " +
       "hex(HMAC-SHA256(K_name, lp(part) ‖ lp(item)))); item_refusals (Aead, each with its control); two_seals; manifests " +
       "(pinned format 7) and manifest_refusals; anchors (pinned format 8, sha256 = the first 16 bytes of SHA-256 of the " +
-      "file, hex) and anchor_compare: every case of CLI-UPR-28 (stored = what is on disk, a part absent = its manifest missing).",
+      "file, hex) and anchor_compare: every case of CLI-UPR-28 (stored = what is on disk, a part absent = its manifest missing); " +
+      "CLI-UPR-0019's pool_pages (each an item of part profile named pool:<tree>:<id>:<rev mod 2>, head = its rev and the " +
+      "first 16 bytes of SHA-256 of its file), pool_manifests (part sdk's manifest with its roots), pool_records (a record's " +
+      "part label and file name) and pool_page_refusals (VaultFormat).",
     {
       keys: { dek: ASCII.dek, k_item: hex(k.item), k_name: hex(k.name) },
       items,
@@ -674,6 +798,10 @@ must(ENV_MIGRATION.includes('"gen":0,"migration":"pending","name":"default"'), "
       manifest_refusals: manifestRefusals,
       anchors,
       anchor_compare: compare,
+      pool_pages: poolPages,
+      pool_manifests: poolManifests,
+      pool_records: poolRecords,
+      pool_page_refusals: poolPageRefusals,
     },
   );
 }

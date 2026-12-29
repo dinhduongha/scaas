@@ -41,6 +41,8 @@ import {TokenStore} from "../../src/metatx/TokenStore.sol";
 import {IFactoryToken} from "../../src/factory/IFactoryToken.sol";
 import {IOpenFactory} from "../../src/factory/IOpenFactory.sol";
 import {GovernanceRouter} from "../../src/governance/GovernanceRouter.sol";
+import {IConfidentialTax} from "../../src/regulated/IRegulatedToken.sol";
+import {IZetherToken} from "../../src/zether/IZetherToken.sol";
 import {NormalRegulatedToken} from "../../src/regulated/NormalRegulatedToken.sol";
 import {regArgs} from "../helpers/Catalogue.sol";
 import {Holder} from "../as/helpers/RegFixture.sol";
@@ -473,7 +475,7 @@ contract TypedOpsTest is UALedgerBase {
         vm.prank(e.from);
         w.wrap(e.fee);
         _run(op, address(w), abi.encodeCall(WrappedToken.mtxAddReserve, (e, address(leg), amount, _sigOf(op))));
-        (,, uint256 reserve,,) = w.legOf(address(leg));
+        (,, uint256 reserve,,,) = w.legOf(address(leg));
         assertEq(reserve, e.fee + amount);
         assertEq(w.balanceOf(e.feeRecipient), e.fee);
     }
@@ -1853,8 +1855,8 @@ contract TypedOpsRouterTest is UALedgerBase {
         t.initialize(nid(address(this)), 1, abi.encode(c));
     }
 
-    /// Owner, guardian and rate admin the key. `RATE_ADJUSTABLE` is contract-only, so its holder has code at the grant
-    /// (spec §1.4): the grant runs with code at the key's address, removed before the row, which the key signs as an EOA.
+    /// Owner, guardian and rate admin the key. `RATE_ADJUSTABLE`'s holder has code at the grant, as at role-holder
+    /// level 2 (CTR-GOV-0038): the grant runs with code at the key's address, removed before the row, which the key signs as an EOA.
     function _wrappedAt(string memory op, address leg) internal returns (WrappedToken w) {
         if (leg.code.length == 0) deployCodeTo("Mocks.sol:MockERC20", abi.encode("Leg", "LEG", uint8(6)), leg);
         w = WrappedToken(payable(_addr(op, "target")));
@@ -2059,6 +2061,43 @@ contract TypedOpsRouterTest is UALedgerBase {
         }
     }
 
+    /// CTR-GOV-0038: the row's level is in force on the token once relayed, at fee 0.
+    function test_routerRow_SetRoleHolderLevel() public {
+        string memory f = _forms("SetRoleHolderLevel")[0];
+        NormalToken t = _normalAt(f, me, 0, 0);
+        _row(f);
+        (uint8 level,,) = t.roleHolderLevel();
+        assertEq(level, uint8(_uint(f, "level")));
+        assertEq(level, 2);
+    }
+
+    /// CTR-GOV-0038: the row's `unbound` call, a non-zero `relayer` and `feeRecipient` in the envelope, lands under the signature
+    /// over the digest with both 0; the control: with another level it does not.
+    function test_routerRow_SetRoleHolderLevel_unbound() public {
+        string memory f = _forms("SetRoleHolderLevel")[0];
+        NormalToken t = _normalAt(f, me, 0, 0);
+        bytes memory cd = vm.parseJsonBytes(j, domainField(f, K, "unbound.calldata"));
+        bytes32 sent = keccak256(vm.parseJsonBytes(j, domainField(f, K, "calldata")));
+        assertTrue(keccak256(cd) != sent, "not the canonical call");
+        address relayer = vm.parseJsonAddress(j, domainField(f, K, "unbound.message.relayer"));
+        assertTrue(
+            relayer != address(0)
+                && vm.parseJsonAddress(j, domainField(f, K, "unbound.message.feeRecipient")) != address(0)
+        );
+        bytes memory bad = bytes.concat(cd);
+        uint256 at = 4 + 32 * 9; // after the envelope's eight words and the target
+        assertEq(uint8(bad[at + 31]), 2, "the level's word");
+        bad[at + 31] = 0x01;
+        vm.startPrank(relayer);
+        (bool ok,) = router.call(bad);
+        assertFalse(ok, "another level");
+        (ok,) = router.call(cd);
+        assertTrue(ok);
+        vm.stopPrank();
+        (uint8 level,,) = t.roleHolderLevel();
+        assertEq(level, 2);
+    }
+
     function test_routerRow_TransferAdmin() public {
         string[1] memory f = _forms("TransferAdmin");
         uint256 s = vm.snapshotState();
@@ -2160,7 +2199,7 @@ contract TypedOpsRouterTest is UALedgerBase {
             vm.revertToState(s);
             WrappedToken w = _wrappedAt(f[i], _addr(f[i], "leg"));
             _row(f[i]);
-            (,,,, bool on) = w.legOf(_addr(f[i], "leg"));
+            (,,,, bool on,) = w.legOf(_addr(f[i], "leg"));
             assertFalse(on, f[i]);
         }
     }
@@ -2208,7 +2247,7 @@ contract TypedOpsRouterTest is UALedgerBase {
             w.proposeRate(leg, 101, 100, EnvKit.codeUidOf(address(w)));
             vm.warp(_uint(f[i], "validUntil"));
             _row(f[i]);
-            (uint96 num, uint96 den,,,) = w.legOf(leg);
+            (uint96 num, uint96 den,,,,) = w.legOf(leg);
             assertEq(abi.encode(num, den), abi.encode(uint96(101), uint96(100)), f[i]);
         }
     }
@@ -2309,7 +2348,7 @@ contract TypedOpsRouterTest is UALedgerBase {
 
     /// The regulated rows (regulated-kinds spec §3.1, plan T34; CTR-GOV-0020) run verbatim on a kind-8 token cloned at the row's
     /// `target`, `GOV_ROUTER` the router, at the time the rows were built for (`UAPause.until` within 7 days of it). The key's
-    /// native id holds the bit the op uses: 5, 6, 7 (issuer) and 10 (compliance) are contract-only (RK-1), so the key's
+    /// native id holds the bit the op uses: 5, 6, 7 (issuer) and 10 (compliance); the key's
     /// address has code at `initialize` only, as `_wrappedAt` does for bit 3; bit 22 takes any holder, granted by the owner
     /// (this test). `FORCE` and `RECORD` never on one id: the other role is a `Holder`. One record runs through the rows:
     /// `UARecordOrder` records it, `UAFreeze` backs a freeze with it, `UAForceTransfer` moves under it, `UARevokeOrder` ends it.
@@ -2397,6 +2436,8 @@ contract TypedOpsRouterTest is UALedgerBase {
         assertEq(t.order(rid).beneficiary, _b32(op, "beneficiary"));
         assertEq(t.order(rid).maxAmount, _uint(op, "maxAmount"));
         assertEq(t.order(rid).freezeUntil, _uint(op, "freezeUntil"));
+        assertEq(t.order(rid).orderId, _b32(op, "orderId"));
+        assertEq(t.order(rid).documentHash, _b32(op, "documentHash"));
     }
 
     function test_routerRow_UAFreeze() public {
@@ -2454,6 +2495,7 @@ contract TypedOpsRouterTest is UALedgerBase {
         assertEq(rid, _b32(op, "recordId"));
         _row(op);
         assertTrue(t.order(rid).revoked);
+        assertEq(t.order(rid).reasonRef, _b32(op, "reasonRef"));
     }
 
     /// Owner 2026-11-06 (CTR-GOV-0020): the moved account is `account`, the signer the envelope's `from`.
@@ -2481,6 +2523,113 @@ contract TypedOpsRouterTest is UALedgerBase {
         NormalRegulatedToken t = _regAt(op, true);
         _row(op);
         assertEq(t.taxConfig().taxRecipient, _b32(op, "taxRecipient"));
+    }
+
+    /// The taxed confidential payment's configuration (PTX-0005 to PTX-0008): each row, relayed, calls its setter on `target`
+    /// once with the row's own words. The setters run through the router on real tokens of kinds 12 and 13 in
+    /// `PqzTaxConfig.t.sol` (`test_router_*`).
+    function _forwards(string memory op, bytes memory data) internal {
+        address target = _addr(op, "target");
+        vm.etch(target, hex"00");
+        vm.expectCall(target, data, 1);
+        _row(op);
+    }
+
+    function test_routerRow_UASetConfTaxClass() public {
+        string memory op = "UASetConfTaxClass";
+        _forwards(
+            op,
+            abi.encodeCall(
+                IConfidentialTax.setConfTaxClass,
+                (
+                    uint8(_uint(op, "taxClass")),
+                    uint8(_uint(op, "taxMode")),
+                    uint32(_uint(op, "rateMinPpm")),
+                    uint32(_uint(op, "rateMaxPpm")),
+                    _bool(op, "capped"),
+                    uint64(_uint(op, "floor")),
+                    _b32(op, "chainUid")
+                )
+            )
+        );
+    }
+
+    function test_routerRow_UARetireConfTaxClass() public {
+        string memory op = "UARetireConfTaxClass";
+        _forwards(
+            op,
+            abi.encodeCall(IConfidentialTax.retireConfTaxClass, (uint8(_uint(op, "taxClass")), _b32(op, "chainUid")))
+        );
+    }
+
+    function test_routerRow_UASetConfMinAmt() public {
+        string memory op = "UASetConfMinAmt";
+        _forwards(
+            op, abi.encodeCall(IConfidentialTax.setConfMinAmt, (uint64(_uint(op, "minAmt")), _b32(op, "chainUid")))
+        );
+    }
+
+    function test_routerRow_UASetConfFeeFloors() public {
+        string memory op = "UASetConfFeeFloors";
+        _forwards(
+            op,
+            abi.encodeCall(
+                IConfidentialTax.setConfFeeFloors,
+                (uint32(_uint(op, "feeRatePpm")), uint64(_uint(op, "feeFloor")), _b32(op, "chainUid"))
+            )
+        );
+    }
+
+    function test_routerRow_UASetConfTaxAccount() public {
+        string memory op = "UASetConfTaxAccount";
+        _forwards(op, abi.encodeCall(IConfidentialTax.setConfTaxAccount, (_b32(op, "account"), _b32(op, "chainUid"))));
+    }
+
+    function test_routerRow_UASetTaxAccountOf() public {
+        string memory op = "UASetTaxAccountOf";
+        _forwards(
+            op,
+            abi.encodeCall(
+                IConfidentialTax.setTaxAccountOf, (_b32(op, "seller"), _b32(op, "account"), _b32(op, "chainUid"))
+            )
+        );
+    }
+
+    function test_routerRow_UAEnableAuditor() public {
+        string memory op = "UAEnableAuditor";
+        _forwards(op, abi.encodeCall(IZetherToken.enableAuditor, (_b32(op, "auditorUA"), _b32(op, "chainUid"))));
+    }
+
+    function test_routerRow_UADisableAuditor() public {
+        string memory op = "UADisableAuditor";
+        _forwards(op, abi.encodeCall(IZetherToken.disableAuditor, (_b32(op, "auditorUA"), _b32(op, "chainUid"))));
+    }
+
+    function test_routerRow_UASetUaAuditor() public {
+        string memory op = "UASetUaAuditor";
+        _forwards(
+            op, abi.encodeCall(IZetherToken.setUaAuditor, (_b32(op, "ua"), _b32(op, "auditorUA"), _b32(op, "chainUid")))
+        );
+    }
+
+    function test_routerRow_UASetUaAuditorGroup() public {
+        string memory op = "UASetUaAuditorGroup";
+        _forwards(
+            op,
+            abi.encodeCall(
+                IZetherToken.setUaAuditorGroup, (_b32(op, "ua"), uint32(_uint(op, "group")), _b32(op, "chainUid"))
+            )
+        );
+    }
+
+    function test_routerRow_UASetGroupAuditor() public {
+        string memory op = "UASetGroupAuditor";
+        _forwards(
+            op,
+            abi.encodeCall(
+                IZetherToken.setGroupAuditor, (uint32(_uint(op, "group")), _b32(op, "auditorUA"), _b32(op, "chainUid"))
+            )
+        );
     }
 
     /// spec §6 on the router (`MetaTxLib.canon`): the rows bind the relayer (mode 1), the fee recipient is unbound. A wallet

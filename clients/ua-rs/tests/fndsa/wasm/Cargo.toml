@@ -17,6 +17,8 @@ path = "lib.rs"
 [dependencies]
 # `zether`: the Zether pool's derivation and delivery readers (zether-pool L3 Task 24, ZAP-0076's wasm32 sentence)
 scaas-ua = { path = "../../..", default-features = false, features = ["vectors", "zether"] }
+# the PQZ pool's readers (pqz-pool L3 Task 24): the pool sets' names and hash rows; the set by `pqz-set-<set>` below
+pqz-ffi = { path = "../../../../../pqz-core/ffi", default-features = false, optional = true }
 hex = "0.4"
 serde_json = "=1.0.157"
 sha3 = "0.12"
@@ -31,6 +33,15 @@ zeroize = "=1.9.2"
 [features]
 default = ["vectors"]
 vectors = []
+# one `pqz-set-<set>` a build (run.sh: the three pool sets in turn)
+pqz = ["scaas-ua/pqz", "dep:pqz-ffi"]
+pqz-set-n2048-kmax1024 = ["pqz", "scaas-ua/pqz-set-n2048-kmax1024"]
+pqz-set-n2304-kmax4096 = ["pqz", "scaas-ua/pqz-set-n2304-kmax4096"]
+pqz-set-n2560-kmax16384 = ["pqz", "scaas-ua/pqz-set-n2560-kmax16384"]
+
+# lib.rs includes tests/pqz_pool_viewkey.rs, gated off at n2816-kmax65536, a set this crate never builds
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("pqz-set-n2816-kmax65536"))'] }
 
 [workspace]
 

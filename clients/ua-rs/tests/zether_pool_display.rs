@@ -7,8 +7,8 @@
 use scaas_ua::facade::zether_pool::typed::{self, PoolDomain};
 use scaas_ua::ua_portable::{MsigMember, MsigStructure, PaymentRequestRecord};
 use scaas_ua::wallet::{
-    sign_asp_root, sign_exclude, sign_group_kem_record, sign_group_request, sign_scaas,
-    sign_scaas_bls_multi, AspRootShown, CustodyRecord, CustodyShown, DepositSignature,
+    check_exclude, sign_asp_root, sign_exclude, sign_group_kem_record, sign_group_request,
+    sign_scaas, sign_scaas_bls_multi, AspRootShown, CustodyRecord, CustodyShown, DepositSignature,
     DepositSigner, Error, ExcludeShown, Expect, KemVersionShown, KeyRef, NativeKey, Network,
     PaymentKemRecord, RecordSigner, RegistrationOptions, RequestShown, SignRequest, Signer, Slot,
     TypedData, UaKey, Wallet, ZetherPoolSpend,
@@ -16,6 +16,14 @@ use scaas_ua::wallet::{
 use scaas_ua::{derive_ua, purpose_tag, ua_message, Domain};
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicU32, Ordering};
+
+#[path = "support/exclusion_msig.rs"]
+mod exclusion_msig;
+#[path = "support/record_custody.rs"]
+mod record_custody;
+#[path = "support/request_counts.rs"]
+mod request_counts;
+use record_custody::Group;
 
 type Word = [u8; 32];
 
@@ -73,6 +81,9 @@ impl<'a> Counted<'a> {
     }
 }
 impl Signer for Counted<'_> {
+    fn wallet_store(&self) -> Option<scaas_ua::wallet::StoreId> {
+        self.key.wallet_store()
+    }
     fn key_ref(&self) -> KeyRef {
         self.key.key_ref()
     }
@@ -204,6 +215,17 @@ fn exclusion_row() {
     let key = w.ua_key(0x0108, 0, 0).unwrap();
     let c = Counted::new(&key);
     let (router, chain_id, uid, m, digest) = exclusion();
+    let of = |m: &Value| typed::exclude(&router, chain_id, &uid, m).unwrap();
+    let digest_of = |m: &Value| of(m).signed.unwrap().digest().unwrap();
+    assert_eq!(digest_of(&m), digest, "the vector's digest");
+    // the row's `from` and chain word are fillers: its key's own, and the domain's
+    let m = {
+        let mut m = m;
+        m["from"] = json!(hw(&derive_ua(0x0108, &key.key_data(), false).unwrap()));
+        m["chainUid"] = json!(hw(&uid));
+        m
+    };
+    let digest = digest_of(&m);
     let shown = ExcludeShown {
         label: hexb(&m["label"]).try_into().unwrap(),
         reference: hexb(&m["ref"]).try_into().unwrap(),
@@ -257,10 +279,20 @@ fn exclusion_row() {
         (Some(Error::Argument), 0),
         "exclusion: a fee (fee mode NONE)"
     );
+    for (what, k) in [("another id", "from"), ("another chain", "chainUid")] {
+        let mut x = m.clone();
+        x[k] = json!(hw(&[1; 32]));
+        let s = ExcludeShown {
+            chain_uid: hexb(&x["chainUid"]).try_into().unwrap(),
+            ..shown
+        };
+        let e = (sign(&x, &s).err(), c.count());
+        assert_eq!(e, (Some(Error::Argument), 0), "exclusion: {what}");
+    }
     let s = sign(&m, &shown).expect("exclusion signed");
     assert!(
         verifies(&key, "metatx", &digest, &s.signature),
-        "exclusion under metatx over the vector digest"
+        "exclusion under metatx over its digest"
     );
     let mut relayed = m.clone();
     relayed["relayer"] = json!("0x00000000000000000000000000000000000000aa");
@@ -268,15 +300,77 @@ fn exclusion_row() {
     let s = sign(&relayed, &shown).expect("relayed exclusion signed");
     assert!(
         verifies(&key, "metatx", &digest, &s.signature),
-        "relayed exclusion over the vector digest"
+        "relayed exclusion over the same digest"
     );
     let nat = w.native_key(Network::Evm, 0, None).unwrap();
+    let e = sign_exclude(&nat, &router, chain_id, &uid, &m, &shown).err();
+    assert_eq!(e, Some(Error::Argument), "a native key for a UA");
+    let mut m = m;
+    let mut id = [0; 32];
+    id[12..].copy_from_slice(&native_addr(&nat));
+    m["from"] = json!(hw(&id));
+    let digest = digest_of(&m);
     let s = sign_exclude(&nat, &router, chain_id, &uid, &m, &shown).expect("native exclusion");
     assert!(
         scaas_ua::verify::native_ecdsa(&native_addr(&nat), &digest, &s.signature),
         "a native id over the digest itself"
     );
     assert!(s.key_data.is_empty() && s.members.is_empty());
+}
+
+/// The same row signed by the members of an `msig` (CTR-GOV-0038): its checks are [`check_exclude`]'s, which takes no key.
+#[test]
+fn exclusion_by_an_msigs_members() {
+    let (router, chain_id, uid, mut m, _) = exclusion();
+    m["fee"] = json!("0");
+    m["chainUid"] = json!(hw(&uid));
+    let shown = ExcludeShown {
+        label: hexb(&m["label"]).try_into().unwrap(),
+        reference: hexb(&m["ref"]).try_into().unwrap(),
+        chain_uid: hexb(&m["chainUid"]).try_into().unwrap(),
+    };
+    let from = |id: &Word| {
+        let mut m = m.clone();
+        m["from"] = json!(hw(id));
+        m
+    };
+    let check = |m: &Value, s: &ExcludeShown| check_exclude(&router, chain_id, &uid, m, s);
+    let wrong = ExcludeShown {
+        label: [1; 32],
+        ..shown
+    };
+    assert_eq!(check(&m, &wrong).err(), Some(Error::Argument), "the label");
+    exclusion_msig::members_sign(
+        &wallet(),
+        |id| check(&from(id), &shown).unwrap(),
+        |id| Expect::Op {
+            op: "UAZetherPoolExclude".into(),
+            contract: router,
+            chain_id,
+            chain_uid: uid,
+            message: from(id),
+            max_fee: "0".into(),
+            fee_recipient: None,
+            relayer: None,
+            now: 1,
+            max_window: u64::MAX / 2,
+        },
+    );
+    exclusion_msig::members_sign_by_command(
+        &wallet(),
+        |id| {
+            json!({"router": hw(&router), "chainId": chain_id, "chainUid": hw(&uid), "message": from(id),
+                "shown": {"label": m["label"], "reference": m["ref"], "chainUid": hw(&uid)}})
+        },
+        |id| check(&from(id), &shown).unwrap(),
+        |body, signers| {
+            let handles = scaas_ua::facade::zether_pool::cmd::PoolHandles {
+                signers,
+                ..Default::default()
+            };
+            scaas_ua::facade::zether_pool::cmd::pool_call("poolSignExclude", body, &handles)
+        },
+    );
 }
 
 /// The count of UA-key signatures made (feature `vectors`), else 0: "nothing signed" where a `UaKey` signs itself.
@@ -427,43 +521,36 @@ fn structure(native: &NativeKey, a: &UaKey, b: &UaKey, with_native: bool) -> Vec
     }
     .key_data()
 }
-fn index_of(kd: &[u8], id: &Word) -> u16 {
-    let s = MsigStructure::from_key_data(kd).unwrap();
-    s.members.iter().position(|m| m.id == *id).unwrap() as u16
-}
 
-/// ZAP-0075's group row (R4-1's positive rows): on Task 16's two `msig` structures (a native `evm-eoa` slot, a derived
-/// slot) and on a `bls12381-multi` group, the group's record signed by the checked call once the custody terms and the
+/// ZAP-0075's group row (R4-1's positive rows): on an `msig`'s two kinds of slot (a native `evm-eoa` one, a derived
+/// one) and on a `bls12381-multi` group, the group's record signed by the checked call once the custody terms and the
 /// equal terms are shown; without the custody terms, with one term changed, for another UA's record, or for a record
 /// whose `kemPkHash` is not its key's: refused, nothing signed.
 #[test]
 fn group_kem_version_row() {
     let w = wallet();
     let a = w.ua_key(0x0108, 0, 0).unwrap();
-    let b = w.ua_key(0x0108, 1, 0).unwrap();
-    let nat = w.native_key(Network::Evm, 0, None).unwrap();
     let inner = |_: Word| None;
-    let current = |_: Word, _: Option<u64>| None;
+    let g = Group::new(&w, &[&a]);
+    let (nat, ua) = (&g.nat[0], g.ua);
     for with_native in [true, false] {
-        let kd = structure(&nat, &a, &b, with_native);
-        let ua = derive_ua(0x0120, &kd, false).unwrap();
         let rec = record_of(&w, ua, 1);
         let shown = kem_terms(&rec, true);
-        let (cn, ca) = (Counted::new(&nat), Counted::new(&a));
+        let (cn, ca) = (Counted::new(nat), Counted::new(&a));
         let slot = if with_native {
             Slot::Member {
-                index: index_of(&kd, &native_id(&nat)),
+                index: g.index(&native_id(nat)),
                 key: &cn,
             }
         } else {
             Slot::Member {
-                index: index_of(&kd, &ua_of(&a)),
+                index: g.index(&ua_of(&a)),
                 key: &ca,
             }
         };
+        let attested = g.of_kem(&rec);
         let by = RecordSigner::Msig {
-            first: &kd,
-            current: &current,
+            custody: g.custody(&attested),
             inner: &inner,
             slot: &slot,
         };
@@ -488,7 +575,7 @@ fn group_kem_version_row() {
                 "group kem: {what}, native {with_native}"
             );
         }
-        let theirs = record_of(&w, ua_of(&b), 1);
+        let theirs = record_of(&w, ua_of(&a), 1);
         assert_eq!(
             (
                 sign_group_kem_record(&theirs, &kem_terms(&theirs, true), &by).err(),
@@ -521,7 +608,7 @@ fn group_kem_version_row() {
             let digest =
                 scaas_ua::ua_portable::payment_kem_record_digest(&ua, 1, 1, &rec.kem_pk).unwrap();
             assert!(
-                scaas_ua::verify::native_ecdsa(&native_addr(&nat), &digest, &m.sig),
+                scaas_ua::verify::native_ecdsa(&native_addr(nat), &digest, &m.sig),
                 "the native member signs the record itself"
             );
         }
@@ -574,6 +661,7 @@ fn request_terms(r: &PaymentRequestRecord) -> RequestShown {
         k: r.k,
         kem_pk_hash: r.kem_pk_hash,
         zero_limit: r.kem_pk_hash == [0; 32],
+        not_own_seed: None,
     }
 }
 /// `shown` with one term changed, each named.
@@ -623,69 +711,83 @@ fn published_request_row() {
     let reg = w.payment_kem_key(ua, 1, 1).unwrap().kem_pk_hash();
     let r = request_record(&h, reg);
     let shown = request_terms(&r);
+    // the same of a group UA, its cosigner's
+    let g = Group::new(&w, &[&key]);
+    let gh = w.zether_pool_spend(g.ua, CHAIN_UID, TOKEN).unwrap();
+    let g_reg = w.payment_kem_key(g.ua, 1, 1).unwrap().kem_pk_hash();
+    let gr = request_record(&gh, g_reg);
+    let attested = g.of_request(&gr, &g_reg);
+    let custody = g.custody(&attested);
     let n0 = ua_signs();
-    for (what, s) in request_changed(shown) {
+    let changed = request_changed(shown).into_iter();
+    for ((what, s), (_, gs)) in changed.zip(request_changed(request_terms(&gr))) {
         assert_eq!(
-            h.sign_payment_request(&key, &r, &reg, &s).err(),
+            h.sign_payment_request(&key, &r, &reg, &s, r.seq).err(),
             Some(Error::Argument),
             "pubreq: {what}"
         );
         assert_eq!(
-            key.cosign_payment_request(&r, &reg, &s).err(),
+            key.cosign_payment_request(&gr, &g_reg, &gs, &custody, gr.seq)
+                .err(),
             Some(Error::Argument),
             "pubreq cosign: {what}"
         );
     }
     assert_eq!(ua_signs(), n0, "pubreq: nothing signed");
-    let sig = h.sign_payment_request(&key, &r, &reg, &shown).unwrap();
+    let sig = h
+        .sign_payment_request(&key, &r, &reg, &shown, r.seq)
+        .unwrap();
     assert!(
         verifies(&key, "payment-kem", &r.digest().unwrap(), &sig),
         "pubreq under payment-kem"
     );
-    assert!(key.cosign_payment_request(&r, &reg, &shown).is_ok());
+    assert!(key
+        .cosign_payment_request(&gr, &g_reg, &request_terms(&gr), &custody, gr.seq)
+        .is_ok());
 }
 
-/// ZAP-0075's published-request row on a group UA (owner 2026-12-13; R4-1's positive rows): on Task 16's two `msig`
-/// structures, a request with `kemPkHash` zero is signed only with ZAP-0054's stated limit shown, the same request with
+/// ZAP-0075's published-request row on a group UA (owner 2026-12-13; R4-1's positive rows): on an `msig`'s two kinds
+/// of slot, a request with `kemPkHash` zero is signed only with ZAP-0054's stated limit shown, the same request with
 /// the word set shown with the key's hash (the control); a term changed, the zero word without the limit, the set word
 /// shown as zero, or another word than the registered hash: refused, nothing signed.
 #[test]
 fn group_published_request_row() {
     let w = wallet();
     let a = w.ua_key(0x0108, 0, 0).unwrap();
-    let b = w.ua_key(0x0108, 1, 0).unwrap();
-    let nat = w.native_key(Network::Evm, 0, None).unwrap();
     let inner = |_: Word| None;
-    let current = |_: Word, _: Option<u64>| None;
+    let g = Group::new(&w, &[&a]);
+    let (nat, ua) = (&g.nat[0], g.ua);
     for with_native in [true, false] {
-        let kd = structure(&nat, &a, &b, with_native);
-        let ua = derive_ua(0x0120, &kd, false).unwrap();
         let h = w.zether_pool_spend(ua, CHAIN_UID, TOKEN).unwrap();
         let reg = w.payment_kem_key(ua, 1, 1).unwrap().kem_pk_hash();
-        let (cn, ca) = (Counted::new(&nat), Counted::new(&a));
+        let (cn, ca) = (Counted::new(nat), Counted::new(&a));
         let slot = if with_native {
             Slot::Member {
-                index: index_of(&kd, &native_id(&nat)),
+                index: g.index(&native_id(nat)),
                 key: &cn,
             }
         } else {
             Slot::Member {
-                index: index_of(&kd, &ua_of(&a)),
+                index: g.index(&ua_of(&a)),
                 key: &ca,
             }
         };
-        let by = RecordSigner::Msig {
-            first: &kd,
-            current: &current,
-            inner: &inner,
-            slot: &slot,
+        // each record with its own attestation, so what refuses it is what the row changed
+        let sign = |r: &PaymentRequestRecord, reg_: &Word, s: &RequestShown, at: u32| {
+            let attested = g.of_request(r, &reg);
+            let by = RecordSigner::Msig {
+                custody: g.custody(&attested),
+                inner: &inner,
+                slot: &slot,
+            };
+            sign_group_request(r, reg_, s, at, &by)
         };
         let count = || cn.count() + ca.count();
         let zero = request_record(&h, [0; 32]);
         let set = request_record(&h, reg);
         let refused = |r: &PaymentRequestRecord, s: &RequestShown, what: &str| {
             assert_eq!(
-                (sign_group_request(r, &reg, s, &by).err(), count()),
+                (sign(r, &reg, s, r.seq).err(), count()),
                 (Some(Error::Argument), 0),
                 "group pubreq: {what}, native {with_native}"
             );
@@ -705,36 +807,90 @@ fn group_published_request_row() {
         let off = request_record(&h, [7; 32]);
         assert_eq!(
             (
-                sign_group_request(&off, &reg, &request_terms(&off), &by).err(),
+                sign(&off, &reg, &request_terms(&off), off.seq).err(),
                 count()
             ),
             (Some(Error::KemHashMismatch), 0),
             "group pubreq: another word, native {with_native}"
         );
+        // B-03: no registered hash read (the version unpublished, `UAPaymentRequestVersion`), even for a zero word
+        for r in [&zero, &set] {
+            assert_eq!(
+                (sign(r, &[0; 32], &request_terms(r), r.seq).err(), count()),
+                (Some(Error::KemHashMismatch), 0),
+                "group pubreq: a zero registered hash, native {with_native}"
+            );
+        }
         let mine = PaymentRequestRecord {
             ua: ua_of(&a),
             ..set.clone()
         };
         refused(&mine, &request_terms(&mine), "another UA's request");
+        // row 12: a `seq` that is not the token's current count
+        for at in [set.seq - 1, set.seq + 1] {
+            assert_eq!(
+                (sign(&set, &reg, &request_terms(&set), at).err(), count()),
+                (Some(Error::Argument), 0),
+                "group pubreq: count {at}, native {with_native}"
+            );
+        }
+        // review MD-3: `k = 0`, which every payer refuses, into a write-once slot
+        let k0 = PaymentRequestRecord {
+            k: 0,
+            ..set.clone()
+        };
+        refused(&k0, &request_terms(&k0), "k = 0");
         for r in [&zero, &set] {
-            let Ok(DepositSignature::Member(m)) =
-                sign_group_request(r, &reg, &request_terms(r), &by)
-            else {
+            let Ok(DepositSignature::Member(m)) = sign(r, &reg, &request_terms(r), r.seq) else {
                 panic!("group pubreq not signed, native {with_native}");
             };
             if with_native {
                 assert!(
-                    scaas_ua::verify::native_ecdsa(
-                        &native_addr(&nat),
-                        &r.digest().unwrap(),
-                        &m.sig
-                    ),
+                    scaas_ua::verify::native_ecdsa(&native_addr(nat), &r.digest().unwrap(), &m.sig),
                     "the native member signs the request itself"
                 );
             }
         }
         assert_eq!(count(), 2, "group pubreq: two signed, native {with_native}");
     }
+}
+
+/// ZAP-0054 through the JSON door: an `msig` slot and a cosigner sign a request at the token's current count alone.
+#[test]
+fn group_request_at_the_count_alone() {
+    use scaas_ua::facade::zether_pool::cmd::{pool_call, PoolHandles};
+    let w = wallet();
+    let a = w.ua_key(0x0108, 0, 0).unwrap();
+    let g = Group::new(&w, &[&a]);
+    let ua = g.ua;
+    let h = w.zether_pool_spend(ua, CHAIN_UID, TOKEN).unwrap();
+    let r = request_record(&h, w.payment_kem_key(ua, 1, 1).unwrap().kem_pk_hash());
+    request_counts::at_the_count_alone(&r, &g, g.index(&ua_of(&a)), |cmd, body| {
+        let handles = PoolHandles {
+            signers: &[&a],
+            ua: Some(&a),
+            ..PoolHandles::default()
+        };
+        pool_call(cmd, body, &handles)
+    });
+}
+
+/// ZAP-0053's Change of 2026-12-27: an `msig`'s member signs its KEM version and its published request over the building
+/// member's verified attestation alone (Codex S2-01).
+#[test]
+fn group_records_need_the_attestation() {
+    use scaas_ua::facade::zether_pool::cmd::{pool_call, PoolHandles};
+    let w = wallet();
+    let a_k = w.zether_pool_spend([5; 32], CHAIN_UID, TOKEN).unwrap();
+    let a_k = a_k.address(1, 1).unwrap().to_vec();
+    record_custody::signers_hold_the_check(&w, 1, a_k, ua_signs, |cmd, body, signers, ua| {
+        let handles = PoolHandles {
+            signers,
+            ua,
+            ..PoolHandles::default()
+        };
+        pool_call(cmd, body, &handles)
+    });
 }
 
 /// ZAP-0075's custody row: the `msig`, the member and the role shown besides the record decoded from the named fields;
@@ -773,16 +929,14 @@ fn custody_row() {
         ),
         ("role", CustodyShown { role: 3, ..shown }),
     ] {
-        let r = h.custody_attest(&c, CustodyRecord::KemRecord(&rec), &s);
+        let r = attest_confirmed(&h, &c, CustodyRecord::KemRecord(&rec), &s);
         assert_eq!(
             (r.err(), c.count()),
             (Some(Error::Argument), 0),
             "custody: {what}"
         );
     }
-    let got = h
-        .custody_attest(&c, CustodyRecord::KemRecord(&rec), &shown)
-        .unwrap();
+    let got = attest_confirmed(&h, &c, CustodyRecord::KemRecord(&rec), &shown).unwrap();
     assert_eq!(
         (
             got.attestation.msig,
@@ -883,4 +1037,16 @@ fn generic_route_refuses_the_records() {
 }
 fn rec_digest(r: &PaymentKemRecord) -> Word {
     scaas_ua::ua_portable::payment_kem_record_digest(&r.ua, r.family, r.version, &r.kem_pk).unwrap()
+}
+
+/// `custody_attest` with the record's decoded fields as `custody_decode` gives them, the fields the member confirms
+/// (Codex P4-3); a record the rebuild refuses has none, and is refused before they are compared.
+fn attest_confirmed(
+    h: &scaas_ua::wallet::ZetherPoolSpend,
+    key: &dyn scaas_ua::wallet::Signer,
+    r: scaas_ua::wallet::CustodyRecord<'_>,
+    t: &scaas_ua::wallet::CustodyShown,
+) -> scaas_ua::wallet::Result<scaas_ua::wallet::CustodyAttested> {
+    let confirmed = h.custody_decode(r).unwrap_or_default();
+    h.custody_attest(key, r, t, &confirmed)
 }

@@ -3,10 +3,10 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** PLANNED (2026-12-04; reconciled 2026-12-06 with the two pool L2 plans, their Part S and the rulings since,
+**Status:** BUILT on branch `public-wraps-build`, UNAUDITED (planned 2026-12-04; reconciled 2026-12-06 with the two pool L2 plans, their Part S and the rulings since,
 § "Where the pool stands"; review round 1 of the reconciliation fixed the same day, and the Codex review of
-2026-12-07 with the steps its spec rows need, § "Review of the reconciliation"). Part A is being built (A1 and A2 on
-`public-wraps-build`); nothing of it is in `dev`. Spec: [public wraps](../specs/2026-12-04-public-wraps.md) (SPECIFIED,
+2026-12-07 with the steps its spec rows need, § "Review of the reconciliation"). Part A and Part B BUILT on
+`public-wraps-build` (A1 … A10, B1 … B7, the round-end review fixes R1 and R2), not merged, UNAUDITED; nothing of it is in `dev`. Spec: [public wraps](../specs/2026-12-04-public-wraps.md) (SPECIFIED,
 owner-approved, PWR-0001 … PWR-0019; eight Fable review rounds, §11); rulings [CTR-TOK-0032](../../decisions/CTR-TOK-0032.md),
 [ARCH-POS-0038](../../decisions/ARCH-POS-0038.md), [ARCH-POS-0039](../../decisions/ARCH-POS-0039.md),
 [ARCH-POS-0040](../../decisions/ARCH-POS-0040.md) and [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md) with its Changes of
@@ -32,6 +32,12 @@ branch, `public-wraps-build`, which merges into `dev` only after the anonymity p
    of its own, group `O`, on the eight confidential kinds, so no grouping of PQZ L2 Task 1 places the hook any more.
    The two hook rows are not pool rows. They are group `K` rows (kept in the token): a declared forwarder in the
    face into the linked library, on kind 3 and kind 5 alike, which is what this ruling asks. The stop is unchanged.
+
+**Owner ruling 2026-12-20** (owner: yes): Part B runs now, in parallel with PQZ L2's last fixes, instead of after PQZ
+L2 is in `dev`; this replaces the 2026-12-16 ruling. Branch-strategy item 1 is unchanged: `public-wraps-build` merges
+into `dev` only once both pools are in `dev`. The Zether pool (L2 and L3) is in `dev` already. Under it, Part B merged
+`dev` at `0a3fbe9b2` and the PQZ L2 head at `66e53bdaa` (local, not yet in `dev`); PQZ L2's final head is merged again
+later.
 
 **Goal:** `OpenFactory.createPublicWraps` / `publicWraps` (PWR-0003 … PWR-0007, PWR-0013, PWR-0017, PWR-0018), the token-side hook
 of kinds 3 and 5 (PWR-0008 … PWR-0012), the spec's tests of the pool field (PWR-0001, PWR-0002), and the node, `ua-rs`, `clientkeys`
@@ -738,8 +744,8 @@ and B5's vector would otherwise be built on a shape that moves again.
 place, over the builder Part S moved; `AUDITOR_BLIND_TO_POOL` decided on the request alone; the pool read from
 `poolOn()`, tested against a stub until the design's B1 commit is in the branch and against a token of that commit
 after. The warning is returned in the prepared create-token operation the wallet reviews before signing (spec §3).
-A token whose release predates the pool is shown with no pool and its `poolOn()` is not called; on a pool release a
-failed `poolOn()` read is an error, never "off" (PWR-0002). **Nothing of the node, of `ua-rs`'s or `clientkeys`'s
+A failed `poolOn()` read is an error, never "off" (PWR-0002; owner 2026-12-20: no pre-pool release is
+considered). **Nothing of the node, of `ua-rs`'s or `clientkeys`'s
 encoders, or of `create_config.json`.**
 
 **Added 2026-12-14, the wrap's refusal (PWR-0015, "Where it applies"; spec §11 item 22; not built by A8):** every
@@ -754,8 +760,10 @@ it is classified. The read and an unwrap are not refused: an unwrap's request ga
 and the SDK keeps the record nowhere. Tested with no RPC answer configured (a request made fails the test).
 
 - [ ] Red first: the SDK `mode` rows of spec §10 (omitted pool → 0; the warning's five negative cases with no chain
-  read); a token of a release older than the pool: no pool, no `poolOn()` call made; a reverting `poolOn()` on a
-  pool release: an error. **The wrap's refusal, one row per deposit entry:** the record set: `UNDERLYING_FEE_ON_TOP`,
+  read); `poolOn()` always read on a token of kind 2, 3, 4 or 5: a true read shows the pool, a false read none, a
+  reverting read is an error, never "off" (owner 2026-12-20: no pre-pool release is considered, the chain's
+  capabilities are the only distinction; the row "a token of a release older than the pool: no pool, no `poolOn()`
+  call made" is withdrawn). **The wrap's refusal, one row per deposit entry:** the record set: `UNDERLYING_FEE_ON_TOP`,
   no prepared operation, no signature, no request; its controls: the same request without the record is prepared,
   and after a refusal an unwrap of the same wrap is prepared (the unwrap requests' shape in the binding list is
   unchanged: no record field). G-sdk, the bindings' checks (each deposit request gains a field). Mutants **M37** (its

@@ -3,9 +3,9 @@
 input file per set, one generic generator). From sets/<set>/set.toml (n, k_max, q, pqz_delta, kmlwe_min, description,
 approval, max_input, roll_max, [pqzh_preset], the proofSystemId labels pqzl_id / pqzh_id: the only place these values are written) this writes every derived file of the set:
 
-  <rel>_params.sage   the LaZer codegen specs of the 16 PQZL relations (reg, tx, tx0, the split transfer txs / txs0 of
+  <rel>_params.sage   the LaZer codegen specs of the 24 PQZL relations (reg, tx, tx0, the split transfer txs / txs0 of
                       PQZL_SPLIT_ID, burn, ds, dr, R_TXM M = 2 / 4 / 8 with and without the auditor, G = ceil(M / 4)
-                      randomness groups, and the bench-only M = 16)
+                      randomness groups, the bench-only M = 16, and the eight forms tax<S><F><A> of R_TX_TAX, TAX_FORMS)
   pqz_set.h           every parameter-dependent constant of the C core outside LaZer's codegen headers
   rust/set.rs         the same for the Rust crates (pqzl, pqz-stmt, pqzh-ligero; `#[path]` per cargo feature set-<set>);
                       a set with pqz-stmt (not core_only) also MAX_PROOF_PQZH, MAX_INPUT (plan 5h Task 8c part 2),
@@ -155,19 +155,23 @@ RETIRED |= {
 
 
 def ids(name):
-    """{"pqzl": (label, id), "pqzl_split": (label, id), "pqzh": (label, id)} of the set (no pqzh for a set without
-    pqzh = true): keccak256 of set.toml's pqzl_id / pqzl_split_id / pqzh_id labels. pqzl_split is PQZL_SPLIT_ID, the id of
-    opening tokens (three-key spec K3-0004: R_TXS, burn / refresh, R_DS; OFFCHAIN only, never the precompile's). A label
+    """{"pqzl": (label, id), "pqzl_split": .., "pqzl_tax": .., "pqzl_tax_split": .., "pqzh": ..} of the set (no pqzh for a
+    set without pqzh = true): keccak256 of set.toml's pqzl_id / pqzl_split_id / pqzl_tax_id / pqzl_tax_split_id / pqzh_id
+    labels. pqzl_split is PQZL_SPLIT_ID, the id of
+    opening tokens (three-key spec K3-0004: R_TXS, burn / refresh, R_DS; OFFCHAIN only, never the precompile's); pqzl_tax and
+    pqzl_tax_split serve R_TX_TAX's forms with S = 0 and S = 1 and nothing else (PTX-0021). A label
     names the parameters it fixes (PQZL d64k<k>-q<log2q>, PQZH fq<log2q>-n<n>k<k>t<t> of [pqzh_preset]), so a label that
     no longer matches its set fails here"""
     t = load(name)
     k, L = t["n"] // 64, (t["q"] - 1).bit_length()
-    out = {"pqzl": t["pqzl_id"], "pqzl_split": t["pqzl_split_id"]}
-    for s in ("pqzl", "pqzl_split"):
+    out = {s: t[f"{s}_id"] for s in ("pqzl", "pqzl_split", "pqzl_tax", "pqzl_tax_split")}
+    for s in out:
         assert f"/mlwe-d64k{k}-q{L}l4/" in out[s], f"{name}: {s}_id {out[s]} does not name d64k{k}-q{L}"
     assert out["pqzl_split"].rsplit("/", 1)[1].startswith("split-"), (
         f"{name}: pqzl_split_id {out['pqzl_split']} is no split-v<n>"
     )
+    for s, pre in (("pqzl_tax", "tax-v"), ("pqzl_tax_split", "tax-split-v")):
+        assert re.fullmatch(rf"{pre}\d+", out[s].rsplit("/", 1)[1]), f"{name}: {s}_id {out[s]} is no {pre}<n>"
     if t.get("pqzh"):
         out["pqzh"] = t["pqzh_id"]
         p = t["pqzh_preset"]
@@ -184,6 +188,34 @@ def check_ids():
             assert lab not in RETIRED and h.hex() not in RETIRED.values(), f"{s}: {sys_} id {lab} is retired"
             assert h not in seen, f"{s}: {sys_} id {lab} = {seen[h]}'s"
             seen[h] = f"{s} {sys_}"
+
+
+# ---------------------------------------------------------------- the taxed payment R_TX_TAX (PTX-0020, PTX-0021)
+TAX_OP = "SCAAS-PQZ-OP-TRANSFER-TAX-V1"  # word 0 of the statement is its keccak256
+# the forms (S, F, A): S the sender's own randomness group (an opening token), F the fee leg, A the auditor
+TAX_FORMS = tuple(itertools.product((0, 1), repeat=3))
+
+
+def tax_rel(form):
+    return "tax%d%d%d" % form
+
+
+def tax_code(form):
+    """the form's ABDLOP code: op 16 and the form's bits, 0x10 | S << 2 | F << 1 | A; distinct from every built code (1..5,
+    0x41, 0x81, 0xc1, 0x70 | aud << 3 | log2 M)"""
+    S, F, A = form
+    return 0x10 | S << 2 | F << 1 | A
+
+
+# the bound rows' binary witness (PTX-0023): rows L, U (and F) 22 digits of 4 bits and 21 carries of 22 bits, row M 16
+# digits and 15 carries of 1 bit; by F
+TAX_BITS = tuple((2 + F) * (22 * 4 + 21 * 22) + 16 * 4 + 15 for F in (0, 1))
+
+
+def tax_len(form, pk):
+    """the statement length of a form (spec 4.3): header 640, rule block 384, the body; pk = the set's key size"""
+    S, F, A = form
+    return 1024 + pk * (5 + 2 * F + A + S) + 128 * (4 + F + A * (2 + F))
 
 
 # ---------------------------------------------------------------- the anonymity pool (PQP-0051; pqz-pool L0 Task 4)
@@ -242,6 +274,11 @@ def pool_ids(name):
     return out
 
 
+def stmt_ids(name):
+    """the ids of the set in pqz-stmt's ALL_IDS: `ids` and the tax pool ids (op 17's, pool_tax_<matrix>)"""
+    return ids(name) | {f"pool_tax_{m}": x for m, x in pool_tax_ids(name).items()}
+
+
 def pool_tags():
     """the 31 (<NAME>, op, flags) of PQP-0041, in its table's order, each flag set A<a>C<c>L<l>U<u>"""
     out = []
@@ -291,6 +328,58 @@ def pool_layouts(n):
     return out
 
 
+# ---------------------------------------------------------------- the pool's taxed payout (PPX-0011, PPX-0012, PPX-0014), op 17
+# (<NAME>, F the hidden fee leg, G the randomness groups); of the four letters only U, the auditor, varies
+POOL_TAX_OP = 17
+POOL_TAX_NAMES = (("NOTE-OUT-TAX", 0, 1), ("NOTE-OUT-TAX-FEE", 1, 1), ("NOTE-OUT-TAX-FEE2", 1, 2))
+# PTX-0001's rule block, 32-byte words
+TAX_BLOCK = ("payee", "taxAccount", "feePayee", "taxRateLo", "taxFloor", "taxRateHi", "taxCap", "minAmt")
+TAX_BLOCK += ("feeRateLo", "feeFloor", "payId", "envHash")
+
+
+def pool_tax_ids(name):
+    """{matrix: (label, id)} of the set's tax pool ids (PPX-0011): the pool labels under pqzh-pool-tax, {} without a pool"""
+    out = {}
+    for m, (lab, _) in pool_ids(name).items():
+        lab = lab.replace("/pqzh-pool/", "/pqzh-pool-tax/")
+        out[m] = (lab, keccak256(lab.encode()))
+    return out
+
+
+def pool_tax_hints(name, F, G, U):
+    """(the hints of the largest randomness group, the set's bound), PPX-0012: 16 for each leg and each auditor copy of the
+    group; 32 S_AUD with the auditor, 64 without (CTR-PQZ-0004)"""
+    legs = 2 + F * (G == 1)
+    return 16 * legs * (1 + U), 32 * load(name)["s_aud"] if U else 64
+
+
+def pool_tax_tags(name):
+    """the (<NAME>, flags, F, G, U) of PPX-0011 the set admits: a group over its hint bound has no tag"""
+    return [
+        (nm, f"A0C0L0U{U}", F, G, U)
+        for nm, F, G in POOL_TAX_NAMES
+        for U in (0, 1)
+        if pool_tax_hints(name, F, G, U)[0] <= pool_tax_hints(name, F, G, U)[1]
+    ]
+
+
+def pool_tax_layouts(name):
+    """[[opTag preimage, [[field, bytes, offset], ...]], ...] of the set's taxed payouts (PPX-0014), as pool_layouts"""
+    PK, V, out = 8 * load(name)["n"], 128, []
+    for nm, flags, F, G, U in pool_tax_tags(name):
+        legs = ("N", "T", "F")[: 2 + F]
+        body = [("pi", 48), ("cw", 64)] + [(x, 32) for x in TAX_BLOCK]
+        body += [(x, PK) for x in ("pk_payee", "pk_tax", "pk_fee")[: 2 + F]] + [("pk_a", PK)] * U
+        body += [(x, PK) for x in ("u_pay", "u_fee")[:G]]
+        body += [x for j in legs for x in [(f"v_{j}", V)] + [(f"v_a{j}", V)] * U]
+        fields, off = [], 0
+        for x, w in list(POOL_HEADER) + body:
+            fields.append([x, w, off])
+            off += w
+        out.append([f"SCAAS-PQZ-OP-POOL-{nm}-{flags}-V1", fields])
+    return out
+
+
 def pool_hash_outputs(name, m):
     """the constants gen_pool_hash.py wrote for the set and matrix (main runs its --check first)"""
     import gen_pool_hash
@@ -321,6 +410,11 @@ def pool_digest_input(name, m):
         "max_input": limits(name)[1],
         "max_proof": limits(name)[0],
     }
+
+
+def pool_tax_digest_input(name, m):
+    """what a tax pool label fixes (PPX-0011): the pool row's inputs and the ordered layouts of the taxed payouts"""
+    return pool_digest_input(name, m) | {"tax_layout": pool_tax_layouts(name)}
 
 
 def pool_digest(d):
@@ -356,6 +450,8 @@ KEYS = {
     "verifier_rest_floor_gas",
     "pqzl_id",
     "pqzl_split_id",
+    "pqzl_tax_id",
+    "pqzl_tax_split_id",
     "pqzh_id",
     "core_only",
     "frozen",
@@ -472,7 +568,8 @@ def consts(name):
     # NP primes near 2^30 hold |x| < P / 2 ~ 2^(30 NP - 1)
     sv_np = next(m for m in range(4, 8) if 30 * m - 1 > 2 * L + 22 + 1)
     # pqz_sv.c / sv.rs: (SVPR + SVBIN) * 64 * 512 <= 2^22 (review R2-C6): SVPR <= 33 + the binary polys of R_TXM M = 8
-    tx_bits = 64 + 16 * mbits + 15 * (mbits - 3) + 16 * ebits + 64 * 8
+    # or of R_TX_TAX with a fee leg (its bound rows' TAX_BITS)
+    tx_bits = 64 + 16 * mbits + 15 * (mbits - 3) + 16 * ebits + max(64 * 8, 64 * 3 + TAX_BITS[1])
     assert (34 + -(-tx_bits // 64)) * 64 * 512 <= 1 << 22, f"{name}: the SV evaluation sum bound"
     c = [
         ("SET_NAME", None, f'"{name}"', "the set's name"),
@@ -622,6 +719,21 @@ def c_text(name):
         out.append(f"#define PQZ_PQZH_ID {c_bytes(i['pqzh'][1])}")
     out.append(f'/* PQZL_SPLIT_ID = keccak256("{i["pqzl_split"][0]}"): opening tokens\' id (R_TXS; test tools only) */')
     out.append(f"#define PQZ_PROOF_SYSTEM_SPLIT_ID {c_bytes(i['pqzl_split'][1])}")
+    out.append(f'/* PQZL_TAX_ID = keccak256("{i["pqzl_tax"][0]}"): R_TX_TAX with S = 0 (PTX-21; test tools only) */')
+    out.append(f"#define PQZ_PROOF_SYSTEM_TAX_ID {c_bytes(i['pqzl_tax'][1])}")
+    out.append(
+        f'/* PQZL_TAX_SPLIT_ID = keccak256("{i["pqzl_tax_split"][0]}"): R_TX_TAX with S = 1 (test tools only) */'
+    )
+    out.append(f"#define PQZ_PROOF_SYSTEM_TAX_SPLIT_ID {c_bytes(i['pqzl_tax_split'][1])}")
+    out.append(f'/* R_TX_TAX\'s opTag = keccak256("{TAX_OP}") */')
+    out.append(f"#define PQZ_TAX_OP_TAG {c_bytes(keccak256(TAX_OP.encode()))}")
+    out.append(
+        "/* R_TX_TAX's forms: PQZ_REL_TAX<S><F><A> the ABDLOP code, PQZ_TAX<S><F><A>_STMT the statement bytes */"
+    )
+    for f in TAX_FORMS:
+        n = "%d%d%d" % f
+        out.append(f"#define PQZ_REL_TAX{n} 0x{tax_code(f):02x}")
+        out.append(f"#define PQZ_TAX{n}_STMT {tax_len(f, 512 * (t['n'] // 64))}")
     out += ["", "#endif", ""]
     return "\n".join(out)
 
@@ -674,6 +786,19 @@ def rs_text(name):
             out.append(
                 "/// no PQZH at this set: the zero word (pqz-stmt refuses it: `PQZH` is false)\npub(crate) const PQZH_ID: [u8; 32] = [0; 32];"
             )
+    out.append(
+        "/// R_TX_TAX's opTag (PTX-21): (preimage, keccak256(preimage))\n"
+        f'pub(crate) const TAX_OP_TAG: (&str, [u8; 32]) = ("{TAX_OP}", [{", ".join(f"0x{x:02x}" for x in keccak256(TAX_OP.encode()))}]);'
+    )
+    out.append(
+        "/// R_TX_TAX's forms (PTX-20): (S, F, A, the ABDLOP code, the statement bytes)\n"
+        "pub(crate) const TAX_FORMS: [(bool, bool, bool, u8, usize); 8] = [\n"
+        + "".join(
+            f"    ({', '.join(str(bool(x)).lower() for x in f)}, 0x{tax_code(f):02x}, {tax_len(f, 512 * (t['n'] // 64)):_}),\n"
+            for f in TAX_FORMS
+        )
+        + "];"
+    )
     pi = pool_ids(name)
     out.append(
         "/// whether this set has the anonymity pool (PQZH and x^3 a permutation of F_q; PQP-51): without it the pool\n"
@@ -705,6 +830,29 @@ def rs_text(name):
         "/// from offset 0, the header included; the pool ids' digest rows cover them (Codex C-3). Empty without a pool\n"
         f"pub(crate) const POOL_LAYOUT: &[(&str, &[(&str, usize)])] = &[\n{rows}];"
     )
+    pt = pool_tax_ids(name)
+    for m in POOL_MATRICES:
+        lab, h = pt.get(m, ("", bytes(32)))
+        out.append(
+            f'/// the tax pool id label of hashMatrix {m} (PPX-11), op 17 only\npub(crate) const PQZH_POOL_TAX_LABEL_{m.upper()}: &str = "{lab}";'
+        )
+        out.append(
+            f"/// the tax pool id of hashMatrix {m}: keccak256(PQZH_POOL_TAX_LABEL_{m.upper()}) (zero without a pool)\n"
+            f"pub(crate) const PQZH_POOL_TAX_ID_{m.upper()}: [u8; 32] = [{', '.join(f'0x{x:02x}' for x in h)}];"
+        )
+    lay = pool_tax_layouts(name) if pt else []
+    rows = "".join(
+        f'    ("{pre}", [{", ".join(f"0x{x:02x}" for x in keccak256(pre.encode()))}], ({", ".join(str(bool(x)).lower() if i != 1 else str(x) for i, x in enumerate(f[2:]))}),\n'
+        f"        &[{', '.join(f'("{nm}", {w})' for nm, w, _ in fs)}]),\n"
+        for (pre, fs), f in zip(lay, pool_tax_tags(name))
+    )
+    out.append(
+        "/// the taxed payouts of op 17 at this set (PPX-11, PPX-12, PPX-14): (the opTag's preimage, keccak256 of it, (F the fee\n"
+        "/// leg, G the randomness groups, A the auditor), the ordered (field, bytes) from offset 0, the header included). A group\n"
+        "/// over the set's hint bound has no row. Empty without a pool\n"
+        "#[allow(clippy::type_complexity)]\n"
+        f"pub(crate) const POOL_TAX: &[(&str, [u8; 32], (bool, usize, bool), &[(&str, usize)])] = &[\n{rows}];"
+    )
     for sys_, (lab, h) in ids(name).items():
         out.append(
             f'/// {sys_.upper()}\'s proofSystemId label (set.toml {sys_}_id)\npub(crate) const {sys_.upper()}_LABEL: &str = "{lab}";'
@@ -719,7 +867,7 @@ def rs_text(name):
 
 # ---------------------------------------------------------------- the LaZer codegen specs (was the set's gen_pa.py)
 def specs(name):
-    """the 16 <rel>_params.sage of the set: the production shapes of n2048-kmax1024 (pqzl/params/*.sage), the bit widths
+    """the 24 <rel>_params.sage of the set: the production shapes of n2048-kmax1024 (pqzl/params/*.sage), the bit widths
     and norm bounds of the set, log2q rounded down as pqzl/params/n-study/gen_specs.py (LaZer's D loop hangs otherwise),
     pqz_delta / kmlwe_min from set.toml (e_s1's results; no kmlwe_min = LaZer's default hiding rank)."""
     t, b, cs = consts(name)
@@ -846,6 +994,23 @@ def specs(name):
                 + ("; OVERSIZE (bench builds only, -DPQZ_TXM_OVERSIZE)" if M == 16 else "")
             )
             spec(rel, what, ks, Bs, e2, bits, 64, ("e2_0, the first leg's noise, ", "e2"))
+    # R_TX_TAX (PTX-0023): R_TXM with the legs payee, tax account [, fee payee] in two groups (payment, fee) and, with S = 1,
+    # the sender's own group last, as R_TXS; the bound rows' digits and carries after R_TXM's bits
+    for form in TAX_FORMS:
+        S, F, A = form
+        legs, G = 2 + F, 1 + F + S
+        bits = tx_bits - 64 + 64 * legs + TAX_BITS[F]
+        ks, Bs = debit(G)
+        e2 = legs + 1 + A * legs
+        what = (
+            f"R_TX_TAX S = {S}, F = {F}, A = {A}: s_f, e_f, (r, e1) of the payment group"
+            + (", of the fee group" if F else "")
+            + (", the sender's (r_f, e1_f)" if S else "")
+            + f"; e2_N, e2_T{', e2_F' if F else ''}, e2_f"
+            + (", one e2_a per leg" if A else "")
+            + f"; {e2} e2 blocks, {bits} bits ({TAX_BITS[F]} of the bound rows)"
+        )
+        spec(tax_rel(form), what, ks, Bs, e2, bits, 64, ("e2_N, the first leg's noise, ", "e2"))
     return out
 
 
@@ -873,6 +1038,8 @@ def lengths(k, pack):
             "TRANSFER-SPLIT": h + 6 * pk + 4 * v,
             "TRANSFER-SPLIT0": h + 5 * pk + 3 * v,
         },
+        # R_TX_TAX's eight forms (PTX-0020), by S, F, A
+        "tax": {"S%dF%dA%d" % f: tax_len(f, pk) for f in TAX_FORMS},
         "bundle": 16 + pkp + 2 * vp + 32,
         "bundle0": 16 + pkp + vp + 32,
     }
@@ -904,6 +1071,7 @@ def json_text(name):
         j["max_proof_pqzh"], j["max_input"] = limits(name)
     for sys_, (lab, h) in ids(name).items():
         j[f"{sys_}_label"], j[f"{sys_}_id"] = lab, h.hex()
+    j["tax_op"] = [TAX_OP, keccak256(TAX_OP.encode()).hex()]
     if t.get("pqzh"):
         p = t["pqzh_preset"]
         j["pqzh_preset"] = {"radices": p["radices"], "n": p["n"], "k": p["k"], "t": p["t"], "ell": p["k"] - p["t"] - 1}
@@ -993,7 +1161,7 @@ def sol_vectors(name):
     other = [
         s.upper()
         for s, (_, h) in ids(name).items()
-        if s != "pqzl_split"
+        if s in ("pqzl", "pqzh")
         and ((s == "pqzl" and st[32:64] != h) or rd(f"proof_{s}.json")["proof_system_id"] != h.hex())
     ]
     if other:
@@ -1166,6 +1334,14 @@ def sol_text(name):
         ("STMT_BURN", ln["stmt"]["BURN"], "op 2 statement (burn / refresh)"),
         ("STMT_REGISTER", ln["stmt"]["REGISTER"], "op 3 statement"),
         ("STMT_DISCLOSE", ln["stmt"]["DISCLOSE-SENDER"], "op 4 / 5 statement"),
+        *(
+            (
+                "STMT_TRANSFER_TAX_%d%d%d" % f,
+                tax_len(f, ln["pk"]),
+                "R_TX_TAX statement (PTX-20), S = %d (an opening token), F = %d (a fee leg), A = %d (the auditor)" % f,
+            )
+            for f in TAX_FORMS
+        ),
         ("BUNDLE", ln["bundle"], "the bundle R (stored form, CTR-PQZ-23), auditor on"),
         ("BUNDLE0", ln["bundle0"], "the bundle R (stored form), auditor off"),
     ]
@@ -1201,6 +1377,16 @@ def sol_text(name):
         f"    /// PQZL_SPLIT_ID, the id of opening tokens (pqzOpening; R_TXS split randomness; OFFCHAIN only, never the\n"
         f'    /// precompile\'s): keccak256("{lab}")\n    bytes32 internal constant PQZL_SPLIT_ID = 0x{h.hex()};'
     )
+    for sys_, what in (("pqzl_tax", "S = 0"), ("pqzl_tax_split", "S = 1, an opening token; never the precompile's")):
+        lab, h = i[sys_]
+        out.append(
+            f'    /// {sys_.upper()}_ID, the id of R_TX_TAX\'s forms with {what} (PTX-21): keccak256("{lab}")\n'
+            f"    bytes32 internal constant {sys_.upper()}_ID = 0x{h.hex()};"
+        )
+    out.append(
+        f'    /// R_TX_TAX\'s opTag, word 0 of its statement: keccak256("{TAX_OP}")\n'
+        f"    bytes32 internal constant TAX_OP_TAG = 0x{keccak256(TAX_OP.encode()).hex()};"
+    )
     has = "pqzh" in i
     out.append(
         f"    /// PQZH (Ligero) built at this set (set.toml pqzh; pqz-stmt HAS_PQZH): {'true' if has else 'false: PQZH_ID is the zero word, never accepted'}\n"
@@ -1232,6 +1418,12 @@ def sol_text(name):
         out.append(
             f"    /// the pool id of hashMatrix {m}: {'keccak256("' + lab + '")' if pi else lab}\n"
             f"    bytes32 internal constant PQZH_POOL_ID_{m.upper()} = 0x{h.hex()};"
+        )
+    for m in POOL_MATRICES:
+        lab, h = pool_tax_ids(name).get(m, ("none at this set", bytes(32)))
+        out.append(
+            f"    /// the tax pool id of hashMatrix {m} (op 17 only, PPX-11): {'keccak256("' + lab + '")' if pi else lab}\n"
+            f"    bytes32 internal constant PQZH_POOL_TAX_ID_{m.upper()} = 0x{h.hex()};"
         )
     out.append(
         "    /// the precompile's op 15 (OP_POOL_SELFTEST) answer at this set (PQP-51: smartcontracts/vectors/pqz-pool/<set>/\n"
@@ -1366,7 +1558,7 @@ def wiring():
         f"/// the sets this crate builds for (set.toml without core_only)\npub const SETS: &[&str] = &[{', '.join(repr(s).replace(chr(39), chr(34)) for s in rs)}];\n"
         "/// every set's proofSystemIds (set, system, id; core_only sets too): the tests refuse each other set's\n"
         "#[cfg(test)]\npub(crate) const ALL_IDS: &[(&str, &str, Word)] = &[\n"
-        + "".join(f'    ("{s}", "{k}", hex32("{h.hex()}")),\n' for s in ss for k, (_, h) in ids(s).items())
+        + "".join(f'    ("{s}", "{k}", hex32("{h.hex()}")),\n' for s in ss for k, (_, h) in stmt_ids(s).items())
         + "];\n"
         "/// the retired ids (gen_set.py RETIRED, decisions CTR-PQZ-09; label, id): the tests refuse each\n"
         "#[cfg(test)]\npub(crate) const RETIRED_IDS: &[(&str, Word)] = &[\n"
@@ -1378,7 +1570,9 @@ def wiring():
     br = "".join(
         f"#{'if' if i == 0 else 'elif'} PQZ_SET_{s.upper().replace('-', '_')}\n"
         f'    public const string PqzlId = "{ids(s)["pqzl"][1].hex()}", PqzhId = "{ids(s)["pqzh"][1].hex() if "pqzh" in ids(s) else ""}";\n'
+        f'    public const string PqzlTaxId = "{ids(s)["pqzl_tax"][1].hex()}";\n'
         f'    public const string PoolIdMds = "{pool_ids(s)["mds"][1].hex() if pool_ids(s) else ""}", PoolIdP2 = "{pool_ids(s)["p2"][1].hex() if pool_ids(s) else ""}";\n'
+        f'    public const string PoolTaxIdMds = "{pool_tax_ids(s)["mds"][1].hex() if pool_ids(s) else ""}", PoolTaxIdP2 = "{pool_tax_ids(s)["p2"][1].hex() if pool_ids(s) else ""}";\n'
         f'    public const string PoolSelftest = "{pool_selftest(s).hex() if pool_ids(s) else ""}";\n'
         for i, s in enumerate(rs)
     )
@@ -1429,6 +1623,7 @@ RELS = (
     "txm16",
     "txm160",
 )
+TAX_RELS = tuple(tax_rel(f) for f in TAX_FORMS)
 SET_FILES = {
     "set.toml",
     "SET.md",
@@ -1445,7 +1640,8 @@ SET_FILES = {
     "rust/set.rs",
     "rust/mod.rs",
 }
-SET_FILES |= {f"{r}_params.sage" for r in RELS} | {f"pqz_{r}_params.h" for r in RELS} | {f"rust/{r}.rs" for r in RELS}
+ALL_RELS = RELS + TAX_RELS
+SET_FILES |= {f(r) for r in ALL_RELS for f in ("{}_params.sage".format, "pqz_{}_params.h".format, "rust/{}.rs".format)}
 # the pool hash outputs of gen_pool_hash.py (PQP-0010), at every set (a stub where there is no pool hash)
 SET_FILES |= {"rust/pool_hash_mds.rs", "rust/pool_hash_p2.rs", "PqzPoolPermMds.sol", "PqzPoolPermP2.sol"}
 # pqzh_set.rs: written above for a set with pqzh = true (stray() allows it there only). Hand-written research files of
@@ -1461,7 +1657,9 @@ def stray(name):
     d = os.path.join(HERE, name)
     ok = SET_FILES | ({"pqzh_set.rs"} if load(name).get("pqzh") else set()) | RESEARCH.get(name, set())
     out = [
-        os.path.join(d, f"pqz_{r}_params.h") for r in RELS if not os.path.exists(os.path.join(d, f"pqz_{r}_params.h"))
+        os.path.join(d, f"pqz_{r}_params.h")
+        for r in ALL_RELS
+        if not os.path.exists(os.path.join(d, f"pqz_{r}_params.h"))
     ]
     for root, dirs, fs in os.walk(d):
         dirs[:] = [x for x in dirs if not x.startswith(".")]
@@ -1518,7 +1716,7 @@ def bind(name):
     t, d, out = load(name), os.path.join(HERE, name), []
     sp, hs = specs(name), {}
     rd = lambda f: open(os.path.join(d, f), encoding="utf-8").read() if os.path.exists(os.path.join(d, f)) else ""  # noqa: E731
-    for r in RELS:
+    for r in ALL_RELS:
         if not os.path.exists(os.path.join(d, f"pqz_{r}_params.h")):
             continue  # stray() reports it
         h = hs[r] = header(name, r)
@@ -1546,8 +1744,8 @@ def bind(name):
         rd("e-s1.txt"),
         re.M,
     )
-    if sorted(x[0] for x in es1) != sorted(RELS):
-        out.append(f"e-s1.txt: result lines for {sorted(x[0] for x in es1)}, not the {len(RELS)} relations")
+    if sorted(x[0] for x in es1) != sorted(ALL_RELS):
+        out.append(f"e-s1.txt: result lines for {sorted(x[0] for x in es1)}, not the {len(ALL_RELS)} relations")
     for r, dl, km, kmsis, m2, D, gamma, lam, *beta, proof in es1:
         h = hs.get(r)
         got = (float(dl), int(km), int(kmsis), int(m2), int(D), int(gamma), int(lam), int(proof))
@@ -1567,8 +1765,12 @@ def bind(name):
         out.append(f"e-s0.txt: no line GATE ({name}: ...): MET")
     cg = rd("codegen.txt")
     rows = {r: (int(b), x) for r, b, x in re.findall(r"^== (\w+): (\d+) B, sha256 ([0-9a-f]{16})$", cg, re.M)}
-    if not cg.startswith("LaZer ") or not cg.splitlines()[0].endswith(f"; set {name}") or sorted(rows) != sorted(RELS):
-        out.append(f"codegen.txt: not the {len(RELS)} relations of set {name}")
+    if (
+        not cg.startswith("LaZer ")
+        or not cg.splitlines()[0].endswith(f"; set {name}")
+        or sorted(rows) != sorted(ALL_RELS)
+    ):
+        out.append(f"codegen.txt: not the {len(ALL_RELS)} relations of set {name}")
     for r, (b, x) in rows.items():
         p = os.path.join(d, f"pqz_{r}_params.h")
         raw = open(p, "rb").read() if os.path.exists(p) else b""
@@ -1584,28 +1786,36 @@ DIGESTS = os.path.join(HERE, "id-digests.json")
 
 def digests(name):
     """{label: sha256 hex} of the set's proof systems: PQZL the set constants (pqz_set.h's), pqz_delta, kmlwe_min and the
-    16 codegen headers; PQZH the set constants and the [pqzh_preset] (radices, n, k, t, generator, non-square)"""
+    16 codegen headers; the tax labels the same constants, the 8 tax headers, the op tag and the codes; PQZH the set constants and the [pqzh_preset] (radices, n, k, t, generator, non-square)"""
     t, _, cs = consts(name)
     c = {k: v for k, v, s, _ in cs if s is None}
     # core-l0 F-PQP-3: the verifier's accept limits too (MAX_INPUT of every id, MAX_PROOF_PQZH of PQZH's): a change of
     # either under an unchanged label is "parameters changed", as any other constant
     mp, mi = limits(name) if not t.get("core_only") else (0, 0)
-    h = hashlib.sha256(
-        json.dumps(
-            c | {"pqz_delta": t["pqz_delta"], "kmlwe_min": t.get("kmlwe_min"), "max_input": mi}, sort_keys=True
-        ).encode()
-    )
-    for r in RELS:
-        p = os.path.join(HERE, name, f"pqz_{r}_params.h")
-        h.update(f"\n{r}\n".encode() + (open(p, "rb").read() if os.path.exists(p) else b"missing"))
+    fixed = c | {"pqz_delta": t["pqz_delta"], "kmlwe_min": t.get("kmlwe_min"), "max_input": mi}
+
+    def pqzl(rels, extra=None):
+        h = hashlib.sha256(json.dumps(fixed | (extra or {}), sort_keys=True).encode())
+        for r in rels:
+            p = os.path.join(HERE, name, f"pqz_{r}_params.h")
+            h.update(f"\n{r}\n".encode() + (open(p, "rb").read() if os.path.exists(p) else b"missing"))
+        return h.hexdigest()
+
     i = ids(name)
-    out = {i["pqzl"][0]: h.hexdigest(), i["pqzl_split"][0]: h.hexdigest()}  # one PQZL library: the same parameters
+    d = pqzl(RELS)
+    out = {i["pqzl"][0]: d, i["pqzl_split"][0]: d}  # one PQZL library: the same parameters
+    # the two tax labels (PTX-0021): one digest, the same constants, the eight tax headers, the op tag and the forms' codes;
+    # the built rows above never read a tax header
+    d = pqzl(TAX_RELS, {"tax_op": TAX_OP, "tax_codes": {tax_rel(f): tax_code(f) for f in TAX_FORMS}})
+    out |= {i["pqzl_tax"][0]: d, i["pqzl_tax_split"][0]: d}
     if "pqzh" in i:
         _, gen, nr, rad, n, k, tq, _ = pqzh_preset(name)
         ph = c | {"radices": rad, "n": n, "k": k, "t": tq, "gen": gen, "nr": nr, "max_input": mi, "max_proof": mp}
         out[i["pqzh"][0]] = hashlib.sha256(json.dumps(ph, sort_keys=True).encode()).hexdigest()
     for m, (lab, _) in pool_ids(name).items():
         out[lab] = pool_digest(pool_digest_input(name, m))
+    for m, (lab, _) in pool_tax_ids(name).items():
+        out[lab] = pool_digest(pool_tax_digest_input(name, m))
     return out
 
 
@@ -1619,7 +1829,7 @@ def digest_table(names):
     row is added or would change: a write of pool rows, controller call 28)"""
     have = json.load(open(DIGESTS, encoding="utf-8")) if os.path.exists(DIGESTS) else {}
     new, moved, touched = dict(have), [], set()
-    pool = {lab for s in names for lab, _ in pool_ids(s).values()}
+    pool = {lab for s in names for i in (pool_ids(s), pool_tax_ids(s)) for lab, _ in i.values()}
     for s in names:
         ok = not bind(s)  # a new row only for consistent records: a new label's specs step precedes its codegen
         for lab, dg in digests(s).items():
@@ -1869,6 +2079,7 @@ def selfcheck():
     ):
         assert a in sol and not digest_ok(sol.replace(a, b, 1)), a
     assert digest_ok(sol.replace("/// the modulus", "/// q"))
+    tax_selfcheck()
     # n2048-kmax1024's spec shapes are pqzl/params/*.sage's (the record its first headers were made from)
     s = specs(N2048)
     assert (
@@ -1904,13 +2115,102 @@ def selfcheck():
         assert "m1 = 235\n" in s["txs"] and "m1 = 234\n" in s["txs0"] and "nbin = 16\n" in s["txs"]
 
     pool_selfcheck()
+    pool_tax_selfcheck()
+
+
+# the codes of the 16 built relations (rel.rs RELS and the oversize M = 16, pqz_int.h): a tax form's is none of them
+BUILT_CODES = {1, 2, 3, 4, 5, 0x41, 0x81, 0xC1} | {0x70 | a << 3 | m for a in (0, 1) for m in range(5)}
+
+
+def tax_selfcheck():
+    """PTX-0020 / PTX-0021: the op tag, the eight codes, the lengths of spec 4.3's table, the four PQZL ids of a set
+    distinct (the generated files: test_gen_set.py `tax:`)"""
+    tag = "76cbd0339975c91d83daf2dc941d5f1a8ece1636f1c98c04c9c71e323745141c"
+    assert keccak256(TAX_OP.encode()).hex() == tag, "tax: the op tag is not the spec's"
+    # PTX-0023's count, written out: rows L and U 550 bits each, M 79, F 550; with R_TXM's part the spec's table
+    assert TAX_BITS == (1_179, 1_729), f"tax: the bound rows' bits {TAX_BITS}"
+    table = {N2048: (2_160, 2_774), "n2304-kmax4096": (2_254, 2_868), "n2560-kmax16384": (2_348, 2_962)}
+    table["n2816-kmax65536"] = (2_442, 3_056)
+    for s in sets():
+        sp = specs(s)
+        got = tuple(int(re.search(r"e2 blocks, (\d+) bits", sp[tax_rel((0, F, 0))])[1]) for F in (0, 1))
+        assert got == table.get(s, got), f"tax: {s}: the forms' binary witness {got}"
+    codes = [tax_code(f) for f in TAX_FORMS]
+    assert len(set(codes)) == 8 and not set(codes) & BUILT_CODES, f"tax: the forms' codes {codes}"
+    assert [tax_len(f, 18_432) for f in TAX_FORMS] == [
+        93_696,
+        112_384,
+        130_688,
+        149_504,
+        112_128,
+        130_816,
+        149_120,
+        167_936,
+    ], "tax: the statement lengths at n2304-kmax4096"
+    want = {
+        N2048: (83_456, 100_096, 133_120, 116_480, 149_504),
+        "n2304-kmax4096": (93_696, 112_384, 149_504, 130_816, 167_936),
+        "n2560-kmax16384": (103_936, 124_672, 165_888, 145_152, 186_368),
+        "n2816-kmax65536": (114_176, 136_960, 182_272, 159_488, 204_800),
+    }
+    for s in sets():
+        i = ids(s)
+        four = [i[x][1] for x in ("pqzl", "pqzl_split", "pqzl_tax", "pqzl_tax_split")]
+        assert len(set(four)) == 4, f"tax: {s}: the four PQZL ids are not pairwise distinct"
+        pk = 8 * load(s)["n"]
+        got = tuple(tax_len(f, pk) for f in ((0, 0, 0), (0, 0, 1), (0, 1, 1), (1, 0, 1), (1, 1, 1)))
+        assert got == want.get(s, got), f"tax: {s}: the statement lengths {got}"
+
+
+def pool_tax_selfcheck():
+    """PPX-0011, PPX-0012, PPX-0014: the tags' hashes, the tag set and the hint bound per set, the layouts' lengths, the ids
+    apart from every other id; the digest row reads the layouts and leaves the pool's row alone"""
+    hashes = {
+        "NOTE-OUT-TAX-A0C0L0U0": "09ff7605cca5baae0987943bd478380bf9e376baafc8316c93c41566cee50bb9",
+        "NOTE-OUT-TAX-A0C0L0U1": "bb4db1b707f9ca007c5962e35d90de6cac5989a453e000a699971be6fe84efbb",
+        "NOTE-OUT-TAX-FEE-A0C0L0U0": "3976a1d168afd9c417152777999161aea93c3a9b08ed69169e3419ea261b9ad0",
+        "NOTE-OUT-TAX-FEE-A0C0L0U1": "bc61ec11e18bb40d5cb867cac36c0eca9e7ea1ff15752c9185fefc8fbb2ebbe6",
+        "NOTE-OUT-TAX-FEE2-A0C0L0U0": "06eb8a08e7854cd812ae568d9df36852a25e9f440d20eb0ba6dc10fc3916202c",
+        "NOTE-OUT-TAX-FEE2-A0C0L0U1": "a0c0e125b545f74f5715a1ad2b5ff7799f7f636ffb842272618b62e8f3621631",
+    }
+    seen = {h for s in sets() for i in (ids(s), pool_ids(s)) for _, h in i.values()}
+    seen |= {bytes.fromhex(h) for h in RETIRED.values() if h}
+    for s in sets():
+        if not has_pool(s):
+            assert not pool_tax_ids(s), f"pool tax: {s}: an id without a pool"
+            continue
+        n, t = load(s)["n"], pool_tax_tags(s)
+        for _, _, F, G, U in t:
+            got, top = pool_tax_hints(s, F, G, U)
+            assert got <= top, f"pool_tax_hint_budget: {s}: F {F} G {G} A {U}: {got} hints over {top}"
+        want = [x for x in hashes if s != N2048 or x != "NOTE-OUT-TAX-FEE-A0C0L0U1"]
+        lay = pool_tax_layouts(s)
+        assert [p for p, _ in lay] == [f"SCAAS-PQZ-OP-POOL-{x}-V1" for x in want], f"pool tax: {s}: the tags"
+        for (p, fs), x, (_, _, F, G, U) in zip(lay, want, t):
+            assert keccak256(p.encode()).hex() == hashes[x], f"pool tax: the hash of {p}"
+            length = 688 + 8 * n * (2 + F + U + G) + 128 * (2 + F) * (1 + U)
+            assert fs[-1][1] + fs[-1][2] == length, f"pool tax: {s}: the length of {p}"
+        preset = load(s)["pqzh_preset"]
+        for m, (lab, h) in pool_tax_ids(s).items():
+            q = f"fq{(load(s)['q'] - 1).bit_length()}-n{preset['n']}k{preset['k']}t{preset['t']}"
+            assert lab == f"scaas/pqz/pqzh-pool-tax/ligero-{q}-{m}-keccak256-zk-proven/v1", f"pool tax: {s} {m}: label"
+            assert h == keccak256(lab.encode()) and h not in seen, f"pool tax: {s} {m}: the id is another id"
+            seen.add(h)
+            d, row = digests(s), pool_ids(s)[m][0]
+            assert d[row] == pool_digest(pool_digest_input(s, m)), f"pool tax: {s} {m}: the pool's row"
+            x = pool_tax_digest_input(s, m)
+            assert d[lab] == pool_digest(x) and x["layout"] == pool_layouts(n), f"pool tax: {s} {m}: the row"
+            x["tax_layout"][0][1][6][0] = "cw"
+            assert d[lab] != pool_digest(x), f"pool tax: {s} {m}: the row does not read the layouts"
 
 
 def pool_selfcheck():
     """pqz-pool L0 Task 4 (PQP-0051, Codex C-3): the pool ids, their digest rows and HAS_POOL"""
     import copy
 
-    every = {h for s in sets() for _, h in ids(s).values()} | {bytes.fromhex(h) for h in RETIRED.values() if h}
+    every = {h for s in sets() for i in (ids(s), pool_tax_ids(s)) for _, h in i.values()} | {
+        bytes.fromhex(h) for h in RETIRED.values() if h
+    }
     seen = set()
     for s in sets():
         t = load(s)

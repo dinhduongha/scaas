@@ -16,6 +16,10 @@ import {IUARegistry} from "../../src/ua/IUARegistry.sol";
 import {UAKinds} from "../../src/ua/UAKinds.sol";
 import {UACall} from "../ua/UACall.sol";
 import {MtxDigest} from "../helpers/MtxDigest.sol";
+import {PqzNamed} from "./helpers/PqzNamed.sol";
+
+using PqzNamed for NormalPqzToken;
+using PqzNamed for IPqzToken;
 
 /// Step 8 of the three-key round (spec 2026-11-13-pqz-three-keys §12; owner 2026-11-14): the cost table per set,
 /// measured. Each row is its own transaction (`isolate`) measured cold (a snapshot reverted around it): REGULAR gas (intrinsic,
@@ -170,7 +174,15 @@ contract PqzThreeKeysGasTest is PqzOffchainBase {
     {
         IPqzToken.PqzSignedVerdict memory sv =
             _sign(t, VKEY, _verdict(t, t.transferSingleStatement(a, _binding(t, ua)), proof));
-        _relayed(t, ua, abi.encodeCall(IPqzToken.mtxConfidentialTransferSingle, (a, proof, _pqAuth(), "", sv)), r);
+        _relayed(
+            t,
+            ua,
+            abi.encodeCall(
+                IPqzToken.mtxConfidentialTransferSingle,
+                (a, PqzNamed.aud(address(t), a), 0, 0, proof, _pqAuth(), "", sv)
+            ),
+            r
+        );
     }
 
     function test_gas3k_op1_class2() public {
@@ -240,7 +252,7 @@ contract PqzThreeKeysGasTest is PqzOffchainBase {
     /// The record's own transaction (`isolate`: a top-level call), read back from `lastCallGas`.
     function _setRecord(bytes32 ua, address scope, bool kem, bytes32 popHash) internal returns (uint256, uint256) {
         IUARegistry.KemKey memory k;
-        if (kem) (k.scheme, k.mlkemEk, k.x25519) = (1, _blob(91, 1568), keccak256("x"));
+        if (kem) k = UACall.admitted(_blob(91, 1568), keccak256("x"));
         (rScope, rKem, rPopHash) = (scope, k, popHash);
         _setCall(ua);
         Vm.Gas memory g = vm.lastCallGas();

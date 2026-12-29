@@ -43,7 +43,7 @@ library WrappedLib {
 
     /// @dev slot a: token ‖ decimals ‖ wrapEnabled ‖ adjustable ‖ capped ‖ ctl (copies, so a fixed-rate wrap reads no
     ///      config, a non-hybrid wrap no `maxSupply` and a wrap or unwrap of a token without the wrap limits nothing new;
-    ///      `ctl`: group 3l, `CTL_*`); slot b: num ‖ den; slot c: reserve.
+    ///      `ctl`: group 3l, `CTL_*`); slot b: num ‖ den; slot c: reserve; slot d: `disableWrap`'s reason (PFS-0023), 0 none given.
     struct Leg {
         address token;
         uint8 decimals;
@@ -54,6 +54,7 @@ library WrappedLib {
         uint96 num;
         uint96 den;
         uint256 reserve;
+        bytes32 disableReason;
     }
 
     /// @dev One slot; `eta == 0` ⇒ none.
@@ -178,18 +179,12 @@ library WrappedLib {
     /// @notice The token's `_init`: legs 1–8 (the factory's index reads the same `legs`), the metadata, the
     ///         flags/admin/roles of `kind` (`GovernanceLib.init` with the kind's masks, spec §1.2), the rate config, then
     ///         the legs in their given order (never changes).
-    function initToken(
-        IFactoryToken.TokenConfig memory c,
-        bool isHedera,
-        uint8 kind,
-        uint256 valid,
-        uint256 roleBits,
-        uint256 contractOnly,
-        address uaRegistry
-    ) public {
+    function initToken(IFactoryToken.TokenConfig memory c, bool isHedera, uint8 kind, uint256 valid, uint256 roleBits)
+        public
+    {
         uint256 n = c.legs.length;
         if (n == 0 || n > MAX_LEGS) revert MetaTokenBase.UnderlyingCountInvalid(n);
-        { // scoped: `init` below takes ten words (stack)
+        { // scoped: `init` below takes eight words (stack)
             TokenStore.TokenStorage storage t = TokenStore.$();
             t.name = c.name;
             t.symbol = c.symbol;
@@ -209,18 +204,7 @@ library WrappedLib {
                         ? GovernanceBits.WRAP_LIST
                         : GovernanceBits.REDEEMER);
         }
-        GovernanceLib.init(
-            c.features,
-            c.lockedFeatures,
-            c.admin,
-            c.grantDelay,
-            c.rescueTo,
-            c.roles,
-            valid,
-            roleBits,
-            contractOnly,
-            uaRegistry
-        );
+        GovernanceLib.init(c.features, c.lockedFeatures, c.admin, c.grantDelay, c.rescueTo, c.roles, valid, roleBits);
         bool adjustable = GovernanceLib.hasFeature(GovernanceBits.RATE_ADJUSTABLE);
         WrappedStorage storage s = $();
         IFactoryToken.RateConfig memory rate = c.rate;
@@ -280,7 +264,8 @@ library WrappedLib {
             ctl: 0,
             num: uint96(num),
             den: uint96(den),
-            reserve: 0
+            reserve: 0,
+            disableReason: 0
         });
         s.legIndex[u] = i + 1;
         s.legCount = uint8(i + 1);
@@ -648,6 +633,7 @@ library WrappedLib {
         Leg storage L = $().legs[indexOf(u)];
         if (!L.wrapEnabled) revert IWrappedToken.WrapDisabledFor(u);
         L.wrapEnabled = false;
+        if (reason != 0) L.disableReason = reason;
         emit IWrappedToken.WrapDisabled(u, caller, reason);
     }
 

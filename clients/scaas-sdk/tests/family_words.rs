@@ -7,7 +7,11 @@
 //! chain profiles are refused. The check needs no family feature.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+#[path = "common/in_time.rs"]
+mod in_time;
+
 use base64::Engine as _;
+use in_time::in_time;
 use scaas_rpc::{Class, Policy};
 use scaas_sdk::{
     ChainProfile, EndpointConfig, Family, FamilyParams, Finality, Limits, RuntimeChoice, Sdk,
@@ -86,12 +90,16 @@ fn chain_profile(
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: Policy::Failover,
+        #[cfg(feature = "pqz")]
+        pqz_signers: vec![],
         gas_opt_in: vec![],
         dexes: vec![],
         wrappers: vec![],
         tokens: vec![],
         l1_fee: None,
         pinned_reads: true,
+        #[cfg(feature = "zether-anon")]
+        zether_pool: None,
         disabled_kinds: vec![],
         family_params: params,
     }
@@ -338,12 +346,16 @@ async fn one_word_in_two_profiles_is_refused() {
 }
 
 /// Review C-1: an identity is bounded by length before it is decoded. Base58 decoding costs the square of its input, so a
-/// megabyte in a genesis field (here 4 MiB of base58, far past any test deadline when decoded) must be refused by its length (at most 44 characters for 32 bytes), not after a decode that
-/// runs for minutes; Algorand's base64 of 32 bytes is exactly 44 characters. The T7b fields too (review T1-4): Sui's checkpoint
-/// digest (base58, at most 44), GRAM's root and file (base64, exactly 44 each), Cosmos's first block (hex, exactly 64). The result is `Argument` either way: what this
-/// test checks is that it returns (its mutant, the guard removed, is killed by the deadline).
-#[tokio::test]
-async fn an_oversized_identity_is_refused_before_it_is_decoded() {
+/// megabyte in a genesis field (here 4 MiB of base58, hours when decoded) must be refused by its length (at most 44
+/// characters for 32 bytes), not after a decode; Algorand's base64 of 32 bytes is exactly 44 characters. The T7b fields too
+/// (review T1-4): Sui's checkpoint digest (base58, at most 44), GRAM's root and file (base64, exactly 44 each), Cosmos's first
+/// block (hex, exactly 64). The result is `Argument` either way: what this test checks is that it returns.
+#[test]
+fn an_oversized_identity_is_refused_before_it_is_decoded() {
+    in_time("an identity decoded before its length", oversized);
+}
+
+async fn oversized() {
     let (_, _, uid) = row("near-kat");
     for g in ["2".repeat(45), "2".repeat(1 << 22)] {
         let n = g.len();

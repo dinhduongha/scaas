@@ -86,6 +86,7 @@ fn gas_rows() -> GasRows {
         .chain(["mtxExecuteTransfer".to_string()])
         .flat_map(|entry| {
             [true, false].map(|fresh| GasBase {
+                variant: None,
                 per_item_also: None,
                 entry: entry.clone(),
                 kind: "token".into(),
@@ -137,11 +138,15 @@ async fn party(url: &str, uid: &str, disabled: Vec<String>) -> (Arc<Sdk>, String
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
+        #[cfg(feature = "pqz")]
+        pqz_signers: vec![],
         gas_opt_in: vec![],
         dexes: vec![],
         wrappers: vec![],
         l1_fee: None,
         pinned_reads: true,
+        #[cfg(feature = "zether-anon")]
+        zether_pool: None,
         disabled_kinds: disabled,
         family_params: None,
     };
@@ -414,8 +419,15 @@ async fn import_refusals_in_order() {
     t.chain.lock().unwrap().timestamp = UNTIL - 121;
     assert_eq!(code(import(&t, &good).await), "Ok", "control: 121 s left");
     t.chain.lock().unwrap().timestamp = NOW;
-    // 8. the lane spent
-    t.chain.lock().unwrap().nonces.insert(VND.into(), 1);
+    // 8. the lane passed in the pool alone, or this operation itself mined above the final block: not consumed yet; then spent
+    {
+        let mut c = t.chain.lock().unwrap();
+        c.nonces.insert(VND.into(), 1);
+        c.nonces_from = c.finalized + 1;
+        c.head = c.head.max(c.nonces_from);
+    }
+    assert_eq!(code(import(&t, &good).await), "PreparedStale");
+    t.chain.lock().unwrap().nonces_from = 0;
     assert_eq!(code(import(&t, &good).await), "ImportConsumed");
     t.chain.lock().unwrap().nonces.remove(VND);
     // 10. the simulation from the payer reverts
@@ -656,6 +668,7 @@ async fn blob_bounds_and_the_cap() {
 /// `rows` with the transaction row at Ethereum's figures (T26 B2-1: the SDK carries no gas figure; a test's table does).
 fn with_tx(mut rows: scaas_sdk::GasRows) -> scaas_sdk::GasRows {
     rows.base.push(scaas_sdk::GasBase {
+        variant: None,
         per_item_also: None,
         entry: "transaction".into(),
         kind: "evm".into(),

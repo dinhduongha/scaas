@@ -18,6 +18,7 @@ mod pqz;
 mod registry;
 mod router;
 mod token;
+mod unsigned;
 mod wallet;
 mod zether;
 
@@ -49,6 +50,9 @@ const MSIG_MAX_SLOTS: usize = 16;
 const MAX_LIST: usize = 256;
 /// A `bytes` / `string` value, and a `PayMeta` body, at most this long.
 const MAX_BYTES: usize = 64 * 1024;
+/// A `proof` argument, at most this long, `pqz-stmt`'s `MAX_INPUT` and the node's own bound: a PQZ proof is past [`MAX_BYTES`] (the
+/// longest a set admits is 305,120 bytes, a pool's 297,434), and its relation's own bound is the token's to hold.
+const MAX_PROOF: usize = 512 * 1024;
 
 /// Every struct a row nests, by the node's names (`NESTED`); `Unwrap` is an unshield-unwrap's payout.
 const NESTED: &[(&str, &str)] = &[
@@ -57,10 +61,13 @@ const NESTED: &[(&str, &str)] = &[
     ("ZetherLeg", "G1 yTo,G1 cOut,G1 cAud,G1 dAud"),
     ("ZetherMulti", "uint64 accSeq,uint64 sendCounter,uint256 validUntilBlock,bytes16 salt,bytes32 beneficiaryUA,uint256 decoyFee,G1 yFrom,G1 dOut,G1 cDeb,ZetherLeg[] legs,bytes sealedMemo"),
     ("ZetherBurn", "uint64 accSeq,uint64 sendCounter,uint256 validUntilBlock,bytes32 beneficiaryUA,G1 yFrom"),
+    // ZTX-0020: the taxed payment from the confidential balance (kinds 10, 11)
+    ("ZetherTaxPay", "uint64 accSeq,uint64 sendCounter,uint256 validUntilBlock,bytes16 salt,bytes32 beneficiaryUA,G1 yFrom,G1 dOut,G1 cDeb,bytes sealedMemo,ZetherLeg net,ZetherLeg tax,ZetherLeg relayFee,uint8 taxClass,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,bytes envelopePayee,uint64 kemVersionPayee,bytes envelopeTax,uint64 kemVersionTax"),
     ("PqzTransferArgs", "uint64 p,uint256 validUntilBlock,uint256 shieldIn,bytes32 fromUA,uint64 keyVersion,bytes32 toUA,bytes32 beneficiaryUA,bytes16 salt,bytes32 ownTag,bytes u,bytes vTo,bytes vFrom,bytes vAuditor,bytes uFrom,bytes sealedMemo,PqzOpening openingTo,PqzOpening openingAuditor"),
     ("PqzOpening", "bytes mlkemCt,bytes32 x25519Eph,bytes sealedSeed"),
     ("PqzLeg", "bytes32 ua,bytes v,bytes vAuditor"),
     ("PqzMultiArgs", "uint64 p,uint256 validUntilBlock,uint256 shieldIn,bytes32 fromUA,uint64 keyVersion,bytes32 beneficiaryUA,uint256 decoyFee,bytes16 salt,bytes32 ownTag,bytes[] u,PqzLeg[] legs,bytes vFrom,bytes sealedMemo"),
+    ("PqzPayWithTaxArgs", "uint64 p,uint256 validUntilBlock,uint256 shieldIn,bytes32 fromUA,uint64 keyVersion,bytes32 beneficiaryUA,bytes16 salt,bytes32 ownTag,bytes vFrom,bytes uFrom,bytes sealedMemo,bytes32 payee,bytes32 taxAccount,bytes32 feePayee,uint8 taxClass,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,bytes envelopePayee,uint64 kemVersionPayee,bytes envelopeTax,uint64 kemVersionTax,bytes sealedRef,bytes uPay,bytes vNet,bytes vTax,bytes vNetAuditor,bytes vTaxAuditor,bytes uFee,bytes vFee,bytes vFeeAuditor,PqzOpening openingPayee,PqzOpening openingTax,PqzOpening openingAuditor,PqzOpening openingFeePayee,PqzOpening openingFeeAuditor"),
     ("PqzBurnArgs", "uint64 p,uint256 validUntilBlock,uint256 shieldIn,bytes32 fromUA,uint64 keyVersion,bytes32 beneficiaryUA,bytes32 ownTag,bytes u,bytes vFrom"),
     ("Unwrap", "address underlying,bytes32 recipient,uint256 amount,uint256 minOut"),
     ("PqzVerdict", "address token,uint256 chainId,bytes32 proofSystemId,bytes32 statementHash,bytes32 proofHash,uint32 pqzVerifierEpoch,uint64 validUntil"),
@@ -106,6 +113,13 @@ const NESTED: &[(&str, &str)] = &[
     ("ZetherPoolDepositHiddenStatement", "bytes32 chainUid,bytes32 depositor,ZetherMulti transfer,bytes32 leaf,bytes32 label,bytes32 deliveryHash,uint64 validUntilBlock"),
     ("ZetherPoolOpeningPok", "G1 a,uint256 zV,uint256 zR0,uint256 zR1"),
     ("ZetherPoolSigma", "G1 cCp,G1 a1,G1 a2,uint256 zV,uint256 zS,uint256 zR0,uint256 zR1,ZetherPoolOpeningPok pok"),
+    // ZPX-0010 (pool taxed payment): the taxed withdraw's named arguments, as its context hashes them
+    ("ZetherPoolPayWithTax", "bytes32 chainUid,bytes32 root,bytes32 aspRoot,bytes32 nullifier,bytes32 changeLeaf,bytes32 wMemo,bytes32 relayer,uint64 fee,uint64 validUntilBlock,bytes32 payee,bytes32 taxAccount,bytes32 feePayee,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,uint64 kemVersionPayee,uint64 kemVersionTax,uint8 taxClass"),
+    // ZPX-0010: the taxed withdraw's credit and Σ link, arguments alone
+    ("ZetherPoolTaxCreditLeg", "G1 c,G1 cA,G1 dA,G1 v"),
+    ("ZetherPoolTaxCredit", "G1 dW,G1 cCpW,ZetherPoolTaxCreditLeg net,ZetherPoolTaxCreditLeg tax,ZetherPoolTaxCreditLeg relayFee"),
+    ("ZetherPoolTaxSigmaLeg", "G1 a2,G1 a3,G1 a4,G1 a6,uint256 zV,uint256 zT,uint256 zG"),
+    ("ZetherPoolTaxSigma", "G1 a1,G1 a5,ZetherPoolTaxSigmaLeg net,ZetherPoolTaxSigmaLeg tax,ZetherPoolTaxSigmaLeg relayFee,uint256 zS,uint256 zR0,uint256 zR1,ZetherPoolOpeningPok pok"),
     // ZAP-0022, ZAP-0084: the ragequit's signed statement
     ("ZetherPoolRagequitStatement", "bytes32 chainUid,bytes32 label,uint32 leafIndex,uint64 amount,bytes32 nullifier,uint64 validUntilBlock"),
     // ZAP-0019, ZAP-0061 (zether-pool L3 Task 4; the node's rows): the withdraws' fields, the auditor link and the credit, whose
@@ -114,6 +128,7 @@ const NESTED: &[(&str, &str)] = &[
     ("ZetherPoolAuditorLink", "G1 cA,G1 dA,G1 cCp,G1 a1,G1 a2,G1 a3,uint256 zL,uint256 zT,uint256 zR0,uint256 zR1,ZetherPoolOpeningPok pok"),
     ("ZetherPoolWithdrawHidden", "bytes32 chainUid,bytes32 root,bytes32 aspRoot,bytes32 nullifier,bytes32 changeLeaf,bytes32 recipient,bytes32 wMemo,bytes32 relayer,uint64 fee,uint64 validUntilBlock"),
     ("ZetherPoolCredit", "G1 cW,G1 dW,G1 cWa,G1 dWa,G1 cCpW"),
+    ("ZetherPoolCreditSigma", "G1 a1,G1 a2,G1 a3,G1 a4,G1 a5,uint256 zW,uint256 zS,uint256 zT,uint256 zR0,uint256 zR1,ZetherPoolOpeningPok pok"),
     ("RegulatedParams", "address complianceRegistry,uint64 requiredFlags,uint64 deniedFlags,bytes32 termsHash,bytes32 taxRecipient"),
     ("TokenConfig", "string name,string symbol,uint8 decimals,uint256 features,uint256 lockedFeatures,bytes32 admin,TokenRoles roles,uint256 initialSupply,address initialHolder,TokenLeg[] legs,TokenRate rate,ConfidentialConfig conf,uint64 grantDelay,address rescueTo,uint256 maxSupply,uint256 maxWrapSupply,RegulatedParams reg"),
     ("DexConfig", "bytes32 admin,uint32 relayerSharePpm,address treasury,bool listedOnly,uint64 grantDelay,address rescueTo,uint256 features,uint256 lockedFeatures"),
@@ -156,6 +171,7 @@ pub struct EntryRow {
 }
 
 pub use registry::{registry_call, registry_rows, RegistryRow};
+pub use unsigned::{unsigned_entry, unsigned_id, unsigned_rows, UnsignedRow};
 
 /// Every row (the copy of the node's `TYPED`, then the rows the node does not take).
 pub fn entry_rows() -> Vec<EntryRow> {
@@ -192,8 +208,44 @@ fn fields_of(f: &str) -> Result<Vec<(String, String)>> {
         .collect()
 }
 
+/// The structs of [`abi_encode`] alone that no node row nests: PQP-0027's packed ciphertexts (the PQZ pool's hashed structs are
+/// `eip712`'s).
+#[cfg(feature = "pqz")]
+const POOL_ABI: [(&str, &str); 19] = [
+    (
+        "PqzPoolOutput",
+        "bytes u,bytes vRecipient,bytes vAuditor,PqzOpening openingTo,PqzOpening openingAuditor",
+    ),
+    ("PqzPoolLink", "bytes u,bytes v"),
+    ("PqzPoolTaxOutput", "bytes uPay,bytes vNet,bytes vTax,bytes vNetAuditor,bytes vTaxAuditor,bytes vFee,bytes vFeeAuditor,bytes uFee,PqzOpening openingPayee,PqzOpening openingTax,PqzOpening openingAuditor,PqzOpening openingFee,PqzOpening openingFeeAuditor,bytes envPayee,uint64 envPayeeKemVersion,bytes envTax,uint64 envTaxKemVersion,bytes sealedRef"),
+    // VS-0007: a verifier request's `Unwrap`, and each entry's `<Args>`
+    ("PqzVerifyUnwrap", "address underlying,bytes32 recipient,uint256 amount,uint256 minOut"),
+    ("PqzVerifySingle", "PqzTransferArgs t,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck"),
+    ("PqzVerifyMulti", "PqzMultiArgs t,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck"),
+    ("PqzVerifyTax", "PqzPayWithTaxArgs t,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck"),
+    ("PqzVerifyDepositHidden", "PqzTransferArgs t,PqzPoolDigest commitment,PqzPoolDelivery delivery"),
+    ("PqzVerifyRagequit", "PqzPoolRagequit r,PqzPoolOutput out"),
+    ("PqzVerifyNoteIn", "PqzPoolNoteIn n"),
+    ("PqzVerifyWithdraw", "PqzPoolWithdraw w"),
+    ("PqzVerifyStepA", "PqzPoolWithdrawStepA w"),
+    ("PqzVerifyHidden", "PqzPoolWithdrawHidden w,PqzPoolOutput out"),
+    ("PqzVerifyStepB", "PqzPoolWithdrawStepB b,PqzPoolOutput out"),
+    ("PqzVerifyLink", "PqzPoolLinkOpen l,PqzPoolLink link"),
+    ("PqzVerifyPayWithTax", "PqzPoolPayWithTax b,PqzPoolTaxOutput out"),
+    // VS-0032: a request row's `signedForm`, `MetaTxLib.UAEnvelope` in it
+    ("PqzRowEnvelope", "bytes32 from,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient"),
+    ("PqzRowSignedForm", "PqzRowEnvelope envelope,UASig auth"),
+    ("PqzVerifyDisclose", "bytes32 entryRef,uint256 leg,uint256 amount,uint8 kind,uint64 keyVersion,uint8 subjectRole,uint64 senderCounter"),
+];
+
 fn nested(ty: &str) -> Option<&'static str> {
-    NESTED.iter().find(|(n, _)| *n == ty).map(|(_, f)| *f)
+    let of = |l: &[(&str, &'static str)]| l.iter().find(|(n, _)| *n == ty).map(|(_, f)| *f);
+    let row = of(NESTED);
+    #[cfg(feature = "pqz")]
+    let row = row
+        .or_else(|| of(&POOL_ABI))
+        .or_else(|| super::eip712::pqz_pool_fields(ty));
+    row
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -457,7 +509,16 @@ fn take(fields: &[(String, String)], o: &Map<String, Value>) -> Result<Vec<Val>>
     }
     fields
         .iter()
-        .map(|(t, n)| parse(t, o.get(n).ok_or(Error::Argument)?))
+        .map(|(t, n)| {
+            let j = o.get(n).ok_or(Error::Argument)?;
+            match (t.as_str(), n.as_str()) {
+                ("bytes", "proof") if !j.is_null() => match abi_atom(t, Some(j))? {
+                    Abi::Raw(b) if b.len() <= MAX_PROOF => Ok(Val::Raw(b)),
+                    _ => Err(Error::Argument),
+                },
+                _ => parse(t, j),
+            }
+        })
         .collect()
 }
 
@@ -594,7 +655,7 @@ pub(crate) fn check_named(fields: &str, j: &Value) -> Result<()> {
 }
 
 /// `abi.encode` of the values `vals` as the types `tys` (atoms and the structs of [`entry_structs`]), each parsed strictly.
-#[cfg(feature = "zether")]
+#[cfg(any(feature = "zether", feature = "pqz"))]
 pub(crate) fn abi_encode(tys: &[&str], vals: &[&Value]) -> Result<Vec<u8>> {
     let parsed: Vec<Val> = tys
         .iter()
@@ -603,6 +664,22 @@ pub(crate) fn abi_encode(tys: &[&str], vals: &[&Value]) -> Result<Vec<u8>> {
         .collect::<Result<_>>()?;
     let tys: Vec<String> = tys.iter().map(|t| t.to_string()).collect();
     seq(&tys, &parsed)
+}
+
+/// The calldata of `name(tys...)` over `vals`, each parsed strictly as [`abi_encode`]'s.
+#[cfg(feature = "pqz")]
+pub(crate) fn abi_call(name: &str, tys: &[&str], vals: &[&Value]) -> Result<Vec<u8>> {
+    let abi: Vec<String> = tys.iter().map(|t| abi_type(t)).collect::<Result<_>>()?;
+    let sel = keccak256(format!("{name}({})", abi.join(",")).as_bytes());
+    let mut out = sel.get(..4).ok_or(Error::Argument)?.to_vec();
+    out.extend(abi_encode(tys, vals)?);
+    Ok(out)
+}
+
+/// The fields `(type, name)` of the struct `ty`.
+#[cfg(feature = "pqz")]
+pub(crate) fn abi_fields(ty: &str) -> Result<Vec<(String, String)>> {
+    fields_of(nested(ty).ok_or(Error::Argument)?)
 }
 
 // --- canonical JSON (the node's `to_json`) ---

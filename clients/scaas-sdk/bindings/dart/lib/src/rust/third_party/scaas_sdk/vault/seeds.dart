@@ -99,7 +99,8 @@ abstract class Vault implements RustOpaqueInterface {
   });
 
   /// Imports 12 to 24 English words (spec §6.4): checksum checked (`MnemonicInvalid`), 12 to 21 words with `short_seed`,
-  /// `backup: verified`; `SeedExists` when its fingerprint is held, `LabelTaken`, `VaultPassphraseWeak`.
+  /// `backup: verified`; its answer alone carries [`crate::OTHER_STORE`] too; `SeedExists` when its fingerprint is held,
+  /// `LabelTaken`, `VaultPassphraseWeak`.
   Future<SeedInfo> importWords({required ImportWords req});
 
   /// Root (c)'s typed data for `account` and seed-set number `set`, as the JSON an EIP-712 wallet signs
@@ -113,8 +114,8 @@ abstract class Vault implements RustOpaqueInterface {
   /// `Sdk::open`, where no subscriber can see the event yet; every later read emits `Event::KeystoreRollback` while it holds.
   Future<bool> keystoreRollback();
 
-  /// Locks the seed (and its hidden sets): every handle revoked, new calls refused at once; the hidden sets' operations not yet
-  /// terminal come back (none are followed in memory before plan T10).
+  /// Locks the seed (and its hidden sets), or the one hidden set of that `SessionSet::id`: every handle revoked, new calls
+  /// refused at once; the hidden sets' operations not yet terminal come back (a pool withdraw's; a sent one may still land).
   Future<List<String>> lock({required String seed});
 
   /// Locks every seed: each seed with an open main set or a hidden set (one `lock` each), so a hidden set opened on a locked

@@ -5,7 +5,7 @@ import {PqVectors} from "./PqVectors.sol";
 import {PqUA} from "../../src/ua/PqUA.sol";
 import {Shake} from "../../src/ua/Shake.sol";
 import {MlDsa, MldsaVerifier} from "../../src/ua/MlDsa.sol";
-import {PqCapProperty} from "../helpers/FndsaTestPrecompile.sol";
+import {LenStandIn, PqCapProperty, TwoCallStandIn} from "../helpers/FndsaTestPrecompile.sol";
 
 /// FIPS 204 Table 1, ML-DSA-87, written out here (the test's own copy of `MlDsa.params87()`).
 function p87() pure returns (MlDsa.Params memory) {
@@ -768,6 +768,54 @@ contract MlDsaTest is PqVectors, PqCapProperty {
                     address(uint160(0x5caa0012 + i)),
                     type(MldsaVerifier).creationCode,
                     MldsaVerifier.UAMldsaProbeFailed.selector,
+                    _k(kat, names[i], "pk"),
+                    _k(kat, names[i], "sig"),
+                    m,
+                    PqUA.pqMessage(PqUA.tag(kinds[i]), m)
+                )
+            );
+        }
+    }
+
+    /// pq-kind-path KP-10 (plan Task 12): the probe tests at a declared address that is not the level's `0x…5caa` one,
+    /// at the probe gas of the level's precompile cap: no code, an answer of 64 bytes (first word 1) and a stand-in of
+    /// another call form make the creation revert `UAMldsaProbeFailed`; the word 1 deploys bound to that address; a
+    /// probe row one byte short reverts `UAMldsaProbeLength`; the cap property there (a backend needing one gas more than
+    /// `PqUA.probeGas` reverts the creation).
+    function test_kp10_probe_at_declared_address() public {
+        string memory kat = _kat();
+        string[3] memory names = ["mldsa44", "mldsa65", "mldsa87"];
+        uint16[3] memory kinds = [PqUA.MLDSA44, PqUA.MLDSA65, PqUA.MLDSA87];
+        uint256[3] memory caps = [uint256(200_000), 200_000, 250_000];
+        bytes4 failed = MldsaVerifier.UAMldsaProbeFailed.selector;
+        for (uint256 i; i < 3; ++i) {
+            address pc = address(uint160(0x0b0b6544 + i));
+            (bytes memory valid, bytes memory invalid) = _probe(kat, i);
+            uint256 g = PqUA.probeGas(kinds[i], caps[i]);
+            vm.expectRevert(abi.encodeWithSelector(failed, pc));
+            this.deployM(kinds[i], pc, valid, invalid, g);
+            vm.etch(pc, address(new LenStandIn(keccak256(valid), 64)).code);
+            vm.expectRevert(abi.encodeWithSelector(failed, pc));
+            this.deployM(kinds[i], pc, valid, invalid, g);
+            vm.etch(pc, address(new TwoCallStandIn(valid.length)).code);
+            vm.expectRevert(abi.encodeWithSelector(failed, pc));
+            this.deployM(kinds[i], pc, valid, invalid, g);
+            vm.etch(pc, address(new LenStandIn(keccak256(valid), 32)).code);
+            assertEq(
+                MldsaVerifier(this.deployM(kinds[i], pc, valid, invalid, g)).PRECOMPILE(), pc, "control: the word 1"
+            );
+            uint256 n = valid.length;
+            vm.expectRevert(abi.encodeWithSelector(MldsaVerifier.UAMldsaProbeLength.selector, n - 1, n, n));
+            this.deployM(kinds[i], pc, _slice(valid, 0, n - 1), invalid, g);
+            vm.etch(pc, "");
+            bytes32 m = bytes32(_k(kat, names[i], "ua_msg"));
+            _capProperty(
+                CapCase(
+                    kinds[i],
+                    caps[i],
+                    pc,
+                    type(MldsaVerifier).creationCode,
+                    failed,
                     _k(kat, names[i], "pk"),
                     _k(kat, names[i], "sig"),
                     m,

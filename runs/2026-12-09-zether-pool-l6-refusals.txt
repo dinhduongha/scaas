@@ -1,0 +1,123 @@
+# The refusals of the Zether pool's calls through the binary `scaas` (zether-anonymity L6 Task 15; CLI-CMD-0001, CLI-SDK-0013), from the
+# tests of the tree. The codes: ZAP-0077's last column and what else the built calls return, read from the SDK's code table
+# (clients/scaas-sdk/src/error.rs, its layers' own by scaas-ua and scaas-rpc) at 6951899d1. UNAUDITED.
+# A line: command | code | exit | test | its positive control. `scaas confidential` stands before every command that names no other group, and
+# `z-` is `zether-anon-`.
+# Tests: <module>::<test> is clients/scaas-cli/tests/common/<module>_tests.rs, in the target `cli`; tax:: is the target `zether_tax`
+# (clients/scaas-cli/tests/zether_tax.rs). op::, preview::, refusal:: and restart:: are pool_op_, pool_preview_, pool_refusal_ and
+# pool_tax_restart_tests.rs.
+# The exit: src/main.rs has two, 2 for a command or a flag there is not and 1 for every refusal; the code is in the last line of stderr.
+# restart::refused and preview:: hold the 1 beside a pool code, cli.rs `status.code()` the 2.
+# A code the binary does not show has a line that says why and names the SDK's test (clients/scaas-sdk/src).
+# The CLI gives no pool code another name and adds none of its own for the pool: NotConfirmed, FileTooLarge, FileUnreadable,
+# OutputTooLarge, Argument, NoTerminal and SecretFdReused are CLI-CMD-0001's, for every command.
+# S6 (RFP-0008): neither the CLI nor a binding reads a refusal list (the wrappers' record, runs/2026-12-09-zether-pool-l6-wrappers.txt);
+# no line of RFP-0008's table is theirs. What a relayer reported goes to the SDK as it was given (tax::reported_makes_a_read_never_a_value).
+# own:: is own_account_tests.rs; audit:: is audit_tests.rs.
+
+## Receiving
+z-request | KemDedicationsUnconfirmed | 1 | receive::a_restored_wallets_request_waits_for_its_dedications | after z-dedications-confirm
+z-request | KemKeyNotOwn | 1 | refusal::a_receivers_refusals_keep_their_names | the registry's own hash of the version
+z-request, z-publish-kem | KemVersionDedicated | 1 | refusal::a_receivers_refusals_keep_their_names | the token's own version 7
+z-request on a view handle | ViewKeyCheckUnconfirmed | 1 | view_key::every_view_confirm_shows_and_refuses | after z-view-key-check-confirm
+publishing on a view handle | AnonTierRefused | - | no command that publishes takes a view handle; z-view-key-export below shows the code, confidential/pool_view_tests first_receive_on_a_view_handle_refused holds the call | -
+z-dedications-confirm | Argument (a version the registry does not list) | 1 | refusal::a_receivers_refusals_keep_their_names | the version 7 it lists
+z-published-request | AnonRequestNone | 1 | read::the_other_reads_answer_by_name | deposit::a_public_deposit_pays_the_confirmed_terms, a request given
+z-published-request | AnonRequestUnverified | 1 | refusal::a_receivers_refusals_keep_their_names | pool_receive_tests published_request_read_and_verified (the fake registry of the CLI signs no record)
+z-receive-next | ConfirmationMissing | 1 | receive::an_owed_step_is_asked_again_in_a_new_process | the step confirmed
+z-receive-submit | PreparedUnknown, PreparedStale | 1 | receive::a_sessions_receive_goes_on_by_its_own_confirmation | the first submit
+account review-register | GasAboveBlockShare | 1 | refusal::a_receivers_refusals_keep_their_names | the same under a larger block: whole, or in two writes
+account review-register | RegistryReleaseUnsupported | 1 | refusal::a_receivers_refusals_keep_their_names | the same with paymentKemFamilies()
+account prepare-register | GasAboveTxCap | - | as z-withdraw's below, by the same print; account/register_tests, account/review_sends_tests every_write_of_a_review_is_held_to_both_caps | -
+
+## Deposits
+z-payee-terms, z-deposit-public | AnonRequestForeign | 1 | deposit::a_public_deposit_pays_the_confirmed_terms | the request of this chain and token
+z-payee-terms, z-deposit-public | KemHashMismatch | 1 | deposit::a_public_deposit_pays_the_confirmed_terms | the same
+z-payee-terms, z-deposit-public | AnonRequestNone | 1 | deposit::a_public_deposit_pays_the_confirmed_terms | the same
+z-deposit-hidden to another, a change paid to another | the same three | - | the SDK checks every payee's request by the one function that z-payee-terms shows: confidential/pool_deposit_tests, pool_withdraw_tests | -
+z-deposit-public | Argument (terms not the confirmed ones) | 1 | deposit::a_public_deposit_pays_the_confirmed_terms | the confirmed terms
+z-deposit-hidden | Argument (above the balance; a door not confirmed) | 1 | preview::every_outcome_of_a_preview_asks_the_same, deposit::a_hidden_deposit_shows_the_sdks_fee_and_beneficiary | the amount and the door as shown
+z-deposit-hidden | SubmitPathNone | 1 | deposit::a_hidden_deposit_shows_the_sdks_fee_and_beneficiary | the gateway listed
+op member-sign on a group's z-deposit-public | LeafMismatch | 1 | deposit::an_msigs_deposit_goes_from_its_builder_to_its_signers | the proposal as built
+z-deposit-propose | ConfirmationMissing | - | the command tells the builder and asks, and a no is NotConfirmed before the call, which it makes with the confirmation alone: confidential/pool_deposit_tests | -
+z-deposit-public, z-deposit-propose | KindUnavailable | 1 | deposit::a_bls_groups_deposit_shows_its_terms | the group's deposit
+
+## Withdraws
+z-withdraw, z-withdraw-hidden | Argument (above the note; no such note) | 1 | preview::every_outcome_of_a_preview_asks_the_same | the amount the note covers
+z-withdraw-hidden | AnonRecipientKeyMismatch | 1 | refusal::a_withdraws_refusals_keep_their_names | the recipient's own key
+z-withdraw | GasAboveTxCap | 1 | refusal::a_withdraws_refusals_keep_their_names | the chain profile's own cap
+op quote of a withdraw the user's own account sends | GasUnquoted | 1 | refusal::a_withdraws_refusals_keep_their_names | with the reference table
+z-withdraw, z-scan | PoolReleaseUnsupported | 1 | refusal::a_withdraws_refusals_keep_their_names | the release the SDK lists
+z-withdraw, z-scan | TokenUncatalogued | 1 | refusal::a_withdraws_refusals_keep_their_names | the factory's record
+op submit | ConfirmationMissing | 1 | withdraw::a_self_relay_is_asked_by_its_link | op submit-linked
+op resend, op resend-imported | ConfirmationMissing | 1 | op::a_pool_operation_is_sent_again_and_never_taken_back | op resend-linked; op resend to its gateway
+op submit-linked | Argument (a gateway sends it) | 1 | withdraw::a_self_relay_is_asked_by_its_link | the user's own account
+z-withdraw-next | NoFreeRelayer | 1 | withdraw::each_attempt_of_a_withdraw_is_asked | the next gateway's attempt
+z-withdraw-next | WalletLocked | 1 | refusal::a_withdraws_refusals_keep_their_names | after a scan of the session
+op revise | Argument | 1 | withdraw::a_revision_names_its_operation_and_its_way_on | the other operation's revision
+op hand-off, op drop-unsent | Argument | 1 | op::a_pool_operation_is_sent_again_and_never_taken_back | the withdraw sent, and sent again
+self-relay | SignedGasAboveCap | - | no pool operation a self-relay carries is signed (a withdraw has a proof alone), so its gas does not grow after its quote: op/tests.rs holds the code | -
+
+## Exits
+z-ragequit, z-ragequit-prove | Argument (no such note; other terms) | 1 | preview::every_outcome_of_a_preview_asks_the_same, exit::a_cooperative_exit_takes_two_processes | the live note, its terms
+z-ragequit | Argument (another value than the note's, or none given) | 1 | exit::an_exit_is_asked_and_sent_once, preview::every_outcome_of_a_preview_asks_the_same | the note's value
+z-ragequit-sign | HandoffMismatch | 1 | exit::a_cooperative_exit_takes_two_processes | the handoff as made
+every call that proves | PoolTranscript | 1 | exit::an_exit_is_asked_and_sent_once, read::the_other_reads_answer_by_name | the release's reference string
+z-resend-opening | Argument | 1 | exit::a_resend_asks_first | deposit::a_public_deposit_pays_the_confirmed_terms, an opening kept
+z-ragequit-sign of a group's deposit | HandoffMismatch | 1 | exit::an_msigs_deposit_leaves_by_its_members | the handoff as made
+z-ragequit-prove, z-ragequit-sign of a MuSig2 or FROST group's deposit | KindUnavailable | - | one print for every code; confidential/pool_ragequit_tests holds the calls. A group's exit has no propose of its own: these two are its commands | -
+z-ragequit by the user's own account | ConfirmationMissing | - | the command asks, and a no is NotConfirmed: own::each_entry_is_sent_by_the_account_printed; `op submit` in a session as withdraw::a_self_relay_is_asked_by_its_link | -
+
+## The user's own account (ZAP-0059 "The own account")
+z-withdraw, z-withdraw-hidden, z-deposit-hidden, z-ragequit, z-deposit-public, z-tax-review, admin z-set-asp-root | SubmitPathNone (no gateway, no choice; both ways printed) | 1 | own::no_choice_is_no_path, own::a_taxed_payment_is_sent_by_the_account_reviewed, own::an_asp_root_is_sent_by_the_account | own::each_entry_is_sent_by_the_account_printed
+z-withdraw | Argument (a relayer beside the own account) | 1 | own::no_choice_is_no_path | the account alone
+the same commands, z-withdraw-next, z-tax-pay | NotConfirmed (a no at the account's own prompt) | 1 | own::each_entry_is_sent_by_the_account_printed, own::the_next_attempt_is_the_accounts_when_chosen, own::a_taxed_payment_is_sent_by_the_account_reviewed | a yes to both prompts
+z-withdraw, z-withdraw-hidden, z-deposit-hidden, z-tax-pay, z-withdraw-next, op revise | ConfirmationMissing | - | the command asks and passes the account it printed, and takes no confirmation as an input (withdraw::the_accounts_confirmation_is_no_input): confidential/pool_withdraw_tests, pool_deposit_tests, pool_tax_pay_tests own_account_… | -
+op submit-bls-multi of a group's entry its member's account sends | ConfirmationMissing | - | one print for every code; confidential/pool_deposit_tests own_account_sends_a_groups_deposit | -
+
+## Reads
+z-scan with --asp-file | AspListRefused | 1 | read::an_asp_list_file_is_refused_alone | the root's own list
+z-import-opening | OpeningRefused | 1 | read::an_import_asks_the_same_whatever_it_took, view_key::a_view_handle_scans_the_pool | an opening taken
+z-audit-scan | a record's own Refused, Absent (exit 0) | 0 | read::the_other_reads_answer_by_name | the records with an amount
+z-versions, and every call that needs the sealed lists | PoolIndexRefused | 1 | refusal::a_receivers_refusals_keep_their_names | the list as last written
+zether-audit-read | Argument (recorded to another auditor) | 1 | audit::an_auditor_reads_an_entry_by_its_place | the auditor's own entry
+zether-audit-read | a leg whose copy does not open (`amount` null, exit 0) | 0 | audit::an_auditor_reads_an_entry_by_its_place | the same leg under a larger bound
+zether-audit-read | TokenUncatalogued | - | one print for every code; confidential/zether_audit_tests holds the call | -
+zether-audit-read | ChainProfileMismatch (a clone of another chain's environment) | - | one print for every code; confidential/zether_audit_tests holds the call | the same code with this chain's identity
+
+## Custody and view keys
+z-custody-check | CustodyAttestationRefused | 1 | read::a_custody_check_names_a_member_or_none, deposit::an_msigs_deposit_goes_from_its_builder_to_its_signers | the honest attestation
+z-custody-attest | Argument | 1 | exit::an_attestation_shows_the_record_and_asks | the record of its own seed
+z-view-key-export | AnonTierRefused | 1 | view_key::a_view_handle_is_kept_by_its_name | an export below the handle's tier
+z-view-key-import | Argument | 1 | view_key::an_import_reads_under_the_named_ua_alone | the UA the key is of
+z-view-key-check-confirm | Argument, ViewKeyCheckUnconfirmed | 1 | view_key::every_view_confirm_shows_and_refuses | the check as shown
+
+## Issuer and ASP
+admin zether-anon-exclude | Argument, SubmitPathNone | 1 | issuer::an_exclusion_is_refused_by_name | the valid request
+admin zether-anon-exclude | PreparedStale | 1 | issuer::a_stale_exclusion_is_reviewed_and_asked_again | the command run again
+admin zether-anon-exclude, a group's | UAPoP | 1 | issuer::an_msigs_exclusion_is_signed_by_its_members | the members' own slots
+admin zether-anon-set-asp-root | Argument, SubmitPathNone | 1 | issuer::an_asp_root_is_shown_and_asked | the token's own pool, its gateway listed
+
+## The taxed payment, from the pool and from the balance
+z-tax-pay | TaxReadUnconfirmed | 1 | pool_tax::a_taxed_payment_is_built_on_the_words_of_its_review | the word its review printed
+z-tax-review, z-tax-pay | BALANCE_BELOW_TOTAL | 1 | preview::every_outcome_of_a_preview_asks_the_same | an amount the note covers
+z-tax-review | SubmitPathNone | 1 | pool_tax::a_taxed_payment_of_ones_own_account_names_its_payer | a gateway that takes the entry
+z-tax-pay by the user's own account | ConfirmationMissing | 1 | pool_tax::a_taxed_payment_of_ones_own_account_names_its_payer | the link confirmed
+z-tax-review | TX_EXCEEDS_CHAIN_LIMIT | 1 | refusal::a_withdraws_refusals_keep_their_names | the chain profile's own cap
+z-tax-review, z-tax-pay, zether-tax-review, prepare-zether-tax-payment | LaneCommitted | 1 | restart::a_payment_from_a_note_is_one_under_its_id, restart::a_payment_from_the_balance_is_not_made_from_a_note | the next gateway's attempt
+the same four | PaymentLanded | 1 | restart::a_payment_landed_is_replayed_after_a_restore, restart::a_payment_from_the_balance_is_not_made_from_a_note | another payment
+the same four | PaymentNonceSpent | 1 | restart::a_payment_from_the_balance_is_not_made_from_a_note | another payment
+z-withdraw-next on one | Argument | 1 | restart::a_payment_from_a_note_is_one_under_its_id | the review and the build again
+prepare-zether-tax-payment | TaxRefusalStands | 1 | tax::standing_refusal_is_named | a review that reads anew
+prepare-zether-tax-payment | RollOverNeeded | 1 | tax::refusals_by_name | an amount the balance covers
+op submit of one | PreparedStale | 1 | tax::paid_reference_is_named_or_stale | the payment sent before it
+zether-tax-review | TAX_BELOW_FLOOR, TAX_ABOVE_CAP, TokenUncatalogued, PAY_ENVELOPE_NO_KEY, TX_EXCEEDS_CHAIN_LIMIT | 1 | tax::refusals_by_name | the same payment without the one thing
+zether-tax-review | AuditorNotListed, AuditorNotAssigned | 1 | tax::refusals_by_name | the listed one, the payee's own; a payment from a note reads no assignment (ABS-0009)
+zether-tax-review | QrPayerMismatch | 1 | tax::invoice_paid_from_a_file | the invoice for this payer
+zether-tax-invoice, zether-tax-invoice-check | QrMalformed, QrSignatureInvalid | 1 | tax::invoice_made_then_checked | the invoice as made
+both routes | the tax rule's other names (TAX_…, NET_BELOW_MIN, FEE_BELOW_FLOOR, AMOUNT_RANGE, EQUAL_KEYS, KEY_REGISTRATION_UNVERIFIED, RECIPIENT_KEY_MISMATCH, PAY_ENVELOPE_…, POOL_TAX_…, Qr…, InvoiceUnsigned) | - | one print for all of the rule (src/main.rs passes `SdkError::code`): confidential/pool_tax_pay_tests, zether_tax_tests, and ua-rs's vectors hold each | -
+both routes | StateFull | - | needs a user profile filled with operations: confidential/pool_tax_pay_tests, zether_tax_tests | -
+
+## Not of the Zether pool's calls
+PoolSpendEventUnknown, PayIdPaid, AnonDepositUnavailable, AnonPayeeDepositUnfit, AnonBlockTooSmall, AnonContinuationUnfit, AnonExitUnfit, NoFittingPath, RecipientUnverified, ProofNotValid | the PQZ pool's or a PQZ taxed payment's: no line here
+FeatureMissing | a build without `zether-anon`; the binary is built with it, and a build without it has none of these commands

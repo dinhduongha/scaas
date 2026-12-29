@@ -4,11 +4,13 @@
 //! positive control. Offsets come from the generated layout (`pool::layout`). UNAUDITED.
 
 use pqz_stmt::pool::{
-    decode_pool, layout, op_tag, stmt_len, Amount, Body, Flags, Header, Link, NoteIn, NoteOut,
-    Payout, PoolName, PoolStmt, Ragequit, Withdraw, WithdrawHidden, HAS_POOL, OP_TAGS,
-    PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2,
+    decode_pool, layout, op_tag, preimage, rows, stmt_len, tax_variants, Amount, Body, Flags,
+    Header, Link, NoteIn, NoteOut, NoteOutTax, Payout, PoolName, PoolStmt, Ragequit, TaxLeg,
+    Withdraw, WithdrawHidden, HAS_POOL, OP_POOL_NOTE_OUT_TAX, OP_TAGS, PQZH_POOL_ID_MDS,
+    PQZH_POOL_ID_P2, PQZH_POOL_TAX_ID_MDS, PQZH_POOL_TAX_ID_P2,
 };
-use pqz_stmt::{Reject, Word, N, PQZH_ID, PQZL_ID, Q};
+use pqz_stmt::tax::{TaxBlock, OP_TAG_TRANSFER_TAX, PQZL_TAX_ID, PQZL_TAX_SPLIT_ID, TAX_PPM};
+use pqz_stmt::{Reject, Word, N, PQZH_ID, PQZL_ID, PQZL_SPLIT_ID, Q};
 
 /// deterministic words below q (distinct per call)
 struct G(u64);
@@ -116,8 +118,43 @@ fn fixture(n: PoolName, f: Flags, psid: Word) -> PoolStmt {
             u_l: g.v(N),
             v_l: g.a(),
         }),
+        PoolName::NoteOutTax | PoolName::NoteOutTaxFee | PoolName::NoteOutTaxFee2 => {
+            let (fee, groups) = n.tax_form().unwrap();
+            Body::NoteOutTax(NoteOutTax {
+                pi: g.a(),
+                cw: g.a(),
+                block: tax_block(fee),
+                legs: (0..2 + fee as usize)
+                    .map(|_| TaxLeg {
+                        pk: g.v(N),
+                        v: g.a(),
+                        v_a: f.u.then(|| g.a()),
+                    })
+                    .collect(),
+                pk_a: pk_a(g),
+                u: (0..groups).map(|_| g.v(N)).collect(),
+            })
+        }
     };
     PoolStmt { header, body }
+}
+
+/// a block whose twelve words are pairwise distinct, each number at the top of its range or near it
+fn tax_block(fee: bool) -> TaxBlock {
+    TaxBlock {
+        payee: [0xa1; 32],
+        tax_account: [0xa2; 32],
+        fee_payee: [0xa3 * fee as u8; 32],
+        tax_rate_lo: TAX_PPM - 1,
+        tax_floor: u64::MAX,
+        tax_rate_hi: TAX_PPM,
+        tax_cap: u64::MAX - 1,
+        min_amt: u64::MAX - 2,
+        fee_rate_lo: (TAX_PPM - 2) * fee as u64,
+        fee_floor: (u64::MAX - 3) * fee as u64,
+        pay_id: [0xaa; 32],
+        env_hash: [0xab; 32],
+    }
 }
 
 fn pool_ids() -> [Word; 2] {
@@ -146,9 +183,12 @@ fn pair(
     f: Flags,
     edit: impl Fn(&mut Vec<u8>),
 ) -> (Result<PoolStmt, Reject>, Result<PoolStmt, Reject>) {
-    let b = fixture(n, f, PQZH_POOL_ID_MDS)
-        .encode()
-        .expect("the fixture encodes");
+    let id = if n.tax_form().is_some() {
+        PQZH_POOL_TAX_ID_MDS
+    } else {
+        PQZH_POOL_ID_MDS
+    };
+    let b = fixture(n, f, id).encode().expect("the fixture encodes");
     let mut x = b.clone();
     edit(&mut x);
     (decode_pool(n.op(), &b), decode_pool(n.op(), &x))
@@ -384,4 +424,267 @@ fn builder_refuses() {
         l.pk_a.pop();
     }
     assert_eq!(s.encode(), Err(Reject::Length));
+}
+
+// ---- op 17, the taxed payout (spec 2026-12-22-pqz-pool-taxed-payment, PPX-0010 to PPX-0014)
+
+const TAX_IDS: [Word; 2] = [PQZH_POOL_TAX_ID_MDS, PQZH_POOL_TAX_ID_P2];
+
+/// the six preimages of the spec; at a set of two audited legs per group the shared group of three has no tag
+#[test]
+fn pool_tax_tags() {
+    let all: Vec<String> = tax_variants().map(|(n, f)| preimage(n, f)).collect();
+    if !HAS_POOL {
+        assert!(all.is_empty());
+        return;
+    }
+    let mut want = Vec::new();
+    for n in ["NOTE-OUT-TAX", "NOTE-OUT-TAX-FEE", "NOTE-OUT-TAX-FEE2"] {
+        for u in 0..2 {
+            if !(pqz_stmt::S_AUD == 2 && n == "NOTE-OUT-TAX-FEE" && u == 1) {
+                want.push(format!("SCAAS-PQZ-OP-POOL-{n}-A0C0L0U{u}-V1"));
+            }
+        }
+    }
+    assert_eq!(all, want);
+    // the first bytes of the spec's table, in its order
+    let heads = [
+        0x09ff7605u32,
+        0xbb4db1b7,
+        0x3976a1d1,
+        0xbc61ec11,
+        0x06eb8a08,
+        0xa0c0e125,
+    ];
+    let mut seen: Vec<Word> = OP_TAGS.iter().map(|&(n, f)| op_tag(n, f)).collect();
+    for (n, f) in tax_variants() {
+        let (fee, groups) = n.tax_form().unwrap();
+        let t = op_tag(n, f);
+        let i = 2 * (fee as usize + groups - 1) + f.u as usize;
+        assert_eq!(t[..4], heads[i].to_be_bytes(), "{n:?} {f:?}");
+        assert!(!seen.contains(&t));
+        seen.push(t);
+        assert_eq!(n.op(), OP_POOL_NOTE_OUT_TAX);
+    }
+    // the built tag, by the same lookup
+    let built = op_tag(PoolName::NoteOut, fl("A0C0L0U1"));
+    assert_eq!(built[..4], 0xb336cb67u32.to_be_bytes());
+}
+
+/// the length is PPX-0014's formula and the layout's, and what is built decodes to itself, under both matrices
+#[test]
+fn pool_tax_len() {
+    pool_only!();
+    for (n, f) in tax_variants() {
+        let (fee, g) = n.tax_form().unwrap();
+        let (fee, a) = (fee as usize, f.u as usize);
+        let want = 688 + 8 * N * (2 + fee + a + g) + 128 * (2 + fee) * (1 + a);
+        assert_eq!(stmt_len(n, f), want, "{n:?} {f:?}");
+        assert_eq!(layout(n, f).iter().map(|x| x.1).sum::<usize>(), want);
+        if N == 2304 {
+            let t = [
+                [[56_240, 74_928], [0, 0]],
+                [[74_800, 93_616], [93_232, 112_048]],
+            ];
+            assert_eq!(want, t[fee][g - 1][a], "the spec's table");
+        }
+        for id in TAX_IDS {
+            let s = fixture(n, f, id);
+            let b = s.encode().expect("encodes");
+            assert_eq!(b.len(), want);
+            assert_eq!(decode_pool(n.op(), &b), Ok(s), "{n:?} {f:?}");
+        }
+        // op 17 is in the exported length table, under the tax pool ids, one row per tag and matrix (Task PA7)
+        assert!(TAX_IDS
+            .iter()
+            .all(|id| rows().contains(&(OP_POOL_NOTE_OUT_TAX, *id, want))));
+    }
+}
+
+/// PTX-0001's order: each block word where the layout names it, and no two alike in the fixture
+#[test]
+fn pool_tax_block_order() {
+    pool_only!();
+    for (n, f) in tax_variants() {
+        let fee = n.tax_form().unwrap().0;
+        let b = fixture(n, f, PQZH_POOL_TAX_ID_P2).encode().unwrap();
+        let k = tax_block(fee);
+        let num = |x: u64| {
+            let mut w = [0u8; 32];
+            w[24..].copy_from_slice(&x.to_be_bytes());
+            w
+        };
+        let want = [
+            ("payee", k.payee),
+            ("taxAccount", k.tax_account),
+            ("feePayee", k.fee_payee),
+            ("taxRateLo", num(k.tax_rate_lo)),
+            ("taxFloor", num(k.tax_floor)),
+            ("taxRateHi", num(k.tax_rate_hi)),
+            ("taxCap", num(k.tax_cap)),
+            ("minAmt", num(k.min_amt)),
+            ("feeRateLo", num(k.fee_rate_lo)),
+            ("feeFloor", num(k.fee_floor)),
+            ("payId", k.pay_id),
+            ("envHash", k.env_hash),
+        ];
+        for (i, (name, w)) in want.iter().enumerate() {
+            assert_eq!(off(n, f, name), 304 + 32 * i, "{name}");
+            assert_eq!(b[304 + 32 * i..336 + 32 * i], w[..], "{name}");
+        }
+    }
+}
+
+/// PPX-0011: a tax pool id serves op 17 only and nothing else serves op 17; in the pool decoder the id is refused before the
+/// length, in the generic one as an unknown id
+#[test]
+fn pool_tax_id_serves_only_tax() {
+    pool_only!();
+    for (i, id) in TAX_IDS.iter().enumerate() {
+        assert_eq!(pqz_stmt::max_proof(id), Some(pqz_stmt::MAX_PROOF_PQZH));
+        for &(n, f) in OP_TAGS.iter() {
+            let b = fixture(n, f, pool_ids()[i]).encode().unwrap();
+            assert!(decode_pool(n.op(), &b).is_ok(), "control {n:?} {f:?}");
+            let mut x = b.clone();
+            x[32..64].copy_from_slice(id);
+            assert_eq!(decode_pool(n.op(), &x), Err(Reject::Id), "{n:?} {f:?}");
+            x.pop();
+            assert_eq!(
+                decode_pool(n.op(), &x),
+                Err(Reject::Id),
+                "before the length"
+            );
+            assert_eq!(fixture(n, f, *id).encode(), Err(Reject::Id));
+        }
+        for (n, f) in tax_variants() {
+            let b = fixture(n, f, *id).encode().unwrap();
+            assert!(decode_pool(17, &b).is_ok(), "control {n:?} {f:?}");
+            let [m, p] = pool_ids();
+            for other in [
+                m,
+                p,
+                PQZL_ID,
+                PQZL_SPLIT_ID,
+                PQZL_TAX_ID,
+                PQZL_TAX_SPLIT_ID,
+                PQZH_ID,
+                [0; 32],
+            ] {
+                let mut x = b.clone();
+                x[32..64].copy_from_slice(&other);
+                assert_eq!(decode_pool(17, &x), Err(Reject::Id), "{n:?} {f:?}");
+                assert_eq!(fixture(n, f, other).encode(), Err(Reject::Id));
+            }
+            // a taxed tag is op 17's, and op 17 takes no other
+            assert_eq!(decode_pool(11, &b), Err(Reject::OpTag));
+            let full = pqz_stmt::input(17, &b, &[1]);
+            assert!(pqz_stmt::decode_input(&full).is_ok(), "the frame");
+        }
+        // the generic decoder: the tag, then the id, before the length (the control: the op's own id reaches the length)
+        let transfer = pqz_stmt::Form::Transfer.op_tag();
+        for (op, tag, own) in [
+            (1, transfer, PQZL_ID),
+            (16, OP_TAG_TRANSFER_TAX, PQZL_TAX_ID),
+        ] {
+            let parse = |id: &Word| pqz_stmt::parse(op, &[tag, *id].concat()).err();
+            assert_eq!(parse(&own), Some(Reject::Length), "control op {op}");
+            assert_eq!(parse(id), Some(Reject::ProofSystemId), "op {op}");
+        }
+    }
+    let b = fixture(PoolName::NoteOut, fl("A0C0L0U0"), PQZH_POOL_ID_MDS).encode();
+    assert_eq!(decode_pool(17, &b.unwrap()), Err(Reject::OpTag));
+}
+
+/// one negative per rule of the decoder, each one change of a statement that decodes
+#[test]
+fn pool_tax_every_rule_rejects() {
+    pool_only!();
+    for (n, f) in tax_variants() {
+        let (fee, groups) = n.tax_form().unwrap();
+        let bad = |field: &str, at: usize, x: &[u8], want: Reject| {
+            let at = off(n, f, field) + at;
+            let (ok, bad) = pair(n, f, |b| b[at..at + x.len()].copy_from_slice(x));
+            assert!(ok.is_ok(), "control {n:?} {f:?}");
+            assert_eq!(bad, Err(want), "{n:?} {f:?} {field}");
+        };
+        let q = Q.to_be_bytes();
+        bad("opTag", 0, &[0], Reject::OpTag);
+        bad("token", 0, &[1], Reject::Token);
+        bad("pi", 40, &q, Reject::NonCanonical);
+        bad("cw", 56, &q, Reject::NonCanonical);
+        for w in ["taxRateLo", "taxRateHi"] {
+            bad(w, 24, &(TAX_PPM + 1).to_be_bytes(), Reject::TaxWord(w));
+        }
+        for w in ["taxFloor", "taxCap", "minAmt"] {
+            bad(w, 23, &[1], Reject::TaxWord(w));
+        }
+        if fee {
+            bad(
+                "feeRateLo",
+                24,
+                &(TAX_PPM + 1).to_be_bytes(),
+                Reject::TaxWord("feeRateLo"),
+            );
+            bad("feeFloor", 23, &[1], Reject::TaxWord("feeFloor"));
+            // no fee payee under a tag with the fee leg: both fee words 0 as well, so that this rule alone is broken
+            let at = off(n, f, "feePayee");
+            let (_, x) = pair(n, f, |b| {
+                b[at..at + 32].fill(0);
+                b[at + 6 * 32..at + 8 * 32].fill(0);
+            });
+            assert_eq!(x, Err(Reject::TaxWord("feePayee")), "{n:?} {f:?}");
+        } else {
+            for w in ["feeRateLo", "feeFloor"] {
+                bad(w, 31, &[1], Reject::MustBeZero(w));
+            }
+            bad("feePayee", 31, &[1], Reject::TaxWord("feePayee"));
+        }
+        let mut coeffs = vec!["pk_payee", "pk_tax", "u_pay", "v_N", "v_T"];
+        coeffs.extend(fee.then_some(["pk_fee", "v_F"]).into_iter().flatten());
+        coeffs.extend((groups == 2).then_some("u_fee"));
+        coeffs.extend(
+            f.u.then_some(["pk_a", "v_aN", "v_aT"])
+                .into_iter()
+                .flatten(),
+        );
+        coeffs.extend((fee && f.u).then_some("v_aF"));
+        for c in coeffs {
+            bad(c, 120, &q, Reject::Coefficient);
+        }
+        let (_, more) = pair(n, f, |b| b.push(0));
+        assert_eq!(more, Err(Reject::Length));
+        let (_, less) = pair(n, f, |b| {
+            b.pop();
+        });
+        assert_eq!(less, Err(Reject::Length));
+        // the builder refuses a body that is not the tag's, and a block the decoder would refuse
+        let of = |edit: &dyn Fn(&mut NoteOutTax)| {
+            let mut s = fixture(n, f, PQZH_POOL_TAX_ID_MDS);
+            let Body::NoteOutTax(b) = &mut s.body else {
+                panic!()
+            };
+            edit(b);
+            s.encode().err()
+        };
+        assert_eq!(of(&|_| ()), None, "control");
+        let tag = Some(Reject::OpTag);
+        assert_eq!(of(&|b| drop(b.legs.pop())), tag);
+        assert_eq!(of(&|b| b.u.clear()), tag);
+        assert_eq!(of(&|b| b.legs.push(b.legs[0].clone())), tag);
+        let flip = |b: &mut NoteOutTax| {
+            b.legs[1].v_a = match b.legs[1].v_a {
+                Some(_) => None,
+                None => Some([0; 16]),
+            }
+        };
+        assert_eq!(of(&flip), tag);
+        assert_eq!(
+            of(&|b| b.block.tax_rate_hi = TAX_PPM + 1),
+            Some(Reject::TaxWord("taxRateHi"))
+        );
+        assert_eq!(
+            of(&|b| b.block = tax_block(!fee)),
+            Some(Reject::TaxWord("feePayee"))
+        );
+    }
 }

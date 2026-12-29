@@ -13,9 +13,12 @@ import 'lib.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'third_party/scaas_sdk/account.dart';
-import 'third_party/scaas_sdk/account/smart.dart';
 import 'third_party/scaas_sdk/admin.dart';
 import 'third_party/scaas_sdk/confidential.dart';
+import 'third_party/scaas_sdk/confidential/pool_dedications.dart';
+import 'third_party/scaas_sdk/confidential/pool_notes.dart';
+import 'third_party/scaas_sdk/confidential/pool_view.dart';
+import 'third_party/scaas_sdk/confidential/receive.dart';
 import 'third_party/scaas_sdk/config.dart';
 import 'third_party/scaas_sdk/dex.dart';
 import 'third_party/scaas_sdk/error.dart';
@@ -166,6 +169,31 @@ PreparedOrderView preparedOrderView({required ArcPreparedOrder p}) =>
 RegistryWriteView registryWriteView({required ArcRegistryWrite w}) =>
     ScaasSdk.instance.api.crateApiRegistryWriteView(w: w);
 
+UnsignedRegistrationView unsignedRegistrationView({
+  required ArcUnsignedRegistration r,
+}) => ScaasSdk.instance.api.crateApiUnsignedRegistrationView(r: r);
+
+AnonReceiveView anonReceiveView({required ArcAnonReceive p}) =>
+    ScaasSdk.instance.api.crateApiAnonReceiveView(p: p);
+
+ZetherAnonViewKeyView zetherAnonViewKeyView({
+  required ArcZetherAnonViewKey v,
+}) => ScaasSdk.instance.api.crateApiZetherAnonViewKeyView(v: v);
+
+PqzAnonViewKeyView pqzAnonViewKeyView({required ArcPqzAnonViewKey v}) =>
+    ScaasSdk.instance.api.crateApiPqzAnonViewKeyView(v: v);
+
+PqzAnonTaxReviewView pqzAnonTaxReviewView({required ArcPqzAnonTaxReview r}) =>
+    ScaasSdk.instance.api.crateApiPqzAnonTaxReviewView(r: r);
+
+/// What a landed link's new proof is and what handing it over shows, for the confirmation before the proof (PFS-0030).
+List<ReviewField> pqzAnonLinkReviewFields({required ArcPqzAnonLinkReview r}) =>
+    ScaasSdk.instance.api.crateApiPqzAnonLinkReviewFields(r: r);
+
+/// The new proof, as an export of one item for `pqz_anon_audit_import`; sent nowhere.
+Future<Uint8List> pqzAnonLinkReviewProve({required ArcPqzAnonLinkReview r}) =>
+    ScaasSdk.instance.api.crateApiPqzAnonLinkReviewProve(r: r);
+
 /// The words of a seed made here, once, as a secret (CLI-SGN-0011).
 ArcSecretBytes backupReveal({required ArcSeedBackup b}) =>
     ScaasSdk.instance.api.crateApiBackupReveal(b: b);
@@ -180,8 +208,20 @@ bool backupVerify({
   required ArcSecretBytes answers,
 }) => ScaasSdk.instance.api.crateApiBackupVerify(b: b, answers: answers);
 
+// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Arc < AnonReceive >>>
+abstract class ArcAnonReceive implements RustOpaqueInterface {}
+
+// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Arc < PqzAnonViewKey >>>
+abstract class ArcPqzAnonViewKey implements RustOpaqueInterface {}
+
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Arc < Subscription >>>
 abstract class ArcSubscription implements RustOpaqueInterface {}
+
+// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Arc < UnsignedRegistration >>>
+abstract class ArcUnsignedRegistration implements RustOpaqueInterface {}
+
+// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Arc < ZetherAnonViewKey >>>
+abstract class ArcZetherAnonViewKey implements RustOpaqueInterface {}
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SdkHandle>>
 abstract class SdkHandle implements RustOpaqueInterface {
@@ -217,6 +257,47 @@ abstract class SdkHandle implements RustOpaqueInterface {
 
   /// Watches `account` on `chains` (spec §14).
   Future<void> watch({required String account, required List<String> chains});
+}
+
+/// A pool receive call as the user reviews it before anything is signed (ZAP-0075).
+class AnonReceiveView {
+  /// the id its steps' owed record is kept under
+  final String group;
+  final AnonReceiveCall call;
+
+  /// the steps left, the first the one a submit signs
+  final List<AnonReceiveStep> steps;
+  final List<AnonReceiveTerm> terms;
+
+  /// the rows of the registry write the first step sends
+  final List<ReviewField> review;
+
+  const AnonReceiveView({
+    required this.group,
+    required this.call,
+    required this.steps,
+    required this.terms,
+    required this.review,
+  });
+
+  @override
+  int get hashCode =>
+      group.hashCode ^
+      call.hashCode ^
+      steps.hashCode ^
+      terms.hashCode ^
+      review.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is AnonReceiveView &&
+          runtimeType == other.runtimeType &&
+          group == other.group &&
+          call == other.call &&
+          steps == other.steps &&
+          terms == other.terms &&
+          review == other.review;
 }
 
 /// An authenticator's answer to `get_assertion`: `error`, else the assertion (its `prf`: the output was written).
@@ -284,6 +365,49 @@ class PasskeyAnswer {
 }
 
 enum Policy { failover, strictMajority }
+
+/// A taxed payment from a note of the PQZ pool, prepared and shown (PPX-0060): what the person confirms.
+class PqzAnonTaxReviewView {
+  /// every value of the operation, its warnings among them (`warning.…`), for the one confirmation
+  final List<ReviewField> fields;
+
+  /// whether the payment shows, or may show, which deposit paid: that is confirmed on its own
+  final bool oneDeposit;
+
+  const PqzAnonTaxReviewView({required this.fields, required this.oneDeposit});
+
+  @override
+  int get hashCode => fields.hashCode ^ oneDeposit.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzAnonTaxReviewView &&
+          runtimeType == other.runtimeType &&
+          fields == other.fields &&
+          oneDeposit == other.oneDeposit;
+}
+
+/// An imported view key of the PQZ pool: the key it was imported as, and what the import shows (PQP-0126).
+class PqzAnonViewKeyView {
+  final PqzAnonViewScope scope;
+
+  /// the `check` to compare with the exporting device's among it
+  final PqzAnonViewImport shown;
+
+  const PqzAnonViewKeyView({required this.scope, required this.shown});
+
+  @override
+  int get hashCode => scope.hashCode ^ shown.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzAnonViewKeyView &&
+          runtimeType == other.runtimeType &&
+          scope == other.scope &&
+          shown == other.shown;
+}
 
 /// A prepared order as the user reviews it (spec §10).
 class PreparedOrderView {
@@ -498,4 +622,56 @@ class StoreGetAnswer {
           bytes == other.bytes &&
           rev == other.rev &&
           error == other.error;
+}
+
+/// A registration as the user reviews it before anything is signed (ZAP-0077).
+class UnsignedRegistrationView {
+  final String chain;
+  final String ua;
+  final List<UnsignedWrite> writes;
+
+  /// the payment KEM families asked for that the registry does not list
+  final Uint8List familiesLeftOut;
+
+  const UnsignedRegistrationView({
+    required this.chain,
+    required this.ua,
+    required this.writes,
+    required this.familiesLeftOut,
+  });
+
+  @override
+  int get hashCode =>
+      chain.hashCode ^ ua.hashCode ^ writes.hashCode ^ familiesLeftOut.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UnsignedRegistrationView &&
+          runtimeType == other.runtimeType &&
+          chain == other.chain &&
+          ua == other.ua &&
+          writes == other.writes &&
+          familiesLeftOut == other.familiesLeftOut;
+}
+
+/// An imported view key: the pool and the key it was imported as, and what the import shows (ZAP-0087).
+class ZetherAnonViewKeyView {
+  final ZetherAnonViewScope scope;
+
+  /// the `check` to compare with the exporting device's among it
+  final ZetherAnonViewImport shown;
+
+  const ZetherAnonViewKeyView({required this.scope, required this.shown});
+
+  @override
+  int get hashCode => scope.hashCode ^ shown.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ZetherAnonViewKeyView &&
+          runtimeType == other.runtimeType &&
+          scope == other.scope &&
+          shown == other.shown;
 }

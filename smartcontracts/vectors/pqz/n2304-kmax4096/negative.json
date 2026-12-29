@@ -1,6 +1,6 @@
 {
  "file": "negative.json",
- "description": "Precompile inputs that must give 0 (expect 0) or revert (input over MAX_INPUT, P6f): each is the honest input u8(op) || be32(len) || stmt || proof of (form, id) (statements: statement_*.json under the id; proofs: proof_<id>.json) with edits applied in order: op = the op byte; proof_from = another form's proof (same id); stmt_set / proof_set [offset, hex] overwrite; proof_copy [src, dst, len], proof_swap [a, b, len] move bytes; stmt_resize / proof_resize truncate or zero-extend; stmt_flip / proof_flip [byte, bit]; len_field replaces be32(len); raw = the whole input; input_resize truncates or zero-extends the built input. input_sha3 = SHA3-256 of the input (FIPS 202, not Keccak: Python checks it fast). reason: the pqz-stmt decoder's Reject (D5, D15, R6), or verify (the decoder accepts and the verifier of the id rejects: PQZL specialised and generic agree). Expected outputs from pqz_precompile (C ABI). openings: the legacy disclosure opening of before CTR-PQZ-14, abi.encode(bytes bundle, bytes proof) (the legacy unpacked TRANSFER bundle salt || u || v_t || v_a || toUA, PQZL DISCLOSE-SENDER proof) with set [offset, hex] / resize edits, and pqz-stmt legacy_parse_opening's result (ok or Opening). split_rows (three-key spec K3-4; UNAUDITED): the same edits on the split transfer (id pqzl_split: the row of proof_pqzl_split.json, statement and proof) or on the PQZL TRANSFER / TRANSFER0 (id pqzl); expect = the precompile's output (it never serves PQZL_SPLIT_ID), offchain = pqz-offchain verify_offchain's (0: refused; the honest split inputs give 1 there).",
+ "description": "Precompile inputs that must give 0 (expect 0) or revert (input over MAX_INPUT, P6f): each is the honest input u8(op) || be32(len) || stmt || proof of (form, id) (statements: statement_*.json under the id; proofs: proof_<id>.json) with edits applied in order: op = the op byte; proof_from = another form's proof (same id); stmt_set / proof_set [offset, hex] overwrite; proof_copy [src, dst, len], proof_swap [a, b, len] move bytes; stmt_resize / proof_resize truncate or zero-extend; stmt_flip / proof_flip [byte, bit]; len_field replaces be32(len); raw = the whole input; input_resize truncates or zero-extends the built input. input_sha3 = SHA3-256 of the input (FIPS 202, not Keccak: Python checks it fast). reason: the pqz-stmt decoder's Reject (D5, D15, R6), or verify (the decoder accepts and the verifier of the id rejects: PQZL specialised and generic agree). Expected outputs from pqz_precompile (C ABI). openings: the legacy disclosure opening of before CTR-PQZ-14, abi.encode(bytes bundle, bytes proof) (the legacy unpacked TRANSFER bundle salt || u || v_t || v_a || toUA, PQZL DISCLOSE-SENDER proof) with set [offset, hex] / resize edits, and pqz-stmt legacy_parse_opening's result (ok or Opening). split_rows (three-key spec K3-4; UNAUDITED): the same edits on the split transfer (id pqzl_split: the row of proof_pqzl_split.json, statement and proof) or on the PQZL TRANSFER / TRANSFER0 (id pqzl); expect = the precompile's output (it never serves PQZL_SPLIT_ID), offchain = pqz-offchain verify_offchain's (0: refused; the honest split inputs give 1 there). tax_rows (op 16, spec 2026-12-22-pqz-taxed-payment; UNAUDITED): the same edits on a row of proof_pqzl_tax.json, by its case; tax_proof_from = the proof of another case of that file.",
  "generator": "pqz-core/ffi src/bin/pqz-vectors.rs, P6e Task 11",
  "max_input": 524288,
  "rows": [
@@ -13624,6 +13624,4808 @@
    "expect": "0",
    "offchain": "0",
    "reason": "Length"
+  }
+ ],
+ "tax_rows": [
+  {
+   "name": "S0F0A0: opTag of op 1",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [0, "ef22f3d1c1fc2edc565522eb73ca8cb782e8780eaf9b1f677965dd0cd5275414"]
+    }
+   ],
+   "input_bytes": 143719,
+   "input_sha3": "1c754a63b2daa5ba70806149efb332a6e49df5fbe32776a611b094611355d3e0",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "OpTag"
+  },
+  {
+   "name": "S0F0A0: under op 7",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "op": 7
+    }
+   ],
+   "input_bytes": 143719,
+   "input_sha3": "1b1f731780a133b6b51a77f93122708740e6c495e42d254514568628447c829f",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "OpTag"
+  },
+  {
+   "name": "S0F0A0: unknown proofSystemId (zero word)",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [32, "0000000000000000000000000000000000000000000000000000000000000000"]
+    }
+   ],
+   "input_bytes": 143719,
+   "input_sha3": "fd9636de75574af00d28b7e6fc263450b89d3aca63bab1f858332ad37c90c15f",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "ProofSystemId"
+  },
+  {
+   "name": "S0F0A0: PQZL proofSystemId",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [32, "9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2"]
+    }
+   ],
+   "input_bytes": 143719,
+   "input_sha3": "604bfc436d1c7f980ef25f063c9b125963d145ebbb3e97b4c6c1098e0743bb9d",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "ProofSystemId"
+  },
+  {
+   "name": "S0F0A0: PQZL split proofSystemId",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [32, "63c37fa44773530621cbda7993baa450a3212626bd798e91b78a95fbfd6a3194"]
+    }
+   ],
+   "input_bytes": 143719,
+   "input_sha3": "1f2a6836cfcf680fd46fa0d8305d9d77c8c6c7e60b77e4b0835ca39484eefdf7",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "ProofSystemId"
+  },
+  {
+   "name": "S0F0A0: the other tax proofSystemId",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [32, "10926cceddba4eda034865920179b3a312aa6ff50dd6ec1bb0e110fdd04ed0e6"]
+    }
+   ],
+   "input_bytes": 143719,
+   "input_sha3": "6e796ed7d3ea1d0f89fb6688fe1db029c00afb8b5f4e045e257cb6b25680cf76",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Length"
+  },
+  {
+   "name": "S0F0A0: auditorOn 2",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [448, "0000000000000000000000000000000000000000000000000000000000000002"]
+    }
+   ],
+   "input_bytes": 143719,
+   "input_sha3": "4c35825ff4c94034f9fd66770d8716efdc93bce1cf0625e719fda1b78975268f",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "AuditorOn"
+  },
+  {
+   "name": "S0F0A0: auditorOn flipped",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [448, "0000000000000000000000000000000000000000000000000000000000000001"]
+    }
+   ],
+   "input_bytes": 143719,
+   "input_sha3": "80cddc2bae8bebabf2af514cf950e73ee3ff82372943f843c041fe4d9cdd420c",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Length"
+  },
+  {
+   "name": "S0F0A0: feePayee flipped",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [704, "0000000000000000000000000000000000000000000000000000000000000001"]
+    }
+   ],
+   "input_bytes": 143719,
+   "input_sha3": "2819345034fdf650d70edf992b07e1831f5a9b1133fb6f1ba1c7cb202ed12ea4",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Length"
+  },
+  {
+   "name": "S0F0A0: statement length - 1",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_resize": 93695
+    }
+   ],
+   "input_bytes": 143718,
+   "input_sha3": "a01a9c98f1e38913a46c4f97b05145e933d4bf76bf367ab0cfcacd807a5d52c2",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Length"
+  },
+  {
+   "name": "S0F0A0: statement length + 1",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_resize": 93697
+    }
+   ],
+   "input_bytes": 143720,
+   "input_sha3": "79e103c340dc8f6f288bbe0bbfc4355b97ce8fa2ab05dbfa66b026d981fc374c",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Length"
+  },
+  {
+   "name": "S0F0A0: header cut",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_resize": 600
+    }
+   ],
+   "input_bytes": 50623,
+   "input_sha3": "74f94817de6b1bf326ad2a512d74134d7dae50c41829758acdb35ed9a0779bf2",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Length"
+  },
+  {
+   "name": "S0F0A0: taxRateLo over its range",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [736, "00000000000000000000000000000000000000000000000000000000000f4241"]
+    }
+   ],
+   "input_bytes": 143719,
+   "input_sha3": "d09c2d81123ee31629ad88a1f0e8b8c2711bc8d28ec2927a0e5393df00165e36",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "TaxWord(taxRateLo)"
+  },
+  {
+   "name": "S0F0A0: taxFloor over its range",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [791, "01"]
+    }
+   ],
+   "input_bytes": 143719,
+   "input_sha3": "e5a601f8148e77e5e37e952f918d00504aa0beb11593894d1dc455459d0e666e",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "TaxWord(taxFloor)"
+  },
+  {
+   "name": "S0F0A0: taxRateHi over its range",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [800, "00000000000000000000000000000000000000000000000000000000000f4241"]
+    }
+   ],
+   "input_bytes": 143719,
+   "input_sha3": "ecc4f36d007378a17ced2f10685d93c661b423ab2f9458c22184b2a1cc19621a",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "TaxWord(taxRateHi)"
+  },
+  {
+   "name": "S0F0A0: taxCap over its range",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [855, "01"]
+    }
+   ],
+   "input_bytes": 143719,
+   "input_sha3": "263bee903f693cbed977e9ed8750c513188ac366e365bfafc9a9b898df612955",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "TaxWord(taxCap)"
+  },
+  {
+   "name": "S0F0A0: minAmt over its range",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [887, "01"]
+    }
+   ],
+   "input_bytes": 143719,
+   "input_sha3": "3026b8b44248873152da58530c814e8247b9ccc423cf1bd6fa1efb0ed4a8fa3d",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "TaxWord(minAmt)"
+  },
+  {
+   "name": "S0F0A0: feeRateLo 1 without a fee payee",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [896, "0000000000000000000000000000000000000000000000000000000000000001"]
+    }
+   ],
+   "input_bytes": 143719,
+   "input_sha3": "af869bed5afaf119d041e554d8621d49c6ea8e0c401f705b97c44ac6a18b0f7c",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "MustBeZero(feeRateLo)"
+  },
+  {
+   "name": "S0F0A0: feeFloor 1 without a fee payee",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [928, "0000000000000000000000000000000000000000000000000000000000000001"]
+    }
+   ],
+   "input_bytes": 143719,
+   "input_sha3": "eec78943a777034671bab4a871a508030d3ee548b0f6f622f466e4c7e738772c",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "MustBeZero(feeFloor)"
+  },
+  {
+   "name": "S0F0A0: fee 2^64",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [279, "01"]
+    }
+   ],
+   "input_bytes": 143719,
+   "input_sha3": "9020dd3834f8999976c19d6413c3c4af143d0afbc0a3a5233a799e63d1202417",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Fee"
+  },
+  {
+   "name": "S0F0A0: amount 2^64",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [311, "01"]
+    }
+   ],
+   "input_bytes": 143719,
+   "input_sha3": "7a77e28bb7cdf55714fddd438c1c8b7431ef89736ea0a5abd03c25c6ee25c473",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Amount"
+  },
+  {
+   "name": "S0F0A0: salt high half",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [576, "01"]
+    }
+   ],
+   "input_bytes": 143719,
+   "input_sha3": "08cbb63f09894338994890d304fc6362a11da51bc68a8b0f50e8b4f0ffae81e8",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Salt"
+  },
+  {
+   "name": "S0F0A0: toUA 1",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [192, "0000000000000000000000000000000000000000000000000000000000000001"]
+    }
+   ],
+   "input_bytes": 143719,
+   "input_sha3": "c2fda04e22f1ffb176843d7cb0bb28664b1bc69472b7ca6673990f8d8dceb5f9",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "MustBeZero(toUA)"
+  },
+  {
+   "name": "S0F0A0: amount 1",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [288, "0000000000000000000000000000000000000000000000000000000000000001"]
+    }
+   ],
+   "input_bytes": 143719,
+   "input_sha3": "48a83dc729c86f83eb86f228c1a5d6eea0906bc9836d363968ef770dd11c528e",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "MustBeZero(amount)"
+  },
+  {
+   "name": "S0F0A0: recipient 1",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [320, "0000000000000000000000000000000000000000000000000000000000000001"]
+    }
+   ],
+   "input_bytes": 143719,
+   "input_sha3": "0374c7748bdad12ca8ec894235f1dea8225ad507e293b15a3683b02fb4943881",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "MustBeZero(recipient)"
+  },
+  {
+   "name": "S0F0A0: last coefficient = q",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [93688, "000037bacbf07169"]
+    }
+   ],
+   "input_bytes": 143719,
+   "input_sha3": "dac735e968f2bd552f06bb30a9c8daa1b89bb2ba7433964a7c05a897bc1c043c",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Coefficient"
+  },
+  {
+   "name": "S0F0A0: empty proof",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "proof_resize": 0
+    }
+   ],
+   "input_bytes": 93701,
+   "input_sha3": "4a470947cc393ebb27e4b59f0abf63cff647daebea0efc9eae8a8b675c10f2c8",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "ProofLength"
+  },
+  {
+   "name": "S0F0A0: MAX_PROOF + 1",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "proof_resize": 98305
+    }
+   ],
+   "input_bytes": 192006,
+   "input_sha3": "f674717cf741cac408f8b599cf363d077a5ca882ed438c130f11f47a5031c20d",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "ProofLength"
+  },
+  {
+   "name": "S0F0A0: row L: taxFloor + 1",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [768, "0000000000000000000000000000000000000000000000000000000000000001"]
+    }
+   ],
+   "input_bytes": 143719,
+   "input_sha3": "1260ed20ab60ab65c0a7c5fea85d1057143ed2496c51f06ed4884c46923b4b62",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S0F0A0: row U: taxRateHi - 1",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [800, "000000000000000000000000000000000000000000000000000000000001869f"]
+    }
+   ],
+   "input_bytes": 143719,
+   "input_sha3": "4f31da353b0c61e022337361b2cdb8d0f0c02be6a789581f589b658796b98366",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S0F0A0: row M: minAmt over N",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [864, "00000000000000000000000000000000000000000000000000000000000003e9"]
+    }
+   ],
+   "input_bytes": 143719,
+   "input_sha3": "669f0a6de1b23dd32fd1b8363806e3cf9f48cf5f91594241cde3d877f16c7fd0",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S0F0A0: row 7: fee + 1",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [256, "0000000000000000000000000000000000000000000000000000000000000008"]
+    }
+   ],
+   "input_bytes": 143719,
+   "input_sha3": "1f4244a47d2bb7d9442ee9a1d468c9971cf407acbdfedac113ffb6004f57f005",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S0F0A0: payId changed",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_flip": [991, 0]
+    }
+   ],
+   "input_bytes": 143719,
+   "input_sha3": "d09f7a6d1af4fda8aede5cdacc51fbefa17d923f2bb3dd4a98e14f98bef320ce",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S0F0A0: memoHash changed",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_flip": [639, 0]
+    }
+   ],
+   "input_bytes": 143719,
+   "input_sha3": "3baae56bd8b3143e11e83f5e042b15122cc827d9d6b61c9a7323c8a17e38d67a",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S0F0A0: v_f low bit flipped",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_flip": [93695, 0]
+    }
+   ],
+   "input_bytes": 143719,
+   "input_sha3": "12cad135292e3476e014095c1766ab02989a4a1c8d5191016b338b7749797f63",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S0F0A0: proof middle byte bit 3 flipped",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "proof_flip": [25009, 3]
+    }
+   ],
+   "input_bytes": 143719,
+   "input_sha3": "14e2b9dd81aee8537afff802b090af97d4d39397a8c00ac722df055ad885466e",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S0F0A0: another form's proof",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "tax_proof_from": "S0F1A0"
+    }
+   ],
+   "input_bytes": 160414,
+   "input_sha3": "dccd4b422e74026cd8ad64470324f7feae533c9c4602c018e2e3285b956b1545",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S0F0A1: opTag of op 1",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [0, "ef22f3d1c1fc2edc565522eb73ca8cb782e8780eaf9b1f677965dd0cd5275414"]
+    }
+   ],
+   "input_bytes": 163068,
+   "input_sha3": "57ec4f485162d0067673d60d0b679b08193345811f37eecd35c14933c2acaf82",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "OpTag"
+  },
+  {
+   "name": "S0F0A1: under op 7",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "op": 7
+    }
+   ],
+   "input_bytes": 163068,
+   "input_sha3": "5b390758df145e692ad776645840e7eb24289dea4a0f232bbbb889ca63f32631",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "OpTag"
+  },
+  {
+   "name": "S0F0A1: unknown proofSystemId (zero word)",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [32, "0000000000000000000000000000000000000000000000000000000000000000"]
+    }
+   ],
+   "input_bytes": 163068,
+   "input_sha3": "2fdfaee36881f8bf92ab103c41ddb36621e5c935c441617c4ffa8ef6629e15ea",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "ProofSystemId"
+  },
+  {
+   "name": "S0F0A1: PQZL proofSystemId",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [32, "9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2"]
+    }
+   ],
+   "input_bytes": 163068,
+   "input_sha3": "b5597796b584538047722d3330a148b6c8c3e98324e189b48883b5ded350126f",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "ProofSystemId"
+  },
+  {
+   "name": "S0F0A1: PQZL split proofSystemId",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [32, "63c37fa44773530621cbda7993baa450a3212626bd798e91b78a95fbfd6a3194"]
+    }
+   ],
+   "input_bytes": 163068,
+   "input_sha3": "0b3b6e8168c51c3b5ba02c4f376e08c56ae4720b984d1e5456aa215fc55000a4",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "ProofSystemId"
+  },
+  {
+   "name": "S0F0A1: the other tax proofSystemId",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [32, "10926cceddba4eda034865920179b3a312aa6ff50dd6ec1bb0e110fdd04ed0e6"]
+    }
+   ],
+   "input_bytes": 163068,
+   "input_sha3": "30a17037bfd324f1e34233774ee83f7662c8c79f447e417cad59f94e243abb0b",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Length"
+  },
+  {
+   "name": "S0F0A1: auditorOn 2",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [448, "0000000000000000000000000000000000000000000000000000000000000002"]
+    }
+   ],
+   "input_bytes": 163068,
+   "input_sha3": "522e19948abc4459d4e545c56c7f0cbcf0f9d8e00ba1ac78cdf0e5007b070587",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "AuditorOn"
+  },
+  {
+   "name": "S0F0A1: auditorOn flipped",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [448, "0000000000000000000000000000000000000000000000000000000000000000"]
+    }
+   ],
+   "input_bytes": 163068,
+   "input_sha3": "d01363edaf7914827306ae4902695400481096e4ce1c3d65b906aeb6d59a0e78",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Length"
+  },
+  {
+   "name": "S0F0A1: feePayee flipped",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [704, "0000000000000000000000000000000000000000000000000000000000000001"]
+    }
+   ],
+   "input_bytes": 163068,
+   "input_sha3": "65561038960c08cc14418848588d29889f7a8135f475ec678d49090fd0c66161",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Length"
+  },
+  {
+   "name": "S0F0A1: statement length - 1",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_resize": 112383
+    }
+   ],
+   "input_bytes": 163067,
+   "input_sha3": "59345e6ccd35a6c26e453212aaaac9022516bb69b21bc98c4a39f589af83c457",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Length"
+  },
+  {
+   "name": "S0F0A1: statement length + 1",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_resize": 112385
+    }
+   ],
+   "input_bytes": 163069,
+   "input_sha3": "ff35a758fa86a5834283ab1c688fd8729a350726120b49c601ee344945523d8e",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Length"
+  },
+  {
+   "name": "S0F0A1: header cut",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_resize": 600
+    }
+   ],
+   "input_bytes": 51284,
+   "input_sha3": "96ace1e89a1f8cd0576849c79f47f2138f39bb172dc7cd4d31bc5f785e3de3b3",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Length"
+  },
+  {
+   "name": "S0F0A1: taxRateLo over its range",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [736, "00000000000000000000000000000000000000000000000000000000000f4241"]
+    }
+   ],
+   "input_bytes": 163068,
+   "input_sha3": "db914091b43341d13ca0494636f4c495fb92d41d30b9ce39d7099ef2105e0ce6",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "TaxWord(taxRateLo)"
+  },
+  {
+   "name": "S0F0A1: taxFloor over its range",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [791, "01"]
+    }
+   ],
+   "input_bytes": 163068,
+   "input_sha3": "6b8deb937e004ee23a5e13a2c990ed72162aa07357f033fed2e8f9f3e51978c7",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "TaxWord(taxFloor)"
+  },
+  {
+   "name": "S0F0A1: taxRateHi over its range",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [800, "00000000000000000000000000000000000000000000000000000000000f4241"]
+    }
+   ],
+   "input_bytes": 163068,
+   "input_sha3": "15d8f399f661370ec501fe427ae7cbbe95e5a57faacdc2af87754329ba510bd3",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "TaxWord(taxRateHi)"
+  },
+  {
+   "name": "S0F0A1: taxCap over its range",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [855, "01"]
+    }
+   ],
+   "input_bytes": 163068,
+   "input_sha3": "381bc352d1e01370f74042912e0d43e0f9cea7609d08e89f70ddf11a938fbdad",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "TaxWord(taxCap)"
+  },
+  {
+   "name": "S0F0A1: minAmt over its range",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [887, "01"]
+    }
+   ],
+   "input_bytes": 163068,
+   "input_sha3": "8a636756ae7581a95027a0b25af8d1f5852a0acf7c8af7617ff0bf28794f1ae6",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "TaxWord(minAmt)"
+  },
+  {
+   "name": "S0F0A1: feeRateLo 1 without a fee payee",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [896, "0000000000000000000000000000000000000000000000000000000000000001"]
+    }
+   ],
+   "input_bytes": 163068,
+   "input_sha3": "33292fdaf4785708d2f28211c1c38714188fab29510db3a240876cb8737db4da",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "MustBeZero(feeRateLo)"
+  },
+  {
+   "name": "S0F0A1: feeFloor 1 without a fee payee",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [928, "0000000000000000000000000000000000000000000000000000000000000001"]
+    }
+   ],
+   "input_bytes": 163068,
+   "input_sha3": "d13e3d4c86716c14d7780faeeb6be3cc4bd15d1d3f06494164fe4a84b713532c",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "MustBeZero(feeFloor)"
+  },
+  {
+   "name": "S0F0A1: fee 2^64",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [279, "01"]
+    }
+   ],
+   "input_bytes": 163068,
+   "input_sha3": "edb8388e168a9d7abc2d5c967427e468c32fe065d3669eb5cecc24b362e124e0",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Fee"
+  },
+  {
+   "name": "S0F0A1: amount 2^64",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [311, "01"]
+    }
+   ],
+   "input_bytes": 163068,
+   "input_sha3": "80efa11e8f57087141ffb9776e32ec0d591fba5b7e305e98291d63f0ac4476eb",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Amount"
+  },
+  {
+   "name": "S0F0A1: salt high half",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [576, "01"]
+    }
+   ],
+   "input_bytes": 163068,
+   "input_sha3": "5b3e5c495447a6973c59bc1b289f80668c583e55d777e75fd50588dacf109054",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Salt"
+  },
+  {
+   "name": "S0F0A1: toUA 1",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [192, "0000000000000000000000000000000000000000000000000000000000000001"]
+    }
+   ],
+   "input_bytes": 163068,
+   "input_sha3": "37cb94ab538086228c1d4770b49b0354694c2569e616a6d2dd1de217e5a0906c",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "MustBeZero(toUA)"
+  },
+  {
+   "name": "S0F0A1: amount 1",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [288, "0000000000000000000000000000000000000000000000000000000000000001"]
+    }
+   ],
+   "input_bytes": 163068,
+   "input_sha3": "b70b197266f4a1cc6bf4ccb2157fb6896623612d554982333167227d3e085d26",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "MustBeZero(amount)"
+  },
+  {
+   "name": "S0F0A1: recipient 1",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [320, "0000000000000000000000000000000000000000000000000000000000000001"]
+    }
+   ],
+   "input_bytes": 163068,
+   "input_sha3": "c5ef6f12b1d6548b1c62b2a089b8e3b8025c297b2e16492e3045ef9c0c2cb165",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "MustBeZero(recipient)"
+  },
+  {
+   "name": "S0F0A1: last coefficient = q",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [112376, "000037bacbf07169"]
+    }
+   ],
+   "input_bytes": 163068,
+   "input_sha3": "e11cdc2aa22b76887eb54d943778f67ddb3000d1a09a329bf15ae56858147544",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Coefficient"
+  },
+  {
+   "name": "S0F0A1: empty proof",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "proof_resize": 0
+    }
+   ],
+   "input_bytes": 112389,
+   "input_sha3": "6cbff8e96791dd8893cc2e70da87d7e9219bdd1c478d27f85738ee9d87e20546",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "ProofLength"
+  },
+  {
+   "name": "S0F0A1: MAX_PROOF + 1",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "proof_resize": 98305
+    }
+   ],
+   "input_bytes": 210694,
+   "input_sha3": "12804a3ead2690773e932c47356d587764b2b08e7ee979a3ca04ddc96e04ec82",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "ProofLength"
+  },
+  {
+   "name": "S0F0A1: row L: taxFloor + 1",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [768, "0000000000000000000000000000000000000000000000000000000000000001"]
+    }
+   ],
+   "input_bytes": 163068,
+   "input_sha3": "917d41aec146fa300c6f4b2468439c1331d6224e716698e465fe513de2b5440a",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S0F0A1: row U: taxRateHi - 1",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [800, "000000000000000000000000000000000000000000000000000000000001869f"]
+    }
+   ],
+   "input_bytes": 163068,
+   "input_sha3": "d71755393658eea4fed7a84beea388660348c62784874b0c1c39a32e8678d9d3",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S0F0A1: row M: minAmt over N",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [864, "00000000000000000000000000000000000000000000000000000000000003e9"]
+    }
+   ],
+   "input_bytes": 163068,
+   "input_sha3": "b031f13ebb75005dd0134aa6600663a911440698e4f2a5d5d8ba4354a4fde05a",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S0F0A1: row 7: fee + 1",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [256, "0000000000000000000000000000000000000000000000000000000000000008"]
+    }
+   ],
+   "input_bytes": 163068,
+   "input_sha3": "d5a982c78d3d6f3846bf77737271a320487a219c90cc5c4581203968163a36d9",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S0F0A1: payId changed",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_flip": [991, 0]
+    }
+   ],
+   "input_bytes": 163068,
+   "input_sha3": "67a5fc790d3ea1ae3188e5d8890a3b8b9eb17f88ff318d1990c187836ccbecf4",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S0F0A1: memoHash changed",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_flip": [639, 0]
+    }
+   ],
+   "input_bytes": 163068,
+   "input_sha3": "de2afbf9044be104147b1ad3c6b863b38dc50a17aaec0cd3bc64aae812e45dce",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S0F0A1: v_f low bit flipped",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_flip": [112127, 0]
+    }
+   ],
+   "input_bytes": 163068,
+   "input_sha3": "8b55d5ae4a8a6d753c933a479390bfc5a6a28ab73b4fa9bc0f68780037d210a1",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S0F0A1: proof middle byte bit 3 flipped",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "proof_flip": [25339, 3]
+    }
+   ],
+   "input_bytes": 163068,
+   "input_sha3": "7c8e944391d6968dc67943c72d351054b3fc27eb3afc700aaf3783045bad0c11",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S0F0A1: another form's proof",
+   "form": "TRANSFER-TAX",
+   "case": "S0F0A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "tax_proof_from": "S0F1A1"
+    }
+   ],
+   "input_bytes": 180324,
+   "input_sha3": "79f28183dbc225dfe581f1c027f59ec735fe311cf19d03222c9b130f7e5eca29",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S0F1A0: opTag of op 1",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [0, "ef22f3d1c1fc2edc565522eb73ca8cb782e8780eaf9b1f677965dd0cd5275414"]
+    }
+   ],
+   "input_bytes": 197406,
+   "input_sha3": "732697f14ebb2d5f41528d2252a784193b7f011b5b195a04a98aac207bfaa1af",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "OpTag"
+  },
+  {
+   "name": "S0F1A0: under op 7",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "op": 7
+    }
+   ],
+   "input_bytes": 197406,
+   "input_sha3": "b4423d2b5550b3867e3f43149eb19664ece3e1fabb55c9c6ebdb78155708843c",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "OpTag"
+  },
+  {
+   "name": "S0F1A0: unknown proofSystemId (zero word)",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [32, "0000000000000000000000000000000000000000000000000000000000000000"]
+    }
+   ],
+   "input_bytes": 197406,
+   "input_sha3": "348bab96557cfc4cdee90a14deb51947498ce6f025de66c0350f9a2dac3dbb18",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "ProofSystemId"
+  },
+  {
+   "name": "S0F1A0: PQZL proofSystemId",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [32, "9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2"]
+    }
+   ],
+   "input_bytes": 197406,
+   "input_sha3": "344ab82d9fcdcc0bc06fa8ce31c074a5ad4725af8bccd65d35d0f4f15e45993b",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "ProofSystemId"
+  },
+  {
+   "name": "S0F1A0: PQZL split proofSystemId",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [32, "63c37fa44773530621cbda7993baa450a3212626bd798e91b78a95fbfd6a3194"]
+    }
+   ],
+   "input_bytes": 197406,
+   "input_sha3": "d3cb56f307ee54ee874343440765a7fd7aac330a7f0982dc5525659aa2fb91e1",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "ProofSystemId"
+  },
+  {
+   "name": "S0F1A0: the other tax proofSystemId",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [32, "10926cceddba4eda034865920179b3a312aa6ff50dd6ec1bb0e110fdd04ed0e6"]
+    }
+   ],
+   "input_bytes": 197406,
+   "input_sha3": "1b32b3cc1723b6c4f93d247db9e4b9146da2615418fc804a1680a1ba73415518",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Length"
+  },
+  {
+   "name": "S0F1A0: auditorOn 2",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [448, "0000000000000000000000000000000000000000000000000000000000000002"]
+    }
+   ],
+   "input_bytes": 197406,
+   "input_sha3": "24f5deeb89830c6dbecbd82c6633141d3552729e848fa7db72894fbccab8c58f",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "AuditorOn"
+  },
+  {
+   "name": "S0F1A0: auditorOn flipped",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [448, "0000000000000000000000000000000000000000000000000000000000000001"]
+    }
+   ],
+   "input_bytes": 197406,
+   "input_sha3": "330d6f018f8ac970be9f63f383b11efa2b46865f961f8249bd82f8d13cfda7a8",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Length"
+  },
+  {
+   "name": "S0F1A0: feePayee flipped",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [704, "0000000000000000000000000000000000000000000000000000000000000000"]
+    }
+   ],
+   "input_bytes": 197406,
+   "input_sha3": "609df05ada6b92611da2af623255bf9fd97fb7223b4bb706a75285fbe8fb6b80",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Length"
+  },
+  {
+   "name": "S0F1A0: statement length - 1",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_resize": 130687
+    }
+   ],
+   "input_bytes": 197405,
+   "input_sha3": "ce2ed2e824926682deb12be19668c60914a12e69501b448356901ef3a52325dc",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Length"
+  },
+  {
+   "name": "S0F1A0: statement length + 1",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_resize": 130689
+    }
+   ],
+   "input_bytes": 197407,
+   "input_sha3": "11a1901a263fcf0ffbaa18e794f934e5c329283c73521da04974f0f3bf9bcdea",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Length"
+  },
+  {
+   "name": "S0F1A0: header cut",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_resize": 600
+    }
+   ],
+   "input_bytes": 67318,
+   "input_sha3": "139dbc6af1f9eb701691ce15b3b878e81177d7768bad0478a5000094a912da06",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Length"
+  },
+  {
+   "name": "S0F1A0: taxRateLo over its range",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [736, "00000000000000000000000000000000000000000000000000000000000f4241"]
+    }
+   ],
+   "input_bytes": 197406,
+   "input_sha3": "6a071ecaee1ea363f6422eb7a2cd4ebd8810d64215d34640167e4bba34dfe0fb",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "TaxWord(taxRateLo)"
+  },
+  {
+   "name": "S0F1A0: taxFloor over its range",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [791, "01"]
+    }
+   ],
+   "input_bytes": 197406,
+   "input_sha3": "0a316c12eba6b5b8725bc05175536eeaac65075383f7c482c5414dc45ccdaf79",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "TaxWord(taxFloor)"
+  },
+  {
+   "name": "S0F1A0: taxRateHi over its range",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [800, "00000000000000000000000000000000000000000000000000000000000f4241"]
+    }
+   ],
+   "input_bytes": 197406,
+   "input_sha3": "7f13053492edb11efd07faebd6bb94eea8290108ed9d333f943cbeb4f024cd41",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "TaxWord(taxRateHi)"
+  },
+  {
+   "name": "S0F1A0: taxCap over its range",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [855, "01"]
+    }
+   ],
+   "input_bytes": 197406,
+   "input_sha3": "ca66515a103dedb6f1254d02c1dcd65ac26afaa1bc0c1e774560db8b2407426e",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "TaxWord(taxCap)"
+  },
+  {
+   "name": "S0F1A0: minAmt over its range",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [887, "01"]
+    }
+   ],
+   "input_bytes": 197406,
+   "input_sha3": "2b2fed3796a22133733e516818f1110096266af19dd8dd2ef889f8640e540994",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "TaxWord(minAmt)"
+  },
+  {
+   "name": "S0F1A0: feeRateLo over its range",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [896, "00000000000000000000000000000000000000000000000000000000000f4241"]
+    }
+   ],
+   "input_bytes": 197406,
+   "input_sha3": "546eb0cd0a649256462d3e728407cb1c4549dd2c4abd5f4444f3cac52df09008",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "TaxWord(feeRateLo)"
+  },
+  {
+   "name": "S0F1A0: feeFloor over its range",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [951, "01"]
+    }
+   ],
+   "input_bytes": 197406,
+   "input_sha3": "5302678b1a77386d951a95a6dad8583cb82d51fb140c5e2975d93f0fac561e03",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "TaxWord(feeFloor)"
+  },
+  {
+   "name": "S0F1A0: fee 2^64",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [279, "01"]
+    }
+   ],
+   "input_bytes": 197406,
+   "input_sha3": "ccf3293d7de72b02b7ef34613e438188f5e11a92008e34ef6fdc85be43c753e2",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Fee"
+  },
+  {
+   "name": "S0F1A0: amount 2^64",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [311, "01"]
+    }
+   ],
+   "input_bytes": 197406,
+   "input_sha3": "092bffa003161f8d0e4a055e9d5f75c2d6189681a353f478fc428e53ed9c0b04",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Amount"
+  },
+  {
+   "name": "S0F1A0: salt high half",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [576, "01"]
+    }
+   ],
+   "input_bytes": 197406,
+   "input_sha3": "3cd5bdd4fb10bf3a83acbbad2794b84debaf24716707c4e9a6b2f5af822bff4a",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Salt"
+  },
+  {
+   "name": "S0F1A0: toUA 1",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [192, "0000000000000000000000000000000000000000000000000000000000000001"]
+    }
+   ],
+   "input_bytes": 197406,
+   "input_sha3": "64f59218c583265de76852e02d882a1336a3371716e6db6f9bffa06ddf45cbce",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "MustBeZero(toUA)"
+  },
+  {
+   "name": "S0F1A0: amount 1",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [288, "0000000000000000000000000000000000000000000000000000000000000001"]
+    }
+   ],
+   "input_bytes": 197406,
+   "input_sha3": "a0066b0598072eab190393ad6f8832b5614fe61c0b00bc10b1d5e66b6967e395",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "MustBeZero(amount)"
+  },
+  {
+   "name": "S0F1A0: recipient 1",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [320, "0000000000000000000000000000000000000000000000000000000000000001"]
+    }
+   ],
+   "input_bytes": 197406,
+   "input_sha3": "7a1ffc22983b143cabe69348ff27f5ab43f077117a7b3ef73f1004632901ae46",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "MustBeZero(recipient)"
+  },
+  {
+   "name": "S0F1A0: last coefficient = q",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [130680, "000037bacbf07169"]
+    }
+   ],
+   "input_bytes": 197406,
+   "input_sha3": "55160b1bccc5f6fbc52cf9a4adcef4a38f11c08fbb72754ffea1216b7b250575",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Coefficient"
+  },
+  {
+   "name": "S0F1A0: empty proof",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "proof_resize": 0
+    }
+   ],
+   "input_bytes": 130693,
+   "input_sha3": "f6995241c6bd543f3144e6a806030c646dcc5f4fbaa56b0d5d8ec6ab89ad4024",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "ProofLength"
+  },
+  {
+   "name": "S0F1A0: MAX_PROOF + 1",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "proof_resize": 98305
+    }
+   ],
+   "input_bytes": 228998,
+   "input_sha3": "2bdfbc25e3c11b79e629b5cb14fc5bfd936e5b12c8c55fe850d87b288b0e7a3c",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "ProofLength"
+  },
+  {
+   "name": "S0F1A0: row L: taxFloor + 1",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [768, "0000000000000000000000000000000000000000000000000000000000000001"]
+    }
+   ],
+   "input_bytes": 197406,
+   "input_sha3": "0172e0fc02592c9faf3f0b1d20b757300a2aa435068fe79e1634dd5254428d39",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S0F1A0: row U: taxRateHi - 1",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [800, "000000000000000000000000000000000000000000000000000000000001869f"]
+    }
+   ],
+   "input_bytes": 197406,
+   "input_sha3": "88603150c6002383c23d56fe1c42535298bcd22e31afa49745bc20d834f705ed",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S0F1A0: row M: minAmt over N",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [864, "00000000000000000000000000000000000000000000000000000000000003e9"]
+    }
+   ],
+   "input_bytes": 197406,
+   "input_sha3": "919ff6de618bfc32cbaede91a7222778372f0cdc9a0835e8bcf802f1b88f3c5e",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S0F1A0: row F: feeFloor + 1",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [928, "0000000000000000000000000000000000000000000000000000000000000001"]
+    }
+   ],
+   "input_bytes": 197406,
+   "input_sha3": "7d6d4daa3e49ecba945ca2dbe8faf0cca944a7d714402e3aa794948e3383f232",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S0F1A0: row 7: fee + 1",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [256, "0000000000000000000000000000000000000000000000000000000000000008"]
+    }
+   ],
+   "input_bytes": 197406,
+   "input_sha3": "8cbaa8bfef4bf66fec37855c8d42efe669ccd85b5ca3c8b355bcc101abdd8db1",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S0F1A0: payId changed",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_flip": [991, 0]
+    }
+   ],
+   "input_bytes": 197406,
+   "input_sha3": "95744dbd631ebb6eaf8ffc5d432c4bec4332ace34ad4d929601ad24d9ca73860",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S0F1A0: memoHash changed",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_flip": [639, 0]
+    }
+   ],
+   "input_bytes": 197406,
+   "input_sha3": "c0f81fe33aa0573861b30e80f3db8574a10ad42b597114131b4a869cbd6a8fdb",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S0F1A0: v_f low bit flipped",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_flip": [130687, 0]
+    }
+   ],
+   "input_bytes": 197406,
+   "input_sha3": "b3605f0a34550aa86c883445866bd5ad6006481c2c15ab50a5b4373b3c369a84",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S0F1A0: proof middle byte bit 3 flipped",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "proof_flip": [33356, 3]
+    }
+   ],
+   "input_bytes": 197406,
+   "input_sha3": "584423825b4bd8b249e1ae1dd7b06be32c26094bf82d22c182b0f308b9bf9d1f",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S0F1A0: another form's proof",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A0",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "tax_proof_from": "S0F0A0"
+    }
+   ],
+   "input_bytes": 180711,
+   "input_sha3": "b6ca252981ed94569302284793fea537d1b38cbc1f9f0c38e5e57df6a77d8f8e",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S0F1A1: opTag of op 1",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [0, "ef22f3d1c1fc2edc565522eb73ca8cb782e8780eaf9b1f677965dd0cd5275414"]
+    }
+   ],
+   "input_bytes": 217444,
+   "input_sha3": "e57961343955236c3eda0aa796a2f8468f63fb08409e5796dd3b24ce3d24595a",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "OpTag"
+  },
+  {
+   "name": "S0F1A1: under op 7",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "op": 7
+    }
+   ],
+   "input_bytes": 217444,
+   "input_sha3": "254a602ef58f4c0f89877d6ff5074e0329b70129cfd4a44a8c263c7dec3af1f6",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "OpTag"
+  },
+  {
+   "name": "S0F1A1: unknown proofSystemId (zero word)",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [32, "0000000000000000000000000000000000000000000000000000000000000000"]
+    }
+   ],
+   "input_bytes": 217444,
+   "input_sha3": "ebce1ed35ef072171cdb8bb223f80fb02401d478e2cdaea37d913b081ffbb8eb",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "ProofSystemId"
+  },
+  {
+   "name": "S0F1A1: PQZL proofSystemId",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [32, "9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2"]
+    }
+   ],
+   "input_bytes": 217444,
+   "input_sha3": "73b7d3502bc4622cd4516f4df51b792c12d75890187332adde4d219474de4371",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "ProofSystemId"
+  },
+  {
+   "name": "S0F1A1: PQZL split proofSystemId",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [32, "63c37fa44773530621cbda7993baa450a3212626bd798e91b78a95fbfd6a3194"]
+    }
+   ],
+   "input_bytes": 217444,
+   "input_sha3": "1cbf208492620b64eb2d058a6ffbb751cda736eec1025711e9378dc47e0c6b2e",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "ProofSystemId"
+  },
+  {
+   "name": "S0F1A1: the other tax proofSystemId",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [32, "10926cceddba4eda034865920179b3a312aa6ff50dd6ec1bb0e110fdd04ed0e6"]
+    }
+   ],
+   "input_bytes": 217444,
+   "input_sha3": "c083cabd6ae0b2c8f8b731db1c7cdb9336c2df42d6e36e2fc4430b3b54eb25fd",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Length"
+  },
+  {
+   "name": "S0F1A1: auditorOn 2",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [448, "0000000000000000000000000000000000000000000000000000000000000002"]
+    }
+   ],
+   "input_bytes": 217444,
+   "input_sha3": "2ec549962e2ae09cb0e3f97f7253b8013db51683cb2c24c95e2579397e621005",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "AuditorOn"
+  },
+  {
+   "name": "S0F1A1: auditorOn flipped",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [448, "0000000000000000000000000000000000000000000000000000000000000000"]
+    }
+   ],
+   "input_bytes": 217444,
+   "input_sha3": "832ead6164fa2cb8613cd5fb1cfd650dd54bf0ab7de7254f67815af440ac687b",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Length"
+  },
+  {
+   "name": "S0F1A1: feePayee flipped",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [704, "0000000000000000000000000000000000000000000000000000000000000000"]
+    }
+   ],
+   "input_bytes": 217444,
+   "input_sha3": "1ad9d9f3b0d24737e6f0ce82ff2626a47082ae5869d9f05be3edd17ab7407196",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Length"
+  },
+  {
+   "name": "S0F1A1: statement length - 1",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_resize": 149503
+    }
+   ],
+   "input_bytes": 217443,
+   "input_sha3": "7879141a139ef7f2fbbbce715b2a51fbb27878e6f5069f9ac16bdf99b1810fd3",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Length"
+  },
+  {
+   "name": "S0F1A1: statement length + 1",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_resize": 149505
+    }
+   ],
+   "input_bytes": 217445,
+   "input_sha3": "118fc4f3f23994b4f079a9ac99126b21b472820be61b40686d59bd8dd5ba5529",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Length"
+  },
+  {
+   "name": "S0F1A1: header cut",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_resize": 600
+    }
+   ],
+   "input_bytes": 68540,
+   "input_sha3": "ad8c7c9cfccd6659e1316962b7646357ce7a60ba03600a31f341cd26cbbaeefd",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Length"
+  },
+  {
+   "name": "S0F1A1: taxRateLo over its range",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [736, "00000000000000000000000000000000000000000000000000000000000f4241"]
+    }
+   ],
+   "input_bytes": 217444,
+   "input_sha3": "76cb323754b5422673605c659316363b3f3de43f44b9ffe3c0ff5e2dd5cd1cf0",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "TaxWord(taxRateLo)"
+  },
+  {
+   "name": "S0F1A1: taxFloor over its range",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [791, "01"]
+    }
+   ],
+   "input_bytes": 217444,
+   "input_sha3": "ca22fabc757f35009ec6cbae545f26870d72b30e3dd47de468c0dd0623fa394d",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "TaxWord(taxFloor)"
+  },
+  {
+   "name": "S0F1A1: taxRateHi over its range",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [800, "00000000000000000000000000000000000000000000000000000000000f4241"]
+    }
+   ],
+   "input_bytes": 217444,
+   "input_sha3": "b0e08c91ca3c1672603a97a81f48fdb49aecab1ea1278dd98e409accab68c860",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "TaxWord(taxRateHi)"
+  },
+  {
+   "name": "S0F1A1: taxCap over its range",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [855, "01"]
+    }
+   ],
+   "input_bytes": 217444,
+   "input_sha3": "a7c5227ba4d79eba42146ab189a265a62ecb3eee1ac364391db59232b72b409e",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "TaxWord(taxCap)"
+  },
+  {
+   "name": "S0F1A1: minAmt over its range",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [887, "01"]
+    }
+   ],
+   "input_bytes": 217444,
+   "input_sha3": "cd58b9c2b6f7479842cf7a761882a25703bc5fef62183ae2b2e2b1e211f9d221",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "TaxWord(minAmt)"
+  },
+  {
+   "name": "S0F1A1: feeRateLo over its range",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [896, "00000000000000000000000000000000000000000000000000000000000f4241"]
+    }
+   ],
+   "input_bytes": 217444,
+   "input_sha3": "1af1878e36ae27cad9ff458dfc324fb0dc1b4fa746a582a2f0a936fcafa89d97",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "TaxWord(feeRateLo)"
+  },
+  {
+   "name": "S0F1A1: feeFloor over its range",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [951, "01"]
+    }
+   ],
+   "input_bytes": 217444,
+   "input_sha3": "34cbcef154c5a0a50930e20c0297e472a8fca195d7098a034f53d79dfe45da5d",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "TaxWord(feeFloor)"
+  },
+  {
+   "name": "S0F1A1: fee 2^64",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [279, "01"]
+    }
+   ],
+   "input_bytes": 217444,
+   "input_sha3": "40b3ba4497ac6381d244c502e4f05053b8742fa58b53046320cf3a5d6a73e5c3",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Fee"
+  },
+  {
+   "name": "S0F1A1: amount 2^64",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [311, "01"]
+    }
+   ],
+   "input_bytes": 217444,
+   "input_sha3": "039e8e217b8dd7d908e39619eea4c06fc629a52fb31ac887cbc8259fd1007462",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Amount"
+  },
+  {
+   "name": "S0F1A1: salt high half",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [576, "01"]
+    }
+   ],
+   "input_bytes": 217444,
+   "input_sha3": "36e880e8f82ca65b14579d0c4105d231f503d9f642ee48b3a02d1cf0e27a0408",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Salt"
+  },
+  {
+   "name": "S0F1A1: toUA 1",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [192, "0000000000000000000000000000000000000000000000000000000000000001"]
+    }
+   ],
+   "input_bytes": 217444,
+   "input_sha3": "d7dd5ed676de700e0ac08877d15d8645119cf77efc83bc9ba66085140147595b",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "MustBeZero(toUA)"
+  },
+  {
+   "name": "S0F1A1: amount 1",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [288, "0000000000000000000000000000000000000000000000000000000000000001"]
+    }
+   ],
+   "input_bytes": 217444,
+   "input_sha3": "c6bf1bce410e58ce0f35a7fdd2d705ad4dfec79c630574ef3e8eff1df2c7c889",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "MustBeZero(amount)"
+  },
+  {
+   "name": "S0F1A1: recipient 1",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [320, "0000000000000000000000000000000000000000000000000000000000000001"]
+    }
+   ],
+   "input_bytes": 217444,
+   "input_sha3": "e436abc52985002285e46750951a702b8f739f5410d97b172b68c395e5f142be",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "MustBeZero(recipient)"
+  },
+  {
+   "name": "S0F1A1: last coefficient = q",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [149496, "000037bacbf07169"]
+    }
+   ],
+   "input_bytes": 217444,
+   "input_sha3": "a8288047dcff681387208fd4e5edaab9ffebcf636b42b803a25e319ffa173162",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Coefficient"
+  },
+  {
+   "name": "S0F1A1: empty proof",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "proof_resize": 0
+    }
+   ],
+   "input_bytes": 149509,
+   "input_sha3": "8031455b7883324e059b19ffd6a1c5b104451965801c75c06cf5ffd748ca9bd5",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "ProofLength"
+  },
+  {
+   "name": "S0F1A1: MAX_PROOF + 1",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "proof_resize": 98305
+    }
+   ],
+   "input_bytes": 247814,
+   "input_sha3": "df22748774905d843d0ef7e6056a4c17f8cdc036d7f689590a08009fb5d23805",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "ProofLength"
+  },
+  {
+   "name": "S0F1A1: row L: taxFloor + 1",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [768, "0000000000000000000000000000000000000000000000000000000000000001"]
+    }
+   ],
+   "input_bytes": 217444,
+   "input_sha3": "90ebcc9a59e4676893ded90d9ad71fe6e8fd786216d3e03623c18b32c3e911d3",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S0F1A1: row U: taxRateHi - 1",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [800, "000000000000000000000000000000000000000000000000000000000001869f"]
+    }
+   ],
+   "input_bytes": 217444,
+   "input_sha3": "8eef46b24a936d56f9ffbcbde8033053ded189218fa1b3f3a61e0c60e13c54a4",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S0F1A1: row M: minAmt over N",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [864, "00000000000000000000000000000000000000000000000000000000000003e9"]
+    }
+   ],
+   "input_bytes": 217444,
+   "input_sha3": "99f53a5fa67d63509d954107c119f905f0b5ba52b64d5c3f88b259d6d1b2de17",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S0F1A1: row F: feeFloor + 1",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [928, "0000000000000000000000000000000000000000000000000000000000000001"]
+    }
+   ],
+   "input_bytes": 217444,
+   "input_sha3": "174f9b3f2f0a9341eeff3f830bba101826189ec9d46d23e0699f2c16befe9163",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S0F1A1: row 7: fee + 1",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_set": [256, "0000000000000000000000000000000000000000000000000000000000000008"]
+    }
+   ],
+   "input_bytes": 217444,
+   "input_sha3": "0995a69ec8bf4676825cd2e6a6193c67756b30a616d3fbe98115bf0b41e25a61",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S0F1A1: payId changed",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_flip": [991, 0]
+    }
+   ],
+   "input_bytes": 217444,
+   "input_sha3": "e2ab45bccdb43355e1fa62898cd3e03956f6036d5b72041e4c36f80cb1ea55bf",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S0F1A1: memoHash changed",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_flip": [639, 0]
+    }
+   ],
+   "input_bytes": 217444,
+   "input_sha3": "fb99dfcd3eff50c7ea1261e102e6b212a98eebc1e67e9eaf8e926bcbeb8eebbe",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S0F1A1: v_f low bit flipped",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "stmt_flip": [149119, 0]
+    }
+   ],
+   "input_bytes": 217444,
+   "input_sha3": "2f926b736c6bd0fc3e666869d6dcdd64f7d1a49f8db52f3068c5735b95388ff7",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S0F1A1: proof middle byte bit 3 flipped",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "proof_flip": [33967, 3]
+    }
+   ],
+   "input_bytes": 217444,
+   "input_sha3": "fc8ede47a19a47642e50e9edb48d5b0fec652b8fa62736d3a8af34c4e0e46690",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S0F1A1: another form's proof",
+   "form": "TRANSFER-TAX",
+   "case": "S0F1A1",
+   "id": "pqzl_tax",
+   "edits": [
+    {
+     "tax_proof_from": "S0F0A1"
+    }
+   ],
+   "input_bytes": 200188,
+   "input_sha3": "ae3e7341c3bb7ce7da65d8d26df2cda594525057d10ea0defd5a1c7cfe0390d0",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S1F0A0: opTag of op 1",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [0, "ef22f3d1c1fc2edc565522eb73ca8cb782e8780eaf9b1f677965dd0cd5275414"]
+    }
+   ],
+   "input_bytes": 176851,
+   "input_sha3": "bf1030ad9b1335596011a97ba274159841327c0b61423aba043f3b729c3fe70e",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "OpTag"
+  },
+  {
+   "name": "S1F0A0: under op 7",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "op": 7
+    }
+   ],
+   "input_bytes": 176851,
+   "input_sha3": "c1e6655fceda494b13dd5526b57374cd47d50160658d618b76b1a44b1e283c99",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "OpTag"
+  },
+  {
+   "name": "S1F0A0: unknown proofSystemId (zero word)",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [32, "0000000000000000000000000000000000000000000000000000000000000000"]
+    }
+   ],
+   "input_bytes": 176851,
+   "input_sha3": "ea8f977e3bd722245402fdbb1b41450f383c8c5c51db6040bc56e0601b4f20ad",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "ProofSystemId"
+  },
+  {
+   "name": "S1F0A0: PQZL proofSystemId",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [32, "9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2"]
+    }
+   ],
+   "input_bytes": 176851,
+   "input_sha3": "bb52ae535b7728a0b130c68314d87c6855a451ad3017d8a6e3d2caab174a1af9",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "ProofSystemId"
+  },
+  {
+   "name": "S1F0A0: PQZL split proofSystemId",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [32, "63c37fa44773530621cbda7993baa450a3212626bd798e91b78a95fbfd6a3194"]
+    }
+   ],
+   "input_bytes": 176851,
+   "input_sha3": "04f9777cda99e58d562d9f5c6d430723e1220beef5d05f4fd6d79439525bbe77",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "ProofSystemId"
+  },
+  {
+   "name": "S1F0A0: the other tax proofSystemId",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [32, "c8056f776726c0b18adc209e5e0e00b2ed050ce7a87d735134ba0569fff34882"]
+    }
+   ],
+   "input_bytes": 176851,
+   "input_sha3": "832e541ecf8c1af75d47d7bd366c28c965c064231d5542a0f3751b079e6c7a0e",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Length"
+  },
+  {
+   "name": "S1F0A0: auditorOn 2",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [448, "0000000000000000000000000000000000000000000000000000000000000002"]
+    }
+   ],
+   "input_bytes": 176851,
+   "input_sha3": "97ec49b1aa119b71da1a5772af36feae99b8788df4745008f5733d9479d7de20",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "AuditorOn"
+  },
+  {
+   "name": "S1F0A0: auditorOn flipped",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [448, "0000000000000000000000000000000000000000000000000000000000000001"]
+    }
+   ],
+   "input_bytes": 176851,
+   "input_sha3": "913dc20aeb8a3d5b004f81482710bbfbffdd16afefd774653b60d334a6243dd5",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Length"
+  },
+  {
+   "name": "S1F0A0: feePayee flipped",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [704, "0000000000000000000000000000000000000000000000000000000000000001"]
+    }
+   ],
+   "input_bytes": 176851,
+   "input_sha3": "35e029935341dfca495c6a43b4ae6b3b0cdcb31b0d3b7df0dc28cb4139a789b6",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Length"
+  },
+  {
+   "name": "S1F0A0: statement length - 1",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_resize": 112127
+    }
+   ],
+   "input_bytes": 176850,
+   "input_sha3": "ca2ad7d321f30a9c693470d966238c0fed1e53556550d5d5534c70f590d3fe31",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Length"
+  },
+  {
+   "name": "S1F0A0: statement length + 1",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_resize": 112129
+    }
+   ],
+   "input_bytes": 176852,
+   "input_sha3": "827d40c50e8d13df819f7abefc33a6a26867dd2092e7ff5173bb4cb30ba742d1",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Length"
+  },
+  {
+   "name": "S1F0A0: header cut",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_resize": 600
+    }
+   ],
+   "input_bytes": 65323,
+   "input_sha3": "a33d8a2937919627982cd1a457beb510c63900d1b47f7eef045abd6dd602867d",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Length"
+  },
+  {
+   "name": "S1F0A0: taxRateLo over its range",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [736, "00000000000000000000000000000000000000000000000000000000000f4241"]
+    }
+   ],
+   "input_bytes": 176851,
+   "input_sha3": "e30ddbc770c4c9c93dea350fc58a3afec28d144d04b891bc6a5b99f797e9371b",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "TaxWord(taxRateLo)"
+  },
+  {
+   "name": "S1F0A0: taxFloor over its range",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [791, "01"]
+    }
+   ],
+   "input_bytes": 176851,
+   "input_sha3": "a990946954257f4369a22815917927529401e457afcbcb9b91e96b30e28f85ac",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "TaxWord(taxFloor)"
+  },
+  {
+   "name": "S1F0A0: taxRateHi over its range",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [800, "00000000000000000000000000000000000000000000000000000000000f4241"]
+    }
+   ],
+   "input_bytes": 176851,
+   "input_sha3": "aa0325ca3b02c4f7602f30eb9f2455b9c190e44224c833ef9a9fe63f6e8f98c3",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "TaxWord(taxRateHi)"
+  },
+  {
+   "name": "S1F0A0: taxCap over its range",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [855, "01"]
+    }
+   ],
+   "input_bytes": 176851,
+   "input_sha3": "c208b6eaa4a11d50eb954eccc59888aa59e5b2f8e58a39a78fe6b700e65b2233",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "TaxWord(taxCap)"
+  },
+  {
+   "name": "S1F0A0: minAmt over its range",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [887, "01"]
+    }
+   ],
+   "input_bytes": 176851,
+   "input_sha3": "44227eff17d40bcda855461418d124dd070fa8a9bc74a9c77ae8313ff31cc480",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "TaxWord(minAmt)"
+  },
+  {
+   "name": "S1F0A0: feeRateLo 1 without a fee payee",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [896, "0000000000000000000000000000000000000000000000000000000000000001"]
+    }
+   ],
+   "input_bytes": 176851,
+   "input_sha3": "bf60344666aa8d003bd2176909ef1e4acac74f5e4c2222639f88bba4be5b2ec2",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "MustBeZero(feeRateLo)"
+  },
+  {
+   "name": "S1F0A0: feeFloor 1 without a fee payee",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [928, "0000000000000000000000000000000000000000000000000000000000000001"]
+    }
+   ],
+   "input_bytes": 176851,
+   "input_sha3": "4c41db3f2f60afc111f969dc2b3ca2494ada03720ed812f3997f63af5e155bb7",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "MustBeZero(feeFloor)"
+  },
+  {
+   "name": "S1F0A0: fee 2^64",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [279, "01"]
+    }
+   ],
+   "input_bytes": 176851,
+   "input_sha3": "e07f7afaf9e2c46ade9b1922cd9195e034fde84a140fe527fb695fc03185e428",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Fee"
+  },
+  {
+   "name": "S1F0A0: amount 2^64",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [311, "01"]
+    }
+   ],
+   "input_bytes": 176851,
+   "input_sha3": "949cbba4c498332890a1621a2d1bd02ecb00fd73738ed7221ae88cf65e1814d0",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Amount"
+  },
+  {
+   "name": "S1F0A0: salt high half",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [576, "01"]
+    }
+   ],
+   "input_bytes": 176851,
+   "input_sha3": "ec71c8638ee89925715a94d166abe7cbcfbf11ee01887bcbd5dd445ef807e9c7",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Salt"
+  },
+  {
+   "name": "S1F0A0: toUA 1",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [192, "0000000000000000000000000000000000000000000000000000000000000001"]
+    }
+   ],
+   "input_bytes": 176851,
+   "input_sha3": "da2a33296d16fc83062aa56b41fdba71e89cd8db157b904af23f40d59523ddd0",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "MustBeZero(toUA)"
+  },
+  {
+   "name": "S1F0A0: amount 1",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [288, "0000000000000000000000000000000000000000000000000000000000000001"]
+    }
+   ],
+   "input_bytes": 176851,
+   "input_sha3": "4d12cfeb6979b2c8e009c0e439be1ba1055bb72da45b6a0b2055c6f0638a5959",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "MustBeZero(amount)"
+  },
+  {
+   "name": "S1F0A0: recipient 1",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [320, "0000000000000000000000000000000000000000000000000000000000000001"]
+    }
+   ],
+   "input_bytes": 176851,
+   "input_sha3": "15ac917cf256a8fc71a22956e21fae953556289f282cc88e7f8a20f1c9ce1975",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "MustBeZero(recipient)"
+  },
+  {
+   "name": "S1F0A0: last coefficient = q",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [112120, "000037bacbf07169"]
+    }
+   ],
+   "input_bytes": 176851,
+   "input_sha3": "eb6c10079f99f49accf8344176b3b72126d6a84ba40ceec1034707340cd4bdac",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Coefficient"
+  },
+  {
+   "name": "S1F0A0: empty proof",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "proof_resize": 0
+    }
+   ],
+   "input_bytes": 112133,
+   "input_sha3": "e0ad881351282f368329c18618affe2065c1b7b894338459460ace75081706f5",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "ProofLength"
+  },
+  {
+   "name": "S1F0A0: MAX_PROOF + 1",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "proof_resize": 98305
+    }
+   ],
+   "input_bytes": 210438,
+   "input_sha3": "f7d6452c9c69a39cb6a248cb9e4a3dea3ccb9b0123a55be3e63e52330112ee5b",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "ProofLength"
+  },
+  {
+   "name": "S1F0A0: row L: taxFloor + 1",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [768, "0000000000000000000000000000000000000000000000000000000000000001"]
+    }
+   ],
+   "input_bytes": 176851,
+   "input_sha3": "8a7c1f8b79ce0364139f6b11b826ed012864fcd7a1d11473b42d27a1f84347e4",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S1F0A0: row U: taxRateHi - 1",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [800, "000000000000000000000000000000000000000000000000000000000001869f"]
+    }
+   ],
+   "input_bytes": 176851,
+   "input_sha3": "48bcacf6e1f51ee7884e53e54f8147860e7313bfc3589593690574149355cd30",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S1F0A0: row M: minAmt over N",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [864, "00000000000000000000000000000000000000000000000000000000000003e9"]
+    }
+   ],
+   "input_bytes": 176851,
+   "input_sha3": "698e525a4116385ea3325e6d28a57160a4a82248a86382c83e4700b869fa81d5",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S1F0A0: row 7: fee + 1",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [256, "0000000000000000000000000000000000000000000000000000000000000008"]
+    }
+   ],
+   "input_bytes": 176851,
+   "input_sha3": "101c2d022289aadc2f1233b703a458a97283107d76c25ece356eafcc671bf726",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S1F0A0: payId changed",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_flip": [991, 0]
+    }
+   ],
+   "input_bytes": 176851,
+   "input_sha3": "ffa7331a17ec99cbf6ff494bf94269d7c969aff9e58ade9a61d1ed03853c21de",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S1F0A0: memoHash changed",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_flip": [639, 0]
+    }
+   ],
+   "input_bytes": 176851,
+   "input_sha3": "66354513f4d61ebc9f0391f219038229e1ac3c0a648382fa0ce0932ed8e47919",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S1F0A0: v_f low bit flipped",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_flip": [112127, 0]
+    }
+   ],
+   "input_bytes": 176851,
+   "input_sha3": "ac3e71e2aeaa2daf9acd0e5105c77870d8fb256037d204939ef68ae27a75c1e8",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S1F0A0: proof middle byte bit 3 flipped",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "proof_flip": [32359, 3]
+    }
+   ],
+   "input_bytes": 176851,
+   "input_sha3": "a40e28288867e34b1a373ae1e2b31de2e4dc2466b4492f42ea29ce614c847ab2",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S1F0A0: another form's proof",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "tax_proof_from": "S1F1A0"
+    }
+   ],
+   "input_bytes": 191682,
+   "input_sha3": "a3a18c07bc0ec3f9a0f080266c362529cab8f21d62999b366de1b3669d0b6a7b",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S1F0A1: opTag of op 1",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [0, "ef22f3d1c1fc2edc565522eb73ca8cb782e8780eaf9b1f677965dd0cd5275414"]
+    }
+   ],
+   "input_bytes": 196288,
+   "input_sha3": "95844c727d156d7db74f52dcc95c2a85767e6d3905c85aac48e2003fb380fda6",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "OpTag"
+  },
+  {
+   "name": "S1F0A1: under op 7",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "op": 7
+    }
+   ],
+   "input_bytes": 196288,
+   "input_sha3": "691bfb3e30837648e2bdf1cececb6be1bf33269473d55b3c7ee132cdd7df6605",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "OpTag"
+  },
+  {
+   "name": "S1F0A1: unknown proofSystemId (zero word)",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [32, "0000000000000000000000000000000000000000000000000000000000000000"]
+    }
+   ],
+   "input_bytes": 196288,
+   "input_sha3": "c0c92ed3a2e5fe95981931557f219fe7a7b6f4f4be7f66732b4bc157aa2fa396",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "ProofSystemId"
+  },
+  {
+   "name": "S1F0A1: PQZL proofSystemId",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [32, "9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2"]
+    }
+   ],
+   "input_bytes": 196288,
+   "input_sha3": "a05ef17b3a8ac98c86b31c10b9afa8504cacdc77c2a66d5748741acdbfb7cae6",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "ProofSystemId"
+  },
+  {
+   "name": "S1F0A1: PQZL split proofSystemId",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [32, "63c37fa44773530621cbda7993baa450a3212626bd798e91b78a95fbfd6a3194"]
+    }
+   ],
+   "input_bytes": 196288,
+   "input_sha3": "bea3985ed36ee97bdf98904ed5099492104e0a001264727bdd6ddb4d7ee36b6c",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "ProofSystemId"
+  },
+  {
+   "name": "S1F0A1: the other tax proofSystemId",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [32, "c8056f776726c0b18adc209e5e0e00b2ed050ce7a87d735134ba0569fff34882"]
+    }
+   ],
+   "input_bytes": 196288,
+   "input_sha3": "20408ae292cc160475f2a4d96bee0050b36a52e9e93497b46f226b6688e848f7",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Length"
+  },
+  {
+   "name": "S1F0A1: auditorOn 2",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [448, "0000000000000000000000000000000000000000000000000000000000000002"]
+    }
+   ],
+   "input_bytes": 196288,
+   "input_sha3": "4e438af68e66dc56805903112c50fe5dd20d00a3a8aeec5550a9625ecc3350c5",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "AuditorOn"
+  },
+  {
+   "name": "S1F0A1: auditorOn flipped",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [448, "0000000000000000000000000000000000000000000000000000000000000000"]
+    }
+   ],
+   "input_bytes": 196288,
+   "input_sha3": "717d1e257fba7f22306c82d3bc567f7a267a7165e1aa68e857a2fbef465d2a9b",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Length"
+  },
+  {
+   "name": "S1F0A1: feePayee flipped",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [704, "0000000000000000000000000000000000000000000000000000000000000001"]
+    }
+   ],
+   "input_bytes": 196288,
+   "input_sha3": "d2873a649a313347e4eeb85f4a7f34897dfbf887cb89fb45f58968ab746cc900",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Length"
+  },
+  {
+   "name": "S1F0A1: statement length - 1",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_resize": 130815
+    }
+   ],
+   "input_bytes": 196287,
+   "input_sha3": "3459eb7283cb80047829e483b24bb17507b8ed4ce21ce3f929aea07441ae6806",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Length"
+  },
+  {
+   "name": "S1F0A1: statement length + 1",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_resize": 130817
+    }
+   ],
+   "input_bytes": 196289,
+   "input_sha3": "629c4a7efc7f591320800813009e7d540b7a21c1e7b6403c501c83867b88a71a",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Length"
+  },
+  {
+   "name": "S1F0A1: header cut",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_resize": 600
+    }
+   ],
+   "input_bytes": 66072,
+   "input_sha3": "860dc8c7bc5adb1cebc8e54bef7713c2ee26b73ff52606e873da802dfef7ae93",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Length"
+  },
+  {
+   "name": "S1F0A1: taxRateLo over its range",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [736, "00000000000000000000000000000000000000000000000000000000000f4241"]
+    }
+   ],
+   "input_bytes": 196288,
+   "input_sha3": "22d693aaad918ba74e19e2f3e0fc9aa21cc75ddd041af001ccfaeca4dd2c3651",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "TaxWord(taxRateLo)"
+  },
+  {
+   "name": "S1F0A1: taxFloor over its range",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [791, "01"]
+    }
+   ],
+   "input_bytes": 196288,
+   "input_sha3": "d441a98a576a61574d8c6176517c709f1a03e38ead1eb45063d2a0d43194daa1",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "TaxWord(taxFloor)"
+  },
+  {
+   "name": "S1F0A1: taxRateHi over its range",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [800, "00000000000000000000000000000000000000000000000000000000000f4241"]
+    }
+   ],
+   "input_bytes": 196288,
+   "input_sha3": "f97482e613a66b4a58e4430aa57114d42420d537667584ddd17181b75ff9310d",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "TaxWord(taxRateHi)"
+  },
+  {
+   "name": "S1F0A1: taxCap over its range",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [855, "01"]
+    }
+   ],
+   "input_bytes": 196288,
+   "input_sha3": "cda64e1cad68e1da20571768c105e31a773d7ef456ce5f06e108d621d0bee906",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "TaxWord(taxCap)"
+  },
+  {
+   "name": "S1F0A1: minAmt over its range",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [887, "01"]
+    }
+   ],
+   "input_bytes": 196288,
+   "input_sha3": "2f501bcc6dc4a43d7ddcdc494b7ce82a87ca8209164776d74d47470b2e075bfd",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "TaxWord(minAmt)"
+  },
+  {
+   "name": "S1F0A1: feeRateLo 1 without a fee payee",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [896, "0000000000000000000000000000000000000000000000000000000000000001"]
+    }
+   ],
+   "input_bytes": 196288,
+   "input_sha3": "25436e4f42b67c623e9e6c4b556880c3b166c9073565f283f5549be907399c21",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "MustBeZero(feeRateLo)"
+  },
+  {
+   "name": "S1F0A1: feeFloor 1 without a fee payee",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [928, "0000000000000000000000000000000000000000000000000000000000000001"]
+    }
+   ],
+   "input_bytes": 196288,
+   "input_sha3": "65a00fb05b7da8ccb5ca94b9d70019ee86dc22d5b69fb9f0798047d229cb3316",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "MustBeZero(feeFloor)"
+  },
+  {
+   "name": "S1F0A1: fee 2^64",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [279, "01"]
+    }
+   ],
+   "input_bytes": 196288,
+   "input_sha3": "3a38b12288d073573bfdb94371826e5194eb2ccd6200392088333f8a4efa761b",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Fee"
+  },
+  {
+   "name": "S1F0A1: amount 2^64",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [311, "01"]
+    }
+   ],
+   "input_bytes": 196288,
+   "input_sha3": "6cc22bb750d1bc154e008bd933fd1e07104db5d90746daf307eb51ffdfc60bbc",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Amount"
+  },
+  {
+   "name": "S1F0A1: salt high half",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [576, "01"]
+    }
+   ],
+   "input_bytes": 196288,
+   "input_sha3": "808ef2200194414ed2dd9814218efd92cb7381ccbe9c2e1a6b01335863f89ab3",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Salt"
+  },
+  {
+   "name": "S1F0A1: toUA 1",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [192, "0000000000000000000000000000000000000000000000000000000000000001"]
+    }
+   ],
+   "input_bytes": 196288,
+   "input_sha3": "7ce4f368b1797d0863abfeb8f1eabc16afcab5ff7b30089bd12e16be65f8a1f7",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "MustBeZero(toUA)"
+  },
+  {
+   "name": "S1F0A1: amount 1",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [288, "0000000000000000000000000000000000000000000000000000000000000001"]
+    }
+   ],
+   "input_bytes": 196288,
+   "input_sha3": "0b99f04d3ec1a1e2e6feb26d9835b0369bf931b5144ed8e6ad14cb993bf5f0a9",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "MustBeZero(amount)"
+  },
+  {
+   "name": "S1F0A1: recipient 1",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [320, "0000000000000000000000000000000000000000000000000000000000000001"]
+    }
+   ],
+   "input_bytes": 196288,
+   "input_sha3": "27d8fd6e5bae22b9521d7d879d3f5f7b5314f5306c8b5b950da90a90348bd44f",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "MustBeZero(recipient)"
+  },
+  {
+   "name": "S1F0A1: last coefficient = q",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [130808, "000037bacbf07169"]
+    }
+   ],
+   "input_bytes": 196288,
+   "input_sha3": "25a6178015b17cd4612f4ec9fa54802fc1f44cc3a18c7c5ff034741474b0fa73",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Coefficient"
+  },
+  {
+   "name": "S1F0A1: empty proof",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "proof_resize": 0
+    }
+   ],
+   "input_bytes": 130821,
+   "input_sha3": "6d1bf022e6575a54a3723f232c8a24fb3c634e138f0b92bced557e48f054dad0",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "ProofLength"
+  },
+  {
+   "name": "S1F0A1: MAX_PROOF + 1",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "proof_resize": 98305
+    }
+   ],
+   "input_bytes": 229126,
+   "input_sha3": "f56e4c62ef38d9638490698fb3cdfc6bf26922c9a6b872764ebb4660fa6137fe",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "ProofLength"
+  },
+  {
+   "name": "S1F0A1: row L: taxFloor + 1",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [768, "0000000000000000000000000000000000000000000000000000000000000001"]
+    }
+   ],
+   "input_bytes": 196288,
+   "input_sha3": "9bbdd2cd783eff68b8a2a5fdec42e2b567f928afade2225209d286165fec9f25",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S1F0A1: row U: taxRateHi - 1",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [800, "000000000000000000000000000000000000000000000000000000000001869f"]
+    }
+   ],
+   "input_bytes": 196288,
+   "input_sha3": "5fb82a8262b225c4b7cd22cd5440c8a940f23c30974e92be3db810a57237d5b7",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S1F0A1: row M: minAmt over N",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [864, "00000000000000000000000000000000000000000000000000000000000003e9"]
+    }
+   ],
+   "input_bytes": 196288,
+   "input_sha3": "55be8577a1d3d821555e7f0db5ac5b1bf1f307852f0e4b8c42f20c1db1fcab09",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S1F0A1: row 7: fee + 1",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [256, "0000000000000000000000000000000000000000000000000000000000000008"]
+    }
+   ],
+   "input_bytes": 196288,
+   "input_sha3": "6af73899159298bccd9a4fa136528dc3a5bf19f96dac4f8f16b91aa8a8bbaa1b",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S1F0A1: payId changed",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_flip": [991, 0]
+    }
+   ],
+   "input_bytes": 196288,
+   "input_sha3": "606940a6e64b1d51ca81a9f4097c4503b9d74c179b785561bc0c71d3e8a1b878",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S1F0A1: memoHash changed",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_flip": [639, 0]
+    }
+   ],
+   "input_bytes": 196288,
+   "input_sha3": "52b3814cb639edaf1fe26a794c14598236b2696dbe98ceb8e3842d1ebd4f2c5e",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S1F0A1: v_f low bit flipped",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_flip": [130559, 0]
+    }
+   ],
+   "input_bytes": 196288,
+   "input_sha3": "c2d97b900a3f41be41db58f1c53b70e41c1108fba447d64fd4533fe76c2113a7",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S1F0A1: proof middle byte bit 3 flipped",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "proof_flip": [32733, 3]
+    }
+   ],
+   "input_bytes": 196288,
+   "input_sha3": "643793764a89f782c0a542ea170fe6de7af575a92ea5325b661d9ea6933dd985",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S1F0A1: another form's proof",
+   "form": "TRANSFER-TAX",
+   "case": "S1F0A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "tax_proof_from": "S1F1A1"
+    }
+   ],
+   "input_bytes": 211423,
+   "input_sha3": "70db3d0d7f45571a6c18b8d3771968b8dfff34b1f8f15fa86c6b7c68a8670374",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S1F1A0: opTag of op 1",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [0, "ef22f3d1c1fc2edc565522eb73ca8cb782e8780eaf9b1f677965dd0cd5275414"]
+    }
+   ],
+   "input_bytes": 228674,
+   "input_sha3": "bb2e02d1711b2f38df6a913301d3a5c778fdcf2609064da36238a47147c2689f",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "OpTag"
+  },
+  {
+   "name": "S1F1A0: under op 7",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "op": 7
+    }
+   ],
+   "input_bytes": 228674,
+   "input_sha3": "23409ae30f37818f34f76379964ce273764490ed2730e2fc6686c0e73e94eed9",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "OpTag"
+  },
+  {
+   "name": "S1F1A0: unknown proofSystemId (zero word)",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [32, "0000000000000000000000000000000000000000000000000000000000000000"]
+    }
+   ],
+   "input_bytes": 228674,
+   "input_sha3": "49a4a56ba8ea7d1fec92ad82f6c9f68a720649b66b68b78e50400f61596f938a",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "ProofSystemId"
+  },
+  {
+   "name": "S1F1A0: PQZL proofSystemId",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [32, "9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2"]
+    }
+   ],
+   "input_bytes": 228674,
+   "input_sha3": "fdad37f74c8a7f4e2231670d7c9f7aca81a3ac89d21453beb71dc1b8e77a9a49",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "ProofSystemId"
+  },
+  {
+   "name": "S1F1A0: PQZL split proofSystemId",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [32, "63c37fa44773530621cbda7993baa450a3212626bd798e91b78a95fbfd6a3194"]
+    }
+   ],
+   "input_bytes": 228674,
+   "input_sha3": "c8805d8a351c708aab132b38e80d86151e13a1b32de460e98c35c043a4623f1c",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "ProofSystemId"
+  },
+  {
+   "name": "S1F1A0: the other tax proofSystemId",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [32, "c8056f776726c0b18adc209e5e0e00b2ed050ce7a87d735134ba0569fff34882"]
+    }
+   ],
+   "input_bytes": 228674,
+   "input_sha3": "f28535df5a8cb2f31ce0fc843791349b8d316479bb2b79a7b7b311dc45bd8f58",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Length"
+  },
+  {
+   "name": "S1F1A0: auditorOn 2",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [448, "0000000000000000000000000000000000000000000000000000000000000002"]
+    }
+   ],
+   "input_bytes": 228674,
+   "input_sha3": "da38ca89c9501c20640465b4a14b640345a10fd0ced611582b65669e5f1497ae",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "AuditorOn"
+  },
+  {
+   "name": "S1F1A0: auditorOn flipped",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [448, "0000000000000000000000000000000000000000000000000000000000000001"]
+    }
+   ],
+   "input_bytes": 228674,
+   "input_sha3": "5cf0038155230f21a0693704d3bf5c1b5f9b0262238e71f86b03dec99df9a0fd",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Length"
+  },
+  {
+   "name": "S1F1A0: feePayee flipped",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [704, "0000000000000000000000000000000000000000000000000000000000000000"]
+    }
+   ],
+   "input_bytes": 228674,
+   "input_sha3": "b4e6b6b10d7c7faa4e1942cb07c9a7ce51569797042b572cbefd83d728389cf9",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Length"
+  },
+  {
+   "name": "S1F1A0: statement length - 1",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_resize": 149119
+    }
+   ],
+   "input_bytes": 228673,
+   "input_sha3": "6ee0677ac8753b2cb363ea109ca5ab3dd9571fcccbdc95c0840c3de4fb0d6420",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Length"
+  },
+  {
+   "name": "S1F1A0: statement length + 1",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_resize": 149121
+    }
+   ],
+   "input_bytes": 228675,
+   "input_sha3": "2b38de13e6bc5c50ecc7356b44bcc3b9efeade543245bdde8d6000ff115213ff",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Length"
+  },
+  {
+   "name": "S1F1A0: header cut",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_resize": 600
+    }
+   ],
+   "input_bytes": 80154,
+   "input_sha3": "54187001f8eb11f1cd1e849044a30fb6c9fc752a821fe1cf79f768b33f9d6902",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Length"
+  },
+  {
+   "name": "S1F1A0: taxRateLo over its range",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [736, "00000000000000000000000000000000000000000000000000000000000f4241"]
+    }
+   ],
+   "input_bytes": 228674,
+   "input_sha3": "a820a70f2f6ac1085c9c354c7e306b1f06202dff613b68a7fa44fd3e7815cf95",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "TaxWord(taxRateLo)"
+  },
+  {
+   "name": "S1F1A0: taxFloor over its range",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [791, "01"]
+    }
+   ],
+   "input_bytes": 228674,
+   "input_sha3": "e577291b5e52cdbee77eb2bc48386d8d36dfc12d9b4e0ebb38b91588fe4b3d64",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "TaxWord(taxFloor)"
+  },
+  {
+   "name": "S1F1A0: taxRateHi over its range",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [800, "00000000000000000000000000000000000000000000000000000000000f4241"]
+    }
+   ],
+   "input_bytes": 228674,
+   "input_sha3": "8b653c3c1cdcf96808196af3a671b328f1d600f077472daf6daea341ade64907",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "TaxWord(taxRateHi)"
+  },
+  {
+   "name": "S1F1A0: taxCap over its range",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [855, "01"]
+    }
+   ],
+   "input_bytes": 228674,
+   "input_sha3": "2b6efde69202239895fb1c5f691f7d76760e33bb842aafed67afc73ad6d76b1a",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "TaxWord(taxCap)"
+  },
+  {
+   "name": "S1F1A0: minAmt over its range",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [887, "01"]
+    }
+   ],
+   "input_bytes": 228674,
+   "input_sha3": "214bccf9009ebbbfd71c564736860e7ae80abdb5301cb49a06bcd6d4ccc17c25",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "TaxWord(minAmt)"
+  },
+  {
+   "name": "S1F1A0: feeRateLo over its range",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [896, "00000000000000000000000000000000000000000000000000000000000f4241"]
+    }
+   ],
+   "input_bytes": 228674,
+   "input_sha3": "d93e0b90e15a2d8cd067c66fca63c96141c6d919c53597b4217eddbaaf1fc9b3",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "TaxWord(feeRateLo)"
+  },
+  {
+   "name": "S1F1A0: feeFloor over its range",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [951, "01"]
+    }
+   ],
+   "input_bytes": 228674,
+   "input_sha3": "4ec4438ec526dd46b4387dea449eefb890cd2d0de613a2a2da176443d1477fac",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "TaxWord(feeFloor)"
+  },
+  {
+   "name": "S1F1A0: fee 2^64",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [279, "01"]
+    }
+   ],
+   "input_bytes": 228674,
+   "input_sha3": "c88378a701c1560ce43c791ee45e47592af2e2c3981eaf9e3f3ba0d54fc36138",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Fee"
+  },
+  {
+   "name": "S1F1A0: amount 2^64",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [311, "01"]
+    }
+   ],
+   "input_bytes": 228674,
+   "input_sha3": "99f475a52ba4a897e21d5ef895ab024eead14ba72d2301b756efc49d8330b32a",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Amount"
+  },
+  {
+   "name": "S1F1A0: salt high half",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [576, "01"]
+    }
+   ],
+   "input_bytes": 228674,
+   "input_sha3": "fa1f9831effa47ba19128ff550a55b1a1720df592269a08b4f32f16d01438e93",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Salt"
+  },
+  {
+   "name": "S1F1A0: toUA 1",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [192, "0000000000000000000000000000000000000000000000000000000000000001"]
+    }
+   ],
+   "input_bytes": 228674,
+   "input_sha3": "d1d659ce1ee9b53600c208fb112dfcf3b5e5a47b69d52f0ddba468c53109554c",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "MustBeZero(toUA)"
+  },
+  {
+   "name": "S1F1A0: amount 1",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [288, "0000000000000000000000000000000000000000000000000000000000000001"]
+    }
+   ],
+   "input_bytes": 228674,
+   "input_sha3": "c3cc0e32c6e22c8ef05101ebdad4a59e99804041c81ba3ce2c9dc1e4f5327d4f",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "MustBeZero(amount)"
+  },
+  {
+   "name": "S1F1A0: recipient 1",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [320, "0000000000000000000000000000000000000000000000000000000000000001"]
+    }
+   ],
+   "input_bytes": 228674,
+   "input_sha3": "ae44fcabb876ed8ab7eac6b46f484812fc7dd039822922d44021386047a1627a",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "MustBeZero(recipient)"
+  },
+  {
+   "name": "S1F1A0: last coefficient = q",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [149112, "000037bacbf07169"]
+    }
+   ],
+   "input_bytes": 228674,
+   "input_sha3": "b1561eeaf4f213178b83c8611fe82cec3a68503a62ca115a57e9de4aded99758",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Coefficient"
+  },
+  {
+   "name": "S1F1A0: empty proof",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "proof_resize": 0
+    }
+   ],
+   "input_bytes": 149125,
+   "input_sha3": "88a3855f67bd5ed2b2cd33ee698024e224e7b9895dee7dd5e37176d650b9fc7d",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "ProofLength"
+  },
+  {
+   "name": "S1F1A0: MAX_PROOF + 1",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "proof_resize": 98305
+    }
+   ],
+   "input_bytes": 247430,
+   "input_sha3": "e1f1618edeee045439a958e0ba882e028bd98d4733a6467bf6285fe84955d481",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "ProofLength"
+  },
+  {
+   "name": "S1F1A0: row L: taxFloor + 1",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [768, "0000000000000000000000000000000000000000000000000000000000000001"]
+    }
+   ],
+   "input_bytes": 228674,
+   "input_sha3": "85cd082b3cd2af35221274032f3b4bdd374fd287b091232ac301eca573168d8b",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S1F1A0: row U: taxRateHi - 1",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [800, "000000000000000000000000000000000000000000000000000000000001869f"]
+    }
+   ],
+   "input_bytes": 228674,
+   "input_sha3": "7c635019a1b4f28a1d1e9037c5ce52c7325fd3f22af3b4a81b0d14f122d2ec40",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S1F1A0: row M: minAmt over N",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [864, "00000000000000000000000000000000000000000000000000000000000003e9"]
+    }
+   ],
+   "input_bytes": 228674,
+   "input_sha3": "47d4e351442fe3e1abf2bd855d31b88c2e35d69f87fe70722350425cc1f3fe83",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S1F1A0: row F: feeFloor + 1",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [928, "0000000000000000000000000000000000000000000000000000000000000001"]
+    }
+   ],
+   "input_bytes": 228674,
+   "input_sha3": "4fec8b4926c55d0a74a09bb00a0fba5f18e5f4c0a9a4eacd7c04a1e553113afb",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S1F1A0: row 7: fee + 1",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [256, "0000000000000000000000000000000000000000000000000000000000000008"]
+    }
+   ],
+   "input_bytes": 228674,
+   "input_sha3": "1ef859a523a0c360057037f54fb643b666a242da38c363435a4a04bad6e20785",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S1F1A0: payId changed",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_flip": [991, 0]
+    }
+   ],
+   "input_bytes": 228674,
+   "input_sha3": "ab419ac9dc7ce7282c113a398ecf37ddbcb1344adffbf7a942e6d358d24a2d66",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S1F1A0: memoHash changed",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_flip": [639, 0]
+    }
+   ],
+   "input_bytes": 228674,
+   "input_sha3": "4b781b8889da0e492a440198a717242d424711cd641ce05459593a4978effce7",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S1F1A0: v_f low bit flipped",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_flip": [149119, 0]
+    }
+   ],
+   "input_bytes": 228674,
+   "input_sha3": "bd811dfe307507e242898dfa33e368867224c878f3ec89a2b10fd0e2e3d9fb58",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S1F1A0: proof middle byte bit 3 flipped",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "proof_flip": [39774, 3]
+    }
+   ],
+   "input_bytes": 228674,
+   "input_sha3": "6fe5f360010b97ac90ef8af98331e6fa0ed1582bd1e5919eab1028cbd61e8946",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S1F1A0: another form's proof",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A0",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "tax_proof_from": "S1F0A0"
+    }
+   ],
+   "input_bytes": 213843,
+   "input_sha3": "26ed72cb23d2b385a3626a2f9324862f5df3b9bcc3ab95392dcb4f0b341759c7",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S1F1A1: opTag of op 1",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [0, "ef22f3d1c1fc2edc565522eb73ca8cb782e8780eaf9b1f677965dd0cd5275414"]
+    }
+   ],
+   "input_bytes": 248543,
+   "input_sha3": "9d5234e0aeced252b34c1d550016ef3b6a711947f3546dd46108d5ff5fadc542",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "OpTag"
+  },
+  {
+   "name": "S1F1A1: under op 7",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "op": 7
+    }
+   ],
+   "input_bytes": 248543,
+   "input_sha3": "ecdf1cdf5b1430395fbf8fb4c1a1f24e6f0088cf223befa9f968a83bb38fe123",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "OpTag"
+  },
+  {
+   "name": "S1F1A1: unknown proofSystemId (zero word)",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [32, "0000000000000000000000000000000000000000000000000000000000000000"]
+    }
+   ],
+   "input_bytes": 248543,
+   "input_sha3": "78bbc383e56778f2bd348d80e5721c443da7d9f4e75f1face3ba6226fd19ee37",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "ProofSystemId"
+  },
+  {
+   "name": "S1F1A1: PQZL proofSystemId",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [32, "9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2"]
+    }
+   ],
+   "input_bytes": 248543,
+   "input_sha3": "937b9378b8e042dacb5cc9bbac9352d79c4e08f10b1ef6f2d4080314f502a24b",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "ProofSystemId"
+  },
+  {
+   "name": "S1F1A1: PQZL split proofSystemId",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [32, "63c37fa44773530621cbda7993baa450a3212626bd798e91b78a95fbfd6a3194"]
+    }
+   ],
+   "input_bytes": 248543,
+   "input_sha3": "606476ea8aaedae76629fe3bc8ab88377eaee450adcdc4be0abbaa07dd93f306",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "ProofSystemId"
+  },
+  {
+   "name": "S1F1A1: the other tax proofSystemId",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [32, "c8056f776726c0b18adc209e5e0e00b2ed050ce7a87d735134ba0569fff34882"]
+    }
+   ],
+   "input_bytes": 248543,
+   "input_sha3": "50fec6ee294d50c5076a6b47afd9547b8bd280a13a3ec826d32c20bf34fab3d8",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Length"
+  },
+  {
+   "name": "S1F1A1: auditorOn 2",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [448, "0000000000000000000000000000000000000000000000000000000000000002"]
+    }
+   ],
+   "input_bytes": 248543,
+   "input_sha3": "c141f9a1c5fd6f56e5fedfaeca67d6eca3674ea006407321087c810460c0772e",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "AuditorOn"
+  },
+  {
+   "name": "S1F1A1: auditorOn flipped",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [448, "0000000000000000000000000000000000000000000000000000000000000000"]
+    }
+   ],
+   "input_bytes": 248543,
+   "input_sha3": "b715304e1d2e884938bf3a40d6d3822d6d4f2c7a8526a1f785182d7886b6c4e5",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Length"
+  },
+  {
+   "name": "S1F1A1: feePayee flipped",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [704, "0000000000000000000000000000000000000000000000000000000000000000"]
+    }
+   ],
+   "input_bytes": 248543,
+   "input_sha3": "3f4775fe76e516df589e414c99df86109c47e451fa49a2570124355714330f12",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Length"
+  },
+  {
+   "name": "S1F1A1: statement length - 1",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_resize": 167935
+    }
+   ],
+   "input_bytes": 248542,
+   "input_sha3": "6b8edf79c9febbb576e948d2a22399f595e55d3ce4d40622eca9a5e766d67d4c",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Length"
+  },
+  {
+   "name": "S1F1A1: statement length + 1",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_resize": 167937
+    }
+   ],
+   "input_bytes": 248544,
+   "input_sha3": "7f8199346ee87a1e9bca586258096f206fc3771cfdd6b31095e6cf9d85187a53",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Length"
+  },
+  {
+   "name": "S1F1A1: header cut",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_resize": 600
+    }
+   ],
+   "input_bytes": 81207,
+   "input_sha3": "b5f2c61f233db431cc048f3363a04476d7aa3dfadbca6c0f2d38f43623367527",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Length"
+  },
+  {
+   "name": "S1F1A1: taxRateLo over its range",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [736, "00000000000000000000000000000000000000000000000000000000000f4241"]
+    }
+   ],
+   "input_bytes": 248543,
+   "input_sha3": "f01909d3fb5cb6484b6124c8f2e0e3d1aad95691f978cc145800ae074d854273",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "TaxWord(taxRateLo)"
+  },
+  {
+   "name": "S1F1A1: taxFloor over its range",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [791, "01"]
+    }
+   ],
+   "input_bytes": 248543,
+   "input_sha3": "13fd444a891db97797c370df37b19413e6728d084776bf1a1e0cfcf2d6475996",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "TaxWord(taxFloor)"
+  },
+  {
+   "name": "S1F1A1: taxRateHi over its range",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [800, "00000000000000000000000000000000000000000000000000000000000f4241"]
+    }
+   ],
+   "input_bytes": 248543,
+   "input_sha3": "74f39937ddb3c3d3a11d8910d9b70c62cd1a6cc5e22ae9ea1d8088037879901e",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "TaxWord(taxRateHi)"
+  },
+  {
+   "name": "S1F1A1: taxCap over its range",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [855, "01"]
+    }
+   ],
+   "input_bytes": 248543,
+   "input_sha3": "4fc219465fe31a5c71d05d6eb99663ca1279b0092224aa4fc7c7c487f79ede50",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "TaxWord(taxCap)"
+  },
+  {
+   "name": "S1F1A1: minAmt over its range",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [887, "01"]
+    }
+   ],
+   "input_bytes": 248543,
+   "input_sha3": "970f994363a325fa592abb86449aaf9568b0880a5c1d492b0b2a7bfcd6b2e870",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "TaxWord(minAmt)"
+  },
+  {
+   "name": "S1F1A1: feeRateLo over its range",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [896, "00000000000000000000000000000000000000000000000000000000000f4241"]
+    }
+   ],
+   "input_bytes": 248543,
+   "input_sha3": "c1454aaa24e542016cd9c5a94ec7423023e28fd920006a3d46791d3b8c9afab4",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "TaxWord(feeRateLo)"
+  },
+  {
+   "name": "S1F1A1: feeFloor over its range",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [951, "01"]
+    }
+   ],
+   "input_bytes": 248543,
+   "input_sha3": "7698afdf64673e7afb2021a2aa114cc12c5c239b3c264c86eb2e9edcdc3f82c7",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "TaxWord(feeFloor)"
+  },
+  {
+   "name": "S1F1A1: fee 2^64",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [279, "01"]
+    }
+   ],
+   "input_bytes": 248543,
+   "input_sha3": "d3f3d2499fe38899a6e58b98e46be46d0a46ca1084833dbb30765c371493f14e",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Fee"
+  },
+  {
+   "name": "S1F1A1: amount 2^64",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [311, "01"]
+    }
+   ],
+   "input_bytes": 248543,
+   "input_sha3": "4af6e92fba1a6cd18e3d0f0e637250519bff6cebfe6bc9cae3eb9987c1e0852f",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Amount"
+  },
+  {
+   "name": "S1F1A1: salt high half",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [576, "01"]
+    }
+   ],
+   "input_bytes": 248543,
+   "input_sha3": "456a14f33933e91a7d433603deb4550288d4de0d32f1c8a464d036339a3d913f",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Salt"
+  },
+  {
+   "name": "S1F1A1: toUA 1",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [192, "0000000000000000000000000000000000000000000000000000000000000001"]
+    }
+   ],
+   "input_bytes": 248543,
+   "input_sha3": "14f9e2af003d759896ac6f1889079807983e944efaf8b763d6c02147e79e3db5",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "MustBeZero(toUA)"
+  },
+  {
+   "name": "S1F1A1: amount 1",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [288, "0000000000000000000000000000000000000000000000000000000000000001"]
+    }
+   ],
+   "input_bytes": 248543,
+   "input_sha3": "4bc6f8ae01e8d725354129ce567fb5830cc7683a811f34c543ec9334f9400704",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "MustBeZero(amount)"
+  },
+  {
+   "name": "S1F1A1: recipient 1",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [320, "0000000000000000000000000000000000000000000000000000000000000001"]
+    }
+   ],
+   "input_bytes": 248543,
+   "input_sha3": "61048715c2cb04b281eebf23e7e5820103c255ecc8dc6f08a8edeeac3123f84a",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "MustBeZero(recipient)"
+  },
+  {
+   "name": "S1F1A1: last coefficient = q",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [167928, "000037bacbf07169"]
+    }
+   ],
+   "input_bytes": 248543,
+   "input_sha3": "89b6fd5f0a31803bd7503e66a8c02b5257fa173b4a5597c8eed92176ed66dc34",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Coefficient"
+  },
+  {
+   "name": "S1F1A1: empty proof",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "proof_resize": 0
+    }
+   ],
+   "input_bytes": 167941,
+   "input_sha3": "9ce718470490a3487fc471b0fd3667917d49bf2da99066973aa8ab87f95e3764",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "ProofLength"
+  },
+  {
+   "name": "S1F1A1: MAX_PROOF + 1",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "proof_resize": 98305
+    }
+   ],
+   "input_bytes": 266246,
+   "input_sha3": "457a828f982c110b1a89eb4233cd37abf04f48d8a8fe05047ea209684ee283f3",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "ProofLength"
+  },
+  {
+   "name": "S1F1A1: row L: taxFloor + 1",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [768, "0000000000000000000000000000000000000000000000000000000000000001"]
+    }
+   ],
+   "input_bytes": 248543,
+   "input_sha3": "88c1e985df8c5e1f1cb60795e027a488ffa19e84046f3fcb21d70986680d0789",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S1F1A1: row U: taxRateHi - 1",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [800, "000000000000000000000000000000000000000000000000000000000001869f"]
+    }
+   ],
+   "input_bytes": 248543,
+   "input_sha3": "3fb7494dd336ca29aab768a653b92d5878fd33bdd5dc09a7a4b0491aa82eb4d6",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S1F1A1: row M: minAmt over N",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [864, "00000000000000000000000000000000000000000000000000000000000003e9"]
+    }
+   ],
+   "input_bytes": 248543,
+   "input_sha3": "52793509425beea925aaba2d828bfd24fe8e9236b0141ebfa431f27032f6d0c3",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S1F1A1: row F: feeFloor + 1",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [928, "0000000000000000000000000000000000000000000000000000000000000001"]
+    }
+   ],
+   "input_bytes": 248543,
+   "input_sha3": "cf231ffe7f12240c2e967a31cbc985d2fb53aaeeb78ed544ddd2143de991dafd",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S1F1A1: row 7: fee + 1",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_set": [256, "0000000000000000000000000000000000000000000000000000000000000008"]
+    }
+   ],
+   "input_bytes": 248543,
+   "input_sha3": "523786169caf87593214318ce7acf8c098a34be17431d2d8b8bc6dd1506bb27e",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S1F1A1: payId changed",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_flip": [991, 0]
+    }
+   ],
+   "input_bytes": 248543,
+   "input_sha3": "b66c7955d0f2982f2a4b5333ee71bd6237f4582cbbdf038c19e890d7a2c7be8e",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S1F1A1: memoHash changed",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_flip": [639, 0]
+    }
+   ],
+   "input_bytes": 248543,
+   "input_sha3": "4df85c69981acc731e7bbdef0ab9b006941d7fa57533fb47e0341d1a3ec0933c",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S1F1A1: v_f low bit flipped",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "stmt_flip": [167551, 0]
+    }
+   ],
+   "input_bytes": 248543,
+   "input_sha3": "4009b71b61341e7f7799db5187dcacc9b676bdec2849e949bef319254a8f66ca",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S1F1A1: proof middle byte bit 3 flipped",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "proof_flip": [40301, 3]
+    }
+   ],
+   "input_bytes": 248543,
+   "input_sha3": "59309fd0e009133bada7ecc24fc20203476215848637ab70c1f8791e7a16d85d",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "S1F1A1: another form's proof",
+   "form": "TRANSFER-TAX",
+   "case": "S1F1A1",
+   "id": "pqzl_tax_split",
+   "edits": [
+    {
+     "tax_proof_from": "S1F0A1"
+    }
+   ],
+   "input_bytes": 233408,
+   "input_sha3": "01392094cff0691691700615cd018c47e3f16334bb83e1f894f9cad6f4ea2b33",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
   }
  ],
  "openings": [

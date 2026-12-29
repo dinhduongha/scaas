@@ -57,9 +57,7 @@ abstract contract NormalPqzTokenCore is NormalTokenCore, PqzLayer, PqzPoolLayer 
             cfg.rescueTo,
             cfg.roles,
             _validBits(),
-            _roleBits(),
-            _contractOnlyBits(),
-            _registry()
+            _roleBits()
         );
         PqzStateLib.init(cfg.conf, _registry(), _pqzVerifier(), FACTORY);
         if (cfg.initialSupply != 0) _mint(cfg.initialHolder, cfg.initialSupply);

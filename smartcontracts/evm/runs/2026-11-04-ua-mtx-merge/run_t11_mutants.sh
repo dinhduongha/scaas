@@ -6,6 +6,7 @@
 # Writes ../2026-11-04-ua-mtx-merge-t11-mutants.txt (mutant | tests that went red | rc); full output in git-ignored
 # mutant-t11-<name>.log beside this script. A mutant whose test file fails to load is reported LOAD ERROR (it kills nothing).
 set -uo pipefail
+python3 -I "$(dirname "$0")/../../../../scripts/mutant_guard.py" takes '' '' -- "$@" || exit 2
 here=$(cd "$(dirname "$0")" && pwd)
 ck="$here/../../../../clients/clientkeys"
 capped="$here/../../../../scripts/capped"

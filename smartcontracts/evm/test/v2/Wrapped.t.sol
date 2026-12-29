@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.20;
 
+import {SSTORE2} from "../../src/common/SSTORE2.sol";
+import {UAKinds} from "../../src/ua/UAKinds.sol";
 import {stdJson} from "forge-std/StdJson.sol";
 import {V2Fixture, Rate, wrappedInit} from "./helpers/V2Fixture.sol";
 import {RateAdminForwarder} from "./helpers/V2Mocks.sol";
@@ -64,9 +66,16 @@ contract WrappedTest is V2Fixture {
         c.roles.rateAdmin = nid(address(new RateAdminForwarder()));
         vm.expectRevert(abi.encodeWithSelector(IGovernance.RoleWithoutFeature.selector, RATE));
         this.initExt(us, abi.encode(c));
-        c = wrappedInit(us, one, one, 6, _adjustable(bob), address(0), address(0));
+        // an EOA rate admin: granted at creation (level 0, CTR-GOV-0038), refused at level 2
+        c = wrappedInit(us, one, one, 6, _adjustable(bob), address(0), wrapperOwner);
+        IGovernance g = IGovernance(this.initExt(us, abi.encode(c)));
+        assertTrue(g.hasRole(RATE, nid(bob)));
+        bytes32 u = EnvKit.codeUidOf(address(g));
+        vm.startPrank(wrapperOwner);
+        g.setRoleHolderLevel(2, u);
         vm.expectRevert(abi.encodeWithSelector(IGovernance.RoleNotContract.selector, RATE, bob));
-        this.initExt(us, abi.encode(c));
+        g.grantRole(RATE, nid(bob), u);
+        vm.stopPrank();
         // adjustable without an initial rate admin is valid: the owner grants the role later
         c = wrappedInit(us, one, one, 6, _adjustable(address(0)), address(0), wrapperOwner);
         WrappedToken t = WrappedToken(this.initExt(us, abi.encode(c)));
@@ -180,6 +189,26 @@ contract WrappedTest is V2Fixture {
         t.disableWrap(address(usdc), "late", EnvKit.codeUidOf(address(t)));
     }
 
+    /// PFS-0023: the reason is in the leg's record; a zero one reads 0 and writes no word (the call's stores counted).
+    function test_disableWrap_reasonInState() public {
+        (address[] memory us, uint256[] memory one) = _two();
+        WrappedToken t = _multi(us, one, one, _fixedRate(), bob);
+        bytes32 uid = EnvKit.codeUidOf(address(t));
+        vm.record();
+        vm.prank(bob);
+        t.disableWrap(address(usdt), "depeg", uid);
+        (, bytes32[] memory withReason) = vm.accesses(address(t));
+        vm.record();
+        vm.prank(bob);
+        t.disableWrap(address(usdc), 0, uid);
+        (, bytes32[] memory without) = vm.accesses(address(t));
+        (,,,, bool on, bytes32 reason) = t.legOf(address(usdt));
+        assertTrue(!on && reason == "depeg", "the reason given");
+        (,,,, on, reason) = t.legOf(address(usdc));
+        assertTrue(!on && reason == 0, "none given");
+        assertEq(without.length + 1, withReason.length, "no word for none");
+    }
+
     function test_guardianRenounces() public {
         (address[] memory us, uint256[] memory one) = _two();
         WrappedToken t = _multi(us, one, one, _fixedRate(), bob);
@@ -266,6 +295,57 @@ contract WrappedTest is V2Fixture {
         ];
         for (uint256 k; k < kinds.length; ++k) {
             _requireErrorsIn("MtxPipelineLib", kinds[k]);
+            _requireErrorsIn("RoleHolderLevelLib", kinds[k]);
+        }
+        _requireErrorsIn("RoleHolderLevelLib", "SCaaSDex");
+    }
+
+    /// The same for the ledger bodies, the auditor list and the router's checks, moved to linked libraries (owner 2026-12-24):
+    /// a frame of its own, for the artifacts of one test fill the memory gas.
+    function test_movedLibraryErrorsAreInTheFaceAbi() public view {
+        _requireErrorsIn("FaceLedgerLib", "NormalZetherRegulatedToken");
+        _requireErrorsIn("FaceLedgerLib", "WrappedZetherRegulatedToken");
+        _requireErrorsIn("FaceLedgerLib", "WrappedPqzRegulatedToken");
+        _requireErrorsIn("ZetherAuditorLib", "NormalZetherToken");
+        _requireErrorsIn("ZetherAuditorLib", "WrappedZetherToken");
+        _requireErrorsIn("ZetherAuditorLib", "NormalZetherRegulatedToken");
+        _requireErrorsIn("ZetherAuditorLib", "WrappedZetherRegulatedToken");
+        _requireErrorsIn("GovernanceRouterLib", "GovernanceRouter");
+    }
+
+    function test_pqzAuditorErrorsAreInTheFaceAbi() public view {
+        _requireErrorsIn("PqzAuditorLib", "NormalPqzToken");
+        _requireErrorsIn("PqzAuditorLib", "WrappedPqzToken");
+        _requireErrorsIn("PqzAuditorLib", "NormalPqzRegulatedToken");
+        _requireErrorsIn("PqzAuditorLib", "WrappedPqzRegulatedToken");
+    }
+
+    /// The four libraries of the taxed payments, each against both faces it runs behind (review S3-02).
+    function test_taxLibraryErrorsAreInTheFaceAbi_zether() public view {
+        _requireErrorsIn("ZetherTaxLib", "NormalZetherRegulatedToken");
+        _requireErrorsIn("ZetherTaxLib", "WrappedZetherRegulatedToken");
+        _requireErrorsIn("ZetherPoolTaxLib", "NormalZetherRegulatedToken");
+        _requireErrorsIn("ZetherPoolTaxLib", "WrappedZetherRegulatedToken");
+    }
+
+    function test_taxLibraryErrorsAreInTheFaceAbi_pqz() public view {
+        _requireErrorsIn("PqzTaxLib", "NormalPqzRegulatedToken");
+        _requireErrorsIn("PqzTaxLib", "WrappedPqzRegulatedToken");
+        _requireErrorsIn("PqzPoolTaxLib", "NormalPqzRegulatedToken");
+        _requireErrorsIn("PqzPoolTaxLib", "WrappedPqzRegulatedToken");
+    }
+
+    /// What the two families' libraries raise on every kind: the data contract that fails, and on PQZ a starved check.
+    function test_storeAndGasErrorsAreInTheBaseFaceAbi() public view {
+        string[4] memory kinds = ["NormalZetherToken", "WrappedZetherToken", "NormalPqzToken", "WrappedPqzToken"];
+        for (uint256 k; k < 4; ++k) {
+            (bytes4[] memory have,) = _errorSelectors(_artifact(kinds[k]));
+            (bool store, bool starved) = (false, k < 2);
+            for (uint256 j; j < have.length; ++j) {
+                store = store || have[j] == SSTORE2.SSTORE2WriteFailed.selector;
+                starved = starved || have[j] == UAKinds.UAVerifyGas.selector;
+            }
+            assertTrue(store && starved, string.concat(kinds[k], " ABI lacks SSTORE2WriteFailed or UAVerifyGas"));
         }
     }
 

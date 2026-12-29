@@ -27,7 +27,12 @@ GUARD, SHAPE, NONE, SIGNER = "the guard", "the env-shape check", "none", "signin
 EVM = "smartcontracts/evm/"
 INVENTORY = {
     EVM + "script/DeployBase.sol": GUARD,
+    # the env guard only: the hook check of a kind 3 / 5 release (PWR-0016, `WRAP_HOOKLESS`) is `DeployBase`'s alone; e2e.py
+    # publishes on a local chain from this tree's own artifacts, which carry the hooks (review D-5)
     EVM + "script/pqz/e2e.py": GUARD,
+    # public wraps B6's kind 5 leg: runs e2e.py's release loop (its `PG.check` rows) on the local PQZ copy and wraps
+    # e2e.py's sender so the kind 5 deploy's approval is created only after that guard passed; it sends no deploy of its own
+    EVM + "script/pqz/public_wraps_e2e.py": GUARD,
     EVM + "script/onchain/pq.py": SHAPE,
     "docker/e2e.py": SHAPE,
     EVM + "script/onchain/PqzKeys.s.sol": SHAPE,
@@ -37,6 +42,8 @@ INVENTORY = {
     EVM + "script/pqz/test_e2e_linked.py": NONE,
     EVM + "script/release_tail.py": NONE,  # reads a landed release's call for the source check, sends nothing
     EVM + "script/test_publishers.py": NONE,
+    # the size gate's prose record (public wraps A2's note names the deploy), read by no tool that sends
+    EVM + "size-baseline/_comment.json": NONE,
     # on an anvil the test starts, one dependency zero, a literal of the test: never a shared chain
     "scaas-node/tests/e2e.rs": NONE,
     "scaas-pqz-verifier/tests/anvil.rs": NONE,
@@ -94,7 +101,8 @@ def out_of_scope(path):
 
 
 def tree(root=ROOT):
-    """{path: text} of the tree: tracked files and new ones not ignored (a new script counts before its commit)."""
+    """{path: text} of the tree: tracked files and new ones not ignored (a new script counts before its commit), those that
+    name the call or are in CALLS; `inventory` passes over every other one."""
     out = subprocess.run(
         ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
         cwd=root,
@@ -107,9 +115,11 @@ def tree(root=ROOT):
             continue
         try:
             with open(os.path.join(root, p), encoding="utf-8", errors="replace") as f:
-                files[p] = f.read()
+                text = f.read()
         except (FileNotFoundError, IsADirectoryError):
             continue  # deleted in the work tree, or a link to a directory
+        if p in CALLS or NAME.search(text):
+            files[p] = text
     return files
 
 
@@ -177,7 +187,7 @@ def test_publishOrder_namesAgree():
     sol = open(os.path.join(HERE, "pqz/PublishGuard.sol")).read()
     names = set(re.findall(r'string internal constant \w+ = "(PUBLISH_\w+)";', sol))
     assert names == PG.NAMES, names ^ PG.NAMES
-    assert len(names) == 6
+    assert len(names) == 7
 
 
 def test_harnessEnv_shape():

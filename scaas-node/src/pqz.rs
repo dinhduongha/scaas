@@ -96,6 +96,9 @@ fn debit_row(w: &Work) -> Option<&'static Row> {
     typed::verdict_slot(r).map(|_| r)
 }
 
+/// A payment's named inputs of its statement view (ABS-0010): the arguments, then the auditor it names.
+const PAYMENT: &[&str] = &["args", "auditorUA", "auditorKeyVersion", "auditorCheck"];
+
 /// The token's statement view of a PQZ debit row and its named inputs before `binding` (the forge artifact's ABI,
 /// `tests::views_are_the_contracts`).
 fn view_of(row: &str) -> Option<(String, &'static [&'static str])> {
@@ -103,17 +106,17 @@ fn view_of(row: &str) -> Option<(String, &'static [&'static str])> {
     Some(match row {
         "UAPqzTransferSingle" | "UAPqzTransferSingleCompact" => (
             format!(
-                "transferSingleStatement({},bytes32)",
+                "transferSingleStatement({},bytes32,uint64,uint8,bytes32)",
                 typed::abi_of("PqzTransferArgs")
             ),
-            &["args"],
+            PAYMENT,
         ),
         "UAPqzTransfer" | "UAPqzTransferCompact" => (
             format!(
-                "transferStatement({},bytes32)",
+                "transferStatement({},bytes32,uint64,uint8,bytes32)",
                 typed::abi_of("PqzMultiArgs")
             ),
-            &["args"],
+            PAYMENT,
         ),
         "UAPqzUnshield" => (
             format!("burnStatement({b},uint256,bytes32,bytes32)"),
@@ -122,6 +125,14 @@ fn view_of(row: &str) -> Option<(String, &'static [&'static str])> {
         "UAPqzUnshieldUnwrap" => (
             format!("unshieldUnwrapStatement({b},{u},bytes32)"),
             &["args", "unwrap"],
+        ),
+        // PTX-0033: the taxed payment's statement
+        "UAPqzPayWithTax" => (
+            format!(
+                "taxStatement({},bytes32,uint64,uint8,bytes32)",
+                typed::abi_of("PqzPayWithTaxArgs")
+            ),
+            PAYMENT,
         ),
         // PQP-0020, PQP-0061: step 1 of the pool's hidden deposit, the commitment and delivery beside op 1's `args`
         "UAPqzPoolDepositHidden" => (
@@ -147,7 +158,7 @@ fn hex(b: &[u8]) -> String {
 }
 
 /// The statement the token's own view builds for debit `row`'s named arguments and its envelope's binding, and `op` as the
-/// reference verifier reads it (scaas-pqz-verifier `Op`: `args`, `amount` / `recipient` or `unwrap`, `binding`; the sol types'
+/// reference verifier reads it (scaas-pqz-verifier `Op`: `args`, `amount` / `recipient`, `unwrap` or a payment's named auditor, `binding`; the sol types'
 /// serde form, small uints as numbers). A pool row's `op` (`commitment` / `delivery`) is built the same way but never sent:
 /// the reference verifier has no pool entry and the node fetches none ([`Verifier::fill`], NODE-JOB-0034). `None`: the view
 /// refused the op (its own refusal; the entry's simulation names it).
@@ -326,13 +337,18 @@ impl Verifier {
                 w.to, c.pqzVerifierEpoch
             )));
         }
-        let psid = chain
-            .call_view(w.to, IPqzToken::proofSystemIdCall {})
-            .await
-            .map_err(|e| match e {
-                SimError::Transport(e) => Refusal::Transport(format!("proofSystemId(): {e}")),
-                SimError::Revert(e) => Refusal::Policy(format!("proofSystemId(): {e}")),
-            })?;
+        // PTX-0021: a taxed payment's verdict carries the tax id, from the token's own view
+        let psid = if row.name == "UAPqzPayWithTax" {
+            chain
+                .call_view(w.to, IPqzToken::proofSystemIdTaxCall {})
+                .await
+        } else {
+            chain.call_view(w.to, IPqzToken::proofSystemIdCall {}).await
+        }
+        .map_err(|e| match e {
+            SimError::Transport(e) => Refusal::Transport(format!("proofSystemId(): {e}")),
+            SimError::Revert(e) => Refusal::Policy(format!("proofSystemId(): {e}")),
+        })?;
         // the op's own refusal (expired, malformed, a stale key version): the entry's simulation names it, never with a verdict
         let Some((statement, op)) = statement_of(chain, w.to, row, &vals).await? else {
             return Ok(());
@@ -352,7 +368,7 @@ impl Verifier {
         let usable = |v: &PqzVerdictArgs| {
             v.epoch == c.pqzVerifierEpoch && v.valid_until >= now() + self.cfg.valid_margin_secs
         };
-        // NODE-JOB-0034 (the Fable review's C-1): `POST /v1/pqz-verdict` serves the twelve debits only, so a pool entry's
+        // NODE-JOB-0034 (the Fable review's C-1): `POST /v1/pqz-verdict` serves the debits only, so a pool entry's
         // verdict is the job's own: without a usable one, no request and no renewal; the job waits as NODE-JOB-0022's
         // sourceless job does (zero sends, to its envelope's deadline)
         if row.entry.starts_with("mtxPool") && !job.as_ref().is_some_and(usable) {
@@ -586,7 +602,8 @@ mod tests {
     /// The views the node rebuilds a verdict from are the contract's: the forge artifact's selectors (`out/`, T45's ABI; group 3h
     /// T59: the three args tuples with `ownTag`, the four statement views moved, 0x3a3bb45a -> 0x931415ee, 0xffdee909 -> 0x8a2161ba,
     /// 0x23a72649 -> 0xda8c9eed, 0xf4834cb9 -> 0x8e4ccf2e; the three-key model (CTR-PQZ-0040): `uFrom` and the two `PqzOpening` in
-    /// `PqzTransferArgs`, 0x931415ee -> 0x50f9be2f).
+    /// `PqzTransferArgs`, 0x931415ee -> 0x50f9be2f; ABS-0010: the payments' views take the named auditor, 0x50f9be2f ->
+    /// 0x422d9eb6, 0x8a2161ba -> 0xd70229ff, `taxStatement` 0x44df76d2 -> 0x08a51b58).
     #[test]
     fn views_are_the_contracts() {
         assert_eq!(
@@ -598,18 +615,24 @@ mod tests {
             [0x1f, 0x3b, 0x28, 0xf2]
         );
         assert_eq!(
+            IPqzToken::proofSystemIdTaxCall::SELECTOR,
+            [0xd4, 0xfe, 0x0b, 0x9b]
+        );
+        assert_eq!(
             IPqzToken::envelopeBindingCall::SELECTOR,
             [0x35, 0xad, 0x08, 0xaa]
         );
-        const VIEWS: [(&str, [u8; 4]); 7] = [
-            ("UAPqzTransferSingle", [0x50, 0xf9, 0xbe, 0x2f]),
-            ("UAPqzTransferSingleCompact", [0x50, 0xf9, 0xbe, 0x2f]),
-            ("UAPqzTransfer", [0x8a, 0x21, 0x61, 0xba]),
-            ("UAPqzTransferCompact", [0x8a, 0x21, 0x61, 0xba]),
+        const VIEWS: [(&str, [u8; 4]); 8] = [
+            ("UAPqzTransferSingle", [0x42, 0x2d, 0x9e, 0xb6]),
+            ("UAPqzTransferSingleCompact", [0x42, 0x2d, 0x9e, 0xb6]),
+            ("UAPqzTransfer", [0xd7, 0x02, 0x29, 0xff]),
+            ("UAPqzTransferCompact", [0xd7, 0x02, 0x29, 0xff]),
             ("UAPqzUnshield", [0xda, 0x8c, 0x9e, 0xed]),
             ("UAPqzUnshieldUnwrap", [0x8e, 0x4c, 0xcf, 0x2e]),
             // PQP-0020, PQP-0061 (pqz-pool L2 review C-1): the hidden deposit's step 1, the commitment and delivery beside op 1's
             ("UAPqzPoolDepositHidden", [0xfe, 0x15, 0x70, 0x8b]),
+            // PTX-0033 (pqz-tax C8): the taxed payment's, `IPqzTaxedPayment.taxStatement`
+            ("UAPqzPayWithTax", [0x08, 0xa5, 0x1b, 0x58]),
         ];
         for (row, sel) in VIEWS {
             let v = statement_view(row).unwrap_or_else(|| panic!("{row}: no statement view"));

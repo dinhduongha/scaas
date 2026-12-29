@@ -1270,6 +1270,17 @@ fn reading_layer_against_anvil() {
             "R5: the token is of a release before 3h",
         );
     }
+    // PFS-0015: `proofStore()` 1 is read as 0 is, 2 refused: the wallet token's release answers it at the head
+    for mode in [1u8, 2] {
+        n.code(&IMPL, &json!(format!("0x60{mode:02x}60005260206000f3")));
+        let a = head(bal(on(wt_s, WALLET_REG, ua_wa), false));
+        if mode == 1 {
+            assert_eq!(words(a)["request"]["ua"], json!(ua_wa), "proofStore() = 1");
+        } else {
+            no(a, Some(0), "R5: the token is of a release before 3h");
+        }
+    }
+    n.code(&IMPL, &json!("0x60206000f3"));
     no(
         audit(on(CW_TOKEN, WALLET_REG, &saud), &sa, "0"),
         Some(2),
@@ -2216,12 +2227,27 @@ fn enc_one(t: &T) -> Vec<u8> {
         T::Arr(v) => [be(v.len() as u64).to_vec(), enc(v)].concat(),
     }
 }
-// `PqzTransferArgs` of the three-key model: `uFrom` before `sealedMemo`, then `openingTo` and `openingAuditor` (`PqzOpening`)
-const PA: &str =
-    "(uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes))";
-const UA_ENV: &str = "(bytes32,uint256,uint256,uint256,uint32,address,uint256,address)";
-const UA_SIG: &str = "(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])";
-const VERDICT: &str = "((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))";
+/// The relayed transfer entry `name`'s signature, the typed row's (`typed_ops.json`).
+fn relayed_abi(name: &str) -> String {
+    let p = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../smartcontracts/vectors/typed/typed_ops.json"
+    );
+    let v: Value = serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();
+    let op = name.replace("mtxConfidential", "UAPqz");
+    let abi = v["ops"][&op]["domains"]["pqz"]["abi"].as_str().unwrap();
+    assert!(abi.starts_with(&format!("{name}(")), "{abi}");
+    abi.to_string()
+}
+/// The direct entry's: the relayed one without the envelope, the first parameter, and `auth`, the last but one.
+fn direct_abi(name: &str) -> String {
+    const UA_ENV: &str = "((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),";
+    const UA_SIG: &str = ",(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])";
+    let s = relayed_abi(name).replacen(UA_ENV, "(", 1);
+    let auth = format!(",bytes{UA_SIG},((");
+    assert_eq!(s.matches(&auth).count(), 1, "{s}");
+    s.replace(&auth, ",bytes,((")
+}
 /// An empty `PqzOpening` (every field empty or 0: a token without the opening).
 fn opening() -> T {
     T::Tup(vec![T::B(vec![]), T::W([0; 32]), T::B(vec![])])
@@ -2229,8 +2255,9 @@ fn opening() -> T {
 fn sig() -> T {
     T::Tup(vec![T::B(vec![]), T::B(vec![]), T::Arr(vec![])])
 }
-fn verdict() -> T {
-    T::Tup(vec![T::Tup((0..7).map(|_| T::W([0; 32])).collect()), sig()])
+fn verdict(statement_hash: Word) -> T {
+    let word = |i| T::W(if i == 3 { statement_hash } else { [0; 32] });
+    T::Tup(vec![T::Tup((0..7).map(word).collect()), sig()])
 }
 
 /// A fixture debit: the sender key's index, its UA, the debit's extra fields, its op, its envelope (relayed) or none, LOG.
@@ -2250,11 +2277,27 @@ fn logged(prefix: &[u8], topics: [Word; 4], data: &[u8]) -> Vec<u8> {
 /// `balanceProven` through the reader over a token whose credits came by LOG and by NONE (a direct op 1 with a memo, a relayed
 /// op 1 by its envelope, an op 7 with the auditor): the value equals `balance`'s over the same state; the reader's words name
 /// each credit's history; a node that hides the `PqzDebitProof` logs, and a credit's transaction sent to another contract, are
-/// refused by name.
+/// refused by name. On a `PRECOMPILE` token no row of the verifier fee is read (PFS-0016).
 #[cfg(not(feature = "vectors"))]
 #[test]
 #[ignore]
 fn balance_proven_against_anvil() {
+    proven_against_anvil(false);
+}
+
+/// PFS-0016: the same credits on an `OFFCHAIN` token, the direct one paid before the token's first fee, the relayed one in the block
+/// of its second, both read after a third: the reader hands the fee in force at the call's block first, then the others, and the
+/// verdict's statement hash decides; with the paid fee's row changed the credit is refused by name.
+#[cfg(not(feature = "vectors"))]
+#[test]
+#[ignore]
+fn balance_proven_offchain_against_anvil() {
+    proven_against_anvil(true);
+}
+
+#[cfg(not(feature = "vectors"))]
+fn proven_against_anvil(offchain: bool) {
+    use scaas_ua::facade::pqz::{bind_mode, Mode, Verification};
     if st::SET != SET {
         return;
     }
@@ -2340,13 +2383,14 @@ fn balance_proven_against_anvil() {
             json!({"chainId": chain_id, "chainUid": genesis, "token": hx(&token), "registry": hx(&reg)}),
         )
     };
-    let bind = |b: &Word, mode: u64| {
-        let b = if *b == [0; 32] {
-            scaas_ua::keccak256(b"SCAAS-PQZ-DIRECT-MODE-V1")
+    let bind = |b: &Word, mode: u64, verifier_fee: u64| {
+        let mode = [Mode::Hash, Mode::Bundle][mode as usize];
+        let v = if offchain {
+            Verification::Offchain { verifier_fee }
         } else {
-            *b
+            Verification::Precompile
         };
-        scaas_ua::keccak256(&[b, be(mode)].concat())
+        bind_mode(b, mode, v)
     };
     let pk = |i: usize| hx(&keys[i].pk());
     // (sender key, the debit request's extra fields, op, the envelope or none, LOG)
@@ -2412,7 +2456,9 @@ fn balance_proven_against_anvil() {
             true,
         ),
     ];
-    for (i, ua, extra, op, envelope, log) in steps {
+    let mut blocks = vec![];
+    let fees = if offchain { [0, 0, 9, 9] } else { [0; 4] };
+    for ((i, ua, extra, op, envelope, log), vf) in steps.into_iter().zip(fees) {
         let mode = (extra["mode"] == "BUNDLE") as u64;
         let binding = if envelope.is_some() {
             env_binding
@@ -2423,7 +2469,8 @@ fn balance_proven_against_anvil() {
             merge(c.own(&ua, 16), c.debit_fields()),
             extra.clone(),
         ));
-        d["envelopeBinding"] = json!(hx(&bind(&binding, mode)));
+        d["fee"] = json!(vf);
+        d["envelopeBinding"] = json!(hx(&bind(&binding, mode, vf)));
         let cmd = if op == 7 {
             "proveTransferMulti"
         } else {
@@ -2432,6 +2479,11 @@ fn balance_proven_against_anvil() {
         let p: Value =
             serde_json::from_str(&keys[i].call(cmd, d.to_string().as_bytes()).unwrap()).unwrap();
         let (stmt, proof) = (h(&p["stmt"]), h(&p["proof"]));
+        let statement_hash = if offchain {
+            scaas_ua::keccak256(&stmt)
+        } else {
+            [0; 32]
+        };
         assert_eq!(
             pqz_ffi::precompile(&st::input(op, &stmt, &proof)),
             Ok(pqz_ffi::VALID),
@@ -2495,19 +2547,31 @@ fn balance_proven_against_anvil() {
             };
             let (sig_s, args) = match envelope {
                 None => (
-                    format!("{name}({PA},bytes,{UA_SIG},bytes,{VERDICT})"),
-                    vec![t, T::B(proof.clone()), sig(), T::B(vec![]), verdict()],
+                    direct_abi(name),
+                    vec![
+                        t,
+                        T::W(ua_aud),
+                        T::W(be(0)),
+                        T::W(be(0)),
+                        T::B(proof.clone()),
+                        sig(),
+                        T::B(vec![]),
+                        verdict(statement_hash),
+                    ],
                 ),
                 Some(e) => (
-                    format!("{name}({UA_ENV},{PA},bytes,{UA_SIG},bytes,{UA_SIG},{VERDICT})"),
+                    relayed_abi(name),
                     vec![
                         T::Tup(e.iter().map(|w| T::W(*w)).collect()),
                         t,
+                        T::W(ua_aud),
+                        T::W(be(0)),
+                        T::W(be(0)),
                         T::B(proof.clone()),
                         sig(),
                         T::B(vec![]),
                         sig(),
-                        verdict(),
+                        verdict(statement_hash),
                     ],
                 ),
             };
@@ -2528,13 +2592,35 @@ fn balance_proven_against_anvil() {
                 &[be(0), entry_ref].concat(),
             ));
         }
+        let b = rpc(&url, "eth_blockNumber", json!([]));
+        blocks.push(u64::from_str_radix(b.as_str().unwrap().trim_start_matches("0x"), 16).unwrap());
     }
     c.shield(&ua_b, 4);
 
     // the model's state into the token's and the registry's storage, every code
     let root = n.root;
     n.set(&token, &add(&root, 2), &st::PQZL_ID);
-    n.set(&token, &root, &w32(&c.auditor_words(1)["auditorMode"]));
+    // slot 0: `pqzVerifyMode` at byte 22
+    let slot0 = |c: &Chain| {
+        let mut w = w32(&c.auditor_words(1)["auditorMode"]);
+        w[32 - 22 - 1] = u8::from(offchain);
+        w
+    };
+    n.set(&token, &root, &slot0(&c));
+    // the verifier fee's rows, `fee ‖ fromBlock` from the low end, and the version in force (slots 28 and 22)
+    let row = |v: u64, fee: u64, from: u64| {
+        let mut w = be(fee);
+        w[16..24].copy_from_slice(&from.to_be_bytes());
+        n.set(&token, &k(&be(v), &add(&root, 28)), &w);
+    };
+    if offchain {
+        for (v, fee, from) in [(1, 7, blocks[2]), (2, 9, blocks[2]), (3, 12, blocks[2] + 1)] {
+            row(v, fee, from);
+        }
+        let mut w = [0u8; 32];
+        w[15] = 3;
+        n.set(&token, &add(&root, 22), &w);
+    }
     n.set(&token, &add(&root, 7), &ua_aud);
     for ((ua, v), a) in &c.accts {
         let base = k(&be(*v), &k(ua, &add(&root, 8)));
@@ -2630,14 +2716,31 @@ fn balance_proven_against_anvil() {
         "the relayed call's envelope binding"
     );
     assert_eq!(cs[1]["call"]["mode"], "HASH");
-    assert_eq!(
+    let named = |i: usize| {
         (
-            &cs[1]["call"]["verificationMode"],
-            &cs[1]["call"]["verifierFee"]
-        ),
-        (&json!("PRECOMPILE"), &json!(0)),
-        "the token's verification"
-    );
+            &cs[i]["call"]["verificationMode"],
+            &cs[i]["call"]["verifierFees"],
+        )
+    };
+    if offchain {
+        let mode = json!("OFFCHAIN");
+        assert_eq!(
+            named(1),
+            (&mode, &json!([0, 12, 9, 7])),
+            "before the first fee"
+        );
+        assert_eq!(
+            named(2),
+            (&mode, &json!([9, 12, 7, 0])),
+            "the last fee of its block"
+        );
+    } else {
+        assert_eq!(
+            named(1),
+            (&json!("PRECOMPILE"), &Value::Null),
+            "the token's verification"
+        );
+    }
     assert_eq!(
         cs.iter()
             .map(|c| c.get("auditor").is_some())
@@ -2649,7 +2752,7 @@ fn balance_proven_against_anvil() {
     // `auditorUAs[0]`, slot 25): the epoch-0 audited credit keeps its own auditor, read at its epoch's slot, and the value holds
     let aud0 = k(&be(0), &add(&root, 25));
     c.replace_auditor([0x5A; 32]);
-    n.set(&token, &root, &w32(&c.auditor_words(1)["auditorMode"]));
+    n.set(&token, &root, &slot0(&c));
     n.set(&token, &add(&root, 7), &[0x5A; 32]);
     n.set(&token, &aud0, &ua_aud);
     rpc(&url, "anvil_mine", json!(["0x1"]));
@@ -2692,4 +2795,23 @@ fn balance_proven_against_anvil() {
             .contains("needs a trace"),
         "a call through another contract"
     );
+    // the rows are read for a NONE debit of an OFFCHAIN token alone
+    let rows = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let (seen, version) = (rows.clone(), json!(hx(&add(&root, 22))));
+    let count = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let watch = node(url.clone(), count, move |m, p, r, _| {
+        if m == "eth_getStorageAt" && p[1] == version {
+            seen.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        }
+        Some(r)
+    });
+    cli(&args(&watch, "balanceProven"), Some(&kat(1))).unwrap();
+    let read = rows.load(std::sync::atomic::Ordering::SeqCst);
+    assert_eq!(read, usize::from(offchain), "the fee's version, read once");
+    if offchain {
+        row(2, 8, blocks[2]);
+        rpc(&url, "anvil_mine", json!(["0x1"]));
+        let e = cli(&args(&url, "balanceProven"), Some(&kat(1))).unwrap_err();
+        assert!(e.contains("PqzFeeUnmatched"), "{e}");
+    }
 }

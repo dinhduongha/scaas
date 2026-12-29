@@ -35,8 +35,10 @@ String? errCode(void Function() f) {
 
 List rows(Map<String, dynamic> m, String k) => m[k] as List;
 
-/// A KEM key of [n] bytes: the scheme byte, then zeros.
-Uint8List _kem(int n, [int scheme = 1]) => Uint8List(n)..[0] = scheme;
+/// A KEM key of [n] bytes: the scheme byte, zeros, 9 (a `pk_X` the public check admits, CTR-UA-0079).
+Uint8List _kem(int n, [int scheme = 1]) => Uint8List(n)
+  ..[0] = scheme
+  ..[n - 1] = 9;
 
 void main() {
   setUpAll(() async {
@@ -408,6 +410,28 @@ void main() {
     }
   });
 
+  test('CTR-UA-0079: every admission row of pqchat/tree.json', () {
+    final a = (load('../pqchat/tree.json') as Map)['admission'] as Map;
+    final (accepted, refused) = (a['accepted'] as List, a['refused'] as List);
+    expect(accepted.length >= 7 && refused.length >= 17, isTrue);
+    final u = U8Array32(Uint8List(32));
+    for (final r in accepted) {
+      kemRecordDigest(ua: u, version: BigInt.one, kemPk: bytes(r['kemPk']));
+    }
+    for (final r in refused) {
+      final want = switch (r['error']) {
+        'wrong scheme byte' => 'UAKemScheme',
+        'wrong length' => 'UAKemKeyLength',
+        _ => 'UAKemCheck',
+      };
+      expect(
+        errCode(() => kemRecordDigest(ua: u, version: BigInt.one, kemPk: bytes(r['kemPk']))),
+        want,
+        reason: r['name'],
+      );
+    }
+  });
+
   test('kem record', () {
     for (final r in rows(pv, 'kemRecords')) {
       final ua = b32(r['ua']), pk = bytes(r['kemPk']), v = BigInt.from(r['version'] as int);
@@ -457,7 +481,7 @@ void main() {
     }
     expect(
       hx(kemRecordDigest(ua: u, version: (BigInt.one << 64) - BigInt.one, kemPk: _kem(1601))),
-      '0xa0063a84b56d80c83688d8caf5aeb4be8fb4556928e8bc649686449573938f07',
+      '0xa17c0532a09c93de7c5e12d26f41156791c52c21a0a791ed8a36634f03930123',
     ); // pins the 8-byte version word
     // m-C3: frb would wrap 2^64 + 1 to 1 and -1 to 2^64 - 1; the package refuses them (as ua-dart / JS)
     final pk = _kem(1601), big = (BigInt.one << 64) + BigInt.one;
@@ -1256,15 +1280,15 @@ void main() {
     }
   });
 
-  // governance T14: governanceBit against governance_bits.json on disk, every row; past bit 32 UAArgument (3h T61: bit 24 PQZ_PROOF; group 3l: bits 25-27)
+  // governance T14: governanceBit against governance_bits.json on disk, every row; past bit 34 UAArgument (3h T61: bit 24 PQZ_PROOF; group 3l: bits 25-27)
   test('governance bits rows', () {
     final v = jsonDecode(File('$vectors/../governance/governance_bits.json').readAsStringSync()) as Map;
     final rows = v['bits'] as List;
-    expect(rows.length, 33); // round 3s: bit 28 KYC; CTR-DEX-0032: bit 29 CLOSED_MARKETS; round 3zb + 3zc: bits 30 BURNER, 31 SUPPLY_CAP_ADJUSTABLE; CTR-GOV-0031: bit 32 AUDITOR
+    expect(rows.length, 35); // CTR-GOV-0035, -0036: bits 33, 34; round 3s: bit 28 KYC; CTR-DEX-0032: bit 29 CLOSED_MARKETS; round 3zb + 3zc: bits 30 BURNER, 31 SUPPLY_CAP_ADJUSTABLE; CTR-GOV-0031: bit 32 AUDITOR
     for (final r in rows) {
       expect(jsonDecode(governanceBit(bit: r['bit'] as int)), r, reason: 'bit ${r['bit']}');
     }
-    for (final bit in [33, 127, 128, 255, 256, -1]) {
+    for (final bit in [35, 127, 128, 255, 256, -1]) {
       expect(errCode(() => governanceBit(bit: bit)), 'UAArgument', reason: '$bit');
     }
   });
@@ -1351,5 +1375,41 @@ void main() {
       [n['calldata'], n['job'], f['relayCalldata']],
     );
     expect(errCode(() => servicePull(input: jsonEncode({...i, 'from': '0x${'11' * 32}'}))), 'UAArgument');
+  });
+
+  // PWR-0015 (public wraps plan A5): two rows of the factory's public_wraps.json, the calldata, answer and returned columns
+  test('public wraps', () {
+    final pw = jsonDecode(File('$vectors/../factory/public_wraps.json').readAsStringSync()) as Map<String, dynamic>;
+    final fac = b20(pw['factory'] as String);
+    final rs = pw['rows'] as List;
+    for (final r in [rs[2], rs[9]]) {
+      final a = publicWrapAddress(
+        factoryAddress: fac,
+        underlying: b20(r['underlying'] as String),
+        wrapKind: r['wrap_kind'] as int,
+        d: r['d'] as int,
+      );
+      expect(hx(a), (r['address'] as String).toLowerCase());
+    }
+    for (final c in (pw['calls'] as List).take(2)) {
+      expect(
+        hx(createPublicWrapsCalldata(underlying: b20(c['underlying'] as String), wrapKind: c['wrap_kind'] as int)),
+        c['calldata'],
+      );
+    }
+    final a = pw['answer'] as Map, rt = pw['returned'] as Map;
+    String pl(Map o, String n) => ((o['places'] as Map)[n] as String).toLowerCase();
+    final w = decodePublicWraps(ret: bytes(a['bytes'] as String));
+    expect(
+      [w.zether.d0, w.zether.d2, w.zether.d6, w.pqz.d0, w.pqz.d2, w.pqz.d6].map(hx).toList(),
+      ['zether_d0', 'zether_d2', 'zether_d6', 'pqz_d0', 'pqz_d2', 'pqz_d6'].map((n) => pl(a, n)).toList(),
+    );
+    final p = decodeCreatedPublicWraps(ret: bytes(rt['bytes'] as String));
+    expect([p.d0, p.d2, p.d6].map(hx).toList(), ['d0', 'd2', 'd6'].map((n) => pl(rt, n)).toList());
+    final u = b20(rs[0]['underlying'] as String);
+    expect(errCode(() => publicWrapAddress(factoryAddress: fac, underlying: u, wrapKind: 0, d: 1)), 'UAArgument');
+    expect(errCode(() => publicWrapAddress(factoryAddress: fac, underlying: u, wrapKind: 2, d: 0)), 'UAArgument');
+    expect(errCode(() => decodePublicWraps(ret: bytes(rt['bytes'] as String))), 'UAArgument');
+    expect(errCode(() => decodeCreatedPublicWraps(ret: bytes(a['bytes'] as String))), 'UAArgument');
   });
 }

@@ -10,7 +10,8 @@
 //! `lock` waits until none is in flight before it wipes (T21 L82, owner 2026-11-16). Lock order: a lease is
 //! taken before any guard of its store, never while one is held; `lock` holds the lease count from the moment it is zero
 //! until the arena is wiped, then the write lock. The store also holds the wallet's public manifest (spec §8.3),
-//! outside the arena: `lock` keeps it. Memory protection (T10, feature `mlock`, best effort): each chunk is locked in RAM
+//! outside the arena: `lock` keeps it. The stack an operation ran on is cleared as it ends ([`cleared`]), under its guard or lease,
+//! after each way into a wallet (the words, a vault, a restore), refused or not, and by `lock` once more. Memory protection (T10, feature `mlock`, best effort): each chunk is locked in RAM
 //! (`mlock`) and, on Linux and Android, excluded from core dumps (`MADV_DONTDUMP`) at allocation; at release it is wiped,
 //! unmarked and unlocked. A refused call is counted in [`MemoryProtection`], never an error. Outside that coverage: the crates'
 //! key types rebuilt per operation and their temporaries, the scrypt work buffer, the caller's buffers, every target without
@@ -26,7 +27,7 @@ use super::{KeyId, Vault};
 #[cfg(feature = "wallet")]
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Condvar, Mutex, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard};
-use zeroize::{Zeroize, Zeroizing};
+use zeroize::{zeroize_stack, Zeroize, Zeroizing};
 
 /// The chunk size and alignment: the largest page of a listed target (16 KiB on Apple aarch64 and 16 KiB Android), so a
 /// chunk never shares a page with other data. A secret is at most one chunk (the largest planned: an ML-DSA-87 expanded key,
@@ -142,12 +143,23 @@ pub(crate) mod vectors {
 
     std::thread_local! {
         static RELEASED: Cell<(usize, usize)> = const { Cell::new((0, 0)) };
+        static CLEARS: Cell<usize> = const { Cell::new(0) };
         static PAUSE: std::cell::RefCell<Option<Box<dyn FnOnce()>>> = std::cell::RefCell::new(None);
+        static WAITS: std::cell::RefCell<Option<Box<dyn FnOnce()>>> = std::cell::RefCell::new(None);
     }
 
     pub(super) fn released(bytes: &[u8]) {
         let nonzero = usize::from(bytes.iter().any(|b| *b != 0));
         RELEASED.with(|r| r.set((r.get().0 + 1, r.get().1 + nonzero)));
+    }
+
+    pub(super) fn cleared() {
+        CLEARS.with(|n| n.set(n.get() + 1));
+    }
+
+    /// How often this thread cleared its stack after a use of a secret, at a lease's end or in `lock()`.
+    pub fn stack_clears() -> usize {
+        CLEARS.with(Cell::get)
     }
 
     /// `(released, released non-zero)` on this thread.
@@ -160,11 +172,89 @@ pub(crate) mod vectors {
         PAUSE.with(|p| *p.borrow_mut() = Some(Box::new(f)));
     }
 
+    /// `f` runs once, on this thread, when its next `lock()` finds a lease in flight, just before it waits: a test then knows
+    /// that `lock()` waits, with no clock.
+    pub fn before_lock_waits(f: impl FnOnce() + 'static) {
+        WAITS.with(|p| *p.borrow_mut() = Some(Box::new(f)));
+    }
+
+    pub(super) fn lock_waits() {
+        if let Some(f) = WAITS.with(|p| p.borrow_mut().take()) {
+            f();
+        }
+    }
+
     pub(super) fn copied() {
         if let Some(f) = PAUSE.with(|p| p.borrow_mut().take()) {
             f();
         }
     }
+}
+
+/// The stack cleared after a use of a secret and at a lease's end: enough for every operation measured but ML-DSA's, which goes
+/// deeper (CLI-UAL-0010 has the figures).
+const AT_USE: usize = 64 * 1024;
+/// The stack `lock` clears on wasm32, whose one stack every call ran on: half of the 1 MiB Rust links it with.
+const AT_LOCK: usize = 512 * 1024;
+/// Left free under a clear: its own calls.
+const SPARE: usize = 4 * 1024;
+
+/// How much a clear takes with `room` bytes of stack left: less, or nothing, where it would not fit.
+const fn clear_size(lock: bool, room: usize) -> usize {
+    if lock && room >= AT_LOCK + SPARE {
+        AT_LOCK
+    } else if room >= AT_USE + SPARE {
+        AT_USE
+    } else {
+        0
+    }
+}
+
+/// The stack left. wasm32's lies first in the memory and grows down to address 0 (`rustc` links with `--stack-first`), so a local's
+/// address is it. Elsewhere no safe call tells: taken as what a clear at a use needs, 68 KiB, of the 512 KiB of the smallest thread
+/// we ship to (an iOS secondary one; a JVM's has about 1 MiB, Rust's own 2 MiB) and of musl's default 128 KiB. It runs where the
+/// use itself just ran, never deeper, so it adds nothing to a use that went 68 KiB down.
+#[inline(always)]
+fn room() -> usize {
+    if cfg!(target_arch = "wasm32") {
+        let here = 0u8;
+        std::ptr::from_ref(std::hint::black_box(&here)) as usize
+    } else {
+        AT_USE + SPARE
+    }
+}
+
+/// Clears the stack below the caller's frame ([`clear_size`]): `zeroize_stack`, never inlined, whose writes its barrier keeps. Inlined
+/// itself: a frame of its own would lie over what it has to clear.
+#[inline(always)]
+fn clear_stack(lock: bool) {
+    match clear_size(lock, room()) {
+        AT_LOCK => zeroize_stack::<AT_LOCK>(),
+        AT_USE => zeroize_stack::<AT_USE>(),
+        _ => {}
+    }
+    std::sync::atomic::compiler_fence(std::sync::atomic::Ordering::SeqCst);
+    #[cfg(feature = "vectors")]
+    vectors::cleared();
+}
+
+/// `f` in a frame of its own below the caller's, where [`clear_stack`] reaches it.
+#[inline(never)]
+pub(crate) fn below<R>(f: impl FnOnce() -> R) -> R {
+    f()
+}
+
+/// `f` over a secret, then the stack it ran on cleared. The crates below pass secrets by value and leave them in their dead
+/// frames (`hkdf` 0.13's `expand`: its last two blocks, the whole of a 32-byte output), which `Zeroizing` does not reach. Nor
+/// does it end there: a larger value boxed over such a frame (an async call's state) takes it to the heap, where no `lock()` finds
+/// it. So each use clears, not its lease's end alone: from its own depth it reaches frames the lease's end would not, and before
+/// the next note of a scan can box over them. A scan's trial open builds an ML-KEM key; its clears are two.
+// ponytail: best effort, as `zeroize_stack` says. Left: registers, holes in the frame the clear is called from, a frame deeper
+// than `AT_USE` (on wasm32 until `lock`), a copy moved to the heap while `f` runs.
+pub(crate) fn cleared<R>(f: impl FnOnce() -> R) -> R {
+    let r = below(f);
+    clear_stack(false);
+    r
 }
 
 /// The point where a leased operation holds its copy of a store secret: the test-only pause (feature `vectors`), else nothing.
@@ -208,8 +298,9 @@ pub(crate) struct Arena {
     /// Slots of destroyed app-core key handles, wiped, reused by a secret of the same length (scaas-sdk spec §12.2: a ratchet
     /// makes and destroys a key per message), and the app-core handles live in this arena (feature `key-handles`).
     free: Vec<Slot>,
-    /// Slots of imports dropped by [`Arena::forget_import`]: wiped, never reused, and `KeyRevoked` to a handle taken before
-    /// (review A-1: an ed25519 handle would otherwise sign under the all-zero seed).
+    /// Slots dropped by [`Arena::forget_import`] and [`Handle::forget`]: wiped, never reused ([`KeyId::PaymentKemIn`] names a key
+    /// by its slot), and `KeyRevoked` to a handle taken before (review A-1: an ed25519 handle would otherwise sign under the
+    /// all-zero seed).
     #[cfg(feature = "wallet")]
     revoked: HashSet<Slot>,
     #[cfg(feature = "key-handles")]
@@ -399,6 +490,12 @@ impl Arena {
                 .map(|d| d.0),
         );
         self.tested.remove(&id);
+        self.end(slots);
+    }
+
+    #[cfg(feature = "wallet")]
+    /// Wipes `slots` and revokes them.
+    fn end(&mut self, slots: Vec<Slot>) {
         for s in slots {
             if let Ok(b) = self.get_mut(s) {
                 b.zeroize();
@@ -440,6 +537,8 @@ pub(crate) struct Lease<'a>(&'a SecretStore);
 
 impl Drop for Lease<'_> {
     fn drop(&mut self) {
+        // before the count falls: `lock()` may return right after
+        clear_stack(false);
         let mut n = self.0.leases.lock().unwrap_or_else(PoisonError::into_inner);
         *n -= 1;
         if *n == 0 {
@@ -457,8 +556,9 @@ pub(crate) struct Handle {
 
 #[cfg(feature = "wallet")]
 /// Whether `old` and `new` give every secret the arena holds outside the derivations the same entry: none left out, none
-/// listed under another entry (T21 L29, L74); and `new` keeps the key-lock mark of every held import `old` marks (an older
-/// manifest would put the key back into the backup and the link; CLI-UPR-0024, review B-4).
+/// listed under another entry (T21 L29, L74); `new` keeps the key-lock mark of every held import `old` marks (an older
+/// manifest would put the key back into the backup and the link; CLI-UPR-0024, review B-4), and every backup record and
+/// kept share of `old` (MOK-0005).
 fn keeps_held(a: &Arena, old: &Manifest, new: &Manifest) -> bool {
     fn same<E: PartialEq>(a: &Arena, old: &[E], new: &[E], id: impl Fn(&E) -> KeyId) -> bool {
         let held = |e: &&E| a.secret(id(e)).is_some();
@@ -472,11 +572,11 @@ fn keeps_held(a: &Arena, old: &Manifest, new: &Manifest) -> bool {
             .filter(|e| a.secret(KeyId::Import(e.n)).is_some())
             .all(|e| new.key_locked.contains(e));
     #[cfg(feature = "pqz")]
-    let imports = imports
-        && same(a, &old.pqz_held, &new.pqz_held, |p| {
-            KeyId::PqzHeld(p.pqz_key_hash)
-        });
+    let imports = imports && same(a, &old.pqz_held, &new.pqz_held, |p| p.key_id());
+    // a backup record or an accepted share leaves only by the person's own choice (MOK-0005)
     imports
+        && old.pqz_backups.iter().all(|b| new.pqz_backups.contains(b))
+        && old.pqz_shares.iter().all(|s| new.pqz_shares.contains(s))
 }
 
 #[cfg(feature = "wallet")]
@@ -574,6 +674,10 @@ impl SecretStore {
     /// the generation. The lease count stays held until the wipe, so no lease begins in between.
     pub(crate) fn lock(&self) {
         let n = self.leases.lock().unwrap_or_else(PoisonError::into_inner);
+        #[cfg(feature = "vectors")]
+        if *n > 0 {
+            vectors::lock_waits();
+        }
         let _n = self
             .ended
             .wait_while(n, |n| *n > 0)
@@ -581,6 +685,7 @@ impl SecretStore {
         let mut g = self.write();
         g.arena = None;
         g.generation += 1;
+        clear_stack(true);
     }
 
     #[cfg(feature = "wallet")]
@@ -609,9 +714,11 @@ impl SecretStore {
         let mut g = self.write();
         let generation = g.generation;
         let arena = g.arena.as_mut().ok_or(Error::WalletLocked)?;
-        let mini: Zeroizing<[u8; 32]> =
-            Zeroizing::new(arena.mini()?.try_into().map_err(|_| Error::Argument)?);
-        self.key_in(arena, generation, id, |_| derive(&mini))
+        cleared(|| {
+            let mini: Zeroizing<[u8; 32]> =
+                Zeroizing::new(arena.mini()?.try_into().map_err(|_| Error::Argument)?);
+            self.key_in(arena, generation, id, |_| derive(&mini))
+        })
     }
 
     #[cfg(feature = "wallet")]
@@ -625,13 +732,15 @@ impl SecretStore {
         let (slot, public) = match arena.keys.get(&id) {
             Some((slot, public)) => (*slot, public.clone()),
             None => {
-                let seed: Zeroizing<[u8; 64]> = Zeroizing::new(
-                    arena
-                        .get(arena.seed)?
-                        .try_into()
-                        .map_err(|_| Error::Argument)?,
-                );
-                let (secret, public) = derive(&seed)?;
+                let (secret, public) = cleared(|| {
+                    let seed: Zeroizing<[u8; 64]> = Zeroizing::new(
+                        arena
+                            .get(arena.seed)?
+                            .try_into()
+                            .map_err(|_| Error::Argument)?,
+                    );
+                    derive(&seed)
+                })?;
                 let slot = arena.put(&secret)?;
                 arena.keys.insert(id, (slot, public.clone()));
                 (slot, public)
@@ -710,7 +819,16 @@ impl SecretStore {
 
     /// `f` over the open arena under the read guard; `WalletLocked` while locked.
     pub(crate) fn with_arena<R>(&self, f: impl FnOnce(&Arena) -> Result<R>) -> Result<R> {
-        f(self.read().arena.as_ref().ok_or(Error::WalletLocked)?)
+        let g = self.read();
+        let a = g.arena.as_ref().ok_or(Error::WalletLocked)?;
+        cleared(|| f(a))
+    }
+
+    /// Whether the open arena holds a BIP-39 seed (a store of an ephemeral or profile arena holds none); `WalletLocked`
+    /// while locked.
+    #[cfg(any(feature = "zether", feature = "pqz"))]
+    pub(crate) fn has_seed(&self) -> Result<bool> {
+        self.with_arena(|a| Ok(a.seed.len == 64))
     }
 
     #[cfg(feature = "wallet")]
@@ -733,7 +851,8 @@ impl SecretStore {
         let Inner {
             arena, manifest, ..
         } = &mut *g;
-        f(arena.as_mut().ok_or(Error::WalletLocked)?, manifest)
+        let arena = arena.as_mut().ok_or(Error::WalletLocked)?;
+        cleared(|| f(arena, manifest))
     }
 
     /// The open arena's protection; all zero while locked.
@@ -774,6 +893,15 @@ impl SecretStore {
         self.with_arena(|a| Ok(a.total))
     }
 
+    /// Whether `bytes` stand somewhere in the open arena.
+    #[cfg(feature = "vectors")]
+    pub(crate) fn stands(&self, bytes: &[u8]) -> Result<bool> {
+        self.with_arena(|a| {
+            let stands = |c: &Chunk| c.page.0.windows(bytes.len()).any(|w| w == bytes);
+            Ok(a.chunks.iter().any(stands))
+        })
+    }
+
     #[cfg(feature = "vectors")]
     pub(crate) fn self_tests(&self) -> Result<usize> {
         self.with_arena(|a| Ok(a.self_tests))
@@ -790,6 +918,13 @@ impl Handle {
         }
     }
 
+    /// This handle's store: a call that derives from the store's own seed (a pool address from a signing key's wallet,
+    /// ZAP-0087's comparison of a published request's address).
+    #[cfg(any(feature = "zether", feature = "pqz"))]
+    pub(crate) fn store(&self) -> &Arc<SecretStore> {
+        &self.store
+    }
+
     /// Whether this handle is of store `s` (a backup's sender key of the wallet that seals).
     pub(crate) fn of_store(&self, s: &Arc<SecretStore>) -> bool {
         Arc::ptr_eq(&self.store, s)
@@ -804,6 +939,12 @@ impl Handle {
     /// A read lease of this handle's store ([`Lease`]).
     pub(crate) fn lease(&self) -> Lease<'_> {
         self.store.lease()
+    }
+
+    /// The slot this handle names: a derived key's origin within its store (pqz-pool L3 Task 3).
+    #[cfg(feature = "pqz")]
+    pub(crate) fn origin(&self) -> Slot {
+        self.slot
     }
 
     #[cfg(feature = "wallet")]
@@ -833,7 +974,7 @@ impl Handle {
         self.store.key_in(arena, self.generation, id, derive)
     }
 
-    #[cfg(feature = "zether")]
+    #[cfg(any(feature = "zether", feature = "pqz"))]
     /// Whether this handle's own store holds key `id`, nothing derived (review A-6): `KeyRevoked` once the store's
     /// generation moved.
     pub(crate) fn holds(&self, id: KeyId) -> Result<bool> {
@@ -848,18 +989,43 @@ impl Handle {
             .contains_key(&id))
     }
 
-    #[cfg(feature = "zether")]
+    #[cfg(any(feature = "zether", feature = "pqz"))]
     /// `f` over this handle's own store's seed under the read guard, storing nothing (a pool view key's payment KEM root,
-    /// zether-pool L3 Task 14): `KeyRevoked` once the store's generation moved.
+    /// zether-pool L3 Task 14; the PQZ pool's whole view key for its export): `KeyRevoked` once the store's generation moved.
     pub(crate) fn with_store_seed<R>(&self, f: impl FnOnce(&[u8; 64]) -> Result<R>) -> Result<R> {
         let g = self.store.read();
         if g.generation != self.generation {
             return Err(Error::KeyRevoked);
         }
         let a = g.arena.as_ref().ok_or(Error::KeyRevoked)?;
-        f(&Zeroizing::new(
-            a.get(a.seed)?.try_into().map_err(|_| Error::Argument)?,
-        ))
+        cleared(|| {
+            f(&Zeroizing::new(
+                a.get(a.seed)?.try_into().map_err(|_| Error::Argument)?,
+            ))
+        })
+    }
+
+    #[cfg(feature = "pqz")]
+    /// Ends the secret this handle alone names (an imported view key's): its bytes and those of the payment KEM keys made from it
+    /// ([`KeyId::PaymentKemIn`]) wiped, every slot of them `KeyRevoked`. Nothing once the store's generation moved (the arena was
+    /// wiped with it). Takes the write guard and no lease, so a drop beside a lease in flight, or a `lock()` that waits for one,
+    /// waits for neither; never inside a closure that runs under a guard of this store.
+    // ponytail: the wiped slots stay unused until `lock` (some 0.5 KB an import); reuse would need `PaymentKemIn` keyed otherwise.
+    pub(crate) fn forget(&self) {
+        let mut g = self.store.write();
+        if g.generation != self.generation {
+            return;
+        }
+        if let Some(a) = g.arena.as_mut() {
+            let from = |id: &&KeyId| matches!(id, KeyId::PaymentKemIn(s, ..) if *s == self.slot);
+            let ids: Vec<KeyId> = a.keys.keys().filter(from).copied().collect();
+            let mut slots = vec![self.slot];
+            for id in ids {
+                slots.extend(a.keys.remove(&id).map(|k| k.0));
+                a.tested.remove(&id);
+            }
+            a.end(slots);
+        }
     }
 
     #[cfg(feature = "wallet")]
@@ -876,7 +1042,7 @@ impl Handle {
         }
         let arena = g.arena.as_mut().ok_or(Error::KeyRevoked)?;
         if !arena.tested.contains(&id) {
-            test(arena.get(self.slot)?)?;
+            cleared(|| test(arena.get(self.slot)?))?;
             arena.tested.insert(id);
             arena.self_tests += 1;
         }
@@ -947,7 +1113,7 @@ impl Handle {
             out
         };
         copied();
-        Ok(f(&out))
+        Ok(below(|| f(&out))) // the lease's end clears
     }
 
     /// `f` over the secret's bytes, under the store's read guard: `KeyRevoked` once the store's generation moved.
@@ -956,11 +1122,8 @@ impl Handle {
         if g.generation != self.generation {
             return Err(Error::KeyRevoked);
         }
-        Ok(f(g
-            .arena
-            .as_ref()
-            .ok_or(Error::KeyRevoked)?
-            .get(self.slot)?))
+        let s = g.arena.as_ref().ok_or(Error::KeyRevoked)?.get(self.slot)?;
+        Ok(cleared(|| f(s)))
     }
 
     /// Whether the bytes [`Handle::with`] gives lie inside one of the arena's chunks and outside `owner` (the handle's own
@@ -975,5 +1138,262 @@ impl Handle {
             .iter()
             .any(|c| (c.page.0.as_ptr() as usize..c.page.0.as_ptr() as usize + PAGE).contains(&p));
         Ok(in_chunk && !(owner.0..owner.0 + owner.1).contains(&p))
+    }
+}
+
+#[cfg(all(test, feature = "pqz"))]
+#[allow(clippy::unwrap_used, clippy::indexing_slicing)]
+mod tests {
+    use super::*;
+
+    fn open() -> Arc<SecretStore> {
+        let s = SecretStore::new();
+        s.open(&[1; 16], &[2; 64], &[3; 32]).unwrap();
+        s
+    }
+    /// The bytes at the slot of `h`, whatever its state.
+    fn at(h: &Handle) -> Vec<u8> {
+        let g = h.store.read();
+        let c = &g.arena.as_ref().unwrap().chunks[h.slot.chunk];
+        c.page.0[h.slot.start..h.slot.start + h.slot.len].to_vec()
+    }
+
+    #[test]
+    fn a_forgotten_secret_is_zero_dead_and_its_slot_unused() {
+        let s = open();
+        let (h, other) = (s.put(&[7; 448]).unwrap(), s.put(&[9; 448]).unwrap());
+        // two KEM keys made from it, one made from the other
+        let kem = |h: &Handle, v: u64| {
+            let id = KeyId::PaymentKemIn(h.origin(), 2, v);
+            h.derive(id, |_| Ok((Zeroizing::new(vec![v as u8; 96]), vec![])))
+                .unwrap()
+                .0
+        };
+        let (one, two, theirs) = (kem(&h, 1), kem(&h, 2), kem(&other, 3));
+        let before = h.dup();
+        assert_eq!((at(&h), at(&one)), (vec![7; 448], vec![1; 96]));
+        h.forget();
+        for (x, n) in [(&before, 448), (&one, 96), (&two, 96)] {
+            assert_eq!(at(x), vec![0; n], "wiped");
+            assert!(matches!(x.with(<[u8]>::len), Err(Error::KeyRevoked)));
+        }
+        // the controls: another handle's secret and key are as they were
+        assert_eq!(other.with(<[u8]>::to_vec).unwrap(), vec![9; 448]);
+        assert_eq!(theirs.with(<[u8]>::to_vec).unwrap(), vec![3; 96]);
+        // a slot used again would give the next import this one's KEM keys
+        assert_ne!(s.put(&[8; 448]).unwrap().origin(), h.origin());
+        h.forget(); // twice changes nothing
+        s.lock();
+        h.forget(); // nor after the lock, which the next generation's secret at this place shows
+        s.open(&[1; 16], &[2; 64], &[3; 32]).unwrap();
+        let next = s.put(&[5; 448]).unwrap();
+        assert_eq!(next.origin(), h.origin(), "the same place");
+        h.forget();
+        assert_eq!(next.with(<[u8]>::to_vec).unwrap(), vec![5; 448]);
+    }
+
+    #[test]
+    fn a_clear_that_would_not_fit_takes_less() {
+        let k = 1024;
+        for (lock, room, takes) in [
+            (true, 1024 * k, 512 * k),
+            (true, 516 * k, 512 * k),
+            (true, 516 * k - 1, 64 * k),
+            (false, 1024 * k, 64 * k),
+            (false, 68 * k, 64 * k),
+            (false, 68 * k - 1, 0),
+            (true, 68 * k - 1, 0),
+            (true, 0, 0),
+        ] {
+            assert_eq!(clear_size(lock, room), takes, "{lock} {room}");
+        }
+        assert_eq!(clear_size(true, room()), AT_USE, "off wasm32");
+    }
+
+    #[cfg(target_os = "linux")]
+    const MARK: u8 = 0xa7;
+
+    /// Leaves a dead frame of 24 KiB, all but its top 4 KiB [`MARK`]: a clear starts below its caller's frame, whose holes it leaves.
+    #[cfg(target_os = "linux")]
+    #[inline(never)]
+    fn leave() -> Result<()> {
+        let mut b = [0u8; 24 * 1024];
+        b[..20 * 1024].fill(MARK);
+        std::hint::black_box(&b);
+        Ok(())
+    }
+
+    /// `test` on a thread of 256 KiB, half the smallest we ship to, given how many marks lie in the 64 KiB below it: the dead stack as
+    /// the kernel sees it. It means something in a release build alone, where the compiler may drop a write nothing reads.
+    #[cfg(target_os = "linux")]
+    fn on_a_small_stack(test: impl FnOnce(&mut dyn FnMut() -> usize) + Send + 'static) {
+        use std::os::unix::fs::FileExt;
+        let test = move || {
+            let mem = std::fs::File::open("/proc/self/mem").unwrap();
+            let mut below = vec![0u8; 64 * 1024];
+            test(&mut || {
+                let here = 0u8;
+                let here = std::ptr::from_ref(std::hint::black_box(&here)) as usize;
+                mem.read_exact_at(&mut below, (here - (64 * 1024)) as u64)
+                    .unwrap();
+                // byte by byte: a copy of the pattern here would be a mark of its own
+                let mark = |w: &&[u8]| w.iter().all(|b| *b == MARK);
+                below.windows(16).filter(mark).count()
+            });
+        };
+        let small = std::thread::Builder::new().stack_size(256 * 1024);
+        small.spawn(test).unwrap().join().unwrap();
+    }
+
+    /// Each place clears by itself.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn the_dead_stack_is_cleared_at_a_use_a_leases_end_and_lock() {
+        on_a_small_stack(|left| {
+            let s = open();
+            let h = s.put(&[7; 448]).unwrap();
+            let id = KeyId::PaymentKemIn;
+            leave().unwrap();
+            assert!(left() > 16 * 1024, "the control: a dead frame is seen");
+            let made = || {
+                leave()?;
+                Ok((Zeroizing::new(vec![1; 32]), vec![]))
+            };
+            let uses: [(&str, &dyn Fn() -> Result<()>); 9] = [
+                ("with", &|| h.with(|_| leave())?),
+                ("with_store_seed", &|| h.with_store_seed(|_| leave())),
+                ("with_arena", &|| s.with_arena(|_| leave())),
+                ("with_all", &|| s.with_all(|_, _| leave())),
+                ("derive", &|| {
+                    h.derive(id(h.slot, 2, 1), |_| made()).map(drop)
+                }),
+                ("key", &|| s.key(id(h.slot, 2, 2), |_| made()).map(drop)),
+                ("key_from_mini", &|| {
+                    s.key_from_mini(id(h.slot, 2, 3), |_| made()).map(drop)
+                }),
+                ("self_test", &|| h.self_test(id(h.slot, 2, 1), |_| leave())),
+                ("take_with", &|| h.take_with(|_| leave())?),
+            ];
+            for (name, of) in uses {
+                of().unwrap();
+                assert_eq!(left(), 0, "after a use: {name}");
+            }
+            let lease = s.lease();
+            leave().unwrap();
+            assert!(left() > 16 * 1024, "the control: under a lease");
+            drop(lease);
+            assert_eq!(left(), 0, "after a lease");
+            leave().unwrap();
+            assert!(left() > 16 * 1024, "the control: before lock");
+            s.lock();
+            assert_eq!(left(), 0, "after lock");
+        });
+    }
+
+    /// Every way into a wallet clears what it ran on, refused or not: the words, the entropy, the backup screens, the vault under a
+    /// wrong passphrase, a link's payload.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn the_dead_stack_is_cleared_after_each_way_into_a_wallet() {
+        use super::super::{manifest::install_link, PrfEnvelope, Unlock, Vault, Wallet};
+        const ID: &str = "3f2b8c1e-5a4d-4e6f-8a9b-0c1d2e3f4a5b";
+        const PASS: &str = "a test passphrase of no value";
+        const WORDS: &str =
+            "legal winner thank year wave sausage worth useful legal winner thank yellow";
+        on_a_small_stack(|left| {
+            let (w, mut backup) = Wallet::generate().unwrap();
+            let prf = PrfEnvelope {
+                output: &[1; 32],
+                credential_id: "c",
+                salt: &[2; 32],
+            };
+            let seal = || Vault::seal(ID, "seed", &[1; 16], PASS, Some(&prf));
+            let v = seal().unwrap();
+            let wrong = Unlock::VaultPassphrase("another passphrase");
+            let refused = |r: Result<()>, e: Error| assert_eq!(r.err(), Some(e));
+            let ways: [(&str, &dyn Fn()); 12] = [
+                ("words", &|| drop(Wallet::from_mnemonic(WORDS, "").unwrap())),
+                ("refused words", &|| {
+                    let r = Wallet::from_mnemonic("legal winner thank", "");
+                    refused(r.map(drop), Error::Argument)
+                }),
+                ("refused entropy", &|| {
+                    refused(
+                        Wallet::from_entropy(&[1; 15], "").map(drop),
+                        Error::Argument,
+                    )
+                }),
+                ("an open wallet unlocked", &|| {
+                    refused(w.unlock_entropy(&[1; 16], ""), Error::Argument)
+                }),
+                ("seal", &|| drop(seal().unwrap())),
+                ("a wrong passphrase", &|| {
+                    refused(v.open(wrong).map(drop), Error::VaultOpen)
+                }),
+                ("open", &|| {
+                    drop(v.open(Unlock::VaultPassphrase(PASS)).unwrap())
+                }),
+                ("a wrong kept key", &|| {
+                    refused(v.open_dek_prf_kek(&[9; 32]).map(drop), Error::VaultOpen)
+                }),
+                ("rewrap", &|| {
+                    let r = v.rewrap_pin("another passphrase", PASS);
+                    refused(r.map(drop), Error::VaultOpen)
+                }),
+                ("enable the PRF", &|| {
+                    let r = v.enable_prf("another passphrase", &prf);
+                    refused(r.map(drop), Error::VaultOpen)
+                }),
+                ("reseal", &|| {
+                    refused(v.reseal_data(wrong, &[1; 16]).map(drop), Error::VaultOpen)
+                }),
+                ("a link's payload", &|| {
+                    let r = install_link(b"{}", &[0; 32], "");
+                    refused(r.map(drop), Error::Argument)
+                }),
+            ];
+            for (name, way) in ways {
+                leave().unwrap();
+                assert!(left() > 16 * 1024, "the control: {name}");
+                way();
+                assert_eq!(left(), 0, "after {name}");
+            }
+            // the backup screens, in their order
+            leave().unwrap();
+            drop(backup.reveal().unwrap());
+            assert_eq!(left(), 0, "after the words shown");
+            leave().unwrap();
+            backup.challenge().unwrap();
+            assert_eq!(left(), 0, "after the words asked");
+            leave().unwrap();
+            assert!(!backup.verify(&["no", "no", "no"]).unwrap());
+            assert_eq!(left(), 0, "after the words answered");
+        });
+    }
+
+    /// `forget` and `lock()` started together, many times: both return, whichever is first, and beside a lease of this thread.
+    #[test]
+    fn forget_and_lock_wait_for_neither() {
+        for _ in 0..200 {
+            let s = open();
+            let h = s.put(&[7; 448]).unwrap();
+            let lease = s.lease();
+            let start = std::sync::Barrier::new(3);
+            std::thread::scope(|t| {
+                t.spawn(|| {
+                    start.wait();
+                    s.lock();
+                });
+                let dropped = t.spawn(|| {
+                    start.wait();
+                    h.forget();
+                });
+                start.wait();
+                // the lease is still held here: a `forget` that waited for it would never join
+                dropped.join().unwrap();
+                drop(lease);
+            });
+            assert!(matches!(h.with(<[u8]>::len), Err(Error::KeyRevoked)));
+        }
     }
 }

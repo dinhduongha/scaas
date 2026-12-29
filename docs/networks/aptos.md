@@ -395,7 +395,7 @@ u64 ‖ gas_unit_price u64 ‖ expiration_timestamp_secs u64 ‖ chain_id u8`; p
 BCS). The lane signs `sha3_256("APTOS::RawTransaction") ‖ bcs(raw)`; authenticator `Ed25519{pk, sig}` (variant 0).
 `tx_id` = the Aptos hash `sha3_256(sha3_256("APTOS::Transaction") ‖ 0x00 ‖ bcs(SignedTransaction))` (variant 0 =
 `UserTransaction`) as `0x` + 64 hex, computed **before** sending so the signed journal entry exists. Byte-exact with
-`@aptos-labs/ts-sdk` 7.5.0 (`scripts/tx_vector.mjs`, Rust test `tx_matches_the_ts_sdk`, `generateUserTransactionHash`)
+`@aptos-labs/ts-sdk` 8.0.2 (`scripts/tx_vector.mjs`, Rust test `tx_matches_the_ts_sdk`, `generateUserTransactionHash`)
 and equal to the REST `hash` in end-to-end runs. `expiration_timestamp_secs = min(valid_until, now + params.tx_ttl_s)`
 (default 600 s): a transaction never outlives the payload. BUILT.
 
@@ -477,8 +477,10 @@ version-based object lock like Sui, so signing two different transactions on one
 nothing: at most one lands, the other gets `SEQUENCE_NUMBER_TOO_OLD`, and the contract refuses a used digest, so nothing
 pays twice. The shared `recover_lane` + `outer_nonce = sequence` suffice (YAGNI on a journal). Residual (as on every
 sequence family): after a restart without bytes, a transaction dropped by the mempool (TTL) leaves the sequence
-unchanged and `tx_status` 404, so the runner waits until `valid_until + 30 s`, then `dead` (the payer signs again); no
-funds lost. BUILT.
+unchanged and `tx_status` 404, so the runner waits until `valid_until + 30 s` by its own clock, then `dead` (the
+payer signs again); no funds lost. BUILT. With [the families' read](../node/submit-lanes.md#expiry-family-read)
+(BUILT on branch `node-sui-epoch`, UNAUDITED) that end is
+the read's: at a state past the deadline, unspent is `dead` and spent is `consumed`.
 
 <a id="NET-APT-0026"></a>**NET-APT-0026** — **Mesh and gateway verify Aptos signatures locally before any simulation**
 ([NODE-MESH-0016](../node/mesh.md#NODE-MESH-0016)): ed25519 over `fullMessage` with the job's `public_key`; the key must be

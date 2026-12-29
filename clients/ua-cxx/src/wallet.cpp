@@ -22,6 +22,9 @@ void drop(ffi::PqzKey *p) noexcept { rust::Box<ffi::PqzKey>::from_raw(p); }
 void drop(ffi::PoolSpend *p) noexcept { rust::Box<ffi::PoolSpend>::from_raw(p); }
 void drop(ffi::PoolView *p) noexcept { rust::Box<ffi::PoolView>::from_raw(p); }
 void drop(ffi::PaymentKemKey *p) noexcept { rust::Box<ffi::PaymentKemKey>::from_raw(p); }
+void drop(ffi::PqzPoolSpend *p) noexcept { rust::Box<ffi::PqzPoolSpend>::from_raw(p); }
+void drop(ffi::PqzPoolView *p) noexcept { rust::Box<ffi::PqzPoolView>::from_raw(p); }
+void drop(ffi::PqzScopedKey *p) noexcept { rust::Box<ffi::PqzScopedKey>::from_raw(p); }
 } // namespace detail
 
 namespace {
@@ -461,15 +464,19 @@ void pqzCheckSet(const std::string &deployedJson) {
 // --- the Zether pool ----------------------------------------------------------------------------------------------------
 
 namespace {
+rust::Box<ffi::KeyList> signerList(const std::vector<const Key *> &signers) {
+    auto l = ffi::key_list_new();
+    for (auto k : signers) {
+        if (!k)
+            throw Error("UAArgument", "");
+        ffi::key_list_push(*l, k->ffi());
+    }
+    return l;
+}
 // The bridge's arguments of `h` (the signers in a key list, each other handle or null), then `f` on them.
 template <class F> std::string withHandles(const PoolHandles &h, F &&f) {
     return call([&] {
-        auto l = ffi::key_list_new();
-        for (auto k : h.signers) {
-            if (!k)
-                throw Error("UAArgument", "");
-            ffi::key_list_push(*l, k->ffi());
-        }
+        auto l = signerList(h.signers);
         const ffi::Key *u = h.uaKey ? &h.uaKey->ffi() : nullptr;
         const ffi::ZetherKey *z = h.zetherKey ? &h.zetherKey->ffi() : nullptr;
         const ffi::PaymentKemKey *p = h.paymentKemKey ? &h.paymentKemKey->ffi() : nullptr;
@@ -526,5 +533,59 @@ std::pair<PoolView, std::string> poolViewImport(Secret &key, const std::string &
 }
 Bytes PaymentKemKey::kemPk() const { return bytes(ffi::payment_kem_pk(ffi())); }
 Bytes PaymentKemKey::kemPkHash() const { return bytes(ffi::payment_kem_pk_hash(ffi())); }
+
+// --- the PQZ pool -------------------------------------------------------------------------------------------------------
+
+namespace {
+template <class F> std::string withPqzHandles(const PqzPoolHandles &h, F &&f) {
+    return call([&] {
+        auto l = signerList(h.signers);
+        ffi::PqzPoolRefs r{h.uaKey ? &h.uaKey->ffi() : nullptr, h.pqzKey ? &h.pqzKey->ffi() : nullptr,
+                           h.auditorKey ? &h.auditorKey->ffi() : nullptr,
+                           h.paymentKemKey ? &h.paymentKemKey->ffi() : nullptr};
+        return std::string(f(*l, r));
+    });
+}
+} // namespace
+
+PqzPoolSpend Wallet::pqzPoolSpend(const Bytes &ua32) const {
+    return call([&] { return adopt<PqzPoolSpend>(ffi::wallet_pqz_pool_spend(ffi(), sl(ua32))); });
+}
+PqzScopedKey Wallet::pqzScopedKey(uint32_t account, uint32_t index, const Bytes &ua32, uint16_t kind,
+                                  const Bytes &chainUid32, const Bytes &token20, uint64_t version) const {
+    return call([&] {
+        return adopt<PqzScopedKey>(
+            ffi::wallet_pqz_scoped_key(ffi(), account, index, sl(ua32), kind, sl(chainUid32), sl(token20), version));
+    });
+}
+std::pair<PqzPoolView, std::string> Wallet::pqzPoolViewImport(Secret &key, const std::string &requestJson) const {
+    return call([&] {
+        auto r = ffi::wallet_pqz_pool_view_import(ffi(), sec(key), str(requestJson));
+        return std::pair<PqzPoolView, std::string>(adopt<PqzPoolView>(std::move(r.view)), std::string(r.json));
+    });
+}
+std::string pqzPoolCommands() {
+    load();
+    return std::string(ffi::pqz_pool_commands());
+}
+std::string pqzPoolCall(const std::string &cmd, const std::string &requestJson, const PqzPoolHandles &h) {
+    load();
+    return withPqzHandles(h, [&](auto &l, auto &r) { return ffi::pqz_pool_call(str(cmd), str(requestJson), l, r); });
+}
+std::string PqzPoolSpend::call(const std::string &cmd, const std::string &requestJson, const PqzPoolHandles &h) const {
+    return withPqzHandles(
+        h, [&](auto &l, auto &r) { return ffi::pqz_pool_spend_call(ffi(), str(cmd), str(requestJson), l, r); });
+}
+std::string PqzPoolView::call(const std::string &cmd, const std::string &requestJson, const PqzPoolHandles &h) const {
+    return withPqzHandles(
+        h, [&](auto &l, auto &r) { return ffi::pqz_pool_view_call(ffi(), str(cmd), str(requestJson), l, r); });
+}
+Secret PqzPoolSpend::viewKeyExport(const std::string &requestJson) const {
+    return ua::call([&] { return secret(ffi::pqz_pool_spend_view_key_export(ffi(), str(requestJson))); });
+}
+Secret PqzPoolView::viewKeyExport(const std::string &requestJson) const {
+    return ua::call([&] { return secret(ffi::pqz_pool_view_view_key_export(ffi(), str(requestJson))); });
+}
+Bytes PqzScopedKey::pk() const { return bytes(ffi::pqz_scoped_pk(ffi())); }
 
 } // namespace scaas::ua

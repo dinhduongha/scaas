@@ -168,9 +168,24 @@ pub trait Signer: Send + Sync {
     fn sign_request(&self, req: &SignRequest) -> Result<Vec<u8>>;
     /// The wallet store this key's secret lives in, an identity only: `None` for a key of no wallet of this crate (an
     /// external signer, whose binding to the wallet it signs for is its caller's). A call that builds from one wallet's
-    /// seed refuses a wallet key of another (review cx-F-1).
-    fn wallet_store(&self) -> Option<StoreId> {
-        None
+    /// seed refuses a wallet key of another (review cx-F-1). No default: a wrapper answers for the key it wraps, or that check
+    /// would pass it as an external signer.
+    fn wallet_store(&self) -> Option<StoreId>;
+}
+
+/// The one check that a key, or another handle, is of the wallet store `handle` names (review cx-F-1; Codex P0): `Argument` for
+/// another store's, before any key use. Two wallets may be open at once and a UA names no seed: with a key of one and a handle
+/// of the other, a wallet signs away under its own UA what only the other's seed controls.
+///
+/// It proves one store, not one seed: a UA key imported into wallet B passes with a handle of B's own seed.
+///
+/// `None`, a key of no wallet of this crate (an external signer), passes: **that it belongs to the user of the handle's seed is
+/// its caller's to know**, and if it does not, the same thing happens.
+#[cfg(any(feature = "pqz", feature = "zether"))]
+pub(crate) fn one_store(handle: StoreId, key: Option<StoreId>) -> Result<()> {
+    match key {
+        Some(s) if s != handle => Err(Error::Argument),
+        _ => Ok(()),
     }
 }
 
@@ -332,6 +347,10 @@ impl Signer for ExternalKey<'_> {
     }
     fn sign_request(&self, req: &SignRequest) -> Result<Vec<u8>> {
         external_answer(&self.key_ref, req, (self.device)(req)?)
+    }
+    /// A device's key: in no store of this crate.
+    fn wallet_store(&self) -> Option<StoreId> {
+        None
     }
 }
 

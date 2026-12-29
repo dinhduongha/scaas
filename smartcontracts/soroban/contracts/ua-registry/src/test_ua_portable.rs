@@ -29,6 +29,7 @@ use crate::{
 use scaas_ua_common::*;
 
 const KINDS: &str = include_str!("../../../../vectors/ua/kinds.json");
+const TREE: &str = include_str!("../../../../vectors/pqchat/tree.json");
 const DAY: u32 = 17_280;
 const CHAIN: [u32; 8] = [
     0x0100, 0x0101, 0x0102, 0x0108, 0x0120, 0x0130, 0x0131, 0x0134,
@@ -4711,4 +4712,280 @@ fn ua_portable_event_frost_sizes() {
         Error::KeyData,
         "threshold 1: EVM and ua-rs refuse it too"
     );
+}
+
+// ---------- CTR-UA-0079: the public key check on every write that stores a KEM key ----------
+
+/// The registration of `s` with `attrs`, its `pop` a real signature over them.
+fn signed_reg(env: &Env, s: &test::Sk, attrs: UaAttrs, pqz_pop: Bytes) -> Reg {
+    let (ua, kind, zero) = (s.ua(env), s.kind(), n(env, [0; 32]));
+    let h = if attrs.pqz_key.is_empty() {
+        zero.clone()
+    } else {
+        pqz_key_hash(env, &attrs.pqz_key)
+    };
+    let kh = if attrs.kem_pk_hash == zero {
+        kem_pk_record_hash(env, &ua, 0, &kem_pk(env, &attrs.kem))
+    } else {
+        kem_record_hash(env, &ua, 0, 1, &attrs.kem_pk_hash)
+    };
+    let rec = portable_record_hash(env, &ua, kind, &h, &kh);
+    let d = registration_digest(env, &rec, &attrs.pqz_pop_hash).to_bytes();
+    Reg {
+        kind,
+        kd: s.key_data(env),
+        attrs,
+        pop: s.sign(env, &test::msg(env, kind, PURPOSE_POP_V2, &d)),
+        pqz_pop,
+        ua,
+    }
+}
+
+/// `set_kem_key`'s version 1 of `kem` with the real signature of `s`.
+fn signed_kem(env: &Env, s: &test::Sk, kem: &KemKey) -> KemRow {
+    let ua = s.ua(env);
+    let d = kem_record_digest(env, &ua, 1, &kem_pk(env, kem)).to_bytes();
+    let stored = s.sign(env, &test::msg(env, s.kind(), PURPOSE_KEM, &d));
+    KemRow {
+        ua,
+        version: 1,
+        kem: kem.clone(),
+        sig: UaSig::single(env, stored.clone()),
+        stored,
+    }
+}
+
+/// The attributes of a hash commit to `kem`.
+fn commit_to(env: &Env, kem: &KemKey) -> UaAttrs {
+    UaAttrs {
+        kem: KemKey {
+            scheme: 1,
+            ..KemKey::none(env)
+        },
+        kem_pk_hash: env.crypto().keccak256(&kem_pk(env, kem)).into(),
+        ..no_attrs(env)
+    }
+}
+
+fn whole(env: &Env, kem: &KemKey) -> UaAttrs {
+    UaAttrs {
+        kem: kem.clone(),
+        ..no_attrs(env)
+    }
+}
+
+/// `tree.json`'s `admission` rows: `(name, kemPk, None)` accepted, `(name, kemPk, Some(refusal))` refused. The two keys of
+/// `related.shifted` (the base's point moved by a torsion point) are accepted: the check does not see the move.
+fn admission_rows() -> StdVec<(std::string::String, StdVec<u8>, Option<Error>)> {
+    let t = json(TREE);
+    let rows = |k: &str| t["admission"][k].as_array().unwrap().clone();
+    let of = |r: &Value, e| (r["name"].as_str().unwrap().into(), hx(&r["kemPk"]), e);
+    let refused = rows("refused");
+    let bad = refused.iter().map(|r| {
+        let e = match r["error"].as_str().unwrap() {
+            "wrong scheme byte" => Error::KemScheme,
+            "wrong length" => Error::KemKeyLength,
+            _ => Error::KemCheck,
+        };
+        of(r, Some(e))
+    });
+    let good = rows("accepted");
+    let shifted = t["admission"]["related"]["shifted"].as_array().unwrap();
+    let shifted = shifted.iter().map(|r| {
+        let name = std::format!("the base key shifted by order {}", r["order"]);
+        (name, hx(&r["kemPk"]), None)
+    });
+    good.iter()
+        .map(|r| of(r, None))
+        .chain(shifted)
+        .chain(bad)
+        .collect()
+}
+
+/// Every shared `admission` row on every write that stores a KEM key: `register` with the whole key, `set_kem_key` at a
+/// version ≥ 1, the version-0 fill of a hash commit, and the first two of a relayer-checked record. Every signature and
+/// commit is the row's own, so the key alone refuses; a refused key leaves nothing, an accepted one is stored.
+#[test]
+fn ua_portable_kem_admission_rows_on_every_write() {
+    let falcon = derived(PORTABLE, "registrations", "fndsa512");
+    let falcon_v1 = json(PORTABLE)["kemRecords"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["id"] == "fndsa512/v1")
+        .unwrap()
+        .clone();
+    let (mut accepted, mut checked) = (0, 0);
+    let rows = admission_rows();
+    for (name, pk, want) in &rows {
+        let (env, c, by) = relayed();
+        let kem = kem_key(&env, pk);
+        // `got` answers as the row says, and `(ua, version)` holds the key or nothing
+        let judge = |write: &str, got: Option<Error>, ua: &BytesN<32>, version: u64| {
+            assert_eq!(got, *want, "{write}: {name}");
+            assert_eq!(
+                c.kem_key_at(ua, &version).map(|k| k.0),
+                want.is_none().then(|| kem.clone()),
+                "{write}: {name}"
+            );
+        };
+        let unit = |t: Tried<()>| t.is_err().then(|| err(t));
+
+        let r = signed_reg(&env, &test::ml(41), whole(&env, &kem), Bytes::new(&env));
+        let t = r.tried(&c);
+        judge("register", t.is_err().then(|| err(t)), &r.ua, 0);
+        assert_eq!(c.record_of(&r.ua).is_some(), want.is_none(), "{name}");
+
+        let s = test::ml(42);
+        s.register(&env, &c);
+        let k = signed_kem(&env, &s, &kem);
+        judge("set_kem_key 1", unit(k.tried(&c)), &k.ua, 1);
+
+        let r = signed_reg(&env, &test::ml(43), commit_to(&env, &kem), Bytes::new(&env));
+        r.on(&c);
+        let t = c.try_set_kem_key(&r.ua, &0, &kem, &UaSig::none(&env), &None);
+        judge("set_kem_key 0", unit(t), &r.ua, 0);
+
+        let mut r = portable_row(&env, &falcon);
+        r.attrs.kem = kem.clone();
+        let t = r.tried_by(&c, &by);
+        judge("relayer register", t.is_err().then(|| err(t)), &r.ua, 0);
+        if want.is_some() {
+            portable_row(&env, &falcon).on_by(&c, &by);
+        }
+        let mut k = kem_row(&env, &falcon_v1);
+        k.kem = kem.clone();
+        judge("relayer set_kem_key 1", unit(k.tried_by(&c, &by)), &k.ua, 1);
+
+        accepted += want.is_none() as u32;
+        checked += (*want == Some(Error::KemCheck)) as u32;
+    }
+    assert_eq!((rows.len(), accepted, checked), (26, 9, 14));
+}
+
+/// `KemCheck`'s place (CTR-UA-0079): after the holder, the version, the scheme and the length (at `register` after the PQZ
+/// proof's hash rule too, as EVM's `_attrs`), before any signature, the relayer's word and the commit's hash; a commit to a
+/// refused key registers and is never filled.
+#[test]
+fn ua_portable_kem_check_order() {
+    let (env, c, _) = relayed();
+    let rows = admission_rows();
+    let of = |name: &str| kem_key(&env, &rows.iter().find(|r| r.0 == name).unwrap().1);
+    let (good, bad) = (of("base"), of("small-order pk_X 0"));
+    let junk = UaSig::single(&env, b(&env, &[1; 3_309]));
+    let set =
+        |ua: &BytesN<32>, v: u64, k: &KemKey, s: &UaSig| c.try_set_kem_key(ua, &v, k, s, &None);
+
+    let mut r = signed_reg(&env, &test::ml(44), whole(&env, &good), Bytes::new(&env));
+    r.pop = flipped(&env, &r.pop);
+    expect("the good key: the `pop` refuses", "UAPoP", r.tried(&c));
+    r.attrs.kem = bad.clone();
+    assert_eq!(r.refused(&c), Error::KemCheck, "before the `pop`");
+    r.attrs.pqz_pop_hash = n(&env, [7; 32]);
+    assert_eq!(
+        r.refused(&c),
+        Error::PqzPopHash,
+        "after the proof's hash rule"
+    );
+    let r = signed_reg(
+        &env,
+        &test::Sk::P256(test::p256k(44)),
+        whole(&env, &bad),
+        Bytes::new(&env),
+    );
+    assert_eq!(r.refused(&c), Error::KemHolder, "after the holder");
+    let mut r = portable(&env, "fndsa512");
+    assert_eq!(r.refused(&c), Error::NotVerifiable);
+    r.attrs.kem = bad.clone();
+    assert_eq!(r.refused(&c), Error::KemCheck, "before the relayer");
+
+    let s = test::ml(45);
+    let ua = s.register(&env, &c);
+    expect("the good key", "UAUnauthorized", set(&ua, 1, &good, &junk));
+    assert_eq!(err(set(&ua, 1, &bad, &junk)), Error::KemCheck);
+    signed_kem(&env, &s, &good).set(&c);
+    assert_eq!(err(set(&ua, 1, &bad, &junk)), Error::KemVersion);
+    let classical = test::ed(46).register(&env, &c);
+    assert_eq!(err(set(&classical, 1, &bad, &junk)), Error::KemHolder);
+    let long = KemKey {
+        mlkem_ek: {
+            let mut e = bad.mlkem_ek.clone();
+            e.push_back(0);
+            e
+        },
+        ..bad.clone()
+    };
+    assert_eq!(err(set(&ua, 2, &long, &junk)), Error::KemKeyLength);
+    let other = KemKey {
+        scheme: 2,
+        ..bad.clone()
+    };
+    assert_eq!(err(set(&ua, 2, &other, &junk)), Error::KemScheme);
+
+    let none = UaSig::none(&env);
+    let r = signed_reg(
+        &env,
+        &test::ml(47),
+        commit_to(&env, &good),
+        Bytes::new(&env),
+    );
+    r.on(&c);
+    assert_eq!(err(set(&r.ua, 0, &bad, &none)), Error::KemCheck);
+    set(&r.ua, 0, &good, &none).unwrap().unwrap();
+    let r = signed_reg(&env, &test::ml(48), commit_to(&env, &bad), Bytes::new(&env));
+    r.on(&c);
+    assert_eq!(err(set(&r.ua, 0, &bad, &none)), Error::KemCheck);
+    assert_eq!(err(set(&r.ua, 0, &good, &none)), Error::KemKeyHash);
+    assert_eq!(c.kem_key_of(&r.ua), None);
+}
+
+/// The KEM writes' figures on the built Wasm (`smartcontracts/scripts/build.sh soroban` first), metered as on a network; the
+/// dearest is an `mldsa87` registration with the largest PQZ key, its proof and a KEM key. Run by hand,
+/// `cargo test -p scaas-ua-registry ua_portable_kem_writes_cost_wasm -- --ignored --nocapture`.
+#[test]
+#[ignore = "needs the release Wasm from build.sh soroban"]
+fn ua_portable_kem_writes_cost_wasm() {
+    let wasm = std::fs::read(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../target/wasm32v1-none/release/scaas_ua_registry.wasm"
+    ))
+    .expect("build.sh soroban first");
+    let env = test::new_env();
+    let relayer = Address::generate(&env);
+    let id = env.register(
+        wasm.as_slice(),
+        (SVec::from_array(&env, [relayer.clone()]),),
+    );
+    let c = UaRegistryClient::new(&env, &id);
+    env.mock_all_auths();
+    let by = Some(relayer);
+    std::println!("wasm {} B of 131,072", wasm.len());
+    let print = |what: &str| {
+        let b = env.cost_estimate().budget();
+        let (cpu, mem) = (b.cpu_instruction_cost(), b.memory_bytes_cost());
+        std::println!("{what}: cpu {cpu} of 400,000,000, mem {mem} of 41,943,040");
+        assert!(cpu < 400_000_000 && mem < 41_943_040);
+    };
+    let big = portable(&env, "mldsa65/n2816-kmax65536");
+    let kem = big.attrs.kem.clone();
+    let k65 = kem_id(&env, "mldsa65/v1");
+    for (name, relayer) in [
+        ("mldsa65/n2048-kmax1024", &None),
+        ("mldsa87", &None),
+        ("fndsa512", &by),
+    ] {
+        portable(&env, name).on_by(&c, relayer);
+        print(&format!("register {name}"));
+    }
+    k65.set(&c);
+    print("set_kem_key 1 mldsa65");
+    let s = test::ml87(51);
+    signed_reg(&env, &s, big.attrs, big.pqz_pop).on(&c);
+    print("register mldsa87 + n2816-kmax65536 + proof + KEM key");
+    signed_kem(&env, &s, &kem_id(&env, "mldsa65/v1").kem).set(&c);
+    print("set_kem_key 1 mldsa87");
+    let r = signed_reg(&env, &test::ml(52), commit_to(&env, &kem), Bytes::new(&env));
+    r.on(&c);
+    c.set_kem_key(&r.ua, &0, &kem, &UaSig::none(&env), &None);
+    print("set_kem_key 0 mldsa65");
 }

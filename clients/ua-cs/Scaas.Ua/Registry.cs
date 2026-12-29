@@ -105,7 +105,7 @@ public static partial class UA
     public static string RegistryJson(object args) => JsonSerializer.Serialize(args, args.GetType(), RegistryJsonOptions);
 
     /// <summary>Splits an assembled <c>kemPk</c>; null / empty = the empty key; a malformed key is refused as the registry does
-    /// (<see cref="KemRecordHash"/>: UAKemScheme, UAKemKeyLength).</summary>
+    /// (<see cref="KemRecordHash"/>: UAKemScheme, UAKemKeyLength, UAKemCheck).</summary>
     public static KemKey KemKeyOf(byte[]? kemPk)
     {
         var pk = kemPk ?? [];

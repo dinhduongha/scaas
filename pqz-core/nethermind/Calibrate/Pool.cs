@@ -246,8 +246,10 @@ static class Pool
 
     /// <param name="only">--pool-rows (owner 2026-12-13, a re-measure): "op:id:stmtLen" selectors, id a hex prefix of at
     /// least 8 digits, each naming exactly one key; only those rows are timed (or, dry, listed); null: every row.</param>
+    /// <param name="fresh">fresh.jsonl's pool proofs (op 17, one per variant and matrix): each joins the corpus as an honest
+    /// input when its key has no honest corpus input, so its row is timed on its own proof and never "via dearest".</param>
     public static int Run(string corpusPath, string ceilPath, bool dry, double tEc, int n, Random rng, Action<string> w,
-        out JsonArray rowsOut, out List<string> notes, out List<MerklePrice> merkle, IReadOnlyList<string>? only = null)
+        out JsonArray rowsOut, out List<string> notes, out List<MerklePrice> merkle, IReadOnlyList<string>? only = null, IReadOnlyList<(string form, byte[] input)>? fresh = null)
     {
         rowsOut = [];
         notes = [];
@@ -258,10 +260,16 @@ static class Pool
         List<In> corpus = File.ReadLines(corpusPath).Select(l => JsonNode.Parse(l)!.AsObject()).Select(o =>
             new In((string)o["kind"]!, (string)o["name"]!, (string)o["id"]!, (string)o["form"]!, Convert.FromHexString((string)o["input"]!),
                 (string)o["expect"]!, (bool)o["dearest"]!)).ToList();
+        HashSet<(int, uint, string)> proved = corpus.Where(r => r.Kind == "honest").Select(r => Key(r.Input)).ToHashSet();
+        corpus.AddRange((fresh ?? []).Where(f => !proved.Contains(Key(f.input)))
+            .Select(f => new In("honest", "fresh " + f.form, "0x" + Key(f.input).id, f.form, f.input, "1", false)));
         var ceil = ReadCeilings(ceilPath, SelfTest.Set);
         var keys = lib.Select(r => (op: r.Op, len: (uint)r.StmtLen, id: Convert.ToHexStringLower(r.Id))).OrderBy(k => k.op).ThenBy(k => k.id).ThenBy(k => k.len).ToList();
-        if (keys.Distinct().Count() != keys.Count || ceil.Count != keys.Count || keys.Any(k => !ceil.ContainsKey(k)))
-            throw new InvalidOperationException($"the library's {keys.Count} pool rows are not pool-ceilings.json's {ceil.Count} keys at {SelfTest.Set}");
+        // op 17 (plan 2026-12-22-pqz-taxed-payment B1) has no key in pool-ceilings.json: its rows are timed without a
+        // disposition, and spec 2026-12-22-pqz-pool-taxed-payment §10's ceilings are read on the figures
+        var withCeil = keys.Where(k => k.op != PqzSchedule.OpPoolNoteOutTax).ToList();
+        if (keys.Distinct().Count() != keys.Count || ceil.Count != withCeil.Count || withCeil.Any(k => !ceil.ContainsKey(k)))
+            throw new InvalidOperationException($"the library's {withCeil.Count} pool rows are not pool-ceilings.json's {ceil.Count} keys at {SelfTest.Set}");
 
         CheckShapes(ceil.Values.SelectMany(x => x));
         CheckKeys(ceil, ReadRows(ceilPath, SelfTest.Set));
@@ -270,7 +278,8 @@ static class Pool
         // answers its digest and op 13 is priced
         JsonArray rows = new(keys.Select(k => (JsonNode)new JsonObject { ["op"] = k.op, ["id"] = "0x" + k.id, ["stmtLen"] = k.len, ["gas"] = 1 }).ToArray());
         PqzSchedule s = Cal.Sched(rows, 1, 6500, 9000, poolSelf: 1);
-        new PqzChainSpecEngineParameters { Schedules = [s] }.CheckPool(0, lib, ids);
+        string[] taxIds = PqzSetIds.PoolTaxIdMds == "" ? [] : [PqzSetIds.PoolTaxIdMds, PqzSetIds.PoolTaxIdP2];
+        new PqzChainSpecEngineParameters { Schedules = [s] }.CheckPool(0, lib, ids, taxIds);
         if (!s.PoolComplete) throw new InvalidOperationException("the pool schedule is not complete");
         bool Is(byte[] x, byte[] want) => PqzPrecompile.Run(x, s) is { IsSuccess: true } r && r.Data!.AsSpan().SequenceEqual(want);
 
@@ -296,7 +305,7 @@ static class Pool
             string via = (own.Count > 0 ? "" : "via dearest ") + string.Join(" + ", src.Select(r => r.Form));
             List<byte[]> valid = src.Select(r => r.Input).ToList();
             List<In> negs = corpus.Where(r => r.Kind is "negative" or "forced" or "cheat" && r.Expect == "0" && Mine(r.Input) && r.Input.Length <= PqzNative.MaxInput).ToList();
-            List<Shape> shapes = ceil[k];
+            List<Shape> shapes = ceil.GetValueOrDefault(k) ?? []; // op 17: none (above)
             string id8 = k.id[..8];
             if (dry)
             {

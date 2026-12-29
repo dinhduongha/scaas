@@ -28,6 +28,11 @@ public class WrapOrder {
      */
     private java.lang.String nonce;
     private long validUntil;
+    /**
+     * the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015): set, the request is
+     * refused `UnderlyingFeeOnTop` before anything is read, built or signed
+     */
+    private boolean underlyingFeeOnTop;
 
     public WrapOrder(
         KeyRef signer, 
@@ -43,7 +48,8 @@ public class WrapOrder {
         byte flags, 
         java.lang.String batch, 
         java.lang.String nonce, 
-        long validUntil
+        long validUntil, 
+        boolean underlyingFeeOnTop
     ) {
         
         this.signer = signer;
@@ -73,6 +79,8 @@ public class WrapOrder {
         this.nonce = nonce;
         
         this.validUntil = validUntil;
+        
+        this.underlyingFeeOnTop = underlyingFeeOnTop;
     }
     
     public KeyRef signer() {
@@ -130,6 +138,10 @@ public class WrapOrder {
     public long validUntil() {
         return this.validUntil;
     }
+    
+    public boolean underlyingFeeOnTop() {
+        return this.underlyingFeeOnTop;
+    }
     public void setSigner(KeyRef signer) {
         this.signer = signer;
     }
@@ -172,6 +184,9 @@ public class WrapOrder {
     public void setValidUntil(long validUntil) {
         this.validUntil = validUntil;
     }
+    public void setUnderlyingFeeOnTop(boolean underlyingFeeOnTop) {
+        this.underlyingFeeOnTop = underlyingFeeOnTop;
+    }
 
     
 
@@ -207,7 +222,9 @@ public class WrapOrder {
               
               java.util.Objects.equals(nonce, t.nonce) && 
               
-              validUntil == t.validUntil
+              validUntil == t.validUntil && 
+              
+              underlyingFeeOnTop == t.underlyingFeeOnTop
               
             );
         };
@@ -230,6 +247,7 @@ public class WrapOrder {
         result = 31 * result + java.util.Objects.hashCode(batch);
         result = 31 * result + java.util.Objects.hashCode(nonce);
         result = 31 * result + java.lang.Long.hashCode(validUntil);
+        result = 31 * result + java.lang.Boolean.hashCode(underlyingFeeOnTop);
         return result;
     }
 

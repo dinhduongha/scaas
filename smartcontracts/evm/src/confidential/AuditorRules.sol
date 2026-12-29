@@ -6,6 +6,11 @@ import {GovernanceBits} from "../governance/GovernanceBits.sol";
 import {IGovernance} from "../governance/IGovernance.sol";
 import {IConfidentialToken} from "./IConfidentialToken.sol";
 
+/// @dev The token's own factory, which its implementation holds as an immutable.
+interface IFactoryOf {
+    function factory() external view returns (address);
+}
+
 /// @title The rules both confidential families share for replacing the auditor on bit 32 `AUDITOR` (set-auditor spec §4, §5.1,
 ///        §8; CTR-GOV-0031): the confirm window, the status of a stored proposal, the proposer and epoch checks, the
 ///        `AuditorConsent` digest. Internal only, compiled into `ZetherLib` and `PqzStateLib`; each family keeps its own fields.
@@ -16,6 +21,10 @@ library AuditorRules {
     uint64 internal constant AUDITOR_CONFIRM_WINDOW = 7 days;
     bytes32 internal constant AUDITOR_CONSENT_TYPEHASH =
         keccak256("AuditorConsent(address token,bytes32 auditor,uint32 epoch,bytes32 chainUid)");
+
+    /// @dev ABS-0006: the consent to the token's auditor list, a struct of its own: never a consent to the shared line.
+    bytes32 internal constant AUDITOR_LIST_CONSENT_TYPEHASH =
+        keccak256("AuditorListConsent(address token,bytes32 auditor,uint64 keyVersion,bytes32 chainUid)");
 
     uint8 internal constant NONE = 0;
     uint8 internal constant WAITING = 1;
@@ -68,6 +77,22 @@ library AuditorRules {
                 hex"1901",
                 domainSeparator,
                 keccak256(abi.encode(AUDITOR_CONSENT_TYPEHASH, address(this), auditor, epoch, chainUid))
+            )
+        );
+    }
+
+    /// @notice The typed `AuditorListConsent` of this token, likewise (ABS-0006). `keyVersion`: on PQZ the version the token's own
+    ///         key check returned, so a consent signed before a rotation is none after it; on Zether 0, where the UA is the key.
+    function listConsentDigest(bytes32 domainSeparator, bytes32 auditor, uint64 keyVersion, bytes32 chainUid)
+        internal
+        view
+        returns (bytes32)
+    {
+        return keccak256(
+            abi.encodePacked(
+                hex"1901",
+                domainSeparator,
+                keccak256(abi.encode(AUDITOR_LIST_CONSENT_TYPEHASH, address(this), auditor, keyVersion, chainUid))
             )
         );
     }

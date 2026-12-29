@@ -37,6 +37,7 @@ its kind, the lane the SDK quotes) gets its `fresh` rows only, a group `used_onl
 """
 
 import argparse
+import itertools
 import json
 import os
 import re
@@ -45,7 +46,7 @@ import sys
 import time
 
 # The counts a row's `item` may name: the SDK's `GAS_ITEMS` (src/config.rs), which reads each from the operation.
-ITEMS = ("legs", "accounts", "entries", "members", "env_items", "orders", "wraps")
+ITEMS = ("legs", "accounts", "entries", "members", "env_items", "orders", "wraps", "slots")
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
 
@@ -233,12 +234,34 @@ def regular(m, src, kind, entry, lane, keys, counted):
     return {"gas": ceil1000(x), "measured": x, "source": f"{src}#{','.join(used)}"}, s
 
 
-def measured_max(m, kind, entry, lane):
-    """M18 (merged-tree review, 2026-11-20): the largest count `N` a counted row's own lane was measured at
-    (`<kind>_<entry>_n<N>_<lane>_<variant>`); a quote above it is refused, the line never extrapolated past its points."""
+def measured(m, kind, entry, lane):
+    """The counts `N` a counted row's own lane was measured at (`<kind>_<entry>_n<N>_<lane>_<variant>`)."""
     pat = re.compile(rf"^{re.escape(kind)}_{re.escape(entry)}_n(\d+)_{lane}_")
-    ns = [int(hit[1]) for k in m if (hit := pat.match(k))]
-    return max(ns) if ns else None
+    return [int(hit[1]) for k in m if (hit := pat.match(k))]
+
+
+def measured_max(m, kind, entry, lane):
+    """M18 (merged-tree review, 2026-11-20): the largest of them; a quote above it is refused, the line never extrapolated
+    past its points."""
+    return max(measured(m, kind, entry, lane), default=None)
+
+
+def bands(inputs, m, base):
+    """A counted entry whose cost steps (`inputs`' `bands`, the measured name -> the entry): a row a band of the count, in
+    rising order, the first whose `measured_max` reaches a count read. A count between two bands is priced at the upper one's
+    first point, never on its line below it: the reader takes that point for twice the lower band's `measured_max`, so a band
+    first measured elsewhere is refused."""
+    tops = {}
+    for row in base:
+        name = inputs.get("bands", {}).get(row["entry"])
+        if name is None:
+            continue
+        key, lane = (name, row["kind"], row["fresh"]), "fresh" if row["fresh"] else "used"
+        first = min(measured(m, row["kind"], row["entry"], lane))
+        if key in tops and first != 2 * tops[key]:
+            raise SystemExit(f"{row['kind']} {row['entry']}: first measured at {first}, not at twice {tops[key]}")
+        tops[key] = row["per_item"]["measured_max"]
+        row["entry"] = name
 
 
 def overshoots(m, base):
@@ -370,6 +393,11 @@ def table(inputs, m):
             "per_byte": {"input": "calldata", "gas": tx["per_byte"], "source": tx["source"]},
         }
     ]
+    if "standard" in tx:  # the side EIP-7976's floor is compared with, and a new storage slot's state gas (EIP-8037)
+        s = tx["standard"]
+        part = {"input": "calldata", "gas": s["per_byte"], "source": s["source"]}
+        slot = {"gas": s["slot"], "base_count": 0, "source": s["source"]}
+        base.append({**base[0], "entry": "transaction.standard", "per_byte": part, "item": "slots", "per_item": slot})
     pending = []
     for group in inputs["base"]:
         for kind in group["kinds"]:
@@ -421,6 +449,10 @@ def table(inputs, m):
                         row["stand_in"] = inputs["base_stand_in"][f"{kind}:{entry}"]
                     base.append(row)
     ua_fallback(base, pending)
+    base += pool_rows(inputs, m, src)
+    base += pqz_pool_rows(inputs, m, src)
+    base += taxed_rows(inputs, m, src)
+    without_check(inputs, m, base)
     base += derived_rows(inputs)
     verify = [
         {
@@ -443,7 +475,18 @@ def table(inputs, m):
         if str(signer) in inputs["stand_in"]:
             row["stand_in"] = inputs["stand_in"][str(signer)]
         verify.append(row)
+    # ARCH-POS-0018: a kind's check where the chain has no precompile for it, by path: `cache` the registry's, on its cached key;
+    # `uncached` the verifier's on the FIPS key, which the registry refuses (the reader's figure, never quoted)
+    for path, signers in inputs.get("verify_paths", {}).items():
+        for signer in signers:
+            k = f"verify_0x{signer:04x}"
+            d = f"{k}_{path}_delta"
+            if d not in m:
+                raise SystemExit(f"no measurement {d}")
+            row = {"signer": signer, "gas": ceil1000(m[d]), "measured": m[d], "source": f"{src}#{d}"}
+            verify.append({**row, "sig_bytes": m[f"{k}_sig_bytes"], "path": path})
     verify += line_rows(inputs, m, src)
+    bands(inputs, m, base)
     return {
         "format": "scaas.gas-table",
         "v": 2,
@@ -453,6 +496,161 @@ def table(inputs, m):
         "base": base,
         "verify": verify,
     }
+
+
+def without_check(inputs, m, base):
+    """CLI-SDK-0009's Change of 2026-12-27: every signature an entry has checked is a verify part of its own in the quote, so
+    the rows of `inputs`' `holder_check.entries` (`<kind>:<entry>`), measured with the holder's signature checked, lose that
+    check: each source item `a` becomes `a-<key>`, the first key less the verify delta of the kind it was measured with. A
+    figure and the delta are rounded up apart, so a row and its kind's verify row together are never under the measurement.
+    A row of `kept_check.entries` (`<kind>:<entry>`: whose check it was measured with) keeps its figures: the quote adds the
+    signer's check beside the one it holds, and the row says so."""
+    kept = inputs.get("kept_check", {"entries": {}})
+    left = set(kept["entries"])
+    if both := left & set(inputs.get("holder_check", {"entries": []})["entries"]):
+        raise SystemExit(f"holder_check and kept_check: {sorted(both)}")
+    for row in base:
+        name = f"{row['kind']}:{row['entry']}"
+        if name in kept["entries"]:
+            left.discard(name)
+            note = kept["note"].format(check=kept["entries"][name])
+            row["stand_in"] = f"{row['stand_in']}; {note}" if "stand_in" in row else note
+    if left:
+        raise SystemExit(f"kept_check: no row of {sorted(left)}")
+    spec = inputs.get("holder_check")
+    if not spec:
+        return
+    key, left = spec["key"], set(spec["entries"])
+    for row in base:
+        name = f"{row['kind']}:{row['entry']}"
+        if name not in spec["entries"]:
+            continue
+        left.discard(name)
+        for part in (row, row["regular"]):
+            if part["measured"] <= m[key]:
+                raise SystemExit(f"{name}: {part['measured']} holds no check of {m[key]}")
+            part["measured"] -= m[key]
+            part["gas"] = ceil1000(part["measured"])
+            src, keys = part["source"].split("#")
+            part["source"] = f"{src}#{','.join(f'{k}-{key}' for k in keys.split(','))}"
+        row["stand_in"] += "; " + spec["note"]
+    if left:
+        raise SystemExit(f"holder_check: no row of {sorted(left)}")
+
+
+def pool_rows(inputs, m, src):
+    """ZAP-0078 "The row's key": the Zether pool's entries, one row a variant (ZAP-0080's columns by their values, `inputs`'
+    `pool_variants`), the worst of the measured runs named for it; a pool's nonce is no lane, so each row is `fresh`."""
+    out = []
+    for entry, rows in inputs.get("pool_variants", {}).items():
+        named = [x for names in rows.values() for x in names]
+        have = {k.split("_fresh_", 1)[1] for k in variants(m, f"zether_{entry}_fresh_") if not k.endswith("_calldata")}
+        if sorted(named) != sorted(have):
+            raise SystemExit(f"{entry}: the measured runs {sorted(have)} are not the variants' {sorted(named)}")
+        for variant, names in rows.items():
+            keys = [f"zether_{entry}_fresh_{x}" for x in names]
+            g, r = max(m[k] for k in keys), max(m[f"{k}_regular"] for k in keys)
+            row = {"entry": entry, "kind": "zether", "fresh": True, "gas": ceil1000(g), "measured": g}
+            row["source"] = f"{src}#{','.join(keys)}"
+            row["regular"] = {
+                "gas": ceil1000(r),
+                "measured": r,
+                "source": f"{src}#{','.join(f'{k}_regular' for k in keys)}",
+            }
+            if variant:
+                row["variant"] = variant
+            out.append(row)
+    return out
+
+
+def pqz_pool_rows(inputs, m, src):
+    """PQP-0118 "The row's key": the PQZ pool's entries, one row a variant: PQP-0120's columns by their values (`inputs`'
+    `pqz_pool.columns`, in the table's order), the worst of the runs measured for it; a pool entry has no lane, so each row is
+    `fresh`. `ragequit` names what a script's run does not: the payout of each ragequit."""
+    spec = inputs.get("pqz_pool")
+    if not spec:
+        return []
+    out = []
+    for entry, columns in spec["columns"].items():
+        pre = f"pqz_pool_{spec['measured_as'].get(entry, entry)}_"
+        run = re.compile(
+            rf"^{pre}(k\d+)_(precompile|offchain)_(mds|p2)_(all|chain|named)_A(\d)C(\d)L(\d)U(\d)(?:_(public|hidden))?$"
+        )
+        rows = {}
+        for k in m:
+            hit = run.match(k)
+            if not hit:
+                continue
+            _, path, matrix, assoc, a, c, link, u, payout = hit.groups()
+            value = {
+                **dict(zip("ACLU", (a, c, link, u))),
+                "op1": "pqzl",
+                "delivery": "empty",
+                "hashMatrix": matrix,
+                "path": path,
+                # `poolAssocStep()`: 1 (Cauchy) or 2 (Poseidon2) under `CHAIN_DERIVED`, else 0
+                "step": "0" if assoc != "chain" else "1" if matrix == "mds" else "2",
+                "payout": payout or (spec["ragequit"].get(k[len(pre) :]) if entry == "mtxPoolRagequit" else None),
+            }
+            if None in (value[x] for x in columns):
+                raise SystemExit(f"{k}: a column of {columns} is not named")
+            rows.setdefault(",".join(f"{x}={value[x]}" for x in columns), []).append(k)
+        if not rows:
+            raise SystemExit(f"no measurement for the pool entry {entry}")
+        for variant, keys in rows.items():
+            g, r = max(m[k] for k in keys), max(m[f"{k}_regular"] for k in keys)
+            regular = {
+                "gas": ceil1000(r),
+                "measured": r,
+                "source": f"{src}#{','.join(f'{k}_regular' for k in keys)}",
+            }
+            row = {"entry": entry, "kind": "pqz", "variant": variant, "fresh": True, "gas": ceil1000(g), "measured": g}
+            out.append({**row, "source": f"{src}#{','.join(keys)}", "regular": regular, "stand_in": spec["stand_in"]})
+    return out
+
+
+def taxed_rows(inputs, m, src):
+    """A PQZ taxed payment (`inputs`' `taxed`, an entry of the kind `pqz`): one row a form, its kind `pqz.<S><F><A>` (the
+    opening, the hidden fee, the auditor's copy; `pqz_<entry>_fresh_S<S>F<F>A<A>_<variant>`), and one a part a payment may have
+    besides, its kind `pqz.<part>` (`pqz_<entry>_part_<part>_<variant>`), each the worst of its variants. A form's
+    `fee_extra` and `ua_extra` are measured where the entry has a lane's envelope (`envelope`), a public fee only on a form that
+    hides none. One nonce state: every row is `fresh`."""
+    out = []
+
+    def row(entry, kind, keys):
+        def worst(keys):
+            x = max(m[k] for k in keys)
+            return {"gas": ceil1000(x), "measured": x, "source": f"{src}#{','.join(keys)}"}
+
+        split = worst([f"{k}_regular" for k in keys])
+        x = {"entry": entry, "kind": f"pqz.{kind}", "fresh": True, **worst(keys)}
+        # the format has no split of 0: a part that adds state gas alone counts whole on the regular side too
+        return {**x, "regular": split} if split["measured"] else x
+
+    less = f"verify_0x{inputs['ua_signer']:04x}_delta"
+    for entry, spec in inputs.get("taxed", {}).items():
+        pre = f"pqz_{entry}_"
+        for s, f, a in itertools.product("01", repeat=3):
+            tag = f"S{s}F{f}A{a}_"
+            keys = variants(m, f"{pre}fresh_{tag}")
+            if not keys:
+                raise SystemExit(f"no measurement for {pre}fresh_{tag}")
+            x = row(entry, s + f + a, keys)
+            if spec["envelope"]:
+                mine = {k: v for k, v in m.items() if f"_{tag}" in k or k == less}
+                fee, ua = extra(mine, src, "pqz", entry, "fee"), extra(mine, src, "pqz", entry, "ua", less)
+                if (fee is None) != (f == "1") or not variants(mine, f"{pre}ua_"):
+                    raise SystemExit(
+                        f"{pre}{tag}: a public fee is on a form that hides none, a derived signer on every form"
+                    )
+                x.update({k: v for k, v in (("fee_extra", fee), ("ua_extra", ua)) if v is not None})
+            out.append({**x, "stand_in": spec["stand_in"]})
+        for part in spec["parts"]:
+            keys = variants(m, f"{pre}part_{part}_")
+            if not keys:
+                raise SystemExit(f"no measurement for {pre}part_{part}")
+            out.append(row(entry, part, keys))
+    return out
 
 
 def load_measurements(path):
@@ -490,7 +688,7 @@ def split_table(t, map_path=MAP):
     rules = list(zip(m["prefixes"], m["contracts"]))
     files = {"table.json": {k: v for k, v in t.items() if k not in ("base", "verify")}}
     for part, key in (
-        ("base", lambda r: f"{r['kind']}_{r['entry']}"),
+        ("base", lambda r: f"{r['kind'].split('.')[0]}_{r['entry']}"),
         ("verify", lambda r: f"verify_0x{r['signer']:04x}"),
     ):
         for r in t[part]:

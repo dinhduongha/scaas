@@ -72,6 +72,7 @@ ABI = {
 }
 # the output ciphertext's v legs: "U" (one, two with the auditor copy U1), 1 (the link, whatever its flags), 0 (none)
 LEGS = {"WITHDRAW-HIDDEN": "U", "NOTE-OUT": "U", "RAGEQUIT-HID": "U", "LINK": 1}
+TAX_OP = 17  # the taxed payout
 PASS = ("WITHDRAW", "WITHDRAW-COMMIT", "WITHDRAW-HIDDEN")  # a CREATOR (C1) row's pass delivery shape
 # the ragequits' own work by (relation, v legs), measured in place of the spike's 100,000 and 200,000 (L2 re-review R2-7,
 # 2026-12-19): the largest over 135 ragequits landed at n2304-kmax4096 on local copies (both matrices, every depositor kind
@@ -91,17 +92,17 @@ WORK_RAGEQUIT = {("RAGEQUIT-PUB", 0): 585_000, ("RAGEQUIT-HID", 1): 960_000, ("R
 # shape's other items (its tree writes, hashes and codec; NOTE-IN's state-heavy pin is its assoc-step-2 shape) + 3 a byte
 # up to the maximum proof length, the largest rounded up to 5,000. The largest is n2304-kmax4096's in every entry. One
 # key has no pin: NOTE-OUT with one leg takes its two legs' figure (the second leg only adds). WITHDRAW-HIDDEN with two
-# legs is n2304-kmax4096's synthetic merged auditor-copy pin (PqzPoolMergedTwoLegGasTest, 1,063,615; the Fable review's
+# legs is n2304-kmax4096's synthetic merged auditor-copy pin (PqzPoolMergedTwoLegGasTest, 1,072,553; the Fable review's
 # D-1), in place of the extrapolation from n2048-kmax1024 (1,072,980 -> 1,075,000). A pass shape's populated delivery is
 # in no pin: the margin under 2^24 covers it.
 WORK_ENTRY = {
-    ("NOTE-IN", 0): 615_000,
+    ("NOTE-IN", 0): 630_000,
     ("WITHDRAW", 0): 520_000,
     ("WITHDRAW-COMMIT", 0): 580_000,
-    ("WITHDRAW-HIDDEN", 1): 875_000,
-    ("WITHDRAW-HIDDEN", 2): 1_065_000,
-    ("NOTE-OUT", 1): 1_110_000,
-    ("NOTE-OUT", 2): 1_110_000,
+    ("WITHDRAW-HIDDEN", 1): 870_000,
+    ("WITHDRAW-HIDDEN", 2): 1_075_000,
+    ("NOTE-OUT", 1): 1_105_000,
+    ("NOTE-OUT", 2): 1_105_000,
     ("LINK", 1): 835_000,
 }
 # (relation, shape) -> the op 13 modes of its tree writes (the contract spec's table of tree writes)
@@ -311,6 +312,10 @@ def compute(pool_vec=POOL_VEC, prices=None, bounds=None):
                 raise InputError(f"{s} {' '.join(k)}: no max-proof-len.json row")
         rows, keys = [], {}
         for k, m in ml.items():
+            # op 17 has no ceiling yet: its rows are priced with the plugin's (the taxed payment plan, Task B1), whose entry fixes
+            # the ABI figure
+            if m["op"] == TAX_OP:
+                continue
             r = st.get(k)
             if r is None or r["op"] != m["op"] or r["maxProofLen"] != m["maxProofLen"]:
                 raise InputError(f"{s} {m['relation']} {m['flags']} {m['matrix']}: no equal stmts.json row")

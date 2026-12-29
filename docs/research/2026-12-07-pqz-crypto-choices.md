@@ -791,6 +791,64 @@ Why each was not chosen:
   on every axis but native verify.
 - **4-j LaBRADOR / Greyhound.** Not zero knowledge in its original form (requirement 2). No implementation here. Kept
   as the later block-level aggregation path.
+  - **Zero-knowledge LaBRADOR, re-checked 2026-12-21** (Biasioli, Bolboceanu, Lyubashevsky, Merino-Gallardo, Osadnik,
+    Seiler, Steuer, "A Toolkit for Succinct Lattice-Based Zero Knowledge Proofs", ePrint 2026/1289). The first
+    concrete construction and implementation: LaBRADOS rounds, then one `LNP-Lite` round (a modified LNP22, at
+    LaBRADOR's small modulus) for zero knowledge, then LaBRADOR rounds. Code: `lazer-crypto/labrador` and
+    `lazer-crypto/lazer` (C, AVX-512 through Intel HEXL). Figures [published], one core of an Intel i7-11850H:
+    - Proof 115–125 KB with zero knowledge (95–105 KB without), nearly constant in the statement size (§4).
+    - Merkle membership, tree height 64, their SIS-type hash mod 256 over binary witnesses (Table 3): one path prove
+      1.8 s, verify 0.9 s; 32 paths verify 4.36 s; 128 paths verify 13.3 s. The smallest statement of any table
+      verifies in 0.44 s (Table 1).
+    - Knowledge soundness with a norm slack of ≈ 79.6 for `LNP-Lite` (Theorem 1) on top of LaBRADOR's own slack.
+  - Against §4.2, for this pool [inference]:
+    - Requirement 3 in practice: the verifier is not succinct in time. 0.9 s at the calibration's 0.373 M gas per ms
+      is ≈ 336 M gas [estimate, other CPU], about 20 times 2^24, against Ligero proven's 10.8 ms p99 (`R_TX`).
+    - Requirement 6: the prover needs AVX-512 for these times; no mobile or wasm32 figures.
+    - Requirement 7: the proof system works at its own small modulus, and the membership hash is an Ajtai/SIS hash
+      mod 256, not the pool's Poseidon2-type hash over `F_q`: the pool's hash, notes and ciphertext link would all
+      change.
+    - The gain is ≈ 60–70 KB of proof (≈ 120 KB against 186,264 B).
+  - The verify times are LaZer's generic frontend (Python wrapper, `Dachshundv2`, generic dot-product constraints).
+    The precedent is 3-b: LaZer's generic LNP22 verifier took 6.6 s, and the specialised `pqzl` verifier ≈ 9 ms. A
+    verifier specialised to the pool statement may close most of the gap; nothing here measures it [unknown].
+    Requirements 6 (an AVX-512-free prover) and 7 (the modulus and the hash) are design changes, not speed.
+    Requirement 7 cuts both ways: the Ajtai/SIS hash, rejected for `pqzh` as 4-e because it is costly inside Ligero, is
+    native to LaBRADOR, but costs ≈ 14 M gas per node in Solidity, so the software path would need a native op.
+  - Conclusion on the published figures: not a replacement for `pqzh` in the pool now. It stays the later block-level
+    aggregation path. A spike would settle it: a verifier specialised to one pool withdraw (depth-32 path, nullifier,
+    note) measured native and in wasm32, the prover without AVX-512, and the proof size at the set's parameters.
+  - **Is `LNP-Lite` required, or does LNP22 as `pqzl` runs it do?** Not required in principle: the earlier works the
+    paper cites (Albrecht et al., Eurocrypt 2024; del Pino et al., Crypto 2025) compose plain LNP with LaBRADOR. The
+    paper names three costs of plain LNP as a round (§1, §5.1) [published]:
+    1. Masking the random projection the plain way needs a modulus too large for LaBRADOR's single-precision
+       arithmetic. `LNP-Lite`'s two-step projection is what lets it run at LaBRADOR's small modulus.
+    2. LNP's inner prover messages are large, and its masking grows the witness LaBRADOR must then compress (slow).
+       `LNP-Lite` wraps the messages in commitments and runs once, after LaBRADOS rounds have shrunk the witness.
+    3. LaBRADOS needs quadratic input constraints, which LaZer's LNP implementation (the root of the `pqzl` fork)
+       lacks.
+    For this repo [inference]: `pqzl` runs at the set's `q`. A LaBRADOR written at that `q` may soften cost 1, at the
+    price of a larger LaBRADOR proof. The pool proof stays a separate system either way; ops 1–7 keep `pqzl`.
+  - **Must the moduli match?** Two pairs [inference]:
+    - The ZK round and LaBRADOR: in practice yes. The ZK round's output and its verifier checks become LaBRADOR's
+      constraints over LaBRADOR's ring. A relation mod `q₁` inside a system mod `q₂` needs a quotient witness
+      (`Ax = q₁·k + r`) and a `q₂` large enough not to wrap; this is why `LNP-Lite` was built at LaBRADOR's modulus.
+    - The pool proof and the PQZ ciphertexts (requirement 7): not strictly, but a different modulus needs a lifting
+      gadget. The paper does this for mod 256 and mod 257 inside its larger ring modulus, the easy direction. The pool
+      needs the hard direction: the set's `q` is larger than LaBRADOR's small modulus, so each coefficient splits into
+      limbs, with carry witnesses at every product. Arm B below avoids the gadget by running LaBRADOR at the set's `q`;
+      arm A must count the gadget's cost, not only the Merkle path.
+  - **The spike (owner 2026-12-21: one agent, after the matrix-coverage run).** One statement, one pool withdraw
+    (depth-32 path, nullifier, note), two arms:
+    - A: `LNP-Lite` as the paper builds it (`lazer-crypto/labrador`), plus the lifting gadget that ties the proof to
+      ciphertexts mod the set's `q`;
+    - B: the `pqzl` fork's LNP22, with quadratic input constraints added, in front of LaBRADOR at the set's `q`.
+    Each arm reports a verifier specialised to the statement (native and wasm32), a prover without AVX-512, and the
+    proof size. The answer decides both questions: whether the pool moves to LaBRADOR, and with which ZK round.
+    Result (2026-12-22, [2026-12-22-labrador-spike.md](2026-12-22-labrador-spike.md), UNAUDITED research code):
+    arm A measured a 123 KB proof and a 9.6 s verify (AVX2; 221 s wasm32); ≥ 99.8 % of that is LaBRADOR's own
+    recursion, not the statement. Arm B stopped at LaBRADOR's fixed modulus: a 46-bit port's honest proofs are
+    rejected. The pool stays on `pqzh`; `LNP-Lite` (arm A) is the ZK round to keep for later block-level aggregation.
 - **4-k SMILE / MatRiCT / MatRiCT+.** Built for a UTXO ring model with a bounded ring, not a depth-32 tree pool. No
   implementation here.
 - **4-l MPC- and VOLE-in-the-head.** MB-class proofs for circuits of this size (requirement 5, proof size).

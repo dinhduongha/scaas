@@ -1,0 +1,5 @@
+# 25 mutants at commit 1c2b68d8c (name | outcome | test)
+asp-refusal-code-replaced | killed | python3 -m unittest tests.test_vectors.PqzPool.test_asp_rows
+published-outcome-replaced | killed | python3 -m unittest tests.test_vectors.PqzPool.test_published_request_rows
+uaqt-reader-dropped | killed | python3 scripts/vector_refusals.py --check
+3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded

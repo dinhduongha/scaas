@@ -1,0 +1,3 @@
+# 17 mutants at commit 754ca7e47 (name | outcome | test)
+another-kinds-verifier | killed | ../scripts/capped cargo test --test usable -- the_cache_follows_the_key_s_own_kind
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

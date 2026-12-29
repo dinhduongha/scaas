@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.24;
 
+import {UAKinds} from "../ua/UAKinds.sol";
 import {IPqChat} from "./IPqChat.sol";
 import {PqChatTypes} from "./PqChatTypes.sol";
 import {PqChatCore} from "./PqChatCore.sol";
@@ -253,7 +254,7 @@ contract PqChatTree is PqChatCore {
         for (uint256 k; k < m; ++k) {
             bytes calldata nk = nodeKeys[k];
             if (nk.length != KEM_PK || keccak256(nk) != nodeKeyHashes[k]) revert IPqChat.PqChatPathHash(eid, k);
-            if (!_admissible(nk)) revert IPqChat.PqChatKemKey(eid, uint64(k));
+            if (!UAKinds.kemAdmissible(nk)) revert IPqChat.PqChatKemKey(eid, uint64(k));
             buf = bytes.concat(buf, nk);
         }
         g.keys = SSTORE2.write(buf);

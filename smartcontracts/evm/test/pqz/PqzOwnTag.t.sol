@@ -9,6 +9,11 @@ import {PqzCore} from "../../src/pqz/PqzCore.sol";
 import {IPqzToken} from "../../src/pqz/IPqzToken.sol";
 import {SSTORE2} from "../../src/common/SSTORE2.sol";
 import {UACall} from "../ua/UACall.sol";
+import {NormalPqzToken} from "../../src/pqz/NormalPqzToken.sol";
+import {PqzNamed} from "./helpers/PqzNamed.sol";
+
+using PqzNamed for NormalPqzToken;
+using PqzNamed for IPqzToken;
 
 /// Group 3h, T59 (spec 2026-11-06-pqz-proof-path §3, §11.1; CTR-PQZ-0034 draft): every own debit's blob ends `… ‖ P(v_f) ‖ ownTag ‖
 /// kv(8·n) ‖ u8(n)` (C5, R2), `rOf` the one reader of the tail, `memoHash = keccak256(memo ‖ ownTag)` (C3). The PQZ precompile is
@@ -75,12 +80,14 @@ contract PqzOwnTagTest is PqzFixture {
     /// The tail of a blob's data: `(ownTag, kv)` read from its last byte, and the bytes before `P(v_f)` (`R`).
     function _tail(bytes memory b) internal pure returns (bytes32 tag, uint64[] memory kv, bytes memory r) {
         uint256 n = uint8(b[b.length - 1]);
+        uint256 end = b.length - 1 - (n == 0 ? 0 : 41); // PFS-0003: the origin before the count
+        if (n != 0) assertEq(uint8(b[b.length - 2]), 1, "from a balance");
         kv = new uint64[](n);
         for (uint256 i; i < n; ++i) {
-            kv[i] = uint64(bytes8(_cut(b, b.length - 1 - 8 * n + 8 * i, 8)));
+            kv[i] = uint64(bytes8(_cut(b, end - 8 * n + 8 * i, 8)));
         }
-        tag = bytes32(_cut(b, b.length - 33 - 8 * n, 32));
-        r = _cut(b, 0, b.length - 33 - 8 * n - PqzCt.VP);
+        tag = bytes32(_cut(b, end - 32 - 8 * n, 32));
+        r = _cut(b, 0, end - 32 - 8 * n - PqzCt.VP);
     }
 
     function _accBlob(bytes32 ua, uint64 v) internal view returns (bytes memory) {
@@ -197,8 +204,10 @@ contract PqzOwnTagTest is PqzFixture {
             tok.mtxConfidentialTransferSingle(_op1(alice, bob, 1, true, TAG, 5), PROOF, _pqAuth(), "", noVerdict());
         _rotate(aud, 1, _pk(36));
         _shield(alice, 3);
-        bytes32 r1 =
-            tok.mtxConfidentialTransferSingle(_op1(alice, bob, 2, true, TAG, 6), PROOF, _pqAuth(), "", noVerdict());
+        // the payment names the auditor's new key version (ABS-0002)
+        bytes32 r1 = tok.mtxConfidentialTransferSingle(
+            _op1(alice, bob, 2, true, TAG, 6), aud, 1, 0, PROOF, _pqAuth(), "", noVerdict()
+        );
         (, uint64[] memory k0,) = _tail(tok.pqzEntryBlob(r0));
         (, uint64[] memory k1,) = _tail(tok.pqzEntryBlob(r1));
         assertEq(abi.encode(k0), abi.encode(_kv2(0, 0)), "before the rotation");
@@ -227,7 +236,7 @@ contract PqzOwnTagTest is PqzFixture {
         bytes32 ref = tok.mtxConfidentialTransfer(t, PROOF, _pqAuth(), "", noVerdict());
         bytes memory b = tok.pqzEntryBlob(ref);
         bytes memory r = PqzCore.rOf(tok.pqzAccount(alice, 0).accBlob);
-        assertEq(r.length, b.length - 33 - 8 * 3 - PqzCt.VP, "R ends before v_f, whatever n");
+        assertEq(r.length, b.length - 33 - 8 * 3 - 41 - PqzCt.VP, "R ends before v_f, whatever n");
         assertEq(tok.transferCiphertextHash(ref), keccak256(r));
         assertEq(_cut(tok.pqzAcc(alice, 0), PqzCt.PK, PqzCt.V), t.vFrom, "v_f at vOff");
     }

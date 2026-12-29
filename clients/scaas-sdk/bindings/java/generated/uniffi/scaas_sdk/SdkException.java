@@ -161,6 +161,10 @@ public class SdkException extends java.lang.Exception {
       }
     }
     
+    /**
+     * a transaction above one of the chain's caps. A link, a step B or a step 2 of a pool refused so stays owed: the same call answers it
+     * once the chain takes it
+     */
     public static class GasAboveTxCap extends SdkException {
       public GasAboveTxCap(java.lang.String message) {
         super(message);
@@ -173,6 +177,10 @@ public class SdkException extends java.lang.Exception {
       }
     }
     
+    /**
+     * No path takes the operation. A Zether pool entry has two (ZAP-0059 "The own account"): a gateway that lists it, or the user's own
+     * account, chosen in its request or by `SubmitPath::SelfRelay`; the SDK takes neither in place of the other.
+     */
     public static class SubmitPathNone extends SdkException {
       public SubmitPathNone(java.lang.String message) {
         super(message);
@@ -356,7 +364,8 @@ public class SdkException extends java.lang.Exception {
     
     /**
      * A PQZ token with the sealed opening (`proofSystemId` `PQZL_SPLIT_ID`, CTR-PQZ-0038): its keys and debits are the `pqz3k`
-     * handles', not built in the SDK yet (P-T16-4, controller call 2026-11-19).
+     * handles', not built in the SDK yet (P-T16-4, controller call 2026-11-19). A taxed payment, and the list of those made, answers
+     * it too for a token with its own key and no opening: no call takes the holder's acceptance of that key yet.
      */
     public static class PqzOpeningUnsupported extends SdkException {
       public PqzOpeningUnsupported(java.lang.String message) {
@@ -814,6 +823,520 @@ public class SdkException extends java.lang.Exception {
     }
     
     /**
+     * public wraps (PWR-0015): the request records that the underlying charges the sender a fee on top of the amount; nothing
+     * is built
+     */
+    public static class UnderlyingFeeOnTop extends SdkException {
+      public UnderlyingFeeOnTop(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * public wraps (PWR-0005): a send reverted and the next simulation is not complete, three sends left something to make, or a
+     * receipt did not come; the next call reads what landed
+     */
+    public static class PublicWrapsUnfinished extends SdkException {
+      public PublicWrapsUnfinished(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a confidential operation past its commitment point (its signed bytes left the SDK, or may have; OPL-0005) keeps this one
+     * back until a chain fact ends it: one on the same lane and nonce, or one of the same account that would make this one's
+     * proof or signature stale, or this one its, in any `batch`. A cancel of its nonce ends it. An imported one holds until the
+     * final block passed its nonce or its deadline, or `Op::follow_imported` and then `Op::state` read its end
+     */
+    public static class LaneCommitted extends SdkException {
+      public LaneCommitted(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a payment request whose fields contradict each other: both tax fields, a tax amount without a price, a present zero
+     * expiry or reference salt
+     */
+    public static class QrMalformed extends SdkException {
+      public QrMalformed(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a payment request whose signature is wrong, or by another than its payee: nothing is built
+     */
+    public static class QrSignatureInvalid extends SdkException {
+      public QrSignatureInvalid(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a payment request past its expiry
+     */
+    public static class QrExpired extends SdkException {
+      public QrExpired(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a payment request that names another payer
+     */
+    public static class QrPayerMismatch extends SdkException {
+      public QrPayerMismatch(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a payment request that names another token or chain than the payment's
+     */
+    public static class QrTokenNotAllowed extends SdkException {
+      public QrTokenNotAllowed(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a tax field or a reference on a token that has no live tax class
+     */
+    public static class QrFieldUnknown extends SdkException {
+      public QrFieldUnknown(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * another price than the one a request with a tax amount fixes
+     */
+    public static class QrAmountNotAllowed extends SdkException {
+      public QrAmountNotAllowed(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a price that is no whole number of the token's shielded units
+     */
+    public static class QrAmountNotScaled extends SdkException {
+      public QrAmountNotScaled(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a payment request without a signature this wallet could check: built only once the person has confirmed it
+     */
+    public static class InvoiceUnsigned extends SdkException {
+      public InvoiceUnsigned(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * the terms, the accounts or the keys of a kept taxed payment changed: shown, and nothing is encrypted anew until confirmed
+     */
+    public static class TaxReadUnconfirmed extends SdkException {
+      public TaxReadUnconfirmed(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a pool's spend log holds an event this build does not know: the page stops, nothing of it is read as another event
+     */
+    public static class PoolSpendEventUnknown extends SdkException {
+      public PoolSpendEventUnknown(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * PQZ anonymity L4 (PQP-0116's last column), nothing sent: a hidden deposit whose step 2 fits no path at its bound, or whose fit
+     * was not read
+     */
+    public static class AnonDepositUnavailable extends SdkException {
+      public AnonDepositUnavailable(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a hidden deposit for another owner whose own transaction does not fit; a deposit for oneself carries no delivery
+     */
+    public static class AnonPayeeDepositUnfit extends SdkException {
+      public AnonPayeeDepositUnfit(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a pool transaction whose regular and state gas together are above the chain's block gas limit
+     */
+    public static class AnonBlockTooSmall extends SdkException {
+      public AnonBlockTooSmall(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a mandatory continuation of a withdraw that fits no path at its bound: nothing of the withdraw is sent
+     */
+    public static class AnonContinuationUnfit extends SdkException {
+      public AnonContinuationUnfit(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a ragequit of an `OFFCHAIN` token that does not fit for the depositor's key class; a public one is a call of its own
+     */
+    public static class AnonExitUnfit extends SdkException {
+      public AnonExitUnfit(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * no list of the verifier's signers this configuration reaches is one the token accepts and the chain takes: nothing asked
+     */
+    public static class NoFittingPath extends SdkException {
+      public NoFittingPath(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * the token's verifier could not be read from the chain: nothing asked
+     */
+    public static class RecipientUnverified extends SdkException {
+      public RecipientUnverified(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a proof handed to this wallet that does not verify, or is longer than its relation's longest: nothing signed
+     */
+    public static class ProofNotValid extends SdkException {
+      public ProofNotValid(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class HandoffMismatch extends SdkException {
+      public HandoffMismatch(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * The auditor a payment names is not on the token's list now (ABS-0003): never enrolled, disabled, or before its `eta`.
+     */
+    public static class AuditorNotListed extends SdkException {
+      public AuditorNotListed(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * The auditor a payment names is not the one its check flag asks for (ABS-0015), or the recipients of one multi-recipient
+     * transfer resolve to several: refused before anything is proven.
+     */
+    public static class AuditorNotAssigned extends SdkException {
+      public AuditorNotAssigned(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * The nonce of a payment that is built again is spent and one of its attempts landed (ABS-0007). Never built on a fresh
+     * nonce; `Op::state` of its attempts gives the landing.
+     */
+    public static class PaymentLanded extends SdkException {
+      public PaymentLanded(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * Zether anonymity L4 Task 1: the refusals of ZAP-0077's last column the SDK owns, spelled as the spec spells them
+     * (each refused with nothing sent; their conditions are ZAP-0077's; `HandoffMismatch` is above); `AnonRequestForeign`,
+     * `AnonRequestUnverified` and `KemHashMismatch` are also `scaas-ua`'s (the payer's checks), shared;
+     * `ViewKeyCheckUnconfirmed` and `AnonRecipientKeyMismatch` are round 2's (verdict Z-1, review Z-13)
+     */
+    public static class KemKeyNotOwn extends SdkException {
+      public KemKeyNotOwn(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class KemVersionDedicated extends SdkException {
+      public KemVersionDedicated(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class KemDedicationsUnconfirmed extends SdkException {
+      public KemDedicationsUnconfirmed(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class AnonRequestForeign extends SdkException {
+      public AnonRequestForeign(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class AnonRequestNone extends SdkException {
+      public AnonRequestNone(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class AnonRequestUnverified extends SdkException {
+      public AnonRequestUnverified(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class KemHashMismatch extends SdkException {
+      public KemHashMismatch(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class AspListRefused extends SdkException {
+      public AspListRefused(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class OpeningRefused extends SdkException {
+      public OpeningRefused(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class CustodyAttestationRefused extends SdkException {
+      public CustodyAttestationRefused(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class AnonTierRefused extends SdkException {
+      public AnonTierRefused(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class RegistryReleaseUnsupported extends SdkException {
+      public RegistryReleaseUnsupported(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class ViewKeyCheckUnconfirmed extends SdkException {
+      public ViewKeyCheckUnconfirmed(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class AnonRecipientKeyMismatch extends SdkException {
+      public AnonRecipientKeyMismatch(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * every gateway of the list holds a live job of the withdraw (ZAP-0060): nothing is built; its attempts are followed on
+     */
+    public static class NoFreeRelayer extends SdkException {
+      public NoFreeRelayer(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * the token refused a taxed payment for a value that a whole new read shows unchanged: the same values are not proven again
+     */
+    public static class TaxRefusalStands extends SdkException {
+      public TaxRefusalStands(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * the balance does not cover a payment and what was received and not rolled over does: roll over, then prepare it again
+     */
+    public static class RollOverNeeded extends SdkException {
+      public RollOverNeeded(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a pool token of a release this SDK does not list: it may hold spends the SDK would leave out of a balance, so none of its
+     * pages is read and nothing is shown of it (ZPX-0012)
+     */
+    public static class PoolReleaseUnsupported extends SdkException {
+      public PoolReleaseUnsupported(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * ZAP-0078 (owner 2026-12-25): the index of a Zether pool's kept records is not the last one this wallet wrote in this
+     * store (changed, lost, older, another wallet's or store's): never used; a scan writes a pool's again from the chain, a
+     * confirmation of the dedications the UA's
+     */
+    public static class PoolIndexRefused extends SdkException {
+      public PoolIndexRefused(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * The nonce of a payment that is built again is spent and none of its attempts landed: another operation, a cancel for one,
+     * took it. The payment is not built on a fresh nonce; one that names no earlier attempt is a new payment.
+     */
+    public static class PaymentNonceSpent extends SdkException {
+      public PaymentNonceSpent(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * `sdk.state` has no room for another operation's row: nothing was proven or sent. Terminal rows leave it by themselves after
+     * `limits.state_retention_secs`.
+     */
+    public static class StateFull extends SdkException {
+      public StateFull(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * PQZ anonymity L4 (PQP-0116's last column, beside the names both pools share above): a payout-key bundle that is not the
+     * UA's own current record at the token's scope
+     */
+    public static class PayoutBundleNotCurrent extends SdkException {
+      public PayoutBundleNotCurrent(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a hidden payout asked on a note-only request
+     */
+    public static class PayoutBundleRequired extends SdkException {
+      public PayoutBundleRequired(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a payout-key bundle whose key is not the one the wallet holds from the pages for its UA and version
+     */
+    public static class PayoutBundleMismatch extends SdkException {
+      public PayoutBundleMismatch(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * PQP-0097 (`pqz_signers`): an `OFFCHAIN` token none of whose verifier's signers the chain profile names an endpoint for: no
+     * verdict of it can be asked, so nothing was built or sent. A setting of the chain profile, never a word on the operation's fit.
+     */
+    public static class SignerPathUnconfigured extends SdkException {
+      public SignerPathUnconfigured(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * an export of an auditor's link evidence in another form than this SDK writes (PFS-0030): none of it is read
+     */
+    public static class AuditExportVersion extends SdkException {
+      public AuditExportVersion(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * An order form an `msig` cannot sign on this DEX (CLI-SDK-0041 (2)): one the DEX itself checks, by an address's signature or
+     * ERC-1271 (an outside sell token's order, a cancel in the DEX's domain, a liquidity order with an outside input or an
+     * input position), and an `msig` has no address. Refused before a slot is asked.
+     */
+    public static class MsigDexFormRefused extends SdkException {
+      public MsigDexFormRefused(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * A registered derived UA whose kind the entry's receiver rule does not take (spec §7.1; CTR-UA-0027).
+     */
+    public static class ReceiverKindNotAccepted extends SdkException {
+      public ReceiverKindNotAccepted(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * ABS-0017: an auditor's read on a PQZ token with its own key and no opening, asked without `accept_token_key_exposure`. That key
+     * exists only once its holder accepts that the token's verifier can recover it: it was not derived.
+     */
+    public static class TokenKeyExposureNotAccepted extends SdkException {
+      public TokenKeyExposureNotAccepted(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * A taxed payment that is not built, by the names of its rule (PTX-0012).
+     */
+    public static class Tax extends SdkException {
+      public Tax(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * `TX_EXCEEDS_CHAIN_LIMIT`: a taxed payment above a limit of the connected chain, refused before its proof is made; the
+     * figures, the limits and what fits instead (PTX-0041).
+     */
+    public static class TxExceedsChainLimit extends SdkException {
+      public TxExceedsChainLimit(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * A payment, or its reference, that this wallet has already paid or is paying: built only once the person has confirmed
+     * it. The operations that say so, all of which are handed back (OPL-0010, 8).
+     */
+    public static class PayIdPaid extends SdkException {
+      public PayIdPaid(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * The PQZ key a registration carries belongs to another UA, this one (`0x` hex): another kind of the same seed, account
+     * and index among them. The way out is another account index (spec §7; CTR-UA-0016).
+     */
+    public static class RegistrationPqzKeyInUse extends SdkException {
+      public RegistrationPqzKeyInUse(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
      * A `scaas-ua` wallet error, by its own code.
      */
     public static class Ua extends SdkException {
@@ -827,6 +1350,15 @@ public class SdkException extends java.lang.Exception {
      */
     public static class Rpc extends SdkException {
       public Rpc(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * `PAY_ENVELOPE_NO_KEY`: the UA (`0x` hex) an envelope of the payment is for has published no payment key.
+     */
+    public static class PayEnvelopeNoKey extends SdkException {
+      public PayEnvelopeNoKey(java.lang.String message) {
         super(message);
       }
     }

@@ -1,0 +1,36 @@
+# Gas of the taxed payment from a pool note (Zether kind 10 with the pool, spec 2026-12-22-zether-pool-taxed-payment §7), ZPX-0014; UNAUDITED code
+# forge test --match-path test/zether/pool/PoolWithdrawTaxGas.t.sol -vv, isolate, default set; real proofs, auditor FULL with the copies, public relayer fee, first credits
+# pins at 1 % in the test: regular <= 2^24 (EIP-7825), regular + state <= 60,000,000 (the example block limit); every form fits both
+# circuit 8: the cheapest hidden-withdraw circuit; 15: the dearest (CREATOR with a delivery record, CHAIN_DERIVED, the auditor link)
+circuit | form | fee | envelopes | regular | state (EIP-8037) | spec §7's regular estimate, M gas
+8 | T3 above a floor | no hidden fee, M=2 | 0 | 6,195,256 | 5,374,890 | 7.7
+8 | T3 above a floor | hidden fee, floor, M=3 | 0 | 6,928,627 | 7,529,130 | 9.3
+8 | T3 above a floor | hidden fee, rate, M=3 | 0 | 8,665,450 | 7,529,130 | 11.9
+8 | T2 without a maximum | no hidden fee, M=2 | 0 | 7,916,828 | 5,374,890 | 10.3
+8 | T2 without a maximum | hidden fee, floor, M=3 | 0 | 8,665,339 | 7,529,130 | 11.9
+8 | T2 without a maximum | hidden fee, rate, M=3 | 0 | 9,349,053 | 7,529,130 | 14.5
+8 | T1 | no hidden fee, M=2 | 0 | 7,069,846 | 5,374,890 | 10.7
+8 | T1 | hidden fee, floor, M=3 | 0 | 7,809,553 | 7,529,130 | 12.3
+8 | T1 | hidden fee, rate, M=3 | 0 | 9,570,639 | 7,529,130 | 14.9
+8 | T2 within bounds | no hidden fee, M=2 | 0 | 8,596,421 | 5,374,890 | 12.9
+8 | T2 within bounds | hidden fee, floor, M=3 | 0 | 9,348,837 | 7,529,130 | 14.5
+8 | T2 within bounds | hidden fee, rate, M=3 | 0 | 10,036,065 | 7,529,130 | 17.1
+8 | T1 | no hidden fee, M=2 | 1 | 7,127,633 | 8,240,580 | 10.7
+8 | T1 | hidden fee, floor, M=3 | 1 | 7,867,608 | 10,394,820 | 12.3
+8 | T2 within bounds | hidden fee, rate, M=3 | 2 | 10,129,621 | 12,977,460 | 17.1
+15 | T3 above a floor | no hidden fee, M=2 | 0 | 6,587,593 | 9,195,300 | 7.7
+15 | T3 above a floor | hidden fee, floor, M=3 | 0 | 7,320,542 | 11,349,540 | 9.3
+15 | T3 above a floor | hidden fee, rate, M=3 | 0 | 9,056,833 | 11,349,540 | 11.9
+15 | T2 without a maximum | no hidden fee, M=2 | 0 | 8,308,443 | 9,195,300 | 10.3
+15 | T2 without a maximum | hidden fee, floor, M=3 | 0 | 9,056,650 | 11,349,540 | 11.9
+15 | T2 without a maximum | hidden fee, rate, M=3 | 0 | 9,740,132 | 11,349,540 | 14.5
+15 | T1 | no hidden fee, M=2 | 0 | 7,461,254 | 9,195,300 | 10.7
+15 | T1 | hidden fee, floor, M=3 | 0 | 8,200,561 | 11,349,540 | 12.3
+15 | T1 | hidden fee, rate, M=3 | 0 | 9,961,157 | 11,349,540 | 14.9
+15 | T2 within bounds | no hidden fee, M=2 | 0 | 8,987,821 | 9,195,300 | 12.9
+15 | T2 within bounds | hidden fee, floor, M=3 | 0 | 9,739,724 | 11,349,540 | 14.5
+15 | T2 within bounds | hidden fee, rate, M=3 | 0 | 10,426,627 | 11,349,540 | 17.1
+15 | T1 | no hidden fee, M=2 | 1 | 7,519,182 | 12,060,990 | 10.7
+15 | T1 | hidden fee, floor, M=3 | 1 | 8,258,614 | 14,215,230 | 12.3
+15 | T2 within bounds | hidden fee, rate, M=3 | 2 | 10,520,470 | 16,797,870 | 17.1
+the dearest form (15, T2 within bounds, hidden fee by rate, both envelopes) is the deploy's fit row (DeployBase._poolGasFitRows): 11,929,834 with its intrinsic and floor calldata, 28,727,704 with its state

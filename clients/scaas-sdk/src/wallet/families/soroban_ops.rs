@@ -704,6 +704,7 @@ fn new_id() -> Result<String, SdkError> {
 
 fn row_of(p: &SorobanPrepared, c: &Checked, id: &str, path: &str, state: &str) -> Row {
     Row {
+        pqz_pool: None,
         refusal: None,
         op: id.into(),
         chain: p.chain.clone(),
@@ -728,16 +729,28 @@ fn row_of(p: &SorobanPrepared, c: &Checked, id: &str, path: &str, state: &str) -
         detail: String::new(),
         landed: None,
         imported: false,
+        attempt: None,
+        payment: None,
+        reference: None,
+        read_at: None,
+        tried: None,
+        hidden: None,
         relayer_bound: false,
         gas_limit: None,
         signer_kind: None,
         unsigned_len: None,
         members: None,
+        slots: vec![],
+        sum: None,
+        variants: vec![],
         ended_at: None,
         message: c.payload_json(),
         extra: json!({"expiry": p.expiry, "pay_ref": p.pay_ref, "to": p.to, "amount": p.amount}),
         fact: None,
         verdict: None,
+        door: None,
+        posted: vec![],
+        pool: None,
         basis: None,
     }
 }
@@ -1456,6 +1469,7 @@ impl Wallet {
                 // the ledger it is sent at: a status that knows no older ledger can say it never landed (review T26 B-2)
                 let sent_at = latest(sor).await?;
                 let mut row = Row {
+                    pqz_pool: None,
                     refusal: None,
                     op: id.clone(),
                     chain: q.chain.clone(),
@@ -1480,16 +1494,28 @@ impl Wallet {
                     detail: String::new(),
                     landed: None,
                     imported: false,
+                    attempt: None,
+                    payment: None,
+                    reference: None,
+                    read_at: None,
+                    tried: None,
+                    hidden: None,
                     relayer_bound: false,
                     gas_limit: None,
                     signer_kind: None,
                     unsigned_len: None,
                     members: None,
+                    slots: vec![],
+                    sum: None,
+                    variants: vec![],
                     ended_at: None,
                     message: Value::Null,
                     extra: json!({"max_time": q.max_time, "to": q.to, "amount": q.amount}),
                     fact: None,
                     verdict: None,
+                    door: None,
+                    posted: vec![],
+                    pool: None,
                     basis: None,
                 };
                 state::put(&sdk, &row).await?;

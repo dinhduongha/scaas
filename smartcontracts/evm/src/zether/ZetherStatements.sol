@@ -6,6 +6,7 @@ import {IZetherToken} from "./IZetherToken.sol";
 import {IUALedger} from "../metatx/IUALedger.sol";
 import {ZetherTypes} from "./ZetherTypes.sol";
 import {ZetherLib} from "./ZetherLib.sol";
+import {IConfidentialToken} from "../confidential/IConfidentialToken.sol";
 
 /// @title The prover views of every Zether token (CTR-ZTH-0046): the statement a token will build at this block.
 /// @notice **UNAUDITED.** Stateless, no admin, no upgrade, one instance for every token on
@@ -13,7 +14,8 @@ import {ZetherLib} from "./ZetherLib.sol";
 ///         `confidentialFee`, `minDecoyFee`, `maxDecryptableShielded`, `auditorKey`, `auditorMode`, `disclosureMode`, `accountState`)
 ///         and runs the token's own builders (`ZetherLib`, internal), so the bytes are the token's, with the same cheap
 ///         checks. The caller picks the token it trusts. `envelopeBinding` 0 = a direct call (`ZTX_V1_DIRECT`), else the envelope's binding
-///         (`ZTX_V1_RELAYED`, `IZetherToken.envelopeBinding`).
+///         (`ZTX_V1_RELAYED`, `IZetherToken.envelopeBinding`). A transfer's `auditorUA` and `auditorCheck` are the call's own; with
+///         the auditor on, a direct call's binding word is their digest (ABS-0011).
 contract ZetherStatements {
     /// @notice The multi-recipient statement by its stored form `mode`: BUNDLE (`mtxConfidentialTransfer` on a `BUNDLE` token), HASH
     ///         (`mtxConfidentialTransferCompact`, and `mtxConfidentialTransfer` on a `COMPACT` token; `sealedMemo` given).
@@ -23,11 +25,13 @@ contract ZetherStatements {
         address token,
         IZetherToken.ZetherMulti calldata t,
         ZetherTypes.TransferMode mode,
+        bytes32 auditorUA,
+        uint8 auditorCheck,
         bytes32 envelopeBinding
     ) external view returns (bytes memory) {
-        ZetherLib.Ctx memory c = _ctx(token, ZetherLib.tagOf(envelopeBinding), envelopeBinding);
+        ZetherLib.Ctx memory c = _named(token, auditorUA, envelopeBinding);
         ZetherLib.Acct memory a = _acct(token, ZetherLib.multiFrom(t));
-        return ZetherLib.prepareMulti(c, a, t, mode).statement;
+        return ZetherLib.prepareMulti(c, a, t, mode, auditorUA, auditorCheck).statement;
     }
 
     /// @notice The pool deposit's transfer statement (Zether anonymity overview §2, ZAP-0015 (7)): the pool `opTag` of the
@@ -44,18 +48,20 @@ contract ZetherStatements {
         ZetherTypes.TransferMode mode = c.disclosureMode == ZetherTypes.DisclosureMode.COMPACT
             ? ZetherTypes.TransferMode.HASH
             : ZetherTypes.TransferMode.BUNDLE;
-        return ZetherLib.prepareMulti(c, a, t, mode, ZetherLib.PoolLeg(true, sinkKey, statementDigest)).statement;
+        return ZetherLib.prepareMulti(c, a, t, mode, ZetherLib.PoolLeg(true, sinkKey, statementDigest, 0, 0)).statement;
     }
 
     /// @notice The single-recipient statement (`mtxConfidentialTransferSingle`).
-    function transferStatementSingle(address token, IZetherToken.ZetherSingle calldata t, bytes32 envelopeBinding)
-        external
-        view
-        returns (bytes memory)
-    {
-        ZetherLib.Ctx memory c = _ctx(token, ZetherLib.tagOf(envelopeBinding), envelopeBinding);
+    function transferStatementSingle(
+        address token,
+        IZetherToken.ZetherSingle calldata t,
+        bytes32 auditorUA,
+        uint8 auditorCheck,
+        bytes32 envelopeBinding
+    ) external view returns (bytes memory) {
+        ZetherLib.Ctx memory c = _named(token, auditorUA, envelopeBinding);
         ZetherLib.Acct memory a = _acct(token, ZetherLib.uaOf(t.yFrom));
-        return ZetherLib.prepareSingle(c, a, t).statement;
+        return ZetherLib.prepareSingle(c, a, t, auditorUA, auditorCheck).statement;
     }
 
     /// @notice The unshield statement (`mtxUnshield`; built: `burnStatement`).
@@ -102,6 +108,21 @@ contract ZetherStatements {
         ZetherLib.Ctx memory c = _ctx(token, tag, binding);
         ZetherLib.Acct memory a = _acct(token, ZetherLib.uaOf(b.yFrom));
         return ZetherLib.prepareUnshield(c, a, b, amount, recipient).statement;
+    }
+
+    /// @dev The context of a transfer that names `auditorUA`: `ZetherAuditorLib.select` over the token's views. The flag's
+    ///      assignment check is the landing's alone.
+    function _named(address token, bytes32 auditorUA, bytes32 envelopeBinding)
+        internal
+        view
+        returns (ZetherLib.Ctx memory c)
+    {
+        c = _ctx(token, ZetherLib.tagOf(envelopeBinding), envelopeBinding);
+        if (auditorUA == 0 || c.auditorMode == ZetherTypes.AuditorMode.NONE) return c;
+        if (auditorUA == ZetherTypes.UA.unwrap(ZetherTypes.toUA(c.auditorKey))) return c;
+        (bool enabled, uint64 eta, bytes memory key) = IZetherToken(token).listedAuditor(auditorUA);
+        if (!enabled || block.timestamp < eta) revert IConfidentialToken.AuditorNotListed(auditorUA);
+        c.auditorKey = key;
     }
 
     function _ctx(address token, bytes32 tag, bytes32 binding) internal view returns (ZetherLib.Ctx memory c) {

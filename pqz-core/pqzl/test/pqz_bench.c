@@ -123,7 +123,7 @@ int step_set_fast(int on) {
 /* relation index: 0 R_REG, 1 R_TX, 2 R_BURN, 3 R_DS, 4 R_DR, 5 R_TX0 (op 1, told apart from R_TX by the length),
    6 + t R_TXM shape TXB[t] (op 7; P6-ANON L1): (M, auditorOn) = (1, on), (2, on), (4, on), (8, on), (1, off), (2, off),
    (4, off), (8, off), with -DPQZ_TXM_OVERSIZE also (16, on), (16, off); then 6 + NTXB R_TXS, 7 + NTXB R_TXS0 (op 1,
-   told apart by the length) */
+   told apart by the length); then the eight forms of R_TX_TAX */
 static const struct {
     unsigned m, a;
 } TXB[] = {
@@ -133,7 +133,8 @@ static const struct {
 #endif
 };
 #define NTXB (sizeof TXB / sizeof TXB[0])
-#define NREL (8 + (int)NTXB)
+#define NREL (16 + (int)NTXB)
+#define TAX_REL0 (8 + (int)NTXB) /* the eight forms S << 2 | F << 1 | A of R_TX_TAX (op 16) */
 #define TXS_REL (6 + (int)NTXB)
 static uint8_t proofs[NREL][PQZ_MAX_PROOF];
 static size_t lens[NREL]; /* 0: no proof (the last prove failed) */
@@ -546,12 +547,25 @@ static int setup_txs(void) {
     return rc == 0;
 }
 
+#define TAX_KEY pqzkey_t
+#include "pqz_tax_fx.h"
+static int setup_tax_rels(void) {
+    for (int t = 0; t < 8; t++) {
+        const int rel = TAX_REL0 + t;
+        OPS[rel] = PQZ_OP_TRANSFER_TAX, SEEDMUL[rel] = 53 + 2 * (unsigned)t;
+        STMT[rel] = tax_stmt[t], STLEN[rel] = TAX_STLEN[t], WIT[rel] = tax_wit[t],
+        WLEN[rel] = TAX_WIT_BYTES((unsigned)t);
+        KEYOFF[rel] = PQZ_HEADER_BYTES + PQZ_TAX_BLOCK_BYTES, SCALOFF[rel] = PQZ_HDR_FEE + 31;
+    }
+    return setup_tax();
+}
+
 /* exported steps (wasm) / called from main (native) */
 int step_init(void *arena, size_t len) {
     int rc = pqz_init(arena, len);
     if (rc == 0) {
         setup();
-        if (!setup_txm() || !setup_txs())
+        if (!setup_txm() || !setup_txs() || !setup_tax_rels())
             rc = -2;
     }
     return rc;
@@ -966,6 +980,8 @@ int main(int argc, char **argv) {
         NAMES[6 + t] = TXM_NAMES[t];
     }
     NAMES[TXS_REL] = "R_TXS", NAMES[TXS_REL + 1] = "R_TXS0";
+    for (int t = 0; t < 8; t++)
+        NAMES[TAX_REL0 + t] = TAX_NAME[t];
     const char *ve = getenv("PQZ_VERIFY");
     if (step_set_fast(ve != NULL && strcmp(ve, "fast") == 0) != 0) {
         printf("{\"error\": \"PQZ_VERIFY=fast: built without the specialised verifier (SV=0)\"}\n");

@@ -98,13 +98,17 @@ contract PqzPoolDepositCompleteTest is PqzPoolStep2Base {
         V[4] memory vs =
             [_u0(), V(4, false, 0, ALL, true, false, false), _off(), V(4, false, 1, ALL, false, false, true)];
         for (uint256 k; k < 4; ++k) {
-            address t = _rowToken(vs[k]);
-            Row memory w = _row2(_name(vs[k]));
-            assertEq(w.n.token, t, "the row's token");
-            bytes memory st = IPqzPool(t).poolNoteInStatement(w.n);
-            assertEq(st, w.st, _name(vs[k]));
-            assertEq(st.length, 560 + 16 * 2304, "560 + 16N");
+            this.statementRow(vs[k]); // a frame per token: its copies of `entries.json` leave the memory
         }
+    }
+
+    function statementRow(V memory v) external {
+        address t = _rowToken(v);
+        Row memory w = _row2(_name(v));
+        assertEq(w.n.token, t, "the row's token");
+        bytes memory st = IPqzPool(t).poolNoteInStatement(w.n);
+        assertEq(st, w.st, _name(v));
+        assertEq(st.length, 560 + 16 * 2304, "560 + 16N");
     }
 
     /// The body, past the 192-byte header, is built from state: a record field changed by `vm.store` moves it (the

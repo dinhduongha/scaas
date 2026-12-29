@@ -112,6 +112,21 @@ pub mod qobject {
             ids_json: &QString,
             ua_id: i32,
         ) -> QString;
+        /// The PQZ pool's commands (pqz-pool L3 Task 23, PQP-0115): JSON `[{name, doors, keys, fields}]`, ua-rs's list.
+        #[qinvokable]
+        #[cxx_name = "pqzPoolCommands"]
+        fn pqz_pool_commands(self: Pin<&mut Self>) -> QString;
+        /// A free PQZ pool command (door 1), its arguments as [`pool_call`]'s, apart from the Zether pool's. The spend and
+        /// viewing doors and the PQZ, auditor and payment KEM handles stay on the C++ side (ua-cxx).
+        #[qinvokable]
+        #[cxx_name = "pqzPoolCall"]
+        fn pqz_pool_call(
+            self: Pin<&mut Self>,
+            cmd: &QString,
+            request_json: &QString,
+            ids_json: &QString,
+            ua_id: i32,
+        ) -> QString;
         /// A registration's `args` -> `{calldata}` (the registry entry's calldata).
         #[qinvokable]
         #[cxx_name = "registryCalldata"]
@@ -391,6 +406,33 @@ impl qobject::UaWallet {
                 payment_kem: None,
             };
             wallet(pool::pool_call(
+                &String::from(cmd),
+                String::from(request_json).as_bytes(),
+                &h,
+            ))
+        })
+    }
+    pub fn pqz_pool_commands(self: Pin<&mut Self>) -> QString {
+        self.text(|| Ok(scaas_ua_cxx::wallet::pqz_pool_commands()))
+    }
+    pub fn pqz_pool_call(
+        self: Pin<&mut Self>,
+        cmd: &QString,
+        request_json: &QString,
+        ids_json: &QString,
+        ua_id: i32,
+    ) -> QString {
+        self.text(|| {
+            use scaas_ua::facade::pqz_pool as pool;
+            let keys = keys_of(ids_json)?;
+            let ua = if ua_id == -1 { None } else { Some(key(ua_id)?) };
+            let signers: Vec<&dyn uw::Signer> = keys.iter().map(Key::signer).collect();
+            let h = pool::PqzPoolHandles {
+                signers: &signers,
+                ua: ua.as_ref().map(ua_key).transpose()?,
+                ..Default::default()
+            };
+            wallet(pool::pqz_pool_call(
                 &String::from(cmd),
                 String::from(request_json).as_bytes(),
                 &h,

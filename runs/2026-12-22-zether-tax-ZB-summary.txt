@@ -1,0 +1,10 @@
+# Group ZB of the Zether taxed payment, its end (UNAUDITED code): step | commit | rc | counts
+forge test --match-path 'test/zether/**', default set | 4fd759112 | 0 | 73 suites: 802 passed, 0 failed, 5 skipped
+size_gate.py over script/release.sh's build | 4fd759112 | 0 | 0 errors, 240 contracts; ZetherTaxInnerProductVerifierBls12381 11,166 B, ZetherTaxVerifierBls12381 11,517 B
+format.sh --check sol rust | 4fd759112 | 0 | ok
+format.sh --check js | 4fd759112 | 1 | 8 files, none of this round's (clientkeys arweave and pqchat files, the SDK js smoke, vectors/ua gen_mldsa_cache.mjs and gen_pq_edge.mjs, from dev)
+ZETHER_HAZMAT=1 wasm-smoke.sh (its reader of tax_negative.json moved in 22eb034b0) | 4fd759112 | 0 | 12 checks passed
+mutants Z7 | 4fd759112 | 0 | 2 killed of 2
+mutants ZF (the ZA review's fix round, 22eb034b0) | 4fd759112 | 0 | 4 killed of 4
+mutants Z8 | 4fd759112 | 0 | 5 killed of 5
+mutants Z9 | 4fd759112 | 0 | 5 killed of 5 (two expected texts named the test's first failing assertion; corrected, the two rerun and appended)

@@ -1,0 +1,5 @@
+# A4 mutants at commit 43b1cd65d (name | outcome | test)
+M41-relay-new-signature-pays | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/metatx FOUNDRY_OUT=out/t-metatx FOUNDRY_CACHE_PATH=cache/t-metatx "$CAPPED" forge test --match-path test/metatx/PublicWrapsRelay.t.sol --match-test test_relay_newSignatureAfterCompletion_completeNoFee
+M23-relay-under-reserve-pays | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/metatx FOUNDRY_OUT=out/t-metatx FOUNDRY_CACHE_PATH=cache/t-metatx "$CAPPED" forge test --match-path test/metatx/PublicWrapsRelay.t.sol --match-test test_relay_underTheReserve_gasLowNoFee
+M2-kat-salt-without-d | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/v2 FOUNDRY_OUT=out/t-v2 FOUNDRY_CACHE_PATH=cache/t-v2 "$CAPPED" forge test --match-path test/v2/PublicWrapsKat.t.sol --match-test test_publicWrapsKat
+3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded

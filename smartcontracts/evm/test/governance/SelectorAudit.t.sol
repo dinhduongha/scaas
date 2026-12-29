@@ -358,7 +358,7 @@ abstract contract SelectorAuditRows is Test {
 
     // ------------------------------------------------------------------ fixtures
 
-    /// Features on for every power, owner `OWNER_ID`, the holders the test (a contract: the contract-only rate bit) and
+    /// Features on for every power, owner `OWNER_ID`, the holders the test (a contract) and
     /// `OWNER_ID`; never the stranger.
     function _govern(IFactoryToken.TokenConfig memory c, address leg) internal view {
         c.admin = OWNER_ID;
@@ -375,7 +375,7 @@ abstract contract SelectorAuditRows is Test {
     }
 }
 
-/// A contract id for the regulated kinds' compliance holder (contract-only bit 10; `FORCE` and `RECORD` never one id).
+/// A contract id for the regulated kinds' compliance holder (bit 10; `FORCE` and `RECORD` never one id).
 contract AuditHolder {}
 
 /// `NORMAL`, `WRAPPED`, `SCaaSDex`, its `DexPuller`, the `GovernanceRouter`, `NORMAL_REGULATED`, `WRAPPED_REGULATED`; and
@@ -589,19 +589,22 @@ contract SelectorAuditZetherTest is SelectorAuditRows, ZetherFixture {
         string[4] memory faces =
             ["NormalZetherToken", "WrappedZetherToken", "NormalZetherRegulatedToken", "WrappedZetherRegulatedToken"];
         string memory open = "PERMISSIONLESS(unsigned; the proof of the spend secret is the authority, ruling 5)";
-        string[7] memory names = [
+        // ZPX-0013: the taxed payment, kinds 10 and 11 only
+        string memory taxed = "PERMISSIONLESS(unsigned; the proof of the spend secret is the authority)";
+        string[8] memory names = [
             "mtxPoolDepositHidden",
             "mtxPoolDepositPublic",
             "mtxPoolWithdraw",
             "mtxPoolWithdrawHidden",
             "mtxPoolRagequit",
             "mtxPoolSetAspRoot",
-            "poolExclude"
+            "poolExclude",
+            "mtxPoolPayWithTax"
         ];
-        string[7] memory classes = ["SIGNED", "SIGNED", open, open, "SIGNED", "SIGNED", "BIT(5)"];
+        string[8] memory classes = ["SIGNED", "SIGNED", open, open, "SIGNED", "SIGNED", "BIT(5)", taxed];
         for (uint256 f; f < 4; ++f) {
             AuditRow[] memory rows = _pin(faces[f]);
-            uint256 want = f >= 2 ? 7 : 6;
+            uint256 want = f >= 2 ? 8 : 6;
             uint256 seen;
             for (uint256 i; i < rows.length; ++i) {
                 string memory name = vm.split(rows[i].sig, "(")[0];

@@ -73,7 +73,8 @@ issuer, and rotation would move powers away from the UA they were granted to, wh
   contract exists: all chains are test-only).
 - **Events:** every `address indexed account / holder / grantor / sender / by / owner` becomes `bytes32 indexed`.
 - **Contract-only bits** (`_contractOnlyBits`, e.g. `RATE_ADJUSTABLE`): the holder must be a native id whose address has
-  code at the grant (the rule today), so a derived UA cannot hold such a bit; unchanged.
+  code at the grant (the rule today), so a derived UA cannot hold such a bit; unchanged. Replaced (owner 2026-12-24, [CTR-GOV-0038](../../decisions/CTR-GOV-0038.md), SPECIFIED): no bit is
+  contract-only; any role takes any holder, a derived single-key UA too, and the contract's holder level narrows that.
 
 ## 5. Every family
 

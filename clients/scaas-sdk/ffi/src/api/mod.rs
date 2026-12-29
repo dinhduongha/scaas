@@ -7,8 +7,9 @@
 //!   that the SDK's `frb` adapter wraps into its traits, with a binding's `SdkConfig` (`RuntimeChoice::Own`, no clock);
 //! - the module accessors, which return `Arc<Module>` in Rust (the UniFFI convention) and the module itself here, so its
 //!   methods are callable (FRB gives an `Arc<T>` no method of `T`);
-//! - the read accessors of the objects the SDK hands out as `Arc` (`Prepared`, `PreparedOrder`, `RegistryWrite`, `SeedBackup`,
-//!   `Subscription`, `SecretBytes`);
+//! - the read accessors of the objects the SDK hands out as `Arc` (`Prepared`, `PreparedOrder`, `RegistryWrite`,
+//!   `UnsignedRegistration`, `AnonReceive`, `ZetherAnonViewKey`, `PqzAnonViewKey`, `PqzAnonTaxReview`, `PqzAnonLinkReview`,
+//!   `SeedBackup`, `Subscription`, `SecretBytes`);
 //! - the error's code (`SdkError::code` returns a `&'static str`), the two `scaas-rpc` enums and the one `scaas-ua` record a
 //!   chain profile and a seed's info hold (mirrors), and the endpoint credential's constructors.
 //!
@@ -22,9 +23,20 @@ use flutter_rust_bridge::{frb, DartFnFuture};
 /// The user profiles (plan W7).
 pub mod user_profile;
 pub use scaas_rpc::{Class, EndpointAuth, Policy};
-pub use scaas_sdk::account::{Account, RegistrationGas, RegistryWrite};
+pub use scaas_sdk::account::{
+    Account, RegistrationGas, RegistryWrite, UnsignedRegistration, UnsignedWrite,
+};
 pub use scaas_sdk::admin::Admin;
+pub use scaas_sdk::confidential::pool_view::{
+    ZetherAnonViewImport, ZetherAnonViewKey, ZetherAnonViewScope,
+};
+pub use scaas_sdk::confidential::receive::{
+    AnonReceive, AnonReceiveCall, AnonReceiveStep, AnonReceiveTerm,
+};
 pub use scaas_sdk::confidential::Confidential;
+pub use scaas_sdk::confidential::{
+    PqzAnonLinkReview, PqzAnonTaxReview, PqzAnonViewImport, PqzAnonViewKey, PqzAnonViewScope,
+};
 pub use scaas_sdk::dex::{Dex, PreparedOrder};
 use scaas_sdk::frb::{ClosureAuthenticator, ClosureStore};
 pub use scaas_sdk::op::{KeyRef, Op, Prepared, ReviewField};
@@ -457,6 +469,105 @@ pub fn registry_write_view(w: &Arc<RegistryWrite>) -> RegistryWriteView {
         payer: w.payer(),
         registration_gas: w.registration_gas(),
     }
+}
+
+/// A registration as the user reviews it before anything is signed (ZAP-0077).
+pub struct UnsignedRegistrationView {
+    pub chain: String,
+    pub ua: String,
+    pub writes: Vec<UnsignedWrite>,
+    /// the payment KEM families asked for that the registry does not list
+    pub families_left_out: Vec<u8>,
+}
+
+#[frb(sync)]
+pub fn unsigned_registration_view(r: &Arc<UnsignedRegistration>) -> UnsignedRegistrationView {
+    UnsignedRegistrationView {
+        chain: r.chain(),
+        ua: r.ua(),
+        writes: r.writes(),
+        families_left_out: r.families_left_out(),
+    }
+}
+
+/// A pool receive call as the user reviews it before anything is signed (ZAP-0075).
+pub struct AnonReceiveView {
+    /// the id its steps' owed record is kept under
+    pub group: String,
+    pub call: AnonReceiveCall,
+    /// the steps left, the first the one a submit signs
+    pub steps: Vec<AnonReceiveStep>,
+    pub terms: Vec<AnonReceiveTerm>,
+    /// the rows of the registry write the first step sends
+    pub review: Vec<ReviewField>,
+}
+
+#[frb(sync)]
+pub fn anon_receive_view(p: &Arc<AnonReceive>) -> AnonReceiveView {
+    AnonReceiveView {
+        group: p.group(),
+        call: p.call(),
+        steps: p.steps(),
+        terms: p.terms(),
+        review: p.review(),
+    }
+}
+
+/// An imported view key: the pool and the key it was imported as, and what the import shows (ZAP-0087).
+pub struct ZetherAnonViewKeyView {
+    pub scope: ZetherAnonViewScope,
+    /// the `check` to compare with the exporting device's among it
+    pub shown: ZetherAnonViewImport,
+}
+
+#[frb(sync)]
+pub fn zether_anon_view_key_view(v: &Arc<ZetherAnonViewKey>) -> ZetherAnonViewKeyView {
+    ZetherAnonViewKeyView {
+        scope: v.scope(),
+        shown: v.shown(),
+    }
+}
+
+/// An imported view key of the PQZ pool: the key it was imported as, and what the import shows (PQP-0126).
+pub struct PqzAnonViewKeyView {
+    pub scope: PqzAnonViewScope,
+    /// the `check` to compare with the exporting device's among it
+    pub shown: PqzAnonViewImport,
+}
+
+#[frb(sync)]
+pub fn pqz_anon_view_key_view(v: &Arc<PqzAnonViewKey>) -> PqzAnonViewKeyView {
+    PqzAnonViewKeyView {
+        scope: v.scope(),
+        shown: v.shown(),
+    }
+}
+
+/// A taxed payment from a note of the PQZ pool, prepared and shown (PPX-0060): what the person confirms.
+pub struct PqzAnonTaxReviewView {
+    /// every value of the operation, its warnings among them (`warning.…`), for the one confirmation
+    pub fields: Vec<ReviewField>,
+    /// whether the payment shows, or may show, which deposit paid: that is confirmed on its own
+    pub one_deposit: bool,
+}
+
+#[frb(sync)]
+pub fn pqz_anon_tax_review_view(r: &Arc<PqzAnonTaxReview>) -> PqzAnonTaxReviewView {
+    PqzAnonTaxReviewView {
+        fields: r.fields(),
+        one_deposit: r.one_deposit(),
+    }
+}
+
+/// What a landed link's new proof is and what handing it over shows, for the confirmation before the proof (PFS-0030).
+#[frb(sync)]
+pub fn pqz_anon_link_review_fields(r: &Arc<PqzAnonLinkReview>) -> Vec<ReviewField> {
+    r.fields()
+}
+
+/// The new proof, as an export of one item for `pqz_anon_audit_import`; sent nowhere.
+pub async fn pqz_anon_link_review_prove(r: &Arc<PqzAnonLinkReview>) -> Result<Vec<u8>, SdkError> {
+    r.prove().await
 }
 
 /// The words of a seed made here, once, as a secret (CLI-SGN-0011).

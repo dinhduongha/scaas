@@ -14,7 +14,7 @@
 //! 3. finality via `index_step`: `PaymentSettled` rows (the client's name for both events) + `MetaTransactionExecuted` with the
 //!    signed digest;
 //! 4. ANTI-LOCK: the subject signs X on token 1 and Y on token 2; X is withheld; Y lands; then X lands;
-//! 5. replaying X is refused by simulation (contract nonce) → dead.
+//! 5. replaying X is refused by simulation (contract nonce) → `consumed`.
 use std::net::SocketAddr;
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
@@ -63,30 +63,42 @@ fn now() -> u64 {
         .as_secs()
 }
 
+mod fork_gate;
+
 fn sc() -> &'static str {
     concat!(env!("CARGO_MANIFEST_DIR"), "/../smartcontracts/evm")
 }
 
+/// The hardfork: [`fork_gate::hardfork`]; once it answers, the live fork gate (KP-23), before any broadcast.
 async fn start_anvil() -> (Anvil, String) {
+    start_anvil_on(PORT, &fork_gate::hardfork())
+        .await
+        .unwrap_or_else(|e| panic!("{e}"))
+}
+
+/// As [`start_anvil`] on `port` at `fork`: a gate's refusal is Err(its line and the deploy key's nonce), the anvil
+/// stopped.
+async fn start_anvil_on(port: u16, fork: &str) -> Result<(Anvil, String), String> {
     let child = Command::new("anvil")
         .args([
             "--chain-id",
             &CHAIN_ID.to_string(),
             "--hardfork",
-            "amsterdam",
+            fork,
             "--gas-limit",
             "200000000",
             "--code-size-limit",
             "65536",
             "--port",
-            &PORT.to_string(),
+            &port.to_string(),
             "--silent",
         ])
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
         .expect("anvil in PATH");
-    let rpc = format!("http://127.0.0.1:{PORT}");
+    let anvil = Anvil(child);
+    let rpc = format!("http://127.0.0.1:{port}");
     for _ in 0..50 {
         tokio::time::sleep(Duration::from_millis(100)).await;
         if ProviderBuilder::new()
@@ -98,7 +110,23 @@ async fn start_anvil() -> (Anvil, String) {
             break;
         }
     }
-    (Anvil(child), rpc)
+    fork_gate::gate(&rpc, DEPLOYER_ADDRESS)?;
+    Ok((anvil, rpc))
+}
+
+/// KP-23 (spec 2026-12-21-pq-kind-path, plan Task 6): the harness refuses an anvil at osaka by the live fork gate's
+/// name, before any broadcast (the deploy key's nonce 0, read before the anvil stops).
+#[tokio::test]
+#[ignore]
+async fn fork_gate_refuses_osaka() {
+    let e = match start_anvil_on(PORT + 5, "osaka").await {
+        Err(e) => e,
+        Ok(_) => panic!("an anvil at osaka passed the gate"),
+    };
+    assert!(
+        e.contains("[fork-gate] FAIL FORK_NO_EIP8037") && e.ends_with("nonce: 0"),
+        "{e}"
+    );
 }
 
 fn deploy(rpc: &str) -> Value {
@@ -186,7 +214,7 @@ async fn fake(
         ("blockchain.chain", "node_config") => json!({
             "evm_chain_number": CHAIN_ID, "finality_mode": "depth", "finality_depth": 0, "finality_quorum": 1,
             "indexed_block": o.indexed_block,
-            "tokens": o.tokens.iter().map(|t| json!({"address": t, "decimals": 6})).collect::<Vec<_>>(), "journal_max_nonce": null, "inflight": []}),
+            "tokens": o.tokens.iter().map(|t| json!({"address": t, "decimals": 6})).collect::<Vec<_>>(), "journal_max_nonce": null, "relay_poll_sent": true, "inflight": []}),
         ("blockchain.relay.job", "relay_poll") => json!(std::mem::take(&mut o.jobs)),
         ("blockchain.relay.job", "relay_claim") => {
             for id in body["job_ids"].as_array().unwrap() {
@@ -240,7 +268,11 @@ fn external_pull_at(addr: SocketAddr) -> ExternalPull {
         relay_api_key_env: String::new(),
         indexer_api_key_env: String::new(),
     };
-    ExternalPull::with_key(&cfg, "k".into()).unwrap()
+    let pull = ExternalPull::with_key(&cfg, "k".into()).unwrap();
+    // what its `node_config` declares, for a test that runs a lane without that read
+    pull.says_sent
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    pull
 }
 
 fn cfg(rpc: &str) -> ChainCfg {

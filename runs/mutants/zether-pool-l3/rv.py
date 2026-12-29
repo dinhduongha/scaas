@@ -5,6 +5,8 @@ _DEP = f"{UA}/src/wallet/pool/deposit.rs"
 _HID = f"{UA}/src/wallet/pool/hidden.rs"
 _SCAN = f"{UA}/src/wallet/pool/scan.rs"
 _CUS = f"{UA}/src/wallet/pool/custody.rs"
+# the check of both pool families (pqz-pool L3 Task 9)
+_CUSR = f"{UA}/src/wallet/pool/custody_rule.rs"
 _DEL = f"{UA}/src/wallet/pool/delivery.rs"
 _RQ = f"{UA}/src/wallet/pool/ragequit.rs"
 _EXIT = ua_test("--features zether,vectors,fam-evm --test zether_pool_ragequit_exit creator_line")
@@ -25,6 +27,7 @@ _NONT = ua_test("--features zether,vectors,fam-evm --test zether_pool_recover pu
 _SCT = ua_test("--features zether,vectors,fam-evm --test zether_pool_scan scan_after_lock")
 _F8T = ua_test("--features zether,vectors,fam-evm --test zether_pool_scan display_shows_the_validated")
 _CMD = f"{UA}/src/facade/zether_pool/cmd.rs"
+_DOOR = f"{UA}/src/facade/pool_door.rs"
 _B10T = ua_test("--features zether,vectors,fam-evm --test zether_pool_cmd pool_commands_json")
 _WD = f"{UA}/src/wallet/pool/withdraw.rs"
 _F6T = ua_test("--features zether,vectors,fam-evm --test zether_pool_ragequit_exit lock_waits_for_the_pools")
@@ -106,20 +109,20 @@ TASKS["rv"] = [
     (
         "E5-member-from-callers-list",
         # the check moved into custody_check (review E-5's free door), which the signing path calls
-        [(_CUS, "    if !msig_ids(msig, first, current)?.contains(&m.id) {", "    if false {")],
+        [(_CUSR, "    if !msig_ids(msig, of.first, of.current)?.contains(&m.id) {", "    if false {")],
         _DEPT,
         "an outsider in the members as read",
     ),
     # cx-F-1 (ZAP-0053, ZAP-0074): a wallet key signs only for a spend handle of its own wallet
     (
         "cxF1-deposit-key-of-another-wallet",
-        [(_POOL, "            Some(s) if s != self.secret.store_id() => Err(Error::Argument),", "            Some(s) if s != self.secret.store_id() && false => Err(Error::Argument),")],
+        [(_POOL, "        super::one_store(self.secret.store_id(), key.wallet_store())\n", "        super::one_store(self.secret.store_id(), key.wallet_store().filter(|_| false))\n")],
         _SEED,
         "UA key: another wallet's handle",
     ),
     (
         "cxF1-hidden-key-of-another-wallet",
-        [(_HID, "        if zkey.store_id() != self.secret.store_id() {", "        if false {")],
+        [(_HID, "        crate::wallet::one_store(self.secret.store_id(), Some(zkey.store_id()))?;\n", "")],
         _HSEED,
         "another wallet's handle",
     ),
@@ -158,7 +161,7 @@ TASKS["rv"] = [
     # A-1 (ZAP-0053 (2)): a change at or below the spent index refused (the turn bound past it is unreachable: no mutant)
     (
         "A1-change-index-unchecked",
-        [(_REC, "            if ci <= n.at {", "            if false {")],
+        [(_REC, "matches!(kind, 1 | 3 | 4) || ci <= n.at {", "matches!(kind, 1 | 3 | 4) {")],
         _RECT,
         "lineage_bundle: a change at the spent index refused",
     ),
@@ -219,7 +222,7 @@ TASKS["rv"] = [
     # cx-F-7 (CLI-UAL-0005, ZAP-0076 Change 2026-12-14): a view key's bytes never cross a JSON answer or field
     (
         "cxF7-export-bytes-in-json",
-        [(_CMD, '        "pointAndVersionsKnown": t.point_and_versions_known}})', '        "pointAndVersionsKnown": t.point_and_versions_known}, "bytes": e.bytes.as_ref().map(|b| hx(b))})')],
+        [(_CMD, '        "pointAndVersionsKnown": t.point_and_versions_known, "issues": t.issues}})', '        "pointAndVersionsKnown": t.point_and_versions_known, "issues": t.issues}, "bytes": e.bytes.as_ref().map(|b| hx(b))})')],
         _F7T,
         "cx-F-7: the JSON door answers the terms only",
     ),
@@ -231,7 +234,7 @@ TASKS["rv"] = [
     ),
     (
         "cxF7-ua-c-capacity-after-export",
-        [(_UAC, "    need(out_len, SCAAS_UA_POOL_VIEW_KEY_MAX)?;\n", "")],
+        [(_UAC, "    need(out_len, max)?;\n", "")],
         _F7C,
         "FAIL: test_view_key_rows",
     ),
@@ -435,8 +438,8 @@ TASKS["rv"] += [
         [
             (
                 ".github/ci_changes.py",
-                '        "ua-rs-fndsa-wasm",\n        "ua-dart",\n    ]\n',
-                '        "ua-rs-fndsa-wasm",\n    ]\n',
+                '        "ua-rs-fndsa-wasm",\n        "ua-dart",\n        # zether-pool L4 Task 3',
+                '        "ua-rs-fndsa-wasm",\n        # zether-pool L4 Task 3',
             )
         ],
         "EVENT=workflow_dispatch FULL= python3 .github/ci_changes.py",
@@ -448,8 +451,8 @@ TASKS["rv"] += [
         [
             (
                 "clients/ua-qt/CMakeLists.txt",
-                "foreach(t derivation_secret_rows view_key_rows delivery_secret_rows custody_attest_rows state_read)",
-                "foreach(t derivation_secret_rows view_key_rows delivery_secret_rows state_read)",
+                "foreach(t derivation_secret_rows view_key_rows delivery_secret_rows custody_attest_rows state_read",
+                "foreach(t derivation_secret_rows view_key_rows delivery_secret_rows state_read",
             )
         ],
         "python3 scripts/vector_refusals.py --check",
@@ -677,7 +680,7 @@ TASKS["rv"] += [
 TASKS["rv"] += [
     (
         "cxf5-contract-unchecked",
-        [(_CUS, "            || d.contract != self.token\n", "")],
+        [(_CUS, " || d.contract != self.token || ", " || ")],
         ua_test("--features zether,vectors,fam-evm --test zether_pool_custody attesting_rows"),
         "role1/another-contract",
     ),
@@ -689,7 +692,7 @@ _CUST = "--features zether,vectors,fam-evm --test zether_pool_custody"
 TASKS["rv"] += [
     (
         "E5-check-member-from-callers-list",
-        [(_CUS, "    if !msig_ids(msig, first, current)?.contains(&m.id) {", "    if false {")],
+        [(_CUSR, "    if !msig_ids(msig, of.first, of.current)?.contains(&m.id) {", "    if false {")],
         ua_test(f"{_CUST} cosigner_check_rows"),
         "outsider-in-the-members-read",
     ),
@@ -701,7 +704,7 @@ TASKS["rv"] += [
     ),
     (
         "E5-current-structure-ignored",
-        [(_CUS, "        Some((s, en, v)) if v != 0 => (s, en),", "        Some((s, en, v)) if v != 0 && false => (s, en),")],
+        [(_CUSR, "        Some((s, en, v)) if v != 0 => (s, en),", "        Some((s, en, v)) if v != 0 && false => (s, en),")],
         ua_test(f"{_CUST} cosigner_check_rows"),
         "role1/C-not-in-the-current-structure",
     ),
@@ -759,13 +762,13 @@ TASKS["rv"] += [
     # current one refused, at the door and in clientkeys' model
     (
         "RR1-4-door-duplicate",
-        [(_CMD, "        if ss.iter().take(i).any(", "        if false && ss.iter().take(i).any(")],
+        [(_DOOR, "        if ss.iter().take(i).any(", "        if false && ss.iter().take(i).any(")],
         ua_test(f"{_CUST} door_check_rows"),
         "structures/two-current",
     ),
     (
         "RR1-4-door-numbered-without-current",
-        [(_CMD, "            || (s.1.is_some() && !ss", "            || (false && s.1.is_some() && !ss")],
+        [(_DOOR, "            || (s.1.is_some() && !ss", "            || (false && s.1.is_some() && !ss")],
         ua_test(f"{_CUST} door_check_rows"),
         "structures/numbered-without-current",
     ),
@@ -790,7 +793,7 @@ TASKS["rv"] += [
     ),
     (
         "RR1-5-rs-enabled-ignored",
-        [(_CUS, "        .filter(|(_, i)| slot_enabled(&enabled, *i))", "        .filter(|(_, i)| true || slot_enabled(&enabled, *i))")],
+        [(_CUSR, "        .filter(|(_, i)| slot_enabled(&enabled, *i))", "        .filter(|(_, i)| true || slot_enabled(&enabled, *i))")],
         ua_test(f"{_CUST} door_check_rows"),
         "role1/C-disabled-in-the-current-structure",
     ),
@@ -864,7 +867,8 @@ TASKS["rv"] += [
     # FR1-6 (ARCH-POS-0023): a run of named mutants adds its batch to the record
     (
         "FR1-6-subset-replaces",
-        [("runs/mutants_lib.py", '(out.read_text() if only and out.exists() else "")', '""')],
+        # anchored to `run`'s write, the one the test drives (the parallel runner's line has the same text; review D-3)
+        [("runs/mutants_lib.py", '(out.read_text() if only and out.exists() else "") + batch)\n    print(summary)\n    return 0 if counts["killed"] == total and not', '"" + batch)\n    print(summary)\n    return 0 if counts["killed"] == total and not')],
         "python3 -I runs/test_mutants_lib.py",
         "a subset run replaced the record",
     ),
@@ -891,7 +895,7 @@ TASKS["rv"] += [
     ),
     # RR2-2 (T21 L82): the kept entries' and the outgoing name's opened `ρ` leased to their last use
     _lease("RR2-2-kept-read-unleased", _KEPT,
-           "        let _lease = self.lease();\n        key_used();\n        let opened = self.with_branch(|ps| {",
+           "        let _lease = self.lease();\n        key_used();\n        let opened =\n            self.with_branch(|ps| open_all(",
            "lock_waits_kept_read", "poolKeptRead"),
     _lease("RR2-2-outgoing-name-unleased", _KEPT,
            "        let _lease = self.secret.lease();\n        let e = self.open_entry(entry)?;",

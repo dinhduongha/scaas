@@ -155,10 +155,14 @@ interface IUARegistry is IERC5267 {
         UASig sig;
     }
 
-    /// Every `register` argument but `pop`, which comes as `popHash = keccak256(pop)` (`keccak256("")` for an empty
+    /// Every `register` argument but two. `attrs.paymentKems` comes empty: each payment KEM entry is the payment KEM store's
+    /// (`paymentKemAt`: its key and its signature), named by its own `UAPaymentKemSet`, emitted after this event. And `pop`,
+    /// which comes as `popHash = keccak256(pop)` (`keccak256("")` for an empty
     /// `pop`; CTR-UA-0033, owner 2026-10-30: one rule on every family, an `msig` PoP of ML-DSA members overflows Soroban's
-    /// 16,384 B events limit), and the three `checkedOf` values at registration. `pop` itself is in state (`popOf`,
-    /// `registrationOf`): the record is copyable from the log plus `popOf`.
+    /// 16,384 B events limit), and the three `checkedOf` values at registration. A single key's `pop` is in state
+    /// (`popOf`, `registrationOf`): its record is copyable from the log plus `popOf`. An `msig`'s state keeps hashes
+    /// only (`popOf` = `keccak256(abi.encode(MemberSig[]))`, "" for an empty `pop`; `popSlotsOf`, `memberSigHashOf`): its `pop` is rebuilt
+    /// from the slots' `UAMemberSig` events, emitted before this one, each checked against its hash.
     event UARegistered(
         bytes32 indexed ua,
         uint16 indexed kind,
@@ -270,6 +274,9 @@ interface IUARegistry is IERC5267 {
     error UAKemKeyHash(bytes32 ua); // setKemKey version 0: the key does not hash to the `kemPkHash` committed at register
     error UAKemKeyLength(uint256 length); // empty, or ≠ 1,601 for scheme 1
     error UAKemScheme(uint8 scheme); // first byte of kemPk: not an enabled KEM scheme (1 only; 2 reserved)
+    /// The key fails the public check (CTR-UA-0079): an `ek` coefficient of 3,329 or more (FIPS 203 §7.2), or a `pk_X` not
+    /// canonical or of small order. After the two above, before any signature.
+    error UAKemCheck();
     /// A PQZ key without its proof hash or a proof hash without a key (`register`; a zero hash in `setPqzKey`), a proof
     /// hash of `keccak256("")` or empty proof bytes in `storePqzPop` (ruling A6-m), or proof bytes that do not hash to the
     /// (stored) `pqzPopHash`.
@@ -482,15 +489,15 @@ interface IUARegistry is IERC5267 {
     /// `kemKeyOf` follows the highest version, `UAKemKeySet`. Check order: an id this registry does not hold
     /// (`UAUnauthorized`: an unregistered id, and on gen 2 a gen-1 record, which goes to gen 1, UA8-D11) → holder
     /// (`UAKemHolder`: `mldsa44`, `mldsa65`, `fndsa512`, `mldsa87`, `fndsa1024`; never an `msig`, CTR-UA-0032) → a stored version, or version 0
-    /// not committed (`UAKemVersion`) → the key: scheme 1 (`UAKemScheme`), 1,601 B assembled (`UAKemKeyLength`) →
-    /// signature (`UAUnauthorized`; version 0: a non-empty `sig`) / version 0 the committed hash (`UAKemKeyHash`).
+    /// not committed (`UAKemVersion`) → the key: scheme 1 (`UAKemScheme`), 1,601 B assembled (`UAKemKeyLength`), the public
+    /// check (`UAKemCheck`, CTR-UA-0079) → signature (`UAUnauthorized`; version 0: a non-empty `sig`) / version 0 the committed hash (`UAKemKeyHash`).
     function setKemKey(bytes32 ua, uint64 version, KemKey calldata kem, UASig calldata sig) external;
     /// ZAP-0054 / PQP-0080 (owner 2026-11-30): the payment KEM record `version` of `(ua, family)`, written once, any order, never
     /// revoked; anyone, no fee (the signature is the authority). Any registered UA whose kind signs `uaMessage` may publish
     /// one (a Zether UA and a classical one too: `UAKemHolder` is the chat key's rule only). Checks in order: an id this
     /// generation holds (`UAUnauthorized`) → the family listed (`PaymentKemFamily`) → the version unused for `(ua, family)`
-    /// (`UAKemVersion`) → scheme 1 (`UAKemScheme`) → the assembled key 1,601 B (`UAKemKeyLength`) → `sig` over
-    /// `uaMessage(kind, PURPOSE_PAYMENT_KEM, UAKinds.paymentKemRecordDigest)` (`UAUnauthorized`). Stores `kemPk ‖ sig` by
+    /// (`UAKemVersion`) → scheme 1 (`UAKemScheme`) → the assembled key 1,601 B (`UAKemKeyLength`), admitted
+    /// (`UAKemCheck`) → `sig` over `uaMessage(kind, PURPOSE_PAYMENT_KEM, UAKinds.paymentKemRecordDigest)` (`UAUnauthorized`). Stores `kemPk ‖ sig` by
     /// `SSTORE2.writeChunks`, the key's hash and the version at the end of the publication-order list; `UAPaymentKemSet`.
     function setPaymentKemKey(bytes32 ua, uint8 family, uint64 version, KemKey calldata kem, UASig calldata sig)
         external;
@@ -527,8 +534,8 @@ interface IUARegistry is IERC5267 {
     /// version of a scope version 0's (`UAKeyData(0x0142)`) → the key repeated in any record space of the UA (`UAKeyInUse(h,
     /// ua)`) → a zero or `keccak256("")` `pqzPopHash` (`UAPqzPopHash`) → `openKem` present iff the scope's tokens have the
     /// opening on (scope 0 always; a token by one static call of its `pqzVerifyConfig()`, its `pqzOpening`) (`UAPqzOpenKem`),
-    /// then scheme 1 and 1,601 B (`UAKemScheme`, `UAKemKeyLength`) → signature (`UAUnauthorized`; another chain's record
-    /// fails here). The key is stored unproven; its `R_REG` comes by `storePqzScopedPop`. `UAPqzScopedKeyAdded`.
+    /// then scheme 1, 1,601 B and the public check (`UAKemScheme`, `UAKemKeyLength`, `UAKemCheck`) → signature
+    /// (`UAUnauthorized`; another chain's record fails here). The key is stored unproven; its `R_REG` comes by `storePqzScopedPop`. `UAPqzScopedKeyAdded`.
     function setPqzScopedKey(
         bytes32 ua,
         address scope,
@@ -749,6 +756,18 @@ interface IUARegistry is IERC5267 {
     function uaPage(uint16 kind, uint256 start, uint256 n) external view returns (bytes32[] memory);
     function uaIndex(bytes32 ua) external view returns (uint256); // UANotIndexed if unregistered
 
+    /// CTR-UA-0078 (owner 2026-12-23): the PQZ rotation lists, append-only, one for the registry key and one per scope (0, or a
+    /// token): a UA is appended each time a field its current PQZ word reads is written here. This generation's words only,
+    /// never a predecessor's: a reader takes the tail of every generation of the line. A page holds up to `n` words from
+    /// `start`, at most 1,024; none at or past the length. A UA in a tail may have the word it had.
+    function pqzRotationCount() external view returns (uint256);
+    function pqzRotationPage(uint256 start, uint256 n) external view returns (bytes32[] memory page);
+    function pqzScopedRotationCount(address scope) external view returns (uint256);
+    function pqzScopedRotationPage(address scope, uint256 start, uint256 n)
+        external
+        view
+        returns (bytes32[] memory page);
+
     /// ML-DSA without a precompile (P6c): stores part `part` (ML-DSA-44: 0; ML-DSA-65: 0, 1; ML-DSA-87: 0, 1, 2; one
     /// transaction each) of the EIP-8051 expanded key the registry derives from `pk` under `uaOf(kind, pk)`; PoP and verify use it once
     /// every part is stored, and `register` needs it complete (`UAKeyNotCached`, CTR-UA-0023, owner 2026-11-15). Anyone may
@@ -789,6 +808,8 @@ interface IUARegistry is IERC5267 {
     /// Derived SIGNING: `auth.keyData` (empty for stored kinds: Zether `zether-bls12381` included, UA-6 U8: a Schnorr by
     ///   `x` on `Y`) + `auth.signature`. msig: `auth.members` only (the structure from the record).
     /// Unregistered: UAUnauthorized.
+    /// A token passes what this reverts with on to its caller: a new error here needs its row in `CALLED` of
+    /// `script/modules/face_errors.py`, so that the token faces declare it.
     function requireAuthorized(bytes32 ua, bytes32 purposeTag, bytes32 digest, UASig calldata auth) external view;
 }
 
