@@ -109,7 +109,20 @@ JOBS = {
     + RT,
     # the reference PQZ verifier (off-chain, its own binary): its crate, scaas-rpc, pqz-ffi / pqz-offchain and what they build
     # (owner 2026-11-28: its dependency policy runs in CI)
-    "scaas-pqz-verifier": ["scaas-pqz-verifier/", "clients/scaas-rpc/", "smartcontracts/vectors/pqz/"] + UARS,
+    # its tests hold its errors and its typed structs to the contracts' sources, and a slot to the pinned layout
+    "scaas-pqz-verifier": [
+        "scaas-pqz-verifier/",
+        "clients/scaas-rpc/",
+        "smartcontracts/vectors/pqz/",
+        "smartcontracts/evm/src/confidential/IConfidentialToken.sol",
+        "smartcontracts/evm/src/pqz/IPqzTaxedPayment.sol",
+        "smartcontracts/evm/src/pqz/IPqzToken.sol",
+        "smartcontracts/evm/src/pqz/pool/",
+        "smartcontracts/evm/src/ua/IUARegistry.sol",
+        "smartcontracts/evm/src/ua/UAKinds.sol",
+        "smartcontracts/evm/test/v2/layout/",
+    ]
+    + UARS,
     "docs": [""],
     "clientkeys": ["clients/clientkeys/", "smartcontracts/", "scaas-node/src/"] + VENDOR,
     # the directories the pqz job builds and tests (pqzl, ffi, stmt, pqzh/ligero, params, fuzz); pqz-core/nethermind/ (chain
@@ -263,6 +276,7 @@ JOBS = {
         "clients/zether-prover/",
         "clients/scaas-ct/",
         "smartcontracts/vectors/",
+        "smartcontracts/evm/test/v2/layout/namespaces.json",
     ]
     + PROFILE
     + UARS,
@@ -505,6 +519,16 @@ EVM_UNREAD = [
 ]
 
 
+# The jobs that name the EVM files they read one by one in JOBS, and the crate whose tests read them (the crates under it have
+# jobs of their own). The self-check computes the reads of the tests CI runs; an #[ignore]d test is a local gate.
+EVM_NAMED = {
+    "scaas-pqz-verifier": "scaas-pqz-verifier/",
+    "scaas-cli": "clients/scaas-cli/",
+    "pqchat-core": "clients/pqchat-core/",
+    "pqvault-core": "clients/pqvault-core/",
+}
+
+
 def evm_unread(p):
     """The jobs that EVM_UNREAD says do not read `p`."""
     return {j for d, js, but in EVM_UNREAD if p.startswith(d) and p[len(d) :] not in but for j in js}
@@ -616,6 +640,8 @@ _SCRIPT = re.compile(r"[\w./-]*[\w-]\.(?:sh|py|mjs)(?![\w.])")
 _STARTS = re.compile(r"Command::new|exec\.Command|execFile|spawn|Process\.run|subprocess")
 _FORGE = re.compile(r"""["'`]forge["'`]|\bforge (?:build|test|script|create)\b""")
 _WALKS = re.compile(r"rglob|os\.walk|\bwalk_?dir|filepath\.Walk|WalkDir|recursive: ?true|ls-files")
+_TEST = re.compile(r"#\[(?:tokio::)?test\b")
+_RS_FILE = re.compile(r"""(?:#\[path = |\binclude!\(\s*)"([^"]+\.rs)\"""")
 _JOB_DIR = re.compile(r"(?:clients|pqz-core|scaas-[\w-]+)(?:/[\w-]+)*")
 
 
@@ -716,6 +742,44 @@ class EvmReads:
                 hit = name in words and os.path.basename(d) in words
             if hit:
                 got.add(f)
+        return {EVM + f for f in got}
+
+    def live(self, job, more=""):
+        """The files of smartcontracts/evm/ that the tests CI runs in the crate of EVM_NAMED[job] name; `more` as in `of`. A
+        file whose tests are all ignored is out, and one without a test that starts forge: the job has no forge."""
+        assert "foundry" not in self.steps[job], f"{job} has forge: its #[ignore]d tests may run"
+        queue = [f for f in self.files if f.startswith(EVM_NAMED[job]) and f.endswith(".rs") and "/runs/" not in f]
+        seen, helpers, texts = set(queue), set(), [(True, more)]
+        while queue:
+            f = queue.pop()
+            s, _, _, builds, _ = self.look(f)
+            tests, ignored = len(_TEST.findall(s)), s.count("#[ignore")
+            if not tests and builds:
+                helpers.add(os.path.basename(f)[: -len(".rs")])
+                continue
+            if tests and tests == ignored:
+                continue
+            texts.append((tests > 0, s))
+            for x in _RS_FILE.findall(s):  # a module or a text of another crate
+                x = os.path.normpath(os.path.join(os.path.dirname(f), x))
+                if x in self.files and x not in seen:
+                    seen.add(x)
+                    queue.append(x)
+        got = set()
+        for has_test, s in texts:
+            for h in helpers:  # else what the helper reads would be read by a test that runs
+                assert not (has_test and re.search(rf"\b(?:common|super)::{h}\b", s)), f"{job}: a live test uses {h}"
+            for x in {x.rstrip("./") for x in _IN_EVM.findall(s)} | set(re.findall(r"(?<=evm/)release-data", s)):
+                if x in self.evm:
+                    got.add(x)
+                elif "/" in x:
+                    got |= {f for f in self.under.get(x, ()) if os.path.dirname(f) == x}
+                else:  # src alone: with a file's path below it, or a directory's, as a string of its own
+                    for f in self.under.get(x, ()):
+                        below = os.path.splitext(f[len(x) + 1 :])[0]
+                        d = os.path.dirname(below)
+                        if re.search(rf"""["/]{re.escape(below)}(?:\.\w+)?"|/{re.escape(d or chr(0))}/?\"""", s):
+                            got.add(f)
         return {EVM + f for f in got}
 
 
@@ -1193,6 +1257,22 @@ if __name__ == "__main__":
     for d, js, but in EVM_UNREAD:  # an entry names files that are there, and only the listed jobs
         assert set(js) <= set(EVM_CLIENTS) and any(f.startswith(d) for f in evm.files), d
         assert all(d + f in evm.files for f in but), (d, but)
+    # EVM_NAMED: what a live test of the crate reads starts its job, and no prefix is there without a reader
+    for job in EVM_NAMED:
+        reads = evm.live(job)
+        wrong = sorted(f for f in reads if not needed([f])[job])
+        assert not wrong, f"{job} reads EVM files that JOBS does not name for it: {wrong[:5]}"
+        for x in JOBS[job]:
+            assert not x.startswith(EVM) or any(f.startswith(x) for f in reads), f"{job}: nothing reads {x}"
+        for text in (
+            'include_str!("../../../smartcontracts/evm/test/vectors/sdk_gas/UARegistry.json")',
+            'let src = format!("{DIR}../../evm/src"); read(format!("{src}/dex/SCaaSDex.sol"))',
+            'read_dir(root.join("smartcontracts/evm/test/vectors/selector_audit/"))',
+        ):
+            assert any(not needed([f])[job] for f in evm.live(job, text)), (job, text)
+    assert f"{EVM}src/pqz/pool/IPqzPool.sol" in evm.live("scaas-pqz-verifier")
+    assert not evm.live("pqchat-core") | evm.live("pqvault-core")  # their chain tests are ignored: local gates
+    assert not needed([f"{EVM}src/dex/SCaaSDex.sol"])["scaas-pqz-verifier"]
     # its controls: a reader the scan must see, in each way a job names a file, and the readers it does see today
     zt, pg = f"{EVM}test/vectors/sdk_gas/ZetherToken.json", f"{EVM}test/vectors/pqz-pool-gas/n2304-kmax4096.json"
     assert {zt, pg} <= evm.of("node") and not needed([f"{EVM}test/vectors/sdk_gas/UARegistry.json"])["node"]
