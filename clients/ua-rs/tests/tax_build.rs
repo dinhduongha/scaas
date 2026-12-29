@@ -1616,6 +1616,20 @@ fn the_payees_kind_is_found_from_its_ua() {
         without,
         [0x0110, 0x0111, 0x0112, 0x0113, 0x0120, 0x0121, 0x0141]
     );
+    // the same answer for their shared rows: a `bls12381-multi` group and the Zether key are checked by their bytes alone
+    let p = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../smartcontracts/vectors/ua/kinds.json"
+    );
+    let v: Value = serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();
+    for k in without {
+        let its = |r: &&Value| r["kind"] == k && r["hederaNative"] == false;
+        let row = v["valid"].as_array().unwrap().iter().find(its).unwrap();
+        let of = |f: &str| hex::decode(row[f].as_str().unwrap().trim_start_matches("0x")).unwrap();
+        let found = to(of("ua").try_into().unwrap()).payee_kind(&of("keyData"));
+        let checked = [0x0121, 0x0141].contains(&k);
+        assert_eq!(found, checked.then_some(k), "{k:#06x}");
+    }
     // a signature good under one kind, on another kind's key and UA: the UA's rule refuses it
     let (p, k) = (
         w.ua_key(0x0101, 0, 0).unwrap(),

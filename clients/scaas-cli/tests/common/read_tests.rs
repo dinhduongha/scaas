@@ -464,6 +464,7 @@ fn the_reference_load_says_how_far_it_is() {
         format!("reference string: loaded, {size} bytes")
     );
     assert!((3..=13).contains(&told.len()), "{told:?}");
+    assert!(!said.contains("another source"), "one source: {told:?}");
 }
 
 /// An `msig` 2 of 2 of the seed's native keys 0 and 1 on `w`'s registry, its Zether payment KEM version 1 published: its UA.

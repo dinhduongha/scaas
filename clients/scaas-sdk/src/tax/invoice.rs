@@ -345,11 +345,6 @@ fn read(invoice: &TaxInvoice, token: &InvoiceToken, now: u64) -> Result<Read, Sd
         return Err(SdkError::QrFieldUnknown);
     }
     let scale = uint(&token.shield_scale)?;
-    if let Stated::Amount(t) = stated {
-        // both are fixed, so nothing the person chooses can mend the scale
-        shielded(t, scale)?;
-        shielded(price.ok_or(SdkError::QrMalformed)?, scale)?;
-    }
     Ok(Read {
         stated,
         price,
@@ -360,7 +355,8 @@ fn read(invoice: &TaxInvoice, token: &InvoiceToken, now: u64) -> Result<Read, Sd
 }
 
 impl Read {
-    /// The stated tax in shielded units, the invoice's own price beside an amount.
+    /// The stated tax in shielded units, the invoice's own price beside an amount: both are fixed, so nothing the person chooses can
+    /// mend one that does not fit the scale.
     fn stated(&self) -> Result<StatedTax, SdkError> {
         Ok(match self.stated {
             Stated::Rate(r) => StatedTax::Rate(r),

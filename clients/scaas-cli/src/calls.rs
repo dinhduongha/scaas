@@ -818,6 +818,7 @@ async fn load_reference(cx: &Cx, chain: String) -> Result<(), Fail> {
         return Ok(load.await?);
     }
     eprintln!("reference string: {} bytes to load", told.size);
+    let before = told.start;
     loop {
         let done = tokio::time::timeout(std::time::Duration::from_millis(200), &mut load).await;
         let now = c.zether_anon_reference(chain.clone())?;
@@ -826,7 +827,8 @@ async fn load_reference(cx: &Cx, chain: String) -> Result<(), Fail> {
             eprintln!("reference string: loaded, {} bytes", now.size);
             return Ok(());
         }
-        let anew = now.start != told.start;
+        // each source counts once: this load's first is no other one
+        let anew = now.start != told.start && now.start > before + 1;
         if anew || now.received >= told.received + now.size / 10 {
             let from = if anew { ", another source" } else { "" };
             eprintln!(

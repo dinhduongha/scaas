@@ -64,7 +64,7 @@ TASKS["NOTICE"] = [
                 "        let (_, _, pool) = crate::op::evm(&self.sdk, &scope.chain)?;\n"
                 "        std::thread::spawn(move || {\n"
                 "            let rt = tokio::runtime::Runtime::new().unwrap();\n"
-                "            let _ = rt.block_on(pool.at(scaas_rpc::pool::BlockChoice::Latest, None));\n"
+                "            let _ = rt.block_on(pool.head());\n"
                 "        })\n"
                 "        .join()\n"
                 "        .unwrap();\n"
@@ -91,6 +91,12 @@ TASKS["NOTICE"] = [
 _ISSUED = sdk("--test confidential_tax", "tax_seller_issues_its_invoice")
 _REFUSED = sdk("--test confidential_tax", "tax_seller_refused_as_its_buyer_would_be")
 TASKS["SELLER"] = [
+    (
+        "a-zether-invoice-late-at-its-making",
+        [(CONF + "zether_tax_seller.rs", "                crate::tax::invoice::fields(&invoice, sdk.now())?;\n", "")],
+        sdk("--lib", "confidential::zether_tax::tests::ztax_invoice_signature_wallet_only"),
+        "a seller's late invoice",
+    ),
     (
         "a-fixed-salt",
         [(OFFER, "        salt: hex(&salt32()?),", "        salt: hex(&[7; 32]),")],
@@ -120,8 +126,8 @@ TASKS["SELLER"] = [
         [
             (
                 INVOICE,
-                "        shielded(price.ok_or(SdkError::QrMalformed)?, scale)?;",
-                "        price.ok_or(SdkError::QrMalformed)?;",
+                "                net: shielded(self.price.ok_or(SdkError::QrMalformed)?, self.scale)?,",
+                "                net: u64::try_from(self.price.ok_or(SdkError::QrMalformed)? / self.scale).unwrap_or(0),",
             )
         ],
         _REFUSED,
@@ -196,7 +202,8 @@ TASKS["REFERENCE"] = [
         "a-count-above-the-size",
         [(SRS, "a.2 = n as u64,", "a.2 += n as u64,")],
         _LOAD,
-        "r.received <= size",
+        # a count over the size falls back to it at the end, which the assertion before the size's own sees first
+        "w[1].received >= w[0].received",
     ),
     (
         "a-count-that-goes-on-over-a-failover",
@@ -255,12 +262,12 @@ TASKS["FORMAT"] = [
         "bytes for a refused part",
     ),
     (
-        "depth-not-counted",
+        "one-level-too-many",
         [
             (
                 QR + "cbor.rs",
-                "                let inner = inner.ok_or(QrError::Depth)?;\n                if n > ARRAY {",
-                "                let inner = left;\n                if n > ARRAY {",
+                "    let v = r.value(DEPTH)?;",
+                "    let v = r.value(DEPTH + 1)?;",
             )
         ],
         _BOUNDS,
@@ -313,7 +320,7 @@ TASKS["CARRIER"] = [
                 "    let (_, _, pool) = evm(sdk, chain)?;\n"
                 "    std::thread::spawn(move || {\n"
                 "        let rt = tokio::runtime::Runtime::new().unwrap();\n"
-                "        let _ = rt.block_on(pool.at(scaas_rpc::pool::BlockChoice::Latest, None));\n"
+                "        let _ = rt.block_on(pool.head());\n"
                 "    })\n"
                 "    .join()\n"
                 "    .unwrap();\n"

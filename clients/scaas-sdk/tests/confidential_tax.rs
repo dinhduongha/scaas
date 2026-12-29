@@ -844,7 +844,9 @@ async fn tax_seller_issues_its_invoice() {
     let asked = json!(log(node)[from..]).to_string().to_lowercase();
     assert!(asked.contains(&TOKEN[2..]), "the control: the token");
     for x in [&a.salt, &b.salt, &a.pay_no, &hx(&ua(0)), &hx(&ua(1))] {
-        assert!(!asked.contains(&x[2..]), "a field of the invoice asked");
+        // a storage slot goes out without its leading zeros
+        let digits = x[2..].trim_start_matches('0');
+        assert!(!asked.contains(digits), "a field of the invoice asked");
     }
     // what a buyer's calls say of it, and its payment
     let checked = cf.pqz_tax_invoice_check("local".into(), hx(&ua(1)), i.clone());

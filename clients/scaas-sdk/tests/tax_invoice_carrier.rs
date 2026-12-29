@@ -170,35 +170,41 @@ async fn carrier_says_a_signature_is_there_and_never_that_it_holds() {
     let row = row.unwrap();
     let read = |c| cf.tax_invoice_read(CHAIN.into(), c);
     let good: CarriedInvoice = read(chat(&row["parts"])).unwrap();
-    // a signature changed in its last byte is still a signature that is there, and the check refuses it
-    let sig = row["signature"]["sig"]["signature"].as_str().unwrap();
-    let (head, tail) = sig.split_at(sig.len() - 2);
-    let other = format!("{head}{:02x}", u8::from_str_radix(tail, 16).unwrap() ^ 1);
-    let swap = |from: &str, to: &str| {
-        let parts: Vec<String> = serde_json::from_value(row["parts"].clone()).unwrap();
-        let of = |p: &String| p.replace(from.trim_start_matches("0x"), to.trim_start_matches("0x"));
-        json!(parts.iter().map(of).collect::<Vec<_>>())
-    };
-    let bad = read(chat(&swap(sig, &other)));
-    // the part's binding covers the bytes: refused there, or read as present and refused by the check
-    if let Ok(bad) = bad {
-        assert_eq!(bad.signature, InvoiceSignature::Present);
-        let c = cf.pqz_tax_invoice_check(CHAIN.into(), hx(&ua(1)), bad.invoice);
-        assert_eq!(c.await.unwrap_err().code(), "QrSignatureInvalid");
-    }
-    // over another digest than the fields', the carrier whole again: its parts name its info part by its hash
+    // the row with its signature changed by `f`, a whole carrier again: its parts name its info part by its hash
     let bytes: Vec<Vec<u8>> = (row["parts"].as_array().unwrap().iter())
         .map(|p| unhex(p.as_str().unwrap()))
         .collect();
-    let mut p = scaas_qr::Payload::from_parts(&bytes).unwrap();
-    p.signature.as_mut().unwrap().digest = [7; 32];
-    let parts: Vec<String> = p
-        .parts(scaas_qr::DATA)
-        .unwrap()
-        .iter()
-        .map(|b| hx(b))
-        .collect();
-    let r = read(chat(&json!(parts)));
+    let with = |f: &dyn Fn(&mut scaas_qr::PayeeSignature)| {
+        let mut p = scaas_qr::Payload::from_parts(&bytes).unwrap();
+        f(p.signature.as_mut().unwrap());
+        let parts = p.parts(scaas_qr::DATA).unwrap();
+        read(chat(&json!(parts
+            .iter()
+            .map(|b| hx(b))
+            .collect::<Vec<_>>())))
+    };
+    assert_eq!(with(&|_| ()).unwrap(), good, "the control");
+    // a signature changed in its last byte is still a signature that is there, and the check refuses it
+    let bad = with(&|s| *s.sig.signature.last_mut().unwrap() ^= 1).unwrap();
+    assert_eq!(bad.signature, InvoiceSignature::Present);
+    let c = cf.pqz_tax_invoice_check(CHAIN.into(), hx(&ua(1)), bad.invoice);
+    assert_eq!(c.await.unwrap_err().code(), "QrSignatureInvalid");
+    // one there is no check for: no key bytes, and a group's with its members'
+    let member = scaas_qr::Member {
+        index: 0,
+        sig: vec![1],
+        members: vec![],
+    };
+    for none in [
+        with(&|s| s.sig.key_data.clear()),
+        with(&|s| s.sig.members.push(member.clone())),
+    ] {
+        let none = none.unwrap();
+        assert_eq!(none.signature, InvoiceSignature::Uncheckable);
+        assert!(none.invoice.signed.is_none() && none.invoice.invoice == good.invoice.invoice);
+    }
+    // over another digest than the fields'
+    let r = with(&|s| s.digest = [7; 32]);
     assert_eq!(r.unwrap_err().code(), "QrDigestMismatch");
     assert_eq!(read(chat(&row["parts"])).unwrap(), good, "the control");
     // no carrier of a signature that is not the payee's
