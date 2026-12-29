@@ -7,6 +7,9 @@ _alone = zp("aud2_transfer", "aud2_negatives_alone")
 _order = zp("aud2_transfer", "aud2_statement_and_transcript_order")
 _trip = zp("aud2_transfer", "aud2_roundtrip")
 _salt = zp("aud2_transfer", "aud2_salt_hedged")
+_fold = zp("aud2_transfer", "aud2_fold_weights")
+_shared = "        if shared && name == \"E6''\" {\n"
+_always = "        if (shared || true) && name == \"E6''\" {\n"
 
 
 def _z(old, new):
@@ -72,7 +75,14 @@ TASKS["Z1"] = [
         _alone,
         "D_aud_0 = O, no state's copy",
     ),
-    ("free-auditor-commitment", _a('            line("auditor off but A_aud != O", j, &[lp.a_aud], &[one]);\n', ""), _alone, "A_aud_0 without the state's auditor"),
+    ("free-auditor-commitment", _a("            line(NO_COPY, j, &[lp.a_aud], &[one]);\n", ""), _alone, "A_aud_0 without the state's auditor"),
+    ("merged-check-with-a-free-auditor-commitment", _a("            if terms.iter().any(|(p, _)| !p.is_zero()) {\n", "            if false && terms.iter().any(|(p, _)| !p.is_zero()) {\n"), _alone, "A_aud_0 without the state's auditor: the merged check takes it"),
+    # the fold (SAU-0010, CTR-ZTH-0053): by its weights, then by the negative any verifier can be held to
+    ("copy-line-with-the-power-of-the-one-before", _a(_shared, _always), _fold, "E6''_0: the weight, auditor true"),
+    ("copy-line-with-the-power-of-the-one-before-by-the-negative", _a(_shared, _always), _alone, "off by opposite points: the merged check takes it"),
+    ("a-gap-for-the-line-left-out", _a("            continue;\n        }\n        if shared", "            f.equation(Vec::new());\n            continue;\n        }\n        if shared"), _fold, "E6'_0: the weight, auditor false"),
+    ("rho-before-the-proof", _a('    fork.absorb("fold.proof", &p.encode());\n', '    fork.absorb("fold.proof", &[]);\n'), _fold, "rho"),
+    ("merged-check-without-the-balance-range", _a("    f.ranges(&mut tr, &of_b, [&p.multi.bp_b], &[], v_b, None)?;\n", "    let _ = (of_b, v_b);\n"), zp("aud2_transfer", "aud2_merged_reads_the_whole_proof"), "a of b'"),
     (
         "mode-tags-swapped",
         _a(

@@ -68,6 +68,8 @@ pub enum Check {
     SecondCopyZero,
     /// `A_aud_j`, `A_Daud_j` or `z_tj` in a proof without the auditor: no equation reads them.
     ProofWithoutAuditor,
+    /// With a second auditor: E6″_0's own power of the merged check's `ρ` (SAU-0010); left out, it takes E6′_0's.
+    SecondWeight,
     /// An equation of the Σ part whose scalars all stand in another equation too, for every leg (ZTX-0012).
     Sigma(Equation),
     /// The range proof of table row 1 to 7 (ZTX-0013).

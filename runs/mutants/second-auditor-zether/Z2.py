@@ -37,6 +37,12 @@ TASKS["Z2"] = [
     ("randomness-line-skipped-without-the-copy", _p("        if randomness && on(Equation::E6Prime) {\n", "        if st.auditor_on() && on(Equation::E6Prime) {\n"), _alone, "D_aud_0 of another t"),
     ("copy-line-dropped", _p("copy.filter(|_| on(Equation::E6Second))", "copy.filter(|_| false && on(Equation::E6Second))"), _alone, "C_aud2_0 of another amount"),
     ("copy-line-with-the-power-of-the-one-before", _p(_line, '            f.w *= ark_ff::Field::inverse(&f.rho).expect("a weight");\n' + _line), _fold, "E6''_0: the weight, auditor true"),
+    (
+        "copy-line-with-the-power-of-the-one-before-by-the-negative",
+        _p("            if skip == Some(Check::SecondWeight) {\n", "            if skip.is_none() || skip == Some(Check::SecondWeight) {\n"),
+        _alone,
+        "E6Prime_0 and E6Second off by opposite points",
+    ),
     ("a-gap-for-the-line-left-out", _p("        let randomness = st.auditor_on() || copy.is_some();\n", "        let randomness = st.auditor_on() || copy.is_some();\n        if !st.auditor_on() {\n            f.equation(Vec::new());\n        }\n"), _fold, "E6'_0: the weight, auditor false"),
     ("second-key-unchecked", _t("            if on(Check::SecondKey) {\n", "            if false && on(Check::SecondKey) {\n"), _alone, "Y_c = O"),
     ("second-copy-may-be-zero", _t("            if c_aud2.is_zero() && on(Check::SecondCopyZero) {\n", "            if false && c_aud2.is_zero() && on(Check::SecondCopyZero) {\n"), _alone, "C_aud2_0 = O"),

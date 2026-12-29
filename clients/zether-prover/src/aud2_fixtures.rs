@@ -9,10 +9,11 @@ use rand_chacha::rand_core::SeedableRng;
 use rand_chacha::ChaCha20Rng;
 use serde_json::{json, Value};
 
-use crate::aud2::hooks::{failures, forge};
+use crate::aud2::hooks::{failures, fold_of, forge, verify_shared_weight};
 use crate::aud2::{
     direct_binding, op_tag_aud2, op_tag_label_aud2, proof_system_id_aud2, prove_transfer_second,
-    verify_transfer_second, SecondPayment, SecondTransferProof, SecondTransferStatement,
+    verify_transfer_second, verify_transfer_second_merged, SecondPayment, SecondTransferProof,
+    SecondTransferStatement,
 };
 use crate::aud2_tax::{
     op_tag_tax_aud2, proof_system_id_tax_aud2, prove_tax_second, verify_tax_second,
@@ -103,6 +104,9 @@ pub fn payment(mode: TransferMode, auditor: bool, values: &[u64]) -> SecondPayme
 pub enum By {
     Line(&'static str, usize),
     Statement(&'static str),
+    /// The merged check's own power for E6″ of that leg (SAU-0010): E6′ and E6″ are off by opposite points, so under one power
+    /// their sum holds and the copy lands, though C cannot open it.
+    OwnWeight(usize),
 }
 
 pub struct Case {
@@ -201,6 +205,15 @@ pub fn transfer_cases(g: &Gens<C>) -> Vec<Case> {
                 By::Line("E6'", j),
                 plain(a),
                 Box::new(move |st, _| st.multi.legs[j].d_aud += delta),
+            );
+            row(
+                format!("E6'_{j} and E6''_{j} off by opposite points"),
+                By::OwnWeight(j),
+                plain(a),
+                Box::new(move |st, _| {
+                    st.multi.legs[j].d_aud += delta;
+                    st.c_aud2[j] -= delta;
+                }),
             );
             row(
                 format!("D_aud_{j} = O"),
@@ -322,7 +335,8 @@ pub fn transfer_controls(g: &Gens<C>) -> [(SecondTransferStatement<C>, SecondTra
     })
 }
 
-/// Refused by `c.by` and by nothing else: a refusal's statement has no line that fails, a line's statement no refusal.
+/// Refused by `c.by` and by nothing else: a refusal's statement has no line that fails, a line's statement no refusal. The
+/// merged check refuses each too; the one with E6″ under the power of E6′ takes a [`By::OwnWeight`] row and no line's.
 pub fn only(g: &Gens<C>, c: &Case) -> Result<(), String> {
     let failed = failures(g, &c.statement, &c.proof).map_err(|e| format!("{}: {e}", c.id))?;
     let refused = c.statement.validate().err();
@@ -333,12 +347,23 @@ pub fn only(g: &Gens<C>, c: &Case) -> Result<(), String> {
             let e = crate::ZError::BadStatement(what);
             (vec![], Some(e.clone()), e)
         }
+        By::OwnWeight(j) => {
+            let both = vec![("E6'", j), ("E6''", j)];
+            (both, None, crate::ZError::Verify("E6'"))
+        }
     };
     if (failed.clone(), refused.clone()) != (want.0, want.1) {
         return Err(format!("{}: not alone: {failed:?} {refused:?}", c.id));
     }
     if verdict != Some(want.2) {
         return Err(format!("{}: {verdict:?}", c.id));
+    }
+    if verify_transfer_second_merged(g, &c.statement, &c.proof).is_ok() {
+        return Err(format!("{}: the merged check takes it", c.id));
+    }
+    let shared = verify_shared_weight(g, &c.statement, &c.proof).is_ok();
+    if shared == matches!(c.by, By::Line(..)) {
+        return Err(format!("{}: under a shared power: {shared}", c.id));
     }
     Ok(())
 }
@@ -418,6 +443,11 @@ fn transfer_json(g: &Gens<C>) -> Value {
         assert!(SecondTransferStatement::<C>::decode(&stmt).expect("decodes") == st);
         assert!(SecondTransferProof::<C>::decode(&bytes, values.len()).expect("decodes") == proof);
         let tr = verify_transfer_second(g, &st, &proof).expect("verifies");
+        verify_transfer_second_merged(g, &st, &proof).expect("verifies merged");
+        let (rho, weights) = fold_of(g, &st, &proof).expect("a valid proof");
+        let weights = weights
+            .iter()
+            .map(|(e, w)| json!({"line": e, "weight": sc(w)}));
         let m = &st.multi;
         let legs = m.legs.iter().zip(&st.c_aud2);
         json!({
@@ -431,6 +461,7 @@ fn transfer_json(g: &Gens<C>) -> Value {
                 "dAud": pt(&l.d_aud), "cAud2": pt(c)})).collect::<Vec<_>>(),
             "statement": hx(&stmt), "proof": hx(&bytes), "witness": witness_json(&w),
             "challenges": challenges_json(&tr),
+            "foldRho": sc(&rho), "foldWeights": weights.collect::<Vec<_>>(),
             "record": hx(&st.record()), "memo": hx(&w.memo),
             "entryRef": hx(&st.second_entry(0, ua_of::<C>(&st.y_c)).expect("leg 0").entry_ref),
         })
@@ -441,7 +472,7 @@ fn transfer_json(g: &Gens<C>) -> Value {
             json!({"auditorUA": hx(&ua), "auditorCheck": check, "binding": hx(&direct_binding(&NamedAuditor { ua, check }))})
         });
     json!({
-        "_comment": "Z_TX2 (SAU-0010): the transfer with a second auditor's copy on every leg, per record mode and with the state's copies (relayed) or without them (direct). statement = header ‖ payId ‖ yFrom ‖ yAuditor ‖ ySecondAuditor ‖ accC ‖ accD ‖ dOut ‖ cDeb ‖ be32(M) ‖ legs; proof = the built multi-recipient layout with A_aud2_j after A_Daud_j; record = R2 of SAU-0038. directBinding (SAU-0031): keccak256(keccak256(tag) ‖ auditorUA ‖ auditorCheck). Test keys only (m/12381/60/i/7 of the seed 0x07 × 64). Generated by zether-cli aud2-vectors; do not edit. UNAUDITED.",
+        "_comment": "Z_TX2 (SAU-0010): the transfer with a second auditor's copy on every leg, per record mode and with the state's copies (relayed) or without them (direct). statement = header ‖ payId ‖ yFrom ‖ yAuditor ‖ ySecondAuditor ‖ accC ‖ accD ‖ dOut ‖ cDeb ‖ be32(M) ‖ legs; proof = the built multi-recipient layout with A_aud2_j after A_Daud_j; record = R2 of SAU-0038. foldRho = the merged check's rho, challenge(absorb(state after sigma.c, \"fold.proof\", proof), \"fold.rho\"); foldWeights = the weight of each line in it, in order: the lines present take consecutive powers, E6''_j after E6'_j and before E7_j, and a line left out leaves no gap; the range proofs go on from the next power. directBinding (SAU-0031): keccak256(keccak256(tag) ‖ auditorUA ‖ auditorCheck). Test keys only (m/12381/60/i/7 of the seed 0x07 × 64). Generated by zether-cli aud2-vectors; do not edit. UNAUDITED.",
         "curve": "bls12381",
         "proofSystemIdLabel": format!("{}/aud2", std::str::from_utf8(C::PROOF_SYSTEM_LABEL).expect("ascii")),
         "proofSystemIdAud2": hx(&proof_system_id_aud2::<C>()),
@@ -462,13 +493,14 @@ fn negative_json(g: &Gens<C>) -> Value {
             let (by, name, leg) = match c.by {
                 By::Line(name, j) => ("line", name, Some(j)),
                 By::Statement(what) => ("statement", what, None),
+                By::OwnWeight(j) => ("ownWeight", "E6''", Some(j)),
             };
             json!({"id": c.id, "by": by, "refusal": name, "leg": leg, "statement": hx(&c.statement.encode()),
                 "proof": hx(&c.proof.encode()), "control": usize::from(c.auditor)})
         })
         .collect();
     json!({
-        "_comment": "Z_TX2 negatives (SAU-0010, SAU-0011): each row a statement with a proof made over it, one value wrong when the challenge is drawn and every response honest. by = line: the reference verifier fails that line alone, on that leg; by = statement: every line holds and the verifier refuses the statement's points. control: the index of the same payment unchanged. Generated by zether-cli aud2-vectors; do not edit. UNAUDITED.",
+        "_comment": "Z_TX2 negatives (SAU-0010, SAU-0011): each row a statement with a proof made over it, one value wrong when the challenge is drawn and every response honest. by = line: the reference verifier fails that line alone, on that leg; by = statement: every line holds and the verifier refuses the statement's points; by = ownWeight: E6'_j and E6''_j are off by opposite points, so a merged check that gives E6''_j the power of E6'_j accepts the row and the right one refuses it. control: the index of the same payment unchanged. Generated by zether-cli aud2-vectors; do not edit. UNAUDITED.",
         "curve": "bls12381",
         "controls": controls,
         "rows": rows,
@@ -607,6 +639,17 @@ pub fn tax_cases(g: &Gens<C>) -> Vec<tax_fixtures::Case> {
             second(Box::new(|s, _, w| {
                 s.1 = generator::<C>() * w.v[1] + s.0 * w.t[0];
             })),
+        );
+        add(
+            "E6Prime_0 and E6Second off by opposite points",
+            a,
+            Check::SecondWeight,
+            MERGED,
+            c.y,
+            Forge {
+                edit: Some(Box::new(move |st, _| st.legs[0].d_aud += delta)),
+                ..second(Box::new(move |s, _, _| s.1 -= delta))
+            },
         );
         add(
             "C_aud2_0 = O",
@@ -783,7 +826,7 @@ fn tax_negative_json(g: &Gens<C>) -> Value {
     let mut domain = tax_fixtures::decoder_cases(g, y_c);
     domain.retain(|c| matches!(c.check, Check::OpTag | Check::ProofSystemId | Check::Length));
     json!({
-        "_comment": "Z_TX_TAX2 negatives (SAU-0011, SAU-0012), as tax_negative.json's: each `bad` a statement with a proof made over it, one value wrong when the challenge is drawn and every response honest, refused, and accepted by a verifier without `check` alone. second: the second auditor's copy and key, and leg 0's randomness point without the state's copy. domain: the built taxed form's op tag or id, or 32 bytes more. rule, sigma, shape: tax_negative.json's rows in this form. `control` is an index into `controls`. Generated by zether-cli aud2-vectors; do not edit. UNAUDITED.",
+        "_comment": "Z_TX_TAX2 negatives (SAU-0011, SAU-0012), as tax_negative.json's: each `bad` a statement with a proof made over it, one value wrong when the challenge is drawn and every response honest, refused, and accepted by a verifier without `check` alone. second: the second auditor's copy and key, and leg 0's randomness point without the state's copy; check secondWeight: E6'_0 and E6''_0 off by opposite points, accepted by a merged check that gives E6''_0 the power of E6'_0. domain: the built taxed form's op tag or id, or 32 bytes more. rule, sigma, shape: tax_negative.json's rows in this form. `control` is an index into `controls`. Generated by zether-cli aud2-vectors; do not edit. UNAUDITED.",
         "curve": "bls12381",
         "second": cases_sharing(tax_cases(g)),
         "domain": cases_sharing(domain),

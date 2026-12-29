@@ -3,7 +3,7 @@
 //! over the taxed statement (ZTX-0012), the range proofs of its block (ZTX-0013), one transcript and one merged check
 //! (ZTX-0014). The statement and the list are [`crate::tax`]. UNAUDITED.
 
-use ark_ff::{One, Zero};
+use ark_ff::{Field, One, Zero};
 use rand_core::{CryptoRng, RngCore};
 use zeroize::Zeroizing;
 
@@ -209,6 +209,11 @@ impl<C: ZCurve> Fold<C> {
         self.w *= self.rho;
     }
 
+    /// The next equation under the weight of the one before it: a verifier's fault, for the test hooks alone.
+    pub fn share_weight(&mut self) {
+        self.w *= self.rho.inverse().expect("a challenge that is not 0");
+    }
+
     /// BP-1 and BP-2 of every range proof, in wire order, each over its row's combination of the legs' commitments (slots
     /// `v`; row 4 of `v_b`): what the taxed transfer and the pool's taxed credit fold alike.
     pub fn ranges<'p>(
@@ -364,6 +369,9 @@ pub(crate) fn verify_but<C: ZCurve>(
         }
         // E6″_0  [z_v0]G + [z_t0]Y_c − [c]C_aud2_0 − A_aud2_0
         if let Some([y_c, c_aud2, a_aud2]) = copy.filter(|_| on(Equation::E6Second)) {
+            if skip == Some(Check::SecondWeight) {
+                f.share_weight();
+            }
             f.equation([(g, z.z_v), (y_c, z.z_t), (c_aud2, -c), (a_aud2, -one)]);
         }
         let unread = z.a_aud.is_zero() && (randomness || z.a_daud.is_zero() && z.z_t.is_zero());
@@ -696,6 +704,18 @@ pub mod hooks {
     use super::*;
     use crate::aud2_tax::encode_second;
 
+    impl<C: ZCurve> Fold<C> {
+        pub(crate) fn rho(&self) -> Fr<C> {
+            self.rho
+        }
+
+        /// The weight of the line whose own commitment is `a`: minus the scalar the MSM has there.
+        pub(crate) fn weight_of(&self, a: &G<C>) -> Fr<C> {
+            let own = self.points.iter().zip(&self.f).filter(|(p, _)| *p == a);
+            -own.map(|(_, s)| *s).sum::<Fr<C>>()
+        }
+    }
+
     /// Changes the statement and the witness between the build and the proof.
     pub type Edit<C> = Box<dyn FnOnce(&mut TaxStatement<C>, &mut MultiTransferWitness<C>)>;
     /// Changes each leg's `V_j A_out_j A_aud_j A_Daud_j A_Vj` before they are absorbed.
@@ -844,11 +864,8 @@ pub mod hooks {
             ("E8".into(), m.a_vb),
         ]);
         lines.retain(|(_, a)| !a.is_zero());
-        let at = |a: G<C>| -> Fr<C> {
-            let own = f.points.iter().zip(&f.f).filter(|(p, _)| **p == a);
-            -own.map(|(_, s)| *s).sum::<Fr<C>>()
-        };
-        let weights = lines.into_iter().map(|(e, a)| (e, at(a))).collect();
+        let weights = lines.into_iter().map(|(e, a)| (e, f.weight_of(&a)));
+        let weights = weights.collect();
         Ok((f.rho, weights))
     }
 

@@ -14,6 +14,8 @@ use crate::envelope::NamedAuditor;
 use crate::keys::ZetherKey;
 use crate::nonce::Nonces;
 use crate::schnorr::{entry_ref, SecondEntry};
+use crate::tax::Range;
+use crate::tax_proof::Fold;
 use crate::transcript::Transcript;
 use crate::zether::{
     be32_u64, build_multi, cat, prove_sigma_multi, u64_of, witness_bytes, Binding, Header, Leg,
@@ -287,7 +289,8 @@ fn prove_core<C: ZCurve, R: RngCore + CryptoRng>(
     })
 }
 
-/// The reference verifier of `Z_TX2`: the refusals, then every line by itself. The transcript on success.
+/// The reference verifier of `Z_TX2`: the refusals, then every line by itself, so a refusal names its line. The transcript on
+/// success. The chain's check is [`verify_transfer_second_merged`].
 pub fn verify_transfer_second<C: ZCurve>(
     gens: &Gens<C>,
     st: &SecondTransferStatement<C>,
@@ -301,13 +304,105 @@ pub fn verify_transfer_second<C: ZCurve>(
     }
 }
 
-/// Every line of the relation that does not hold, with its leg (0 for a line of the whole transfer); a range proof that fails
-/// ends the list, its transcript being no longer the prover's.
+/// The verifier of `Z_TX2` as the chain runs it (CTR-ZTH-0053, SAU-0010): the refusals, then every line and every range equation
+/// in one MSM, the lines present under consecutive powers of `ρ` in [`relation`]'s order. The transcript on success.
+pub fn verify_transfer_second_merged<C: ZCurve>(
+    gens: &Gens<C>,
+    st: &SecondTransferStatement<C>,
+    p: &SecondTransferProof<C>,
+) -> Result<Transcript, ZError> {
+    st.validate()?;
+    merged(gens, st, p, false).map(|(tr, _)| tr)
+}
+
+/// A line of the relation: its name, its leg (0 for a line of the whole transfer), its terms, which sum to `O`, the line's own
+/// commitment last.
+type Line<C> = (&'static str, usize, Vec<(G<C>, Fr<C>)>);
+
+/// The line of a leg without the state's copy: a refusal of the proof's bytes, no equation of the merged check.
+const NO_COPY: &str = "auditor off but A_aud != O";
+
+/// The merged check without the statement's refusals. `shared`: E6″_j under the power of the line before it, the fault its own
+/// power guards against (the test hooks' alone).
+fn merged<C: ZCurve>(
+    gens: &Gens<C>,
+    st: &SecondTransferStatement<C>,
+    p: &SecondTransferProof<C>,
+    shared: bool,
+) -> Result<(Transcript, Fold<C>), ZError> {
+    let (mut tr, lines) = relation(gens, st, p)?;
+    // a fork that absorbs the whole proof, so nothing the prover chose depends on ρ
+    let mut fork = tr.clone();
+    fork.absorb("fold.proof", &p.encode());
+    let rho = nz_challenge::<C>(&mut fork, "fold.rho")?;
+    let mut f = Fold::new(gens, &[], rho)?;
+    for (name, _, terms) in lines {
+        if name == NO_COPY {
+            if terms.iter().any(|(p, _)| !p.is_zero()) {
+                return Err(ZError::Verify(NO_COPY));
+            }
+            continue;
+        }
+        if shared && name == "E6''" {
+            f.share_weight();
+        }
+        let terms: Vec<_> = terms.into_iter().map(|(p, s)| (f.slot(p), s)).collect();
+        f.equation(terms);
+    }
+    // each proof of one commitment as it is: `V_j`, then `V_b`; no other term, no shift
+    let range = |row, width, vb: bool| Range {
+        row,
+        width,
+        v: [i128::from(!vb), 0, 0],
+        vb,
+        g: 0,
+    };
+    let of_v = [range(1, N_V, false)];
+    for l in &p.multi.legs {
+        let v = f.slot(l.v_v);
+        f.ranges(&mut tr, &of_v, [&l.bp_v], &[v], None, None)?;
+    }
+    let v_b = Some(f.slot(p.multi.v_b));
+    let of_b = [range(4, N_B, true)];
+    f.ranges(&mut tr, &of_b, [&p.multi.bp_b], &[], v_b, None)?;
+    let holds = f.holds();
+    holds.map_err(|_| ZError::Verify("the merged check"))?;
+    Ok((tr, f))
+}
+
+/// Every line of the relation that does not hold, with its leg; a range proof that fails ends the list, its transcript being no
+/// longer the prover's.
 fn lines<C: ZCurve>(
     gens: &Gens<C>,
     st: &SecondTransferStatement<C>,
     p: &SecondTransferProof<C>,
 ) -> Result<(Transcript, Vec<(&'static str, usize)>), ZError> {
+    let (mut tr, lines) = relation(gens, st, p)?;
+    let mut failed = Vec::new();
+    for (name, leg, terms) in lines {
+        let (bases, scalars): (Vec<_>, Vec<_>) = terms.into_iter().unzip();
+        if !msm(&bases, &scalars).is_zero() {
+            failed.push((name, leg));
+        }
+    }
+    let p = &p.multi;
+    let ranges = (p.legs.iter().map(|l| (&l.v_v, &l.bp_v, N_V))).chain([(&p.v_b, &p.bp_b, N_B)]);
+    for (j, (v, proof, width)) in ranges.enumerate() {
+        if bp::verify(&mut tr, gens, width, v, proof).is_err() {
+            failed.push(("range proof", j));
+            break;
+        }
+    }
+    Ok((tr, failed))
+}
+
+/// The lines of the relation under the transcript's `c`, in SAU-0010's order: E1, E2, per leg E3, E6 (with the state's copy),
+/// E6′, E6″, E7, then E4, E5, E8. Also the transcript after `c`.
+fn relation<C: ZCurve>(
+    gens: &Gens<C>,
+    st: &SecondTransferStatement<C>,
+    p: &SecondTransferProof<C>,
+) -> Result<(Transcript, Vec<Line<C>>), ZError> {
     let (y_c, c_aud2, a_aud2) = (st.y_c, &st.c_aud2, &p.a_aud2);
     let (stmt, st, p) = (st.encode(), &st.multi, &p.multi);
     let m = st.legs.len();
@@ -322,11 +417,10 @@ fn lines<C: ZCurve>(
     let one = Fr::<C>::one();
     let fee = Fr::<C>::from(st.header.fee);
     let z_v_sum: Fr<C> = p.legs.iter().map(|l| l.z_v).sum();
-    let mut failed = Vec::new();
+    let mut lines = Vec::new();
     let mut line = |name, leg, bases: &[G<C>], scalars: &[Fr<C>]| {
-        if !msm(bases, scalars).is_zero() {
-            failed.push((name, leg));
-        }
+        let terms = bases.iter().copied().zip(scalars.iter().copied());
+        lines.push((name, leg, terms.collect()));
     };
     line("E1", 0, &[g, st.y_f, p.a_y], &[p.z_x, -c, -one]);
     line("E2", 0, &[g, st.d_out, p.a_d], &[p.z_s, -c, -one]);
@@ -347,7 +441,7 @@ fn lines<C: ZCurve>(
             );
         } else {
             // no equation reads it: a proof byte of the prover's choice
-            line("auditor off but A_aud != O", j, &[lp.a_aud], &[one]);
+            line(NO_COPY, j, &[lp.a_aud], &[one]);
         }
         // with and without the state's copy: D_aud_j is the randomness point of the second auditor's copy too
         line("E6'", j, &[g, l.d_aud, lp.a_daud], &[z_t, -c, -one]);
@@ -377,14 +471,7 @@ fn lines<C: ZCurve>(
         &[p.z_b + c * fee, p.z_x, -p.z_x, -c, c, -one],
     );
     line("E8", 0, &[g, hb, p.v_b, p.a_vb], &[p.z_b, p.z_gb, -c, -one]);
-    let ranges = (p.legs.iter().map(|l| (&l.v_v, &l.bp_v, N_V))).chain([(&p.v_b, &p.bp_b, N_B)]);
-    for (j, (v, proof, width)) in ranges.enumerate() {
-        if bp::verify(&mut tr, gens, width, v, proof).is_err() {
-            failed.push(("range proof", j));
-            break;
-        }
-    }
-    Ok((tr, failed))
+    Ok((tr, lines))
 }
 
 /// A transfer with a second auditor to build.
@@ -547,5 +634,38 @@ pub mod hooks {
         p: &SecondTransferProof<C>,
     ) -> Result<Vec<(&'static str, usize)>, ZError> {
         lines(gens, st, p).map(|(_, failed)| failed)
+    }
+
+    /// The merged check with E6″_j under the power of E6′_j, no refusal of the statement applied: what a verifier with that
+    /// fault answers.
+    pub fn verify_shared_weight<C: ZCurve>(
+        gens: &Gens<C>,
+        st: &SecondTransferStatement<C>,
+        p: &SecondTransferProof<C>,
+    ) -> Result<(), ZError> {
+        merged(gens, st, p, true).map(|_| ())
+    }
+
+    /// `ρ` of the merged check of a valid proof and the weight each line took in it, in the check's order.
+    pub fn fold_of<C: ZCurve>(
+        gens: &Gens<C>,
+        st: &SecondTransferStatement<C>,
+        p: &SecondTransferProof<C>,
+    ) -> Result<(Fr<C>, Vec<(String, Fr<C>)>), ZError> {
+        let (_, f) = merged(gens, st, p, false)?;
+        let weights = relation(gens, st, p)?.1.into_iter();
+        let weights = weights
+            .filter(|(name, ..)| *name != NO_COPY)
+            .map(|(name, j, terms)| {
+                let own = terms.last().expect("the line's commitment").0;
+                let whole = ["E1", "E2", "E4", "E5", "E8"].contains(&name);
+                let name = if whole {
+                    name.to_string()
+                } else {
+                    format!("{name}_{j}")
+                };
+                (name, f.weight_of(&own))
+            });
+        Ok((f.rho(), weights.collect()))
     }
 }

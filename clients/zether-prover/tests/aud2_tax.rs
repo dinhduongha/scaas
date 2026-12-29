@@ -224,7 +224,11 @@ fn aud2_tax_negatives_alone() {
         let e = verify_tax_second(&g, &c.bad.0, &c.bad.1);
         let merged = matches!(
             c.check,
-            Check::Range(_) | Check::Shift(_) | Check::Sigma(_) | Check::ProofWithoutAuditor
+            Check::Range(_)
+                | Check::Shift(_)
+                | Check::Sigma(_)
+                | Check::SecondWeight
+                | Check::ProofWithoutAuditor
         );
         let want = if merged {
             ZError::Verify(c.refusal)

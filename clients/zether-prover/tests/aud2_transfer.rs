@@ -5,10 +5,11 @@
 
 use ark_ff::{Field, Zero};
 use zether_prover::abi::{self, Tok};
-use zether_prover::aud2::hooks::forge;
+use zether_prover::aud2::hooks::{fold_of, forge};
 use zether_prover::aud2::{
     direct_binding, max_recipients_aud2, op_tag_aud2, proof_system_id_aud2, prove_transfer_second,
-    verify_transfer_second, SecondPayment, SecondTransferProof, SecondTransferStatement,
+    verify_transfer_second, verify_transfer_second_merged, SecondPayment, SecondTransferProof,
+    SecondTransferStatement,
 };
 use zether_prover::aud2_fixtures::{
     only, openings, payment, plain, rng, transfer_cases, transfer_controls, By, AUDITOR, SECOND,
@@ -59,6 +60,7 @@ fn aud2_roundtrip() {
                 let p = payment(mode, auditor, &values);
                 let (st, pr, w) = prove_transfer_second(&g, &key(0), &p, &mut rng(7)).unwrap();
                 verify_transfer_second(&g, &st, &pr).unwrap();
+                verify_transfer_second_merged(&g, &st, &pr).unwrap();
                 let (s, b) = (st.encode(), pr.encode());
                 assert_eq!(s.len(), 576 + 128 * (7 + 5 * m));
                 assert_eq!(b.len(), SecondTransferProof::<C>::wire_len(m));
@@ -158,6 +160,60 @@ fn aud2_statement_and_transcript_order() {
     }
 }
 
+/// SAU-0010, CTR-ZTH-0053: `ρ` is of a fork after `sigma.c` over the whole proof; the lines present take its consecutive powers,
+/// E6″_j right after E6′_j, and a line that is not there leaves no gap.
+#[test]
+fn aud2_fold_weights() {
+    let g = Gens::<C>::new();
+    for auditor in [true, false] {
+        let (st, pr) = prove(&g, &plain(auditor), 5);
+        let (rho, weights) = fold_of(&g, &st, &pr).unwrap();
+        let mut fork = Transcript::new();
+        fork.absorb("statement", &st.encode());
+        fork.absorb("sigma.commit", &pr.encode()[..128 * (6 + 6 * 2)]);
+        fork.challenge::<C>("sigma.c");
+        fork.absorb("fold.proof", &pr.encode());
+        assert!(rho == fork.challenge::<C>("fold.rho"), "rho");
+        let lines: Vec<&str> = weights.iter().map(|w| w.0.as_str()).collect();
+        let want = if auditor {
+            "E1 E2 E3_0 E6_0 E6'_0 E6''_0 E7_0 E3_1 E6_1 E6'_1 E6''_1 E7_1 E4 E5 E8"
+        } else {
+            "E1 E2 E3_0 E6'_0 E6''_0 E7_0 E3_1 E6'_1 E6''_1 E7_1 E4 E5 E8"
+        };
+        assert_eq!(lines.join(" "), want);
+        let mut power = fr(1);
+        for (line, w) in weights {
+            assert!(w == power, "{line}: the weight, auditor {auditor}");
+            power *= rho;
+        }
+    }
+}
+
+/// The merged check reads every range proof and the byte group no line reads, each as the check by lines does.
+#[test]
+fn aud2_merged_reads_the_whole_proof() {
+    let g = Gens::<C>::new();
+    let (st, pr) = prove(&g, &plain(false), 5);
+    type Edit = fn(&mut SecondTransferProof<C>);
+    let edits: [(&str, Edit); 4] = [
+        ("t_hat of leg 0", |q| q.multi.legs[0].bp_v.t_hat += fr(1)),
+        ("a of leg 1", |q| q.multi.legs[1].bp_v.ipa_a += fr(1)),
+        ("a of b'", |q| q.multi.bp_b.ipa_a += fr(1)),
+        ("z_gb", |q| q.multi.z_gb += fr(1)),
+    ];
+    for (what, edit) in edits {
+        let mut q = pr.clone();
+        edit(&mut q);
+        assert!(verify_transfer_second(&g, &st, &q).is_err(), "{what}");
+        let merged = verify_transfer_second_merged(&g, &st, &q);
+        assert_eq!(
+            merged.err(),
+            Some(ZError::Verify("the merged check")),
+            "{what}"
+        );
+    }
+}
+
 /// Rows 3, 5 and 17: each negative fails its own line, or its own refusal, and nothing else; its control lands, and C opens it.
 #[test]
 fn aud2_negatives_alone() {
@@ -175,6 +231,7 @@ fn aud2_negatives_alone() {
     let has = |by| cases.iter().any(|c| c.by == by && !c.auditor);
     for j in 0..2 {
         assert!(has(By::Line("E6''", j)) && has(By::Line("E6'", j)));
+        assert!(has(By::OwnWeight(j)));
         assert!(has(By::Line("auditor off but A_aud != O", j)));
     }
     // a wrong D_aud_j without the state's copy: C reads no amount of its copy
