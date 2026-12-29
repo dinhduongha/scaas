@@ -251,6 +251,9 @@ case $tgt in
         ONCHAIN_K1=$(printf '0x%064x' 1) ONCHAIN_K2=$(printf '0x%064x' 2) ONCHAIN_K3=$(printf '0x%064x' 3)
         # DEPLOY_NAME: a chain that is not this name's row in chain-uids.json stops at its book (DEPLOY_NAME_MISMATCH)
         export ONCHAIN_K1 ONCHAIN_K2 ONCHAIN_K3 PRIVATE_KEY=$ONCHAIN_K1 DEPLOY_NAME=$tgt
+        # owner X1: the node takes any gas up to the block limit (Amsterdam: EIP-7825 caps the regular part alone, EIP-8037;
+        # deploy.sh's probe: GEN_TX_CAP_UNKNOWN); the book's owner-set cap, as `local`
+        export TX_GAS_CAP="${TX_GAS_CAP:-16777216}"
         MATRIX_REMOTE_MEM=${MATRIX_REMOTE_MEM:-3G} # the pool's provers run in the scope; keep the build slot empty meanwhile
         PQ_RPC=$RPC MATRIX_DEPLOY=1 MATRIX_PARALLEL=0
         export VERIFY=none VERIFY_REASON="a local chain, no explorer" # deploy.sh's verify step reads them too
