@@ -612,7 +612,7 @@ hash is written by hand.
   an op does not vary on being 0. Op 20 is `NOTE-OUT-AUD2` and varies on `U`, the state's copy: two tags. Op 21 is
   `WITHDRAW-HIDDEN-AUD2` and varies on `C` and `U`: four. One layout per `(op, opTag)`, and the decoder takes the
   variant from that pair; the six tags are made by the generator, in the closed list with the built ones. A layout's
-  length is no mark of its form (a payout with C alone is as long as the built one with the state's copy): the pair
+  length is no mark of its form (a payout with C alone can be as long as a built one with the state's copy): the pair
   and the id are, and each is a word of the statement. Op 22's tags
   are [SAU-0028](#SAU-0028)'s closed list: of ten possible names a set generates seven, five or six.
 - **The id word decides the grammar of ops 18 and 19, in the core too** (the core's reading, confirmed
@@ -809,14 +809,26 @@ kinds 2, 3, 10, 11 and the PQZ kinds 4, 5, 12, 13, each with its statement view.
 | pool, step A and step B with C | — | `mtxPoolWithdrawStepASecondAuditor`, `mtxPoolWithdrawStepBSecondAuditor` |
 | pool, taxed payout with C (kinds 10, 11; 12, 13) | `mtxPoolPayWithTaxSecondAuditor`, one step | `mtxPoolPayWithTaxSecondAuditor`, a step B after a step A with C |
 
-- **Parameters.** Each entry takes the structs of its built twin's shape with the new named fields beside them, never
+- **The new fields enter as one named, typed struct** (controller call 2026-12-29, the owner may override; it
+  replaces "beside them as named parameters" where this rule said it). Each entry takes the structs of its built
+  twin and, beside them, one struct of its own that holds every field this spec adds to that entry, each named and
+  typed, and with them the state's auditor's fields where the twin takes those as flat parameters. Flat parameters
+  do not compile: the PQZ transfer in that form is "stack too deep" under solc 0.8.38's legacy code generation (the
+  size probe of the plan's Task 0), and one shape serves every entry. The struct is an argument's shape only: its
+  members are the fields listed below, nothing is packed into `bytes` beyond a ciphertext, an opening, a key and a
+  proof, so the explicit-parameters rule holds; what the payer signs is SAU-0031's and does not change with it, and
+  the statement view takes the same struct. No struct that another entry shares gains a member. The structs' names
+  are controller calls, made with the contract task. Tests: each entry's ABI holds the twin's structs unchanged
+  (their typehashes pinned as built) and one struct more; a field of this spec passed outside it has no entry.
+- **Parameters.** The fields named here are members of that struct; "beside" below means beside the twin's
+  structs, in it. Each entry takes the structs of its built twin's shape with the new named fields beside them, never
   inside a struct that another entry shares (`PqzTransferArgs`, `ZetherMulti` and the pool structs keep their
   typehashes): `bytes32 secondAuditorUA`; on PQZ `uint64 secondAuditorKeyVersion`; per leg C's copy (PQZ `bytes
   vSecondAuditor`; Zether `G1 cAud2`); on an opening token `PqzOpening openingSecondAuditor`; on the transfer and the
   pool payouts `bytes32 payId`; the state's auditor's three fields as on the built twin. A ciphertext, an opening, a
   key and a proof stay `bytes`; nothing else is packed.
 - **The PQZ transfer entry, in full** (D-4). One entry serves `R_TXM2` and, on an opening token, `R_TXS2`. It takes
-  the built multi arguments (`PqzMultiArgs`, its legs unchanged), and beside them as named parameters: `bytes[]
+  the built multi arguments (`PqzMultiArgs`, its legs unchanged), and beside them, as the members of its one struct: `bytes[]
   vSecondAuditor`, one per leg in leg order, its length `M`; and the split fields `bytes uFrom`, `PqzOpening
   openingTo`, `PqzOpening openingAuditor`, `PqzOpening openingSecondAuditor`. On an opening token `M = 1`: several
   payees there are `OpUnsupported()`, tested first, whatever the other fields hold. Then the split fields are
