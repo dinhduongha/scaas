@@ -349,6 +349,48 @@ TASKS["CARRIER"] = [
     ),
 ]
 
+_LEARNS = CONF + "pqz_pool/learns.rs"
+_OP = "clients/scaas-sdk/src/op/prepared.rs"
+_WORDS = sdk("--lib", "confidential::pqz_pool::learns::tests::")
+TASKS["LEARNS"] = [
+    (
+        "no-line-for-one-operation",
+        [(_OP, "        if let Some(v) = &verdict {", '        if let Some(v) = verdict.as_ref().filter(|_| entry != "mtxUnshield") {')],
+        sdk("--test confidential_pqz", "a_debit_with_an_authenticated_request_is_committed"),
+        "a burn is a debit",
+    ),
+    (
+        "a-line-without-a-request",
+        [(_OP, "        if let Some(v) = &verdict {", '        if let Some(v) = verdict.as_ref().or(Some(&Value::Null)).filter(|_| d.kind == "pqz") {')],
+        sdk("--test confidential_pqz", "pqz_transfer_single_pairs"),
+        "asks no verifier",
+    ),
+    (
+        "the-stronger-claim-by-default",
+        [(_OP, "            sealed: false,", "            sealed: true,")],
+        sdk("--test confidential_pqz", "offchain_verdict_asked_at_submit"),
+        "only while it has not recovered",
+    ),
+    (
+        "a-relayers-line-for-the-recipient",
+        [(_LEARNS, "        && subject != id(message.get(\"recipient\"))", "")],
+        _WORDS + "a_relayers_request_is_not_the_recipients",
+        "panicked",
+    ),
+    (
+        "an-operation-without-a-sentence",
+        [(_LEARNS, "        _ => return Err(SdkError::Internal),", "        _ => DEBIT,")],
+        _WORDS + "every_class_says_its_own_words",
+        "panicked",
+    ),
+    (
+        "an-entry-of-the-map-forgotten",
+        [(_LEARNS, '        | "mtxPoolLink" => match', "        => match")],
+        _WORDS + "every_entry_with_a_request_has_a_sentence",
+        "no sentence",
+    ),
+]
+
 if __name__ == "__main__":
     task = os.environ.get("SCC_TASK", "")
     if task not in TASKS:
