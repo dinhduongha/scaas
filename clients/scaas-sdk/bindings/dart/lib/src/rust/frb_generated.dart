@@ -68875,7 +68875,8 @@ class ConfidentialImpl extends RustOpaque implements Confidential {
   /// `TaxReadUnconfirmed`: the kept read does not serve (another auditor in force when step A landed, a key the scan saw replaced, a
   /// refusal that names a value): [`Self::pqz_anon_tax_reread`], then this call again; or nothing kept says what was confirmed: this
   /// call with `terms`. `NoFreeRelayer`: the confirmed relayer holds an attempt that can still land, with the block after it; `by` names
-  /// another sender, which is shown first. `Argument`: no such spend of this wallet, or another seller's; the names of the tax rule for `terms` that are
+  /// another sender, which is shown first. `LaneCommitted`: the step B, taxed or not, waits while an attempt of the payment from a
+  /// balance may still land; one that landed, or whose nonce is spent, is shown by name before the step B (`warning.paid`). `Argument`: no such spend of this wallet, or another seller's; the names of the tax rule for `terms` that are
   /// not the amount step A holds (`POOL_TAX_SUM`).
   Future<PqzAnonTaxNext> pqzAnonTaxContinue({
     required PqzAnonTaxContinue req,
@@ -68918,8 +68919,9 @@ class ConfidentialImpl extends RustOpaque implements Confidential {
   /// A withdraw's refusals ([`Self::pqz_anon_withdraw`]); the names of the tax rule, of the invoice and of the read (`TAX_…`, `PAY_…`,
   /// `Qr…`); `TX_EXCEEDS_CHAIN_LIMIT` with what fits; `GasUnquoted`: the chain's rows do not price the payment's form, and after step A
   /// nothing takes the amount back; `PayIdPaid` until the person saw the operations it names; `TaxReadUnconfirmed`: a new read waits, or a
-  /// refusal named a value of the kept one ([`Self::pqz_anon_tax_reread`]); `LaneCommitted`: a step A of the payment from another note
-  /// may still land; `Argument`: a token whose hidden payout takes no step A, a fee beside the own account.
+  /// refusal named a value of the kept one ([`Self::pqz_anon_tax_reread`]); `LaneCommitted`: a step A of the payment from another note,
+  /// or an attempt of it from a balance, may still land; `PaymentNonceSpent`: the nonce of one from a balance is spent and it was not
+  /// seen to land; `Argument`: a token whose hidden payout takes no step A, a fee beside the own account.
   Future<ArcPqzAnonTaxReview> pqzAnonTaxReview({required PqzAnonTaxPay req}) =>
       ScaasSdk.instance.api.scaasSdkConfidentialConfidentialPqzAnonTaxReview(
         that: this,
