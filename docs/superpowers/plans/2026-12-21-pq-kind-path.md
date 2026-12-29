@@ -688,7 +688,7 @@ Output: `smartcontracts/evm/runs/<date>-pq-kind-path-copy.txt`. Local only, by h
 - [ ] **Step 1:** a copy as in Task 1 (`COPY_SUBNET=10.76.25` or `10.76.23`, never `10.76.24`; own `COPY`,
   `COPY_PROJECT`, `COPY_PORT`; `init`, `genesis0`, then `script/onchain/copygen.py <copy dir>` before `up`: without
   it the copy charges no EIP-8037 state gas and the gate refuses `FORK_NO_EIP8037`, Task 1's record), the PQZ image
-  that serves the ML-DSA precompiles, `copy.sh profile` for the chain's key.
+  that serves the ML-DSA precompiles, `copy.sh chain-profile` for the chain's key.
 - [ ] **Step 2:** a run-time profile declaring `mldsa65` `precompile` at `0x…5caa0013` (the address the client
   serves) and the four others on software; `deploy.sh evm` on the copy, neither half replaced: the live gate passes
   (both checks named in the log), KP-21 and every edge row of `mldsa65` pass, one wrapper is created, the deploy JSON

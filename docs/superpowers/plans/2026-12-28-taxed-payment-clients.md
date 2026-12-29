@@ -154,8 +154,9 @@ As Task Z6, with a note as the source.
 
 ## Part PP: from a note of the PQZ pool
 
-Not planned in tasks now: its SDK operation is not in `dev`, and a plan written against a draft names calls that
-move. When Task 25 of lane `pqz-pool-l6-s` is in `dev`, this part is written as Part ZP read for PQZ, with what
+Not planned in tasks yet: its SDK operation was not in `dev` when this plan was written, and a plan written against
+a draft names calls that move. Task 25 of lane `pqz-pool-l6-s` is in `dev` since pull request 226 (`79bb4c000`), so
+this part can now be written, as Part ZP read for PQZ, with what
 [PPX-0060](../specs/2026-12-22-pqz-pool-taxed-payment.md#PPX-0060) adds (one operation of two transactions, three
 with the auditor link: each owed step drawn as owed and started by the user, as the PQZ pool's screens draw them).
 

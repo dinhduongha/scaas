@@ -150,7 +150,7 @@ alone.
   EIP-8355 layout, addresses `0x...5caa0012` to `...0014`); Soroban `smartcontracts/soroban/contracts/ua-registry/src/verify.rs`
   (host `ml_dsa_44_verify`, `ml_dsa_65_verify`; `mldsa87` refused there until the Soroban round: check against ARCH-POS-0018);
   `ua-rs` `src/pq.rs` (crate `ml-dsa` =0.1.1), `src/wallet/pqsign.rs` (hedged signing); clientkeys `src/pq.js`
-  (`@noble/post-quantum` 0.7.1 `ml_dsa44` / `ml_dsa65` / `ml_dsa87`), `src/uakey.js`, `src/ua-verify.js`
+  (`@noble/post-quantum` 0.8.0 `ml_dsa44` / `ml_dsa65` / `ml_dsa87`), `src/uakey.js`, `src/ua-verify.js`
 - **Falcon / FN-DSA** (`fndsa512` 0x0132, `fndsa1024` 0x0135; round-3 specification v1.2, padded form; FIPS 206 risk accepted,
   CTR-UA-0040 Q1): Solidity `src/ua/FnDsa.sol` (pure Solidity on every EVM chain, no precompile: CTR-UA-0040); `ua-rs`
   `src/falcon.rs` routing natively to the vendored PQClean `vendor/pqclean-falcon-seeded` (repository root) and on
@@ -160,7 +160,7 @@ alone.
   clientkeys `src/pq.js` (`falcon512padded`, `falcon1024padded`); Soroban: the kind tag in `ua-registry/src/digest.rs` (say
   whether Soroban verifies or refuses it)
 - **SLH-DSA-SHA2-128s** (`slhdsa128s` 0x0133; FIPS 205): Solidity `src/ua/SlhDsa.sol`; `ua-rs` `src/pq.rs` (crate `slh-dsa`
-  =0.2.0-rc.5, `slh_verify_internal`: check the message form against FIPS 205's external interface and the contract);
+  =0.2.0, `slh_verify_internal`: check the message form against FIPS 205's external interface and the contract);
   clientkeys `src/pq.js` (`slh_dsa_sha2_128s`)
 - **Ed25519** (RFC 8032; S < L, canonical points, small-order keys): Solidity `src/common/Ed25519.sol`, `Sha512.sol`,
   `src/ua/verifiers/Ed25519Verifier.sol`; `ua-rs` (`ed25519-dalek` =2.2.0: `src/wallet/sign.rs`, `src/verify.rs`); clientkeys
@@ -275,7 +275,7 @@ number (section 9).
 | 10 | Performance and cost | Verify gas per kind and chain against the docs; sign time on mobile and wasm. |
 | 11 | Interfaces and misuse | Signer APIs that take a caller RNG where the spec forbids it; a verify API that skips the length check. |
 | 12 | Tests | KATs and negative rows per kind read by every implementation; malleability and small-order rows; mutants of each check. |
-| 13 | Operations and the supply chain | Library pins (`ml-dsa` =0.1.1, `slh-dsa` =0.2.0-rc.5, `ed25519-dalek` =2.2.0, `k256` / `p256` =0.14.0, `frost-*` =3.0.0, `@noble/*` 2.4.0, `@noble/post-quantum` 0.7.1, the vendored PQClean Falcon and falcon-rs 0.3.1, both installed and checked by `scripts/vendor.sh`, ARCH-POS-0024), their advisories and licences. |
+| 13 | Operations and the supply chain | Library pins (`ml-dsa` =0.1.1, `slh-dsa` =0.2.0, `ed25519-dalek` =2.2.0, `k256` / `p256` =0.14.0, `frost-*` =3.0.0, `@noble/*` 2.4.0, `@noble/post-quantum` 0.8.0, the vendored PQClean Falcon and falcon-rs 0.3.1, both installed and checked by `scripts/vendor.sh`, ARCH-POS-0024), their advisories and licences. |
 
 ## 9. Report format (Markdown, English)
 

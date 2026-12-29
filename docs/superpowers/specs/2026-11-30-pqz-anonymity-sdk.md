@@ -1,7 +1,10 @@
 # PQZ anonymity: the SDK layer
 
-**Status:** SPECIFIED (§20 rewritten on 2026-12-02 against the lean verifier service and re-reviewed, L4 review rounds 2–3); nothing
-built; **UNAUDITED**. One layer of the PQZ anonymity
+**Status:** SPECIFIED as a whole (§20 rewritten on 2026-12-02 against the lean verifier service and re-reviewed, L4 review rounds
+2–3); **UNAUDITED**. The SDK of this spec is in `dev` (L4: pull requests 175 and 197; the calls L6 needed: pull request 226), and a
+line that says BUILT names what was checked in the code. Set on 2026-12-29 by reading `dev` at `e4433ff19`, nothing run: the own
+account, the gas check before the pages, a relayer held by an attempt and a landed link proved again. The other section tags were
+not read against the code then and say SPECIFIED as written. One layer of the PQZ anonymity
 design, split by layer (owner 2026-12-01); the overview, [2026-11-30-pqz-anonymity.md](2026-11-30-pqz-anonymity.md),
 holds the rulings, security, privacy, the vectors, the node and verifier-service requirements (§19) and the open
 questions. Rule ids and section numbers are the design's, unchanged. PQZ ≠ Zether.
@@ -779,8 +782,10 @@ payout to another UA offers only those exits). A self-relay of any spend follows
 <a id="own-account"></a>**The own account** (PQP-0093's self-relay, for every pool entry; controller call 2026-12-27,
 from the owner's rule of 2026-12-02 and ZAP-0059's
 ["The own account"](2026-11-30-zether-anonymity-sdk.md#own-account), one rule for both pools; owner: no, the owner may
-override; **status SPECIFIED** except where a line says BUILT; the
-[L6 plan](../plans/2026-12-09-pqz-anonymity-l6.md)'s Task 27).
+override; **status BUILT with the L6 round's Tasks 27 and 29 (`a9bdc5edc`; in `dev` since pull request 226), UNAUDITED**; the
+[L6 plan](../plans/2026-12-09-pqz-anonymity-l6.md)'s Task 27; tests `own_account_*` of `pool_withdraw_tests.rs` and
+`pool_deposit_tests.rs`, `a_bound_entry_is_self_relayed_by_its_own_account_alone`. The table's last column and every sentence
+below that begins "As built at `2977dd645`" say what the tree held before that build, kept to show what changed).
 The user's own native account sends a pool entry only by the user's explicit choice for that one operation. The
 account, and what the chain then shows beside it for good, are shown and confirmed before a scan opens anything and
 before anything is proved. Its build pays no relayer: a first spend goes at `fee = 0` and step 1 at an envelope fee of
@@ -829,8 +834,8 @@ every entry (ZAP's exception for a signer that is the account itself has no case
   or leaves the device. A continuation at `relayer = 0` names no sender in its bytes, so its submit names the account
   too (`Op::submit_linked`, BUILT).
 - **What every own-account review says** (one set of lines for both pools, the same in ZAP-0059's
-  ["The own account"](2026-11-30-zether-anonymity-sdk.md#own-account); SPECIFIED; controller call 2026-12-28; owner:
-  no, the owner may override). The account's other transactions stand beside this one for good, and an account that
+  ["The own account"](2026-11-30-zether-anonymity-sdk.md#own-account); BUILT with Task 27, UNAUDITED; controller call
+  2026-12-28; owner: no, the owner may override). The account's other transactions stand beside this one for good, and an account that
   sends both a deposit and the withdrawal of its note ties the two through itself: the pool then hides nothing for
   that note.
   Where the wallet's own operation records hold a deposit into the token's pool sent by this account (for a deposit's
@@ -856,7 +861,7 @@ every entry (ZAP's exception for a signer that is the account itself has no case
 - **Attempts.** A first spend built for a gateway is never sent by the own account: its proof names that relayer. The
   own account is the operation's next attempt (`pqz_anon_withdraw_next`): a new proof, one nullifier, at most one
   lands, the earlier attempts that may still land shown. While one of them may still land, the review of the
-  own-account attempt says (both pools; SPECIFIED; controller call 2026-12-28): that attempt's relayer can land it
+  own-account attempt says (both pools; BUILT with Task 27, UNAUDITED; controller call 2026-12-28): that attempt's relayer can land it
   first and take its fee; the account's transaction then fails, costs its gas and still shows the account beside the
   nullifier and the recipient; and the block after which that attempt can no longer land, since waiting for it at a
   final block avoids both. It says too, waiting or not, that a gateway given any attempt of this operation knows its
@@ -871,16 +876,16 @@ every entry (ZAP's exception for a signer that is the account itself has no case
   this form (Task 27 moves the Zether pool's fee-0 entries to it). For an entry that names the first account another
   account's send is a rebuild. An entry built for the own account is never posted to a gateway and never quoted on
   another path: `Argument`.
-  **Which answer, case by case** (controller call 2026-12-28; owner: no, the owner may override; SPECIFIED, Task 27,
-  except where a line says built). The name says what would make the send go: `ConfirmationMissing` where the
+  **Which answer, case by case** (controller call 2026-12-28; owner: no, the owner may override; BUILT with Task 27,
+  UNAUDITED: `op/pool_door.rs` `resent_by`, `resendable`; test `own_account_resend`). The name says what would make the send go: `ConfirmationMissing` where the
   confirmation that names the account is all that is missing, `Argument` where no confirmation can make these bytes
   go from that account. Both pools answer so; they differ only where their entries do.
   (a) *The first attempt named a gateway* (a first spend of any form, a continuation that names a relayer): the own
   account cannot land it, since the token takes those bytes from that relayer's address alone (PQP-0026). `Op::resend`,
   `Op::resend_imported` and `Op::resend_linked` on the own account's path each answer `Argument`, zero sends, at the
   quote as at the submit, and the linked one before it asks for anything a display would have to show; the detail
-  names the way, the next attempt on the own account (`pqz_anon_withdraw_next`). Built for the first two
-  (`op/submit.rs`); the linked one answers `Argument` for every PQZ row today. The Zether pool's withdraw is not this
+  names the way, the next attempt on the own account (`pqz_anon_withdraw_next`). Built for all three
+  (`op/submit.rs`; the linked one through `op/pool_door.rs` `resent_by`, which takes PQZ rows since Task 27). The Zether pool's withdraw is not this
   case: its proof binds who is paid and not who sends, so its own account sends the kept bytes through the linked
   resend, and the fee still goes to that relayer (ZAP-0059). Its twin of this case is a hidden deposit built for a
   gateway: `Argument`.
@@ -956,8 +961,10 @@ land dropped; the line on a deposit and its withdrawal dropped.
 
 <a id="gas-before-pages"></a>**The gas check before the pages** ([CLI-SDK-0042](../../decisions/CLI-SDK-0042.md) in
 this pool, its Change of 2026-12-28: one rule for every entry whose `prepare` reads the pool's pages, on a gateway's
-path and on the own account's; controller call 2026-12-28; owner: no, the owner may override; **SPECIFIED**, the
-[L6 plan](../plans/2026-12-09-pqz-anonymity-l6.md)'s Task 27).
+path and on the own account's; controller call 2026-12-28; owner: no, the owner may override; **BUILT with the L6
+round's Task 27, UNAUDITED**: `pqz_pool/availability.rs`, `spend.rs`, `ragequit.rs`; test `own_account_gas`; the table's last
+column says what the tree held before. One exception as built, stated in CLI-SDK-0042: a taxed payment's step A is checked
+after the scan).
 Before the scan opens anything, before a note or a credit is read and before the proof, `prepare` holds the gas figure
 of the entry's shape to the cap: `GasAboveTxCap`, zero proofs, nothing opened. Without a row nothing is refused here
 and the quote decides, as CLI-SDK-0042 has it. The shape comes from the request, the signing key and the token's own
@@ -1193,6 +1200,13 @@ asked at a head time of 12:00:01 with `verdictValidUntil` 12:05:00, and its verd
 `request_max_secs` is 30 s and one at 60 s not counted, one at 120 s counted and asked at a head time of 12:00:01 with
 `expiresAt` 12:02:00 (P-3).
 
+**The price of an `msig` verifier's signature in the look ahead** (2026-12-29; BUILT, UNAUDITED, `op/gas.rs` `msig_part`,
+`slot_signer`; pool §10). The figure holds the `msig`'s own check beside its members': the `msig`'s verify row at the
+count of the slots that sign (never the structure's), each such slot's own verify row, and the memory the check holds
+the signatures in (their bytes squared over the table's divisor). A member that is an EOA counts as the native
+reference, which has no verify row of its own (kind `0x0001` in a structure). No row for the `msig` or for a slot's
+kind: no figure, `GasUnquoted`; slots not known, or more than the row was measured at: `GasCountUnknown`.
+
 <a id="PQP-0099"></a>**PQP-0099 (was VS-0052) — Assembly by anyone.** A pure function (in `ua-rs`, used by the SDK; any
 relayer or the node may run the same): given the `msig`'s structure and version at a block and the parts for one
 `PqzVerdict`, keep the parts whose index is an accepted, enabled slot and which verify (each a result within VS-0034's
@@ -1263,8 +1277,8 @@ verdict after it, before its first simulation ([PQP-0170](2026-12-08-pqz-anonymi
 simulation names (a root out of the window) is then read as the job's `reason` (PQP-0131), not as the intake's answer; the
 wallet shows the node's refusal by name and builds again for another relayer (PQP-0093).
 **A relayer that was given an attempt holds it while that attempt can still land, whatever it answered** (one rule
-for both pools, ZAP-0060; controller call 2026-12-28; owner: no, the owner may override; SPECIFIED, the L6 plan's
-Task 27: `pqz_pool/relay.rs` `next` frees a relayer on an intake refusal at once today). A refusal at the intake is
+for both pools, ZAP-0060; controller call 2026-12-28; owner: no, the owner may override; BUILT, UNAUDITED,
+`77e0cc64c`: `pqz_pool/relay.rs` `next`; test `a_refusing_relayer_is_free_after_its_last_block`). A refusal at the intake is
 the gateway's word: it was given the whole entry, and here it is the one address that can land it (PQP-0026), so a
 refused attempt is live until its last block has passed at a final block, as every attempt is. The next attempt
 therefore goes to the next relayer of the list that holds no such attempt, a refusing one among them, and with none
@@ -1365,9 +1379,17 @@ request whose times it did not choose, e.g. the node with a depositor's request)
 signs, edits or relaxes it; what the node checks before it carries a depositor's request is the node's rule
 ([NODE-JOB-0035](../../node/job-api.md#NODE-JOB-0035)).
 
+**Change (controller call 2026-12-29, the owner may override; SPECIFIED).** The table's third column holds for every
+request that one party signs and another sends, a recipient's `poolNoteOut` request built by the spender among them:
+the signer sets the times, and the sender checks them before it sends ([PQP-0143](#PQP-0143), point 4).
+
 <a id="PQP-0105"></a>**PQP-0105 (was VS-0074) — A request's lifetime: times, delivery, usability, expiry, held results.**
 One rule for every client (the SDK, a relayer, the node); a client that holds a verdict may use it whichever request
 produced it.
+
+**Change (controller call 2026-12-29, the owner may override; SPECIFIED; as built the SDK puts the row on the stores
+first).** In "Delivery" below, a signer that has an endpoint is asked there first and its stores are written only
+where no endpoint of it took the request; what a row keeps is stated whole in [PQP-0143](#PQP-0143), points 3 and 5.
 
 - **The times** (was a sentence of VS-0004). `expiresAt` and `verdictValidUntil` are multiples of 60 within every asked
   signer's caps (`request_max_secs`, `valid_max_secs`: VS-0004, the signer's configuration, learned from the operator,
@@ -1452,6 +1474,196 @@ at 60 s, a replacement request sent (a `poolNoteIn` one only with the depositor'
 that arrives later on the store for the old digest used; the valid proof handed after the same proof failed under an altered `validUntilBlock`:
 verified and signed; the seven-field digest, and a result that verifies under another verifier refused.
 
+<a id="PQP-0143"></a>**PQP-0143 — The landing of `OFFCHAIN` tokens through the SDK: the rules that were missing**
+(controller calls 2026-12-29 where the rules above are silent, the owner may override each; SPECIFIED, nothing built;
+the [landing plan](../plans/2026-12-29-offchain-pool-landing.md) and its entry record). Each point names the rule it
+adds to or changes and the code that follows; `P/` is `clients/scaas-sdk/src/confidential/pqz_pool/`, `O/` is
+`clients/scaas-sdk/src/op/`.
+
+1. **The route, by entry.** Every pool entry that needs a verdict asks by the authenticated request of this section
+   (`POST /v1/pqz-verify`, or a request row on a store) and is committed at its request (OPL-0005). A plain debit
+   takes that route where the chain profile names a signer path for the token's verifier, and otherwise the older
+   request of the chain profile's `verifiers`, at the send, which serves no `msig` verifier. A public deposit has no
+   proof and asks nothing. The merged hidden withdraw is never built for an `OFFCHAIN` token: the token's form is
+   fixed at its creation and is two-step there, so the hidden payout is step A and step B, chosen from
+   `poolWithdrawForm()` with no word from the caller (PQP-0116's withdraw row). Tests: the landing plan's Tasks 7
+   to 11, one per entry, and its Task 6 for the route of a plain debit.
+2. **A signer's stores stand in the chain profile** (adds to [PQP-0097's Change](#pqz-signers)). An entry of
+   `pqz_signers` names, beside its endpoints, zero or more stores, each by its adapter's name (a `dir` adapter among
+   them) and its place. A store's credential is named by reference (an environment variable, a file, a keystore
+   entry), never by value: a value in the profile is refused at load, and so is a place that carries one (user
+   information in a URL, a token or a key in its query or its path). A token whose verifier, or enough of whose
+   `msig` members, have neither an endpoint nor a store is `SignerPathUnconfigured` before any proof, as built. Code:
+   `clients/scaas-sdk/src/config.rs`, the CLI's `config.rs`, `P/ask.rs` (`Paths.stores` is filled by tests alone
+   today). Tests (the plan's Task 3): a profile of stores alone lands an operation; a credential's value, and a
+   place with user information or a token in its query, each refused at load; the example configuration holds no
+   secret. Mutant: `credential-by-value`, which the place's case kills too.
+3. **The endpoints first, a store only where no endpoint took the request** (changes PQP-0105's "Delivery", which
+   put the row on the stores and asked an endpoint 60 s later; code: `P/verifier.rs`). For each signer asked: the
+   request goes to its endpoints, in order with failover. It is put on that signer's stores only where the signer
+   has no endpoint in the profile, or every endpoint of it failed in this round (a transport error, `503`, `429`, no
+   answer). A `200` or a `202` is "taken": the result is then fetched from that endpoint and no store is written
+   meanwhile. **Taken is bounded:** a taken request with no result that passes the expected verdict 60 s later, by
+   the head's time, counts as that endpoint's failure; the request goes to the next endpoint and, after the last
+   one, to the signer's stores. **A renewal goes on where the last request stopped**: it starts at the path the
+   last request had reached (the next endpoint, or the stores), never at the first endpoint again, so a short
+   lifetime with several endpoints still reaches the store; a path that gave a valid result is the first asked
+   next time. An endpoint that answers that it does not serve the request counts as failed at once. **What the
+   row records for this**, per signer: each endpoint and each store by its name in the chain profile, never by
+   its place in a session's list; for an endpoint the head's time of its `202`; for a store its put. **A put is
+   recorded before it is made**: after a kill between the two, a recorded put that never happened costs one read
+   that finds nothing, while a put made and not recorded would never be read, its result lost and, once the
+   request has expired, a handed class asked for a new signature. Once a row is on a store, PQP-0105's 60 s step stands as written.
+   **A store is read only where the row records a put on it** (where the profile names stores alone for a signer,
+   the put comes first): no round and no restart asks a store for a request that was never put there. A read by the
+   writer and the `requestId` would show the store's operator the reader's network address and an id that anyone
+   computes again from the landed call, so it would join the address to the operation for nothing. A disclosure's request goes on no store
+   (VS-0030). The same bytes, so the same `requestId`, go everywhere; a row may so live on both paths, the first
+   result that passes the expected verdict (PQP-0101) is used, a later one is dropped, and the operation lands once.
+   **Why this order.** A store sees the whole request: the statement, the proof, the entry's arguments, the
+   signature, who put it and when, also of an operation that never lands, and a public store shows it to everyone
+   ([PQP-0114](2026-11-30-pqz-anonymity-ua-rs.md#PQP-0114)'s table). The verifier sees the same whichever path is
+   taken. So the endpoint adds no reader and a store adds one; the store is the path for when the verifier cannot
+   be reached, and the path a caller chooses on purpose by a profile of stores alone, where the verifier then does
+   not see the caller's network address and the store's operator does.
+   **What each party can do under it.**
+
+   | Party | What it can do | What bounds it |
+   |---|---|---|
+   | an endpoint that stays silent, or refuses | delay the operation | the next endpoint, then the store, then the next round; nothing is sent without a verdict, and a refusal is a hint (PQP-0100) |
+   | an endpoint that takes the request (`202`) and never gives a result | delay it by 60 s | the bound above: the next endpoint, then the store |
+   | whoever blocks every endpoint of a signer (on the network path, or the endpoints' host) | force the row onto that signer's stores, a public one among them | it gains what the store shows: the whole request before inclusion, also of an operation that never lands, to the store's operator with the putter's network address, and on a public store to everyone. It forges no verdict and lands nothing the holder did not make; a disclosure goes on no store. A profile that names no store for the signer never falls back: the operation waits and is renewed. The review before the signature says that every store the row is put on sees the whole request ([PQP-0114](2026-11-30-pqz-anonymity-ua-rs.md#PQP-0114)'s common line), and the stores are the caller's own choice in its chain profile |
+   | a verifier that keeps the request | land the operation itself once a verdict exists, or never answer | landing it is the operation the holder made, to the parties its message names (VS-0062); the operation lands once; never answering is the row above |
+   | a store that stays silent or drops the row | delay | the 60 s step: the endpoints again, else a new request |
+   | a store that keeps a row | show it later, or hand it to a verifier again | a request is refused after `expiresAt` (VS-0004) and a repeat is answered from the record (VS-0022); a verdict serves only its statement and proof until `validUntil`; the operation lands once and not after its last block. What stays is what the store learned |
+   | a store that answers with a result of its own | nothing | every result is checked against the expected verdict and the verifier's signature; an unsigned refusal is a hint |
+   | whoever reads a public store | learn the request | the caller's choice of profile; never a disclosure |
+
+   Tests: a profile of endpoints and stores, an endpoint answering: no store call at all, put or read (a recorder),
+   in the round and after a restart of a row that records no put; every endpoint silent: the store written, then
+   an endpoint's late `200` and the store's result both present: one verdict used, one landing; a `202`, then
+   "pending" for more than 60 s: the next endpoint asked, then the store written, one landing; every endpoint
+   blocked on a profile without stores: nothing put, the row waits and is renewed; a kill after the put's record
+   and before the put: the store read once, empty, and the row goes on; a kill after the put: the result read
+   from the store and used; a restart with another order of endpoints in the profile: the `202`'s endpoint found
+   by its name; a lifetime shorter than the endpoints' turns: the store reached over two renewals; a profile of stores alone lands
+   through the store; a signer with neither refused before the proof. Mutants: the store written while an endpoint
+   answers; a store read without a put; a taken request never passed over; a `202` treated as silence at once; the put
+   recorded after it is made; a renewal that starts at the first endpoint; a path kept by its place in the list.
+4. **A request another party signs: the signer sets the times, the sender checks them** (PQP-0104 stands and is
+   widened from step 2 to every handed request; code: `P/handoff.rs` as built for step 2, `P/ask.rs` for the other
+   classes and for the sender's check). A request under `requestSig` is signed by the party VS-0003 names. Where
+   that party is the caller, or a relayer for its own request, nothing is handed. Where it is another party (the
+   depositor of a step 2 that a submitter carries; the recipient of a withdraw, a step A, a step B, a link or a
+   taxed pool payout that the spender builds and neither relays itself nor gives to a relayer), the party that
+   signs chooses `expiresAt` and `verdictValidUntil` at its own head by PQP-0105's rule, after PQP-0104's check of
+   what it signs. Whoever then sends the request sends it unchanged or not at all, and before it sends checks, at
+   its own head: the times are multiples of 60, `expiresAt` is ahead and no further than the caps it holds for the
+   signers it asks, `verdictValidUntil` is inside PQP-0105's range and margin, the operation's own last block is
+   ahead of its head, and the signature is the named party's over exactly the statement and proof hash it holds. A request that fails this is refused by a name of
+   its own with nothing asked and nothing sent; the signer is asked again and signs, over the same proof, a new
+   `expiresAt` and the `verdictValidUntil` last posted while that is still within the caps and the margin, so that
+   an `msig`'s parts held for that digest count (PQP-0104); only where it no longer is, a new one. A request that
+   expires with no verdict is renewed the same way. No operation is proven twice for a renewal. **Every handoff
+   carries what the built handoff of step 2 carries** (PQP-0094): the statement and the proof with their hashes,
+   the verifier and its epoch as the sender read them, the signers asked with their caps, the `verdictValidUntil`
+   last posted, the operation's last block and the sender's own name of its job; without the caps and the last
+   `verdictValidUntil` the signer and the sender could refuse each other without end.
+   **Why the signer.** The signature binds the times, so only the signer can be held to them; it already reads its
+   own head and the signers' caps for PQP-0104's check; the node carries a depositor's request with the depositor's
+   times already (PQP-0102). The other order, the sender choosing and the signer signing exactly those, needs one
+   more message each way and gives the signer nothing it does not check anyway.
+   **What each party can do under it.**
+
+   | Party | What it can do | What bounds it |
+   |---|---|---|
+   | the signer, choosing late times (a deadline stretched) | keep a request and its verdict usable longer | the caps: the sender refuses times beyond those it holds and the verifier refuses them by `VALID_UNTIL_RANGE` and `REQUEST_EXPIRED`; the operation's own last block ends it whatever a verdict says |
+   | the signer, choosing times already past, or never signing | delay | the sender's refusal by name and a new handoff; where VS-0003 names a relayer too, the relayer's own request; nothing is sent meanwhile |
+   | the sender, changing a time | nothing | the signature no longer verifies |
+   | the sender, or a carrier, sending a stale signed request again | nothing new | answered from the record or refused as expired; a verdict from it is for the same statement and proof, and the operation lands once |
+   | the sender, holding the signed request back | let it expire | the signer signs again; no funds moved on the request's account |
+   | the signer, by what it is shown | learn the operation before it lands | it is the operation's recipient or depositor, which the landed call names |
+
+   Tests: per handed class, the signer's times within its caps and never a fixed offset (PQP-0105's pins); a handed
+   request whose `expiresAt` passed at the sender's head, one beyond the sender's caps, and one whose operation's
+   last block is not ahead, each refused by the name with nothing asked; a renewal within the caps keeps
+   `verdictValidUntil` and the held parts of an `msig` count, one past them takes a new one and an empty list; a time changed after the signature refused; a second handoff over new times lands the
+   same proof with one proving call; a carrier's request sent unchanged. Mutants: the sender's check dropped; the
+   sender's own times written into a handed request; a renewal that proves again.
+5. **What a row keeps to ask again** (adds to PQP-0105's "What a client keeps"). The request as sent with its
+   signature, never the `requestId` alone (it is computed again, VS-0002); what was asked of whom, written before
+   and after each round; for an `msig` verifier the verified parts, kept under the digest of the verdict they sign,
+   so that a renewal with another digest starts an empty list. After a restart the row is fetched by `requestId`
+   from every path it was sent on (an endpoint that took it, a store it records a put on) before anything is
+   asked. **A restart makes no request that the row already holds**: it asks anew only where the row holds no live
+   request of the operation. A further request beside a live one is made only in the cases PQP-0105 and PQP-0100
+   require (times a signer found too long, a result that fits no answer, the store's 60 s step), and the row
+   keeps each of them while a verdict over it can be used, as built. Tests and mutants: the plan's
+   Task 5 (a kill between each two writes of the row, one request and one landing; a replacement of PQP-0100 or
+   PQP-0105 still made beside a live request; `restart-asks-anew-over-a-kept-request`,
+   `request-id-read-from-the-row`) and Task 4 (`parts-of-two-requests-assembled`).
+6. **The last moment is the operation's own.** [OPL-0003](2026-12-08-confidential-op-lifecycle.md#OPL-0003)'s
+   Change of 2026-12-29 holds it: the last block is read from where each class's message keeps it, and a proof
+   whose last block has passed is asked and sent no more, and its row ends once a final block is past it. Its
+   tests and mutants are in that Change.
+7. **The key an `OFFCHAIN` token reads** (code: `clients/scaas-sdk/src/confidential/pqz.rs`, `pqz_debit.rs`,
+   `pqz_received.rs`, `pqz_tax.rs`, `P/hidden.rs`, `P/complete.rs`). The token reads the holder's key from its
+   scoped record, the token's own scope or the chain's shared one, never from the registry's record. The SDK
+   therefore opens, for every debit, balance, received read and pool deposit of such a token, the key of the class
+   the token reads ([PQP-0142](2026-11-30-pqz-anonymity-ua-rs.md#PQP-0142)), and holds it to that record at the
+   pinned block (`LegKeyMismatch` otherwise, as built). As built it opens the registry's key for a plain debit, a
+   balance and a received read, which no scoped record equals on a chain, so none of them works on an `OFFCHAIN`
+   token today.
+   - **The acceptance of an own key's exposure is a named field of each request that opens that key**: a token of
+     its own key without the opening is served only where the request carries the holder's acceptance, a value
+     that names the chain and the token (`chainUid`, token), shown with what it means (the token's verifier can
+     learn that token's key) before the confirm; without it the request is refused by name before a word of the
+     holder is read. No setting, default or earlier request gives it. The SDK's confirm refuses a review that does
+     not carry the line. The CLI asks for it at the confirm of that operation; it never takes it from a flag's
+     default, a configuration or the environment. A caller of a binding can always set the field itself: the rule
+     binds the SDK, `ua-rs` and the clients of this repository, and the field is the caller's statement that the
+     holder was asked.
+   - **A read that feeds a decryption** (the balance and the received reads of a token of its own key without the
+     opening, which decrypt with the PQZ secret) reads the chain by
+     [ARCH-POS-0015](../../decisions/ARCH-POS-0015.md): a discovered node only under the strict-majority option
+     with at least three nodes; otherwise the read is refused by name before the key is opened.
+   - **A scoped key is registered by a call of the SDK and a command of the CLI**: the registry's writes for the
+     scoped record and its proof of possession (`setPqzScopedKey`, `storePqzScopedPop`), reviewed, quoted and
+     confirmed write by write as a registration is: the quote makes no signer call and puts no signature on the
+     wire ([CLI-SDK-0030](../../decisions/CLI-SDK-0030.md)). For an own key without the opening the review carries
+     the acceptance above. Four things it states: (i) **the version**: the first is 0, a later one is the
+     registry's highest stored version plus one and its key has the length of version 0's (the registry refuses
+     another version by `UAPqzKeyVersion`, another length by `UAKeyData`); (ii) **the restart between the two
+     writes**: the first write signs the hash of the proof of possession, so the proof's bytes are made and kept
+     in the row before the first write is sent, and after a restart the second write sends those kept bytes, never
+     a new proof (its hash would not be the record's, `UAPqzPopHash`); (iii) **the first write's last block** is
+     shown in the review and ends its row by [OPL-0003](2026-12-08-confidential-op-lifecycle.md#OPL-0003)'s Change;
+     (iv) **an `msig` on the chain's shared scope** is refused by name before the proof is made, as the registry
+     refuses it (`UAPqzHolder`). Anyone sends either write, with no fee; the node carries both. **The quote:** the
+     gas table has no row of either entry today (the plan's Task 15 lists them, with and without the opening KEM
+     key, per set); until it has (controller call 2026-12-29), **the registration goes relayed**: both writes are relayable with
+     any fee, 0 included, a relayed operation needs no figure of the client, and the node carries both; **a
+     self-relay of either write is refused `GasUnquoted`**, by name and with nothing sent, never quoted by another
+     entry's row or by an estimate (the first write's signature check is its last check, so its unsigned form
+     reverts and gives no figure). The self-relay opens with Task 15's rows.
+   Tests: each debit, the balance and the received read on a token whose scoped record holds the class's key as the
+   registry stores it (never the registry-class key written into the scoped record by the test); the registry key
+   offered on such a token refused before a proof; a request without the acceptance refused, with it served (the
+   control), with another token's and with the same token's of another chain refused; a confirm of a review
+   without the line refused; the CLI with the acceptance set only in its configuration or environment refused; a
+   balance read on a discovered node without the majority option, or with two nodes, refused before the key is
+   opened, and served with three under it; the registration's writes land and the debit that follows lands; a
+   second version; a kill between the two writes, then the same proof bytes sent; an `msig` on the shared scope
+   refused before the proof. Mutants: the registry key opened on a scoped token; the scope of another token; the
+   acceptance defaulted; the acceptance read from the configuration; the read's node rule dropped; a new proof
+   made after the restart.
+8. **The quote of an `OFFCHAIN` entry** is [CLI-SDK-0009](../../decisions/CLI-SDK-0009.md)'s Change of 2026-12-29.
+9. **The requests under `requestSig` are asked** for every class of VS-0003 that has one, through one shared
+   function of the pool (the two stubs of today go); a class whose signer is the caller is renewed by the caller's
+   own signature, a handed one by point 4. Tests and mutants: the plan's Task 4 (per class the request's digest
+   against the shared vector rows; `request-signed-by-the-notes-owner`, `renewal-proves-again`,
+   `handed-signature-not-checked`).
+
 ## 27. The SDK's calls, records and quotes (SPECIFIED)
 
 <a id="PQP-0116"></a>**PQP-0116 — One call per step.** The calls live in the SDK's `confidential` module
@@ -1489,10 +1701,16 @@ does not match), and the one pre-check below the table (a public destination):
 | the steps of a receiving call (the request, published-request, payment KEM and first-receive rows; PQP-0117; built) | `pqz_anon_receive_quote`, `pqz_anon_receive_submit`, `pqz_anon_receive_owed`, `pqz_anon_receive_next`, `pqz_anon_receive_resume` | the call's plan as it was shown, with the terms the person confirmed; for a later step, the owed call | the quote of the registry write the plan's first step sends, or none where it sends nothing; the first step signed and sent, the later ones owed; the calls whose later steps wait, with no read of the chain; the next owed step as a plan to show; that step sent on the confirmation this process still holds | `ConfirmationMissing` (other terms than the confirmed ones; a resume after a restart: the step is planned, shown and confirmed again), `PreparedUnknown` (the steps changed since the plan was shown, it was submitted before, or it is another pool's) |
 | the calls of an imported view handle (PQP-0126; built) | `pqz_anon_view_scan`, `pqz_anon_view_notes`, `pqz_anon_view_request`, `pqz_anon_view_import_opening`, `pqz_anon_view_dedications_confirm` | the imported handle, then the inputs of the call each stands for | as `pqz_anon_scan`, `pqz_anon_notes`, `pqz_anon_request`, `pqz_anon_import_opening` and `pqz_anon_dedications_confirm` on that handle: a full key's notes as watched, an incoming key's received notes; the dedications are held to what the key carried, nothing is kept and no version's use changes | `ViewKeyCheckUnconfirmed`, `KemVersionDedicated`, `KemDedicationsUnconfirmed`, `AnonTierRefused`; `OpeningRefused` (the opening's import, as on the spend handle) |
 | a withdraw's relayers, its next attempt and its state (PQP-0092, PQP-0093; BUILT with the L4 round's PR 2, UNAUDITED) | `pqz_anon_withdraw_relayers`, `pqz_anon_withdraw_next`, `pqz_anon_withdraw_state` | token and the payout's form; the withdraw by one of its operations and who sends the next attempt (an account the person names, or the next relayer that holds no job of it); the withdraw by one of its transactions | the relayers with their fees, for the person to confirm; the next attempt prepared from what was confirmed and kept, its relayer and fees in the review beside every earlier attempt that can still land; the withdraw over all its attempts, told from the pool's records at a final block, with a gateway's report beside it that ends nothing | `SubmitPathNone`, `NoFreeRelayer`, `WalletLocked`; `Argument` (a job of it read `dead`, it ended, the new fees leave no chosen change, or there is no such withdraw): nothing is proved or posted |
-| the own account's send (PQP-0093 ["The own account"](#own-account); controller call 2026-12-27, the owner may override; SPECIFIED but the first spend's and its continuations' choice, which are BUILT) | the calls of the rows above that make an operation (both deposits and step 2, the withdraw with its next attempt and what it owes, the ragequit and the depositor's half of the cooperative exit, the ASP's root) and the taxed payout's | the row's own inputs, and the user's choice of the own account in place of a relayer: the native account that sends, named by the user; for a hidden deposit which of its two steps | operation; a first spend with `relayer` the account and `fee = 0`, step 1 at an envelope fee of 0 with nothing bound, the entries that name no sender as built for a gateway | `ConfirmationMissing` (no confirmation that names the sending account, or one that names another; zero sends, and nothing read or proved where the entry is built for its path); `SubmitPathNone` (no gateway takes the entry and no own account was chosen: never a fallback, never `Auto`); `Argument` (a relayer and the own account both named; an own-account entry on another path); `GasUnquoted`, `FeeAboveCap`, `PayerDelegated` as CLI-SDK-0009's self-relay |
-| a landed link proved again (["A landed link proved again"](#link-again); PFS-0030; SPECIFIED) | `pqz_anon_link_proof` (the spend handle) | token, the nullifier of an own spend | an export of the auditor's kept evidence holding one item: the link, its `PqzPoolLinkOpen` with a last block of 0, a new proof; sent nowhere | `AnonTierRefused`; `Argument` (no such spend in the scan, no landed link, a `PRECOMPILE` token, a commitment or ciphertext that is not the record's): nothing proved |
+| the own account's send (PQP-0093 ["The own account"](#own-account); controller call 2026-12-27, the owner may override; BUILT with the L6 round's Task 27, UNAUDITED) | the calls of the rows above that make an operation (both deposits and step 2, the withdraw with its next attempt and what it owes, the ragequit and the depositor's half of the cooperative exit, the ASP's root) and the taxed payout's | the row's own inputs, and the user's choice of the own account in place of a relayer: the native account that sends, named by the user; for a hidden deposit which of its two steps | operation; a first spend with `relayer` the account and `fee = 0`, step 1 at an envelope fee of 0 with nothing bound, the entries that name no sender as built for a gateway | `ConfirmationMissing` (no confirmation that names the sending account, or one that names another; zero sends, and nothing read or proved where the entry is built for its path); `SubmitPathNone` (no gateway takes the entry and no own account was chosen: never a fallback, never `Auto`); `Argument` (a relayer and the own account both named; an own-account entry on another path); `GasUnquoted`, `FeeAboveCap`, `PayerDelegated` as CLI-SDK-0009's self-relay |
+| a landed link proved again (["A landed link proved again"](#link-again); PFS-0030; BUILT with the L6 round's Task 28, UNAUDITED) | `pqz_anon_link_proof` (the spend handle) | token, the nullifier of an own spend | an export of the auditor's kept evidence holding one item: the link, its `PqzPoolLinkOpen` with a last block of 0, a new proof; sent nowhere | `AnonTierRefused`; `Argument` (no such spend in the scan, no landed link, a `PRECOMPILE` token, a commitment or ciphertext that is not the record's): nothing proved |
+| a taxed payment from a note ([PPX-0060](2026-12-22-pqz-pool-taxed-payment.md#PPX-0060); BUILT, UNAUDITED, `pqz_pool/tax_pay.rs`) | `pqz_anon_tax_review` (everything decided before the person confirms; nothing encrypted, proved or sent), `pqz_anon_tax_pay` (the transaction the review is of, once every field and `one_deposit` are confirmed), `pqz_anon_tax_continue` (the next transaction after step A: the link, then the taxed step B, one a call, from what was kept and confirmed), `pqz_anon_tax_reread` and `pqz_anon_tax_confirm` (the seller's side, or a new relayer's fee account, read anew; what changed is shown and waits) | the scan, the payment and the seller; for the review the note, the sender, the change's payee, the two validity spans | the review with its fields and `one_deposit`; a prepared operation; the next step or `Landed`; the changes to confirm | a withdraw's refusals; the tax rule's, the invoice's and the read's names (`TAX_…`, `PAY_…`, `Qr…`); `TX_EXCEEDS_CHAIN_LIMIT`, `GasUnquoted`, `PayIdPaid`, `TaxReadUnconfirmed`, `LaneCommitted`, `PaymentNonceSpent`, `ConfirmationMissing`, `NoFreeRelayer`, `VerdictRefused`, `Argument` |
 | view keys (ruling 17, PQP-0126) | `pqz_anon_view_key_export` (the spend handle; a full view key for either incoming key; a shared incoming key for a per-version one; the dedication entries of the export's scope from the sealed store, controller call 71, and for a shared or a full key the versions that store knows, `knownVersions`, controller call 297), `pqz_anon_view_key_import` (the watching device), `pqz_anon_view_key_check_confirm` (the imported handle, once, after the user compared; verdict P-1) | own UA, tier and, for an incoming key, the shared scope or one version (a pool's dedicated version); the export's bytes and the chain whose registry the import checks (PQP-0126), and for the import the watched UA, named by the caller: every read of the import is keyed by that UA, so a client shows PQP-0126's notice with it before the call (round-3 reread P3-2); for the confirm call the handle and the `check` its display showed | the bytes, after PQP-0114's row, which shows their `check`, is confirmed; a view handle of that tier for that chain's pools, its import display showing the `check` `ua-rs` recomputed (all 32 bytes, 64 hex digits, to compare with the exporting device's) and, for a shared or a full key, listing every registered version with its status (dedicated by a carried entry, shared when `knownVersions` alone names it, unconfirmed when neither does, with the notice that the handle issues nothing on this chain until a new export; PQP-0126, controller calls 81, 297), for a per-version key naming the pools it issues for (its carried entries) or saying that it watches only, with no version shown as unconfirmed and no such notice (PQP-0126's first Change of 2026-12-14, C-1 (b); fix re-read 4, P-11); for the confirm call the confirmation kept with the handle (PQP-0117) | `AnonTierRefused` (a tier or scope above the handle's: a full key from an incoming handle, the shared key or another version from a per-version handle); for the export `KemDedicationsUnconfirmed` (the exporting handle's dedications are not confirmed, PQP-0126: a wallet restored from the seed before the confirm call, or a version of the export's scope first seen and not yet confirmed there; its list would be read as complete, each version its `knownVersions` alone names taken as shared; the gate is the request's, read included: a shared or a full export first makes the issuance's read of the UA's `paymentKemVersions` at one final block, so a version another device of the same seed published since this handle's last scan is seen and refuses the export until confirmed (on a view handle, a full handle's export of the shared incoming key, until a new import: `pqz_anon_dedications_confirm` keeps nothing there; PQP-0126's second Change of 2026-12-14; fix re-read 4, P-10), and a failed read exports nothing; a per-version export makes no such read; Codex re-read of 2026-12-14, B-1, C-2, and its fix re-read, P-1; as ZAP-0077's row); `ViewKeyCheckUnconfirmed` (an export from an imported handle whose `check` is not confirmed; a request the same, above); for the confirm call `Argument` (a value other than the handle's `check`); `Argument` from `ua-rs` (more than 1,024 dedication entries, or a list that is not well formed; controller calls 81, 82; a `knownVersions` list of more than 2,048 versions, out of ascending order or with a duplicate, at export and at import; at import, bytes whose `ua` is not the named one, nothing kept; test: an import naming another UA than the bytes' refused, every recorded read keyed by the named UA, the bytes' own UA named as the control; P3-2) |
 | on a view handle (either tier; review X-3): `pqz_anon_deposit_hidden`, `pqz_anon_deposit_complete`, `pqz_anon_request_auth`, `pqz_anon_deposit_public`, `pqz_anon_withdraw`, `pqz_anon_ragequit`, `pqz_anon_ragequit_prove`, `pqz_anon_ragequit_sign`, `pqz_anon_resend_opening`, `pqz_anon_link_proof`, `pqz_anon_publish_kem`, `pqz_anon_publish_request`, `pqz_anon_custody_attest` (each proves, signs or seals for another party); a view handle keeps `pqz_anon_availability`, `pqz_anon_request`, the scans, `pqz_anon_import_opening`, `pqz_anon_custody_check`, `pqz_anon_dedications_confirm` and the view-key calls; the issuer, ASP and auditor calls take their own keys, never a pool handle | — | — | — | `AnonTierRefused` (the handle's tier lacks the right; zero sends) |
+
+**Refusals of the paths every pool operation shares** (2026-12-29; BUILT, UNAUDITED): `ReceiverUnregistered` and
+`ReceiverKindNotAccepted` of the paragraph below; on the own account's path the quote's `PayerDelegated` (a payer whose
+account is an EIP-7702 designator: the payer signs with its own key and runs no code) and `FeeAboveCap` (the fee above the configuration's cap), each before anything is sent
+([CLI-SDK-0009](../../clients/scaas-sdk.md#CLI-SDK-0009)).
 
 **A public destination is checked before the proof** (BUILT, `5f400f90d`, UNAUDITED, but for a fee recipient that a
 relayer supplies on a first spend, which is not checked; controller call 2026-12-27; owner: no, the owner may
@@ -1636,17 +1854,18 @@ a rule it is a controller call: owner: no, the owner may override; all of it UNA
 direct calls with the signature in their arguments and no envelope twin (an exclusion is not one of them: it is relayed
 as the router's `mtxPqzPoolExclude`, the issuer and ASP row). The SDK sends one by self-relay from a native payer,
 through a job-API submitter, or at a gateway whose announce lists the entry; with none of them `SubmitPathNone`, zero
-sends. That is the built form: `Auto`'s payer sends the entry where no gateway lists it. By
-["The own account"](#own-account) (SPECIFIED) the payer sends only as the user's chosen and confirmed own account,
-never by `Auto`.
+sends. That was the form before the L6 round's Task 27: `Auto`'s payer sent the entry where no gateway listed it. By
+["The own account"](#own-account) (BUILT with that task) the payer sends only as the user's chosen and confirmed own
+account, never by `Auto`.
 Door A takes such an entry as a `call` job when the gateway's announce lists it in `fee0_entries` for the token
 (owner 2026-12-13, [PQP-0169](2026-12-08-pqz-anonymity-node.md#PQP-0169): its signature checked before any proof work,
 under the fee-0 rule); a gateway that does not list it is no path for it.
 
 <a id="link-again"></a>**A landed link proved again** (the withdrawer's side of
 [PFS-0030](2026-12-27-payment-from-state.md#PFS-0030)'s replacement; what the lines below add is a controller call of
-2026-12-28; owner: no, the owner may override; **SPECIFIED**, the [L6 plan](../plans/2026-12-09-pqz-anonymity-l6.md)'s
-Task 28; the prover below the SDK is BUILT, `ua-rs`'s `PqzPoolSpend::prove_link`, UNAUDITED).
+2026-12-28; owner: no, the owner may override; **BUILT with the [L6 plan](../plans/2026-12-09-pqz-anonymity-l6.md)'s
+Task 28, UNAUDITED** (`9eb0ec070` and after; test `a_landed_link_is_proved_again_after_a_restore`); the prover below the SDK is
+`ua-rs`'s `PqzPoolSpend::prove_link`).
 On an `OFFCHAIN` token state keeps a link's ciphertext and never its proof; the record is to keep the proof's hash
 ([PFS-0031](2026-12-27-payment-from-state.md#PFS-0031): SPECIFIED, the payment-from-state plan's Task E1;
 `PqzPoolLinkRecord` holds none at `2977dd645`), and nobody is bound to keep the link's transaction. The link's owner,
@@ -1686,7 +1905,10 @@ the nullifier of an own spend, nothing else.
   (PFS-0031); a replacement is shown as not the landed one and never stands in for kept landed evidence.
 - **The output** is an export of the auditor's kept evidence in PFS-0030's form that holds this one item (the link in
   its own field, the `PqzPoolLinkOpen`, the proof, no landing place), so `pqz_anon_audit_import` reads it as any
-  export. The SDK sends it nowhere.
+  export. The SDK sends it nowhere. **The item names neither the auditor's UA nor the key version it was made for;
+  the review shows both, and the form stays so** (2026-12-29, as built): the two are words of the record in state,
+  which the reader takes from there, and the proof verifies under no other key, so a field for them in the item would
+  be a second source that state already overrules.
 - **To whom, and what it tells.** The item is public data: every word but the proof is in state or was in the landing
   call, and the proof shows nothing of `n`. It serves the auditor of the record's epoch, who alone reads `n` from the
   stored ciphertext, as after the landed proof. To anyone it shows that a holder of that withdraw's spend seed made a
