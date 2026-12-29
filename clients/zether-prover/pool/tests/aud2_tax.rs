@@ -396,7 +396,10 @@ fn second_tax_points() {
         t: Some(vec![t, Fr::zero(), Fr::zero()]),
         ..own()
     };
-    let zero = |zero| TaxForge { zero, ..own() };
+    let k_0 = |k_v, k_t| TaxForge {
+        k_0: Some((k_v, k_t)),
+        ..own()
+    };
     let p = form(true, false);
     let blind = TaxSkip {
         identity: true,
@@ -408,34 +411,134 @@ fn second_tax_points() {
         ("dA", f(1_000), of_t(Fr::zero()), credit, |x| {
             x.0.legs[0].d_a
         }),
-        ("a3", f(1_000), zero(&["k_t0"]), sigma, |x| x.1.legs[0].a3),
-        ("a7", f(1_000), zero(&["k_v0", "k_t0"]), sigma, |x| {
+        ("a3", f(1_000), k_0(t, Fr::zero()), sigma, |x| {
+            x.1.legs[0].a3
+        }),
+        ("a7", f(1_000), k_0(-(t * f(X_C)), t), sigma, |x| {
             x.1.a7.unwrap()
         }),
     ];
+    // the rule under test is the only one with something to refuse
+    let zeros = |(c, s): &(TaxCredit, TaxSigma)| {
+        let legs = c.legs.iter().zip(&s.legs);
+        let legs = legs.flat_map(|(c, s)| [c.c, c.c_a, c.d_a, c.v, s.a2, s.a3, s.a4, s.a6]);
+        let whole = [c.d_w, c.ccp_w, c.c_a2.unwrap(), s.a1, s.a5, s.a7.unwrap()];
+        legs.chain(whole).filter(|x| x.is_zero()).count()
+    };
+    let control = zeros(&honest(&p));
     for (name, first, forge, want, at) in cases {
         let v = [first, f(100), f(10)];
         let x = build(&p, &v, v.iter().sum(), forge);
         assert!(at(&x).is_zero(), "{name}");
+        assert_eq!(zeros(&x), control + 1, "{name}: alone");
         assert_eq!(failing(&p, &x, &blind), Ok(vec![]), "{name}");
         assert_eq!(check(&p, &x), Err(want), "{name}");
     }
-    type Edit = fn(&mut (TaxCredit, TaxSigma));
-    let edits: [(&str, Edit); 9] = [
-        ("cA_0", |x| x.0.legs[0].c_a = g()),
-        ("a4_0", |x| x.1.legs[0].a4 = g()),
-        ("cA_1", |x| x.0.legs[1].c_a = g()),
-        ("dA_1", |x| x.0.legs[1].d_a = g()),
-        ("a3_2", |x| x.1.legs[2].a3 = g()),
-        ("a4_2", |x| x.1.legs[2].a4 = g()),
-        ("zT_1", |x| x.1.legs[1].z_t = Fr::one()),
-        ("no cA2", |x| x.0.c_a2 = None),
-        ("no a7", |x| x.1.a7 = None),
-    ];
-    for (name, edit) in edits {
+    // the state's points where it has no auditor, made before the challenge: no line reads them
+    let blind = TaxSkip {
+        copies: true,
+        ..TaxSkip::default()
+    };
+    let v = legs(&p);
+    let stray = |stray| {
+        build(
+            &p,
+            &v,
+            v.iter().sum(),
+            TaxForge {
+                stray: Some(stray),
+                ..own()
+            },
+        )
+    };
+    for at in [
+        ("cA", 0),
+        ("a4", 0),
+        ("cA", 1),
+        ("dA", 1),
+        ("a3", 1),
+        ("a4", 1),
+        ("cA", 2),
+        ("dA", 2),
+        ("a3", 2),
+        ("a4", 2),
+    ] {
+        let x = stray(at);
+        assert_eq!(failing(&p, &x, &blind), Ok(vec![]), "{at:?}");
+        assert_eq!(check(&p, &x), Err(sigma), "{at:?}");
+    }
+    for leg in [1, 2] {
         let mut x = honest(&p);
-        edit(&mut x);
-        assert_eq!(check(&p, &x), Err(sigma), "{name}");
+        x.1.legs[leg].z_t = Fr::one();
+        assert_eq!(failing(&p, &x, &blind), Ok(vec![]), "zT_{leg}");
+        assert_eq!(check(&p, &x), Err(sigma), "zT_{leg}");
+    }
+}
+
+/// `cA2_0` and `a7` are there exactly with a second auditor. Without one that rule alone refuses them: they are absorbed and no
+/// line reads them, so the twin would take a copy nobody proved. With one an absent point is read as `O` and refused as such.
+#[test]
+fn second_tax_points_only_with_c() {
+    let bad = Err(SigmaError::BadTaxSigma);
+    let blind = TaxSkip {
+        surplus: true,
+        ..TaxSkip::default()
+    };
+    for copies in [true, false] {
+        let twin = parties(true, copies);
+        let v = legs(&twin);
+        for surplus in [[true, false], [false, true], [true, true]] {
+            let forge = TaxForge {
+                surplus,
+                ..TaxForge::default()
+            };
+            let x = build(&twin, &v, v.iter().sum(), forge);
+            assert_eq!(failing(&twin, &x, &blind), Ok(vec![]), "{surplus:?}");
+            assert_eq!(check(&twin, &x), bad, "at the twin: {surplus:?}");
+        }
+        let p = form(true, copies);
+        let (c, s) = honest(&p);
+        let without = [
+            (
+                TaxCredit {
+                    c_a2: None,
+                    ..c.clone()
+                },
+                s.clone(),
+            ),
+            (c, TaxSigma { a7: None, ..s }),
+        ];
+        for x in without {
+            assert_eq!(check(&p, &x), bad);
+            assert_eq!(failing(&p, &x, &blind), bad, "read as O");
+        }
+    }
+}
+
+/// SAU-0014, ZPX-0006: L7 has a power of its own in the merged check. Errors of L7 and of the line before it that cancel pass
+/// under one power and are refused under two.
+#[test]
+fn second_tax_l7_has_its_own_weight() {
+    for copies in [true, false] {
+        let p = form(true, copies);
+        let v = legs(&p);
+        let b = t1(true);
+        let before = if copies { TaxEq::L4 } else { TaxEq::L3 };
+        let forge = TaxForge {
+            bump: Some((before, 0)),
+            against: true,
+            ..TaxForge::default()
+        };
+        let o = ranged::prove(&p, &DIGEST, &b, &v, v.iter().sum(), 7, &forge).unwrap();
+        let failed = check(&p, &(o.credit.clone(), o.sigma.clone()));
+        assert_eq!(failed, Ok(vec![(before, 0), (TaxEq::L7, 0)]));
+        let shared = TaxSkip {
+            own_weight: true,
+            ..TaxSkip::default()
+        };
+        assert_eq!(ranged::verify(&p, &DIGEST, &b, &o, &shared), Ok(()));
+        let r = ranged::verify(&p, &DIGEST, &b, &o, &TaxSkip::default());
+        assert!(r.is_err(), "one power for two lines, copies {copies}");
     }
 }
 

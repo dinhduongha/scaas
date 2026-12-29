@@ -13,7 +13,7 @@ use crate::tax_range::ranged::{self, Proof};
 use crate::tax_sigma::{link, Parties, TaxCredit, TaxEq, TaxForge, TaxSigma, TaxSkip};
 use ark_bls12_381::{Fr, G1Affine};
 use ark_ec::{AffineRepr, CurveGroup};
-use ark_ff::{One, PrimeField, Zero};
+use ark_ff::{Field, One, PrimeField, Zero};
 use serde_json::{json, Value};
 use zether_prover::tax::{Block, Check, PPM, W64};
 use zether_prover::tax_build::{kem_public_key, EnvelopeTo, PayRef, Role};
@@ -368,6 +368,9 @@ impl Negatives {
             ranged::verify(p, &DIGEST, b, &o, skip).map_err(|e| format!("{}: {e:?}", c.id))?;
         }
         let mut row = link_json(p, b, &o);
+        if p.second.is_some() {
+            row["isolated"] = json!(c.skip.is_some());
+        }
         row["id"] = json!(c.id);
         row["of"] = json!(c.of);
         row["refused"] = match c.want {
@@ -885,52 +888,115 @@ pub fn second_negatives(bases: cp::Bases) -> Result<Value, String> {
             ..case(id, both, &p)
         })?;
     }
-    // the points, and what the state's copies leave behind
-    type Edit = fn(&mut Proof);
-    let edits: [(&str, SigmaError, Edit); 9] = [
-        ("cA2 is O", SigmaError::BadCredit, |o| {
-            o.credit.c_a2 = Some(G1Affine::zero())
-        }),
-        ("dA of leg 0 is O", SigmaError::BadCredit, |o| {
-            o.credit.legs[0].d_a = G1Affine::zero()
-        }),
-        ("a3 of leg 0 is O", SigmaError::BadTaxSigma, |o| {
-            o.sigma.legs[0].a3 = G1Affine::zero()
-        }),
-        ("a7 is O", SigmaError::BadTaxSigma, |o| {
-            o.sigma.a7 = Some(G1Affine::zero())
-        }),
+    // L7 and the line before it off by opposite points: under one power of the fold their sum holds
+    for (id, of, p, eq) in [
         (
-            "cA of leg 0 without the auditor",
-            SigmaError::BadTaxSigma,
-            |o| o.credit.legs[0].c_a = G1Affine::generator(),
+            "L4 and L7 of leg 0 off by opposite points",
+            both,
+            &on,
+            TaxEq::L4,
         ),
         (
-            "a4 of leg 0 without the auditor",
-            SigmaError::BadTaxSigma,
-            |o| o.sigma.legs[0].a4 = G1Affine::generator(),
+            "L3 and L7 of leg 0 off by opposite points, C alone",
+            alone,
+            &off,
+            TaxEq::L3,
         ),
-        (
-            "dA of leg 1 without the auditor",
-            SigmaError::BadTaxSigma,
-            |o| o.credit.legs[1].d_a = G1Affine::generator(),
-        ),
-        (
-            "zT of leg 1 without the auditor",
-            SigmaError::BadTaxSigma,
-            |o| o.sigma.legs[1].z_t = Fr::one(),
-        ),
-        ("a7 changed", SigmaError::BadTaxSigma, |o| {
-            o.sigma.a7 = Some(G1Affine::generator())
-        }),
-    ];
-    for (id, want, edit) in edits {
+    ] {
         g.bad(Case {
-            edit: Some(edit),
+            forge: TaxForge {
+                bump: Some((eq, 0)),
+                against: true,
+                ..TaxForge::default()
+            },
+            skip: Some(TaxSkip {
+                own_weight: true,
+                ..TaxSkip::default()
+            }),
+            ..case(id, of, p)
+        })?;
+    }
+    // the points: each made before the challenge with every equation holding, so its own rule alone refuses it
+    let x_c = f(0x7ec0 + 8); // of key(8), the second auditor
+    let t_0 = |t| TaxForge {
+        t: Some(vec![t, Fr::zero(), Fr::zero()]),
+        ..TaxForge::default()
+    };
+    let k_0 = |k_v, k_t| TaxForge {
+        k_0: Some((k_v, k_t)),
+        ..TaxForge::default()
+    };
+    let inv = x_c.inverse().expect("a key");
+    let (credit, sigma) = (SigmaError::BadCredit, SigmaError::BadTaxSigma);
+    for (id, want, forge) in [
+        ("cA2 is O", credit, t_0(-v[0] * inv)),
+        ("dA of leg 0 is O", credit, t_0(Fr::zero())),
+        ("a3 of leg 0 is O", sigma, k_0(f(6), Fr::zero())),
+        ("a7 is O", sigma, k_0(-f(6) * x_c, f(6))),
+    ] {
+        let zeros = |r: &Value| r.to_string().matches(&hx(&[0; 128])).count();
+        g.bad(Case {
+            forge,
             want,
+            skip: Some(TaxSkip {
+                identity: true,
+                ..TaxSkip::default()
+            }),
+            ..case(id, alone, &off)
+        })?;
+        let control = g.rows.iter().find(|r| r["id"] == alone).map(zeros);
+        // the skip drops every rule of a point that is O: one more than the control has is this one's
+        if g.rows.last().map(zeros) != control.map(|n| n + 1) {
+            return Err(format!("{id}: not the one point that is O"));
+        }
+    }
+    let blind = TaxSkip {
+        copies: true,
+        ..TaxSkip::default()
+    };
+    // leg 0's dA and a3 are the second auditor's too
+    for (id, point, leg) in [
+        ("cA of leg 0 without the auditor", "cA", 0),
+        ("a4 of leg 0 without the auditor", "a4", 0),
+        ("cA of leg 1 without the auditor", "cA", 1),
+        ("dA of leg 1 without the auditor", "dA", 1),
+        ("a3 of leg 1 without the auditor", "a3", 1),
+        ("a4 of leg 1 without the auditor", "a4", 1),
+        ("cA of leg 2 without the auditor", "cA", 2),
+        ("dA of leg 2 without the auditor", "dA", 2),
+        ("a3 of leg 2 without the auditor", "a3", 2),
+        ("a4 of leg 2 without the auditor", "a4", 2),
+    ] {
+        g.bad(Case {
+            forge: TaxForge {
+                stray: Some((point, leg)),
+                ..TaxForge::default()
+            },
+            skip: Some(blind),
             ..case(id, alone, &off)
         })?;
     }
+    // no transcript before the fold's holds a response
+    type Edit = fn(&mut Proof);
+    let z_t: [(&str, Edit); 2] = [
+        ("zT of leg 1 without the auditor", |o| {
+            o.sigma.legs[1].z_t = Fr::one()
+        }),
+        ("zT of leg 2 without the auditor", |o| {
+            o.sigma.legs[2].z_t = Fr::one()
+        }),
+    ];
+    for (id, edit) in z_t {
+        g.bad(Case {
+            edit: Some(edit),
+            skip: Some(blind),
+            ..case(id, alone, &off)
+        })?;
+    }
+    g.bad(Case {
+        edit: Some(|o| o.sigma.a7 = Some(G1Affine::generator())),
+        ..case("a7 changed", alone, &off)
+    })?;
     let (b1, b2, b3) = g.bases;
     Ok(
         json!({"domain": domain_json(), "digest": hx(&DIGEST), "bases": g1s(&[b1, b2, b3]), "rows": g.rows}),

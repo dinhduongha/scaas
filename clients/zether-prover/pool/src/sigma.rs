@@ -269,6 +269,29 @@ mod hooks {
         pub cp_on_nf: Option<Fr>,
         /// The second auditor's key let through whatever it is.
         pub any_second_key: bool,
+        /// `t_w`, `k_w` and `k_t` themselves, in every point and response they enter.
+        pub t_w: Option<Fr>,
+        pub k_w: Option<Fr>,
+        pub k_t: Option<Fr>,
+        /// `a4 = x·G` where the state's copy is absent, absorbed as it is.
+        pub a4: Option<Fr>,
+    }
+
+    /// The refusals of a credit with a second auditor by its points alone (SAU-0011, SAU-0013): no line shows what each names.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub enum CreditRule {
+        /// `Y_c` is a key, its word's, and no party's.
+        SecondKey,
+        /// `dWa = O`.
+        DWaZero,
+        /// `cWa2 = O`.
+        CWa2Zero,
+        /// `a3 = O`.
+        A3Zero,
+        /// `a6 = O`.
+        A6Zero,
+        /// `a4` is a point exactly with the state's copy.
+        A4Presence,
     }
 
     /// A link's equations, numbered as the verifier checks them.
@@ -288,6 +311,7 @@ mod hooks {
         pub sigma: bool,
         pub pok: bool,
         pub eq: Option<(Link, u8)>,
+        pub rule: Option<CreditRule>,
     }
 
     impl Skip {
@@ -298,9 +322,9 @@ mod hooks {
 }
 
 #[cfg(feature = "test-hooks")]
-pub use hooks::{Draw, Forge, Link, Record, Skip, Trace};
+pub use hooks::{CreditRule, Draw, Forge, Link, Record, Skip, Trace};
 #[cfg(not(feature = "test-hooks"))]
-use hooks::{Forge, Link, Skip};
+use hooks::{CreditRule, Forge, Link, Skip};
 #[cfg(not(feature = "test-hooks"))]
 pub(crate) use hooks::{Record, Trace};
 
@@ -1457,6 +1481,7 @@ fn withdraw_call(
         if own_t {
             secrets.1 = Fr::rand(&mut rng);
             tr.log("credit", 2, &["t_w"], &[secrets.1]);
+            secrets.1 = forge.t_w.unwrap_or(secrets.1);
         }
     }
     if var.link {
@@ -1549,11 +1574,16 @@ fn withdraw_call(
             if own_t {
                 tr.log("credit Σ", 2, &["k_t"], &[kt]);
             }
+            let (kw, kt) = (forge.k_w.unwrap_or(kw), forge.k_t.unwrap_or(kt));
             let a = [
                 lca(&[g], &[ks]),
                 lca(&[g, st.y_rcpt], &[kw, ks]),
                 if own_t { lca(&[g], &[kt]) } else { o },
-                if copy { lca(&[g, ya], &[kw, kt]) } else { o },
+                if copy {
+                    lca(&[g, ya], &[kw, kt])
+                } else {
+                    forge.a4.map_or(o, |x| lca(&[g], &[x]))
+                },
                 lca(&[b.0, b.1, b.2], &[kw, k0, k1]),
             ];
             let y = if copy { ya } else { o };
@@ -1694,8 +1724,9 @@ fn credit_ok(
     digest: &[u8; 32],
     (c, s): &(Credit, CreditSigma),
     second: Option<(&SecondAuditor, &SecondCopy)>,
-    skip: Option<u8>,
+    skip: Skip,
 ) -> Result<(), SigmaError> {
+    use CreditRule::*;
     let o = G1Affine::zero();
     // with a second auditor `dWa` is there without the state's copy too (SAU-0013)
     let copy = !c.c_wa.is_zero() || (second.is_none() && !c.d_wa.is_zero());
@@ -1706,10 +1737,16 @@ fn credit_ok(
     };
     // without the copy: a3 = a4 = O, zT = 0 (ZAP-0065); with it, both points
     let shape = if let Some((second, x)) = second {
-        second.check(&[st.y_rcpt, ya]).is_ok()
-            && ![c.d_wa, s.a[2], x.c_wa2, x.a6].iter().any(|p| p.is_zero())
-            && copy != s.a[3].is_zero()
-            && copy != ya.is_zero()
+        let on = |rule| skip.rule != Some(rule);
+        let refused = [
+            (SecondKey, second.check(&[st.y_rcpt, ya]).is_err()),
+            (DWaZero, c.d_wa.is_zero()),
+            (CWa2Zero, x.c_wa2.is_zero()),
+            (A3Zero, s.a[2].is_zero()),
+            (A6Zero, x.a6.is_zero()),
+            (A4Presence, copy == s.a[3].is_zero()),
+        ];
+        copy != ya.is_zero() && !refused.iter().any(|(rule, bad)| *bad && on(*rule))
     } else if copy {
         !c.c_wa.is_zero() && !c.d_wa.is_zero()
     } else {
@@ -1737,7 +1774,7 @@ fn credit_ok(
             lc(&[g, second.y_c], &[s.z_w, s.z_t]) == rhs(x.a6, e, x.c_wa2)
         }),
     ];
-    holds(&eqs, skip)
+    holds(&eqs, skip.eq_of(Link::Credit))
         .then_some(())
         .ok_or(SigmaError::BadCreditSigma)
 }
@@ -1812,7 +1849,10 @@ fn withdraw_verify(
         return Err(SigmaError::BadProof);
     }
     if let Some((c, _)) = &out.credit {
-        let own = second.is_some_and(|(_, x)| c.d_wa.is_zero() || x.c_wa2.is_zero());
+        let absent = |p: &G1Affine, rule| p.is_zero() && skip.rule != Some(rule);
+        let own = second.is_some_and(|(_, x)| {
+            absent(&c.d_wa, CreditRule::DWaZero) || absent(&x.c_wa2, CreditRule::CWa2Zero)
+        });
         if c.d_w.is_zero() || c.ccp_w.is_zero() || own {
             return Err(SigmaError::BadCredit);
         }
@@ -1829,7 +1869,6 @@ fn withdraw_verify(
             )?;
         }
         if let Some(c) = &out.credit {
-            let skip = skip.eq_of(Link::Credit);
             credit_ok(st, &vk.cp_bases[0], &digest, c, second, skip)?;
         }
     }

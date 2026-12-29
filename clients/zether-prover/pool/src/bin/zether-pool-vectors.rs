@@ -8,7 +8,7 @@
 
 use ark_bls12_381::{Fr, G1Affine};
 use ark_ec::{AffineRepr, CurveGroup};
-use ark_ff::{BigInteger, PrimeField, Zero};
+use ark_ff::{BigInteger, Field, PrimeField, Zero};
 use jf_relation::Circuit;
 use rand_chacha::rand_core::SeedableRng;
 use rand_chacha::ChaCha20Rng;
@@ -28,8 +28,8 @@ use zether_pool::plonk::{
 use zether_pool::poseidon::{self, hash2, perm, tag};
 use zether_pool::setup::{self, Powers};
 use zether_pool::sigma::{
-    self, DepositProof, DepositStmt, Domain, Forge, Link, SecondAuditor, SecondWithdrawProof,
-    SigmaError, WithdrawProof, WithdrawStmt,
+    self, CreditRule, DepositProof, DepositStmt, Domain, Forge, Link, SecondAuditor,
+    SecondWithdrawProof, SigmaError, WithdrawProof, WithdrawStmt,
 };
 use zether_pool::strict::{self, Check};
 use zether_pool::tax_ctx::{
@@ -2306,6 +2306,13 @@ fn second_opening(
     )
 }
 
+/// What refuses a row of `aud2_credit_negative.json`: one line, one rule on the points, or the statement as a whole.
+enum By {
+    Line(&'static str),
+    Rule(CreditRule),
+    Statement,
+}
+
 /// The second auditor's files (plan 2026-12-27-second-auditor, Z3, Z3t), over the test string's built keys: hidden withdraws with
 /// one (SAU-0013), then the taxed ones (SAU-0014, `tax_kat`), each row judged by the reference verifier. They read no file of the
 /// directory.
@@ -2396,25 +2403,36 @@ fn second(check: bool, dir: &Path, k: &Keys) -> Result<(), String> {
         json!({"srs": SRS, "rows": rows}))?;
 
     let mut bad = vec![];
-    let mut add = |name: &str,
-                   st: &WithdrawStmt,
-                   c: &SecondAuditor,
-                   o: &SecondWithdrawProof,
-                   eq: Option<&str>| {
-        let Err(err) = verify(8, st, c, o) else {
-            return Err(format!("{name}: verifies"));
+    let mut add =
+        |name: &str, st: &WithdrawStmt, c: &SecondAuditor, o: &SecondWithdrawProof, by: By| {
+            let Err(err) = verify(8, st, c, o) else {
+                return Err(format!("{name}: verifies"));
+            };
+            let mut row = second_json(8, st, c, o, 0xa0);
+            // a verifier without that one check takes an isolated row
+            let skip = match by {
+                By::Line(eq) => Some(("refusedAt", eq.to_string(), refused_at(eq))),
+                By::Rule(rule) => Some((
+                    "refusedRule",
+                    format!("{rule:?}"),
+                    sigma::Skip {
+                        rule: Some(rule),
+                        ..sigma::Skip::default()
+                    },
+                )),
+                By::Statement => None,
+            };
+            row["isolated"] = json!(skip.is_some());
+            if let Some((field, what, skip)) = skip {
+                sigma::verify_withdraw_second_skipping(&keys[&8].1, var(8), st, c, o, skip)
+                    .map_err(|x| format!("{name}: {what} is not isolated: {x:?}"))?;
+                row[field] = json!(what);
+            }
+            row["name"] = json!(name);
+            row["refusedBy"] = json!(e(err));
+            bad.push(row);
+            Ok(())
         };
-        let mut row = second_json(8, st, c, o, 0xa0);
-        if let Some(eq) = eq {
-            sigma::verify_withdraw_second_skipping(&keys[&8].1, var(8), st, c, o, refused_at(eq))
-                .map_err(|x| format!("{name}: {eq} is not isolated: {x:?}"))?;
-            row["refusedAt"] = json!(eq);
-        }
-        row["name"] = json!(name);
-        row["refusedBy"] = json!(e(err));
-        bad.push(row);
-        Ok(())
-    };
     let c = second_auditor(X_C, PAY_ID);
     let other = Some(f(W + 1));
     let own = Forge::default;
@@ -2485,7 +2503,7 @@ fn second(check: bool, dir: &Path, k: &Keys) -> Result<(), String> {
     ] {
         let st = stmt(copy);
         let (o, _) = prove(8, &st, &c, 0xa0, forge)?;
-        add(name, &st, &c, &o, Some(eq))?;
+        add(name, &st, &c, &o, By::Line(eq))?;
     }
     let st = stmt(true);
     let (good, _) = prove(8, &st, &c, 0xa0, own())?;
@@ -2494,46 +2512,91 @@ fn second(check: bool, dir: &Path, k: &Keys) -> Result<(), String> {
         &st,
         &second_auditor(X_C + 1, PAY_ID),
         &good,
-        None,
+        By::Statement,
     )?;
     add(
         "another reference",
         &st,
         &second_auditor(X_C, [0x5b; 32]),
         &good,
-        None,
+        By::Statement,
     )?;
     let word = SecondAuditor { ua: [7; 32], ..c };
-    add("secondAuditorUA alone changed", &st, &word, &good, None)?;
-    let mut o = good.clone();
-    o.copy.a6 = G1Affine::zero();
-    add("a6 is O", &st, &c, &o, None)?;
-    let alone = stmt(false);
-    let (mut o, _) = prove(8, &alone, &c, 0xa0, own())?;
-    o.withdraw.credit.as_mut().ok_or("a credit")?.1.a[3] = G1Affine::generator();
-    add("a4 without the state's copy", &alone, &c, &o, None)?;
-    let (o, _) = prove(
-        8,
-        &alone,
-        &c,
-        0xa0,
-        Forge {
-            d_wa: Some(f(0)),
-            ..own()
-        },
+    add(
+        "secondAuditorUA alone changed",
+        &st,
+        &word,
+        &good,
+        By::Statement,
     )?;
-    add("dWa is O", &alone, &c, &o, None)?;
-    let any = || Forge {
-        any_second_key: true,
+    // the points: each made before the digest and the challenge, every line holding, so its own rule alone refuses it
+    let (x_a, x_c) = (f(0xa0d1), f(X_C));
+    let t_w = Some(-f(W) * x_c.inverse().ok_or("a key")?);
+    let nonces = |k_w, k_t| Forge {
+        k_w: Some(k_w),
+        k_t: Some(k_t),
         ..own()
     };
-    for (name, x) in [
-        ("Y_c is the payee's key", 0x7ecf),
-        ("Y_c is the state's auditor's key", 0xa0d1),
+    let t = |t_w| Forge { t_w, ..own() };
+    let a4 = Forge {
+        a4: Some(f(1)),
+        ..own()
+    };
+    for (name, copy, rule, forge) in [
+        (
+            "a6 is O",
+            true,
+            CreditRule::A6Zero,
+            nonces(-f(6) * x_c, f(6)),
+        ),
+        (
+            "a6 is O, C alone",
+            false,
+            CreditRule::A6Zero,
+            nonces(-f(6) * x_c, f(6)),
+        ),
+        ("a3 is O", true, CreditRule::A3Zero, nonces(f(6), f(0))),
+        (
+            "a3 is O, C alone",
+            false,
+            CreditRule::A3Zero,
+            nonces(f(6), f(0)),
+        ),
+        (
+            "a4 is O with the state's copy",
+            true,
+            CreditRule::A4Presence,
+            nonces(-f(6) * x_a, f(6)),
+        ),
+        (
+            "a4 without the state's copy",
+            false,
+            CreditRule::A4Presence,
+            a4,
+        ),
+        ("dWa is O", false, CreditRule::DWaZero, t(Some(f(0)))),
+        ("cWa2 is O", true, CreditRule::CWa2Zero, t(t_w)),
+        ("cWa2 is O, C alone", false, CreditRule::CWa2Zero, t(t_w)),
     ] {
-        let c = second_auditor(x, PAY_ID);
-        let (o, _) = prove(8, &st, &c, 0xa0, any())?;
-        add(name, &st, &c, &o, None)?;
+        let st = stmt(copy);
+        let (o, _) = prove(8, &st, &c, 0xa0, forge)?;
+        add(name, &st, &c, &o, By::Rule(rule))?;
+    }
+    for (name, c) in [
+        ("Y_c is O", second_auditor(0, PAY_ID)),
+        ("Y_c is the payee's key", second_auditor(0x7ecf, PAY_ID)),
+        (
+            "Y_c is the state's auditor's key",
+            second_auditor(0xa0d1, PAY_ID),
+        ),
+        ("secondAuditorUA is not Y_c's, proved so", word),
+    ] {
+        let any = Forge {
+            any_second_key: true,
+            ..own()
+        };
+        let (o, _) = prove(8, &st, &c, 0xa0, any)?;
+        add(name, &st, &c, &o, By::Rule(CreditRule::SecondKey))?;
     }
     // a built hidden withdraw of the same note with the copy put beside it
     let (built, _) = sigma::prove_withdraw_traced(
@@ -2549,9 +2612,9 @@ fn second(check: bool, dir: &Path, k: &Keys) -> Result<(), String> {
         withdraw: built,
         copy: good.copy,
     };
-    add("a built hidden withdraw", &st, &c, &o, None)?;
+    add("a built hidden withdraw", &st, &c, &o, By::Statement)?;
     put_file(check, dir, "aud2_credit_negative.json", "aud2",
-        "SAU-0013, SAU-0033: refused hidden withdraws with a second auditor, circuit 8; refusedAt names the one line of the credit's link whose absence takes the row, refusedBy the reference verifier's answer; a row of a wrong value is proved with that value in the credit before the challenge.",
+        "SAU-0013, SAU-0033: refused hidden withdraws with a second auditor, circuit 8; refusedBy the reference verifier's answer. isolated: the wrong value is in the credit or the commitments before the digest and the challenge, every other line and rule holds, and a verifier without the one check named takes the row: refusedAt a line of the credit's link, refusedRule a refusal by the points alone (a point that is O, a4 exactly with the state's copy, Y_c a key of its own). isolated false: another statement or another form, refused by the circuit's proof as a whole.",
         json!({"srs": SRS, "rows": bad}))?;
     let bases = keys[&8].1.cp_bases()[0];
     // account 8 opens leg 0's `N` from what the token stores
@@ -2574,7 +2637,7 @@ fn second(check: bool, dir: &Path, k: &Keys) -> Result<(), String> {
         ),
         (
             "aud2_tax_negative.json",
-            "SAU-0014: the taxed credit's link and range proofs with a second auditor over a fixed digest; a row with refused is one change of the row it names in of.",
+            "SAU-0014: the taxed credit's link and range proofs with a second auditor over a fixed digest; a row with refused is one change of the row it names in of. isolated: every other equation and rule holds and a verifier without the one the id names takes the row (a point is wrong before the challenge; only zT, a response, is of no transcript). The rows off by opposite points pass a merged check that gives L7 the power of the line before it.",
             tax_kat::second_negatives(bases)?,
         ),
         (

@@ -58,10 +58,15 @@ TASKS["Z3"] = [
         _forms,
         "the whole digest",
     ),
-    ("verifier-takes-any-second-key", _s("        second.check(&[st.y_rcpt, ya]).is_ok()\n            && !", "        !"), _keys, "the payee"),
+    ("verifier-takes-any-second-key", _s("(SecondKey, second.check(&[st.y_rcpt, ya]).is_err()),", "(SecondKey, false),"), _keys, "the payee"),
     ("builder-takes-the-payees-key", _s("c.check(&[st.y_rcpt, ya][..1 + usize::from(copy)])?;", "c.check(&[st.y_rcpt, ya][1..1 + usize::from(copy)])?;"), _keys, "the payee"),
-    ("a4-without-the-states-copy", _s("            && copy != s.a[3].is_zero()\n", ""), _points, "a4"),
-    ("randomness-point-absent", _s("c.d_wa.is_zero() || x.c_wa2.is_zero()", "x.c_wa2.is_zero()"), _points, "left: Err(BadCreditSigma)"),
+    ("a4-without-the-states-copy", _s("(A4Presence, copy == s.a[3].is_zero()),", "(A4Presence, copy && s.a[3].is_zero()),"), _points, "a4 without the state's copy"),
+    ("a4-absent-with-the-states-copy", _s("(A4Presence, copy == s.a[3].is_zero()),", "(A4Presence, !copy && !s.a[3].is_zero()),"), _points, "a4 is O with the state's copy"),
+    ("a3-may-be-the-identity", _s("            (A3Zero, s.a[2].is_zero()),\n", ""), _points, "a3 is O"),
+    ("a6-may-be-the-identity", _s("            (A6Zero, x.a6.is_zero()),\n", ""), _points, "a6 is O"),
+    # either place refuses it; the first gives the name
+    ("randomness-point-absent", _s("absent(&c.d_wa, CreditRule::DWaZero) || ", ""), _points, "left: Err(BadCreditSigma)"),
+    ("copy-absent", _s(" || absent(&x.c_wa2, CreditRule::CWa2Zero)", "") + _s("            (CWa2Zero, x.c_wa2.is_zero()),\n", ""), _points, "cWa2 is O"),
     (
         "opening-of-a-record-without-the-copy",
         [(f"{SRC}/schnorr.rs", "        if ![6, 11, 16].contains(&(record.len() / n)) || !record.len().is_multiple_of(n) {\n", "        if record.len() < 5 * n || record.len() % n != 0 {\n")],

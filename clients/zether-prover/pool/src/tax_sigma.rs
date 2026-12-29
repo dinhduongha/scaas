@@ -253,6 +253,14 @@ mod hooks {
         pub zero: &'static [&'static str],
         /// The equation's own point of that leg made for its value plus 1, every other point honest.
         pub bump: Option<(TaxEq, usize)>,
+        /// Beside `bump` of L3_0 or L4_0: `cA2_0` made for its value minus 1, so that the errors of the two lines cancel.
+        pub against: bool,
+        /// `k_v0` and `k_t0` themselves.
+        pub k_0: Option<(Fr, Fr)>,
+        /// The point of that leg (`cA`, `dA`, `a3`, `a4`) that is `O` without the copies is `G`, absorbed as it is.
+        pub stray: Option<(&'static str, usize)>,
+        /// Without a second auditor `cA2_0`, `a7` or both all the same, absorbed as they are.
+        pub surplus: [bool; 2],
         /// `a5`, `zR0`, `zR1` answer `cCpW` for leg 0 alone.
         pub l5_leg0: bool,
         /// Equal and mismatched keys let through, and the amounts' rule not checked.
@@ -269,6 +277,20 @@ mod hooks {
                 *x = Fr::zero();
             }
         }
+
+        /// A point that is not carried: `O`, or the stray one.
+        pub(crate) fn absent(&self, name: &str, leg: usize) -> G1Affine {
+            if self.stray == Some((name, leg)) {
+                gen()
+            } else {
+                G1Affine::zero()
+            }
+        }
+
+        /// The second auditor's point (0 `cA2_0`, 1 `a7`) where there is no second auditor.
+        pub(crate) fn without_second(&self, i: usize) -> Option<G1Affine> {
+            self.surplus[i].then(gen)
+        }
     }
 
     /// The reference verifier without the named checks.
@@ -283,6 +305,10 @@ mod hooks {
         pub copies: bool,
         /// ZAP-0036: a point that is `O`.
         pub identity: bool,
+        /// `cA2_0` and `a7` exactly with a second auditor.
+        pub surplus: bool,
+        /// L7's own power of the fold: it takes the one of the line before it.
+        pub own_weight: bool,
         /// A word range or a row of the range list.
         pub check: Option<Check>,
     }
@@ -355,10 +381,12 @@ impl LinkSecrets {
 
     /// The credit's points; `ccp_w` the circuit's commitment.
     pub fn credit(&self, p: &Parties, ccp_w: G1Affine, forge: &TaxForge) -> TaxCredit {
-        let (g, o) = (gen(), G1Affine::zero());
+        let g = gen();
         let up = |eq, j, x: Fr| {
             if forge.bump == Some((eq, j)) {
                 x + Fr::one()
+            } else if forge.against && eq == TaxEq::L7 {
+                x - Fr::one()
             } else {
                 x
             }
@@ -367,13 +395,13 @@ impl LinkSecrets {
             let (v, t) = (self.v[j], self.t[j]);
             CreditLeg {
                 c: lca(&[g, *y], &[up(TaxEq::L2, j, v), *self.s]),
-                c_a: p
-                    .y_a
-                    .map_or(o, |y_a| lca(&[g, y_a], &[up(TaxEq::L4, j, v), t])),
+                c_a: p.y_a.map_or(forge.absent("cA", j), |y_a| {
+                    lca(&[g, y_a], &[up(TaxEq::L4, j, v), t])
+                }),
                 d_a: if j < p.t_legs() {
                     lca(&[g], &[up(TaxEq::L3, j, t)])
                 } else {
-                    o
+                    forge.absent("dA", j)
                 },
                 v: lca(&[g, hb()], &[up(TaxEq::L6, j, v), self.gamma[j]]),
             }
@@ -384,7 +412,8 @@ impl LinkSecrets {
             legs: legs.collect(),
             c_a2: p
                 .second
-                .map(|(y_c, _)| lca(&[g, y_c], &[up(TaxEq::L7, 0, self.v[0]), self.t[0]])),
+                .map(|(y_c, _)| lca(&[g, y_c], &[up(TaxEq::L7, 0, self.v[0]), self.t[0]]))
+                .or_else(|| forge.without_second(0)),
         }
     }
 }
@@ -455,7 +484,7 @@ pub(crate) fn prove_link(
     tr: &mut Trace,
     forge: &TaxForge,
 ) -> Result<(TaxSigma, [u8; 32]), SigmaError> {
-    let (g, o, b) = (gen(), G1Affine::zero(), &p.bases);
+    let (g, b) = (gen(), &p.bases);
     let mut k_s = Fr::rand(rng);
     tr.log("tax credit Σ", 2, &["k_s"], &[k_s]);
     forge.zeroed("k_s", &mut k_s);
@@ -470,6 +499,9 @@ pub(crate) fn prove_link(
         }
         for (x, name) in n.iter_mut().zip(names) {
             forge.zeroed(name, x);
+        }
+        if let Some((k_v, k_t)) = forge.k_0.filter(|_| j == 0) {
+            (n[0], n[2]) = (k_v, k_t);
         }
         k.push(n);
     }
@@ -486,7 +518,10 @@ pub(crate) fn prove_link(
         a1: lca(&[g], &[k_s]),
         a5: lca(&[b.0, b.1, b.2], &[k_w, k_r0, k_r1]),
         legs: Vec::with_capacity(p.legs.len()),
-        a7: p.second.map(|(y_c, _)| lca(&[g, y_c], &[k[0][0], k[0][2]])),
+        a7: p
+            .second
+            .map(|(y_c, _)| lca(&[g, y_c], &[k[0][0], k[0][2]]))
+            .or_else(|| forge.without_second(1)),
         z_s: Fr::zero(),
         z_r0: Fr::zero(),
         z_r1: Fr::zero(),
@@ -497,9 +532,11 @@ pub(crate) fn prove_link(
             a3: if j < p.t_legs() {
                 lca(&[g], &[*k_t])
             } else {
-                o
+                forge.absent("a3", j)
             },
-            a4: p.y_a.map_or(o, |y_a| lca(&[g, y_a], &[*k_v, *k_t])),
+            a4: p
+                .y_a
+                .map_or(forge.absent("a4", j), |y_a| lca(&[g, y_a], &[*k_v, *k_t])),
             a6: lca(&[g, hb()], &[*k_v, *k_g]),
             z_v: Fr::zero(),
             z_t: Fr::zero(),
@@ -548,7 +585,8 @@ fn shape_ok(p: &Parties, c: &TaxCredit, s: &TaxSigma, skip: &TaxSkip) -> bool {
         return false;
     }
     let second = p.second.is_some();
-    if c.c_a2.is_some() != second || s.a7.is_some() != second {
+    // without one nothing else refuses them: no equation reads a surplus point
+    if (c.c_a2.is_some() != second || s.a7.is_some() != second) && !skip.surplus {
         return false;
     }
     if p.equal_keys() && !skip.equal_keys {
@@ -643,10 +681,11 @@ pub(crate) fn equations(
             ));
         }
         if let Some([y_c, c_a2, a7]) = second.filter(|_| j == 0) {
-            eqs.push((
-                (TaxEq::L7, 0),
-                vec![(SLOT_G, l.z_v), (y_c, l.z_t), (a7, -one), (c_a2, -e)],
-            ));
+            let terms = vec![(SLOT_G, l.z_v), (y_c, l.z_t), (a7, -one), (c_a2, -e)];
+            match eqs.last_mut().filter(|_| skip.own_weight) {
+                Some((_, before)) => before.extend(terms),
+                None => eqs.push(((TaxEq::L7, 0), terms)),
+            }
         }
         eqs.push((
             (TaxEq::L6, j),

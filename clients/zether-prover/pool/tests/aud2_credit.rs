@@ -8,10 +8,11 @@ mod tax_common;
 
 use ark_bls12_381::{Fr, G1Affine};
 use ark_ec::{AffineRepr, CurveGroup};
-use ark_ff::{PrimeField, Zero};
+use ark_ff::{Field, PrimeField, Zero};
 use rand_chacha::rand_core::SeedableRng;
 use rand_chacha::ChaCha20Rng;
 use sha3::{Digest, Keccak256};
+use std::collections::HashMap;
 use std::sync::OnceLock;
 use tax_common::{f, g, mul};
 use zether_pool::forged::points;
@@ -22,9 +23,10 @@ use zether_pool::setup::Powers;
 use zether_pool::sigma::{
     prove_withdraw, prove_withdraw_second, prove_withdraw_second_bytes,
     prove_withdraw_second_traced, second_withdraw_digest, verify_withdraw, verify_withdraw_second,
-    verify_withdraw_second_bytes, verify_withdraw_second_skipping, zether_ua, Domain, Forge, Link,
-    SecondAuditor, SecondAuditorBytes, SecondCopy, SecondWithdrawProof, SigmaError, Skip, Trace,
-    WithdrawStmt, WithdrawStmtBytes, WithdrawWitBytes, INIT_CREDIT_AUD2,
+    verify_withdraw_second_bytes, verify_withdraw_second_skipping, zether_ua, CreditRule,
+    CreditSigma, Domain, Forge, Link, SecondAuditor, SecondAuditorBytes, SecondCopy,
+    SecondWithdrawProof, SigmaError, Skip, Trace, WithdrawStmt, WithdrawStmtBytes,
+    WithdrawWitBytes, INIT_CREDIT_AUD2,
 };
 use zether_prover::curve::Bls12381;
 use zether_prover::keys::ZetherKey;
@@ -501,42 +503,65 @@ fn second_credit_keys() {
 #[test]
 fn second_credit_points() {
     let c = auditor(X_C, [0; 32]);
-    type Edit = fn(&mut SecondWithdrawProof);
-    let cases: [(&str, bool, Edit); 6] = [
-        ("a6 is O", true, |o| o.copy.a6 = G1Affine::zero()),
-        ("a3 is O", false, |o| {
-            o.withdraw.credit.as_mut().unwrap().1.a[2] = G1Affine::zero()
-        }),
-        ("a4 without the state's copy", false, |o| {
-            o.withdraw.credit.as_mut().unwrap().1.a[3] = G1Affine::generator()
-        }),
-        ("a4 is O with the state's copy", true, |o| {
-            o.withdraw.credit.as_mut().unwrap().1.a[3] = G1Affine::zero()
-        }),
-        ("zT is 0", false, |o| {
-            o.withdraw.credit.as_mut().unwrap().1.z_t = Fr::zero()
-        }),
-        ("zW changed", true, |o| {
-            o.withdraw.credit.as_mut().unwrap().1.z_w += f(1)
-        }),
-    ];
-    for (what, copy, edit) in cases {
-        let s = stmt(copy);
-        let (mut o, _) = prove(8, &s, &c, 7, Forge::default());
-        edit(&mut o);
-        assert_eq!(
-            verify(8, &s, &c, &o),
-            Err(SigmaError::BadCreditSigma),
-            "{what}"
-        );
-    }
-    let none = Forge {
-        d_wa: Some(Fr::zero()),
-        ..Forge::default()
+    // each made before the digest and the challenge with every line holding: its rule alone refuses it
+    let own = Forge::default;
+    let k = |k_w, k_t| Forge {
+        k_w: Some(k_w),
+        k_t: Some(k_t),
+        ..own()
     };
+    let t = |t_w| Forge {
+        t_w: Some(t_w),
+        ..own()
+    };
+    let a4 = Forge {
+        a4: Some(f(1)),
+        ..own()
+    };
+    let t_c = -f(W) * f(X_C).inverse().unwrap();
+    let (credit, sigma) = (SigmaError::BadCredit, SigmaError::BadCreditSigma);
+    use CreditRule::*;
+    let cases = [
+        ("a6 is O", true, A6Zero, sigma, k(-f(6) * f(X_C), f(6))),
+        ("a6 is O", false, A6Zero, sigma, k(-f(6) * f(X_C), f(6))),
+        ("a3 is O", true, A3Zero, sigma, k(f(6), f(0))),
+        ("a3 is O", false, A3Zero, sigma, k(f(6), f(0))),
+        (
+            "a4 is O with the state's copy",
+            true,
+            A4Presence,
+            sigma,
+            k(-f(6) * f(X_A), f(6)),
+        ),
+        ("a4 without the state's copy", false, A4Presence, sigma, a4),
+        ("dWa is O", false, DWaZero, credit, t(f(0))),
+        ("cWa2 is O", true, CWa2Zero, credit, t(t_c)),
+        ("cWa2 is O", false, CWa2Zero, credit, t(t_c)),
+    ];
+    for (what, copy, rule, want, forge) in cases {
+        let s = stmt(copy);
+        let (o, _) = prove(8, &s, &c, 7, forge);
+        let skip = Skip {
+            rule: Some(rule),
+            ..Skip::default()
+        };
+        let without = verify_withdraw_second_skipping(&keys(8).1, var(8), &s, &c, &o, skip);
+        assert_eq!(without, Ok(()), "{what}: alone");
+        assert_eq!(verify(8, &s, &c, &o), Err(want), "{what}");
+    }
+    // responses, of no transcript
+    type Edit = fn(&mut CreditSigma);
+    let edits: [(&str, bool, Edit); 2] = [
+        ("zT is 0", false, |s| s.z_t = Fr::zero()),
+        ("zW changed", true, |s| s.z_w += f(1)),
+    ];
+    for (what, copy, edit) in edits {
+        let s = stmt(copy);
+        let (mut o, _) = prove(8, &s, &c, 7, own());
+        edit(&mut o.withdraw.credit.as_mut().unwrap().1);
+        assert_eq!(verify(8, &s, &c, &o), Err(sigma), "{what}");
+    }
     let s = stmt(false);
-    let (o, _) = prove(8, &s, &c, 7, none);
-    assert_eq!(verify(8, &s, &c, &o), Err(SigmaError::BadCredit));
     // the statement says whether the state's copy is there
     let (o, _) = prove(8, &s, &c, 7, Forge::default());
     let asked = WithdrawStmt {
@@ -549,6 +574,46 @@ fn second_credit_points() {
     let (o, _) = prove(8, &o_key, &c, 7, Forge::default());
     o_key.y_a = Some(G1Affine::zero());
     assert_eq!(verify(8, &o_key, &c, &o), Err(SigmaError::BadCreditSigma));
+}
+
+/// ZAP-0068: over two calls of circuit 9 under seeds of their own no draw is one value, the opening PoKs' nonces are not the
+/// links', and the product entry draws a seed of its own per call.
+#[test]
+fn second_credit_draws() {
+    let (s, c) = (stmt(true), auditor(X_C, [0x5a; 32]));
+    let pk = &keys(9).0;
+    let mut by_value = HashMap::<[u8; 32], Vec<String>>::new();
+    for _ in 0..2 {
+        let (o, t) = prove_withdraw_second_traced(
+            pk,
+            var(9),
+            &s,
+            &c,
+            withdraw_wit(),
+            None,
+            Forge::default(),
+        )
+        .unwrap();
+        let (credit, link) = (o.withdraw.credit.unwrap().1, o.withdraw.link.unwrap());
+        assert_ne!(credit.pok.a, credit.a[4], "a nonce repeated: credit");
+        assert_ne!(link.pok.a, link.a3, "a nonce repeated: auditor");
+        for d in t.draws {
+            let name = format!("{} role {} {}", d.link, d.role, d.coord);
+            by_value.entry(fr_bytes(&d.value)).or_default().push(name);
+        }
+    }
+    let repeats: Vec<_> = by_value.values().filter(|v| v.len() > 1).collect();
+    assert!(repeats.is_empty(), "a nonce repeated: {repeats:?}");
+
+    let call = || {
+        let o = prove_withdraw_second(pk, var(9), &s, &c, withdraw_wit()).unwrap();
+        let (credit, sigma) = o.withdraw.credit.unwrap();
+        [credit.d_w, credit.d_wa, sigma.a[0], sigma.a[2], o.copy.a6]
+    };
+    let (one, two) = (call(), call());
+    for i in 0..one.len() {
+        assert_ne!(one[i], two[i], "two calls, one draw: point {i}");
+    }
 }
 
 /// The bytes entries over the same statement; an encoding out of its form is `Input`.

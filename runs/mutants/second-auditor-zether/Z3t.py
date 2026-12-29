@@ -16,6 +16,7 @@ _forms = _t("second_tax_link_forms")
 _lines = _t("second_tax_each_equation")
 _points = _t("second_tax_points")
 _keys = _t("second_tax_keys")
+_only = _t("second_tax_points_only_with_c")
 
 TASKS["Z3t"] = [
     (
@@ -39,8 +40,8 @@ TASKS["Z3t"] = [
         _forms,
         "[(L7, 0)]",
     ),
-    ("l7-dropped", _s("second.filter(|_| j == 0) {\n            eqs", "second.filter(|_| j == 9) {\n            eqs"), _lines, "left: Ok([])"),
-    ("l7-on-leg-1", _s("second.filter(|_| j == 0) {\n            eqs", "second.filter(|_| j == 1) {\n            eqs"), _forms, "(L7, 0)"),
+    ("l7-dropped", _s("second.filter(|_| j == 0) {\n            let terms", "second.filter(|_| j == 9) {\n            let terms"), _lines, "left: Ok([])"),
+    ("l7-on-leg-1", _s("second.filter(|_| j == 0) {\n            let terms", "second.filter(|_| j == 1) {\n            let terms"), _forms, "(L7, 0)"),
     ("digest-without-the-second-auditor", [(f"{POOL}/tax_ctx.rs", "p.extend(self.second);", "p.extend(self.second.map(|_| [0u8; 32]));")], _t("second_tax_entry"), "digest"),
     ("digest-under-the-twins-struct", [(f"{POOL}/tax_ctx.rs", "Some(_) => (SECOND_PAY_TYPE, SECOND_CTX_TYPE)", "Some(_) => (PAY_TYPE, CTX_TYPE)")], _t("second_tax_entry"), "digest"),
     ("credit-hash-without-the-copy", [(f"{POOL}/tax_ctx.rs", "keccak(&credit.abi())", "keccak(&TaxCredit { c_a2: None, ..credit.clone() }.abi())")], _t("second_tax_entry"), "digest"),
@@ -49,6 +50,12 @@ TASKS["Z3t"] = [
     ("second-ua-of-another-key", _s("        if self.second.is_some_and(|(y, ua)| zether_ua(&y) != ua) {\n", "        if false {\n"), _keys, "assertion failed"),
     ("copy-may-be-the-identity", _s("let own = p.second.is_some() && own && !skip.identity;", "let own = false && own && !skip.identity;"), _points, "left: Err(BadTaxSigma)"),
     ("commitment-may-be-the-identity", _s("        [y_c, own[0], own[1], c.legs[0].d_a, s.legs[0].a3]\n", "        [y_c, own[0], own[0], c.legs[0].d_a, s.legs[0].a3]\n"), _points, "a7"),
-    ("twins-shape-without-the-copy", _s("    if c.c_a2.is_some() != second || s.a7.is_some() != second {\n        return false;\n    }\n", ""), _points, "no cA2"),
+    ("randomness-commitment-may-be-the-identity", _s("        [y_c, own[0], own[1], c.legs[0].d_a, s.legs[0].a3]\n", "        [y_c, own[0], own[1], c.legs[0].d_a, own[0]]\n"), _points, "a3"),
+    # with a second auditor `points_ok` refuses an absent point as O; the twin has this rule alone
+    ("twins-shape-with-a-copy", _s("(c.c_a2.is_some() != second ||", "((second && c.c_a2.is_none()) ||"), _only, "at the twin: [true, false]"),
+    ("twins-shape-with-an-a7", _s("s.a7.is_some() != second)", "(second && s.a7.is_none()))"), _only, "at the twin: [false, true]"),
+    ("the-states-points-without-its-auditor", _s("            c.c_a.is_zero() && s.a4.is_zero() && (t || j < p.t_legs())\n", "            c.c_a.is_zero() && (t || j < p.t_legs())\n"), _points, '("a4", 0)'),
+    ("the-states-randomness-without-its-auditor", _s("            let t = c.d_a.is_zero() && s.a3.is_zero() && s.z_t.is_zero();\n", "            let t = c.d_a.is_zero() && s.a3.is_zero();\n"), _points, "zT_1"),
+    ("l7-with-the-power-of-the-line-before", _s("eqs.last_mut().filter(|_| skip.own_weight)", "eqs.last_mut().filter(|_| true)"), _t("second_tax_l7_has_its_own_weight"), "left: Ok([])"),
     ("t-drawn-for-leg-1", _s("            usize::from(self.second.is_some())\n", "            2 * usize::from(self.second.is_some())\n"), _forms, "leg 1"),
 ]
