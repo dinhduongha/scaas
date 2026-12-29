@@ -23,6 +23,24 @@ omega = 8, eta = 140: P(sqrt ||o(c) c||_1 <= eta) = 0.9143 (the sampled set; ope
 4. Exactness of the norm proofs per relation (no wrap-around mod q)
 ====================================================================================================
 rel       m1  nex    alpha nbin    s3 e_s0     stdev3 log2 b_ l2: b^2+be^2  JL: 41 N b  (log2; q = 2^50.00)
+aud2m10  181  188    287.9   18  5.814e+04   2.54e+04   18.87        37.75       37.79  OK
+aud2m11  182  190    294.9   18  5.956e+04   2.54e+04   18.91        37.82       37.84  OK
+aud2m20  184  193    301.9   19  6.096e+04   2.54e+04   18.94        37.88       37.89  OK
+aud2m21  186  197    315.2   19  6.364e+04   2.54e+04   19.00        38.01       37.98  OK
+aud2m40  190  203    328.1   21  6.626e+04   2.54e+04   19.06        38.12       38.09  OK
+aud2m41  274  293    398.5   21  8.046e+04   2.54e+04   19.34        38.69       38.89  OK
+aud2m80  282  305    418.8   25  8.457e+04  5.079e+04   19.41        38.83       39.02  OK
+aud2m81  450  485    526.9   25  1.064e+05  5.079e+04   19.75        39.49       40.03  OK
+aud2s0   261  270    342.9   18  6.925e+04   2.54e+04   19.13        38.25       38.56  OK
+aud2s1   262  272    348.9   18  7.045e+04   2.54e+04   19.15        38.30       38.60  OK
+aud2t000  201  209    297.0   37  5.997e+04   2.54e+04   18.92        37.84       37.98  OK
+aud2t001  203  213    310.5   37  6.269e+04   2.54e+04   18.98        37.97       38.07  OK
+aud2t010  292  303    357.3   47  7.215e+04   2.54e+04   19.19        38.37       38.79  OK
+aud2t011  295  309    374.1   47  7.554e+04   2.54e+04   19.25        38.50       38.88  OK
+aud2t100  281  291    350.6   37   7.08e+04   2.54e+04   19.16        38.32       38.70  OK
+aud2t101  283  295    362.1   37  7.312e+04   2.54e+04   19.20        38.41       38.77  OK
+aud2t110  372  385    403.0   47  8.137e+04   2.54e+04   19.36        38.72       39.31  OK
+aud2t111  375  391    417.9   47   8.44e+04  5.079e+04   19.41        38.82       39.38  OK
 burn     178  183    273.2   17  5.517e+04   2.54e+04   18.80        37.60       37.67  OK
 dr        88   90    187.7    8  3.791e+04   1.27e+04   18.26        36.51       36.11  OK
 ds        81   84    197.0    0  3.979e+04   1.27e+04   18.33        36.65       36.08  OK
@@ -61,6 +79,24 @@ lambda of every header [4]: even, lambda log2 q = 200.00 >= 128: OK
 R1 JL projection R <- Bin^{256 x N} (LNP22 JL lemma, < 2^-128: a constant)   128.00 bits OK  unit-vector case 2^-128.99
 R2 Z_q amortization, lambda = 4 repetitions (q^-lambda, the headers')      200.00 bits OK  
 R3 R_q aggregation of quadratic relations (q^-(d/l) = q^-16)               800.00 bits OK  
+R4 aud2m10 c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-127.0 (the sum): OK
+R4 aud2m11 c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-127.0 (the sum): OK
+R4 aud2m20 c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-127.0 (the sum): OK
+R4 aud2m21 c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-127.0 (the sum): OK
+R4 aud2m40 c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-127.0 (the sum): OK
+R4 aud2m41 c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-127.0 (the sum): OK
+R4 aud2m80 c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-127.0 (the sum): OK
+R4 aud2m81 c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-127.0 (the sum): OK
+R4 aud2s0  c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-127.0 (the sum): OK
+R4 aud2s1  c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-127.0 (the sum): OK
+R4 aud2t000 c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-127.0 (the sum): OK
+R4 aud2t001 c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-127.0 (the sum): OK
+R4 aud2t010 c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-127.0 (the sum): OK
+R4 aud2t011 c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-127.0 (the sum): OK
+R4 aud2t100 c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-127.0 (the sum): OK
+R4 aud2t101 c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-127.0 (the sum): OK
+R4 aud2t110 c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-127.0 (the sum): OK
+R4 aud2t111 c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-127.0 (the sum): OK
 R4 burn    c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-127.0 (the sum): OK
 R4 dr      c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-127.0 (the sum): OK
 R4 ds      c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-127.0 (the sum): OK
@@ -86,4 +122,4 @@ R4 txm8    c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-12
 R4 txs0    c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-127.0 (the sum): OK
 R4 txs     c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-127.0 (the sum): OK
 
-GATE (n2560-kmax16384: set checks, exactness and FS rounds of 24 relations): MET
+GATE (n2560-kmax16384: set checks, exactness and FS rounds of 42 relations): MET
