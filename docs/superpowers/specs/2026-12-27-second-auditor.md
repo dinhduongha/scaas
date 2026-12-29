@@ -820,6 +820,25 @@ kinds 2, 3, 10, 11 and the PQZ kinds 4, 5, 12, 13, each with its statement view.
   the statement view takes the same struct. No struct that another entry shares gains a member. The structs' names
   are controller calls, made with the contract task. Tests: each entry's ABI holds the twin's structs unchanged
   (their typehashes pinned as built) and one struct more; a field of this spec passed outside it has no entry.
+- **A flat parameter of the twin may stand in that struct** (controller call 2026-12-29, the owner may override;
+  a general allowance, of which the state's auditor's fields above are one case). Found by the size probe: every
+  entry compiles in the one-struct shape except Zether's `mtxPoolPayWithTaxSecondAuditor`, which is one stack slot
+  too deep beside the twin's flat parameters, and compiles once `envelopePayee`, `envelopeTax` and `splitMemo`
+  stand inside its struct. So: an entry of this spec keeps its twin's flat parameters flat where it compiles so;
+  where it does not, the fewest of them that make it compile move into the entry's own struct, each under the
+  twin's name and type, and the commit names them with the compiler's message. Nothing else changes by it: a
+  moved field is still named and typed and nothing is packed (a field that is `bytes` on the twin is the same one
+  crypto object here); the twin's entry, its structs and their typehashes are untouched, and no shared struct
+  gains a member; what the payer signs is SAU-0031's and holds the same fields whichever side of the struct they
+  are passed on; the statement view takes the same shape as its entry; the node builds the call from named
+  fields as for any entry, and its row names the moved fields as members. Not for one entry alone: one rule for
+  every entry and family. **The shape is fixed once**: at the commit that names the moved fields an entry's shape is
+  settled and pinned by its selector and by the type string of its arguments; a later compiler, set or field never
+  derives it again, and a change of a pinned shape is a change of the interface with its own ruling, new vectors in
+  every client and the node's row. Tests: for each
+  entry, every parameter of its twin is present exactly once, flat or as a member, with the twin's name and
+  type; the type string of what is signed (SAU-0031) is pinned and does not name the argument's struct; a value
+  given both flat and as a member has no entry.
 - **Parameters.** The fields named here are members of that struct; "beside" below means beside the twin's
   structs, in it. Each entry takes the structs of its built twin's shape with the new named fields beside them, never
   inside a struct that another entry shares (`PqzTransferArgs`, `ZetherMulti` and the pool structs keep their

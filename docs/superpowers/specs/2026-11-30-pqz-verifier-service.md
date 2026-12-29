@@ -981,6 +981,44 @@ parts; C16): the effect is the op the holder signed (T27), so this is informatio
 and no item that joins a request and a UA. **ARCH-POS-0013 holds:** the verifier holds
 no PQZ or Zether key and decrypts nothing.
 
+**What the verifier learns, by operation** (2026-12-29; SPECIFIED as the text the clients show, [CLI-TUI-0035](../../decisions/CLI-TUI-0035.md)
+point 7; each row read against the entry's own struct in `PqzPoolTypes.sol` and VS-0003's map, not from a run). The
+verifier, its RPC nodes, a TLS terminator and a store that holds the request row see the whole request before
+inclusion, with the time and the network address it came from. "Later public" is what the landed call shows to
+everyone.
+
+| Operation | The UA that asks (VS-0003) | Named in the clear | Hidden from the verifier too | Learned beyond the landed call |
+|---|---|---|---|---|
+| plain transfer, taxed payment | the sender | the sender, the receivers, the tax's parties, terms and `payId`, the auditor, the fee; later public | the amounts | the operation before it lands, and one that never lands |
+| burn, unwrap, refresh | the sender | the sender, the recipient, the public amount (a refresh: none); later public | the remaining balance | the same |
+| public deposit | nobody: it has no proof and no request | | | nothing |
+| roll-over (the public one, and the holder-signed one of an opening token) | nobody: it has no proof, no request and no verdict (no row in VS-0003) | | | nothing |
+| hidden deposit, step 1 | the depositor | the depositor, the commitment, the delivery; later public | the amount, the note | the same as the first row |
+| hidden deposit, step 2 | the depositor | the deposit's number and the leaf; later public | the amount, the note | the same |
+| public withdraw | the relayer, or the recipient | the recipient, the amount, the nullifier, `relayer`, `feeRecipient`, the fees, the root and the association root, the change leaf, the memo word, the delivery, the link's commitment; later public | which deposit the note came from, the change's value | the same; and the address may join it to a deposit (below) |
+| step A | the relayer, or the recipient | as the public withdraw, with the commitment `cw` and its memo word in place of the amount, and `feeB`; later public | the amount; which deposit; the change's value | the same |
+| step B | the relayer, or the recipient of the step-A record | the nullifier, the recipient's key version, `relayer`, `feeRecipient`, the payout's ciphertexts and, on an opening token, its sealed openings; later public | the amount | the same |
+| taxed pool payment | the relayer, or the recipient of the step-A record | the nullifier, `relayer`, `feeRecipient`, the tax account, the fee payee, the key versions, the class, the rule's words and `payId`, which joins the payment to its invoice, the legs' ciphertexts, the envelopes or the sealed reference; later public | the amounts | the same |
+| link | the relayer, or the recipient the link pays | the nullifier, the link's hash, `relayer`, `feeRecipient`, the auditor's ciphertext; later public | what the ciphertext holds | the same |
+| ragequit | the depositor | the depositor, the deposit's number, the leaf's index, the nullifier, the payout's kind, the key version and, where it is public, the amount, where it is hidden its ciphertexts and on an opening token its sealed openings; later public | the value of a hidden payout | the same |
+| disclosure (`verifyTransferAmount`) | by `subjectRole`: the sender, the leg's receiver or the entry's auditor | the entry, the leg and **the amount** | | **everything: a disclosure never lands**, so the verifier, its RPC nodes and a TLS terminator, and nobody else, learn the amount |
+
+**One network address can join a deposit and a spend.** Which deposit a note came from is hidden in the request's
+bytes only. A depositor sends step 1 and step 2 under its own UA from its device; if the same device later sends the
+request of a spend of that note, the one address joins the two, whatever the proof hides. Nothing new is built
+against it; what exists: a relayer asks in the spender's place (the request's subject is then the relayer), or the
+request goes by a store, which the verifier reads without learning who put the row, while the store's operator sees
+the address instead. A client's review of a spend says which of the three holds for it. In every row the verifier
+holds no key that opens a ciphertext and decrypts nothing ([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md)).
+
+**"Hidden" on a token of its own key without the opening.** There the column "hidden from the verifier too" holds
+only while the verifier has not recovered the holder's key of that token: a dishonest or compromised verifier can
+recover it from the holder's public reactions, and then reads that holder's amounts on that token
+([CTR-PQZ-0037](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0037); the exposure the holder accepts per token,
+[PQP-0142](2026-11-30-pqz-anonymity-ua-rs.md#PQP-0142)). A client that shows a row of this table for such a token
+shows this condition with it, and never "hidden" alone beside the acceptance. On a token with the opening and on a
+`PRECOMPILE` token the column holds as written.
+
 <a id="VS-0063"></a>**9.4 Replay.** A verdict binds the token and chain in its domain, `statementHash` (the op, the parties, and for a
 debit or a pool op its `validUntilBlock`; a disclosure statement has none, its time limit is the verdict's `validUntil`) and
 `proofHash`; it is useless on another chain, token or statement, and the token refuses a stale one. A
