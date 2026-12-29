@@ -86,7 +86,7 @@ contract ZetherSecondAuditorOpeningTest is Aud2Vectors {
         _pool(vm.readFile(string.concat(d, "aud2_credit.json")), 5, ".statement", ".credit.dWa", ".credit.cWa2");
         _pool(
             vm.readFile(string.concat(d, "aud2_tax_proofs.json")),
-            4,
+            5,
             ".args",
             ".credit.legs[0].dA",
             ".credit.legs[0].cA2"

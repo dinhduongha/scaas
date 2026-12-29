@@ -443,7 +443,7 @@ contract ZetherSecondAuditorTaxVerifierTest is Aud2Vectors {
         assertTrue(j.readBool(string.concat(at, ".isolated")), id);
         (bytes memory st, bytes memory pr) = _pair(j, string.concat(at, ".bad"));
         assertFalse(caller.verify(tip, st, pr), string.concat(id, ": ACCEPTED"));
-        (bool reached,, IZetherTaxInnerProductVerifier.TaxFold memory f,) = _fold(st, pr);
+        (bool reached,,,) = _fold(st, pr);
         _refusals(st, pr);
         _lines(st, pr);
         uint256[] memory b = _broken();
@@ -456,7 +456,6 @@ contract ZetherSecondAuditorTaxVerifierTest is Aud2Vectors {
             return;
         }
         assertEq(rules.length, 0, string.concat(id, ": breaks no rule of the bytes"));
-        assertEq(_sum(f), _weighted(f.rho), string.concat(id, ": the fold holds each line under its weight"));
         (uint256 row, uint256 n) = _brokenRanges(st, pr);
         if (_starts(check, "range ") || _starts(check, "shift ")) {
             assertEq(b.length, 0, string.concat(id, ": every line holds"));
@@ -473,6 +472,41 @@ contract ZetherSecondAuditorTaxVerifierTest is Aud2Vectors {
         }
         assertEq(b.length, 1, string.concat(id, ": one line"));
         assertEq(names[b[0]], _lineOf(check, id), id);
+    }
+
+    /// The fold's known answer on the same rows: what the verifier hands over sums to each broken line under its own weight.
+    function test_aud2Tax_negativesFold() public {
+        string memory j = vm.readFile(NEG);
+        string[5] memory section = ["second", "sigma", "rule", "shift", "wrap"];
+        uint256 folds;
+        for (uint256 s; s < 5; ++s) {
+            string memory at = string.concat(".", section[s], ".rows");
+            uint256 n = _count(j, at);
+            for (uint256 i; i < n; ++i) {
+                (bytes memory st, bytes memory pr) = _pair(j, _k(at, i, ".bad"));
+                (bool reached,, IZetherTaxInnerProductVerifier.TaxFold memory f,) = _fold(st, pr);
+                if (!reached) continue;
+                _lines(st, pr);
+                string memory id = j.readString(_k(at, i, ".id"));
+                assertEq(_sum(f), _weighted(f.rho), string.concat(id, ": the fold holds each line under its weight"));
+                ++folds;
+            }
+        }
+        assertGt(folds, 26, "every row of sigma, rule, shift and wrap, and more of second");
+    }
+
+    /// A point outside the group in the place of `C_aud2_0`, which no refusal by the bytes names: the one MSM reverts.
+    function test_aud2Tax_pointsOutsideTheGroup() public {
+        (bytes memory st, bytes memory pr) = _pair(vm.readFile(POS), ".rows[0]");
+        assertEq(_lp(st, 0, 4), vm.readFile(POS).readBytes(".rows[0].legs[0].cAud2"), "C_aud2_0");
+        for (uint256 y = 1; y < 3; ++y) {
+            bytes memory bad = _put(st, PTS + 11 * P, _outside(y));
+            assertEq(_lp(bad, 0, 4), _outside(y), "in its place");
+            (bool reached,,,) = _fold(bad, pr);
+            assertTrue(reached, "no refusal before");
+            vm.expectRevert(G1Bls12381.BadPoint.selector);
+            caller.verify(tip, bad, pr);
+        }
     }
 
     /// The line `sigma <Equation>` names, with the leg `id` gives.
@@ -540,8 +574,10 @@ contract ZetherSecondAuditorTaxVerifierTest is Aud2Vectors {
             uint256 at = _pl(2) * P + 32 * i;
             assertFalse(caller.verify(tip, st, _put(pr, at, abi.encode(_word(pr, at) + R))), "z + r");
         }
-        assertFalse(caller.verify(tip, st, bytes.concat(pr, hex"00")), "a byte more");
-        assertFalse(caller.verify(tip, st, _cut(pr, 0, pr.length - 32)), "a word less");
+        (bool reached,,,) = _fold(st, bytes.concat(pr, hex"00"));
+        assertFalse(reached, "a byte more");
+        (reached,,,) = _fold(st, _cut(pr, 0, pr.length - 32));
+        assertFalse(reached, "a word less");
         assertFalse(caller.verify(tip, "", pr), "no statement");
     }
 

@@ -387,8 +387,8 @@ contract PoolSecondAuditorTaxTest is Aud2Vectors {
         PoolVerifierTwin plonk = new PoolVerifierTwin(address(0x0b), address(0x0c), address(0x0f));
         PoolSigmaHarness built = new PoolSigmaHarness();
         string memory j = vm.readFile(string.concat(DIR, PROOFS));
-        assertEq(_count(j, ".rows"), 4, "the file's rows");
-        for (uint256 i; i < 4; ++i) {
+        assertEq(_count(j, ".rows"), 5, "the file's rows");
+        for (uint256 i; i < 5; ++i) {
             Row memory r = this.load(PROOFS, i);
             string memory at = _k(".rows", i, "");
             string memory id = j.readString(string.concat(at, ".id"));
@@ -603,11 +603,7 @@ contract PoolSecondAuditorTaxTest is Aud2Vectors {
 
     function _negative(string memory j, string memory at, string memory id, Row memory r) internal view {
         uint256[] memory b = _broken();
-        (bool reached,, IZetherTaxInnerProductVerifier.TaxFold memory f) = _fold(r);
-        if (reached) {
-            bytes memory sum = G1Bls12381.msm(bytes.concat(tip.foldGenerators((_ext(f) - 3) / 2), f.points), f.scalars);
-            assertEq(sum, _weighted(f.rho), string.concat(id, ": the fold holds each line under its weight"));
-        }
+        bool reached = _reaches(r);
         if (vm.keyExistsJson(j, string.concat(at, ".refusedAt"))) {
             assertTrue(reached, id);
             assertEq(rules.length, 0, string.concat(id, ": no rule"));
@@ -633,6 +629,39 @@ contract PoolSecondAuditorTaxTest is Aud2Vectors {
         assertEq(b.length, 0, string.concat(id, ": every line holds"));
         assertEq(rules.length, 1, string.concat(id, ": one rule"));
         assertEq(rules[0], rule, id);
+    }
+
+    /// The fold's known answer on the same rows: what the verifier hands over sums to each broken line under its own weight.
+    function test_aud2PoolTax_negativesFold() public {
+        string memory j = vm.readFile(string.concat(DIR, NEGATIVE));
+        uint256 n = _count(j, ".rows");
+        uint256 folds;
+        for (uint256 i; i < n; ++i) {
+            string memory at = _k(".rows", i, "");
+            if (!vm.keyExistsJson(j, string.concat(at, ".of")) || !j.readBool(string.concat(at, ".isolated"))) {
+                continue;
+            }
+            Row memory r = this.load(NEGATIVE, i);
+            (bool reached,, IZetherTaxInnerProductVerifier.TaxFold memory f) = _fold(r);
+            if (!reached) continue;
+            _relation(r);
+            bytes memory sum = G1Bls12381.msm(bytes.concat(tip.foldGenerators((_ext(f) - 3) / 2), f.points), f.scalars);
+            string memory id = j.readString(string.concat(at, ".id"));
+            assertEq(sum, _weighted(f.rho), string.concat(id, ": the fold holds each line under its weight"));
+            ++folds;
+        }
+        assertEq(folds, 13, "rows of a line");
+    }
+
+    /// A point outside the group in the place of `cA2_0`, which no refusal by the bytes names: the one MSM reverts.
+    function test_aud2PoolTax_pointsOutsideTheGroup() public {
+        Row memory r = this.load(TRANSCRIPT, 3);
+        for (uint256 y = 1; y < 3; ++y) {
+            r.c.net.cA2 = _g1(_outside(y));
+            assertTrue(_reaches(r), "no refusal before");
+            vm.expectRevert(G1Bls12381.BadPoint.selector);
+            this.verify(tip, r);
+        }
     }
 
     /// A line's name without its leg.
@@ -739,7 +768,7 @@ contract PoolSecondAuditorTaxTest is Aud2Vectors {
     }
 
     /// The words' part of the check is the built verifier's: on the words of every payment of `tax_proofs.json`, the 128-bit lists
-    /// among them, which no row with a second auditor has, both reach the fold with the same generators and the same list.
+    /// among them, both reach the fold with the same generators and the same list.
     function test_aud2PoolTax_rangeListIsTheBuiltVerifiers() public {
         ZetherPoolTaxVerifier twin = new ZetherPoolTaxVerifier(tip);
         vm.etch(address(tip), address(probe).code); // the built verifier's constructor takes no probe
@@ -812,7 +841,7 @@ contract PoolSecondAuditorTaxTest is Aud2Vectors {
     /// The link and its range proofs alone, per form.
     function test_aud2PoolTax_gas() public {
         string memory j = vm.readFile(string.concat(DIR, PROOFS));
-        for (uint256 i; i < 4; ++i) {
+        for (uint256 i; i < 5; ++i) {
             Row memory r = this.load(PROOFS, i);
             vm.cool(address(tip));
             uint256 g = gasleft();
