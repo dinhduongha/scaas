@@ -294,6 +294,12 @@ const GIVEN: &[(&str, &str, &str)] = &[
         "l.with(|s|{letseed=s.first_chunk::<32>().ok_or(Error::Argument)?;store_seal::store_name(seed,STORE_NAME,&chain_uid,&token,of)})",
     ),
     (
+        // the payer's opening made again: numbers of the chain and ciphertexts to the payee
+        "resend.rs",
+        "pool_resend",
+        "Ok(PqzPoolResend{chain_uid:t.chain_uid,token:t.token,deposit_no,leaf_index,kem_version:request.kem_version,kem_ct,sealed_note,})",
+    ),
+    (
         "recover.rs",
         "pool_recover",
         "l.recover_in(p,&c)",
