@@ -4,7 +4,15 @@
 # Likely causes, not proven: the pool's bodies in a layer of their own behind hooks and ZetherTaxLib's layout (the taxed
 # payments, the pool's entries, the exclusion); the selectors' order in the regenerated faces and modules of kinds 10 and 11
 # (their ordinary entries); a pool token's creation has its pool part moved into module A's linked call.
-# The account accesses before and after (reads, writes, their order, the calls) are compared apart; not run at this commit.
+# The account accesses of 85 of these calls, before (f17d48c67) and after (8bdc1972f), by forge's state-diff recording around the
+# measured call: the storage reads and writes with their slots and values, their order, and the calls with their kind, depth, value
+# and input are EQUAL in all 85; addresses are renamed by first appearance, for a library's address moves with its code.
+#   calls recorded: the ordinary entries of the regulated kinds 10 and 11 (55); mtxConfidentialTransfer and its Compact form at 1 to
+#   16 payees on kind 10 (26); mtxPoolDepositHidden (4).
+#   The largest rows: the hidden deposit with creator delivery (+692) 89 calls, 111 reads, 115 writes; mtxConfidentialTransfer to one
+#   payee (-67) 62 calls, 61 reads, 48 writes; mtxRollOverSigned with a UA fee (-66) 41 calls, 30 reads, 19 writes: the same both times.
+#   Three of the 85 are the first call of their test: forge deploys the linked libraries inside that recording, the same number both
+#   times and in another order; what follows them is equal.
 
 ## per entry: rows, range
 createToken: 1 rows, +8305
