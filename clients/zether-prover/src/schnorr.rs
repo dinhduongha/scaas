@@ -551,7 +551,7 @@ impl<C: ZCurve> SecondEntry<C> {
         second_auditor: [u8; 32],
     ) -> Result<Self, ZError> {
         let n = point_len::<C>();
-        if ![6, 11, 16].contains(&(record.len() / n)) || record.len() % n != 0 {
+        if ![6, 11, 16].contains(&(record.len() / n)) || !record.len().is_multiple_of(n) {
             return Err(ZError::BadStatement(
                 "not the record of a pool credit with a second auditor",
             ));

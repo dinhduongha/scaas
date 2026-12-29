@@ -10,6 +10,8 @@ use ark_bls12_381::{Fr, G1Affine};
 use ark_ec::{AffineRepr, CurveGroup};
 use ark_ff::{BigInteger, PrimeField, Zero};
 use jf_relation::Circuit;
+use rand_chacha::rand_core::SeedableRng;
+use rand_chacha::ChaCha20Rng;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
@@ -36,6 +38,9 @@ use zether_pool::tax_ctx::{
 use zether_pool::tax_kat::{self, record_json};
 use zether_pool::tax_sigma::{SigmaLeg, TaxForge};
 use zether_pool::tree::{zeros, Tree, DEPTH};
+use zether_prover::curve::Bls12381;
+use zether_prover::keys::ZetherKey;
+use zether_prover::schnorr::{open_second_auditor, verify_second_opening, SecondEntry};
 use zether_prover::tax::Block;
 use zether_prover::tax_build::{kem_public_key, EnvelopeTo, Role};
 
@@ -2279,6 +2284,27 @@ fn second_json(
     v
 }
 
+/// The opening of kind 4 of the second auditor whose secret is `x` over a pool credit's `record` (SAU-0050), which holds.
+fn second_opening(
+    d: &Domain,
+    nf: [u8; 32],
+    record: &[u8],
+    x: u64,
+    amount: u64,
+    seed: u8,
+) -> Result<Value, String> {
+    let e = |x: zether_prover::ZError| x.to_string();
+    let key = ZetherKey::<Bls12381>::from_secret(x.into()).map_err(e)?;
+    let entry = SecondEntry::of_pool_credit(d.chain_id, d.chain_uid, d.token, nf, record, key.ua())
+        .map_err(e)?;
+    let mut rng = ChaCha20Rng::from_seed([seed; 32]);
+    let opening = open_second_auditor(&entry, amount, &key, &mut rng).map_err(e)?;
+    verify_second_opening(&entry, amount, &opening).map_err(e)?;
+    Ok(
+        json!({"entryRef": hx(&nf), "index": 0, "amount": amount.to_string(), "opening": hx(&opening)}),
+    )
+}
+
 /// The second auditor's files (plan 2026-12-27-second-auditor, Z3), over the test string's built keys: hidden withdraws with
 /// one (SAU-0013), each row judged by the reference verifier. They read no file of the directory.
 fn second(check: bool, dir: &Path, k: &Keys) -> Result<(), String> {
@@ -2354,14 +2380,17 @@ fn second(check: bool, dir: &Path, k: &Keys) -> Result<(), String> {
         let mut row = second_json(id, &st, &c, &o, seed);
         row["name"] = json!(name);
         row["digestAtLeastR"] = json!(fr_bytes(&o.withdraw.public.ctx) != o.withdraw.digest);
-        row["creditRecord"] = json!(hx(&o.record(&st.y_rcpt).ok_or("a credit")?));
+        let record = o.record(&st.y_rcpt).ok_or("a credit")?;
+        let nf = fr_bytes(&o.withdraw.public.nf);
+        row["creditRecord"] = json!(hx(&record));
+        row["opening"] = second_opening(&st.domain, nf, &record, X_C, W, seed)?;
         let of = |r: &&sigma::Record| r.init == sigma::INIT_CREDIT_AUD2;
         let r = t.transcripts.iter().find(of).ok_or("a transcript")?;
         row["creditTranscript"] = record_json(r);
         rows.push(row);
     }
     put_file(check, dir, "aud2_credit.json", "aud2",
-        "SAU-13, SAU-33, SAU-38: hidden withdraws with a second auditor over the INSECURE test string, circuits 8, 9 and 15 under their built keys: the statement digest of ZetherPoolWithdrawHiddenSecondAuditorCtx, the credit with cWa2, its link with a6 (line 6: zW*G + zT*Y_c == a6 + e*cWa2), the transcript, the stored record. Test secrets only (Y_c = 0xc0c0*G).",
+        "SAU-0013, SAU-0033, SAU-0038, SAU-0050: hidden withdraws with a second auditor over the INSECURE test string, circuits 8, 9 and 15 under their built keys: the statement digest of ZetherPoolWithdrawHiddenSecondAuditorCtx, the credit with cWa2, its link with a6 (line 6: zW*G + zT*Y_c == a6 + e*cWa2), the transcript, the stored record, the opening of kind 4 by which C proves the amount off chain. Test secrets only (Y_c = 0xc0c0*G).",
         json!({"srs": SRS, "rows": rows}))?;
 
     let mut bad = vec![];
@@ -2520,7 +2549,7 @@ fn second(check: bool, dir: &Path, k: &Keys) -> Result<(), String> {
     };
     add("a built hidden withdraw", &st, &c, &o, None)?;
     put_file(check, dir, "aud2_credit_negative.json", "aud2",
-        "SAU-13, SAU-33: refused hidden withdraws with a second auditor, circuit 8; refusedAt names the one line of the credit's link whose absence takes the row, refusedBy the reference verifier's answer; a row of a wrong value is proved with that value in the credit before the challenge.",
+        "SAU-0013, SAU-0033: refused hidden withdraws with a second auditor, circuit 8; refusedAt names the one line of the credit's link whose absence takes the row, refusedBy the reference verifier's answer; a row of a wrong value is proved with that value in the credit before the challenge.",
         json!({"srs": SRS, "rows": bad}))?;
     println!(
         "zether-pool second auditor's vectors: 2 files {}",

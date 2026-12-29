@@ -16,6 +16,7 @@ from mutants_lib import main
 
 ZP = "clients/zether-prover"
 SRC = f"{ZP}/src"
+POOL = f"{ZP}/pool/src"
 CAPPED = "" if os.environ.get("CAPPED_SCOPE") else "scripts/capped "
 
 
@@ -24,8 +25,13 @@ def zp(file, name):
     return f"cd {ZP} && {CAPPED and '../../' + CAPPED}cargo test --locked -j 2 --features hazmat,test-hooks --test {file} -- --exact {name}"
 
 
+def pool(file, name):
+    """One test of the pool crate, by its name in one file."""
+    return f"cd {ZP}/pool && {CAPPED and '../../../' + CAPPED}cargo test --locked --release --features test-hooks --test {file} -- --exact {name}"
+
+
 TASKS = {}
-ORDER = ["Z1"]
+ORDER = ["Z1", "Z3"]
 DEFS = Path(__file__).parent / "mutants" / "second-auditor-zether"
 for _task in ORDER:
     _path = DEFS / f"{_task}.py"
