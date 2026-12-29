@@ -368,6 +368,8 @@ fn every_answer_that_holds_a_salt_has_a_sink() {
     want.extend(SALT_REVIEWED.map(String::from));
     // no salt: the item ties whoever hands it over to a withdraw (PFS-0030)
     want.insert("confidential pqz-anon-link-proof".into());
+    // the carrier's text holds the invoice, its salt within, which no field's name tells
+    want.extend(["qr export", "qr pay-request"].map(String::from));
     assert_eq!(
         have, want,
         "left: with a sink; right: whose answer holds a salt"
@@ -4948,11 +4950,16 @@ fn qr_commands_carry_an_invoice() {
     };
     let read = |f: &str| std::fs::read_to_string(f).unwrap();
     // the payee is the signer's own UA
-    let key = json!({"Holder": {"key": {"Ua": {"seed": w.seed, "kind": 0x0101, "account": 0, "index": 0}}}}).to_string();
-    invoice["to"] = zether_world::hex(&registry_world::ua(registry_world::P256)).into();
+    let key = |kind: u16| {
+        json!({"Holder": {"key": {"Ua": {"seed": w.seed, "kind": kind, "account": 0, "index": 0}}}})
+            .to_string()
+    };
+    const MLDSA44: u16 = 0x0130;
+    invoice["to"] = zether_world::hex(&registry_world::ua(MLDSA44)).into();
     let plain = w.file("plain", &invoice.to_string(), 0o600);
     let open = ["--unlock", &w.seed, "--passphrase-fd", "4"];
-    let sign = |options: &[&str], f: &str, answer: &str| {
+    let sign_by = |kind: u16, options: &[&str], f: &str, answer: &str| {
+        let key = key(kind);
         let a = [
             "qr",
             "sign-request",
@@ -4967,6 +4974,7 @@ fn qr_commands_carry_an_invoice() {
         ];
         w.by(&[&open, options].concat(), &a, answer)
     };
+    let sign = |options: &[&str], f: &str, answer: &str| sign_by(MLDSA44, options, f, answer);
     let before = w.asked();
     let f = new();
     let o = sign(&[], &f, "n\n");
@@ -4978,6 +4986,9 @@ fn qr_commands_carry_an_invoice() {
         "what is signed is shown"
     );
     assert!(std::fs::metadata(&f).is_err(), "a file without the answer");
+    // a kind that can hold no PQZ key signs no invoice of one
+    let o = sign_by(registry_world::P256, &["--yes"], &f, "");
+    assert_eq!(code(&o), "Argument");
     let signed = new();
     let o = sign(&["--yes"], &signed, "");
     assert_eq!(code(&o), "Ok", "{}", err(&o));
@@ -5157,7 +5168,7 @@ fn amount_flags_name_the_process_list() {
             noted += 1;
         }
     }
-    assert_eq!(noted, 43);
+    assert_eq!(noted, 51);
 }
 
 #[cfg(feature = "dev-chain-profiles")]
