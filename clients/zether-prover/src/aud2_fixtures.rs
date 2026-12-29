@@ -14,14 +14,22 @@ use crate::aud2::{
     direct_binding, op_tag_aud2, op_tag_label_aud2, proof_system_id_aud2, prove_transfer_second,
     verify_transfer_second, SecondPayment, SecondTransferProof, SecondTransferStatement,
 };
+use crate::aud2_tax::{
+    op_tag_tax_aud2, proof_system_id_tax_aud2, prove_tax_second, verify_tax_second,
+    SecondTaxPayment, SecondTaxProof, SecondTaxStatement, OP_TAG_LABEL_AUD2,
+};
 use crate::bulletproofs::Gens;
 use crate::curve::{
     encode_point, encode_scalar, generator, keccak256, ua_of, Bls12381, Fr, ZCurve, G,
 };
 use crate::envelope::NamedAuditor;
 use crate::schnorr::{open_second_auditor, verify_second_opening, SecondEntry};
-use crate::tax_fixtures::{acc_of, fr, key};
+use crate::tax::{Amounts, Block, Check, Equation, TaxStatement};
+use crate::tax_build::{EnvelopeTo, PayRef, Role};
+use crate::tax_fixtures::{self, acc_of, forged_as, fr, key, terms, MERGED};
+use crate::tax_proof::hooks::{self as tax_hooks, EditSecond, Forge};
 use crate::transcript::{hash_to_scalar, Op, Transcript};
+use crate::vectors::{block_json, cases_sharing, tax_kem};
 use crate::zether::{Binding, Header, MultiTransferWitness, TransferMode};
 
 type C = Bls12381;
@@ -340,10 +348,13 @@ pub fn only(g: &Gens<C>, c: &Case) -> Result<(), String> {
 /// The files of the forms with a second auditor in `smartcontracts/vectors/zether/`, `(name, value)`.
 pub fn files() -> Vec<(String, Value)> {
     let g = Gens::<C>::new();
+    let wide = Gens::<C>::wide();
     vec![
         ("aud2_transfer.json".into(), transfer_json(&g)),
         ("aud2_transfer_negative.json".into(), negative_json(&g)),
         ("aud2_opening.json".into(), opening_json(&g)),
+        ("aud2_tax.json".into(), tax_json(&wide)),
+        ("aud2_tax_negative.json".into(), tax_negative_json(&wide)),
     ]
 }
 
@@ -523,5 +534,261 @@ fn opening_json(g: &Gens<C>) -> Value {
         "kind": 4,
         "domainKeccak": hx(&keccak256(b"SCAAS-ZETHER-DISCLOSE-V2")),
         "rows": rows,
+    })
+}
+
+// ---- the taxed payment (SAU-0012) ----
+
+/// A statement of `Z_TX_TAX2`, its proof, the one check that refuses it, beside its control ([`crate::tax_fixtures`]).
+fn tax_case(
+    g: &Gens<C>,
+    (id, auditor, check, refusal): (String, bool, Check, &'static str),
+    y_c: P,
+    how: Forge<C>,
+    seed: u64,
+) -> tax_fixtures::Case {
+    let own = Some(key(SECOND).y);
+    let p = tax_fixtures::plain_payment(auditor);
+    let control = Forge::default();
+    tax_fixtures::Case {
+        id,
+        check,
+        refusal,
+        bad: forged_as(g, Some(y_c), &p, how, seed),
+        control: forged_as(g, own, &p, control, 1_000 + u64::from(auditor)),
+    }
+}
+
+/// What the form adds to the built one's negatives: its copy, its key, and leg 0 without the state's copy.
+pub fn tax_cases(g: &Gens<C>) -> Vec<tax_fixtures::Case> {
+    const PARTY: &str = "SecondAuditorAsParty: Y_c is the sender's or a recipient's key";
+    let c = key(SECOND);
+    let delta = generator::<C>() * fr(5);
+    let x_c = c.x.inverse().expect("a key");
+    let mut cases = Vec::new();
+    let mut add = |id: &str, auditor: bool, check, refusal, y_c, how| {
+        let on = if auditor { "" } else { ", no state's copy" };
+        let seed = 1_010 + cases.len() as u64;
+        let row = (format!("{id}{on}"), auditor, check, refusal);
+        cases.push(tax_case(g, row, y_c, how, seed));
+    };
+    let second = |f: EditSecond<C>| Forge {
+        edit_second: Some(f),
+        ..Forge::default()
+    };
+    let edit = |f: tax_hooks::Edit<C>| Forge {
+        edit: Some(f),
+        ..Forge::default()
+    };
+    // the state's copies follow the t of their leg; C's is refitted by the forging prover
+    let under = |st: &mut TaxStatement<C>, w: &mut MultiTransferWitness<C>, t: Fr<C>| {
+        w.t[0] = t;
+        st.legs[0].d_aud = generator::<C>() * t;
+        if st.auditor_on() {
+            st.legs[0].c_aud = generator::<C>() * w.v[0] + st.y_a * t;
+        }
+    };
+    for a in [true, false] {
+        let e6 = Check::Sigma(Equation::E6Second);
+        add(
+            "E6Second: C_aud2_0 of another amount",
+            a,
+            e6,
+            MERGED,
+            c.y,
+            second(Box::new(move |s, _, _| s.1 += delta)),
+        );
+        add(
+            "E6Second: the copy of leg 1's amount",
+            a,
+            e6,
+            MERGED,
+            c.y,
+            second(Box::new(|s, _, w| {
+                s.1 = generator::<C>() * w.v[1] + s.0 * w.t[0];
+            })),
+        );
+        add(
+            "C_aud2_0 = O",
+            a,
+            Check::SecondCopyZero,
+            "C_aud2 = O",
+            c.y,
+            edit(Box::new(move |st, w| under(st, w, -w.v[0] * x_c))),
+        );
+        for (id, y, refusal) in [
+            ("Y_c = O", P::zero(), "Y_c = O"),
+            ("Y_c is the sender's key", key(0).y, PARTY),
+            ("Y_c is the payee's key", key(1).y, PARTY),
+            ("Y_c is the tax account's key", key(2).y, PARTY),
+            ("Y_c is the fee payee's key", key(3).y, PARTY),
+        ] {
+            add(id, a, Check::SecondKey, refusal, y, Forge::default());
+        }
+    }
+    add(
+        "Y_c = Y_a",
+        true,
+        Check::SecondKey,
+        "SecondAuditorAsParty: Y_c = Y_a",
+        key(AUDITOR).y,
+        Forge::default(),
+    );
+    // leg 0's randomness point is C's alone here: under another t C opens nothing (row 17)
+    add(
+        "E6Prime_0: D_aud_0 of another t",
+        false,
+        Check::Sigma(Equation::E6Prime),
+        MERGED,
+        c.y,
+        edit(Box::new(move |st, _| st.legs[0].d_aud += delta)),
+    );
+    add(
+        "D_aud_0 = O",
+        false,
+        Check::DAudZero,
+        "auditor on but D_aud = O",
+        c.y,
+        edit(Box::new(move |st, w| under(st, w, Fr::<C>::zero()))),
+    );
+    cases
+}
+
+/// An honest taxed payment with a second auditor: direct without the state's copies, relayed with them.
+pub fn tax_payment(b: &Block, a: Amounts, auditor: bool) -> SecondTaxPayment<C> {
+    let mut tax = tax_fixtures::payment(b, a, auditor, 1_000);
+    if !auditor {
+        tax.header.binding = payment(TransferMode::Hash, false, &[1]).header.binding;
+    }
+    tax.block.pay_id = [0x99; 32];
+    SecondTaxPayment {
+        tax,
+        y_c: key(SECOND).y,
+    }
+}
+
+fn tax_json(g: &Gens<C>) -> Value {
+    let t = [80_000, 7, 80_000, 7];
+    let wide = [80_000, 0, 100_000, 50];
+    let (two, three) = (terms(t, 1, None), terms(t, 1, Some([10_000, 0])));
+    let amounts = |n: u128, t: u128, f: u128, fee| Amounts { n, t, f, fee };
+    let forms = [
+        (
+            "M = 2, both auditors",
+            &two,
+            amounts(100_000, 8_007, 0, 0),
+            true,
+            false,
+        ),
+        (
+            "M = 2, C alone, a public fee",
+            &two,
+            amounts(100_000, 8_007, 0, 25),
+            false,
+            false,
+        ),
+        (
+            "M = 3, both auditors",
+            &three,
+            amounts(100_000, 8_007, 1_000, 0),
+            true,
+            false,
+        ),
+        (
+            "M = 3, C alone",
+            &three,
+            amounts(100_000, 8_007, 1_000, 0),
+            false,
+            false,
+        ),
+        (
+            "M = 2, C alone, a range of rates",
+            &terms(wide, 0, None),
+            amounts(100_000, 8_500, 0, 0),
+            false,
+            false,
+        ),
+        (
+            "M = 2, both auditors, both envelopes",
+            &two,
+            amounts(100_000, 8_007, 0, 0),
+            true,
+            true,
+        ),
+    ];
+    let row = |(i, (id, b, a, auditor, envelopes)): (
+        usize,
+        (&str, &Block, Amounts, bool, bool),
+    )| {
+        let mut p = tax_payment(b, a, auditor);
+        if envelopes {
+            let word = |s: &str| keccak256(format!("scaas.vectors.ztax.{s}").as_bytes());
+            let (salt, pay_no) = (word("salt"), word("payNo"));
+            let reference = PayRef { salt, pay_no };
+            p.tax.block.pay_id = reference.pay_id();
+            p.tax.reference = Some(reference);
+            let to = [(Role::Payee, 3, 1), (Role::TaxAccount, 4, 2)];
+            let to = to.map(|(role, kem_version, i)| EnvelopeTo {
+                role,
+                kem_version,
+                kem_pk: tax_kem(i).1,
+            });
+            p.tax.envelopes = to.to_vec();
+        }
+        let mut r = rng(0x7461_7832 + i as u64);
+        let t = prove_tax_second(g, &key(0), &p, &mut r).expect("a row");
+        let (st, w) = (&t.statement, &t.witness);
+        let (stmt, proof) = (st.encode(), t.proof.encode());
+        assert!(SecondTaxStatement::<C>::decode(&stmt).expect("decodes") == *st);
+        let ranges = b.ranges().expect("the block's list");
+        assert!(SecondTaxProof::<C>::decode(&proof, &ranges).expect("decodes") == t.proof);
+        let tr = verify_tax_second(g, &stmt, &proof).expect("verifies");
+        let (rho, weights) = tax_hooks::fold_of(g, &stmt, &proof, true).expect("a valid proof");
+        let weights = weights
+            .iter()
+            .map(|(e, w)| json!({"line": e, "weight": sc(w)}));
+        let (x, h) = (&st.tax, &st.tax.header);
+        let legs = x.legs.iter().enumerate().map(|(j, l)| {
+            let c = if j == 0 { st.c_aud2 } else { P::zero() };
+            json!({"yTo": pt(&l.y_t), "cOut": pt(&l.c_out), "cAud": pt(&l.c_aud), "dAud": pt(&l.d_aud), "cAud2": pt(&c)})
+        });
+        let env = t.envelopes.iter().map(|e| {
+            json!({"role": e.role as u8, "kemVersion": e.kem_version.to_string(), "envelope": hx(&e.bytes)})
+        });
+        json!({
+            "id": id, "feeLeg": b.fee_leg(), "auditorOn": auditor, "header": header_json(h), "words": block_json(&x.block),
+            "taxClass": x.tax_class, "yFrom": pt(&x.y_f), "yAuditor": pt(&x.y_a), "ySecondAuditor": pt(&st.y_c),
+            "secondAuditorUA": hx(&ua_of::<C>(&st.y_c)), "accC": pt(&x.acc.c), "accD": pt(&x.acc.d), "dOut": pt(&x.d_out),
+            "cDeb": pt(&x.c_deb), "legs": legs.collect::<Vec<_>>(), "envelopes": env.collect::<Vec<_>>(),
+            "statement": hx(&stmt), "proof": hx(&proof), "witness": witness_json(w),
+            "challenges": challenges_json(&tr),
+            "foldRho": sc(&rho), "foldWeights": weights.collect::<Vec<_>>(),
+            "record": hx(&st.record()), "memo": hx(&w.memo),
+            "entryRef": hx(&st.second_entry(ua_of::<C>(&st.y_c)).expect("leg 0").entry_ref),
+        })
+    };
+    let label = std::str::from_utf8(OP_TAG_LABEL_AUD2).expect("ascii");
+    json!({
+        "_comment": "Z_TX_TAX2 (SAU-0012): the taxed payment with a second auditor's copy on the payee's leg, with the state's copies (relayed) or without them (direct, the binding word of aud2_transfer.json's directBinding). statement = ZTX-0011's with ySecondAuditor after yAuditor and cAud2 after leg 0's dAud (legs 1 and 2 have none, written here as O); proof = the built layout with A_aud2_0 after A_Daud_0; record = R2 of SAU-0038 with the byte 0x03. foldRho = the merged check's rho; foldWeights = the weight of each sigma line in it, in order: the lines present take consecutive powers, E6''_0 after E6'_0 and before E7_0, and a line left out leaves no gap. Test keys only (m/12381/60/i/7 of the seed 0x07 × 64). Generated by zether-cli aud2-vectors; do not edit. UNAUDITED.",
+        "curve": "bls12381",
+        "proofSystemIdLabel": format!("{}/tax/aud2", std::str::from_utf8(C::PROOF_SYSTEM_LABEL).expect("ascii")),
+        "proofSystemIdTaxAud2": hx(&proof_system_id_tax_aud2::<C>()),
+        "opTag": {"label": label, "tag": hx(&op_tag_tax_aud2())},
+        "rows": forms.into_iter().enumerate().map(row).collect::<Vec<_>>(),
+    })
+}
+
+fn tax_negative_json(g: &Gens<C>) -> Value {
+    let y_c = Some(key(SECOND).y);
+    let mut domain = tax_fixtures::decoder_cases(g, y_c);
+    domain.retain(|c| matches!(c.check, Check::OpTag | Check::ProofSystemId | Check::Length));
+    json!({
+        "_comment": "Z_TX_TAX2 negatives (SAU-0011, SAU-0012), as tax_negative.json's: each `bad` a statement with a proof made over it, one value wrong when the challenge is drawn and every response honest, refused, and accepted by a verifier without `check` alone. second: the second auditor's copy and key, and leg 0's randomness point without the state's copy. domain: the built taxed form's op tag or id, or 32 bytes more. rule, sigma, shape: tax_negative.json's rows in this form. `control` is an index into `controls`. Generated by zether-cli aud2-vectors; do not edit. UNAUDITED.",
+        "curve": "bls12381",
+        "second": cases_sharing(tax_cases(g)),
+        "domain": cases_sharing(domain),
+        "rule": cases_sharing(tax_fixtures::rule_cases(g, y_c)),
+        "sigma": cases_sharing(tax_fixtures::sigma_cases(g, y_c)),
+        "shape": cases_sharing(tax_fixtures::shape_cases(g, y_c)),
     })
 }

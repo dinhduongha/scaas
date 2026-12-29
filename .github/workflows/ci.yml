@@ -1667,7 +1667,7 @@ jobs:
       # 2026-12-22-zether-taxed-payment §6.7, 2026-12-27-second-auditor)
       - name: the taxed payment's and the second auditor's fixtures and vectors (test-hooks)
         run: |
-          cargo test --locked --features hazmat,test-hooks --lib --test tax_statement --test tax_proofs --test tax_negative --test tax_build --test vectors --test aud2_transfer
+          cargo test --locked --features hazmat,test-hooks --lib --test tax_statement --test tax_proofs --test tax_negative --test tax_build --test vectors --test aud2_transfer --test aud2_tax
           cargo run --locked --features hazmat,test-hooks --bin zether-cli -- tax-vectors ../../smartcontracts/vectors/zether --check
           cargo run --locked --features hazmat,test-hooks --bin zether-cli -- aud2-vectors ../../smartcontracts/vectors/zether --check
       - name: wasm build and node smoke

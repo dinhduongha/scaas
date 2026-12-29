@@ -32,7 +32,7 @@ pub struct Case {
     pub control: Pair,
 }
 
-const MERGED: &str = "tax: the merged check";
+pub(crate) const MERGED: &str = "tax: the merged check";
 
 pub fn fr(v: u128) -> Fr<C> {
     Fr::<C>::from(v)
@@ -103,8 +103,34 @@ pub fn forged(g: &Gens<C>, p: &TaxPayment<C>, how: Forge<C>, seed: u64) -> Pair 
     forge(g, &key(0), p, how, &mut ChaCha20Rng::seed_from_u64(seed)).expect("the forging prover")
 }
 
+/// [`forged`] of the form with a second auditor under `y_c` (`None`: the built one), whose copy is of what the edit left of
+/// leg 0's amount and `t_0`.
+pub fn forged_as(
+    g: &Gens<C>,
+    y_c: Option<G<C>>,
+    p: &TaxPayment<C>,
+    mut how: Forge<C>,
+    seed: u64,
+) -> Pair {
+    how.y_c = y_c;
+    how.edit_second = how.edit_second.or_else(|| {
+        Some(Box::new(|(y_c, c), _, w| {
+            *c = generator::<C>() * w.v[0] + *y_c * w.t[0];
+        }))
+    });
+    forged(g, p, how, seed)
+}
+
 /// Leg values, `b′ = 17` and the header's fee as field elements, `C_acc` fabricated so that the balance equation holds.
-fn over(g: &Gens<C>, b: &Block, v: Vec<Fr<C>>, class: u8, fee: Option<u128>, seed: u64) -> Pair {
+fn over(
+    g: &Gens<C>,
+    y_c: Option<G<C>>,
+    b: &Block,
+    v: Vec<Fr<C>>,
+    class: u8,
+    fee: Option<u128>,
+    seed: u64,
+) -> Pair {
     let mut p = payment(b, Amounts::default(), false, 0);
     let b_prime = fr(17);
     p.acc = acc_of(b_prime + v.iter().sum::<Fr<C>>() + fr(fee.unwrap_or(0)));
@@ -116,7 +142,7 @@ fn over(g: &Gens<C>, b: &Block, v: Vec<Fr<C>>, class: u8, fee: Option<u128>, see
         words: fee.map(|f| (9, word_of(f))).into_iter().collect(),
         ..Forge::default()
     };
-    forged(g, &p, how, seed)
+    forged_as(g, y_c, &p, how, seed)
 }
 
 fn word_of(v: u128) -> [u8; 32] {
@@ -142,7 +168,7 @@ pub fn terms(t: [u128; 4], min_amt: u128, fee: Option<[u128; 2]>) -> Block {
 
 /// ZTX-0011: per check of the decoder the word out of its range, amounts valid under it, the proof made over it. The control
 /// is the word at its top.
-pub fn decoder_cases(g: &Gens<C>) -> Vec<Case> {
+pub fn decoder_cases(g: &Gens<C>, y_c: Option<G<C>>) -> Vec<Case> {
     let max = W64 - 1;
     let v = |b: &Block, v: [u128; 3]| -> Vec<Fr<C>> {
         let m = 2 + usize::from(b.fee_leg());
@@ -227,12 +253,12 @@ pub fn decoder_cases(g: &Gens<C>) -> Vec<Case> {
             id: format!("{check:?} {}", i + 1),
             check,
             refusal,
-            bad: over(g, &bad.0, v(&bad.0, bad.1), 2, None, 100 + i as u64),
-            control: over(g, &top.0, v(&top.0, top.1), 16, None, 200 + i as u64),
+            bad: over(g, y_c, &bad.0, v(&bad.0, bad.1), 2, None, 100 + i as u64),
+            control: over(g, y_c, &top.0, v(&top.0, top.1), 16, None, 200 + i as u64),
         })
         .collect();
     let b = terms(t2, 0, None);
-    let plain = |class, fee, seed| over(g, &b, v(&b, paid), class, fee, seed);
+    let plain = |class, fee, seed| over(g, y_c, &b, v(&b, paid), class, fee, seed);
     for class in [0, 17] {
         cases.push(Case {
             id: format!("TaxClass {class}"),
@@ -256,18 +282,26 @@ pub fn decoder_cases(g: &Gens<C>) -> Vec<Case> {
         tail,
         ..Forge::default()
     };
-    let multi_tag = crate::zether::TransferMode::Hash.op_tag();
-    let multi_id = crate::curve::proof_system_id_multi::<C>();
+    let (other_tag, other_id) = match y_c {
+        None => (
+            crate::zether::TransferMode::Hash.op_tag(),
+            crate::curve::proof_system_id_multi::<C>(),
+        ),
+        Some(_) => (
+            crate::tax::op_tag_tax(),
+            crate::tax::proof_system_id_tax::<C>(),
+        ),
+    };
     for (check, refusal, how) in [
         (
             Check::OpTag,
             "opTag",
-            over_words(vec![(0, multi_tag)], vec![]),
+            over_words(vec![(0, other_tag)], vec![]),
         ),
         (
             Check::ProofSystemId,
             "proofSystemId",
-            over_words(vec![(1, multi_id)], vec![]),
+            over_words(vec![(1, other_id)], vec![]),
         ),
         (
             Check::Length,
@@ -279,8 +313,8 @@ pub fn decoder_cases(g: &Gens<C>) -> Vec<Case> {
             id: format!("{check:?}"),
             check,
             refusal,
-            bad: forged(g, &p, how, 340),
-            control: forged(g, &p, Forge::default(), 340),
+            bad: forged_as(g, y_c, &p, how, 340),
+            control: forged_as(g, y_c, &p, Forge::default(), 340),
         });
     }
     cases
@@ -289,7 +323,7 @@ pub fn decoder_cases(g: &Gens<C>) -> Vec<Case> {
 /// ZTX-0013: per shift of rows 1 to 3 (`[minAmt]G`, `[T_lo]G` at `ρ_lo = 0`, `[F_lo]G` at `p_lo = 0`) a proof made for the
 /// commitment without it: proven over words with the floor at 0, then the statement's word set, so the transcript holds the
 /// floor and the range proof does not. The control is the same proof over the words it was made for.
-pub fn shift_cases(g: &Gens<C>) -> Vec<Case> {
+pub fn shift_cases(g: &Gens<C>, y_c: Option<G<C>>) -> Vec<Case> {
     let max = W64 - 1;
     // (row, the block proven, the word index of the floor, its value in the statement)
     let rows: [(u8, &str, Block, usize, u128); 3] = [
@@ -324,20 +358,20 @@ pub fn shift_cases(g: &Gens<C>) -> Vec<Case> {
                 id: format!("{what} unshifted"),
                 check: Check::Shift(row),
                 refusal: MERGED,
-                bad: forged(g, &p, bad, seed),
-                control: forged(g, &p, Forge::default(), seed),
+                bad: forged_as(g, y_c, &p, bad, seed),
+                control: forged_as(g, y_c, &p, Forge::default(), seed),
             }
         })
         .collect()
 }
 
-fn amounts_of(v: [u128; 3]) -> Amounts {
+pub(crate) fn amounts_of(v: [u128; 3]) -> Amounts {
     let [n, t, f] = v;
     Amounts { n, t, f, fee: 0 }
 }
 
 /// A payment of 1,000 at 10 % with a hidden fee of 7 and a rest of 50.
-fn plain_payment(auditor: bool) -> TaxPayment<C> {
+pub(crate) fn plain_payment(auditor: bool) -> TaxPayment<C> {
     let b = terms([100_000, 0, 100_000, 0], 0, Some([0, 0]));
     payment(&b, amounts_of([1_000, 100, 7]), auditor, 50)
 }
@@ -346,7 +380,7 @@ fn plain_payment(auditor: bool) -> TaxPayment<C> {
 /// every range proof valid (review OC-1). What each would let through: E1 another account's debit, E2 a `D_out` no receiver
 /// opens with, E3 a leg credited with another amount, E4 a debit below what is credited, E5 money from nothing, E6 and E6′ an
 /// auditor copy of another amount, or one its key does not open.
-pub fn sigma_cases(g: &Gens<C>) -> Vec<Case> {
+pub fn sigma_cases(g: &Gens<C>, y_c: Option<G<C>>) -> Vec<Case> {
     use Equation::*;
     let delta = generator::<C>() * fr(5);
     let edits: Vec<(Equation, Edit<C>)> = vec![
@@ -402,7 +436,7 @@ pub fn sigma_cases(g: &Gens<C>) -> Vec<Case> {
         .chain(legs)
         .collect();
     let p = plain_payment(true);
-    let control = forged(g, &p, Forge::default(), 700);
+    let control = forged_as(g, y_c, &p, Forge::default(), 700);
     edits
         .into_iter()
         .enumerate()
@@ -415,7 +449,7 @@ pub fn sigma_cases(g: &Gens<C>) -> Vec<Case> {
                 id,
                 check: Check::Sigma(e),
                 refusal: MERGED,
-                bad: forged(g, &p, how, 701 + i as u64),
+                bad: forged_as(g, y_c, &p, how, 701 + i as u64),
                 control: control.clone(),
             }
         })
@@ -424,7 +458,7 @@ pub fn sigma_cases(g: &Gens<C>) -> Vec<Case> {
 
 /// ZTX-0016, CTR-ZTH-0037: per refusal by the points' bytes a statement with a proof over it: `s = 0`, a key `O`, `t_j = 0`,
 /// a copy two legs share, and without the auditor a copy in the statement, a commitment or a response in the proof.
-pub fn shape_cases(g: &Gens<C>) -> Vec<Case> {
+pub fn shape_cases(g: &Gens<C>, y_c: Option<G<C>>) -> Vec<Case> {
     let base = || generator::<C>();
     let zero = || Fr::<C>::zero();
     let o = || G::<C>::zero();
@@ -561,7 +595,11 @@ pub fn shape_cases(g: &Gens<C>) -> Vec<Case> {
         let f = commit(Box::new(move |l| l[j][3] = base() * fr(7)));
         rows.push((id, false, Check::ProofWithoutAuditor, proof_off, f));
     }
-    let controls = [false, true].map(|a| forged(g, &plain_payment(a), Forge::default(), 750));
+    // leg 0's D_aud, A_Daud and z_t are its second auditor's too: no field of the state's copy (SAU-0012)
+    let own = ["D_aud_0", "A_Daud_0"];
+    rows.retain(|r| y_c.is_none() || !own.contains(&r.0));
+    let controls =
+        [false, true].map(|a| forged_as(g, y_c, &plain_payment(a), Forge::default(), 750));
     let mut cases: Vec<Case> = rows
         .into_iter()
         .enumerate()
@@ -569,14 +607,15 @@ pub fn shape_cases(g: &Gens<C>) -> Vec<Case> {
             id: id.into(),
             check,
             refusal,
-            bad: forged(g, &plain_payment(auditor), how, 751 + i as u64),
+            bad: forged_as(g, y_c, &plain_payment(auditor), how, 751 + i as u64),
             control: controls[usize::from(auditor)].clone(),
         })
         .collect();
     // z_tj is in no transcript but ρ's: anyone writes it into a finished proof
-    for j in 0..3usize {
+    let second = usize::from(y_c.is_some());
+    for j in second..3 {
         let mut bad = controls[0].clone();
-        let at = (6 + 5 * 3) * 128 + 32 * (4 + 3 * j + 2);
+        let at = (6 + 5 * 3 + second) * 128 + 32 * (4 + 3 * j + 2);
         bad.1[at + 31] = 1;
         cases.push(Case {
             id: format!("z_t{j}"),
@@ -662,7 +701,7 @@ pub fn token_rule_pairs(g: &Gens<C>) -> Vec<(&'static str, Pair)> {
 }
 
 /// ZTX-0015: per line of the rule one amount one unit outside it, `b′` valid but in the last; the control one unit inside.
-pub fn rule_cases(g: &Gens<C>) -> Vec<Case> {
+pub fn rule_cases(g: &Gens<C>, y_c: Option<G<C>>) -> Vec<Case> {
     let max = W64 - 1;
     let a = |n, t, f| Amounts { n, t, f, fee: 0 };
     let (t1, t3) = ([100_000, 0, 100_000, 0], [0, 5, PPM, max]);
@@ -710,7 +749,8 @@ pub fn rule_cases(g: &Gens<C>) -> Vec<Case> {
             a(1_000, 100, 10),
         ),
     ];
-    let build = |b: &Block, a, seed| forged(g, &payment(b, a, true, 1), Forge::default(), seed);
+    let build =
+        |b: &Block, a, seed| forged_as(g, y_c, &payment(b, a, true, 1), Forge::default(), seed);
     let mut cases: Vec<Case> = rows
         .into_iter()
         .enumerate()
@@ -732,8 +772,8 @@ pub fn rule_cases(g: &Gens<C>) -> Vec<Case> {
         id: "the balance one short".into(),
         check: Check::Range(4),
         refusal: MERGED,
-        bad: forged(g, &short, Forge::default(), 440),
-        control: forged(g, &exact, Forge::default(), 441),
+        bad: forged_as(g, y_c, &short, Forge::default(), 440),
+        control: forged_as(g, y_c, &exact, Forge::default(), 441),
     });
     cases
 }
@@ -741,7 +781,7 @@ pub fn rule_cases(g: &Gens<C>) -> Vec<Case> {
 /// ZTX-0015's wraparound rows: a leg that is a field element, no small integer, whose bound difference is the small
 /// `Y ≡ 5` or `X ≡ 5 (mod r)`. Every other proof and the balance hold; the leg's own range proof alone refuses it. The
 /// control is the honest leg beside it. Also the leg's value.
-pub fn wrap_cases(g: &Gens<C>) -> Vec<(Case, Fr<C>)> {
+pub fn wrap_cases(g: &Gens<C>, y_c: Option<G<C>>) -> Vec<(Case, Fr<C>)> {
     let t1 = [100_000, 0, 100_000, 0];
     let inv = |v: u128| fr(v).inverse().expect("not 0");
     let k = fr(5) - fr(PPM - 1);
@@ -762,8 +802,8 @@ pub fn wrap_cases(g: &Gens<C>) -> Vec<(Case, Fr<C>)> {
             id: id.into(),
             check: Check::Range(row),
             refusal: MERGED,
-            bad: over(g, b, bad, 2, None, 500 + row as u64),
-            control: over(g, b, honest, 2, None, 510 + row as u64),
+            bad: over(g, y_c, b, bad, 2, None, 500 + row as u64),
+            control: over(g, y_c, b, honest, 2, None, 510 + row as u64),
         };
         (case, value)
     })
@@ -772,7 +812,7 @@ pub fn wrap_cases(g: &Gens<C>) -> Vec<(Case, Fr<C>)> {
 
 /// ZTX-0016: each pair of the sender's key and the three legs' made equal, the party words consistent, `(i, j)` in the id:
 /// party `i` holds the key of party `j`, 0 the sender.
-pub fn equal_key_cases(g: &Gens<C>) -> Vec<Case> {
+pub fn equal_key_cases(g: &Gens<C>, y_c: Option<G<C>>) -> Vec<Case> {
     let b = terms([100_000, 0, 100_000, 0], 0, Some([0, 0]));
     let a = Amounts {
         n: 1_000,
@@ -781,7 +821,7 @@ pub fn equal_key_cases(g: &Gens<C>) -> Vec<Case> {
         fee: 0,
     };
     let p = payment(&b, a, false, 1);
-    let control = forged(g, &p, Forge::default(), 600);
+    let control = forged_as(g, y_c, &p, Forge::default(), 600);
     let keys = [0, 1, 2, 3].map(|i| key(i).y);
     [(1, 0), (2, 0), (3, 0), (2, 1), (3, 1), (3, 2)]
         .into_iter()
@@ -797,7 +837,7 @@ pub fn equal_key_cases(g: &Gens<C>) -> Vec<Case> {
                 id: format!("{i} = {j}"),
                 check: Check::EqualKeys,
                 refusal: "tax: two equal keys",
-                bad: forged(g, &q, Forge::default(), 601 + (4 * i + j) as u64),
+                bad: forged_as(g, y_c, &q, Forge::default(), 601 + (4 * i + j) as u64),
                 control: control.clone(),
             }
         })

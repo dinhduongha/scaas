@@ -5,6 +5,8 @@
 
 use ark_ff::Zero;
 
+use crate::aud2::check_second_key;
+use crate::aud2_tax::{op_tag_tax_aud2, proof_system_id_tax_aud2};
 use crate::curve::{decode_point, keccak256, point_len, ua_of, Fr, ZCurve, G};
 use crate::elgamal::Ciphertext;
 use crate::envelope::NamedAuditor;
@@ -60,6 +62,10 @@ pub enum Check {
     CopyWithoutAuditor,
     DAudZero,
     SharedCopy,
+    /// With a second auditor (SAU-0011): `Y_c` that is `O`, a party's key or `Y_a`.
+    SecondKey,
+    /// `C_aud2_0 = O`.
+    SecondCopyZero,
     /// `A_aud_j`, `A_Daud_j` or `z_tj` in a proof without the auditor: no equation reads them.
     ProofWithoutAuditor,
     /// An equation of the Σ part whose scalars all stand in another equation too, for every leg (ZTX-0012).
@@ -81,6 +87,8 @@ pub enum Equation {
     E5,
     E6,
     E6Prime,
+    /// Of the second auditor's copy (SAU-0012), leg 0 alone.
+    E6Second,
 }
 
 /// The rule block (PTX-0001). The numeric words are wider than their ranges so that a word out of range is refused by name
@@ -443,9 +451,13 @@ impl<C: ZCurve> TaxStatement<C> {
 
     /// The verifier's decoder ([`Body::decode`]), then the header's words as the token writes them.
     pub fn decode(b: &[u8]) -> Result<Self, ZError> {
-        let body = Body::<C>::decode(b, None)?;
+        let body = Body::<C>::decode(b, false, None)?;
         let header = Header::decode_with(b, op_tag_tax(), proof_system_id_tax::<C>())?;
-        Ok(Self {
+        Ok(Self::of(header, body))
+    }
+
+    pub(crate) fn of(header: Header, body: Body<C>) -> Self {
+        Self {
             header,
             block: body.block,
             tax_class: body.tax_class,
@@ -455,7 +467,7 @@ impl<C: ZCurve> TaxStatement<C> {
             d_out: body.d_out,
             c_deb: body.c_deb,
             legs: body.legs,
-        })
+        }
     }
 
     pub fn auditor_on(&self) -> bool {
@@ -499,6 +511,14 @@ impl<C: ZCurve> TaxStatement<C> {
     /// | block 10, 11, class: `payId`, `envHash`, `taxClass` | the caller; the token; the caller | ZTX-0022 steps 4 and 2; the class's range is the verifier's too | |
     /// | the points | the caller; `C_acc`, `D_acc`, `Y_a` the token | every party a registered key (`AccountNotRegistered`), the parties pairwise distinct (`SelfTransfer`, `TaxRecipientIsPayee`, `DuplicateRecipient`), the copies by the token's auditor mode, and no party holds the auditor's key with the copies or without them (ZTX-0022 step 3, ZTX-0016); the verifier's refusals (`Body::refusals`) | the auditor's key as a party; a `Y_a` neither `O` nor the token's key |
     pub fn token_rules(&self, token_auditor: &G<C>) -> Result<(), ZError> {
+        self.token_rules_as(
+            token_auditor,
+            binds_auditor::<C>(&self.header.binding, &self.y_a),
+        )
+    }
+
+    /// [`Self::token_rules`] with the entry's own answer on the binding word: `bound`.
+    pub(crate) fn token_rules_as(&self, token_auditor: &G<C>, bound: bool) -> Result<(), ZError> {
         let bad = |what| Err(ZError::BadStatement(what));
         let h = &self.header;
         if h.beneficiary == [0u8; 32] && h.fee != 0 {
@@ -507,7 +527,7 @@ impl<C: ZCurve> TaxStatement<C> {
         if h.amount != 0 || h.recipient != [0u8; 32] {
             return bad("transfer with amount/recipient");
         }
-        if !binds_auditor(&h.binding, &self.y_a) {
+        if !bound {
             return bad("tax: a direct call whose word is not its auditor's");
         }
         if h.memo_hash == [0u8; 32] {
@@ -559,25 +579,33 @@ pub(crate) struct Body<C: ZCurve> {
     pub d_out: G<C>,
     pub c_deb: G<C>,
     pub legs: Vec<Leg<C>>,
+    /// `Y_c` and `C_aud2_0` of the form with a second auditor (SAU-0012).
+    pub second: Option<(G<C>, G<C>)>,
 }
 
 impl<C: ZCurve> Body<C> {
     /// ZTX-0011's order: op tag, id, `M` from `feePayee`, the length, the header's fee, the block's ranges, `taxClass`; the
-    /// points last. `skip`: one check left out.
-    pub(crate) fn decode(b: &[u8], skip: Option<Check>) -> Result<Self, ZError> {
+    /// points last. `second`: the form with a second auditor, its own tag, id and two points more. `skip`: one check left out.
+    pub(crate) fn decode(b: &[u8], second: bool, skip: Option<Check>) -> Result<Self, ZError> {
+        let (tag, id) = if second {
+            (op_tag_tax_aud2(), proof_system_id_tax_aud2::<C>())
+        } else {
+            (op_tag_tax(), proof_system_id_tax::<C>())
+        };
         let at = HEADER_LEN + BLOCK_LEN;
         if b.len() < at + 32 {
             return Err(ZError::BadStatement("tax statement length"));
         }
-        if b[..32] != op_tag_tax() && skip != Some(Check::OpTag) {
+        if b[..32] != tag && skip != Some(Check::OpTag) {
             return Err(ZError::BadStatement("opTag"));
         }
-        if b[32..64] != proof_system_id_tax::<C>() && skip != Some(Check::ProofSystemId) {
+        if b[32..64] != id && skip != Some(Check::ProofSystemId) {
             return Err(ZError::BadStatement("proofSystemId"));
         }
         let fee_payee = &b[HEADER_LEN + 64..HEADER_LEN + 96];
         let fee_leg = fee_payee.iter().any(|&b| b != 0);
-        if b.len() != TaxStatement::<C>::len_for(fee_leg) && skip != Some(Check::Length) {
+        let len = TaxStatement::<C>::len_for(fee_leg) + usize::from(second) * 2 * point_len::<C>();
+        if b.len() != len && skip != Some(Check::Length) {
             return Err(ZError::BadStatement("tax statement length"));
         }
         let fee = num(&b[288..320])?;
@@ -599,21 +627,25 @@ impl<C: ZCurve> Body<C> {
             decode_point::<C>(p)
         };
         let (y_f, y_a) = (point()?, point()?);
+        let y_c = second.then(&mut point).transpose()?;
         let acc = Ciphertext {
             c: point()?,
             d: point()?,
         };
         let (d_out, c_deb) = (point()?, point()?);
-        let legs = (0..2 + usize::from(fee_leg))
-            .map(|_| {
-                Ok(Leg {
-                    y_t: point()?,
-                    c_out: point()?,
-                    c_aud: point()?,
-                    d_aud: point()?,
-                })
-            })
-            .collect::<Result<_, ZError>>()?;
+        let mut c_aud2 = None;
+        let mut legs = Vec::with_capacity(3);
+        for j in 0..2 + usize::from(fee_leg) {
+            legs.push(Leg {
+                y_t: point()?,
+                c_out: point()?,
+                c_aud: point()?,
+                d_aud: point()?,
+            });
+            if second && j == 0 {
+                c_aud2 = Some(point()?);
+            }
+        }
         Ok(Self {
             fee,
             block,
@@ -624,6 +656,7 @@ impl<C: ZCurve> Body<C> {
             d_out,
             c_deb,
             legs,
+            second: y_c.zip(c_aud2),
         })
     }
 
@@ -633,7 +666,8 @@ impl<C: ZCurve> Body<C> {
 
     /// The verifier's refusals by the points' bytes (ZTX-0016, CTR-ZTH-0037), each of what would show an amount: a key or
     /// `D_out` that is `O`, two equal keys, an auditor copy without the auditor, and with it a `D_aud_j = O` or a copy two
-    /// legs share. The proof's own auditor-off fields are checked beside its equations.
+    /// legs share. The proof's own auditor-off fields are checked beside its equations. With a second auditor also SAU-0011's:
+    /// its key, its copy, and `D_aud_0` a point without the state's copy too.
     pub(crate) fn refusals(&self, skip: Option<Check>) -> Result<(), ZError> {
         let on = |c: Check| skip != Some(c);
         let bad = |what| Err(ZError::BadStatement(what));
@@ -649,10 +683,24 @@ impl<C: ZCurve> Body<C> {
         if equal && on(Check::EqualKeys) {
             return bad("tax: two equal keys");
         }
+        if let Some((y_c, c_aud2)) = &self.second {
+            if on(Check::SecondKey) {
+                check_second_key(y_c, &self.y_a, &keys)?;
+            }
+            if c_aud2.is_zero() && on(Check::SecondCopyZero) {
+                return bad("C_aud2 = O");
+            }
+        }
         for (j, l) in self.legs.iter().enumerate() {
             if !self.auditor_on() {
-                if !(l.c_aud.is_zero() && l.d_aud.is_zero()) && on(Check::CopyWithoutAuditor) {
+                let own = self.second.is_some() && j == 0;
+                if !(l.c_aud.is_zero() && (own || l.d_aud.is_zero()))
+                    && on(Check::CopyWithoutAuditor)
+                {
                     return bad("auditor off but C_aud or D_aud != O");
+                }
+                if own && l.d_aud.is_zero() && on(Check::DAudZero) {
+                    return bad("auditor on but D_aud = O");
                 }
                 continue;
             }
