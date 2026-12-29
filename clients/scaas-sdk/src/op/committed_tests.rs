@@ -236,6 +236,8 @@ async fn at_request_row_written_committed_before_the_request_leaves() {
     let (t, shelf, d) = Direct::world(true).await;
     *d.no.lock().unwrap() = Some("PENDING");
     let op = submitted(&t, true).await;
+    let sent = (d.seen.lock().unwrap().len(), d.rows.lock().unwrap().len());
+    assert_eq!(sent, (1, 1), "written before it leaves");
     let (request, state) = (
         d.seen.lock().unwrap()[0].clone(),
         d.rows.lock().unwrap()[0].clone(),
