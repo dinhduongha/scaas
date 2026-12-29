@@ -36,8 +36,8 @@ use crate::admin::{delay::*, records::*, *};
 use crate::confidential::*;
 #[cfg(feature = "zether-anon")]
 use crate::confidential::{
-    pool_audit::*, pool_custody::*, pool_deposit::*, pool_ragequit::*, pool_receive::*, pool_srs::ZetherAnonReference,
-    pool_tax::*, pool_view::*, pool_withdraw::*,
+    pool_audit::*, pool_custody::*, pool_deposit::*, pool_ragequit::*, pool_receive::*,
+    pool_srs::ZetherAnonReference, pool_tax::*, pool_view::*, pool_withdraw::*,
 };
 #[cfg(feature = "dex")]
 use crate::dex::*;
@@ -734,6 +734,36 @@ impl Confidential {
         scope: PqzAnonViewScope,
     ) -> Result<String, SdkError> {
         self.m.pqz_anon_view_key_import_notice(scope)
+    }
+}
+
+/// An invoice's carrier (CLI-SDK-0043 to CLI-SDK-0045): none of these asks a node or opens a key.
+#[cfg(any(feature = "zether", feature = "pqz"))]
+#[uniffi::export]
+impl Confidential {
+    /// The invoice a scanned text or a chat's payment request holds; it says whether a signature is there, never that it is good.
+    pub fn tax_invoice_read(
+        &self,
+        chain: String,
+        carrier: InvoiceCarrier,
+    ) -> Result<CarriedInvoice, SdkError> {
+        self.m.tax_invoice_read(chain, carrier)
+    }
+    /// The carrier of an issued invoice, in each form the format has for it.
+    pub fn tax_invoice_carrier(
+        &self,
+        chain: String,
+        invoice: IssuedInvoice,
+    ) -> Result<InvoiceCarried, SdkError> {
+        self.m.tax_invoice_carrier(chain, invoice)
+    }
+    /// The carrier of a payment request nobody signed.
+    pub fn tax_invoice_request(
+        &self,
+        chain: String,
+        invoice: TaxInvoice,
+    ) -> Result<InvoiceCarried, SdkError> {
+        self.m.tax_invoice_request(chain, invoice)
     }
 }
 

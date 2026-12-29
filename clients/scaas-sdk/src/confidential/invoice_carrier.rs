@@ -6,9 +6,7 @@
 //! carrier: the invoice's check says whether its signature holds, and nothing here does. UNAUDITED.
 use super::tax_offer::{sign, InvoiceSigner};
 use crate::op::{evm, hex, unhex};
-use crate::tax::invoice::{
-    request, InvoiceReference, InvoiceSigned, IssuedInvoice, TaxInvoice,
-};
+use crate::tax::invoice::{request, InvoiceReference, InvoiceSigned, IssuedInvoice, TaxInvoice};
 use crate::{Sdk, SdkError};
 use scaas_qr as qr;
 use scaas_ua::facade::pay_request::InvoiceTax;
@@ -19,8 +17,10 @@ use scaas_ua::facade::pay_request::InvoiceTax;
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 #[serde(deny_unknown_fields)]
 pub enum InvoiceCarrier {
-    /// what was scanned or pasted: a `scaas:` URI of either form, or the text of a `.scaasqr` file
+    /// what was scanned or pasted: a `scaas:` URI of either form, or a `.scaasqr` file's lines
     Text { text: String },
+    /// a `.scaasqr` file's text, in which a readable URI is no line
+    File { text: String },
     /// a chat's payment request: its parts' bytes, `0x` hex, as the chat core hands them
     Chat { parts: Vec<String> },
 }
@@ -32,7 +32,7 @@ pub enum InvoiceSignature {
     Absent,
     /// in the invoice's `signed`, for the invoice's check
     Present,
-    /// one this SDK has no check for (a group's, or one that names no key): not in `signed`, so whoever goes on treats the invoice as
+    /// one this SDK has no check for (a group's, or a key whose UA under no kind is the payee): not in `signed`, so whoever goes on treats the invoice as
     /// one that is not signed
     Uncheckable,
 }
@@ -88,6 +88,7 @@ fn word(s: &str) -> Result<[u8; 32], SdkError> {
 fn payload(carrier: &InvoiceCarrier, keys: &qr::ChainKeys) -> Result<qr::Payload, SdkError> {
     let parts = match carrier {
         InvoiceCarrier::Text { text } => return Ok(qr::Payload::from_paste(text, keys)?),
+        InvoiceCarrier::File { text } => return Ok(qr::Payload::from_text(text)?),
         InvoiceCarrier::Chat { parts } => parts,
     };
     // the bounds before any hex is read
@@ -132,27 +133,26 @@ fn read(sdk: &Sdk, chain: &str, carrier: &InvoiceCarrier) -> Result<CarriedInvoi
         valid_until: r.valid_until,
     };
     // the digest of these very fields: the sender's word for it is only compared
-    let digest = request(&invoice, chain_id)?.digest();
-    let digest = digest.map_err(|_| SdkError::QrMalformed)?;
+    let q = request(&invoice, chain_id)?;
+    let digest = q.digest().map_err(|_| SdkError::QrMalformed)?;
     let (signature, signed) = match p.signature {
         None => (InvoiceSignature::Absent, None),
         Some(s) if s.digest != digest => return Err(SdkError::QrDigestMismatch),
-        Some(s) if s.sig.key_data.is_empty() || !s.sig.members.is_empty() => {
-            (InvoiceSignature::Uncheckable, None)
-        }
-        Some(s) => {
-            // the object names no kind: the payee's own, whose UA these key bytes are
-            let of = |k: &&scaas_ua::Kind| {
-                scaas_ua::derive_ua(k.kind, &s.sig.key_data, false).is_ok_and(|ua| ua == r.to)
-            };
-            let kind = scaas_ua::KINDS.iter().find(of);
-            let signed = InvoiceSigned {
-                kind: kind.ok_or(SdkError::QrSignatureInvalid)?.kind,
-                key: hex(&s.sig.key_data),
-                signature: hex(&s.sig.signature),
-            };
-            (InvoiceSignature::Present, Some(signed))
-        }
+        // the object names no kind (§4.4): the payee's own, whose UA these key bytes are
+        Some(s) => match q
+            .payee_kind(&s.sig.key_data)
+            .filter(|_| s.sig.members.is_empty())
+        {
+            None => (InvoiceSignature::Uncheckable, None),
+            Some(kind) => {
+                let signed = InvoiceSigned {
+                    kind,
+                    key: hex(&s.sig.key_data),
+                    signature: hex(&s.sig.signature),
+                };
+                (InvoiceSignature::Present, Some(signed))
+            }
+        },
     };
     Ok(CarriedInvoice {
         invoice: IssuedInvoice { invoice, signed },
@@ -245,6 +245,18 @@ impl super::Confidential {
         invoice: IssuedInvoice,
     ) -> Result<InvoiceCarried, SdkError> {
         build(&self.sdk, &chain, &invoice)
+    }
+
+    /// A payment request's carrier, not signed: [`Self::tax_invoice_carrier`] of `invoice` as its named fields say it. A payer is told
+    /// that nobody signed it. `QrExpired` beside that call's refusals.
+    pub fn tax_invoice_request(
+        &self,
+        chain: String,
+        invoice: TaxInvoice,
+    ) -> Result<InvoiceCarried, SdkError> {
+        crate::tax::invoice::fields(&invoice, self.sdk.now())?;
+        let signed = None;
+        build(&self.sdk, &chain, &IssuedInvoice { invoice, signed })
     }
 
     /// `invoice` signed by its payee's own key, its every field as given here and shown before. `Argument`: a payee that is not the

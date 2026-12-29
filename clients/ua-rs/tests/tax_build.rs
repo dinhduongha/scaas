@@ -1538,12 +1538,26 @@ fn tax_invoice_signed_by_its_payee() {
     for x in &changed {
         let bad = Err(InvoiceRefusal::SignatureInvalid);
         assert_eq!(x.verify(KIND, &k.key_data(), &sig), bad);
-        assert_eq!(x.sign_by_payee(&i, &k), Err(Error::Argument), "not what was shown");
+        assert_eq!(
+            x.sign_by_payee(&i, &k),
+            Err(Error::Argument),
+            "not what was shown"
+        );
     }
     let theirs = other.ua_key(KIND, 0, 0).unwrap();
-    assert_eq!(i.sign_by_payee(&i, &theirs), Err(Error::Argument), "another payee");
-    let native = seller.native_key(scaas_ua::wallet::Network::Evm, 0, None).unwrap();
-    assert_eq!(i.sign_by_payee(&i, &native), Err(Error::Argument), "a native key");
+    assert_eq!(
+        i.sign_by_payee(&i, &theirs),
+        Err(Error::Argument),
+        "another payee"
+    );
+    let native = seller
+        .native_key(scaas_ua::wallet::Network::Evm, 0, None)
+        .unwrap();
+    assert_eq!(
+        i.sign_by_payee(&i, &native),
+        Err(Error::Argument),
+        "a native key"
+    );
     let no_salt = TaxInvoice {
         reference: Some(([0; 32], [0x9A; 32])),
         ..i.clone()
@@ -1554,4 +1568,62 @@ fn tax_invoice_signed_by_its_payee() {
     let purpose = scaas_ua::pay_request_purpose_tag();
     let digest = i.digest().unwrap();
     assert!(k.sign_ua(&purpose, &digest).is_err() && ua_sig(&k, None, &purpose, &digest).is_err());
+}
+
+/// The QR spec's §4.4 (2026-12-29): the kind of a signature is found from the payee, for every kind this library checks and no
+/// other; a key of one kind under the UA of another is checked by the UA's rule, and refused by it.
+#[test]
+fn the_payees_kind_is_found_from_its_ua() {
+    use scaas_ua::facade::pay_request::{InvoiceRefusal, InvoiceTax, TaxInvoice};
+    let to = |ua: Word| TaxInvoice {
+        chain_uid: UID,
+        chain_id: CHAIN_ID,
+        token: TOKEN,
+        to: ua,
+        amount: None,
+        tax: InvoiceTax::Nothing,
+        reference: None,
+        valid_until: None,
+        payer: None,
+    };
+    let w = wallet(SELLER);
+    let mut without = vec![];
+    for k in scaas_ua::KINDS.iter().filter(|k| !k.native) {
+        let Some(key) = w.ua_key(k.kind, 0, 0).ok().filter(|x| x.ua().is_some()) else {
+            without.push(k.kind);
+            continue;
+        };
+        let i = to(key.ua().unwrap());
+        assert_eq!(i.payee_kind(&key.key_data()), Some(k.kind), "{}", k.name);
+        let sig = i.sign_by_payee(&i, &key).unwrap();
+        assert_eq!(
+            i.verify(k.kind, &key.key_data(), &sig),
+            Ok(()),
+            "{}",
+            k.name
+        );
+        assert_eq!(i.payee_kind(&[]), None, "{}: no key", k.name);
+        assert_eq!(
+            to([7; 32]).payee_kind(&key.key_data()),
+            None,
+            "{}: another's",
+            k.name
+        );
+    }
+    // a group, an `msig`, a `bls12381-multi` group and the Zether key have no key of the seed here
+    without.sort_unstable();
+    assert_eq!(
+        without,
+        [0x0110, 0x0111, 0x0112, 0x0113, 0x0120, 0x0121, 0x0141]
+    );
+    // a signature good under one kind, on another kind's key and UA: the UA's rule refuses it
+    let (p, k) = (
+        w.ua_key(0x0101, 0, 0).unwrap(),
+        w.ua_key(0x0108, 0, 0).unwrap(),
+    );
+    let theirs = to(k.ua().unwrap());
+    let sig = theirs.sign_by_payee(&theirs, &k).unwrap();
+    let bad = Err(InvoiceRefusal::SignatureInvalid);
+    assert_eq!(to(p.ua().unwrap()).verify(0x0101, &p.key_data(), &sig), bad);
+    assert_eq!(theirs.payee_kind(&p.key_data()), None);
 }

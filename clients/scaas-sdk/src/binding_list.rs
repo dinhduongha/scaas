@@ -175,6 +175,7 @@ macro_rules! binding_list {
                 #[cfg(feature = "zether")] async zether_received / zether_received_blocking (r: ZetherTaxCreditsRequest) -> ZetherReceivedPage;
                 #[cfg(feature = "zether")] async zether_tax_sent / zether_tax_sent_blocking (r: ZetherTaxSentRequest) -> ZetherTaxSent;
                 #[cfg(feature = "zether")] async zether_tax_match / zether_tax_match_blocking (credit: ZetherTaxReceived, meant: ZetherTaxMeant) -> ZetherTaxMatch;
+                #[cfg(any(feature = "zether", feature = "pqz"))] async tax_invoice_sign / tax_invoice_sign_blocking (chain: String, signer: InvoiceSigner, invoice: TaxInvoice) -> IssuedInvoice;
                 #[cfg(feature = "zether")] async zether_tax_invoice / zether_tax_invoice_blocking (r: ZetherTaxInvoiceRequest) -> IssuedInvoice;
                 #[cfg(feature = "zether")] async zether_tax_invoice_check / zether_tax_invoice_check_blocking (chain: String, buyer: String, i: IssuedInvoice) -> CheckedInvoice;
                 #[cfg(feature = "zether")] async zether_invoice_offer / zether_invoice_offer_blocking (chain: String, buyer: String, invoice: IssuedInvoice) -> InvoiceOffer;

@@ -136,6 +136,9 @@ pub use pqz_pool::viewkey::{
     PqzAnonTier, PqzAnonVersion, PqzAnonVersionUse, PqzAnonViewExport, PqzAnonViewImport,
     PqzAnonViewKey, PqzAnonViewScope,
 };
+/// an invoice's carrier, read and built (CLI-SDK-0043 to CLI-SDK-0045)
+#[cfg(any(feature = "pqz", feature = "zether"))]
+mod invoice_carrier;
 #[cfg(feature = "pqz")]
 mod pqz_audit;
 #[cfg(feature = "pqz")]
@@ -148,6 +151,8 @@ pub(crate) mod read;
 mod tax_read;
 #[cfg(feature = "pqz")]
 mod tax_seller;
+#[cfg(any(feature = "pqz", feature = "zether"))]
+pub use invoice_carrier::{CarriedInvoice, InvoiceCarried, InvoiceCarrier, InvoiceSignature};
 #[cfg(any(feature = "pqz", feature = "zether"))]
 mod tax_offer;
 #[cfg(any(feature = "pqz", feature = "zether"))]

@@ -17,11 +17,8 @@ mod pqz_world;
 mod tax_world;
 
 use pqz_world::*;
-use scaas_sdk::confidential::{
-    CarriedInvoice, InvoiceCarrier, InvoiceSignature, InvoiceSigner,
-};
+use scaas_sdk::confidential::{CarriedInvoice, InvoiceCarrier, InvoiceSignature, InvoiceSigner};
 use scaas_sdk::tax::invoice::{InvoiceReference, IssuedInvoice, TaxInvoice};
-use scaas_sdk::SdkError;
 use serde_json::{json, Value};
 use tax_world::*;
 
@@ -105,6 +102,9 @@ async fn carrier_vectors_each_way_and_nothing_asked() {
             continue;
         }
         let [t, c] = both.map(Result::unwrap);
+        let whole = row["text"].as_str().unwrap().to_string();
+        let f = cf.tax_invoice_read(CHAIN.into(), InvoiceCarrier::File { text: whole });
+        assert_eq!(f.unwrap(), t, "{id}: a file");
         assert!(!t.from_chat && c.from_chat, "{id}");
         assert_eq!((&t.invoice, t.signature), (&c.invoice, c.signature), "{id}");
         assert_eq!(t.invoice.invoice, of_row(&row["request"]), "{id}");
@@ -139,13 +139,19 @@ async fn carrier_vectors_each_way_and_nothing_asked() {
     // the refusals of the format, through the SDK, by their own names
     let mut refused = 0;
     for row in file("negative.json")["rows"].as_array().unwrap() {
-        let line = [&row["text"], &row["readable"]];
-        let c = match line.iter().find(|l| l.is_string()) {
-            Some(l) => text(l),
-            None => chat(&row["parts"]),
+        // a row's text is a file's, its readable line a paste
+        let c = match (row["text"].as_str(), &row["readable"]) {
+            (Some(t), _) => InvoiceCarrier::File { text: t.into() },
+            (None, l) if l.is_string() => text(l),
+            _ => chat(&row["parts"]),
         };
         let r = cf.tax_invoice_read(CHAIN.into(), c);
-        assert_eq!(json!(r.unwrap_err().code()), row["refused"], "{}", row["id"]);
+        assert_eq!(
+            json!(r.unwrap_err().code()),
+            row["refused"],
+            "{}",
+            row["id"]
+        );
         refused += 1;
     }
     assert!(refused > 130, "the control: {refused}");
@@ -165,7 +171,7 @@ async fn carrier_says_a_signature_is_there_and_never_that_it_holds() {
     let read = |c| cf.tax_invoice_read(CHAIN.into(), c);
     let good: CarriedInvoice = read(chat(&row["parts"])).unwrap();
     // a signature changed in its last byte is still a signature that is there, and the check refuses it
-    let sig = row["signature"]["signature"].as_str().unwrap();
+    let sig = row["signature"]["sig"]["signature"].as_str().unwrap();
     let (head, tail) = sig.split_at(sig.len() - 2);
     let other = format!("{head}{:02x}", u8::from_str_radix(tail, 16).unwrap() ^ 1);
     let swap = |from: &str, to: &str| {
@@ -180,10 +186,20 @@ async fn carrier_says_a_signature_is_there_and_never_that_it_holds() {
         let c = cf.pqz_tax_invoice_check(CHAIN.into(), hx(&ua(1)), bad.invoice);
         assert_eq!(c.await.unwrap_err().code(), "QrSignatureInvalid");
     }
-    // over another digest than the fields'
-    let digest = row["digest"].as_str().unwrap();
-    let r = read(chat(&swap(digest, &hx(&[7; 32]))));
-    assert_eq!(r.unwrap_err(), SdkError::QrDigestMismatch);
+    // over another digest than the fields', the carrier whole again: its parts name its info part by its hash
+    let bytes: Vec<Vec<u8>> = (row["parts"].as_array().unwrap().iter())
+        .map(|p| unhex(p.as_str().unwrap()))
+        .collect();
+    let mut p = scaas_qr::Payload::from_parts(&bytes).unwrap();
+    p.signature.as_mut().unwrap().digest = [7; 32];
+    let parts: Vec<String> = p
+        .parts(scaas_qr::DATA)
+        .unwrap()
+        .iter()
+        .map(|b| hx(b))
+        .collect();
+    let r = read(chat(&json!(parts)));
+    assert_eq!(r.unwrap_err().code(), "QrDigestMismatch");
     assert_eq!(read(chat(&row["parts"])).unwrap(), good, "the control");
     // no carrier of a signature that is not the payee's
     let mut forged = good.invoice.clone();
@@ -238,7 +254,10 @@ async fn carrier_of_an_issued_invoice_is_read_back() {
         chain_uid: hx(&[7; 32]),
         ..of(0)
     };
-    assert_eq!(sign(0, far.clone()).await.unwrap_err().code(), "QrTokenNotAllowed");
+    assert_eq!(
+        sign(0, far.clone()).await.unwrap_err().code(),
+        "QrTokenNotAllowed"
+    );
     let far = IssuedInvoice {
         invoice: far,
         signed: None,
@@ -267,8 +286,11 @@ async fn carrier_bounds_a_chats_parts() {
     refused(vec![part(scaas_qr::PART)], "QrMalformed");
     refused(vec![part(scaas_qr::PART + 1)], "QrTooLarge");
     refused(vec![String::from("0x"); scaas_qr::LINES + 1], "QrTooLarge");
-    refused(vec![one[0].to_uppercase().replace("0X", "0x")], "QrNotCanonical");
-    refused(vec![one[0][2..].to_string()], "QrNotCanonical");
+    refused(
+        vec![one[0].to_uppercase().replace("0X", "0x")],
+        "QrNotCanonical",
+    );
+    refused(vec![one[0][2..].to_string()], "QrMalformed");
     refused(vec!["0xzz".into()], "QrMalformed");
     refused(vec![], "QrMalformed");
 }

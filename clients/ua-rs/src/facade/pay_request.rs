@@ -10,11 +10,11 @@
 )]
 #[cfg(feature = "zether")]
 use super::zether::ZetherKey;
+#[cfg(any(feature = "zether", feature = "pqz"))]
+use crate::wallet::Error;
 use crate::wallet::{to_hex, TypedData};
 #[cfg(feature = "pqz")]
 use crate::wallet::{ua_sig_checked, Signer};
-#[cfg(any(feature = "zether", feature = "pqz"))]
-use crate::wallet::Error;
 use serde_json::{json, Value};
 
 type Word = [u8; 32];
@@ -151,6 +151,21 @@ impl TaxInvoice {
         TypedData::from_json(typed.to_string().as_bytes())
             .and_then(|t| t.digest())
             .map_err(|_| bad)
+    }
+
+    /// The kind the payee's signature is checked by, found from its key bytes: the signature object names none. A UA commits to its
+    /// kind and its key, so at most one kind's UA is `to`, and no signer chooses its rule. `None`: a signer [`Self::verify`] has
+    /// no rule for with these bytes alone (a native address, a group, an `msig`, a PQ kind of a build without it), to be
+    /// shown as one that is not signed.
+    pub fn payee_kind(&self, key_data: &[u8]) -> Option<u16> {
+        let checked = |k: u16| match k {
+            0x0110..=0x0113 | 0x0120 => false,
+            0x0130..=0x0135 => cfg!(feature = "pq"),
+            _ => true,
+        };
+        let kinds = crate::KINDS.iter().filter(|k| !k.native).map(|k| k.kind);
+        let its = |k: &u16| crate::derive_ua(*k, key_data, false).is_ok_and(|ua| ua == self.to);
+        kinds.filter(|k| checked(*k)).find(its)
     }
 
     /// The signature `sig` of the payee's own key (`kind`, `key_data`) over these fields.

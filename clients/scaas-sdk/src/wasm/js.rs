@@ -731,6 +731,27 @@ impl Op {
     }
 }
 
+/// An invoice's carrier (CLI-SDK-0043 to CLI-SDK-0045): none of these asks a node or opens a key.
+#[cfg(any(feature = "zether", feature = "pqz"))]
+#[wasm_bindgen]
+impl Confidential {
+    /// The invoice a scanned text or a chat's payment request holds; it says whether a signature is there, never that it is good.
+    pub fn tax_invoice_read(&self, chain: String, carrier: JsValue) -> Result<JsValue, JsValue> {
+        let carrier = from_js::<InvoiceCarrier>(carrier).map_err(err)?;
+        to_js(self.m.tax_invoice_read(chain, carrier).map_err(err)?)
+    }
+    /// The carrier of an issued invoice, in each form the format has for it.
+    pub fn tax_invoice_carrier(&self, chain: String, invoice: JsValue) -> Result<JsValue, JsValue> {
+        let invoice = from_js::<IssuedInvoice>(invoice).map_err(err)?;
+        to_js(self.m.tax_invoice_carrier(chain, invoice).map_err(err)?)
+    }
+    /// The carrier of a payment request nobody signed.
+    pub fn tax_invoice_request(&self, chain: String, invoice: JsValue) -> Result<JsValue, JsValue> {
+        let invoice = from_js::<TaxInvoice>(invoice).map_err(err)?;
+        to_js(self.m.tax_invoice_request(chain, invoice).map_err(err)?)
+    }
+}
+
 #[cfg(feature = "zether-anon")]
 #[wasm_bindgen]
 impl Confidential {
@@ -744,7 +765,9 @@ impl Confidential {
     /// What the nodes learn from the import of `scope`'s key, for the user to be told first.
     pub fn zether_anon_view_key_import_notice(&self, scope: JsValue) -> Result<String, JsValue> {
         let scope = from_js::<ZetherAnonViewScope>(scope).map_err(err)?;
-        self.m.zether_anon_view_key_import_notice(scope).map_err(err)
+        self.m
+            .zether_anon_view_key_import_notice(scope)
+            .map_err(err)
     }
 }
 
