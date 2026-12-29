@@ -57,16 +57,17 @@ contract PoolSecondHiddenTest is PoolSecondHiddenBase {
             (NormalZetherToken t, bytes32 nf) = (NormalZetherToken(s.r.t), s.r.w.nullifier);
             uint64 seq = t.accountState(alice.ua).pendingSeq + 1;
             uint256 shielded = t.totalShielded();
+            uint64 at = i == 3 ? 1 : 0; // row 3 is C's second entry on row 2's token
             vm.expectEmit(true, true, true, true, s.r.t);
-            emit IZetherSecondAuditor.SecondAuditorNamed(s.a.secondAuditorUA, nf, 0, true);
+            emit IZetherSecondAuditor.SecondAuditorNamed(s.a.secondAuditorUA, nf, at, true);
             _send(s);
             bool copy = keccak256(abi.encode(s.r.credit.cWa)) != keccak256(new bytes(128));
             assertEq(copy, i == 0 || i == 2 || i == 4, "control: the copy as the row says");
             assertEq(
                 abi.encode(IZetherSecondAuditor(s.r.t).secondAuditorOf(nf)),
-                abi.encode(s.a.secondAuditorUA, 0, copy, true, 1, 4, block.number, s.a.payId)
+                abi.encode(s.a.secondAuditorUA, at, copy, true, 1, 4, block.number, s.a.payId)
             );
-            bytes32 found = IZetherSecondAuditor(s.r.t).secondAuditorEntryAt(s.a.secondAuditorUA, 0);
+            bytes32 found = IZetherSecondAuditor(s.r.t).secondAuditorEntryAt(s.a.secondAuditorUA, at);
             assertEq(found, nf, "found from C's list");
             _credited(s, IZetherSecondAuditor(s.r.t).poolCreditSecondAuditor(found), copy, _amountOf(i));
             ZetherPoolTypes.ZetherPoolNullifierRecord memory n = IZetherPool(s.r.t).poolNullifier(nf);
@@ -103,9 +104,12 @@ contract PoolSecondHiddenTest is PoolSecondHiddenBase {
         assertEq(n, page.length);
         for (uint256 k; k < n; ++k) {
             (ZetherPoolTypes.ZetherPoolSpendRecord[] memory sp,) = IZetherPool(s.r.t).poolSpends(uint32(k), 1);
-            bool own = sp[0].nullifier == s.r.w.nullifier;
-            IZetherSecondAuditor.ZetherPoolCreditSecondAuditorRecord memory none;
-            assertEq(abi.encode(page[k]), own ? abi.encode(c) : abi.encode(none), "at its own position");
+            bytes32 nf = sp[0].nullifier; // row 3's token holds row 2's credit too
+            assertEq(
+                abi.encode(page[k]),
+                abi.encode(nf == s.r.w.nullifier ? c : IZetherSecondAuditor(s.r.t).poolCreditSecondAuditor(nf)),
+                "at its own position"
+            );
         }
     }
 

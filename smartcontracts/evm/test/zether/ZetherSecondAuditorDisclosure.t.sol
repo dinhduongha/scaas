@@ -34,25 +34,34 @@ contract ZetherSecondAuditorDisclosureTest is ZetherSecondAuditorFixture {
         Call memory k = _made(q);
         bytes32 ref = _send(k);
         q.bal -= 21;
-        Call memory l = _made(q);
-        bytes32 other = _send(l);
+        bytes32 other = _send(_made(q));
         for (uint256 j; j < 2; ++j) {
             bytes memory d = abi.encode(k.t.legs[j].dAud);
             bytes memory o = _open(ref, j, q.v[j], X_C, chloe.y, d);
-            assertTrue(_vta(tok, ref, j, q.v[j], K, o));
-            assertFalse(_vta(tok, ref, j, q.v[j] + 1, K, o));
-            assertFalse(_vta(tok, ref, 1 - j, q.v[1 - j], K, o), "another leg");
-            assertFalse(_vta(tok, other, j, q.v[j], K, o), "another entry");
+            _binds(ref, other, j, q, o);
             // the same relation under another holder's key: its opening is good for it, and the entry's word is not its UA
-            assertFalse(_vta(tok, ref, j, q.v[j], K, _open(ref, j, q.v[j], X_AUD, yA, d)), "another key");
-            // C's key with another's response
-            (, bytes memory a1, bytes memory a2, uint256 z) = abi.decode(o, (bytes, bytes, bytes, uint256));
-            assertFalse(_vta(tok, ref, j, q.v[j], K, abi.encode(chloe.y, a1, a2, addmod(z, 1, ver.groupOrder()))));
-            vm.expectRevert(ITransferDisclosure.OpeningMalformed.selector);
-            dis.verifyTransferAmount(address(tok), ref, j, q.v[j], K, abi.encode(chloe.y, a1, a2, ver.groupOrder()));
-            vm.expectRevert(ITransferDisclosure.OpeningMalformed.selector);
-            dis.verifyTransferAmount(address(tok), ref, j, q.v[j], K, abi.encode(new bytes(96), a1, a2, z));
+            o = _open(ref, j, q.v[j], X_AUD, yA, d);
+            assertFalse(_vta(tok, ref, j, q.v[j], K, o), "another key");
         }
+    }
+
+    function _binds(bytes32 ref, bytes32 other, uint256 j, Ask memory q, bytes memory o) private {
+        uint256 v = q.v[j];
+        assertTrue(_vta(tok, ref, j, v, K, o));
+        assertFalse(_vta(tok, ref, j, v + 1, K, o));
+        assertFalse(_vta(tok, ref, 1 - j, q.v[1 - j], K, o), "another leg");
+        assertFalse(_vta(tok, other, j, v, K, o), "another entry");
+        // C's key with another's response
+        (, bytes memory a1, bytes memory a2, uint256 z) = abi.decode(o, (bytes, bytes, bytes, uint256));
+        o = abi.encode(chloe.y, a1, a2, addmod(z, 1, ver.groupOrder()));
+        assertFalse(_vta(tok, ref, j, v, K, o));
+        _malformed(ref, j, v, abi.encode(chloe.y, a1, a2, ver.groupOrder()));
+        _malformed(ref, j, v, abi.encode(new bytes(96), a1, a2, z));
+    }
+
+    function _malformed(bytes32 ref, uint256 j, uint256 v, bytes memory o) private {
+        vm.expectRevert(ITransferDisclosure.OpeningMalformed.selector);
+        dis.verifyTransferAmount(address(tok), ref, j, v, K, o);
     }
 
     /// The token's auditor, the payee and the sender open an entry with C as any entry.
@@ -60,17 +69,13 @@ contract ZetherSecondAuditorDisclosureTest is ZetherSecondAuditorFixture {
         Ask memory q = _ask(2, 1);
         Call memory k = _made(q);
         bytes32 ref = _send(k);
-        ITransferDisclosure.OpeningKind o = ITransferDisclosure.OpeningKind.AUDITOR;
         bytes memory d = abi.encode(k.t.legs[1].dAud);
-        assertTrue(_vta(tok, ref, 1, 11, o, _cpOpening(tok, X_AUD, ref, 1, 11, o, d)));
-        assertFalse(_vta(tok, ref, 1, 11, o, _cpOpening(tok, X_C, ref, 1, 11, o, d)));
-        o = ITransferDisclosure.OpeningKind.RECEIVER_X;
-        assertTrue(_vta(tok, ref, 1, 11, o, _cpOpening(tok, carol.x, ref, 1, 11, o, abi.encode(k.t.dOut))));
-        o = ITransferDisclosure.OpeningKind.SENDER_S;
-        assertTrue(_vta(tok, ref, 1, 11, o, abi.encode(k.s)));
-        assertFalse(_vta(tok, ref, 1, 12, o, abi.encode(k.s)));
-        o = ITransferDisclosure.OpeningKind.SENDER_CP;
-        assertTrue(_vta(tok, ref, 1, 11, o, _cpOpening(tok, k.s, ref, 1, 11, o, carol.y)));
+        _opens(ref, X_AUD, ITransferDisclosure.OpeningKind.AUDITOR, d, true);
+        _opens(ref, X_C, ITransferDisclosure.OpeningKind.AUDITOR, d, false);
+        _opens(ref, carol.x, ITransferDisclosure.OpeningKind.RECEIVER_X, abi.encode(k.t.dOut), true);
+        _opens(ref, k.s, ITransferDisclosure.OpeningKind.SENDER_CP, carol.y, true);
+        assertTrue(_vta(tok, ref, 1, 11, ITransferDisclosure.OpeningKind.SENDER_S, abi.encode(k.s)));
+        assertFalse(_vta(tok, ref, 1, 12, ITransferDisclosure.OpeningKind.SENDER_S, abi.encode(k.s)));
         (bytes memory ct, bytes memory y) = dis.transferCiphertext(address(tok), ref, 1);
         assertEq(y, carol.y);
         assertEq(
@@ -81,6 +86,11 @@ contract ZetherSecondAuditorDisclosureTest is ZetherSecondAuditorFixture {
         );
         vm.expectRevert(abi.encodeWithSelector(ITransferDisclosure.BadRecipientIndex.selector, 2));
         dis.transferCiphertext(address(tok), ref, 2);
+    }
+
+    /// Whether the secret `x` opens leg 1's 11 as kind `o`.
+    function _opens(bytes32 ref, uint256 x, ITransferDisclosure.OpeningKind o, bytes memory d, bool yes) private view {
+        assertEq(_vta(tok, ref, 1, 11, o, _cpOpening(tok, x, ref, 1, 11, o, d)), yes);
     }
 
     /// An entry without C has no such opening; its own kinds open it as before.

@@ -86,7 +86,7 @@ contract ZetherSecondAuditorTest is ZetherSecondAuditorFixture {
         bytes memory memo = tok.secondAuditorMemo(ref);
         assertEq(memo, q.mode == 0 ? bytes.concat(k.t.salt, k.t.sealedMemo) : bytes(""));
         assertEq(tok.transferEntry(ref).length + tok.transferMemo(ref).length, 0, "no built record");
-        assertEq(tok.entryAuditorUA(ref), copy ? audUA : bytes32(0));
+        assertEq(tok.entryAuditorUA(ref), 0, "the shared auditor: no word (ABS-0008)");
     }
 
     /// Leg `j` of the record `e`: the payee's, the token's auditor's and C's reading of it, and the payee's credit index.
@@ -198,7 +198,7 @@ contract ZetherSecondAuditorTest is ZetherSecondAuditorFixture {
             Call memory k = _made(q);
             bytes32 ref = _send(k);
             assertEq(tok.secondAuditorOf(ref).secondAuditorUA, q.c);
-            assertEq(tok.entryAuditorUA(ref), i == 3 ? audUA : bytes32(0));
+            assertEq(tok.entryAuditorUA(ref), 0, "C in no audit word");
             bytes memory e = tok.secondAuditorEntry(ref);
             assertTrue(_reads(i == 4 ? X_AUD : X_L, _point(e, 5, 17), _point(e, 4, 17), 10));
             vm.revertToState(snap);
@@ -250,9 +250,8 @@ contract ZetherSecondAuditorTest is ZetherSecondAuditorFixture {
         _refused(k, abi.encodeWithSelector(IZetherToken.TransferExpired.selector, block.number - 1));
         k.t.validUntilBlock = 1 << 64;
         _refused(k, abi.encodeWithSelector(IZetherToken.AmountOutOfRange.selector, uint256(1) << 64, uint256(1) << 64));
-        k.t.validUntilBlock = (1 << 64) - 1; // control: past every check before the proof
-        _notProved(k);
         k.t.validUntilBlock = vub;
+        assertEq(vub, (1 << 64) - 1, "control: the last block below the bound lands");
         _send(k);
     }
 
@@ -438,7 +437,13 @@ contract ZetherSecondAuditorTest is ZetherSecondAuditorFixture {
             // both parties resolve to the shared auditor
             _refused(k, abi.encodeWithSelector(IConfidentialToken.AuditorNotAssigned.selector, _uaOfKey(X_L), audUA));
         }
-        _send(_made(q));
+        assertEq(tok.entryAuditorUA(_send(_made(q))), 0, "the shared auditor: no word");
+        q.bal -= q.v[0];
+        _nameAuditor(X_L, 0);
+        bytes32 ref = _send(_made(q));
+        assertEq(tok.entryAuditorUA(ref), _uaOfKey(X_L), "a listed auditor is recorded beside C (ABS-0008)");
+        assertEq(tok.auditorKeyOf(ref), ZetherKeys.pub(X_L, bls));
+        assertEq(tok.secondAuditorOf(ref).secondAuditorUA, cId);
     }
 
     // ------------------------------------------------------------------ relayed (row 7)
@@ -468,7 +473,9 @@ contract ZetherSecondAuditorTest is ZetherSecondAuditorFixture {
         vm.prank(relayer);
         bytes32 ref = tok.mtxConfidentialTransferSecondAuditor(e, k.t, k.a, k.proof, sig);
         _landed(q, k, ref, true, 0);
-        assertEq(tok.balanceOf(relayer), 5);
+        assertEq(
+            tok.balanceOf(address(0x2222)), 5, "the fee: to the recipient the submitter names, no field binding it"
+        );
         assertEq(tok.balanceOf(payer), 95);
     }
 

@@ -160,6 +160,13 @@ abstract contract ZetherSecondAuditorTaxedBase is ZetherTaxFixture {
         assertEq(_reads(X_AUD, _at(e, 3), _at(e, 4), p.n), copy);
         assertTrue(_reads(taxU.x, _at(e, 7), _at(e, 8), p.tax), "the tax account");
         assertEq(keccak256(_at(e, 10)) == keccak256(new bytes(128)), !copy, "a leg without C's copy as its twin's");
+        assertEq(s.secondAuditorMemo(ref), bytes.concat(t.salt, t.sealedMemo));
+        assertEq(tok.entryAuditorUA(ref), 0, "the shared auditor: no word (ABS-0008)");
+        _taxRecord(p, ref, copy);
+        _builtViews(p, ref);
+    }
+
+    function _taxRecord(Pay memory p, bytes32 ref, bool copy) private view {
         IZetherTaxToken.TaxedEntry memory x = _s().secondAuditorTaxedEntry(ref);
         assertEq(x.fromUA, aId);
         assertEq(x.taxClass, p.class);
@@ -170,8 +177,10 @@ abstract contract ZetherSecondAuditorTaxedBase is ZetherTaxFixture {
         (bytes memory env, uint64 v) = _s().secondAuditorPayEnvelope(ref, 1);
         assertEq(env, p.env[1]);
         assertEq(v, p.version[1]);
-        assertEq(s.secondAuditorMemo(ref), bytes.concat(t.salt, t.sealedMemo));
-        // the built views: the origin alone, class 0
+    }
+
+    /// The built views: the origin alone, class 0; the credit index names the entry.
+    function _builtViews(Pay memory p, bytes32 ref) private view {
         IZetherTaxToken.TaxedEntry memory o;
         (o.fromUA, o.sendCounter) = (aId, 0);
         assertEq(abi.encode(_x().taxedEntry(ref)), abi.encode(o));
@@ -179,7 +188,6 @@ abstract contract ZetherSecondAuditorTaxedBase is ZetherTaxFixture {
         for (uint256 i; i < _legs(p); ++i) {
             assertEq(tok.creditAt(p.to[i].ua, tok.accountState(p.to[i].ua).pendingSeq), ref);
         }
-        assertEq(tok.entryAuditorUA(ref), copy ? audUA : bytes32(0));
     }
 
     /// SAU-0003 on the taxed entry: `FULL` asks for the copies, `NONE` refuses them.
@@ -252,20 +260,22 @@ abstract contract ZetherSecondAuditorTaxedBase is ZetherTaxFixture {
         }
     }
 
-    /// The shared auditor as C without its copies, a listed one beside it, C frozen: each lands, and no audit word names C.
+    /// The shared auditor as C without its copies, a listed one beside it, C frozen: each lands, and no audit word names C. Last a
+    /// listed auditor as the token's: the word names it.
     function test_auditorOrFrozenAsC_lands() public {
         Pay memory p = _pay(1000, 100);
         (bytes memory key, bytes memory pop, bytes32 w) = (ZetherKeys.pub(X_L, bls), _listPop(tok, X_L), _word());
         vm.prank(audHolder);
         tok.enrolAuditorKey(key, pop, w);
-        for (uint256 i; i < 3; ++i) {
+        for (uint256 i; i < 4; ++i) {
             uint256 snap = vm.snapshotState();
             audOut = i == 0;
+            if (i == 3) _nameAuditor(X_L, 0);
             (IZetherTaxToken.ZetherTaxPay memory t, IZetherSecondAuditorTax.ZetherTaxSecondAuditorArgs memory a) =
                 i == 0 ? _both(p, audUA, ZetherKeys.pub(X_AUD, bls)) : i == 1 ? _both(p, _uaOfKey(X_L), key) : _both(p);
             if (i == 2) _freeze(cId2);
             bytes32 ref = _send(t, a, _proof2(t, a, p, BAL, 0));
-            assertEq(tok.entryAuditorUA(ref), i == 0 ? bytes32(0) : audUA);
+            assertEq(tok.entryAuditorUA(ref), i == 3 ? _uaOfKey(X_L) : bytes32(0));
             assertEq(IZetherSecondAuditor(address(tok)).secondAuditorOf(ref).secondAuditorUA, a.secondAuditorUA);
             vm.revertToState(snap);
         }
@@ -327,9 +337,8 @@ abstract contract ZetherSecondAuditorTaxedBase is ZetherTaxFixture {
         _no(
             t, a, "", abi.encodeWithSelector(IZetherToken.AmountOutOfRange.selector, uint256(1) << 64, uint256(1) << 64)
         );
-        t.validUntilBlock = (1 << 64) - 1;
-        _no(t, a, "", REJECTED); // control: past every check before the proof
         t.validUntilBlock = deadline;
+        assertEq(deadline, (1 << 64) - 1, "control: the last block below the bound passes");
         _no(t, a, "", REJECTED);
     }
 
@@ -503,17 +512,24 @@ abstract contract ZetherSecondAuditorTaxedBase is ZetherTaxFixture {
         }
         vm.expectRevert(abi.encodeWithSelector(ITransferDisclosure.BadRecipientIndex.selector, 3));
         dis.verifyTransferAmount(address(tok), ref, 3, 1000, k, o);
-        k = ITransferDisclosure.OpeningKind.RECEIVER_X;
-        uint256[3] memory v = [uint256(1000), 100, 5];
-        for (uint256 j; j < 3; ++j) {
-            o = _cpOpening(tok, p.to[j].x, ref, j, v[j], k, abi.encode(t.dOut));
-            assertTrue(_vta(tok, ref, j, v[j], k, o), "each payee its own leg");
-            (bytes memory ct, bytes memory y) = dis.transferCiphertext(address(tok), ref, j);
-            assertEq(ct.length, j == 0 ? 640 : 512);
-            assertEq(y, p.to[j].y);
-        }
-        k = ITransferDisclosure.OpeningKind.AUDITOR;
+        bytes memory dOut = abi.encode(t.dOut);
+        _payeeOpens(ref, 0, p.to[0], 1000, dOut);
+        _payeeOpens(ref, 1, p.to[1], 100, dOut);
+        _payeeOpens(ref, 2, p.to[2], 5, dOut);
+        _auditorOpens(ref, d);
+    }
+
+    function _auditorOpens(bytes32 ref, bytes memory d) private view {
+        ITransferDisclosure.OpeningKind k = ITransferDisclosure.OpeningKind.AUDITOR;
         assertTrue(_vta(tok, ref, 0, 1000, k, _cpOpening(tok, X_AUD, ref, 0, 1000, k, d)));
+    }
+
+    function _payeeOpens(bytes32 ref, uint256 j, User memory u, uint256 v, bytes memory dOut) private view {
+        ITransferDisclosure.OpeningKind k = ITransferDisclosure.OpeningKind.RECEIVER_X;
+        assertTrue(_vta(tok, ref, j, v, k, _cpOpening(tok, u.x, ref, j, v, k, dOut)), "each payee its own leg");
+        (bytes memory ct, bytes memory y) = dis.transferCiphertext(address(tok), ref, j);
+        assertEq(ct.length, j == 0 ? 640 : 512);
+        assertEq(y, u.y);
     }
 
     // ------------------------------------------------------------------ the transfer with C on a regulated token
