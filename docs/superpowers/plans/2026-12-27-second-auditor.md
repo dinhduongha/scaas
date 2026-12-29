@@ -165,6 +165,53 @@ dropped from the new body. For every body in a linked library, the checks of a l
 DELEGATECALL, `this`, `msg.sender`, return data, reentrancy guards, the `LinkClosure` release pins. No `fallback()`
 routing; every entry declared in the ABI.
 
+**The form the size probe chose** (Task 0; `runs/2026-12-29-second-auditor-probes-summary.txt` on branch
+`second-auditor-probes`, `5495bc670`, and in `dev` with the probes' results; both schemes): the writes stand in the twins' modules; the new plain
+views, the new statement views and the disclosure check are declared forwarders from the face to a linked
+library; no new body module; every face and module stays under its line. With it:
+
+- **Built views move** from their module to a linked library behind a declared forwarder on the face. Each moved
+  view gets an equality test: the same selector, the same answer and the same revert through the face, before
+  and after. By module:
+
+  | Module | Views |
+  |---|---|
+  | Q of kinds 4, 5, 12, 13 | `burnStatement`, `transferSingleStatement`, `transferStatement`, `verifyTransferAmount` (both overloads) |
+  | Q of kinds 5, 13 | `unshieldUnwrapStatement` |
+  | Q or S of kinds 4, 5, 12, 13 (the faces' generator decides) | `disclosureStatement` |
+  | O of kinds 4, 5, 12, 13 | `poolDepositHiddenStatement`, `poolLinkStatement`, `poolNoteInStatement`, `poolRagequitStatement`, `poolStepAStatement`, `poolStepBStatement`, `poolWithdrawHiddenStatement`, `poolWithdrawStatement` |
+  | O of kinds 12, 13 | `poolPayWithTaxStatement` |
+  | R of kinds 12, 13 | `taxStatement`, `confTaxClasses`, `confTaxClass`, `confTaxClassAt`, `confMinAmt`, `confMinAmtAt`, `confFeeFloors`, `confFeeFloorsAt`, `confTaxAccount`, `taxedBlob`, `taxedEntry` |
+  | Z of kinds 10, 11 | `taxStatement` |
+
+- **The faces of kinds 11 (Zether) and 12 (PQZ) are compiled through via-IR.** The gas pins run on the default
+  build and do not move by it; `size-baseline/` moves, old → new, in the commit.
+- **The Zether pool libraries leave kind 11's face**: on via-IR they would enter the face's compile unit and do
+  not compile there. The pool's bodies move to a layer that module O alone inherits, with hooks to the token; no
+  transcript byte changes; a test holds the literal of the Poseidon modulus equal to the library's.
+- **Module A reaches the pool library by a direct linked call.** The init's pool part is the hook `_initPool`,
+  whose default reverts; module A alone overrides it with the ordinary linked call of the pool library's init, at
+  the point where the token library's init ended before. No address or selector is passed as an argument (the
+  earlier form that did is not taken), and the token library keeps no DELEGATECALL. Required: every storage write
+  of a creation with a pool equal to today's in slot, value and order on kinds 2, 3, 10 and 11; a wrong token
+  configuration, a wrong pool configuration and both together revert as today (the probe tried these three pairs
+  and no other: the task tries the rest); a test of its own that the hook is reached from module A's `initialize`
+  alone and that the default reverts on every other module (the probe held this by reading).
+- **The pins it moves**, old → new in the task's commit, each listed in the probe's record: the pool entries' gas
+  (44 to 579 more an entry), a creation with a pool (8,305 more), and the public-wrap reserve, 7,866,000 →
+  7,877,000 (the wrap's creation measured at 6,301,175, × 1.25, rounded up to 1,000).
+- **The link-closure scan learns the stack.** Today it takes the last 20-byte constant before a DELEGATECALL in
+  code order, which the new layout makes a constant that never reaches the call, so it flags one site in each of
+  the four O modules whose targets are all linked libraries. The scan must follow the stack to each DELEGATECALL
+  through the whole control flow and require **every possible target** to be in the closure; an unresolved jump or
+  a target that is a run-time value is a refusal. The probe's script does this for the four O modules
+  (`runs/second-auditor-probes/delegate_targets.py` on that branch: no unresolved jump, 26, 26, 32 and 32 sites);
+  the task brings it into the test for every module and reads the scan to its end again. Positive control: the
+  earlier form, whose target was an argument, is refused. Mutant: a target outside the closure on one branch of a
+  shared call site.
+- **Not measured by the probe:** the size of the library that holds the real bodies (the probe's were
+  placeholders); the contract task measures it against its line first.
+
 ## Zether stream
 
 ### Z1 — `zether-prover`: `Z_TX2` (SAU-0010, SAU-0011)
@@ -237,6 +284,20 @@ routing; every entry declared in the ABI.
 
 - [ ] One verifier path per form on EIP-2537, each accepting only its id. Property: agrees with Z1 to Z3's reference
   verifier on every vector and negative (row 17). Gas rows measured, old → none (new rows).
+- [ ] **The pool's taxed form with C has types of its own** (the core's review, B-9; SAU-0039): the contract's
+  structs of that form's credit and of its sigma part are separate from the twin's. The core tells the form from
+  its twin by optional fields only; the contract does not copy that, and no struct of the twin gains a member.
+- [ ] **Held to the vectors of the core round:** the fold weights of `Z_TX2` and of `Z_TX_TAX2` for both forms,
+  and the cancelling-pair negatives. Property: for each form the Solidity fold gives the vector's weights, and
+  every cancelling pair is refused; a port that folds with other weights and still accepts the positives is red
+  on those rows.
+- [ ] **No proof byte is free, by form** (the core's review, notes for Z4). (1) `Z_TX2` has one such check, `A_aud_j = O`,
+  where the core's verifier makes it, and no other. (2) `Z_TX_TAX2` requires `A_aud_0 = O`
+  on leg 0, and `A_aud`, `A_Daud` and `z_t` all zero on legs 1 and 2. (3) The pool verifiers take the copies'
+  presence from the statement's flag and then require the points to agree with it; a port that reads the
+  presence from `cWa` or `cA_0` still refuses `dWa = O` or `dA_0 = O` first. Tests: one negative per byte range
+  named here, each a valid proof with that range alone changed, refused; the control is the unchanged proof
+  accepted. Mutants: each of the three checks dropped, one at a time.
 - [ ] **A first figure of the largest `M` per record mode with C**, from the verifier alone. It is not the limit:
   it leaves out the entry's storage and the call path, which Z6 measures.
 - Suites: every forge directory at the default set; the size gate.
@@ -279,6 +340,12 @@ routing; every entry declared in the ABI.
   and the vectors at the edge are generated again there; before the freeze. A largest `M` below the built one is
   reported to the owner with numbers; the contract's entry accepts every `M` to its built bound and no form is
   removed for it (SAU-0061).
+- [ ] **One cap on both sides** (the core's review, A-4). As built in the core the verifier takes up to 16
+  recipients in every form, while the prover stops at 14 for the bundle form with both auditors (13 where it is
+  relayed with a decoy fee). This task sets the prover's and the reference verifier's cap per form from the
+  token's measurement above, the same figure on both; the contract's bound stays the built one. Test: per form,
+  the prover makes a proof at the cap and refuses one above it, the reference verifier accepts at it and refuses
+  above it. Mutant: the two caps set apart.
 - Tests: rows 2, 5, 6, 7 (a relayer and a copier of a pending direct call changing or stripping
   `secondAuditorUA`, `payId` or `recordMode`), 8, 16, 21, 23. Mutants: step 4 skipped for the state's auditor; each
   envelope word (`secondAuditorUA`, `payId`, `recordMode`) unbound, one at a time; `FULL` admitting `A = 0`.

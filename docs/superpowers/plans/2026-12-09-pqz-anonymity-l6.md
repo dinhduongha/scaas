@@ -3,12 +3,12 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** PLAN, **built but for Tasks 16, 18 and 19's record** (read 2026-12-29 at `dev` `e4433ff19`, nothing run):
+**Status:** PLAN, **built but for Tasks 16 and 18** (read 2026-12-29 at `dev` `38c3e9327`, nothing run):
 Tasks 1 to 15 and 20 to 29 are in `dev` since pull request 226 (`79bb4c000`), UNAUDITED. Open: Task 16 in part (an
 `OFFCHAIN` token's refusals and the `EXCLUDED` row of `pqz_anon_request_auth` are there; the submitter's handoff and
 the other cells are [the `OFFCHAIN` landing](2026-12-29-offchain-pool-landing.md)'s); Task 17's tags of the spec, the
 overview and the specs' index were set on 2026-12-29; Task 18 (the local end-to-end through the binary) is not built;
-Task 19's summary record is not written. The steps' boxes below were not ticked by the build. What follows is the
+Task 19's summary record is written (`runs/2026-12-09-pqz-pool-l6-summary.txt`), and names what it does not cover. The steps' boxes below were not ticked by the build. What follows is the
 plan's status as written before the build: written 2026-12-09; brought on 2026-12-26 to the SDK as drafted, read and not run at
 `6b287242d` on branch `pqz-pool-l4-draft` (L4's second pull request, not in `dev`): [§ The SDK as
 drafted](#the-sdk-as-drafted) says what each task reads there and holds where a task's older text differs, [§ One
