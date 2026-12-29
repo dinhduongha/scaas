@@ -34,7 +34,7 @@ TASKS["Z2"] = [
         _order,
         "assertion `left == right` failed",
     ),
-    ("randomness-line-skipped-without-the-copy", _p("        if randomness && on(Equation::E6Prime) {\n", "        if st.auditor_on() && on(Equation::E6Prime) {\n"), _alone, "D_aud_0 of another t"),
+    ("randomness-line-skipped-without-the-copy", _p("        if randomness && on(Equation::E6Prime) {\n", "        if st.auditor_on() && on(Equation::E6Prime) {\n"), _alone, "E6Prime_0 and E6Second off by opposite points, no state's copy: not alone"),
     ("copy-line-dropped", _p("copy.filter(|_| on(Equation::E6Second))", "copy.filter(|_| false && on(Equation::E6Second))"), _alone, "C_aud2_0 of another amount"),
     ("copy-line-with-the-power-of-the-one-before", _p(_line, '            f.w *= ark_ff::Field::inverse(&f.rho).expect("a weight");\n' + _line), _fold, "E6''_0: the weight, auditor true"),
     (

@@ -2637,7 +2637,7 @@ fn second(check: bool, dir: &Path, k: &Keys) -> Result<(), String> {
         ),
         (
             "aud2_tax_negative.json",
-            "SAU-0014: the taxed credit's link and range proofs with a second auditor over a fixed digest; a row with refused is one change of the row it names in of. isolated: every other equation and rule holds and a verifier without the one the id names takes the row (a point is wrong before the challenge; only zT, a response, is of no transcript). The rows off by opposite points pass a merged check that gives L7 the power of the line before it.",
+            "SAU-0014: the taxed credit's link and range proofs with a second auditor over a fixed digest; a row with refused is one change of the row it names in of. isolated: every other equation and rule holds and a verifier without the one named takes the row (a point is wrong before the challenge; only zT, a response, is of no transcript): refusedAt an equation of the link, refusedRule a rule beside them (Zero a point that is O, Presence a point or response there without the state's copies, SecondKey the second auditor's key a party's, L7OwnWeight the fold's power of L7). The rows off by opposite points pass a merged check that gives L7 the power of the line before it.",
             tax_kat::second_negatives(bases)?,
         ),
         (

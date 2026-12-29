@@ -30,6 +30,17 @@ TASKS["Z1"] = [
         zp("aud2_transfer", "aud2_opening"),
         "leg 0, both auditors",
     ),
+    # the gate of ARCH-POS-0013: a default build would export a call that applies x_c to a caller's copy
+    (
+        "opening-pub-outside-hazmat",
+        [
+            (f"{SRC}/schnorr.rs", "hazmat_pub! {\n/// `SECOND_AUDITOR`", "/// `SECOND_AUDITOR`"),
+            (f"{SRC}/schnorr.rs", "\nfn open_second_auditor<", "\npub fn open_second_auditor<"),
+            (f"{SRC}/schnorr.rs", "OpeningKind::SecondAuditor, key, rng)\n}\n}\n", "OpeningKind::SecondAuditor, key, rng)\n}\n"),
+        ],
+        zp("call_with_key", "hazmat_helpers_are_not_pub"),
+        "schnorr.rs: fn open_second_auditor",
+    ),
     (
         "opening-of-any-key",
         [(f"{SRC}/schnorr.rs", "        if y_c.is_zero() || ua_of::<C>(y_c) != self.second_auditor {\n", "        if y_c.is_zero() {\n")],

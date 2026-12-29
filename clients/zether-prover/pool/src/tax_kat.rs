@@ -334,6 +334,8 @@ struct Case<'a> {
     edit: Option<fn(&mut Proof)>,
     want: SigmaError,
     skip: Option<TaxSkip>,
+    /// With a second auditor: the rule `skip` drops, where it is no equation.
+    rule: String,
 }
 
 impl Negatives {
@@ -370,6 +372,13 @@ impl Negatives {
         let mut row = link_json(p, b, &o);
         if p.second.is_some() {
             row["isolated"] = json!(c.skip.is_some());
+            match c.skip {
+                Some(TaxSkip { eq: Some(eq), .. }) => row["refusedAt"] = json!(format!("{eq:?}")),
+                Some(TaxSkip { l5_leg0: true, .. }) => row["refusedAt"] = json!("L5"),
+                Some(_) if c.rule.is_empty() => return Err(format!("{}: no rule named", c.id)),
+                Some(_) => row["refusedRule"] = json!(c.rule),
+                None => {}
+            }
         }
         row["id"] = json!(c.id);
         row["of"] = json!(c.of);
@@ -439,6 +448,7 @@ pub fn negatives(bases: cp::Bases) -> Result<Value, String> {
         edit: None,
         want: SigmaError::BadTaxSigma,
         skip: None,
+        rule: String::new(),
     };
     let three = "T3, three legs, copies";
     for (id, eq, leg) in [
@@ -807,6 +817,7 @@ pub fn second_negatives(bases: cp::Bases) -> Result<Value, String> {
         edit: None,
         want: SigmaError::BadTaxSigma,
         skip: None,
+        rule: String::new(),
     };
     // every line, its point made for another value before the challenge; L3 of leg 0 without the state's copies is the one line
     // that holds dA_0 to the randomness of the second auditor's copy
@@ -885,6 +896,7 @@ pub fn second_negatives(bases: cp::Bases) -> Result<Value, String> {
                 equal_keys: true,
                 ..TaxSkip::default()
             }),
+            rule: "SecondKey".into(),
             ..case(id, both, &p)
         })?;
     }
@@ -913,6 +925,7 @@ pub fn second_negatives(bases: cp::Bases) -> Result<Value, String> {
                 own_weight: true,
                 ..TaxSkip::default()
             }),
+            rule: "L7OwnWeight".into(),
             ..case(id, of, p)
         })?;
     }
@@ -928,11 +941,11 @@ pub fn second_negatives(bases: cp::Bases) -> Result<Value, String> {
     };
     let inv = x_c.inverse().expect("a key");
     let (credit, sigma) = (SigmaError::BadCredit, SigmaError::BadTaxSigma);
-    for (id, want, forge) in [
-        ("cA2 is O", credit, t_0(-v[0] * inv)),
-        ("dA of leg 0 is O", credit, t_0(Fr::zero())),
-        ("a3 of leg 0 is O", sigma, k_0(f(6), Fr::zero())),
-        ("a7 is O", sigma, k_0(-f(6) * x_c, f(6))),
+    for (id, rule, want, forge) in [
+        ("cA2 is O", "CA2Zero", credit, t_0(-v[0] * inv)),
+        ("dA of leg 0 is O", "DAZero", credit, t_0(Fr::zero())),
+        ("a3 of leg 0 is O", "A3Zero", sigma, k_0(f(6), Fr::zero())),
+        ("a7 is O", "A7Zero", sigma, k_0(-f(6) * x_c, f(6))),
     ] {
         let zeros = |r: &Value| r.to_string().matches(&hx(&[0; 128])).count();
         g.bad(Case {
@@ -942,6 +955,7 @@ pub fn second_negatives(bases: cp::Bases) -> Result<Value, String> {
                 identity: true,
                 ..TaxSkip::default()
             }),
+            rule: rule.into(),
             ..case(id, alone, &off)
         })?;
         let control = g.rows.iter().find(|r| r["id"] == alone).map(zeros);
@@ -973,6 +987,7 @@ pub fn second_negatives(bases: cp::Bases) -> Result<Value, String> {
                 ..TaxForge::default()
             },
             skip: Some(blind),
+            rule: format!("{}Presence", point.to_uppercase()),
             ..case(id, alone, &off)
         })?;
     }
@@ -990,6 +1005,7 @@ pub fn second_negatives(bases: cp::Bases) -> Result<Value, String> {
         g.bad(Case {
             edit: Some(edit),
             skip: Some(blind),
+            rule: "ZTPresence".into(),
             ..case(id, alone, &off)
         })?;
     }

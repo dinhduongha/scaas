@@ -42,7 +42,7 @@ TASKS["Z3"] = [
         _lines,
         "line 6, the state's copy true",
     ),
-    ("ctx-without-the-second-auditor", _s("[c.ua, c.pay_id]", "[[0; 32], c.pay_id]"), _t("second_credit_binds_c_and_the_reference"), "another second auditor, digest"),
+    ("ctx-without-the-second-auditor", _s("[c.ua, c.pay_id]", "[[0; 32], c.pay_id]"), _t("second_credit_binds_c_and_the_reference"), "another second auditor"),
     ("ctx-without-the-reference", _s("[c.ua, c.pay_id]", "[c.ua, [0; 32]]"), _t("second_credit_binds_c_and_the_reference"), "another reference"),
     ("ctx-without-the-copy", _s("                    .chain(second.map(|s| s.1))\n", ""), _forms, "circuit 8: digest"),
     (
@@ -73,7 +73,11 @@ TASKS["Z3"] = [
     ("prover-under-one-seed", _s(_entry, _entry.replace("os_seed()?", "[7u8; 32]")), _t("second_credit_draws"), "two calls, one draw"),
     (
         "opening-of-a-record-without-the-copy",
-        [(f"{SRC}/schnorr.rs", "        if ![6, 11, 16].contains(&(record.len() / n)) || !record.len().is_multiple_of(n) {\n", "        if record.len() < 5 * n || record.len() % n != 0 {\n")],
+        # the record's last point read as the copy: an entry, not a refusal
+        [
+            (f"{SRC}/schnorr.rs", "        if ![6, 11, 16].contains(&(record.len() / n)) || !record.len().is_multiple_of(n) {\n", "        if record.len() < 5 * n || record.len() % n != 0 {\n"),
+            (f"{SRC}/schnorr.rs", "            c_aud2: point(5)?,\n", "            c_aud2: point(5.min(record.len() / n - 1))?,\n"),
+        ],
         _t("second_credit_opening"),
         "the built record holds no copy for C",
     ),

@@ -31,6 +31,10 @@ _order = [
         '    tr.absorb("sigma.commit", &m.commit_bytes_with(&a_aud2));\n    tr.absorb("statement", statement);\n',
     ),
 ]
+# 13,000,000 of signer gas puts 3 legs relayed with the auditor over the cap less its margin: 4,179,691 + it = 17,179,691 against
+# 16,777,216 - 167,772 = 16,609,444. 2 legs relayed stay under (3,445,757 + it = 16,445,757), a direct payment adds no signer gas
+# (2 legs 3,362,110). It was 10,000,000: killed at 5fbd923a1 (7,189,978 + it), dead since 5b91d2dcd re-measured the table
+# (4,127,301 + it = 14,127,301). Below 3,609,444 for the 3 legs this one is dead too.
 _gas = [
     (
         PROOF,
@@ -38,7 +42,7 @@ _gas = [
         _check
         + "    let relayed = matches!(p.header.binding, crate::zether::Binding::Relayed(_));\n"
         "    crate::zether::check_gas::<C>(\n        crate::zether::TransferMode::Hash,\n        p.auditor,\n"
-        "        relayed,\n        p.legs().len(),\n        false,\n        10_000_000,\n    )?;\n",
+        "        relayed,\n        p.legs().len(),\n        false,\n        13_000_000,\n    )?;\n",
     ),
     (ZETHER, "fn check_gas<C: ZCurve>(", "pub(crate) fn check_gas<C: ZCurve>("),
 ]
