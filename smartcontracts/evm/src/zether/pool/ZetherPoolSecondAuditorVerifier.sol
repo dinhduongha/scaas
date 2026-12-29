@@ -29,7 +29,7 @@ library ZetherPoolSecondAuditorVerifier {
     ///         (`BadCreditSigma`): `zS·G == a1 + e·dW`, `zW·G + zS·Y_rcpt == a2 + e·cW`, `zT·G == a3 + e·dWa`, with the state's
     ///         copy `zW·G + zT·Y_a == a4 + e·cWa`, `zW·B_1 + zR0·B_2 + zR1·B_3 == a5 + e·cCpW`, `zW·G + zT·Y_c == a6 + e·cWa2`.
     /// @dev `dWa` stands without the state's copy too, and `zT·G == a3 + e·dWa` with it: that line alone holds `dWa` to the
-    ///      `t_w` of C's copy.
+    ///      `t_w` of C's copy. The entry keeps for itself: `Y_rcpt` is not `O` and is its UA's key, `Y_a` is not the payee's.
     /// @param stmt The withdraw's digest, unreduced (`withdrawHiddenDigest`).
     function verifyCredit(
         ZetherPoolLib.Dom memory d,

@@ -92,6 +92,8 @@ library ZetherSecondAuditorVerifier {
 
     /// @notice Whether `proof` proves the taxed `statement` (SAU-0012), its words' ranges and refusals included. A point
     ///         outside the group reverts `BadPoint`.
+    /// @dev What the token keeps itself is no refusal here, as on the built form (`IZetherTaxVerifier`), `Y_a` a party's key
+    ///      among it.
     /// @param ip The built taxed inner-product verifier. It decides the answer: a token passes its own immutable, never a caller's
     ///        value.
     function verifyTransferTax(IZetherTaxInnerProductVerifier ip, bytes calldata statement, bytes calldata proof)
