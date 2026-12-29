@@ -2,12 +2,11 @@ Landing of OFFCHAIN PQZ pool tokens (docs/superpowers/plans/2026-12-29-offchain-
 Base: dev 79bb4c000 (PR #226, the PQZ pool L6 part C). Branch offchain-pool-landing.
 P/ = clients/scaas-sdk/src/confidential/pqz_pool/, C/ = clients/scaas-sdk/src/confidential/, O/ = clients/scaas-sdk/src/op/,
 R/ = clients/ua-rs/src/. "read" = shown by the code alone, no test.
-NOT COMPLETE: the public deposit's test (public_tests.rs) is written and was never compiled or run; its row rests on the code alone until it is.
 
 1. The rows of "Today"
 
 operation                         | holds | code                                             | shown by
-public deposit                    | taken to land: P/public.rs builds no request; its test is not run yet | P/public.rs |
+public deposit                    | yes, now by a test: prepared, posted, landed, no request and no signer | P/public.rs |
                                                 P/public_tests.rs a_public_deposit_on_an_offchain_token_asks_no_verdict (new)
 hidden deposit, step 1            | yes   | P/hidden.rs, P/availability.rs, P/complete.rs OFFCHAIN = false | P/ask_tests.rs pqz_signers_absent_is_named
 hidden deposit, step 2            | yes   | P/complete.rs verdict; P/deposit.rs has no caller | read
@@ -99,6 +98,7 @@ Q2  A handed-over request: the plan has the asker set the times and the handed p
 8. Run for this record (clients/scaas-sdk, --no-default-features, vault,account,wallet,pqz,pqz-set-n2304-kmax4096,admin)
 
 --test confidential_pqz -- offchain a_debit_under_the_tokens_own_key | rc 0 | 4 passed
---lib -- public_tests:: (with zether,zether-anon,vectors)            | stopped while it compiled, not run
+--lib -- pqz_pool::public::tests:: (with zether,zether-anon,vectors, | rc 0 | 21 passed
+  file-store; -j1 under the 3 GB cap)
 
 offchain_holder_key_need_not_be_proven wrote its record under scope 0, which the token does not read; it writes the token's own now.
