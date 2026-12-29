@@ -1056,7 +1056,10 @@ fn read_flags_are_the_calls_inputs() {
         ("credits", credits),
         ("sent", sent),
         ("invoice", invoice),
-        ("invoice-check", set(["chain", "invoice", "invoice_file"])),
+        (
+            "invoice-check",
+            set(["buyer", "chain", "invoice", "invoice_file"]),
+        ),
     ] {
         want.extend(set(["out_file", "stdout"]));
         assert_eq!(flags(&format!("confidential zether-tax-{cmd}")), want);
