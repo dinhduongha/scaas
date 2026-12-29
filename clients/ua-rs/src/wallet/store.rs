@@ -191,9 +191,9 @@ pub(crate) mod vectors {
     }
 }
 
-/// The stack cleared after a use of a secret and at a lease's end: enough for a wallet's opening, a vault's, the KDFs and the
-/// classical signers. ML-KEM, ML-DSA, FN-DSA and SLH-DSA go deeper (CLI-UAL-0010 has the figures).
-const AT_USE: usize = 32 * 1024;
+/// The stack cleared after a use of a secret and at a lease's end: enough for every operation measured but ML-DSA's, which goes
+/// deeper (CLI-UAL-0010 has the figures).
+const AT_USE: usize = 64 * 1024;
 /// The stack `lock` clears on wasm32, whose one stack every call ran on: half of the 1 MiB Rust links it with.
 const AT_LOCK: usize = 512 * 1024;
 /// Left free under a clear: its own calls.
@@ -211,9 +211,9 @@ const fn clear_size(lock: bool, room: usize) -> usize {
 }
 
 /// The stack left. wasm32's lies first in the memory and grows down to address 0 (`rustc` links with `--stack-first`), so a local's
-/// address is it. Elsewhere no safe call tells: taken as what a clear at a use needs, 36 KiB, of the 512 KiB of the smallest thread
+/// address is it. Elsewhere no safe call tells: taken as what a clear at a use needs, 68 KiB, of the 512 KiB of the smallest thread
 /// we ship to (an iOS secondary one; a JVM's has about 1 MiB, Rust's own 2 MiB) and of musl's default 128 KiB. It runs where the
-/// use itself just ran, never deeper, so it adds nothing to a use that went 36 KiB down.
+/// use itself just ran, never deeper, so it adds nothing to a use that went 68 KiB down.
 #[inline(always)]
 fn room() -> usize {
     if cfg!(target_arch = "wasm32") {
@@ -1198,11 +1198,11 @@ mod tests {
         for (lock, room, takes) in [
             (true, 1024 * k, 512 * k),
             (true, 516 * k, 512 * k),
-            (true, 516 * k - 1, 32 * k),
-            (false, 1024 * k, 32 * k),
-            (false, 36 * k, 32 * k),
-            (false, 36 * k - 1, 0),
-            (true, 36 * k - 1, 0),
+            (true, 516 * k - 1, 64 * k),
+            (false, 1024 * k, 64 * k),
+            (false, 68 * k, 64 * k),
+            (false, 68 * k - 1, 0),
+            (true, 68 * k - 1, 0),
             (true, 0, 0),
         ] {
             assert_eq!(clear_size(lock, room), takes, "{lock} {room}");
@@ -1223,7 +1223,7 @@ mod tests {
         Ok(())
     }
 
-    /// `test` on a thread of 128 KiB (musl's default, the smallest), given how many marks lie in the 64 KiB below it: the dead stack as
+    /// `test` on a thread of 256 KiB, half the smallest we ship to, given how many marks lie in the 64 KiB below it: the dead stack as
     /// the kernel sees it. It means something in a release build alone, where the compiler may drop a write nothing reads.
     #[cfg(target_os = "linux")]
     fn on_a_small_stack(test: impl FnOnce(&mut dyn FnMut() -> usize) + Send + 'static) {
@@ -1241,7 +1241,7 @@ mod tests {
                 below.windows(16).filter(mark).count()
             });
         };
-        let small = std::thread::Builder::new().stack_size(128 * 1024);
+        let small = std::thread::Builder::new().stack_size(256 * 1024);
         small.spawn(test).unwrap().join().unwrap();
     }
 

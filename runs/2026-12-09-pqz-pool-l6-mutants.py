@@ -47,6 +47,13 @@ for _task in ORDER:
     _path = DEFS / f"{_task}.py"
     exec(compile(_path.read_text(), str(_path), "exec"), globals())  # noqa: S102 (our own definition files)
 assert sorted(TASKS) == sorted(ORDER), "a definition file that defines no task of its name"
+# what a fresh CI runner lacks for the rows over clients/scaas-sdk/bindings/js (runs/mutants_lib.py --prepare, mutants.yml):
+# the wasm32 target and the wasm-bindgen CLI at the crate's pin, as ci.yml's bindings job installs it; nothing where both are
+PREP_JS = (
+    "{ rustup target list --installed | grep -qx wasm32-unknown-unknown || rustup target add wasm32-unknown-unknown; } && "
+    "{ command -v wasm-bindgen || cargo install wasm-bindgen-cli --version =0.2.130 --locked; }"
+)
+PREPARE = {t: PREP_JS for t, ms in TASKS.items() if any("bindings/js" in m[2] for m in ms)}
 
 if __name__ == "__main__":
     task = os.environ.get("POOL_TASK", "")
