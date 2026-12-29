@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** PLAN, not started (2026-12-28). Not reviewed. Written by reading: branch `scaas-tui` at `b5c5c1fa3`
+**Status:** S1 (`aa7e6ff56`) and S2 (`5f1476289`) done, S3 in progress (2026-12-30). Not reviewed. Written by reading: branch `scaas-tui` at `b5c5c1fa3`
 (2026-11-30) and `dev` at `17739fc16`; a trial merge was computed with `git merge-tree` and nothing was built or
 run. A statement below about what compiles is therefore a reading, and step S3 is where it is tested. The code
 this plan moves is **UNAUDITED**. Where it stands among the other L7 work: [the order of L7](2026-12-28-l7-order.md).
@@ -79,6 +79,22 @@ Of the SDK, app-core and profile types and calls the crate names, compared by de
 | The user profile | built in the SDK (`user-profile`, `scaas-profile`) and used by the CLI | the TUI opens none (T15) |
 | The toolchain and pins | Rust 1.100.1, the SDK on alloy 2.6 | `rust-version = "1.97.1"`, a dev-dependency on alloy `~1.6`, its own `Cargo.lock` |
 | Rule ids and the register | four digits; one file per entry under `docs/decisions/` | two digits; entries `CLI-TUI-31` and `CLI-TUI-32` and many Change lines inline in `docs/decisions.md` |
+
+**Corrected in S3 (2026-12-30), from the merged tree** (`dev` at `79bb4c000`, then the SDK's client calls `c1a8b67d9`):
+
+- The dev-dependency on alloy is `~2.8`, `dev`'s own pin by then, not `~2.6`.
+- The SDK's features `zether-anon` and `user-profile` do enter the TUI's tree: the first as a TUI feature of the same
+  name, in the default set (§7, 3 as ruled again), the second with S8.
+- `chain-profiles/release.json` holds no chain profile yet, so the new fields change no byte of it and its pinned SHA-256
+  does not move.
+- The underlying fee on top is asked for by the four wallet wraps too (wrap, wrap leg, add reserve, wrap to a UA), not only
+  by `WrapOrder`: one field, "fee on top", typed yes or no, no default.
+- The build's `Limits` states no gas cap of its own: a cap in `tui.toml` is taken whatever its value, and the SDK takes
+  the lower of the two where both exist.
+- The SDK's admin list has 12 entries more and two optional fields (`UARecordOrder`'s document hash, `UACreateToken`'s
+  pool). The TUI's table is a copy of that list by CLI-TUI-0002's Change (Q-T4 (a), its test both ways), so it follows it:
+  rows of one table under `admin`, no screen. S4's "none is offered by this plan" is read for the other rows.
+- A crate new to the TUI's lock: `clients/scaas-qr`, from the SDK's client calls.
 
 Unchanged by definition, among those the crate names: `SdkConfig`, `OpState`, `ReviewField`, `SubmitPath`,
 `SubmitQuote`, `KeyRef`, `GasRows`, `AccountInfo`, `RegistrationGas`, `SeedInfo`, the wallet's balance and token
@@ -186,7 +202,7 @@ Each step ends with the check that shows it; a step whose check is red stops the
 - [ ] The error table: every code `dev`'s `SdkError` holds has its message, and the table holds no code the SDK
   lacks (the TUI's own test of CLI-TUI-0005, both ways).
 - [ ] `feature_tree`: the SDK's new features are in the TUI's tree only where a TUI feature passes them; this plan
-  passes none.
+  passes `zether-anon` (default, §7) and, with S8, `user-profile`.
 - [ ] The golden frames, the PTY tests, the secret scans.
 - [ ] **Shows it:** the gate runner's rows `tui-test`, `tui-min`, `tui-vault`, `tui-chat`, `tui-features`,
   `tui-pty`, `tui-deny`, `sdk-test` (the SDK's own suite with the imported keys' read in it) and
@@ -270,6 +286,5 @@ on, so that the plan stays what was done.
    closing review (S10); then the branch into `dev` on the owner's word (S11).
 2. **The pins** follow the repository's (§4): `dev`'s where it is newer, the branch's for a crate only the TUI
    names, and no version raised without the owner's word.
-3. **The default features** gain `zether-anon` when the Zether pool's screens are built, as `pqz` carries the PQZ
-   pool: that is [the Zether pool's plan](2026-12-09-zether-anonymity-l7.md), not this one (S4: this plan passes no
-   new feature).
+3. **The default features** hold `zether-anon` from this plan on (ruled again 2026-12-29), as `pqz` carries the PQZ pool:
+   the build signs for the pool's key at a registration. The screens are [the Zether pool's plan](2026-12-09-zether-anonymity-l7.md).
