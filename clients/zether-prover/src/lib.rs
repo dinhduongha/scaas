@@ -26,6 +26,9 @@ macro_rules! hazmat_pub {
 
 pub mod abi;
 pub mod api;
+pub mod aud2;
+#[cfg(feature = "test-hooks")]
+pub mod aud2_fixtures;
 pub mod bulletproofs;
 pub mod curve;
 pub mod elgamal;

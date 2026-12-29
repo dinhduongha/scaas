@@ -408,7 +408,7 @@ pub(crate) fn tax_salt_context<C: ZCurve>(
         env.extend_from_slice(&e.reference_hash);
     }
     crate::secret_cat(&[
-        &salt_context::<C>(h, acc, y_aud, legs),
+        &salt_context::<C>(h, acc, &[y_aud], legs),
         &block.encode()[..352],
         &[tax_class],
         &env,

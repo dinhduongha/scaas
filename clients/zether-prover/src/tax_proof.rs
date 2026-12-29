@@ -117,6 +117,7 @@ fn prove_core<C: ZCurve, R: RngCore + CryptoRng>(
         acc: st.acc,
         d_out: st.d_out,
         legs: &st.legs,
+        second: None,
     };
     let (sigma, mut tr, mut n) = prove_sigma_multi(gens, stmt, &points, w, commitments, rng)?;
     let mut proofs = Vec::with_capacity(ranges.len());
