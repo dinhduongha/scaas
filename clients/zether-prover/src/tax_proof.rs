@@ -816,6 +816,22 @@ pub mod hooks {
         Ok((ctx.to_vec(), salt))
     }
 
+    /// The salt a taxed payment with a second auditor draws from `rng` when its context starts with `tag`.
+    pub fn salt_of_second<C: ZCurve, R: RngCore + CryptoRng>(
+        key: &ZetherKey<C>,
+        p: &TaxPayment<C>,
+        y_c: &G<C>,
+        tag: &[u8],
+        rng: &mut R,
+    ) -> Result<[u8; 16], ZError> {
+        let legs: Vec<_> = p.legs().iter().map(|(y, v)| (*y, *v as u64)).collect();
+        let (h, env) = (&p.header, p.envelope_salts());
+        let auditors = [&p.y_aud(), y_c];
+        let ctx = tax_salt_context::<C>(h, &p.acc, &auditors, &legs, &p.block, p.tax_class, &env);
+        let ctx = crate::secret_cat(&[tag, &ctx]);
+        Ok(draw_salt::<C, R>(&key.x, h, &key.ua(), 0, &ctx, rng)?.0)
+    }
+
     /// [`verify_tax`] without `check`; `second`: of `Z_TX_TAX2`.
     pub fn verify_form_without<C: ZCurve>(
         gens: &Gens<C>,

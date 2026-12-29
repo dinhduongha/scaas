@@ -64,6 +64,12 @@ TASKS["Z3"] = [
         "a random byte drawn",
     ),
     (
+        "witness-check-after-the-salt-second",
+        [(PROOF, _check, ""), (PROOF, _draw, _late)],
+        second("aud2_tax_refused_before_the_salt"),
+        "is not TAX_BELOW_FLOOR",
+    ),
+    (
         "one-key-pair-uncompared",
         [
             (

@@ -56,6 +56,7 @@ TASKS["Z2"] = [
             ("shift", "tax_fixtures::shift_cases(g, y_c)", "vec![]"),
         )
     ),
+    ("salt-without-the-op-tag", _p("Some(_) => crate::secret_cat(&[&op_tag_tax_aud2(), &ctx]),", "Some(_) => ctx,"), _salt, "the op tag first"),
     ("a-gap-for-the-line-left-out", _p("        let randomness = st.auditor_on() || copy.is_some();\n", "        let randomness = st.auditor_on() || copy.is_some();\n        if !st.auditor_on() {\n            f.equation(Vec::new());\n        }\n"), _fold, "E6'_0: the weight, auditor false"),
     ("second-key-unchecked", _t("            if on(Check::SecondKey) {\n", "            if false && on(Check::SecondKey) {\n"), _alone, "Y_c = O"),
     ("second-copy-may-be-zero", _t("            if c_aud2.is_zero() && on(Check::SecondCopyZero) {\n", "            if false && c_aud2.is_zero() && on(Check::SecondCopyZero) {\n"), _alone, "C_aud2_0 = O"),

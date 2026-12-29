@@ -671,6 +671,12 @@ impl<C: ZCurve> Body<C> {
     /// legs share. The proof's own auditor-off fields are checked beside its equations. With a second auditor also SAU-0011's:
     /// its key, its copy, and `D_aud_0` a point without the state's copy too.
     pub(crate) fn refusals(&self, skip: Option<Check>) -> Result<(), ZError> {
+        // with a second auditor leg 0's `D_aud` is there in both forms
+        let d_aud_zero = if self.second.is_some() {
+            "D_aud = O"
+        } else {
+            "auditor on but D_aud = O"
+        };
         let on = |c: Check| skip != Some(c);
         let bad = |what| Err(ZError::BadStatement(what));
         if self.d_out.is_zero() && on(Check::DOutZero) {
@@ -702,12 +708,12 @@ impl<C: ZCurve> Body<C> {
                     return bad("auditor off but C_aud or D_aud != O");
                 }
                 if own && l.d_aud.is_zero() && on(Check::DAudZero) {
-                    return bad("auditor on but D_aud = O");
+                    return bad(d_aud_zero);
                 }
                 continue;
             }
             if l.d_aud.is_zero() && on(Check::DAudZero) {
-                return bad("auditor on but D_aud = O");
+                return bad(d_aud_zero);
             }
             let shared = |o: &Leg<C>| o.c_aud == l.c_aud || o.d_aud == l.d_aud;
             if self.legs[..j].iter().any(shared) && on(Check::SharedCopy) {

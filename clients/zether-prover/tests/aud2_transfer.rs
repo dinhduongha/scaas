@@ -12,7 +12,8 @@ use zether_prover::aud2::{
     SecondTransferStatement,
 };
 use zether_prover::aud2_fixtures::{
-    only, openings, payment, plain, rng, transfer_cases, transfer_controls, By, AUDITOR, SECOND,
+    as_kind_2, domain_cases, only, openings, payment, plain, rng, transfer_cases,
+    transfer_controls, By, AUDITOR, SECOND,
 };
 use zether_prover::bulletproofs::Gens;
 use zether_prover::curve::{
@@ -160,6 +161,20 @@ fn aud2_statement_and_transcript_order() {
     }
 }
 
+/// The built form's op tag, its id and a longer statement: the decoder alone refuses each, by name.
+#[test]
+fn aud2_domain_negatives_alone() {
+    let g = Gens::<C>::new();
+    let cases = domain_cases(&g);
+    assert_eq!(cases.len(), 6);
+    for c in cases {
+        assert!(c.alone, "{}: a line fails", c.id);
+        let r = SecondTransferStatement::<C>::decode(&c.statement);
+        assert_eq!(r.err(), Some(ZError::BadStatement(c.refusal)), "{}", c.id);
+        SecondTransferProof::<C>::decode(&c.proof, 2).unwrap();
+    }
+}
+
 /// SAU-0010, CTR-ZTH-0053: `ρ` is of a fork after `sigma.c` over the whole proof; the lines present take its consecutive powers,
 /// E6″_j right after E6′_j, and a line that is not there leaves no gap.
 #[test]
@@ -218,8 +233,9 @@ fn aud2_merged_reads_the_whole_proof() {
 #[test]
 fn aud2_negatives_alone() {
     let g = Gens::<C>::new();
-    for (st, pr) in transfer_controls(&g) {
-        verify_transfer_second(&g, &st, &pr).unwrap();
+    let controls = transfer_controls(&g);
+    for (st, pr) in &controls {
+        verify_transfer_second(&g, st, pr).unwrap();
         let l = &st.multi.legs[0];
         let v = generator::<C>() * fr(5_000);
         assert!(st.c_aud2[0] - l.d_aud * key(SECOND).x == v);
@@ -227,6 +243,16 @@ fn aud2_negatives_alone() {
     let cases = transfer_cases(&g);
     for c in &cases {
         only(&g, c).unwrap();
+        // drawn as its control is: but for another Y_c, which the salt covers, the row differs by its change alone
+        let of = &controls[usize::from(c.auditor)].0;
+        if c.statement.y_c == of.y_c {
+            let salts = [&c.statement, of].map(|s| s.multi.header.salt);
+            assert_eq!(
+                salts[0], salts[1],
+                "{}: another seed than its control's",
+                c.id
+            );
+        }
     }
     let has = |by| cases.iter().any(|c| c.by == by && !c.auditor);
     for j in 0..2 {
@@ -514,15 +540,7 @@ fn aud2_opening() {
     };
     // C's own copy opened as kind 2, re-encoded with its key as kind 4
     let as_c = built(c.y, e.c_aud2);
-    let two = open_chaum_pedersen(&as_c, 5_000, OpeningKind::Auditor, &c, &mut rng(2)).unwrap();
-    verify_opening(&as_c, 5_000, OpeningKind::Auditor, &two).unwrap();
-    let field = |i: usize| Tok::Bytes(two[96 + 160 * i + 32..96 + 160 * i + 160].to_vec());
-    let four = abi::encode(&[
-        Tok::Bytes(encode_point::<C>(&c.y)),
-        field(0),
-        field(1),
-        Tok::Word(two[64..96].try_into().unwrap()),
-    ]);
+    let four = as_kind_2(&st, &e, 5_000, &c);
     assert_eq!(four.len(), o.len());
     assert!(verify_second_opening(&e, 5_000, &four).is_err());
     let bytes = |i: usize| Tok::Bytes(point(i).to_vec());

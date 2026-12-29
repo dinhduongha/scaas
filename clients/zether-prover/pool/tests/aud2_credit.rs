@@ -616,6 +616,21 @@ fn second_credit_draws() {
     }
 }
 
+/// The product prover takes no payee's UA that is not `Y_rcpt`'s: a note paid to a key no one named.
+#[test]
+fn second_credit_recipient() {
+    let c = auditor(X_C, [0; 32]);
+    for copy in [true, false] {
+        let s = WithdrawStmt {
+            recipient: zether_ua(&mul(g(), f(X_RCPT + 1))),
+            ..stmt(copy)
+        };
+        let r = prove_withdraw_second(&keys(8).0, var(8), &s, &c, withdraw_wit());
+        let want = SigmaError::Input("recipient: not the UA of Y_rcpt");
+        assert_eq!(r.map(|_| ()), Err(want), "another payee's UA proved");
+    }
+}
+
 /// The bytes entries over the same statement; an encoding out of its form is `Input`.
 #[test]
 fn second_credit_bytes() {

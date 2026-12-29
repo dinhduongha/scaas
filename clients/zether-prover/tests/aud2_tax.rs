@@ -4,6 +4,7 @@
 #![cfg(all(feature = "test-hooks", feature = "hazmat"))]
 
 use ark_ff::Zero;
+use rand_core::{CryptoRng, RngCore};
 use zether_prover::aud2::direct_binding;
 use zether_prover::aud2_fixtures::{rng, tax_negatives, tax_payment, AUDITOR, SECOND};
 use zether_prover::aud2_tax::{
@@ -15,8 +16,8 @@ use zether_prover::curve::{encode_point, generator, keccak256, Bls12381, G};
 use zether_prover::envelope::NamedAuditor;
 use zether_prover::schnorr::{open_second_auditor, verify_second_opening};
 use zether_prover::tax::{op_tag_tax, proof_system_id_tax, Amounts, Block, Check, TaxStatement};
-use zether_prover::tax_fixtures::{fr, key, terms, Case};
-use zether_prover::tax_proof::hooks::{fold_of, verify_form_without};
+use zether_prover::tax_fixtures::{acc_of, fr, key, terms, Case};
+use zether_prover::tax_proof::hooks::{fold_of, salt_of_second, verify_form_without};
 use zether_prover::tax_proof::{prove_tax, verify_tax};
 use zether_prover::transcript::Transcript;
 use zether_prover::zether::{derive_t, Binding};
@@ -339,19 +340,74 @@ fn aud2_tax_builder_refusals() {
     }
 }
 
-/// Row 18: `Y_c` and the form are in the salt's context.
+/// A random source that fails: whatever is refused by name under it was refused before a byte was asked for.
+struct NoRng;
+impl RngCore for NoRng {
+    fn next_u32(&mut self) -> u32 {
+        panic!("next_u32")
+    }
+    fn next_u64(&mut self) -> u64 {
+        panic!("next_u64")
+    }
+    fn fill_bytes(&mut self, _: &mut [u8]) {
+        panic!("fill_bytes")
+    }
+    fn try_fill_bytes(&mut self, _: &mut [u8]) -> Result<(), rand_core::Error> {
+        let code = core::num::NonZeroU32::new(rand_core::Error::CUSTOM_START);
+        Err(code.unwrap().into())
+    }
+}
+impl CryptoRng for NoRng {}
+
+/// ZTX-0030's order in this form: the witness's refusals and `Y_c`'s come before the salt.
+#[test]
+fn aud2_tax_refused_before_the_salt() {
+    let g = Gens::<C>::wide();
+    type Edit = fn(&mut SecondTaxPayment<C>);
+    let edits: [(&str, Edit); 5] = [
+        ("TAX_BELOW_FLOOR", |p| p.tax.tax.1 = 1),
+        ("BALANCE_BELOW_TOTAL", |p| {
+            p.tax.balance = 1;
+            p.tax.acc = acc_of(fr(1));
+        }),
+        ("balance does not decrypt from acc", |p| p.tax.balance += 1),
+        ("SecondAuditorAsParty", |p| p.y_c = key(1).y),
+        ("Y_c = O", |p| p.y_c = G::<C>::zero()),
+    ];
+    for auditor in [true, false] {
+        for (why, edit) in edits {
+            let mut p = pay(true, auditor);
+            edit(&mut p);
+            let r = prove_tax_second(&g, &key(0), &p, &mut NoRng);
+            let got = r.map(|_| ()).unwrap_err().to_string();
+            assert!(got.contains(why), "{got} is not {why}");
+        }
+        let r = prove_tax_second(&g, &key(0), &pay(true, auditor), &mut NoRng);
+        assert_eq!(r.map(|_| ()), Err(ZError::Rng), "a good payment draws");
+    }
+}
+
+/// Row 18: `Y_c`, the amounts and the form's op tag are in the salt's context.
 #[test]
 fn aud2_tax_salt_hedged() {
     let g = Gens::<C>::wide();
-    let salt = |y_c| {
+    let salt = |y_c, t| {
         let mut p = pay(false, true);
-        p.y_c = y_c;
+        // the balance and its encryption stay, so the amount alone moves
+        (p.y_c, p.tax.tax.1) = (y_c, t);
         let t = prove_tax_second(&g, &key(0), &p, &mut rng(77)).unwrap();
         t.statement.tax.header.salt
     };
-    let base = salt(key(SECOND).y);
-    assert_eq!(base, salt(key(SECOND).y), "the source repeats");
-    assert_ne!(base, salt(key(7).y));
-    let t = prove_tax(&g, &key(0), &pay(false, true).tax, &mut rng(77)).unwrap();
+    let c = key(SECOND).y;
+    let base = salt(c, 8_500);
+    assert_eq!(base, salt(c, 8_500), "the source repeats");
+    assert_ne!(base, salt(key(7).y, 8_500));
+    assert_ne!(base, salt(c, 8_501), "T is not in the salt");
+    let p = pay(false, true).tax;
+    let t = prove_tax(&g, &key(0), &p, &mut rng(77)).unwrap();
     assert_ne!(base, t.statement.header.salt, "the built form's");
+    // `Y_c` moves the salt too, so the tag shows only with it fixed
+    let of = |tag: &[u8]| salt_of_second(&key(0), &p, &c, tag, &mut rng(77)).unwrap();
+    assert_eq!(base, of(&op_tag_tax_aud2()), "the op tag first");
+    assert_ne!(base, of(&[]));
 }

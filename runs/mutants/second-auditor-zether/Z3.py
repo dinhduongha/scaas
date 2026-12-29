@@ -11,6 +11,8 @@ def _s(old, new):
     return [(f"{POOL}/sigma.rs", old, new)]
 
 
+# the first lines of `prove_withdraw_second`, no other entry's
+_entry = "    let mut seed = os_seed()?;\n    let forge = Forge::default();\n    let (withdraw, copy, _)"
 _order = _t("second_credit_transcript_sequence")
 _forms = _t("second_credit_forms")
 _lines = _t("second_credit_each_equation")
@@ -67,6 +69,8 @@ TASKS["Z3"] = [
     # either place refuses it; the first gives the name
     ("randomness-point-absent", _s("absent(&c.d_wa, CreditRule::DWaZero) || ", ""), _points, "left: Err(BadCreditSigma)"),
     ("copy-absent", _s(" || absent(&x.c_wa2, CreditRule::CWa2Zero)", "") + _s("            (CWa2Zero, x.c_wa2.is_zero()),\n", ""), _points, "cWa2 is O"),
+    ("prover-pays-another-ua", _s("    recipient_ok(st)?;\n" + _entry, _entry), _t("second_credit_recipient"), "another payee's UA proved"),
+    ("prover-under-one-seed", _s(_entry, _entry.replace("os_seed()?", "[7u8; 32]")), _t("second_credit_draws"), "two calls, one draw"),
     (
         "opening-of-a-record-without-the-copy",
         [(f"{SRC}/schnorr.rs", "        if ![6, 11, 16].contains(&(record.len() / n)) || !record.len().is_multiple_of(n) {\n", "        if record.len() < 5 * n || record.len() % n != 0 {\n")],

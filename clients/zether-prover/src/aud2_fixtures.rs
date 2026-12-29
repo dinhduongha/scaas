@@ -9,7 +9,10 @@ use rand_chacha::rand_core::SeedableRng;
 use rand_chacha::ChaCha20Rng;
 use serde_json::{json, Value};
 
-use crate::aud2::hooks::{failures, fold_of, forge, verify_shared_weight};
+use crate::abi::{self, Tok};
+use crate::aud2::hooks::{
+    failures, failures_bytes, fold_of, forge, forge_bytes, verify_shared_weight,
+};
 use crate::aud2::{
     direct_binding, op_tag_aud2, op_tag_label_aud2, proof_system_id_aud2, prove_transfer_second,
     verify_transfer_second, verify_transfer_second_merged, SecondPayment, SecondTransferProof,
@@ -21,10 +24,14 @@ use crate::aud2_tax::{
 };
 use crate::bulletproofs::Gens;
 use crate::curve::{
-    encode_point, encode_scalar, generator, keccak256, ua_of, Bls12381, Fr, ZCurve, G,
+    encode_point, encode_scalar, generator, keccak256, proof_system_id_multi, ua_of, Bls12381, Fr,
+    ZCurve, G,
 };
 use crate::envelope::NamedAuditor;
-use crate::schnorr::{open_second_auditor, verify_second_opening, SecondEntry};
+use crate::schnorr::{
+    open_chaum_pedersen, open_second_auditor, verify_opening, verify_second_opening, Entry,
+    OpeningKind, SecondEntry,
+};
 use crate::tax::{Amounts, Block, Check, Equation, TaxStatement};
 use crate::tax_build::{EnvelopeTo, PayRef, Role};
 use crate::tax_fixtures::{self, acc_of, forged_as, fr, key, terms, MERGED};
@@ -117,6 +124,9 @@ pub struct Case {
     pub statement: SecondTransferStatement<C>,
     pub proof: SecondTransferProof<C>,
 }
+
+/// The seed of every negative and of its control: a row is its control but for the change.
+const SEED: u64 = 890;
 
 /// The payment every negative starts from: two amounts that are not 0.
 pub fn plain(auditor: bool) -> SecondPayment<C> {
@@ -217,7 +227,7 @@ pub fn transfer_cases(g: &Gens<C>) -> Vec<Case> {
             );
             row(
                 format!("D_aud_{j} = O"),
-                By::Statement("auditor on but D_aud = O"),
+                By::Statement("D_aud = O"),
                 plain(a),
                 Box::new(move |st, w| copies(st, w, j, Fr::<C>::zero())),
             );
@@ -312,11 +322,9 @@ pub fn transfer_cases(g: &Gens<C>) -> Vec<Case> {
         ));
     }
     rows.into_iter()
-        .enumerate()
-        .map(|(i, (id, by, auditor, p, edit, commitments))| {
-            let (statement, proof) =
-                forge(g, &key(0), &p, edit, commitments, &mut rng(900 + i as u64))
-                    .expect("the forging prover");
+        .map(|(id, by, auditor, p, edit, commitments)| {
+            let (statement, proof) = forge(g, &key(0), &p, edit, commitments, &mut rng(SEED))
+                .expect("the forging prover");
             Case {
                 id,
                 by,
@@ -331,7 +339,7 @@ pub fn transfer_cases(g: &Gens<C>) -> Vec<Case> {
 /// The two controls of [`transfer_cases`], without and with the state's copies.
 pub fn transfer_controls(g: &Gens<C>) -> [(SecondTransferStatement<C>, SecondTransferProof<C>); 2] {
     [false, true].map(|a| {
-        forge(g, &key(0), &plain(a), |_, _| (), |_| (), &mut rng(890)).expect("the forging prover")
+        forge(g, &key(0), &plain(a), |_, _| (), |_| (), &mut rng(SEED)).expect("the forging prover")
     })
 }
 
@@ -366,6 +374,53 @@ pub fn only(g: &Gens<C>, c: &Case) -> Result<(), String> {
         return Err(format!("{}: under a shared power: {shared}", c.id));
     }
     Ok(())
+}
+
+/// A statement of another domain or length, with the honest payment's proof made over those bytes.
+pub struct DomainCase {
+    pub id: String,
+    pub auditor: bool,
+    /// The decoder's refusal.
+    pub refusal: &'static str,
+    pub statement: Vec<u8>,
+    pub proof: Vec<u8>,
+    /// A verifier that reads the payment and absorbs these bytes finds no line that fails: the decoder alone refuses it.
+    pub alone: bool,
+}
+
+/// SAU-0010: the built form's op tag, its id, 32 bytes more; per form.
+pub fn domain_cases(g: &Gens<C>) -> Vec<DomainCase> {
+    type Bytes = fn(&mut Vec<u8>);
+    let edits: [(&str, &str, Bytes); 3] = [
+        ("the built op tag", "opTag", |b| {
+            b[..32].copy_from_slice(&TransferMode::Bundle.op_tag())
+        }),
+        ("the built proof system id", "proofSystemId", |b| {
+            b[32..64].copy_from_slice(&proof_system_id_multi::<C>())
+        }),
+        ("32 bytes more", "transfer statement length", |b| {
+            b.extend([0; 32])
+        }),
+    ];
+    let mut rows = Vec::new();
+    for auditor in [true, false] {
+        let on = if auditor { "" } else { ", no state's copy" };
+        for (id, refusal, edit) in edits {
+            let p = plain(auditor);
+            let (statement, st, proof) =
+                forge_bytes(g, &key(0), &p, edit, &mut rng(SEED)).expect("the forging prover");
+            let failed = failures_bytes(g, &statement, &st, &proof);
+            rows.push(DomainCase {
+                id: format!("{id}{on}"),
+                auditor,
+                refusal,
+                statement,
+                proof: proof.encode(),
+                alone: failed.is_ok_and(|l| l.is_empty()),
+            });
+        }
+    }
+    rows
 }
 
 // ---- the files ----
@@ -420,9 +475,16 @@ fn mode_name(m: TransferMode) -> &'static str {
     }
 }
 
+/// A direct call that names the state's auditor with `check` (SAU-0031).
+fn to_auditor(p: &mut SecondPayment<C>, check: u8) {
+    let ua = key(AUDITOR).ua();
+    p.header.binding = Binding::Unwrap(direct_binding(&NamedAuditor { ua, check }));
+}
+
 fn transfer_json(g: &Gens<C>) -> Value {
     use TransferMode::*;
     let most = [7u64; 16];
+    type More = fn(&mut SecondPayment<C>);
     let forms: [(TransferMode, bool, &[u64]); 9] = [
         (Bundle, true, &[1_234]),
         (Bundle, false, &[1_234]),
@@ -434,9 +496,30 @@ fn transfer_json(g: &Gens<C>) -> Value {
         (Hash, false, &[5, 0, 900]),
         (Hash, true, &most),
     ];
-    let row = |(i, (mode, auditor, values)): (usize, (TransferMode, bool, &[u64]))| {
+    let fourteen = [7u64; 14];
+    let more: [(&str, TransferMode, bool, &[u64], More); 5] = [
+        (", direct", Bundle, true, &[1_234], |p| to_auditor(p, 0)),
+        (
+            ", direct, the auditor's key checked",
+            Hash,
+            true,
+            &[5, 900],
+            |p| to_auditor(p, 1),
+        ),
+        (", no reference", Hash, true, &[1_234], |p| {
+            p.pay_id = [0; 32]
+        }),
+        (", no reference", Hash, false, &[1_234], |p| {
+            p.pay_id = [0; 32]
+        }),
+        // the most BUNDLE takes; a decoy fee would cost it a recipient under the gas cap
+        ("", Bundle, true, &fourteen, |p| p.decoy_fee = 0),
+    ];
+    let forms = forms.map(|(mode, a, values)| ("", mode, a, values, (|_| ()) as More));
+    let row = |(i, (what, mode, auditor, values, edit)): (usize, (&str, _, bool, &[u64], More))| {
         let mut p = payment(mode, auditor, values);
         p.decoy_fee = if values.len() > 1 { 2 } else { 0 };
+        edit(&mut p);
         let (st, proof, w) =
             prove_transfer_second(g, &key(0), &p, &mut rng(0x6175_6432 + i as u64)).expect("a row");
         let (stmt, bytes) = (st.encode(), proof.encode());
@@ -451,7 +534,7 @@ fn transfer_json(g: &Gens<C>) -> Value {
         let m = &st.multi;
         let legs = m.legs.iter().zip(&st.c_aud2);
         json!({
-            "id": format!("{}, M = {}, {}", mode_name(mode), values.len(), if auditor { "both auditors" } else { "C alone" }),
+            "id": format!("{}, M = {}, {}{what}", mode_name(mode), values.len(), if auditor { "both auditors" } else { "C alone" }),
             "recordMode": mode_name(mode), "auditorOn": auditor, "M": values.len(), "decoyFee": p.decoy_fee.to_string(),
             "header": header_json(&m.header), "payId": hx(&st.pay_id),
             "yFrom": pt(&m.y_f), "yAuditor": pt(&m.y_a), "ySecondAuditor": pt(&st.y_c),
@@ -472,13 +555,13 @@ fn transfer_json(g: &Gens<C>) -> Value {
             json!({"auditorUA": hx(&ua), "auditorCheck": check, "binding": hx(&direct_binding(&NamedAuditor { ua, check }))})
         });
     json!({
-        "_comment": "Z_TX2 (SAU-0010): the transfer with a second auditor's copy on every leg, per record mode and with the state's copies (relayed) or without them (direct). statement = header ‖ payId ‖ yFrom ‖ yAuditor ‖ ySecondAuditor ‖ accC ‖ accD ‖ dOut ‖ cDeb ‖ be32(M) ‖ legs; proof = the built multi-recipient layout with A_aud2_j after A_Daud_j; record = R2 of SAU-0038. foldRho = the merged check's rho, challenge(absorb(state after sigma.c, \"fold.proof\", proof), \"fold.rho\"); foldWeights = the weight of each line in it, in order: the lines present take consecutive powers, E6''_j after E6'_j and before E7_j, and a line left out leaves no gap; the range proofs go on from the next power. directBinding (SAU-0031): keccak256(keccak256(tag) ‖ auditorUA ‖ auditorCheck). Test keys only (m/12381/60/i/7 of the seed 0x07 × 64). Generated by zether-cli aud2-vectors; do not edit. UNAUDITED.",
+        "_comment": "Z_TX2 (SAU-0010): the transfer with a second auditor's copy on every leg, per record mode and with the state's copies (relayed, or direct under the auditor's word) or without them (direct); payId 0 for no reference. statement = header ‖ payId ‖ yFrom ‖ yAuditor ‖ ySecondAuditor ‖ accC ‖ accD ‖ dOut ‖ cDeb ‖ be32(M) ‖ legs; proof = the built multi-recipient layout with A_aud2_j after A_Daud_j; record = R2 of SAU-0038. foldRho = the merged check's rho, challenge(absorb(state after sigma.c, \"fold.proof\", proof), \"fold.rho\"); foldWeights = the weight of each line in it, in order: the lines present take consecutive powers, E6''_j after E6'_j and before E7_j, and a line left out leaves no gap; the range proofs go on from the next power. directBinding (SAU-0031): keccak256(keccak256(tag) ‖ auditorUA ‖ auditorCheck). Test keys only (m/12381/60/i/7 of the seed 0x07 × 64). Generated by zether-cli aud2-vectors; do not edit. UNAUDITED.",
         "curve": "bls12381",
         "proofSystemIdLabel": format!("{}/aud2", std::str::from_utf8(C::PROOF_SYSTEM_LABEL).expect("ascii")),
         "proofSystemIdAud2": hx(&proof_system_id_aud2::<C>()),
         "opTag": {"HASH": tag(Hash), "BUNDLE": tag(Bundle)},
         "directBinding": {"tag": "SCAAS-ZETHER-AUDITOR2-V1", "rows": bindings},
-        "rows": forms.into_iter().enumerate().map(row).collect::<Vec<_>>(),
+        "rows": forms.into_iter().chain(more).enumerate().map(row).collect::<Vec<_>>(),
     })
 }
 
@@ -499,10 +582,16 @@ fn negative_json(g: &Gens<C>) -> Value {
                 "proof": hx(&c.proof.encode()), "control": usize::from(c.auditor)})
         })
         .collect();
+    let domain = domain_cases(g).into_iter().map(|c| {
+        assert!(c.alone, "{}", c.id);
+        json!({"id": c.id, "refusal": c.refusal, "isolated": true, "statement": hx(&c.statement),
+            "proof": hx(&c.proof), "control": usize::from(c.auditor)})
+    });
     json!({
-        "_comment": "Z_TX2 negatives (SAU-0010, SAU-0011): each row a statement with a proof made over it, one value wrong when the challenge is drawn and every response honest. by = line: the reference verifier fails that line alone, on that leg; by = statement: every line holds and the verifier refuses the statement's points; by = ownWeight: E6'_j and E6''_j are off by opposite points, so a merged check that gives E6''_j the power of E6'_j accepts the row and the right one refuses it. isolated: true in every row, each value wrong before the challenge and one rule alone refusing. control: the index of the same payment unchanged. Generated by zether-cli aud2-vectors; do not edit. UNAUDITED.",
+        "_comment": "Z_TX2 negatives (SAU-0010, SAU-0011): each row a statement with a proof made over it, one value wrong when the challenge is drawn and every response honest. by = line: the reference verifier fails that line alone, on that leg; by = statement: every line holds and the verifier refuses the statement's points; by = ownWeight: E6'_j and E6''_j are off by opposite points, so a merged check that gives E6''_j the power of E6'_j accepts the row and the right one refuses it. isolated: true in every row, each value wrong before the challenge and one rule alone refusing. domain: a proof made over the statement's bytes with the built form's op tag or id, or 32 bytes more, which the decoder alone refuses. control: the index of the same payment unchanged, drawn from the same seed. Generated by zether-cli aud2-vectors; do not edit. UNAUDITED.",
         "curve": "bls12381",
         "controls": controls,
+        "domain": domain.collect::<Vec<_>>(),
         "rows": rows,
     })
 }
@@ -549,8 +638,44 @@ pub fn openings(g: &Gens<C>) -> Vec<(String, SecondEntry<C>, u64, Vec<u8>, bool)
         let mut other = e.clone();
         other.second_auditor = key(AUDITOR).ua();
         bad("another second auditor's word", other, v, &o[0]);
+        bad(
+            "the same copy opened as the state's auditor's kind",
+            e.clone(),
+            v,
+            &as_kind_2(&st, &e, v, &c),
+        );
     }
     rows
+}
+
+/// C's copy opened under the kind `AUDITOR` (2), whose equations it satisfies, written in kind 4's encoding: the kind byte in
+/// the challenge alone tells them apart.
+pub fn as_kind_2(
+    st: &SecondTransferStatement<C>,
+    e: &SecondEntry<C>,
+    amount: u64,
+    c: &crate::keys::ZetherKey<C>,
+) -> Vec<u8> {
+    let leg = &st.multi.legs[e.index as usize];
+    let built = Entry {
+        chain_id: e.chain_id,
+        chain_uid: e.chain_uid,
+        token: e.token,
+        entry_ref: e.entry_ref,
+        index: e.index,
+        y_t: leg.y_t,
+        c_out: leg.c_out,
+        d_out: st.multi.d_out,
+        y_a: c.y,
+        c_aud: e.c_aud2,
+        d_aud: e.d_aud,
+    };
+    let kind = OpeningKind::Auditor;
+    let two = open_chaum_pedersen(&built, amount, kind, c, &mut rng(882)).expect("opens");
+    verify_opening(&built, amount, kind, &two).expect("holds as kind 2");
+    let point = |i: usize| Tok::Bytes(two[128 + 160 * i..256 + 160 * i].to_vec());
+    let z = Tok::Word(two[64..96].try_into().expect("a word"));
+    abi::encode(&[Tok::Bytes(encode_point::<C>(&c.y)), point(0), point(1), z])
 }
 
 fn opening_json(g: &Gens<C>) -> Value {
@@ -577,17 +702,18 @@ fn tax_case(
     (id, auditor, check, refusal): (String, bool, Check, &'static str),
     y_c: P,
     how: Forge<C>,
-    seed: u64,
 ) -> tax_fixtures::Case {
     let own = Some(key(SECOND).y);
     let p = tax_fixtures::plain_payment(auditor);
+    // one seed: the bad row is its control but for the change
+    let seed = 1_000 + u64::from(auditor);
     let control = Forge::default();
     tax_fixtures::Case {
         id,
         check,
         refusal,
         bad: forged_as(g, Some(y_c), &p, how, seed),
-        control: forged_as(g, own, &p, control, 1_000 + u64::from(auditor)),
+        control: forged_as(g, own, &p, control, seed),
     }
 }
 
@@ -600,9 +726,8 @@ pub fn tax_cases(g: &Gens<C>) -> Vec<tax_fixtures::Case> {
     let mut cases = Vec::new();
     let mut add = |id: &str, auditor: bool, check, refusal, y_c, how| {
         let on = if auditor { "" } else { ", no state's copy" };
-        let seed = 1_010 + cases.len() as u64;
         let row = (format!("{id}{on}"), auditor, check, refusal);
-        cases.push(tax_case(g, row, y_c, how, seed));
+        cases.push(tax_case(g, row, y_c, how));
     };
     let second = |f: EditSecond<C>| Forge {
         edit_second: Some(f),
@@ -690,7 +815,7 @@ pub fn tax_cases(g: &Gens<C>) -> Vec<tax_fixtures::Case> {
         "D_aud_0 = O",
         false,
         Check::DAudZero,
-        "auditor on but D_aud = O",
+        "D_aud = O",
         c.y,
         edit(Box::new(move |st, w| under(st, w, Fr::<C>::zero()))),
     );

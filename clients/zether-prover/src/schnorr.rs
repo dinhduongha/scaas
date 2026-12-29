@@ -598,7 +598,8 @@ impl<C: ZCurve> SecondEntry<C> {
 
 hazmat_pub! {
 /// `SECOND_AUDITOR`: Chaum-Pedersen `log_G(Y_c) == log_{D_aud_j}(C_aud2_j − [amount]G)`, `abi.encode(bytes Yc, bytes A1,
-/// bytes A2, uint256 z)`.
+/// bytes A2, uint256 z)`. Its refusals are for the holder of `x_c` alone (ARCH-POS-0013): they come after `x_c` was applied to the
+/// entry's `D_aud_j`, so a layer that answers someone else's request gives one refusal, whatever the cause (SAU-0050).
 fn open_second_auditor<C: ZCurve, R: RngCore + CryptoRng>(
     e: &SecondEntry<C>,
     amount: u64,

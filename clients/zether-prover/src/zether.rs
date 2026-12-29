@@ -1510,7 +1510,12 @@ impl<C: ZCurve> MultiTransferStatement<C> {
                 return Err(ZError::BadStatement("auditor off but C_aud or D_aud != O"));
             }
             if (self.auditor_on() || second) && l.d_aud.is_zero() {
-                return Err(ZError::BadStatement("auditor on but D_aud = O"));
+                // with a second auditor `D_aud_j` is there in both forms
+                return Err(ZError::BadStatement(if second {
+                    "D_aud = O"
+                } else {
+                    "auditor on but D_aud = O"
+                }));
             }
             // a reused t_j would make C_aud_j − C_aud_k = [v_j − v_k]G public (review C0-1)
             let aud = self.auditor_on();

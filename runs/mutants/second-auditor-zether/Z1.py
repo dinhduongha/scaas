@@ -8,6 +8,7 @@ _order = zp("aud2_transfer", "aud2_statement_and_transcript_order")
 _trip = zp("aud2_transfer", "aud2_roundtrip")
 _salt = zp("aud2_transfer", "aud2_salt_hedged")
 _fold = zp("aud2_transfer", "aud2_fold_weights")
+_domain = zp("aud2_transfer", "aud2_domain_negatives_alone")
 _shared = "        if shared && name == \"E6''\" {\n"
 _always = "        if (shared || true) && name == \"E6''\" {\n"
 
@@ -75,6 +76,19 @@ TASKS["Z1"] = [
         _alone,
         "D_aud_0 = O, no state's copy",
     ),
+    ("negatives-from-seeds-of-their-own", [(f"{SRC}/aud2_fixtures.rs", "forge(g, &key(0), &p, edit, commitments, &mut rng(SEED))", "forge(g, &key(0), &p, edit, commitments, &mut rng(SEED + 1))")], _alone, "another seed than its control's"),
+    # the decoder's refusals, each over a proof made for those bytes
+    (
+        "the-built-op-tag-read",
+        [
+            *_a("            .find(|m| op_tag_aud2(*m) == b[..32])\n", "            .find(|m| op_tag_aud2(*m) == b[..32] || m.op_tag() == b[..32])\n"),
+            *_a("Header::decode_with(b, op_tag_aud2(mode), ", "Header::decode_with(b, b[..32].try_into().unwrap(), "),
+        ],
+        _domain,
+        "the built op tag",
+    ),
+    ("the-built-id-read", _a("op_tag_aud2(mode), proof_system_id_aud2::<C>())?;", "op_tag_aud2(mode), b[32..64].try_into().unwrap())?;"), _domain, "the built proof system id"),
+    ("a-longer-statement-read", _a("b.len() != Self::len_for(m as usize)", "b.len() < Self::len_for(m as usize)"), _domain, "32 bytes more"),
     ("free-auditor-commitment", _a("            line(NO_COPY, j, &[lp.a_aud], &[one]);\n", ""), _alone, "A_aud_0 without the state's auditor"),
     ("merged-check-with-a-free-auditor-commitment", _a("            if terms.iter().any(|(p, _)| !p.is_zero()) {\n", "            if false && terms.iter().any(|(p, _)| !p.is_zero()) {\n"), _alone, "A_aud_0 without the state's auditor: the merged check takes it"),
     # the fold (SAU-0010, CTR-ZTH-0053): by its weights, then by the negative any verifier can be held to

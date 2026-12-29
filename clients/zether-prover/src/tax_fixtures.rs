@@ -459,6 +459,10 @@ pub fn sigma_cases(g: &Gens<C>, y_c: Option<G<C>>) -> Vec<Case> {
 /// ZTX-0016, CTR-ZTH-0037: per refusal by the points' bytes a statement with a proof over it: `s = 0`, a key `O`, `t_j = 0`,
 /// a copy two legs share, and without the auditor a copy in the statement, a commitment or a response in the proof.
 pub fn shape_cases(g: &Gens<C>, y_c: Option<G<C>>) -> Vec<Case> {
+    let d_aud_zero = match y_c {
+        None => "auditor on but D_aud = O",
+        Some(_) => "D_aud = O",
+    };
     let base = || generator::<C>();
     let zero = || Fr::<C>::zero();
     let o = || G::<C>::zero();
@@ -507,7 +511,7 @@ pub fn shape_cases(g: &Gens<C>, y_c: Option<G<C>>) -> Vec<Case> {
             "D_aud_1 = O",
             true,
             Check::DAudZero,
-            "auditor on but D_aud = O",
+            d_aud_zero,
             edit(Box::new(move |st, w| copy(st, w, 1, zero()))),
         ),
     ];
@@ -544,7 +548,7 @@ pub fn shape_cases(g: &Gens<C>, y_c: Option<G<C>>) -> Vec<Case> {
             id,
             true,
             Check::DAudZero,
-            "auditor on but D_aud = O",
+            d_aud_zero,
             edit(Box::new(move |st, w| copy(st, w, j, zero()))),
         ));
     }

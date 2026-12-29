@@ -259,9 +259,10 @@ impl<C: ZCurve> SecondTransferProof<C> {
     }
 }
 
-/// Σ and the range proofs over a statement and witness as they are, as [`crate::zether::prove_transfer_multi_core`].
+/// Σ and the range proofs over a statement (`stmt` its bytes) and witness as they are, as [`crate::zether::prove_transfer_multi_core`].
 fn prove_core<C: ZCurve, R: RngCore + CryptoRng>(
     gens: &Gens<C>,
+    stmt: &[u8],
     st: &SecondTransferStatement<C>,
     w: &MultiTransferWitness<C>,
     commitments: impl FnOnce(&mut [[G<C>; 5]]),
@@ -276,8 +277,7 @@ fn prove_core<C: ZCurve, R: RngCore + CryptoRng>(
         legs: &m.legs,
         second: Some((st.y_c, m.legs.len())),
     };
-    let (mut sigma, mut tr, mut n) =
-        prove_sigma_multi(gens, &st.encode(), &points, w, commitments, rng)?;
+    let (mut sigma, mut tr, mut n) = prove_sigma_multi(gens, stmt, &points, w, commitments, rng)?;
     let a_aud2 = std::mem::take(&mut sigma.aud2);
     let bps = (w.v.iter().zip(&w.gamma_v))
         .map(|(v, g)| bp::prove_low_bits(&mut tr, gens, N_V, v, g, &mut n))
@@ -297,7 +297,7 @@ pub fn verify_transfer_second<C: ZCurve>(
     p: &SecondTransferProof<C>,
 ) -> Result<Transcript, ZError> {
     st.validate()?;
-    let (tr, failed) = lines(gens, st, p)?;
+    let (tr, failed) = lines(gens, &st.encode(), st, p)?;
     match failed.first() {
         Some((line, _)) => Err(ZError::Verify(line)),
         None => Ok(tr),
@@ -330,7 +330,7 @@ fn merged<C: ZCurve>(
     p: &SecondTransferProof<C>,
     shared: bool,
 ) -> Result<(Transcript, Fold<C>), ZError> {
-    let (mut tr, lines) = relation(gens, st, p)?;
+    let (mut tr, lines) = relation(gens, &st.encode(), st, p)?;
     // a fork that absorbs the whole proof, so nothing the prover chose depends on ρ
     let mut fork = tr.clone();
     fork.absorb("fold.proof", &p.encode());
@@ -374,10 +374,11 @@ fn merged<C: ZCurve>(
 /// longer the prover's.
 fn lines<C: ZCurve>(
     gens: &Gens<C>,
+    stmt: &[u8],
     st: &SecondTransferStatement<C>,
     p: &SecondTransferProof<C>,
 ) -> Result<(Transcript, Vec<(&'static str, usize)>), ZError> {
-    let (mut tr, lines) = relation(gens, st, p)?;
+    let (mut tr, lines) = relation(gens, stmt, st, p)?;
     let mut failed = Vec::new();
     for (name, leg, terms) in lines {
         let (bases, scalars): (Vec<_>, Vec<_>) = terms.into_iter().unzip();
@@ -397,21 +398,22 @@ fn lines<C: ZCurve>(
 }
 
 /// The lines of the relation under the transcript's `c`, in SAU-0010's order: E1, E2, per leg E3, E6 (with the state's copy),
-/// E6′, E6″, E7, then E4, E5, E8. Also the transcript after `c`.
+/// E6′, E6″, E7, then E4, E5, E8. Also the transcript after `c`. `stmt`: the statement's bytes.
 fn relation<C: ZCurve>(
     gens: &Gens<C>,
+    stmt: &[u8],
     st: &SecondTransferStatement<C>,
     p: &SecondTransferProof<C>,
 ) -> Result<(Transcript, Vec<Line<C>>), ZError> {
     let (y_c, c_aud2, a_aud2) = (st.y_c, &st.c_aud2, &p.a_aud2);
-    let (stmt, st, p) = (st.encode(), &st.multi, &p.multi);
+    let (st, p) = (&st.multi, &p.multi);
     let m = st.legs.len();
     if c_aud2.len() != m || p.legs.len() != m || a_aud2.len() != m {
         return Err(ZError::Verify("leg count"));
     }
     let (g, hb) = (gens.g, gens.h);
     let mut tr = Transcript::new();
-    tr.absorb("statement", &stmt);
+    tr.absorb("statement", stmt);
     tr.absorb("sigma.commit", &p.commit_bytes_with(a_aud2));
     let c = nz_challenge::<C>(&mut tr, "sigma.c")?;
     let one = Fr::<C>::one();
@@ -600,7 +602,7 @@ pub fn prove_transfer_second<C: ZCurve, R: RngCore + CryptoRng>(
     let (st, mut w) = p.build(key, rng)?;
     st.validate()?;
     draw_blinds(&st, &mut w, rng)?;
-    let proof = prove_core(gens, &st, &w, |_| (), rng)?;
+    let proof = prove_core(gens, &st.encode(), &st, &w, |_| (), rng)?;
     Ok((st, proof, w))
 }
 
@@ -623,8 +625,34 @@ pub mod hooks {
         let (mut st, mut w) = p.build(key, rng)?;
         edit(&mut st, &mut w);
         draw_blinds(&st, &mut w, rng)?;
-        let proof = prove_core(gens, &st, &w, commitments, rng)?;
+        let proof = prove_core(gens, &st.encode(), &st, &w, commitments, rng)?;
         Ok((st, proof))
+    }
+
+    /// The honest build of `p`, proved over its statement's bytes as `edit` leaves them.
+    pub fn forge_bytes<C: ZCurve, R: RngCore + CryptoRng>(
+        gens: &Gens<C>,
+        key: &ZetherKey<C>,
+        p: &SecondPayment<C>,
+        edit: impl FnOnce(&mut Vec<u8>),
+        rng: &mut R,
+    ) -> Result<(Vec<u8>, SecondTransferStatement<C>, SecondTransferProof<C>), ZError> {
+        let (st, mut w) = p.build(key, rng)?;
+        draw_blinds(&st, &mut w, rng)?;
+        let mut stmt = st.encode();
+        edit(&mut stmt);
+        let proof = prove_core(gens, &stmt, &st, &w, |_| (), rng)?;
+        Ok((stmt, st, proof))
+    }
+
+    /// [`failures`] of a verifier that reads `st` and absorbs `stmt`: the decoder's refusals left out.
+    pub fn failures_bytes<C: ZCurve>(
+        gens: &Gens<C>,
+        stmt: &[u8],
+        st: &SecondTransferStatement<C>,
+        p: &SecondTransferProof<C>,
+    ) -> Result<Vec<(&'static str, usize)>, ZError> {
+        lines(gens, stmt, st, p).map(|(_, failed)| failed)
     }
 
     /// Every line that fails, no refusal applied.
@@ -633,7 +661,7 @@ pub mod hooks {
         st: &SecondTransferStatement<C>,
         p: &SecondTransferProof<C>,
     ) -> Result<Vec<(&'static str, usize)>, ZError> {
-        lines(gens, st, p).map(|(_, failed)| failed)
+        lines(gens, &st.encode(), st, p).map(|(_, failed)| failed)
     }
 
     /// The merged check with E6″_j under the power of E6′_j, no refusal of the statement applied: what a verifier with that
@@ -653,7 +681,7 @@ pub mod hooks {
         p: &SecondTransferProof<C>,
     ) -> Result<(Fr<C>, Vec<(String, Fr<C>)>), ZError> {
         let (_, f) = merged(gens, st, p, false)?;
-        let weights = relation(gens, st, p)?.1.into_iter();
+        let weights = relation(gens, &st.encode(), st, p)?.1.into_iter();
         let weights = weights
             .filter(|(name, ..)| *name != NO_COPY)
             .map(|(name, j, terms)| {

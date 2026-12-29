@@ -122,6 +122,12 @@ TASKS["ZR"] = [
     ("blindings-zero", [(PROOF, "w.gamma_v = w.v.iter().map(|_| n.next::<C>()).collect();", "w.gamma_v = w.v.iter().map(|_| Fr::<C>::zero()).collect();")], BUILT, "blinding 0"),
     ("one-blinding", [(PROOF, "w.gamma_v = w.v.iter().map(|_| n.next::<C>()).collect();", "w.gamma_v = vec![n.next::<C>(); w.v.len()];")], BUILT, "blinding 1"),
     ("salt-without-the-amounts", [(BUILD, "salt_context::<C>(h, acc, auditors, legs)", "salt_context::<C>(h, acc, auditors, &[])")], HEDGE, "N is not in the salt"),
+    (
+        "salt-without-the-amounts-second",
+        [(BUILD, "salt_context::<C>(h, acc, auditors, legs)", "salt_context::<C>(h, acc, auditors, &[])")],
+        zp("--test aud2_tax", "aud2_tax_salt_hedged"),
+        "T is not in the salt",
+    ),
     ("salt-without-the-block", [(BUILD, "&block.encode()[..352],", "&block.encode()[..96],")], HEDGE, "taxRateLo is not in the salt"),
     ("salt-without-the-class", [(BUILD, "        &[tax_class],\n", "        &[0 * tax_class],\n")], HEDGE, "taxClass is not in the salt"),
     ("memo-hash-over-the-sealed-part", [(PROOF, "keccak256(&memo));", "keccak256(&memo[16..]));")], BUILT, "memoHash over salt and sealedMemo"),
