@@ -3,6 +3,7 @@ pragma solidity ^0.8.24;
 
 import {Test} from "forge-std/Test.sol";
 import {stdJson} from "forge-std/StdJson.sol";
+import {IZetherInnerProductVerifier} from "../../../src/zether/IZetherVerifier.sol";
 import {G1Bls12381} from "../../../src/zether/ZetherCurves.sol";
 
 /// @notice What the suites of the second auditor's verifiers share (spec 2026-12-27-second-auditor, plan Z4): reading the
@@ -13,6 +14,8 @@ abstract contract Aud2Vectors is Test {
     uint256 constant P = 128;
     uint256 constant R = G1Bls12381.R;
 
+    IZetherInnerProductVerifier internal ip; // the built one
+    string[] internal rules; // the rules a row's bytes break
     /// The lines of one proof: each one's name with its leg (`E3_0`) and what it leaves, `O` when it holds.
     string[] internal names;
     bytes[] internal left;
@@ -85,5 +88,46 @@ abstract contract Aud2Vectors is Test {
             if (!_isO(left[i])) b[n++] = i;
         }
         assembly ("memory-safe") { mstore(b, n) }
+    }
+
+    function _pp(bytes memory pr, uint256 i) internal pure returns (bytes memory) {
+        return _cut(pr, i * P, P);
+    }
+
+    function _hb() internal view returns (bytes memory) {
+        return _cut(ip.generators(), 0, P);
+    }
+
+    function _rule(bool broken, string memory name) internal {
+        if (broken) rules.push(name);
+    }
+
+    function _eq(bytes memory a, bytes memory b) internal pure returns (bool) {
+        return keccak256(a) == keccak256(b);
+    }
+
+    /// `Σ_e ρ^e · left[e]`.
+    function _weighted(uint256 rho) internal view returns (bytes memory sum) {
+        sum = new bytes(P);
+        uint256 w = 1;
+        for (uint256 e; e < left.length; ++e) {
+            if (!_isO(left[e])) sum = G1Bls12381.add(sum, _mul(left[e], w));
+            w = mulmod(w, rho, R);
+        }
+    }
+
+    function _put(bytes memory st, uint256 at, bytes memory p) internal pure returns (bytes memory b) {
+        b = bytes.concat(st);
+        for (uint256 i; i < p.length; ++i) {
+            b[at + i] = p[i];
+        }
+    }
+
+    /// A revert's arguments, after its selector.
+    function _args(bytes memory e) internal pure returns (bytes memory a) {
+        a = new bytes(e.length - 4);
+        for (uint256 i; i < a.length; ++i) {
+            a[i] = e[4 + i];
+        }
     }
 }

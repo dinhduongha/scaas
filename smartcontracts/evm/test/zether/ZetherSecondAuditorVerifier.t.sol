@@ -43,10 +43,8 @@ contract ZetherSecondAuditorVerifierTest is Aud2Vectors {
     uint256 constant PTS = 544; // the statement's first point
     uint256 constant LEGS = PTS + 7 * P + 32;
 
-    IZetherInnerProductVerifier ip;
     IZetherInnerProductVerifier probe;
     Aud2TransferCaller caller;
-    string[] rules; // the statement's rules a row breaks
 
     function setUp() public {
         ip = new ZetherInnerProductVerifierBls12381();
@@ -63,10 +61,6 @@ contract ZetherSecondAuditorVerifierTest is Aud2Vectors {
     /// Point `k` of leg `j`: Y_t C_out C_aud D_aud C_aud2.
     function _lp(bytes memory st, uint256 j, uint256 k) internal pure returns (bytes memory) {
         return _cut(st, LEGS + (5 * j + k) * P, P);
-    }
-
-    function _pp(bytes memory pr, uint256 i) internal pure returns (bytes memory) {
-        return _cut(pr, i * P, P);
     }
 
     function _m(bytes memory st) internal pure returns (uint256) {
@@ -126,18 +120,6 @@ contract ZetherSecondAuditorVerifierTest is Aud2Vectors {
         _line(_leg("E7", j), [g, _hb()], [zv, _z(pr, m, 5 + 3 * j)], _pp(pr, a), c, _pp(pr, a + 5));
     }
 
-    function _hb() internal view returns (bytes memory) {
-        return _cut(ip.generators(), 0, P);
-    }
-
-    function _rule(bool broken, string memory name) internal {
-        if (broken) rules.push(name);
-    }
-
-    function _eq(bytes memory a, bytes memory b) internal pure returns (bool) {
-        return keccak256(a) == keccak256(b);
-    }
-
     /// The rules of SAU-0011 (and the built form's) the statement breaks, by the reference verifier's names, into `rules`.
     function _refusals(bytes memory st) internal {
         delete rules;
@@ -175,11 +157,7 @@ contract ZetherSecondAuditorVerifierTest is Aud2Vectors {
             assertFalse(ok, "accepted without a fold");
         } catch (bytes memory e) {
             assertEq(bytes4(e), SigmaProbe.Folded.selector, "not a fold");
-            bytes memory args = new bytes(e.length - 4);
-            for (uint256 i; i < args.length; ++i) {
-                args[i] = e[4 + i];
-            }
-            (s, f, rangeBytes) = abi.decode(args, (bytes32, IZetherInnerProductVerifier.SigmaFold, uint256));
+            (s, f, rangeBytes) = abi.decode(_args(e), (bytes32, IZetherInnerProductVerifier.SigmaFold, uint256));
             reached = true;
         }
     }
@@ -187,16 +165,6 @@ contract ZetherSecondAuditorVerifierTest is Aud2Vectors {
     /// What the Σ side alone sums to: `Σ_e weight_e · line_e`.
     function _sum(IZetherInnerProductVerifier.SigmaFold memory f) internal view returns (bytes memory) {
         return G1Bls12381.msm(bytes.concat(G1Bls12381.generator(), ip.generators(), f.points), f.scalars);
-    }
-
-    /// `Σ_e ρ^e · left[e]`.
-    function _weighted(uint256 rho) internal view returns (bytes memory sum) {
-        sum = new bytes(P);
-        uint256 w = 1;
-        for (uint256 e; e < left.length; ++e) {
-            if (!_isO(left[e])) sum = G1Bls12381.add(sum, _mul(left[e], w));
-            w = mulmod(w, rho, R);
-        }
     }
 
     // ------------------------------------------------------------------ the positives
@@ -455,13 +423,6 @@ contract ZetherSecondAuditorVerifierTest is Aud2Vectors {
 
     function _reaches(bytes memory st, bytes memory pr) internal view returns (bool reached) {
         (reached,,,) = _fold(st, pr);
-    }
-
-    function _put(bytes memory st, uint256 at, bytes memory p) internal pure returns (bytes memory b) {
-        b = bytes.concat(st);
-        for (uint256 i; i < p.length; ++i) {
-            b[at + i] = p[i];
-        }
     }
 
     function _withLegs(bytes memory st, uint256 m) internal pure returns (bytes memory) {
