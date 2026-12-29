@@ -74,6 +74,12 @@ pub(crate) struct Row {
     /// the kinds of the slots an `msig` signed by ([`super::quote::msig_slots`]): what its `resend` quotes with
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub slots: Vec<u16>,
+    /// the execution of an operation quoted as a sum of rows (`tax::fit::execution`), and the variant of one quoted by its form's row, for a
+    /// `resend` to quote it the same; a pool entry's row holds its own
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sum: Option<super::gas::Sum>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub variants: Vec<String>,
     /// when the row became terminal, on the SDK's clock (unix seconds): kept `Limits::state_retention_secs` after it
     #[serde(default)]
     pub ended_at: Option<u64>,

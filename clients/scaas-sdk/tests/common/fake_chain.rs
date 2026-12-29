@@ -500,9 +500,6 @@ fn rpc(c: &mut Chain, r: &Value) -> Value {
                 .find(|(t, d, _)| *t == to && data.starts_with(d.as_str()))
             {
                 ok(json!(out))
-            } else if to == P256VERIFY && !c.call_revert {
-                // the chain has the precompile unless a test answers for it
-                ok(json!(format!("0x{:064x}", 1)))
             } else if data.starts_with(&sel("mtxNonce(bytes32,uint256)"))
                 || data.starts_with(&sel("mtxNonce(address,uint256)"))
                 || data.starts_with(&sel("mtxNonceFor(address,bytes32,uint256)"))
@@ -889,8 +886,20 @@ pub async fn serve(c: Fake) -> String {
     url
 }
 
+/// The verifiers of the P-256 kinds that `registry` names, both on the precompile or both on Solidity.
 #[allow(dead_code)] // the quotes' suites only
-pub const P256VERIFY: &str = "0x0000000000000000000000000000000000000100";
+pub fn p256_by_precompile(c: &Fake, registry: &str, on: bool) {
+    let sel = |s: &str| keccak_hex(s.as_bytes())[..10].to_string();
+    let mut c = c.lock().unwrap();
+    for kind in [0x0100u16, 0x0101] {
+        let v = format!("0x{:040x}", 0xe000 + u32::from(kind));
+        let of = format!("{}{kind:064x}", sel("verifierOf(uint16)"));
+        let to = format!("0x{:0>64}", &v[2..]);
+        c.answers.push((registry.into(), of, to));
+        let on = format!("0x{:064x}", u8::from(on));
+        c.answers.push((v, sel("PRECOMPILE()"), on));
+    }
+}
 
 /// The registry a contract's env names where no test names one.
 const REGISTRY: &str = "0x5ca00000000000000000000000000000000000f1";

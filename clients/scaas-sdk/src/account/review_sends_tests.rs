@@ -1033,7 +1033,7 @@ async fn review_register_lists_a_missing_kem_fill() {
 }
 
 /// ZAP-0077: a write with no gas table row is `GasUnquoted` at the review, nothing signed or estimated; with the table each
-/// write has its figure and its cost, a P-256 key's higher on a chain without P256VERIFY: each holds that key's check.
+/// write has its figure and its cost, a P-256 key's higher where its verifier runs Solidity: each holds that key's check.
 #[tokio::test(flavor = "multi_thread")]
 async fn review_register_quotes_every_write() {
     let bare = |c: &mut SdkConfig| c.chain_profiles[0].gas_opt_in.clear();
@@ -1051,11 +1051,7 @@ async fn review_register_quotes_every_write() {
     }
     let quoted = async |has: bool| {
         let t = setup(BIG, Limits::default()).await;
-        if !has {
-            let at = fake_chain::P256VERIFY.to_owned();
-            let mut c = t.chain.lock().unwrap();
-            c.answers.push((at, "0x".into(), "0x".into()));
-        }
+        fake_chain::p256_by_precompile(&t.chain, REGISTRY, has);
         let req = t.req(P256, Default::default());
         let v = t.sdk.account().review_register(req).await.unwrap();
         let gas = v.writes().iter().map(|w| w.gas.gas.unwrap()).collect();

@@ -142,8 +142,8 @@ TASKS["21"] = [
     (
         "p3-s4-precompiled-for-unread",
         [("clients/scaas-sdk/src/op/gas.rs",
-          "    crate::line::checked_by(&c, &pool, &kinds).await\n",
-          "    let _ = (c, pool, kinds);\n    Ok(crate::line::PQ_VERIFY.to_vec())\n")],
+          "    Ok(crate::line::precompiled(&pool, chain_profile.registry.as_deref(), &kinds).await)\n",
+          "    let _ = (pool, kinds);\n    Ok(crate::line::PQ_VERIFY.to_vec())\n")],
         "cd clients/scaas-sdk && ../../scripts/capped cargo test -j 2 --locked --lib",
         "test result: FAILED",
     ),
@@ -258,7 +258,7 @@ TASKS["21b"] = [
     ),
     (
         "p3-s6-precompiled-any-verifier",
-        [("clients/scaas-sdk/src/line.rs", "            .is_ok_and(|p| p != Address::ZERO)", "            .is_ok()")],
+        [("clients/scaas-sdk/src/line.rs", "            false => p != Address::ZERO,", "            false => true,")],
         "cd clients/scaas-sdk && ../../scripts/capped cargo test -j 2 --locked --test evm_chain_profiles a_declared_path",
         "test result: FAILED",
     ),

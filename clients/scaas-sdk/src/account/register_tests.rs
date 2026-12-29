@@ -954,10 +954,10 @@ fn reference_rows_cover_every_registry_write() {
     );
 }
 
-/// A P-256 kind's own check in a registration or a payment KEM write, on a chain without P256VERIFY: the table's `solidity` row, dearer
+/// A P-256 kind's own check in a registration or a payment KEM write, of a verifier on Solidity: the table's `solidity` row, dearer
 /// by the checks the row holds (two entries: two); the chain's own row answers first, as measured there; no other kind's row changes.
 #[test]
-fn a_registrations_p256_check_is_quoted_by_the_chains_path() {
+fn a_registrations_p256_check_is_quoted_by_its_verifiers_path() {
     let t = crate::GasTable::parse(crate::op::gas::reference_file()).unwrap();
     let opt = [crate::op::gas::REFERENCE.to_string()];
     let none = crate::GasRows::default();
@@ -995,6 +995,13 @@ fn a_registrations_p256_check_is_quoted_by_the_chains_path() {
                 own[0] == own[1] && own[0] < hard.gas,
                 "{kind}: the chain's own"
             );
+            // the chain's own row of the path read before its row of none, on that path alone
+            let mut both = crate::GasRows::default();
+            both.base.push(row(entry, &kind, 9_000, 8_000));
+            let soft = format!("{kind}-solidity");
+            both.base.push(row(entry, &soft, 9_500, 8_500));
+            let of = [all, &[]].map(|on| fig(&both, entry, &kind, on).gas);
+            assert_eq!(of[1] - of[0], 500, "{kind}");
         }
     }
     let other = |on| fig(&none, "register", "ua-0x0102", on);
@@ -1351,6 +1358,18 @@ fn a_slot_without_a_verify_row_by_its_registration() {
     assert_eq!(with(0x0131), Some((g + 700_000, r + 700_000)));
     assert_eq!(with(0x0133), Some((g + 100_000, r + 100_000)));
     assert_eq!(with(0x0134), None);
+    // the registration of a P-256 slot on the path its verifier runs
+    let mut p256 = chain.clone();
+    for (kind, regular) in [("ua-0x0101", 30_000), ("ua-0x0101-solidity", 280_000)] {
+        p256.base.push(row("register", kind, 1_000_000, regular));
+    }
+    let slot = |on: &[u16]| {
+        let rows = [("registerMsig".to_string(), "msig".to_string())];
+        let f = crate::op::gas::registry_gas(&p256, &[], &[], &rows, 0, &[0x0101], on, 0);
+        f.unwrap().unwrap().regular
+    };
+    assert_eq!(slot(&[0x0101]), r + 30_000);
+    assert_eq!(slot(&[]), r + 280_000);
     let pay = |k: &str| q("setPaymentKemKey", k, &[]).unwrap().0;
     let [fixed, dependent] = ["payment-kem-0x0131", "payment-kem-0x0132"].map(pay);
     assert_eq!(dependent, fixed + 100_000, "half the row more");

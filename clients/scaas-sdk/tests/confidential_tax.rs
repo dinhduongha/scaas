@@ -579,6 +579,39 @@ async fn tax_quote_is_over_the_forms_rows() {
     assert_eq!(code(pay(&w, w.pay("a")).await), "GasUnquoted", "no check");
 }
 
+/// CLI-SDK-0009: a payment that went to the gateways and is sent again by the holder's own transaction keeps its own figure, the sum of
+/// its form's rows: the quote of another operation does not lower it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_taxed_payments_resend_keeps_its_own_figure() {
+    let named = scaas_rpc::Class::Named;
+    let w = world_with(1, named, scaas_rpc::Policy::Failover, |p| {
+        p.gas.base = vec![tx_row()];
+        p.gas.base.extend(form_rows(1_000_000, 20_000_000));
+        p.gas.verify = vec![verify_row(0), verify_row(KIND)];
+    })
+    .await;
+    let p = pay(&w, w.pay("a")).await.unwrap();
+    let payer = KeyRef::Native {
+        seed: w.seed.clone(),
+        network: "evm".into(),
+        index: 0,
+    };
+    let path = SubmitPath::SelfRelay { payer };
+    let own = w.s.op().quote(p.clone(), path).await.unwrap();
+    let op = sent(&w, p).await;
+    let low = scaas_sdk::op::SubmitQuote {
+        gas_limit: 1_000_000,
+        regular_gas: 500_000,
+        gas: Some(1_000_000),
+        ..own.clone()
+    };
+    w.s.op().resend(op.clone(), low).await.unwrap();
+    let row = tried(&w, &op).await;
+    assert_eq!(row["path"], "self");
+    let limit = row["gas_limit"].as_u64().unwrap();
+    assert!(limit >= own.gas_limit, "{limit}, {}", own.gas_limit);
+}
+
 /// A payment the chain's limits do not hold is refused before the proof (a net no proof has stands for "not reached").
 #[tokio::test(flavor = "multi_thread")]
 async fn tax_fit_before_the_proof() {

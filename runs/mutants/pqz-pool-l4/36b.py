@@ -11,9 +11,14 @@ _SOL36 = "smartcontracts/evm/test/gas/SdkGasPoolPqzTax.t.sol"
 _LAST = "op::gas::tests::the_pqz_debits_measured_last_are_quoted"
 _EXACT = "op::gas::tests::a_multi_transfers_figure_is_its_measurement_at_each_count"
 _L36 = "clients/scaas-sdk/src/line.rs"
-_ONCE = "op::tests::p256verify_is_asked_once_a_chain"
+_READ = "op::tests::pq_verify_path_is_read_per_kind"
+_PATHS = "op::gas::tests::a_chains_own_row_answers_on_the_path_read"
+_SLOT = "account::register::tests::a_slot_without_a_verify_row_by_its_registration"
+_ZRES = "confidential::zether_tax::tests::ztax_resend_keeps_its_own_figure"
+_S36 = "clients/scaas-sdk/src/op/submit.rs"
+_RESENT = "a_taxed_payments_resend_keeps_its_own_figure"
 _P256 = "op::gas::tests::a_p256_check_without_its_precompile_is_quoted_by_its_solidity_row"
-_OWN = "account::register::tests::a_registrations_p256_check_is_quoted_by_the_chains_path"
+_OWN = "account::register::tests::a_registrations_p256_check_is_quoted_by_its_verifiers_path"
 _COVER = "op::gas::tests::reference_table_covers_every_quotable_key"
 _WHOLE = "tax::fit::tests::tax_fit_is_a_transactions"
 _FORMS = "tax_quote_is_over_the_forms_rows"
@@ -24,8 +29,8 @@ def _m36b(name, file, old, new, test):
     return (name, [(file, old, new)], sdk_test(f"--offline --lib {test}", _F36B + ",vectors,test-hooks"), test.rsplit("::", 1)[1])
 
 
-def _paid36(name, file, old, new):
-    return (name, [(file, old, new)], sdk_test(f"--offline --test confidential_tax {_FORMS}", _F36B), _FORMS)
+def _paid36(name, file, old, new, test=_FORMS):
+    return (name, [(file, old, new)], sdk_test(f"--offline --test confidential_tax {test}", _F36B), test)
 
 
 def _gen36(name, old, new, expect):
@@ -60,9 +65,12 @@ TASKS["36b"] = [
     # a check on the registry's cached key
     _gen36("a-cached-check-without-its-path", "_sig_bytes\"], \"path\": path})", "_sig_bytes\"]})", "AssertionError"),
     _gen36("a-cached-check-not-measured-passes", "                raise SystemExit(f\"no measurement {d}\")\n", "                continue\n", "AssertionError"),
-    # a P-256 check without P256VERIFY
-    _m36b("the-probes-answer-ignored", _L36, "        if *asked.await? {\n", "        if *asked.await? || true {\n", _ONCE),
-    _m36b("a-failed-probe-kept", _L36, "pool.call_tx(tx, at).await.map_err(sim)?;", "pool.call_tx(tx, at).await.unwrap_or_default();", _ONCE),
+    # a P-256 check whose verifier runs Solidity; a chain's own rows by path
+    _m36b("any-word-of-a-p256-verifier-a-precompile", _L36, "true => p == Address::with_last_byte(1),", "true => p != Address::ZERO,", _READ),
+    _m36b("a-row-of-the-other-path-answers", _G36, "|| p.is_none() && !exact", "|| !exact", _PATHS),
+    _m36b("a-slots-registration-by-the-precompiles-row", _G36, "                let kind = kind_on_path(chain, \"register\", &kind, precompiled);\n", "", _SLOT),
+    _paid36("a-resend-without-its-sum", _S36, "row.sum.as_ref(),", "row.sum.as_ref().filter(|_| false),", _RESENT),
+    _m36b("a-resend-without-its-form", _S36, "variants: own_variants(&prepared.t),", "variants: vec![],", _ZRES),
     _m36b("the-precompiles-row-off-the-precompile", _G36, "(0, true) => Some(crate::config::GAS_SOLIDITY_PATH),", "(0, true) => None,", _P256),
     _m36b("a-registrations-own-check-by-the-precompiles-row", _G36, "Some(k) if !precompiled.contains(&k) && ", "Some(k) if false && !precompiled.contains(&k) && ", _OWN),
     _gen36("a-band-first-measured-elsewhere-passes", "first != 2 * tops[key]", "first < tops[key]", "AssertionError"),

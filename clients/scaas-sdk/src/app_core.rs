@@ -1863,7 +1863,7 @@ impl AppCore {
             _ => u16::MAX,
         };
         let precompiled =
-            crate::line::checked_by(&*self.sdk.chain(&chain_profile.key)?, pool, &[kind]).await?;
+            crate::line::precompiled(pool, chain_profile.registry.as_deref(), &[kind]).await;
         let len = data.len();
         let counted = |path: &str| arg_count(o, path);
         let op = crate::op::gas::OpGas {

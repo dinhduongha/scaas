@@ -280,9 +280,6 @@ pub(crate) struct Chain {
     /// hold across calls; pinned to the chain profile's `chain_uid`
     #[cfg(feature = "evm")]
     pub(crate) pool: Option<Arc<scaas_rpc::evm::EvmPool>>,
-    /// whether the chain has P256VERIFY, asked once ([`line::checked_by`]): an answer is kept while the SDK is open, a failed read not
-    #[cfg(feature = "evm")]
-    pub(crate) p256: tokio::sync::OnceCell<bool>,
     #[allow(dead_code)] // the gateways of a chain profile without the `wallet` feature
     pub(crate) gateways: Option<NodeList>,
     /// the chain profile's PQZ verifiers (spec §9.3; owner 2026-11-19, T16-a)
@@ -795,8 +792,6 @@ impl Sdk {
                 chain_profile: p,
                 #[cfg(feature = "evm")]
                 pool,
-                #[cfg(feature = "evm")]
-                p256: tokio::sync::OnceCell::new(),
                 gateways,
                 #[cfg(feature = "pqz")]
                 verifiers,

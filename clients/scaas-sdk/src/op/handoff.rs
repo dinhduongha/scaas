@@ -141,6 +141,8 @@ impl Op {
                     unsigned_len: Some(unsigned_len as u64),
                     members: None,
                     slots: vec![],
+                    sum: None,
+                    variants: vec![],
                     ended_at: None,
                     message: p.t.message.clone(),
                     extra: extra.clone(),

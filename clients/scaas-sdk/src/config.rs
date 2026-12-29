@@ -618,7 +618,7 @@ const GAS_UNCACHED_PATH: &str = "uncached";
 /// The Falcon kinds, fndsa512 and fndsa1024: their verifier (`FndsaVerifier`) names a precompile or none (Solidity).
 pub(crate) const FNDSA: [u16; 2] = [0x0132, 0x0135];
 /// The P-256 kinds, webauthn-p256 and p256: their verifiers run the chain's P256VERIFY (0x100), or OpenZeppelin's Solidity check
-/// where it has none (`P256Precompile`).
+/// where it had none when they were deployed (`P256Precompile`).
 pub(crate) const P256: [u16; 2] = [0x0100, 0x0101];
 /// A Falcon verify row's verifier path without a precompile (spec 2026-12-21-pq-kind-path KP-13, A-6): at depth 0 only, never
 /// a write row's (`GasTable::parse`); a Falcon row's `path` at depth 0 is its verifier's, `precompile` or `solidity` (a row

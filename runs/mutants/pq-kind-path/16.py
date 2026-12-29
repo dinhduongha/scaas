@@ -24,9 +24,9 @@ TASKS["16"] = [
     (
         # the read's single answer: one kind off its precompile puts every kind off
         "read-one-answer-off",
-        [(_LINE, '''        {
+        [(_LINE, '''.is_ok_and(named) {
             on.push(kind);
-        }''', '''        {
+        }''', '''.is_ok_and(named) {
             on.push(kind);
         } else {
             return Vec::new();
@@ -48,7 +48,7 @@ TASKS["16"] = [
     (
         # the Falcon kinds not read (as built): never on a precompile
         "falcon-unread",
-        [(_LINE, '''        .filter(|k| PQ_VERIFY.contains(k))''', '''        .filter(|k| scaas_ua::mldsa_cache::parts(*k) > 0)''')],
+        [(_LINE, '''        .filter(|k| PQ_VERIFY.contains(k) || P256.contains(k))''', '''        .filter(|k| scaas_ua::mldsa_cache::parts(*k) > 0 || P256.contains(k))''')],
         _sdk(_READ),
         _failed(_READ),
     ),

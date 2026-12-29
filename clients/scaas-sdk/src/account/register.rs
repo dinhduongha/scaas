@@ -625,7 +625,8 @@ pub(super) async fn step_figure(
     let mut kinds = shape.signers.clone();
     let own = |(_, kind): &(String, String)| crate::op::gas::p256_row(kind);
     kinds.extend(shape.rows.iter().filter_map(own));
-    let precompiled = crate::line::checked_by(&c, &pool, &kinds).await?;
+    let precompiled =
+        crate::line::precompiled(&pool, c.chain_profile.registry.as_deref(), &kinds).await;
     crate::op::gas::registry_gas(
         &c.chain_profile.gas,
         &c.chain_profile.gas_opt_in,
@@ -1581,6 +1582,8 @@ impl Account {
                     payer: Some(format!("{:#x}", payer_address(&sdk, &write.payer)?)),
                     members: None,
                     slots: vec![],
+                    sum: None,
+                    variants: vec![],
                     from_block,
                     state: "signed".into(),
                     detail: "Signed".into(),

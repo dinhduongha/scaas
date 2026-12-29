@@ -1748,6 +1748,7 @@ async fn a_counted_row_quotes_its_count_or_refuses() {
 /// refused. No signature at quote time.
 #[tokio::test(flavor = "multi_thread")]
 async fn quote_names_its_gas_source_in_order() {
+    const REG: &str = "0x00000000000000000000000000000000000000ab";
     let src = |opt: &'static [&'static str], chain: bool| {
         move |p: &mut ChainProfile, l: &mut Limits| {
             // an app's total cap below the block gas limit (ARCH-POS-0033: the default is the block's)
@@ -1757,6 +1758,7 @@ async fn quote_names_its_gas_source_in_order() {
                 p.gas = gas::with_tx(Default::default());
             }
             p.gas_opt_in = opt.iter().map(|s| s.to_string()).collect();
+            p.registry = Some(REG.into());
         }
     };
     let len = |p: &Arc<Prepared>| submit::unsigned(p).unwrap().calldata.len() as u64;
@@ -1781,6 +1783,8 @@ async fn quote_names_its_gas_source_in_order() {
     );
     // the module table the chain profile opts in to
     let t = setup(0, src(&["vault"], false)).await;
+    // a table's row of no path is the precompile's
+    fake_chain::p256_by_precompile(&t.chain, REG, true);
     let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
     let q = quote(&t, p.clone(), Some(500_000)).await.unwrap();
     assert_eq!(
@@ -1795,8 +1799,10 @@ async fn quote_names_its_gas_source_in_order() {
     let t = setup(0, |p, _| {
         p.gas.verify.clear();
         p.gas_opt_in = vec!["vault".into()];
+        p.registry = Some(REG.into());
     })
     .await;
+    fake_chain::p256_by_precompile(&t.chain, REG, true);
     let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
     let q = quote(&t, p.clone(), None).await.unwrap();
     assert_eq!(
@@ -2349,7 +2355,8 @@ async fn a_refusal_is_cut_and_cleaned_on_read() {
 /// Reviews R2-B-2, R2-X-3, R2-B-3 and spec 2026-12-21-pq-kind-path KP-13: each PQ verify kind's path read at its own
 /// verifier, the answer per kind (never one for the operation), the Falcon kinds read as the ML-DSA ones; without a
 /// registry to read, no kind on a precompile (the safe side); a `verifierOf` or `PRECOMPILE()` read that does not decode, that
-/// kind's software path only. The controls: every kind on its precompile, and no PQ kind (nothing read).
+/// kind's software path only. The controls: every kind on its precompile, and another kind (nothing read). A P-256 kind's verifier
+/// answers a `bool`: the word 1 alone is its precompile, and the chain's 0x100 is never asked, a verifier's path being its own.
 #[tokio::test(flavor = "multi_thread")]
 async fn pq_verify_path_is_read_per_kind() {
     const REG: &str = "0x00000000000000000000000000000000000000ab";
@@ -2358,6 +2365,8 @@ async fn pq_verify_path_is_read_per_kind() {
     const V87: &str = "0x00000000000000000000000000000000000000c2";
     const F512: &str = "0x00000000000000000000000000000000000000d1";
     const F1024: &str = "0x00000000000000000000000000000000000000d2";
+    const WEB: &str = "0x00000000000000000000000000000000000000e1";
+    const P: &str = "0x00000000000000000000000000000000000000e2";
     let t = setup(0, |p, _| p.registry = Some(REG.into())).await;
     let (_, _, pool) = evm(&t.sdk, "local").unwrap();
     let set = |to: &str, prefix: String, out: String| {
@@ -2380,6 +2389,8 @@ async fn pq_verify_path_is_read_per_kind() {
         (0x0134, V87, 0x14),
         (0x0132, F512, 0x15),
         (0x0135, F1024, 0x16),
+        (0x0100, WEB, 1),
+        (0x0101, P, 1),
     ] {
         verifier(k, format!("0x{:0>64}", &v[2..]));
         precompile(v, p);
@@ -2395,8 +2406,8 @@ async fn pq_verify_path_is_read_per_kind() {
         "control: every kind on its precompile"
     );
     assert!(
-        on(Some(REG), &[0x0001, 0x0101]).await.is_empty(),
-        "control: no PQ kind"
+        on(Some(REG), &[0x0001, 0x0102]).await.is_empty(),
+        "control: a kind of one path"
     );
     assert!(
         on(None, &[0x0131, 0x0132]).await.is_empty(),
@@ -2436,82 +2447,43 @@ async fn pq_verify_path_is_read_per_kind() {
         [0x0135],
         "a Falcon read failed: Solidity"
     );
-}
-
-/// Whether a chain has P256VERIFY is asked when a P-256 signer or slot is first quoted there and never for another kind; its answer is
-/// kept, a failed read is the quote's failure and asked again. The vector is the one the deployed verifiers probe with.
-#[tokio::test(flavor = "multi_thread")]
-async fn p256verify_is_asked_once_a_chain() {
-    let probes = |t: &T| {
-        let c = t.chain.lock().unwrap();
-        let to = |r: &&String| r.contains(fake_chain::P256VERIFY);
-        c.requests.iter().filter(to).count()
-    };
-    let of = async |t: &T, signer: u16, slots: &[u16]| {
-        let (p, _, _) = evm(&t.sdk, "local").unwrap();
-        super::gas::precompiled_for(&t.sdk, &p, signer, slots, &Value::Null, &Value::Null).await
-    };
-    let t = setup(0, |_, _| {}).await;
-    assert!(of(&t, 0x0001, &[1]).await.unwrap().is_empty());
-    assert!(of(&t, 0x0131, &[]).await.unwrap().is_empty());
-    assert_eq!(probes(&t), 0, "another kind");
-    // an unread chain first: the quote fails with it, nothing is kept
-    t.chain.lock().unwrap().call_revert = true;
-    assert!(of(&t, 0x0101, &[]).await.is_err());
-    let failed = probes(&t);
-    assert!(failed > 0);
-    t.chain.lock().unwrap().call_revert = false;
-    assert_eq!(of(&t, 0x0101, &[]).await.unwrap(), crate::line::P256);
-    assert_eq!(
-        of(&t, 0x0120, &[1, 0x0100]).await.unwrap(),
-        crate::line::P256
-    );
-    assert_eq!(probes(&t), failed + 1, "asked again once, then kept");
-    let sent = t.chain.lock().unwrap().requests.join("");
-    let sol = "../../smartcontracts/evm/src/ua/verifiers/P256Precompile.sol";
-    let sol = std::fs::read_to_string(format!("{}/{sol}", env!("CARGO_MANIFEST_DIR"))).unwrap();
-    let words = ["PROBE_H", "PROBE_R", "PROBE_S"].map(|k| {
-        let at = sol.split(&format!("constant {k} = 0x")).nth(1).unwrap();
-        at[..64].to_owned()
-    });
-    assert!(sent.contains(&words.concat()), "the contracts' own vector");
-
-    // a chain without it: an empty answer, or one that is not the word 1
-    for none in ["0x".to_owned(), format!("0x{:064x}", 2)] {
-        let t = setup(0, |_, _| {}).await;
-        let at = fake_chain::P256VERIFY.to_owned();
-        t.chain
-            .lock()
-            .unwrap()
-            .answers
-            .push((at, "0x".into(), none));
-        assert!(of(&t, 0x0101, &[]).await.unwrap().is_empty());
-        assert!(of(&t, 0x0120, &[0x0101]).await.unwrap().is_empty());
-        assert_eq!(probes(&t), 1);
+    // the P-256 kinds, each by its own verifier: false, or a word that is no `bool`, is Solidity
+    let p256 = crate::line::P256;
+    assert_eq!(on(Some(REG), &[0x0101, 0x0100]).await, p256, "both");
+    for no in [0, 2, 0x12] {
+        precompile(P, no);
+        assert_eq!(on(Some(REG), &[0x0100, 0x0101]).await, [0x0100], "{no}");
     }
+    precompile(P, 1);
+    set(WEB, sel("PRECOMPILE()"), "0x".into());
+    assert_eq!(on(Some(REG), &[0x0100, 0x0101]).await, [0x0101], "unread");
+    assert!(on(None, &[0x0100, 0x0101]).await.is_empty(), "no registry");
+    let c = t.chain.lock().unwrap();
+    let asked = |r: &String| r.contains("0x0000000000000000000000000000000000000100");
+    assert!(!c.requests.iter().any(asked), "the chain's 0x100");
 }
 
-/// The same operation of a P-256 key on two chains that differ in P256VERIFY alone: the quotes differ by the reference table's two rows
-/// of the check, in both figures.
+/// The same operation of a P-256 key on two registries whose verifiers differ in `PRECOMPILE()` alone: the quotes differ by the reference
+/// table's two rows of the check, in both figures; a chain profile without a registry is quoted as Solidity.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_p256_quote_reads_the_chains_own_path() {
-    let quoted = async |has: bool| {
+async fn a_p256_quote_reads_the_verifiers_own_path() {
+    let quoted = async |has: Option<bool>| {
         let t = setup(0, |p, _| {
             p.gas = gas::with_tx(Default::default());
             p.gas_opt_in = vec![gas::REFERENCE.into()];
+            p.registry = has.map(|_| REGISTRY.into());
         })
         .await;
-        if !has {
-            let at = fake_chain::P256VERIFY.to_owned();
-            let mut c = t.chain.lock().unwrap();
-            c.answers.push((at, "0x".into(), "0x".into()));
+        if let Some(on) = has {
+            fake_chain::p256_by_precompile(&t.chain, REGISTRY, on);
         }
         let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
         let path = SubmitPath::SelfRelay { payer: payer(&t) };
         let q = t.sdk.op().quote(p, path).await.unwrap();
         (q.regular_gas, gas::without_margin(q.gas.unwrap()))
     };
-    let (has, none) = (quoted(true).await, quoted(false).await);
+    let (has, none) = (quoted(Some(true)).await, quoted(Some(false)).await);
+    assert_eq!(quoted(None).await, none, "no registry");
     let rows = crate::GasTable::parse(gas::reference_file()).unwrap().rows;
     let of = |pre| {
         gas::verify_row(&rows, 0x0101, None, pre, false)
@@ -2524,7 +2496,7 @@ async fn a_p256_quote_reads_the_chains_own_path() {
 
 /// Review S-4 (KP-13): `precompiled_for` reads the chain for the signer's kind and the attached signature's: a signer
 /// kind on its precompile is named, the same kind off it is not (the chain read, never every kind assumed); a non-PQ
-/// signer with nothing attached reads nothing; an attached signature of unknown kind reads every PQ verify kind and P256VERIFY.
+/// signer with nothing attached reads nothing; an attached signature of unknown kind reads every kind of two paths.
 #[tokio::test(flavor = "multi_thread")]
 async fn precompiled_for_reads_the_signer_and_the_attached_kind() {
     const REG: &str = "0x00000000000000000000000000000000000000ab";
@@ -2546,6 +2518,7 @@ async fn precompiled_for_reads_the_signer_and_the_attached_kind() {
         );
         set(&v, sel("PRECOMPILE()"), format!("0x{:064x}", 0x12 + i));
     }
+    fake_chain::p256_by_precompile(&t.chain, REG, true);
     let null = Value::Null;
     let of = |signer: u16, extra: Value| {
         let (sdk, chain_profile) = (t.sdk.clone(), chain_profile.clone());
@@ -2579,8 +2552,8 @@ async fn precompiled_for_reads_the_signer_and_the_attached_kind() {
     let unknown = json!({"payerSig": {"keyData": "0x01", "signature": "0x", "members": []}});
     assert_eq!(
         of(0x0001, unknown).await,
-        [0x0130, 0x0132, 0x0134, 0x0135, 0x0100, 0x0101],
-        "an attached signature of unknown kind: all five read (mldsa65 off), and the chain's P256VERIFY"
+        [0x0100, 0x0101, 0x0130, 0x0132, 0x0134, 0x0135],
+        "an attached signature of unknown kind: all seven read (mldsa65 off)"
     );
 }
 
@@ -5145,11 +5118,6 @@ async fn a_pool_quote_reads_no_recipient() {
     })
     .await;
     let path = SubmitPath::SelfRelay { payer: payer(&t) };
-    // the chain's P256VERIFY, asked once for the signer's kind by whichever quote is first: a constant, no trace of an operation
-    let (cp, _, _) = evm(&t.sdk, "local").unwrap();
-    let none = Value::Null;
-    let by = super::gas::precompiled_for(&t.sdk, &cp, 0x0101, &[], &none, &none).await;
-    assert_eq!(by.unwrap(), crate::line::P256);
     let mut traces = vec![];
     for (e, g, r) in [
         (

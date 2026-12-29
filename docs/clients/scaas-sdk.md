@@ -1159,8 +1159,8 @@ class, never by the entry's name alone; a contract of no recorded class has no r
 `verifierOf(kind)` and its `PRECOMPILE()`, cached when any one names none (re-review X-3); without a registry to read,
 cached (re-review B-2); where none is named the check runs on the registry's cached path and only a `cache`
 row answers from a module or the reference table, which has one for each of the three kinds (ARCH-POS-0018), its rows of no path
-assuming the precompile; the chain profile's own rows answer
-as measured; a failed read counts as the cached path), the transaction row with the unsigned calldata, in the lookup order
+assuming the precompile; the chain profile's own row of the path
+read answers first, then its row of no path, as measured, never its row of the other path; a failed read counts as the cached path), the transaction row with the unsigned calldata, in the lookup order
 chain → module → reference, with the margin; `AppQuote.quote` none (unquoted) without the rows, or for a count above the rows'
 measured counts (review C-1). `review_app_call(chain, contract, entry, args, payer)` is its review and contract checks with
 no row read, `quote` none: for a call the rows do not describe (review B-3-open: a PqChat tree session's `createSession`,
@@ -1225,23 +1225,24 @@ the dearest, never the first in file order (review S-1). That fall-back is safe 
 precompile costs no more than the Solidity row, 2,356,000 (`fndsa512`) and 4,825,000 (`fndsa1024`) with margin; a
 precompile may cost up to the kind's cap, 2,500,000 and 5,250,000, and one priced in that band is under-quoted (a
 self-relay runs out of gas: gas lost, nothing else). No listed chain is in that band; a chain that is gets its
-measured `precompile` row (the spec's KP-14). Such a row of a chain's own ML-DSA kind of no registry carries no
-path (or is keyed by the registry): under `own` a `cache` row of no registry is never read, and the quote falls to
-the estimate, the safe side. The reads are sequential: an attached signature of unknown kind reads all five kinds,
+measured `precompile` row (the spec's KP-14). Among the chain's own rows of a kind of two paths (P-256, ML-DSA, Falcon) the row
+of the path read answers first (`precompile`; `cache` for ML-DSA, `solidity` for the others), then a row of no path; a row of the
+other path never answers and does not keep the tables' rows from answering
+(`op::gas::tests::a_chains_own_row_answers_on_the_path_read`). The reads are sequential: an attached signature of unknown kind reads all seven kinds,
 two `eth_call`s each, at the quote, `signed_quote` and `requoted` alike; bounded, slow only on a remote node
-(review S-5). **A P-256 kind** (`webauthn-p256`, `p256`) is a fact of the chain, not of the registry's kinds: its verifier runs
-P256VERIFY (0x100) where the chain has it, else OpenZeppelin's Solidity check. When a P-256 signer, `msig` slot or attached signature is
-first quoted on a chain, the SDK makes one `eth_call` to 0x100 with the fixed vector of the contracts' own probe, which names no
-user: the word 1 is a chain with it, any other answer one without. An answer is kept by chain while the SDK is open; a read that
-fails is not, and fails the quote. Without it the quote takes the kind's `solidity` row, never the row of no path; the chain's own rows
-answer first, as measured (BUILT, UNAUDITED, `line::checked_by`; `op::tests::p256verify_is_asked_once_a_chain`,
-`a_p256_quote_reads_the_chains_own_path`, `op::gas::tests::a_p256_check_without_its_precompile_is_quoted_by_its_solidity_row`). A
+(review S-5). **A P-256 kind** (`webauthn-p256`, `p256`) is read the same way: its verifier runs P256VERIFY (0x100) where the chain
+had it when the verifier was deployed, else OpenZeppelin's Solidity check, and its `PRECOMPILE()` answers which as a `bool`. The word 1
+is the precompile; any other answer, a failed read or no registry is Solidity, the dearer side. The SDK never asks 0x100 itself: a
+verifier deployed on a chain that gains it later still runs Solidity, and is quoted so. On Solidity the quote takes the kind's
+`solidity` row, never the reference table's row of no path (BUILT, UNAUDITED, `line::precompiled`;
+`op::tests::pq_verify_path_is_read_per_kind`, `a_p256_quote_reads_the_verifiers_own_path`, `op::gas::tests::a_p256_check_without_its_precompile_is_quoted_by_its_solidity_row`). A
 WebAuthn assertion of ua-rs's longest size whose client data is mostly origin is above the kind's cap of 400,000 on Solidity: the
 registry refuses it there, and the row stands at the cap. A base row that holds such a kind's own check (`register` and
 `registerWebAuthn` of the two kinds, their payment KEM entries and `setPaymentKemKey`) has a second one, `<kind>-solidity`, chosen by the
-same answer (`account::register::tests::a_registrations_p256_check_is_quoted_by_the_chains_path`). A verifier fixes its path at its
-deployment: on a chain that gains 0x100 later it keeps the Solidity cost, the SDK's read does not see it, and the chain's own rows must
-say so. Before this round one
+same answer (`account::register::tests::a_registrations_p256_check_is_quoted_by_its_verifiers_path`), as is the registration that stands
+for a slot's check of a kind without a verify row (`a_slot_without_a_verify_row_by_its_registration`). A `resend` by the holder's own
+account quotes a taxed payment by the figure of its first quote, the sum of its rows or its form's row, which the operation's row
+keeps (`a_taxed_payments_resend_keeps_its_own_figure`, `ztax_resend_keeps_its_own_figure`). Before this round one
 answer covered every ML-DSA kind of an operation, and a Falcon row was taken whatever the registry's verifier named. Zether needs nothing here: no EVM deploy target lacks
 EIP-2537 ([NET-EVM-0006](../networks/evm.md#fork-live-gate)), so the chain profile gains no field, and a failed call
 shows the contract's revert ([ARCH-POS-0046](../decisions/ARCH-POS-0046.md)).

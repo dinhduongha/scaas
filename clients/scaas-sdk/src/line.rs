@@ -115,31 +115,33 @@ pub(crate) use crate::config::{FNDSA, P256};
 pub(crate) const PQ_VERIFY: [u16; 5] = [0x0130, 0x0131, 0x0132, 0x0134, 0x0135];
 
 /// The kinds of `kinds` whose verifier on the chain profile's `registry` names a precompile (wave-2 review X-1, R2-X-3; spec
-/// 2026-12-21-pq-kind-path KP-12, KP-13): each distinct [`PQ_VERIFY`] kind read at its own verifier (`verifierOf(kind)`, then
+/// 2026-12-21-pq-kind-path KP-12, KP-13): each distinct [`PQ_VERIFY`] and [`P256`] kind read at its own verifier (`verifierOf(kind)`, then
 /// its `PRECOMPILE()`), the answer per kind, never one for the operation. A kind is left out, its software path (an ML-DSA
-/// kind's `cache` rows; a Falcon kind's `solidity` rows), without a registry to read (review R2-B-2), when its read fails or
+/// kind's `cache` rows; a Falcon or P-256 kind's `solidity` rows), without a registry to read (review R2-B-2), when its read fails or
 /// does not decode (R2-B-3), and when it is not
-/// asked: the safe side. Nothing is read from a chain profile but its `registry` (KP-12).
+/// asked: the safe side. A P-256 verifier fixed at its deployment whether it calls the chain's 0x100 and answers so as a `bool`: the
+/// word 1 alone is a precompile, and 0x100 itself is never asked (an older verifier keeps Solidity on a chain that has it since). Nothing is read from a chain profile but its `registry` (KP-12).
 pub(crate) async fn precompiled(pool: &EvmPool, registry: Option<&str>, kinds: &[u16]) -> Vec<u16> {
-    let mut pq: Vec<u16> = kinds
+    let mut read: Vec<u16> = kinds
         .iter()
         .copied()
-        .filter(|k| PQ_VERIFY.contains(k))
+        .filter(|k| PQ_VERIFY.contains(k) || P256.contains(k))
         .collect();
-    pq.sort_unstable();
-    pq.dedup();
+    read.sort_unstable();
+    read.dedup();
     let Some(r) = registry.and_then(|r| r.parse::<Address>().ok()) else {
         return Vec::new();
     };
-    let mut on = Vec::with_capacity(pq.len());
-    for kind in pq {
+    let mut on = Vec::with_capacity(read.len());
+    for kind in read {
         let Ok(v) = view(pool, r, verifierOfCall { kind }).await else {
             continue;
         };
-        if view(pool, v, PRECOMPILECall {})
-            .await
-            .is_ok_and(|p| p != Address::ZERO)
-        {
+        let named = |p: Address| match P256.contains(&kind) {
+            true => p == Address::with_last_byte(1),
+            false => p != Address::ZERO,
+        };
+        if view(pool, v, PRECOMPILECall {}).await.is_ok_and(named) {
             on.push(kind);
         }
     }
@@ -149,43 +151,6 @@ pub(crate) async fn precompiled(pool: &EvmPool, registry: Option<&str>, kinds: &
 /// Every kind that a precompile may check.
 #[cfg(test)]
 pub(crate) const BY_PRECOMPILE: [u16; 7] = [0x0100, 0x0101, 0x0130, 0x0131, 0x0132, 0x0134, 0x0135];
-/// P256VERIFY (RIP-7212, EIP-7951).
-const P256VERIFY: Address =
-    alloy::primitives::address!("0x0000000000000000000000000000000000000100");
-/// `h ‖ r ‖ s ‖ x ‖ y` of the one fixed signature the deployed verifiers probe it with (`P256Precompile`): a constant of the
-/// contracts under the private key 1, so the read names no user and no operation.
-const P256_PROBE: [u8; 160] = alloy::primitives::hex!(
-    "8708b9c1b15ea4b9eceaf938fc2b0ac2f8643b92d02c9c9d202a540a97c0f1e9"
-    "b73892af0c08dbba796b57346b43b924c690fa3c5e70a70904ce3285b2f4ca89"
-    "6da50c09d4911f559acd8c1bfbdb1e82b16a9ed0f53ed7f9ed3e56e1d793bef1"
-    "6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296"
-    "4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5"
-);
-
-/// The kinds of `kinds` that the chain `c` checks by a precompile: [`precompiled`]'s, and both [`P256`] kinds where one of them is asked
-/// and the chain has P256VERIFY (the word 1 for [`P256_PROBE`]; anything else is a chain without it). That is asked once a chain while the
-/// SDK is open. A read that fails is the quote's failure, never the cheaper row, and is asked again.
-pub(crate) async fn checked_by(
-    c: &crate::Chain,
-    pool: &EvmPool,
-    kinds: &[u16],
-) -> Result<Vec<u16>, SdkError> {
-    let mut on = precompiled(pool, c.chain_profile.registry.as_deref(), kinds).await;
-    if kinds.iter().any(|k| P256.contains(k)) {
-        let asked = c.p256.get_or_try_init(|| async {
-            let tx = TransactionRequest::default()
-                .with_to(P256VERIFY)
-                .with_input(P256_PROBE);
-            let at = alloy::eips::BlockNumberOrTag::Pending;
-            let out = pool.call_tx(tx, at).await.map_err(sim)?;
-            Ok::<_, SdkError>(out.as_ref() == U256::ONE.to_be_bytes::<32>())
-        });
-        if *asked.await? {
-            on.extend(P256);
-        }
-    }
-    Ok(on)
-}
 
 /// The target of a registration of `kind` on the bound `registry` (§12): `kindHome(kind)`. `RegistrationKindDisabled`
 /// where no generation of the line registers it; `RegistrationVerifyOnly` where the home is another generation (the bound
