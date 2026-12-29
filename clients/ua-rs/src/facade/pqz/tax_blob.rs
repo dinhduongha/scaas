@@ -296,6 +296,7 @@ impl<'a> MainBlob<'a> {
             tax_account: &self.tax_account,
             auditor: &r.auditor_ua,
             pay_id: &self.pay_id,
+            second_auditor: None,
         }
     }
 }

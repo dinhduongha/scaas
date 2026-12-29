@@ -291,6 +291,11 @@ required-features = ["prove", "test-hooks"]
 name = "tax_guard"
 required-features = ["prove", "test-hooks"]
 
+# the payments with the second auditor (spec 2026-12-27-second-auditor): encryption, openings, C's check, guards, seeds
+[[test]]
+name = "aud2"
+required-features = ["prove", "test-hooks"]
+
 # the pool's taxed payout: its groups, related keys and guard (part 2, PPX-0012, PPX-0013)
 [[test]]
 name = "pool_tax_groups"

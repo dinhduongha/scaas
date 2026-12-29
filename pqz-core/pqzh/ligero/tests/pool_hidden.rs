@@ -15,9 +15,20 @@ use pqzh_ligero::ring::N;
 use pqzh_ligero::set::{BETA_2, BETA_S};
 use pqzh_ligero::Params;
 
+/// the statement and witness of op 10 or 11, or with the second auditor of op 21 or 20, by its op
+fn built(op: u8, f: &Fx) -> (u8, Vec<u8>, rel::Wit) {
+    let (stmt, wit) = if op == OP_H { f.hidden() } else { f.note_out() };
+    let op = match (f.c2, op) {
+        (false, _) => op,
+        (true, OP_H) => 21,
+        (true, _) => 20,
+    };
+    (op, stmt, wit)
+}
+
 /// the honest prover's proof of op `op`, verified
 fn honest(op: u8, f: &Fx) -> bool {
-    let (stmt, wit) = if op == OP_H { f.hidden() } else { f.note_out() };
+    let (op, stmt, wit) = built(op, f);
     let p = Params::proven();
     let pf = rel::prove(op, &stmt, &wit, [3; 32], &p).expect("the honest prover");
     assert!((1..=h::max_proof_len_of(op, &stmt).unwrap()).contains(&pf.len()));
@@ -26,7 +37,7 @@ fn honest(op: u8, f: &Fx) -> bool {
 
 /// a cheat's proof (no prover check, `f.cheat`'s hook in force) refused by the real verifier
 fn refused(op: u8, f: &Fx) -> bool {
-    let (stmt, wit) = if op == OP_H { f.hidden() } else { f.note_out() };
+    let (op, stmt, wit) = built(op, f);
     let p = Params::proven();
     let pf = rel::prove_cheat(op, &stmt, &wit, [3; 32], &p, f.cheat).expect("proves");
     !rel::verify(op, &stmt, &pf, &p)
@@ -59,6 +70,56 @@ fn note_out_positives() {
     }
 }
 
+/// ops 21 and 20: every shape with the second auditor's copy, both matrices (SAU-0026)
+#[test]
+fn second_auditor_positives() {
+    for u1 in [false, true] {
+        for m in [PoolMatrix::Mds, PoolMatrix::P2] {
+            for (op, c1) in [(OP_H, false), (OP_H, true), (OP_O, false)] {
+                let mut f = Fx::new(c1, u1);
+                (f.m, f.c2) = (m, true);
+                assert!(honest(op, &f), "op {op} C{} U{} {m:?}", c1 as u8, u1 as u8);
+            }
+        }
+    }
+}
+
+/// `v_c` of another amount, or under another `r` than the recipient's, has no accepting proof, with the state's copy and without; the
+/// honest prover refuses it too
+#[test]
+fn cheat_second_auditor_copy() {
+    let p = Params::proven();
+    for u1 in [false, true] {
+        for op in [OP_H, OP_O] {
+            let mut ok = Fx::new(false, u1);
+            ok.c2 = true;
+            assert!(!refused(op, &ok), "op {op}: the control");
+            let mut amount = ok.clone();
+            amount.enc_c = Some(digits_of(W + 1));
+            let mut other_r = ok.clone();
+            other_r.r_c_bump = true;
+            for (what, f) in [("amount", amount), ("r", other_r)] {
+                assert!(refused(op, &f), "op {op} U{}: another {what}", u1 as u8);
+                let (op, stmt, wit) = built(op, &f);
+                let got = rel::prove(op, &stmt, &wit, [3; 32], &p);
+                assert_eq!(got, Err("witness"), "op {op}: another {what}");
+            }
+        }
+    }
+}
+
+/// the copy's `e2` one unit over `BETA_2`; at `BETA_2` the control
+#[test]
+fn cheat_e2c_norm() {
+    let mut f = Fx::new(false, false);
+    f.c2 = true;
+    f.e2_c = vec![0; 16];
+    f.e2_c[0] = BETA_2 as i64;
+    assert!(honest(OP_O, &f));
+    f.e2_c[1] = 1;
+    assert!(refused(OP_O, &f));
+}
+
 /// the controls of the norm cheats: the auditor leg's `e2` at `BETA_2`, `r`'s whole norm in L3's remainder
 #[test]
 fn bounds_at_the_limit() {
@@ -78,11 +139,11 @@ fn verifier_shape_is_provers() {
     let p = Params::proven();
     for (op, cs) in [(OP_H, &[false, true][..]), (OP_O, &[false][..])] {
         for &c1 in cs {
-            for u1 in [false, true] {
+            for (u1, c2) in [(false, false), (true, false), (false, true), (true, true)] {
                 for m in [PoolMatrix::Mds, PoolMatrix::P2] {
                     let mut f = Fx::new(c1, u1);
-                    f.m = m;
-                    let (stmt, wit) = if op == OP_H { f.hidden() } else { f.note_out() };
+                    (f.m, f.c2) = (m, c2);
+                    let (op, stmt, wit) = built(op, &f);
                     let s = pqz_stmt::pool::decode_pool(op, &stmt).expect("decodes");
                     let prover = rel::build(&s, Some(&wit), p.ell).expect("prover");
                     let verifier = rel::build(&s, None, p.ell).expect("verifier");

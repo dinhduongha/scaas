@@ -7,7 +7,8 @@
 //   with the specialised verifier (the default; SV=0 ./build.sh wasm leaves it out)
 import { readFileSync } from "node:fs";
 
-const [np = 3, nv = 3, rels = 63] = process.argv.slice(2).map(Number);
+const [np = 3, nv = 3] = process.argv.slice(2, 4).map(Number);
+const rels = BigInt(process.argv[4] ?? 63); // 42 relations: over Number's 32-bit shifts
 const ALL = [
   "R_REG",
   "R_TX",
@@ -23,15 +24,19 @@ const ALL = [
   "R_TXM2_0",
   "R_TXM4_0",
   "R_TXM8_0",
-]; // pqz_bench's order (TXB), then the oversize shapes (oversize builds) and R_TXS, R_TXS0
+]; // pqz_bench's order (TXB), then the oversize shapes (oversize builds), R_TXS, R_TXS0, R_TX_TAX and ops 18, 19
 const NKIND = 6; // tamper kinds of step_verify_bad
 const ARENA = Number(process.env.PQZ_ARENA_MB || 768) * 2 ** 20; // as ARENA_BYTES / PQZ_ARENA_MB in pqz_bench.c
 const wasm = readFileSync(process.env.PQZ_WASM_FILE || new URL("../build/wasm/pqz.wasm", import.meta.url));
 const { instance } = await WebAssembly.instantiate(wasm, {});
 const x = instance.exports;
 const TAX = ["000", "001", "010", "011", "100", "101", "110", "111"].map((f) => `R_TAX${f}`); // R_TX_TAX, S F A
-const OVER = x.step_nrel() > ALL.length + 2 + TAX.length ? ["R_TXM16", "R_TXM16_0"] : [];
-const NAMES = [...ALL, ...OVER, "R_TXS", "R_TXS0", ...TAX];
+// the forms of ops 18 and 19 (PQZ_AUD2_FORMS)
+const AUD2 = ["m10", "m11", "m20", "m21", "m40", "m41", "m80", "m81", "s0", "s1"]
+  .concat(["000", "001", "010", "011", "100", "101", "110", "111"].map((f) => `t${f}`))
+  .map((f) => `aud2${f}`);
+const OVER = x.step_nrel() > ALL.length + 2 + TAX.length + AUD2.length ? ["R_TXM16", "R_TXM16_0"] : [];
+const NAMES = [...ALL, ...OVER, "R_TXS", "R_TXS0", ...TAX, ...AUD2];
 if (NAMES.length !== x.step_nrel()) throw new Error(`step_nrel ${x.step_nrel()} != ${NAMES.length} names`);
 const heap = x.__heap_base.value;
 const grow = Math.ceil((heap + ARENA - x.memory.buffer.byteLength) / 65536);
@@ -83,7 +88,7 @@ out({ init_ms: Math.round((performance.now() - t0) * 10) / 10, init_arena: x.ste
 
 let fails = 0;
 for (let tx = 0; tx < NAMES.length; tx++) {
-  if (!((rels >> tx) & 1)) continue;
+  if (!((rels >> BigInt(tx)) & 1n)) continue;
   const rel = NAMES[tx];
   x.step_peak_reset();
   const tp = [];

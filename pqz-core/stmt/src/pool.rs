@@ -14,7 +14,7 @@
 //!
 //! Ops 20 to 22, the payouts with the second auditor C (spec 2026-12-27-second-auditor, SAU-0025 to SAU-0028), under two pairs of
 //! ids of their own: the twin's statement with `pk_c` after `[pk_a]` and `v_c` after the payee's copies, generated lists
-//! (`POOL_AUD2`, `POOL_TAX_AUD2`). Not among [`variants`] and [`rows`] until their vectors exist ([`aud2_variants`]).
+//! (`POOL_AUD2`, `POOL_TAX_AUD2`). Among [`variants`] and [`rows`]; alone: [`aud2_variants`].
 
 use crate::tax::{TaxBlock, TAX_BLOCK_BYTES};
 use crate::{set, Reject, Word};
@@ -324,9 +324,33 @@ pub fn opening_only(tag: &Word) -> bool {
     set::POOL_TAX_AUD2.iter().any(|r| r.4 && r.1 == *tag)
 }
 
-/// every variant of this set that has vectors: the 31, then op 17's
+/// The shape of op 22 a payment takes (SAU-0028's table): `opening` the token's opening flag, `fee` the hidden fee leg, `aud` the
+/// state's copy. The first the set generates for that token, one group before two and the payee's leg alone last; an
+/// opening-only tag for an opening token alone. `None` at a set without a pool.
+pub fn aud2_tax_shape(opening: bool, fee: bool, aud: bool) -> Option<PoolName> {
+    let shapes: &[PoolName] = match (opening, fee) {
+        (_, false) => &[PoolName::NoteOutTaxAud2, PoolName::NoteOutTaxSplitAud2],
+        (true, true) => &[PoolName::NoteOutTaxFee2Aud2],
+        (false, true) => &[
+            PoolName::NoteOutTaxFeeAud2,
+            PoolName::NoteOutTaxFee2Aud2,
+            PoolName::NoteOutTaxFeeSplitAud2,
+        ],
+    };
+    let f = flags(false, false, false, aud);
+    let takes = |n: PoolName| {
+        aud2_variants().any(|v| v == (n, f)) && (opening || !opening_only(&op_tag(n, f)))
+    };
+    shapes.iter().copied().find(|&n| takes(n))
+}
+
+/// every variant of this set: the 31, then op 17's, then those of ops 20 to 22
 pub fn variants() -> impl Iterator<Item = (PoolName, Flags)> {
-    OP_TAGS.iter().copied().chain(tax_variants())
+    OP_TAGS
+        .iter()
+        .copied()
+        .chain(tax_variants())
+        .chain(aud2_variants())
 }
 
 /// `keccak256(preimage(n, f))` (the generated tables; the 31 at every set). Panics for a taxed payout that is not among
@@ -349,7 +373,7 @@ pub fn op_tag(n: PoolName, f: Flags) -> Word {
 
 /// the `(NAME, flags)` whose opTag `tag` is, under op `op`; `None` for another op's tag or an unknown word
 pub fn from_op_tag(op: u8, tag: &Word) -> Option<(PoolName, Flags)> {
-    let mut all = variants().chain(aud2_variants());
+    let mut all = variants();
     all.find(|&(n, f)| n.op() == op && op_tag(n, f) == *tag)
 }
 
@@ -394,16 +418,19 @@ pub fn stmt_len(n: PoolName, f: Flags) -> usize {
         }
 }
 
-/// every `(op, poolId, stmtLen)` of this set, both pool ids, sorted and deduplicated: the schedule's key (PQP-0051);
-/// empty without a pool
+/// every `(op, poolId, stmtLen)` of this set, both pool ids, sorted and deduplicated: the schedule's key (PQP-0051), so
+/// without op 22's opening-only tags, which the precompile never serves (SAU-0028); empty without a pool
 pub fn rows() -> Vec<(u8, Word, usize)> {
     let mut out = Vec::new();
     if HAS_POOL {
-        for (n, f) in variants() {
-            let ids = if n.op() == OP_POOL_NOTE_OUT_TAX {
-                [PQZH_POOL_TAX_ID_MDS, PQZH_POOL_TAX_ID_P2]
-            } else {
-                [PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2]
+        for (n, f) in variants().filter(|&(n, f)| !opening_only(&op_tag(n, f))) {
+            let ids = match n.op() {
+                OP_POOL_NOTE_OUT_TAX => [PQZH_POOL_TAX_ID_MDS, PQZH_POOL_TAX_ID_P2],
+                OP_POOL_NOTE_OUT_AUD2 | OP_POOL_WITHDRAW_HIDDEN_AUD2 => {
+                    [PQZH_POOL_AUD2_ID_MDS, PQZH_POOL_AUD2_ID_P2]
+                }
+                OP_POOL_NOTE_OUT_TAX_AUD2 => [PQZH_POOL_TAX_AUD2_ID_MDS, PQZH_POOL_TAX_AUD2_ID_P2],
+                _ => [PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2],
             };
             for id in ids {
                 out.push((n.op(), id, stmt_len(n, f)));
@@ -681,7 +708,6 @@ impl PoolStmt {
     /// the `(NAME, flags)` the body's shape gives (`C` read from the opTag for the shapes it leaves unchanged)
     fn variant(&self) -> Result<(PoolName, Flags), Reject> {
         let (tn, tf) = variants()
-            .chain(aud2_variants())
             .find(|&(n, f)| op_tag(n, f) == self.header.op_tag)
             .ok_or(Reject::OpTag)?;
         let (n, f) = match &self.body {
@@ -1571,7 +1597,7 @@ mod tests {
     fn max_input_fits() {
         if HAS_POOL {
             assert!(aud2_variants().count() > 6, "ops 20 to 22 are in the bound");
-            for (n, f) in variants().chain(aud2_variants()) {
+            for (n, f) in variants() {
                 assert!(
                     stmt_len(n, f) <= crate::MAX_INPUT - 5 - crate::MAX_PROOF_PQZH,
                     "{n:?} {f:?}"

@@ -47,7 +47,8 @@ if (r.mode !== 1) {
   r.fails++;
 } else {
   const m = new Set();
-  for (const row of P("stmts.json").rows.filter((row) => row.proofFile)) {
+  const served = [...P("stmts.json").rows, ...P("stmts-aud2.json").rows.filter((row) => !row.openingOnly)];
+  for (const row of served.filter((row) => row.proofFile)) {
     const v = verdict(Number(row.op), h0(row.stmt), h0(P(row.proofFile).proof));
     r.positives++;
     m.add(row.matrix);

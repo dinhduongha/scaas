@@ -419,6 +419,38 @@ fn tax_rows(v: &mut Vec<CheatRow>) {
     }
 }
 
+/// `cheat-aud2.json`'s (SAU-0026, SAU-0028): the second auditor's copy of another amount in every op and shape of the set, under another
+/// `r` in ops 20 and 21, at another window in op 22
+pub fn aud2_cheats() -> Vec<CheatRow> {
+    use super::tax::{Lie, Tax};
+    use hidden::{digits_of, Fx, W};
+    let mut v = vec![];
+    for (n, f) in pqz_stmt::pool::aud2_variants() {
+        let name = |case: &str| format!("{} U{}: {case}", n.name(), f.u as u8);
+        if !n.leg_groups().is_empty() {
+            for (case, lie) in [("amount", Lie::Second), ("window", Lie::SecondWindow)] {
+                let fx = Tax::new(n, f.u, PoolMatrix::Mds).build(&At::l0(), lie);
+                v.push(row(name(case), fx.op, (fx.bytes(), fx.wit), None));
+            }
+            continue;
+        }
+        if f.c {
+            continue;
+        }
+        let mut amount = Fx::new(false, f.u);
+        amount.c2 = true;
+        let mut other_r = amount.clone();
+        amount.enc_c = Some(digits_of(W + 1));
+        other_r.r_c_bump = true;
+        for (case, x) in [("amount", amount), ("r", other_r)] {
+            let merged = n.op() == pqz_stmt::pool::OP_POOL_WITHDRAW_HIDDEN_AUD2;
+            let sw = if merged { x.hidden() } else { x.note_out() };
+            v.push(row(name(case), n.op(), sw, None));
+        }
+    }
+    v
+}
+
 /// every cheat row, in the test files' order
 pub fn cheats() -> Vec<CheatRow> {
     let mut v = Vec::new();

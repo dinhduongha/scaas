@@ -92,6 +92,7 @@ fn build(split: bool, fee: bool, aud: bool) -> (Stored, Built) {
                 pay_id: &s.pay_id,
                 reference: Some(R),
                 envelopes: if split { &[] } else { &both },
+                second: None,
             },
         )
         .expect("a build");
@@ -147,6 +148,7 @@ impl Stored {
                 vs: &k.v_a,
                 opening: &k.opening_a,
             }),
+            second: None,
         })
     }
     fn ctx<T>(&self, f: impl FnOnce(&RefContext) -> T) -> T {
@@ -157,6 +159,7 @@ impl Stored {
             tax_account: &self.ua[1],
             auditor: if self.aud { &self.ua[AUD] } else { &[0; 32] },
             pay_id: &self.pay_id,
+            second_auditor: None,
         })
     }
     /// recipient `i`'s amount and the reference its seed opens
@@ -354,6 +357,7 @@ fn a_ciphertext_the_seed_does_not_give_is_refused() {
         match role {
             Role::Auditor => s.groups[0].opening_a = o,
             Role::Recipient => s.groups[0].openings[i] = o,
+            Role::SecondAuditor => unreachable!("a build without the second auditor"),
         }
     };
     let mut same = s.clone();

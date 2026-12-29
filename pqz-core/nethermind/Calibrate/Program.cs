@@ -303,7 +303,7 @@ static class Cal
             long gas = GasOf(tRow, tEc);
             byte[] big = valid.MaxBy(x => x.Length)!;
             long direct = DirectTx(big, gas);
-            long maxProof = id == "pqzh" ? 262_144 : 98_304; // pqzl and pqzl_tax
+            long maxProof = id == "pqzh" ? 262_144 : id == "pqzl_aud2" ? PqzSetIds.PqzlAud2MaxProof : 98_304; // else pqzl and pqzl_tax
             long directMax = DirectTx(new byte[5 + k.len + maxProof].Select((_, i) => (byte)(i % 251 + 1)).ToArray(), gas);
             W($"| {k.op} | {id} | {k.len}{(k.op == PqzSchedule.OpMulti ? $" [{k.legs}, {k.aud}]" : "")} | {forms} | {valid.Count} ({freshN} fresh) | {F(Pct(tv, 0.5))} | {F(Pct(tv, 0.95))} | {F(p99v)} | {F(pAdv)} | {worst} | {F(tRow)} | {gas:N0} | {direct:N0} ({big.Length:N0} B){(direct > 16_777_216 ? " **> EIP-7825**" : "")} |");
             if (tRow > 60) notes.Add($"op {k.op} {id} {k.len}: t_row {F(tRow)} ms > 60 ms (CTR-PQZ-09)");

@@ -2,16 +2,18 @@
 //! Op 17, `R_NOTE_OUT_TAX` (spec 2026-12-22-pqz-pool-taxed-payment, PPX-0010, PPX-0012, PPX-0015): positives at every tag of the
 //! set and both matrices over the four kinds of terms and both fee modes; per row a witness that breaks that row only,
 //! refused by the honest prover under its name and, proved without its check, by the verifier; per leg, copy and group a
-//! ciphertext of another amount or another `r`. Each one's mutant (`TAX_TASK=PA3`) is killed by it. UNAUDITED.
+//! ciphertext of another amount or another `r`. Each one's mutant (`TAX_TASK=PA3`) is killed by it.
+//! Op 22, the same payment with the second auditor's copy of the payee's leg (spec 2026-12-27-second-auditor, SAU-0028), runs through
+//! every one of them, and its copy through its own lies. UNAUDITED.
 #![cfg(feature = "test-hooks")]
 
 mod common;
 
 use common::parse;
-use pqz_stmt::pool::{Body, Flags, PoolName, OP_POOL_NOTE_OUT};
+use pqz_stmt::pool::{Body, Flags, NoteOutTax, PoolName, OP_POOL_NOTE_OUT};
 use pqz_stmt::tax::TaxBlock;
 use pqzh_ligero::fq::Fq;
-use pqzh_ligero::pool::fixture::tax::{groups, terms, Lie, Tax};
+use pqzh_ligero::pool::fixture::tax::{fee_leg, groups, terms, Lie, Tax};
 use pqzh_ligero::pool::fixture::{honest, At, Fixture};
 use pqzh_ligero::pool::hooks::Cheat;
 use pqzh_ligero::pool::rel::{self, Wit};
@@ -20,15 +22,25 @@ use pqzh_ligero::pool::PoolMatrix::{self, Mds, P2};
 use pqzh_ligero::pool::{max_proof_len_of, rel::pool_id};
 use pqzh_ligero::Params;
 
-/// op 17's variants at this set
+/// the variants of ops 17 and 22 at this set
 fn all() -> Vec<(PoolName, bool)> {
+    let aud2 = pqz_stmt::pool::aud2_variants().filter(|(n, _)| !groups(*n).is_empty());
     let v: Vec<_> = pqz_stmt::pool::tax_variants()
+        .chain(aud2)
         .map(|(n, f)| (n, f.u))
         .collect();
     if pqz_stmt::pool::HAS_POOL {
-        assert!(v.len() >= 5, "{v:?}");
+        assert!(v.len() >= 5 + 5, "{v:?}");
     }
     v
+}
+
+/// the taxed payout's part of a statement of either op
+fn body(fx: &Fixture) -> &NoteOutTax {
+    match &fx.stmt.body {
+        Body::NoteOutTax(b) | Body::NoteOutTaxAud2(b, _) => b,
+        _ => panic!("op 17 or 22"),
+    }
 }
 
 fn build(t: &Tax, lie: Lie) -> Fixture {
@@ -104,10 +116,17 @@ fn fee(b: &TaxBlock, rate: u64, floor: u64) -> TaxBlock {
 fn groups_per_form() {
     for (n, aud) in all() {
         let fx = build(&Tax::new(n, aud, Mds), Lie::None);
-        let (Body::NoteOutTax(b), Wit::NoteOutTax(w)) = (&fx.stmt.body, &fx.wit) else {
-            panic!("op 17")
+        let (b, Wit::NoteOutTax(w)) = (body(&fx), &fx.wit) else {
+            panic!("op 17 or 22")
         };
         let g = groups(n);
+        assert_eq!(g, n.leg_groups(), "{n:?}");
+        assert_eq!(fx.op, if n.aud2() { 22 } else { 17 });
+        assert_eq!(fx.stmt.body.second().is_some(), n.aud2(), "{n:?}");
+        let c = w.legs.iter().map(|l| l.e2_c.is_some());
+        let c: Vec<_> = c.collect();
+        assert_eq!(c[0], n.aud2(), "{n:?}: C reads the payee's leg");
+        assert!(c[1..].iter().all(|&x| !x), "{n:?}: and no other");
         assert_eq!((b.u.len(), w.groups.len()), (g.len(), g.len()), "{n:?}");
         assert_eq!(b.legs.len(), g.iter().sum::<usize>(), "{n:?}");
         assert_eq!(b.legs.iter().all(|l| l.v_a.is_some()), aud, "{n:?}");
@@ -121,7 +140,7 @@ fn groups_per_form() {
 #[test]
 fn positives() {
     for (n, aud) in all() {
-        let three = n.tax_form().unwrap().0;
+        let three = fee_leg(n);
         for m in [Mds, P2] {
             honest_run(&build(&Tax::new(n, aud, m), Lie::None))
                 .unwrap_or_else(|e| panic!("{n:?} {m:?}: {e}"));
@@ -229,7 +248,7 @@ fn a_bound_broken_is_refused() {
 #[test]
 fn a_fee_below_its_floor_is_refused() {
     let (_, b, a) = kinds()[0];
-    for (n, aud) in all().into_iter().filter(|(n, _)| n.tax_form().unwrap().0) {
+    for (n, aud) in all().into_iter().filter(|&(n, _)| fee_leg(n)) {
         for (what, b, f) in [("c", fee(&b, 0, 7), 7), ("d", fee(&b, 10_000, 0), 10)] {
             let t = |f| build(&with(n, aud, Mds, &b, &[a[0], a[1], f]), Lie::None);
             assert_eq!(honest_run(&t(f)), Ok(()), "{n:?} ({what}): the control");
@@ -247,7 +266,7 @@ fn a_lying_sender_is_refused() {
         assert!(hooked(&build(&t, Lie::None), None), "the control");
         refused("sum", &build(&t, Lie::Sum), "POOL_TAX_SUM");
         let mut fx = build(&t, Lie::None);
-        if let Body::NoteOutTax(b) = &mut fx.stmt.body {
+        if let Body::NoteOutTax(b) | Body::NoteOutTaxAud2(b, _) = &mut fx.stmt.body {
             b.cw[7] ^= 1;
         }
         refused("cw", &fx, "witness");
@@ -263,6 +282,12 @@ fn a_lying_sender_is_refused() {
                     &build(&t, Lie::Copy(j)),
                     "witness",
                 );
+            }
+        }
+        if n.aud2() {
+            for (what, lie) in [("amount", Lie::Second), ("window", Lie::SecondWindow)] {
+                let fx = build(&t, lie);
+                refused(&format!("{n:?} U{} C's {what}", aud as u8), &fx, "witness");
             }
         }
         for g in 0..groups(n).len() {
@@ -296,6 +321,27 @@ fn no_digit_above_15_and_no_end_carry() {
     let fx = build(&t, Lie::None);
     assert!(!hooked(&fx, Some(Cheat::TaxHighDigit)), "TaxHighDigit");
     assert!(!hooked(&fx, Some(Cheat::TaxEndCarry)), "TaxEndCarry");
+}
+
+/// C's copy is asked of the payee's leg of op 22 alone: a witness without it, or with one on op 17 or on another leg, is of another
+/// shape
+#[test]
+fn a_witness_of_another_copy_is_refused() {
+    for (n, second) in [
+        (PoolName::NoteOutTax, false),
+        (PoolName::NoteOutTaxAud2, true),
+    ] {
+        let fx = build(&Tax::new(n, false, Mds), Lie::None);
+        assert_eq!(honest_run(&fx), Ok(()), "{n:?}: the control");
+        for (leg, on) in [(0, !second), (1, true)] {
+            let mut fx = build(&Tax::new(n, false, Mds), Lie::None);
+            let Wit::NoteOutTax(w) = &mut fx.wit else {
+                panic!("op 17 or 22")
+            };
+            w.legs[leg].e2_c = on.then(|| vec![0; 16]);
+            assert_eq!(honest_run(&fx), Err("witness"), "{n:?} leg {leg}");
+        }
+    }
 }
 
 /// a digit of 16, a digit outside the field and a witness of another shape: refused by the prover, no panic
@@ -355,6 +401,21 @@ fn a_proof_serves_its_own_relation() {
     assert!(!rel::verify(out.op, &tax.bytes(), &a, &p));
     let p2 = build(&Tax::new(PoolName::NoteOutTax, false, P2), Lie::None);
     assert!(!rel::verify(tax.op, &p2.bytes(), &a, &p));
+    // ops 22 and 20, the same payments with C: no proof of one serves the other, under neither op byte
+    let tax2 = build(&Tax::new(PoolName::NoteOutTaxAud2, false, Mds), Lie::None);
+    let out2 = honest(PoolName::NoteOutAud2, f, Mds);
+    let (a2, b2) = (prove(&tax2), prove(&out2));
+    let all = [(&tax, &a), (&out, &b), (&tax2, &a2), (&out2, &b2)];
+    for (i, (x, _)) in all.iter().enumerate() {
+        for (j, (y, pf)) in all.iter().enumerate() {
+            let st = x.bytes();
+            assert_eq!(rel::verify(x.op, &st, pf, &p), i == j, "{i} {j}");
+            assert!(
+                i == j || !rel::verify(y.op, &st, pf, &p),
+                "{i} {j}: op byte"
+            );
+        }
+    }
 }
 
 /// the check called directly with another number of legs than the block's: "witness", no index past the end and no answer over
@@ -470,9 +531,9 @@ fn counts() {
             let fx = build(&Tax::new(n, aud, m), Lie::None);
             let s = fx.bytes();
             let weights = rel::build(&fx.stmt, None, p.ell).unwrap().nweights();
-            let rows = rel::rows_of(17, &s, &p).unwrap();
+            let rows = rel::rows_of(fx.op, &s, &p).unwrap();
             println!("{n:?} U{} {m:?}: {rows} rows, {} B", aud as u8, s.len());
-            if cfg!(feature = "set-n2304-kmax4096") && aud && m == Mds {
+            if cfg!(feature = "set-n2304-kmax4096") && aud && m == Mds && !n.aud2() {
                 let want = match n {
                     PoolName::NoteOutTax => (63, 7_549, 74_928),
                     PoolName::NoteOutTaxFee => (64, 7_655, 93_616),

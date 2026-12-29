@@ -1907,6 +1907,26 @@ mod tests {
         assert!(seen[0] >= 20 && seen[1] >= 15, "{seen:?} rows");
     }
 
+    /// the proof limit by the statement's id word (owner 2026-12-29): 147,456 B under the two ids with the second auditor, 98,304 B
+    /// under every built id and any other word; the C core's the same
+    #[test]
+    fn max_proof_by_id() {
+        for (id, want) in [
+            (crate::PROOF_SYSTEM_AUD2_ID, 147_456),
+            (crate::PROOF_SYSTEM_AUD2_SPLIT_ID, 147_456),
+            (crate::PROOF_SYSTEM_ID, 98_304),
+            (crate::PROOF_SYSTEM_SPLIT_ID, 98_304),
+            (crate::PROOF_SYSTEM_TAX_ID, 98_304),
+            (crate::PROOF_SYSTEM_TAX_SPLIT_ID, 98_304),
+            ([0; 32], 98_304),
+        ] {
+            let st = [[1; 32], id].concat();
+            assert_eq!(max_proof(&st), want, "the limit under {:02x}..", id[0]);
+            #[cfg(feature = "c-oracle")]
+            assert_eq!(crate::c_oracle::c_max_proof(&st), want, "C's limit");
+        }
+    }
+
     /// fix A (review G-3 / H-4): a statement one byte longer or shorter than its relation's, and a proof over the
     /// cap, are refused before A, the relation keys or the specialised verifier's tables are built (so before the
     /// statement is hashed): every cache of the `Ctx` stays empty

@@ -418,10 +418,14 @@ fn pool_rows_c_abi() {
     }
     if pqz_stmt::pool::HAS_POOL {
         use pqz_stmt::pool::{
-            is_pool_tax_id, stmt_len, variants, PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2,
+            is_pool_tax_id, op_tag, opening_only, stmt_len, variants, PQZH_POOL_AUD2_ID_MDS,
+            PQZH_POOL_AUD2_ID_P2, PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2, PQZH_POOL_TAX_AUD2_ID_MDS,
+            PQZH_POOL_TAX_AUD2_ID_P2,
         };
-        let mut keys: Vec<(u8, usize)> =
-            variants().map(|(n, f)| (n.op(), stmt_len(n, f))).collect();
+        let mut keys: Vec<(u8, usize)> = variants()
+            .filter(|&(n, f)| !opening_only(&op_tag(n, f)))
+            .map(|(n, f)| (n.op(), stmt_len(n, f)))
+            .collect();
         keys.sort();
         keys.dedup();
         assert_eq!(
@@ -429,12 +433,16 @@ fn pool_rows_c_abi() {
             2 * keys.len(),
             "each (op, stmtLen) under each pool id"
         );
-        // op 17 under the two tax pool ids alone, every other op under the two pool ids
-        assert!(rows.iter().any(|r| r.op == 17));
-        assert!(rows.iter().all(|r| if r.op == 17 {
-            is_pool_tax_id(&r.id)
-        } else {
-            r.id == PQZH_POOL_ID_MDS || r.id == PQZH_POOL_ID_P2
+        // op 17 under the two tax pool ids alone, ops 20 to 22 under those of the second auditor, every other op under the
+        // two pool ids
+        for op in [17, 20, 21, 22] {
+            assert!(rows.iter().any(|r| r.op == op), "op {op}");
+        }
+        assert!(rows.iter().all(|r| match r.op {
+            17 => is_pool_tax_id(&r.id),
+            20 | 21 => [PQZH_POOL_AUD2_ID_MDS, PQZH_POOL_AUD2_ID_P2].contains(&r.id),
+            22 => [PQZH_POOL_TAX_AUD2_ID_MDS, PQZH_POOL_TAX_AUD2_ID_P2].contains(&r.id),
+            _ => [PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2].contains(&r.id),
         }));
     } else {
         assert_eq!(n, 0);
@@ -509,6 +517,17 @@ fn header_matches() {
         stmt::MAX_PROOF_PQZL
     );
     assert_eq!(pqz_ffi::pqzl::MAX_PROOF, stmt::MAX_PROOF_PQZL);
+    // the limit of the two ids with the second auditor (owner 2026-12-29), in each set's generated C header
+    for h in [
+        include_str!("../../params/sets/n2048-kmax1024/pqz_set.h"),
+        include_str!("../../params/sets/n2304-kmax4096/pqz_set.h"),
+        include_str!("../../params/sets/n2560-kmax16384/pqz_set.h"),
+        include_str!("../../params/sets/n2816-kmax65536/pqz_set.h"),
+    ] {
+        assert!(h.contains("#define PQZ_MAX_PROOF_AUD2 147456 "));
+    }
+    assert_eq!(pqz_ffi::pqzl::MAX_PROOF_AUD2, 147_456);
+    assert_eq!(stmt::aud2::MAX_PROOF_AUD2, 147_456);
 }
 
 /// Review 3w u3-4: `enc_multi` refuses any two equal keys of one statement (`pk_f`, every leg's, `pk_a`), as the

@@ -60,39 +60,53 @@ fn cheat(
     p
 }
 
-/// (b) on R_TX_TAX with every object, the form (1, 1, 1): each of its 15 exact-l2 blocks alone just above its bound (s_f, e_f,
-/// (r, e1) of the payment group, of the fee group, of the sender's own, e2 of the three legs, of v_f, of the three copies).
-/// The honest prover refuses the witness, the hook prover proves it, every verifier rejects the proof. No fixture is kept
-#[test]
-fn tax_l2_blocks() {
-    use pqzl::{Error, OP_TRANSFER_TAX as OP};
-    let mut ctx = Ctx::new();
-    let rel = pqzl::bench::TAX_REL + 7;
-    let b = Bench::new().unwrap();
-    let (_, _, honest, w) = b.instance(rel);
+/// (b) on one instance: each of its `n` exact-l2 blocks alone just above its bound. The honest prover refuses the witness, the hook
+/// prover proves it, every verifier rejects the proof. No fixture is kept
+fn l2_blocks(ctx: &mut Ctx, b: &Bench, rel: usize, n: usize) {
+    let (op, _, honest, w) = b.instance(rel);
+    let name = pqzl::bench::NAMES[rel];
     let mut prove = |st: &[u8], w: &[u8], want: bool, what: &str| {
-        let pf =
-            cheat(&mut ctx, 5, OP, st, w, &[0x5c; 32]).unwrap_or_else(|e| panic!("{what}: {e:?}"));
-        for (n, g) in verdicts(&mut ctx, OP, st, &pf) {
-            assert_eq!(g, Ok(want), "{what}: {n}");
+        let pf = cheat(ctx, 5, op, st, w, &[0x5c; 32])
+            .unwrap_or_else(|e| panic!("{name} {what}: {e:?}"));
+        for (v, g) in verdicts(ctx, op, st, &pf) {
+            assert_eq!(g, Ok(want), "{name} {what}: {v}");
         }
-        ctx.prove(OP, st, w, &[0x5c; 32]).err()
+        ctx.prove(op, st, w, &[0x5c; 32]).err()
     };
     assert_eq!(prove(honest, w, true, "the control"), None);
-    for z in 0..15 {
+    for z in 0..n {
         let (_, st, w) = Bench::over(rel, z).unwrap();
-        assert_ne!(st, honest, "block {z}: the bump changed no statement byte");
-        assert_eq!(
-            prove(&st, &w, false, &format!("block {z}")),
-            Some(Error::Input),
-            "block {z}"
+        assert_ne!(
+            st, honest,
+            "{name} block {z}: the bump changed no statement byte"
         );
+        let r = prove(&st, &w, false, &format!("block {z}"));
+        assert_eq!(r, Some(Error::Input), "{name} block {z}");
     }
-    assert_eq!(
-        Bench::over(rel, 15).unwrap().1,
-        honest,
-        "a block beyond the form's 15"
-    );
+    let past = Bench::over(rel, n).unwrap().1;
+    assert_eq!(past, honest, "{name}: a block beyond the form's {n}");
+}
+
+/// R_TX_TAX with every object, the form (1, 1, 1): 15 blocks (s_f, e_f, (r, e1) of the payment group, of the fee group, of the
+/// sender's own, e2 of the three legs, of v_f, of the three copies)
+#[test]
+fn tax_l2_blocks() {
+    let b = Bench::new().unwrap();
+    l2_blocks(&mut Ctx::new(), &b, pqzl::bench::TAX_REL + 7, 15);
+}
+
+/// the payments with the second auditor: one form of each layout of the witness (two groups and a copy per leg; the sender's own
+/// group; a taxed payment with every object), C's e2 vectors among the blocks
+#[test]
+fn aud2_l2_blocks() {
+    let (mut ctx, b) = (Ctx::new(), Bench::new().unwrap());
+    for name in ["aud2m21", "aud2s1", "aud2t111"] {
+        let i = pqzl::AUD2_FORMS.iter().position(|f| f.name == name);
+        let f = &pqzl::AUD2_FORMS[i.unwrap()];
+        let legs = f.place.len();
+        let n = 2 + 2 * f.groups + legs + 1 + f.aud as usize * legs + f.copies;
+        l2_blocks(&mut ctx, &b, pqzl::bench::AUD2_REL + i.unwrap(), n);
+    }
 }
 
 #[test]

@@ -437,7 +437,7 @@ print("rows only")
 
 
 def tax_records(t):
-    """spec 6.1 "Parameter records": for each form of R_TX_TAX at each set the codegen header with its codegen.txt line, the
+    """spec 6.1 "Parameter records": for each form of R_TX_TAX and each with the second auditor at each set the codegen header with its codegen.txt line, the
     e-s1.txt result (MSIS, hiding MLWE uSVP and dual_hybrid beta >= 450) and the e-s0.txt rows (exactness of the norm
     proofs, the challenge round), the rows of the integer reading and the set's gate line, every one met"""
     bad = []
@@ -449,7 +449,7 @@ def tax_records(t):
             return open(p, encoding="utf-8").read() if os.path.exists(p) else ""
 
         e1, e0, cg = rd("e-s1.txt"), rd("e-s0.txt"), rd("codegen.txt")
-        for r in g.TAX_RELS:
+        for r in g.TAX_RELS + g.AUD2_RELS:
             m = re.search(
                 rf"^=> \S*?{r}_params\.sage: .*MSIS beta (\d+), MLWE uSVP beta (\d+), dual_hybrid (\d+) / (\d+),",
                 e1,
@@ -489,6 +489,85 @@ ln = {{"".join("1" if x == "true" else "0" for x in m[:3]): int(m[4]) for m in r
 want = dict(zip(("000", "010", "001", "011", "100", "110", "101", "111"), (93696, 130688, 112384, 149504, 112128, 149120, 130816, 167936)))
 assert ln == want == {{m[0]: int(m[1]) for m in re.findall(r"#define PQZ_TAX(\\d+)_STMT (\\d+)", c)}}, ln
 print("tax op ok")
+""",
+    )
+
+
+def aud2_ids_everywhere(t):
+    """SAU-0025: each set's two PQZL ids with the second auditor, as keccak256 of the spec's labels, in every generated file; the
+    plugin's PqzSetIds.cs holds the first with its proof limit and never the split one; the four pool ids where there is a pool"""
+    return inline(
+        t,
+        """
+import json, os
+w = g.wiring()
+cs = w[os.path.join(g.CORE, "nethermind", "Nethermind.Pqz", "PqzSetIds.cs")]
+rs = w[os.path.join(g.CORE, "stmt", "src", "sets.rs")]
+rust = lambda x: ", ".join(f"0x{b:02x}" for b in x)
+for s in g.sets():
+    n, q = g.load(s)["n"], g.load(s)["q"]
+    pre = f"scaas/pqz/lnp22/mlwe-d64k{n // 64}-q{(q - 1).bit_length()}l4/"
+    ids = [g.keccak256((pre + x).encode()) for x in ("aud2-v1", "aud2-split-v1")]
+    sol, r, c, j = g.sol_text(s), g.rs_text(s), g.c_text(s), json.loads(g.json_text(s))
+    for name, x in zip(("PQZL_AUD2_ID", "PQZL_AUD2_SPLIT_ID"), ids):
+        assert f"bytes32 internal constant {name} = 0x{x.hex()};" in sol, (s, name)
+        assert f"{name}: [u8; 32] = [{rust(x)}]" in r and g.c_bytes(x) in c and x.hex() in rs, (s, name)
+    assert ids[0].hex() in cs and ids[1].hex() not in cs, (s, "PqzSetIds.cs")
+    assert j["max_proof_aud2"] == 147456 and "MAX_PROOF_AUD2: usize = 147_456;" in r and "PQZ_MAX_PROOF_AUD2 147456 " in c, s
+    for kind, name in (("aud2", "AUD2"), ("tax-aud2", "TAX_AUD2")):
+        for m in ("mds", "p2"):
+            x = bytes(32)
+            if g.has_pool(s):
+                p = g.load(s)["pqzh_preset"]
+                fq = f"fq{(q - 1).bit_length()}-n{p['n']}k{p['k']}t{p['t']}"
+                x = g.keccak256(f"scaas/pqz/pqzh-pool-{kind}/ligero-{fq}-{m}-keccak256-zk-proven/v1".encode())
+                assert x.hex() in cs and x.hex() in rs, (s, kind, m)
+            assert f"bytes32 internal constant PQZH_POOL_{name}_ID_{m.upper()} = 0x{x.hex()};" in sol, (s, kind, m)
+            assert f"PQZH_POOL_{name}_ID_{m.upper()}: [u8; 32] = [{rust(x)}]" in r, (s, kind, m)
+print("aud2 ids ok")
+""",
+    )
+
+
+def aud2_rows_only(t):
+    """a header of a form with the second auditor is in the digest rows of its two ids and in no other"""
+    return inline(
+        t,
+        f"""
+import os
+a = g.digests({S!r})
+with open(os.path.join(g.HERE, {S!r}, "pqz_aud2m10_params.h"), "a") as f:
+    f.write("// another run\\n")
+b = g.digests({S!r})
+moved = sorted(k.rsplit("/", 1)[1] for k in a if a[k] != b[k])
+assert a.keys() == b.keys() and moved == ["aud2-split-v1", "aud2-v1"], moved
+print("aud2 rows only")
+""",
+    )
+
+
+def aud2_only_list(t):
+    """SAU-0021: the opening-only list is exactly the forms and tags over their set's count: an entry left out, one added and one at
+    another set are each refused"""
+    return inline(
+        t,
+        """
+only = {k: tuple(v) for k, v in g.OPENING_ONLY.items()}
+g.aud2_selfcheck()
+S = "n2048-kmax1024"
+assert only == {S: only[S]} and len(only[S]) == 4, only
+bad = [{S: only[S][:i] + only[S][i + 1 :]} for i in range(4)]
+bad += [{S: only[S] + (x,)} for x in ("aud2t001", "NOTE-OUT-TAX-AUD2-A0C0L0U0")] + [only | {"n2304-kmax4096": ("aud2t111",)}]
+for b in bad:
+    g.OPENING_ONLY.clear()
+    g.OPENING_ONLY.update(b)
+    try:
+        g.aud2_selfcheck()
+    except AssertionError as e:
+        assert "aud2" in str(e), e
+        continue
+    raise SystemExit(f"taken: {b}")
+print("the list is exact")
 """,
     )
 
@@ -818,6 +897,65 @@ def main():
     )
     case(
         "pool tax: a layout edited moves the tax pool rows and no pool row", nothing, pool_tax_rows_only, 0, "rows only"
+    )
+    # the second auditor (SAU-0021, SAU-0025, SAU-0028)
+    case("aud2: the ids and the proof limit in every generated file", nothing, aud2_ids_everywhere, 0, "aud2 ids ok")
+    for old, new, what in (
+        ("/aud2-v1", "/aud2-split-v1", "the split label under pqzl_aud2_id"),
+        ("/aud2-v1", "/tax-v1", "a built id's label"),
+        ("d64k36-q46l4", "d64k32-q42l4", "another set's parameters in the label"),
+    ):
+        case(
+            f"aud2: the two labels of a set: {what}: refused",
+            lambda t, old=old, new=new: edit(
+                t, toml(S), f'pqzl_aud2_id = "{lab}/aud2-v1"', f'pqzl_aud2_id = "{lab}/aud2-v1"'.replace(old, new)
+            ),
+            lambda t: gen(t, S, "--check"),
+            1,
+            "pqzl_aud2_id",
+        )
+    case(
+        "aud2: a header edited moves the rows of its two ids and no other", nothing, aud2_rows_only, 0, "aud2 rows only"
+    )
+    case("aud2: the opening-only list, an entry left out, added or at another set", nothing, aud2_only_list, 0, "exact")
+    case(
+        "aud2: three legs a group with both auditors, over the hint count: refused",
+        lambda t: edit(t, toml(S), "s_aud2 = 2", "s_aud2 = 3"),
+        lambda t: gen(t, S, "--check"),
+        1,
+        "over 32 s_aud hints",
+    )
+    case(
+        "aud2: a split shape's tag where the whole shape fits: refused",
+        lambda t: edit(
+            t, "pqz-core/params/sets/gen_set.py", "fits(g, U) and not (whole and fits(whole, U))", "fits(g, U)"
+        ),
+        lambda t: inline(t, "g.aud2_selfcheck()"),
+        1,
+        "op 22's tags",
+    )
+    case(
+        "aud2: a proof limit whose largest input is over MAX_INPUT: refused",
+        lambda t: edit(t, toml(S3), "pqzl_aud2_max_proof = 147456", "pqzl_aud2_max_proof = 159836"),
+        lambda t: gen(t, S3, "--check"),
+        1,
+        "is over max_input",
+    )
+    case(
+        "aud2: a form's e-s1.txt result line missing: refused",
+        lambda t: edit(
+            t, f"pqz-core/params/sets/{S}/e-s1.txt", "=> /set/aud2t101_params.sage", "-- /set/aud2t101_params.sage"
+        ),
+        tax_records,
+        1,
+        f"{S} aud2t101: e-s1.txt$",
+    )
+    case(
+        "aud2: a form's challenge round missed in e-s0.txt: refused",
+        lambda t: miss(t, f"pqz-core/params/sets/{S}/e-s0.txt", "R4 aud2m81 "),
+        tax_records,
+        1,
+        f"{S} aud2m81: e-s0.txt R4$",
     )
     print(f"test_gen_set: {'FAIL ' + str(len(BAD)) if BAD else 'ok'}")
     return 1 if BAD else 0

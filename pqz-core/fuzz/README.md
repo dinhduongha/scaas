@@ -123,17 +123,18 @@ start of every run. It is light: it uses `pqz_kat.py`'s helpers, and the fuzz pr
   precompile); its seeds: the honest inputs, the honest split inputs, `negative.json`'s `split_rows` and one decodable statement per form
   of op 16 (`form-*`: the only fuzzed way into the split id's four, `PQZL_TAX_SPLIT_ID`).
   `run.sh offchain <seconds>`.
-- **Targets `pool_op8` … `pool_op12`, `pool_op14`, `pool_op15` and `pool_op17`** (pqz-pool L1 Task 25, PQP-0050 / PQP-0051;
+- **Targets `pool_op8` … `pool_op12`, `pool_op14`, `pool_op15`, `pool_op17` and `pool_op20` … `pool_op22`** (pqz-pool L1 Task 25, PQP-0050 / PQP-0051;
   UNAUDITED; op 15 the pool self-test, op 13 until the owner's numbering of 2026-12-08): one per pool op,
   `targets/pool_op<op>.c` (shared body `targets/pool_op.h`) fixes the op byte and feeds `u8(op) ‖ data` into the
   precompile entry twice; the `precompile` oracle checks it. The pool's honest inputs (`<build>/pool_honest.bin`): every
-  stored positive of `smartcontracts/vectors/pqz-pool/<set>/stmts.json` (38 at `n2304-kmax4096`; none at a set without
+  stored positive of `smartcontracts/vectors/pqz-pool/<set>/stmts.json` and `stmts-aud2.json` (none at a set without
   a pool, which the init checks against `HAS_POOL`), each checked valid through the precompile and off-chain at init;
   op 15 answers `pqz_ffi::selftest::pool_digest()` for exactly `0f 00000000` and `…00` for every other input (the
   oracle's `expect`, test `op15_expectation_exact`). Seeds (without the op byte): the op's positives, its `forced.json`
-  rows and the `negatives.json` rows whose rebuilt input (its `inputBytes` / `inputSha3` checked) has that op byte;
+  rows and the `negatives.json` and `negatives-aud2.json` rows whose rebuilt input (its `inputBytes` / `inputSha3` checked) has that op byte;
   `pool_op15`: `00000000` and two neighbours; `pool_op17` (the taxed payout, spec 2026-12-22-pqz-pool-taxed-payment): also one
-  decodable statement per form and matrix. `run.sh pool_op<op> <seconds>`. `run.sh pool_op15` first replays the
+  decodable statement per form and matrix, and `pool_op22` (the taxed payout with the second auditor) the same; op 22's opening-only
+  positives are among the honest split inputs (valid off chain, refused by the precompile). `run.sh pool_op<op> <seconds>`. `run.sh pool_op15` first replays the
   four-zero-byte seed once at a set with a pool (`pool_op15_seed_digest`): the callback reports what it saw through
   `PQZ_FUZZ_OBSERVE`, and the runner requires the input `0f00000000`, both statuses `PQZ_FFI_OK` and both words equal
   to `selftest.json`'s non-zero digest; no observation fails.
@@ -141,6 +142,10 @@ start of every run. It is light: it uses `pqz_kat.py`'s helpers, and the fuzz pr
   the pool targets with the op byte 16. The precompile serves the forms of `PQZL_TAX_ID` only; those of the split id are the
   target `offchain`'s. Honest inputs: the four of `<build>/tax_honest.bin` (`proof_pqzl_tax.json`), checked valid at init; seeds: one
   decodable statement per form, the eight honest inputs and `negative.json`'s `tax_rows`. `run.sh tax_op16 <seconds>`.
+- **Targets `aud2_op18` and `aud2_op19`** (the payments with the second auditor, spec 2026-12-27-second-auditor; UNAUDITED): as
+  `tax_op16`, with the op bytes 18 and 19. Honest inputs: `proof_pqzl_aud2.json`'s rows of `PQZL_AUD2_ID` with C's two disclosures,
+  in `<build>/tax_honest.bin`; the split id's are the target `offchain`'s. Seeds: one decodable statement per form, those rows and
+  `negative_aud2.json`'s. `run.sh aud2_op18 <seconds>`, `run.sh aud2_op19 <seconds>`.
 - **Target `pool_merkle`** (the Merkle hash plan's Task 7, PQP-0054 / PQP-0111; UNAUDITED): op 13
   `OP_POOL_MERKLE_HASH`. `targets/pool_merkle.c` feeds `u8(13) ‖ data` into the counted entry `pqz_precompile_bytes`
   twice, each time with a 2,048-byte buffer prefilled with a sentinel. Oracle (`pqz_fuzz_merkle`, `merkle_ref`): both

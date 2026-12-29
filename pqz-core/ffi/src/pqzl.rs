@@ -163,6 +163,9 @@ pub struct EncMulti {
     /// auditor copies `v_{a,j}`, `e2_{a,j}` per leg (empty with the auditor off)
     pub v_a: Vec<[u8; 128]>,
     pub e2_a: Vec<[i16; 16]>,
+    /// the second auditor's copies `v_{c,j}`, `e2_{c,j}` in leg order (SAU-0020; empty without one, one on a taxed payment)
+    pub v_c: Vec<[u8; 128]>,
+    pub e2_c: Vec<[i16; 16]>,
 }
 
 /// A window's decryption: the digits' coefficients and the noise
@@ -201,8 +204,10 @@ impl Drop for EncMulti {
         clear(&mut self.e2[..]);
         clear(&mut self.e2_f[..]);
         clear(&mut self.e2_a[..]);
+        clear(&mut self.e2_c[..]);
         clear(self.v.as_flattened_mut());
         clear(self.v_a.as_flattened_mut());
+        clear(self.v_c.as_flattened_mut());
         clear(&mut self.v_f[..]);
     }
 }
@@ -219,15 +224,46 @@ pub fn enc_multi(
     pk_a: Option<&[u8; PK_BYTES]>,
     seed_enc: &[u8; 32],
 ) -> Result<Option<EncMulti>, NodeFault> {
+    let per = pqz_stmt::legs_per_group(pk_a.is_some());
+    multi_to(pk_f, d_f, legs, pk_a, None, per, seed_enc)
+}
+
+/// [`enc_multi`] with the second auditor's key (`R_TXM2`, SAU-0022): every leg has a copy for it at the leg's window, drawn after
+/// its group's auditor copies, and a group holds `S_AUD` legs, with both auditors `S_AUD2`. The equal-key refusal covers it.
+pub fn enc_multi_aud2(
+    pk_f: &[u8; PK_BYTES],
+    d_f: [u8; 16],
+    legs: &[(&[u8; PK_BYTES], [u8; 16])],
+    pk_a: Option<&[u8; PK_BYTES]>,
+    pk_c: &[u8; PK_BYTES],
+    seed_enc: &[u8; 32],
+) -> Result<Option<EncMulti>, NodeFault> {
+    let per = match pk_a {
+        Some(_) => pqz_stmt::aud2::S_AUD2,
+        None => pqz_stmt::S_AUD,
+    };
+    multi_to(pk_f, d_f, legs, pk_a, Some(pk_c), per, seed_enc)
+}
+
+fn multi_to(
+    pk_f: &[u8; PK_BYTES],
+    d_f: [u8; 16],
+    legs: &[(&[u8; PK_BYTES], [u8; 16])],
+    pk_a: Option<&[u8; PK_BYTES]>,
+    pk_c: Option<&[u8; PK_BYTES]>,
+    per: usize,
+    seed_enc: &[u8; 32],
+) -> Result<Option<EncMulti>, NodeFault> {
     let m = legs.len();
     let keys: Vec<&[u8; PK_BYTES]> = std::iter::once(pk_f)
         .chain(legs.iter().map(|l| l.0))
         .chain(pk_a)
+        .chain(pk_c)
         .collect();
     if (1..keys.len()).any(|k| keys[..k].contains(&keys[k])) {
         return Ok(None);
     }
-    let per = pqz_stmt::legs_per_group(pk_a.is_some());
+    let copies = pk_a.is_some() as usize + pk_c.is_some() as usize;
     let mut out = EncMulti {
         // room for all of it: a list that grew would leave its old copy uncleared
         groups: Vec::with_capacity(m.div_ceil(per)),
@@ -237,11 +273,13 @@ pub fn enc_multi(
         e2_f: [0; 16],
         v_a: Vec::with_capacity(m),
         e2_a: Vec::with_capacity(m),
+        v_c: Vec::with_capacity(m),
+        e2_c: Vec::with_capacity(m),
     };
     for (g, grp) in legs.chunks(per).enumerate() {
         let n = grp.len();
         // the digits (secret), at their final capacity and cleared before the drop (early audit 2026-12-02, PQH-3)
-        let cap = n + (g == 0) as usize + pk_a.map_or(0, |_| n);
+        let cap = n + (g == 0) as usize + copies * n;
         let (mut pks, mut msgs) = (Vec::with_capacity(cap), Vec::with_capacity(cap));
         for l in grp {
             pks.push(l.0);
@@ -252,7 +290,7 @@ pub fn enc_multi(
             msgs.push(d_f);
         }
         let mut win = vec![0u8; pks.len()];
-        if let Some(a) = pk_a {
+        for a in pk_a.into_iter().chain(pk_c) {
             pks.extend(std::iter::repeat_n(a, n));
             msgs.extend(grp.iter().map(|l| l.1));
             win.extend((0..n).map(|i| i as u8)); // the copy of the group's i-th leg at window i (R0-1)
@@ -269,8 +307,11 @@ pub fn enc_multi(
         if g == 0 {
             (out.v_f, out.e2_f) = (c.vs[n], c.e2[n]);
         }
-        out.v_a.extend_from_slice(&c.vs[a0..]);
-        out.e2_a.extend_from_slice(&c.e2[a0..]);
+        let c0 = a0 + pk_a.map_or(0, |_| n); // the auditor's copies, then the second auditor's
+        out.v_a.extend_from_slice(&c.vs[a0..c0]);
+        out.e2_a.extend_from_slice(&c.e2[a0..c0]);
+        out.v_c.extend_from_slice(&c.vs[c0..]);
+        out.e2_c.extend_from_slice(&c.e2[c0..]);
         out.groups.push(c);
     }
     Ok((m > 0).then_some(out))

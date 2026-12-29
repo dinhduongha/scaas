@@ -182,11 +182,11 @@ fn honest_at_takes_the_tokens_values() {
         let pi = match &x.stmt.body {
             Body::NoteIn(b) => b.pi,
             Body::Withdraw(b) => b.pi,
-            Body::WithdrawHidden(b) => b.pi,
-            Body::NoteOut(b) => b.pi,
+            Body::WithdrawHidden(b) | Body::WithdrawHiddenAud2(b, _) => b.pi,
+            Body::NoteOut(b) | Body::NoteOutAud2(b, _) => b.pi,
             Body::Ragequit(b) => b.pi,
             Body::Link(b) => b.pi,
-            Body::NoteOutTax(b) => b.pi,
+            Body::NoteOutTax(b) | Body::NoteOutTaxAud2(b, _) => b.pi,
         };
         // π and the sink key recomputed from the token's words, not read back from `at`
         assert_eq!(

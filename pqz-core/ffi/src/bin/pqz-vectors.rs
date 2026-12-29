@@ -219,7 +219,12 @@ fn precompile(input: &[u8]) -> (&'static str, String) {
             rname(r)
         }
         Ok(inp) => {
-            if [Some(&PQZL_ID), Some(&st::tax::PQZL_TAX_ID)].contains(&inp.stmt.proof_system_id()) {
+            let served = [PQZL_ID, st::tax::PQZL_TAX_ID, st::aud2::PQZL_AUD2_ID];
+            if inp
+                .stmt
+                .proof_system_id()
+                .is_some_and(|i| served.contains(i))
+            {
                 let g = pqzl::verify_generic(inp.op, inp.stmt_bytes, inp.proof)
                     .expect("generic verify");
                 assert_eq!(
@@ -234,7 +239,7 @@ fn precompile(input: &[u8]) -> (&'static str, String) {
     (res, reason)
 }
 
-/// pqz-offchain's `verify_offchain` (the off-chain verifier's entry, three-key spec K3-0004: PQZL_SPLIT_ID and op 16's two ids too), the same
+/// pqz-offchain's `verify_offchain` (the off-chain verifier's entry, three-key spec K3-0004: PQZL_SPLIT_ID, op 16's two ids and the two with the second auditor too), the same
 /// steps: that crate depends on pqz-ffi, so this binary cannot call it (vectors/replay_wasm.mjs runs the crate itself)
 fn offchain(input: &[u8]) -> Result<bool, pqz_ffi::NodeFault> {
     let Ok(d) = pqz_ffi::decode(input) else {
@@ -247,6 +252,8 @@ fn offchain(input: &[u8]) -> Result<bool, pqz_ffi::NodeFault> {
                 st::PQZL_SPLIT_ID,
                 st::tax::PQZL_TAX_ID,
                 st::tax::PQZL_TAX_SPLIT_ID,
+                st::aud2::PQZL_AUD2_ID,
+                st::aud2::PQZL_AUD2_SPLIT_ID,
             ]
             .contains(id) =>
         {
@@ -404,6 +411,9 @@ fn foreign_label() -> String {
 
 #[path = "../../tests/common/toml_label.rs"]
 mod toml_label;
+
+#[path = "pqz-vectors/aud2.rs"]
+mod aud2;
 
 /// the "other id" of a negative row (its name and word): the other proof system's id, and at a set without PQZH (PQZL
 /// rows only) another set's PQZL id; both are unknown ids to this set's decoder or verifier
@@ -2039,6 +2049,7 @@ fn tax_opening_rows() -> J {
                     pay_id: &[0; 32],
                     reference: None,
                     envelopes: &[],
+                    second: None,
                 },
             )
             .expect("the guarded build");
@@ -2062,6 +2073,7 @@ fn tax_opening_rows() -> J {
                         leg - 1,
                         b.enc.v_a[2 * (leg - 1)..m.min(2 * leg)].to_vec(),
                     ),
+                    Role::SecondAuditor => unreachable!("a payment without it"),
                 };
                 let named = [role, x.leg];
                 let coins = shake256(
@@ -4210,6 +4222,7 @@ fn generate() -> (Vec<(String, String)>, bool, String) {
     files.push(sf);
     let (tf, taxed) = tax_file();
     files.push(tf);
+    files.extend(aud2::files());
 
     // proofs: both ids, every form
     let mut proofs: [[Vec<u8>; 8]; 2] = Default::default();

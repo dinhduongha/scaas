@@ -243,7 +243,6 @@ impl<T: Wipe> core::ops::DerefMut for Wiped<T> {
 /// that fails (also on allocation failure) leaves the caches usable: the next call rebuilds what is missing.
 /// With feature `sv` a `Ctx` is about 41 KB inline (the specialised verifier's fixed tables): keep it in a `Box`, a
 /// static or a thread-local rather than on a small stack or moved by value.
-#[derive(Default)]
 pub struct Ctx {
     /// A (K x K, NTT form), expanded at the first relation call
     a: Option<arith::polymat::PolyMat>,
@@ -257,9 +256,22 @@ pub struct Ctx {
     svrel: [Option<sv::SvRel>; rel::NREL],
 }
 
+impl Default for Ctx {
+    fn default() -> Ctx {
+        Ctx::new()
+    }
+}
+
 impl Ctx {
     pub fn new() -> Ctx {
-        Ctx::default()
+        Ctx {
+            a: None,
+            keys: [const { None }; rel::NREL],
+            #[cfg(feature = "sv")]
+            sv: None,
+            #[cfg(feature = "sv")]
+            svrel: [const { None }; rel::NREL],
+        }
     }
 
     /// `pqz_prove`: the proof for `(op, stmt, wit)` with the hedged masks from `rnd32` (CTR-PQZ-0019). On wasm32, op 7 or 18
@@ -573,7 +585,7 @@ fn dec_win(
 
 /// `pqz_test_mutate` (test hook): decode `proof` for relation `rel` (an op, 0x81 = R_TX0, or an R_TXM shape code),
 /// change one field (`kind` 0..15 with `r1` / `r2`; any other kind re-encodes only) and re-encode. `Ok(None)` where
-/// C returns 0: an unknown relation, a proof that does not decode, an encoding that does not fit 2 MAX_PROOF bytes.
+/// C returns 0: an unknown relation, a proof that does not decode, an encoding that does not fit 2 `MAX_PROOF_AUD2` bytes.
 #[cfg(feature = "test-hooks")]
 pub fn test_mutate(
     rel: u8,

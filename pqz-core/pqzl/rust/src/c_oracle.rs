@@ -15,6 +15,7 @@ use std::vec::Vec;
 extern "C" {
     fn pqz_init(arena: *mut u8, len: usize) -> i32;
     fn pqz_in_caps(x: *const u32) -> i32;
+    fn pqz_max_proof(stmt: *const u8) -> usize;
     fn pqz_prove(
         op: u8,
         stmt: *const u8,
@@ -430,6 +431,13 @@ pub fn c_enc_leg_seed(seed_enc: &[u8; 32], to_ua: &[u8; 32], pkt_hash: &[u8; 32]
         )
     });
     out
+}
+
+/// `pqz_max_proof`: the proof limit of a statement of `rel::PREFIX_BYTES` bytes or more
+pub fn c_max_proof(stmt: &[u8]) -> usize {
+    assert!(stmt.len() >= crate::PREFIX_BYTES);
+    // SAFETY: the prefix is there; read only, no state
+    unsafe { pqz_max_proof(stmt.as_ptr()) }
 }
 
 /// `pqz_in_caps`: whether a debit of these sizes is inside the C core's capacities (`rel::in_caps`' order)

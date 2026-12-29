@@ -54,11 +54,12 @@ pub fn wit_debit(kf: &Key, c: &pqzl::Enc, digit_vecs: &[[u8; 16]]) -> Vec<u8> {
 }
 
 /// Witness of `R_TXM` (pqz.h `PQZ_TXM_WIT_BYTES`): `s_f ‖ e_f ‖ (r_g ‖ e1_g)_{g<G} ‖ e2_j (j < M) ‖ e2_f ‖
-/// [e2_{a,j} (j < M)] ‖ d_j (j < M) ‖ d'`. One buffer of the final length (PQH-3, as [`wit_debit`]).
+/// [e2_{a,j} (j < M)] ‖ [e2_{c,j}, the second auditor's] ‖ d_j (j < M) ‖ d'`. One buffer of the final length (PQH-3, as
+/// [`wit_debit`]).
 pub fn wit_multi(kf: &Key, c: &pqzl::EncMulti, d_legs: &[[u8; 16]], d_f: [u8; 16]) -> Vec<u8> {
     let mut w = Vec::with_capacity(
         3 * pqzl::N * (1 + c.groups.len())
-            + 32 * (c.e2.len() + 1 + c.e2_a.len())
+            + 32 * (c.e2.len() + 1 + c.e2_a.len() + c.e2_c.len())
             + 16 * (d_legs.len() + 1),
     );
     put_key(&mut w, kf);
@@ -69,6 +70,7 @@ pub fn wit_multi(kf: &Key, c: &pqzl::EncMulti, d_legs: &[[u8; 16]], d_f: [u8; 16
     c.e2.iter()
         .chain([&c.e2_f])
         .chain(&c.e2_a)
+        .chain(&c.e2_c)
         .for_each(|e| put_i16(&mut w, e));
     d_legs
         .iter()
@@ -386,8 +388,19 @@ pub struct TaxCase {
 /// fee of 7, from `BALANCE`; with `A` a reference too (its `payId` and `envHash` in the block), sealed for the group or in the
 /// payee's envelope. Built through the seal guard, on a table of its own.
 pub fn tax_case(form: (bool, bool, bool)) -> Option<TaxCase> {
+    tax_build(form, None, &tax_seed_enc(form))
+}
+
+/// [`tax_case`]; with `second` its form of op 19, C's key [`AUD2_SEED`] and its opening KEM key's seed `[0x75; 96]`.
+fn tax_build(
+    form: (bool, bool, bool),
+    second: Option<&'static aud2::Aud2Form>,
+    seed_enc: &[u8; 32],
+) -> Option<TaxCase> {
     use crate::tax::{EnvelopeTo, Party, Payment, Reference, Source};
     let (split, fee_leg, aud) = form;
+    let kc = second.map_or(Some(None), |_| pqzl::keygen(&AUD2_SEED).map(Some))?;
+    let kem_c = crate::opening::open_kem_pk(&[0x75; 96]);
     let kf = pqzl::keygen(&TAX_SEEDS[0])?;
     let ks = TAX_SEEDS[1..]
         .iter()
@@ -409,7 +422,10 @@ pub fn tax_case(form: (bool, bool, bool)) -> Option<TaxCase> {
     let bal = pqzl::enc(&[&kf.pk], &[digits(BALANCE)], &TAX_SIGMA_SEED)?;
     let sigma = [&bal.u[..], &bal.vs[0]].concat();
 
-    let mut h = tax::Tax::header(split, aud);
+    let mut h = match second {
+        Some(f) => aud2::Aud2::header(f),
+        None => tax::Tax::header(split, aud),
+    };
     for (i, w) in h.iter_mut().enumerate().skip(2) {
         if ![H_FEE, H_AMOUNT, H_AUDITOR_ON, H_SALT, H_TO, H_RECIPIENT].contains(&i) {
             *w = u64_word(0x2277_6000 + i as u64);
@@ -432,7 +448,7 @@ pub fn tax_case(form: (bool, bool, bool)) -> Option<TaxCase> {
     }];
     let b = crate::opening::Sealer::new()
         .build_tax(
-            &tax_seed_enc(form),
+            seed_enc,
             &Payment {
                 chain_uid: &chain,
                 token: &token,
@@ -440,6 +456,12 @@ pub fn tax_case(form: (bool, bool, bool)) -> Option<TaxCase> {
                 source: Source::Balance { pk_f: &kf.pk, d_f },
                 legs: &legs,
                 auditor: aud.then(|| party(3)),
+                second: kc.as_ref().map(|k| Party {
+                    ua: &AUD2_UA,
+                    key_version: 1,
+                    pk: &k.pk,
+                    kem_pk: &kem_c,
+                }),
                 pay_id: &pay_id,
                 reference,
                 envelopes: if aud && !split { &to_payee } else { &[] },
@@ -468,23 +490,50 @@ pub fn tax_case(form: (bool, bool, bool)) -> Option<TaxCase> {
         ..Default::default()
     };
     let (vs, v_as) = (c.v.concat(), c.v_a.concat());
-    let stmt = tax::Tax {
-        header: h,
-        block,
-        pk_f: pk(&kf),
-        pk_payee: pk(&ks[0]),
-        pk_tax: pk(&ks[1]),
-        pk_fee: fee_leg.then(|| pk(&ks[2])),
-        pk_a: aud.then(|| pk(&ks[3])),
-        sigma: &sigma,
-        u_pay: &c.groups[0].u[..],
-        u_fee: fee_leg.then(|| &c.groups[1].u[..]),
-        u_f: split.then(|| &c.groups[1 + fee_leg as usize].u[..]),
-        vs: &vs,
-        v_f: &c.v_f,
-        v_as: aud.then_some(&v_as[..]),
+    let v_c = c.v_c.concat();
+    let pks: Vec<u8> = ks[..m].iter().flat_map(|k| pk(k).to_vec()).collect();
+    let us: Vec<u8> = c.groups[..c.groups.len() - split as usize]
+        .iter()
+        .flat_map(|g| g.u.to_vec())
+        .collect();
+    let u_f = split.then(|| c.groups.last().map(|g| &g.u[..])).flatten();
+    let stmt = match (second, &kc) {
+        (Some(form), Some(kc)) => aud2::Aud2 {
+            form,
+            header: h,
+            pay_id,
+            block: Some(block),
+            pk_f: pk(&kf),
+            pks: &pks,
+            pk_a: aud.then(|| pk(&ks[3])),
+            pk_c: pk(kc),
+            t: &sigma,
+            us: &us,
+            u_f,
+            vs: &vs,
+            v_f: &c.v_f,
+            v_as: aud.then_some(&v_as[..]),
+            v_cs: &v_c,
+        }
+        .encode(),
+        _ => tax::Tax {
+            header: h,
+            block,
+            pk_f: pk(&kf),
+            pk_payee: pk(&ks[0]),
+            pk_tax: pk(&ks[1]),
+            pk_fee: fee_leg.then(|| pk(&ks[2])),
+            pk_a: aud.then(|| pk(&ks[3])),
+            sigma: &sigma,
+            u_pay: &c.groups[0].u[..],
+            u_fee: fee_leg.then(|| &c.groups[1].u[..]),
+            u_f,
+            vs: &vs,
+            v_f: &c.v_f,
+            v_as: aud.then_some(&v_as[..]),
+        }
+        .encode(),
     }
-    .encode()
     .ok()?;
     let wit = wit_multi(&kf, &c, &d, d_f);
     Some(TaxCase {
@@ -494,6 +543,168 @@ pub fn tax_case(form: (bool, bool, bool)) -> Option<TaxCase> {
         memo,
         sealed: sealed.unwrap_or_default(),
     })
+}
+
+/// C's KeyGen seed and UA in the cases with the second auditor
+pub const AUD2_SEED: [u8; 32] = [0x43; 32];
+pub const AUD2_UA: Word = [0xC0; 32];
+/// op 18's amounts in leg order: every leg another one
+pub const AUD2_AMOUNTS: [u64; 8] = [123_456, 78, 9_012, 0, 345, 6, 7_890, 12];
+/// op 18's payId in the cases
+pub const AUD2_PAY_ID: Word = [0x66; 32];
+/// the `seed_enc` of the set's form `i`
+pub const fn aud2_seed_enc(i: usize) -> [u8; 32] {
+    [0xC0 + i as u8; 32]
+}
+
+/// One honest payment with the second auditor (spec 2026-12-27-second-auditor), of the set's form `i` ([`aud2::AUD2_FORMS`]).
+pub struct Aud2Case {
+    pub form: &'static aud2::Aud2Form,
+    pub stmt: Vec<u8>,
+    pub wit: Vec<u8>,
+    /// as [`TaxCase::memo`]; empty on `R_TXS2`
+    pub memo: Vec<u8>,
+    /// as [`TaxCase::sealed`]; empty on op 18
+    pub sealed: Vec<u8>,
+}
+
+/// Op 19's case is [`tax_case`] with C; op 18's pays [`AUD2_AMOUNTS`] from `BALANCE`, a public fee of 7.
+pub fn aud2_case(i: usize) -> Option<Aud2Case> {
+    let form = aud2::AUD2_FORMS.get(i)?;
+    let seed = aud2_seed_enc(i);
+    if form.op == aud2::OP_TRANSFER_TAX_AUD2 {
+        let c = tax_build((form.split, form.fee, form.aud), Some(form), &seed)?;
+        return Some(Aud2Case {
+            form,
+            stmt: c.stmt,
+            wit: c.wit,
+            memo: c.memo,
+            sealed: c.sealed,
+        });
+    }
+    let (m, aud) = (form.place.len(), form.aud);
+    let (kf, ka) = (pqzl::keygen(&[0x46; 32])?, pqzl::keygen(&[0x41; 32])?);
+    let kc = pqzl::keygen(&AUD2_SEED)?;
+    let keys: Vec<Key> = (0..m)
+        .map(|j| pqzl::keygen(&[0x60 + j as u8; 32]))
+        .collect::<Option<_>>()?;
+    let bal = pqzl::enc(&[&kf.pk], &[digits(BALANCE)], &[0x10; 32])?;
+    let t = [&bal.u[..], &bal.vs[0]].concat();
+    let amounts = &AUD2_AMOUNTS[..m];
+    let d: Vec<[u8; 16]> = amounts.iter().map(|&a| digits(a)).collect();
+    let d_f = digits(BALANCE - FEE - amounts.iter().sum::<u64>());
+
+    let mut h = aud2::Aud2::header(form);
+    for (i, w) in h.iter_mut().enumerate().skip(2) {
+        if ![H_FEE, H_AMOUNT, H_AUDITOR_ON, H_SALT, H_LEGS].contains(&i) {
+            *w = u64_word(0x2277_6000 + i as u64);
+        }
+    }
+    h[H_FEE] = u64_word(FEE);
+    h[H_SALT][16..].copy_from_slice(&[0xA5; 16]);
+    let pk_a = aud.then_some(&*ka.pk);
+    let mut memo = Vec::new();
+    let c = if form.split {
+        let to = h[H_TO];
+        let s = crate::opening::enc_split_aud2(
+            &kf.pk,
+            d_f,
+            &to,
+            &keys[0].pk,
+            d[0],
+            pk_a,
+            &kc.pk,
+            &seed,
+        );
+        multi_of(s.ok()??)
+    } else {
+        let uas: Vec<Word> = (0..m).map(leg_ua).collect();
+        h[H_RECIPIENTS_HASH] = recipients_hash(&uas);
+        let named: Vec<(u64, Word)> = amounts.iter().copied().zip(uas).collect();
+        memo = crate::memo::seal(&MEMO_KEY_SEED, &h, aud, &named)?;
+        h[H_MEMO_HASH] = crate::selftest::keccak(&[&memo]);
+        let legs: Vec<_> = keys.iter().map(|k| &*k.pk).zip(d.iter().copied()).collect();
+        pqzl::enc_multi_aud2(&kf.pk, d_f, &legs, pk_a, &kc.pk, &seed).ok()??
+    };
+    let own = form.split as usize;
+    let pks: Vec<u8> = keys.iter().flat_map(|k| pk(k).to_vec()).collect();
+    let us: Vec<u8> = c.groups[..c.groups.len() - own]
+        .iter()
+        .flat_map(|g| g.u.to_vec())
+        .collect();
+    let (vs, v_as, v_cs) = (c.v.concat(), c.v_a.concat(), c.v_c.concat());
+    let stmt = aud2::Aud2 {
+        form,
+        header: h,
+        pay_id: AUD2_PAY_ID,
+        block: None,
+        pk_f: pk(&kf),
+        pks: &pks,
+        pk_a: aud.then(|| pk(&ka)),
+        pk_c: pk(&kc),
+        t: &t,
+        us: &us,
+        u_f: form.split.then(|| &c.groups[1].u[..]),
+        vs: &vs,
+        v_f: &c.v_f,
+        v_as: aud.then_some(&v_as[..]),
+        v_cs: &v_cs,
+    }
+    .encode()
+    .ok()?;
+    Some(Aud2Case {
+        form,
+        stmt,
+        wit: wit_multi(&kf, &c, &d, d_f),
+        memo,
+        sealed: Vec::new(),
+    })
+}
+
+/// A split encryption with C in [`wit_multi`]'s order: the leg's group, then the sender's own.
+fn multi_of(s: crate::opening::Split) -> pqzl::EncMulti {
+    let n = s.leg.vs.len();
+    let take = |e: &pqzl::Enc| pqzl::Enc {
+        u: e.u.clone(),
+        vs: e.vs.clone(),
+        r: e.r.clone(),
+        e1: e.e1.clone(),
+        e2: e.e2.clone(),
+        ctr: e.ctr,
+    };
+    let (leg, own) = (take(&s.leg), take(&s.own));
+    pqzl::EncMulti {
+        v: vec![leg.vs[0]],
+        e2: vec![leg.e2[0]],
+        v_f: own.vs[0],
+        e2_f: own.e2[0],
+        v_a: leg.vs[1..n - 1].to_vec(),
+        e2_a: leg.e2[1..n - 1].to_vec(),
+        v_c: vec![leg.vs[n - 1]],
+        e2_c: vec![leg.e2[n - 1]],
+        groups: vec![leg, own],
+    }
+}
+
+/// C's disclosure of its own copies (SAU-0050, op 5 under the second auditor's id, kind word `3 + 256·w`): the first and the last
+/// window of a group, of the eight-leg payment without the state's auditor. (the leg of that payment, the case)
+pub fn aud2_disclose_cases() -> Option<Vec<(usize, Case)>> {
+    let form = Form::DiscloseAuditor2;
+    let kc = pqzl::keygen(&AUD2_SEED)?;
+    let at =
+        |f: &aud2::Aud2Form| (f.op, f.place.len(), f.aud) == (aud2::OP_TRANSFER_AUD2, 8, false);
+    let c = aud2_case(aud2::AUD2_FORMS.iter().position(at)?)?;
+    let s = aud2::parse_aud2(c.form.op, &c.stmt).ok()?;
+    [0, crate::stmt::S_AUD - 1]
+        .into_iter()
+        .map(|j| {
+            let kind = 3 + 256 * c.form.place[j].1 as u64;
+            let mut stmt = disc(form, &aud2::PQZL_AUD2_ID, kind, pk(&kc), s.u(j), s.v_c(j)?)?;
+            stmt[32 * DW_AMOUNT..][..32].copy_from_slice(&u64_word(AUD2_AMOUNTS[j]));
+            let wit = wit_key(&kc);
+            Some((j, Case { form, stmt, wit }))
+        })
+        .collect()
 }
 
 /// The four forms of a tax id (`split`: `PQZL_TAX_SPLIT_ID`), `(F, A)` ascending.

@@ -147,7 +147,7 @@ fn stored_proof(line: &str) -> Option<Vec<u8>> {
 }
 
 /// PQP-0051's exported length table (`pqz_pool_rows`' bytes, the plugin's schedule key) is the set of
-/// `(op, proofSystemId, stmtLen)` of stmts.json, row for row (L0+L1 review Fable X-6: a `rows()` that drops or
+/// `(op, proofSystemId, stmtLen)` of stmts.json and of stmts-aud2.json's rows the precompile serves, row for row (L0+L1 review Fable X-6: a `rows()` that drops or
 /// mis-sizes a variant agreed with every test of the export)
 #[test]
 fn exported_rows_are_the_vector_keys() {
@@ -161,8 +161,12 @@ fn exported_rows_are_the_vector_keys() {
             (r[0], hex_of(&r[1..33]), len)
         })
         .collect();
+    let aud2 = fs::read_to_string(vectors().join(SET).join("stmts-aud2.json")).unwrap();
+    let served = |l: &&str| l.contains("\"openingOnly\":false");
     let keys: BTreeSet<(u8, String, u32)> = stmt_rows()
         .iter()
+        .map(String::as_str)
+        .chain(aud2.lines().filter(served))
         .map(|r| {
             (
                 num(r, "op") as u8,

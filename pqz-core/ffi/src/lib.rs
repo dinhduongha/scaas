@@ -78,6 +78,8 @@ pub mod merkle;
 pub mod multi;
 #[cfg(feature = "prove")]
 pub mod opening;
+#[cfg(feature = "prove")]
+pub mod payout_seed;
 pub mod pool;
 #[cfg_attr(not(feature = "pqzh"), path = "pqzh_none.rs")]
 pub mod pqzh;
@@ -184,17 +186,21 @@ pub fn decode(input: &[u8]) -> Result<Input<'_>, Reject> {
     pqz_stmt::decode_input(input)
 }
 
-/// Decode and verify one input of op 1..5, 7, 8..12, 14, 16 or 17: true only for a canonical input whose proof the id's
-/// verifier accepts; a pool statement (ops 8-12, 14, 17) after the decoder's pre-checks (PQP-0050) goes to the one pool
+/// Decode and verify one input of op 1..5, 7, 8..12, 14 or 16..22: true only for a canonical input whose proof the id's
+/// verifier accepts; a pool statement (ops 8-12, 14, 17, 20-22) after the decoder's pre-checks (PQP-0050) goes to the one pool
 /// verify ([`pool::verify`], its inner tier `max_proof_len`; pqz-pool L1 Task 22). Op 16, the taxed payment, is
 /// served under `PQZL_TAX_ID` only: its split id is an opening token's and, as `PQZL_SPLIT_ID`, never the precompile's; so are
-/// ops 18 and 19 and C's disclosure under `PQZL_AUD2_ID` only (SAU-0025). Op 6 and op 15 (the self-tests)
+/// ops 18 and 19 and C's disclosure under `PQZL_AUD2_ID` only (SAU-0025), and op 22's opening-only tags are not (SAU-0028). Op 6 and op 15 (the self-tests)
 /// and anything undecodable is false. Panics propagate (callers: [`precompile`] catches them).
 pub fn verify_input(input: &[u8]) -> Result<bool, NodeFault> {
     let Ok(inp) = decode(input) else {
         return Ok(false);
     };
-    if let pqz_stmt::Stmt::Pool(_) = inp.stmt {
+    if let pqz_stmt::Stmt::Pool(p) = &inp.stmt {
+        // by the tag, never by a length: a split shape has the same one (SAU-0028)
+        if pqz_stmt::pool::opening_only(&p.header.op_tag) {
+            return Ok(false);
+        }
         return pool::verify(inp.op, inp.stmt_bytes, inp.proof);
     }
     match inp.stmt.proof_system_id() {

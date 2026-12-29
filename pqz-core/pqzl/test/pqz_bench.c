@@ -8,7 +8,8 @@
  *   rel: bit mask, 1 = R_REG, 2 = R_TX, 4 = R_BURN, 8 = R_DS, 16 = R_DR, 32 = R_TX0 (default 63), 64 << t = R_TXM
  *   (op 7) shape TXB[t] (64 (1, on), 128 (2, on), 256 (4, on), 512 (8, on), 1024 .. 8192 the same off; with
  *   -DPQZ_TXM_OVERSIZE 16384 (16, on), 32768 (16, off)), then R_TXS, R_TXS0 (op 1 under PQZL_SPLIT_ID, three-key
- *   spec K3-0004: 16384 / 32768, with -DPQZ_TXM_OVERSIZE 65536 / 131072); n_verify = 0 also skips the adversarial verifies;
+ *   spec K3-0004: 16384 / 32768, with -DPQZ_TXM_OVERSIZE 65536 / 131072), then R_TX_TAX's eight forms, then the set's
+ *   forms of ops 18 and 19 (64 bits: every relation 4398046511103); n_verify = 0 also skips the adversarial verifies;
  *   checks = 1: the R_TXM variants and negatives (txm_check). PQZ_ARENA_MB: arena size (default 768 MiB; R_TXM16
  *   needs up to 3,830 MiB, n2048-kmax1024 (16, on); too small stops the process, pqz.h)
  *   PQZ_VERIFY=fast (native) / step_set_fast (wasm): time pqz_verify_fast instead of pqz_verify (P6-SV; builds with
@@ -98,7 +99,7 @@ static uint8_t txs0_stmt[PQZ_TXS0_STMT_BYTES], txs0_wit[PQZ_TXS0_WIT_BYTES];
 static uint8_t burn_stmt[PQZ_BURN_STMT_BYTES], burn_wit[PQZ_BURN_WIT_BYTES];
 static uint8_t ds_stmt[PQZ_DISC_STMT_BYTES], ds_wit[PQZ_DS_WIT_BYTES];
 static uint8_t dr_stmt[PQZ_DISC_STMT_BYTES], dr_wit[PQZ_DR_WIT_BYTES];
-static uint8_t bad[PQZ_MAX_PROOF];
+static uint8_t bad[PQZ_MAX_PROOF_AUD2]; /* the longest any id takes */
 static uint8_t rnd32[32];
 static int fast; /* 1: verify with pqz_verify_fast */
 
@@ -123,7 +124,7 @@ int step_set_fast(int on) {
 /* relation index: 0 R_REG, 1 R_TX, 2 R_BURN, 3 R_DS, 4 R_DR, 5 R_TX0 (op 1, told apart from R_TX by the length),
    6 + t R_TXM shape TXB[t] (op 7; P6-ANON L1): (M, auditorOn) = (1, on), (2, on), (4, on), (8, on), (1, off), (2, off),
    (4, off), (8, off), with -DPQZ_TXM_OVERSIZE also (16, on), (16, off); then 6 + NTXB R_TXS, 7 + NTXB R_TXS0 (op 1,
-   told apart by the length); then the eight forms of R_TX_TAX */
+   told apart by the length); then the eight forms of R_TX_TAX; then the set's forms of ops 18 and 19 (PQZ_AUD2_FORMS) */
 static const struct {
     unsigned m, a;
 } TXB[] = {
@@ -133,10 +134,12 @@ static const struct {
 #endif
 };
 #define NTXB (sizeof TXB / sizeof TXB[0])
-#define NREL (16 + (int)NTXB)
+#define AUD2_ONE(...) +1
+#define AUD2_REL0 (16 + (int)NTXB)
+#define NREL (AUD2_REL0 PQZ_AUD2_FORMS(AUD2_ONE))
 #define TAX_REL0 (8 + (int)NTXB) /* the eight forms S << 2 | F << 1 | A of R_TX_TAX (op 16) */
 #define TXS_REL (6 + (int)NTXB)
-static uint8_t proofs[NREL][PQZ_MAX_PROOF];
+static uint8_t proofs[NREL][PQZ_MAX_PROOF_AUD2];
 static size_t lens[NREL]; /* 0: no proof (the last prove failed) */
 #define TXM_ST_MAX PQZ_TXM_STMT_BYTES(PQZ_TXM_MAX_LEGS, 1)
 #define TXM_WIT_MAX PQZ_TXM_WIT_BYTES(PQZ_TXM_MAX_LEGS, 1)
@@ -560,12 +563,24 @@ static int setup_tax_rels(void) {
     return setup_tax();
 }
 
+#include "pqz_aud2_fx.h"
+static int setup_aud2_rels(void) {
+    for (int t = 0; t < NAUD2X; t++) {
+        const int rel = AUD2_REL0 + t;
+        OPS[rel] = AUD2X[t].op, SEEDMUL[rel] = 71 + 2 * (unsigned)t;
+        STMT[rel] = aud2_stmt[t], STLEN[rel] = AUD2X[t].stmt, WIT[rel] = aud2_wit[t], WLEN[rel] = AUD2_WLEN(t);
+        KEYOFF[rel] = PQZ_HEADER_BYTES + (AUD2X[t].op == PQZ_OP_TRANSFER_AUD2 ? 32 : PQZ_TAX_BLOCK_BYTES);
+        SCALOFF[rel] = PQZ_HDR_FEE + 31;
+    }
+    return setup_aud2();
+}
+
 /* exported steps (wasm) / called from main (native) */
 int step_init(void *arena, size_t len) {
     int rc = pqz_init(arena, len);
     if (rc == 0) {
         setup();
-        if (!setup_txm() || !setup_txs() || !setup_tax_rels())
+        if (!setup_txm() || !setup_txs() || !setup_tax_rels() || !setup_aud2_rels())
             rc = -2;
     }
     return rc;
@@ -957,7 +972,8 @@ static int txm_check(int rels) {
 
 int main(int argc, char **argv) {
     int np = argc > 1 ? atoi(argv[1]) : 10, nv = argc > 2 ? atoi(argv[2]) : 100, fails = 0;
-    int rels = argc > 3 ? atoi(argv[3]) : 63, checks = argc > 4 ? atoi(argv[4]) : 0;
+    const unsigned long long rels = argc > 3 ? strtoull(argv[3], NULL, 10) : 63;
+    const int checks = argc > 4 ? atoi(argv[4]) : 0;
 #ifdef PQZ_TXM_OVERSIZE
     /* R_TXM16 takes up to 12.4 MiB of stack, over the usual 8 MiB limit; 16 MiB as pqz-ffi's worker. The main thread
      grows to the limit in force, so no re-exec */
@@ -982,6 +998,8 @@ int main(int argc, char **argv) {
     NAMES[TXS_REL] = "R_TXS", NAMES[TXS_REL + 1] = "R_TXS0";
     for (int t = 0; t < 8; t++)
         NAMES[TAX_REL0 + t] = TAX_NAME[t];
+    for (int t = 0; t < NAUD2X; t++)
+        NAMES[AUD2_REL0 + t] = AUD2X[t].name;
     const char *ve = getenv("PQZ_VERIFY");
     if (step_set_fast(ve != NULL && strcmp(ve, "fast") == 0) != 0) {
         printf("{\"error\": \"PQZ_VERIFY=fast: built without the specialised verifier (SV=0)\"}\n");
@@ -1060,9 +1078,9 @@ int main(int argc, char **argv) {
         stats(nm, tp, n);
     }
     if (rels & 34)
-        fails += auditor_check(rels);
+        fails += auditor_check((int)(rels & 63));
     if (checks)
-        fails += txm_check(rels);
+        fails += txm_check((int)rels);
     {
         extern size_t pqz_arena_used(
             void); /* pqz_arena.c: the base mark = A, the keys (and SV tables) of every op touched */

@@ -708,6 +708,8 @@ const SVPR: usize = set::CAP_PRODUCTS[OVERSIZE];
 /// binary polys
 const SVBIN: usize = set::CAP_BIN[OVERSIZE];
 const _: () = assert!(set::CAP_ROWS[OVERSIZE] == NPK * (1 + SVG));
+// the taxed payment with its fee leg, by this file's own layout of the bound rows
+const _: () = assert!((BITS_BURN + 64 * 3 + TAX_BITS_F).div_ceil(64) <= SVBIN);
 // the evaluation sum (SVPR + SVBIN products of 64 terms, c up to 2^9) stays < 2^(2L + 22), gen_set.py's NP rule's
 // assumption (C pqz_sv.c's third assertion; review 3w u1-4, R1-C6 / R2-C6)
 const _: () = assert!((SVPR + SVBIN) * 64 * 512 <= 1 << 22);

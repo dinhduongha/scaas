@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The C core's verify-only arena (`ARENA_SMALL`) with every relation loaded, the eight forms of `R_TX_TAX` among them, as in a
+//! The C core's verify-only arena (`ARENA_SMALL`) with every relation loaded, the eight forms of `R_TX_TAX` and
+//! those of ops 18 and 19 among them, as in a
 //! long-running verifier: at least 1.5 × the peak (CTR-PQZ-0010). Backend `pqzl-c` only: the Rust core has no arena. UNAUDITED.
 #![cfg(not(feature = "pqzl-rust"))]
 use pqz_ffi::{fixture as fx, pqzl, stmt};
@@ -18,6 +19,10 @@ fn verify_arena_margin_with_every_relation() {
             let op = stmt::tax::OP_TRANSFER_TAX;
             all.push((format!("R_TX_TAX {:?}", c.form), op, c.stmt, c.wit));
         }
+    }
+    for (i, f) in stmt::aud2::AUD2_FORMS.iter().enumerate() {
+        let c = fx::aud2_case(i).unwrap();
+        all.push((f.name.into(), f.op, c.stmt, c.wit));
     }
     let proofs: Vec<_> = all
         .iter()

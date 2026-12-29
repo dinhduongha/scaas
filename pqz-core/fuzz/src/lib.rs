@@ -264,8 +264,12 @@ fn check(inp: &[u8], a: (i32, Word), b: (i32, Word)) -> bool {
         DECODED.fetch_add(1, Relaxed);
         MULTI.fetch_add((i.op == 7) as u64, Relaxed);
         #[cfg(feature = "pqzl-diff")]
-        if [Some(&PQZL_ID), Some(&pqz_ffi::stmt::tax::PQZL_TAX_ID)]
-            .contains(&i.stmt.proof_system_id())
+        if [
+            Some(&PQZL_ID),
+            Some(&pqz_ffi::stmt::tax::PQZL_TAX_ID),
+            Some(&pqz_ffi::stmt::aud2::PQZL_AUD2_ID),
+        ]
+        .contains(&i.stmt.proof_system_id())
         {
             let c = pqzl::c::verify_fast(i.op, i.stmt_bytes, i.proof)
                 .unwrap_or_else(|_| die("node fault in the C core"));
@@ -432,17 +436,20 @@ pub unsafe extern "C" fn pqz_fuzz_init(target: *const std::ffi::c_char) {
             if pool.is_empty() { "" } else { "out" }
         ));
     }
-    // op 16 (proof_pqzl_tax.json): the forms of PQZL_TAX_ID, valid on both paths as the pool's
+    // op 16 (proof_pqzl_tax.json), then ops 18 and 19 and C's two disclosures (proof_pqzl_aud2.json): the forms of PQZL_TAX_ID
+    // and PQZL_AUD2_ID, valid on both paths as the pool's
     let path = std::env::var("PQZ_FUZZ_TAX").unwrap_or_else(|_| "tax_honest.bin".into());
     let taxed = records(&path);
-    if taxed.len() != 4 {
-        die(&format!("{path}: {} taxed inputs, not 4", taxed.len()));
+    let forms = stmt::aud2::AUD2_FORMS;
+    let want = 4 + forms.iter().filter(|f| !f.split).count() + 2;
+    if taxed.len() != want {
+        die(&format!("{path}: {} inputs, not {want}", taxed.len()));
     }
     let mut pool = pool;
     pool.extend(taxed);
     for x in &pool {
         if call(x) != (PQZ_FFI_OK, VALID) || pqz_offchain::verify_offchain(x) != Ok(true) {
-            die("honest pool or taxed input not valid");
+            die("honest pool, taxed or second-auditor input not valid");
         }
     }
     POOL_HONEST.set(pool).ok();

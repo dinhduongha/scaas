@@ -1,13 +1,14 @@
 /*
  * P6-SV differential test: the generic verifier (pqz_verify, the reference) against the specialised one
  * (pqz_verify_fast) on honest and mutated proofs of R_REG, R_TX, R_BURN, R_DS, R_DR, R_TX0, every R_TXM shape (op
- * 7, P6-ANON L2) and R_TXS / R_TXS0 (op 1 under PQZL_SPLIT_ID, three-key spec K3-0004). Every case must get the same
+ * 7, P6-ANON L2), R_TXS / R_TXS0 (op 1 under PQZL_SPLIT_ID, three-key spec K3-0004), R_TX_TAX and the forms of ops 18 and
+ * 19 (the second auditor). Every case must get the same
  * accept / reject from both. Deterministic: everything derives from the seed argument.
  *
  *   pqz_sv_diff [n_reg] [n_tx] [muts] [seed] [fuzz] [n_burn] [n_ds] [n_dr] [n_tx0] [n_txm] [n_txs]
  *     n_*           honest proofs per relation, each on a fresh statement (new keys, amounts, fee); n_burn,
  *                   n_ds, n_dr, n_tx0 and n_txs (each of R_TXS, R_TXS0) default to n_tx; n_txm (per R_TXM shape) to 0;
- *                   each form of R_TX_TAX one proof of the bench's statement when n_tx > 0
+ *                   each form of R_TX_TAX and of ops 18 and 19 one proof of the bench's statement when n_tx > 0
  *   PQZ_ARENA_MB    arena size (default 768 MiB)
  *     muts          rounds of the mutation list per proof (each round runs every kind once)
  *     fuzz          random multi-edit mutations per proof
@@ -105,9 +106,13 @@ static const struct {
 static uint8_t txm_stmt[NTXD][TXM_ST_MAX], txm_wit[NTXD][PQZ_TXM_WIT_BYTES(PQZ_TXM_MAX_LEGS, 1)];
 static char txm_name[NTXD][16];
 
-#define TXS_REL (6 + NTXD)  /* R_TXS, then R_TXS0 (as pqz_bench's order) */
-#define TAX_REL0 (8 + NTXD) /* the eight forms of R_TX_TAX (op 16), on the bench's honest statements */
-#define NREL (16 + NTXD)    /* R_TX0 is op 1 with the 66,560-byte statement: relations are named by index, not by op */
+#define TXS_REL (6 + NTXD)    /* R_TXS, then R_TXS0 (as pqz_bench's order) */
+#define TAX_REL0 (8 + NTXD)   /* the eight forms of R_TX_TAX (op 16), on the bench's honest statements */
+#define AUD2_REL0 (16 + NTXD) /* the forms of ops 18 and 19, on the bench's honest statements */
+#define AUD2_ONE(...) +1
+#define NREL                                                                                                           \
+    (AUD2_REL0 PQZ_AUD2_FORMS(                                                                                         \
+        AUD2_ONE)) /* R_TX0 is op 1 with the 66,560-byte statement: relations are named by index, not by op */
 static const char *RN[NREL] = {"R_REG", "R_TX", "R_BURN", "R_DS", "R_DR", "R_TX0"};
 static uint8_t OPS[NREL] = {PQZ_OP_REGISTER,        PQZ_OP_TRANSFER,          PQZ_OP_BURN,
                             PQZ_OP_DISCLOSE_SENDER, PQZ_OP_DISCLOSE_RECEIVER, PQZ_OP_TRANSFER};
@@ -134,6 +139,7 @@ static void be8(uint8_t *p, uint64_t v) {
         *p++ = (uint8_t)(v >> (8 * b));
 }
 #define TAX_KEY key_t_
+#include "pqz_aud2_fx.h"
 #include "pqz_tax_fx.h"
 static void txm_tables(void) {
     for (int t = 0; t < NTXD; t++) {
@@ -159,6 +165,13 @@ static void txm_tables(void) {
         STMT[rel] = tax_stmt[t], STLEN[rel] = TAX_STLEN[t], WIT[rel] = tax_wit[t],
         WLEN[rel] = TAX_WIT_BYTES((unsigned)t);
         POLY0[rel] = PQZ_HEADER_BYTES + PQZ_TAX_BLOCK_BYTES, NCOEF[rel] = (STLEN[rel] - POLY0[rel]) / 8;
+    }
+    for (int t = 0; t < NAUD2X; t++) {
+        const int rel = AUD2_REL0 + t;
+        RN[rel] = AUD2X[t].name, OPS[rel] = AUD2X[t].op, MOP[rel] = AUD2X[t].code;
+        STMT[rel] = aud2_stmt[t], STLEN[rel] = AUD2X[t].stmt, WIT[rel] = aud2_wit[t], WLEN[rel] = AUD2_WLEN(t);
+        POLY0[rel] = PQZ_HEADER_BYTES + (AUD2X[t].op == PQZ_OP_TRANSFER_AUD2 ? 32 : PQZ_TAX_BLOCK_BYTES);
+        NCOEF[rel] = (STLEN[rel] - POLY0[rel]) / 8;
     }
 }
 static const uint8_t PSID[32] = PQZ_PROOF_SYSTEM_ID;             /* statement bytes 32..63 (hashed only) */
@@ -512,12 +525,13 @@ static void stats(const char *name, double *v, size_t n) {
            v[n / 2], v[(size_t)(0.99 * (n - 1))], v[n - 1]);
 }
 
-static uint8_t pf[PQZ_MAX_PROOF + 64], bad[PQZ_MAX_PROOF + 64], prev[NREL][PQZ_MAX_PROOF];
+static uint8_t pf[PQZ_MAX_PROOF_AUD2 + 64], bad[PQZ_MAX_PROOF_AUD2 + 64], prev[NREL][PQZ_MAX_PROOF_AUD2];
 static size_t prevlen[NREL];
-static uint8_t st2[TXM_ST_MAX]; /* the longest statement */
+static uint8_t st2[TXM_ST_MAX > AUD2_ST_MAX ? TXM_ST_MAX : AUD2_ST_MAX]; /* the longest statement */
 
 static void mutate_round(int rel, const uint8_t *st, size_t stlen, size_t len, int fuzz) {
     const uint8_t op = OPS[rel];
+    const int aud2 = op == PQZ_OP_TRANSFER_AUD2 || op == PQZ_OP_TRANSFER_TAX_AUD2;
     size_t n;
     /* byte level */
     memcpy(bad, pf, len);
@@ -559,7 +573,8 @@ static void mutate_round(int rel, const uint8_t *st, size_t stlen, size_t len, i
                                  R_TX0 fee, R_BURN fee / amount, disclosure amount */
     {
         memcpy(st2, st, stlen);
-        size_t w = op == PQZ_OP_TRANSFER || op == PQZ_OP_TRANSFER_MULTI || op == PQZ_OP_TRANSFER_TAX ? PQZ_HDR_FEE
+        size_t w = op == PQZ_OP_TRANSFER || op == PQZ_OP_TRANSFER_MULTI || op == PQZ_OP_TRANSFER_TAX || aud2
+                       ? PQZ_HDR_FEE
                    : op == PQZ_OP_BURN ? (rnd() & 1 ? PQZ_HDR_FEE : PQZ_HDR_AMOUNT)
                                        : PQZ_DISC_AMOUNT;
         st2[w + (rnd() % 4 == 0 ? rnd() % 24 : 30 + rnd() % 2)] ^= (uint8_t)(1 + rnd() % 15);
@@ -592,8 +607,25 @@ static void mutate_round(int rel, const uint8_t *st, size_t stlen, size_t len, i
         st2[PQZ_HEADER_BYTES + 32 * w + b] ^= (uint8_t)(1 + rnd() % 255);
         check(K_LEGS, rel, st2, stlen, pf, len);
     }
-    if (op == PQZ_OP_TRANSFER || op == PQZ_OP_TRANSFER_MULTI ||
-        op == PQZ_OP_TRANSFER_TAX) /* the auditorOn word: the other form's value, 2, or a
+    if (aud2) { /* the other id of its op, a byte of the block after the header, and of a form with M the M word */
+        static const uint8_t ID[2][32] = {PQZ_PROOF_SYSTEM_AUD2_ID, PQZ_PROOF_SYSTEM_AUD2_SPLIT_ID};
+        memcpy(st2, st, stlen);
+        memcpy(st2 + 32, ID[memcmp(st + 32, ID[0], 32) == 0], 32);
+        check(K_LEGS, rel, st2, stlen, pf, len);
+        memcpy(st2, st, stlen);
+        const size_t at = (size_t)(rnd() % (POLY0[rel] - PQZ_HEADER_BYTES));
+        st2[PQZ_HEADER_BYTES + at] ^= (uint8_t)(1 + rnd() % 255);
+        check(K_LEGS, rel, st2, stlen, pf, len);
+        if (st[PQZ_HDR_LEGS + 31]) {
+            memcpy(st2, st, stlen);
+            st2[PQZ_HDR_LEGS + 31] = (uint8_t)(1u << (rnd() % 4));
+            if (st2[PQZ_HDR_LEGS + 31] == st[PQZ_HDR_LEGS + 31])
+                st2[PQZ_HDR_LEGS + 31] ^= 3;
+            check(K_LEGS, rel, st2, stlen, pf, len);
+        }
+    }
+    if (op == PQZ_OP_TRANSFER || op == PQZ_OP_TRANSFER_MULTI || op == PQZ_OP_TRANSFER_TAX ||
+        aud2) /* the auditorOn word: the other form's value, 2, or a
                                                                 random high byte set */
     {
         memcpy(st2, st, stlen);
@@ -639,7 +671,7 @@ static void mutate_round(int rel, const uint8_t *st, size_t stlen, size_t len, i
                 }
                 break;
             case 3: /* insert a byte */
-                if (l < PQZ_MAX_PROOF) {
+                if (l < (aud2 ? PQZ_MAX_PROOF_AUD2 : PQZ_MAX_PROOF)) {
                     size_t i = rnd() % l;
                     memmove(bad + i + 1, bad + i, l - i), bad[i] = (uint8_t)rnd(), l++;
                 }
@@ -659,10 +691,10 @@ static void mutate_round(int rel, const uint8_t *st, size_t stlen, size_t len, i
    the relation keys and SV tables are built and the statement is hashed: on a fresh core (pqz_init built only A) the
    arena's used mark stays put. Before the fix the keys were built first (the mark moved). */
 static int bad_length_before_keys(void) {
-    static const struct {
+    const struct {
         uint8_t op;
         size_t len;
-        uint8_t m, a;
+        uint8_t m, a, id; /* id: 1 PQZL_AUD2_ID, 2 PQZL_AUD2_SPLIT_ID, whose cap is PQZ_MAX_PROOF_AUD2 */
     } C[] = {{PQZ_OP_REGISTER, PQZ_REG_STMT_BYTES, 0, 0},
              {PQZ_OP_TRANSFER, PQZ_TX_STMT_BYTES, 0, 1},
              {PQZ_OP_TRANSFER, PQZ_TX0_STMT_BYTES, 0, 0},
@@ -672,16 +704,22 @@ static int bad_length_before_keys(void) {
              {PQZ_OP_TRANSFER_MULTI, PQZ_TXM_STMT_BYTES(2, 1), 2, 1},
              {PQZ_OP_TRANSFER, PQZ_TXS_STMT_BYTES, 0, 1},
              {PQZ_OP_TRANSFER, PQZ_TXS0_STMT_BYTES, 0, 0},
-             {PQZ_OP_TRANSFER_TAX, PQZ_TAX000_STMT, 0, 0}};
+             {PQZ_OP_TRANSFER_TAX, PQZ_TAX000_STMT, 0, 0},
+             {PQZ_OP_TRANSFER_AUD2, AUD2X[0].stmt, 1, 0, 1},
+             {PQZ_OP_TRANSFER_AUD2, AUD2X[8].stmt, 0, 0, 2},
+             {PQZ_OP_TRANSFER_TAX_AUD2, AUD2X[10].stmt, 0, 0, 1}};
+    static const uint8_t ID[3][32] = {{0}, PQZ_PROOF_SYSTEM_AUD2_ID, PQZ_PROOF_SYSTEM_AUD2_SPLIT_ID};
     const size_t used = pqz_arena_used();
     int bad = 0;
     memset(st2, 0, sizeof st2);
     for (unsigned i = 0; i < sizeof C / sizeof C[0]; i++) {
         st2[PQZ_HDR_LEGS + 31] = C[i].m, st2[PQZ_HDR_AUDITOR_ON + 31] = C[i].a;
+        memcpy(st2 + 32, ID[C[i].id], 32);
+        const size_t cap = C[i].id ? PQZ_MAX_PROOF_AUD2 : PQZ_MAX_PROOF;
         for (int d = -1; d <= 1; d++) {
             /* d = +-1: the length one byte off; d = 0: the exact length, a proof one byte over the cap */
-            const size_t sl = C[i].len + d, pl = d ? 0 : PQZ_MAX_PROOF + 1;
-            size_t len = PQZ_MAX_PROOF;
+            const size_t sl = C[i].len + d, pl = d ? 0 : cap + 1;
+            size_t len = cap;
             bad += pqz_verify(C[i].op, st2, sl, pf, pl) != 0;
             bad += pqz_verify_fast(C[i].op, st2, sl, pf, pl) != 0;
             if (d)
@@ -725,8 +763,8 @@ int main(int argc, char **argv) {
         return 1;
     }
     txm_tables();
-    if (!setup_tax()) {
-        printf("{\"error\": \"R_TX_TAX setup\"}\n");
+    if (!setup_tax() || !setup_aud2()) {
+        printf("{\"error\": \"R_TX_TAX or op 18 / 19 setup\"}\n");
         return 1;
     }
     int prg = pqz_sv_test_prg(200);
@@ -749,7 +787,7 @@ int main(int argc, char **argv) {
         const size_t stlen = STLEN[rel];
         for (int i = 0; i < NP(rel); i++) {
             uint8_t r32[32];
-            size_t len = PQZ_MAX_PROOF;
+            size_t len = PQZ_MAX_PROOF_AUD2;
             int rc;
             for (int b = 0; b < 32; b++)
                 r32[b] = (uint8_t)rnd();
@@ -760,7 +798,7 @@ int main(int argc, char **argv) {
             else if (rel == 2)
                 make_burn();
             else if (rel >= TAX_REL0)
-                ; /* setup_tax's statement */
+                ; /* setup_tax's or setup_aud2's statement */
             else if (rel >= TXS_REL) {
                 make_tx();
                 if (!make_txs(rel == TXS_REL)) {
@@ -831,7 +869,7 @@ int main(int argc, char **argv) {
         stats(nm, tf[rel][1], ntf[rel][1]);
     }
     for (int rel = TAX_REL0; rel < NREL;
-         rel++) /* one honest proof of each of R_TX_TAX's eight forms, accepted (T1-5) */
+         rel++) /* one honest proof of each form of R_TX_TAX and of ops 18 and 19, accepted (T1-5) */
         if (cases[rel][0] != (ntx > 0) || acc_gen[rel][0] != (ntx > 0)) {
             printf("{\"tax_forms\": \"%s\", \"honest\": %ld, \"accepted\": %ld}\n", RN[rel], cases[rel][0],
                    acc_gen[rel][0]);

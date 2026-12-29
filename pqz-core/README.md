@@ -267,6 +267,15 @@ Statement sizes depend on the parameter set. The table gives the default `n2304-
 | 6 | SELFTEST | — | 0 | input exactly `06 00000000`; returns the set's self-test hash (`n2304-kmax4096`: `d6c01fbc…d6c4f68d`, `smartcontracts/vectors/pqz/<set>/selftest.json`) |
 | 7 | TRANSFER-MULTI (M legs, auditor on / off) | `R_TXM` | 74,752–260,992 | sender debit, M leg credits (decoys receive Enc(0)), per-leg auditor copies, fee, balance digits |
 
+**The payments with the second auditor** (ops 18 to 22 and C's disclosure under op 5; spec
+[SAU-0020 to SAU-0028](../docs/superpowers/specs/2026-12-27-second-auditor.md); UNAUDITED): each built form with one more reader
+C, whose key `pk_c` and copy `v_c` of the payee's amount are in the statement. Op 18 is the transfer to M = 1, 2, 4 or 8 legs
+(`R_TXM2`) and the opening token's (`R_TXS2`), op 19 the taxed payment (`R_TX_TAX2`); ops 20, 21 and 22 are the pool's payout, its
+merged withdrawal and its taxed payout. Their ids are their own (`PQZL_AUD2_ID`, `PQZL_AUD2_SPLIT_ID` for opening tokens,
+off chain only, and four pool ids), so no built form reads differently. Proofs of the two PQZL ids may be 147,456 B (owner
+2026-12-29); every other PQZL id keeps 98,304 B. At `n2048-kmax1024` two taxed pool payouts are opening-only: the precompile
+answers zero for their tags. The forms, their legs, groups and lengths are `set.json`'s `aud2_forms`.
+
 **The multi-recipient transfer (`R_TXM`, op 7)** (spec CTR-PQZ-0023, [plan](../docs/superpowers/plans/2026-10-14-p6-anon.md)):
 
 - **What it is:** one transfer with **one proof** and M legs. The sender is visible and debited once. The real
