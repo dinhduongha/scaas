@@ -92,17 +92,17 @@ WORK_RAGEQUIT = {("RAGEQUIT-PUB", 0): 585_000, ("RAGEQUIT-HID", 1): 960_000, ("R
 # shape's other items (its tree writes, hashes and codec; NOTE-IN's state-heavy pin is its assoc-step-2 shape) + 3 a byte
 # up to the maximum proof length, the largest rounded up to 5,000. The largest is n2304-kmax4096's in every entry. One
 # key has no pin: NOTE-OUT with one leg takes its two legs' figure (the second leg only adds). WITHDRAW-HIDDEN with two
-# legs is n2304-kmax4096's synthetic merged auditor-copy pin (PqzPoolMergedTwoLegGasTest, 1,051,998; the Fable review's
+# legs is n2304-kmax4096's synthetic merged auditor-copy pin (PqzPoolMergedTwoLegGasTest, 1,072,553; the Fable review's
 # D-1), in place of the extrapolation from n2048-kmax1024 (1,072,980 -> 1,075,000). A pass shape's populated delivery is
 # in no pin: the margin under 2^24 covers it.
 WORK_ENTRY = {
-    ("NOTE-IN", 0): 615_000,
+    ("NOTE-IN", 0): 630_000,
     ("WITHDRAW", 0): 520_000,
     ("WITHDRAW-COMMIT", 0): 580_000,
     ("WITHDRAW-HIDDEN", 1): 870_000,
-    ("WITHDRAW-HIDDEN", 2): 1_055_000,
-    ("NOTE-OUT", 1): 1_095_000,
-    ("NOTE-OUT", 2): 1_095_000,
+    ("WITHDRAW-HIDDEN", 2): 1_075_000,
+    ("NOTE-OUT", 1): 1_105_000,
+    ("NOTE-OUT", 2): 1_105_000,
     ("LINK", 1): 835_000,
 }
 # (relation, shape) -> the op 13 modes of its tree writes (the contract spec's table of tree writes)

@@ -452,10 +452,21 @@ impl super::Confidential {
                 let (ua, key) = holder(&sdk, &d.signer, d.key_version)?;
                 let batch = dec(&json!(d.batch))?;
                 // an unshield's or an unwrap leg's recipient, before the balance is read: the token's one receiver rule, the leg's
-                // own `transferToUA` alike (CTR-UA-0028)
-                if let Form::Burn { recipient, .. } | Form::Unwrap { recipient, .. } = &d.form {
+                // own `transferToUA` alike (CTR-UA-0028), on the registry of the token that pays it
+                let paid = match &d.form {
+                    Form::Burn { recipient, .. } => {
+                        Some((addr20(&d.token.to_ascii_lowercase())?, recipient))
+                    }
+                    Form::Unwrap {
+                        recipient,
+                        underlying,
+                        ..
+                    } => Some((*underlying, recipient)),
+                    _ => None,
+                };
+                if let Some((by, recipient)) = paid {
                     let of = crate::line::Receiver::Payee;
-                    crate::line::receiver_accepted(&sdk, &d.chain, recipient, of).await?;
+                    crate::line::receiver_accepted(&sdk, &d.chain, by, recipient, of).await?;
                 }
                 // ABS-0007: a payment built again is built on its own nonce; its row says which
                 let earlier = match &d.rebuilds {

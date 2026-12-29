@@ -526,6 +526,8 @@ pub(crate) struct QuoteInputs {
     pub(super) signer: u16,
     /// the kind of every slot an `msig` signs by, as [`msig_slots`] gives them: a pool's note leaves by a group's ragequit
     pub(super) slots: Vec<u16>,
+    /// the execution of an operation whose gas is a sum of rows ([`super::gas::OpGas::sum`]), set once its form is known
+    pub(super) sum: Option<super::gas::Sum>,
     block_limit: u64,
     base_fee: bool,
     fees: (u128, u128),
@@ -579,6 +581,7 @@ pub(crate) async fn quote_inputs(
     Ok(QuoteInputs {
         signer,
         slots,
+        sum: None,
         block_limit: block.limit,
         base_fee: block.base_fee.is_some(),
         fees: (fees.max_fee_per_gas, fees.max_priority_fee_per_gas),
@@ -790,7 +793,7 @@ pub(crate) fn fee_of(name: &str, message: &serde_json::Value) -> Result<String, 
 
 /// The gas figure of an operation's key `(entry, domain kind, signer kind, fresh lane)` on `chain_profile`'s tables, with what it
 /// reads of the operation (`extra`, `message`: ruling B, rulings 1-4, I1, PR A review finding 4) and its relayer `fee`, its
-/// calldata `len`, a group signer's `members`, an `msig`'s `slots` ([`msig_slots`]) and an attached one's ([`attached_slots`]), over the rows of `variants` ([`super::gas::quoted_over`]); shared by the quote and a gateway row's self-relay `resend`
+/// calldata `len`, a group signer's `members`, an `msig`'s `slots` ([`msig_slots`]) and an attached one's ([`attached_slots`]), over the rows of `variants` ([`super::gas::quoted_over`]) or over the `sum` of rows its prepare made; shared by the quote and a gateway row's self-relay `resend`
 /// (PR A review, finding 2).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn figure(
@@ -807,9 +810,11 @@ pub(crate) fn figure(
     attached_slots: &[u16],
     precompiled: &[u16],
     variants: &[String],
+    sum: Option<&super::gas::Sum>,
 ) -> Result<Option<Figure>, SdkError> {
     let op = super::gas::OpGas {
         variant: None,
+        sum,
         len: &|input| super::gas::input_len(extra, message, input),
         // I1: the count a per-item part names; a group signer's n (bls-multi plan Task 17: `members`, from its key data)
         count: &|item| match (item, members) {
@@ -1082,6 +1087,7 @@ impl Op {
                     &attached,
                     &precompiled,
                     variants.map_or(&[], Vec::as_slice),
+                    offline.and_then(|o| o.sum.as_ref()),
                 )?;
                 let gateway = || SubmitQuote {
                     path: SubmitPath::Gateway,
@@ -1164,6 +1170,7 @@ mod quote_inputs_tests {
         let o = |l1| QuoteInputs {
             signer: 0,
             slots: Vec::new(),
+            sum: None,
             block_limit: 0,
             base_fee: true,
             fees: (0, 0),

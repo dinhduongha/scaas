@@ -660,6 +660,15 @@ async fn a_public_recipient_is_checked_before_the_proof() {
         s.nothing(p, want, &before, &format!("{leg:?} {kind:?}"))
             .await;
     }
+    // a UA of a generation after the token's own is one it does not know (CTR-UA-0073)
+    let line = ["0x5ca00000000000000000000000000000000000d3", REGISTRY];
+    let late = (to.as_str(), 2, ZETHER_KIND);
+    for leg in [Public, Zether] {
+        fake_chain::serves(c, &line, (&s.d.r.token, 1), late);
+        let p = s.prepare_of(ask(false, 30), |r| r.leg = leg).await;
+        s.nothing(p, none, &before, &format!("{leg:?} later")).await;
+    }
+    fake_chain::serves(c, &line, (&s.d.r.token, 2), late);
     // the kinds each leg takes: the note's own refusal is what follows, no proof made for it
     for (leg, kind) in [
         (Public, 0x0101),

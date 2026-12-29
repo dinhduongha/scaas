@@ -263,7 +263,8 @@
         "gas": 81000,
         "measured": 80524,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxCancelRate_fresh_wrapped_regular"
-      }
+      },
+      "stand_in": "the figure keeps the check it was measured with, of the signature of an ERC-1271 wallet, which no verify row prices: the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxCancelRate",
@@ -276,7 +277,8 @@
         "gas": 81000,
         "measured": 80524,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxCancelRate_used_wrapped_regular"
-      }
+      },
+      "stand_in": "the figure keeps the check it was measured with, of the signature of an ERC-1271 wallet, which no verify row prices: the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxCreateDex",
@@ -737,7 +739,8 @@
         "gas": 108000,
         "measured": 107289,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxExecuteRate_fresh_wrapped_regular"
-      }
+      },
+      "stand_in": "the figure keeps the check it was measured with, of the signature of an ERC-1271 wallet, which no verify row prices: the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxExecuteRate",
@@ -750,7 +753,8 @@
         "gas": 108000,
         "measured": 107289,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxExecuteRate_used_wrapped_regular"
-      }
+      },
+      "stand_in": "the figure keeps the check it was measured with, of the signature of an ERC-1271 wallet, which no verify row prices: the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxForceTransfer",
@@ -763,7 +767,8 @@
         "gas": 128000,
         "measured": 127963,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxForceTransfer_fresh_regulated_regular"
-      }
+      },
+      "stand_in": "the figure keeps the check it was measured with, of the signature of an ERC-1271 wallet, which no verify row prices: the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxForceTransfer",
@@ -776,7 +781,8 @@
         "gas": 128000,
         "measured": 127963,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxForceTransfer_used_regulated_regular"
-      }
+      },
+      "stand_in": "the figure keeps the check it was measured with, of the signature of an ERC-1271 wallet, which no verify row prices: the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxFreeze",
@@ -789,7 +795,8 @@
         "gas": 111000,
         "measured": 110935,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxFreeze_fresh_regulated_regular"
-      }
+      },
+      "stand_in": "the figure keeps the check it was measured with, of the signature of an ERC-1271 wallet, which no verify row prices: the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxFreeze",
@@ -802,7 +809,8 @@
         "gas": 111000,
         "measured": 110935,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxFreeze_used_regulated_regular"
-      }
+      },
+      "stand_in": "the figure keeps the check it was measured with, of the signature of an ERC-1271 wallet, which no verify row prices: the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxGrantRole",
@@ -949,7 +957,8 @@
         "gas": 104000,
         "measured": 103412,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxPause_fresh_regulated_regular"
-      }
+      },
+      "stand_in": "the figure keeps the check it was measured with, of the signature of an ERC-1271 wallet, which no verify row prices: the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxPause",
@@ -962,7 +971,8 @@
         "gas": 104000,
         "measured": 103412,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxPause_used_regulated_regular"
-      }
+      },
+      "stand_in": "the figure keeps the check it was measured with, of the signature of an ERC-1271 wallet, which no verify row prices: the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxPqzCancelVerifier",
@@ -1021,7 +1031,7 @@
         "measured": 1389179,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxPqzPoolExclude_fresh_pqzpool1271_k12_precompile_mds_chain_A1C1L0U1_regular,gov_router_mtxPqzPoolExclude_fresh_pqzpool1271_k12_precompile_p2_chain_A1C1L0U1_regular,gov_router_mtxPqzPoolExclude_fresh_stub_regular"
       },
-      "stand_in": "the real token (pqz-pool L2 Task 26, test/pqz/pool/PqzPoolGas.t.sol PqzPoolExcludeGasTest): the merged router into the fixture's PRECOMPILE CHAIN_DERIVED kind 12 token, its exclusion of an inserted leaf (poolAssocStep() 1: a 32-digest path, two op 13 PATH calls; 2: one), the PQZ precompile a priced stand-in at the set's calibrated pool schedule (pqz-core/nethermind/runs/2026-12-13-t13-pool-<set>-engine-pqz.json) less 2,900 when cold, the holder a granted ERC-1271 wallet with an ECDSA owner (pqzpool1271); the router-and-stub rows (test/gas/SdkGasRouter.t.sol) stay as the router's floor"
+      "stand_in": "the real token (pqz-pool L2 Task 26, test/pqz/pool/PqzPoolGas.t.sol PqzPoolExcludeGasTest): the merged router into the fixture's PRECOMPILE CHAIN_DERIVED kind 12 token, its exclusion of an inserted leaf (poolAssocStep() 1: a 32-digest path, two op 13 PATH calls; 2: one), the PQZ precompile a priced stand-in at the set's calibrated pool schedule (pqz-core/nethermind/runs/2026-12-13-t13-pool-<set>-engine-pqz.json) less 2,900 when cold, the holder a granted ERC-1271 wallet with an ECDSA owner (pqzpool1271); the router-and-stub rows (test/gas/SdkGasRouter.t.sol) stay as the router's floor; the figure keeps the check it was measured with, of the signature of an ERC-1271 wallet, which no verify row prices: the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxPqzPoolExclude",
@@ -1044,7 +1054,7 @@
         "measured": 1389179,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxPqzPoolExclude_used_pqzpool1271_k12_precompile_mds_chain_A1C1L0U1_regular,gov_router_mtxPqzPoolExclude_used_pqzpool1271_k12_precompile_p2_chain_A1C1L0U1_regular,gov_router_mtxPqzPoolExclude_used_stub_regular"
       },
-      "stand_in": "the real token (pqz-pool L2 Task 26, test/pqz/pool/PqzPoolGas.t.sol PqzPoolExcludeGasTest): the merged router into the fixture's PRECOMPILE CHAIN_DERIVED kind 12 token, its exclusion of an inserted leaf (poolAssocStep() 1: a 32-digest path, two op 13 PATH calls; 2: one), the PQZ precompile a priced stand-in at the set's calibrated pool schedule (pqz-core/nethermind/runs/2026-12-13-t13-pool-<set>-engine-pqz.json) less 2,900 when cold, the holder a granted ERC-1271 wallet with an ECDSA owner (pqzpool1271); the router-and-stub rows (test/gas/SdkGasRouter.t.sol) stay as the router's floor"
+      "stand_in": "the real token (pqz-pool L2 Task 26, test/pqz/pool/PqzPoolGas.t.sol PqzPoolExcludeGasTest): the merged router into the fixture's PRECOMPILE CHAIN_DERIVED kind 12 token, its exclusion of an inserted leaf (poolAssocStep() 1: a 32-digest path, two op 13 PATH calls; 2: one), the PQZ precompile a priced stand-in at the set's calibrated pool schedule (pqz-core/nethermind/runs/2026-12-13-t13-pool-<set>-engine-pqz.json) less 2,900 when cold, the holder a granted ERC-1271 wallet with an ECDSA owner (pqzpool1271); the router-and-stub rows (test/gas/SdkGasRouter.t.sol) stay as the router's floor; the figure keeps the check it was measured with, of the signature of an ERC-1271 wallet, which no verify row prices: the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxPqzRevokeVerifier",
@@ -1119,7 +1129,8 @@
         "gas": 91000,
         "measured": 90051,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxProposeRate_fresh_wrapped_regular"
-      }
+      },
+      "stand_in": "the figure keeps the check it was measured with, of the signature of an ERC-1271 wallet, which no verify row prices: the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxProposeRate",
@@ -1132,7 +1143,8 @@
         "gas": 91000,
         "measured": 90051,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxProposeRate_used_wrapped_regular"
-      }
+      },
+      "stand_in": "the figure keeps the check it was measured with, of the signature of an ERC-1271 wallet, which no verify row prices: the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxPublishClassEnv",
@@ -1229,7 +1241,8 @@
         "gas": 143000,
         "measured": 142137,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxRecordOrder_fresh_regulated_regular"
-      }
+      },
+      "stand_in": "the figure keeps the check it was measured with, of the signature of an ERC-1271 wallet, which no verify row prices: the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxRecordOrder",
@@ -1242,7 +1255,8 @@
         "gas": 143000,
         "measured": 142137,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxRecordOrder_used_regulated_regular"
-      }
+      },
+      "stand_in": "the figure keeps the check it was measured with, of the signature of an ERC-1271 wallet, which no verify row prices: the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxRenounceAdmin",
@@ -1399,7 +1413,8 @@
         "gas": 134000,
         "measured": 133939,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxRevokeOrder_fresh_regulated_regular"
-      }
+      },
+      "stand_in": "the figure keeps the check it was measured with, of the signature of an ERC-1271 wallet, which no verify row prices: the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxRevokeOrder",
@@ -1412,7 +1427,8 @@
         "gas": 134000,
         "measured": 133939,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxRevokeOrder_used_regulated_regular"
-      }
+      },
+      "stand_in": "the figure keeps the check it was measured with, of the signature of an ERC-1271 wallet, which no verify row prices: the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxRevokeRole",
@@ -2281,7 +2297,8 @@
         "gas": 101000,
         "measured": 100822,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetTaxAccountOf_fresh_pqz_reg_regular"
-      }
+      },
+      "stand_in": "the figure keeps the check it was measured with, of the signature of an ERC-1271 wallet, which no verify row prices: the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxSetTaxAccountOf",
@@ -2294,7 +2311,8 @@
         "gas": 101000,
         "measured": 100822,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetTaxAccountOf_used_pqz_reg_regular"
-      }
+      },
+      "stand_in": "the figure keeps the check it was measured with, of the signature of an ERC-1271 wallet, which no verify row prices: the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxSetTaxRate",
@@ -2647,7 +2665,8 @@
         "gas": 86000,
         "measured": 85203,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxUnfreeze_fresh_regulated_regular"
-      }
+      },
+      "stand_in": "the figure keeps the check it was measured with, of the signature of an ERC-1271 wallet, which no verify row prices: the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxUnfreeze",
@@ -2660,7 +2679,8 @@
         "gas": 86000,
         "measured": 85203,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxUnfreeze_used_regulated_regular"
-      }
+      },
+      "stand_in": "the figure keeps the check it was measured with, of the signature of an ERC-1271 wallet, which no verify row prices: the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxUnpause",
@@ -2673,7 +2693,8 @@
         "gas": 93000,
         "measured": 92219,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxUnpause_fresh_regulated_regular"
-      }
+      },
+      "stand_in": "the figure keeps the check it was measured with, of the signature of an ERC-1271 wallet, which no verify row prices: the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxUnpause",
@@ -2686,7 +2707,8 @@
         "gas": 93000,
         "measured": 92219,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxUnpause_used_regulated_regular"
-      }
+      },
+      "stand_in": "the figure keeps the check it was measured with, of the signature of an ERC-1271 wallet, which no verify row prices: the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxZetherPoolExclude",
@@ -2699,7 +2721,8 @@
         "gas": 5072000,
         "measured": 5071762,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxZetherPoolExclude_fresh_zetherpool1271_regular"
-      }
+      },
+      "stand_in": "the figure keeps the check it was measured with, of the signature of an ERC-1271 wallet, which no verify row prices: the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxZetherPoolExclude",
@@ -2712,7 +2735,8 @@
         "gas": 5072000,
         "measured": 5071762,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxZetherPoolExclude_used_zetherpool1271_regular"
-      }
+      },
+      "stand_in": "the figure keeps the check it was measured with, of the signature of an ERC-1271 wallet, which no verify row prices: the quote adds the signer's own check beside it, one check too many and never one too few"
     }
   ]
 }

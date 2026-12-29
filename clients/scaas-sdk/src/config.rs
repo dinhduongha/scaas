@@ -605,14 +605,25 @@ pub struct GasLine {
     pub write: bool,
 }
 
-/// A verify row's paths.
-const GAS_VERIFY_PATHS: [&str; 4] = ["cache", "precompile", "fallback", GAS_SOLIDITY_PATH];
+/// A verify row's paths. `uncached`: an ML-DSA verifier's check from the FIPS key, which no registry accepts (`UAKeyNotCached`,
+/// CTR-UA-0023); carried for the reader, never quoted.
+const GAS_VERIFY_PATHS: [&str; 5] = [
+    "cache",
+    "precompile",
+    "fallback",
+    GAS_SOLIDITY_PATH,
+    GAS_UNCACHED_PATH,
+];
+const GAS_UNCACHED_PATH: &str = "uncached";
 /// The Falcon kinds, fndsa512 and fndsa1024: their verifier (`FndsaVerifier`) names a precompile or none (Solidity).
 pub(crate) const FNDSA: [u16; 2] = [0x0132, 0x0135];
+/// The P-256 kinds, webauthn-p256 and p256: their verifiers run the chain's P256VERIFY (0x100), or OpenZeppelin's Solidity check
+/// where it had none when they were deployed (`P256Precompile`).
+pub(crate) const P256: [u16; 2] = [0x0100, 0x0101];
 /// A Falcon verify row's verifier path without a precompile (spec 2026-12-21-pq-kind-path KP-13, A-6): at depth 0 only, never
 /// a write row's (`GasTable::parse`); a Falcon row's `path` at depth 0 is its verifier's, `precompile` or `solidity` (a row
 /// without one is a `solidity` row), deeper the line's (`op::gas::verify_row`).
-const GAS_SOLIDITY_PATH: &str = "solidity";
+pub(crate) const GAS_SOLIDITY_PATH: &str = "solidity";
 /// The deepest line: `MAX_GENERATION` (16) less one.
 const GAS_DEPTH_MAX: u64 = 15;
 
@@ -887,10 +898,21 @@ impl GasTable {
             {
                 return None;
             }
+            // a key twice only as bands of one count, each reaching further than the one before (its first point twice that
+            // one's `measured_max`: `op::gas` prices a count between them there)
+            let top = |b: &GasBase| {
+                b.per_item
+                    .as_ref()
+                    .map(|p| (p.item.clone(), p.measured_max))
+            };
+            let after = |o: &GasBase| match (top(o), top(&row)) {
+                (Some((i, Some(m))), Some((j, Some(n)))) => i == j && m < n,
+                _ => false,
+            };
             if rows
                 .base
                 .iter()
-                .any(|o| o.key() == row.key() && o.variant == row.variant)
+                .any(|o| o.key() == row.key() && o.variant == row.variant && !after(o))
             {
                 return None;
             }
@@ -945,9 +967,11 @@ impl GasTable {
             if row.per_item.as_ref().is_some_and(|p| p.regular.is_some()) {
                 return None;
             }
-            // KP-13: `solidity` is a Falcon verifier's path, never a line's (depth > 0) nor a write's
+            // KP-13: `solidity` is a Falcon or a P-256 verifier's path, never a line's (depth > 0) nor a write's
             if row.line.path.as_deref() == Some(GAS_SOLIDITY_PATH)
-                && !(FNDSA.contains(&row.signer) && row.line.depth == 0 && !row.line.write)
+                && !([FNDSA, P256].concat().contains(&row.signer)
+                    && row.line.depth == 0
+                    && !row.line.write)
             {
                 return None;
             }

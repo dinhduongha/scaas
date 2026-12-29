@@ -42,7 +42,6 @@ fn chain() -> GasRows {
             row(ENTRY, "pqz.111", 14_000_000, 50_000_000),
             row(ENTRY, "pqz.101", 10_000_000, 36_000_000),
             row(ENTRY, "pqz.envelope", 500_000, 6_000_000),
-            row(ENTRY, "pqz.verdict", 200_000, 0),
         ],
         verify: vec![GasLine::default()]
             .into_iter()
@@ -67,9 +66,9 @@ const FULL: TaxForm = TaxForm {
     proof_store: 0,
     auditor_word: false,
     signer: 0,
+    public_fee: false,
     credits: 0,
     materialised: false,
-    verdicts: 1,
 };
 const OTHERS: Others = Others {
     step_a: (9_000_000, 20_000_000),
@@ -89,6 +88,7 @@ fn run(f: &TaxForm, o: &Others, cap: Option<u64>, block: u64) -> Result<bool, Sd
         registry: None,
         tables: &[],
         precompiled: &[],
+        verdict: (200_000, 0),
     };
     operation_fits(&t, f, o, cap, block)
 }

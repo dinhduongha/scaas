@@ -239,6 +239,19 @@
       }
     },
     {
+      "entry": "register",
+      "kind": "ua-0x0101-solidity",
+      "fresh": true,
+      "gas": 1567000,
+      "measured": 1566051,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#ua-0x0101-solidity_register_fresh_vector",
+      "regular": {
+        "gas": 402000,
+        "measured": 401721,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#ua-0x0101-solidity_register_fresh_vector_regular"
+      }
+    },
+    {
       "entry": "registerWebAuthn",
       "kind": "ua-0x0100",
       "fresh": true,
@@ -249,6 +262,19 @@
         "gas": 354000,
         "measured": 353714,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#ua-0x0100_registerWebAuthn_fresh_vector_regular"
+      }
+    },
+    {
+      "entry": "registerWebAuthn",
+      "kind": "ua-0x0100-solidity",
+      "fresh": true,
+      "gas": 3572000,
+      "measured": 3571176,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#ua-0x0100-solidity_registerWebAuthn_fresh_vector",
+      "regular": {
+        "gas": 547000,
+        "measured": 546366,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#ua-0x0100-solidity_registerWebAuthn_fresh_vector_regular"
       }
     },
     {
@@ -746,6 +772,58 @@
       }
     },
     {
+      "entry": "register",
+      "kind": "payment-kem-one-0x0100-solidity",
+      "fresh": true,
+      "gas": 5619000,
+      "measured": 5618122,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#payment-kem-one-0x0100-solidity_register_fresh_vector",
+      "regular": {
+        "gas": 585000,
+        "measured": 584422,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#payment-kem-one-0x0100-solidity_register_fresh_vector_regular"
+      }
+    },
+    {
+      "entry": "register",
+      "kind": "payment-kem-one-0x0101-solidity",
+      "fresh": true,
+      "gas": 3662000,
+      "measured": 3661398,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#payment-kem-one-0x0101-solidity_register_fresh_vector",
+      "regular": {
+        "gas": 440000,
+        "measured": 439218,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#payment-kem-one-0x0101-solidity_register_fresh_vector_regular"
+      }
+    },
+    {
+      "entry": "register",
+      "kind": "payment-kem-two-0x0100-solidity",
+      "fresh": true,
+      "gas": 11238000,
+      "measured": 11237532,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#payment-kem-two-0x0100-solidity_register_fresh_vector",
+      "regular": {
+        "gas": 1171000,
+        "measured": 1170132,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#payment-kem-two-0x0100-solidity_register_fresh_vector_regular"
+      }
+    },
+    {
+      "entry": "register",
+      "kind": "payment-kem-two-0x0101-solidity",
+      "fresh": true,
+      "gas": 7324000,
+      "measured": 7323299,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#payment-kem-two-0x0101-solidity_register_fresh_vector",
+      "regular": {
+        "gas": 879000,
+        "measured": 878939,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#payment-kem-two-0x0101-solidity_register_fresh_vector_regular"
+      }
+    },
+    {
       "entry": "setPaymentKemKey",
       "kind": "payment-kem-0x0100",
       "fresh": true,
@@ -951,6 +1029,32 @@
         "gas": 249000,
         "measured": 248176,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#payment-kem-0x0141_setPaymentKemKey_fresh_family1_regular,payment-kem-0x0141_setPaymentKemKey_fresh_family2_regular"
+      }
+    },
+    {
+      "entry": "setPaymentKemKey",
+      "kind": "payment-kem-0x0100-solidity",
+      "fresh": true,
+      "gas": 5642000,
+      "measured": 5641487,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#payment-kem-0x0100-solidity_setPaymentKemKey_fresh_family1,payment-kem-0x0100-solidity_setPaymentKemKey_fresh_family2",
+      "regular": {
+        "gas": 608000,
+        "measured": 607787,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#payment-kem-0x0100-solidity_setPaymentKemKey_fresh_family1_regular,payment-kem-0x0100-solidity_setPaymentKemKey_fresh_family2_regular"
+      }
+    },
+    {
+      "entry": "setPaymentKemKey",
+      "kind": "payment-kem-0x0101-solidity",
+      "fresh": true,
+      "gas": 3685000,
+      "measured": 3684804,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#payment-kem-0x0101-solidity_setPaymentKemKey_fresh_family1,payment-kem-0x0101-solidity_setPaymentKemKey_fresh_family2",
+      "regular": {
+        "gas": 463000,
+        "measured": 462624,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#payment-kem-0x0101-solidity_setPaymentKemKey_fresh_family1_regular,payment-kem-0x0101-solidity_setPaymentKemKey_fresh_family2_regular"
       }
     },
     {
@@ -1374,7 +1478,7 @@
       "measured": 227845,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0134_delta",
       "sig_bytes": 4640,
-      "stand_in": "ML-DSA-87 on a GasBurner standing in for its precompile (0x...5caa0014) at the calibrated 203,712 + 6 a message word; the kind is enabled only where a precompile verifies it (CTR-UA-39)"
+      "stand_in": "ML-DSA-87 on a GasBurner standing in for its precompile (0x...5caa0014) at the calibrated 203,712 + 6 a message word; a chain without the precompile runs the registry's cached path, far dearer"
     },
     {
       "signer": 309,
@@ -1416,6 +1520,70 @@
         "base_count": 0,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0120_per_item"
       }
+    },
+    {
+      "signer": 304,
+      "gas": 4133000,
+      "measured": 4132172,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0130_cache_delta",
+      "sig_bytes": 2432,
+      "path": "cache"
+    },
+    {
+      "signer": 305,
+      "gas": 5832000,
+      "measured": 5831579,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0131_cache_delta",
+      "sig_bytes": 3328,
+      "path": "cache"
+    },
+    {
+      "signer": 308,
+      "gas": 8654000,
+      "measured": 8653036,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0134_cache_delta",
+      "sig_bytes": 4640,
+      "path": "cache"
+    },
+    {
+      "signer": 304,
+      "gas": 11393000,
+      "measured": 11392351,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0130_uncached_delta",
+      "sig_bytes": 2432,
+      "path": "uncached"
+    },
+    {
+      "signer": 305,
+      "gas": 18913000,
+      "measured": 18912582,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0131_uncached_delta",
+      "sig_bytes": 3328,
+      "path": "uncached"
+    },
+    {
+      "signer": 308,
+      "gas": 31933000,
+      "measured": 31932047,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0134_uncached_delta",
+      "sig_bytes": 4640,
+      "path": "uncached"
+    },
+    {
+      "signer": 256,
+      "gas": 406000,
+      "measured": 405609,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0100_solidity_delta",
+      "sig_bytes": 1344,
+      "path": "solidity"
+    },
+    {
+      "signer": 257,
+      "gas": 266000,
+      "measured": 265709,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0101_solidity_delta",
+      "sig_bytes": 128,
+      "path": "solidity"
     },
     {
       "signer": 257,

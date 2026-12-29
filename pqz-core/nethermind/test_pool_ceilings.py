@@ -491,7 +491,8 @@ class PoolCeilings(unittest.TestCase):
                 own = e - sum(i["gas"] for i in x["execution"][1:])
                 dear[(rel, nv)] = max(dear.get((rel, nv), 0), own)
                 n += 1
-        self.assertEqual(n, 55, "the pins of the other entries (54 and the Fable review's D-1 merged two-leg pin)")
+        # the scripts' 54, the merged two-leg withdraw with the creator's memo and without (2), the public withdraw without it (8)
+        self.assertEqual(n, 54 + 2 + 8, "the pins of the other entries")
         for key, work in P.WORK_ENTRY.items():
             if key == ("NOTE-OUT", 1):
                 continue

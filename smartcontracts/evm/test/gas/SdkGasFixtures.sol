@@ -52,7 +52,7 @@ abstract contract SdkGasPqzFix is SdkGasOps, PqzRegFixture {
         _sgDeployRegistry(address(reg), PQZ_UID, _sgPqzKeep(address(mlv), address(pqv)));
     }
 
-    function _fixtureSka() internal view override returns (address) {
+    function _fixtureSka() internal view virtual override returns (address) {
         return sgSka;
     }
 }

@@ -14,7 +14,7 @@ import {IZetherToken} from "../../../src/zether/IZetherToken.sol";
 import {IConfidentialToken} from "../../../src/confidential/IConfidentialToken.sol";
 import {ZetherTypes} from "../../../src/zether/ZetherTypes.sol";
 import {IZetherPool} from "../../../src/zether/pool/IZetherPool.sol";
-import {poolGasRow} from "../../gas/SdkGasConfZetherPool.sol";
+import {poolAuditorReplaced, poolGasOf, poolGasRowInUse, poolStandIns} from "../../gas/SdkGasConfZetherPool.sol";
 import {IZetherVerifier} from "../../../src/zether/IZetherVerifier.sol";
 import {PoseidonBls} from "../../../src/zether/pool/PoseidonBls.sol";
 import {IZetherPoolVerifier} from "../../../src/zether/pool/IZetherPoolVerifier.sol";
@@ -459,7 +459,8 @@ contract PoolDepositHiddenTest is PoolEntryBase {
     /// zether-pool L2 Task 32 (ZAP-0080's hidden-deposit rows): regular and state apart (`poolGasRow`), each from setUp's
     /// state: the token's first deposit (BUNDLE, `ALL`; row 0), the steady one (row 1 after row 0 on the same token),
     /// COMPACT's first (row 3) and kind 10's first with `CREATOR`, `CHAIN_DERIVED` and a delivery (row 4: the note and
-    /// association trees' first inserts and the first `deliveryCount`).
+    /// association trees' first inserts and the first `deliveryCount`). Every token here has no auditor, which no key says: what one adds
+    /// is measured beside each row (`_audited`).
     function test_sdkGas_depositHidden() public {
         uint256 s = vm.snapshotState();
         _gasRow("zether_mtxPoolDepositHidden_fresh_bundle_first", 0);
@@ -471,15 +472,51 @@ contract PoolDepositHiddenTest is PoolEntryBase {
     }
 
     function _gasRow(string memory key, uint256 i) internal {
+        uint256[2] memory more = _audited(i);
         Row memory r = _row(i);
         _send(r);
-        poolGasRow(
-            key,
-            abi.encodeCall(
-                IZetherPool.mtxPoolDepositHidden,
-                (r.m, r.transferProof, r.leaf, r.sigma, r.depositProof, r.delivery, r.vub, r.auth)
-            )
+        poolGasRowInUse(key, _data(r), more);
+    }
+
+    function _data(Row memory r) internal pure returns (bytes memory) {
+        return abi.encodeCall(
+            IZetherPool.mtxPoolDepositHidden,
+            (r.m, r.transferProof, r.leaf, r.sigma, r.depositProof, r.delivery, r.vub, r.auth)
         );
+    }
+
+    /// What an auditor adds to row `i`, regular and state: its key read, the leg's copy stored, and the entry's epoch word once the
+    /// auditor was replaced. No row is proved with one, so it is the difference of the same call with the transfer's proof, the holder's
+    /// signature, the pool's proof and G1MSM answered by stand-ins, with a copy and without (the verifier prices the points at infinity as any other).
+    function _audited(uint256 i) internal returns (uint256[2] memory more) {
+        uint256 s = vm.snapshotState();
+        Row memory r = _row(i);
+        vm.mockCall(
+            address(ver), abi.encodeWithSelector(IZetherVerifier.verifyTransferMulti.selector), abi.encode(true)
+        );
+        vm.mockCall(address(reg), abi.encodeWithSelector(reg.requireAuthorized.selector), ""); // the copy is not in what was signed
+        poolStandIns(sets[SET_OK]);
+        _send(r);
+        (uint256 regular, uint256 state) = poolGasOf(_data(r));
+        vm.revertToState(s);
+        poolStandIns(sets[SET_OK]);
+        poolAuditorReplaced(r.t);
+        uint256 w = uint256(vm.load(r.t, bytes32(ZETHER_ROOT)));
+        vm.store(r.t, bytes32(ZETHER_ROOT), bytes32(w | (uint256(1) << 168))); // `auditorMode` FULL, slot 0 byte 21
+        bytes memory key = ZetherKeys.pub(0xB0D1E5, bls);
+        vm.store(r.t, bytes32(ZETHER_ROOT + 5), bytes32(key.length * 2 + 1)); // `auditorKey`
+        for (uint256 k; k < key.length / 32; ++k) {
+            bytes32 word;
+            assembly ("memory-safe") { word := mload(add(add(key, 32), mul(k, 32))) }
+            vm.store(r.t, bytes32(uint256(keccak256(abi.encode(ZETHER_ROOT + 5))) + k), word);
+        }
+        assertEq(NormalZetherToken(r.t).auditorKey(), key, "the token's auditor");
+        (r.m.legs[0].cAud, r.m.legs[0].dAud) = (r.m.legs[0].cOut, r.m.legs[0].cOut);
+        _send(r);
+        (uint256 regular1, uint256 state1) = poolGasOf(_data(r));
+        vm.clearMockedCalls();
+        vm.revertToState(s);
+        more = [regular1 - regular, state1 - state];
     }
 
     function test_gasPin() public {

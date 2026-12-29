@@ -598,7 +598,7 @@ async fn before_proof(
     if fresh && reads.held().iter().all(|x| x.pays(&slot.name)) {
         reads = reads.opened();
     }
-    let reads = reads.with_quote(sdk, &r.chain, &r.signer, t).await?;
+    let mut reads = reads.with_quote(sdk, &r.chain, &r.signer, t).await?;
     let audited = match record.read.auditor_mode {
         0 => false,
         2 => r.audited,
@@ -619,7 +619,7 @@ async fn before_proof(
         materialised: account("accWords", &|v| {
             u64::from(v.as_array().is_some_and(|a| !a.is_empty()))
         }) != 0,
-        verdicts: 0,
+        public_fee: r.envelope.fee.bytes().any(|b| b != b'0'),
     };
     reads.tax_fits(sdk, &chain_profile, &form)?;
     state::room(sdk, state::row_room(CALLDATA)).await?;

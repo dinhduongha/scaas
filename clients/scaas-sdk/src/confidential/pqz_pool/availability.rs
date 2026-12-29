@@ -225,8 +225,9 @@ impl Fit {
         let mut f = f.map_err(|r: Refusal| SdkError::from(r))?;
         let signers = f.side.as_ref().map_or(&[][..], |s| s.verifier.signers());
         let kinds: Vec<u16> = signers.iter().map(|s| s.kind).chain(signer).collect();
-        f.precompiled =
-            crate::line::precompiled(&rpc, chain_profile.registry.as_deref(), &kinds).await;
+        let c = sdk.chain(chain)?;
+        let registry = c.chain_profile.registry.as_deref();
+        f.precompiled = crate::line::precompiled(&rpc, registry, &kinds).await;
         Ok(f)
     }
 

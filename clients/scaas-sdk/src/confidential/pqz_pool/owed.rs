@@ -276,7 +276,7 @@ async fn owed(
         ..
     } = &by
     {
-        receiver_accepted(sdk, &r.chain, &word(to)?, Receiver::Payee).await?;
+        receiver_accepted(sdk, &r.chain, at.token, &word(to)?, Receiver::Payee).await?;
     }
     // the operation it belongs to, where this install made its first spend
     let of_key = |p: &super::ops::PoolRow| match &p.ends {

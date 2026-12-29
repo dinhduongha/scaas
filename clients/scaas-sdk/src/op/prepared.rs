@@ -256,8 +256,8 @@ pub(crate) const QUOTABLE: &[(&str, &[&str])] = &[
     ("mtxRollOver", &["zether", "pqz"]),
     ("mtxRollOverSigned", &["zether"]),
     // I1 part 2 (owner 2026-11-19): measured at several counts, a per-item part
-    ("mtxConfidentialTransfer", &["zether"]),
-    ("mtxConfidentialTransferCompact", &["zether"]),
+    ("mtxConfidentialTransfer", &["zether", "pqz"]),
+    ("mtxConfidentialTransferCompact", &["zether", "pqz"]),
     ("mtxRollOverBatch", &["zether"]),
     ("mtxSetRollOverMode", &["zether"]),
     ("mtxPrepareAcc", &["pqz"]),
@@ -350,16 +350,9 @@ const TOKEN_KINDS: &[&str] = &["token", "zether", "pqz"];
 /// What the SDK prepares without a reference row yet (PLANNED: their fixtures), each on the domain kinds listed.
 #[cfg(test)] // the coverage test's
 pub(crate) const UNMEASURED: &[(&str, &[&str])] = &[
-    // U1 (owner 2026-11-19): a follow-up after PR A. PQZ's multi transfers (P2: one line over the legs): the
-    // PQZ precompile's stand-in at each auditor-group count not built yet; PQZ's signed rollover (P1: entries = min(n,
-    // ROLL_MAX) + len(skip)): an opening token and the holder's ML-DSA authorization not built yet
-    ("mtxConfidentialTransfer", &["pqz"]),
-    ("mtxConfidentialTransferCompact", &["pqz"]),
+    // P1 (owner 2026-11-19): PQZ's signed rollover (entries = min(n, ROLL_MAX) + len(skip)): an opening token and the holder's
+    // ML-DSA authorization not built yet
     ("mtxRollOverSigned", &["pqz"]),
-    // pqz-tax E2 (PTX-0030): the taxed confidential payment, its forms measured by plan task H2
-    ("mtxConfidentialPayWithTax", &["pqz"]),
-    // PPX-0040: the taxed step B from a PQZ pool note
-    ("mtxPoolPayWithTax", &["pqz"]),
     // ABS-0006: a PQZ list's enrolment, no SDK entry point yet (`surface::PLANNED`), its row with it
     ("mtxEnrolAuditorUA", &["gov_router"]),
 ];
@@ -382,6 +375,14 @@ pub(crate) const BY_VARIANT: &[(&str, &[&str])] = &[
     ("mtxPoolWithdrawHidden", &["pqz", "zether"]),
     ("mtxPoolWithdrawStepA", &["pqz"]),
     ("mtxPoolWithdrawStepB", &["pqz"]),
+];
+
+/// The PQZ taxed payments, from the balance and from the pool (PTX-0030, PPX-0040): a row a form and a row a part, whose sum
+/// [`crate::tax::fit::execution`] makes; each a fresh lane's alone.
+#[cfg(test)] // the coverage test's
+pub(crate) const BY_FORM: &[(&str, &[&str])] = &[
+    ("mtxConfidentialPayWithTax", &["pqz"]),
+    ("mtxPoolPayWithTax", &["pqz"]),
 ];
 
 /// PWR-0015 (public-wraps spec §11 item 22): the entries that deposit an underlying into a wrap, each refused
@@ -782,10 +783,11 @@ impl Reads {
         self
     }
 
-    /// `TxExceedsChainLimit` unless a taxed payment of form `f` fits the limits read ([`crate::tax::fit`]).
+    /// `TxExceedsChainLimit` unless a taxed payment of form `f` fits the limits read ([`crate::tax::fit`]); its quote is then over
+    /// the same rows.
     #[cfg(feature = "pqz")]
     pub(crate) fn tax_fits(
-        &self,
+        &mut self,
         sdk: &Sdk,
         chain_profile: &crate::ChainProfile,
         f: &crate::tax::fit::TaxForm,
@@ -799,8 +801,12 @@ impl Reads {
             registry: chain_profile.registry.as_deref(),
             tables: &sdk.gas_tables,
             precompiled: &l.precompiled,
+            verdict: (0, 0),
         };
-        crate::tax::fit::fits(&t, f, l.regular, l.block)
+        crate::tax::fit::fits(&t, f, l.regular, l.block)?;
+        let sum = crate::tax::fit::execution(t.rows, t.opt_in, t.tables, t.entry, f)?;
+        self.quote.as_mut().ok_or(SdkError::Internal)?.sum = sum;
+        Ok(())
     }
 
     #[cfg(any(feature = "pqz", feature = "zether"))]
@@ -871,6 +877,7 @@ impl Reads {
             &[],
             &l.precompiled,
             variants,
+            None,
         );
         match f {
             Ok(Some(f)) => {
@@ -1318,7 +1325,7 @@ mod deposit_tests {
     #[test]
     fn every_entry_is_classified_deposit_or_not() {
         assert_eq!(
-            deposit_classification(&[QUOTABLE, UNMEASURED, BY_VARIANT]),
+            deposit_classification(&[QUOTABLE, UNMEASURED, BY_VARIANT, BY_FORM]),
             Ok(())
         );
         // positive controls: an unclassified row and a row in both fail

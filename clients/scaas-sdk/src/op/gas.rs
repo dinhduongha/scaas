@@ -9,6 +9,7 @@
 //! on the call (one total, at most `Limits::max_gas`) → none. The quote names both sources ([`GasSources`]). Without a figure
 //! a self-relay is `GasUnquoted`; a relayed (gateway) quote reports the gas as unquoted and is not refused for it. EVM only
 //! today; every family follows the same principle with its own row shape (spec §13.3).
+pub(crate) use super::row::{GasFrom, Sum};
 use crate::{GasPerItem, GasRows, GasTable, GasVerify, SdkError};
 
 /// A native EVM key's signer kind in the table: the reference signer.
@@ -86,24 +87,6 @@ fn reference_merged(all: &[(&str, &str)]) -> Option<String> {
     t.insert("base".into(), base.into());
     t.insert("verify".into(), verify.into());
     serde_json::to_string(&t).ok()
-}
-
-/// Where a part of a quote's gas figure came from (owner 2026-11-19), so the app and the operator see a figure not measured on
-/// the chain.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
-#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
-pub enum GasFrom {
-    /// a row of the chain profile, measured on that chain
-    Chain,
-    /// a row of the named module table, the chain profile having opted in
-    Module(String),
-    /// a row of the SCaaS reference table, the chain profile having opted in; not measured on this chain
-    Reference,
-    /// the figure the app passed on the call
-    App,
-    /// a native send's own estimate (`eth_estimateGas`, a plain transfer's too)
-    Estimate,
 }
 
 /// The sources of a quote's figure: its base row's and its verify row's (owner 2026-11-19, part 3b). An app's figure, one
@@ -212,6 +195,32 @@ pub(crate) fn variant_gas(
     })
 }
 
+/// The execution gas `(regular, regular + state)` of the row `(entry, kind)` without a variant and its source, with its `fee_extra`
+/// where the envelope's `fee` is above 0 and its `ua_extra` where the debited holder is a `derived` UA, as [`lookup_in`] adds them
+/// (whole, to both). `None`: no such row, or one that counts something, which its caller has no count for.
+#[cfg(feature = "pqz")]
+pub(crate) fn plain_gas(
+    chain: &GasRows,
+    opt_in: &[String],
+    tables: &[GasTable],
+    (entry, kind): (&str, &str),
+    fee: bool,
+    derived: bool,
+) -> Option<((u64, u64), GasFrom)> {
+    part(chain, opt_in, tables, |r| {
+        let counts = |b: &&crate::GasBase| b.per_item.is_some() || b.per_item_also.is_some();
+        let b = r
+            .base
+            .iter()
+            .find(|b| b.key() == (entry, kind, true) && b.variant.is_none())
+            .filter(|b| !counts(b))?;
+        let fee = b.fee_extra.filter(|_| fee).unwrap_or(0);
+        let more = fee.saturating_add(b.ua_extra.filter(|_| derived).unwrap_or(0));
+        let of = |g: u64| g.saturating_add(more);
+        Some((of(b.regular.unwrap_or(b.gas)), of(b.gas)))
+    })
+}
+
 /// The transaction row at Ethereum's figures (21,000; EIP-7976's 64 gas a byte), for the crate's tests: data a test owns.
 #[cfg(test)]
 pub(crate) fn tx_row() -> crate::GasBase {
@@ -298,6 +307,24 @@ fn data_dependent_row(kind: &str) -> bool {
         .is_some_and(|k| DATA_DEPENDENT.contains(&k))
 }
 
+/// The P-256 kind whose own check a registry write's base row `kind` holds: what a caller of [`registry_gas`] reads the
+/// verifier's path for ([`crate::line::precompiled`]).
+pub(crate) fn p256_row(kind: &str) -> Option<u16> {
+    let of = |k: &u16| kind.ends_with(&format!("-{k:#06x}"));
+    crate::line::P256.into_iter().find(of)
+}
+
+/// The name of the base row `(entry, kind)` on its verifier's path: a row that holds a P-256 check ([`p256_row`]) is, on Solidity,
+/// the chain's own `<kind>-solidity`, else the chain's own of no path, as measured there, else a table's `<kind>-solidity`.
+fn kind_on_path(chain: &GasRows, entry: &str, kind: &str, precompiled: &[u16]) -> String {
+    let own = |kind: &str| chain.base.iter().any(|b| b.key() == (entry, kind, true));
+    let soft = format!("{kind}-{}", crate::config::GAS_SOLIDITY_PATH);
+    match p256_row(kind) {
+        Some(k) if !precompiled.contains(&k) && (own(&soft) || !own(kind)) => soft,
+        _ => kind.to_owned(),
+    }
+}
+
 /// One part's figure and source, in the lookup order: the chain's rows → the module tables opted in (chain profile order) → the
 /// reference table if opted in; `find` reads the part's row of a table.
 fn part<T>(
@@ -365,14 +392,15 @@ pub(crate) struct OpGas<'a> {
     /// the registry the operation's contract binds (spec 2026-11-19-registry-verify-only-kinds §12: the chain profile's
     /// `registry`), whose verify rows a table answers first ([`verify_row`]); `None`: no registry's rows
     pub registry: Option<&'a str>,
-    /// the PQ verify kinds whose verifier on the registry names a precompile ([`crate::line::precompiled`], per kind, KP-13):
-    /// any other ML-DSA signer's verify row is a `cache` row only (review X-1), any other Falcon signer's a `solidity` row
-    /// ([`verify_row`])
+    /// the kinds whose verifier names a precompile ([`crate::line::precompiled`], per kind, KP-13): any other ML-DSA signer's verify row
+    /// is a `cache` row only (review X-1), any other Falcon or P-256 signer's a `solidity` row ([`verify_row`])
     pub precompiled: &'a [u16],
     /// the kind of every slot that signs where an `msig` signs, an inner `msig`'s own slots beside it ([`msig_part`]); empty: another signer
     pub slots: &'a [u16],
     /// a pool entry's variant (PQP-0118, ZAP-0078: `confidential::pool_gas`, `confidential::pqz_pool::gas`)
     pub variant: Option<&'a str>,
+    /// the execution where it is a sum of rows its caller made (`tax::fit::execution`), in place of the key's one base row
+    pub sum: Option<&'a Sum>,
 }
 
 impl OpGas<'_> {
@@ -380,6 +408,7 @@ impl OpGas<'_> {
     #[cfg(test)]
     pub(crate) const PLAIN: OpGas<'static> = OpGas {
         variant: None,
+        sum: None,
         statement: None,
         len: &|_| Some(0),
         count: &|_| None,
@@ -389,13 +418,13 @@ impl OpGas<'_> {
         attached_slots: &[],
         holder: false,
         registry: None,
-        precompiled: &crate::line::PQ_VERIFY,
+        precompiled: &crate::line::BY_PRECOMPILE,
         slots: &[],
     };
 }
 
 /// [`crate::line::precompiled`] on `chain_profile` for a quote signed by `signer` (an `msig`: by its `slots` too, and by those of an attached `msig` signature) and carrying the attached signature that
-/// `extra` and `message` name ([`attached_kind`]; one of unknown kind may be any accepted kind: every PQ verify kind read).
+/// `extra` and `message` name ([`attached_kind`]; one of unknown kind may be any accepted kind: every PQ verify kind and the P-256 ones read).
 pub(crate) async fn precompiled_for(
     sdk: &crate::Sdk,
     chain_profile: &crate::ChainProfile,
@@ -407,11 +436,8 @@ pub(crate) async fn precompiled_for(
     let mut kinds = [&[signer], slots].concat();
     match attached_kind(extra, message) {
         Some(Some(k)) => kinds.push(k),
-        Some(None) => kinds.extend(crate::line::PQ_VERIFY),
+        Some(None) => kinds.extend([&crate::line::PQ_VERIFY[..], &crate::line::P256].concat()),
         None => {}
-    }
-    if !kinds.iter().any(|k| crate::line::PQ_VERIFY.contains(k)) {
-        return Ok(Vec::new());
     }
     let (_, _, pool) = super::evm(sdk, &chain_profile.key)?;
     Ok(crate::line::precompiled(&pool, chain_profile.registry.as_deref(), &kinds).await)
@@ -424,9 +450,11 @@ pub(crate) async fn precompiled_for(
 /// (the reference table's line rows) is carried for the reader, never quoted: the SDK does not know a holder's depth.
 /// `precompile`: the signer kind's verifier names a precompile ([`crate::line::precompiled`], per kind, KP-13). An ML-DSA
 /// signer whose verifier names none (wave-2 review X-1; ARCH-POS-0018: checked in software, on the registry's cached path)
-/// takes its `cache` rows only, the row of no registry a `cache` row of depth 0; the reference table's ML-DSA rows assume
-/// the precompile (their `stand_in`) and answer only where it is; `own` (the chain profile's own rows, measured on that
-/// chain) takes them as they are. A Falcon signer (A-6): a row's verifier path is read at depth 0 only, `precompile` or
+/// takes its `cache` rows only, the row of no registry a `cache` row of depth 0; the reference table's ML-DSA rows of no path
+/// assume the precompile (their `stand_in`) and answer only where it is; `own` (the chain profile's own rows, measured on that
+/// chain) answers for a kind of two paths by its row of the path read, else by a row of no path, as measured; its row of the
+/// other path never answers, so that a table does (review A-1). A P-256 signer whose verifier runs Solidity likewise takes the `solidity`
+/// rows only, or a row keyed by `registry`, measured through it. A Falcon signer (A-6): a row's verifier path is read at depth 0 only, `precompile` or
 /// `solidity` (a row without one is a `solidity` row); a deeper row's path is the line's, never read as the verifier's. On
 /// Solidity it takes no `precompile` row; on a precompile it takes its `precompile` rows where one answers the quote (keyed
 /// by `registry` or of no registry), else its `solidity` rows, today's answer. That fall-back is safe only while the
@@ -440,9 +468,19 @@ pub(crate) fn verify_row<'r>(
     precompile: bool,
     own: bool,
 ) -> Option<&'r GasVerify> {
-    let cache =
-        (!precompile && !own && scaas_ua::mldsa_cache::parts(signer) > 0).then_some(CACHE_PATH);
+    let p256 = crate::line::P256.contains(&signer);
     let falcon = crate::line::FNDSA.contains(&signer);
+    let software = match (scaas_ua::mldsa_cache::parts(signer), p256 || falcon) {
+        (0, false) => None,
+        (0, true) => Some(crate::config::GAS_SOLIDITY_PATH),
+        _ => Some(CACHE_PATH),
+    };
+    let soft = software.filter(|_| !precompile && !own && !falcon);
+    // the path the verifier runs, for the chain's own rows
+    let read = software.filter(|_| own).map(|s| match precompile {
+        true => PRECOMPILE_PATH,
+        false => s,
+    });
     let bound = |v: &GasVerify| {
         registry.is_some_and(|b| {
             v.line
@@ -462,9 +500,20 @@ pub(crate) fn verify_row<'r>(
         && all
             .clone()
             .any(|v| on_pre(v) && (v.line.registry.is_none() || bound(v)));
-    let of = all
-        .filter(move |v| cache.is_none() || v.line.path.as_deref() == cache)
-        .filter(move |v| !falcon || v.line.depth > 0 || on_pre(v) == want);
+    let exact = all.clone().any(|v| {
+        let at = v.line.depth == 0 && v.line.path.as_deref() == read;
+        at && (v.line.registry.is_none() || bound(v))
+    });
+    let of = all.filter(move |v| match (read, v.line.path.as_deref()) {
+        // `fallback` is a line's at any depth, read of the bound registry's rows only
+        (Some(r), p) => {
+            v.line.depth > 0 || p == Some(r) || p == Some("fallback") || p.is_none() && !exact
+        }
+        (None, p) => {
+            (soft.is_none() || p == soft || p256 && bound(v))
+                && (!falcon || v.line.depth > 0 || on_pre(v) == want)
+        }
+    });
     let keyed = of
         .clone()
         .filter(|v| bound(v))
@@ -476,7 +525,10 @@ pub(crate) fn verify_row<'r>(
             .filter(|v| {
                 v.line.registry.is_none()
                     && v.line.depth == 0
-                    && (falcon || v.line.path.as_deref() == cache)
+                    && match read {
+                        Some(_) => v.line.path.as_deref() != Some("fallback"),
+                        None => falcon || v.line.path.as_deref() == soft,
+                    }
             })
             .max_by_key(|v| v.gas.saturating_add(v.margin))
     })
@@ -501,7 +553,7 @@ fn verify_part(
     items: &dyn Fn(&Option<GasPerItem>) -> Option<u64>,
 ) -> Option<((u64, u64), GasFrom)> {
     part(chain, opt_in, tables, |r| {
-        // the chain profile's own ML-DSA rows were measured on that chain: its path, as they are (review X-1)
+        // the chain profile's own rows were measured on that chain (review X-1)
         let pre = precompiled.contains(&signer);
         let v = verify_row(r, signer, registry, pre, std::ptr::eq(r, chain))?;
         let gas = v.gas.saturating_add(v.margin);
@@ -724,11 +776,25 @@ fn lookup_in(
     };
     let own = |p: &Option<GasPerItem>| items(p, false, op.count).map(|x| x.0);
     let attached = |p: &Option<GasPerItem>| items(p, false, &|_| None).map(|x| x.0);
-    let base = part(chain, opt_in, tables, |r| {
-        let b = r
+    let row = |r: &GasRows| {
+        let bands = r
             .base
             .iter()
-            .find(|b| b.key() == (entry, kind, fresh) && b.variant.as_deref() == op.variant)?;
+            .filter(|b| b.key() == (entry, kind, fresh) && b.variant.as_deref() == op.variant)
+            .collect::<Vec<_>>();
+        // a counted row a band of its count, in rising order: the first that reaches the operation's (none: refused below)
+        let reaches = |b: &&crate::GasBase| {
+            b.per_item.as_ref().is_none_or(|p| {
+                (op.count)(&p.item).is_some_and(|n| p.measured_max.is_none_or(|m| n <= m))
+            })
+        };
+        let at = bands.iter().position(reaches).unwrap_or(0);
+        let b = *bands.get(at)?;
+        // a band's line is not taken below its first point, twice the last of the band before (gas/generate.py holds it)
+        let last = |b: &crate::GasBase| b.per_item.as_ref().and_then(|p| p.measured_max);
+        let first = at.checked_sub(1).and_then(|i| last(bands.get(i)?));
+        let first = first.map_or(0, |n| n.saturating_mul(2).min(last(b).unwrap_or(n)));
+        let count = |i: &str| (op.count)(i).map(|n| n.max(first));
         // the parts of both alike
         let mut g = 0u64;
         if let Some(p) = &b.per_byte {
@@ -747,13 +813,20 @@ fn lookup_in(
         }
         let (mut total, mut regular) = (b.gas, b.regular.unwrap_or(b.gas));
         // review B-2: a second count of the same call (a creation's wraps beside its members)
-        for p in [&b.per_item, &b.per_item_also] {
-            let (whole, part) = items(p, b.regular.is_some(), op.count)?;
+        for (p, n) in [
+            (&b.per_item, &count as &dyn Fn(&str) -> Option<u64>),
+            (&b.per_item_also, op.count),
+        ] {
+            let (whole, part) = items(p, b.regular.is_some(), n)?;
             total = total.saturating_add(whole);
             regular = regular.saturating_add(part);
         }
         Some((total.saturating_add(g), regular.saturating_add(g)))
-    });
+    };
+    let base = match op.sum {
+        Some(((regular, total), from)) => Some(((*total, *regular), from.clone())),
+        None => part(chain, opt_in, tables, row),
+    };
     let verify = match signer {
         MSIG => msig_part(
             chain,
@@ -933,7 +1006,7 @@ pub(crate) fn base_gas(
 /// The quote's figure of a registry write whose calldata is `len` bytes (controller call, owner auto-run 2026-11-19; owner
 /// 2026-11-20): the sum of its base rows `rows` (each `(entry, kind)` by [`base_gas`] at `members`) and of each signing
 /// slot's verify row (`signers`: its kind's excess over the native reference; the slot's bytes are in the calldata already,
-/// a row counting `members` not read: no figure; a kind without a verify row, an ML-DSA one on the registry's cache, the
+/// a row counting `members` not read: no figure; a kind without a verify row on the chain's path, the
 /// regular part of its own registration's row, which holds one check on that path), plus the intrinsic cost and 64 gas a
 /// calldata byte. The margin (owner
 /// 2026-11-20, approved lowering the registry-write margin): a registry write is measured fixed cost, so a row whose
@@ -942,8 +1015,8 @@ pub(crate) fn base_gas(
 /// on the data: a base row of a [`DATA_DEPENDENT`] kind and a slot's verify row of one (a counted row is quoted only up to
 /// its measured count, M18). `None` when any row is missing: the write is then quoted by the node's estimate alone, whole.
 /// The regular figure ([`TxGas::regular`]): the base rows' regular parts, a verify row whole, at most the gas; the sources the first row's and the
-/// first slot's. `precompiled`: the slots' kinds whose verifier names a precompile, a slot's row read on its own path
-/// ([`verify_row`]).
+/// first slot's. `precompiled`: the kinds whose verifier names a precompile, a slot's row and a base row that holds a check read on
+/// their own path ([`verify_row`], [`kind_on_path`]).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn registry_gas(
     chain: &GasRows,
@@ -964,6 +1037,7 @@ pub(crate) fn registry_gas(
         }
     };
     for (entry, kind) in rows {
+        let kind = &kind_on_path(chain, entry, kind, precompiled);
         let Some((x, y, from)) = base_gas(chain, opt_in, tables, entry, kind, members)? else {
             return Ok(None);
         };
@@ -978,6 +1052,7 @@ pub(crate) fn registry_gas(
             .map(|((v, _), from)| (v, from))
             .or_else(|| {
                 let kind = format!("ua-{s:#06x}");
+                let kind = kind_on_path(chain, "register", &kind, precompiled);
                 let row = base_gas(chain, opt_in, tables, "register", &kind, 0);
                 row.ok().flatten().map(|(_, regular, from)| (regular, from))
             })
@@ -2206,6 +2281,30 @@ mod tests {
         );
     }
 
+    /// One key twice is refused but as bands of one count, each with a `measured_max` above the one before.
+    #[test]
+    fn gas_table_bands_parse() {
+        let row = |item: &str, max: &str| {
+            let p = format!(
+                r#","source":"s","item":"{item}","per_item":{{"gas":100,"base_count":0,"source":"s"{max}}}}}"#
+            );
+            b(98_000, 97_947).replace(r#","source":"s"}"#, &p)
+        };
+        let max = |n: u8| format!(r#","measured_max":{n}"#);
+        let parses = |rows: [String; 2]| GasTable::parse(&file(&rows.join(","), "")).is_ok();
+        assert!(parses([row("legs", &max(2)), row("legs", &max(8))]));
+        for bad in [
+            [row("legs", &max(8)), row("legs", &max(2))],
+            [row("legs", &max(8)), row("legs", &max(8))],
+            [row("legs", &max(2)), row("members", &max(8))],
+            [row("legs", &max(2)), row("legs", "")],
+            [row("legs", ""), row("legs", &max(8))],
+            [b(98_000, 97_947), row("legs", &max(8))],
+        ] {
+            assert!(!parses(bad.clone()), "{bad:?}");
+        }
+    }
+
     /// EIP-8037: a base row's `regular` (held like a figure) and its `per_item`'s `regular` are read; on a counted row they come
     /// together; never on a verify row; a `regular` part with a key outside the format is `GasFieldUnknown`.
     #[test]
@@ -2466,7 +2565,7 @@ mod tests {
                 let part = &r["regular"];
                 let (_, ks) = part["source"].as_str().unwrap().split_once('#').unwrap();
                 assert_eq!(
-                    ks.split(',').map(key).max(),
+                    ks.split(',').filter(|k| !counted_at(k)).map(key).max(),
                     part["measured"].as_u64(),
                     "{r}"
                 );
@@ -2492,6 +2591,11 @@ mod tests {
             // ruling 2 (A4: every verify row): a verify row's `sig_bytes`, measured beside its delta
             if let Some(n) = r.get("sig_bytes").filter(|_| r.get("signer").is_some()) {
                 let k = keys.strip_suffix("_delta").unwrap();
+                // one signature on either path: its bytes are measured once
+                let path = r["path"]
+                    .as_str()
+                    .map_or(String::new(), |p| format!("_{p}"));
+                let k = k.strip_suffix(&path).unwrap();
                 assert_eq!(key(&format!("{k}_sig_bytes")), n.as_u64().unwrap(), "{r}");
                 assert_eq!(
                     native_sig,
@@ -2552,14 +2656,18 @@ mod tests {
             let (kind, entry) = (r["kind"].as_str().unwrap(), r["entry"].as_str().unwrap());
             let held = r["source"].as_str().is_some_and(|s| s.contains(MEASURED));
             let checked = kind == "pqz" && one.contains(&entry);
-            assert_eq!(held, checked || statement(entry, kind).is_some(), "{r}");
+            // a part of a taxed payment has no check, its form has
+            let form = kind.strip_prefix("pqz.");
+            let part = form.is_some_and(|f| !f.starts_with(['0', '1']));
+            let stated = !part && statement(entry, kind).is_some();
+            assert_eq!(held, checked || stated, "{r}");
             if !held {
                 continue;
             }
             entries.insert(entry.to_owned());
             for part in [r, &r["regular"]] {
                 let (_, keys) = part["source"].as_str().unwrap().split_once('#').unwrap();
-                let whole = keys.split(',').map(|k| {
+                let whole = keys.split(',').filter(|k| !counted_at(k)).map(|k| {
                     let (a, b) = k.split_once('-').unwrap();
                     assert_eq!(b, MEASURED, "{r}");
                     m[a].as_u64().unwrap()
@@ -2568,8 +2676,112 @@ mod tests {
                 assert!(sum >= was && sum - was < 2_000, "{sum} for {was}: {r}");
             }
         }
-        // every entry of a statement with a row at all, and the three: the unmeasured ones have none to hold it in
-        assert_eq!(entries.len(), 5 + one.len(), "{entries:?}");
+        // every entry of a statement, and the three
+        assert_eq!(entries.len(), 8 + one.len(), "{entries:?}");
+    }
+
+    /// Whether the pin `k` is a counted entry's at one count (`…_n4_fresh_…`), which its line is at or above, and not the line's own.
+    fn counted_at(k: &str) -> bool {
+        k.split('_').any(|p| {
+            p.strip_prefix('n')
+                .is_some_and(|n| n.parse::<u16>().is_ok())
+        })
+    }
+
+    /// CLI-SDK-0009's second Change, "Rows": the PQZ multi transfers and each form of the taxed payment have their figure in the
+    /// reference table, the holder's check twice in it at what its kind costs on the chain's path; a kind without a check there has none,
+    /// nor a transfer of more legs than were measured.
+    #[cfg(feature = "pqz")]
+    #[test]
+    fn the_pqz_debits_measured_last_are_quoted() {
+        use crate::tax::fit::{execution, TaxForm};
+        const MLDSA65: u16 = 0x0131;
+        const SOFT: u64 = 19_000_000;
+        let tables = [GasTable::parse(reference_file()).unwrap()];
+        let opt_in = all(&[REFERENCE]);
+        let hard = &tables[0].rows.verify;
+        let hard = hard
+            .iter()
+            .find(|v| v.signer == MLDSA65 && v.line.depth == 0);
+        let hard = hard.unwrap().gas;
+        let mut soft = GasRows::default();
+        soft.verify.push(kp(MLDSA65, SOFT, None, 0, None));
+        let chains = [(GasRows::default(), vec![MLDSA65]), (soft, vec![])];
+        let forms = (0..8u8).map(|n| TaxForm {
+            opening: n & 4 != 0,
+            hidden_fee: n & 2 != 0,
+            audited: n & 1 != 0,
+            envelopes: u8::from(n & 4 == 0),
+            reference: n & 4 != 0,
+            credits: 2,
+            ..Default::default()
+        });
+        let taxed = forms.map(|f| ("mtxConfidentialPayWithTax", Some(f)));
+        let multi = ["mtxConfidentialTransfer", "mtxConfidentialTransferCompact"];
+        for (entry, form) in taxed.chain(multi.map(|e| (e, None))) {
+            let at = |(chain, precompiled): &(GasRows, Vec<u16>), signer, legs| {
+                let of = |f| execution(chain, &opt_in, &tables, entry, &TaxForm { signer, ..f });
+                let sum = form.and_then(|f| of(f).unwrap());
+                let op = OpGas {
+                    sum: sum.as_ref(),
+                    count: &|i| (i == "legs").then_some(legs),
+                    statement: statement(entry, "pqz"),
+                    precompiled,
+                    ..OpGas::PLAIN
+                };
+                let key = (entry, "pqz", signer, true);
+                lookup_in(chain, &opt_in, &tables, None, key, &op)
+            };
+            let [on, off] = [0, 1].map(|i| at(&chains[i], MLDSA65, 8).unwrap().unwrap());
+            assert_eq!(off.total - on.total, 2 * (SOFT - hard), "{entry} {form:?}");
+            assert_eq!(off.regular - on.regular, 2 * (SOFT - hard), "{entry}");
+            assert!(on.total > on.regular && on.regular > 2 * hard, "{entry}");
+            assert_eq!(on.from.base, GasFrom::Reference);
+            assert_eq!(at(&chains[0], 0x0777, 8).unwrap(), None, "{entry}");
+            let nine = at(&chains[0], MLDSA65, 9);
+            let refused = matches!(nine, Err(SdkError::GasCountUnknown));
+            assert_eq!(refused, form.is_none(), "{entry}");
+        }
+    }
+
+    /// ARCH-POS-0018: a multi transfer's figure is its measurement at every count of legs the token takes, in both parts, so a cap refuses
+    /// none that fits: two legs of the dearest holder's kind are under 2^24, where one line over the four counts was above it.
+    #[cfg(feature = "pqz")]
+    #[test]
+    fn a_multi_transfers_figure_is_its_measurement_at_each_count() {
+        const DEAREST: u16 = 0x0135;
+        let tables = [GasTable::parse(reference_file()).unwrap()];
+        let opt_in = all(&[REFERENCE]);
+        let m = sdk_gas_pins();
+        let check = m["verify_0x0131_delta"].as_u64().unwrap();
+        for entry in ["mtxConfidentialTransfer", "mtxConfidentialTransferCompact"] {
+            // 3 legs, between the bands (the token takes 1, 2, 4 and 8): the upper one's first point, not its line below it
+            for (legs, band, at) in [(1, 2, 1), (2, 2, 2), (3, 8, 4), (4, 8, 4), (8, 8, 8)] {
+                let pin = |part: &str| {
+                    let v = ["normal", "normal_reg", "wrapped", "wrapped_reg"];
+                    let pre = format!("pqz_{entry}_le{band}_n{at}_fresh");
+                    let of = |v| m[format!("{pre}_{v}{part}")].as_u64().unwrap();
+                    v.map(of).into_iter().max().unwrap() - check
+                };
+                let op = OpGas {
+                    count: &|i| (i == "legs").then_some(legs),
+                    statement: statement(entry, "pqz"),
+                    ..OpGas::PLAIN
+                };
+                let key = (entry, "pqz", DEAREST, true);
+                let x = lookup_in(&GasRows::default(), &opt_in, &tables, None, key, &op);
+                let x = x.unwrap().unwrap();
+                let v = tables[0].rows.verify.iter().find(|v| v.signer == DEAREST);
+                let checks = v.map(|v| 2 * (v.gas + v.margin)).unwrap();
+                for (got, want) in [(x.total, pin("")), (x.regular, pin("_regular"))] {
+                    let over = (got - checks).checked_sub(want);
+                    assert!(over.is_some_and(|o| o < 2_000), "{entry} {legs}: {over:?}");
+                }
+                // the calldata's standard side: 80,000 bytes are more than two legs have
+                let fits = x.regular + 21_000 + 80_000 * 16 <= 1 << 24;
+                assert_eq!(fits, legs <= 2, "{entry} {legs}: {}", x.regular);
+            }
+        }
     }
 
     /// Each signature the entry has checked, at this chain's check for its key: a debit's two are its holder's kind's row twice, on
@@ -2696,8 +2908,26 @@ mod tests {
                 continue;
             }
             let (kind, entry) = (r["kind"].as_str().unwrap(), r["entry"].as_str().unwrap());
-            let fresh = vars(&format!("{kind}_{entry}_fresh_"));
-            let ua = vars(&format!("{kind}_{entry}_ua_"));
+            // a PQZ taxed payment's row a form, its pins named by it; a part of one, and a form that no lane's envelope signs, has none
+            let (kind, tag) = match kind.strip_prefix("pqz.").map(str::as_bytes) {
+                Some([s @ b'0'..=b'1', f, a]) if inputs["taxed"][entry]["envelope"] == true => {
+                    let [s, f, a] = [s, f, a].map(|c| char::from(*c));
+                    ("pqz", format!("S{s}F{f}A{a}_"))
+                }
+                Some(_) => {
+                    assert!(r.get("ua_extra").is_none(), "{r}");
+                    continue;
+                }
+                None => (kind, String::new()),
+            };
+            // a band's row, its pins named by it
+            let bands = inputs["bands"].as_object().unwrap();
+            let mut names = bands.iter().filter(|(_, e)| *e == entry).map(|b| b.0);
+            let cited = r["source"].as_str().unwrap();
+            let named = |b: &&String| kind == "pqz" && cited.contains(&format!("_{b}_"));
+            let entry = names.find(named).map_or(entry, String::as_str);
+            let fresh = vars(&format!("{kind}_{entry}_fresh_{tag}"));
+            let ua = vars(&format!("{kind}_{entry}_ua_{tag}"));
             let x = r.get("ua_extra");
             if native("kinds", kind) || native("entries", entry) {
                 assert!(x.is_none() && ua.is_empty(), "native-only {r}");
@@ -2752,7 +2982,8 @@ mod tests {
                 let worst = ua
                     .iter()
                     .map(|v| {
-                        let k = |w: &str| m[format!("{kind}_{entry}_{w}_{v}")].as_i64().unwrap();
+                        let k =
+                            |w: &str| m[format!("{kind}_{entry}_{w}_{tag}{v}")].as_i64().unwrap();
                         k("ua") - k("fresh") - m["verify_0x0108_delta"].as_i64().unwrap()
                     })
                     .max()
@@ -2891,9 +3122,17 @@ mod tests {
                 }
             }
         }
-        for k in [0x0132u16, 0x0135] {
-            let v = t.rows.verify.iter().find(|v| v.signer == k).unwrap();
-            let h = format!("verify_{k:#06x}");
+        for (k, path) in [
+            (0x0132u16, None),
+            (0x0135, None),
+            (0x0130, Some(CACHE_PATH)),
+            (0x0131, Some(CACHE_PATH)),
+            (0x0134, Some(CACHE_PATH)),
+        ] {
+            let mut of = t.rows.verify.iter().filter(|v| v.signer == k);
+            let v = of.find(|v| v.line.path.as_deref() == path).unwrap();
+            let h = path.map_or(String::new(), |p| format!("_{p}"));
+            let h = format!("verify_{k:#06x}{h}");
             let safe = key(&format!("{h}_delta")) - key(&format!("{h}_varied_extra"))
                 + key(&format!("{h}_safety_extra"));
             assert!(
@@ -3784,7 +4023,7 @@ mod tests {
                 0x0101,
                 &[],
                 None,
-                &crate::line::PQ_VERIFY,
+                &crate::line::BY_PRECOMPILE,
                 from.as_ref(),
                 500,
                 None,
@@ -4006,7 +4245,7 @@ mod tests {
     /// `sig_bytes` (ruling 2).
     #[test]
     fn reference_table_covers_every_quotable_key() {
-        use super::super::prepared::{BY_VARIANT, QUOTABLE, UNMEASURED};
+        use super::super::prepared::{BY_FORM, BY_VARIANT, QUOTABLE, UNMEASURED};
         use scaas_ua::wallet::entries::{entry_rows, unsigned_rows};
         let t = GasTable::parse(reference_file()).unwrap();
         let mut preparable: Vec<(String, String)> = entry_rows()
@@ -4032,7 +4271,8 @@ mod tests {
                 .collect()
         };
         let (q, u, v) = (pairs(QUOTABLE), pairs(UNMEASURED), pairs(BY_VARIANT));
-        let mut both: Vec<_> = q.iter().chain(&u).chain(&v).cloned().collect();
+        let f = pairs(BY_FORM);
+        let mut both: Vec<_> = q.iter().chain(&u).chain(&v).chain(&f).cloned().collect();
         both.sort();
         let n = both.len();
         both.dedup();
@@ -4055,6 +4295,14 @@ mod tests {
         for (e, k) in &v {
             let rows = || t.rows.base.iter().filter(|b| b.entry == *e && b.kind == *k);
             assert!(rows().count() > 0 && rows().all(|b| b.fresh), "{e} {k}");
+        }
+        for (e, k) in &f {
+            for form in 0..8 {
+                let kind = format!("{k}.{form:03b}");
+                let mut rows = t.rows.base.iter();
+                let row = rows.find(|b| b.key() == (e.as_str(), kind.as_str(), true));
+                assert!(row.is_some_and(|b| b.variant.is_none()), "{e} {kind}");
+            }
         }
         for (e, k) in &u {
             assert!(
@@ -4228,6 +4476,15 @@ mod tests {
             by(&empty, &t, &[1, 0x0134, MSIG, 1, 1]),
             (Some(want), false)
         );
+        // a member off its precompile: its own path's row
+        let soft = verify_row(&t.rows, 0x0134, None, false, false).unwrap();
+        assert_eq!(soft.line.path.as_deref(), Some(CACHE_PATH));
+        let (tables, unknown) = (std::slice::from_ref(&t), std::cell::Cell::new(false));
+        let opt_in = [REFERENCE.to_string()];
+        let g = msig_part(&empty, &opt_in, tables, &[1, 0x0134], None, &[], &unknown);
+        let bytes = 2 * 192 + eoa_len + soft.sig_bytes;
+        let gas = own + 2 * each + soft.gas + bytes * bytes / 32_768;
+        assert_eq!(g.unwrap().0, (gas, own_len + bytes));
         for no_row in [2, 0x0121] {
             assert_eq!(by(&empty, &t, &[1, no_row]), (None, false), "{no_row:#06x}");
         }
@@ -4615,15 +4872,133 @@ mod tests {
         );
     }
 
-    /// KP-13: the parser reads `solidity` only as a Falcon verifier's path (depth 0, never a write row); `precompile` stays
+    /// A P-256 kind whose verifier runs Solidity takes its Solidity row, for a signer and for an `msig` slot, never the precompile's
+    /// (the cheaper); a chain's own row of no path and a row keyed by the bound registry answer first, as measured there.
+    #[test]
+    fn a_p256_check_without_its_precompile_is_quoted_by_its_solidity_row() {
+        let t = GasTable::parse(reference_file()).unwrap();
+        for k in crate::line::P256 {
+            let at = |path: Option<&str>| {
+                let mut of = t.rows.verify.iter().filter(|v| v.signer == k);
+                let is =
+                    |v: &&crate::GasVerify| v.line.path.as_deref() == path && v.line.depth == 0;
+                of.find(is).unwrap().gas
+            };
+            let (hard, soft) = (at(None), at(Some("solidity")));
+            assert!(soft > hard + 150_000, "{k:#06x}: {hard}, {soft}");
+            let on = |pre| verify_row(&t.rows, k, None, pre, false).unwrap().gas;
+            assert_eq!((on(true), on(false)), (hard, soft), "{k:#06x}");
+            let slot = |by: &[u16]| {
+                let (unknown, empty) = (std::cell::Cell::new(false), GasRows::default());
+                let (opt_in, t) = ([REFERENCE.to_string()], std::slice::from_ref(&t));
+                let g = msig_part(&empty, &opt_in, t, &[1, k], None, by, &unknown);
+                g.unwrap().0 .0
+            };
+            assert_eq!(
+                slot(&[]) - slot(&crate::line::P256),
+                soft - hard,
+                "{k:#06x}"
+            );
+            let mut own = verify_only(77_000);
+            own.verify[0].signer = k;
+            assert_eq!(verify_row(&own, k, None, false, true).unwrap().gas, 77_000);
+            assert!(verify_row(&own, k, None, false, false).is_none());
+            own.verify[0].line.registry = Some(REG_A.into());
+            assert_eq!(
+                verify_row(&own, k, Some(REG_A), false, false).unwrap().gas,
+                77_000
+            );
+        }
+    }
+
+    /// Among the chain's own rows the one of the path its verifier runs answers first, then a row of no path, as measured there; the
+    /// other path's never does, and does not keep the reference's from answering. For each class of kinds with two paths, on both, in
+    /// either order of the rows, keyed by the bound registry or of none; a deeper row's path stays the line's.
+    #[test]
+    fn a_chains_own_row_answers_on_the_path_read() {
+        let hard = PRECOMPILE_PATH;
+        for (k, soft) in [
+            (0x0101u16, crate::config::GAS_SOLIDITY_PATH),
+            (0x0100, crate::config::GAS_SOLIDITY_PATH),
+            (0x0130, CACHE_PATH),
+            (0x0134, CACHE_PATH),
+            (0x0132, crate::config::GAS_SOLIDITY_PATH),
+        ] {
+            let reference = GasTable::parse(reference_file()).unwrap();
+            let of = |own: &GasRows, reg, pre: bool| {
+                let on: &[u16] = if pre { &[k] } else { &[] };
+                let t = std::slice::from_ref(&reference);
+                verify_part(own, &all(&[REFERENCE]), t, k, reg, on, &|_| Some(0)).unwrap()
+            };
+            for (reg, pre) in [
+                (None, true),
+                (None, false),
+                (Some(REG_A), true),
+                (Some(REG_A), false),
+            ] {
+                let (read, other) = if pre { (hard, soft) } else { (soft, hard) };
+                let row = |gas, path| kp(k, gas, path, 0, reg);
+                let own = |rows: &[GasVerify]| GasRows {
+                    base: vec![],
+                    verify: rows.to_vec(),
+                };
+                let (a, b, c) = (row(11, Some(read)), row(22, None), row(33, Some(other)));
+                let first = |rows: &[GasVerify]| {
+                    let back: Vec<_> = rows.iter().rev().cloned().collect();
+                    let g = of(&own(rows), reg, pre);
+                    assert_eq!(
+                        g,
+                        of(&own(&back), reg, pre),
+                        "{k:#06x} {pre}: the rows' order"
+                    );
+                    ((g.0).0, g.1)
+                };
+                let what = format!("{k:#06x} {reg:?} precompile {pre}");
+                assert_eq!(
+                    first(&[a.clone(), b.clone(), c.clone()]),
+                    (11, GasFrom::Chain),
+                    "{what}"
+                );
+                assert_eq!(first(&[a, c.clone()]), (11, GasFrom::Chain), "{what}");
+                assert_eq!(first(&[b, c.clone()]), (22, GasFrom::Chain), "{what}");
+                let none = of(&own(&[]), reg, pre);
+                assert_eq!(none.1, GasFrom::Reference);
+                assert_eq!(first(&[c]), ((none.0).0, GasFrom::Reference), "{what}");
+            }
+        }
+    }
+
+    /// ARCH-POS-0018: an ML-DSA kind has a row a path, each named: off its precompile the quote takes the registry's cached check,
+    /// never the precompile's (the cheaper) and never the `uncached` one, which no registry accepts, not even as the only row left.
+    #[test]
+    fn a_software_check_is_quoted_by_its_cached_row_alone() {
+        let mut rows = GasTable::parse(reference_file()).unwrap().rows;
+        for k in [0x0130u16, 0x0131, 0x0134] {
+            let at = |path: Option<&str>| {
+                let mut of = rows.verify.iter().filter(|v| v.signer == k);
+                of.find(|v| v.line.path.as_deref() == path).unwrap().gas
+            };
+            let (hard, soft, whole) = (at(None), at(Some(CACHE_PATH)), at(Some("uncached")));
+            assert!(hard < soft && soft < whole, "{k:#06x}");
+            let on = |pre| verify_row(&rows, k, None, pre, false).map(|v| v.gas);
+            assert_eq!((on(true), on(false)), (Some(hard), Some(soft)), "{k:#06x}");
+        }
+        let is_cache = |v: &crate::GasVerify| v.line.path.as_deref() == Some(CACHE_PATH);
+        rows.verify.retain(|v| !is_cache(v));
+        assert!(verify_row(&rows, 0x0131, None, false, false).is_none());
+    }
+
+    /// KP-13: the parser reads `solidity` only as a Falcon or a P-256 verifier's path (depth 0, never a write row); `precompile` stays
     /// the line's and the verifier's, told apart by depth.
     #[test]
-    fn solidity_path_parses_only_as_a_falcon_verifier_path() {
+    fn solidity_path_parses_only_as_a_verifier_path() {
         let row = |signer: u64, extra: &str| {
             v(signer, 1_000, 900).replace(r#""sig_bytes":0"#, &format!(r#""sig_bytes":0{extra}"#))
         };
         for ok in [
             row(0x0132, r#","path":"solidity""#),
+            row(0x0100, r#","path":"solidity""#),
+            row(0x0101, r#","path":"solidity""#),
             row(
                 0x0135,
                 r#","path":"solidity","registry":"0x5ca00000000000000000000000000000000000a2""#,
@@ -4634,7 +5009,8 @@ mod tests {
         }
         for bad in [
             row(0x0131, r#","path":"solidity""#),
-            row(0x0101, r#","path":"solidity""#),
+            row(0x0102, r#","path":"solidity""#),
+            row(0x0101, r#","path":"solidity","depth":1"#),
             row(0x0132, r#","path":"solidity","depth":1"#),
             row(0x0132, r#","path":"solidity","write":true"#),
         ] {

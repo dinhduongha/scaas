@@ -1527,6 +1527,15 @@ async fn zether_unshield_to_a_derived_recipient() {
         fake_chain::holds(&c, REGISTRY, &to, Some(kind));
         assert_eq!(codes("2").await, ["Ok"; 2], "{kind:#06x}");
     }
+    // each is asked of the token that pays it, on that one's own registry's line (CTR-UA-0073)
+    let line = ["0x5ca00000000000000000000000000000000000d3", REGISTRY];
+    let late = "ReceiverUnregistered";
+    for (token, underlying, want) in [(1, 2, [late, "Ok"]), (2, 1, ["Ok", late])] {
+        for (contract, serves) in [(TOKEN, token), (UNDERLYING, underlying)] {
+            fake_chain::serves(&c, &line, (contract, serves), (&to, 2, 0x0101));
+        }
+        assert_eq!(codes("2").await, want);
+    }
 }
 
 /// M13 (review 2026-11-20), F19: a long `0x0141` list is sampled, not read whole: with 5,000 entries listed, a transfer of

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! PTX-0041 over rows of the tests' own (the entry is unmeasured until its forge rows exist).
+//! PTX-0041 over rows of the tests' own (the reference table's are in `op::gas`).
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 use super::*;
 use crate::{GasBase, GasLine, GasRows, GasVerify, SdkError};
@@ -79,7 +79,7 @@ const FULL: TaxForm = TaxForm {
     signer: 0,
     credits: 0,
     materialised: false,
-    verdicts: 0,
+    public_fee: false,
 };
 
 fn run(p: &GasRows, f: &TaxForm, cap: Option<u64>, block: u64) -> Result<(), SdkError> {
@@ -91,6 +91,7 @@ fn run(p: &GasRows, f: &TaxForm, cap: Option<u64>, block: u64) -> Result<(), Sdk
         registry: None,
         tables: &[],
         precompiled: &[FNDSA512, MLDSA87],
+        verdict: (0, 0),
     };
     fits(&t, f, cap, block)
 }
@@ -204,6 +205,64 @@ fn tax_fit_missing_rows() {
     );
 }
 
+/// The one sum the fit and the quote read: the form and each part as often as the payment has it, a public fee's and a derived buyer's
+/// additions once each, the coarsest source, and neither a check of the buyer's key nor calldata.
+#[test]
+fn tax_execution_is_the_form_and_its_parts() {
+    use crate::op::gas::GasFrom;
+    let mut p = chain();
+    let form = p.base.iter_mut().find(|b| b.kind == "pqz.111").unwrap();
+    (form.fee_extra, form.ua_extra) = (Some(7), Some(1_100));
+    let of = |p: &GasRows, f: &TaxForm| execution(p, &[], &[], ENTRY, f).map(|x| x.map(|x| x.0));
+    let f = TaxForm {
+        credits: 3,
+        envelopes: 2,
+        auditor_word: true,
+        ..FULL
+    };
+    let sum = (
+        12_000_000 + 3 * 300_000 + 2 * 500_000 + 1_000_000,
+        60_000_000 + 900_000 + 7_000_000 + 2_200_000,
+    );
+    assert_eq!(of(&p, &f).unwrap(), Some(sum));
+    let public_fee = TaxForm {
+        public_fee: true,
+        ..f
+    };
+    assert_eq!(of(&p, &public_fee).unwrap(), Some((sum.0 + 7, sum.1 + 7)));
+    let derived = TaxForm {
+        signer: FNDSA512,
+        ..f
+    };
+    assert_eq!(
+        of(&p, &derived).unwrap(),
+        Some((sum.0 + 1_100, sum.1 + 1_100))
+    );
+    // no row of the form: no answer; none of a part: `GasUnquoted`; a counted row answers nothing
+    let other = TaxForm {
+        audited: false,
+        ..f
+    };
+    assert_eq!(of(&p, &other).unwrap(), None);
+    let mut q = p.clone();
+    q.base.retain(|b| b.kind != "pqz.credit");
+    assert!(matches!(of(&q, &f), Err(SdkError::GasUnquoted)));
+    // a part another table gives names the sum by that table
+    let tables = [crate::GasTable {
+        name: "m".into(),
+        family: "evm".into(),
+        rows: p.clone(),
+    }];
+    let from = |own: &GasRows| {
+        let ((_, total), from) = execution(own, &["m".into()], &tables, ENTRY, &f)
+            .unwrap()
+            .unwrap();
+        (total, from)
+    };
+    assert_eq!(from(&p), (sum.1, GasFrom::Chain));
+    assert_eq!(from(&q), (sum.1, GasFrom::Module("m".into())));
+}
+
 /// Every form of the payment: its opening, hidden fee and auditor's copy, its envelopes and reference.
 fn forms() -> impl Iterator<Item = TaxForm> {
     let bits = |n: u32| (n & 1 == 1, n & 2 == 2, n & 4 == 4, n & 8 == 8);
@@ -295,7 +354,7 @@ fn whole_chain() -> GasRows {
 /// one gas under either is refused, on each side of the regular figure.
 #[test]
 fn tax_fit_is_a_transactions() {
-    fn t(rows: &GasRows) -> Tables<'_> {
+    fn t(rows: &GasRows, verdict: (u64, u64)) -> Tables<'_> {
         Tables {
             entry: ENTRY,
             calldata: TaxForm::calldata,
@@ -304,6 +363,7 @@ fn tax_fit_is_a_transactions() {
             registry: None,
             tables: &[],
             precompiled: &[FNDSA512, MLDSA87],
+            verdict,
         }
     }
     // two checks of the buyer's key and two signatures of 100 bytes: its envelope's and its statement's
@@ -312,21 +372,27 @@ fn tax_fit_is_a_transactions() {
         ..FULL
     };
     let p = whole_chain();
-    for (light, by_floor) in [(false, false), (true, true)] {
+    // and what a token's verifier adds: its signatures' checks and bytes
+    let sides = [(false, false), (true, true)];
+    let cases = sides.map(|s| [(0, 0), (50_000, 3_309)].map(|v| (s, v)));
+    for ((light, by_floor), v) in cases.into_iter().flatten() {
         let mut p = p.clone();
         if light {
             for b in p.base.iter_mut().filter(|b| b.entry == ENTRY) {
                 (b.gas, b.regular) = (b.gas - b.regular.unwrap(), Some(0));
             }
         }
-        let n = PAID.calldata() as u64 + 2 * 100;
-        let exec = if light { 0 } else { 13_000_000 } + 2 * 3_000_000;
+        let n = PAID.calldata() as u64 + 2 * 100 + v.1;
+        let exec = if light { 0 } else { 13_000_000 } + 2 * 3_000_000 + v.0;
         let state = 49_000_000;
         let (floor, standard) = (21_000 + 64 * n, 21_000 + 16 * n + exec);
         assert_eq!(floor > standard, by_floor);
         let regular = floor.max(standard);
-        assert_eq!(t(&p).cost(&PAID).unwrap(), Some((regular, regular + state)));
-        let at = |cap, block| fits(&t(&p), &PAID, Some(cap), block);
+        assert_eq!(
+            t(&p, v).cost(&PAID).unwrap(),
+            Some((regular, regular + state))
+        );
+        let at = |cap, block| fits(&t(&p, v), &PAID, Some(cap), block);
         assert!(at(regular, regular + state).is_ok());
         let f = refused(at(regular - 1, regular + state));
         assert_eq!((f.regular_gas, f.regular_cap), (regular, Some(regular - 1)));
@@ -361,6 +427,7 @@ fn tax_fit_is_the_quotes_figure() {
                 registry: None,
                 tables: &[],
                 precompiled: &[],
+                verdict: (0, 0),
             };
             let fit = t.cost(&f).unwrap().unwrap();
             for proof in [MAX_PROOF_PQZL, 60_000] {

@@ -16,6 +16,7 @@ import {IPqzPool} from "../../../src/pqz/pool/IPqzPool.sol";
 import {
     PqzPoolAspRoot,
     PqzPoolDelivery,
+    PqzPoolDepositRecord,
     PqzPoolDigest,
     PqzPoolLink,
     PqzPoolLinkOpen,
@@ -275,6 +276,15 @@ abstract contract PqzPoolGasBase is PqzPoolLinkBase, PqzPoolPins {
         return string.concat("pqz_pool_", entry, "_", vm.replace(variant, "-", "_"));
     }
 
+    /// `t` after one `setAuditor`: from epoch 1 on an audited payout writes the epoch's word beside its entry (`PqzCore._recordShared`),
+    /// which no key names. The auditor's UA stays, so every statement does.
+    function _auditorReplaced(address t) internal {
+        uint256 w = uint256(vm.load(t, bytes32(PQZ_ROOT)));
+        vm.store(t, bytes32(PQZ_ROOT), bytes32(w | (1 << 208))); // `auditorEpoch`, slot 0 byte 26
+        (uint32 epoch,,,,) = NormalPqzToken(t).auditorState();
+        assertEq(epoch, 1, "one replacement");
+    }
+
     /// a pinned row's op 13 calls held to `cntA` `APPEND` and `cntP` `PATH` under matrix `m13` when `cntOn`
     bool internal cntOn;
     uint256 internal cntA;
@@ -474,6 +484,7 @@ abstract contract PqzPoolScriptBase is PqzPoolGasBase {
         vm.skip(!has);
         x.t = _make(v);
         _afterMake();
+        if (v.u) _auditorReplaced(x.t);
         x.name = name;
         x.a = v.u;
         x.c1 = v.c;
@@ -490,6 +501,56 @@ abstract contract PqzPoolScriptBase is PqzPoolGasBase {
         x.row0 = string.concat(".tokens[", vm.toString(i), "]");
         x.tok = string.concat(x.row0, ".rows[");
         _unmock();
+    }
+
+    /// `poolAssocStep()` 2 (the stored-node association tree): the nodes above leaf `j` that an earlier leaf made are not there, as at
+    /// the token's first insert. None is a sibling of `j`'s path, so the entry's `PATH` input stays.
+    function _assocFresh(uint256 j) private {
+        if (IPqzPool(x.t).poolAssocStep() != 2) return;
+        for (uint256 h = 1; h <= 32; ++h) {
+            if (j >> h != 0) continue;
+            uint256 at = uint256(keccak256(abi.encode(uint256(0), keccak256(abi.encode(h, ROOT + 262))))); // `assocNodes[h][0]`
+            vm.store(x.t, bytes32(at), 0);
+            vm.store(x.t, bytes32(at + 1), 0);
+        }
+    }
+
+    /// The words of a deposit entry `h` of the script that are 0 there and not in use, before its row is pinned, and the call pinned
+    /// then: a row is the dearest a user meets under its key. The hidden deposit's number: above 0 its list word is made and the counter's
+    /// is not, the script's first deposit the other way round, so the state is the same and the regular part is a write over another
+    /// word (the list's word left dirty past its end). The public one: a salt, and the depositor's first deposit. The completion: the
+    /// token's first, of deposit 1 (deposit 0's record again, the leaf the script's next, whose tree rows are loaded). Both are the token's
+    /// first insert into a stored-node association tree (`_assocFresh`).
+    function _inUse(bytes32 h, bytes memory cd) internal returns (bytes memory) {
+        if (h == keccak256("mtxPoolDepositHidden")) {
+            (IPqzToken.PqzTransferArgs memory a,,,,) = _row(x.name);
+            bytes32 list = keccak256(abi.encode(a.fromUA, ROOT + S_DEPOSITS_OF));
+            vm.store(x.t, keccak256(abi.encode(list)), bytes32(type(uint256).max));
+        } else if (h == keccak256("mtxPoolDepositPublic")) {
+            (PqzPoolPublicDeposit memory p,,,,) = _rowPub(x.name);
+            vm.store(x.t, keccak256(abi.encode(p.depositor, ROOT + S_DEPOSITS_OF)), 0);
+            p.salt = bytes16(uint128(0x5A17));
+            _assocFresh(uint64(_pw(x.t, S_DEPOSIT_COUNT)));
+            return abi.encodeCall(IPqzPool.mtxPoolDepositPublic, (p, _pqAuth()));
+        } else if (h == keccak256("mtxPoolDepositComplete")) {
+            bytes32 rec = keccak256(abi.encode(uint256(0), ROOT + S_DEPOSITS));
+            bytes32 next = keccak256(abi.encode(uint256(1), ROOT + S_DEPOSITS));
+            for (uint256 i; i < 7; ++i) {
+                vm.store(x.t, bytes32(uint256(next) + i), vm.load(x.t, bytes32(uint256(rec) + i)));
+            }
+            bytes32 sink = vm.load(x.t, keccak256(abi.encode(uint256(0), ROOT + S_SINK_CREDIT)));
+            vm.store(x.t, keccak256(abi.encode(uint256(1), ROOT + S_SINK_CREDIT)), sink);
+            vm.store(x.t, bytes32(ROOT), bytes32(_pw(x.t, 0) + (1 << 64))); // `reservedLeaves`
+            _counted(address(this), x.t, cd, 0, 0, "deposit 0's completion");
+            vm.store(x.t, bytes32(ROOT + S_COMPLETED), 0);
+            _assocFresh(1);
+            Row memory w = _row2(x.name);
+            w.n.depositNo = 1;
+            (,,, w.n.leaf,) = _rowPub(x.name);
+            bytes memory st = IPqzPool(x.t).poolNoteInStatement(w.n);
+            return abi.encodeCall(IPqzPool.mtxPoolDepositComplete, (w.n, w.proof, _pv(x.t, 8, st, w.proof)));
+        }
+        return cd;
     }
 
     /// a hook after the token is made (a grant, before the mocks are cleared)
@@ -556,15 +617,26 @@ abstract contract PqzPoolScriptBase is PqzPoolGasBase {
         }
         if (mode == PIN) {
             // each pinned row's op 13 calls held to §10.1's table too (`test_treeWrites_callsPerEntry` names the check)
-            (cntOn, cntA, cntP) = (true, a, p);
-            if (h == keccak256("mtxPoolDepositHidden")) {
-                uint256 s = vm.snapshotState();
-                _row(_key("mtxPoolDepositHidden_UAEnvelope", x.name), x.t, _cdHiddenTwin());
-                vm.revertToState(s);
+            bool hidden = h == keccak256("mtxPoolDepositHidden");
+            bool dep = hidden || h == keccak256("mtxPoolDepositPublic") || h == keccak256("mtxPoolDepositComplete");
+            uint256 s = vm.snapshotState();
+            bytes memory used;
+            if (dep) {
+                mode = QUIET; // what a completion lands before its row
+                used = _inUse(h, cd);
+                mode = PIN;
             }
-            _row(_key(e, x.name), x.t, cd);
+            (cntOn, cntA, cntP) = (true, a, p);
+            if (hidden) {
+                uint256 s1 = vm.snapshotState();
+                _row(_key("mtxPoolDepositHidden_UAEnvelope", x.name), x.t, _cdHiddenTwin());
+                vm.revertToState(s1);
+            }
+            _row(_key(e, x.name), x.t, dep ? used : cd);
             cntOn = false;
-            return;
+            if (!dep) return;
+            // the script goes on from its own deposit
+            vm.revertToState(s);
         }
         _counted(address(this), x.t, cd, a, p, e);
     }
@@ -1240,12 +1312,22 @@ contract PqzPoolFirstInsertGasTest is PqzPoolGasBase {
 /// `PRECOMPILE` `CREATOR` token with the auditor (`A0C1L0U1`, n2048-kmax1024's pinned shape), the change at index 0
 /// (`append-seq-0`'s op 13 row), the set's largest proof of the relation, op 10 accepted on exactly its input at the
 /// stand-in's prices. Pinned as `pqz_pool_mtxPoolWithdrawHidden_k4_precompile_mds_all_A0C1L0U1` (`pool_ceilings.py`'s
-/// two-leg `WITHDRAW-HIDDEN` work reads it). UNAUDITED.
+/// two-leg `WITHDRAW-HIDDEN` work reads it); the same without the creator's memo, `..._A0C0L0U1`, is what a token of the default
+/// pool configuration with an auditor runs. UNAUDITED.
 contract PqzPoolMergedTwoLegGasTest is PqzPoolGasBase {
     function test_gas_mergedTwoLeg_auditor() public {
+        _merged(V(4, false, 0, ALL, true, false, true));
+    }
+
+    function test_gas_mergedTwoLeg_auditorNoMemo() public {
+        _merged(V(4, false, 0, ALL, false, false, true));
+    }
+
+    function _merged(V memory v) internal {
         vm.skip(!PqzSet.POOL_MERGED_WITHDRAW || keccak256(bytes(PqzSet.NAME)) != keccak256("n2304-kmax4096"));
-        address t = _make(V(4, false, 0, ALL, true, false, true));
+        address t = _make(v);
         _unmock();
+        _auditorReplaced(t);
         assertTrue(NormalPqzToken(t).auditorMode() != ZetherTypes.AuditorMode.NONE, "the auditor copy");
         MerkleRow memory r = _merkleRows(PqzSet.NAME, "append-seq", "mds")[0];
         pq.loadRow(r.input, r.output);
@@ -1262,6 +1344,7 @@ contract PqzPoolMergedTwoLegGasTest is PqzPoolGasBase {
             b := mload(add(ri, 96))
         }
         (w.changeLeaf.w0, w.changeLeaf.w1) = (a, b);
+        if (v.c) w.vMemo.w0 = _c(704).w0 & ~uint256(type(uint128).max); // the two lanes a memo has
         w.salt = bytes16(uint128(700));
         (w.recipient, w.fee, w.feeRecipient) = (bob, WFEE, _feeTo());
         w.validUntilBlock = uint64(_vub());
@@ -1274,10 +1357,120 @@ contract PqzPoolMergedTwoLegGasTest is PqzPoolGasBase {
         pq.accept(abi.encodePacked(uint8(10), uint32(st.length), st, proof));
         (cntOn, cntA, cntP) = (true, 1, 0);
         _row(
-            "pqz_pool_mtxPoolWithdrawHidden_k4_precompile_mds_all_A0C1L0U1",
+            _key("mtxPoolWithdrawHidden", _name(v)),
             t,
             abi.encodeCall(IPqzPool.mtxPoolWithdrawHidden, (w, o, proof, noVerdict()))
         );
         cntOn = false;
+    }
+}
+
+/// The ragequits of a token of the default pool configuration (`ALL`, `NONE`, no link, Cauchy, `PRECOMPILE`) that its script leaves
+/// out: the public payout with and without an auditor, the hidden one without. A synthetic exit of the script's deposit 0 as the
+/// token's first spend, where the scripts have theirs (every slot of it new), the set's largest proof of the relation, op 12 accepted on exactly its input at the stand-in's prices. The payout is the
+/// key's last word, since a script's run names none. UNAUDITED.
+contract PqzPoolDefaultRagequitGasTest is PqzPoolScriptBase {
+    function _exit(string memory name, uint8 payout) internal {
+        vm.skip(keccak256(bytes(PqzSet.NAME)) != keccak256("n2304-kmax4096"));
+        mode = QUIET;
+        _open(name);
+        for (uint256 k; k < 3; ++k) {
+            _land(k); // the hidden deposit, its completion, the public deposit
+        }
+        PqzPoolDepositRecord memory d = IPqzPool(x.t).poolDeposit(0);
+        PqzPoolRagequit memory q = _rq(x.t, 0, d.leafIndex, payout, 700);
+        (q.depositor, q.keyVersion) = (d.depositor, 0);
+        PqzPoolOutput memory o;
+        if (payout == 2) o = _outR(701, x.a).o;
+        bytes memory proof = _filler(_maxProof(payout == 1 ? "RAGEQUIT-PUB" : "RAGEQUIT-HID"));
+        bytes memory st = IPqzPool(x.t).poolRagequitStatement(q, o);
+        IPqzToken.PqzSignedVerdict memory y = _pv(x.t, 12, st, proof);
+        (cntOn, cntA, cntP) = (true, 0, 0);
+        _row(
+            _key("mtxPoolRagequit", string.concat(name, payout == 1 ? "_public" : "_hidden")),
+            x.t,
+            abi.encodeCall(IPqzPool.mtxPoolRagequit, (q, o, proof, _pqAuth(), y))
+        );
+        cntOn = false;
+    }
+
+    function test_gas_defaultRagequit_public() public {
+        _exit("k4-precompile-mds-all-A0C0L0U0", 1);
+    }
+
+    function test_gas_defaultRagequit_publicAudited() public {
+        _exit("k4-precompile-mds-all-A0C0L0U1", 1);
+    }
+
+    function test_gas_defaultRagequit_hidden() public {
+        _exit("k4-precompile-mds-all-A0C0L0U0", 2);
+    }
+}
+
+/// The public withdraw's rows on a token without the creator's memo (`ragequitMode` `NONE`, C0), which the scripts' tokens leave
+/// out at the design set: with and without an association root and the auditor link, under both hash matrices, on a `PRECOMPILE`
+/// and an `OFFCHAIN` token (PQP-0118's columns; the SDK's quote of the entry, `clients/scaas-sdk/gas`). A synthetic entry on a
+/// fresh token, the auditor on, its change at index 0 (the dearest insert), the set's largest proof of the relation, op 9
+/// accepted on exactly its input at the stand-in's prices, the `OFFCHAIN` verdict signed. UNAUDITED.
+contract PqzPoolPublicWithdrawGasTest is PqzPoolGasBase {
+    function _withdraw(bool off, uint8 matrix) internal {
+        vm.skip(keccak256(bytes(PqzSet.NAME)) != keccak256("n2304-kmax4096"));
+        V[4] memory vs;
+        address[4] memory ts;
+        for (uint256 i; i < 4; ++i) {
+            vs[i] = V(4, off, matrix, i & 2 != 0 ? NAMED : ALL, false, i & 1 != 0, true);
+            ts[i] = _make(vs[i]);
+        }
+        _unmock(); // after every token: a creation reads the mocked answers
+        for (uint256 i; i < 4; ++i) {
+            uint256 fmp; // each row's memory released after it, as `PqzPoolScriptBase._from`
+            assembly ("memory-safe") { fmp := mload(0x40) }
+            uint256 snap = vm.snapshotState();
+            (V memory v, address t) = (vs[i], ts[i]);
+            PqzPoolWithdraw memory w = _w(t, 700);
+            MerkleRow memory r = _merkleRows(PqzSet.NAME, "append-seq", matrix == 0 ? "mds" : "p2")[0];
+            if (!off) {
+                pq.loadRow(r.input, r.output);
+                bytes memory ri = r.input;
+                uint256 a;
+                uint256 b;
+                assembly ("memory-safe") {
+                    a := mload(add(ri, 64))
+                    b := mload(add(ri, 96))
+                }
+                (w.changeLeaf.w0, w.changeLeaf.w1) = (a, b);
+            }
+            if (v.l) (w.linkCommit, w.feeL) = (_c(705), FEEL);
+            if (v.assoc == NAMED) {
+                w.aspRoot = _c(706);
+                IPqzPool(t)
+                    .mtxPoolPostAspRoot(
+                        PqzPoolAspRoot(EnvKit.codeUidOf(t), t, w.aspRoot, 0, 0, uint64(_vub())), _pqAuth()
+                    );
+            }
+            bytes memory proof = _filler(_maxProof("WITHDRAW"));
+            bytes memory st = IPqzPool(t).poolWithdrawStatement(w);
+            IPqzToken.PqzSignedVerdict memory y = _pv(t, 9, st, proof);
+            (cntOn, cntA, cntP, m13) = (true, off ? 0 : 1, 0, matrix);
+            _row(_key("mtxPoolWithdraw", _name(v)), t, abi.encodeCall(IPqzPool.mtxPoolWithdraw, (w, proof, y)));
+            vm.revertToState(snap);
+            assembly ("memory-safe") { mstore(0x40, fmp) }
+        }
+    }
+
+    function test_gas_publicWithdraw_precompile_mds() public {
+        _withdraw(false, 0);
+    }
+
+    function test_gas_publicWithdraw_precompile_p2() public {
+        _withdraw(false, 1);
+    }
+
+    function test_gas_publicWithdraw_offchain_mds() public {
+        _withdraw(true, 0);
+    }
+
+    function test_gas_publicWithdraw_offchain_p2() public {
+        _withdraw(true, 1);
     }
 }

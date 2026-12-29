@@ -43,8 +43,8 @@ _HIDDEN = "confidential::pqz_pool::spend::tests::a_hidden_recipient_is_not_looke
 _FEE = "confidential::pqz_pool::owed::tests::a_fee_recipient_is_checked_before_the_proof"
 _KEY = "account::review::tests::sends::a_pqz_key_of_another_ua_is_not_registered_again"
 _BLOB = "account::register::tests::a_blob_with_the_pqz_key_of_another_ua_is_refused"
-_TO = "    if let Err(to) = &payout {\n        receiver_accepted(sdk, &r.scan.chain, &word(to)?, Receiver::Payee).await?;\n    }\n"
-_SIGNS = "                Receiver::Payee | Receiver::Derived => Some(scaas_ua::is_signing(kind)),\n"
+_TO = "    if let Err(to) = &payout {\n        receiver_accepted(sdk, &r.scan.chain, at.token, &word(to)?, Receiver::Payee).await?;\n    }\n"
+_SIGNS = "            Receiver::Payee | Receiver::Derived => Some(scaas_ua::is_signing(kind)),\n"
 _ALL = "op::tests::receiver::a_credit_is_refused_before_it_is_signed"
 _NAMED = "op::tests::receiver::every_receiver_is_classified"
 _USED = "op::tests::receiver::a_pqz_shield_asks_for_the_key_the_token_reads"
@@ -67,16 +67,16 @@ TASKS["36a"] = [
     _m36a("the-whole-read-back-from-the-cut-limit", _OQ, "=> super::gas::without_margin(asked),\n", "=> super::gas::without_margin(q.gas_limit),\n", _FG + "an_apps_figure_is_held_whole"),
     # a public destination
     _m36a("recipient-checked-after-the-proof", _SP, _TO, "", _SEEN),
-    _m36a("fee-recipient-left-out", _OW6, "        receiver_accepted(sdk, &r.chain, &word(to)?, Receiver::Payee).await?;\n", "        word(to)?;\n", _FEE),
-    _m36a("hidden-destination-looked-up", _SP, _TO, _TO + "    if let Ok(p) = &payout {\n        receiver_accepted(sdk, &r.scan.chain, &word(p.get(\"recipient\").and_then(Value::as_str).ok_or(SdkError::Argument)?)?, Receiver::Payee).await?;\n    }\n", _HIDDEN),
+    _m36a("fee-recipient-left-out", _OW6, "        receiver_accepted(sdk, &r.chain, at.token, &word(to)?, Receiver::Payee).await?;\n", "        word(to)?;\n", _FEE),
+    _m36a("hidden-destination-looked-up", _SP, _TO, _TO + "    if let Ok(p) = &payout {\n        receiver_accepted(sdk, &r.scan.chain, at.token, &word(p.get(\"recipient\").and_then(Value::as_str).ok_or(SdkError::Argument)?)?, Receiver::Payee).await?;\n    }\n", _HIDDEN),
     # the receiver's kind
-    _pay("the-kind-not-read", _LN, _SIGNS, "                Receiver::Payee | Receiver::Derived => Some(kind != 0),\n"),
-    _pay("a-zether-ua-refused-as-a-payee", _LN, _SIGNS, "                Receiver::Payee | Receiver::Derived => Some(scaas_ua::is_signing(kind) && kind != 0x0141),\n"),
+    _pay("the-kind-not-read", _LN, _SIGNS, "            Receiver::Payee | Receiver::Derived => Some(kind != 0),\n"),
+    _pay("a-zether-ua-refused-as-a-payee", _LN, _SIGNS, "            Receiver::Payee | Receiver::Derived => Some(scaas_ua::is_signing(kind) && kind != 0x0141),\n"),
     _pay("the-check-in-one-prepare-only", _LN, "\"UAPayUnderMandate\" | \"UARelayFee\" =>", "\"UARelayFee\" =>"),
     _unshield("a-relay-fees-payee-left-out", _LN, "\"UAPayUnderMandate\" | \"UARelayFee\" =>", "\"UAPayUnderMandate\" =>", "wallet_ops", "relay_fee_to_a_derived_payee"),
-    _unshield("a-zether-unshields-recipient-left-out", _ZT, "crate::line::receiver_accepted(&sdk, &p.chain, &w32(to)?, of).await?;", "let _ = (w32(to)?, of);", "confidential", "zether_unshield_to_a_derived_recipient"),
-    _unshield("a-pqz-unshields-recipient-left-out", _PD, "if let Form::Burn { recipient, .. } | Form::Unwrap { recipient, .. } = &d.form {", "if let Form::Unwrap { recipient, .. } = &d.form {", "confidential_pqz", "pqz_unshield_to_a_derived_recipient"),
-    _unshield("a-pqz-unwrap-legs-recipient-left-out", _PD, "if let Form::Burn { recipient, .. } | Form::Unwrap { recipient, .. } = &d.form {", "if let Form::Burn { recipient, .. } = &d.form {", "confidential_pqz", "pqz_unshield_to_a_derived_recipient"),
+    _unshield("a-zether-unshields-recipient-left-out", _ZT, "crate::line::receiver_accepted(&sdk, &p.chain, by, &w32(to)?, of).await?;", "let _ = (w32(to)?, of, by);", "confidential", "zether_unshield_to_a_derived_recipient"),
+    _unshield("a-pqz-unshields-recipient-left-out", _PD, "Some((addr20(&d.token.to_ascii_lowercase())?, recipient))", "Some((addr20(&d.token.to_ascii_lowercase())?, recipient)).filter(|_| false)", "confidential_pqz", "pqz_unshield_to_a_derived_recipient"),
+    _unshield("a-pqz-unwrap-legs-recipient-left-out", _PD, "Some((*underlying, recipient))", "Some((*underlying, recipient)).filter(|_| false)", "confidential_pqz", "pqz_unshield_to_a_derived_recipient"),
     # every credit before it is signed
     _m36a("the-shared-check-left-out", _PR6, "        crate::line::credit_accepted(sdk, &d.chain, (d.name, d.kind, d.contract), &d.message)\n            .await?;\n", "", _ALL),
     _m36a("a-wrap-to-a-ua-left-out", _LN, "\"WrapToUA\" | \"UAUnwrapToUA\" | \"UAMintToUA\" =>", "\"UAUnwrapToUA\" | \"UAMintToUA\" =>", _NAMED),
@@ -95,7 +95,7 @@ TASKS["36a"] = [
     _m36a("one-check-counted-on-a-debit", _OG, "Some(false) => (gas.saturating_mul(2), bytes.saturating_mul(2))", "Some(false) => (gas, bytes.saturating_mul(2))", _TWICE),
     _m36a("one-signatures-bytes-on-a-debit", _OG, "Some(false) => (gas.saturating_mul(2), bytes.saturating_mul(2))", "Some(false) => (gas.saturating_mul(2), bytes)", _TWICE),
     _m36a("the-signers-kind-for-anothers-signature", _OG, "            tables,\n            k,\n            op.registry,\n", "            tables,\n            if k > 0 { signer } else { k },\n            op.registry,\n", "op::gas::tests::gas_second_signature"),
-    _m36a("the-precompiles-row-in-software", _OG, "(!precompile && !own && scaas_ua::mldsa_cache::parts(signer) > 0).then_some(CACHE_PATH)", "(!precompile && !own && scaas_ua::mldsa_cache::parts(signer) > 9).then_some(CACHE_PATH)", _TWICE),
+    _m36a("the-precompiles-row-in-software", _OG, "        _ => Some(CACHE_PATH),\n", "        _ => None,\n", _TWICE),
     _m36a("the-submit-counts-one-signatures-bytes", _OG, "own_checks((0, one), statement).1", "own_checks((0, one), statement.filter(|s| *s)).1", _TWICE),
     _unshield("a-step-ones-own-checks-after-its-proof", _HD6, "    f.step_one((sdk, &chain_profile), (0, kind), own_step, &later)?;\n", "    let _ = own_step;\n", "confidential_pqz_pool", "a_step_one_whose_two_checks_pass_the_cap_is_not_proved"),
     _m36a("an-estimate-loses-a-half-it-never-had", _OQ, "        _ => asked,\n", "        _ => super::gas::without_margin(asked),\n", _FG + "a_figure_without_a_half_is_held_whole"),

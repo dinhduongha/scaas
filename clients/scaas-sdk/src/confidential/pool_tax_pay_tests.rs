@@ -1512,6 +1512,8 @@ const HIDDEN_FEE: &str =
 fn zpool_tax_fit_reference_rows() {
     let t = GasTable::parse(crate::op::gas::reference_file()).unwrap();
     let rows = t.rows.base.iter().filter(|r| r.entry == ENTRY);
+    // the PQZ pool's entry of the same name has rows of its own, by its form
+    let rows = rows.filter(|r| !r.kind.starts_with("pqz."));
     let rows: Vec<_> = rows
         .inspect(|r| assert!(r.kind == "zether" && r.fresh && r.regular.is_some()))
         .map(|r| r.variant.clone().unwrap())

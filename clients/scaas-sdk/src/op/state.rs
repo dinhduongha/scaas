@@ -74,6 +74,12 @@ pub(crate) struct Row {
     /// the kinds of the slots an `msig` signed by ([`super::quote::msig_slots`]): what its `resend` quotes with
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub slots: Vec<u16>,
+    /// the execution of an operation quoted as a sum of rows (`tax::fit::execution`), and the variant of one quoted by its form's row, for a
+    /// `resend` to quote it the same; a pool entry's row holds its own
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sum: Option<super::row::Sum>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub variants: Vec<String>,
     /// when the row became terminal, on the SDK's clock (unix seconds): kept `Limits::state_retention_secs` after it
     #[serde(default)]
     pub ended_at: Option<u64>,
@@ -1085,7 +1091,8 @@ mod tests {
         r#""contract":"0x01","from":"0x0b","batch":"0","nonce":"4","valid_until":900,"digest":"0x0c","op_json":{"k":1},"#,
         r#""calldata":"0x0d","raw":null,"tx_id":null,"tx_nonce":null,"path":"gateway","payer":null,"from_block":3,"#,
         r#""state":"sent","detail":"GivenUpByEveryNode","landed":null,"relayer_bound":false,"gas_limit":null,"#,
-        r#""signer_kind":321,"unsigned_len":4,"members":null,"ended_at":null,"message":{"auditorUA":"0x0e"},"extra":null,"#,
+        r#""signer_kind":321,"unsigned_len":4,"members":null,"sum":[[5,9],{"Module":"m"}],"variants":["v"],"ended_at":null,"#,
+        r#""message":{"auditorUA":"0x0e"},"extra":null,"#,
         r#""refusal":"execution reverted: AuditorNotListed","basis":null,"fact":null,"attempt":{"group":"0x0f","tag":"0x10"},"#,
         r#""read_at":9}],"cursors":{},"registrations":{}}"#,
     );
@@ -1212,6 +1219,8 @@ mod tests {
             panic!("two rows");
         };
         assert!(pool.pool.is_some());
+        let sum = ((5, 9), super::super::row::GasFrom::Module("m".into()));
+        assert_eq!(payment.sum, Some(sum), "the sum a `resend` quotes");
         assert!(!alone(&st.ops, payment, "", &[]));
         assert!(alone(&st.ops, payment, "", &["b".into()]));
         let mut other = payment.clone();

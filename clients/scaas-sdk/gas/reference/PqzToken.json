@@ -921,6 +921,222 @@
       }
     },
     {
+      "entry": "mtxConfidentialTransfer",
+      "kind": "pqz",
+      "fresh": true,
+      "gas": 26259000,
+      "measured": 26258493,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransfer_le2_fresh_normal-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_fresh_normal_reg-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_fresh_wrapped-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_fresh_wrapped_reg-verify_0x0131_delta",
+      "fee_extra": {
+        "gas": 148000,
+        "measured": 147684,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransfer_le2_fee_normal-pqz_mtxConfidentialTransfer_le2_fresh_normal,pqz_mtxConfidentialTransfer_le2_fee_normal_reg-pqz_mtxConfidentialTransfer_le2_fresh_normal_reg,pqz_mtxConfidentialTransfer_le2_fee_wrapped-pqz_mtxConfidentialTransfer_le2_fresh_wrapped,pqz_mtxConfidentialTransfer_le2_fee_wrapped_reg-pqz_mtxConfidentialTransfer_le2_fresh_wrapped_reg"
+      },
+      "item": "legs",
+      "per_item": {
+        "gas": 917150,
+        "base_count": 0,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransfer_le2_per_item_normal,pqz_mtxConfidentialTransfer_le2_per_item_normal_reg,pqz_mtxConfidentialTransfer_le2_per_item_wrapped,pqz_mtxConfidentialTransfer_le2_per_item_wrapped_reg",
+        "regular": 378590,
+        "measured_max": 2
+      },
+      "regular": {
+        "gas": 4926000,
+        "measured": 4925703,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransfer_le2_fresh_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_fresh_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_fresh_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_fresh_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_n1_fresh_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_n1_fresh_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_n1_fresh_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_n1_fresh_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_n1_ua_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_n1_ua_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_n1_ua_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_n1_ua_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_n1_used_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_n1_used_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_n1_used_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_n1_used_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_n2_fresh_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_n2_fresh_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_n2_fresh_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_n2_fresh_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_n2_ua_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_n2_ua_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_n2_ua_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_n2_ua_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_n2_used_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_n2_used_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_n2_used_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_n2_used_wrapped_regular-verify_0x0131_delta"
+      },
+      "stand_in": "the PQZ precompile a GasBurner at the set's calibrated row of the count (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows: M1-on 4,190,000 + 3 a word of its 140,018-byte input = 4,203,128, a proof of 46,701 bytes; M2-on 4,477,000 + 3 a word of its 159,505-byte input = 4,491,955, a proof of 47,500 bytes; M4-on 5,864,000 + 3 a word of its 231,700-byte input = 5,885,723, a proof of 63,887 bytes; M8-on 8,838,000 + 3 a word of its 341,318-byte input = 8,870,001, a proof of 80,321 bytes) and the holder's ML-DSA-65 authorization a GasBurner at 151,718 (PqzStateGas._precompiles), each less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the row's length; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
+    },
+    {
+      "entry": "mtxConfidentialTransfer",
+      "kind": "pqz",
+      "fresh": false,
+      "gas": 26161000,
+      "measured": 26160573,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransfer_le2_used_normal-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_used_normal_reg-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_used_wrapped-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_used_wrapped_reg-verify_0x0131_delta",
+      "fee_extra": {
+        "gas": 148000,
+        "measured": 147684,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransfer_le2_fee_normal-pqz_mtxConfidentialTransfer_le2_fresh_normal,pqz_mtxConfidentialTransfer_le2_fee_normal_reg-pqz_mtxConfidentialTransfer_le2_fresh_normal_reg,pqz_mtxConfidentialTransfer_le2_fee_wrapped-pqz_mtxConfidentialTransfer_le2_fresh_wrapped,pqz_mtxConfidentialTransfer_le2_fee_wrapped_reg-pqz_mtxConfidentialTransfer_le2_fresh_wrapped_reg"
+      },
+      "item": "legs",
+      "per_item": {
+        "gas": 917150,
+        "base_count": 0,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransfer_le2_per_item_normal,pqz_mtxConfidentialTransfer_le2_per_item_normal_reg,pqz_mtxConfidentialTransfer_le2_per_item_wrapped,pqz_mtxConfidentialTransfer_le2_per_item_wrapped_reg",
+        "regular": 378590,
+        "measured_max": 2
+      },
+      "regular": {
+        "gas": 4926000,
+        "measured": 4925703,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransfer_le2_n1_fresh_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_n1_fresh_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_n1_fresh_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_n1_fresh_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_n1_ua_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_n1_ua_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_n1_ua_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_n1_ua_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_n1_used_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_n1_used_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_n1_used_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_n1_used_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_n2_fresh_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_n2_fresh_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_n2_fresh_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_n2_fresh_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_n2_ua_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_n2_ua_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_n2_ua_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_n2_ua_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_n2_used_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_n2_used_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_n2_used_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_n2_used_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_used_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_used_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_used_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le2_used_wrapped_regular-verify_0x0131_delta"
+      },
+      "stand_in": "the PQZ precompile a GasBurner at the set's calibrated row of the count (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows: M1-on 4,190,000 + 3 a word of its 140,018-byte input = 4,203,128, a proof of 46,701 bytes; M2-on 4,477,000 + 3 a word of its 159,505-byte input = 4,491,955, a proof of 47,500 bytes; M4-on 5,864,000 + 3 a word of its 231,700-byte input = 5,885,723, a proof of 63,887 bytes; M8-on 8,838,000 + 3 a word of its 341,318-byte input = 8,870,001, a proof of 80,321 bytes) and the holder's ML-DSA-65 authorization a GasBurner at 151,718 (PqzStateGas._precompiles), each less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the row's length; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
+    },
+    {
+      "entry": "mtxConfidentialTransfer",
+      "kind": "pqz",
+      "fresh": true,
+      "gas": 25132000,
+      "measured": 25131307,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransfer_le8_fresh_normal-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_fresh_normal_reg-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_fresh_wrapped-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_fresh_wrapped_reg-verify_0x0131_delta",
+      "fee_extra": {
+        "gas": 148000,
+        "measured": 147746,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransfer_le8_fee_normal-pqz_mtxConfidentialTransfer_le8_fresh_normal,pqz_mtxConfidentialTransfer_le8_fee_normal_reg-pqz_mtxConfidentialTransfer_le8_fresh_normal_reg,pqz_mtxConfidentialTransfer_le8_fee_wrapped-pqz_mtxConfidentialTransfer_le8_fresh_wrapped,pqz_mtxConfidentialTransfer_le8_fee_wrapped_reg-pqz_mtxConfidentialTransfer_le8_fresh_wrapped_reg"
+      },
+      "item": "legs",
+      "per_item": {
+        "gas": 6593123,
+        "base_count": 0,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransfer_le8_per_item_normal,pqz_mtxConfidentialTransfer_le8_per_item_normal_reg,pqz_mtxConfidentialTransfer_le8_per_item_wrapped,pqz_mtxConfidentialTransfer_le8_per_item_wrapped_reg",
+        "regular": 987203,
+        "measured_max": 8
+      },
+      "regular": {
+        "gas": 3799000,
+        "measured": 3798517,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransfer_le8_fresh_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_fresh_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_fresh_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_fresh_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_n4_fresh_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_n4_fresh_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_n4_fresh_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_n4_fresh_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_n4_ua_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_n4_ua_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_n4_ua_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_n4_ua_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_n4_used_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_n4_used_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_n4_used_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_n4_used_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_n8_fresh_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_n8_fresh_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_n8_fresh_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_n8_fresh_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_n8_ua_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_n8_ua_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_n8_ua_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_n8_ua_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_n8_used_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_n8_used_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_n8_used_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_n8_used_wrapped_regular-verify_0x0131_delta"
+      },
+      "stand_in": "the PQZ precompile a GasBurner at the set's calibrated row of the count (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows: M1-on 4,190,000 + 3 a word of its 140,018-byte input = 4,203,128, a proof of 46,701 bytes; M2-on 4,477,000 + 3 a word of its 159,505-byte input = 4,491,955, a proof of 47,500 bytes; M4-on 5,864,000 + 3 a word of its 231,700-byte input = 5,885,723, a proof of 63,887 bytes; M8-on 8,838,000 + 3 a word of its 341,318-byte input = 8,870,001, a proof of 80,321 bytes) and the holder's ML-DSA-65 authorization a GasBurner at 151,718 (PqzStateGas._precompiles), each less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the row's length; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
+    },
+    {
+      "entry": "mtxConfidentialTransfer",
+      "kind": "pqz",
+      "fresh": false,
+      "gas": 25034000,
+      "measured": 25033387,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransfer_le8_used_normal-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_used_normal_reg-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_used_wrapped-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_used_wrapped_reg-verify_0x0131_delta",
+      "fee_extra": {
+        "gas": 148000,
+        "measured": 147746,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransfer_le8_fee_normal-pqz_mtxConfidentialTransfer_le8_fresh_normal,pqz_mtxConfidentialTransfer_le8_fee_normal_reg-pqz_mtxConfidentialTransfer_le8_fresh_normal_reg,pqz_mtxConfidentialTransfer_le8_fee_wrapped-pqz_mtxConfidentialTransfer_le8_fresh_wrapped,pqz_mtxConfidentialTransfer_le8_fee_wrapped_reg-pqz_mtxConfidentialTransfer_le8_fresh_wrapped_reg"
+      },
+      "item": "legs",
+      "per_item": {
+        "gas": 6593123,
+        "base_count": 0,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransfer_le8_per_item_normal,pqz_mtxConfidentialTransfer_le8_per_item_normal_reg,pqz_mtxConfidentialTransfer_le8_per_item_wrapped,pqz_mtxConfidentialTransfer_le8_per_item_wrapped_reg",
+        "regular": 987203,
+        "measured_max": 8
+      },
+      "regular": {
+        "gas": 3799000,
+        "measured": 3798517,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransfer_le8_n4_fresh_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_n4_fresh_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_n4_fresh_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_n4_fresh_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_n4_ua_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_n4_ua_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_n4_ua_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_n4_ua_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_n4_used_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_n4_used_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_n4_used_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_n4_used_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_n8_fresh_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_n8_fresh_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_n8_fresh_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_n8_fresh_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_n8_ua_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_n8_ua_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_n8_ua_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_n8_ua_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_n8_used_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_n8_used_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_n8_used_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_n8_used_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_used_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_used_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_used_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransfer_le8_used_wrapped_regular-verify_0x0131_delta"
+      },
+      "stand_in": "the PQZ precompile a GasBurner at the set's calibrated row of the count (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows: M1-on 4,190,000 + 3 a word of its 140,018-byte input = 4,203,128, a proof of 46,701 bytes; M2-on 4,477,000 + 3 a word of its 159,505-byte input = 4,491,955, a proof of 47,500 bytes; M4-on 5,864,000 + 3 a word of its 231,700-byte input = 5,885,723, a proof of 63,887 bytes; M8-on 8,838,000 + 3 a word of its 341,318-byte input = 8,870,001, a proof of 80,321 bytes) and the holder's ML-DSA-65 authorization a GasBurner at 151,718 (PqzStateGas._precompiles), each less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the row's length; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
+    },
+    {
+      "entry": "mtxConfidentialTransferCompact",
+      "kind": "pqz",
+      "fresh": true,
+      "gas": 26478000,
+      "measured": 26477391,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransferCompact_le2_fresh_normal-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_fresh_normal_reg-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_fresh_wrapped-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_fresh_wrapped_reg-verify_0x0131_delta",
+      "fee_extra": {
+        "gas": 148000,
+        "measured": 147684,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransferCompact_le2_fee_normal-pqz_mtxConfidentialTransferCompact_le2_fresh_normal,pqz_mtxConfidentialTransferCompact_le2_fee_normal_reg-pqz_mtxConfidentialTransferCompact_le2_fresh_normal_reg,pqz_mtxConfidentialTransferCompact_le2_fee_wrapped-pqz_mtxConfidentialTransferCompact_le2_fresh_wrapped,pqz_mtxConfidentialTransferCompact_le2_fee_wrapped_reg-pqz_mtxConfidentialTransferCompact_le2_fresh_wrapped_reg"
+      },
+      "item": "legs",
+      "per_item": {
+        "gas": 1029633,
+        "base_count": 0,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransferCompact_le2_per_item_normal,pqz_mtxConfidentialTransferCompact_le2_per_item_normal_reg,pqz_mtxConfidentialTransferCompact_le2_per_item_wrapped,pqz_mtxConfidentialTransferCompact_le2_per_item_wrapped_reg",
+        "regular": 393153,
+        "measured_max": 2
+      },
+      "regular": {
+        "gas": 4949000,
+        "measured": 4948761,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransferCompact_le2_fresh_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_fresh_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_fresh_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_fresh_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_n1_fresh_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_n1_fresh_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_n1_fresh_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_n1_fresh_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_n1_ua_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_n1_ua_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_n1_ua_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_n1_ua_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_n1_used_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_n1_used_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_n1_used_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_n1_used_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_n2_fresh_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_n2_fresh_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_n2_fresh_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_n2_fresh_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_n2_ua_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_n2_ua_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_n2_ua_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_n2_ua_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_n2_used_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_n2_used_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_n2_used_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_n2_used_wrapped_regular-verify_0x0131_delta"
+      },
+      "stand_in": "the PQZ precompile a GasBurner at the set's calibrated row of the count (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows: M1-on 4,190,000 + 3 a word of its 140,018-byte input = 4,203,128, a proof of 46,701 bytes; M2-on 4,477,000 + 3 a word of its 159,505-byte input = 4,491,955, a proof of 47,500 bytes; M4-on 5,864,000 + 3 a word of its 231,700-byte input = 5,885,723, a proof of 63,887 bytes; M8-on 8,838,000 + 3 a word of its 341,318-byte input = 8,870,001, a proof of 80,321 bytes) and the holder's ML-DSA-65 authorization a GasBurner at 151,718 (PqzStateGas._precompiles), each less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the row's length; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
+    },
+    {
+      "entry": "mtxConfidentialTransferCompact",
+      "kind": "pqz",
+      "fresh": false,
+      "gas": 26380000,
+      "measured": 26379471,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransferCompact_le2_used_normal-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_used_normal_reg-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_used_wrapped-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_used_wrapped_reg-verify_0x0131_delta",
+      "fee_extra": {
+        "gas": 148000,
+        "measured": 147684,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransferCompact_le2_fee_normal-pqz_mtxConfidentialTransferCompact_le2_fresh_normal,pqz_mtxConfidentialTransferCompact_le2_fee_normal_reg-pqz_mtxConfidentialTransferCompact_le2_fresh_normal_reg,pqz_mtxConfidentialTransferCompact_le2_fee_wrapped-pqz_mtxConfidentialTransferCompact_le2_fresh_wrapped,pqz_mtxConfidentialTransferCompact_le2_fee_wrapped_reg-pqz_mtxConfidentialTransferCompact_le2_fresh_wrapped_reg"
+      },
+      "item": "legs",
+      "per_item": {
+        "gas": 1029633,
+        "base_count": 0,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransferCompact_le2_per_item_normal,pqz_mtxConfidentialTransferCompact_le2_per_item_normal_reg,pqz_mtxConfidentialTransferCompact_le2_per_item_wrapped,pqz_mtxConfidentialTransferCompact_le2_per_item_wrapped_reg",
+        "regular": 393153,
+        "measured_max": 2
+      },
+      "regular": {
+        "gas": 4949000,
+        "measured": 4948761,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransferCompact_le2_n1_fresh_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_n1_fresh_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_n1_fresh_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_n1_fresh_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_n1_ua_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_n1_ua_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_n1_ua_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_n1_ua_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_n1_used_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_n1_used_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_n1_used_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_n1_used_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_n2_fresh_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_n2_fresh_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_n2_fresh_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_n2_fresh_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_n2_ua_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_n2_ua_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_n2_ua_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_n2_ua_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_n2_used_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_n2_used_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_n2_used_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_n2_used_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_used_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_used_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_used_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le2_used_wrapped_regular-verify_0x0131_delta"
+      },
+      "stand_in": "the PQZ precompile a GasBurner at the set's calibrated row of the count (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows: M1-on 4,190,000 + 3 a word of its 140,018-byte input = 4,203,128, a proof of 46,701 bytes; M2-on 4,477,000 + 3 a word of its 159,505-byte input = 4,491,955, a proof of 47,500 bytes; M4-on 5,864,000 + 3 a word of its 231,700-byte input = 5,885,723, a proof of 63,887 bytes; M8-on 8,838,000 + 3 a word of its 341,318-byte input = 8,870,001, a proof of 80,321 bytes) and the holder's ML-DSA-65 authorization a GasBurner at 151,718 (PqzStateGas._precompiles), each less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the row's length; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
+    },
+    {
+      "entry": "mtxConfidentialTransferCompact",
+      "kind": "pqz",
+      "fresh": true,
+      "gas": 25352000,
+      "measured": 25351170,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransferCompact_le8_fresh_normal-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_fresh_normal_reg-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_fresh_wrapped-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_fresh_wrapped_reg-verify_0x0131_delta",
+      "fee_extra": {
+        "gas": 148000,
+        "measured": 147747,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransferCompact_le8_fee_normal-pqz_mtxConfidentialTransferCompact_le8_fresh_normal,pqz_mtxConfidentialTransferCompact_le8_fee_normal_reg-pqz_mtxConfidentialTransferCompact_le8_fresh_normal_reg,pqz_mtxConfidentialTransferCompact_le8_fee_wrapped-pqz_mtxConfidentialTransferCompact_le8_fresh_wrapped,pqz_mtxConfidentialTransferCompact_le8_fee_wrapped_reg-pqz_mtxConfidentialTransferCompact_le8_fresh_wrapped_reg"
+      },
+      "item": "legs",
+      "per_item": {
+        "gas": 6731365,
+        "base_count": 0,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransferCompact_le8_per_item_normal,pqz_mtxConfidentialTransferCompact_le8_per_item_normal_reg,pqz_mtxConfidentialTransferCompact_le8_per_item_wrapped,pqz_mtxConfidentialTransferCompact_le8_per_item_wrapped_reg",
+        "regular": 1003045,
+        "measured_max": 8
+      },
+      "regular": {
+        "gas": 3823000,
+        "measured": 3822540,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransferCompact_le8_fresh_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_fresh_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_fresh_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_fresh_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_n4_fresh_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_n4_fresh_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_n4_fresh_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_n4_fresh_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_n4_ua_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_n4_ua_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_n4_ua_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_n4_ua_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_n4_used_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_n4_used_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_n4_used_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_n4_used_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_n8_fresh_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_n8_fresh_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_n8_fresh_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_n8_fresh_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_n8_ua_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_n8_ua_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_n8_ua_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_n8_ua_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_n8_used_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_n8_used_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_n8_used_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_n8_used_wrapped_regular-verify_0x0131_delta"
+      },
+      "stand_in": "the PQZ precompile a GasBurner at the set's calibrated row of the count (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows: M1-on 4,190,000 + 3 a word of its 140,018-byte input = 4,203,128, a proof of 46,701 bytes; M2-on 4,477,000 + 3 a word of its 159,505-byte input = 4,491,955, a proof of 47,500 bytes; M4-on 5,864,000 + 3 a word of its 231,700-byte input = 5,885,723, a proof of 63,887 bytes; M8-on 8,838,000 + 3 a word of its 341,318-byte input = 8,870,001, a proof of 80,321 bytes) and the holder's ML-DSA-65 authorization a GasBurner at 151,718 (PqzStateGas._precompiles), each less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the row's length; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
+    },
+    {
+      "entry": "mtxConfidentialTransferCompact",
+      "kind": "pqz",
+      "fresh": false,
+      "gas": 25254000,
+      "measured": 25253250,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransferCompact_le8_used_normal-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_used_normal_reg-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_used_wrapped-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_used_wrapped_reg-verify_0x0131_delta",
+      "fee_extra": {
+        "gas": 148000,
+        "measured": 147747,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransferCompact_le8_fee_normal-pqz_mtxConfidentialTransferCompact_le8_fresh_normal,pqz_mtxConfidentialTransferCompact_le8_fee_normal_reg-pqz_mtxConfidentialTransferCompact_le8_fresh_normal_reg,pqz_mtxConfidentialTransferCompact_le8_fee_wrapped-pqz_mtxConfidentialTransferCompact_le8_fresh_wrapped,pqz_mtxConfidentialTransferCompact_le8_fee_wrapped_reg-pqz_mtxConfidentialTransferCompact_le8_fresh_wrapped_reg"
+      },
+      "item": "legs",
+      "per_item": {
+        "gas": 6731365,
+        "base_count": 0,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransferCompact_le8_per_item_normal,pqz_mtxConfidentialTransferCompact_le8_per_item_normal_reg,pqz_mtxConfidentialTransferCompact_le8_per_item_wrapped,pqz_mtxConfidentialTransferCompact_le8_per_item_wrapped_reg",
+        "regular": 1003045,
+        "measured_max": 8
+      },
+      "regular": {
+        "gas": 3823000,
+        "measured": 3822540,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransferCompact_le8_n4_fresh_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_n4_fresh_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_n4_fresh_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_n4_fresh_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_n4_ua_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_n4_ua_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_n4_ua_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_n4_ua_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_n4_used_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_n4_used_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_n4_used_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_n4_used_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_n8_fresh_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_n8_fresh_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_n8_fresh_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_n8_fresh_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_n8_ua_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_n8_ua_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_n8_ua_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_n8_ua_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_n8_used_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_n8_used_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_n8_used_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_n8_used_wrapped_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_used_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_used_normal_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_used_wrapped_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialTransferCompact_le8_used_wrapped_regular-verify_0x0131_delta"
+      },
+      "stand_in": "the PQZ precompile a GasBurner at the set's calibrated row of the count (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows: M1-on 4,190,000 + 3 a word of its 140,018-byte input = 4,203,128, a proof of 46,701 bytes; M2-on 4,477,000 + 3 a word of its 159,505-byte input = 4,491,955, a proof of 47,500 bytes; M4-on 5,864,000 + 3 a word of its 231,700-byte input = 5,885,723, a proof of 63,887 bytes; M8-on 8,838,000 + 3 a word of its 341,318-byte input = 8,870,001, a proof of 80,321 bytes) and the holder's ML-DSA-65 authorization a GasBurner at 151,718 (PqzStateGas._precompiles), each less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the row's length; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
+    },
+    {
       "entry": "mtxConfidentialTransferSingle",
       "kind": "pqz",
       "fresh": true,
@@ -1077,225 +1293,375 @@
       "kind": "pqz",
       "variant": "op1=pqzl,U=1,delivery=empty,step=1,path=precompile",
       "fresh": true,
-      "gas": 29339000,
-      "measured": 29338651,
+      "gas": 29460000,
+      "measured": 29459040,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositHidden_UAEnvelope_k12_precompile_mds_chain_A1C1L0U1-verify_0x0131_delta,pqz_pool_mtxPoolDepositHidden_UAEnvelope_k12_precompile_mds_chain_A1C1L1U1-verify_0x0131_delta",
       "regular": {
-        "gas": 6391000,
-        "measured": 6390181,
+        "gas": 6413000,
+        "measured": 6412650,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositHidden_UAEnvelope_k12_precompile_mds_chain_A1C1L0U1_regular-verify_0x0131_delta,pqz_pool_mtxPoolDepositHidden_UAEnvelope_k12_precompile_mds_chain_A1C1L1U1_regular-verify_0x0131_delta"
       },
-      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
     },
     {
       "entry": "mtxPoolDepositHidden",
       "kind": "pqz",
       "variant": "op1=pqzl,U=1,delivery=empty,step=2,path=precompile",
       "fresh": true,
-      "gas": 28478000,
-      "measured": 28477633,
+      "gas": 28599000,
+      "measured": 28598022,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositHidden_UAEnvelope_k12_precompile_p2_chain_A1C1L0U1-verify_0x0131_delta",
       "regular": {
-        "gas": 5921000,
-        "measured": 5920843,
+        "gas": 5944000,
+        "measured": 5943312,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositHidden_UAEnvelope_k12_precompile_p2_chain_A1C1L0U1_regular-verify_0x0131_delta"
       },
-      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
     },
     {
       "entry": "mtxPoolDepositHidden",
       "kind": "pqz",
       "variant": "op1=pqzl,U=0,delivery=empty,step=0,path=offchain",
       "fresh": true,
-      "gas": 23577000,
-      "measured": 23576562,
+      "gas": 23587000,
+      "measured": 23586562,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_offchain_mds_all_A0C0L0U0-verify_0x0131_delta",
       "regular": {
-        "gas": 1173000,
-        "measured": 1172772,
+        "gas": 1183000,
+        "measured": 1182772,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_offchain_mds_all_A0C0L0U0_regular-verify_0x0131_delta"
       },
-      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
     },
     {
       "entry": "mtxPoolDepositHidden",
       "kind": "pqz",
       "variant": "op1=pqzl,U=1,delivery=empty,step=0,path=offchain",
       "fresh": true,
-      "gas": 23778000,
-      "measured": 23777584,
+      "gas": 23898000,
+      "measured": 23897973,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_offchain_mds_all_A0C1L0U1-verify_0x0131_delta",
       "regular": {
-        "gas": 1221000,
-        "measured": 1220794,
+        "gas": 1244000,
+        "measured": 1243263,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_offchain_mds_all_A0C1L0U1_regular-verify_0x0131_delta"
       },
-      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
     },
     {
       "entry": "mtxPoolDepositHidden",
       "kind": "pqz",
       "variant": "op1=pqzl,U=0,delivery=empty,step=0,path=precompile",
       "fresh": true,
-      "gas": 27568000,
-      "measured": 27567056,
+      "gas": 27578000,
+      "measured": 27577056,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_mds_all_A0C0L0U0-verify_0x0131_delta,pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_mds_all_A0C1L0U0-verify_0x0131_delta",
       "regular": {
-        "gas": 5164000,
-        "measured": 5163266,
+        "gas": 5174000,
+        "measured": 5173266,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_mds_all_A0C0L0U0_regular-verify_0x0131_delta,pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_mds_all_A0C1L0U0_regular-verify_0x0131_delta"
       },
-      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
     },
     {
       "entry": "mtxPoolDepositHidden",
       "kind": "pqz",
       "variant": "op1=pqzl,U=1,delivery=empty,step=0,path=precompile",
       "fresh": true,
-      "gas": 28463000,
-      "measured": 28462868,
+      "gas": 28584000,
+      "measured": 28583257,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_mds_all_A0C0L0U1-verify_0x0131_delta,pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_mds_all_A0C0L1U1-verify_0x0131_delta,pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_mds_all_A0C1L0U1-verify_0x0131_delta,pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_mds_all_A0C1L1U1-verify_0x0131_delta,pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_mds_named_A1C0L0U1-verify_0x0131_delta,pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_mds_named_A1C0L1U1-verify_0x0131_delta,pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_p2_all_A0C0L0U1-verify_0x0131_delta,pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_p2_all_A0C1L0U1-verify_0x0131_delta,pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_p2_named_A1C1L1U1-verify_0x0131_delta",
       "regular": {
-        "gas": 5907000,
-        "measured": 5906078,
+        "gas": 5929000,
+        "measured": 5928547,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_mds_all_A0C0L0U1_regular-verify_0x0131_delta,pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_mds_all_A0C0L1U1_regular-verify_0x0131_delta,pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_mds_all_A0C1L0U1_regular-verify_0x0131_delta,pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_mds_all_A0C1L1U1_regular-verify_0x0131_delta,pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_mds_named_A1C0L0U1_regular-verify_0x0131_delta,pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_mds_named_A1C0L1U1_regular-verify_0x0131_delta,pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_p2_all_A0C0L0U1_regular-verify_0x0131_delta,pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_p2_all_A0C1L0U1_regular-verify_0x0131_delta,pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_p2_named_A1C1L1U1_regular-verify_0x0131_delta"
       },
-      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
     },
     {
       "entry": "mtxPoolDepositComplete",
       "kind": "pqz",
       "variant": "hashMatrix=mds,step=1,path=precompile",
       "fresh": true,
-      "gas": 8223000,
-      "measured": 8222445,
+      "gas": 8336000,
+      "measured": 8335009,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositComplete_k12_precompile_mds_chain_A1C1L0U1,pqz_pool_mtxPoolDepositComplete_k12_precompile_mds_chain_A1C1L1U1",
       "regular": {
-        "gas": 7538000,
-        "measured": 7537005,
+        "gas": 7552000,
+        "measured": 7551649,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositComplete_k12_precompile_mds_chain_A1C1L0U1_regular,pqz_pool_mtxPoolDepositComplete_k12_precompile_mds_chain_A1C1L1U1_regular"
       },
-      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price"
     },
     {
       "entry": "mtxPoolDepositComplete",
       "kind": "pqz",
       "variant": "hashMatrix=p2,step=2,path=precompile",
       "fresh": true,
-      "gas": 16875000,
-      "measured": 16874631,
+      "gas": 16986000,
+      "measured": 16985637,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositComplete_k12_precompile_p2_chain_A1C1L0U1",
       "regular": {
-        "gas": 9531000,
-        "measured": 9530631,
+        "gas": 9544000,
+        "measured": 9543717,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositComplete_k12_precompile_p2_chain_A1C1L0U1_regular"
       },
-      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price"
     },
     {
       "entry": "mtxPoolDepositComplete",
       "kind": "pqz",
       "variant": "hashMatrix=mds,step=0,path=offchain",
       "fresh": true,
-      "gas": 6600000,
-      "measured": 6599023,
+      "gas": 6710000,
+      "measured": 6709864,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositComplete_k4_offchain_mds_all_A0C0L0U0,pqz_pool_mtxPoolDepositComplete_k4_offchain_mds_all_A0C1L0U1",
       "regular": {
-        "gas": 5914000,
-        "measured": 5913583,
+        "gas": 5927000,
+        "measured": 5926504,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositComplete_k4_offchain_mds_all_A0C0L0U0_regular,pqz_pool_mtxPoolDepositComplete_k4_offchain_mds_all_A0C1L0U1_regular"
       },
-      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price"
     },
     {
       "entry": "mtxPoolDepositComplete",
       "kind": "pqz",
       "variant": "hashMatrix=mds,step=0,path=precompile",
       "fresh": true,
-      "gas": 8223000,
-      "measured": 8222218,
+      "gas": 8335000,
+      "measured": 8334782,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositComplete_k4_precompile_mds_all_A0C0L0U0,pqz_pool_mtxPoolDepositComplete_k4_precompile_mds_all_A0C0L0U1,pqz_pool_mtxPoolDepositComplete_k4_precompile_mds_all_A0C0L1U1,pqz_pool_mtxPoolDepositComplete_k4_precompile_mds_all_A0C1L0U0,pqz_pool_mtxPoolDepositComplete_k4_precompile_mds_all_A0C1L0U1,pqz_pool_mtxPoolDepositComplete_k4_precompile_mds_all_A0C1L1U1,pqz_pool_mtxPoolDepositComplete_k4_precompile_mds_named_A1C0L0U1,pqz_pool_mtxPoolDepositComplete_k4_precompile_mds_named_A1C0L1U1",
       "regular": {
-        "gas": 7537000,
-        "measured": 7536778,
+        "gas": 7552000,
+        "measured": 7551422,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositComplete_k4_precompile_mds_all_A0C0L0U0_regular,pqz_pool_mtxPoolDepositComplete_k4_precompile_mds_all_A0C0L0U1_regular,pqz_pool_mtxPoolDepositComplete_k4_precompile_mds_all_A0C0L1U1_regular,pqz_pool_mtxPoolDepositComplete_k4_precompile_mds_all_A0C1L0U0_regular,pqz_pool_mtxPoolDepositComplete_k4_precompile_mds_all_A0C1L0U1_regular,pqz_pool_mtxPoolDepositComplete_k4_precompile_mds_all_A0C1L1U1_regular,pqz_pool_mtxPoolDepositComplete_k4_precompile_mds_named_A1C0L0U1_regular,pqz_pool_mtxPoolDepositComplete_k4_precompile_mds_named_A1C0L1U1_regular"
       },
-      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price"
     },
     {
       "entry": "mtxPoolDepositComplete",
       "kind": "pqz",
       "variant": "hashMatrix=p2,step=0,path=precompile",
       "fresh": true,
-      "gas": 8753000,
-      "measured": 8752815,
+      "gas": 8866000,
+      "measured": 8865476,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositComplete_k4_precompile_p2_all_A0C0L0U1,pqz_pool_mtxPoolDepositComplete_k4_precompile_p2_all_A0C1L0U1,pqz_pool_mtxPoolDepositComplete_k4_precompile_p2_named_A1C1L1U1",
       "regular": {
-        "gas": 8068000,
-        "measured": 8067375,
+        "gas": 8083000,
+        "measured": 8082116,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositComplete_k4_precompile_p2_all_A0C0L0U1_regular,pqz_pool_mtxPoolDepositComplete_k4_precompile_p2_all_A0C1L0U1_regular,pqz_pool_mtxPoolDepositComplete_k4_precompile_p2_named_A1C1L1U1_regular"
       },
-      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price"
     },
     {
       "entry": "mtxPoolDepositPublic",
       "kind": "pqz",
       "variant": "step=1,delivery=empty,path=precompile",
       "fresh": true,
-      "gas": 3048000,
-      "measured": 3047011,
+      "gas": 3253000,
+      "measured": 3252801,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositPublic_k12_precompile_mds_chain_A1C1L0U1-verify_0x0131_delta,pqz_pool_mtxPoolDepositPublic_k12_precompile_mds_chain_A1C1L1U1-verify_0x0131_delta",
       "regular": {
-        "gas": 1481000,
-        "measured": 1480291,
+        "gas": 1491000,
+        "measured": 1490241,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositPublic_k12_precompile_mds_chain_A1C1L0U1_regular-verify_0x0131_delta,pqz_pool_mtxPoolDepositPublic_k12_precompile_mds_chain_A1C1L1U1_regular-verify_0x0131_delta"
       },
-      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
     },
     {
       "entry": "mtxPoolDepositPublic",
       "kind": "pqz",
       "variant": "step=2,delivery=empty,path=precompile",
       "fresh": true,
-      "gas": 3861000,
-      "measured": 3860013,
+      "gas": 10333000,
+      "measured": 10332683,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositPublic_k12_precompile_p2_chain_A1C1L0U1-verify_0x0131_delta",
       "regular": {
-        "gas": 2294000,
-        "measured": 2293293,
+        "gas": 2304000,
+        "measured": 2303243,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositPublic_k12_precompile_p2_chain_A1C1L0U1_regular-verify_0x0131_delta"
       },
-      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
     },
     {
       "entry": "mtxPoolDepositPublic",
       "kind": "pqz",
       "variant": "step=0,delivery=empty,path=offchain",
       "fresh": true,
-      "gas": 6980000,
-      "measured": 6979996,
+      "gas": 7186000,
+      "measured": 7185786,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositPublic_k4_offchain_mds_all_A0C0L0U0-verify_0x0131_delta,pqz_pool_mtxPoolDepositPublic_k4_offchain_mds_all_A0C1L0U1-verify_0x0131_delta",
       "regular": {
-        "gas": 5805000,
-        "measured": 5804956,
+        "gas": 5815000,
+        "measured": 5814906,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositPublic_k4_offchain_mds_all_A0C0L0U0_regular-verify_0x0131_delta,pqz_pool_mtxPoolDepositPublic_k4_offchain_mds_all_A0C1L0U1_regular-verify_0x0131_delta"
       },
-      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
     },
     {
       "entry": "mtxPoolDepositPublic",
       "kind": "pqz",
       "variant": "step=0,delivery=empty,path=precompile",
       "fresh": true,
-      "gas": 2188000,
-      "measured": 2187310,
+      "gas": 2394000,
+      "measured": 2393100,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositPublic_k4_precompile_mds_all_A0C0L0U0-verify_0x0131_delta,pqz_pool_mtxPoolDepositPublic_k4_precompile_mds_all_A0C0L0U1-verify_0x0131_delta,pqz_pool_mtxPoolDepositPublic_k4_precompile_mds_all_A0C0L1U1-verify_0x0131_delta,pqz_pool_mtxPoolDepositPublic_k4_precompile_mds_all_A0C1L0U0-verify_0x0131_delta,pqz_pool_mtxPoolDepositPublic_k4_precompile_mds_all_A0C1L0U1-verify_0x0131_delta,pqz_pool_mtxPoolDepositPublic_k4_precompile_mds_all_A0C1L1U1-verify_0x0131_delta,pqz_pool_mtxPoolDepositPublic_k4_precompile_mds_named_A1C0L0U1-verify_0x0131_delta,pqz_pool_mtxPoolDepositPublic_k4_precompile_mds_named_A1C0L1U1-verify_0x0131_delta,pqz_pool_mtxPoolDepositPublic_k4_precompile_p2_all_A0C0L0U1-verify_0x0131_delta,pqz_pool_mtxPoolDepositPublic_k4_precompile_p2_all_A0C1L0U1-verify_0x0131_delta,pqz_pool_mtxPoolDepositPublic_k4_precompile_p2_named_A1C1L1U1-verify_0x0131_delta",
       "regular": {
-        "gas": 1013000,
-        "measured": 1012270,
+        "gas": 1023000,
+        "measured": 1022220,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolDepositPublic_k4_precompile_mds_all_A0C0L0U0_regular-verify_0x0131_delta,pqz_pool_mtxPoolDepositPublic_k4_precompile_mds_all_A0C0L0U1_regular-verify_0x0131_delta,pqz_pool_mtxPoolDepositPublic_k4_precompile_mds_all_A0C0L1U1_regular-verify_0x0131_delta,pqz_pool_mtxPoolDepositPublic_k4_precompile_mds_all_A0C1L0U0_regular-verify_0x0131_delta,pqz_pool_mtxPoolDepositPublic_k4_precompile_mds_all_A0C1L0U1_regular-verify_0x0131_delta,pqz_pool_mtxPoolDepositPublic_k4_precompile_mds_all_A0C1L1U1_regular-verify_0x0131_delta,pqz_pool_mtxPoolDepositPublic_k4_precompile_mds_named_A1C0L0U1_regular-verify_0x0131_delta,pqz_pool_mtxPoolDepositPublic_k4_precompile_mds_named_A1C0L1U1_regular-verify_0x0131_delta,pqz_pool_mtxPoolDepositPublic_k4_precompile_p2_all_A0C0L0U1_regular-verify_0x0131_delta,pqz_pool_mtxPoolDepositPublic_k4_precompile_p2_all_A0C1L0U1_regular-verify_0x0131_delta,pqz_pool_mtxPoolDepositPublic_k4_precompile_p2_named_A1C1L1U1_regular-verify_0x0131_delta"
       },
-      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
+    },
+    {
+      "entry": "mtxPoolWithdraw",
+      "kind": "pqz",
+      "variant": "A=0,C=0,L=0,hashMatrix=mds,delivery=empty,path=offchain",
+      "fresh": true,
+      "gas": 7044000,
+      "measured": 7043745,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_offchain_mds_all_A0C0L0U1",
+      "regular": {
+        "gas": 5673000,
+        "measured": 5672865,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_offchain_mds_all_A0C0L0U1_regular"
+      },
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price"
+    },
+    {
+      "entry": "mtxPoolWithdraw",
+      "kind": "pqz",
+      "variant": "A=0,C=0,L=1,hashMatrix=mds,delivery=empty,path=offchain",
+      "fresh": true,
+      "gas": 7358000,
+      "measured": 7357133,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_offchain_mds_all_A0C0L1U1",
+      "regular": {
+        "gas": 5693000,
+        "measured": 5692493,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_offchain_mds_all_A0C0L1U1_regular"
+      },
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price"
+    },
+    {
+      "entry": "mtxPoolWithdraw",
+      "kind": "pqz",
+      "variant": "A=1,C=0,L=0,hashMatrix=mds,delivery=empty,path=offchain",
+      "fresh": true,
+      "gas": 7052000,
+      "measured": 7051318,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_offchain_mds_named_A1C0L0U1",
+      "regular": {
+        "gas": 5681000,
+        "measured": 5680438,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_offchain_mds_named_A1C0L0U1_regular"
+      },
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price"
+    },
+    {
+      "entry": "mtxPoolWithdraw",
+      "kind": "pqz",
+      "variant": "A=1,C=0,L=1,hashMatrix=mds,delivery=empty,path=offchain",
+      "fresh": true,
+      "gas": 7365000,
+      "measured": 7364726,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_offchain_mds_named_A1C0L1U1",
+      "regular": {
+        "gas": 5701000,
+        "measured": 5700086,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_offchain_mds_named_A1C0L1U1_regular"
+      },
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price"
+    },
+    {
+      "entry": "mtxPoolWithdraw",
+      "kind": "pqz",
+      "variant": "A=0,C=0,L=0,hashMatrix=p2,delivery=empty,path=offchain",
+      "fresh": true,
+      "gas": 5488000,
+      "measured": 5487056,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_offchain_p2_all_A0C0L0U1",
+      "regular": {
+        "gas": 4117000,
+        "measured": 4116176,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_offchain_p2_all_A0C0L0U1_regular"
+      },
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price"
+    },
+    {
+      "entry": "mtxPoolWithdraw",
+      "kind": "pqz",
+      "variant": "A=0,C=0,L=1,hashMatrix=p2,delivery=empty,path=offchain",
+      "fresh": true,
+      "gas": 5801000,
+      "measured": 5800444,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_offchain_p2_all_A0C0L1U1",
+      "regular": {
+        "gas": 4136000,
+        "measured": 4135804,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_offchain_p2_all_A0C0L1U1_regular"
+      },
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price"
+    },
+    {
+      "entry": "mtxPoolWithdraw",
+      "kind": "pqz",
+      "variant": "A=1,C=0,L=0,hashMatrix=p2,delivery=empty,path=offchain",
+      "fresh": true,
+      "gas": 5495000,
+      "measured": 5494629,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_offchain_p2_named_A1C0L0U1",
+      "regular": {
+        "gas": 4124000,
+        "measured": 4123749,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_offchain_p2_named_A1C0L0U1_regular"
+      },
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price"
+    },
+    {
+      "entry": "mtxPoolWithdraw",
+      "kind": "pqz",
+      "variant": "A=1,C=0,L=1,hashMatrix=p2,delivery=empty,path=offchain",
+      "fresh": true,
+      "gas": 5809000,
+      "measured": 5808037,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_offchain_p2_named_A1C0L1U1",
+      "regular": {
+        "gas": 4144000,
+        "measured": 4143397,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_offchain_p2_named_A1C0L1U1_regular"
+      },
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price"
+    },
+    {
+      "entry": "mtxPoolWithdraw",
+      "kind": "pqz",
+      "variant": "A=0,C=0,L=0,hashMatrix=mds,delivery=empty,path=precompile",
+      "fresh": true,
+      "gas": 7497000,
+      "measured": 7496041,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_precompile_mds_all_A0C0L0U1",
+      "regular": {
+        "gas": 6126000,
+        "measured": 6125161,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_precompile_mds_all_A0C0L0U1_regular"
+      },
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price"
+    },
+    {
+      "entry": "mtxPoolWithdraw",
+      "kind": "pqz",
+      "variant": "A=0,C=0,L=1,hashMatrix=mds,delivery=empty,path=precompile",
+      "fresh": true,
+      "gas": 8450000,
+      "measured": 8449916,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_precompile_mds_all_A0C0L1U1",
+      "regular": {
+        "gas": 6786000,
+        "measured": 6785276,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_precompile_mds_all_A0C0L1U1_regular"
+      },
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price"
     },
     {
       "entry": "mtxPoolWithdraw",
@@ -1310,7 +1676,97 @@
         "measured": 7104139,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_precompile_mds_all_A0C1L0U1_regular"
       },
-      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price"
+    },
+    {
+      "entry": "mtxPoolWithdraw",
+      "kind": "pqz",
+      "variant": "A=1,C=0,L=0,hashMatrix=mds,delivery=empty,path=precompile",
+      "fresh": true,
+      "gas": 10351000,
+      "measured": 10350619,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_precompile_mds_named_A1C0L0U1",
+      "regular": {
+        "gas": 8980000,
+        "measured": 8979739,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_precompile_mds_named_A1C0L0U1_regular"
+      },
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price"
+    },
+    {
+      "entry": "mtxPoolWithdraw",
+      "kind": "pqz",
+      "variant": "A=1,C=0,L=1,hashMatrix=mds,delivery=empty,path=precompile",
+      "fresh": true,
+      "gas": 10291000,
+      "measured": 10290574,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_precompile_mds_named_A1C0L1U1",
+      "regular": {
+        "gas": 8626000,
+        "measured": 8625934,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_precompile_mds_named_A1C0L1U1_regular"
+      },
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price"
+    },
+    {
+      "entry": "mtxPoolWithdraw",
+      "kind": "pqz",
+      "variant": "A=0,C=0,L=0,hashMatrix=p2,delivery=empty,path=precompile",
+      "fresh": true,
+      "gas": 12266000,
+      "measured": 12265934,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_precompile_p2_all_A0C0L0U1",
+      "regular": {
+        "gas": 10896000,
+        "measured": 10895054,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_precompile_p2_all_A0C0L0U1_regular"
+      },
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price"
+    },
+    {
+      "entry": "mtxPoolWithdraw",
+      "kind": "pqz",
+      "variant": "A=0,C=0,L=1,hashMatrix=p2,delivery=empty,path=precompile",
+      "fresh": true,
+      "gas": 13531000,
+      "measured": 13530888,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_precompile_p2_all_A0C0L1U1",
+      "regular": {
+        "gas": 11867000,
+        "measured": 11866248,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_precompile_p2_all_A0C0L1U1_regular"
+      },
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price"
+    },
+    {
+      "entry": "mtxPoolWithdraw",
+      "kind": "pqz",
+      "variant": "A=1,C=0,L=0,hashMatrix=p2,delivery=empty,path=precompile",
+      "fresh": true,
+      "gas": 12593000,
+      "measured": 12592595,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_precompile_p2_named_A1C0L0U1",
+      "regular": {
+        "gas": 11222000,
+        "measured": 11221715,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_precompile_p2_named_A1C0L0U1_regular"
+      },
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price"
+    },
+    {
+      "entry": "mtxPoolWithdraw",
+      "kind": "pqz",
+      "variant": "A=1,C=0,L=1,hashMatrix=p2,delivery=empty,path=precompile",
+      "fresh": true,
+      "gas": 13113000,
+      "measured": 13112513,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_precompile_p2_named_A1C0L1U1",
+      "regular": {
+        "gas": 11448000,
+        "measured": 11447873,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_precompile_p2_named_A1C0L1U1_regular"
+      },
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price"
     },
     {
       "entry": "mtxPoolWithdraw",
@@ -1325,7 +1781,7 @@
         "measured": 11445423,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdraw_k4_precompile_p2_named_A1C1L1U1_regular"
       },
-      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price"
     },
     {
       "entry": "mtxPoolWithdrawHidden",
@@ -1340,22 +1796,37 @@
         "measured": 10199775,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawHidden_k4_precompile_mds_all_A0C0L0U0_regular"
       },
-      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price"
+    },
+    {
+      "entry": "mtxPoolWithdrawHidden",
+      "kind": "pqz",
+      "variant": "C=0,U=1,hashMatrix=mds,delivery=empty,path=precompile",
+      "fresh": true,
+      "gas": 33348000,
+      "measured": 33347775,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawHidden_k4_precompile_mds_all_A0C0L0U1",
+      "regular": {
+        "gas": 10559000,
+        "measured": 10558425,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawHidden_k4_precompile_mds_all_A0C0L0U1_regular"
+      },
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price"
     },
     {
       "entry": "mtxPoolWithdrawHidden",
       "kind": "pqz",
       "variant": "C=1,U=1,hashMatrix=mds,delivery=empty,path=precompile",
       "fresh": true,
-      "gas": 33313000,
-      "measured": 33312039,
+      "gas": 33529000,
+      "measured": 33528410,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawHidden_k4_precompile_mds_all_A0C1L0U1",
       "regular": {
-        "gas": 10621000,
-        "measured": 10620609,
+        "gas": 10642000,
+        "measured": 10641140,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawHidden_k4_precompile_mds_all_A0C1L0U1_regular"
       },
-      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price"
     },
     {
       "entry": "mtxPoolWithdrawStepA",
@@ -1370,7 +1841,7 @@
         "measured": 9358145,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepA_k12_precompile_mds_chain_A1C1L0U1_regular"
       },
-      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price"
     },
     {
       "entry": "mtxPoolWithdrawStepA",
@@ -1385,7 +1856,7 @@
         "measured": 9182885,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepA_k12_precompile_mds_chain_A1C1L1U1_regular"
       },
-      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price"
     },
     {
       "entry": "mtxPoolWithdrawStepA",
@@ -1400,7 +1871,7 @@
         "measured": 11145427,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepA_k12_precompile_p2_chain_A1C1L0U1_regular"
       },
-      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price"
     },
     {
       "entry": "mtxPoolWithdrawStepA",
@@ -1415,7 +1886,7 @@
         "measured": 5629650,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepA_k4_offchain_mds_all_A0C0L0U0_regular"
       },
-      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price"
     },
     {
       "entry": "mtxPoolWithdrawStepA",
@@ -1430,7 +1901,7 @@
         "measured": 5664640,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepA_k4_offchain_mds_all_A0C1L0U1_regular"
       },
-      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price"
     },
     {
       "entry": "mtxPoolWithdrawStepA",
@@ -1445,7 +1916,7 @@
         "measured": 8575284,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepA_k4_precompile_mds_all_A0C0L1U1_regular"
       },
-      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price"
     },
     {
       "entry": "mtxPoolWithdrawStepA",
@@ -1460,7 +1931,7 @@
         "measured": 8625422,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepA_k4_precompile_mds_all_A0C1L1U1_regular"
       },
-      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price"
     },
     {
       "entry": "mtxPoolWithdrawStepA",
@@ -1475,7 +1946,7 @@
         "measured": 9466819,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepA_k4_precompile_mds_named_A1C0L0U1_regular"
       },
-      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price"
     },
     {
       "entry": "mtxPoolWithdrawStepA",
@@ -1490,52 +1961,52 @@
         "measured": 9267534,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepA_k4_precompile_mds_named_A1C0L1U1_regular"
       },
-      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price"
     },
     {
       "entry": "mtxPoolWithdrawStepB",
       "kind": "pqz",
       "variant": "A=1,C=1,L=0,U=1,hashMatrix=mds,path=precompile",
       "fresh": true,
-      "gas": 28848000,
-      "measured": 28847754,
+      "gas": 28957000,
+      "measured": 28956204,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepB_k12_precompile_mds_chain_A1C1L0U1",
       "regular": {
-        "gas": 7234000,
-        "measured": 7233444,
+        "gas": 7244000,
+        "measured": 7243974,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepB_k12_precompile_mds_chain_A1C1L0U1_regular"
       },
-      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price"
     },
     {
       "entry": "mtxPoolWithdrawStepB",
       "kind": "pqz",
       "variant": "A=1,C=1,L=1,U=1,hashMatrix=mds,path=precompile",
       "fresh": true,
-      "gas": 28849000,
-      "measured": 28848893,
+      "gas": 28958000,
+      "measured": 28957343,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepB_k12_precompile_mds_chain_A1C1L1U1",
       "regular": {
-        "gas": 7235000,
-        "measured": 7234583,
+        "gas": 7246000,
+        "measured": 7245113,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepB_k12_precompile_mds_chain_A1C1L1U1_regular"
       },
-      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price"
     },
     {
       "entry": "mtxPoolWithdrawStepB",
       "kind": "pqz",
       "variant": "A=1,C=1,L=0,U=1,hashMatrix=p2,path=precompile",
       "fresh": true,
-      "gas": 29338000,
-      "measured": 29337339,
+      "gas": 29446000,
+      "measured": 29445789,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepB_k12_precompile_p2_chain_A1C1L0U1",
       "regular": {
-        "gas": 7724000,
-        "measured": 7723029,
+        "gas": 7734000,
+        "measured": 7733559,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepB_k12_precompile_p2_chain_A1C1L0U1_regular"
       },
-      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price"
     },
     {
       "entry": "mtxPoolWithdrawStepB",
@@ -1550,82 +2021,82 @@
         "measured": 1116830,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepB_k4_offchain_mds_all_A0C0L0U0_regular"
       },
-      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price"
     },
     {
       "entry": "mtxPoolWithdrawStepB",
       "kind": "pqz",
       "variant": "A=0,C=1,L=0,U=1,hashMatrix=mds,path=offchain",
       "fresh": true,
-      "gas": 22891000,
-      "measured": 22890649,
+      "gas": 23000000,
+      "measured": 22999099,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepB_k4_offchain_mds_all_A0C1L0U1",
       "regular": {
-        "gas": 1277000,
-        "measured": 1276339,
+        "gas": 1287000,
+        "measured": 1286869,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepB_k4_offchain_mds_all_A0C1L0U1_regular"
       },
-      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price"
     },
     {
       "entry": "mtxPoolWithdrawStepB",
       "kind": "pqz",
       "variant": "A=0,C=0,L=1,U=1,hashMatrix=mds,path=precompile",
       "fresh": true,
-      "gas": 28849000,
-      "measured": 28848458,
+      "gas": 28957000,
+      "measured": 28956908,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepB_k4_precompile_mds_all_A0C0L1U1",
       "regular": {
-        "gas": 7235000,
-        "measured": 7234148,
+        "gas": 7245000,
+        "measured": 7244678,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepB_k4_precompile_mds_all_A0C0L1U1_regular"
       },
-      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price"
     },
     {
       "entry": "mtxPoolWithdrawStepB",
       "kind": "pqz",
       "variant": "A=0,C=1,L=1,U=1,hashMatrix=mds,path=precompile",
       "fresh": true,
-      "gas": 28844000,
-      "measured": 28843400,
+      "gas": 28952000,
+      "measured": 28951850,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepB_k4_precompile_mds_all_A0C1L1U1",
       "regular": {
-        "gas": 7230000,
-        "measured": 7229090,
+        "gas": 7240000,
+        "measured": 7239620,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepB_k4_precompile_mds_all_A0C1L1U1_regular"
       },
-      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price"
     },
     {
       "entry": "mtxPoolWithdrawStepB",
       "kind": "pqz",
       "variant": "A=1,C=0,L=0,U=1,hashMatrix=mds,path=precompile",
       "fresh": true,
-      "gas": 28838000,
-      "measured": 28837915,
+      "gas": 28947000,
+      "measured": 28946365,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepB_k4_precompile_mds_named_A1C0L0U1",
       "regular": {
-        "gas": 7224000,
-        "measured": 7223605,
+        "gas": 7235000,
+        "measured": 7234135,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepB_k4_precompile_mds_named_A1C0L0U1_regular"
       },
-      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price"
     },
     {
       "entry": "mtxPoolWithdrawStepB",
       "kind": "pqz",
       "variant": "A=1,C=0,L=1,U=1,hashMatrix=mds,path=precompile",
       "fresh": true,
-      "gas": 28846000,
-      "measured": 28845360,
+      "gas": 28954000,
+      "measured": 28953810,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepB_k4_precompile_mds_named_A1C0L1U1",
       "regular": {
-        "gas": 7232000,
-        "measured": 7231050,
+        "gas": 7242000,
+        "measured": 7241580,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepB_k4_precompile_mds_named_A1C0L1U1_regular"
       },
-      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price"
     },
     {
       "entry": "mtxPoolLink",
@@ -1640,7 +2111,7 @@
         "measured": 6093205,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolLink_k12_precompile_mds_chain_A1C1L1U1_regular"
       },
-      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price"
     },
     {
       "entry": "mtxPoolLink",
@@ -1655,7 +2126,7 @@
         "measured": 6089700,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolLink_k4_precompile_mds_all_A0C0L1U1_regular"
       },
-      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price"
     },
     {
       "entry": "mtxPoolLink",
@@ -1670,7 +2141,7 @@
         "measured": 6089471,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolLink_k4_precompile_mds_all_A0C1L1U1_regular"
       },
-      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price"
     },
     {
       "entry": "mtxPoolLink",
@@ -1685,7 +2156,7 @@
         "measured": 6087636,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolLink_k4_precompile_mds_named_A1C0L1U1_regular"
       },
-      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price"
     },
     {
       "entry": "mtxPoolLink",
@@ -1700,22 +2171,67 @@
         "measured": 6670400,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolLink_k4_precompile_p2_named_A1C1L1U1_regular"
       },
-      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price"
+    },
+    {
+      "entry": "mtxPoolRagequit",
+      "kind": "pqz",
+      "variant": "payout=hidden,C=0,U=0,hashMatrix=mds,path=precompile",
+      "fresh": true,
+      "gas": 29229000,
+      "measured": 29228777,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolRagequit_k4_precompile_mds_all_A0C0L0U0_hidden-verify_0x0131_delta",
+      "regular": {
+        "gas": 7474000,
+        "measured": 7473707,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolRagequit_k4_precompile_mds_all_A0C0L0U0_hidden_regular-verify_0x0131_delta"
+      },
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
+    },
+    {
+      "entry": "mtxPoolRagequit",
+      "kind": "pqz",
+      "variant": "payout=public,C=0,U=0,hashMatrix=mds,path=precompile",
+      "fresh": true,
+      "gas": 3952000,
+      "measured": 3951251,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolRagequit_k4_precompile_mds_all_A0C0L0U0_public-verify_0x0131_delta",
+      "regular": {
+        "gas": 3168000,
+        "measured": 3167891,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolRagequit_k4_precompile_mds_all_A0C0L0U0_public_regular-verify_0x0131_delta"
+      },
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
     },
     {
       "entry": "mtxPoolRagequit",
       "kind": "pqz",
       "variant": "payout=hidden,C=0,U=1,hashMatrix=mds,path=precompile",
       "fresh": true,
-      "gas": 29744000,
-      "measured": 29743803,
+      "gas": 29853000,
+      "measured": 29852253,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolRagequit_k4_precompile_mds_all_A0C0L0U1-verify_0x0131_delta",
       "regular": {
-        "gas": 7836000,
-        "measured": 7835733,
+        "gas": 7847000,
+        "measured": 7846263,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolRagequit_k4_precompile_mds_all_A0C0L0U1_regular-verify_0x0131_delta"
       },
-      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
+    },
+    {
+      "entry": "mtxPoolRagequit",
+      "kind": "pqz",
+      "variant": "payout=public,C=0,U=1,hashMatrix=mds,path=precompile",
+      "fresh": true,
+      "gas": 3952000,
+      "measured": 3951251,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolRagequit_k4_precompile_mds_all_A0C0L0U1_public-verify_0x0131_delta",
+      "regular": {
+        "gas": 3168000,
+        "measured": 3167891,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolRagequit_k4_precompile_mds_all_A0C0L0U1_public_regular-verify_0x0131_delta"
+      },
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
     },
     {
       "entry": "mtxPoolRagequit",
@@ -1730,7 +2246,7 @@
         "measured": 3152611,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolRagequit_k4_precompile_mds_all_A0C1L0U0_regular-verify_0x0131_delta"
       },
-      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
     },
     {
       "entry": "mtxPoolRagequit",
@@ -1745,22 +2261,22 @@
         "measured": 3298790,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolRagequit_k4_precompile_p2_all_A0C0L0U1_regular-verify_0x0131_delta"
       },
-      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
     },
     {
       "entry": "mtxPoolRagequit",
       "kind": "pqz",
       "variant": "payout=hidden,C=1,U=1,hashMatrix=p2,path=precompile",
       "fresh": true,
-      "gas": 29490000,
-      "measured": 29489552,
+      "gas": 29599000,
+      "measured": 29598002,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolRagequit_k4_precompile_p2_all_A0C1L0U1-verify_0x0131_delta",
       "regular": {
-        "gas": 7582000,
-        "measured": 7581482,
+        "gas": 7593000,
+        "measured": 7592012,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolRagequit_k4_precompile_p2_all_A0C1L0U1_regular-verify_0x0131_delta"
       },
-      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
     },
     {
       "entry": "mtxPoolPostAspRoot",
@@ -1775,7 +2291,7 @@
         "measured": 101417,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolPostAspRoot_k4_precompile_mds_named_A1C0L0U1_regular-verify_0x0131_delta,pqz_pool_mtxPoolPostAspRoot_k4_precompile_mds_named_A1C0L1U1_regular-verify_0x0131_delta,pqz_pool_mtxPoolPostAspRoot_k4_precompile_p2_named_A1C1L1U1_regular-verify_0x0131_delta"
       },
-      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
     },
     {
       "entry": "poolExclude",
@@ -1790,7 +2306,7 @@
         "measured": 931230,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_poolExclude_k12_precompile_mds_chain_A1C1L0U1_regular"
       },
-      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price"
     },
     {
       "entry": "poolExclude",
@@ -1805,7 +2321,363 @@
         "measured": 1311033,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_poolExclude_k12_precompile_p2_chain_A1C1L0U1_regular"
       },
-      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price"
+    },
+    {
+      "entry": "mtxConfidentialPayWithTax",
+      "kind": "pqz.000",
+      "fresh": true,
+      "gas": 28438000,
+      "measured": 28437196,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_fresh_S0F0A0_normal_reg-verify_0x0131_delta,pqz_mtxConfidentialPayWithTax_fresh_S0F0A0_wrapped_reg-verify_0x0131_delta",
+      "regular": {
+        "gas": 6175000,
+        "measured": 6174166,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_fresh_S0F0A0_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialPayWithTax_fresh_S0F0A0_wrapped_reg_regular-verify_0x0131_delta"
+      },
+      "fee_extra": {
+        "gas": 141000,
+        "measured": 140245,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_fee_S0F0A0_normal_reg-pqz_mtxConfidentialPayWithTax_fresh_S0F0A0_normal_reg,pqz_mtxConfidentialPayWithTax_fee_S0F0A0_wrapped_reg-pqz_mtxConfidentialPayWithTax_fresh_S0F0A0_wrapped_reg"
+      },
+      "stand_in": "the PQZ precompile a RowBurner at op 16's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on a form with openings, whose off-chain verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
+    },
+    {
+      "entry": "mtxConfidentialPayWithTax",
+      "kind": "pqz.001",
+      "fresh": true,
+      "gas": 29121000,
+      "measured": 29120061,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_fresh_S0F0A1_normal_reg-verify_0x0131_delta,pqz_mtxConfidentialPayWithTax_fresh_S0F0A1_wrapped_reg-verify_0x0131_delta",
+      "regular": {
+        "gas": 6564000,
+        "measured": 6563271,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_fresh_S0F0A1_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialPayWithTax_fresh_S0F0A1_wrapped_reg_regular-verify_0x0131_delta"
+      },
+      "fee_extra": {
+        "gas": 141000,
+        "measured": 140246,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_fee_S0F0A1_normal_reg-pqz_mtxConfidentialPayWithTax_fresh_S0F0A1_normal_reg,pqz_mtxConfidentialPayWithTax_fee_S0F0A1_wrapped_reg-pqz_mtxConfidentialPayWithTax_fresh_S0F0A1_wrapped_reg"
+      },
+      "stand_in": "the PQZ precompile a RowBurner at op 16's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on a form with openings, whose off-chain verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
+    },
+    {
+      "entry": "mtxConfidentialPayWithTax",
+      "kind": "pqz.010",
+      "fresh": true,
+      "gas": 51887000,
+      "measured": 51886659,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_fresh_S0F1A0_normal_reg-verify_0x0131_delta,pqz_mtxConfidentialPayWithTax_fresh_S0F1A0_wrapped_reg-verify_0x0131_delta",
+      "regular": {
+        "gas": 8610000,
+        "measured": 8609079,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_fresh_S0F1A0_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialPayWithTax_fresh_S0F1A0_wrapped_reg_regular-verify_0x0131_delta"
+      },
+      "stand_in": "the PQZ precompile a RowBurner at op 16's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on a form with openings, whose off-chain verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
+    },
+    {
+      "entry": "mtxConfidentialPayWithTax",
+      "kind": "pqz.011",
+      "fresh": true,
+      "gas": 52354000,
+      "measured": 52353033,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_fresh_S0F1A1_normal_reg-verify_0x0131_delta,pqz_mtxConfidentialPayWithTax_fresh_S0F1A1_wrapped_reg-verify_0x0131_delta",
+      "regular": {
+        "gas": 8629000,
+        "measured": 8628693,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_fresh_S0F1A1_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialPayWithTax_fresh_S0F1A1_wrapped_reg_regular-verify_0x0131_delta"
+      },
+      "stand_in": "the PQZ precompile a RowBurner at op 16's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on a form with openings, whose off-chain verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
+    },
+    {
+      "entry": "mtxConfidentialPayWithTax",
+      "kind": "pqz.100",
+      "fresh": true,
+      "gas": 49468000,
+      "measured": 49467360,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_fresh_S1F0A0_normal_reg-verify_0x0131_delta,pqz_mtxConfidentialPayWithTax_fresh_S1F0A0_wrapped_reg-verify_0x0131_delta",
+      "regular": {
+        "gas": 1893000,
+        "measured": 1892010,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_fresh_S1F0A0_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialPayWithTax_fresh_S1F0A0_wrapped_reg_regular-verify_0x0131_delta"
+      },
+      "fee_extra": {
+        "gas": 141000,
+        "measured": 140307,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_fee_S1F0A0_normal_reg-pqz_mtxConfidentialPayWithTax_fresh_S1F0A0_normal_reg,pqz_mtxConfidentialPayWithTax_fee_S1F0A0_wrapped_reg-pqz_mtxConfidentialPayWithTax_fresh_S1F0A0_wrapped_reg"
+      },
+      "stand_in": "the PQZ precompile a RowBurner at op 16's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on a form with openings, whose off-chain verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
+    },
+    {
+      "entry": "mtxConfidentialPayWithTax",
+      "kind": "pqz.101",
+      "fresh": true,
+      "gas": 52379000,
+      "measured": 52378435,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_fresh_S1F0A1_normal_reg-verify_0x0131_delta,pqz_mtxConfidentialPayWithTax_fresh_S1F0A1_wrapped_reg-verify_0x0131_delta",
+      "regular": {
+        "gas": 1988000,
+        "measured": 1987885,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_fresh_S1F0A1_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialPayWithTax_fresh_S1F0A1_wrapped_reg_regular-verify_0x0131_delta"
+      },
+      "fee_extra": {
+        "gas": 141000,
+        "measured": 140312,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_fee_S1F0A1_normal_reg-pqz_mtxConfidentialPayWithTax_fresh_S1F0A1_normal_reg,pqz_mtxConfidentialPayWithTax_fee_S1F0A1_wrapped_reg-pqz_mtxConfidentialPayWithTax_fresh_S1F0A1_wrapped_reg"
+      },
+      "stand_in": "the PQZ precompile a RowBurner at op 16's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on a form with openings, whose off-chain verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
+    },
+    {
+      "entry": "mtxConfidentialPayWithTax",
+      "kind": "pqz.110",
+      "fresh": true,
+      "gas": 73713000,
+      "measured": 73712361,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_fresh_S1F1A0_normal_reg-verify_0x0131_delta,pqz_mtxConfidentialPayWithTax_fresh_S1F1A0_wrapped_reg-verify_0x0131_delta",
+      "regular": {
+        "gas": 2602000,
+        "measured": 2601021,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_fresh_S1F1A0_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialPayWithTax_fresh_S1F1A0_wrapped_reg_regular-verify_0x0131_delta"
+      },
+      "stand_in": "the PQZ precompile a RowBurner at op 16's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on a form with openings, whose off-chain verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
+    },
+    {
+      "entry": "mtxConfidentialPayWithTax",
+      "kind": "pqz.111",
+      "fresh": true,
+      "gas": 79358000,
+      "measured": 79357238,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_fresh_S1F1A1_normal_reg-verify_0x0131_delta,pqz_mtxConfidentialPayWithTax_fresh_S1F1A1_wrapped_reg-verify_0x0131_delta",
+      "regular": {
+        "gas": 2757000,
+        "measured": 2756258,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_fresh_S1F1A1_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialPayWithTax_fresh_S1F1A1_wrapped_reg_regular-verify_0x0131_delta"
+      },
+      "stand_in": "the PQZ precompile a RowBurner at op 16's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on a form with openings, whose off-chain verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
+    },
+    {
+      "entry": "mtxConfidentialPayWithTax",
+      "kind": "pqz.envelope",
+      "fresh": true,
+      "gas": 2612000,
+      "measured": 2611498,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_part_envelope_normal_reg,pqz_mtxConfidentialPayWithTax_part_envelope_wrapped_reg",
+      "regular": {
+        "gas": 29000,
+        "measured": 28858,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_part_envelope_normal_reg_regular,pqz_mtxConfidentialPayWithTax_part_envelope_wrapped_reg_regular"
+      }
+    },
+    {
+      "entry": "mtxConfidentialPayWithTax",
+      "kind": "pqz.reference",
+      "fresh": true,
+      "gas": 124000,
+      "measured": 123276,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_part_reference_normal_reg,pqz_mtxConfidentialPayWithTax_part_reference_wrapped_reg",
+      "regular": {
+        "gas": 1000,
+        "measured": 876,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_part_reference_normal_reg_regular,pqz_mtxConfidentialPayWithTax_part_reference_wrapped_reg_regular"
+      }
+    },
+    {
+      "entry": "mtxConfidentialPayWithTax",
+      "kind": "pqz.log",
+      "fresh": true,
+      "gas": 1010000,
+      "measured": 1009200,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_part_log_normal_reg,pqz_mtxConfidentialPayWithTax_part_log_wrapped_reg",
+      "regular": {
+        "gas": 1010000,
+        "measured": 1009200,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_part_log_normal_reg_regular,pqz_mtxConfidentialPayWithTax_part_log_wrapped_reg_regular"
+      }
+    },
+    {
+      "entry": "mtxConfidentialPayWithTax",
+      "kind": "pqz.epoch",
+      "fresh": true,
+      "gas": 446000,
+      "measured": 445493,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_part_epoch_normal_reg,pqz_mtxConfidentialPayWithTax_part_epoch_wrapped_reg",
+      "regular": {
+        "gas": 54000,
+        "measured": 53813,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_part_epoch_normal_reg_regular,pqz_mtxConfidentialPayWithTax_part_epoch_wrapped_reg_regular"
+      }
+    },
+    {
+      "entry": "mtxConfidentialPayWithTax",
+      "kind": "pqz.credit",
+      "fresh": true,
+      "gas": 89000,
+      "measured": 88100,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_part_credit_normal_reg,pqz_mtxConfidentialPayWithTax_part_credit_wrapped_reg",
+      "regular": {
+        "gas": 89000,
+        "measured": 88100,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_part_credit_normal_reg_regular,pqz_mtxConfidentialPayWithTax_part_credit_wrapped_reg_regular"
+      }
+    },
+    {
+      "entry": "mtxConfidentialPayWithTax",
+      "kind": "pqz.materialised",
+      "fresh": true,
+      "gas": 988000,
+      "measured": 987912,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_part_materialised_normal_reg,pqz_mtxConfidentialPayWithTax_part_materialised_wrapped_reg",
+      "regular": {
+        "gas": 988000,
+        "measured": 987912,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTax_part_materialised_normal_reg_regular,pqz_mtxConfidentialPayWithTax_part_materialised_wrapped_reg_regular"
+      }
+    },
+    {
+      "entry": "mtxPoolPayWithTax",
+      "kind": "pqz.000",
+      "fresh": true,
+      "gas": 30802000,
+      "measured": 30801692,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPoolPayWithTax_fresh_S0F0A0_normal_reg,pqz_mtxPoolPayWithTax_fresh_S0F0A0_wrapped_reg",
+      "regular": {
+        "gas": 8674000,
+        "measured": 8673302,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPoolPayWithTax_fresh_S0F0A0_normal_reg_regular,pqz_mtxPoolPayWithTax_fresh_S0F0A0_wrapped_reg_regular"
+      },
+      "stand_in": "the PQZ precompile a RowBurner at op 17's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, the dearer of the two hash matrices, none on a form with openings, whose off-chain verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the proof a filler of op 17's greatest length for the form; every slot the landing can create is new in the figure (each party's first credit, the spend log's next word, the obligation's word where step A left it 0); permissionless, so no holder's check is in the figure or beside it"
+    },
+    {
+      "entry": "mtxPoolPayWithTax",
+      "kind": "pqz.001",
+      "fresh": true,
+      "gas": 31096000,
+      "measured": 31095638,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPoolPayWithTax_fresh_S0F0A1_normal_reg,pqz_mtxPoolPayWithTax_fresh_S0F0A1_wrapped_reg",
+      "regular": {
+        "gas": 8674000,
+        "measured": 8673488,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPoolPayWithTax_fresh_S0F0A1_normal_reg_regular,pqz_mtxPoolPayWithTax_fresh_S0F0A1_wrapped_reg_regular"
+      },
+      "stand_in": "the PQZ precompile a RowBurner at op 17's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, the dearer of the two hash matrices, none on a form with openings, whose off-chain verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the proof a filler of op 17's greatest length for the form; every slot the landing can create is new in the figure (each party's first credit, the spend log's next word, the obligation's word where step A left it 0); permissionless, so no holder's check is in the figure or beside it"
+    },
+    {
+      "entry": "mtxPoolPayWithTax",
+      "kind": "pqz.010",
+      "fresh": true,
+      "gas": 31497000,
+      "measured": 31496155,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPoolPayWithTax_fresh_S0F1A0_normal_reg,pqz_mtxPoolPayWithTax_fresh_S0F1A0_wrapped_reg",
+      "regular": {
+        "gas": 8970000,
+        "measured": 8969965,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPoolPayWithTax_fresh_S0F1A0_normal_reg_regular,pqz_mtxPoolPayWithTax_fresh_S0F1A0_wrapped_reg_regular"
+      },
+      "stand_in": "the PQZ precompile a RowBurner at op 17's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, the dearer of the two hash matrices, none on a form with openings, whose off-chain verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the proof a filler of op 17's greatest length for the form; every slot the landing can create is new in the figure (each party's first credit, the spend log's next word, the obligation's word where step A left it 0); permissionless, so no holder's check is in the figure or beside it"
+    },
+    {
+      "entry": "mtxPoolPayWithTax",
+      "kind": "pqz.011",
+      "fresh": true,
+      "gas": 32843000,
+      "measured": 32842138,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPoolPayWithTax_fresh_S0F1A1_normal_reg,pqz_mtxPoolPayWithTax_fresh_S0F1A1_wrapped_reg",
+      "regular": {
+        "gas": 9882000,
+        "measured": 9881428,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPoolPayWithTax_fresh_S0F1A1_normal_reg_regular,pqz_mtxPoolPayWithTax_fresh_S0F1A1_wrapped_reg_regular"
+      },
+      "stand_in": "the PQZ precompile a RowBurner at op 17's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, the dearer of the two hash matrices, none on a form with openings, whose off-chain verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the proof a filler of op 17's greatest length for the form; every slot the landing can create is new in the figure (each party's first credit, the spend log's next word, the obligation's word where step A left it 0); permissionless, so no holder's check is in the figure or beside it"
+    },
+    {
+      "entry": "mtxPoolPayWithTax",
+      "kind": "pqz.100",
+      "fresh": true,
+      "gas": 28626000,
+      "measured": 28625294,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPoolPayWithTax_fresh_S1F0A0_normal_reg,pqz_mtxPoolPayWithTax_fresh_S1F0A0_wrapped_reg",
+      "regular": {
+        "gas": 1455000,
+        "measured": 1454024,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPoolPayWithTax_fresh_S1F0A0_normal_reg_regular,pqz_mtxPoolPayWithTax_fresh_S1F0A0_wrapped_reg_regular"
+      },
+      "stand_in": "the PQZ precompile a RowBurner at op 17's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, the dearer of the two hash matrices, none on a form with openings, whose off-chain verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the proof a filler of op 17's greatest length for the form; every slot the landing can create is new in the figure (each party's first credit, the spend log's next word, the obligation's word where step A left it 0); permissionless, so no holder's check is in the figure or beside it"
+    },
+    {
+      "entry": "mtxPoolPayWithTax",
+      "kind": "pqz.101",
+      "fresh": true,
+      "gas": 31679000,
+      "measured": 31678861,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPoolPayWithTax_fresh_S1F0A1_normal_reg,pqz_mtxPoolPayWithTax_fresh_S1F0A1_wrapped_reg",
+      "regular": {
+        "gas": 1693000,
+        "measured": 1692391,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPoolPayWithTax_fresh_S1F0A1_normal_reg_regular,pqz_mtxPoolPayWithTax_fresh_S1F0A1_wrapped_reg_regular"
+      },
+      "stand_in": "the PQZ precompile a RowBurner at op 17's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, the dearer of the two hash matrices, none on a form with openings, whose off-chain verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the proof a filler of op 17's greatest length for the form; every slot the landing can create is new in the figure (each party's first credit, the spend log's next word, the obligation's word where step A left it 0); permissionless, so no holder's check is in the figure or beside it"
+    },
+    {
+      "entry": "mtxPoolPayWithTax",
+      "kind": "pqz.110",
+      "fresh": true,
+      "gas": 53100000,
+      "measured": 53099578,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPoolPayWithTax_fresh_S1F1A0_normal_reg,pqz_mtxPoolPayWithTax_fresh_S1F1A0_wrapped_reg",
+      "regular": {
+        "gas": 2356000,
+        "measured": 2355598,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPoolPayWithTax_fresh_S1F1A0_normal_reg_regular,pqz_mtxPoolPayWithTax_fresh_S1F1A0_wrapped_reg_regular"
+      },
+      "stand_in": "the PQZ precompile a RowBurner at op 17's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, the dearer of the two hash matrices, none on a form with openings, whose off-chain verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the proof a filler of op 17's greatest length for the form; every slot the landing can create is new in the figure (each party's first credit, the spend log's next word, the obligation's word where step A left it 0); permissionless, so no holder's check is in the figure or beside it"
+    },
+    {
+      "entry": "mtxPoolPayWithTax",
+      "kind": "pqz.111",
+      "fresh": true,
+      "gas": 59006000,
+      "measured": 59005754,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPoolPayWithTax_fresh_S1F1A1_normal_reg,pqz_mtxPoolPayWithTax_fresh_S1F1A1_wrapped_reg",
+      "regular": {
+        "gas": 2773000,
+        "measured": 2772134,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPoolPayWithTax_fresh_S1F1A1_normal_reg_regular,pqz_mtxPoolPayWithTax_fresh_S1F1A1_wrapped_reg_regular"
+      },
+      "stand_in": "the PQZ precompile a RowBurner at op 17's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, the dearer of the two hash matrices, none on a form with openings, whose off-chain verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the proof a filler of op 17's greatest length for the form; every slot the landing can create is new in the figure (each party's first credit, the spend log's next word, the obligation's word where step A left it 0); permissionless, so no holder's check is in the figure or beside it"
+    },
+    {
+      "entry": "mtxPoolPayWithTax",
+      "kind": "pqz.envelope",
+      "fresh": true,
+      "gas": 2616000,
+      "measured": 2615270,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPoolPayWithTax_part_envelope_normal_reg,pqz_mtxPoolPayWithTax_part_envelope_wrapped_reg",
+      "regular": {
+        "gas": 33000,
+        "measured": 32630,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPoolPayWithTax_part_envelope_normal_reg_regular,pqz_mtxPoolPayWithTax_part_envelope_wrapped_reg_regular"
+      }
+    },
+    {
+      "entry": "mtxPoolPayWithTax",
+      "kind": "pqz.reference",
+      "fresh": true,
+      "gas": 123000,
+      "measured": 122400,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPoolPayWithTax_part_reference_normal_reg,pqz_mtxPoolPayWithTax_part_reference_wrapped_reg"
+    },
+    {
+      "entry": "mtxPoolPayWithTax",
+      "kind": "pqz.epoch",
+      "fresh": true,
+      "gas": 109000,
+      "measured": 108451,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPoolPayWithTax_part_epoch_normal_reg,pqz_mtxPoolPayWithTax_part_epoch_wrapped_reg",
+      "regular": {
+        "gas": 11000,
+        "measured": 10531,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPoolPayWithTax_part_epoch_normal_reg_regular,pqz_mtxPoolPayWithTax_part_epoch_wrapped_reg_regular"
+      }
     }
   ]
 }

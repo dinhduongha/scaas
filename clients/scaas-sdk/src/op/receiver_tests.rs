@@ -430,6 +430,94 @@ async fn a_credit_is_refused_before_it_is_signed() {
     assert!(t.chain.lock().unwrap().sent.is_empty(), "nothing sent");
 }
 
+/// CTR-UA-0073: a contract serves its env's registry generation and the ones before it. A receiver is asked of the registry of the
+/// contract whose transfer credits it, the token the message names where the signed contract pays in another one's units: a UA held only
+/// in a later generation is refused with nothing signed or sent, whatever the chain profile's registry and the signed contract's know;
+/// in that generation or an earlier one it passes, and on the newest generation as before.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_receiver_is_asked_of_the_registry_of_the_contract_that_credits_it() {
+    const LINE: [&str; 3] = [
+        "0x5ca00000000000000000000000000000000000d2",
+        "0x5ca00000000000000000000000000000000000d3",
+        REGISTRY,
+    ];
+    let t = registered().await;
+    let receiver = format!("0x{}", "c7".repeat(32));
+    let (mut signed, mut named) = (0, 0);
+    for (name, kinds, _) in structs() {
+        // the two orders `Dex` signs itself are its own test's
+        if ["UATradeOrder", "LiquidityOrder"].contains(&name.as_str()) {
+            continue;
+        }
+        let name: &'static str = name.leak();
+        for kind in kinds {
+            let kind: &'static str = kind.leak();
+            let Some((at, _)) = credited(name, kind, addr20(TOKEN).unwrap()) else {
+                continue;
+            };
+            let of = match stated(name, kind) {
+                #[cfg(feature = "zether")]
+                Receiver::ZetherAccount => 0x0141,
+                // its key is read on the same registry: the next test's
+                #[cfg(feature = "pqz")]
+                Receiver::PqzAccount(_) => continue,
+                _ => 0x0101,
+            };
+            let m = message(&t, name, at, &receiver);
+            let pays = match name {
+                "UAUnwrapToUA" => Some("/underlying"),
+                "UAPayUnderMandate" => Some("/token"),
+                "UAWrapOrder" => Some("/wrappedToken"),
+                _ => None,
+            };
+            let by = pays.map(|p| m.pointer(p).unwrap().as_str().unwrap().to_owned());
+            match &by {
+                Some(b) => {
+                    assert_ne!(b.to_ascii_lowercase(), TOKEN, "{name}");
+                    named += 1;
+                }
+                None => signed += 1,
+            }
+            for (serves, held, want) in [
+                (2, 3, "ReceiverUnregistered"),
+                (1, 2, "ReceiverUnregistered"),
+                (2, 2, "Ok"),
+                (2, 1, "Ok"),
+                (3, 3, "Ok"),
+            ] {
+                let ua = (receiver.as_str(), held, of);
+                // the signed contract would say otherwise
+                let other = if want == "Ok" { 1 } else { 3 };
+                fake_chain::serves(&t.chain, &LINE, (TOKEN, other), ua);
+                let by = by.as_deref().unwrap_or(TOKEN);
+                fake_chain::serves(&t.chain, &LINE, (by, serves), ua);
+                let d = draft(&t, name, kind, m.clone());
+                let got = code(Op::prepare(&t.sdk, d).await);
+                assert_eq!(got, want, "{name} {kind}: {serves} for {held}");
+            }
+        }
+    }
+    assert!(signed > 0 && named == 3 + 1 + 3, "{signed} {named}");
+    // a contract that names no registry, or has no such view, knows no UA
+    let d = || {
+        draft(
+            &t,
+            "UAMetaTransfer",
+            "token",
+            message(&t, "UAMetaTransfer", "/to", &receiver),
+        )
+    };
+    assert_eq!(code(Op::prepare(&t.sdk, d()).await), "Ok");
+    let view = fake_chain::keccak_hex(b"registry()")[..10].to_owned();
+    for says in ["", &"0".repeat(64)] {
+        let row = (TOKEN.to_owned(), view.clone(), format!("0x{says}"));
+        t.chain.lock().unwrap().answers.insert(0, row);
+        assert_eq!(code(Op::prepare(&t.sdk, d()).await), "ReceiverUnregistered");
+    }
+    assert_eq!(signs(&t), 0, "nothing signed");
+    assert!(t.chain.lock().unwrap().sent.is_empty(), "nothing sent");
+}
+
 /// `PqzCore._creditKey`: a shield credits a UA whose key of the token's class is usable there, whatever the UA's kind; on a PQZH token a
 /// single-key holder alone.
 #[cfg(feature = "pqz")]

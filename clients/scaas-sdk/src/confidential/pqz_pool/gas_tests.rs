@@ -68,7 +68,7 @@ fn variant_columns_are_the_generators() {
     let pqz = rows
         .iter()
         .filter(|r| r.kind == "pqz" && r.variant.is_some());
-    assert_eq!(pqz.count(), 49);
+    assert_eq!(pqz.count(), 69);
 }
 
 /// `A=1,C=1,L=1` under Poseidon2 beside `A=0,C=1,L=0` under Cauchy: each its own run's figure.
@@ -186,14 +186,12 @@ fn unreadable_column_takes_the_dearest_row() {
     let open = Entry::Withdraw { delivery: None };
     let one = [table()];
     assert!(on(&one, |t| t.row(open, &AUDITED)).is_none());
-    let mut dear = t
-        .rows
-        .base
-        .iter()
-        .find(|r| r.entry == "mtxPoolWithdraw")
-        .unwrap()
-        .clone();
-    let v = dear.variant.take().unwrap();
+    let kept = Entry::Withdraw {
+        delivery: Some(false),
+    };
+    let v = kept.variant(&AUDITED);
+    let of = |r: &&crate::GasBase| r.entry == "mtxPoolWithdraw" && r.variant.as_deref() == Some(&v);
+    let mut dear = t.rows.base.iter().find(of).unwrap().clone();
     dear.variant = Some(v.replace("delivery=empty", "delivery=populated"));
     dear.gas += 5_000;
     dear.regular = dear.regular.map(|r| r - 1_000);
