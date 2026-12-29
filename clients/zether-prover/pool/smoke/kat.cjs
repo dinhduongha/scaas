@@ -13,4 +13,7 @@ assert.equal("0x" + proof, row("proofs.json").proof, "proof bytes");
 // the taxed credit's link, range proofs and merged check on wasm32 give tax_pool_transcript.json's rows
 const { comment, ...tax } = JSON.parse(fs.readFileSync(path.join(dir, "tax_pool_transcript.json")));
 assert.deepEqual(JSON.parse(pool.taxPoolTranscripts()), tax, "tax_pool_transcript.json");
+// the same with a second auditor gives aud2_tax_transcript.json's rows
+const { comment: _, ...second } = JSON.parse(fs.readFileSync(path.join(dir, "aud2_tax_transcript.json")));
+assert.deepEqual(JSON.parse(pool.secondTaxPoolTranscripts()), second, "aud2_tax_transcript.json");
 console.log("zether-pool wasm32 prover smoke: ok");

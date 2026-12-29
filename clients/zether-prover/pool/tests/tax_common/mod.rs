@@ -21,7 +21,8 @@ pub fn g() -> G1Affine {
     G1Affine::generator()
 }
 
-/// The key of account `i`: 0 the payee, 1 the tax account, 2 the fee payee, 3 another registered account, 9 the auditor.
+/// The key of account `i`: 0 the payee, 1 the tax account, 2 the fee payee, 3 another registered account, 8 the second auditor, 9 the
+/// auditor.
 pub fn key(i: u64) -> G1Affine {
     mul(g(), f(0x7ec0 + i))
 }
@@ -100,6 +101,14 @@ pub fn domain() -> Domain {
 
 pub const DIGEST: [u8; 32] = [0xd1; 32];
 
+/// `p` with account 8 as its second auditor.
+pub fn with_second(p: Parties) -> Parties {
+    Parties {
+        second: Some((key(8), zether_ua(&key(8)))),
+        ..p
+    }
+}
+
 /// The parties of a link of its own: bases with no known relation.
 pub fn parties(fee_leg: bool, copies: bool) -> Parties {
     let base = |i: u64| {
@@ -114,6 +123,7 @@ pub fn parties(fee_leg: bool, copies: bool) -> Parties {
             .collect(),
         y_a: copies.then(|| key(9)),
         key_epoch: 3,
+        second: None,
         bases: (base(1), base(2), base(3)),
     }
 }

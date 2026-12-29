@@ -30,7 +30,7 @@ TASKS["13b"] = [
         "lease-end-not-cleared",
         [(_STORE, "        clear_stack(false);\n        let mut n", "        let mut n")],
         _PLACES,
-        "after a lease",
+        "after a use: take_with",  # clears by its own lease's end, before the test reaches a lease alone
     ),
     ("lock-not-cleared", [(_STORE, "        clear_stack(true);\n", "")], _PLACES, "after lock"),
     (

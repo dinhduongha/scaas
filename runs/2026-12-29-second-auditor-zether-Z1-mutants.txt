@@ -1,0 +1,3 @@
+# Z1 mutants at commit a859b3aa1 (name | outcome | test)
+opening-pub-outside-hazmat | killed | cargo test --locked -j 2 --features hazmat,test-hooks --test call_with_key -- --exact hazmat_helpers_are_not_pub
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

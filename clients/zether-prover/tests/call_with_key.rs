@@ -222,7 +222,12 @@ fn hazmat_helpers_are_not_pub() {
         ),
         (
             "schnorr.rs",
-            &["open_sender", "open_chaum_pedersen", "open_sender_cp"],
+            &[
+                "open_sender",
+                "open_chaum_pedersen",
+                "open_sender_cp",
+                "open_second_auditor",
+            ],
         ),
         // the taxed reader decrypts a caller's leg (review OS-2)
         ("tax_state.rs", &["read_taxed_credit"]),

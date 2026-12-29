@@ -227,6 +227,11 @@ const NOT_HERE: &[(&str, &str, &str)] = &[
     ("ZetherPoolPayWithTaxCtx", "/p/taxAccount", "proved"),
 ];
 
+/// A build without a kind's feature signs none of its shields.
+fn built(kind: &str) -> bool {
+    (kind != "zether" || cfg!(feature = "zether")) && (kind != "pqz" || cfg!(feature = "pqz"))
+}
+
 /// A struct with a new 32-byte field fails here until the field is in exactly one place: the check itself, a name that holds no UA, or the
 /// list of why not.
 #[test]
@@ -238,10 +243,7 @@ fn every_receiver_is_classified() {
             let not_here = NOT_HERE.iter().any(|(n, f, _)| (*n, *f) == (&name, &at));
             let plain = NO_UA.contains(&leaf) || AUDITOR.contains(&leaf);
             for kind in &kinds {
-                // a build without a kind's feature signs none of its shields
-                let built = (kind != "zether" || cfg!(feature = "zether"))
-                    && (kind != "pqz" || cfg!(feature = "pqz"));
-                if !built {
+                if !built(kind) {
                     continue;
                 }
                 let here = credited(&name, kind, [0; 20]).is_some_and(|(f, _)| f == at);
@@ -262,7 +264,7 @@ fn every_receiver_is_classified() {
     assert_eq!(seen.len(), NOT_HERE.len(), "a listed field no struct has");
     // every struct the check names is a struct, on a kind that signs it
     for (name, kinds, _) in structs() {
-        for kind in kinds {
+        for kind in kinds.into_iter().filter(|k| built(k)) {
             let here = credited(&name, &kind, [0; 20]).is_some();
             let was = checked.contains(&(name.clone(), kind.clone()));
             assert_eq!(here, was, "{name} ({kind}): its field is no field of it");

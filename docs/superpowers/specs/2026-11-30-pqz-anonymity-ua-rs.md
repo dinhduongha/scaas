@@ -60,6 +60,121 @@ seed is used for any encryption, sealing or proof. On a mismatch the command ret
 else: no ciphertext, no opening and no proof. This holds on every token form, and after a restart of the wallet
 too, when the value comes from the kept record and not from the build that made the commitment.
 
+<a id="PQP-0142"></a>**PQP-0142 — One holder key for the three key classes** (controller call 2026-12-29, the owner may
+override; SPECIFIED, nothing built; the entry record of the `OFFCHAIN` landing,
+`runs/2026-12-29-offchain-pool-landing-entry.txt` §3, found three handles that each serve a part). `ua-rs` has one way
+to hold the PQZ key a token reads, for the three classes of
+[CTR-PQZ-0037](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0037): the registry key (`PRECOMPILE`), the token's own key
+(`OFFCHAIN`, the opening off or on) and the key shared by a chain's shared-key tokens (`OFFCHAIN`, always with the
+opening). Every operation that uses the holder's PQZ key takes that one kind of key: a transfer to one and to several
+payees, a burn, an unwrap, a refresh, a roll-over, a taxed payment, the balance, the received credit, the memo, the
+decoys, the proof of possession of its own record (R_REG), the link's and the auditor's reads, and the pool's step 1,
+step 2 and the request that step 1's `pqzAuth` authenticates. This rule states what must hold and how it is tested;
+names and signatures are the build's.
+
+**What a held key is.**
+- It names its class, its scope (none for the registry key; the token for a token's own key; the chain's shared scope
+  for the shared key), its chain (none for the registry key), its version and the hash of its public key, and with
+  the opening its opening KEM key. These are fixed when the key is made and no call changes them.
+- **The registry key has no chain and no scope**: it is derived from the account, the index and the version alone,
+  one key of the UA on every chain, as built, and its vectors do not move. **The two scoped classes** are derived
+  from the seed per `(class, chain, scope, version)`: a scoped key of one class, chain or token never equals one of
+  another, nor the registry key. The registry refuses a scoped key whose hash it has used; that is a second guard,
+  not the first.
+- **An `msig` holder's keys are not derived from a seed** and stay as built: its registry key of each version is
+  drawn fresh by an operator and installed from its backup, and its key of a token's own scope with the opening is a
+  held key, drawn and kept the same way (the `msig` opening-keys spec, MOK-0014). The held key names the same class,
+  scope, chain, version and key hash, and passes the same comparisons and gates as a derived one. The list below has
+  the `msig` holder's cells: the cells that work today from an installed or held key work on, none is dropped; the
+  shared scope is refused by one name before any proof, as the registry refuses it (`UAPqzHolder`); a cell that has
+  no path today is a refusal by one name, never a silent absence.
+- It holds no secret bytes outside the secret store, as every handle of `ua-rs`
+  ([CLI-UAL-0009](../../clients/ua-libraries.md#CLI-UAL-0009)).
+
+**The separation of keys.** No key is accepted under another class, scope, chain or token.
+- Every operation is given what the token says of itself (its verify mode, `pqzOwnKey`, `pqzOpening`, its address and
+  chain) and compares it with the held key before any secret is used: the class the token reads, the scope, the
+  chain (of a scoped key). A difference is a refusal by name with nothing proved, signed, decrypted or sealed. So the
+  registry key is refused on every `OFFCHAIN` token, a scoped key on every `PRECOMPILE` token, one token's key on
+  another token, the shared key on an own-key token and the reverse, and a scoped key of one chain on another.
+- The statement an operation builds names the held key's own public key and version; the caller passes no key bytes
+  for the holder's side. What the chain then holds for that holder (its record at the token's scope) is compared by
+  the caller of `ua-rs` as today (`LegKeyMismatch`), which stays a second check.
+- One list says which operation exists for which class, and it is the list the tests run: a cell is an operation that
+  works or a refusal by one name (several payees on an opening token, which the contract reverts `OpUnsupported`; a class
+  without an opening KEM key asked for an opening; an `msig` on the shared scope). The list has a column for the
+  single-key holder and one for the `msig` holder. No operation has a copy per class: the class is a value the one
+  implementation branches on where the relation differs (split randomness, the sealed openings, the proof-system id).
+
+**No new decryption** ([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md)). The gates each class has today hold for
+every operation that is added to it, the pool's steps among them:
+- **A key with the opening** never applies its PQZ secret to a credit someone else made. A credit is taken only
+  through the holder check (the opening is opened with the KEM key, the leg is derived again, encrypted again and
+  compared, [CLI-SGN-0051](../../clients/signers-clientkeys.md#CLI-SGN-0051)); one that fails is skipped by its mark,
+  and the public reaction to a failed credit (the mark, the roll-over, the next debit) is the same whatever the
+  ciphertext held. The balance of such a key is read inside the handle by decrypting only a total built from exactly
+  the parts that passed the holder check and the holder's own shields and debits (as built, `open_debit`); no caller
+  sees the seed or chooses that ciphertext.
+- **A token's own key without the opening** decrypts only where the holder's acceptance of that key's exposure is
+  given with the call, as a named value of that call that names the chain and the token, `(chainUid, token)`
+  (CTR-PQZ-0037: the token's verifier can learn that token's key from the holder's public reactions). Without it
+  every call that would decrypt a credit, a balance, a memo or an audited credit (the auditor's read under such a
+  key) is refused by name before the secret is used. The acceptance is never stored as "given for every token",
+  never implied by a configuration and never made by `ua-rs` or the SDK for the holder.
+- **The link's read** decrypts a link's ciphertext only after the link's proof (op 14) under this key's own public
+  key was verified in this process, on every class; a ciphertext with no such verified proof is refused before the
+  secret is used (as built, `proven_link` and its one caller).
+- **The auditor's read** follows its key's class: with the opening, through the opening and the holder check, never
+  the PQZ secret on the credit; on a token's own key without the opening, the acceptance above.
+- **The registry key** is unchanged: the chain proved every credit.
+- **The pool's steps add no reader.** Step 1 is a debit to the sink, whose key reads nothing, and takes the balance
+  by the class's gate above. Step 2 opens nothing with the holder's PQZ secret: it rebuilds what the wallet itself
+  encrypted in step 1 from the seed and proves over it. Neither returns, logs or signs a value that depends on a
+  ciphertext another party chose, and a refusal's name does not depend on a decrypted value.
+
+**Tests** (each a required build test; the vectors by `smartcontracts/vectors/`, every reader the same rows).
+- The matrix: every operation of the list for every class, from the one list: the working cells produce a proof the
+  class's verifier accepts (`pqz-offchain` for the two scoped classes) and the statement the token's view builds;
+  each refused cell by its one name. A cell added to the code and not to the list, or the reverse, is red.
+- Cross use, each refused by name before a proof, a signature or a decryption, with a recorder of secret operations
+  that stays empty: the registry key on an `OFFCHAIN` token; a token's own key on another token of the same holder
+  and chain; on the same token address of another chain; the shared key on an own-key token; an own key on a
+  shared-key token; a key with the opening on a token without it and the reverse. The control for each: the right
+  key lands the same operation.
+- Derivation: over the vectors' seeds, the keys of the three classes are pairwise different; those of the two scoped
+  classes differ between two tokens and between two chains; the registry key is the same on two chains, as its built
+  vectors hold; a version stored again gives the key of its version.
+- The `msig` holder: each of its cells from an installed and from a held key, the shared scope refused by its name
+  with nothing proved, and every `msig` test of today green without a change.
+- The opening class: a credit whose opening does not open, whose opening opens to another leg, and whose ciphertext
+  was altered, each skipped with the same mark and the same next statement as the others; none changes the balance;
+  the PQZ secret's recorder is empty for all three. Step 1 from a balance that holds such a credit spends what passed
+  and no more.
+- The own key without the opening, **for each decrypting call apart** (the credit, the balance, the memo, the
+  auditor's read): without the acceptance refused by name, the recorder empty; with the acceptance of another token,
+  and of the same token address on another chain, refused the same way; the control, with it for this chain and
+  token, served and the recorder counting one use.
+- The link's read, per class: a ciphertext whose proof was not verified in this process, and one whose proof is of
+  another key, refused with the recorder empty; the control, the proof verified first, read and counted once.
+- The pool: step 1, step 2 and the request under step 1's `pqzAuth` for each of the three classes against the
+  shared vector rows, and a step 2 whose step-1 credit is not the wallet's own (another commitment) refused with
+  nothing proved.
+- The rows that `PqzScopedKeyUnsupported` and `PqzOpeningUnsupported` answer for the pool's deposit today move to
+  the working cells; each name stays only where the list names it.
+
+**Mutants** (each killed by a test above, one change each): the class comparison dropped; the scope compared by the
+token's address without the chain; the acceptance read from a stored flag; the acceptance of one token taken for
+another; the acceptance not asked by one decrypting call (one mutant per call, the auditor's read among them); the
+link's read made before its proof is verified; a total decrypted that holds a part which did not pass the check; a failed
+opening answered with another mark than a failed ciphertext; step 2 reading the sink credit with the holder's PQZ
+secret; the registry key's derivation used for a scoped class.
+
+**What follows in the code.** `ua-rs`: the three handles of today (the registry-class key, the token's own key, the
+`pqz3k` handle) become this one, with the operations each lacks; no built vector moves for an operation a class has
+today, and the new cells get rows by the generator. The SDK's debits, reads and pool calls take it
+([PQP-0143](2026-11-30-pqz-anonymity-sdk.md#PQP-0143)). The second auditor's client task builds on it and adds no
+class of its own.
+
 ## 14. Seed derivations (part of §14; SPECIFIED)
 
 <a id="PQP-0090"></a>**PQP-0090 — Seed derivations** (`ua-rs`, the one signer; `clientkeys` for the vectors; bytes in the
@@ -722,6 +837,32 @@ rules:
 | custody attestation | the `msig`, the member, the role and the record it attests, its named fields decoded from the record the call was given (PQP-0112: the call takes the record, never a digest); for role 1, the payee it binds, the five terms or "self" (controller call 298); for role 3, that everything paid to the published address is spent by that member alone (ruling 4's spend secret; review R3-X-2) |
 | view key export (PQP-0126; confirmed, not signed) | the tier and the UA; the `check` of the bytes (all 32 bytes, 64 hex digits), and that the importing device shows the same value and must be told they are equal before it issues a request (PQP-0126, verdict P-1); in general terms, drawn from the overview's known disclosures (§12's list; owner 2026-12-02, option a: honest and general, no enumeration beyond it): an incoming key, every note delivered to or opened for the UA's addresses of its scope and, under `CREATOR`, those notes' spends and the amounts and changes of those spends and of the other steps of their lines, the line's deposit amount included (`seedLeg`, PQP-0081); a full key, all an incoming key may and the spends, changes and hidden amounts of every note this seed built or received and of their lines (on a group UA, this member's or participant's seed; Codex T-2, U-5) in every pool on every chain, past and future, and that a guessed amount of an own hidden deposit can be confirmed from it; that a public ragequit can link earlier steps of its line (controller call 141); for both, that more may be inferred from the key with public chain data; that an incoming key issues requests in the UA's name, so its holder can direct payments made on its requests away from the UA (a payer cannot check a request's address; review F-4); a per-version incoming key: its payment KEM version, the pools the wallet dedicated it to (else every pool that uses it), that its holder's device issues requests only for the pools the bytes dedicate to it and, with no such entry, watches and issues none (PQP-0126's Change of 2026-12-14), for each, from the sealed store, the dedication point (the block at which the version's `setPaymentKemKey` landed) and the earlier versions that still cover the pool's history (late dedication, PQP-0126; display data, not in the bytes, controller call 75), and that nothing delivered under another version reaches it; the shared incoming and the full key: every version of this seed, later ones included (on an `msig` UA not a version another member's seed made, controller call 70); the dedication entries the bytes carry (controller call 71); that two devices issuing requests for one UA do not see each other's `k`, so one of them issues or two payers can be handed one address (PQP-0126); the publish step, for every tier and scope (PQP-0126's Change of 2026-12-22): that the bytes import on a chain only when that chain's registry lists a family-2 payment KEM version their KEM material rebuilds (the shared incoming and the full key: at least one version this seed made; a per-version key: its own version), that the step which makes them importable there is `pqz_anon_publish_kem` on the spend handle of that seed (PQP-0116: version 1 by its first-receive row, a dedicated version by its own row; on a group UA only by the group's explicit choice, controller call 87; a public, permanent registry write, as its own row shows), that bytes exported before that step landed do not know its version, so a shared or a full handle made from them issues no request on that version's chains until a new export made after it is imported, and a per-version one issues only by the entries its bytes carry (watching goes on; PQP-0126's Changes of 2026-12-14), and, when the exporting handle's sealed store knows no registered version of the export's scope, that this wallet knows none and that, if none is registered, the bytes import on no chain until that step has landed (a notice, never a refusal of the export: PQP-0126's Change of 2026-12-22); all: that it cannot be revoked, that no withdraw is proved from it (no `ask`), and that the wallet's refusals on a view handle bind this API, not the exported bytes |
 | verifier request | the class, the entry, the token, the verifier and epoch, `expiresAt` and `verdictValidUntil`, the statement and proof hashes; for `poolNoteIn` the deposit and its leaf; signed by a recipient, that it links the recipient to the withdraw before it lands (§13); for `disclose`, that the request carries the amount in clear to the verifier asked, its RPC nodes and a TLS terminator, and goes on no store (VS-0062; round-2 review P-14) |
+
+**The verifier request's row, class by class** (2026-12-29; SPECIFIED, nothing built; the facts are §13's `OFFCHAIN`
+row, [VS-0062](2026-11-30-pqz-verifier-service.md#VS-0062) and the subjects of
+[VS-0003](2026-11-30-pqz-verifier-service.md#VS-0003), which stay the one place for them). Before any verdict
+request is signed or sent on an `OFFCHAIN` token, one line common to every class is shown: the verifier asked, its
+RPC nodes, a TLS terminator and every store the request row is put on see the whole request (the statement, the
+proof, the entry's arguments, the signature) before the chain does, and keep seeing it if it never lands; they see
+who asked, by the request's subject and by the network address it came from; they hold no key and learn no amount
+or opening the call data does not show. **On a token of its own key without the opening that last clause is not
+shown as it stands**: there the line says that the amounts stay hidden from the verifier only while it has not
+recovered the holder's key of that token, which CTR-PQZ-0037 lets a dishonest verifier do from the holder's public
+reactions and which the holder accepts by the acceptance of that review (PQP-0142). No screen shows "hidden from the
+verifier" beside that acceptance without this condition. Then the line of the class:
+
+| Class and signer | Shown |
+|---|---|
+| `transfer`, a debit from a balance, step 1 of a hidden deposit included (`pqzAuth`, the payer) | that the request names the payer's own UA as its subject and holds this payment's call data whole, so the verifier learns before inclusion that this UA makes this payment (for step 1: this deposit into the pool, by its commitment and sealed delivery), and learns it also of a payment that is then never sent |
+| `poolNoteIn`, step 2 (`requestSig`, the depositor) | the deposit and its leaf (the row above); that the request names the depositor, which the deposit's record on chain names already, so the verifier learns only that step 2 is about to be sent and from which address |
+| `poolRagequit` (`poolAuth`, the depositor) | that the request names the depositor and holds the deposit number and the note, which the ragequit publishes when it lands; before it lands, and if it never does, the verifier and those beside it are the only ones that know this exit was begun |
+| `poolNoteOut` and the link, signed by a relayer | that the request names the relayer and never the note's owner; that it holds the spend's call data whole (the nullifier, the recipient where the form shows one, the fees), so the verifier can tie that nullifier to that relayer and to the time before inclusion; the verifier sees the network address of whoever sends it the request |
+| `poolNoteOut` and the link, signed by a recipient | that it links the recipient to the withdraw before it lands (§13; the row above) |
+| `disclose` | the row above: the amount in clear to the verifier asked, its RPC nodes and a TLS terminator, on no store |
+
+A line is shown with the request it belongs to and is no field of any struct. Tests (with the SDK's lines, PQP-0118):
+for each class the review of a request on an `OFFCHAIN` token holds its line and the common one, and on a
+`PRECOMPILE` token neither; a relayer-signed spend's review never holds the recipient's line and the reverse.
 
 The unsigned spends (withdraws, step A, step B, the link) are approved, not signed: the SDK's confirmation
 ([CLI-SDK-0009](../../clients/scaas-sdk.md#CLI-SDK-0009)) shows the recipient, the amount (or "hidden" with its value), every

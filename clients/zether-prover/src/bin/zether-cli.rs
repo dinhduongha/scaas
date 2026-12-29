@@ -6,6 +6,7 @@
 //!   zether-cli auditor-pop <path> write smartcontracts/vectors/zether/auditor_pop.json (set-auditor A3)
 //!   zether-cli tax-vectors <dir> [--check]  the taxed payment's rows of smartcontracts/vectors/zether/ (feature test-hooks);
 //!                                 --check writes nothing and fails on a file that is not the generator's
+//!   zether-cli aud2-vectors <dir> [--check]  the rows of the forms with a second auditor, in the same directory, the same way
 //!   zether-cli <command>          JSON request on stdin, JSON result on stdout
 //!
 //! Commands: keygen, encrypt, decrypt, proveTransfer, verifyTransfer, proveTransferMulti, verifyTransferMulti,
@@ -100,7 +101,9 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         #[cfg(feature = "test-hooks")]
-        Some("tax-vectors") => tax_vectors(&args[2..]),
+        Some("tax-vectors") => write_or_check(&args[2..], zether_prover::vectors::tax),
+        #[cfg(feature = "test-hooks")]
+        Some("aud2-vectors") => write_or_check(&args[2..], zether_prover::aud2_fixtures::files),
         Some(cmd) => {
             let mut input = String::new();
             std::io::stdin().read_to_string(&mut input).expect("stdin");
@@ -123,17 +126,17 @@ fn main() -> ExitCode {
 }
 
 #[cfg(feature = "test-hooks")]
-fn tax_vectors(args: &[String]) -> ExitCode {
+fn write_or_check(args: &[String], files: fn() -> Vec<(String, serde_json::Value)>) -> ExitCode {
     let (dir, check) = match args {
         [d] => (std::path::Path::new(d), false),
         [d, c] if c == "--check" => (std::path::Path::new(d), true),
         _ => {
-            eprintln!("usage: zether-cli tax-vectors <dir> [--check]");
+            eprintln!("usage: zether-cli tax-vectors | aud2-vectors <dir> [--check]");
             return ExitCode::FAILURE;
         }
     };
     let mut rc = ExitCode::SUCCESS;
-    for (name, v) in zether_prover::vectors::tax() {
+    for (name, v) in files() {
         let (path, text) = (
             dir.join(&name),
             serde_json::to_string_pretty(&v).unwrap() + "\n",

@@ -1,0 +1,406 @@
+Second auditor (C), Task 0 of docs/superpowers/plans/2026-12-27-second-auditor.md: the size probe and the gas
+probes. UNAUDITED.
+Built at e4433ff19 plus the throw-away sources of runs/second-auditor-probes/ (a commit of their own, never merged as code).
+Sizes first, gas from "GAS" on.
+
+WHAT WAS MEASURED
+Runtime bytes of the release build (script/release.sh forge build src --sizes --json), the default set n2304-kmax4096.
+Every entry and view of SAU-0030, 0035, 0038, 0039 and 0050 declared on the eight confidential kinds, in SAU-0030's shape: the
+twin's structs unchanged and one named, typed struct beside them. Zether's mtxPoolPayWithTaxSecondAuditor holds envelopePayee,
+envelopeTax and splitMemo inside that struct (SAU-0030's allowance, 53ab69501): flat, legacy codegen fails with "Stack too deep.
+... Variable dataEnd is 1 slot(s) too deep inside the stack".
+The module bodies hold the hooks that cannot leave the token (pause, compliance, fee, payout) and the calls; the bodies
+themselves are PLACEHOLDERS in a library.
+NOT MEASURED: the size of the library that holds the real bodies, against 65,536 B (and the T-1 library line 35,694). Open item of
+the contract task. The new rows of the selector lists are in the probe for kinds 4, 12
+and 13, not for kind 5 and the Zether kinds.
+Lines (T-1, one deploy in 60 M): face 35,386, module 35,570, library 35,694.
+
+VARIANTS (* over its line; contracts whose size never changes are left out)
+A       writes, statement views and disclosure check in the twins' modules, plain views from the face to the library
+B       A, the new statement views and disclosure check from the face to the library; kind 12's face on via-IR
+C       B, the writes too (a bound: their hooks would have to run inside the library); no via-IR added
+D       one new body module a kind, 14,073 to 21,583 B (CTR-TOK-0030: the owner's); no via-IR added
+chosen  B, the built views below moved too, the Zether pool libraries out of the faces' imports, faces 11 and 12 on via-IR
+A, B, C and D are in the first shape of the parameters (pool entries with extended copies of the twin's structs, Zether flat).
+
+contract                         built       A       B       C       D  chosen    line    left
+NormalZetherToken               21,190  23,209  23,209  23,278  23,465  22,929  35,386  12,457
+NormalZetherTokenA              23,349  23,376  23,376  23,376  23,376  26,145  35,570  9,425
+NormalZetherTokenO              23,647  24,511  24,139  23,647  23,647  24,349  35,570  11,221
+NormalZetherTokenP              25,448  25,475  25,475  25,475  25,475  25,475  35,570  10,095
+NormalZetherTokenZ              22,707  24,304  23,858  22,734  22,734  23,582  35,570  11,988
+WrappedZetherToken              28,528  30,785  30,785  30,854  31,042  30,516  35,386   4,870
+WrappedZetherTokenA             16,460  16,460  16,460  16,460  16,460  19,434  35,570  16,136
+WrappedZetherTokenO             23,668  24,532  24,160  23,668  23,668  24,370  35,570  11,200
+WrappedZetherTokenP             25,995  26,022  26,022  26,022  26,022  26,022  35,570   9,548
+WrappedZetherTokenW             27,527  27,554  27,554  27,554  27,554  27,554  35,570   8,016
+WrappedZetherTokenZ             29,481  31,100  30,656  29,508  29,508  30,356  35,570   5,214
+NormalZetherRegulatedToken      29,579  32,697  32,697  32,800  33,000  32,352  35,386   3,034
+NormalZetherRegulatedTokenA     25,544  25,626  25,626  25,626  25,626  28,395  35,570   7,175
+NormalZetherRegulatedTokenO     29,609  31,479  30,900  29,609  29,609  31,099  35,570   4,471
+NormalZetherRegulatedTokenP     31,124  31,235  31,235  31,235  31,235  31,235  35,570   4,335
+NormalZetherRegulatedTokenZ     27,524  30,278  29,647  27,606  27,606  28,839  35,570   6,731
+WrappedZetherRegulatedToken     34,677 38,021* 38,021* 38,124* 38,259*  23,160  35,386  12,226
+WrappedZetherRegulatedTokenA    18,855  18,855  18,855  18,855  18,855  21,829  35,570  13,741
+WrappedZetherRegulatedTokenO    29,645  31,515  30,936  29,645  29,645  31,135  35,570   4,435
+WrappedZetherRegulatedTokenP    31,686  31,797  31,797  31,797  31,797  31,797  35,570   3,773
+WrappedZetherRegulatedTokenW    30,001  30,083  30,083  30,083  30,083  30,083  35,570   5,487
+WrappedZetherRegulatedTokenZ    32,990 35,786*  35,131  33,072  33,072  34,317  35,570   1,253
+NormalPqzToken                  27,514  30,078  30,092  30,195  30,441  30,349  35,386   5,037
+NormalPqzTokenA                 28,255  28,405  28,405  28,405  28,405  28,405  35,570   7,165
+NormalPqzTokenO                 29,388  31,030  30,345  29,388  29,388  28,384  35,570   7,186
+NormalPqzTokenP                 30,150  30,284  30,284  30,284  30,284  30,284  35,570   5,286
+NormalPqzTokenQ                 34,851 36,411* 35,935*  34,878  34,878  33,119  35,570   2,451
+WrappedPqzToken                 22,979  25,290  25,230  25,316  25,481  25,158  35,386  10,228
+WrappedPqzTokenO                29,409  31,051  30,366  29,409  29,409  28,405  35,570   7,165
+WrappedPqzTokenP                26,613  26,747  26,747  26,747  26,747  26,747  35,570   8,823
+WrappedPqzTokenQ                32,209  33,347  33,347  32,236  32,236  31,714  35,570   3,856
+WrappedPqzTokenS                21,387  22,119  21,387  21,387  21,387  17,490  35,570  18,080
+WrappedPqzTokenW                27,773  27,800  27,800  27,800  27,800  27,800  35,570   7,770
+NormalPqzRegulatedToken         35,031 38,168*  28,154 38,271* 38,520*  28,159  35,386   7,227
+NormalPqzRegulatedTokenA        30,436  30,747  30,747  30,747  30,747  30,747  35,570   4,823
+NormalPqzRegulatedTokenO        33,514 36,166*  35,230  33,514  33,514  32,804  35,570   2,766
+NormalPqzRegulatedTokenP        31,677  31,896  31,896  31,896  31,896  31,896  35,570   3,674
+NormalPqzRegulatedTokenQ        27,451  28,606  28,606  27,505  27,505  26,970  35,570   8,600
+NormalPqzRegulatedTokenR        34,390 35,960* 35,626*  34,444  34,444  29,690  35,570   5,880
+NormalPqzRegulatedTokenS        22,060  22,792  22,060  22,060  22,060  18,576  35,570  16,994
+WrappedPqzRegulatedToken        26,142  29,516  29,432  29,194  29,395  29,375  35,386   6,011
+WrappedPqzRegulatedTokenA       20,689  20,823  20,823  20,823  20,823  20,823  35,570  14,747
+WrappedPqzRegulatedTokenO       33,528 36,180*  35,244  33,528  33,528  32,818  35,570   2,752
+WrappedPqzRegulatedTokenP       32,283  32,502  32,502  32,502  32,502  32,502  35,570   3,068
+WrappedPqzRegulatedTokenQ       33,377  34,586  34,586  33,431  33,431  32,922  35,570   2,648
+WrappedPqzRegulatedTokenR       35,222 36,792* 36,458*  35,276  35,276  30,537  35,570   5,033
+WrappedPqzRegulatedTokenS       22,622  23,354  22,622  22,622  22,622  18,755  35,570  16,815
+WrappedPqzRegulatedTokenW       30,215  30,269  30,269  30,269  30,269  30,269  35,570   5,301
+
+THE CHOSEN FORM: every face and module under its line, no new body module, no fallback routing.
+Thin rooms: WrappedZetherRegulatedTokenZ 1,253 B. Next: NormalPqzTokenQ 2,451, WrappedPqzRegulatedTokenQ 2,648,
+WrappedPqzRegulatedTokenO 2,752, NormalPqzRegulatedTokenO 2,766. NormalPqzRegulatedTokenR had 547 B with taxStatement alone moved
+and has 5,880 with its ten readers moved too.
+
+BUILT VIEWS MOVED (declared forwarders from the face to a linked library; the contract task proves each equal: same selector,
+same answer, same revert through the face, before and after)
+module                    views
+Q of kinds 4, 5, 12, 13   burnStatement, transferSingleStatement, transferStatement, verifyTransferAmount (both overloads)
+Q of kinds 5, 13          unshieldUnwrapStatement
+Q or S of 4, 5, 12, 13    disclosureStatement (gen_faces.py SPLITS decides the module)
+O of kinds 4, 5, 12, 13   poolDepositHiddenStatement, poolLinkStatement, poolNoteInStatement, poolRagequitStatement,
+                          poolStepAStatement, poolStepBStatement, poolWithdrawHiddenStatement, poolWithdrawStatement
+O of kinds 12, 13         poolPayWithTaxStatement
+R of kinds 12, 13         taxStatement, confTaxClasses, confTaxClass, confTaxClassAt, confMinAmt, confMinAmtAt, confFeeFloors,
+                          confFeeFloorsAt, confTaxAccount, taxedBlob, taxedEntry
+Z of kinds 10, 11         taxStatement
+
+FACE OF KIND 11 (Zether): 34,677 -> 23,160, room 12,226, built rc 0
+No other lever measured fits it: without via-IR it is over by 2,290 to 2,873 in every variant.
+On via-IR alone the build fails: the pool libraries enter the face's compile unit, ZetherPoolLib._creditState is too deep for the
+stack and PoseidonBls becomes 82,528 B, over forge's 65,536 B check.
+Way taken (runs/second-auditor-probes/pool_out.py; the coordinator's ruling: no raw delegatecall to an argument in the init):
+the pool's bodies move from ZetherLayer to a layer module O alone inherits, with 15 hooks to the token. The init's pool part is the
+hook `_initPool`, whose default reverts BadInit; module A alone overrides it with the ordinary linked call ZetherPoolLib.init, at
+the point where ZetherLib.init ended before. ZetherPoolTypes.R is the literal (a test must hold it equal to PoseidonBls.R). No
+transcript byte changes. ZetherLib 32,644 -> 31,819 B, no DELEGATECALL left in it.
+An earlier form, ZetherLib.init with the library's address and selector as arguments, had smaller A modules (23,451, 16,567, 25,701,
+18,960 B) and is not taken.
+The init against today's code, kinds 2, 3, 10, 11, one creation each with a pool:
+  every storage write of the token equal in slot, value and order (33, 44, 36, 47 writes)
+  token's configuration wrong (shieldScale 0): BadInit() before and after; pool's wrong (mode 3): PoolConfigInvalid(1) before and
+  after; both wrong: BadInit() before and after. Other pairs of faults were not tried.
+  The hook is called from `_initRaw` only, which only `initialize` of module A reaches (by reading; no test of its own).
+Tests on the built tree with this change alone (no C, default build): test/zether/pool/*, ZetherNormal*, ZetherWrapped*,
+ZetherDeploy*, ZetherRevertPaths*, ZetherGasLimit*, LinkClosure*, modules/Modules*, modules/Groups*: of the same 602 tests 26 fail
+and 7 are skipped. LinkClosure's two opcode asserts were log lines in this run, so that the scan reads every module; as asserts
+their two tests fail too. All are pins, and they move in the contract task:
+  ASP root gas pin: 124005 -> 124082
+  exclusion gas pin: 5027654 -> 5027698
+  hidden deposit gas pin: 6062223 -> 6062802
+  hidden withdraw gas pin: 4136464 -> 4136709
+  linked withdraw gas pin: 3629678 -> 3629933
+  ragequit gas pin: 673745 -> 673956
+  withdraw gas pin: 3352831 -> 3353086
+  zether_createToken_fresh_pool_regular: 1910174 -> 1918479
+  zether_mtxPoolDepositHidden_fresh_bundle_first_regular: 6017183 -> 6017762
+  zether_mtxPoolDepositPublic_fresh_all_first_regular: 2988835 -> 2988951
+  zether_mtxPoolPayWithTax_fresh_c15_t3_ref0_regular: 6447591 -> 6448018
+  zether_mtxPoolPayWithTax_fresh_c15_t3_ref1_regular: 6468218 -> 6468645
+  zether_mtxPoolPayWithTax_fresh_c15_t3_ref2_regular: 6476712 -> 6477139
+  zether_mtxPoolPayWithTax_fresh_c8_t1_regular: 6901343 -> 6901770
+  zether_mtxPoolPayWithTax_fresh_c8_t3_ref0_regular: 6095002 -> 6095429
+  zether_mtxPoolPayWithTax_fresh_c8_t3_ref1_regular: 6115476 -> 6115903
+  zether_mtxPoolPayWithTax_fresh_c8_t3_ref2_regular: 6123790 -> 6124217
+  zether_mtxPoolRagequit_fresh_public_regular: 628169 -> 628380
+  zether_mtxPoolSetAspRoot_fresh_first_regular: 105353 -> 105430
+  zether_mtxPoolWithdrawHidden_fresh_all_regular: 4072440 -> 4072685
+  zether_mtxPoolWithdrawHidden_fresh_integrated_last_slot_regular: 4476653 -> 4476956
+  zether_mtxPoolWithdrawHidden_fresh_pending_first_regular: 4080375 -> 4080620
+  zether_mtxPoolWithdraw_fresh_link_public_regular: 3567774 -> 3568029
+  zether_mtxPoolWithdraw_fresh_public_regular: 3302251 -> 3302506
+  zether_poolExclude_direct_regular: 4995126 -> 4995170
+  the public-wrap reserve (below)
+So each pool entry costs 44 to 579 gas more and a creation with a pool 8,305 more.
+PUBLIC_WRAP_GAS (CTR-TOK-0032): the wrap's creation measures 6,292,470 in the source's comment and 6,301,175 here; x 1.25 rounded up
+to 1,000: 7,866,000 -> 7,877,000.
+LinkClosure's opcode pins, the scan read to its end, [DELEGATECALLs, those whose last PUSH20 before is no closure library]:
+  ZetherLib 1 -> 0; WrappedZetherTokenA [7, 0] -> [8, 0]; WrappedZetherRegulatedTokenA [8, 0] -> [9, 0]
+  NormalZetherTokenO, WrappedZetherTokenO [26, 0] -> [26, 1]; the regulated two [32, 0] -> [32, 1]; no other module moves
+The second figure of the four O modules: the target is always a linked library's constant, never a run-time value. The site is the
+shared call block of ZetherLayer._lib, built today too. runs/second-auditor-probes/delegate_targets.py walks the whole control flow
+with an abstract stack (0 unresolved jumps; 26, 26, 32, 32 sites reached, the scan's own count):
+  module                          site    its target's PUSH20s (offset in the default build)
+  NormalZetherTokenO              0x3167  ZetherLib 0x27e0; ZetherPoolLib 0x1317 0x26ac 0x26f6;
+                                          ZetherPoolSpendLib 0x16c2 0x178b 0x203f 0x2092 0x221d 0x2286
+  WrappedZetherTokenO             0x317c  ZetherLib 0x27f5; ZetherPoolLib 0x132c 0x26c1 0x270b;
+                                          ZetherPoolSpendLib 0x16d7 0x17a0 0x2054 0x20a7 0x2232 0x229b
+  NormalZetherRegulatedTokenO     0x39ff  ZetherLib 0x2ed3; ZetherPoolLib 0x160a 0x2d84 0x2de0; ZetherPoolTaxLib 0x1c27;
+                                          ZetherPoolSpendLib 0x19b5 0x1a7e 0x26dc 0x272b 0x28b0 0x292c
+  WrappedZetherRegulatedTokenO    0x3a23  ZetherLib 0x2ef7; ZetherPoolLib 0x162e 0x2da8 0x2e04; ZetherPoolTaxLib 0x1c4b;
+                                          ZetherPoolSpendLib 0x19d9 0x1aa2 0x2700 0x274f 0x28d4 0x2950
+Every other site of the four has one linked library as its only target. The scan flags the site because it takes the last PUSH20 in
+code order, which the new layout makes a constant that never reaches the call (0x2d85, 0x2d9a, 0x3604, 0x3628).
+In the A modules the init's call shares a site with GovernanceLib and RoleHolderLevelLib; all targets there are linked constants too.
+Positive control: the earlier form's ZetherLib, whose target was an argument, is refused by the script (rc 1).
+What the scan must learn: follow the stack to the call, as that script does, and require every possible target in the closure.
+Way not taken: the ten absorbs of _creditState as two calls of a five-point helper. The face is 23,160 too; 45 tests of PoolSigma,
+PoolWithdrawHidden, PoolDelivery and ZetherPoolDerive pass and three gas pins move by +1,934, but the release build ends rc 1 on
+PoseidonBls's via-IR twin unless forge's code_size_limit is raised (not tried).
+
+FACE OF KIND 12 (PQZ) on via-IR: 35,031 -> 28,159, room 7,227
+Moves: size-baseline/regulated.json NormalPqzRegulatedToken, with the rows of every face and module above.
+The forge gas pins run on the default build: none moves by via-IR.
+pqz_pool_release_rest_standard (9,486,896 / 9,700,930 / 10,362,337 at n2048 / n2304 / n2560) measures faces 5 and 13: it needs a
+kind 12 row; it moves only if kind 12 becomes the dearest. Not measured.
+Lists to extend, kinds 11 and 12: foundry.toml [profile.release] compilation_restrictions; script/release.sh FACES.
+Kind 12 only: script/pqz/e2e.py RELEASE_FACES; script/pqz/rest-release.sh (the build and its check);
+test/pqz/pool/PqzPoolRest.t.sol (fixture row, _wrapCfg). gen_faces.py VIA_IR stays as it is: the figures are without the two there.
+
+GAS, WHAT WAS MEASURED
+Whole transactions (forge isolate, cold), the tree of e4433ff19 with runs/second-auditor-probes/gas.patch: C's real fields as the ABI
+writes them, its reads, record, list word, blob and origin bytes; no contract of C. 290 PQZ rows at the four sets and 60 Zether rows; every
+test passes. The PQZ twins at n2304 repeat the pins of PqzPoolTaxGas.t.sol to the unit. Not calibrated and no pin:
+  proof lengths of C's forms are the size summary's expected ones, the pool's at their upper end (three rows more); four measured
+  proofs of transfers with both auditors at 8 payees are in the bytes table (134,034 / 96,101 / 104,376 / 113,515 B, the core work's)
+  ops 18 to 22 have no price: a row takes its twin's op, a two-group form the two-group price; ops 16 and 17 have a measured price at
+  n2304 only: op 16 takes the provisional schedule elsewhere, op 17 the n2304 price. Most pool rows are at the calldata floor, which
+  no price moves (15,000 + 64 a byte)
+Forms: S 1 = opening token (OFFCHAIN), F 1 = hidden fee leg, A 1 = the state's auditor too. The dearest envelope case of each form.
+Each side: calldata bytes, regular gas, state gas. G over 2^24 regular; B regular + state over 60 M; X over 131,072 B with 140 B for
+the transaction's own fields (the public nodes' pool rule, not consensus). Last column: C's total in M.
+
+set   form               key   | twin (today)                        | with C                              total
+n2048 pool taxed payout  S0F0A0 | 210,020 13,456,280  23,352,390 ..X | 212,676 13,626,264  23,786,910 ..X   37.4
+n2048 pool taxed payout  S0F0A1 | 210,212 13,468,568  23,621,670 ..X | 267,908 17,259,344  40,866,300 G.X   58.1
+n2048 pool taxed payout  S0F1A0 | 210,852 13,509,528  23,640,030 ..X | 213,508 13,679,512  24,074,550 ..X   37.8
+n2048 pool taxed payout  S0F1A1 | 265,444 17,271,351  40,884,660 G.X | 268,100 17,861,110  41,319,180 G.X   59.2
+n2048 pool taxed payout  S1F0A0 | 210,084 13,460,376  23,352,390 ..X | 214,372 13,734,808  26,308,350 ..X   40.0
+n2048 pool taxed payout  S1F0A1 | 211,908 13,577,112  26,143,110 ..X | 216,196 13,851,544  29,099,070 ..X   43.0
+n2048 pool taxed payout  S1F1A0 | 266,148 17,048,472  42,996,060 GBX | 270,436 17,322,904  45,952,020 GBX   63.3
+n2048 pool taxed payout  S1F1A1 | 270,404 17,320,856  48,448,980 GBX | 274,692 17,595,288  51,404,940 GBX   69.0
+n2048 taxed, balance     S0F0A0 |  73,924  9,039,588  23,572,710 ... |  74,468  9,139,702  24,007,230 ...   33.1
+n2048 taxed, balance     S0F0A1 |  87,972  8,855,825  23,841,990 ... | 104,900  9,468,255  41,086,620 ...   50.6
+n2048 taxed, balance     S0F1A0 | 105,636  9,793,881  40,756,140 ... | 106,180  9,899,179  41,190,660 ...   51.1
+n2048 taxed, balance     S0F1A1 | 107,140  9,685,421  41,166,180 ... | 107,684  9,792,005  41,600,700 ...   51.4
+n2048 taxed, balance     S1F0A0 | 103,492  6,638,488  40,023,270 ... | 105,668  6,777,752  42,979,230 ...   49.8
+n2048 taxed, balance     S1F0A1 | 106,052  6,802,328  42,813,990 ... | 108,228  6,941,592  45,769,950 ...   52.7
+n2048 taxed, balance     S1F1A0 | 135,332  8,676,248  59,728,140 .BX | 137,508  8,815,512  62,684,100 .BX   71.5
+n2048 taxed, balance     S1F1A1 | 140,068  8,979,352  65,181,060 .BX | 142,244  9,118,616  68,137,020 .BX   77.3
+n2048 pool step A        S0F0A0 | 218,340 13,988,760   1,468,800 ..X | 218,436 13,994,904   1,762,560 ..X   15.8
+n2048 pool step A        S0F0A1 | 218,340 13,988,760   1,468,800 ..X | 218,436 13,994,904   1,762,560 ..X   15.8
+n2048 pool step A        S1F0A0 | 218,436 13,994,904   1,468,800 ..X | 218,532 14,001,048   1,762,560 ..X   15.8
+n2048 pool step A        S1F0A1 | 218,436 13,994,904   1,468,800 ..X | 218,532 14,001,048   1,762,560 ..X   15.8
+n2048 pool step A, link  S0F0A1 | 218,340 13,988,760   1,664,640 ..X | 218,436 13,994,904   1,958,400 ..X   16.0
+n2048 pool step B        S0F0A0 | 203,492 13,038,488  17,715,870 ..X | 206,084 13,204,376  18,150,390 ..X   31.4
+n2048 pool step B        S0F0A1 | 203,588 13,044,632  17,856,630 ..X | 206,180 13,210,520  18,291,150 ..X   31.5
+n2048 pool step B        S1F0A0 | 205,220 13,149,080  36,687,870 ..X | 209,444 13,419,416  39,643,830 ..X   53.1
+n2048 pool step B        S1F0A1 | 206,948 13,259,672  39,350,070 ..X | 211,172 13,530,008  42,306,030 ..X   55.8
+n2048 pool merged payout S0F0A0 | 241,092 15,444,888  18,597,150 ..X | 241,540 15,473,560  19,129,590 ..X   34.6
+n2048 pool merged payout S0F0A1 | 241,188 15,451,032  18,737,910 ..X | 241,636 15,479,704  19,270,350 ..X   34.8
+n2304 pool taxed payout  S0F0A0 | 227,588 14,580,632  27,195,750 ..X | 230,212 14,748,568  27,642,510 ..X   42.4
+n2304 pool taxed payout  S0F0A1 | 227,780 14,592,920  27,489,510 ..X | 230,404 14,760,856  27,936,270 ..X   42.7
+n2304 pool taxed payout  S0F1A0 | 228,388 14,631,832  27,495,630 ..X | 231,044 14,801,816  27,942,390 ..X   42.7
+n2304 pool taxed payout  S0F1A1 | 228,676 14,650,264  27,930,150 ..X | 285,604 18,415,243  49,005,900 GBX   67.4
+n2304 pool taxed payout  S1F0A0 | 227,652 14,584,728  27,195,750 ..X | 231,908 14,857,112  30,163,950 ..X   45.0
+n2304 pool taxed payout  S1F0A1 | 229,476 14,701,464  30,010,950 ..X | 233,732 14,973,848  32,979,150 ..X   48.0
+n2304 pool taxed payout  S1F1A0 | 283,652 18,168,728  50,670,540 GBX | 287,940 18,443,160  53,638,740 GBX   72.1
+n2304 pool taxed payout  S1F1A1 | 287,940 18,443,160  56,160,180 GBX | 292,196 18,715,544  59,128,380 GBX   77.8
+n2304 taxed, balance     S0F0A0 |  80,068  7,380,323  27,428,310 ... |  80,612  7,485,319  27,875,070 ...   35.4
+n2304 taxed, balance     S0F0A1 |  81,028  7,784,743  27,722,070 ... |  81,572  7,891,190  28,168,830 ...   36.1
+n2304 taxed, balance     S0F1A0 | 115,332 10,294,783  48,442,860 ... | 115,876 10,406,512  48,889,620 ...   59.3
+n2304 taxed, balance     S0F1A1 | 116,932 10,338,332  48,889,620 ... | 117,476 10,451,619  49,336,380 ...   59.8
+n2304 taxed, balance     S1F0A0 | 113,380  7,271,320  47,697,750 ... | 115,556  7,410,584  50,665,950 ...   58.1
+n2304 taxed, balance     S1F0A1 | 115,972  7,437,208  50,512,950 ... | 118,148  7,576,472  53,481,150 .B.   61.1
+n2304 taxed, balance     S1F1A0 | 148,356  9,509,784  71,233,740 .BX | 150,532  9,649,048  74,201,940 .BX   83.9
+n2304 taxed, balance     S1F1A1 | 153,124  9,814,936  76,723,380 .BX | 155,300  9,954,200  79,691,580 .BX   89.6
+n2304 pool step A        S0F0A0 | 223,844 14,390,788   1,468,800 ..X | 223,940 14,443,387   1,762,560 ..X   16.2
+n2304 pool step A        S0F0A1 | 223,844 14,405,909   1,468,800 ..X | 223,940 14,458,508   1,762,560 ..X   16.2
+n2304 pool step A        S1F0A0 | 223,940 14,347,160   1,468,800 ..X | 224,036 14,353,304   1,762,560 ..X   16.1
+n2304 pool step A        S1F0A1 | 223,940 14,347,160   1,468,800 ..X | 224,036 14,353,304   1,762,560 ..X   16.1
+n2304 pool step A, link  S0F0A1 | 223,844 14,433,708   1,664,640 ..X | 223,940 14,486,307   1,958,400 ..X   16.4
+n2304 pool step B        S0F0A0 | 221,060 14,162,840  21,559,230 ..X | 223,620 14,326,680  22,005,990 ..X   36.3
+n2304 pool step B        S0F0A1 | 221,156 14,168,984  21,712,230 ..X | 223,716 14,332,824  22,158,990 ..X   36.5
+n2304 pool step B        S1F0A0 | 222,788 14,273,432  44,350,110 ..X | 226,980 14,541,720  47,318,310 .BX   61.9
+n2304 pool step B        S1F0A1 | 224,516 14,384,024  47,024,550 .BX | 228,708 14,652,312  49,992,750 .BX   64.6
+n2304 pool merged payout S0F0A0 | 254,020 16,272,280  22,440,510 ..X | 254,468 16,300,952  22,985,190 ..X   39.3
+n2304 pool merged payout S0F0A1 | 254,852 16,325,528  22,593,510 ..X | 255,300 16,354,200  23,138,190 ..X   39.5
+n2560 pool taxed payout  S0F0A0 | 256,100 16,405,400  31,430,790 ..X | 259,172 16,602,008  31,889,790 ..X   48.5
+n2560 pool taxed payout  S0F0A1 | 256,356 16,421,784  31,749,030 ..X | 259,428 16,618,392  32,208,030 ..X   48.8
+n2560 pool taxed payout  S0F1A0 | 257,060 16,466,840  31,742,910 ..X | 260,132 16,663,448  32,201,910 ..X   48.9
+n2560 pool taxed payout  S0F1A1 | 258,308 16,546,712  32,214,150 ..X | 261,380 16,743,320  32,673,150 ..X   49.4
+n2560 pool taxed payout  S1F0A0 | 256,164 16,409,496  31,430,790 ..X | 260,868 16,710,552  34,411,230 ..X   51.1
+n2560 pool taxed payout  S1F0A1 | 258,052 16,530,328  34,270,470 ..X | 262,756 16,831,384  37,250,910 G.X   54.1
+n2560 pool taxed payout  S1F1A0 | 337,124 21,590,936  59,128,380 GBX | 341,828 21,891,992  62,108,820 GBX   84.0
+n2560 pool taxed payout  S1F1A1 | 341,604 21,877,656  64,654,740 GBX | 346,308 22,178,712  67,635,180 GBX   89.8
+n2560 taxed, balance     S0F0A0 |  85,732  9,402,971  31,675,590 ... |  86,276  9,512,979  32,134,590 ...   41.6
+n2560 taxed, balance     S0F0A1 |  88,580  8,972,262  31,993,830 ... |  89,124  9,084,396  32,452,830 ...   41.5
+n2560 taxed, balance     S0F1A0 | 124,740 10,416,172  56,912,940 .B. | 125,284 10,534,713  57,371,940 .B.   67.9
+n2560 taxed, balance     S0F1A1 | 126,212 10,321,561  57,396,420 .B. | 126,756 10,442,092  57,855,420 .B.   68.3
+n2560 taxed, balance     S1F0A0 | 122,564  7,859,096  56,155,590 .B. | 124,740  7,998,360  59,136,030 .B.   67.1
+n2560 taxed, balance     S1F0A1 | 125,156  8,024,984  58,995,270 .B. | 127,332  8,164,248  61,975,710 .B.   70.1
+n2560 taxed, balance     S1F1A0 | 161,508 10,351,512  83,914,380 .BX | 163,684 10,490,776  86,894,820 .BX   97.4
+n2560 taxed, balance     S1F1A1 | 166,244 10,654,616  89,440,740 .BX | 168,420 10,793,880  92,421,180 .BX  103.2
+n2560 pool step A        S0F0A0 | 252,196 16,155,544   1,468,800 ..X | 252,292 16,161,688   1,762,560 ..X   17.9
+n2560 pool step A        S0F0A1 | 252,196 16,155,544   1,468,800 ..X | 252,292 16,161,688   1,762,560 ..X   17.9
+n2560 pool step A        S1F0A0 | 252,292 16,161,688   1,468,800 ..X | 252,388 16,167,832   1,762,560 ..X   17.9
+n2560 pool step A        S1F0A1 | 252,292 16,161,688   1,468,800 ..X | 252,388 16,167,832   1,762,560 ..X   17.9
+n2560 pool step A, link  S0F0A1 | 252,196 16,155,544   1,664,640 ..X | 252,292 16,161,688   1,958,400 ..X   18.1
+n2560 pool step B        S0F0A0 | 249,252 15,967,128  25,794,270 ..X | 252,260 16,159,640  26,253,270 ..X   42.4
+n2560 pool step B        S0F0A1 | 249,380 15,975,320  25,959,510 ..X | 252,388 16,167,832  26,418,510 ..X   42.6
+n2560 pool step B        S1F0A0 | 250,980 16,077,720  52,795,710 .BX | 255,620 16,374,680  55,776,150 .BX   72.2
+n2560 pool step B        S1F0A1 | 252,740 16,190,360  55,482,390 .BX | 257,380 16,487,320  58,462,830 .BX   75.0
+n2560 pool merged payout S0F0A0 | 295,940 18,955,160  26,675,550 G.X | 296,420 18,985,880  27,232,470 G.X   46.2
+n2560 pool merged payout S0F0A1 | 296,068 18,963,352  26,840,790 G.X | 296,548 18,994,072  27,397,710 G.X   46.4
+n2816 taxed, balance     S0F0A0 |  92,388  9,607,476  36,314,550 ... |  92,932  9,723,474  36,785,790 ...   46.5
+n2816 taxed, balance     S0F0A1 |  95,428  9,188,080  36,657,270 ... |  95,972  9,306,217  37,128,510 ...   46.4
+n2816 taxed, balance     S0F1A0 | 135,236 10,764,948  66,166,380 .BX | 135,780 10,891,204  66,637,620 .BX   77.5
+n2816 taxed, balance     S0F1A1 | 136,708 10,678,641  66,686,580 .BX | 137,252 10,807,124  67,157,820 .BX   78.0
+n2816 taxed, balance     S1F0A0 | 133,252  8,543,128  65,396,790 .BX | 135,428  8,682,392  68,389,470 .BX   77.1
+n2816 taxed, balance     S1F0A1 | 135,844  8,709,016  68,260,950 .BX | 138,020  8,848,280  71,253,630 .BX   80.1
+n2816 taxed, balance     S1F1A0 | 175,364 11,238,296  97,770,060 .BX | 177,540 11,377,560 100,762,740 .BX  112.1
+n2816 taxed, balance     S1F1A1 | 180,100 11,541,400 103,333,140 .BX | 182,276 11,680,664 106,325,820 .BX  118.0
+n2816 has no pool. The merged payout at n2560 is not offered (the two-step form is); its row is a bound.
+
+RELAYED TRANSFER, calldata bytes (groups), ML-DSA-65 owner signature; measured
+set   | M=4 auditor, with C both | M=8 auditor, with C both | M=8 C alone
+n2048 |  98,660 (2) 157,188 (4) | 160,196 (4) 276,484 (8) | 160,836 (4)
+n2304 | 108,388 (2) 110,596 (2) | 145,060 (3) 180,964 (4) | 145,636 (3)
+n2560 |  82,852 (1) 120,004 (2) | 123,108 (2) 197,412 (4) | 123,620 (2)
+n2816 |  89,572 (1) 130,500 (2) | 133,668 (2) 214,756 (4) | 134,116 (2)
+Its gas with both auditors is DERIVED, not run (the entry's hooks for C were not built): the twin's rows of runs/2026-10-26-t8d2b-gas-*
+plus C's bytes and groups; the range is op 18's price (the twin's four-payee row, or its eight-payee row by the group):
+set   | M=4 regular M   state M   total M    | M=8 regular M   state M   total M
+n2048 | 10.2 - 12.8      69.3     79 - 82  B  | 17.7 - 24.6     137.7    155 - 162
+n2304 |  8.8 - 11.5      44.2     53 - 56     | 13.9 - 16.5      87.4    101 - 104
+n2560 |  9.3 - 11.9      52.8     62 - 65  B  | 14.5 - 22.6     104.6    119 - 127
+n2816 |  9.6 - 12.2      62.2     72 - 74  B  | 15.0 - 23.1     123.3    138 - 146
+
+ZETHER, the taxed pool payout, all rows (cN the credit count, tN the tax case, then the fee leg and envelopes)
+form                 | twin: bytes, regular, state   | with C
+c8_t3                | 13,092  6,248,180  5,570,730 | 13,380  6,363,649  6,060,330
+c8_t3_c              | 15,300  7,000,775  7,822,890 | 15,588  7,120,668  8,312,490
+c8_t3_d              | 17,764  8,737,858  7,822,890 | 18,052  8,862,245  8,312,490
+c8_t2                | 15,556  7,969,720  5,570,730 | 15,844  8,089,250  6,060,330
+c8_t2_c              | 17,764  8,737,533  7,822,890 | 18,052  8,861,920  8,312,490
+c8_t2_d              | 20,228  9,421,379  7,822,890 | 20,516  9,546,577  8,312,490
+c8_t1                | 17,508  7,122,721  5,570,730 | 17,796  7,239,323  6,060,330
+c8_t1_c              | 19,716  7,881,724  7,822,890 | 20,004  8,002,851  8,312,490
+c8_t1_d              | 22,180  9,643,071  7,822,890 | 22,468  9,768,890  8,312,490
+c8_t2_bounds         | 18,020  8,649,403  5,570,730 | 18,308  8,769,701  6,060,330
+c8_t2_bounds_c       | 20,228  9,421,163  7,822,890 | 20,516  9,546,361  8,312,490
+c8_t2_bounds_d       | 22,692 10,108,521  7,822,890 | 22,980 10,234,496  8,312,490
+c8_t1_env1           | 19,204  7,180,509  8,436,420 | 19,492  7,297,128  8,926,020
+c8_t1_c_env1         | 21,412  7,939,781 10,688,580 | 21,700  8,060,957 11,178,180
+c8_t2_bounds_d_env2  | 26,084 10,202,081 13,271,220 | 26,372 10,328,196 13,760,820
+c15_t3               | 14,884  6,640,541  9,391,140 | 15,172  6,756,080  9,880,740
+c15_t3_c             | 17,092  7,392,714 11,643,300 | 17,380  7,512,689 12,132,900
+c15_t3_d             | 19,556  9,129,265 11,643,300 | 19,844  9,253,686 12,132,900
+c15_t2               | 17,348  8,361,359  9,391,140 | 17,636  8,480,936  9,880,740
+c15_t2_c             | 19,556  9,128,868 11,643,300 | 19,844  9,253,313 12,132,900
+c15_t2_d             | 22,020  9,812,482 11,643,300 | 22,308  9,937,726 12,132,900
+c15_t1               | 19,300  7,514,153  9,391,140 | 19,588  7,630,801  9,880,740
+c15_t1_c             | 21,508  8,272,756 11,643,300 | 21,796  8,393,929 12,132,900
+c15_t1_d             | 23,972 10,033,613 11,643,300 | 24,260 10,159,490 12,132,900
+c15_t2_bounds        | 19,812  9,040,827  9,391,140 | 20,100  9,161,172  9,880,740
+c15_t2_bounds_c      | 22,020  9,812,074 11,643,300 | 22,308  9,937,306 12,132,900
+c15_t2_bounds_d      | 24,484 10,499,107 11,643,300 | 24,772 10,625,175 12,132,900
+c15_t1_env1          | 20,996  7,572,082 12,256,830 | 21,284  7,688,748 12,746,430
+c15_t1_c_env1        | 23,204  8,330,811 14,508,990 | 23,492  8,452,033 14,998,590
+c15_t2_bounds_d_env2 | 27,876 10,592,954 17,091,630 | 28,164 10,719,138 17,581,230
+C adds 288 B, 115,469 to 126,184 regular and 489,600 state. Every row fits 2^24, 60 M and 131,072 B. SAU-0060's Zether estimates (7.75,
+14.95 and 17.15 M) are above these: the dearest is 10.72 M. Other Zether forms with C were not run.
+
+WITH THE PRECOMPILES / IN SOFTWARE
+Zether: one column. EIP-2537 is required on every chain; there is no software form.
+PQZ balance forms: a chain without the PQZ precompile takes the OFFCHAIN token, whose S 1 rows above are run without any PQZ
+precompile and whose proof bytes stay in the calldata; an S 0 row there loses its op's price and gains the verdict's signature. The
+owner's ML-DSA-65 signature is in every balance row at its precompile price, 151,718. In software, key cached (5.80 M), a row is 5.65 M
+dearer [derived]: the dearest with C are 14.8 / 15.6 / 16.4 / 17.3 M at n2048 / n2304 / n2560 / n2816, so n2816's two forms with a fee leg
+(17.03 and 17.33 M) are over 2^24 (twins 16.89 and 17.19 M, over too). Uncached, 18.9 M, no form fits; the key is cached first, as today.
+PQZ pool forms carry no holder's signature. In software their rows are the calldata floor, as printed on the S 1 rows; no other row
+goes over 2^24 for want of a precompile.
+
+WHAT FITS WHICH LIMIT, with C
+2^24 regular
+  over: pool taxed payout  n2048 S0F0A1, S0F1A1, S1F1A0, S1F1A1; n2304 S0F1A1, S1F1A0, S1F1A1; n2560 S1F0A1 (by 54,168), S1F1A0, S1F1A1
+        transfer M=8, both auditors: n2048 by its bytes alone (17,709,976); n2560 and n2816 if op 18 costs more than about 10 M
+  C is the reason (the twin fits): n2048 S0F0A1, n2304 S0F1A1, n2560 S1F0A1
+  thin: n2560 pool taxed S0F1A1 33,896 left, S0F1A0 113,768, S0F0A1 158,824; n2560 S1F0A0 66,664, S1 step B 289,896; n2304 merged 423,016
+60 M a block (public chains with 80 M or 200 M: read the total column)
+  over: taxed, balance     n2048 F1 opening; n2304 opening but S1F0A0; n2560 and n2816 every form but S0F0
+        pool taxed payout  n2048 S1F1; n2304 S0F1A1, S1F1; n2560 S1F1
+        pool step B        opening token at n2304 (61.9, 64.6) and n2560 (72.2, 75.0)
+        transfer M=4, both auditors: n2048, n2560, n2816; M=8: every set
+  C is the reason: n2304 taxed S1F0A1, pool taxed S0F1A1, step B S1F0A0; the transfers M=4 (more groups). The rest are over today.
+  Of the taxed forms the dearest is 118.0 M (n2816), so all fit 200 M; over 80 M: n2304 S1F1 and n2560, n2816 S1F1, n2816 S1F0A1.
+131,072 B, the public nodes' transaction pool
+  over: every pool payout form, twins too (198,000 to 346,000 B); taxed S1F1 at every set; at n2816 every taxed form but S0F0;
+        transfer M=4 both at n2048; M=8 both at every set. n2816 M=4 is under by about 430 B, n2560 M=8 C alone by about 7,300 B.
+2 MiB (our nodes): every form fits.
+
+FOUR AND EIGHT PAYEES WITH BOTH AUDITORS (a deployment value, default 4, up to 8)
+  M=4 passes 2^24 at the four sets. M=8 passes 200 M a block and 2 MiB at the four sets; it passes 2^24 at n2304 (16.5 M at the upper
+  price), not at n2048, and at n2560 and n2816 only if op 18 is calibrated under about 10 M. By the upper price the cap for 2^24 is 5 at
+  n2048 and 4 at n2560 and n2816; at the lower price 7 at n2048 and 8 at the other three.
+
+WAYS TO MAKE IT FIT (studied, not built; every saving DERIVED from the bytes above). The checks and caps stay, ciphertext stays in
+contract state, one rule on every chain, no fallback routing. A refusal at send time (SAU-0061) is what remains when none is taken.
+W1  The output written ahead. The blobs (u's, copies, openings) go to state (SSTORE2) in a transaction of their own; the landing names
+    them by hash, bound into the statement it already checks. Moves 1,530 state a byte and 64 regular a byte out of the landing. User:
+    one more transaction and block, about 2 to 3 M regular more in all; bytes written and never landed are lost gas, not lost funds.
+    Changes: a new declared entry, the record of a written output, the reading of a blob, the relayer's fee for the first
+    transaction. The pointer must be unusable by anyone else's landing.
+W2  A public relayer fee instead of the hidden fee leg: step A's feeB for a pool, the envelope's fee from the public balance for a
+    balance form; both exist today. User: the fee is visible. No contract change.
+W3  Two payments of fewer payees. User: two proofs, two fees, the payees see no difference; a taxed payment cannot be split this way.
+W4  u packed in calldata on the balance forms (5,632 / 5,184 / 4,480 / 3,520 B a group). User: nothing. Changes the entry's encoding only;
+    the contract unpacks before the statement. No state saved.
+W5  OFFCHAIN token: the landing carries the proof's hash, the proof goes to the verifier alone. Saves the whole proof (75,000 to
+    300,000 B). Changes a rule: nobody can check the proof from the chain afterwards. The owner's.
+Not possible: the proof written ahead in chunks (state gas of 200,000 B is 306 M). 131,072 B is a pool rule, not consensus: a chain's
+own or a builder's endpoint takes the transaction; no form can rely on that everywhere.
+
+form with C                         limit          what fits it
+pool taxed, n2048 S0F0A1            2^24           W1: 15.5 M. W2 does not apply. W5 only on an OFFCHAIN token.
+pool taxed, n2048 S0F1A1            2^24           W1: 15.5 M. W2 alone gives S0F0A1, still over.
+pool taxed, n2048 S1F1              2^24, 60 M     W2: 13.9 M and 43.0 M. W1: 15.5 M, both transactions under 60 M.
+pool taxed, n2304 S0F1A1            2^24, 60 M     W2: 14.8 M and 42.7 M. W1: 16.3 M.
+pool taxed, n2304 S1F1              2^24, 60 M     W2: 15.0 M and 48.0 M. W1: 16.3 M, about 0.5 M left.
+pool taxed, n2560 S1F0A1            2^24           over by 847 B: the real proof may do (its length is taken at the upper end, up to
+                                                   2,562 B more than the lower). W1: 15.3 M.
+pool taxed, n2560 S1F1              2^24, 60 M     the proof alone is over (300,000 B): W1 does not fit it. W2 gives S1F0: A 0 fits,
+                                                   A 1 as the row above. W5.
+taxed, balance, n2560 S0F1          60 M           W2: 41.6 M. W1.
+taxed, balance, n2304 S1F0A1        60 M           over by 1.06 M: W1. W2 does not apply.
+taxed, balance, S1F1                60 M, bytes    W2: enough at n2048 (52.7 M) and n2304 A 0 (58.1 M). Else W1; at n2816 (118 M) the
+                                                   output in two parts, three transactions.
+taxed, balance, n2560 and n2816 S1F0, n2816 S0F1   60 M, bytes at n2816   W1; n2816 S0F1 also W2 (46.5 M).
+pool step B, opening, n2304, n2560  60 M           W1. Or the taxed step B, which SAU-0070 names as the record's way out, where it fits.
+transfer M=4 both, n2048            60 M, bytes    W3: two of M=2, state 35.2 M each. W1. W4 is not enough for the bytes (134,660 B).
+transfer M=4 both, n2560, n2816     60 M           W3: state 26.9 and 31.6 M each. W1.
+every pool payout                   131,072 B      W5 only; W1 does not (the proof is 180,000 B and more). Today's forms too.
+In one line: W2 and W3 cost no contract work and fit all but: n2048 pool S0A1; the opening token at 60 M (n2304 A 1, n2560, n2816, step B);
+the n2560 pool on an opening token with both auditors. W1 is the one new mechanism that fits those.
+
+FOR THE SPEC (its writer's)
+SAU-0060's PQZ rows measured: n2304 registry-key both with a hidden fee 18.42 M and 67.4 M (estimate 17.96 and 61.5); n2048 registry-key
+both without one 17.26 M, over (at the line); n2560 opening both without one 16.83 M, over by 0.05 (16.9); opening C alone 16.71 M, fits
+(at the line); merged at n2304 16.35 M, fits (may not fit). The taxed payment with a hidden fee and two envelopes, both: 59.79 M, fits.
