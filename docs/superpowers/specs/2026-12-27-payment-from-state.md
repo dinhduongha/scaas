@@ -758,6 +758,8 @@ verifier's verdict, so the auditor's reader verifies the proof itself before its
   chain is allowed, for a proof only, never a ciphertext (F7).
 - **Who keeps it:** the auditor decides what it keeps, and so does every operator (of a node, a relayer, a verifier
   service). Nothing binds any of them to keep a proof.
+- **A proof made again** (["A landed link proved again"](2026-11-30-pqz-anonymity-sdk.md#link-again)) comes in this
+  form with one item that names neither the auditor's UA nor its key version: both are read from the record in state.
 - **One more source, an option:** a verifier service whose operator turned its link proof store on
   ([VS-0027](2026-11-30-pqz-verifier-service.md#VS-0027)). The auditor's reader may ask the services the caller
   configured: one unsigned request a link, by token, the link's state key and the proof hash of its record (PFS-0031),
