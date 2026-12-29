@@ -673,15 +673,21 @@ alone, and a row whose proof's last block passed stays in flight until its envel
 block is read from the operation's own message, for every class**: in the arguments of a debit and of a hidden
 deposit's step 1; at the top of the struct of a public deposit, a step 2, a withdraw, a step A, a step B, a link
 and a taxed pool payout; in the signed operation of a ragequit. A row of a class whose place is not known to the
-reader is a fault by name, never "no last block". (2) **A row ends at the earliest of its deadlines.** Where an
-operation holds a proof with a last block and an envelope with a `validUntil`, and the proof's last block has
-passed at a final block, nothing can land it any more: the row leaves the in-flight state then, by the same rule
-that ends it at the envelope's `validUntil`, and its lane is free. Before that, `resume` first fetches a result by
-the request's id from every path and only then asks; past it, `resume` asks nothing. Tests: per class, a row
-one block before and one block after its last block at a final block (asked, then not asked and ended); a burn
-whose proof's last block is before its envelope's `validUntil` ended at the block, with the lane free; a class
-whose message keeps the block elsewhere than the reader looks is red in a test over every class. Mutants: the
-block read at one fixed place; the row held to the envelope's time; `resume` asking past the block.
+reader is a fault by name, never "no last block". (2) **A row ends at the earliest of its deadlines, by two thresholds.** Where an operation holds a proof with a
+last block and an envelope with a `validUntil`: **(a) by the head, nothing new leaves**: once the head's number is
+no longer before the last block (as `live` judges it today), no verifier is asked, no signer of a handoff is asked
+for a signature and nothing is sent, since a transaction made now cannot be included in time; **(b) by a final
+block, the row ends**: only once a final block is past the last block, and the operation is not found landed at
+it, the row leaves the in-flight state, by the same rule that ends it at the envelope's `validUntil`, and its lane
+is free. Between the two the row is in flight and is watched: what was sent before (a) may still land, so it is
+never reported ended or dead there. Before (a), `resume` first fetches a result by the request's id from every
+path the row was sent on and only then asks. Tests: per class, three positions of one row: the head one block
+before the last block (asked); the head at it and no final block past it (nothing asked, nothing sent, the row in
+flight, and a transaction sent earlier that lands in that window is taken as landed); a final block past it
+(ended, the lane free); a burn whose proof's last block is before its envelope's `validUntil` ended by (b), not at
+the envelope's time; a class whose message keeps the block elsewhere than the reader looks is red in a test over
+every class. Mutants: the block read at one fixed place; the row held to the envelope's time; `resume` asking
+between (a) and (b); the row ended at (a).
 
 <a id="OPL-0004"></a>**OPL-0004 — The payer's nonce, one rule per step.** The payer's transaction of a self-relay
 takes its nonce at these points and no other:

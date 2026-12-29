@@ -74,26 +74,36 @@ names and signatures are the build's.
 
 **What a held key is.**
 - It names its class, its scope (none for the registry key; the token for a token's own key; the chain's shared scope
-  for the shared key), its chain, its version and the hash of its public key, and with the opening its opening KEM
-  key. These are fixed when it is derived and no call changes them.
-- Each class has its own derivation from the seed, so no two classes, no two tokens and no two chains give one key:
-  a key derived for one `(class, chain, scope)` never equals one derived for another. The registry refuses a scoped
-  key whose hash it has used; that is a second guard, not the first.
+  for the shared key), its chain (none for the registry key), its version and the hash of its public key, and with
+  the opening its opening KEM key. These are fixed when the key is made and no call changes them.
+- **The registry key has no chain and no scope**: it is derived from the account, the index and the version alone,
+  one key of the UA on every chain, as built, and its vectors do not move. **The two scoped classes** are derived
+  from the seed per `(class, chain, scope, version)`: a scoped key of one class, chain or token never equals one of
+  another, nor the registry key. The registry refuses a scoped key whose hash it has used; that is a second guard,
+  not the first.
+- **An `msig` holder's keys are not derived from a seed** and stay as built: its registry key of each version is
+  drawn fresh by an operator and installed from its backup, and its key of a token's own scope with the opening is a
+  held key, drawn and kept the same way (the `msig` opening-keys spec, MOK-0014). The held key names the same class,
+  scope, chain, version and key hash, and passes the same comparisons and gates as a derived one. The list below has
+  the `msig` holder's cells: the cells that work today from an installed or held key work on, none is dropped; the
+  shared scope is refused by one name before any proof, as the registry refuses it (`UAPqzHolder`); a cell that has
+  no path today is a refusal by one name, never a silent absence.
 - It holds no secret bytes outside the secret store, as every handle of `ua-rs`
   ([CLI-UAL-0009](../../clients/ua-libraries.md#CLI-UAL-0009)).
 
 **The separation of keys.** No key is accepted under another class, scope, chain or token.
 - Every operation is given what the token says of itself (its verify mode, `pqzOwnKey`, `pqzOpening`, its address and
   chain) and compares it with the held key before any secret is used: the class the token reads, the scope, the
-  chain. A difference is a refusal by name with nothing proved, signed, decrypted or sealed. So the registry key is
-  refused on every `OFFCHAIN` token, a scoped key on every `PRECOMPILE` token, one token's key on another token, the
-  shared key on an own-key token and the reverse, and a key of one chain on another.
+  chain (of a scoped key). A difference is a refusal by name with nothing proved, signed, decrypted or sealed. So the
+  registry key is refused on every `OFFCHAIN` token, a scoped key on every `PRECOMPILE` token, one token's key on
+  another token, the shared key on an own-key token and the reverse, and a scoped key of one chain on another.
 - The statement an operation builds names the held key's own public key and version; the caller passes no key bytes
   for the holder's side. What the chain then holds for that holder (its record at the token's scope) is compared by
   the caller of `ua-rs` as today (`LegKeyMismatch`), which stays a second check.
 - One list says which operation exists for which class, and it is the list the tests run: a cell is an operation that
   works or a refusal by one name (several payees on an opening token, which the contract reverts `OpUnsupported`; a class
-  without an opening KEM key asked for an opening). No operation has a copy per class: the class is a value the one
+  without an opening KEM key asked for an opening; an `msig` on the shared scope). The list has a column for the
+  single-key holder and one for the `msig` holder. No operation has a copy per class: the class is a value the one
   implementation branches on where the relation differs (split randomness, the sealed openings, the proof-system id).
 
 **No new decryption** ([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md)). The gates each class has today hold for
@@ -102,12 +112,20 @@ every operation that is added to it, the pool's steps among them:
   through the holder check (the opening is opened with the KEM key, the leg is derived again, encrypted again and
   compared, [CLI-SGN-0051](../../clients/signers-clientkeys.md#CLI-SGN-0051)); one that fails is skipped by its mark,
   and the public reaction to a failed credit (the mark, the roll-over, the next debit) is the same whatever the
-  ciphertext held. The balance of such a key is the sum of what passed, never a decryption.
+  ciphertext held. The balance of such a key is read inside the handle by decrypting only a total built from exactly
+  the parts that passed the holder check and the holder's own shields and debits (as built, `open_debit`); no caller
+  sees the seed or chooses that ciphertext.
 - **A token's own key without the opening** decrypts only where the holder's acceptance of that key's exposure is
-  given with the call, as a named value of that call and of that token (CTR-PQZ-0037: the token's verifier can learn
-  that token's key from the holder's public reactions). Without it every call that would decrypt a credit, a balance
-  or a memo is refused by name before the secret is used. The acceptance is never stored as "given for every token",
+  given with the call, as a named value of that call that names the chain and the token, `(chainUid, token)`
+  (CTR-PQZ-0037: the token's verifier can learn that token's key from the holder's public reactions). Without it
+  every call that would decrypt a credit, a balance, a memo or an audited credit (the auditor's read under such a
+  key) is refused by name before the secret is used. The acceptance is never stored as "given for every token",
   never implied by a configuration and never made by `ua-rs` or the SDK for the holder.
+- **The link's read** decrypts a link's ciphertext only after the link's proof (op 14) under this key's own public
+  key was verified in this process, on every class; a ciphertext with no such verified proof is refused before the
+  secret is used (as built, `proven_link` and its one caller).
+- **The auditor's read** follows its key's class: with the opening, through the opening and the holder check, never
+  the PQZ secret on the credit; on a token's own key without the opening, the acceptance above.
 - **The registry key** is unchanged: the chain proved every credit.
 - **The pool's steps add no reader.** Step 1 is a debit to the sink, whose key reads nothing, and takes the balance
   by the class's gate above. Step 2 opens nothing with the holder's PQZ secret: it rebuilds what the wallet itself
@@ -123,22 +141,31 @@ every operation that is added to it, the pool's steps among them:
   and chain; on the same token address of another chain; the shared key on an own-key token; an own key on a
   shared-key token; a key with the opening on a token without it and the reverse. The control for each: the right
   key lands the same operation.
-- Derivation: over the vectors' seeds, the keys of the three classes, of two tokens and of two chains are pairwise
-  different, and a version stored again gives the key of its version.
+- Derivation: over the vectors' seeds, the keys of the three classes are pairwise different; those of the two scoped
+  classes differ between two tokens and between two chains; the registry key is the same on two chains, as its built
+  vectors hold; a version stored again gives the key of its version.
+- The `msig` holder: each of its cells from an installed and from a held key, the shared scope refused by its name
+  with nothing proved, and every `msig` test of today green without a change.
 - The opening class: a credit whose opening does not open, whose opening opens to another leg, and whose ciphertext
   was altered, each skipped with the same mark and the same next statement as the others; none changes the balance;
   the PQZ secret's recorder is empty for all three. Step 1 from a balance that holds such a credit spends what passed
   and no more.
-- The own key without the opening: each decrypting call without the acceptance refused by name, the recorder empty;
-  with the acceptance for another token refused the same way; with it for this token, served.
+- The own key without the opening, **for each decrypting call apart** (the credit, the balance, the memo, the
+  auditor's read): without the acceptance refused by name, the recorder empty; with the acceptance of another token,
+  and of the same token address on another chain, refused the same way; the control, with it for this chain and
+  token, served and the recorder counting one use.
+- The link's read, per class: a ciphertext whose proof was not verified in this process, and one whose proof is of
+  another key, refused with the recorder empty; the control, the proof verified first, read and counted once.
 - The pool: step 1, step 2 and the request under step 1's `pqzAuth` for each of the three classes against the
   shared vector rows, and a step 2 whose step-1 credit is not the wallet's own (another commitment) refused with
   nothing proved.
 - The rows that `PqzScopedKeyUnsupported` and `PqzOpeningUnsupported` answer for the pool's deposit today move to
   the working cells; each name stays only where the list names it.
 
-**Mutants** (each killed by a test above): the class comparison dropped; the scope compared by the token's address
-without the chain; the acceptance read from a stored flag; the acceptance of one token taken for another; a failed
+**Mutants** (each killed by a test above, one change each): the class comparison dropped; the scope compared by the
+token's address without the chain; the acceptance read from a stored flag; the acceptance of one token taken for
+another; the acceptance not asked by one decrypting call (one mutant per call, the auditor's read among them); the
+link's read made before its proof is verified; a total decrypted that holds a part which did not pass the check; a failed
 opening answered with another mark than a failed ciphertext; step 2 reading the sink credit with the holder's PQZ
 secret; the registry key's derivation used for a scoped class.
 
@@ -818,7 +845,11 @@ request is signed or sent on an `OFFCHAIN` token, one line common to every class
 RPC nodes, a TLS terminator and every store the request row is put on see the whole request (the statement, the
 proof, the entry's arguments, the signature) before the chain does, and keep seeing it if it never lands; they see
 who asked, by the request's subject and by the network address it came from; they hold no key and learn no amount
-or opening the call data does not show. Then the line of the class:
+or opening the call data does not show. **On a token of its own key without the opening that last clause is not
+shown as it stands**: there the line says that the amounts stay hidden from the verifier only while it has not
+recovered the holder's key of that token, which CTR-PQZ-0037 lets a dishonest verifier do from the holder's public
+reactions and which the holder accepts by the acceptance of that review (PQP-0142). No screen shows "hidden from the
+verifier" beside that acceptance without this condition. Then the line of the class:
 
 | Class and signer | Shown |
 |---|---|

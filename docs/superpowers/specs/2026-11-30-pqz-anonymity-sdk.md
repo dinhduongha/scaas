@@ -1486,20 +1486,31 @@ adds to or changes and the code that follows; `P/` is `clients/scaas-sdk/src/con
    request of the chain profile's `verifiers`, at the send, which serves no `msig` verifier. A public deposit has no
    proof and asks nothing. The merged hidden withdraw is never built for an `OFFCHAIN` token: the token's form is
    fixed at its creation and is two-step there, so the hidden payout is step A and step B, chosen from
-   `poolWithdrawForm()` with no word from the caller (PQP-0116's withdraw row).
+   `poolWithdrawForm()` with no word from the caller (PQP-0116's withdraw row). Tests: the landing plan's Tasks 7
+   to 11, one per entry, and its Task 6 for the route of a plain debit.
 2. **A signer's stores stand in the chain profile** (adds to [PQP-0097's Change](#pqz-signers)). An entry of
    `pqz_signers` names, beside its endpoints, zero or more stores, each by its adapter's name (a `dir` adapter among
    them) and its place. A store's credential is named by reference (an environment variable, a file, a keystore
-   entry), never by value: a value in the profile is refused at load. A token whose verifier, or enough of whose
+   entry), never by value: a value in the profile is refused at load, and so is a place that carries one (user
+   information in a URL, a token or a key in its query or its path). A token whose verifier, or enough of whose
    `msig` members, have neither an endpoint nor a store is `SignerPathUnconfigured` before any proof, as built. Code:
    `clients/scaas-sdk/src/config.rs`, the CLI's `config.rs`, `P/ask.rs` (`Paths.stores` is filled by tests alone
-   today).
+   today). Tests (the plan's Task 3): a profile of stores alone lands an operation; a credential's value, and a
+   place with user information or a token in its query, each refused at load; the example configuration holds no
+   secret. Mutant: `credential-by-value`, which the place's case kills too.
 3. **The endpoints first, a store only where no endpoint took the request** (changes PQP-0105's "Delivery", which
    put the row on the stores and asked an endpoint 60 s later; code: `P/verifier.rs`). For each signer asked: the
    request goes to its endpoints, in order with failover. It is put on that signer's stores only where the signer
    has no endpoint in the profile, or every endpoint of it failed in this round (a transport error, `503`, `429`, no
-   answer). A `200` or a `202` is "taken": the result is then fetched from that endpoint and no store is written.
-   Once a row is on a store, PQP-0105's 60 s step stands as written. A disclosure's request goes on no store
+   answer). A `200` or a `202` is "taken": the result is then fetched from that endpoint and no store is written
+   meanwhile. **Taken is bounded:** a taken request with no result that passes the expected verdict 60 s later, by
+   the head's time, counts as that endpoint's failure; the request goes to the next endpoint and, after the last
+   one, to the signer's stores, in this request and in each renewal anew. An endpoint that answers that it does not
+   serve the request counts as failed at once. Once a row is on a store, PQP-0105's 60 s step stands as written.
+   **A store is read only where the row records a put on it** (where the profile names stores alone for a signer,
+   the put comes first): no round and no restart asks a store for a request that was never put there. A read by the
+   writer and the `requestId` would show the store's operator the reader's network address and an id that anyone
+   computes again from the landed call, so it would join the address to the operation for nothing. A disclosure's request goes on no store
    (VS-0030). The same bytes, so the same `requestId`, go everywhere; a row may so live on both paths, the first
    result that passes the expected verdict (PQP-0101) is used, a later one is dropped, and the operation lands once.
    **Why this order.** A store sees the whole request: the statement, the proof, the entry's arguments, the
@@ -1513,16 +1524,21 @@ adds to or changes and the code that follows; `P/` is `clients/scaas-sdk/src/con
    | Party | What it can do | What bounds it |
    |---|---|---|
    | an endpoint that stays silent, or refuses | delay the operation | the next endpoint, then the store, then the next round; nothing is sent without a verdict, and a refusal is a hint (PQP-0100) |
+   | an endpoint that takes the request (`202`) and never gives a result | delay it by 60 s | the bound above: the next endpoint, then the store |
+   | whoever blocks every endpoint of a signer (on the network path, or the endpoints' host) | force the row onto that signer's stores, a public one among them | it gains what the store shows: the whole request before inclusion, also of an operation that never lands, to the store's operator with the putter's network address, and on a public store to everyone. It forges no verdict and lands nothing the holder did not make; a disclosure goes on no store. A profile that names no store for the signer never falls back: the operation waits and is renewed. The review before the signature says that every store the row is put on sees the whole request ([PQP-0114](2026-11-30-pqz-anonymity-ua-rs.md#PQP-0114)'s common line), and the stores are the caller's own choice in its chain profile |
    | a verifier that keeps the request | land the operation itself once a verdict exists, or never answer | landing it is the operation the holder made, to the parties its message names (VS-0062); the operation lands once; never answering is the row above |
    | a store that stays silent or drops the row | delay | the 60 s step: the endpoints again, else a new request |
    | a store that keeps a row | show it later, or hand it to a verifier again | a request is refused after `expiresAt` (VS-0004) and a repeat is answered from the record (VS-0022); a verdict serves only its statement and proof until `validUntil`; the operation lands once and not after its last block. What stays is what the store learned |
    | a store that answers with a result of its own | nothing | every result is checked against the expected verdict and the verifier's signature; an unsigned refusal is a hint |
    | whoever reads a public store | learn the request | the caller's choice of profile; never a disclosure |
 
-   Tests: a profile of endpoints and stores, an endpoint answering: no store written (a recorder); every endpoint
-   silent: the store written, then an endpoint's late `200` and the store's result both present: one verdict used,
-   one landing; a profile of stores alone lands through the store; a signer with neither refused before the proof.
-   Mutants: the store written while an endpoint answers; a `202` treated as silence.
+   Tests: a profile of endpoints and stores, an endpoint answering: no store call at all, put or read (a recorder),
+   in the round and after a restart of a row that records no put; every endpoint silent: the store written, then
+   an endpoint's late `200` and the store's result both present: one verdict used, one landing; a `202`, then
+   "pending" for more than 60 s: the next endpoint asked, then the store written, one landing; every endpoint
+   blocked on a profile without stores: nothing put, the row waits and is renewed; a profile of stores alone lands
+   through the store; a signer with neither refused before the proof. Mutants: the store written while an endpoint
+   answers; a store read without a put; a taken request never passed over; a `202` treated as silence at once.
 4. **A request another party signs: the signer sets the times, the sender checks them** (PQP-0104 stands and is
    widened from step 2 to every handed request; code: `P/handoff.rs` as built for step 2, `P/ask.rs` for the other
    classes and for the sender's check). A request under `requestSig` is signed by the party VS-0003 names. Where
@@ -1532,10 +1548,16 @@ adds to or changes and the code that follows; `P/` is `clients/scaas-sdk/src/con
    signs chooses `expiresAt` and `verdictValidUntil` at its own head by PQP-0105's rule, after PQP-0104's check of
    what it signs. Whoever then sends the request sends it unchanged or not at all, and before it sends checks, at
    its own head: the times are multiples of 60, `expiresAt` is ahead and no further than the caps it holds for the
-   signers it asks, `verdictValidUntil` is inside PQP-0105's range and margin, and the signature is the named
-   party's over exactly the statement and proof hash it holds. A request that fails this is refused by a name of
-   its own with nothing asked and nothing sent; the signer is asked again and signs new times over the same proof.
-   A request that expires with no verdict is renewed the same way. No operation is proven twice for a renewal.
+   signers it asks, `verdictValidUntil` is inside PQP-0105's range and margin, the operation's own last block is
+   ahead of its head, and the signature is the named party's over exactly the statement and proof hash it holds. A request that fails this is refused by a name of
+   its own with nothing asked and nothing sent; the signer is asked again and signs, over the same proof, a new
+   `expiresAt` and the `verdictValidUntil` last posted while that is still within the caps and the margin, so that
+   an `msig`'s parts held for that digest count (PQP-0104); only where it no longer is, a new one. A request that
+   expires with no verdict is renewed the same way. No operation is proven twice for a renewal. **Every handoff
+   carries what the built handoff of step 2 carries** (PQP-0094): the statement and the proof with their hashes,
+   the verifier and its epoch as the sender read them, the signers asked with their caps, the `verdictValidUntil`
+   last posted, the operation's last block and the sender's own name of its job; without the caps and the last
+   `verdictValidUntil` the signer and the sender could refuse each other without end.
    **Why the signer.** The signature binds the times, so only the signer can be held to them; it already reads its
    own head and the signers' caps for PQP-0104's check; the node carries a depositor's request with the depositor's
    times already (PQP-0102). The other order, the sender choosing and the signer signing exactly those, needs one
@@ -1552,18 +1574,23 @@ adds to or changes and the code that follows; `P/` is `clients/scaas-sdk/src/con
    | the signer, by what it is shown | learn the operation before it lands | it is the operation's recipient or depositor, which the landed call names |
 
    Tests: per handed class, the signer's times within its caps and never a fixed offset (PQP-0105's pins); a handed
-   request whose `expiresAt` passed at the sender's head, and one beyond the sender's caps, each refused by the
-   name with nothing asked; a time changed after the signature refused; a second handoff over new times lands the
+   request whose `expiresAt` passed at the sender's head, one beyond the sender's caps, and one whose operation's
+   last block is not ahead, each refused by the name with nothing asked; a renewal within the caps keeps
+   `verdictValidUntil` and the held parts of an `msig` count, one past them takes a new one and an empty list; a time changed after the signature refused; a second handoff over new times lands the
    same proof with one proving call; a carrier's request sent unchanged. Mutants: the sender's check dropped; the
    sender's own times written into a handed request; a renewal that proves again.
 5. **What a row keeps to ask again** (adds to PQP-0105's "What a client keeps"). The request as sent with its
    signature, never the `requestId` alone (it is computed again, VS-0002); what was asked of whom, written before
    and after each round; for an `msig` verifier the verified parts, kept under the digest of the verdict they sign,
-   so that a renewal with another digest starts an empty list. After a restart the row is fetched from every path
-   by `requestId` before anything is asked, and no second request of one operation is made while the first lives.
+   so that a renewal with another digest starts an empty list. After a restart the row is fetched by `requestId`
+   from every path it was sent on (an endpoint that took it, a store it records a put on) before anything is
+   asked, and no second request of one operation is made while the first lives. Tests and mutants: the plan's
+   Task 5 (a kill between each two writes of the row, one request and one landing; `second-request-while-one-lives`,
+   `request-id-read-from-the-row`) and Task 4 (`parts-of-two-requests-assembled`).
 6. **The last moment is the operation's own.** [OPL-0003](2026-12-08-confidential-op-lifecycle.md#OPL-0003)'s
    Change of 2026-12-29 holds it: the last block is read from where each class's message keeps it, and a proof
-   whose last block has passed ends the row then.
+   whose last block has passed is asked and sent no more, and its row ends once a final block is past it. Its
+   tests and mutants are in that Change.
 7. **The key an `OFFCHAIN` token reads** (code: `clients/scaas-sdk/src/confidential/pqz.rs`, `pqz_debit.rs`,
    `pqz_received.rs`, `pqz_tax.rs`, `P/hidden.rs`, `P/complete.rs`). The token reads the holder's key from its
    scoped record, the token's own scope or the chain's shared one, never from the registry's record. The SDK
@@ -1573,24 +1600,51 @@ adds to or changes and the code that follows; `P/` is `clients/scaas-sdk/src/con
    balance and a received read, which no scoped record equals on a chain, so none of them works on an `OFFCHAIN`
    token today.
    - **The acceptance of an own key's exposure is a named field of each request that opens that key**: a token of
-     its own key without the opening is served only where the request carries the holder's acceptance for that
-     token, shown with what it means (the token's verifier can learn that token's key) before the confirm; without
-     it the request is refused by name before a word of the holder is read. No setting, default or earlier request
-     gives it.
+     its own key without the opening is served only where the request carries the holder's acceptance, a value
+     that names the chain and the token (`chainUid`, token), shown with what it means (the token's verifier can
+     learn that token's key) before the confirm; without it the request is refused by name before a word of the
+     holder is read. No setting, default or earlier request gives it. The SDK's confirm refuses a review that does
+     not carry the line. The CLI asks for it at the confirm of that operation; it never takes it from a flag's
+     default, a configuration or the environment. A caller of a binding can always set the field itself: the rule
+     binds the SDK, `ua-rs` and the clients of this repository, and the field is the caller's statement that the
+     holder was asked.
+   - **A read that feeds a decryption** (the balance and the received reads of a token of its own key without the
+     opening, which decrypt with the PQZ secret) reads the chain by
+     [ARCH-POS-0015](../../decisions/ARCH-POS-0015.md): a discovered node only under the strict-majority option
+     with at least three nodes; otherwise the read is refused by name before the key is opened.
    - **A scoped key is registered by a call of the SDK and a command of the CLI**: the registry's writes for the
      scoped record and its proof of possession (`setPqzScopedKey`, `storePqzScopedPop`), reviewed, quoted and
      confirmed write by write as a registration is: the quote makes no signer call and puts no signature on the
      wire ([CLI-SDK-0030](../../decisions/CLI-SDK-0030.md)). For an own key without the opening the review carries
-     the acceptance above.
+     the acceptance above. Four things it states: (i) **the version**: the first is 0, a later one is the
+     registry's highest stored version plus one and its key has the length of version 0's (the registry refuses
+     another version by `UAPqzKeyVersion`, another length by `UAKeyData`); (ii) **the restart between the two
+     writes**: the first write signs the hash of the proof of possession, so the proof's bytes are made and kept
+     in the row before the first write is sent, and after a restart the second write sends those kept bytes, never
+     a new proof (its hash would not be the record's, `UAPqzPopHash`); (iii) **the first write's last block** is
+     shown in the review and ends its row by [OPL-0003](2026-12-08-confidential-op-lifecycle.md#OPL-0003)'s Change;
+     (iv) **an `msig` on the chain's shared scope** is refused by name before the proof is made, as the registry
+     refuses it (`UAPqzHolder`). Anyone sends either write, with no fee; the node carries both. **The quote:** the
+     gas table has no row of either entry today (the plan's Task 15 lists them, with and without the opening KEM
+     key, per set); until it has, a self-relay is quoted by the estimate of the entry's unsigned form with its
+     margin (CLI-SDK-0030), and `GasUnquoted` where no estimate can be made; never by another entry's row.
    Tests: each debit, the balance and the received read on a token whose scoped record holds the class's key as the
    registry stores it (never the registry-class key written into the scoped record by the test); the registry key
-   offered on such a token refused before a proof; a request without the acceptance refused, with it served, with
-   another token's refused; the registration's writes land and the debit that follows lands. Mutants: the registry
-   key opened on a scoped token; the scope of another token; the acceptance defaulted.
+   offered on such a token refused before a proof; a request without the acceptance refused, with it served (the
+   control), with another token's and with the same token's of another chain refused; a confirm of a review
+   without the line refused; the CLI with the acceptance set only in its configuration or environment refused; a
+   balance read on a discovered node without the majority option, or with two nodes, refused before the key is
+   opened, and served with three under it; the registration's writes land and the debit that follows lands; a
+   second version; a kill between the two writes, then the same proof bytes sent; an `msig` on the shared scope
+   refused before the proof. Mutants: the registry key opened on a scoped token; the scope of another token; the
+   acceptance defaulted; the acceptance read from the configuration; the read's node rule dropped; a new proof
+   made after the restart.
 8. **The quote of an `OFFCHAIN` entry** is [CLI-SDK-0009](../../decisions/CLI-SDK-0009.md)'s Change of 2026-12-29.
 9. **The requests under `requestSig` are asked** for every class of VS-0003 that has one, through one shared
    function of the pool (the two stubs of today go); a class whose signer is the caller is renewed by the caller's
-   own signature, a handed one by point 4.
+   own signature, a handed one by point 4. Tests and mutants: the plan's Task 4 (per class the request's digest
+   against the shared vector rows; `request-signed-by-the-notes-owner`, `renewal-proves-again`,
+   `handed-signature-not-checked`).
 
 ## 27. The SDK's calls, records and quotes (SPECIFIED)
 
