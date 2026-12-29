@@ -788,6 +788,10 @@ pub async fn serve(c: Fake) -> String {
                     }
                     let body = buf[end + 4..end + 4 + len].to_vec();
                     buf.drain(..end + 4 + len);
+                    // no caller of a node: a program of the machine that looks at every port that opens (an editor does)
+                    if body.is_empty() && !path.contains("/v1/") {
+                        return;
+                    }
                     if !path.contains("/v1/") && c.lock().unwrap().stall {
                         c.lock()
                             .unwrap()

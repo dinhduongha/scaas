@@ -5721,3 +5721,31 @@ mod figure;
 
 #[path = "receiver_tests.rs"]
 mod receiver;
+
+/// The fake node itself: a request without a body, as an editor sends to every port that opens, is closed, leaves the node alive and
+/// is in no trace. The control: a body that does not parse is a client's fault and still brings the node down.
+#[tokio::test]
+async fn fake_node_drops_a_request_without_a_body_alone() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let node = fake();
+    let url = serve(node.clone()).await;
+    let at = url.trim_start_matches("http://").to_owned();
+    let ask = async |request: String| {
+        let mut s = tokio::net::TcpStream::connect(&at).await.unwrap();
+        s.write_all(request.as_bytes()).await.unwrap();
+        let mut got = [0u8; 12];
+        let n = s.read(&mut got).await.unwrap_or(0);
+        String::from_utf8_lossy(&got[..n]).to_string()
+    };
+    let post = |body: &str| {
+        let n = body.len();
+        format!("POST / HTTP/1.1\r\ncontent-length: {n}\r\n\r\n{body}")
+    };
+    assert_eq!(ask("GET / HTTP/1.1\r\nhost: x\r\n\r\n".into()).await, "");
+    assert!(node.lock().unwrap().requests.is_empty());
+    let id = post(r#"{"jsonrpc":"2.0","id":1,"method":"eth_chainId","params":[]}"#);
+    assert_eq!(ask(id).await, "HTTP/1.1 200");
+    assert_eq!(node.lock().unwrap().requests.len(), 1);
+    assert_eq!(ask(post("{")).await, "");
+    assert!(node.is_poisoned());
+}
