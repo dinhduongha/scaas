@@ -34,7 +34,7 @@ stays `UNAUDITED` in every report.
 
 ```mermaid
 flowchart TD
-  T0[0 measurements] --> OW{owner: size and fit}
+  T0[0 size probe, measurements] --> OW{size probe: bodies to libraries}
   ZC[Z1-Z3t Zether core] --> ZR[ZR core review] --> ZV[Z4 verifiers] --> ZL[Z5-Z9 contracts]
   T0 --> PQC[P1-P5 PQZ core] --> PR[PR core review] --> PG[P6 full gate, once]
   PR --> PV[P7 L1 support] --> CAL[PC calibration] --> PP[P7p price pins] --> PL[P8-P12 contracts]
@@ -56,7 +56,7 @@ flowchart TD
 ```
 
 - **Parallel:** the Zether core (Z1 to Z3t) and task 0 start together; P1 starts after task 0's proof sizes; the two
-  contract streams run side by side after the owner's word on task 0; within PQZ, P2, P3 and P4 are independent after
+  contract streams run side by side after task 0's size probe, and wait for no gas figure; within PQZ, P2, P3 and P4 are independent after
   P1.
 - **Before the contract freeze:** tasks 0, Z1 to Z9 (Z6's largest `M` back in Z1's table), ZR, P1 to P12, P7p, PR, PC,
   X1 and the pins of X2 that a deployment fixes (link closure, environment pins) (entries, typehashes, storage, ids,
@@ -66,7 +66,7 @@ flowchart TD
 | Task | Waits for |
 |---|---|
 | every task | the PQZ pool's L6 in `dev` (owner 2026-12-27) |
-| Z5 to Z9, P8 to P12 | task 0 and the owner's word on its numbers |
+| Z5 to Z9, P8 to P12 | task 0's size probe: which bodies move to linked libraries (the owner's word only for a body module of its own). No gas figure: every form is built ([SAU-0061](../specs/2026-12-27-second-auditor.md#SAU-0061), owner 2026-12-29) |
 | Z3t, Z8t, P4t, P11t (the taxed pool payout) | nothing of their own: both twins are built. Z3t before ZR, P4t before PR, so the reviews, the full gate and the calibration still run once |
 | Z10's reader for C | the Zether auditor reader: the Zether pool's CLI layer in `dev` |
 | Z10, P13 readers; N1; the SDK option (Z11, P14) | the auditor-by-sender plan's tasks 3 to 7 (node verdicts and routes, readers, SDK) |
@@ -87,9 +87,20 @@ flowchart TD
   body-module work on the confidential kinds. Each contract task rebases on `dev` after those merge and reruns its
   layout and size pins.
 
-## Task 0 — Measurements, before any entry is written (SAU-0037, SAU-0060, SAU-0061)
+## Task 0 — The size probe before any entry is written; measurements beside it (SAU-0037, SAU-0060, SAU-0061)
 
-Throw-away probes; nothing of them is merged. Results go to the owner with numbers, in a `runs/` summary.
+Throw-away probes; nothing of them is merged. Results go to the owner with numbers, in a `runs/` summary. Every form
+is built at every layer, L0 to L7 (owner 2026-12-29, SAU-0061): the gas figures below are the data the SDK and the
+node refuse by on a chain that cannot carry a form, and a report; none decides whether a form exists and no task
+waits for one. Only the size probe (the contract tasks) and the proof sizes (P1) are waited for.
+
+**Each row over a limit is reported with its ways to fit** (owner 2026-12-29, SAU-0061): for every probed row whose
+regular gas is over 2^24 or whose regular + state gas is over the block, the summary names the ways that could make
+it fit at L2 (the call split over several transactions, a proof checked ahead of the payment, data written ahead of
+it, the storage form, linked libraries), and for each its saving in regular and state gas, from the probe's figures,
+and its cost (entries, stored bytes, steps for the payer, what a refusal between the steps leaves). No way is chosen
+in this task: the owner takes one on those figures, and the spec then states it. The named refusal at run time is
+the last resort, for a chain where none of them serves.
 
 - [ ] **Size probe.** For each of the eight kinds: the face and its modules with the entries of SAU-0030 declared as
   forwarders and the library bodies as placeholders. Owed: bytes left per face and module before and after, against
@@ -114,6 +125,12 @@ Throw-away probes; nothing of them is merged. Results go to the owner with numbe
   22's shapes among them against the pool's own limits, at the four sets, against `MAX_PROOF` and `MAX_INPUT` (eight
   payees with both auditors is the tight one: 80,289 B today, about 15,266 B more for a fourth group, before C's rows,
   of 98,304). A form past a hard limit goes to the owner with numbers; it is not dropped and no limit is raised here.
+  **Result and ruling (owner 2026-12-29):** `R_TXM2` with `M = 8`, `A = 1` is computed over 98,304 B at three sets (up
+  to 140,460 B by the codegen at `n2048-kmax1024`, about 134,300 B expected; about 104,500 B at `n2560-kmax16384`;
+  about 113,600 B at `n2816-kmax65536`) and about 96,200 B at `n2304-kmax4096`; computed, not measured
+  (`runs/2026-12-29-second-auditor-sizes-summary.txt`, on the PQZ stream's branch). The PQZL forms with C take a
+  proof limit of their own under their new ids, 147,456 B at every set; the built ids keep 98,304 B; the largest
+  input at that limit is 511,909 B, inside `MAX_INPUT` 524,288 B (SAU-0025). P1 builds it.
 - [ ] **Rows and blocks of every form, with them.** From the same counts, per form and set: randomness groups,
   `R_q`-linear rows, evaluation equations, binary polynomials, exact ℓ2 norm blocks and the witness dimension,
   against what the two implementations hold today (`shape_ok` in the Rust relation; `MAXG`, `NTXQ`, `NTXE`, `NBIN`
@@ -127,10 +144,12 @@ Throw-away probes; nothing of them is merged. Results go to the owner with numbe
   three built consumers of the nullifier record are read against SAU-0033: the built step B and taxed step B
   (kind test), the built link (the recipient field), the spend-log view; and the two built clients that refuse an
   unknown kind or event.
-- Gate: the answers are given (spec §14). What still goes to the owner, with numbers, before Z5 or P8 start: the size
-  lever where the library moves do not fit; the merged payout if it does not fit 2^24 (then C with the two-step payout
-  only); every row of the taxed pool payout's table over a limit; the step B with C on an opening token against 60 M;
-  any form past a proof or input limit before P1. Ask before the gas runs: other heavy work skews them.
+- Gate: Z5 and P8 start when the size probe says which bodies move to linked libraries; where the library moves do
+  not fit, the lever (a body module of its own) goes to the owner first. P1 starts on the proof and input sizes; a
+  form past a proof or input limit goes to the owner with numbers before P1. No gas figure is a gate: the merged
+  payout against 2^24, every row of the taxed pool payout's table over a limit and the step B with C on an opening
+  token against 60 M are reported with their figures and their ways to fit, and each of those forms is built at every layer whatever
+  the figure (SAU-0061). Ask before the gas runs: other heavy work skews them.
 
 ## Every contract task (Z5 to Z9, P8 to P12)
 
@@ -252,8 +271,9 @@ routing; every entry declared in the ABI.
   (`test/zether/ZetherGasLimit.t.sol`): direct and through `mtxExecute`, the entry's storage included (the record,
   the reference's word, the credit index), regular gas inside the cap less its margin and regular + state inside
   the block. The result is written back into Z1's table, so the prover admits no payment the chain cannot include,
-  and the vectors at the edge are generated again there; before the freeze. A largest `M` below the built one goes
-  to the owner with numbers.
+  and the vectors at the edge are generated again there; before the freeze. A largest `M` below the built one is
+  reported to the owner with numbers; the contract's entry accepts every `M` to its built bound and no form is
+  removed for it (SAU-0061).
 - Tests: rows 2, 5, 6, 7 (a relayer and a copier of a pending direct call changing or stripping
   `secondAuditorUA`, `payId` or `recordMode`), 8, 16, 21, 23. Mutants: step 4 skipped for the state's auditor; each
   envelope word (`secondAuditorUA`, `payId`, `recordMode`) unbound, one at a time; `FULL` admitting `A = 0`.
@@ -342,6 +362,14 @@ routing; every entry declared in the ABI.
   `PqzSet.sol` is installed here**, generated with `S_AUD2` (never edited): the gate's `gen_set.py --all --check`
   compares the installed copy, so it is in place before P6 and P7 only checks it; the per-set forge run with it (on
   CI) shows no built pin moved.
+- [ ] **The proof limit of the two new PQZL ids** (SAU-0025, owner 2026-12-29): 147,456 B at every set under
+  `PQZL_AUD2_ID` and `PQZL_AUD2_SPLIT_ID`, from the generator, wherever the built per-id limit is read (the codec, the
+  two verifiers, the FFI, the precompile plugin's input check, `PqzSet.sol`). Properties: the built PQZL ids keep
+  98,304 B and the pool ids their own limit; `MAX_INPUT` does not move; no built vector, digest row or refusal moves.
+  Tests: SAU-0025's four (147,456 B inside and 147,457 B refused under each new id; a proof over 98,304 B refused
+  under every built PQZL id, with the same bytes passing the bound under the new id as control; the largest input of
+  every generated form at the limit inside `MAX_INPUT`, per set). Mutants: the new limit read for a built id; the
+  built limit read for a new id.
 - [ ] **Op 22's tags, per set** (SAU-0028): the closed list, seven tags at `n2048-kmax1024`, five at `n2304-kmax4096`
   and six at `n2560-kmax16384`, none at a set without a pool; one layout per tag in the digest rows; the statement
   codec of op 22 with its length read from the words; op 22's tags in the built bound test of a pool statement. **The
@@ -522,7 +550,7 @@ routing; every entry declared in the ABI.
   recipient into the nullifier record so the built link pays it unchanged, and step B with C waits for the link; the
   nullifier record's other fields as the built step A's, `feeRecipient` included; a declared page of the step-A
   records with C at the spend log's positions, and the keyed view by nullifier; `outBlob` and its epoch written as
-  built; the merged form only if task 0 and the owner allow it.
+  built; the merged form is built with them, whatever its figure against 2^24 (SAU-0061).
 - Tests: rows 5 (the pool's cases), 7, 8 (the PQZ pool's modes), 9, 19, 23 (step B open under pause, as the twin).
   Mutants: the reference dropped between the steps; step B taking C from calldata; `openingsHash` over two openings;
   step A writing C's list; step A with C writing kind 3; the recipient, and the fee recipient, not written to the
@@ -675,15 +703,22 @@ routing; every entry declared in the ABI.
 
 ## What goes to the owner
 
-The spec's open questions are answered (owner 2026-12-27, spec §14). What remains is numbers, each before the freeze:
+The spec's open questions are answered (owner 2026-12-27 and 2026-12-29, spec §14). What remains is numbers, each
+before the freeze. Items 3 to 6 are reports: every form is built at every layer whatever its figure; a row over a limit
+comes with its ways to fit, their saving and their cost, for the owner to take one; the SDK's and the node's refusal
+by name, before proving, is the last resort on a chain where none serves (SAU-0061). No task waits
+for them.
 
 1. The push for P6 and the calibration PC (ask first: no other load on the machine).
 2. Size: the lever after the probe, where library moves do not fit.
-3. The merged pool payout with C against 2^24: if it does not fit, C with the two-step payout only.
-4. The taxed payment on an opening token with both auditors against 60 M: built, refused by name where the block
-   is too small; its measured figure.
+3. The merged pool payout with C against 2^24: its measured figure. It is built beside the two-step payout either
+   way.
+4. The taxed payment on an opening token with both auditors against 60 M: its measured figure. It is built, and
+   refused by name at run time where the chain's block is too small.
 5. The taxed pool payout with C: every row of SAU-0060's table over a limit, with its measured figure; the step B with
    C on an opening token against 60 M; the opening-only list at `n2048-kmax1024` (80 hints in one group, a controller
    call outside the accepted count).
 6. Zether's largest `M` with C, after Z6.
-7. Any form past `MAX_PROOF` or `MAX_INPUT` in task 0.
+7. Any form past a proof limit (98,304 B under a built id, 147,456 B under the two new PQZL ids,
+   `MAX_PROOF_PQZH` in the pool) or `MAX_INPUT`: none by task 0's computed sizes; P2's and P3's measured proofs
+   confirm it.
