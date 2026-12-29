@@ -9,8 +9,7 @@
 //! on the call (one total, at most `Limits::max_gas`) → none. The quote names both sources ([`GasSources`]). Without a figure
 //! a self-relay is `GasUnquoted`; a relayed (gateway) quote reports the gas as unquoted and is not refused for it. EVM only
 //! today; every family follows the same principle with its own row shape (spec §13.3).
-pub use super::row::GasFrom;
-pub(crate) use super::row::Sum;
+pub(crate) use super::row::{GasFrom, Sum};
 use crate::{GasPerItem, GasRows, GasTable, GasVerify, SdkError};
 
 /// A native EVM key's signer kind in the table: the reference signer.

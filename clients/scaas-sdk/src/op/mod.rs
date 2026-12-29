@@ -21,9 +21,9 @@ mod tests;
 
 pub use crate::events::{InFlight, OpState};
 pub use bls_multi::BlsMultiPart;
+pub use gas::GasSources;
 #[cfg(any(feature = "zether-anon", feature = "pqz"))]
 pub(crate) use gas::NATIVE_EVM;
-pub use gas::{GasFrom, GasSources};
 pub use handoff::{ImportExpect, SignedOpBlob, HANDOFF_MAX};
 #[cfg(any(feature = "zether-anon", feature = "pqz"))]
 pub use pool_door::ConfirmPayerLink;
@@ -36,6 +36,7 @@ pub use prepared::{Prepared, ReviewField, Source};
 #[cfg(feature = "zether")]
 pub(crate) use quote::Limits;
 pub use quote::{SubmitPath, SubmitQuote};
+pub use row::GasFrom;
 pub use submit::ConfirmImportedResign;
 
 use crate::{ChainProfile, Sdk, SdkError};
