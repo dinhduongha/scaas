@@ -332,12 +332,11 @@ fn aud2_id_picks_the_form() {
                 "{}: {what}",
                 f.name
             );
-            assert_eq!(
-                prove(&mut ctx, f.op, &x, &w),
-                Err(Error::Input),
-                "{}: {what}",
-                f.name
-            );
+            // a form of the same length takes the bytes, the witness's too: its rows refuse them, not a length
+            let twin = id == other && a.stmt == b.stmt && taxed(f);
+            let want = if twin { Error::Internal } else { Error::Input };
+            let got = prove(&mut ctx, f.op, &x, &w);
+            assert_eq!(got, Err(want), "{}: {what}", f.name);
         }
     }
 }
