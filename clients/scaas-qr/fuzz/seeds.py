@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 """Writes corpus/, the fuzz target's seeds, from the rows of smartcontracts/vectors/qr/. `python3 seeds.py`; `--check`: a seed that
 is missing or another is an error. A crash input kept here by hand has a name of its own and is left alone."""
+
 import json
 import os
 import sys
