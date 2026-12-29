@@ -17,7 +17,7 @@ E = ("cd clients/scaas-tui && ../../scripts/capped cargo test --locked --offline
      "--test e2e -- --ignored --nocapture tui_pay_on_anvil")
 MUTANTS = [
     ("the review draws one field less (its first)",
-     [("clients/scaas-tui/src/ui/review.rs", "    for f in &p.fields {\n", "    for f in p.fields.iter().skip(1) {\n")],
+     [("clients/scaas-tui/src/ui/review.rs", "    for f in fields {\n", "    for f in fields.iter().skip(1) {\n")],
      E, "e2e.rs:378"),
     ("confirm on open (the gate open before every line was seen)",
      [("clients/scaas-tui/src/vm/review.rs", "        self.ready.is_some_and(|t| at >= t + SETTLE)\n", "        true\n")],

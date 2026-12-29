@@ -25,7 +25,7 @@ KEYS = "clients/scaas-tui/src/input/mod.rs"
 OPSTATE = "            E::OpState { op, state } => {\n"
 MUTANTS = [
     ("skip one review row",
-     [(UR, "    for f in &p.fields {\n", "    for f in p.fields.iter().skip(1) {\n")],
+     [(UR, "    for f in fields {\n", "    for f in fields.iter().skip(1) {\n")],
      R + "review_shows_every_field"),
     ("keep a maximum instead of a line set",
      [(VR, "        (0..len).all(|i| self.seen.contains(&i))\n",
@@ -38,8 +38,8 @@ MUTANTS = [
     ("add jump-to-end",
      [(KEYS, "    b(&[Chord(K::Char('p'), NONE)], \"p\", Action::Path),\n",
        "    b(&[Chord(K::Char('p'), NONE)], \"p\", Action::Path),\n    b(&[Chord(K::End, NONE)], \"End\", Action::Last),\n"),
-      (APP, "                v.extend([Action::Confirm, Action::Back, Action::Help]);\n",
-       "                v.extend([Action::Last, Action::Confirm, Action::Back, Action::Help]);\n"),
+      (APP, "                v.extend([Action::Back, Action::Help]);\n                v\n",
+       "                v.extend([Action::Last, Action::Back, Action::Help]);\n                v\n"),
       (APP, "            Action::PageDown => r.scroll(page, view),\n",
        "            Action::PageDown => r.scroll(page, view),\n            Action::Last => r.scroll(isize::MAX / 2, view),\n")],
      R + "confirm_needs_every_line"),
@@ -76,7 +76,7 @@ MUTANTS = [
      [(APP, OPSTATE, OPSTATE + "                self.dialog = None;\n                self.screen = Screen::Activity;\n")],
      R + "events_never_move_focus"),
     ("drop the token rows",
-     [(UR, "    for f in &p.fields {\n", "    for f in p.fields.iter().filter(|f| f.name != \"token\") {\n")],
+     [(UR, "    for f in fields {\n", "    for f in fields.iter().filter(|f| f.name != \"token\") {\n")],
      R + "token_standing_on_review"),
     ("strip a hidden character from a value",
      [(UR, "        let (name, display, value) = (v(&f.name), v(&f.display), v(&f.value));\n",
@@ -130,7 +130,7 @@ MUTANTS += [
        "        out.extend(self.quit_check(Some(now)));\n        out\n")],
      A + "nothing_without_a_key"),
     ("cancel without review (submitted on its quote)",
-     [(APP, "                    Ok(q) => {\n                        // CLI-TUI-13: a self-relay's payer is shown with its balance, read now\n",
+     [(APP, "                    Ok(q) => {\n                        // CLI-TUI-0013: a self-relay's payer is shown with its balance, read now\n",
        "                    Ok(q) if rv.form.as_ref().is_some_and(|f| f.kind == Kind::Cancel) => {\n"
        "                        rv.busy = true;\n"
        "                        return vec![Cmd::OpSubmit {\n"
@@ -138,7 +138,7 @@ MUTANTS += [
        "                            quote: Box::new(q),\n"
        "                        }];\n"
        "                    }\n"
-       "                    Ok(q) => {\n                        // CLI-TUI-13: a self-relay's payer is shown with its balance, read now\n")],
+       "                    Ok(q) => {\n                        // CLI-TUI-0013: a self-relay's payer is shown with its balance, read now\n")],
      A + "cancel_is_reviewed"),
 ]
 
