@@ -81,18 +81,24 @@ contract ZetherSecondAuditorTest is ZetherSecondAuditorFixture {
         assertEq(e.length, 17 + 768 * m);
         assertEq(uint8(e[16]), 2, "the form byte");
         for (uint256 j; j < m; ++j) {
-            uint256 o = 17 + 768 * j;
-            assertEq(_point(e, 0, o), q.to[j].y);
-            assertTrue(_reads(q.to[j].x, _point(e, 1, o), _point(e, 2, o), q.v[j]), "the payee");
-            bytes memory dAud = _point(e, 4, o);
-            assertEq(_reads(X_AUD, _point(e, 3, o), dAud, q.v[j]), copy, "the token's auditor");
-            assertTrue(_reads(X_C, _point(e, 5, o), dAud, q.v[j]), "C");
-            assertEq(tok.creditAt(q.to[j].ua, tok.accountState(q.to[j].ua).pendingSeq), ref, "the credit index");
+            _legRead(q, e, ref, j, copy);
         }
         bytes memory memo = tok.secondAuditorMemo(ref);
         assertEq(memo, q.mode == 0 ? bytes.concat(k.t.salt, k.t.sealedMemo) : bytes(""));
         assertEq(tok.transferEntry(ref).length + tok.transferMemo(ref).length, 0, "no built record");
         assertEq(tok.entryAuditorUA(ref), copy ? audUA : bytes32(0));
+    }
+
+    /// Leg `j` of the record `e`: the payee's, the token's auditor's and C's reading of it, and the payee's credit index.
+    function _legRead(Ask memory q, bytes memory e, bytes32 ref, uint256 j, bool copy) private view {
+        uint256 o = 17 + 768 * j;
+        (User memory u, uint256 v) = (q.to[j], q.v[j]);
+        assertEq(_point(e, 0, o), u.y);
+        assertTrue(_reads(u.x, _point(e, 1, o), _point(e, 2, o), v), "the payee");
+        bytes memory dAud = _point(e, 4, o);
+        assertEq(_reads(X_AUD, _point(e, 3, o), dAud, v), copy, "the token's auditor");
+        assertTrue(_reads(X_C, _point(e, 5, o), dAud, v), "C");
+        assertEq(tok.creditAt(u.ua, tok.accountState(u.ua).pendingSeq), ref, "the credit index");
     }
 
     /// The relation's own numbers: C's list over three payments, two references of which one is none; the balances.
