@@ -19,16 +19,18 @@ def reduced(ctx):
     """`sig-digest-reduced`: a transcript absorbs `digest mod r` at one call site."""
     return ctx.replace("&st.digest,\n", "&fr_bytes(&Fr::from_be_bytes_mod_order(&st.digest)),\n", 1).replace(
         "&digest,\n", "&fr_bytes(&Fr::from_be_bytes_mod_order(&digest)),\n", 1
-    )
+    ).replace(" digest,", " &fr_bytes(&Fr::from_be_bytes_mod_order(digest)),", 1)
 
 
 DEP_SIGMA = "        &st.digest,\n        deposit_items(st, &b, &ccp, leaf, &a1, &a2),\n"
 DEP_POK = "        &st.digest,\n        1,\n        &proof.to_bytes(),\n"
 CR_SIGMA = "                &digest,\n                credit_items(st, &y, &b, &cr, &a, own),\n"
 CR_EQ4 = "        !(copy || second.is_some()) || lc(&[g], &[s.z_t]) == rhs(s.a[2], e, c.d_wa),\n"
-AU_SIGMA = "                &digest,\n                audit_items(st, &ya, &b, &c_a, &d_a, &ccp, [&a1, &a2, &a3]),\n"
+# the auditor link and its PoK: `audit_prove`, which every withdraw with the link calls, the one with a second auditor too
+AU_SIGMA = "    let (e, rec) = run(INIT_AUDIT, &st.domain, digest, items);\n"
+AU_NONCE = "    let ku_l = Fr::rand(rng);\n"
 W_POK2 = "                &digest,\n                2,\n                &pb,\n                &b,\n"
-W_POK3 = "                &digest,\n                3,\n                &pb,\n                &b,\n"
+W_POK3 = "        digest,\n        3,\n        proof,\n        b,\n"
 H_RCPT = "            st.recipient,\n            fr_bytes(&p.wmemo),\n            st.relayer,\n            u256(st.fee),\n"
 P_RCPT = "                st.recipient,\n                u256(amount),\n                st.relayer,\n                u256(st.fee),\n"
 
@@ -59,8 +61,13 @@ TASKS["12"] = [
         "nonce_log_no_repeat", "a nonce repeated"),
     m12("sig-reuse-ku-kv-credit", [(SIG, "            let ku_w = Fr::rand(&mut rng);\n", "            let ku_w = kw;\n")],
         "nonce_log_no_repeat", "a nonce repeated"),
-    m12("sig-reuse-ku-kv-auditor", [(SIG, "            let ku_l = Fr::rand(&mut rng);\n", "            let ku_l = kl;\n")],
+    m12("sig-reuse-ku-kv-auditor", [(SIG, AU_NONCE, "    let ku_l = kl;\n")],
         "nonce_log_no_repeat", "a nonce repeated"),
+    *(m12c(f"sig-reuse-ku-kv-{link}-second", [(SIG, line, line.replace(rand, nonce))], "second_credit_draws",
+           "a nonce repeated")
+      for link, line, rand, nonce in (
+          ("credit", "            let ku_w = Fr::rand(&mut rng);\n", "Fr::rand(&mut rng)", "kw"),
+          ("auditor", AU_NONCE, "Fr::rand(rng)", "kl"))),
     m12("sig-skip-entry-digest", [(SIG, '    t.absorb("stmt", stmt.to_vec());\n', "")],
         "pok_negatives", "another entry's digest accepted"),
     m12("sig-zero-challenge-ok", [(SIG, "    if e.is_zero() {\n", "    if false {\n")], "zero_challenge_refused"),
@@ -76,6 +83,11 @@ TASKS["12"] = [
         "the digest not absorbed unreduced"),
     m12("sig-digest-reduced-pok-withdraw", [(SIG, W_POK2, reduced(W_POK2)), (SIG, W_POK3, reduced(W_POK3))],
         "hidden_withdraw_linked", "the digest not absorbed unreduced"),
+    m12c("sig-digest-reduced-auditor-second", [(SIG, AU_SIGMA, reduced(AU_SIGMA))], "second_credit_forms",
+         "SCAAS-ZETHER-POOL-AUDIT-V1: the whole digest"),
+    *(m12c(f"sig-digest-reduced-pok-{role}-second", [(SIG, line, reduced(line))], "second_credit_forms",
+           ": the whole digest")
+      for role, line in (("credit", W_POK2), ("auditor", W_POK3))),
     # Fable FZ-5: each equation, killed by the negative that only it refuses
     drop_eq("sig-drop-eq-deposit-1", "            lc(&[gen(), st.h_pool], &[s.z_v, s.z_s]) == rhs(s.a1, e, st.c_out),\n",
             "deposit_wrong_v"),

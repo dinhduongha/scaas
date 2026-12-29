@@ -36,7 +36,7 @@ _gas = [
         PROOF,
         _check,
         _check
-        + "    let relayed = matches!(p.header.binding, Binding::Relayed(_));\n"
+        + "    let relayed = matches!(p.header.binding, crate::zether::Binding::Relayed(_));\n"
         "    crate::zether::check_gas::<C>(\n        crate::zether::TransferMode::Hash,\n        p.auditor,\n"
         "        relayed,\n        p.legs().len(),\n        false,\n        10_000_000,\n    )?;\n",
     ),
