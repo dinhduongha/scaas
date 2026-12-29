@@ -113,7 +113,7 @@ const GIVEN: &[(&str, &str, &str)] = &[
     (
         "deposit.rs",
         "public_deposit",
-        "letp=l.precommitment(set,m,t,salt,a.payee)?;letd=l.deposit_delivery(set,t,a.payee,a.denomination,beta,salt,&p)?;Ok((p,d))",
+        "letp=l.precommitment(set,m,t,salt,a.payee)?;letnone=Zeroizing::new([0;32]);letd=l.deposit_delivery(set,t,a.payee,a.denomination,beta,salt,&p,none)?;Ok((p,d))",
     ),
     (
         "keys.rs",

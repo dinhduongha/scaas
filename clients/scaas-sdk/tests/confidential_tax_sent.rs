@@ -24,7 +24,7 @@ use scaas_sdk::confidential::{
 use scaas_sdk::tax::invoice::{InvoiceReference, TaxSentReference};
 use scaas_sdk::SdkError;
 use scaas_ua::facade::pqz::{
-    pqz_set, AuditorRead, BuildRead, HiddenFee, KemLatest, KeyCache,
+    pqz_set, AcceptTokenKeyExposure, AuditorRead, BuildRead, HiddenFee, KemLatest, KeyCache,
     KeyRecord, Mode, PartyRead, PayReference, PaymentKemRead, PaymentKemRecord, ProvenTax, SealTo,
     Served, TaxPayment, TermsRead, TokenKeyClass,
 };
@@ -311,6 +311,11 @@ fn built(class: Class, f: &Form) -> ProvenTax {
         debit["pqzVerifyMode"] = json!(1);
         let k = own(w, BUYER, f.version);
         let (slot0, debit) = (modes(Own), debit.to_string());
+        // the holder's word on the exposure of its key of this token (PQP-0142)
+        let accept = AcceptTokenKeyExposure {
+            chain_uid: unhex(&uid()).try_into().unwrap(),
+            token: a20(TOKEN),
+        };
         return k
             .prove_tax_payment(
                 &slot0,
@@ -320,6 +325,7 @@ fn built(class: Class, f: &Form) -> ProvenTax {
                 &pay,
                 Mode::Hash,
                 cache,
+                Some(&accept),
             )
             .unwrap();
     }
