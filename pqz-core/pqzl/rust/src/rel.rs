@@ -193,6 +193,8 @@ pub(crate) static RELS: [Rel; NREL] = [
 ];
 const TAX0: usize = 8;
 const TXM0: usize = 16;
+#[cfg(test)]
+const AUD20: usize = NREL - AUD2.len();
 
 /// `rel_by_code`
 #[allow(dead_code)] // the test hook and the oracle tests
@@ -315,6 +317,15 @@ pub(crate) fn max_proof(stmt: &[u8]) -> usize {
         set::MAX_PROOF_AUD2
     } else {
         MAX_PROOF
+    }
+}
+
+/// the proof limit of relation `code`'s statements ([`max_proof`] by the relation)
+#[allow(dead_code)] // the test kit
+pub(crate) fn max_proof_of(code: u8) -> usize {
+    match by_code(code) {
+        Some(r) if r.aud2.is_some() => set::MAX_PROOF_AUD2,
+        _ => MAX_PROOF,
     }
 }
 
@@ -1750,10 +1761,24 @@ mod tests {
         {
             st[HDR_AUDITOR_ON + 31] = r.aud as u8;
         }
-        if let Some((_, true)) = tax_form(r) {
+        let mut fee = matches!(tax_form(r), Some((_, true)));
+        if let Some(f) = r.aud2 {
+            let id = if f.split {
+                crate::PROOF_SYSTEM_AUD2_SPLIT_ID
+            } else {
+                crate::PROOF_SYSTEM_AUD2_ID
+            };
+            st[32..64].copy_from_slice(&id);
+            st[HDR_AUDITOR_ON + 31] = r.aud as u8;
+            fee = f.fee;
+        }
+        if fee {
             st[HEADER_BYTES + 64] = 1; // feePayee
         }
-        if r.op == crate::OP_TRANSFER_MULTI {
+        if r.op == crate::OP_TRANSFER_MULTI
+            || r.aud2
+                .is_some_and(|f| f.op == crate::OP_TRANSFER_AUD2 && !f.split)
+        {
             st[HDR_LEGS + 31] = r.legs as u8;
         }
         st
@@ -1773,6 +1798,56 @@ mod tests {
         let h = stmt_hash(16, &vec![0; tax_stmt(false, false, 0)]).unwrap();
         let hex: String = h.iter().map(|b| format!("{b:02x}")).collect();
         assert_eq!(hex, want);
+    }
+
+    /// the capacities are the largest of the set's forms, and one past each is refused, by this core and by the C core alike
+    #[test]
+    fn capacities_are_the_largest_forms() {
+        const O: usize = cfg!(feature = "oversize") as usize;
+        let mut top = [0; 7];
+        for r in RELS.iter().filter(|r| r.legs > 0) {
+            let h = shape_of(r).unwrap();
+            assert!(shape_ok(r, &h), "{}", r.name);
+            for (t, x) in top.iter_mut().zip(sizes(&h)) {
+                *t = x.max(*t);
+            }
+        }
+        assert_eq!(top, CAPS.map(|c| c[O]));
+        for i in 0..=7 {
+            let mut x = top;
+            if i < 7 {
+                x[i] += 1;
+            }
+            assert_eq!(in_caps(&x), i == 7, "size {i}");
+            #[cfg(feature = "c-oracle")]
+            assert_eq!(
+                crate::c_oracle::c_in_caps(&x.map(|v| v as u32)),
+                i == 7,
+                "C, size {i}"
+            );
+        }
+    }
+
+    /// ops 18 and 19: a statement is served by its id's form alone. Under the other id, a built one or none, the words of a form
+    /// never give a relation with other groups
+    #[test]
+    fn aud2_forms_come_from_the_id() {
+        for (i, r) in RELS.iter().enumerate().skip(AUD20) {
+            let st = zero_stmt(r);
+            assert_eq!(rel_of(r.op, &st), Some(i), "{}", r.name);
+            for id in [
+                crate::PROOF_SYSTEM_AUD2_ID,
+                crate::PROOF_SYSTEM_AUD2_SPLIT_ID,
+                [0; 32],
+            ] {
+                let mut x = st.clone();
+                x[32..64].copy_from_slice(&id);
+                let got = rel_of(r.op, &x).map(|j| RELS[j].aud2.unwrap().split);
+                let split = r.aud2.unwrap().split;
+                assert!(got.is_none_or(|s| s == (id == crate::PROOF_SYSTEM_AUD2_SPLIT_ID)));
+                assert_eq!(got == Some(split), x == st, "{}", r.name);
+            }
+        }
     }
 
     /// `evals`: a form's equations, the bound rows included (spec 4.4: 22 for L, U and F, 16 for M), as `build` makes them
@@ -1838,9 +1913,11 @@ mod tests {
     #[test]
     fn bad_length_refused_before_caches() {
         let mut ctx = Ctx::new();
-        let big = vec![0u8; MAX_PROOF + 1];
         for r in RELS.iter() {
             let st = zero_stmt(r);
+            let cap = max_proof(&st);
+            assert_eq!(cap, max_proof_of(r.code), "{}", r.name);
+            let big = vec![0u8; cap + 1];
             let mut long = st.clone();
             long.push(0);
             for bad in [&long[..], &st[..st.len() - 1]] {
@@ -1900,6 +1977,14 @@ mod tests {
                 Some(HEADER_BYTES + 3 * 32),
             ),
             (TAX0 + 7, tax_stmt(true, true, 1) - 8, Some(HDR_AUDITOR_ON)),
+            // the second auditor's: the first form's pk_f, and the last coefficient of the last taxed form
+            (AUD20, HEADER_BYTES + PAY_ID, Some(HDR_LEGS)),
+            (AUD20 + 8, HEADER_BYTES + PAY_ID, Some(HDR_AUDITOR_ON)),
+            (
+                AUD20 + 17,
+                stmt_bytes(&RELS[AUD20 + 17]) - 8,
+                Some(HEADER_BYTES + 3 * 32),
+            ),
         ];
         for (ri, coef, word) in cases {
             let r = &RELS[ri];

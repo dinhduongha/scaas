@@ -958,7 +958,7 @@ pub fn p2r(i: usize, inp: &[i64; 64]) -> Option<alloc::vec::Vec<u64>> {
 /// A random proof of relation `code`'s shape, as long as an honest one (tB, h uniform below q, tA1 below
 /// 2^(log2q - D), c in [-8, 8], one hint in 8 in [-3, 3] and the rest 0, the Gaussian parts in [-2^(l+1), 2^(l+1))
 /// for stdev 1.55 * 2^l), encoded by the codec: decodable input for the relations without a frozen vector (the
-/// oversize shapes); `None` for an unknown code or an encoding over MAX_PROOF.
+/// oversize shapes); `None` for an unknown code or an encoding over the relation's proof limit.
 #[cfg(feature = "c-oracle")]
 pub fn synthetic_proof(code: u8, seed: u64) -> Option<alloc::vec::Vec<u8>> {
     use crate::coder::{encode_proof, ProofParts};
@@ -1000,7 +1000,7 @@ pub fn synthetic_proof(code: u8, seed: u64) -> Option<alloc::vec::Vec<u8>> {
     ] {
         fill(v, &mut |r| (r % (1 << (l + 2))) as i64 - (1 << (l + 1)));
     }
-    encode_proof(&f, crate::MAX_PROOF).ok()
+    encode_proof(&f, crate::rel::max_proof_of(code)).ok()
 }
 
 /// Where relation `code`'s challenge c sits in its proof encoding: (bit offset of coefficient 0, bits per

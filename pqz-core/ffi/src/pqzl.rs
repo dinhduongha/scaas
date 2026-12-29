@@ -60,6 +60,8 @@ pub const STACK: usize = 16 << 20;
 /// pqz-stmt's `MAX_PROOF_PQZL` (review R4-C7: one literal; the Rust backend's const assert ties it to
 /// `::pqzl::MAX_PROOF`, the C backend's test `header_matches` to `PQZ_MAX_PROOF` of `pqzl/src/pqz.h`)
 pub const MAX_PROOF: usize = pqz_stmt::MAX_PROOF_PQZL;
+/// the limit of the two ids with the second auditor (owner 2026-12-29), the longest PQZL proof: a proof buffer's size
+pub const MAX_PROOF_AUD2: usize = pqz_stmt::aud2::MAX_PROOF_AUD2;
 /// the parameter set's ring dimension and object sizes (pqz-stmt, feature `set-<set>`; v3: 2,048 / 16,384 B)
 pub const N: usize = pqz_stmt::N;
 pub const PK_BYTES: usize = pqz_stmt::PK_BYTES;

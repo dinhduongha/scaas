@@ -487,15 +487,15 @@ fn fixture_rows() -> Vec<String> {
                     r.push(("depositNo", N_DEP.to_string()));
                 }
             }
-            Body::WithdrawHidden(w) => {
+            Body::WithdrawHidden(w) | Body::WithdrawHiddenAud2(w, _) => {
                 r.push(("root", digest(&w.root)));
                 r.push(("nullifier", digest(&w.nf)));
                 r.push(("changeLeaf", digest(&w.change_leaf)));
                 memo(&mut r, &w.v_memo_salt);
                 r.push(("fee", q(&w.fee.to_string())));
             }
-            Body::NoteOut(no) => r.push(("cw", digest(&no.cw))),
-            Body::NoteOutTax(t) => {
+            Body::NoteOut(no) | Body::NoteOutAud2(no, _) => r.push(("cw", digest(&no.cw))),
+            Body::NoteOutTax(t) | Body::NoteOutTaxAud2(t, _) => {
                 r.push(("cw", digest(&t.cw)));
                 let b = &t.block;
                 for (k, w) in [
@@ -2977,8 +2977,8 @@ fn takes(t: &Tok, n: PoolName) -> bool {
         PoolName::WithdrawHidden => t.form == 1,
         PoolName::WithdrawCommit | PoolName::NoteOut => t.form == 2,
         PoolName::Link => t.f.l,
-        // op 17's rows are their own section's
-        PoolName::NoteOutTax | PoolName::NoteOutTaxFee | PoolName::NoteOutTaxFee2 => false,
+        // op 17's rows are their own section's; ops 20 to 22 have none yet
+        n if n.aud2() || n.tax_form().is_some() => false,
         _ => true,
     }
 }

@@ -261,7 +261,7 @@ pub fn test_mutate(
     r1: u64,
     r2: u64,
 ) -> Result<Option<Vec<u8>>, NodeFault> {
-    let mut out = vec![0u8; 2 * super::MAX_PROOF];
+    let mut out = vec![0u8; 2 * super::MAX_PROOF_AUD2];
     let mut n = out.len();
     let ok = with_core(ARENA_SMALL, || unsafe {
         pqz_test_mutate(
@@ -452,7 +452,7 @@ fn try_dec_win(s: &[i8; N], ct: &[u8; CT_BYTES], win: usize) -> Result<Option<De
 /// `pqz_prove`: the proof, or the core's error code (-1: a node fault, `with_core`).
 #[cfg(feature = "prove")]
 pub fn prove(op: u8, stmt: &[u8], wit: &[u8], rnd32: &[u8; 32]) -> Result<Vec<u8>, i32> {
-    let mut proof = vec![0u8; super::MAX_PROOF];
+    let mut proof = vec![0u8; super::MAX_PROOF_AUD2];
     let mut len = proof.len();
     let rc = with_core(ARENA_BIG, || unsafe {
         pqz_prove(

@@ -29,6 +29,7 @@ use super::{on_worker, Decrypted, Enc, Key, NodeFault, Worker, CT_BYTES, N, PK_B
 const _: () = assert!(
     super::WASM_PQZL_MAX_LEGS == ::pqzl::WASM_MAX_LEGS
         && super::MAX_PROOF == ::pqzl::MAX_PROOF
+        && super::MAX_PROOF_AUD2 == ::pqzl::MAX_PROOF_AUD2
         && PK_BYTES == ::pqzl::POLYVEC_BYTES
         && N == ::pqzl::N
         && CT_BYTES == ::pqzl::CT_BYTES

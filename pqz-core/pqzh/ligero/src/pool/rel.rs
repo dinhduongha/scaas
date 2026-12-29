@@ -10,8 +10,9 @@
 
 use pqz_stmt::pool::{
     decode_pool, from_op_tag, op_tag, variants, Amount, Body, Flags, Header, Link, NoteIn, NoteOut,
-    NoteOutTax, Payout, PoolName, PoolStmt, Ragequit, TaxLeg, Withdraw, WithdrawHidden, OP_TAGS,
-    PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2, PQZH_POOL_TAX_ID_MDS, PQZH_POOL_TAX_ID_P2,
+    NoteOutTax, Payout, PoolName, PoolStmt, Ragequit, SecondCopy, TaxLeg, Withdraw, WithdrawHidden,
+    OP_TAGS, PQZH_POOL_AUD2_ID_MDS, PQZH_POOL_AUD2_ID_P2, PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2,
+    PQZH_POOL_TAX_AUD2_ID_MDS, PQZH_POOL_TAX_AUD2_ID_P2, PQZH_POOL_TAX_ID_MDS, PQZH_POOL_TAX_ID_P2,
 };
 use pqz_stmt::tax::TaxBlock;
 use pqz_stmt::Word;
@@ -1007,15 +1008,17 @@ fn c_flag(s: &PoolStmt) -> bool {
 fn zero_wit(s: &PoolStmt) -> Wit {
     match &s.body {
         Body::Withdraw(x) => Wit::Withdraw(WithdrawWit::zero(&x.into())),
-        Body::WithdrawHidden(x) => Wit::Withdraw(WithdrawWit::zero(&x.into())),
+        Body::WithdrawHidden(x) | Body::WithdrawHiddenAud2(x, _) => {
+            Wit::Withdraw(WithdrawWit::zero(&x.into()))
+        }
         Body::Ragequit(x) => Wit::Ragequit(RagequitWit::zero(c_flag(s), x)),
         Body::Link(_) => Wit::Link(LinkWit::zero()),
-        Body::NoteOut(x) => Wit::NoteOut(NoteOutWit {
+        Body::NoteOut(x) | Body::NoteOutAud2(x, _) => Wit::NoteOut(NoteOutWit {
             rho_w: Z8,
             out: OutWit::zero(x.pk_a.is_some()),
         }),
         Body::NoteIn(_) => Wit::NoteIn(NoteInWit::zero()),
-        Body::NoteOutTax(x) => Wit::NoteOutTax(NoteOutTaxWit::zero(x)),
+        Body::NoteOutTax(x) | Body::NoteOutTaxAud2(x, _) => Wit::NoteOutTax(NoteOutTaxWit::zero(x)),
     }
 }
 
@@ -1091,7 +1094,7 @@ fn build_mode<X: Val>(
     let z = zero_wit(s);
     let creator = match &s.body {
         Body::Withdraw(x) => x.v_memo_salt.is_some(),
-        Body::WithdrawHidden(x) => x.v_memo_salt.is_some(),
+        Body::WithdrawHidden(x) | Body::WithdrawHiddenAud2(x, _) => x.v_memo_salt.is_some(),
         _ => false,
     };
     let w = match w {
@@ -1231,13 +1234,18 @@ pub fn prove(
     pf
 }
 
-/// the id of `n`'s statements over `m`: the tax pool id for op 17, the pool id for every other
+/// the id of `n`'s statements over `m`: the tax pool id for op 17, the ids with the second auditor for ops 20 and 21 and for
+/// op 22 (SAU-0025), the pool id for every other
 pub fn pool_id(n: PoolName, m: PoolMatrix) -> Word {
-    match (n.tax_form().is_some(), m) {
-        (false, PoolMatrix::Mds) => PQZH_POOL_ID_MDS,
-        (false, PoolMatrix::P2) => PQZH_POOL_ID_P2,
-        (true, PoolMatrix::Mds) => PQZH_POOL_TAX_ID_MDS,
-        (true, PoolMatrix::P2) => PQZH_POOL_TAX_ID_P2,
+    let (mds, p2) = match (n.aud2(), !n.leg_groups().is_empty()) {
+        (false, false) => (PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2),
+        (false, true) => (PQZH_POOL_TAX_ID_MDS, PQZH_POOL_TAX_ID_P2),
+        (true, false) => (PQZH_POOL_AUD2_ID_MDS, PQZH_POOL_AUD2_ID_P2),
+        (true, true) => (PQZH_POOL_TAX_AUD2_ID_MDS, PQZH_POOL_TAX_AUD2_ID_P2),
+    };
+    match m {
+        PoolMatrix::Mds => mds,
+        PoolMatrix::P2 => p2,
     }
 }
 
@@ -1246,6 +1254,10 @@ pub fn zero_stmt(n: PoolName, f: Flags, m: PoolMatrix) -> PoolStmt {
     let (z6, z8, zn, z16) = ([0u64; 6], [0u64; 8], vec![0u64; N], [0u64; 16]);
     let aud = || f.u.then(|| zn.clone());
     let aud16 = f.u.then_some(z16);
+    let c = || SecondCopy {
+        pk_c: zn.clone(),
+        v_c: z16,
+    };
     let body = match n {
         PoolName::NoteIn => Body::NoteIn(NoteIn {
             pi: z6,
@@ -1271,28 +1283,42 @@ pub fn zero_stmt(n: PoolName, f: Flags, m: PoolMatrix) -> PoolStmt {
             fee: 0,
             link: f.l.then_some((z8, 0)),
         }),
-        PoolName::WithdrawHidden => Body::WithdrawHidden(WithdrawHidden {
-            pi: z6,
-            root: z8,
-            nf: z8,
-            change_leaf: z8,
-            v_memo_salt: f.c.then_some(([0; 2], [0; 2])),
-            fee: 0,
-            pk_r: zn.clone(),
-            pk_a: aud(),
-            u: zn.clone(),
-            v_r: z16,
-            v_a: aud16,
-        }),
-        PoolName::NoteOut => Body::NoteOut(NoteOut {
-            pi: z6,
-            cw: z8,
-            pk_r: zn.clone(),
-            pk_a: aud(),
-            u: zn.clone(),
-            v_r: z16,
-            v_a: aud16,
-        }),
+        PoolName::WithdrawHidden | PoolName::WithdrawHiddenAud2 => {
+            let x = WithdrawHidden {
+                pi: z6,
+                root: z8,
+                nf: z8,
+                change_leaf: z8,
+                v_memo_salt: f.c.then_some(([0; 2], [0; 2])),
+                fee: 0,
+                pk_r: zn.clone(),
+                pk_a: aud(),
+                u: zn.clone(),
+                v_r: z16,
+                v_a: aud16,
+            };
+            if n.aud2() {
+                Body::WithdrawHiddenAud2(x, c())
+            } else {
+                Body::WithdrawHidden(x)
+            }
+        }
+        PoolName::NoteOut | PoolName::NoteOutAud2 => {
+            let x = NoteOut {
+                pi: z6,
+                cw: z8,
+                pk_r: zn.clone(),
+                pk_a: aud(),
+                u: zn.clone(),
+                v_r: z16,
+                v_a: aud16,
+            };
+            if n.aud2() {
+                Body::NoteOutAud2(x, c())
+            } else {
+                Body::NoteOut(x)
+            }
+        }
         PoolName::RagequitPub | PoolName::RagequitHid => Body::Ragequit(Ragequit {
             depositor: [0; 32],
             pi: z6,
@@ -1319,23 +1345,30 @@ pub fn zero_stmt(n: PoolName, f: Flags, m: PoolMatrix) -> PoolStmt {
             u_l: zn.clone(),
             v_l: z16,
         }),
-        PoolName::NoteOutTax | PoolName::NoteOutTaxFee | PoolName::NoteOutTaxFee2 => {
-            let (fee, groups) = n.tax_form().unwrap_or_default();
+        // op 17 and op 22 (every name left is a taxed payout)
+        _ => {
+            let groups = n.leg_groups();
+            let legs: usize = groups.iter().sum();
             let mut block = TaxBlock::default();
-            block.fee_payee[31] = fee as u8;
+            block.fee_payee[31] = (legs == 3) as u8;
             let leg = || TaxLeg {
                 pk: zn.clone(),
                 v: z16,
                 v_a: aud16,
             };
-            Body::NoteOutTax(NoteOutTax {
+            let x = NoteOutTax {
                 pi: z6,
                 cw: z8,
                 block,
-                legs: (0..2 + fee as usize).map(|_| leg()).collect(),
+                legs: (0..legs).map(|_| leg()).collect(),
                 pk_a: aud(),
-                u: (0..groups).map(|_| zn.clone()).collect(),
-            })
+                u: groups.iter().map(|_| zn.clone()).collect(),
+            };
+            if n.aud2() {
+                Body::NoteOutTaxAud2(x, c())
+            } else {
+                Body::NoteOutTax(x)
+            }
         }
     };
     PoolStmt {
@@ -1389,8 +1422,10 @@ pub(crate) const SCALES: usize = 3;
 pub(crate) fn scales_mut(s: &mut PoolStmt) -> Vec<&mut u64> {
     match &mut s.body {
         Body::Withdraw(x) => x.v_memo_salt.iter_mut().flat_map(|v| &mut v.1).collect(),
-        Body::WithdrawHidden(x) => x.v_memo_salt.iter_mut().flat_map(|v| &mut v.1).collect(),
-        Body::NoteOutTax(x) => {
+        Body::WithdrawHidden(x) | Body::WithdrawHiddenAud2(x, _) => {
+            x.v_memo_salt.iter_mut().flat_map(|v| &mut v.1).collect()
+        }
+        Body::NoteOutTax(x) | Body::NoteOutTaxAud2(x, _) => {
             let fee = x.block.fee_leg();
             let b = &mut x.block;
             let mut v = vec![&mut b.tax_rate_lo, &mut b.tax_rate_hi];
@@ -1407,8 +1442,10 @@ pub(crate) fn scales_mut(s: &mut PoolStmt) -> Vec<&mut u64> {
 pub(crate) fn scales_of(s: &PoolStmt) -> [Fq; SCALES] {
     let [a, b, c] = match &s.body {
         Body::Withdraw(x) => x.v_memo_salt.map_or([0; 3], |v| [v.1[0], v.1[1], 0]),
-        Body::WithdrawHidden(x) => x.v_memo_salt.map_or([0; 3], |v| [v.1[0], v.1[1], 0]),
-        Body::NoteOutTax(x) => [
+        Body::WithdrawHidden(x) | Body::WithdrawHiddenAud2(x, _) => {
+            x.v_memo_salt.map_or([0; 3], |v| [v.1[0], v.1[1], 0])
+        }
+        Body::NoteOutTax(x) | Body::NoteOutTaxAud2(x, _) => [
             x.block.tax_rate_lo,
             x.block.tax_rate_hi,
             x.block.fee_rate_lo,

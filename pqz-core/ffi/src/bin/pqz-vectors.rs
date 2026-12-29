@@ -472,6 +472,7 @@ fn fname(f: Form) -> &'static str {
         Form::DiscloseSender => "DISCLOSE-SENDER",
         Form::DiscloseReceiver => "DISCLOSE-RECEIVER",
         Form::DiscloseAuditor => "DISCLOSE-AUDITOR",
+        Form::DiscloseAuditor2 => "DISCLOSE-AUDITOR2",
     }
 }
 

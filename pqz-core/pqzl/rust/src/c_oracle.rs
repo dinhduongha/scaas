@@ -6,7 +6,7 @@
 //! core is initialised at the first call on a 1 GiB arena (pqz-ffi's prover arena: `R_TXM8` prove peaks at 836 MB)
 //! and kept for the process; untouched pages stay unmapped. Setup failures (arena, `pqz_init`, thread) panic: the
 //! oracle is test code and must never pass a failure off as a verdict.
-use crate::{Enc, Error, Key, CT_BYTES, MAX_PROOF, POLYVEC_BYTES, V_BYTES};
+use crate::{Enc, Error, Key, CT_BYTES, MAX_PROOF_AUD2, POLYVEC_BYTES, V_BYTES};
 use std::boxed::Box;
 use std::sync::Mutex;
 use std::vec;
@@ -14,6 +14,7 @@ use std::vec::Vec;
 
 extern "C" {
     fn pqz_init(arena: *mut u8, len: usize) -> i32;
+    fn pqz_in_caps(x: *const u32) -> i32;
     fn pqz_prove(
         op: u8,
         stmt: *const u8,
@@ -203,9 +204,9 @@ fn rc(code: i32) -> Result<(), Error> {
 }
 
 pub fn c_prove(op: u8, stmt: &[u8], wit: &[u8], rnd32: &[u8; 32]) -> Result<Vec<u8>, Error> {
-    let mut proof = vec![0u8; MAX_PROOF];
+    let mut proof = vec![0u8; MAX_PROOF_AUD2];
     let mut len = proof.len();
-    // SAFETY: every pointer / length pair describes a live buffer; proof has room for MAX_PROOF bytes
+    // SAFETY: every pointer / length pair describes a live buffer; proof has room for MAX_PROOF_AUD2 bytes, the longest
     rc(with_core(|| unsafe {
         pqz_prove(
             op,
@@ -431,14 +432,20 @@ pub fn c_enc_leg_seed(seed_enc: &[u8; 32], to_ua: &[u8; 32], pkt_hash: &[u8; 32]
     out
 }
 
+/// `pqz_in_caps`: whether a debit of these sizes is inside the C core's capacities (`rel::in_caps`' order)
+pub fn c_in_caps(x: &[u32; 7]) -> bool {
+    // SAFETY: seven words, read only, no state
+    unsafe { pqz_in_caps(x.as_ptr()) == 1 }
+}
+
 /// `pqz_test_mutate` (C built with PQZ_TEST_HOOKS): `Some` (C returns 1) the mutated proof, `None` (0) if the proof
 /// does not decode or the result does not re-encode. The hook clears the sticky error itself and returns only 1 or 0,
 /// so there is no error to report; any other return value is a broken contract and panics.
 #[cfg(feature = "test-hooks")]
 pub fn c_test_mutate(rel: u8, proof: &[u8], kind: u32, r1: u64, r2: u64) -> Option<Vec<u8>> {
-    let mut out = vec![0u8; 2 * MAX_PROOF]; // the hook's own buffer size
+    let mut out = vec![0u8; 2 * MAX_PROOF_AUD2]; // the hook's own buffer size
     let mut n = out.len();
-    // SAFETY: proof with its length; out has room for 2 * MAX_PROOF bytes
+    // SAFETY: proof with its length; out has room for 2 * MAX_PROOF_AUD2 bytes
     let ok = with_core(|| unsafe {
         pqz_test_mutate(
             rel,

@@ -178,6 +178,10 @@ pub fn honest_at(n: PoolName, f: Flags, m: PoolMatrix, at: &At) -> Fixture {
         PoolName::NoteOutTax | PoolName::NoteOutTaxFee | PoolName::NoteOutTaxFee2 => {
             tax::Tax::new(n, f.u, m).build(at, tax::Lie::None)
         }
+        _ => unimplemented!(
+            "{}: the circuit with the second auditor is not built",
+            n.name()
+        ),
     }
 }
 
