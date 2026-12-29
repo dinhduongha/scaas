@@ -395,7 +395,9 @@ fn cheats_refused() {
         "pool_hidden::cheat_shared_r",
         "pool_hidden::cheat_va_digits",
     ];
-    let tests = cheat_tests();
+    // the two tests of the second auditor's copy have their rows in cheat-aud2.json (`aud2_cheats_refused`)
+    let mut tests = cheat_tests();
+    tests.retain(|t| !AUD2_CHEATS.contains(&t.as_str()));
     for t in &tests {
         let got = names
             .iter()
@@ -444,6 +446,51 @@ fn cheats_refused() {
         s.contains("\"counts\": {\"rows\":101,\"killing\":100,\"refusalOnly\":1}"),
         "the counts line"
     );
+}
+
+/// pool_hidden.rs's cheats on the second auditor's copy
+const AUD2_CHEATS: [&str; 2] = [
+    "pool_hidden::cheat_second_auditor_copy",
+    "pool_hidden::cheat_e2c_norm",
+];
+
+/// `cheat-aud2.json` (n2304-kmax4096 only): the generator's rows in order, each refused by the verifier with its stored proof: C's copy
+/// of another amount in every op and shape, under another `r` (ops 20, 21), at another window (op 22), and its `e2` over the bound
+#[test]
+fn aud2_cheats_refused() {
+    let path = vectors().join(SET).join("cheat-aud2.json");
+    if SET != "n2304-kmax4096" {
+        assert!(!path.exists(), "cheat-aud2.json only at n2304-kmax4096");
+        return;
+    }
+    let tests = cheat_tests();
+    assert!(AUD2_CHEATS.iter().all(|t| tests.iter().any(|x| x == t)));
+    let s = fs::read_to_string(path).unwrap();
+    let rows: Vec<&str> = s.lines().filter(|l| l.contains("\"name\":")).collect();
+    let names: Vec<&str> = rows.iter().map(|r| field(r, "name")).collect();
+    let reg: Vec<String> = pqzh_ligero::pool::fixture::cheats::aud2_cheats()
+        .into_iter()
+        .map(|r| r.name)
+        .collect();
+    assert_eq!(reg, names, "cheat-aud2.json's rows are the generator's");
+    let of = |case: &str| names.iter().filter(|n| n.ends_with(case)).count();
+    assert_eq!(
+        (of(": amount"), of(": r"), of(": window"), of(": e2 norm")),
+        (9, 4, 5, 1)
+    );
+    assert_eq!(rows.len(), 19);
+    for r in rows {
+        let (stmt, pf) = (unhex(field(r, "stmt")), unhex(field(r, "proof")));
+        assert_eq!(
+            hex_of(&pqzh_ligero::merkle::keccak(&[&pf])),
+            field(r, "proofKeccak")
+        );
+        assert!(
+            !pqz_ffi::pool::verify(num(r, "op") as u8, &stmt, &pf).unwrap(),
+            "{} accepted",
+            field(r, "name")
+        );
+    }
 }
 
 /// PQP-0119 kind (a): every positive that stores its proof has the sixteen named byte mutations; each edited input is

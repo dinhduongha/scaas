@@ -420,7 +420,7 @@ fn tax_rows(v: &mut Vec<CheatRow>) {
 }
 
 /// `cheat-aud2.json`'s (SAU-0026, SAU-0028): the second auditor's copy of another amount in every op and shape of the set, under another
-/// `r` in ops 20 and 21, at another window in op 22
+/// `r` in ops 20 and 21, at another window in op 22; last its `e2` one unit over `BETA_2`, once (`pool_hidden::cheat_e2c_norm`)
 pub fn aud2_cheats() -> Vec<CheatRow> {
     use super::tax::{Lie, Tax};
     use hidden::{digits_of, Fx, W};
@@ -448,6 +448,17 @@ pub fn aud2_cheats() -> Vec<CheatRow> {
             v.push(row(name(case), n.op(), sw, None));
         }
     }
+    let mut norm = Fx::new(false, false);
+    norm.c2 = true;
+    norm.e2_c = vec![0; 16];
+    (norm.e2_c[0], norm.e2_c[1]) = (BETA_2 as i64, 1);
+    let op = pqz_stmt::pool::OP_POOL_NOTE_OUT_AUD2;
+    v.push(row(
+        "NOTE-OUT-AUD2 U0: e2 norm".into(),
+        op,
+        norm.note_out(),
+        None,
+    ));
     v
 }
 
