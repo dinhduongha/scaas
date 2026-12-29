@@ -257,6 +257,8 @@ JOBS = {
         "clients/zether-prover/",
         "clients/scaas-ct/",
         "smartcontracts/vectors/",
+        # the storage layout its slot tests are pinned to
+        "smartcontracts/evm/test/v2/layout/namespaces.json",
         # the forge measurement its gas tests read (sampled_end_to_end_check, the BLS-multi rows) and the rule table the
         # reference generator splits by (gas/generate.py --check, ARCH-POS-0041)
         "smartcontracts/evm/test/vectors/sdk_gas/",
@@ -748,7 +750,11 @@ class EvmReads:
         """The files of smartcontracts/evm/ that the tests CI runs in the crate of EVM_NAMED[job] name; `more` as in `of`. A
         file whose tests are all ignored is out, and one without a test that starts forge: the job has no forge."""
         assert "foundry" not in self.steps[job], f"{job} has forge: its #[ignore]d tests may run"
-        queue = [f for f in self.files if f.startswith(EVM_NAMED[job]) and f.endswith(".rs") and "/runs/" not in f]
+        queue = [
+            f
+            for f in self.files
+            if f.startswith(EVM_NAMED.get(job, f"clients/{job}/")) and f.endswith(".rs") and "/runs/" not in f
+        ]
         seen, helpers, texts = set(queue), set(), [(True, more)]
         while queue:
             f = queue.pop()
@@ -1273,6 +1279,8 @@ if __name__ == "__main__":
     assert f"{EVM}src/pqz/pool/IPqzPool.sol" in evm.live("scaas-pqz-verifier")
     assert not evm.live("pqchat-core") | evm.live("pqvault-core")  # their chain tests are ignored: local gates
     assert not needed([f"{EVM}src/dex/SCaaSDex.sol"])["scaas-pqz-verifier"]
+    # scaas-sdk: its reads below test/ only (`src/` is its own directory there; its Python generator reads the others)
+    assert all(needed([f])["scaas-sdk"] for f in evm.live("scaas-sdk") if f.startswith(f"{EVM}test/"))
     # its controls: a reader the scan must see, in each way a job names a file, and the readers it does see today
     zt, pg = f"{EVM}test/vectors/sdk_gas/ZetherToken.json", f"{EVM}test/vectors/pqz-pool-gas/n2304-kmax4096.json"
     assert {zt, pg} <= evm.of("node") and not needed([f"{EVM}test/vectors/sdk_gas/UARegistry.json"])["node"]
