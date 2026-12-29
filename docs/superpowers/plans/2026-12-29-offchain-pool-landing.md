@@ -57,8 +57,8 @@ Each has a default that is taken if nothing is said (controller call 2026-12-29;
 
 ## Start condition
 
-The pool's L6 is in `dev`, and the code of the verifier service's Part J (its Tasks 22 to 25; the text of that part is
-in `dev`, its code is not). The rest of the service's round is in `dev`. The second auditor's Task 0 may run beside
+The pool's L6 is in `dev`. The verifier service's Part J (its Tasks 22 to 25) is there since `75d21ea3f`, code and text.
+The rest of the service's round is in `dev`. The second auditor's Task 0 may run beside
 every task here.
 
 ## Today, and after: one row per operation
